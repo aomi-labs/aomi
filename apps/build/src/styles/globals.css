@@ -12,8 +12,8 @@
 @layer base {
   body {
     @apply bg-aomi-bg text-aomi-fg antialiased;
-    font-size: 14px;
-    line-height: 20px;
+    font-size: var(--aomi-text-row);
+    line-height: var(--aomi-text-row-lh);
   }
   h1,
   h2,
@@ -76,7 +76,7 @@
   }
 }
 .animate-fade-up {
-  animation: fade-up 0.4s var(--aomi-ease-out) both;
+  animation: fade-up var(--aomi-duration-slow) var(--aomi-ease-out) both;
 }
 
 /* Build's own surfaces, built only from the shared tokens. */
@@ -87,13 +87,13 @@
   @apply border-aomi-border bg-aomi-surface rounded-card border;
 }
 .panel-row {
-  @apply border-aomi-border bg-aomi-raised rounded-control border px-3 py-2 transition-colors duration-150;
+  @apply border-aomi-border bg-aomi-raised rounded-control duration-fast border px-3 py-2 transition-colors;
 }
 .panel-row:hover {
   @apply bg-aomi-hover;
 }
 .composer-surface {
-  @apply border-aomi-border bg-aomi-surface rounded-shell border transition-colors duration-150;
+  @apply border-aomi-border bg-aomi-surface rounded-shell duration-fast border transition-colors;
 }
 .composer-surface:focus-within {
   @apply border-aomi-accent;
@@ -103,15 +103,16 @@
   outline: none;
 }
 
-/* A selectable row in a panel (settings nav, Create with AI rail). */
+/* A selectable row in a panel (settings nav, Create with AI rail): the
+   shared nav row, grey on hover and pale blue when selected. */
 .interactive-item {
-  @apply text-aomi-muted rounded-control flex items-center gap-2 px-2.5 py-1.5 text-[13px] transition-colors duration-150;
+  @apply aomi-nav-row text-aomi-muted rounded-control flex items-center gap-2 px-2.5 py-1.5 type-control duration-fast transition-colors;
 }
 .interactive-item:hover {
-  @apply bg-aomi-hover text-aomi-fg;
+  @apply text-aomi-fg;
 }
 .interactive-item[data-active="true"] {
-  @apply bg-aomi-surface-2 text-aomi-fg font-medium;
+  @apply text-aomi-fg font-medium;
 }
 
 .icon-button {
@@ -121,16 +122,16 @@
   @apply bg-aomi-hover text-aomi-fg;
 }
 
-/* Filled ink pills below the composer. */
+/* Filled pills below the composer: the shared soft-black primary. */
 .action-pill {
-  @apply bg-aomi-fg text-aomi-bg inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] transition-opacity duration-150 hover:opacity-90;
+  @apply bg-aomi-action-primary text-aomi-action-ink hover:bg-aomi-action-primary-hover duration-fast inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 type-control transition-colors;
 }
 .action-pill span {
-  color: color-mix(in srgb, var(--aomi-bg) 72%, transparent);
+  color: color-mix(in srgb, var(--aomi-action-ink) 72%, transparent);
 }
 
 .context-chip {
-  @apply text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg rounded-control inline-flex items-center gap-1 px-2 py-1 text-[12px] transition-colors duration-150;
+  @apply text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg rounded-control inline-flex items-center gap-1 px-2 py-1 type-control duration-fast transition-colors;
 }
 .context-chip--open,
 .context-chip--open:hover {
@@ -143,7 +144,7 @@
 
 /* Markdown thread (agent responses) */
 .md-thread {
-  @apply text-aomi-fg text-[13px] leading-relaxed;
+  @apply text-aomi-fg type-body;
 }
 .md-thread p {
   @apply mb-3 last:mb-0;
@@ -164,10 +165,10 @@
   @apply text-aomi-accent-strong hover:underline;
 }
 .md-thread code:not(pre code) {
-  @apply bg-aomi-surface-2 rounded-md px-1 py-0.5 font-mono text-[12px];
+  @apply bg-aomi-surface-2 rounded-chip type-address px-1 py-0.5;
 }
 .md-thread pre {
-  @apply border-aomi-border bg-aomi-surface-2 rounded-control mb-3 overflow-x-auto border p-3 font-mono text-[12px] leading-relaxed;
+  @apply border-aomi-border bg-aomi-surface-2 rounded-control type-address mb-3 overflow-x-auto border p-3 leading-relaxed;
 }
 .md-thread pre code {
   @apply bg-transparent p-0;

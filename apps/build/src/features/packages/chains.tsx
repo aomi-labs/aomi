@@ -61,7 +61,7 @@ export function Chains({
           return Icon ? (
             <Icon key={name} role="img" aria-label={label} className="size-4" />
           ) : (
-            <span key={name} className="text-[12px]">
+            <span key={name} className="type-meta">
               {label}
             </span>
           );

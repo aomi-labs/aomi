@@ -1,5 +1,5 @@
 import { cn } from "@/lib/cn";
-import { ExternalLink } from "lucide-react";
+import { ArrowSquareOutIcon } from "@/icons/ui-icons";
 import type { ComponentPropsWithoutRef } from "react";
 
 import { EtherscanIcon, SolscanIcon } from "@/icons/explorer-icons";
@@ -109,7 +109,7 @@ export function OnchainLink({
             "polygonscan.com",
           ].includes(explorerHost)
         ? EtherscanIcon
-        : ExternalLink;
+        : ArrowSquareOutIcon;
   return (
     <a
       href={explorer.href}

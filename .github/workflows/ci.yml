@@ -85,6 +85,9 @@ jobs:
       - name: Enforce frontend dependency boundaries
         run: pnpm run check:frontend-boundaries
 
+      - name: Enforce design tokens (Chat and Build)
+        run: pnpm run check:design-tokens
+
       - name: Lint and typecheck workspace
         run: pnpm run lint && pnpm run typecheck && pnpm run check:route-scopes
 

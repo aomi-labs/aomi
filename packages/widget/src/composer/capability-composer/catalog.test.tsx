@@ -7,6 +7,8 @@ import type {
   AomiPublicPackage,
 } from "@aomi-labs/client";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
+import { PackageIcon, WalletIcon } from "@/icons/ui-icons";
+import { hasIcon } from "@/test/icon-glyph";
 
 const fixture = vi.hoisted(() => ({
   model: "openai:gpt-6.1-sol",
@@ -254,9 +256,7 @@ describe("walletPickerItems", () => {
     expect((rabby as SVGElement).style.color).toBe("inherit");
     const agent = icon({ kind: "agent", label: "Trading" });
     expect(agent.getAttribute("viewBox")).toBe("0 0 362 362");
-    expect(icon({ brand: "Mystery" }).getAttribute("class")).toContain(
-      "lucide-wallet",
-    );
+    expect(hasIcon(icon({ brand: "Mystery" }), WalletIcon)).toBe(true);
   });
 
   it("skips addresses that are not in the account", () => {
@@ -358,7 +358,7 @@ describe("packagePickerItems", () => {
     ).toBe("/api/packages/aomi%2Fdefillama/icon");
     expect(mark.querySelector("img")).toBeNull();
     const generic = render(<box.Icon className="size-3.5" />).container;
-    expect(generic.querySelector("svg.lucide-package")).not.toBeNull();
+    expect(hasIcon(generic, PackageIcon)).toBe(true);
   });
 
   it.each(["defillama", "aomi/def", "yields", "llama-yields", "pool"])(

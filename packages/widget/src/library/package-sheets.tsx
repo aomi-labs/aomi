@@ -1,7 +1,7 @@
 "use client";
 import type { AomiPackage } from "@aomi-labs/client";
 import { useState, type FormEvent, type ReactNode } from "react";
-import { KeyRound, Lock } from "lucide-react";
+import { KeyIcon, LockIcon } from "@/icons/ui-icons";
 import { AomiSheet } from "@/ui/aomi/aomi-sheet";
 import { AomiButton } from "@/ui/aomi/button";
 import { SheetAlert, SheetHeader } from "@/wallet/picker/sheet-parts";
@@ -9,8 +9,9 @@ import { PackageTile } from "@/icons/package-mark";
 import { packageIconUrl } from "@/icons/preview-package-icons";
 import { personSlots } from "./model";
 
+// text-base (16px) below md: iOS zooms into smaller fields (allowed literal).
 const INPUT =
-  "border-aomi-border bg-aomi-raised placeholder:text-aomi-muted rounded-control h-10 w-full border px-3.5 text-base outline-none focus:border-aomi-muted md:text-[14px]";
+  "border-aomi-border bg-aomi-raised placeholder:text-aomi-muted rounded-control h-10 w-full border px-3.5 text-base outline-none focus:border-aomi-muted md:type-control";
 
 function Field({
   id,
@@ -113,8 +114,8 @@ export function AddWithCodeSheet({
     <SheetForm
       title="Add a private package"
       leading={
-        <span className="border-aomi-overlay-border bg-aomi-surface-2 text-aomi-accent rounded-control flex size-9 shrink-0 items-center justify-center border">
-          <KeyRound aria-hidden className="size-5" />
+        <span className="border-aomi-border bg-aomi-surface-2 text-aomi-accent rounded-control flex size-9 shrink-0 items-center justify-center border">
+          <KeyIcon aria-hidden className="size-5" />
         </span>
       }
       submit="Add"
@@ -218,8 +219,8 @@ export function ConnectSheet({
           </Field>
         );
       })}
-      <div className="rounded-control bg-aomi-surface-2 type-meta text-aomi-fg/80 flex items-start gap-2.5 px-3 py-2.5">
-        <Lock aria-hidden className="text-aomi-muted mt-px size-3.5 shrink-0" />
+      <div className="rounded-control bg-aomi-surface-2 type-meta text-aomi-muted flex items-start gap-2.5 px-3 py-2.5">
+        <LockIcon aria-hidden className="text-aomi-muted mt-px size-3.5 shrink-0" />
         <span>
           Stored encrypted in your Aomi account. The package’s code only
           receives it during a call.

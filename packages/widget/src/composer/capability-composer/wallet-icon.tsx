@@ -1,5 +1,5 @@
 import type { FC } from "react";
-import { Wallet } from "lucide-react";
+import { WalletIcon } from "@/icons/ui-icons";
 import { AGENT_WALLET } from "@/account/account-management/wallet-model";
 import { AomiMark } from "@/ui/aomi-mark";
 import { WalletMark, resolveWalletBrandKey } from "@/wallet/wallet-brands";
@@ -29,7 +29,7 @@ export function walletPickerIcon(agent: string): PickerIcon {
           style={{ color: "inherit" }}
         />
       ) : (
-        <Wallet aria-hidden className={className} />
+        <WalletIcon aria-hidden className={className} />
       );
     };
     icons.set(key, Icon);

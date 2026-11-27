@@ -16,6 +16,8 @@ import {
 import { requestCapabilityMention, type PickerItem } from "./model";
 import type { DirectRoutingAgent } from "@/controls/routing";
 import { AgentIndicator } from "@/controls/agent-indicator";
+import { AppWindowIcon } from "@/icons/ui-icons";
+import { hasIcon } from "@/test/icon-glyph";
 
 const fixture = vi.hoisted(() => ({
   frame: {} as object,
@@ -698,7 +700,7 @@ describe("selected agent context", () => {
     render(<Harness />);
     const indicator = screen.getByLabelText("Selected agent: Aave");
     expect(indicator).toHaveTextContent(/^Aave$/);
-    expect(indicator.querySelector("svg")).toHaveClass("lucide-app-window");
+    expect(hasIcon(indicator.querySelector("svg"), AppWindowIcon)).toBe(true);
     expect(fixture.onAgentTargetSelect).not.toHaveBeenCalled();
   });
 

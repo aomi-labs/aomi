@@ -2,6 +2,8 @@ import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { PackageMark, PackageTile } from "./package-mark";
+import { PackageIcon } from "@/icons/ui-icons";
+import { hasIcon } from "@/test/icon-glyph";
 
 const URL = "/api/packages/aomi%2Fdefillama/icon";
 
@@ -27,13 +29,14 @@ describe("PackageMark", () => {
     expect(mark).toHaveClass("bg-current", "text-aomi-fg/80");
     const glyph = render(
       <PackageMark iconUrl={null} className="text-aomi-fg/80" />,
-    ).container.querySelector("svg.lucide-package")!;
+    ).container.querySelector("svg")!;
+    expect(hasIcon(glyph, PackageIcon)).toBe(true);
     expect(glyph).toHaveClass("text-aomi-fg/80");
   });
 
   it("shows the generic package icon without an icon_url", () => {
     const { container } = render(<PackageMark iconUrl={null} />);
-    expect(container.querySelector("svg.lucide-package")).not.toBeNull();
+    expect(hasIcon(container, PackageIcon)).toBe(true);
     expect(container.querySelector("[data-package-icon]")).toBeNull();
   });
 
@@ -47,7 +50,7 @@ describe("PackageMark", () => {
     expect(row.querySelector("[data-package-icon]")).toHaveClass("size-6");
     const plain = render(<PackageTile iconUrl={null} />).container;
     expect(plain.firstElementChild).not.toHaveClass("bg-aomi-accent-subtle");
-    expect(plain.querySelector("svg.lucide-package")).not.toBeNull();
+    expect(hasIcon(plain, PackageIcon)).toBe(true);
     const detail = render(
       <PackageTile iconUrl={URL} size="detail" />,
     ).container;

@@ -2,7 +2,7 @@
 
 import { cn } from "@/lib/cn";
 import type { CSSProperties } from "react";
-import { WalletIcon } from "lucide-react";
+import { WalletIcon } from "@/icons/ui-icons";
 import { getWalletIcon, getWalletIconBrand } from "@/icons/wallet-map";
 
 /**

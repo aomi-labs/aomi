@@ -4,6 +4,8 @@ import { BaseIcon, SolanaIcon } from "@/icons/chain-icons";
 import type { ActivityTransaction } from "./model";
 import { TransactionCard } from "./transactions";
 import { balanceChangeNetwork } from "./presentation";
+import { CircleIcon } from "@/icons/ui-icons";
+import { hasIcon } from "@/test/icon-glyph";
 
 function renderTransaction(overrides: Partial<ActivityTransaction>) {
   return render(
@@ -62,7 +64,7 @@ describe("transaction network chip", () => {
 
     const chip = screen.getByTitle("Chain 999999").parentElement;
     expect(chip).toHaveTextContent("Chain 999999");
-    expect(chip?.querySelector("svg circle")).not.toBeNull();
+    expect(hasIcon(chip, CircleIcon)).toBe(true);
   });
 
   it("shows the same phases and chip layout for a Solana signature", () => {

@@ -1,11 +1,21 @@
 import type { ReactNode } from "react";
 import { cn } from "@aomi-labs/widget";
-import { ListGroup, SectionHeader } from "@aomi-labs/widget/host-composition";
-import { BadgeCheck, Bot, Github, Info } from "lucide-react";
+import {
+  dataTable,
+  EmptyState,
+  ListGroup,
+  SectionHeader,
+} from "@aomi-labs/widget/host-composition";
+import {
+  GithubLogoIcon,
+  InfoIcon,
+  RobotIcon,
+  SealCheckIcon,
+} from "@aomi-labs/widget/icons";
 
 /** The kit's text input (h36, r10, 14px). */
 export const INPUT =
-  "border-aomi-border bg-aomi-raised text-aomi-fg rounded-control h-9 min-w-0 flex-1 border px-3 text-[14px]";
+  "border-aomi-border bg-aomi-raised text-aomi-fg rounded-control h-9 min-w-0 flex-1 border px-3 type-row font-normal";
 
 /**
  * A fixed-width trailing cell, so the cells of one list line up as columns.
@@ -22,9 +32,10 @@ export function Cell({
 }) {
   return (
     <span
+      data-cell=""
       style={{ width }}
       className={cn(
-        "flex shrink-0 items-center",
+        "flex shrink-0 items-center max-sm:w-auto!",
         end ? "justify-end" : "justify-start",
       )}
     >
@@ -33,9 +44,13 @@ export function Cell({
   );
 }
 
+/** Below `sm` a row keeps its name and its last cell (the status); the
+ * other columns would squeeze the name to a few letters. */
+const NARROW_CELLS = "max-sm:[&>[data-cell]:has(~[data-cell])]:hidden";
+
 /** Mono text for ids, commits and hosts. */
 export function Mono({ children }: { children: ReactNode }) {
-  return <span className="font-mono text-[11.5px] leading-4">{children}</span>;
+  return <span className="type-address">{children}</span>;
 }
 
 /**
@@ -61,6 +76,7 @@ export function Card({
     <section className="flex flex-col gap-2">
       <SectionHeader
         as="h2"
+        size="page"
         title={title}
         count={count}
         action={
@@ -96,7 +112,7 @@ export function Row({
   children?: ReactNode;
 }) {
   return (
-    <div className="relative flex min-h-14 items-center gap-4 px-3.5 py-3">
+    <div className={cn("relative flex min-h-14 items-center gap-4 px-3.5 py-3", NARROW_CELLS)}>
       <div className="flex min-w-0 flex-1 items-center gap-3">
         {leading}
         <div className="flex min-w-0 flex-1 flex-col">
@@ -128,7 +144,9 @@ export function ListHeader({
   chevron?: boolean;
 }) {
   return (
-    <div className="bg-aomi-surface text-aomi-muted flex h-9 items-center gap-4 px-3.5 text-[12px] font-medium">
+    <div
+      className={cn(dataTable.head, "flex h-9 items-center gap-4 px-3.5", NARROW_CELLS)}
+    >
       <span className={cn("min-w-0 flex-1", marked && "pl-11")}>{title}</span>
       {columns.map((column, index) => (
         <Cell key={column.label ?? index} width={column.width}>
@@ -140,10 +158,33 @@ export function ListHeader({
   );
 }
 
+/** A name in a borderless pill (an agent, a channel, a place a package is
+ * used), the same shape as the package chips. States use `StatusPill`, plain
+ * labels `Tag`. */
+export function NameChip({
+  leading,
+  children,
+}: {
+  leading?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <span
+      className={cn(
+        "bg-aomi-surface-2 text-aomi-fg inline-flex h-6 max-w-full items-center gap-1.5 rounded-full pr-2 type-label",
+        leading ? "pl-1" : "pl-2",
+      )}
+    >
+      {leading}
+      <span className="truncate">{children}</span>
+    </span>
+  );
+}
+
 /** The verified check after a package's name. */
 export function VerifiedCheck() {
   return (
-    <BadgeCheck
+    <SealCheckIcon
       role="img"
       aria-label="Verified"
       className="text-aomi-accent-strong ml-1 inline size-3.5 shrink-0 align-[-2px]"
@@ -151,8 +192,19 @@ export function VerifiedCheck() {
   );
 }
 
-/** The one row of an empty list. */
-export function EmptyRow({ children }: { children: ReactNode }) {
+/** The one row of an empty list: the shared empty state, compact. */
+export function EmptyRow({
+  children,
+  description,
+}: {
+  children: ReactNode;
+  description?: ReactNode;
+}) {
+  return <EmptyState compact title={children} description={description} />;
+}
+
+/** A one-line status inside a list (loading, or an error). */
+export function MessageRow({ children }: { children: ReactNode }) {
   return (
     <div className="type-control text-aomi-muted px-3.5 py-3">{children}</div>
   );
@@ -169,11 +221,11 @@ export function Field({
   children: ReactNode;
 }) {
   return (
-    <div className="flex items-start justify-between gap-3 px-3.5 py-2.5 text-[13px] leading-[18px]">
+    <div className="flex items-start justify-between gap-3 px-3.5 py-2.5 type-meta">
       <div className="min-w-0">
         <div className="text-aomi-muted">{label}</div>
         {hint ? (
-          <div className="type-meta text-aomi-muted/80">{hint}</div>
+          <div className="type-meta text-aomi-muted-soft">{hint}</div>
         ) : null}
       </div>
       <div className="text-aomi-fg min-w-0 text-right [overflow-wrap:anywhere]">
@@ -193,7 +245,7 @@ export function AgentMark({ size = 32 }: { size?: 16 | 32 | 48 }) {
         size === 48 ? "size-12" : size === 32 ? "size-8" : "size-4",
       )}
     >
-      <Bot
+      <RobotIcon
         className={size === 48 ? "size-6" : size === 32 ? "size-4" : "size-2.5"}
       />
     </span>
@@ -222,8 +274,8 @@ export function SourceStrip({
   file?: string;
 }) {
   return (
-    <p className="text-aomi-muted flex flex-wrap items-center gap-x-1.5 text-[13px]">
-      <Github className="size-3.5 shrink-0" aria-hidden />
+    <p className="text-aomi-muted flex flex-wrap items-center gap-x-1.5 type-meta">
+      <GithubLogoIcon className="size-3.5 shrink-0" aria-hidden />
       From <Mono>{file}</Mono>
       {commit ? (
         <>
@@ -267,9 +319,9 @@ export function Notice({ children }: { children: ReactNode }) {
   return (
     <div
       role="status"
-      className="bg-aomi-surface-2 text-aomi-fg rounded-control flex items-center gap-2.5 px-3 py-2.5 text-[13px]"
+      className="bg-aomi-surface-2 text-aomi-fg rounded-control flex items-center gap-2.5 px-3 py-2.5 type-meta"
     >
-      <Info className="text-aomi-muted size-4 shrink-0" aria-hidden />
+      <InfoIcon className="text-aomi-muted size-4 shrink-0" aria-hidden />
       <div className="min-w-0">{children}</div>
     </div>
   );

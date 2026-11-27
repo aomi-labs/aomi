@@ -1,5 +1,10 @@
 "use client";
 
+/* Motion exception (documented in TOKEN-AUDIT §4.9): the working-trace
+   choreography keeps its own timings and curve (340/420/520/600ms,
+   cubic-bezier(.22,.8,.26,1)) instead of duration-fast/base/slow and
+   ease-aomi. Its rows, sizes and colours still use the shared tokens. */
+
 import {
   type FC,
   type ReactNode,
@@ -341,7 +346,7 @@ export const StepWindow: FC<{
           ref={top}
           aria-hidden
           className={cn(
-            "aui-working-trace-edge-fade-top pointer-events-none absolute inset-x-0 top-0 z-[1] h-[52px]",
+            "aui-working-trace-edge-fade-top pointer-events-none absolute inset-x-0 top-0 z-1 h-[52px]",
             !capped && "hidden",
           )}
           style={{ opacity: 0 }}
@@ -350,7 +355,7 @@ export const StepWindow: FC<{
           ref={bottom}
           aria-hidden
           className={cn(
-            "aui-working-trace-edge-fade-bottom pointer-events-none absolute inset-x-0 bottom-0 z-[1] h-[52px]",
+            "aui-working-trace-edge-fade-bottom pointer-events-none absolute inset-x-0 bottom-0 z-1 h-[52px]",
             !capped && "hidden",
           )}
           style={{ opacity: 0 }}
@@ -360,7 +365,7 @@ export const StepWindow: FC<{
         <button
           type="button"
           onClick={() => onExpandedChange(!expanded)}
-          className="aui-working-trace-more text-aomi-muted hover:text-aomi-fg rounded-control ml-[26px] flex min-h-7 items-center gap-2.5 text-[13px] leading-[18px] transition-colors"
+          className="aui-working-trace-more text-aomi-muted hover:text-aomi-fg rounded-control ml-[26px] flex min-h-7 items-center gap-2.5 type-control transition-colors"
         >
           {more(expanded, count)}
         </button>

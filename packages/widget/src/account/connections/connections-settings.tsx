@@ -2,7 +2,13 @@
 
 import { cn } from "@/lib/cn";
 import { lazy, Suspense, useState, type ReactNode } from "react";
-import { Bot, Pencil, Plus, SlidersHorizontal, Unlink } from "lucide-react";
+import {
+  LinkBreakIcon,
+  PencilSimpleIcon,
+  PlusIcon,
+  RobotIcon,
+  SlidersHorizontalIcon,
+} from "@/icons/ui-icons";
 import { useDisplayQuery } from "@aomi-labs/react";
 import type {
   AomiAccountConnection,
@@ -93,7 +99,7 @@ const botMark = (
     aria-hidden
     className="text-aomi-muted flex size-8 shrink-0 items-center justify-center"
   >
-    <Bot className="size-[18px]" />
+    <RobotIcon className="size-4.5" />
   </span>
 );
 
@@ -251,20 +257,20 @@ export function ConnectionsSettings() {
     const items: MenuItem[] = [
       {
         label: "Manage",
-        icon: SlidersHorizontal,
+        icon: SlidersHorizontalIcon,
         onSelect: () => setManaging(row.key),
       },
     ];
     if (row.kind === "portal") return items;
     items.push({
       label: "Rename",
-      icon: Pencil,
+      icon: PencilSimpleIcon,
       onSelect: () => startRename(row),
     });
     if (row.removable && row.kind !== "telegram")
       items.push({
         label: "Disconnect",
-        icon: Unlink,
+        icon: LinkBreakIcon,
         danger: true,
         onSelect: () => void remove(row),
       });
@@ -339,14 +345,14 @@ export function ConnectionsSettings() {
             items={[
               {
                 label: "Manage",
-                icon: SlidersHorizontal,
+                icon: SlidersHorizontalIcon,
                 onSelect: () => setTelegramSheet(true),
               },
               ...(bots.some((row) => row.removable)
                 ? [
                     {
                       label: "Disconnect Telegram",
-                      icon: Unlink,
+                      icon: LinkBreakIcon,
                       danger: true,
                       onSelect: () => void disconnectTelegram(),
                     },
@@ -383,7 +389,7 @@ export function ConnectionsSettings() {
             onClick={() => setAdding(true)}
             className={aomiButton({ variant: "secondary", size: "sm" })}
           >
-            <Plus />
+            <PlusIcon />
             Add
           </button>
         }
@@ -491,7 +497,7 @@ function TelegramSheet({
         {onDisconnect ? (
           <ListGroup>
             <ActionRow
-              icon={Unlink}
+              icon={LinkBreakIcon}
               label="Disconnect Telegram"
               description="Every bot stops using this account"
               danger

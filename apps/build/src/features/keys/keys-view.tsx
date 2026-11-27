@@ -1,7 +1,7 @@
 import { aomiButton, StatusPill } from "@aomi-labs/widget/host-composition";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { KeyRound } from "lucide-react";
+import { KeyIcon } from "@aomi-labs/widget/icons";
 
 import { UrlLink as Link } from "@/components/url-link";
 import { modelKeysFetch } from "@/features/operate/client";
@@ -20,7 +20,15 @@ import { usePublisher } from "@/features/packages/hooks";
 import { Select } from "@/components/select";
 import { AccessKeys } from "@/features/keys/access-keys";
 import { PageHeader, pageFrame } from "@/components/control-plane/page";
-import { Card, Cell, INPUT, Mono, Row, formatTime } from "@/features/packages/ui";
+import {
+  Card,
+  Cell,
+  INPUT,
+  Mono,
+  NameChip,
+  Row,
+  formatTime,
+} from "@/features/packages/ui";
 
 /** What a new builder key may do: publish and promote packages and agents, set package secrets. */
 const CAPABILITIES = [
@@ -59,7 +67,7 @@ function NewKey() {
         label="Copy this key now. It is not shown again."
         hint={create.data.label ?? undefined}
       >
-        <code className="select-all font-mono text-[11.5px]">
+        <code className="select-all type-address">
           {create.data.key}
         </code>
       </Row>
@@ -131,7 +139,7 @@ function ModelKeys() {
             key={provider}
             leading={
               <span className="bg-aomi-surface-2 text-aomi-muted rounded-control flex size-8 shrink-0 items-center justify-center">
-                <KeyRound className="size-4" aria-hidden />
+                <KeyIcon className="size-4" aria-hidden />
               </span>
             }
             label={
@@ -179,7 +187,7 @@ export function KeysView() {
     <div className={pageFrame}>
       <PageHeader
         title="Keys"
-        summary={
+        description={
           <p>
             Model keys pay for the model. Builder keys are for the CLI and CI.
             Access keys open private packages. Secrets a package&apos;s tools
@@ -219,14 +227,11 @@ export function KeysView() {
             <Cell width={300}>
               <span className="flex flex-wrap gap-1">
                 {key.capabilities.map((capability) => (
-                  <span
-                    key={capability}
-                    className="border-aomi-border bg-aomi-surface inline-flex h-6 items-center rounded-full border px-2 text-[12px]"
-                  >
+                  <NameChip key={capability}>
                     {capability === "publisher:observe" && key.publisher
                       ? `${capability} · ${key.publisher}`
                       : capability}
-                  </span>
+                  </NameChip>
                 ))}
               </span>
             </Cell>

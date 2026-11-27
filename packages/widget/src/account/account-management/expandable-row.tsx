@@ -1,6 +1,6 @@
 import { cn } from "@/lib/cn";
 import { Children, useState, type ReactNode } from "react";
-import { ChevronRight } from "lucide-react";
+import { CaretRightIcon } from "@/icons/ui-icons";
 import { rowStart } from "./controls";
 
 /**
@@ -50,9 +50,9 @@ export function ExpandableRow({
               event.stopPropagation();
               setOpen(!open);
             }}
-            className="text-aomi-muted hover:text-aomi-fg focus-visible:ring-aomi-accent-strong/40 -mr-3 flex size-3.5 shrink-0 items-center justify-center rounded-[5px] outline-none focus-visible:ring-2"
+            className="text-aomi-muted hover:text-aomi-fg focus-visible:ring-aomi-ring -mr-3 flex size-3.5 shrink-0 items-center justify-center rounded-chip outline-none focus-visible:ring-2"
           >
-            <ChevronRight
+            <CaretRightIcon
               className={cn(
                 "size-3.5 transition-transform motion-reduce:transition-none",
                 open && "rotate-90",

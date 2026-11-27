@@ -77,7 +77,7 @@ export function AssistantMessageRow({
         </>
       )}
       <div
-        className="min-w-0 flex-1 transition-transform duration-200 motion-reduce:transition-none"
+        className="min-w-0 flex-1 transition-transform duration-base motion-reduce:transition-none"
         style={{
           transform: offset ? `translateX(${offset}px)` : undefined,
           transitionDuration: offset ? "0ms" : undefined,

@@ -10,13 +10,13 @@ import {
   type ComponentType,
 } from "react";
 import {
-  Cable,
-  CircleUserRound,
-  CreditCard,
-  Settings2,
-  ShieldCheck,
-  SlidersHorizontal,
-} from "lucide-react";
+  CreditCardIcon,
+  GearSixIcon,
+  PlugsIcon,
+  ShieldCheckIcon,
+  SlidersHorizontalIcon,
+  UserCircleIcon,
+} from "@/icons/ui-icons";
 import { useAomiWalletKit } from "@/wallet/context";
 import { AomiButton } from "@/ui/aomi/button";
 import { LoadingPane } from "@/ui/aomi/loading-pane";
@@ -58,31 +58,31 @@ const NAV: {
     id: "general",
     label: "General",
     description: "Appearance, defaults, and account overview",
-    Icon: SlidersHorizontal,
+    Icon: SlidersHorizontalIcon,
   },
   {
     id: "account",
     label: "Account",
     description: "Wallets and sign-in methods",
-    Icon: CircleUserRound,
+    Icon: UserCircleIcon,
   },
   {
     id: "connections",
     label: "Connections",
     description: "Apps, bots and terminals that use your account",
-    Icon: Cable,
+    Icon: PlugsIcon,
   },
   {
     id: "policy",
     label: "Safety",
     description: "Guard policy for new chats",
-    Icon: ShieldCheck,
+    Icon: ShieldCheckIcon,
   },
   {
     id: "usage",
     label: "Billing",
     description: "Plan, balance, usage and payments",
-    Icon: CreditCard,
+    Icon: CreditCardIcon,
   },
 ];
 
@@ -267,7 +267,7 @@ export function SettingsModal({
       closeLabel="Close settings"
       onClose={onClose}
     >
-      <ModalSidebar title="Settings" titleId="settings-title" icon={Settings2}>
+      <ModalSidebar title="Settings" titleId="settings-title" icon={GearSixIcon}>
         <ModalNav label="Settings sections" className="mt-2 md:mt-[17px]">
           {NAV.filter((item) => !accountOnly || item.id === "account").map(
             ({ id, label, Icon }) => (

@@ -10,18 +10,18 @@ import type {
 } from "@aomi-labs/client";
 import { getChainInfo } from "@aomi-labs/react";
 import {
-  ArrowDownLeft,
-  ArrowUpRight,
-  Ban,
-  ChevronLeft,
-  ChevronRight,
-  Coins,
-  Gem,
-  Info,
-  KeyRound,
-  LogIn,
-  PenLine,
-} from "lucide-react";
+  ArrowDownLeftIcon,
+  ArrowUpRightIcon,
+  CaretLeftIcon,
+  CaretRightIcon,
+  CoinsIcon,
+  DiamondIcon,
+  InfoIcon,
+  KeyIcon,
+  PencilSimpleLineIcon,
+  ProhibitIcon,
+  SignInIcon,
+} from "@/icons/ui-icons";
 import {
   type Simulation,
   type BalanceChange,
@@ -65,12 +65,12 @@ function ReviewPager({
         aria-label={`Previous ${subject}`}
         className={cn(
           focusRing,
-          "text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg flex size-6 items-center justify-center rounded-full transition-colors",
+          "text-aomi-muted hover:bg-aomi-fill-hover hover:text-aomi-fg flex size-6 items-center justify-center rounded-full transition-colors",
         )}
       >
-        <ChevronLeft className="size-3" />
+        <CaretLeftIcon className="size-3" />
       </button>
-      <span className="text-aomi-muted min-w-[66px] text-center text-[9px] tabular-nums">
+      <span className="text-aomi-muted min-w-[66px] text-center type-label tabular-nums">
         {label || `${current + 1} of ${total}`}
       </span>
       <button
@@ -79,10 +79,10 @@ function ReviewPager({
         aria-label={`Next ${subject}`}
         className={cn(
           focusRing,
-          "text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg flex size-6 items-center justify-center rounded-full transition-colors",
+          "text-aomi-muted hover:bg-aomi-fill-hover hover:text-aomi-fg flex size-6 items-center justify-center rounded-full transition-colors",
         )}
       >
-        <ChevronRight className="size-3" />
+        <CaretRightIcon className="size-3" />
       </button>
     </div>
   );
@@ -191,7 +191,7 @@ export function ImpactPanel({
         {shown.length === 0 ? (
           <div className="flex items-start gap-3 px-1 py-2">
             <span className="border-aomi-border bg-aomi-raised text-aomi-muted flex size-8 shrink-0 items-center justify-center rounded-full border">
-              <Info className="size-3.5" />
+              <InfoIcon className="size-3.5" />
             </span>
             <div className="min-w-0">
               <p className="type-meta font-medium">
@@ -371,7 +371,7 @@ function AssetMark({
   symbol: string;
   incoming: boolean;
 }) {
-  const Direction = incoming ? ArrowDownLeft : ArrowUpRight;
+  const Direction = incoming ? ArrowDownLeftIcon : ArrowUpRightIcon;
   return (
     <span
       aria-hidden="true"
@@ -383,19 +383,19 @@ function AssetMark({
             : "coin"
       }
       className={cn(
-        "border-aomi-border/60 bg-aomi-raised relative flex size-8 shrink-0 items-center justify-center rounded-full border",
+        "border-aomi-border-soft bg-aomi-raised relative flex size-8 shrink-0 items-center justify-center rounded-full border",
         incoming ? "text-aomi-success" : "text-aomi-danger",
       )}
     >
       {standard === "native" && symbol.toUpperCase() === "ETH" ? (
-        <EthereumAssetIcon className="size-[17px]" />
+        <EthereumAssetIcon className="size-4.5" />
       ) : standard === "erc721" || standard === "erc1155" ? (
-        <Gem className="size-[16px]" strokeWidth={1.7} />
+        <DiamondIcon className="size-4" />
       ) : (
-        <Coins className="size-[16px]" strokeWidth={1.7} />
+        <CoinsIcon className="size-4" />
       )}
       <span className="bg-aomi-raised ring-aomi-raised absolute -bottom-0.5 -right-0.5 flex size-3.5 items-center justify-center rounded-full ring-1">
-        <Direction className="size-2.5" strokeWidth={2.5} />
+        <Direction className="size-2.5" />
       </span>
     </span>
   );
@@ -449,16 +449,16 @@ function ApprovalEffect({
         className={cn(
           "flex size-8 shrink-0 items-center justify-center rounded-full border",
           revoked
-            ? "border-aomi-success/15 bg-aomi-success/8 text-aomi-success"
+            ? "border-aomi-success-line bg-aomi-success-tint text-aomi-success"
             : approval.unlimited
-              ? "border-aomi-warning/20 bg-aomi-warning/10 text-aomi-warning"
-              : "border-aomi-accent/15 bg-aomi-accent-subtle text-aomi-accent-strong",
+              ? "border-aomi-warning-line bg-aomi-warning-tint text-aomi-warning"
+              : "border-aomi-accent-outline bg-aomi-accent-subtle text-aomi-accent-strong",
         )}
       >
         {revoked ? (
-          <Ban className="size-3.5" strokeWidth={2} />
+          <ProhibitIcon className="size-3.5" />
         ) : (
-          <KeyRound className="size-3.5" strokeWidth={1.9} />
+          <KeyIcon className="size-3.5" />
         )}
       </span>
       <div className="min-w-0 flex-1">
@@ -584,7 +584,7 @@ function MessageEffect({
   const [Icon, eyebrow, title, detail, tone] =
     row.kind === "allowance"
       ? [
-          KeyRound,
+          KeyIcon,
           "Permission requested",
           row.unlimited
             ? `Unlimited ${tokenOf(tokens, row.token)?.symbol?.trim() || assetFallback(row.token)}`
@@ -597,13 +597,13 @@ function MessageEffect({
         ]
       : row.kind === "sign_in"
         ? [
-            LogIn,
+            SignInIcon,
             "Sign-in",
             `Sign in to ${row.domain}`,
             row.statement,
             "accent",
           ]
-        : [PenLine, "Message", row.text, undefined, "neutral"];
+        : [PencilSimpleLineIcon, "Message", row.text, undefined, "neutral"];
   return (
     <div
       data-testid="message-effect"
@@ -615,13 +615,13 @@ function MessageEffect({
         className={cn(
           "flex size-8 shrink-0 items-center justify-center rounded-full border",
           tone === "warning"
-            ? "border-aomi-warning/20 bg-aomi-warning/10 text-aomi-warning"
+            ? "border-aomi-warning-line bg-aomi-warning-tint text-aomi-warning"
             : tone === "accent"
-              ? "border-aomi-accent/15 bg-aomi-accent-subtle text-aomi-accent-strong"
+              ? "border-aomi-accent-outline bg-aomi-accent-subtle text-aomi-accent-strong"
               : "border-aomi-border bg-aomi-raised text-aomi-muted",
         )}
       >
-        <Icon className="size-3.5" strokeWidth={1.9} />
+        <Icon className="size-3.5" />
       </span>
       <div className="min-w-0 flex-1">
         <p className="type-eyebrow text-aomi-muted">{eyebrow}</p>

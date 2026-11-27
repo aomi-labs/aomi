@@ -2,7 +2,7 @@
 
 import { type FC, useEffect, useMemo, useRef, useState } from "react";
 import type { ToolCallMessagePart } from "@assistant-ui/react";
-import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
+import { CaretDownIcon, CaretRightIcon } from "@/icons/ui-icons";
 import { useChatViewFlag, type TaskRunState } from "@aomi-labs/react";
 import {
   contextStepDetail,
@@ -252,12 +252,12 @@ export const TraceBurst: FC<{
           onTouch?.();
           setOpen((value) => !value);
         }}
-        className="group/line focus-visible:outline-aomi-accent rounded-control relative flex min-h-7 w-fit max-w-full items-center gap-2.5 text-left text-sm leading-5 outline-offset-[3px] focus-visible:outline-2"
+        className="group/line focus-visible:outline-aomi-accent rounded-control relative flex min-h-7 w-fit max-w-full items-center gap-2.5 text-left type-row font-normal outline-offset-[3px] focus-visible:outline-2"
       >
         <span className="text-aomi-muted group-hover/line:text-aomi-fg flex w-4 shrink-0 justify-center transition-colors">
           <Swap id={iconId}>
             <span className="flex size-4 items-center justify-center">
-              <Icon className="block size-[15px] shrink-0" />
+              <Icon className="block size-4 shrink-0" />
             </span>
           </Swap>
         </span>
@@ -281,7 +281,7 @@ export const TraceBurst: FC<{
         {count > 1 && (
           <span
             data-flip="count"
-            className="text-aomi-muted shrink-0 text-[13px] tabular-nums"
+            className="text-aomi-muted shrink-0 type-meta tabular-nums"
           >
             {count} steps
           </span>
@@ -289,15 +289,15 @@ export const TraceBurst: FC<{
         {failed > 0 && (
           <span
             data-flip="failed"
-            className="text-aomi-muted shrink-0 text-[13px]"
+            className="text-aomi-muted shrink-0 type-meta"
           >
             {failed} failed
           </span>
         )}
         <span data-flip="arrow" className="shrink-0">
-          <ChevronRightIcon
+          <CaretRightIcon
             className={cn(
-              "text-aomi-muted group-hover/line:text-aomi-fg size-3 opacity-75 transition-[rotate,opacity,color] duration-300 group-hover/line:opacity-100",
+              "text-aomi-muted group-hover/line:text-aomi-fg size-3 opacity-75 transition-[rotate,opacity,color] duration-slow group-hover/line:opacity-100",
               open && "rotate-90",
             )}
           />
@@ -313,9 +313,9 @@ export const TraceBurst: FC<{
             onExpandedChange={setAll}
             more={(expanded, total) => (
               <>
-                <ChevronDownIcon
+                <CaretDownIcon
                   className={cn(
-                    "mx-0.5 size-3 opacity-75 transition-[rotate] duration-300",
+                    "mx-0.5 size-3 opacity-75 transition-[rotate] duration-slow",
                     expanded && "rotate-180",
                   )}
                 />

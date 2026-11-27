@@ -6,7 +6,7 @@
 // file now only carries fixtures + the theme switch.
 
 import { cn } from "@aomi-labs/widget";
-import { Moon, Sun } from "lucide-react";
+import { MoonIcon, SunIcon } from "@aomi-labs/widget/icons";
 import { useEffect, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { GitHubSessionProvider } from "@/components/control-plane/github-session-context";
@@ -196,11 +196,11 @@ function ThemeSwitch() {
     setTheme(next);
   };
   return (
-    <div className="border-border bg-surface inline-flex h-8 items-center rounded-full border p-1">
+    <div className="bg-aomi-surface-2 inline-flex h-8 items-center rounded-full p-1">
       {(
         [
-          ["light", Sun],
-          ["dark", Moon],
+          ["light", SunIcon],
+          ["dark", MoonIcon],
         ] as const
       ).map(([mode, Icon]) => (
         <button
@@ -212,8 +212,8 @@ function ThemeSwitch() {
           className={cn(
             "flex size-6 items-center justify-center rounded-full transition-colors",
             theme === mode
-              ? "bg-aomi-accent text-aomi-on-accent"
-              : "text-aomi-muted hover:text-foreground",
+              ? "bg-aomi-segment text-aomi-on-segment"
+              : "text-aomi-muted hover:text-aomi-fg",
           )}
         >
           <Icon className="size-3.5" aria-hidden />
@@ -231,7 +231,7 @@ export default function IntegrationsPreview() {
   return (
     <QueryClientProvider client={client}>
       <GitHubSessionProvider>
-        <main className="bg-background min-h-screen">
+        <main className="bg-aomi-bg min-h-screen">
           <div className="mx-auto flex w-full max-w-6xl justify-end px-4 pt-4 sm:px-6 lg:px-8">
             <ThemeSwitch />
           </div>

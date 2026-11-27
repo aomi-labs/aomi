@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { PackageIcon } from "lucide-react";
+import { PackageIcon } from "@/icons/ui-icons";
 
 import { cn } from "@/lib/cn";
 

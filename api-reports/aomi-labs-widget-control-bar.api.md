@@ -77,6 +77,7 @@ export const NetworkSelect: FC<NetworkSelectProps>;
 export type NetworkSelectProps = {
     className?: string;
     chains?: readonly Chain[];
+    flat?: boolean;
 };
 
 // @public

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Plug, Wallet } from "lucide-react";
+import { PlugIcon, WalletIcon } from "@/icons/ui-icons";
 import type { AomiWalletFamily } from "@aomi-labs/client";
 import { AomiButton } from "@/ui/aomi/button";
 import { Segmented } from "@/ui/aomi/segmented";
@@ -112,11 +112,11 @@ export function NewAgentWalletStep({
           />
         </div>
         <p className="type-meta text-aomi-muted flex items-start gap-2">
-          <Wallet className="mt-px size-3.5 shrink-0" />
+          <WalletIcon className="mt-px size-3.5 shrink-0" />
           {ADDRESSES[chains]} Add gas before the first trade.
         </p>
         <p className="type-meta text-aomi-muted flex items-start gap-2">
-          <Plug className="mt-px size-3.5 shrink-0" />
+          <PlugIcon className="mt-px size-3.5 shrink-0" />
           Every connection sees it and trades from it in its lane; set lanes in
           Connections.
         </p>

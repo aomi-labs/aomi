@@ -1,12 +1,12 @@
 "use client";
 import type { AomiPackage, AomiPublicPackage } from "@aomi-labs/client";
 import {
-  BadgeCheck,
-  KeyRound,
-  Loader2,
-  MessageCircle,
-  Plus,
-} from "lucide-react";
+  ChatCircleIcon,
+  CircleNotchIcon,
+  KeyIcon,
+  PlusIcon,
+  SealCheckIcon,
+} from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
 import { AomiButton } from "@/ui/aomi/button";
 import { StatusPill } from "@/ui/aomi/status-pill";
@@ -20,9 +20,9 @@ export function Publisher({ row }: { row: AomiPublicPackage }) {
     <span className="type-meta text-aomi-muted inline-flex shrink-0 items-center gap-1 whitespace-nowrap">
       by {publisher(row)}
       {row.verified ? (
-        <BadgeCheck
+        <SealCheckIcon
           aria-label="Verified"
-          className="text-aomi-accent-strong size-[13px]"
+          className="text-aomi-accent-strong size-3.5"
         />
       ) : null}
     </span>
@@ -42,7 +42,7 @@ export interface PackageActions {
  */
 function ActionLabel({ children }: { children: string }) {
   return (
-    <span className="grid grid-cols-[0fr] opacity-0 transition-[grid-template-columns,opacity] duration-[260ms] ease-[cubic-bezier(.22,.8,.26,1)] group-hover:grid-cols-[1fr] group-hover:opacity-100 group-has-[:focus-visible]:grid-cols-[1fr] group-has-[:focus-visible]:opacity-100 motion-reduce:transition-none [@media(hover:none)]:hidden">
+    <span className="grid grid-cols-[0fr] opacity-0 transition-[grid-template-columns,opacity] duration-slow ease-aomi group-hover:grid-cols-[1fr] group-hover:opacity-100 group-has-[:focus-visible]:grid-cols-[1fr] group-has-[:focus-visible]:opacity-100 motion-reduce:transition-none [@media(hover:none)]:hidden">
       <span className="min-w-0 overflow-hidden">
         <span className="pl-1.5">{children}</span>
       </span>
@@ -62,7 +62,7 @@ function RowAction({
 }: { row: AomiPackage; busy: boolean } & PackageActions) {
   if (busy)
     return (
-      <Loader2
+      <CircleNotchIcon
         aria-label="Saving"
         className="text-aomi-muted mx-2 size-4 shrink-0 animate-spin"
       />
@@ -76,7 +76,7 @@ function RowAction({
           className={ROW_ACTION}
           onClick={() => onUse(row)}
         >
-          <MessageCircle />
+          <ChatCircleIcon />
           <ActionLabel>Use in chat</ActionLabel>
         </AomiButton>
       );
@@ -88,7 +88,7 @@ function RowAction({
           className={ROW_ACTION}
           onClick={() => onToggle(row, true)}
         >
-          <Plus />
+          <PlusIcon />
           <ActionLabel>Turn on</ActionLabel>
         </AomiButton>
       );
@@ -98,10 +98,10 @@ function RowAction({
           variant="ghost"
           size="sm"
           aria-label={`Connect ${row.display_name}`}
-          className="bg-aomi-warning/15 hover:bg-aomi-warning/25 hover:text-aomi-fg gap-0 px-1.5 text-[color-mix(in_srgb,var(--aomi-warning)_62%,var(--aomi-fg))] max-md:h-9 max-md:px-[11px]"
+          className="bg-aomi-warning-tint hover:bg-aomi-hover hover:text-aomi-fg text-aomi-warning-ink gap-0 px-1.5 max-md:h-9 max-md:px-[11px]"
           onClick={() => onConnect(row)}
         >
-          <KeyRound />
+          <KeyIcon />
           <ActionLabel>Connect</ActionLabel>
         </AomiButton>
       );
@@ -133,7 +133,7 @@ export function CatalogRow({
       data-selected={selected || undefined}
       className={cn(
         "rounded-control group flex min-h-14 items-center pr-2.5 transition-colors",
-        selected ? "bg-aomi-surface-2" : "hover:bg-aomi-surface-2/70",
+        selected ? "bg-aomi-accent-subtle" : "hover:bg-aomi-hover",
       )}
     >
       <button
@@ -141,7 +141,7 @@ export function CatalogRow({
         onClick={onSelect}
         aria-label={`Open ${row.display_name} details`}
         aria-current={selected || undefined}
-        className="rounded-control focus-visible:ring-aomi-ring/50 flex min-w-0 flex-1 items-center gap-3 self-stretch px-2.5 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset"
+        className="rounded-control focus-visible:ring-aomi-ring flex min-w-0 flex-1 items-center gap-3 self-stretch px-2.5 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset"
       >
         <span
           className={cn(

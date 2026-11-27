@@ -1,5 +1,5 @@
 import { render } from "@testing-library/react";
-import { AppWindowIcon } from "lucide-react";
+import { AppWindowIcon } from "@/icons/ui-icons";
 import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
 

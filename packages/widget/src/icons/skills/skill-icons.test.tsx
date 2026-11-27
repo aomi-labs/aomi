@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PuzzleIcon } from "lucide-react";
+import { PuzzlePieceIcon } from "@/icons/ui-icons";
 
 import { traceIcon } from "@/thread/trace-icons";
 import { getSkillIcon, KrexaSkillIcon, normalizeSkillId } from "./skill-icons";
@@ -15,7 +15,7 @@ describe("skill icon mapping", () => {
   it("holds no package logo: a package draws its own icon_url", () => {
     for (const id of ["jupiter", "xstocks", "uniswap", "aave", "defillama"]) {
       expect(getSkillIcon(id), id).toBeUndefined();
-      expect(traceIcon(`skill:${id}`), id).toBe(PuzzleIcon);
+      expect(traceIcon(`skill:${id}`), id).toBe(PuzzlePieceIcon);
     }
   });
 

@@ -32,10 +32,10 @@ export const ToolChipView: FC<{
     <span
       title={chip.title ?? (text === chip.label ? undefined : chip.label)}
       className={cn(
-        "bg-aomi-surface-2 text-aomi-muted inline-flex min-w-0 max-w-full items-center gap-1.5 whitespace-nowrap rounded-full text-[11px] tabular-nums leading-none",
+        "bg-aomi-surface-2 text-aomi-muted inline-flex min-w-0 max-w-full items-center gap-1.5 whitespace-nowrap rounded-full type-label tabular-nums leading-none",
         compact ? "h-[22px] px-2" : "h-[26px] px-2.5",
         animate &&
-          "animate-in fade-in-0 slide-in-from-bottom-1 fill-mode-both duration-[180ms] motion-reduce:animate-none",
+          "animate-in fade-in-0 slide-in-from-bottom-1 fill-mode-both duration-base motion-reduce:animate-none",
       )}
       style={
         animate
@@ -47,7 +47,7 @@ export const ToolChipView: FC<{
     >
       <Glyph
         className={cn(
-          "text-aomi-fg/85 shrink-0",
+          "text-aomi-fg shrink-0",
           compact ? "size-3" : "size-3.5",
         )}
       />

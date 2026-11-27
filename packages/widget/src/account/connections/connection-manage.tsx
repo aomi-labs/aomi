@@ -1,6 +1,6 @@
 "use client";
 
-import { Lock, Pencil, Unlink } from "lucide-react";
+import { LinkBreakIcon, LockIcon, PencilSimpleIcon } from "@/icons/ui-icons";
 import type { AomiAccountConnection } from "@aomi-labs/client";
 import { AomiSheet } from "@/ui/aomi/aomi-sheet";
 import { ListGroup } from "@/ui/aomi/list-group";
@@ -73,7 +73,7 @@ export function ConnectionManage({
           )}
           {connection.ask_only ? (
             <p className="type-meta text-aomi-muted flex items-start gap-1.5">
-              <Lock className="mt-px size-3.5 shrink-0" />
+              <LockIcon className="mt-px size-3.5 shrink-0" />
               This connection asks before every trade. That was set when it
               connected.
             </p>
@@ -81,13 +81,13 @@ export function ConnectionManage({
         </div>
         {onRename ? (
           <ListGroup>
-            <ActionRow icon={Pencil} label="Rename" step onClick={onRename} />
+            <ActionRow icon={PencilSimpleIcon} label="Rename" step onClick={onRename} />
           </ListGroup>
         ) : null}
         {onRemove ? (
           <ListGroup>
             <ActionRow
-              icon={Unlink}
+              icon={LinkBreakIcon}
               label="Disconnect"
               danger
               onClick={onRemove}

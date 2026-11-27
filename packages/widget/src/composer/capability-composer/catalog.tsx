@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, type FC } from "react";
-import { AppWindowIcon, Globe2Icon } from "lucide-react";
+import { AppWindowIcon, GlobeHemisphereWestIcon } from "@/icons/ui-icons";
 import {
   isTestnetChain,
   packageMentions,
@@ -212,7 +212,7 @@ export function useCapabilityCatalog(): PickerItem[] {
         chainTarget: { family: "evm" as const, chainId: chain.id },
         searchText: `${chain.name} evm ${chain.id}`,
         testnet: isTestnetChain(chain),
-        Icon: getChainIcon(chain.id) ?? Globe2Icon,
+        Icon: getChainIcon(chain.id) ?? GlobeHemisphereWestIcon,
       })),
       ...(networkPreferences?.supportedSolanaNetworks ?? []).map((network) => ({
         key: `chain:solana:${network.id}`,

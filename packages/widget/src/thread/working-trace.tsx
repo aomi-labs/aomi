@@ -1,5 +1,11 @@
 "use client";
 
+/* Motion exception (documented in TOKEN-AUDIT §4.9): the working-trace
+   choreography keeps its own timings and curve (340/420/520/600ms,
+   cubic-bezier(.22,.8,.26,1)) instead of duration-fast/base/slow and
+   ease-aomi. The sticky header's bg-coloured fade shadow belongs to the same
+   choreography. Its rows, sizes and colours still use the shared tokens. */
+
 import { cn } from "@/lib/cn";
 import {
   type FC,
@@ -16,7 +22,7 @@ import {
   type TextMessagePart,
   type ToolCallMessagePart,
 } from "@assistant-ui/react";
-import { ChevronRightIcon } from "lucide-react";
+import { CaretRightIcon } from "@/icons/ui-icons";
 
 import {
   useChatViewFlag,
@@ -364,11 +370,11 @@ export const WorkingTrace: FC<{
             }}
             aria-expanded={foldable ? open : undefined}
             className={cn(
-              "aui-working-trace-header animate-in fade-in group/head bg-aomi-bg relative flex min-h-7 items-center gap-2.5 text-left text-sm leading-5 duration-500 motion-reduce:animate-none",
+              "aui-working-trace-header animate-in fade-in group/head bg-aomi-bg relative flex min-h-7 items-center gap-2.5 text-left type-row font-normal duration-500 motion-reduce:animate-none",
               running || leaving
                 ? // The padding covers steps scrolling under it; the text stays where
                   // the finished header has it.
-                  "sticky -top-2 z-[5] -mb-1 -mt-2 min-h-10 w-full pb-1 pt-2 shadow-[0_6px_6px_-2px_var(--aomi-bg)]"
+                  "sticky -top-2 z-5 -mb-1 -mt-2 min-h-10 w-full pb-1 pt-2 shadow-[0_6px_6px_-2px_var(--aomi-bg)]"
                 : "focus-visible:outline-aomi-accent rounded-control w-fit outline-offset-[3px] focus-visible:outline-2",
             )}
           >
@@ -431,27 +437,27 @@ export const WorkingTrace: FC<{
               <span
                 data-flip="time"
                 aria-label="Working time"
-                className="text-aomi-muted text-[13px] tabular-nums"
+                className="text-aomi-muted type-meta tabular-nums"
               >
                 {runningSeconds === 0 ? "0s" : formatDuration(runningSeconds)}
               </span>
             )}
             {quiet && (
-              <span data-flip="quiet" className="text-aomi-muted text-[13px]">
+              <span data-flip="quiet" className="text-aomi-muted type-meta">
                 taking a bit longer
               </span>
             )}
             {!running && !leaving && stepCount > 0 && (
               <span
                 data-flip="steps"
-                className="text-aomi-muted text-[13px] tabular-nums"
+                className="text-aomi-muted type-meta tabular-nums"
               >
                 {stepCount} {stepCount === 1 ? "step" : "steps"}
               </span>
             )}
             {foldable && !sending && (
               <span data-flip="arrow">
-                <ChevronRightIcon
+                <CaretRightIcon
                   className={cn(
                     "text-aomi-muted group-hover/head:text-aomi-fg size-3 opacity-75 transition-[rotate,opacity,color] duration-300 group-hover/head:opacity-100",
                     open && "rotate-90",
@@ -812,7 +818,7 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
 };
 
 const TurnFailureFallback: FC = () => (
-  <p className="text-aomi-danger mt-2 text-sm leading-5" role="status">
+  <p className="text-aomi-danger mt-2 type-row font-normal" role="status">
     This run failed before it could finish.
   </p>
 );

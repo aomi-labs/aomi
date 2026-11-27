@@ -1,19 +1,21 @@
+import { NavigationTab } from "@aomi-labs/widget/controls";
 import {
   aomiButton,
   SectionHeader,
   PackageTile,
   StatusPill,
+  Tag,
   type StatusTone,
 } from "@aomi-labs/widget/host-composition";
 import {
-  ExternalLink,
-  Github,
-  Rocket,
-  WandSparkles,
-} from "lucide-react";
+  ArrowSquareOutIcon,
+  GithubLogoIcon,
+  MagicWandIcon,
+  RocketIcon,
+} from "@aomi-labs/widget/icons";
 import { useState } from "react";
 
-import { pageFrame, pageTitle } from "@/components/control-plane/page";
+import { PageHeader, pageFrame } from "@/components/control-plane/page";
 
 import {
   ErrorPanel,
@@ -133,10 +135,10 @@ type Tab = (typeof TABS)[number];
 
 /** The repo, manifest path, commit and live release, one line under the title. */
 function ReleaseStrip({ live }: { live: NonNullable<Package["live"]> }) {
-  const dot = <span className="text-aomi-muted/60">·</span>;
+  const dot = <span className="text-aomi-muted-soft">·</span>;
   return (
-    <div className="border-aomi-border bg-aomi-surface rounded-[12px] flex flex-wrap items-center gap-x-2 gap-y-1 border px-3.5 py-2.5 text-[12px]">
-      <Github className="text-aomi-muted size-4 shrink-0" aria-hidden />
+    <div className="border-aomi-border bg-aomi-surface rounded-card flex flex-wrap items-center gap-x-2 gap-y-1 border px-3.5 py-2.5 type-meta">
+      <GithubLogoIcon className="text-aomi-muted size-4 shrink-0" aria-hidden />
       {live.source_repo ? (
         <span className="font-medium">{live.source_repo}</span>
       ) : (
@@ -168,7 +170,7 @@ function ReleaseStrip({ live }: { live: NonNullable<Package["live"]> }) {
           className="text-aomi-muted hover:text-aomi-fg ml-auto flex items-center gap-1"
         >
           View on GitHub
-          <ExternalLink className="size-3" aria-hidden />
+          <ArrowSquareOutIcon className="size-3" aria-hidden />
         </a>
       ) : null}
     </div>
@@ -189,7 +191,7 @@ function SkillsCard({ live }: { live: NonNullable<Package["live"]> }) {
           key={skill.id}
           leading={
             <span className="bg-aomi-surface-2 text-aomi-muted rounded-control flex size-8 shrink-0 items-center justify-center">
-              <WandSparkles className="size-4" aria-hidden />
+              <MagicWandIcon className="size-4" aria-hidden />
             </span>
           }
           label={<Mono>{skill.id}</Mono>}
@@ -214,7 +216,7 @@ function ToolsCard({ live }: { live: NonNullable<Package["live"]> }) {
       {live.tools.map((tool) => (
         <div key={tool.name} className="flex min-h-11 items-center gap-3 px-3.5 py-2.5">
           <span className="min-w-0 flex-1">
-            <span className="block truncate font-mono text-[13px]">{tool.name}</span>
+            <span className="block truncate font-mono type-meta">{tool.name}</span>
             {tool.description ? (
               <span className="type-meta text-aomi-muted block truncate">
                 {tool.description}
@@ -293,37 +295,39 @@ export function PackageDetailView({ name }: { name: string }) {
     : {};
   return (
     <div className={pageFrame}>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex min-w-0 items-start gap-3.5">
-          <PackageTile iconUrl={data.package.icon_url} size="detail" />
-          <div className="flex min-w-0 flex-col gap-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className={pageTitle}>{shortName(data.package.id)}</h1>
-              {data.verified ? <VerifiedCheck /> : null}
-              {live ? (
-                <StatusPill tone="success" dot>
-                  Live
-                </StatusPill>
-              ) : (
-                <StatusPill>No release live</StatusPill>
-              )}
-              {live ? <StatusPill>{packageKind(live.tools.length)}</StatusPill> : null}
-            </div>
-            <p className="text-aomi-muted text-[14px]">
-              {data.package.description}
-              {data.package.description ? " " : ""}Published by {publisher}.
-            </p>
-          </div>
-        </div>
-        <button
-          type="button"
-          className={aomiButton({ variant: "primary" })}
-          onClick={() => setTab("Releases")}
-        >
-          <Rocket />
-          Releases
-        </button>
-      </div>
+      <PageHeader
+        leading={<PackageTile iconUrl={data.package.icon_url} size="detail" />}
+        title={shortName(data.package.id)}
+        badges={
+          <>
+            {data.verified ? <VerifiedCheck /> : null}
+            {live ? (
+              <StatusPill tone="success" dot>
+                Live
+              </StatusPill>
+            ) : (
+              <StatusPill>No release live</StatusPill>
+            )}
+            {live ? <Tag>{packageKind(live.tools.length)}</Tag> : null}
+          </>
+        }
+        description={
+          <p>
+            {data.package.description}
+            {data.package.description ? " " : ""}Published by {publisher}.
+          </p>
+        }
+        actions={
+          <button
+            type="button"
+            className={aomiButton({ variant: "primary" })}
+            onClick={() => setTab("Releases")}
+          >
+            <RocketIcon />
+            Releases
+          </button>
+        }
+      />
       {live ? (
         <ReleaseStrip live={live} />
       ) : (
@@ -333,27 +337,20 @@ export function PackageDetailView({ name }: { name: string }) {
           promote it under Releases.
         </Notice>
       )}
-      <div
-        role="tablist"
-        aria-label="Package sections"
-        className="bg-aomi-surface-2 rounded-control inline-flex flex-wrap gap-0.5 self-start p-[3px]"
-      >
+      <nav aria-label="Package sections" className="flex flex-wrap gap-1">
         {TABS.map((name) => (
-          <button
+          <NavigationTab
             key={name}
-            type="button"
-            role="tab"
-            aria-selected={tab === name}
+            active={tab === name}
             onClick={() => setTab(name)}
-            className={`inline-flex h-[26px] items-center gap-1.5 rounded-md px-[11px] text-[12px] font-medium ${tab === name ? "bg-aomi-raised text-aomi-fg ring-aomi-border ring-1" : "text-aomi-muted hover:text-aomi-fg"}`}
           >
             {name}
             {count[name] !== undefined ? (
-              <span className="font-normal">{count[name]}</span>
+              <span className="text-aomi-muted font-normal">{count[name]}</span>
             ) : null}
-          </button>
+          </NavigationTab>
         ))}
-      </div>
+      </nav>
       {tab === "Overview" ? (
         <Columns
           main={
@@ -384,8 +381,8 @@ export function PackageDetailView({ name }: { name: string }) {
               ) : null}
               <IconCard iconUrl={data.package.icon_url} />
               <section className="flex flex-col gap-2">
-                <SectionHeader as="h2" title="Access" />
-                <div className="border-aomi-border bg-aomi-raised rounded-card flex flex-col items-start gap-2 border px-3.5 py-3 text-[13px]">
+                <SectionHeader as="h2" size="page" title="Access" />
+                <div className="border-aomi-border bg-aomi-raised rounded-card flex flex-col items-start gap-2 border px-3.5 py-3 type-meta">
                   <StatusPill tone={data.verified ? "accent" : "neutral"}>
                     {data.verified ? "Verified" : "Not verified"}
                   </StatusPill>

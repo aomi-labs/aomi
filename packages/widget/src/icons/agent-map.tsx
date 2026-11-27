@@ -1,5 +1,5 @@
 import type { FC, SVGProps } from "react";
-import { Globe2Icon } from "lucide-react";
+import { GlobeHemisphereWestIcon } from "@/icons/ui-icons";
 
 import { canonicalAgentId } from "@aomi-labs/client";
 
@@ -9,7 +9,7 @@ import { SolanaIcon } from "./chain-icons";
 type AgentIcon = FC<SVGProps<SVGSVGElement>>;
 
 function WorldMarketsIcon(props: SVGProps<SVGSVGElement>) {
-  return <Globe2Icon aria-hidden="true" {...props} />;
+  return <GlobeHemisphereWestIcon aria-hidden="true" {...props} />;
 }
 
 export function AllAgentsIcon(props: SVGProps<SVGSVGElement>) {

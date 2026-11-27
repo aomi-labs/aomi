@@ -6,6 +6,8 @@ import type { Event } from "@aomi-labs/client";
 import type { TaskRunState } from "@aomi-labs/react";
 import { ChatViewContext } from "../../../react/src/state/use-chat-view";
 import { createChatViewStore } from "../../../react/src/state/chat-view-store";
+import { ClockIcon } from "@/icons/ui-icons";
+import { hasIcon } from "@/test/icon-glyph";
 
 vi.mock("./markdown-text", async () => {
   const { useMessagePartText } = await vi.importActual<
@@ -248,7 +250,7 @@ describe("WorkingTrace", () => {
     expect(queryByText("hidden")).not.toBeInTheDocument();
     expect(queryByText("iconless")).not.toBeInTheDocument();
     expect(queryByText(/more/)).not.toBeInTheDocument();
-    expect(container.querySelector("svg.lucide-clock")).toBeInTheDocument();
+    expect(hasIcon(container, ClockIcon)).toBe(true);
     expect(
       Array.from(
         container.querySelector(".aui-working-step-chips")!.children,

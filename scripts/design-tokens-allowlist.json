@@ -1,0 +1,30 @@
+{
+  "$comment": "Documented exceptions to scripts/check-design-tokens.mjs. A path ending in / covers a folder. Keep each reason specific; remove an entry when its file stops needing it (node scripts/check-design-tokens.mjs --stale).",
+  "exceptions": [
+    { "path": "packages/widget/src/sidebar/product-switcher.tsx", "rules": ["text-px"], "reason": "Brand mark: the Aomi wordmark scales with its font size (17 px)." },
+    { "path": "packages/widget/src/sidebar/thread-list-sidebar.tsx", "rules": ["text-px"], "reason": "Brand mark: the Aomi wordmark scales with its font size (17 px)." },
+    { "path": "apps/portal/src/components/shell/standalone-page.tsx", "rules": ["text-px"], "reason": "Brand mark: the Aomi wordmark scales with its font size (17 px)." },
+    { "path": "apps/build/src/components/brand/build-logo.tsx", "rules": ["text-px"], "reason": "Brand mark: the Aomi wordmark scales with its font size (17 px)." },
+    { "path": "packages/widget/src/wallet/wallet-brands.tsx", "rules": ["hex"], "reason": "Brand marks: wallet logos keep their own colours." },
+    { "path": "packages/widget/src/wallet/wallet-icon-slot.tsx", "rules": ["hex"], "reason": "Brand marks: wallet brand colours behind their logos." },
+    { "path": "packages/widget/src/account/usage/credits/credit-checkout-dialog.tsx", "rules": ["hex"], "reason": "Brand marks: the Stripe and USDC logos." },
+    { "path": "apps/build/src/features/operate/channels-view.tsx", "rules": ["hex"], "reason": "Brand marks: the Telegram, Discord and Slack logos." },
+    { "path": "apps/build/src/features/integrations/how-it-works.tsx", "rules": ["hex"], "reason": "Brand mark: a picture of a Telegram chat, drawn in Telegram's own dark colours." },
+    { "path": "packages/widget/src/account/account-avatar.tsx", "rules": ["hex"], "reason": "Identity hues: ten fixed avatar colours, one per account seed, the same in both themes." },
+    { "path": "packages/widget/src/wallet/providers/para/para-transaction-review.tsx", "rules": ["hex", "rgb"], "reason": "Floats above Para's own modal (z 2147483000), outside the widget root and its stylesheet, so it carries inline styles." },
+    { "path": "apps/portal/src/features/errors/global-error.tsx", "rules": ["hex"], "reason": "The last-resort error page renders when the app shell, and maybe its CSS, failed; it styles itself inline." },
+    { "path": "apps/portal/src/routes/__root.tsx", "rules": ["hex"], "reason": "The browser's theme-color meta needs literal colours (the page background, light and dark)." },
+    { "path": "apps/portal/src/components/providers/settings-initializer.tsx", "rules": ["hex"], "reason": "Updates the theme-color meta, which needs literal colours (the page background, light and dark)." },
+    { "path": "packages/widget/src/library/navigation.tsx", "rules": ["text-named"], "reason": "iOS 16 px: text-base below md, or iOS zooms into the field." },
+    { "path": "packages/widget/src/library/package-sheets.tsx", "rules": ["text-named"], "reason": "iOS 16 px: text-base below md, or iOS zooms into the field." },
+    { "path": "packages/widget/src/ui/input.tsx", "rules": ["text-named"], "reason": "iOS 16 px: text-base below md, or iOS zooms into the field." },
+    { "path": "packages/widget/src/thread/markdown-text.tsx", "rules": ["text-px"], "reason": "Inline code is 0.85em so it scales with the heading or paragraph around it." },
+    { "path": "packages/widget/src/thread/trace-motion.tsx", "rules": ["duration-arbitrary"], "reason": "Trace choreography: 340 and 600 ms steps tuned together with working-trace.tsx." },
+    { "path": "packages/widget/src/thread/working-trace.tsx", "rules": ["duration-arbitrary", "shadow-arbitrary"], "reason": "Trace choreography (420 ms) and local stacking: the sticky step header fades the rows under it with a page-coloured shadow." },
+    { "path": "packages/widget/src/ui/accordion.tsx", "rules": ["text-named"], "reason": "Unused shadcn primitive, kept as generated." },
+    { "path": "packages/widget/src/ui/alert.tsx", "rules": ["text-named", "rounded-bare"], "reason": "Unused shadcn primitive, kept as generated." },
+    { "path": "packages/widget/src/ui/badge.tsx", "rules": ["text-named"], "reason": "Unused shadcn primitive, kept as generated." },
+    { "path": "packages/widget/src/ui/breadcrumb.tsx", "rules": ["text-named"], "reason": "Unused shadcn primitive, kept as generated." },
+    { "path": "packages/widget/src/ui/drawer.tsx", "rules": ["text-named"], "reason": "Unused shadcn primitive, kept as generated." }
+  ]
+}

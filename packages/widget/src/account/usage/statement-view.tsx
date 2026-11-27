@@ -5,7 +5,7 @@ import Link from "@/ui/link";
 import type { MonthlyStatement } from "./types";
 import { useAccountOverview } from "@/account/account-overview";
 import { useUsageStatement } from "./use-usage-statement";
-import { ArrowLeft, Check, ChevronDown } from "lucide-react";
+import { ArrowLeftIcon, FunnelSimpleIcon } from "@/icons/ui-icons";
 import { LoadingPane } from "@/ui/aomi/loading-pane";
 import {
   AllowanceSettlementSection,
@@ -20,7 +20,11 @@ import {
   usd,
 } from "./usage-shared";
 import { shortAddress } from "@aomi-labs/client";
-import { FilterChip } from "@/account/connections/wallet-view";
+import { PillDropdown } from "@/ui/aomi/pill-dropdown";
+import { Segmented } from "@/ui/aomi/segmented";
+import { EmptyState } from "@/ui/aomi/empty-state";
+import { listGroupClass } from "@/ui/aomi/list-group";
+import { dataTable } from "@/ui/aomi/data-table";
 
 type View = "byAgent" | "itemized";
 type Subject = "all" | "model" | "tool" | "onchain";
@@ -86,12 +90,12 @@ export function StatementView() {
           <div className="mx-auto flex max-w-4xl flex-col gap-6 px-6 py-8">
             <Link
               href="/"
-              className="text-aomi-muted hover:text-aomi-fg flex w-fit items-center gap-1.5 text-[13px] transition-colors"
+              className="text-aomi-muted hover:text-aomi-fg flex w-fit items-center gap-1.5 type-meta transition-colors"
             >
-              <ArrowLeft size={14} />
+              <ArrowLeftIcon size={14} />
               Back to chat
             </Link>
-            <p className="text-aomi-danger text-[13px]">
+            <p className="text-aomi-danger type-meta">
               {statement.error ?? "Couldn't load the statement."}{" "}
               <button
                 onClick={statement.retry}
@@ -118,16 +122,16 @@ export function StatementView() {
           <header className="flex flex-col gap-5">
             <Link
               href="/"
-              className="text-aomi-muted hover:text-aomi-fg flex w-fit items-center gap-1.5 text-[13px] transition-colors"
+              className="text-aomi-muted hover:text-aomi-fg flex w-fit items-center gap-1.5 type-meta transition-colors"
             >
-              <ArrowLeft size={14} />
+              <ArrowLeftIcon size={14} />
               Back to chat
             </Link>
             <div className="flex flex-col gap-1">
-              <h1 className="text-xl font-semibold tracking-tight">
+              <h1 className="type-title-page">
                 Usage statement
               </h1>
-              <span className="text-aomi-muted text-[13px]">
+              <span className="text-aomi-muted type-meta">
                 {identityLine}
                 {identityKey && (
                   <>
@@ -141,7 +145,8 @@ export function StatementView() {
             </div>
 
             <StatementPeriodHero totalUsd={summary.totalUsd}>
-              <Dropdown
+              <PillDropdown
+                label="Statement period"
                 value={statement.selectedKey}
                 options={statement.monthKeys.map((key) => ({
                   id: key,
@@ -171,24 +176,19 @@ export function StatementView() {
             />
 
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="border-aomi-border flex rounded-full border p-[3px]">
-                {(["byAgent", "itemized"] as View[]).map((v) => (
-                  <button
-                    key={v}
-                    type="button"
-                    onClick={() => setView(v)}
-                    className={`rounded-full px-3.5 py-[6px] text-xs font-medium transition-colors ${
-                      view === v
-                        ? "bg-aomi-surface-2 text-aomi-fg font-medium"
-                        : "text-aomi-muted hover:text-aomi-fg"
-                    }`}
-                  >
-                    {v === "byAgent" ? "By agent" : "Itemized"}
-                  </button>
-                ))}
-              </div>
+              <Segmented
+                label="Statement view"
+                value={view}
+                onChange={setView}
+                options={[
+                  { value: "byAgent", label: "By agent" },
+                  { value: "itemized", label: "Itemized" },
+                ]}
+              />
 
-              <Dropdown
+              <PillDropdown
+                label="Filter by agent"
+                align="end"
                 value={agentFilter}
                 options={[
                   { id: "all", label: "All agents" },
@@ -202,30 +202,20 @@ export function StatementView() {
             </div>
 
             {view === "itemized" && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-aomi-muted mr-1 text-[11px] uppercase tracking-wide">
-                  Subject
-                </span>
-                {SUBJECTS.map((s) => (
-                  <FilterChip
-                    key={s.id}
-                    active={subject === s.id}
-                    onClick={() => setSubject(s.id)}
-                  >
-                    {s.label}
-                  </FilterChip>
-                ))}
-              </div>
+              <Segmented
+                label="Subject"
+                size="sm"
+                className="self-start"
+                value={subject}
+                onChange={setSubject}
+                options={SUBJECTS.map((s) => ({ value: s.id, label: s.label }))}
+              />
             )}
 
             {view === "byAgent" ? (
               <div className="flex flex-col gap-2.5">
                 <SectionHeading title="By agent" hint={USAGE_MATRIX_HINT} />
-                <div className="border-aomi-border bg-aomi-bg/40 overflow-hidden rounded-xl border px-4 py-2 sm:px-5">
-                  <div className="py-2">
-                    <MatrixTable month={month} agentScope={agentFilter} />
-                  </div>
-                </div>
+                <MatrixTable month={month} agentScope={agentFilter} />
               </div>
             ) : (
               <ItemizedContent
@@ -251,14 +241,14 @@ function StatementPeriodHero({
   return (
     <div className="border-aomi-border flex items-end justify-between gap-4 border-b pb-4">
       <div className="flex min-w-0 flex-col gap-2">
-        <span className="text-aomi-muted text-[12px]">Statement period</span>
+        <span className="text-aomi-muted type-meta">Statement period</span>
         {children}
       </div>
       <div className="shrink-0 text-right">
-        <span className="font-mono text-2xl font-semibold tabular-nums leading-none">
+        <span className="type-title-page font-mono tabular-nums">
           {usd(totalUsd)}
         </span>
-        <span className="text-aomi-muted mt-1 block text-[11px]">
+        <span className="text-aomi-muted mt-1 block type-label">
           Total spend
         </span>
       </div>
@@ -313,8 +303,12 @@ function ItemizedContent({
 
   if (!showSectionA && !showSectionB) {
     return (
-      <div className="border-aomi-border bg-aomi-bg/40 text-aomi-muted rounded-xl border px-4 py-10 text-center text-[13px]">
-        No items match these filters.
+      <div className={listGroupClass}>
+        <EmptyState
+          icon={<FunnelSimpleIcon />}
+          title="Nothing matches"
+          description="No items match these filters. Try another agent or subject."
+        />
       </div>
     );
   }
@@ -347,7 +341,7 @@ function ItemizedContent({
         >
           {showModels && (
             <div
-              className={`grid ${MODEL_COLS} border-aomi-border bg-aomi-surface-2/30 text-aomi-muted gap-2 border-b px-4 py-2 text-[12px] font-medium`}
+              className={`grid ${MODEL_COLS} ${dataTable.head} border-aomi-border h-9 items-center gap-2 border-b px-4`}
             >
               <span>Model</span>
               <span>Detail</span>
@@ -379,11 +373,11 @@ function ItemizedContent({
         </StatementSection>
       )}
 
-      <div className="border-aomi-border bg-aomi-bg/40 flex items-center justify-between rounded-xl border px-4 py-3.5">
-        <span className="text-sm font-semibold">
+      <div className={`${listGroupClass} flex items-center justify-between px-4 py-3.5`}>
+        <span className="type-row font-semibold">
           {filtersActive ? "Filtered total" : `Total · ${period.periodLabel}`}
         </span>
-        <span className="font-mono text-base font-semibold tabular-nums">
+        <span className="type-section font-mono tabular-nums">
           {usd(
             filtersActive ? sectionATotal + sectionBTotal : summary.totalUsd,
           )}
@@ -391,11 +385,11 @@ function ItemizedContent({
       </div>
 
       {!filtersActive && (
-        <div className="border-aomi-border bg-aomi-bg/40 flex flex-col gap-2.5 rounded-xl border p-4">
-          <span className="text-[13px] font-semibold">
+        <div className={`${listGroupClass} flex flex-col gap-2.5 p-4`}>
+          <span className="type-meta font-semibold">
             Where your money went
           </span>
-          <div className="flex flex-col gap-2 text-[13px]">
+          <div className="flex flex-col gap-2 type-meta">
             <div className="flex items-center justify-between">
               <span>Aomi · model compute on managed/builtin</span>
               <span className="font-mono tabular-nums">{usd(aomiTotal)}</span>
@@ -421,73 +415,11 @@ function ItemizedContent({
               <span>None (would show for BYOK)</span>
             </div>
           </div>
-          <span className="text-aomi-muted text-[11px]">
+          <span className="text-aomi-muted type-label">
             These tool and outcome fees also appear on the agents&apos; own
             builder statements as Aomi&apos;s take.
           </span>
         </div>
-      )}
-    </div>
-  );
-}
-
-function Dropdown({
-  value,
-  options,
-  onChange,
-}: {
-  value: string;
-  options: { id: string; label: string }[];
-  onChange: (id: string) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const current = options.find((o) => o.id === value);
-
-  return (
-    <div className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        className="border-aomi-border text-aomi-fg hover:bg-aomi-surface-2/60 flex items-center gap-2 rounded-full border px-3.5 py-[7px] text-xs font-medium transition-colors"
-      >
-        {current?.label}
-        <ChevronDown
-          size={12}
-          className={`text-aomi-muted transition-transform ${open ? "rotate-180" : ""}`}
-        />
-      </button>
-      {open && (
-        <>
-          <button
-            aria-label="Close menu"
-            type="button"
-            onClick={() => setOpen(false)}
-            className="fixed inset-0 z-20 cursor-default"
-          />
-          <div className="border-aomi-overlay-border bg-aomi-raised absolute left-0 top-full z-30 mt-1.5 min-w-[160px] overflow-hidden rounded-xl border p-1 shadow-[0_12px_32px_rgba(0,0,0,0.5)]">
-            {options.map((o) => {
-              const selected = o.id === value;
-              return (
-                <button
-                  key={o.id}
-                  type="button"
-                  onClick={() => {
-                    onChange(o.id);
-                    setOpen(false);
-                  }}
-                  className={`hover:bg-aomi-hover flex min-h-8 w-full items-center justify-between gap-3 rounded-lg px-2.5 text-left text-[13px] transition-colors ${
-                    selected
-                      ? "bg-aomi-accent-subtle text-aomi-fg font-medium"
-                      : "text-aomi-muted"
-                  }`}
-                >
-                  {o.label}
-                  {selected && <Check size={13} />}
-                </button>
-              );
-            })}
-          </div>
-        </>
       )}
     </div>
   );

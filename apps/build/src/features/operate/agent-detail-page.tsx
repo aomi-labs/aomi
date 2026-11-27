@@ -17,7 +17,8 @@ import {
   liveAgentDetailView,
   type LiveAgentDetailPayload,
 } from "./live-agent-detail";
-import { pageTitle } from "@/components/control-plane/page";
+import { PageHeader, pageFrame } from "@/components/control-plane/page";
+import { aomiButton } from "@aomi-labs/widget/controls";
 
 function operateHref(
   path: string,
@@ -61,30 +62,38 @@ export function AgentDetailPage({ agentId }: { agentId: number }) {
 
   if (error) {
     return (
-      <div className="mx-auto flex max-w-xl flex-col items-center gap-3 px-6 py-20 text-center">
-        <h1 className={pageTitle}>Health unavailable</h1>
-        <p className="text-aomi-muted text-sm">{error}</p>
-        <button
-          type="button"
-          onClick={() => void detailQuery.refetch()}
-          className="border-border bg-surface hover:bg-aomi-hover rounded-control border px-3 py-1.5 text-sm"
-        >
-          Retry
-        </button>
-        {window !== "24h" ? (
-          <button type="button" onClick={() => setWindow("24h")}>
-            Return to 24 hours
-          </button>
-        ) : null}
+      <div className={pageFrame}>
+        <PageHeader
+          title="Health unavailable"
+          description={<p>{error}</p>}
+          actions={
+            <>
+              {window !== "24h" ? (
+                <button
+                  type="button"
+                  onClick={() => setWindow("24h")}
+                  className={aomiButton({ variant: "ghost" })}
+                >
+                  Return to 24 hours
+                </button>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => void detailQuery.refetch()}
+                className={aomiButton()}
+              >
+                Retry
+              </button>
+            </>
+          }
+        />
       </div>
     );
   }
 
   if (!payload) {
     return (
-      <div className="text-aomi-muted px-6 py-20 text-center text-sm">
-        Loading live observability…
-      </div>
+      <LoadingPanel label="Loading live observability…" />
     );
   }
 

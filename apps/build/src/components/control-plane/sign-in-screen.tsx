@@ -1,6 +1,7 @@
-import { Github } from "lucide-react";
+import { GithubLogoIcon } from "@aomi-labs/widget/icons";
 
 import { AomiMark } from "@aomi-labs/widget/host-composition";
+import { aomiButton } from "@aomi-labs/widget/controls";
 import { BuildLogo } from "@/components/brand/build-logo";
 import { DevSignIn } from "@/components/dev-sign-in";
 import { githubSigninUrl } from "@/features/deploy/client";
@@ -14,7 +15,7 @@ export function SignInScreen() {
       </div>
       <main className="flex flex-1 flex-col items-center justify-center gap-6 p-6">
         <AomiMark className="size-11" />
-        <h1 className="font-display text-center text-[30px] font-normal leading-9 tracking-[-0.02em]">
+        <h1 className="type-display text-center">
           What will you build?
         </h1>
         <div className="border-aomi-border bg-aomi-raised rounded-shell shadow-modal w-full max-w-[400px] border">
@@ -27,9 +28,9 @@ export function SignInScreen() {
           <div className="flex flex-col gap-3 px-5 pb-5">
             <a
               href={githubSigninUrl}
-              className="bg-aomi-fg text-aomi-bg rounded-control type-control flex h-10 items-center justify-center gap-2 font-medium hover:opacity-90"
+              className={`${aomiButton({ variant: "primary" })} h-10 gap-2`}
             >
-              <Github className="size-4" aria-hidden />
+              <GithubLogoIcon className="size-4" aria-hidden />
               Continue with GitHub
             </a>
             <DevSignIn />

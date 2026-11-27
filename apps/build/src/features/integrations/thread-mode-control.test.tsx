@@ -10,7 +10,7 @@ describe("ThreadModeControl", () => {
 
     const help = screen.getByRole("button", { name: "About thread mode" });
     expect(help).toHaveTextContent("?");
-    expect(help).toHaveClass("h-[18px]", "w-[18px]", "text-[11px]");
+    expect(help).toHaveClass("h-[18px]", "w-[18px]", "type-label");
     expect(screen.getByRole("tooltip")).toHaveTextContent(
       "Single thread keeps the bot to one conversation",
     );

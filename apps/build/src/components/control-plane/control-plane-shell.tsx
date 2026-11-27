@@ -2,35 +2,38 @@ import { cn } from "@aomi-labs/widget";
 import {
   DEFAULT_SIDEBAR_PRODUCTS,
   ProductSwitcher,
+  accountCardClass,
+  sidebarFooterClass,
+  sidebarGroupLabelClass,
+  sidebarHeaderClass,
+  sidebarNewClass,
   sidebarRowClass,
 } from "@aomi-labs/widget/host-composition";
 import { UrlLink as Link } from "@/components/url-link";
 import { useLocation } from "@tanstack/react-router";
 import {
-  Activity,
-  BookOpen,
-  Bot,
-  ChevronsUpDown,
-  Gauge,
-  Github,
-  Home,
-  House,
-  Key,
-  KeyRound,
-  LogOut,
-  Package,
-  PanelLeft,
-  Plug,
-  Plus,
-  Rocket,
-  ScrollText,
-  Search,
-  Settings,
-  Sparkles,
-  WalletCards,
-  X,
-  type LucideIcon,
-} from "lucide-react";
+  BookOpenIcon,
+  CardholderIcon,
+  CaretUpDownIcon,
+  GaugeIcon,
+  GearSixIcon,
+  GithubLogoIcon,
+  HouseIcon,
+  type IconComponent,
+  KeyIcon,
+  MagnifyingGlassIcon,
+  PackageIcon,
+  PlugIcon,
+  PlusIcon,
+  PulseIcon,
+  RobotIcon,
+  RocketIcon,
+  ScrollIcon,
+  SidebarSimpleIcon,
+  SignOutIcon,
+  SparkleIcon,
+  XIcon,
+} from "@aomi-labs/widget/icons";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Aomi } from "@aomi-labs/client";
@@ -54,7 +57,7 @@ import { githubSigninUrl, launchSignOutGitHub } from "@/features/deploy/client";
 type NavItem = {
   label: string;
   href: string;
-  icon: LucideIcon;
+  icon: IconComponent;
   /** Works without a GitHub session. */
   public?: boolean;
   /** Has pages under it, named in the top bar as `label / name`. */
@@ -66,38 +69,38 @@ type NavGroup = { title?: string; items: NavItem[] };
 const navGroups: NavGroup[] = [
   {
     items: [
-      { label: "Overview", href: "/", icon: House },
-      { label: "Packages", href: "/packages", icon: Package, detail: true },
-      { label: "Agents", href: "/agents", icon: Bot, detail: true },
-      { label: "Create with AI", href: "/build", icon: Sparkles, public: true },
+      { label: "Overview", href: "/", icon: HouseIcon },
+      { label: "Packages", href: "/packages", icon: PackageIcon, detail: true },
+      { label: "Agents", href: "/agents", icon: RobotIcon, detail: true },
+      { label: "Create with AI", href: "/build", icon: SparkleIcon, public: true },
     ],
   },
   {
     title: "Activity",
     items: [
-      { label: "Releases", href: "/releases", icon: Rocket },
+      { label: "Releases", href: "/releases", icon: RocketIcon },
       {
         label: "Transactions",
         href: "/operate/transactions",
-        icon: WalletCards,
+        icon: CardholderIcon,
       },
       {
         label: "Health",
         href: "/operate/observability",
-        icon: Activity,
+        icon: PulseIcon,
         detail: true,
       },
-      { label: "Usage", href: "/operate/usage", icon: Gauge },
-      { label: "Logs", href: "/operate/logs", icon: ScrollText },
+      { label: "Usage", href: "/operate/usage", icon: GaugeIcon },
+      { label: "Logs", href: "/operate/logs", icon: ScrollIcon },
     ],
   },
   {
     title: "Account",
     items: [
-      { label: "Keys", href: "/keys", icon: Key },
-      { label: "Model providers", href: "/providers", icon: KeyRound },
-      { label: "Channels", href: "/integrations", icon: Plug },
-      { label: "Settings", href: "/settings", icon: Settings, public: true },
+      { label: "Keys", href: "/keys", icon: KeyIcon },
+      { label: "Model providers", href: "/providers", icon: KeyIcon },
+      { label: "Channels", href: "/integrations", icon: PlugIcon },
+      { label: "Settings", href: "/settings", icon: GearSixIcon, public: true },
     ],
   },
 ];
@@ -105,7 +108,7 @@ const navGroups: NavGroup[] = [
 const navItems = navGroups.flatMap((group) => group.items);
 
 /** Pages reached from the sidebar's "New" button, not from a row. */
-const newItem: NavItem = { label: "New", href: "/new", icon: Plus };
+const newItem: NavItem = { label: "New", href: "/new", icon: PlusIcon };
 
 function isActivePath(pathname: string, href: string) {
   if (href === "/") return pathname === "/";
@@ -140,20 +143,20 @@ function Avatar({ account }: { account: GitHubAccountState }) {
         src={avatar}
         alt=""
         onError={() => setFailed(true)}
-        className="bg-aomi-surface-2 size-[30px] shrink-0 rounded-md object-cover"
+        className="bg-aomi-surface-2 size-[30px] shrink-0 rounded-control object-cover"
       />
     );
   }
 
   return (
-    <span className="bg-aomi-surface-2 text-aomi-fg flex size-[30px] shrink-0 items-center justify-center rounded-md">
-      <Github className="size-4" aria-hidden />
+    <span className="bg-aomi-surface-2 text-aomi-fg flex size-[30px] shrink-0 items-center justify-center rounded-control">
+      <GithubLogoIcon className="size-4" aria-hidden />
     </span>
   );
 }
 
 const MENU_ITEM =
-  "text-aomi-fg hover:bg-aomi-hover flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-[13px] transition-colors disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-3.5 [&_svg]:text-aomi-muted";
+  "aomi-menu-row text-aomi-fg flex w-full items-center gap-2 px-2 py-1.5 type-meta transition-colors disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-3.5 [&_svg]:text-aomi-muted";
 
 /** The account card at the foot of the sidebar; it opens the account menu upward. */
 function AccountCard({
@@ -176,19 +179,21 @@ function AccountCard({
     return () => document.removeEventListener("pointerdown", onPointerDown);
   }, [open]);
 
-  // The Portal's account chip (`dual-wallet-bar.tsx`).
-  const card =
-    "border-aomi-border bg-aomi-raised text-aomi-fg hover:border-aomi-muted/60 flex min-h-12 w-full items-center gap-2.5 rounded-[12px] border p-2 text-left shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-colors";
+  // The same account card as Chat's (`dual-wallet-bar.tsx`).
+  const card = cn(
+    accountCardClass,
+    "flex w-full items-center gap-2.5 text-left",
+  );
 
   if (!account.loading && !account.signedIn) {
     return (
       <a href={githubSigninUrl} className={card}>
         <Avatar account={account} />
-        <span className="flex min-w-0 flex-1 flex-col gap-[5px]">
-          <span className="text-[13px] font-medium leading-none">
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="type-meta font-medium leading-none">
             Sign in with GitHub
           </span>
-          <span className="text-aomi-muted text-[11.5px] leading-none">
+          <span className="text-aomi-muted type-label leading-none">
             To see your packages and agents
           </span>
         </span>
@@ -216,18 +221,18 @@ function AccountCard({
         className={card}
       >
         <Avatar account={account} />
-        <span className="flex min-w-0 flex-1 flex-col gap-[5px]">
-          <span className="truncate text-[13px] font-medium leading-none">
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="truncate type-meta font-medium leading-none">
             {account.loading ? "Loading…" : (account.githubLogin ?? "GitHub")}
           </span>
-          <span className="text-aomi-muted text-[11.5px] leading-none">
+          <span className="text-aomi-muted type-label leading-none">
             Builder · GitHub
           </span>
         </span>
-        <ChevronsUpDown className="text-aomi-muted size-4 shrink-0" />
+        <CaretUpDownIcon className="text-aomi-muted size-4 shrink-0" />
       </button>
       {open ? (
-        <div className="border-aomi-border bg-aomi-raised rounded-card shadow-popover absolute inset-x-0 bottom-full z-50 mb-2 flex flex-col border p-1">
+        <div className="aomi-menu-panel z-popover absolute inset-x-0 bottom-full mb-2 flex flex-col p-1">
           {account.githubLogin ? (
             <a
               href={`https://github.com/${encodeURIComponent(account.githubLogin)}`}
@@ -235,12 +240,12 @@ function AccountCard({
               rel="noreferrer"
               className={MENU_ITEM}
             >
-              <Github />
+              <GithubLogoIcon />
               GitHub profile
             </a>
           ) : null}
           <Link href="/settings" preload={false} className={MENU_ITEM}>
-            <Settings />
+            <GearSixIcon />
             Settings
           </Link>
           <a
@@ -249,7 +254,7 @@ function AccountCard({
             rel="noreferrer"
             className={MENU_ITEM}
           >
-            <Home />
+            <HouseIcon />
             Home page
           </a>
           <div className="bg-aomi-border -mx-1 my-1 h-px" />
@@ -259,7 +264,7 @@ function AccountCard({
             disabled={signingOut}
             className={MENU_ITEM}
           >
-            <LogOut />
+            <SignOutIcon />
             {signingOut ? "Signing out" : "Sign out"}
           </button>
         </div>
@@ -284,7 +289,7 @@ function Sidebar({
   const signedIn = account.signedIn;
   return (
     <>
-      <div className="mb-3 ml-4 mr-2 mt-4 flex items-center justify-between">
+      <div className={sidebarHeaderClass}>
         <ProductSwitcher
           products={DEFAULT_SIDEBAR_PRODUCTS}
           currentProductId="build"
@@ -293,15 +298,15 @@ function Sidebar({
       </div>
       <nav
         aria-label="Build"
-        className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2"
+        className="aomi-scroll-hidden flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2"
       >
         {signedIn ? (
           <ControlPlaneLink
             href={newItem.href}
             onClick={onNavigate}
-            className="border-aomi-border bg-aomi-raised hover:border-aomi-muted/60 mb-2.5 flex items-center gap-2 rounded-[12px] border px-3 py-[9px] text-sm font-medium shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-colors"
+            className={cn(sidebarNewClass, "mb-2.5")}
           >
-            <Plus className="size-4" />
+            <PlusIcon className="size-4" />
             New
           </ControlPlaneLink>
         ) : null}
@@ -311,7 +316,7 @@ function Sidebar({
           return (
             <div key={group.title ?? index} className="flex flex-col gap-0.5">
               {group.title ? (
-                <div className="text-aomi-muted px-2 pb-2 pt-5 text-[12px] font-medium leading-4">
+                <div className={cn(sidebarGroupLabelClass, "pt-5")}>
                   {group.title}
                 </div>
               ) : null}
@@ -328,7 +333,7 @@ function Sidebar({
                     aria-current={active ? "page" : undefined}
                     className={cn(
                       sidebarRowClass,
-                      "text-aomi-muted hover:text-aomi-fg data-active:text-aomi-fg data-active:font-medium flex items-center gap-2.5 px-3 py-2 text-sm",
+                      "text-aomi-muted hover:text-aomi-fg data-active:text-aomi-fg data-active:font-medium flex items-center gap-2.5 px-3 py-2 type-row font-normal",
                     )}
                   >
                     <Icon className="size-4 shrink-0" />
@@ -342,7 +347,7 @@ function Sidebar({
           );
         })}
       </nav>
-      <div className="mx-3 mb-4 pt-4">
+      <div className={sidebarFooterClass}>
         <AccountCard account={account} onSignedOut={onSignedOut} />
       </div>
     </>
@@ -355,20 +360,20 @@ function TopBarTitle({ pathname }: { pathname: string }) {
   if (!item) return null;
   const rest = pathname.slice(item.href.length + 1);
   if (!item.detail || !rest)
-    return <span className="text-[14px] font-medium">{item.label}</span>;
+    return <span className="type-row font-normal">{item.label}</span>;
   return (
-    <span className="flex min-w-0 items-center gap-2 text-[14px]">
+    <span className="flex min-w-0 items-center gap-2 type-row font-normal">
       <Link href={item.href} className="text-aomi-muted hover:text-aomi-fg">
         {item.label}
       </Link>
-      <span className="text-aomi-muted/70">/</span>
+      <span className="text-aomi-muted-soft">/</span>
       <span className="truncate font-medium">{decodeURIComponent(rest)}</span>
     </span>
   );
 }
 
 const TOP_BUTTON =
-  "text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg rounded-control flex size-8 items-center justify-center transition-colors [&_svg]:size-[18px]";
+  "text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg rounded-control flex size-8 items-center justify-center transition-colors [&_svg]:size-4.5";
 
 export function ControlPlaneShell({ children }: { children: React.ReactNode }) {
   return (
@@ -429,7 +434,7 @@ function ControlPlaneShellContent({ children }: { children: React.ReactNode }) {
       ) : null}
 
       {mobileOpen ? (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
+        <div className="z-modal fixed inset-0 flex lg:hidden">
           <aside className="border-aomi-border bg-aomi-surface flex h-full w-[252px] flex-col border-r">
             <Sidebar
               pathname={pathname}
@@ -443,7 +448,7 @@ function ControlPlaneShellContent({ children }: { children: React.ReactNode }) {
                   aria-label="Close menu"
                   className={TOP_BUTTON}
                 >
-                  <X />
+                  <XIcon />
                 </button>
               }
             />
@@ -451,7 +456,7 @@ function ControlPlaneShellContent({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={() => setMobileOpen(false)}
-            className="h-full flex-1 bg-black/20"
+            className="h-full flex-1 bg-aomi-backdrop backdrop-blur-aomi"
             aria-label="Close sidebar"
           />
         </div>
@@ -465,7 +470,7 @@ function ControlPlaneShellContent({ children }: { children: React.ReactNode }) {
             aria-label={expanded ? "Hide sidebar" : "Show sidebar"}
             className={cn(TOP_BUTTON, "hidden size-7 lg:flex [&_svg]:size-4")}
           >
-            <PanelLeft />
+            <SidebarSimpleIcon />
           </button>
           <button
             type="button"
@@ -473,7 +478,7 @@ function ControlPlaneShellContent({ children }: { children: React.ReactNode }) {
             aria-label="Open menu"
             className={cn(TOP_BUTTON, "size-7 lg:hidden [&_svg]:size-4")}
           >
-            <PanelLeft />
+            <SidebarSimpleIcon />
           </button>
           <TopBarTitle pathname={pathname} />
           <div className="ml-auto flex items-center gap-2.5">
@@ -484,7 +489,7 @@ function ControlPlaneShellContent({ children }: { children: React.ReactNode }) {
               title="Search (⌘K)"
               className={TOP_BUTTON}
             >
-              <Search />
+              <MagnifyingGlassIcon />
             </button>
             <a
               href="https://aomi.dev/docs"
@@ -494,7 +499,7 @@ function ControlPlaneShellContent({ children }: { children: React.ReactNode }) {
               title="Docs"
               className={TOP_BUTTON}
             >
-              <BookOpen />
+              <BookOpenIcon />
             </a>
             <ColorThemeToggle className={TOP_BUTTON} />
           </div>
@@ -502,14 +507,14 @@ function ControlPlaneShellContent({ children }: { children: React.ReactNode }) {
         {account.expired && (
           <div
             role="alert"
-            className="border-warning/30 bg-warning/10 flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 text-sm"
+            className="border-aomi-warning-line bg-aomi-warning-tint flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 type-row font-normal"
           >
             <p>Session expired.</p>
             <a
               href={githubSigninUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-warning shrink-0 font-medium underline underline-offset-4"
+              className="text-aomi-warning shrink-0 font-medium underline underline-offset-4"
             >
               Sign in again
             </a>
@@ -518,7 +523,7 @@ function ControlPlaneShellContent({ children }: { children: React.ReactNode }) {
         {builderDebt ? (
           <div
             role="alert"
-            className="flex flex-wrap items-center justify-between gap-3 border-b border-red-500/30 bg-red-500/10 px-4 py-3 text-sm"
+            className="flex flex-wrap items-center justify-between gap-3 border-b border-aomi-danger-line bg-aomi-danger-tint px-4 py-3 type-row font-normal"
           >
             <p>
               Your builder balance is{" "}
@@ -532,7 +537,7 @@ function ControlPlaneShellContent({ children }: { children: React.ReactNode }) {
             {pathname !== "/settings/billing" ? (
               <Link
                 href="/settings/billing"
-                className="shrink-0 font-medium text-red-500 underline underline-offset-4"
+                className="shrink-0 font-medium text-aomi-danger underline underline-offset-4"
               >
                 Add credits
               </Link>

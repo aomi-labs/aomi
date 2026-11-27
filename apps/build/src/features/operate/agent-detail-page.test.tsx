@@ -145,13 +145,13 @@ describe("AgentDetailPage", () => {
     }));
     render(<AgentDetailPage agentId={77} />);
     await screen.findByRole("heading", { name: "goal-digger" });
-    fireEvent.click(screen.getByRole("button", { name: "7d" }));
+    fireEvent.click(screen.getByRole("radio", { name: "7d" }));
     expect(
       await screen.findByText("Conversion funnel · 7d"),
     ).toBeInTheDocument();
     expect(operateAgentDetailFetch).toHaveBeenCalledWith(77, "7d");
     expect(screen.getByText("42")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "24h" }));
+    fireEvent.click(screen.getByRole("radio", { name: "24h" }));
     expect(
       await screen.findByText("Conversion funnel · 24h"),
     ).toBeInTheDocument();

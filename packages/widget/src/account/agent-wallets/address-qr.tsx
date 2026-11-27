@@ -21,7 +21,7 @@ export function AddressQr({ address }: { address: string }) {
       aria-label={`QR code for ${address}`}
       viewBox={`0 0 ${size} ${size}`}
       shapeRendering="crispEdges"
-      className="border-aomi-border bg-aomi-raised text-aomi-fg size-[168px] rounded-xl border"
+      className="border-aomi-border bg-aomi-raised text-aomi-fg size-[168px] rounded-card border"
     >
       <path d={path} fill="currentColor" />
     </svg>

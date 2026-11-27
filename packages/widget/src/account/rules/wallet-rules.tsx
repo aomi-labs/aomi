@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Hand, Plus, X } from "lucide-react";
+import { HandIcon, PlusIcon, XIcon } from "@/icons/ui-icons";
 import {
   hasRules,
   type AomiRuleLimit,
@@ -52,7 +52,7 @@ const ROW =
   "flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3.5 py-3";
 const SENTENCE = "type-control min-w-0 flex-1";
 const INPUT =
-  "border-aomi-border bg-aomi-raised focus-visible:ring-aomi-ring/50 h-8 rounded-[8px] border px-2 text-[13px] outline-none focus-visible:ring-2";
+  "border-aomi-border bg-aomi-raised focus-visible:ring-aomi-ring rounded-control type-control h-8 border px-2 outline-none focus-visible:ring-2";
 const Strong = ({ children }: { children: ReactNode }) => (
   <strong className="font-semibold">{children}</strong>
 );
@@ -293,7 +293,7 @@ export function WalletRules({
       {header}
       {rules.stopped_until ? (
         <p className="type-meta text-aomi-muted flex items-start gap-1.5">
-          <Hand className="mt-px size-3.5 shrink-0" />
+          <HandIcon className="mt-px size-3.5 shrink-0" />
           Stopped by the agent until 00:00 UTC
         </p>
       ) : null}
@@ -399,7 +399,7 @@ export function WalletRules({
                     setPanel(panel === "protocols" ? null : "protocols")
                   }
                 >
-                  <Plus />
+                  <PlusIcon />
                   Protocol
                 </AomiButton>
               </div>
@@ -515,7 +515,7 @@ export function WalletRules({
                   aria-expanded={panel === "limit"}
                   onClick={() => setPanel(panel === "limit" ? null : "limit")}
                 >
-                  <Plus />
+                  <PlusIcon />
                   Limit
                 </AomiButton>
               </div>
@@ -629,7 +629,7 @@ function RemoveButton({
       onClick={onClick}
       className={aomiButton({ variant: "ghost", size: "icon-sm" })}
     >
-      <X />
+      <XIcon />
     </button>
   );
 }

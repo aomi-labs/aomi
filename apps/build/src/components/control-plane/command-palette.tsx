@@ -1,23 +1,22 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 import {
-  Bot,
-  Gauge,
-  Key,
-  KeyRound,
-  Package,
-  Plug,
-  Settings,
-  WalletCards,
-  type LucideIcon,
-} from "lucide-react";
+  CardholderIcon,
+  GaugeIcon,
+  GearSixIcon,
+  type IconComponent,
+  KeyIcon,
+  PackageIcon,
+  PlugIcon,
+  RobotIcon,
+} from "@aomi-labs/widget/icons";
 
 type CommandItem = {
   id: string;
   label: string;
   hint: string;
   href: string;
-  icon: LucideIcon;
+  icon: IconComponent;
   keywords?: string;
 };
 
@@ -27,7 +26,7 @@ const COMMANDS: CommandItem[] = [
     label: "Packages",
     hint: "Your packages, their releases and secrets",
     href: "/packages",
-    icon: Package,
+    icon: PackageIcon,
     keywords: "package release promote rollback secrets",
   },
   {
@@ -35,7 +34,7 @@ const COMMANDS: CommandItem[] = [
     label: "Agents",
     hint: "Your agents, their configs and channels",
     href: "/agents",
-    icon: Bot,
+    icon: RobotIcon,
     keywords: "agent config channel telegram",
   },
   {
@@ -43,7 +42,7 @@ const COMMANDS: CommandItem[] = [
     label: "Keys",
     hint: "Builder keys for the CLI and CI",
     href: "/keys",
-    icon: Key,
+    icon: KeyIcon,
     keywords: "builder key ci cli capabilities",
   },
   {
@@ -51,7 +50,7 @@ const COMMANDS: CommandItem[] = [
     label: "Transactions",
     hint: "Activity → Transactions",
     href: "/operate/transactions",
-    icon: WalletCards,
+    icon: CardholderIcon,
     keywords: "tx spend",
   },
   {
@@ -59,7 +58,7 @@ const COMMANDS: CommandItem[] = [
     label: "Usage",
     hint: "Credits and tokens meter",
     href: "/operate/usage",
-    icon: Gauge,
+    icon: GaugeIcon,
     keywords: "credits tokens meter",
   },
   {
@@ -67,14 +66,14 @@ const COMMANDS: CommandItem[] = [
     label: "Settings",
     hint: "Account settings",
     href: "/settings",
-    icon: Settings,
+    icon: GearSixIcon,
   },
   {
     id: "providers",
     label: "Model providers",
     hint: "LLM keys that fund your users",
     href: "/providers",
-    icon: KeyRound,
+    icon: KeyIcon,
     keywords: "model keys llm openai anthropic openrouter byok",
   },
   {
@@ -82,7 +81,7 @@ const COMMANDS: CommandItem[] = [
     label: "Channels",
     hint: "Telegram and other ways people reach your agents",
     href: "/integrations",
-    icon: Plug,
+    icon: PlugIcon,
   },
 ];
 
@@ -154,7 +153,7 @@ export function CommandPalette() {
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-start justify-center bg-black/20 px-4 pt-[12vh]">
+    <div className="z-modal fixed inset-0 flex items-start justify-center bg-aomi-backdrop backdrop-blur-aomi px-4 pt-[12vh]">
       <button
         type="button"
         className="absolute inset-0 cursor-default"
@@ -164,9 +163,10 @@ export function CommandPalette() {
       <div
         role="dialog"
         aria-label="Command palette"
-        className="border-border bg-aomi-raised relative z-10 w-full max-w-lg overflow-hidden rounded-card border shadow-modal"
+        /* z-10: local stacking, the palette above its backdrop. */
+        className="border-aomi-border bg-aomi-raised relative z-10 w-full max-w-lg overflow-hidden rounded-card border shadow-modal"
       >
-        <div className="border-border border-b px-3 py-2">
+        <div className="border-aomi-border border-b px-3 py-2">
           <input
             autoFocus
             value={query}
@@ -187,12 +187,12 @@ export function CommandPalette() {
               }
             }}
             placeholder="Jump to packages, agents, keys…"
-            className="text-foreground placeholder:text-aomi-muted h-9 w-full bg-transparent text-sm outline-none"
+            className="text-aomi-fg placeholder:text-aomi-muted h-9 w-full bg-transparent type-control outline-none"
           />
         </div>
         <ul className="max-h-80 overflow-y-auto p-1" role="listbox">
           {filtered.length === 0 ? (
-            <li className="text-aomi-muted px-3 py-6 text-center text-sm">
+            <li className="text-aomi-muted px-3 py-6 text-center type-row font-normal">
               No matches.
             </li>
           ) : (
@@ -205,10 +205,10 @@ export function CommandPalette() {
                     type="button"
                     onMouseEnter={() => setActive(index)}
                     onClick={() => run(item.href)}
-                    className={`flex w-full items-center gap-3 rounded-control px-3 py-2 text-left text-sm ${
+                    className={`flex w-full items-center gap-3 rounded-control px-3 py-2 text-left type-control ${
                       selected
-                        ? "bg-aomi-hover text-foreground"
-                        : "text-foreground hover:bg-aomi-hover"
+                        ? "bg-aomi-hover text-aomi-fg"
+                        : "text-aomi-fg hover:bg-aomi-hover"
                     }`}
                   >
                     <Icon className="text-aomi-muted size-4 shrink-0" />
@@ -216,7 +216,7 @@ export function CommandPalette() {
                       <span className="block truncate font-medium">
                         {item.label}
                       </span>
-                      <span className="text-aomi-muted block truncate text-xs">
+                      <span className="text-aomi-muted block truncate type-meta">
                         {item.hint}
                       </span>
                     </span>
@@ -226,7 +226,7 @@ export function CommandPalette() {
             })
           )}
         </ul>
-        <div className="border-border text-aomi-muted border-t px-3 py-2 text-[11px]">
+        <div className="border-aomi-border text-aomi-muted border-t px-3 py-2 type-label">
           ↑↓ to move · Enter to open · Esc to close
         </div>
       </div>

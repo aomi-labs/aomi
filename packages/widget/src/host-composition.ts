@@ -54,7 +54,15 @@ export { LoadingPane } from "./ui/aomi/loading-pane";
 export { AomiButton, aomiButton } from "./ui/aomi/button";
 export { ListGroup } from "./ui/aomi/list-group";
 export { SectionHeader } from "./ui/aomi/section-header";
-export { StatusPill, type StatusTone } from "./ui/aomi/status-pill";
+export {
+  StatusPill,
+  Tag,
+  statusTone,
+  type StatusTone,
+} from "./ui/aomi/status-pill";
+export { EmptyState } from "./ui/aomi/empty-state";
+export { dataTable } from "./ui/aomi/data-table";
+export { Segmented, type SegmentedOption } from "./ui/aomi/segmented";
 export {
   FootnoteLink,
   SheetAlert,
@@ -141,7 +149,14 @@ export {
   ProductSwitcher,
   type SidebarProduct,
 } from "./sidebar/product-switcher";
-export { sidebarRowClass } from "./sidebar/thread-list";
+export {
+  sidebarRowClass,
+  sidebarNewClass,
+  sidebarHeaderClass,
+  sidebarGroupLabelClass,
+  sidebarFooterClass,
+  accountCardClass,
+} from "./ui/aomi/sidebar-recipes";
 export { useActivityPanel } from "./sidebar/activity/activity-panel-context";
 export { NotificationToaster } from "./frame/notification";
 export { AomiLogo, type AomiLogoProps } from "./ui/aomi-logo";

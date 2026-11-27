@@ -1,5 +1,6 @@
+/* Palette and scales (the only literals): packages/widget/design-tokens.css. */
+@import "../../design-tokens.css";
 @import "@assistant-ui/react-markdown/styles/dot.css";
-@import "./unified-ui.css";
 
 /* Internal Tailwind source. Consumers import the compiled, scoped
    @aomi-labs/widget/styles.css entry. */
@@ -19,7 +20,7 @@
 }
 
 .aomi-widget:has(> [data-current-thread-status="run"]) {
-  --animate-aui-thread-status: auiThreadStatusPulse 2s
+  --animate-aui-thread-status: auiThreadStatusPulse var(--aomi-loop-pulse)
     cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
@@ -70,11 +71,6 @@
   --color-sidebar-primary: var(--sidebar-primary);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -101,17 +97,6 @@
   --radius-3xl: 20px;
   --radius-4xl: 20px;
 
-  @keyframes shimmer-sweep {
-    from {
-      background-position: 150% 0;
-    }
-    to {
-      background-position: -100% 0;
-    }
-  }
-  --animate-shimmer: shimmer-sweep var(--shimmer-duration, 1000ms) linear
-    infinite both;
-
   /* The live step of a transaction's progress bars. */
   @keyframes phase-sweep {
     from {
@@ -121,89 +106,281 @@
       background-position: -200% 0;
     }
   }
-  --animate-phase-sweep: phase-sweep 1.3s linear infinite;
+  --animate-phase-sweep: phase-sweep var(--aomi-loop-progress) linear infinite;
 
-  /* Aomi design-system utilities (bg-aomi-surface, text-aomi-muted, …). */
+  /* Aomi design-system utilities (bg-aomi-surface, text-aomi-muted, …).
+     Every `aomi-*` role has a name here, so components never write
+     `bg-[var(--aomi-…)]`. The palette primitives (g1, b2, …) get none on
+     purpose: components go through a role. */
   --color-aomi-bg: var(--aomi-bg);
   --color-aomi-surface: var(--aomi-surface);
   --color-aomi-surface-2: var(--aomi-surface-2);
   --color-aomi-raised: var(--aomi-raised);
   --color-aomi-border: var(--aomi-border);
+  --color-aomi-border-soft: var(--aomi-border-soft);
+  --color-aomi-scrim: var(--aomi-scrim);
+  /* Behind modals, sheets and drawers: bg-aomi-backdrop backdrop-blur-aomi. */
+  --color-aomi-backdrop: var(--aomi-backdrop);
   --color-aomi-fg: var(--aomi-fg);
+  --color-aomi-control-ink: var(--aomi-control-ink);
   --color-aomi-muted: var(--aomi-muted);
+  --color-aomi-muted-soft: var(--aomi-muted-soft);
   --color-aomi-accent: var(--aomi-accent);
   --color-aomi-accent-strong: var(--aomi-accent-strong);
   --color-aomi-accent-subtle: var(--aomi-accent-subtle);
-  --color-aomi-on-accent: var(--aomi-on-accent);
-  --color-aomi-hover: var(--aomi-hover);
-  --color-aomi-pink: var(--aomi-pink);
-  --color-aomi-success: var(--aomi-success);
-  --color-aomi-warning: var(--aomi-warning);
-  --color-aomi-danger: var(--aomi-danger);
-  --color-aomi-danger-strong: var(--aomi-danger-strong);
-  --color-aomi-on-danger: var(--aomi-on-danger);
-  --color-aomi-info: var(--aomi-info);
-  --color-aomi-ring: var(--aomi-ring);
   --color-aomi-accent-tint: var(--aomi-accent-tint);
   --color-aomi-accent-outline: var(--aomi-accent-outline);
-  --color-aomi-overlay-border: var(--aomi-overlay-border);
+  --color-aomi-hover: var(--aomi-hover);
+  --color-aomi-fill-hover: var(--aomi-fill-hover);
+  --color-aomi-ring: var(--aomi-ring);
+  --color-aomi-pink: var(--aomi-pink);
+  --color-aomi-success: var(--aomi-success);
+  --color-aomi-success-tint: var(--aomi-success-tint);
+  --color-aomi-warning: var(--aomi-warning);
+  --color-aomi-warning-ink: var(--aomi-warning-ink);
+  --color-aomi-warning-tint: var(--aomi-warning-tint);
+  --color-aomi-danger: var(--aomi-danger);
+  --color-aomi-danger-tint: var(--aomi-danger-tint);
+  --color-aomi-success-line: var(--aomi-success-line);
+  --color-aomi-success-wash: var(--aomi-success-wash);
+  --color-aomi-warning-line: var(--aomi-warning-line);
+  --color-aomi-danger-line: var(--aomi-danger-line);
+  --color-aomi-danger-strong: var(--aomi-danger-strong);
+  --color-aomi-on-danger: var(--aomi-on-danger);
+  /* Actions: bg-aomi-action-primary + text-aomi-action-ink; the quiet
+     destructive bg-aomi-action-danger-bg + text-aomi-action-danger-fg. */
+  --color-aomi-action-primary: var(--aomi-action-primary);
+  --color-aomi-action-primary-hover: var(--aomi-action-primary-hover);
+  --color-aomi-action-ink: var(--aomi-action-ink);
+  --color-aomi-action-danger-bg: var(--aomi-action-danger-bg);
+  --color-aomi-action-danger-fg: var(--aomi-action-danger-fg);
+  --color-aomi-action-danger-hover: var(--aomi-action-danger-hover);
+  /* Controls: tags, the selected segment, white-on-band, tooltips. */
+  --color-aomi-tag: var(--aomi-tag);
+  --color-aomi-tag-ink: var(--aomi-tag-ink);
+  --color-aomi-segment: var(--aomi-segment);
+  --color-aomi-on-segment: var(--aomi-on-segment);
+  --color-aomi-on-band: var(--aomi-on-band);
+  --color-aomi-on-band-ink: var(--aomi-on-band-ink);
+  --color-aomi-tooltip: var(--aomi-tooltip);
+  --color-aomi-tooltip-ink: var(--aomi-tooltip-ink);
 
-  /* Aomi shape + elevation: rounded-shell (modals, sheets), rounded-card
-     (groups, popovers, cards), rounded-control (buttons, nav items), and the
-     only two shadows the system uses — shadow-popover and shadow-modal. */
+  /* Aomi shape + elevation: rounded-shell (modals, sheets, the composer),
+     rounded-card (groups, menus, popovers), rounded-control (buttons, inputs,
+     nav tabs, menu rows), rounded-chip (tags, pills, small buttons, thread
+     rows), rounded-segment (the selected segment inside its track),
+     rounded-pill, rounded-check (checkboxes); shadow-lift (resting controls), shadow-popover (menus),
+     shadow-modal (sheets); ease-aomi (the one curve). Layers and speeds are
+     plain utilities below (z-modal, duration-fast, …): Tailwind has no theme
+     names for them. */
   --radius-shell: var(--aomi-radius-shell);
   --radius-card: var(--aomi-radius-card);
   --radius-control: var(--aomi-radius-control);
+  --radius-chip: var(--aomi-radius-chip);
+  --radius-check: var(--aomi-radius-check);
+  --radius-segment: var(--aomi-radius-segment);
+  --radius-pill: var(--aomi-radius-pill);
+  --shadow-lift: var(--aomi-shadow-lift);
   --shadow-popover: var(--aomi-shadow-popover);
   --shadow-modal: var(--aomi-shadow-modal);
+  --ease-aomi: var(--aomi-ease-out);
+  --blur-aomi: var(--aomi-backdrop-blur);
+}
+
+@utility z-modal {
+  z-index: var(--aomi-z-modal);
+}
+@utility z-popover {
+  z-index: var(--aomi-z-popover);
+}
+@utility z-toast {
+  z-index: var(--aomi-z-toast);
+}
+@utility duration-fast {
+  transition-duration: var(--aomi-duration-fast);
+}
+@utility duration-base {
+  transition-duration: var(--aomi-duration-base);
+}
+@utility duration-slow {
+  transition-duration: var(--aomi-duration-slow);
+}
+
+/* ============================================
+   Shared recipes (from Cecilia's design layer)
+   ============================================ */
+
+/* Navigation rows: sidebar threads, tabs, menu rows, modal nav. Hover is the
+   grey hover fill; the selected row is the pale blue accent-subtle, in every
+   place. `data-active="false"` (React's rendering of a false prop) is not
+   selected. */
+@utility aomi-nav-row {
+  &:hover,
+  &:focus-visible {
+    background-color: var(--aomi-hover);
+  }
+
+  &[data-active]:not([data-active="false"]),
+  &[aria-pressed="true"],
+  &[aria-checked="true"] {
+    background-color: var(--aomi-accent-subtle);
+  }
+}
+
+/* A dropdown or menu surface, and a row inside it. */
+@utility aomi-menu-panel {
+  @apply rounded-card border-aomi-border bg-aomi-raised text-aomi-fg shadow-popover border;
+}
+
+@utility aomi-menu-row {
+  @apply aomi-nav-row rounded-control;
+}
+
+/* Icon-only controls use the same interaction colors in toolbars and help hints. */
+@utility aomi-icon-trigger {
+  @apply text-aomi-fg focus-visible:outline-aomi-ring inline-flex shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-2;
+  &:enabled:is(
+      :hover,
+      :focus-visible,
+      [data-state="instant-open"],
+      [data-state="delayed-open"]
+    ) {
+    background-color: var(--aomi-hover);
+    color: var(--aomi-control-ink);
+  }
+}
+
+@utility aomi-section-stack {
+  @apply flex flex-col;
+  gap: var(--aomi-section-gap);
+}
+@utility aomi-section-body {
+  @apply flex flex-col;
+  gap: var(--aomi-heading-gap);
+}
+/* A table cell or list row: 12px over 16px. */
+@utility aomi-row-padding {
+  padding: var(--aomi-row-padding);
+}
+
+/* A filled action that darkens on hover and press. Set `--action-bg`. */
+@utility aomi-action-fill {
+  background-color: var(--action-bg);
+  @media (hover: hover) {
+    &:hover {
+      background-color: color-mix(in srgb, var(--action-bg) 92%, black);
+    }
+  }
+  &:active {
+    background-color: color-mix(in srgb, var(--action-bg) 84%, black);
+  }
 }
 
 /* Aomi type scale. Plain utilities rather than `--text-*` theme sizes on
    purpose: tailwind-merge (behind `cn`) reads an unknown `text-<name>` as a
    color, so `cn("text-meta", "text-aomi-muted")` would silently drop the size.
    `type-*` never collides with anything. Each sets size + line-height (and
-   weight where the role fixes it); a later `font-*` / `leading-*` still wins. */
-@utility type-title {
-  font-size: 1.25rem;
-  line-height: 1.625rem;
+   weight where the role fixes it); a `font-*` on the same element still wins
+   (Tailwind emits weight utilities after size ones). Sizes and line heights
+   come from design-tokens.css.
+
+   Titles and sections, one rule:
+   - Full pages (every Build page through `PageHeader`, the Settings page)
+     use `type-title-page` 24 for the page title and `type-section-page` 18
+     for a heading over a page section (`SectionHeader size="page"`).
+   - Inside a Chat panel, modal, sheet, dialog or the activity panel, use
+     `type-title` 20 and `type-section` 15 (the `SectionHeader` default).
+
+   The rest: `type-display` 30 serif (the welcome title only), `type-amount`
+   32 (hero amounts), `type-body` 15/23 (chat messages, prose), `type-row`
+   14/20 medium (row labels; add `font-normal` for prose), `type-control`
+   13/18 (buttons, tabs, inputs), `type-meta` 13/16 (supporting text),
+   `type-label` 11/16 medium (pills, tags, small labels), `type-address`
+   11.5 mono (addresses, hashes, ids), `type-eyebrow` 11 uppercase (group
+   labels). No other sizes: the only literals left are the mobile composer's
+   16px (iOS zoom), brand marks, and the shadcn primitives under src/ui/. */
+@utility type-display {
+  font-family: var(--font-pt-serif, "PT Serif", ui-serif, Georgia, serif);
+  font-size: var(--aomi-text-display);
+  line-height: var(--aomi-text-display-lh);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+
+@utility type-amount {
+  font-size: var(--aomi-text-amount);
+  line-height: var(--aomi-text-amount-lh);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+@utility type-title-page {
+  font-size: var(--aomi-text-title-page);
+  line-height: var(--aomi-text-title-page-lh);
   font-weight: 600;
   letter-spacing: -0.015em;
 }
 
-@utility type-row {
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-  font-weight: 500;
+@utility type-title {
+  font-size: var(--aomi-text-title);
+  line-height: var(--aomi-text-title-lh);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+@utility type-section-page {
+  font-size: var(--aomi-text-section-page);
+  line-height: var(--aomi-text-section-page-lh);
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 @utility type-section {
-  font-size: 0.9375rem;
-  line-height: 1.3125rem;
+  font-size: var(--aomi-text-section);
+  line-height: var(--aomi-text-section-lh);
   font-weight: 600;
   letter-spacing: -0.005em;
 }
 
+@utility type-body {
+  font-size: var(--aomi-text-body);
+  line-height: var(--aomi-text-body-lh);
+}
+
+@utility type-row {
+  font-size: var(--aomi-text-row);
+  line-height: var(--aomi-text-row-lh);
+  font-weight: 500;
+}
+
 @utility type-control {
-  font-size: 0.8125rem;
-  line-height: 1.125rem;
+  font-size: var(--aomi-text-control);
+  line-height: var(--aomi-text-control-lh);
 }
 
 @utility type-meta {
-  font-size: 0.78125rem;
-  line-height: 1.0625rem;
+  font-size: var(--aomi-text-meta);
+  line-height: var(--aomi-text-meta-lh);
 }
 
-/* Addresses and hashes only. */
+@utility type-label {
+  font-size: var(--aomi-text-label);
+  line-height: var(--aomi-text-label-lh);
+  font-weight: 500;
+}
+
+/* Addresses, hashes, ids and code. */
 @utility type-address {
   font-family: var(--font-mono);
-  font-size: 0.71875rem;
-  line-height: 1rem;
+  font-size: var(--aomi-text-address);
+  line-height: var(--aomi-text-address-lh);
 }
 
 /* Use sparingly: group labels such as "Categories". */
 @utility type-eyebrow {
-  font-size: 0.6875rem;
-  line-height: 1rem;
+  font-size: var(--aomi-text-label);
+  line-height: var(--aomi-text-label-lh);
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -228,7 +405,6 @@
   --aomi-font-wordmark:
     var(--font-source-serif-4, "Source Serif 4"), ui-serif, Georgia, Cambria,
     serif;
-  --radius: 0.625rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.141 0.005 285.823);
   --card: oklch(1 0 0);
@@ -247,11 +423,6 @@
   --border: oklch(0.92 0.004 286.32);
   --input: oklch(0.92 0.004 286.32);
   --ring: oklch(0.705 0.015 286.067);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.141 0.005 285.823);
   --sidebar-primary: oklch(0.21 0.006 285.885);
@@ -260,86 +431,6 @@
   --sidebar-accent-foreground: oklch(0.21 0.006 285.885);
   --sidebar-border: oklch(0.92 0.004 286.32);
   --sidebar-ring: oklch(0.705 0.015 286.067);
-
-  /* ------------------------------------------------------------------------
-     Aomi design-system tokens (source of truth: aomi-design tokens.css).
-     One complete semantic set under the `aomi-*` namespace — redesigned
-     surfaces are built ONLY from these, never mixed with the shadcn theme
-     vocabulary. Cool, flat, editorial: ink text, sky interactive accent,
-     pink decorative pop. Flat by default — exactly two shadows exist, one for
-     popovers and one for modals; nothing else casts one. Light-first; `.dark`
-     overrides below.
-     ---------------------------------------------------------------------- */
-
-  /* surfaces — cool (zinc) ramp */
-  /* Main fill (Send, primary buttons, the composer arrow): soft black, one
-     step lighter than ink so it is less of a block next to the pale Reject. */
-  --aomi-action-primary: #27272a;
-  --aomi-on-action-primary: #ffffff;
-  --aomi-action-primary-hover: #3a3a3f;
-  --aomi-action-danger-bg: #fae5e7;
-  --aomi-action-danger-fg: #b8394a;
-  --aomi-action-danger-hover: #f5d6da;
-  --aomi-tag: #f1f1f3;
-  --aomi-segment: #ffffff;
-  --aomi-on-segment: #000000;
-  --aomi-bg: #ffffff; /* cool-0 */
-  --aomi-surface: #fafafa; /* cool-50 */
-  --aomi-surface-2: #f4f4f5; /* cool-100 */
-  --aomi-raised: #ffffff; /* floating panels: menus, tooltips */
-  --aomi-border: #e4e4e7; /* cool-200 */
-
-  /* text */
-  --aomi-fg: #09090b; /* cool-950 — "ink" */
-  --aomi-muted: #5d5d67; /* readable grey */
-
-  /* accent — sky, THE interactive accent */
-  --aomi-accent: #5288c2; /* sky-500 */
-  --aomi-accent-strong: #416cac; /* deep sky · active */
-  --aomi-accent-subtle: #e2eef8; /* sky-100 · selected fills */
-  --aomi-on-accent: #ffffff;
-
-  /* state + decorative + status */
-  --aomi-hover: #e9e9ec; /* cool-150 · hover fill — still quiet on menus and
-                            list rows, but a step below surface-2 (#f4f4f5).
-                            At cool-100 it *was* surface-2, so anything already
-                            filled with surface-2 — the round close button, the
-                            chips — had no hover feedback at all. */
-  --aomi-pink: #df5d90; /* pink-500 · decorative meters/pops */
-  --aomi-success: #1f8558; /* darkened from #2e9e6b: it renders as text ("free"
-                              rows, status labels), where the lighter green was
-                              3.38:1 on white — under AA. Dark keeps the
-                              brighter value below. */
-  --aomi-warning: #d9982b;
-  /* Focus: one ring for the whole system, so no surface falls back to the
-     browser's default outline. */
-  --aomi-ring: var(--aomi-accent);
-
-  /* Alpha tints — the accent/10 + accent/45 pair and the overlay hairline
-     recurred across chips, tinted buttons and menus as ad-hoc opacities. */
-  --aomi-accent-tint: color-mix(in srgb, var(--aomi-accent) 10%, transparent);
-  --aomi-accent-outline: color-mix(
-    in srgb,
-    var(--aomi-accent) 45%,
-    transparent
-  );
-  --aomi-overlay-border: var(--aomi-border);
-
-  --aomi-danger: #d2495b; /* text + outline */
-  --aomi-danger-strong: #b8394a; /* fills — white on #d2495b is only 4.3:1 */
-  --aomi-on-danger: #ffffff;
-  --aomi-info: #416cac;
-
-  /* shape — see the rounded-* utilities in the @theme block */
-  --aomi-radius-shell: 20px; /* modals, sheets, the activity panel, composer */
-  --aomi-radius-card: 14px; /* cards, groups, dropdowns, the account bar */
-  --aomi-radius-control: 10px; /* buttons, rows, pickers, cards in a panel */
-
-  /* elevation — the only two shadows (the menu and modal shadows the app
-     already used) */
-  --aomi-shadow-popover:
-    0 1px 2px rgb(0 0 0 / 0.04), 0 12px 32px rgb(15 23 42 / 0.1);
-  --aomi-shadow-modal: 0 24px 70px rgb(0 0 0 / 0.08);
 }
 
 /* ============================================
@@ -365,11 +456,6 @@
   --border: oklch(1 0 0 / 10%);
   --input: oklch(0.6 0 0 / 15%);
   --ring: oklch(0.552 0.016 285.938);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
   --sidebar: oklch(0.21 0.006 285.885);
   --sidebar-foreground: oklch(0.985 0 0);
   --sidebar-primary: oklch(0.488 0.243 264.376);
@@ -378,63 +464,88 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.552 0.016 285.938);
+}
 
-  /* Aomi design-system tokens — dark overrides. */
-  /* Six distinct steps. The previous ramp collapsed surface-2, raised and
-     border onto a single #27272a, which made every hairline on a panel a
-     zero-contrast no-op: modal dividers, table rules, the meter track and the
-     round close button all vanished. Each step below clears the one under it,
-     and `border` clears all of them — on dark it carries the structure that
-     fills carry on light. */
-  --aomi-action-primary: #e4e4e7;
-  --aomi-on-action-primary: #09090b;
-  --aomi-action-primary-hover: #d4d4d6;
-  --aomi-action-danger-bg: #49262c;
-  --aomi-action-danger-fg: #ffb2bc;
-  --aomi-action-danger-hover: #5a2f36;
-  --aomi-tag: #34343a;
-  --aomi-bg: #09090b; /* cool-950 */
-  --aomi-surface: #18181b; /* cool-900 · recessed, mirrors light's #fafafa */
-  --aomi-raised: #202024; /* panels lift off bg, and leave room for fills */
-  --aomi-surface-2: #2e2e33; /* fills that sit ON a panel */
-  --aomi-border: #3f3f46; /* hairline · reads on bg…surface-2 alike */
+/* ============================================
+   Aomi roles
+   ============================================ */
 
-  --aomi-fg: #fafafa;
-  --aomi-muted: #adadb7; /* readable grey */
+/* The semantic `aomi-*` set. Redesigned surfaces are built only from these,
+   never mixed with the shadcn vocabulary above. Each role points at a palette
+   name in design-tokens.css; no literals here.
 
-  --aomi-accent: #7facd6; /* sky-400 on dark */
-  --aomi-accent-strong: #5288c2;
-  --aomi-accent-subtle: #28354a; /* sky tint · must read as a selected row */
-  --aomi-on-accent: #09090b;
+   Declared on `.dark` (and `.light`) as well as `:root` on purpose: a `var()`
+   inside a custom property resolves where the property is declared, so a role
+   declared only on `:root` would keep the light palette inside a dark subtree
+   (an embedded widget in a dark container, a side-by-side preview). Listing
+   the theme classes re-derives every role against the palette in scope. */
+:root,
+.light,
+.dark {
+  /* surfaces */
+  --aomi-bg: var(--aomi-paper);
+  --aomi-raised: var(--aomi-panel); /* menus, modals, panels */
+  --aomi-surface: var(--aomi-g0); /* wells, the composer, recessed areas */
+  --aomi-surface-2: var(--aomi-g1); /* fills that sit on a panel */
+  --aomi-border: var(--aomi-line); /* hairlines: never a fill grey */
+  /* a quieter hairline: dividers inside a menu, card or table */
+  --aomi-border-soft: color-mix(in srgb, var(--aomi-border) 60%, transparent);
+  /* a panel's backdrop while something blocks it (a gate, a busy overlay) */
+  --aomi-scrim: color-mix(in srgb, var(--aomi-bg) 85%, transparent);
 
-  --aomi-hover: #4a4a52; /* one step above border, so a hover fill never
-                            swallows the hairline of the row it lands on */
-  --aomi-pink: #e77ba6; /* pink-400 — lifted for dark */
-  --aomi-success: #35b37b; /* lifted: light's darkened green is for white
-                              grounds and drops under AA on the dark panel */
-  --aomi-danger: #e2687a; /* lifted so it carries on the dark ground */
-  --aomi-danger-strong: #c34255;
+  /* text */
+  --aomi-fg: var(--aomi-ink);
+  --aomi-control-ink: var(--aomi-fg);
+  --aomi-muted: var(--aomi-g3);
+  /* placeholders, disabled marks, zero values, separators in a line */
+  --aomi-muted-soft: color-mix(in srgb, var(--aomi-muted) 60%, transparent);
 
-  /* Dark grounds swallow a soft tinted shadow; deeper black keeps the lift. */
-  --aomi-shadow-popover: 0 12px 32px rgb(0 0 0 / 0.5);
-  --aomi-shadow-modal: 0 24px 64px rgb(0 0 0 / 0.55);
-
-  /* Derived tokens must be re-declared, not inherited. A `var()` inside a
-     custom property substitutes against the element the property is *declared*
-     on — so the `:root` definitions above bake in the light `--aomi-accent` /
-     `--aomi-muted` and keep them even here. That happens to look right when
-     `.dark` lands on `<html>` (both rules match the same element), but it
-     silently breaks the moment `.dark` is applied to a subtree — a dark
-     container around an embedded widget, or a side-by-side theme preview.
-     Repeating them re-derives against the dark palette in either case. */
-  --aomi-ring: var(--aomi-accent);
+  /* accent: sky is the interactive accent; brand blue marks what is active */
+  --aomi-accent: var(--aomi-sky);
+  --aomi-accent-strong: var(--aomi-sky-strong);
+  --aomi-accent-subtle: var(--aomi-b2); /* the selected row, everywhere */
   --aomi-accent-tint: color-mix(in srgb, var(--aomi-accent) 10%, transparent);
-  --aomi-accent-outline: color-mix(
-    in srgb,
-    var(--aomi-accent) 45%,
-    transparent
-  );
-  --aomi-overlay-border: var(--aomi-border);
+  --aomi-accent-outline: color-mix(in srgb, var(--aomi-accent) 45%, transparent);
+
+  /* state */
+  --aomi-hover: var(--aomi-g1-soft); /* the hover fill on rows and icon buttons */
+  --aomi-fill-hover: var(--aomi-g2); /* the hover on something already filled g1 */
+  --aomi-ring: var(--aomi-accent); /* one focus ring for the whole system */
+
+  /* status (success, warning, danger, danger-strong and pink are palette
+     names used as they are) */
+  --aomi-on-danger: var(--aomi-white);
+  /* Amber is a fill colour: as small text on its own tint it falls under AA.
+     Pulled toward the ink it darkens on light and lifts on dark. */
+  --aomi-warning-ink: color-mix(in srgb, var(--aomi-warning) 62%, var(--aomi-fg));
+  --aomi-success-tint: color-mix(in srgb, var(--aomi-success) 12%, transparent);
+  --aomi-warning-tint: color-mix(in srgb, var(--aomi-warning) 15%, transparent);
+  --aomi-danger-tint: color-mix(in srgb, var(--aomi-danger) 10%, transparent);
+  /* The border of a tinted status box: one strength for all three. */
+  --aomi-success-line: color-mix(in srgb, var(--aomi-success) 30%, transparent);
+  --aomi-warning-line: color-mix(in srgb, var(--aomi-warning) 30%, transparent);
+  --aomi-danger-line: color-mix(in srgb, var(--aomi-danger) 30%, transparent);
+  /* A whisper of green behind the active row (the wallet in use). */
+  --aomi-success-wash: color-mix(in srgb, var(--aomi-success) 5%, transparent);
+
+  /* actions: the soft-black primary (Send, Sign, the composer arrow) and the
+     pale-pink Reject with red text */
+  --aomi-action-primary: var(--aomi-g4);
+  --aomi-action-primary-hover: var(--aomi-g4-hover);
+  --aomi-action-ink: var(--aomi-paper);
+  --aomi-action-danger-bg: var(--aomi-r1);
+  --aomi-action-danger-fg: var(--aomi-r3);
+  --aomi-action-danger-hover: var(--aomi-r2);
+
+  /* controls */
+  --aomi-tag: var(--aomi-g1); /* borderless tags */
+  --aomi-tag-ink: var(--aomi-g3);
+  --aomi-segment: var(--aomi-segment-fill); /* the selected segment on its track */
+  --aomi-on-segment: var(--aomi-control-ink);
+  --aomi-on-band: var(--aomi-white); /* white on a blue band */
+  --aomi-on-band-ink: var(--aomi-black);
+  --aomi-tooltip: var(--aomi-brand-blue); /* not tied to the primary */
+  --aomi-tooltip-ink: var(--aomi-white);
 }
 
 /* ============================================
@@ -442,8 +553,9 @@
    ============================================ */
 
 @layer base {
+  /* A bare `border` draws the Aomi hairline, the same in both themes. */
   * {
-    @apply border-border outline-ring/50;
+    @apply border-aomi-border outline-aomi-ring;
   }
 
   /* One focus ring for every interactive element. Wrapped in :where() so it
@@ -459,8 +571,8 @@
     [role="switch"],
     [tabindex]:not([tabindex="-1"])
   ):focus-visible {
-    outline: 2px solid var(--aomi-ring);
-    outline-offset: 2px;
+    outline: var(--aomi-ring-width) solid var(--aomi-ring);
+    outline-offset: var(--aomi-ring-offset);
   }
 
   :root {
@@ -472,13 +584,21 @@
   }
 
   body {
-    @apply bg-background text-foreground;
+    @apply bg-aomi-bg text-aomi-fg;
   }
 }
 
 /* ============================================
    Mobile / iOS Safari fixes
    ============================================ */
+
+/* Scrolls without showing a scrollbar: the sidebars. */
+@utility aomi-scroll-hidden {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
 
 /* Hide scrollbar on inline control bar (mobile swipe) */
 .aui-composer-action-scroll::-webkit-scrollbar {
@@ -489,46 +609,13 @@
   scrollbar-width: none;
 }
 
-/* Thread viewport scrollbars stay scoped to the widget and disappear until useful.
-   We rely on ::-webkit-scrollbar (Chrome/Safari) for a transparent, channel-less
-   track and reserve `scrollbar-color` for Firefox only — in Chrome, setting
-   `scrollbar-color` switches on the native themed track (the ugly channel) and
-   overrides the custom track below. */
-@supports (-moz-appearance: none) {
-  .aui-thread-viewport {
-    scrollbar-width: thin;
-    scrollbar-color: transparent transparent;
-  }
-
-  .aui-thread-viewport:hover,
-  .aui-thread-viewport:focus-within {
-    scrollbar-color: hsl(var(--muted-foreground) / 0.22) transparent;
-  }
+/* The thread scrolls without a visible scrollbar. */
+.aui-thread-viewport {
+  scrollbar-width: none;
 }
 
 .aui-thread-viewport::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-.aui-thread-viewport::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.aui-thread-viewport::-webkit-scrollbar-thumb {
-  background: transparent;
-  border: 2px solid transparent;
-  border-radius: 9999px;
-  background-clip: padding-box;
-}
-
-.aui-thread-viewport:hover::-webkit-scrollbar-thumb,
-.aui-thread-viewport:focus-within::-webkit-scrollbar-thumb {
-  background-color: hsl(var(--muted-foreground) / 0.22);
-}
-
-.aui-thread-viewport::-webkit-scrollbar-thumb:hover {
-  background-color: hsl(var(--muted-foreground) / 0.38);
+  display: none;
 }
 
 /* Thin, visible scrollbar for command list dropdowns. Keep Firefox's standard
@@ -552,20 +639,15 @@
 
 .aui-command-list::-webkit-scrollbar-thumb {
   background: color-mix(in srgb, var(--aomi-muted) 45%, transparent);
-  border-radius: 9999px;
+  border-radius: var(--aomi-radius-pill);
 }
 
 .aui-command-list::-webkit-scrollbar-thumb:hover {
   background: color-mix(in srgb, var(--aomi-muted) 68%, transparent);
 }
 
-/* Match Aomi's editorial page titles. Hosts that load PT Serif through
-   next/font provide --font-pt-serif; other consumers can use the named face. */
-.aui-thread-welcome-title {
-  font-family: var(--font-pt-serif, "PT Serif", ui-serif, Georgia, serif);
-}
-
-/* Prevent iOS from zooming on input focus (font-size >= 16px) */
+/* Prevent iOS from zooming on input focus (font-size >= 16px): the one
+   allowed text literal outside the type scale. */
 @media screen and (max-width: 767px) {
   .aui-composer-input {
     font-size: 16px;
@@ -578,8 +660,8 @@
     mask-image: linear-gradient(
       to right,
       transparent,
-      #000 1rem,
-      #000 calc(100% - 1.5rem),
+      var(--aomi-black) 1rem,
+      var(--aomi-black) calc(100% - 1.5rem),
       transparent
     );
   }
@@ -649,7 +731,8 @@
 
 .aui-suggestions-marquee .aui-thread-welcome-suggestion {
   padding: 0.4375rem 0.75rem;
-  font-size: 0.75rem;
+  font-size: var(--aomi-text-meta);
+  line-height: var(--aomi-text-meta-lh);
 }
 
 .aui-suggestions-marquee .aui-thread-welcome-suggestion svg {
@@ -763,7 +846,8 @@
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  animation: aui-working-sweep 3.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  animation: aui-working-sweep var(--aomi-loop-working)
+    cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -828,14 +912,11 @@
 }
 
 /* ============================================
-   Motion: three speeds (120 / 180 / 240ms), one ease-out curve.
+   Motion: three speeds (--aomi-duration-fast / -base / -slow: 120 / 180 /
+   240ms), one ease-out curve (--aomi-ease-out), all in design-tokens.css.
    Menus grow from their trigger, panels slide a short way, content that
    replaces a skeleton fades in place. Nothing bounces.
    ============================================ */
-
-:root {
-  --aomi-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
-}
 
 @keyframes aui-pop {
   from {
@@ -859,13 +940,13 @@
 
 /* Menus and popovers: grow from the corner nearest the trigger. */
 .animate-in-pop {
-  animation: aui-pop 180ms var(--aomi-ease-out) both;
+  animation: aui-pop var(--aomi-duration-base) var(--aomi-ease-out) both;
   transform-origin: var(--aui-pop-origin, bottom left);
 }
 
 /* Content replacing its skeleton in the same box. */
 .animate-in-fade {
-  animation: aui-fade 180ms linear both;
+  animation: aui-fade var(--aomi-duration-base) linear both;
 }
 
 @media (prefers-reduced-motion: reduce) {

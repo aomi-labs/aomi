@@ -1,4 +1,4 @@
-import { Moon, Sun } from "lucide-react";
+import { MoonIcon, SunIcon } from "@aomi-labs/widget/icons";
 import { useEffect, useState } from "react";
 
 import {
@@ -31,8 +31,8 @@ export function ColorThemeToggle({ className }: { className?: string }) {
       title={label}
       className={className}
     >
-      <Sun className="hidden dark:block" aria-hidden />
-      <Moon className="dark:hidden" aria-hidden />
+      <SunIcon className="hidden dark:block" aria-hidden />
+      <MoonIcon className="dark:hidden" aria-hidden />
     </button>
   );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AppWindowIcon, PackageIcon, PuzzleIcon } from "lucide-react";
+import { AppWindowIcon, PackageIcon, PuzzlePieceIcon } from "@/icons/ui-icons";
 import { getSkillIcon } from "@/icons/skills/skill-icons";
 import type { ToolChip } from "@aomi-labs/client/trace";
 import { interpretToolStep, type TraceAttribution } from "./attribution";
@@ -311,7 +311,7 @@ describe("trace attribution", () => {
     expect(labelsFor(step.chips)).toEqual(["Krexa"]);
     expect(step.chips[0].title).toBe("Package: Krexa");
     expect(drawn(step.chips[0])?.icon).toBe(getSkillIcon("krexa"));
-    expect(drawn(step.chips[0])?.icon).not.toBe(PuzzleIcon);
+    expect(drawn(step.chips[0])?.icon).not.toBe(PuzzlePieceIcon);
     expect(step.chips[0].icon).not.toBe(step.icon);
     expect(step.failed).toBe(false);
   });
@@ -329,7 +329,7 @@ describe("trace attribution", () => {
     expect(labelsFor(step.chips)).toEqual(["ERC20", "LI.FI"]);
     expect(drawn(step.chips[0])?.icon).toBe(getSkillIcon("common_erc20"));
     // LI.FI is a package now: it draws its own icon, never a TS mark.
-    expect(drawn(step.chips[1])?.icon).toBe(PuzzleIcon);
+    expect(drawn(step.chips[1])?.icon).toBe(PuzzlePieceIcon);
   });
 
   it("shows active packages on a check without an empty placeholder badge", () => {

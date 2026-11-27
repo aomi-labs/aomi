@@ -29,27 +29,27 @@ export function DisconnectConfirmDialog({
   const busyLabel = signingOut ? "Signing out…" : "Disconnecting…";
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center p-0 sm:items-center sm:p-4">
+    <div className="z-modal fixed inset-0 flex items-end justify-center p-0 sm:items-center sm:p-4">
       <button
         type="button"
         aria-label="Dismiss"
         onClick={onCancel}
         disabled={busy}
-        className="absolute inset-0 cursor-default bg-black/55"
+        className="absolute inset-0 cursor-default bg-aomi-backdrop backdrop-blur-aomi"
       />
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="disconnect-dialog-title"
-        className="border-aomi-border bg-aomi-raised relative w-full max-w-[400px] rounded-t-xl border border-b-0 p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_24px_60px_rgba(0,0,0,0.55)] sm:rounded-lg sm:border-b sm:pb-6"
+        className="border-aomi-border bg-aomi-raised relative w-full max-w-[400px] rounded-t-shell border border-b-0 p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-modal sm:rounded-shell sm:border-b sm:pb-6"
       >
         <h2
           id="disconnect-dialog-title"
-          className="text-aomi-fg text-base font-semibold"
+          className="text-aomi-fg type-title"
         >
           {title}
         </h2>
-        <p className="text-aomi-muted mt-2 text-[14px] leading-5">
+        <p className="text-aomi-muted mt-2 type-row font-normal">
           {description}
         </p>
         <div className="mt-5 flex justify-end gap-2.5">
@@ -57,7 +57,7 @@ export function DisconnectConfirmDialog({
             type="button"
             onClick={onCancel}
             disabled={busy}
-            className="border-aomi-border text-aomi-muted hover:text-aomi-fg h-9 rounded-full border px-3.5 text-[13px] font-medium transition-colors disabled:opacity-50"
+            className="border-aomi-border text-aomi-muted hover:text-aomi-fg h-9 rounded-full border px-3.5 type-control font-medium transition-colors disabled:opacity-50"
           >
             Cancel
           </button>
@@ -69,7 +69,7 @@ export function DisconnectConfirmDialog({
               signingOut
                 ? "bg-aomi-danger text-aomi-on-danger"
                 : "bg-aomi-fg text-aomi-bg"
-            } h-9 rounded-full px-3.5 text-[13px] font-semibold transition-opacity hover:opacity-90 disabled:opacity-50`}
+            } h-9 rounded-full px-3.5 type-meta font-semibold transition-opacity hover:opacity-90 disabled:opacity-50`}
           >
             {busy ? busyLabel : actionLabel}
           </button>

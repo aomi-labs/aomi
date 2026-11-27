@@ -1,5 +1,9 @@
 import { useState } from "react";
-import { ExternalLink, Loader2, RotateCcw } from "lucide-react";
+import {
+  ArrowCounterClockwiseIcon,
+  ArrowSquareOutIcon,
+  CircleNotchIcon,
+} from "@aomi-labs/widget/icons";
 import type {
   GitHubRepositoryAccess,
   GitHubRepositoryAccessStatus,
@@ -12,9 +16,14 @@ import {
   GitHubSignInPanel,
   LoadingPanel,
 } from "@/features/deploy/components/deployments/ui/state-panels";
+import {
+  aomiButton,
+  EmptyState,
+  StatusPill,
+  type StatusTone,
+} from "@aomi-labs/widget/controls";
 
-const button =
-  "border-border hover:bg-aomi-hover inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-control border px-3 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50";
+const button = aomiButton({ size: "sm" });
 
 const accessLabel: Record<GitHubRepositoryAccessStatus, string> = {
   ok: "Access OK",
@@ -32,12 +41,12 @@ const accessDescription: Record<GitHubRepositoryAccessStatus, string> = {
   error: "Aomi couldn’t verify this repository. Re-check to try again.",
 };
 
-function badgeClass(status: GitHubRepositoryAccessStatus) {
-  if (status === "ok") return "border-aomi-success/40 bg-aomi-success/10 text-aomi-success";
+function accessTone(status: GitHubRepositoryAccessStatus): StatusTone {
+  if (status === "ok") return "success";
   if (status === "missing_permissions" || status === "not_installed") {
-    return "border-aomi-warning/40 bg-aomi-warning/10 text-aomi-warning";
+    return "warning";
   }
-  return "border-aomi-danger/40 bg-aomi-danger/10 text-aomi-danger";
+  return "danger";
 }
 
 function RepositoryRow({
@@ -50,21 +59,19 @@ function RepositoryRow({
   onGrant: () => void;
 }) {
   return (
-    <li className="border-border bg-aomi-raised rounded-card border p-4">
+    <li className="border-aomi-border bg-aomi-raised rounded-card border p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="text-foreground truncate font-mono text-sm font-medium">
+          <div className="text-aomi-fg truncate font-mono type-row font-normal">
             {repository.githubRepo}
           </div>
-          <div className="text-aomi-muted mt-1 text-xs">{repository.platform}</div>
+          <div className="text-aomi-muted mt-1 type-meta">{repository.platform}</div>
         </div>
-        <span
-          className={`inline-flex h-6 shrink-0 items-center rounded-full border px-2 text-[10px] font-medium uppercase tracking-[0.05em] ${badgeClass(repository.status)}`}
-        >
+        <StatusPill tone={accessTone(repository.status)}>
           {accessLabel[repository.status]}
-        </span>
+        </StatusPill>
       </div>
-      <p className="text-aomi-muted mt-3 text-[13px]">
+      <p className="text-aomi-muted mt-3 type-meta">
         {accessDescription[repository.status]}
       </p>
       {repository.status !== "error" &&
@@ -76,7 +83,7 @@ function RepositoryRow({
             rel="noreferrer"
           >
             {repository.status === "ok" ? "Manage" : "Review access"}
-            <ExternalLink className="size-3" />
+            <ArrowSquareOutIcon className="size-3" />
           </a>
         ) : repository.status !== "ok" ? (
           <button
@@ -86,9 +93,9 @@ function RepositoryRow({
             disabled={opening}
           >
             {opening ? (
-              <Loader2 className="size-3 animate-spin" />
+              <CircleNotchIcon className="size-3 animate-spin" />
             ) : (
-              <ExternalLink className="size-3" />
+              <ArrowSquareOutIcon className="size-3" />
             )}
             {opening ? "Opening GitHub…" : "Grant access"}
           </button>
@@ -123,10 +130,10 @@ export function SettingsGitHubAppPanel() {
     <section id="github-app" className="max-w-2xl scroll-mt-24 space-y-6">
       <div className="flex items-start justify-between gap-4">
         <div className="space-y-3">
-          <h2 className="font-display text-foreground text-lg font-normal tracking-tight">
+          <h2 className="type-section-page text-aomi-fg">
             GitHub repository access
           </h2>
-          <p className="text-aomi-muted text-sm leading-6">
+          <p className="text-aomi-muted type-row font-normal leading-6">
             Aomi checks only repositories connected as your projects. Deployment
             infrastructure is managed by Aomi.
           </p>
@@ -141,7 +148,7 @@ export function SettingsGitHubAppPanel() {
             }}
             disabled={refetching}
           >
-            <RotateCcw
+            <ArrowCounterClockwiseIcon
               className={`size-3 ${refetching ? "animate-spin" : ""}`}
             />
             {refetching ? "Checking…" : "Re-check"}
@@ -155,14 +162,17 @@ export function SettingsGitHubAppPanel() {
       {state.status === "signed_out" && <GitHubSignInPanel error={null} />}
       {state.status === "error" && <ErrorPanel message={state.error} />}
       {state.status === "ready" && state.report.repositories.length === 0 && (
-        <p className="text-aomi-muted text-sm">
-          No repositories are connected yet. Access is requested when you create
-          or import an agent.
-        </p>
+        <div className="border-aomi-border bg-aomi-raised rounded-card border">
+          <EmptyState
+            compact
+            title="No repositories are connected yet"
+            description="Access is requested when you create or import an agent."
+          />
+        </div>
       )}
       {state.status === "ready" && state.report.repositories.length > 0 && (
         <div className="space-y-3">
-          <p className="text-aomi-muted text-sm">
+          <p className="text-aomi-muted type-row font-normal">
             {state.report.status === "ok"
               ? `All ${state.report.repositories.length} connected repositories are accessible.`
               : "Some connected repositories need attention."}
@@ -180,7 +190,7 @@ export function SettingsGitHubAppPanel() {
         </div>
       )}
       {actionError && (
-        <p role="alert" className="text-aomi-danger text-sm">
+        <p role="alert" className="text-aomi-danger type-row font-normal">
           {actionError}
         </p>
       )}

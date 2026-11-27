@@ -227,7 +227,7 @@ const Root: FC<RootProps> = ({
                 <div
                   data-testid={testIds.frame}
                   className={cn(
-                    "rounded-4xl bg-aomi-bg flex h-full w-full overflow-hidden shadow-2xl",
+                    "rounded-shell bg-aomi-bg flex h-full w-full overflow-hidden shadow-modal",
                     className,
                   )}
                   style={frameStyle}
@@ -286,7 +286,7 @@ const Header: FC<HeaderProps> = ({
         />
       )}
       {currentTitle && (
-        <span className="hidden truncate text-sm font-medium md:block">
+        <span className="hidden truncate type-row md:block">
           {currentTitle}
         </span>
       )}

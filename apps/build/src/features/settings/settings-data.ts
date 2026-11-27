@@ -1,22 +1,22 @@
 import {
-  Activity,
-  Bell,
-  Bot,
-  CreditCard,
-  KeyRound,
-  Palette,
-  Settings,
-  ShieldAlert,
-  UserRound,
-  WalletCards,
-  type LucideIcon,
-} from "lucide-react";
+  BellIcon,
+  CardholderIcon,
+  CreditCardIcon,
+  GearSixIcon,
+  type IconComponent,
+  KeyIcon,
+  PaletteIcon,
+  PulseIcon,
+  RobotIcon,
+  ShieldWarningIcon,
+  UserIcon,
+} from "@aomi-labs/widget/icons";
 
 export type SettingsSection = {
   slug: string;
   title: string;
   description: string;
-  icon: LucideIcon;
+  icon: IconComponent;
   enabled: boolean;
   status: "available" | "project-scoped" | "soon";
   detail: string;
@@ -29,7 +29,7 @@ export const settingsSections: SettingsSection[] = [
     slug: "general",
     title: "General",
     description: "Profile and workspace defaults.",
-    icon: UserRound,
+    icon: UserIcon,
     enabled: true,
     status: "available",
     detail: "Choose a deployment platform and review repository access.",
@@ -38,7 +38,7 @@ export const settingsSections: SettingsSection[] = [
     slug: "secrets",
     title: "Secrets",
     description: "Per-project environment values.",
-    icon: KeyRound,
+    icon: KeyIcon,
     enabled: true,
     status: "project-scoped",
     detail: "Open a project Environment tab to edit secrets.",
@@ -47,7 +47,7 @@ export const settingsSections: SettingsSection[] = [
     slug: "notifications",
     title: "Notifications",
     description: "Alert channels and thresholds.",
-    icon: Bell,
+    icon: BellIcon,
     enabled: true,
     status: "soon",
     detail: "Coming soon.",
@@ -56,7 +56,7 @@ export const settingsSections: SettingsSection[] = [
     slug: "appearance",
     title: "Appearance",
     description: "Theme and display.",
-    icon: Palette,
+    icon: PaletteIcon,
     enabled: true,
     status: "soon",
     detail: "Coming soon. Build uses the dark shell theme.",
@@ -65,7 +65,7 @@ export const settingsSections: SettingsSection[] = [
     slug: "integrations",
     title: "Integrations",
     description: "External channels and services.",
-    icon: Settings,
+    icon: GearSixIcon,
     enabled: true,
     status: "soon",
     detail:
@@ -77,7 +77,7 @@ export const settingsSections: SettingsSection[] = [
     slug: "billing",
     title: "Billing",
     description: "Spend and payment setup. Usage is under Operate.",
-    icon: CreditCard,
+    icon: CreditCardIcon,
     enabled: true,
     status: "available",
     detail: "Invoices are not in Build yet. See Operate → Usage for spend.",
@@ -86,7 +86,7 @@ export const settingsSections: SettingsSection[] = [
     slug: "channels",
     title: "Bot setup",
     description: "Telegram and deploy bots.",
-    icon: Bot,
+    icon: RobotIcon,
     enabled: true,
     status: "soon",
     detail: "Coming soon.",
@@ -95,7 +95,7 @@ export const settingsSections: SettingsSection[] = [
     slug: "wallets",
     title: "Wallets",
     description: "Signer and wallet connections.",
-    icon: WalletCards,
+    icon: CardholderIcon,
     enabled: true,
     status: "soon",
     detail: "Coming soon.",
@@ -104,7 +104,7 @@ export const settingsSections: SettingsSection[] = [
     slug: "observability",
     title: "Observability",
     description: "Metrics and alert exports.",
-    icon: Activity,
+    icon: PulseIcon,
     enabled: true,
     status: "soon",
     detail: "Coming soon.",
@@ -113,7 +113,7 @@ export const settingsSections: SettingsSection[] = [
     slug: "danger",
     title: "Danger zone",
     description: "Delete or transfer this workspace.",
-    icon: ShieldAlert,
+    icon: ShieldWarningIcon,
     enabled: true,
     status: "soon",
     detail: "Coming soon.",

@@ -3,7 +3,7 @@ import { useState } from "react";
 
 import { LiveChanged, releaseLabel, type ReleaseKind } from "./client";
 import { usePromote, useReleases } from "./hooks";
-import { Card, Cell, EmptyRow, Mono, Row, formatTime } from "./ui";
+import { Card, Cell, Mono, MessageRow, Row, formatTime } from "./ui";
 
 /**
  * A package's releases or an agent's configs, newest first. Promote makes a
@@ -25,13 +25,17 @@ export function ReleaseHistory({
   if (isPending)
     return (
       <Card title={title}>
-        <EmptyRow>Loading…</EmptyRow>
+        <MessageRow>Loading…</MessageRow>
       </Card>
     );
   if (error)
     return (
       <Card title={title}>
-        <EmptyRow>{error.message}</EmptyRow>
+        <MessageRow>
+          <span role="alert" className="text-aomi-danger">
+            {error.message}
+          </span>
+        </MessageRow>
       </Card>
     );
 

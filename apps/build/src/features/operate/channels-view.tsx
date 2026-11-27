@@ -9,7 +9,7 @@ import type {
 
 import { cn } from "@aomi-labs/widget";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Plus, Trash2 } from "lucide-react";
+import { ChatCircleIcon, PlusIcon, TrashIcon } from "@aomi-labs/widget/icons";
 import { useCallback, useId, useMemo, useState } from "react";
 import type React from "react";
 import { useGitHubSession } from "@/components/control-plane/github-session-context";
@@ -27,6 +27,14 @@ import { ThreadModeControl } from "@/features/integrations/thread-mode-control";
 import { API_PATHS } from "@/lib/api-paths";
 import { operateFetch } from "./client";
 import { readJsonResponse } from "@/lib/request-retry";
+import {
+  aomiButton,
+  dataTable,
+  EmptyState,
+  StatusPill,
+  statusTone,
+  Tag,
+} from "@aomi-labs/widget/controls";
 
 type ChannelsPayload = Partial<UserChannelsResult>;
 
@@ -139,8 +147,7 @@ function channelsUrl(extra: Record<string, string> = {}): string {
 
 // ── shared glyphs (recipes shared with providers-view.tsx) ──────────────────
 
-const TH =
-  "px-3 py-2.5 text-left text-[10px] font-semibold uppercase tracking-[0.07em] text-aomi-muted";
+const TH = dataTable.th;
 
 function RadioGlyph({
   checked,
@@ -154,7 +161,7 @@ function RadioGlyph({
       aria-hidden
       className={cn(
         "flex size-4 shrink-0 items-center justify-center rounded-full border transition-colors",
-        checked ? "border-aomi-accent" : "border-aomi-muted/60",
+        checked ? "border-aomi-accent" : "border-aomi-muted-soft",
         disabled && "opacity-40",
       )}
     >
@@ -181,16 +188,16 @@ function AgentTable({
   disabled?: boolean;
 }) {
   return (
-    <div className="border-border bg-aomi-raised overflow-hidden rounded-md border">
-      <table className="w-full table-fixed text-[13px]">
-        <thead className="border-border border-b">
+    <div className={dataTable.frame}>
+      <table className={cn(dataTable.table, "table-fixed")}>
+        <thead className={dataTable.head}>
           <tr>
             <th className={cn(TH, "w-11")} aria-label="Selected" />
             <th className={TH}>Agent</th>
             <th className={TH}>ID</th>
           </tr>
         </thead>
-        <tbody className="divide-border divide-y">
+        <tbody className={dataTable.body}>
           {options.map((agent) => (
             <tr
               key={agent.agentId}
@@ -198,10 +205,10 @@ function AgentTable({
                 "transition-colors",
                 agentId === agent.agentId
                   ? "bg-aomi-accent-subtle"
-                  : "hover:bg-aomi-surface-2/60",
+                  : "hover:bg-aomi-hover",
               )}
             >
-              <td className="px-3 py-2.5">
+              <td className={dataTable.td}>
                 <label className="flex cursor-pointer items-center">
                   <input
                     type="radio"
@@ -215,10 +222,15 @@ function AgentTable({
                   <RadioGlyph checked={agentId === agent.agentId} />
                 </label>
               </td>
-              <td className="text-foreground truncate px-3 py-2.5">
+              <td className={cn(dataTable.td, "text-aomi-fg truncate")}>
                 {agent.name}
               </td>
-              <td className="text-aomi-muted truncate px-3 py-2.5 font-mono text-xs">
+              <td
+                className={cn(
+                  dataTable.td,
+                  "text-aomi-muted truncate type-address",
+                )}
+              >
                 {agent.slug}
               </td>
             </tr>
@@ -226,14 +238,18 @@ function AgentTable({
           {ghost ? (
             <tr className="text-aomi-muted">
               <td />
-              <td className="px-3 py-2.5">{ghost.displayName}</td>
-              <td>no longer available</td>
+              <td className={dataTable.td}>{ghost.displayName}</td>
+              <td className={dataTable.td}>no longer available</td>
             </tr>
           ) : null}
           {!options.length && !ghost ? (
             <tr>
-              <td colSpan={3} className="text-aomi-muted px-3 py-6 text-center">
-                No deployed agents available for this account.
+              <td colSpan={3}>
+                <EmptyState
+                  compact
+                  title="No agents yet"
+                  description="No deployed agents are available for this account."
+                />
               </td>
             </tr>
           ) : null}
@@ -256,7 +272,7 @@ function ProviderRail({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <div className="border-aomi-accent/40 bg-aomi-raised flex items-center gap-2 rounded-full border px-4 py-2">
+      <div className="border-aomi-accent-outline bg-aomi-raised flex items-center gap-2 rounded-full border px-4 py-2">
         <svg
           viewBox="0 0 24 24"
           className="size-4 text-[#2AABEE]"
@@ -265,14 +281,14 @@ function ProviderRail({
         >
           <path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z" />
         </svg>
-        <span className="text-foreground text-[13px] font-medium">
+        <span className="text-aomi-fg type-meta font-medium">
           Telegram
         </span>
-        <span className="rounded-full bg-aomi-success/10 px-2 py-0.5 text-[10px] font-medium text-aomi-success dark:text-aomi-success">
+        <StatusPill tone={channelCount ? "success" : "neutral"}>
           {channelCount} {channelCount === 1 ? "channel" : "channels"}
-        </span>
+        </StatusPill>
       </div>
-      <div className="border-border bg-aomi-raised flex items-center gap-2 rounded-full border px-4 py-2 opacity-55">
+      <div className="border-aomi-border bg-aomi-raised flex items-center gap-2 rounded-full border px-4 py-2 opacity-55">
         <svg
           viewBox="0 0 24 24"
           className="size-4 text-[#5865F2]"
@@ -281,12 +297,10 @@ function ProviderRail({
         >
           <path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.058a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128c.126-.094.252-.192.372-.291a.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03Z" />
         </svg>
-        <span className="text-[13px]">Discord</span>
-        <span className="border-border text-aomi-muted rounded-full border px-2 py-0.5 text-[10px] font-medium">
-          Soon
-        </span>
+        <span className="type-meta">Discord</span>
+        <Tag>Soon</Tag>
       </div>
-      <div className="border-border bg-aomi-raised flex items-center gap-2 rounded-full border px-4 py-2 opacity-55">
+      <div className="border-aomi-border bg-aomi-raised flex items-center gap-2 rounded-full border px-4 py-2 opacity-55">
         <svg viewBox="0 0 24 24" className="size-4" aria-hidden>
           <path
             fill="#E01E5A"
@@ -305,18 +319,16 @@ function ProviderRail({
             d="M15.165 18.956a2.528 2.528 0 0 1 2.523 2.522A2.528 2.528 0 0 1 15.165 24a2.527 2.527 0 0 1-2.52-2.522v-2.522h2.52zM15.165 17.688a2.527 2.527 0 0 1-2.52-2.523 2.526 2.526 0 0 1 2.52-2.52h6.313A2.527 2.527 0 0 1 24 15.165a2.528 2.528 0 0 1-2.522 2.523h-6.313z"
           />
         </svg>
-        <span className="text-[13px]">Slack</span>
-        <span className="border-border text-aomi-muted rounded-full border px-2 py-0.5 text-[10px] font-medium">
-          Soon
-        </span>
+        <span className="type-meta">Slack</span>
+        <Tag>Soon</Tag>
       </div>
       {!addOpen ? (
         <button
           type="button"
           onClick={onAdd}
-          className="bg-foreground text-background ml-auto flex h-9 items-center gap-1.5 rounded-full px-4 text-[13px] font-medium"
+          className={`${aomiButton({ variant: "primary" })} ml-auto`}
         >
-          <Plus className="size-4" aria-hidden />
+          <PlusIcon className="size-4" aria-hidden />
           Add channel
         </button>
       ) : null}
@@ -345,8 +357,8 @@ function ChannelCommandFields({
     input: { type: "url" | "text"; placeholder: string },
     help: string,
   ) => (
-    <div className="space-y-2 text-xs">
-      <label htmlFor={`${id}-${key}`} className="text-aomi-muted block text-[13px]">
+    <div className="space-y-2 type-meta">
+      <label htmlFor={`${id}-${key}`} className="text-aomi-muted block type-meta">
         {label}
       </label>
       <input
@@ -356,9 +368,9 @@ function ChannelCommandFields({
         value={draft[key]}
         disabled={disabled}
         onChange={(event) => onChange({ ...draft, [key]: event.target.value })}
-        className="border-border bg-surface text-foreground h-9 w-full rounded-control border px-3 text-xs"
+        className="border-aomi-border bg-aomi-raised text-aomi-fg h-9 w-full rounded-control border px-3 type-meta"
       />
-      <p className="text-aomi-muted text-[11px]">{help}</p>
+      <p className="text-aomi-muted type-label">{help}</p>
     </div>
   );
   return (
@@ -391,7 +403,7 @@ function ChannelCommandFields({
       </div>
       {commandList(draft.commands).length > 0 &&
       !draft.commandEndpoint.trim() ? (
-        <p className="text-aomi-warning text-xs">
+        <p className="text-aomi-warning type-meta">
           Custom commands need a command endpoint.
         </p>
       ) : null}
@@ -400,20 +412,12 @@ function ChannelCommandFields({
   );
 }
 
-function StatusPill({ status }: { status: string }) {
+function ChannelStatus({ status }: { status: string }) {
   const active = status === "active";
   return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium",
-        active
-          ? "bg-aomi-success/10 text-aomi-success dark:text-aomi-success"
-          : "border-border text-aomi-muted border",
-      )}
-    >
-      {active ? <Check className="size-3" aria-hidden /> : null}
+    <StatusPill tone={statusTone(status)} dot={active}>
       {active ? "Active" : status}
-    </span>
+    </StatusPill>
   );
 }
 
@@ -481,36 +485,36 @@ function ChannelCard({
   return (
     <div
       className={cn(
-        "border-border bg-aomi-raised rounded-control border",
-        editing && "border-aomi-muted/60",
+        "border-aomi-border bg-aomi-raised rounded-card border",
+        editing && "border-aomi-muted-soft",
       )}
     >
       <div className="flex flex-wrap items-center gap-4 px-5 py-5">
-        <div className="bg-aomi-accent-subtle text-aomi-accent flex size-9 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold">
+        <div className="bg-aomi-accent-subtle text-aomi-accent flex size-9 shrink-0 items-center justify-center rounded-full type-label font-semibold">
           {monogram(channel)}
         </div>
         <div className="min-w-0 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-foreground text-sm font-medium">
+            <span className="text-aomi-fg type-row font-normal">
               {displayName}
             </span>
             {channel.label && channel.platformUsername ? (
-              <span className="text-aomi-muted text-xs">
+              <span className="text-aomi-muted type-meta">
                 @{channel.platformUsername}
               </span>
             ) : null}
-            <StatusPill status={channel.status} />
+            <ChannelStatus status={channel.status} />
           </div>
-          <div className="text-aomi-muted font-mono text-[11px]">
+          <div className="text-aomi-muted type-address">
             {maskedToken(channel)}
           </div>
         </div>
         <div className="ml-auto flex items-center gap-2.5">
-          <span className="text-aomi-muted text-xs">
+          <span className="text-aomi-muted type-meta">
             {threadModeLabel(channel.threadMode)}
           </span>
           {editing ? (
-            <span className="text-aomi-accent text-xs font-medium">
+            <span className="text-aomi-accent type-meta font-medium">
               Editing
             </span>
           ) : (
@@ -519,7 +523,7 @@ function ChannelCard({
                 type="button"
                 onClick={onBeginEdit}
                 disabled={removing}
-                className="border-border hover:bg-aomi-hover text-foreground h-8 rounded-full border px-3.5 text-xs font-medium disabled:opacity-50"
+                className={aomiButton({ size: "sm" })}
               >
                 Change agent
               </button>
@@ -528,9 +532,9 @@ function ChannelCard({
                 onClick={onRemove}
                 disabled={removing}
                 aria-label={`Remove ${displayName}`}
-                className="border-border hover:bg-aomi-hover text-aomi-muted flex size-8 items-center justify-center rounded-full border disabled:opacity-50"
+                className={aomiButton({ variant: "ghost", size: "icon-sm" })}
               >
-                <Trash2 className="size-3.5" aria-hidden />
+                <TrashIcon className="size-3.5" aria-hidden />
               </button>
             </>
           )}
@@ -538,7 +542,7 @@ function ChannelCard({
       </div>
 
       {editing ? (
-        <div className="border-border border-t p-5">
+        <div className="border-aomi-border border-t p-5">
           <div className="mb-3 flex justify-end">
             <ThreadModeControl
               value={draftThreadMode}
@@ -587,7 +591,7 @@ function ChannelCard({
                       })
                       .finally(() => setRevealing(false));
                   }}
-                  className="border-border hover:bg-aomi-hover text-foreground h-8 rounded-full border px-3.5 text-xs font-medium disabled:opacity-50"
+                  className={aomiButton({ size: "sm" })}
                 >
                   {revealing ? "Revealing..." : "Reveal command secret"}
                 </button>
@@ -598,10 +602,10 @@ function ChannelCard({
                     value={secret}
                     aria-label="Command secret"
                     onFocus={(event) => event.currentTarget.select()}
-                    className="border-border bg-surface text-foreground h-8 min-w-0 flex-1 rounded-control border px-3 font-mono text-xs"
+                    className="border-aomi-border bg-aomi-raised text-aomi-fg h-8 min-w-0 flex-1 rounded-control border px-3 type-address"
                   />
                 ) : (
-                  <span className="text-aomi-muted text-[11px]">
+                  <span className="text-aomi-muted type-label">
                     Signs every command request as x-aomi-signature.
                   </span>
                 )}
@@ -609,10 +613,10 @@ function ChannelCard({
             </ChannelCommandFields>
           </div>
           <div className="mt-6 flex items-center justify-between gap-4">
-            <span className="text-aomi-muted text-xs">One agent per channel</span>
+            <span className="text-aomi-muted type-meta">One agent per channel</span>
             <div className="flex items-center gap-3">
               {error ? (
-                <span className="text-danger text-xs">{error}</span>
+                <span className="text-aomi-danger type-meta">{error}</span>
               ) : null}
               <button
                 type="button"
@@ -625,7 +629,7 @@ function ChannelCard({
                   setError(null);
                   onCancel();
                 }}
-                className="border-border hover:bg-aomi-hover text-foreground h-8 rounded-full border px-3.5 text-xs font-medium disabled:opacity-50"
+                className={aomiButton({ size: "sm" })}
               >
                 Cancel
               </button>
@@ -650,7 +654,7 @@ function ChannelCard({
                     })
                     .finally(() => setSaving(false));
                 }}
-                className="bg-foreground text-background disabled:bg-aomi-overlay-border disabled:text-aomi-muted h-8 rounded-full px-4 text-xs font-medium disabled:cursor-not-allowed"
+                className={aomiButton({ variant: "primary" })}
               >
                 {saving ? "Saving..." : "Save"}
               </button>
@@ -658,15 +662,15 @@ function ChannelCard({
           </div>
         </div>
       ) : (
-        <div className="border-border flex flex-wrap gap-2 border-t px-5 py-3.5">
-          <span className="border-aomi-accent/40 bg-aomi-accent-subtle text-aomi-accent inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs">
+        <div className="border-aomi-border flex flex-wrap gap-2 border-t px-5 py-3.5">
+          <StatusPill tone="accent">
             {channel.agent.displayName}
             {channel.agent.projectLabel ? (
               <span className="opacity-60">· {channel.agent.projectLabel}</span>
             ) : null}
-          </span>
+          </StatusPill>
           <span
-            className="text-aomi-muted w-full truncate pt-1 font-mono text-[11px]"
+            className="text-aomi-muted w-full truncate pt-1 type-address"
             data-testid="channel-command-summary"
           >
             Mini App:{" "}
@@ -710,17 +714,17 @@ function ChannelCard({
                     })
                     .finally(() => setChecking(false));
                 }}
-                className="border-border hover:bg-aomi-hover text-foreground h-7 rounded-full border px-3 text-[11px] font-medium disabled:opacity-50"
+                className={aomiButton({ size: "sm" })}
               >
                 {checking ? "Checking..." : "Check webhook"}
               </button>
               {webhook ? (
                 <span
                   className={cn(
-                    "text-[11px]",
+                    "type-label",
                     webhook.urlMatches || webhook.reasserted
                       ? "text-aomi-muted"
-                      : "text-danger",
+                      : "text-aomi-danger",
                   )}
                   data-testid="channel-webhook-status"
                 >
@@ -735,12 +739,12 @@ function ChannelCard({
                     : ""}
                 </span>
               ) : warning ? (
-                <span className="text-aomi-warning text-[11px]">
+                <span className="text-aomi-warning type-label">
                   Saved, but the webhook was not re-asserted: {warning}
                 </span>
               ) : null}
               {checkError ? (
-                <span className="text-danger text-[11px]">{checkError}</span>
+                <span className="text-aomi-danger type-label">{checkError}</span>
               ) : null}
             </div>
           ) : null}
@@ -783,37 +787,37 @@ function AddChannelCard({
       commandDraft.commandEndpoint.trim().length > 0);
 
   return (
-    <div className="border-aomi-muted/60 bg-aomi-raised rounded-control border">
-      <div className="border-border border-b p-5">
-        <h2 className="text-foreground text-sm font-medium">
+    <div className="border-aomi-muted-soft bg-aomi-raised rounded-card border">
+      <div className="border-aomi-border border-b p-5">
+        <h2 className="text-aomi-fg type-section">
           Add a Telegram bot
         </h2>
-        <p className="text-aomi-muted mt-1 text-xs">
+        <p className="text-aomi-muted mt-1 type-meta">
           Paste the token from BotFather and pick the agent this bot serves.
         </p>
       </div>
       <div className="space-y-5 p-5">
         <div className="grid gap-5 md:grid-cols-2">
-          <label className="block space-y-2 text-xs">
-            <span className="text-aomi-muted block text-[13px]">Bot token</span>
+          <label className="block space-y-2 type-meta">
+            <span className="text-aomi-muted block type-meta">Bot token</span>
             <input
               type="password"
               value={token}
               onChange={(e) => setToken(e.target.value)}
               placeholder="Paste BotFather token"
               disabled={busy}
-              className="border-border bg-surface text-foreground h-9 w-full rounded-control border px-3 text-xs"
+              className="border-aomi-border bg-aomi-raised text-aomi-fg h-9 w-full rounded-control border px-3 type-meta"
             />
           </label>
-          <label className="block space-y-2 text-xs">
-            <span className="text-aomi-muted block text-[13px]">Label (optional)</span>
+          <label className="block space-y-2 type-meta">
+            <span className="text-aomi-muted block type-meta">Label (optional)</span>
             <input
               type="text"
               value={label}
               onChange={(e) => setLabel(e.target.value)}
               placeholder="Trading assistant"
               disabled={busy}
-              className="border-border bg-surface text-foreground h-9 w-full rounded-control border px-3 text-xs"
+              className="border-aomi-border bg-aomi-raised text-aomi-fg h-9 w-full rounded-control border px-3 type-meta"
             />
           </label>
         </div>
@@ -839,12 +843,12 @@ function AddChannelCard({
         </div>
 
         <div className="flex items-center justify-end gap-3">
-          {error ? <span className="text-danger text-xs">{error}</span> : null}
+          {error ? <span className="text-aomi-danger type-meta">{error}</span> : null}
           <button
             type="button"
             onClick={onCancel}
             disabled={busy}
-            className="border-border hover:bg-aomi-hover text-foreground h-8 rounded-full border px-3.5 text-xs font-medium disabled:opacity-50"
+            className={aomiButton({ size: "sm" })}
           >
             Cancel
           </button>
@@ -872,7 +876,7 @@ function AddChannelCard({
                 })
                 .finally(() => setBusy(false));
             }}
-            className="bg-foreground text-background disabled:bg-aomi-overlay-border disabled:text-aomi-muted h-8 rounded-full px-4 text-xs font-medium disabled:cursor-not-allowed"
+            className={aomiButton({ variant: "primary" })}
           >
             {busy ? "Registering..." : "Register channel"}
           </button>
@@ -1052,7 +1056,7 @@ export function ChannelsView() {
       <TelegramHowItWorks />
 
       {removeError ? (
-        <div className="border-danger/30 bg-danger/5 text-danger rounded-control border px-3 py-2 text-sm">
+        <div className="border-aomi-danger-line bg-aomi-danger-tint text-aomi-danger rounded-card border px-3 py-2 type-row font-normal">
           {removeError}
         </div>
       ) : null}
@@ -1066,11 +1070,11 @@ export function ChannelsView() {
       ) : null}
 
       {loading ? (
-        <div className="border-border bg-aomi-raised text-aomi-muted rounded-control border px-4 py-14 text-center text-sm">
+        <div className="border-aomi-border bg-aomi-raised text-aomi-muted rounded-card border px-4 py-14 text-center type-row font-normal">
           Loading channels...
         </div>
       ) : queryError ? (
-        <div className="border-danger/30 bg-danger/5 text-danger rounded-control border px-4 py-3 text-sm">
+        <div className="border-aomi-danger-line bg-aomi-danger-tint text-aomi-danger rounded-card border px-4 py-3 type-row font-normal">
           {queryError}
         </div>
       ) : (
@@ -1102,8 +1106,12 @@ export function ChannelsView() {
             />
           ))}
           {channels.length === 0 && !adding ? (
-            <div className="border-border bg-aomi-raised text-aomi-muted rounded-control border px-4 py-14 text-center text-sm">
-              No Telegram bots yet. Add one to start receiving messages.
+            <div className="border-aomi-border bg-aomi-raised rounded-card border">
+              <EmptyState
+                icon={<ChatCircleIcon />}
+                title="No Telegram bots yet"
+                description="Add one to start receiving messages."
+              />
             </div>
           ) : null}
         </div>

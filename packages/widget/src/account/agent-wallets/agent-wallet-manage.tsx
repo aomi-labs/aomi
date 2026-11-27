@@ -3,17 +3,17 @@
 import { cn } from "@/lib/cn";
 import { useState } from "react";
 import {
-  Archive,
-  ArchiveRestore,
-  ArrowUpRight,
-  ChevronLeft,
-  ChevronRight,
-  Copy,
-  Pause,
-  Pencil,
-  QrCode,
-  ShieldCheck,
-} from "lucide-react";
+  ArchiveIcon,
+  ArrowUpRightIcon,
+  BoxArrowUpIcon,
+  CaretLeftIcon,
+  CaretRightIcon,
+  CopyIcon,
+  PauseIcon,
+  PencilSimpleIcon,
+  QrCodeIcon,
+  ShieldCheckIcon,
+} from "@/icons/ui-icons";
 import {
   shortAddress,
   type AomiAgentWallet,
@@ -121,7 +121,7 @@ export function AgentWalletManage({
       <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-5 pb-5">
         {addresses.length ? (
           <ListGroup>
-            <div className="hover:bg-aomi-hover has-[[data-row-main]:focus-visible]:ring-aomi-accent-strong/40 relative flex min-h-14 items-center gap-3 px-3.5 transition-colors has-[[data-row-main]:focus-visible]:ring-2 has-[[data-row-main]:focus-visible]:ring-inset">
+            <div className="hover:bg-aomi-hover has-[[data-row-main]:focus-visible]:ring-aomi-ring relative flex min-h-14 items-center gap-3 px-3.5 transition-colors has-[[data-row-main]:focus-visible]:ring-2 has-[[data-row-main]:focus-visible]:ring-inset">
               {/* The whole row opens Receive; only Copy sits above it. */}
               <button
                 type="button"
@@ -130,7 +130,7 @@ export function AgentWalletManage({
                 className="flex min-w-0 flex-1 items-center gap-3 self-stretch py-3 text-left outline-none after:absolute after:inset-0 after:content-['']"
               >
                 <span className="text-aomi-muted flex size-8 shrink-0 items-center justify-center">
-                  <QrCode className="size-[18px]" />
+                  <QrCodeIcon className="size-4.5" />
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="type-row">Receive</span>
@@ -149,6 +149,7 @@ export function AgentWalletManage({
                 <CopyButton
                   value={addresses[0].address}
                   label="Copy address"
+                  /* z-10: local stacking, the buttons above the row's full-size link. */
                   className="relative z-10"
                 />
               ) : (
@@ -158,13 +159,14 @@ export function AgentWalletManage({
                   onClick={() => setReceive(addresses[0].family)}
                   className={cn(
                     aomiButton({ variant: "ghost", size: "icon-sm" }),
+                    // z-10: local stacking, above the row's full-size link.
                     "relative z-10",
                   )}
                 >
-                  <Copy size={14} />
+                  <CopyIcon size={14} />
                 </button>
               )}
-              <ChevronRight
+              <CaretRightIcon
                 aria-hidden
                 className="text-aomi-muted pointer-events-none size-4 shrink-0"
               />
@@ -181,7 +183,7 @@ export function AgentWalletManage({
         />
         {paused ? (
           <p className="type-meta text-aomi-muted -mt-2 flex items-start gap-1.5">
-            <Pause className="mt-px size-3.5 shrink-0" />
+            <PauseIcon className="mt-px size-3.5 shrink-0" />
             Paused: nothing signs, whatever these say, until you resume.
           </p>
         ) : null}
@@ -189,10 +191,10 @@ export function AgentWalletManage({
         {archived ? null : <WalletRules wallet={wallet} filed={filed} />}
 
         <ListGroup>
-          <ActionRow icon={ArrowUpRight} label="Send" step onClick={onSend} />
+          <ActionRow icon={ArrowUpRightIcon} label="Send" step onClick={onSend} />
           {archived ? null : (
             <ActionRow
-              icon={Pencil}
+              icon={PencilSimpleIcon}
               label="Rename"
               step
               onClick={() => renameWallet(wallet)}
@@ -202,10 +204,10 @@ export function AgentWalletManage({
             <ListRow
               leading={
                 <span className="flex size-8 shrink-0 items-center justify-center">
-                  <Pause className="text-aomi-muted size-4" />
+                  <PauseIcon className="text-aomi-muted size-4" />
                 </span>
               }
-              title={<span className="text-[13.5px]">Pause</span>}
+              title={<span className="type-row font-normal">Pause</span>}
               description="Nothing signs until you resume"
               trailing={
                 <Switch
@@ -222,13 +224,13 @@ export function AgentWalletManage({
         <ListGroup>
           {archived ? (
             <ActionRow
-              icon={ArchiveRestore}
+              icon={BoxArrowUpIcon}
               label="Restore"
               onClick={() => onArchive(false)}
             />
           ) : (
             <ActionRow
-              icon={Archive}
+              icon={ArchiveIcon}
               label="Archive"
               danger
               onClick={() => onArchive(true)}
@@ -249,7 +251,7 @@ function BackButton({ onBack }: { onBack: () => void }) {
       onClick={onBack}
       className={aomiButton({ variant: "ghost", size: "icon-sm" })}
     >
-      <ChevronLeft className="size-4" />
+      <CaretLeftIcon className="size-4" />
     </button>
   );
 }
@@ -327,7 +329,7 @@ export function ReceiveStep({
                           size: "icon-sm",
                         })}
                       >
-                        <ArrowUpRight size={14} />
+                        <ArrowUpRightIcon size={14} />
                       </a>
                     ) : null}
                   </>
@@ -347,7 +349,7 @@ export function ReceiveStep({
                 ))}
               </div>
               <p className="type-meta text-aomi-muted flex items-start gap-1.5">
-                <ShieldCheck className="mt-px size-3.5 shrink-0" />
+                <ShieldCheckIcon className="mt-px size-3.5 shrink-0" />
                 Only send assets on these networks.
               </p>
             </section>

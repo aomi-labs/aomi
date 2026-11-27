@@ -2,7 +2,7 @@
 
 import { cn } from "@/lib/cn";
 import { memo, useState, type FC } from "react";
-import { KeyIcon, CheckIcon, EyeIcon, EyeOffIcon } from "lucide-react";
+import { CheckIcon, EyeIcon, EyeSlashIcon, KeyIcon } from "@/icons/ui-icons";
 import { useApiKey } from "@aomi-labs/react";
 import { Button } from "@/ui/button";
 import { Input } from "@/ui/input";
@@ -67,7 +67,7 @@ const ApiKeyDialog = memo(function ApiKeyDialog({
           <KeyIcon className={cn("h-4 w-4", hasApiKey && "text-green-500")} />
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-w-[280px] rounded-3xl pl-4">
+      <DialogContent className="max-w-[280px] rounded-shell pl-4">
         <DialogHeader className="border-0">
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
@@ -97,12 +97,12 @@ const ApiKeyDialog = memo(function ApiKeyDialog({
                 {showKey ? (
                   <EyeIcon className="h-4 w-4" />
                 ) : (
-                  <EyeOffIcon className="h-4 w-4" />
+                  <EyeSlashIcon className="h-4 w-4" />
                 )}
               </Button>
             </div>
             {hasApiKey && (
-              <p className="text-muted-foreground text-xs">
+              <p className="text-muted-foreground type-meta">
                 <CheckIcon className="mr-1 inline h-3 w-3 text-green-500" />
                 Agent key is configured
               </p>

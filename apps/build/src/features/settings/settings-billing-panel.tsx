@@ -10,6 +10,7 @@ import {
   type Address,
   type EIP1193Provider,
 } from "viem";
+import { aomiButton, EmptyState } from "@aomi-labs/widget/controls";
 
 const dollars = (value: number) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(
@@ -91,13 +92,13 @@ export function SettingsBillingPanel() {
   }, []);
   return (
     <div className="space-y-4">
-      <div className="border-border bg-aomi-raised rounded-card border p-5">
-        <h2 className="text-lg font-semibold">Builder credits</h2>
-        <p className="text-aomi-muted mt-1 text-sm">
+      <div className="border-aomi-border bg-aomi-raised rounded-card border p-5">
+        <h2 className="type-section-page">Builder credits</h2>
+        <p className="text-aomi-muted mt-1 type-row font-normal">
           Fund hosting and builder charges. Your personal Chat balance is
           separate.
         </p>
-        <div className="my-5 text-3xl font-semibold">
+        <div className="type-amount my-5">
           {position ? dollars(position.balance_microusd) : "—"}
         </div>
         {position && position.debt_microusd > 0 && (
@@ -107,12 +108,12 @@ export function SettingsBillingPanel() {
           </p>
         )}
         <button
-          className="bg-foreground text-background rounded-card px-4 py-2"
+          className={aomiButton({ variant: "primary" })}
           onClick={() => setOpen(true)}
         >
           Add credits
         </button>
-        <p className="text-aomi-muted mt-3 text-xs">
+        <p className="text-aomi-muted mt-3 type-meta">
           Hosting: $10 per active agent each month.
         </p>
       </div>
@@ -121,16 +122,20 @@ export function SettingsBillingPanel() {
           {error}
         </p>
       )}
-      <div className="border-border rounded-card border p-4">
-        <h3 className="font-medium">Credit ledger</h3>
+      <div className="border-aomi-border bg-aomi-raised rounded-card border p-4">
+        <h3 className="type-section">Credit ledger</h3>
         {ledger?.entries.length === 0 && (
-          <p className="text-aomi-muted mt-3 text-sm">No movements yet.</p>
+          <EmptyState
+            compact
+            title="No movements yet"
+            description="Credits you add and spend show up here."
+          />
         )}
-        <ul className="divide-border divide-y">
+        <ul className="divide-aomi-border divide-y">
           {ledger?.entries.map((entry) => (
             <li
               key={entry.id}
-              className="flex justify-between gap-3 py-3 text-sm"
+              className="flex justify-between gap-3 py-3 type-row font-normal"
             >
               <span>
                 {entry.entry_kind.replaceAll("_", " ")}
@@ -143,30 +148,30 @@ export function SettingsBillingPanel() {
           ))}
         </ul>
       </div>
-      <div className="border-border rounded-card border p-4">
-        <h3 className="font-medium">Charges</h3>
-        <p className="text-aomi-muted mt-1 text-xs">
+      <div className="border-aomi-border bg-aomi-raised rounded-card border p-4">
+        <h3 className="type-section">Charges</h3>
+        <p className="text-aomi-muted mt-1 type-meta">
           Posted charges already appear as debits in your credit ledger.
           Historical uncollected charges do not reduce your balance.
         </p>
         {statement?.range && (
-          <p className="text-aomi-muted mt-2 text-xs">
+          <p className="text-aomi-muted mt-2 type-meta">
             {statement.range.fromDate} – {statement.range.toDate}
           </p>
         )}
         {statementError && (
-          <p role="alert" className="mt-3 text-sm text-aomi-danger">
+          <p role="alert" className="mt-3 type-row font-normal text-aomi-danger">
             {statementError}
           </p>
         )}
         {!statementError && !statement?.charges.length && (
-          <p className="text-aomi-muted mt-3 text-sm">No charges for this period.</p>
+          <EmptyState compact title="No charges for this period" />
         )}
-        <ul className="divide-border divide-y">
+        <ul className="divide-aomi-border divide-y">
           {statement?.charges.map((charge) => (
             <li
               key={`${charge.agentId}:${charge.agent}:${charge.item}`}
-              className="flex justify-between gap-3 py-3 text-sm"
+              className="flex justify-between gap-3 py-3 type-row font-normal"
             >
               <span>
                 {charge.item}
@@ -180,7 +185,7 @@ export function SettingsBillingPanel() {
         </ul>
         <a
           href="/operate/usage"
-          className="mt-3 inline-block text-sm underline"
+          className="mt-3 inline-block type-row font-normal underline"
         >
           View usage and statements
         </a>

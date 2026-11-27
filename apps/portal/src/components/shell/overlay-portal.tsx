@@ -31,13 +31,9 @@ export function OverlayPortal({ children }: { children: ReactNode }) {
   if (!host) return null;
   return createPortal(
     // `position: fixed` makes this a stacking context, so the z-index the
-    // modals set inside it counts only against each other. It needs its own
-    // to clear the sidebar's `z-10`.
-    <div
-      className="fixed inset-0"
-      data-slot="overlay-portal"
-      style={{ zIndex: 60 }}
-    >
+    // modals set inside it counts only against each other. It takes the
+    // modal layer to clear the sidebar's `z-10`.
+    <div className="z-modal fixed inset-0" data-slot="overlay-portal">
       {children}
     </div>,
     host,

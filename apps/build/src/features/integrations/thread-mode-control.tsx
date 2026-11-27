@@ -1,12 +1,18 @@
-// Shared thread-mode slide bar: the sliding pill toggle plus the `?` whose
+// Shared thread-mode control: the shared Segmented switch plus the `?` whose
 // tooltip carries the explanation. Used on each channel card (channels-view) and in
 // the "How Telegram bots work" explainer. Lives here rather than in
 // features/operate because channels-view already imports from
 // features/integrations — the other direction would be a cycle.
 
-import { cn } from "@aomi-labs/widget";
+import { Segmented } from "@aomi-labs/widget/controls";
 import { HelpBadge } from "@/components/help-badge";
 
+const MODES = [
+  { value: "single", label: "Single thread" },
+  { value: "multi", label: "Multiple threads" },
+] as const;
+
+/** The shared 2-option switch: the selected mode is the segment chip. */
 export function ThreadModeToggle({
   value,
   onChange,
@@ -16,48 +22,14 @@ export function ThreadModeToggle({
   onChange: (next: string) => void;
   disabled?: boolean;
 }) {
-  const isMulti = value === "multi";
   return (
-    <div
-      role="radiogroup"
-      aria-label="Thread mode"
-      className={cn(
-        "border-border bg-surface relative inline-flex h-9 rounded-full border p-1",
-        disabled && "opacity-60",
-      )}
-    >
-      <span
-        aria-hidden
-        className={cn(
-          "bg-aomi-accent absolute inset-y-1 left-1 w-32 rounded-full transition-transform duration-200 ease-out",
-          isMulti && "translate-x-full",
-        )}
-      />
-      {(
-        [
-          ["single", "Single thread"],
-          ["multi", "Multiple threads"],
-        ] as const
-      ).map(([mode, label]) => (
-        <button
-          key={mode}
-          type="button"
-          role="radio"
-          aria-checked={value === mode}
-          disabled={disabled}
-          onClick={() => onChange(mode)}
-          className={cn(
-            "relative z-10 w-32 rounded-full text-xs font-medium transition-colors duration-200",
-            value === mode
-              ? "text-aomi-on-accent"
-              : "text-aomi-muted hover:text-foreground",
-            disabled && "cursor-not-allowed",
-          )}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
+    <Segmented
+      label="Thread mode"
+      value={value === "multi" ? "multi" : "single"}
+      onChange={onChange}
+      disabled={disabled}
+      options={MODES}
+    />
   );
 }
 

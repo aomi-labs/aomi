@@ -33,7 +33,15 @@ import {
   type LogsPageFilter,
 } from "./log-rows";
 import { PageHeader, pageFrame } from "@/components/control-plane/page";
-import { Select } from "@/components/select";
+import {
+  aomiButton,
+  dataTable,
+  EmptyState,
+  PillDropdown,
+  StatusPill,
+  type StatusTone,
+} from "@aomi-labs/widget/controls";
+import { Card, TD, TH } from "./table";
 
 // OperateView renders every operate surface except Channels, which has its own
 // dedicated ChannelsView (register form + table) instead of the generic
@@ -100,7 +108,8 @@ function syncQuery(
   history.flush();
 }
 
-function EmptyState({
+/** "No transactions yet": the shared empty state in a table frame. */
+function NoRows({
   title,
   description,
   actionHref,
@@ -112,22 +121,22 @@ function EmptyState({
   actionLabel?: string;
 }) {
   return (
-    <div className="border-border bg-surface-subtle text-aomi-muted rounded-control border px-4 py-10 text-center text-sm">
-      <p className="text-foreground font-medium">
-        No {title.toLowerCase()} yet
-      </p>
-      {description ? (
-        <p className="mt-2 text-xs leading-5">{description}</p>
-      ) : null}
-      {actionHref && actionLabel ? (
-        <Link
-          href={actionHref}
-          preload={false}
-          className="bg-aomi-fg text-aomi-bg mt-4 inline-flex h-8 items-center justify-center rounded-control px-3 text-xs font-medium hover:opacity-90"
-        >
-          {actionLabel}
-        </Link>
-      ) : null}
+    <div className={dataTable.frame}>
+      <EmptyState
+        title={`No ${title.toLowerCase()} yet`}
+        description={description}
+        action={
+          actionHref && actionLabel ? (
+            <Link
+              href={actionHref}
+              preload={false}
+              className={aomiButton({ variant: "primary" })}
+            >
+              {actionLabel}
+            </Link>
+          ) : null
+        }
+      />
     </div>
   );
 }
@@ -140,10 +149,12 @@ function agentDetailHref(agent: Record<string, any>): string | null {
   return `/operate/observability/${agentId}`;
 }
 
-const STATUS_DOT: Record<string, string> = {
-  healthy: "bg-aomi-success",
-  not_loaded: "bg-aomi-warning",
-  inactive: "bg-aomi-surface-2",
+/** An agent's runtime state: loaded and serving, deployed but not loaded,
+ * or switched off. */
+const AGENT_TONE: Record<string, StatusTone> = {
+  healthy: "success",
+  not_loaded: "warning",
+  inactive: "neutral",
 };
 
 function Sparkline({ points }: { points: number[] }) {
@@ -185,7 +196,7 @@ function TrendTile({
   return (
     <div className="min-w-0">
       <div className="text-aomi-muted">{label}</div>
-      <div className="text-foreground text-base font-semibold">
+      <div className="text-aomi-fg type-section tabular-nums">
         {countLabel(count)}
       </div>
       {series?.length ? <Sparkline points={series} /> : null}
@@ -220,7 +231,7 @@ function Rows({
     const rows = payload.transactions ?? [];
     if (!rows.length)
       return (
-        <EmptyState
+        <NoRows
           title="Transactions"
           description="On-chain actions from your agents show up here after chat activity."
           actionHref="/agents"
@@ -248,7 +259,7 @@ function Rows({
 
   if (kind === "logs") {
     const rows = payload.logs ?? [];
-    if (!rows.length) return <EmptyState title="Logs" />;
+    if (!rows.length) return <NoRows title="Logs" />;
     const agents = [...new Set(rows.map((row) => String(row.agent)))];
     const tools = [
       ...new Set(
@@ -277,7 +288,7 @@ function Rows({
   }
 
   const agents = payload.agents ?? [];
-  if (!agents.length) return <EmptyState title="Health" />;
+  if (!agents.length) return <NoRows title="Health" />;
   const monitoring = payload.monitoring;
   const platformMetrics = payload.platformMetrics ?? [];
   const dashboardLinks = payload.dashboardLinks ?? [];
@@ -285,10 +296,10 @@ function Rows({
   const paymentSummary = payments?.summary;
   return (
     <div className="space-y-4">
-      <div className="border-border bg-surface-subtle flex flex-wrap items-center justify-between gap-3 rounded-control border px-3 py-2 text-sm">
+      <div className="border-aomi-border bg-aomi-raised rounded-card flex flex-wrap items-center justify-between gap-3 border px-4 py-2.5 type-row font-normal">
         <div>
           <span className="text-aomi-muted">Monitoring</span>{" "}
-          <span className="text-foreground">
+          <span className="text-aomi-fg">
             {monitoring?.status ?? "unconfigured"}
           </span>
           {monitoring?.windowSeconds ? (
@@ -306,7 +317,7 @@ function Rows({
                 href={String(link.url)}
                 target="_blank"
                 rel="noreferrer"
-                className="border-border bg-surface hover:bg-aomi-hover rounded-control border px-2 py-1 text-xs"
+                className={aomiButton({ size: "sm" })}
               >
                 {link.label || "Open dashboard"}
               </a>
@@ -316,60 +327,60 @@ function Rows({
       </div>
 
       {payment?.loading ? (
-        <div className="border-border bg-surface rounded-control border px-3 py-3">
-          <div className="text-foreground text-sm font-medium">
+        <div className="border-aomi-border bg-aomi-raised rounded-card border px-4 py-3">
+          <div className="text-aomi-fg type-row font-normal">
             Payment health
           </div>
-          <div className="text-aomi-muted mt-2 text-xs">Loading payment health…</div>
+          <div className="text-aomi-muted mt-2 type-meta">Loading payment health…</div>
         </div>
       ) : payment?.error ? (
-        <div className="border-danger/30 bg-danger/5 rounded-control border px-3 py-3">
-          <div className="text-foreground text-sm font-medium">
+        <div className="bg-aomi-danger-tint rounded-card px-4 py-3">
+          <div className="text-aomi-fg type-row font-normal">
             Payment health
           </div>
-          <div className="text-danger mt-1 text-xs">{payment.error}</div>
+          <div className="text-aomi-danger mt-1 type-meta">{payment.error}</div>
           <button
             type="button"
             onClick={payment.retry}
-            className="border-border bg-surface hover:bg-aomi-hover mt-2 rounded-control border px-2 py-1 text-xs"
+            className={aomiButton({ size: "sm", className: "mt-2" })}
           >
             Retry
           </button>
         </div>
       ) : payments?.available ||
         (Array.isArray(payments?.resources) && payments.resources.length) ? (
-        <div className="border-border bg-surface rounded-control border">
-          <div className="border-border border-b px-3 py-2">
-            <div className="text-foreground text-sm font-medium">
+        <div className="border-aomi-border bg-aomi-raised rounded-card overflow-hidden border">
+          <div className="border-aomi-border border-b px-4 py-2.5">
+            <div className="text-aomi-fg type-row font-normal">
               Payment health
             </div>
-            <div className="text-aomi-muted text-xs">
+            <div className="text-aomi-muted type-meta">
               24h activity · outstanding is the live recipient-bucket balance
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3 px-3 py-3 text-xs lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 px-4 py-3 type-meta lg:grid-cols-4">
             <div>
               <div className="text-aomi-muted">Priced calls</div>
-              <div className="text-foreground text-base font-semibold">
+              <div className="text-aomi-fg type-section tabular-nums">
                 {countLabel(paymentSummary?.pricedCalls)}
               </div>
             </div>
             <div>
               <div className="text-aomi-muted">Accrued</div>
-              <div className="text-foreground text-base font-semibold">
+              <div className="text-aomi-fg type-section tabular-nums">
                 {usdLabel(paymentSummary?.accruedUsd)}
               </div>
             </div>
             <div>
               <div className="text-aomi-muted">Settled</div>
-              <div className="text-foreground text-base font-semibold">
+              <div className="text-aomi-fg type-section tabular-nums">
                 {usdLabel(paymentSummary?.settledUsd)}
               </div>
             </div>
             <div>
               <div className="text-aomi-muted">Outstanding</div>
               <div
-                className={`text-base font-semibold ${
+                className={`type-section tabular-nums ${
                   Number(paymentSummary?.outstandingUsd ?? 0) > 0
                     ? "text-aomi-warning"
                     : "text-aomi-success"
@@ -405,22 +416,19 @@ function Rows({
             <>
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="truncate text-sm font-medium">
+                  <div className="truncate type-row font-normal">
                     {agent.agent}
                   </div>
-                  <div className="text-aomi-muted truncate text-xs">
+                  <div className="text-aomi-muted truncate type-meta">
                     {agent.releaseTag ?? "No release"}
                   </div>
                 </div>
-                <span className="text-aomi-muted flex items-center gap-1.5 text-xs">
-                  <span
-                    className={`size-2 rounded-full ${STATUS_DOT[String(agent.status)] ?? "bg-aomi-surface-2"}`}
-                  />
-                  {agent.status}
-                </span>
+                <StatusPill dot tone={AGENT_TONE[String(agent.status)] ?? "neutral"}>
+                  {String(agent.status ?? "unknown").replace(/_/g, " ")}
+                </StatusPill>
               </div>
               {hasTrend ? (
-                <div className="mt-3 grid grid-cols-3 gap-x-3 text-xs">
+                <div className="mt-3 grid grid-cols-3 gap-x-3 type-meta">
                   <TrendTile
                     label="Chats 24h"
                     count={metrics.chats24h}
@@ -438,11 +446,11 @@ function Rows({
                   />
                 </div>
               ) : null}
-              <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
+              <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 type-meta">
                 {hasTrend ? null : (
                   <div>
                     <div className="text-aomi-muted">Requests/min</div>
-                    <div className="text-foreground font-medium">
+                    <div className="text-aomi-fg font-medium">
                       {numberLabel(metrics.requestsPerMinute)}
                     </div>
                   </div>
@@ -451,7 +459,7 @@ function Rows({
                   <div className="text-aomi-muted">
                     {hasErrorSplit ? "Chat errors" : "Error rate"}
                   </div>
-                  <div className="text-foreground font-medium">
+                  <div className="text-aomi-fg font-medium">
                     {percentLabel(metrics.errorRate)}
                   </div>
                 </div>
@@ -459,13 +467,13 @@ function Rows({
                   <>
                     <div>
                       <div className="text-aomi-muted">Tool errors</div>
-                      <div className="text-foreground font-medium">
+                      <div className="text-aomi-fg font-medium">
                         {percentLabel(metrics.toolErrorRate)}
                       </div>
                     </div>
                     <div>
                       <div className="text-aomi-muted">Tx failures</div>
-                      <div className="text-foreground font-medium">
+                      <div className="text-aomi-fg font-medium">
                         {percentLabel(metrics.txErrorRate)}
                       </div>
                     </div>
@@ -473,19 +481,19 @@ function Rows({
                 ) : null}
                 <div>
                   <div className="text-aomi-muted">P95 latency</div>
-                  <div className="text-foreground font-medium">
+                  <div className="text-aomi-fg font-medium">
                     {unitLabel(metrics.p95LatencyMs, "ms", 0)}
                   </div>
                 </div>
                 <div>
                   <div className="text-aomi-muted">Inflight</div>
-                  <div className="text-foreground font-medium">
+                  <div className="text-aomi-fg font-medium">
                     {numberLabel(metrics.inflightRequests, 0)}
                   </div>
                 </div>
               </div>
               {lifecycle.length ? (
-                <div className="border-border text-aomi-muted mt-3 border-t pt-2 text-xs">
+                <div className="border-aomi-border text-aomi-muted mt-3 border-t pt-2 type-meta">
                   {lifecycle.join(" · ")}
                 </div>
               ) : null}
@@ -493,7 +501,7 @@ function Rows({
           );
           const key = String(agent.agentId);
           const className =
-            "border-border bg-surface rounded-control border px-3 py-3";
+            "border-aomi-border bg-aomi-raised rounded-card border px-4 py-3";
           return detailHref ? (
             <ControlPlaneLink
               key={key}
@@ -512,35 +520,35 @@ function Rows({
       </div>
 
       {platformMetrics.length ? (
-        <div className="border-border overflow-hidden rounded-control border">
-          <table className="divide-border min-w-full divide-y text-sm">
-            <thead className="bg-surface-subtle text-aomi-muted text-left text-xs uppercase">
+        <Card title="Platform metrics">
+          <table className={dataTable.table}>
+            <thead className={dataTable.head}>
               <tr>
-                <th className="px-3 py-2">Platform metric</th>
-                <th className="px-3 py-2">Value</th>
-                <th className="px-3 py-2">Scope</th>
+                <th className={TH}>Metric</th>
+                <th className={TH}>Value</th>
+                <th className={TH}>Scope</th>
               </tr>
             </thead>
-            <tbody className="divide-border bg-surface divide-y">
+            <tbody className={dataTable.body}>
               {platformMetrics.map((metric, index) => (
                 <tr key={`${metric.label}-${index}`}>
-                  <td className="px-3 py-2">
+                  <td className={TD}>
                     <div>{metric.label}</div>
                     {metric.description ? (
-                      <div className="text-aomi-muted text-xs">
+                      <div className="text-aomi-muted type-meta">
                         {metric.description}
                       </div>
                     ) : null}
                   </td>
-                  <td className="px-3 py-2">
+                  <td className={TD}>
                     {unitLabel(metric.value, String(metric.unit ?? ""))}
                   </td>
-                  <td className="text-aomi-muted px-3 py-2">{metric.scope}</td>
+                  <td className={`${TD} text-aomi-muted`}>{metric.scope}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
+        </Card>
       ) : null}
     </div>
   );
@@ -731,17 +739,19 @@ export function OperateView({ kind }: { kind: ViewKind }) {
     <div className={pageFrame}>
       <PageHeader
         title={meta[kind].title}
-        summary={meta[kind].summary ? <p>{meta[kind].summary}</p> : null}
+        description={meta[kind].summary ? <p>{meta[kind].summary}</p> : null}
         actions={
           projects.length ? (
-            <Select
-              label="Project"
+            <PillDropdown
+              label="Filter by project"
+              prefix="Project"
+              align="end"
               value={projectId == null ? "" : String(projectId)}
               onChange={(value) => setSourceId(value ? Number(value) : null)}
               options={[
-                { value: "", label: "All" },
+                { id: "", label: "All" },
                 ...projects.map((ref) => ({
-                  value: String(ref.project.id),
+                  id: String(ref.project.id),
                   label: projectLabel(ref),
                 })),
               ]}
@@ -750,11 +760,9 @@ export function OperateView({ kind }: { kind: ViewKind }) {
         }
       />
       {loading ? (
-        <div className="border-border bg-surface-subtle text-aomi-muted rounded-control border px-4 py-10 text-center text-sm">
-          Loading
-        </div>
+        <LoadingPanel label="Loading" />
       ) : error ? (
-        <div className="border-danger/30 bg-danger/5 text-danger rounded-control border px-4 py-3 text-sm">
+        <div className="bg-aomi-danger-tint text-aomi-danger rounded-card px-4 py-3 type-row font-normal">
           {error}
         </div>
       ) : payload ? (
@@ -766,7 +774,7 @@ export function OperateView({ kind }: { kind: ViewKind }) {
                 type="button"
                 onClick={loadMore}
                 disabled={loadingMore}
-                className="border-border bg-surface hover:bg-aomi-hover disabled:text-aomi-muted h-9 rounded-control border px-3 text-sm"
+                className={aomiButton()}
               >
                 {loadingMore ? "Loading" : "Load more"}
               </button>

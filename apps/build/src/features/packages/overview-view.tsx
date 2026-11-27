@@ -1,4 +1,4 @@
-import { Plus } from "lucide-react";
+import { PlusIcon } from "@aomi-labs/widget/icons";
 import { aomiButton, PackageTile, StatusPill } from "@aomi-labs/widget/host-composition";
 
 import { UrlLink as Link } from "@/components/url-link";
@@ -17,6 +17,7 @@ import {
   Card,
   Cell,
   EmptyRow,
+  MessageRow,
   Mono,
   Row,
   VerifiedCheck,
@@ -38,7 +39,7 @@ function Stat({
   return (
     <div className="border-aomi-border bg-aomi-raised rounded-card flex flex-col gap-1.5 border p-4">
       <span className="type-meta text-aomi-muted">{label}</span>
-      <span className="text-[24px] font-semibold leading-7 tracking-[-0.02em]">
+      <span className="type-title-page tabular-nums">
         {value}
       </span>
       <span className="type-meta text-aomi-muted truncate">{hint}</span>
@@ -90,10 +91,10 @@ export function OverviewView() {
     <div className={pageFrame}>
       <PageHeader
         title="Overview"
-        summary={<p>What you have published and how it is running.</p>}
+        description={<p>What you have published and how it is running.</p>}
         actions={
           <Link href="/new" className={aomiButton({ variant: "primary" })}>
-            <Plus />
+            <PlusIcon />
             New
           </Link>
         }
@@ -240,9 +241,11 @@ export function OverviewView() {
         <div className="flex min-w-0 flex-[1_1_320px] flex-col">
           <Card title="Recent releases" action={<ViewAll href="/releases" />}>
             {releases.entries.length === 0 ? (
-              <EmptyRow>
-                {releases.pending ? "Loading…" : "No releases yet"}
-              </EmptyRow>
+              releases.pending ? (
+                <MessageRow>Loading…</MessageRow>
+              ) : (
+                <EmptyRow>No releases yet</EmptyRow>
+              )
             ) : (
               releases.entries.slice(0, 4).map((entry) => (
                 <div

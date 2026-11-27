@@ -495,7 +495,7 @@ export function PortalAomiFrame() {
       {handoffMismatch && (
         <div
           role="alert"
-          className="bg-background border-border absolute inset-x-4 top-4 z-50 rounded-xl border p-4 shadow-lg"
+          className="bg-background border-border z-toast absolute inset-x-4 top-4 rounded-card border p-4 shadow-popover"
         >
           Your Aomi account changed while opening this page. Return to the
           Fuzzer and choose an account again before adding credits.

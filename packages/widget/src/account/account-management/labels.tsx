@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { LayoutGrid, Pause } from "lucide-react";
+import { PauseIcon, SquaresFourIcon } from "@/icons/ui-icons";
 import type { WalletFamily } from "@/wallet/types";
 import { getAgentIcon } from "@/icons/agent-map";
 import { familyList, plural } from "./wallet-model";
@@ -50,7 +50,7 @@ export function AgentLabel({
       {Icon ? (
         <Icon aria-hidden className="size-3.5 shrink-0 rounded-full" />
       ) : (
-        <LayoutGrid aria-hidden className="size-3 shrink-0" />
+        <SquaresFourIcon aria-hidden className="size-3 shrink-0" />
       )}
       {agent.label}
     </span>
@@ -70,7 +70,7 @@ export const withAgent = (agent: { name: string; label: string } | null) =>
 export function PausedMeta() {
   return (
     <span className="type-meta text-aomi-danger inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-medium">
-      <Pause aria-hidden className="size-3.5" />
+      <PauseIcon aria-hidden className="size-3.5" />
       Paused
     </span>
   );

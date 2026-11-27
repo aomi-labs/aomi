@@ -1,5 +1,6 @@
 "use client";
 
+// shadcn primitive, unused by Aomi surfaces: keeps its stock sizes (allowed exception to the type scale).
 import { cn } from "@/lib/cn";
 import { useWidgetOverlay } from "./widget-scope";
 import * as React from "react";
@@ -33,7 +34,7 @@ const DrawerOverlay = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DrawerPrimitive.Overlay
     ref={ref}
-    className={cn("fixed inset-0 z-50 bg-black/80", className)}
+    className={cn("fixed inset-0 z-50 bg-aomi-backdrop backdrop-blur-aomi", className)}
     {...props}
   />
 ));

@@ -1,5 +1,10 @@
 import { cn } from "@aomi-labs/widget";
-import { ArrowUp, Laptop, Loader2, Square } from "lucide-react";
+import {
+  ArrowUpIcon,
+  CircleNotchIcon,
+  LaptopIcon,
+  SquareIcon,
+} from "@aomi-labs/widget/icons";
 import {
   forwardRef,
   useCallback,
@@ -127,7 +132,7 @@ export const IntentComposer = forwardRef<
           placeholder={isLoading ? "Building… Esc to stop" : placeholder}
           rows={compact ? 2 : 3}
           className={cn(
-            "text-foreground placeholder:text-aomi-muted w-full resize-none bg-transparent text-[14px] leading-relaxed outline-none disabled:opacity-50",
+            "text-aomi-fg placeholder:text-aomi-muted w-full resize-none bg-transparent type-control leading-relaxed outline-none disabled:opacity-50",
             compact ? "min-h-[48px]" : "min-h-[72px]",
           )}
         />
@@ -139,7 +144,7 @@ export const IntentComposer = forwardRef<
               className="context-chip pointer-events-none cursor-default opacity-80"
               title="Preview build — timers until remote generate is connected"
             >
-              <Laptop className="size-3.5 opacity-70" />
+              <LaptopIcon className="size-3.5 opacity-70" />
               Preview
             </span>
           </div>
@@ -148,29 +153,24 @@ export const IntentComposer = forwardRef<
             <button
               type="button"
               onClick={onStop}
-              className="border-border bg-aomi-surface-2 text-foreground hover:bg-aomi-accent-subtle/50 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-all duration-150"
+              className="border-aomi-border bg-aomi-surface-2 text-aomi-fg hover:bg-aomi-fill-hover flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-all duration-fast"
               aria-label="Stop generation"
               title="Stop (Esc)"
             >
-              <Square className="size-3.5 fill-current" />
+              <SquareIcon weight="fill" className="size-3.5" />
             </button>
           ) : (
             <button
               type="button"
               onClick={onSubmit}
               disabled={!canSend}
-              className={cn(
-                "flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-all duration-150",
-                canSend
-                  ? "bg-aomi-fg text-aomi-bg hover:bg-aomi-fg/90 shadow-[0_1px_2px_rgba(0,0,0,0.04)] hover:scale-[1.03]"
-                  : "bg-aomi-overlay-border text-aomi-muted",
-              )}
+              className="bg-aomi-action-primary text-aomi-action-ink hover:bg-aomi-action-primary-hover duration-fast flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors disabled:pointer-events-none disabled:opacity-50"
               aria-label="Send message"
             >
               {isLoading ? (
-                <Loader2 className="size-4 animate-spin" />
+                <CircleNotchIcon className="size-4 animate-spin" />
               ) : (
-                <ArrowUp className="size-4" />
+                <ArrowUpIcon className="size-4" />
               )}
             </button>
           )}
@@ -188,7 +188,7 @@ export const IntentComposer = forwardRef<
             >
               {pill.label}
               {pill.hint ? (
-                <span className="text-aomi-muted text-[11px]">{pill.hint}</span>
+                <span className="text-aomi-muted type-label">{pill.hint}</span>
               ) : null}
             </button>
           ))}
@@ -196,7 +196,7 @@ export const IntentComposer = forwardRef<
       ) : null}
 
       {footerHint ? (
-        <p className="text-aomi-muted mt-2.5 text-center text-[11px] leading-relaxed">
+        <p className="text-aomi-muted mt-2.5 text-center type-label leading-relaxed">
           {footerHint}
         </p>
       ) : null}

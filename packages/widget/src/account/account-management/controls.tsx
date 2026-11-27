@@ -1,12 +1,12 @@
 import { cn } from "@/lib/cn";
 import {
-  Check,
-  Copy,
-  Ellipsis,
-  Loader2,
-  Wallet,
-  type LucideIcon,
-} from "lucide-react";
+  CheckIcon,
+  CircleNotchIcon,
+  CopyIcon,
+  DotsThreeIcon,
+  type IconComponent,
+  WalletIcon,
+} from "@/icons/ui-icons";
 import { useEffect, useState, type ReactNode } from "react";
 import { aomiButton } from "@/ui/aomi/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
@@ -48,7 +48,7 @@ export function BrandMark({
       ) : key ? (
         <WalletMark name={key} size={size} />
       ) : (
-        <Wallet size={Math.min(size, 16)} className="text-aomi-muted" />
+        <WalletIcon size={Math.min(size, 16)} className="text-aomi-muted" />
       )}
       {dot ? (
         <span
@@ -56,7 +56,7 @@ export function BrandMark({
           data-dot={dot}
           className={cn(
             "ring-aomi-raised absolute rounded-full ring-2",
-            dot === "on" ? "bg-aomi-success" : "bg-aomi-muted/60",
+            dot === "on" ? "bg-aomi-success" : "bg-aomi-muted-soft",
           )}
           style={{
             width: Math.max(6, Math.round(box / 5)),
@@ -99,7 +99,7 @@ export function CopyButton({
         void copyText(value).then(() => setCopied(true));
       }}
     >
-      {copied ? <Check size={14} /> : <Copy size={14} />}
+      {copied ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
     </button>
   );
 }
@@ -130,7 +130,7 @@ export function TextButton({
         size: "sm",
       })}
     >
-      {busy ? <Loader2 className="animate-spin" /> : null}
+      {busy ? <CircleNotchIcon className="animate-spin" /> : null}
       {children}
     </button>
   );
@@ -138,7 +138,7 @@ export function TextButton({
 
 export type MenuItem = {
   label: string;
-  icon: LucideIcon;
+  icon: IconComponent;
   /** Destructive: drawn red, always last, after a divider. */
   danger?: boolean;
   onSelect?: () => unknown;
@@ -170,7 +170,7 @@ export function ActionsMenu({
         type="button"
         role="menuitem"
         className={cn(
-          "hover:bg-aomi-hover focus:bg-aomi-hover flex min-h-[34px] w-full items-center gap-2.5 rounded-[8px] px-2.5 py-1.5 text-left text-[13px] font-medium leading-5 outline-none",
+          "aomi-menu-row focus:bg-aomi-hover flex min-h-[34px] w-full items-center gap-2.5 px-2.5 py-1.5 text-left type-control font-medium leading-5 outline-none",
           item.danger ? "text-aomi-danger" : "text-aomi-fg",
         )}
         onClick={() => {
@@ -200,9 +200,9 @@ export function ActionsMenu({
           className={aomiButton({ variant: "ghost", size: "icon-sm" })}
         >
           {busy ? (
-            <Loader2 className="animate-spin" />
+            <CircleNotchIcon className="animate-spin" />
           ) : (
-            <Ellipsis className="size-4" />
+            <DotsThreeIcon className="size-4" />
           )}
         </button>
       </PopoverTrigger>
@@ -211,7 +211,7 @@ export function ActionsMenu({
         aria-label={label}
         align="end"
         sideOffset={5}
-        className="border-aomi-border bg-aomi-raised text-aomi-fg rounded-card shadow-popover z-[90] w-max min-w-48 max-w-[calc(100vw-2rem)] border p-1"
+        className="aomi-menu-panel z-popover w-max min-w-48 max-w-[calc(100vw-2rem)] p-1"
         onClick={(event) => event.stopPropagation()}
         onKeyDown={(event) => {
           if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key))
@@ -275,7 +275,7 @@ export function Divider({
   return (
     <div
       data-band
-      className="border-aomi-border bg-aomi-surface-2/60 flex items-baseline gap-2 border-y py-1.5 pl-[30px] pr-3.5"
+      className="border-aomi-border bg-aomi-surface flex items-baseline gap-2 border-y py-1.5 pl-[30px] pr-3.5"
     >
       <span className="type-meta text-aomi-fg shrink-0 font-medium">
         {title}

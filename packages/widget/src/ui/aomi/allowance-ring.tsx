@@ -59,7 +59,7 @@ export function AllowanceRing({
           aria-hidden
           className={cn(
             "absolute inset-0 flex items-center justify-center font-semibold tabular-nums",
-            size >= 56 ? "text-[12px]" : "text-[10px]",
+            size >= 56 ? "type-meta" : "type-label",
             pct === 0 && "text-aomi-muted",
           )}
         >

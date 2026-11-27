@@ -1,5 +1,9 @@
 import { useState } from "react";
-import { Github, RefreshCw, Search } from "lucide-react";
+import {
+  ArrowsClockwiseIcon,
+  GithubLogoIcon,
+  MagnifyingGlassIcon,
+} from "@aomi-labs/widget/icons";
 import {
   aomiButton,
   ListGroup,
@@ -8,7 +12,7 @@ import {
 } from "@aomi-labs/widget/host-composition";
 
 import { PageHeader, pageFrame } from "@/components/control-plane/page";
-import { Select } from "@/components/select";
+import { PillDropdown } from "@aomi-labs/widget/controls";
 import {
   ErrorPanel,
   LoadingPanel,
@@ -27,6 +31,7 @@ import {
   AgentMark,
   Cell,
   EmptyRow,
+  MessageRow,
   ListHeader,
   Mono,
   Row,
@@ -65,9 +70,9 @@ function SourceCell({ source }: { source: Source | null | undefined }) {
       href={`${repoUrl(source.source_repo)}${source.commit ? `/commit/${source.commit}` : ""}`}
       target="_blank"
       rel="noreferrer"
-      className="relative flex min-w-0 items-center gap-1.5 text-[12px] hover:underline"
+      className="relative flex min-w-0 items-center gap-1.5 type-meta hover:underline"
     >
-      <Github className="text-aomi-muted size-3.5 shrink-0" aria-hidden />
+      <GithubLogoIcon className="text-aomi-muted size-3.5 shrink-0" aria-hidden />
       <span className="truncate">{repo.slice(repo.indexOf("/") + 1)}</span>
       {source.commit ? (
         <span className="text-aomi-muted">
@@ -158,7 +163,7 @@ export function ReleasesView() {
     <div className={pageFrame}>
       <PageHeader
         title="Releases"
-        summary={
+        description={
           <p>
             Each release is built by your own CI and uploaded. Promote one to
             make it current, or roll back to an older one.
@@ -170,52 +175,54 @@ export function ReleasesView() {
             className={aomiButton()}
             onClick={() => void releases.refetch()}
           >
-            <RefreshCw />
+            <ArrowsClockwiseIcon />
             Refresh
           </button>
         }
       />
       <div className="flex flex-wrap gap-2">
         <label className="border-aomi-border bg-aomi-raised rounded-control flex h-9 min-w-60 flex-1 items-center gap-2 border px-3">
-          <Search className="text-aomi-muted size-4 shrink-0" aria-hidden />
+          <MagnifyingGlassIcon className="text-aomi-muted size-4 shrink-0" aria-hidden />
           <input
             aria-label="Search by number or digest"
             placeholder="Search by number or digest"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            className="min-w-0 flex-1 bg-transparent text-[13px] outline-none"
+            className="min-w-0 flex-1 bg-transparent type-control outline-none"
           />
         </label>
-        <Select
+        <PillDropdown
           label="Showing"
+          prefix="Showing"
           value={owner}
           onChange={setOwner}
           options={[
-            { value: "", label: "Packages and agents" },
+            { id: "", label: "Packages and agents" },
             ...publisher.data.packages.map((pkg) => ({
-              value: `package:${pkg.id}`,
+              id: `package:${pkg.id}`,
               label: shortName(pkg.id),
             })),
             ...publisher.data.agents.map((agent) => ({
-              value: `agent:${agent.id}`,
+              id: `agent:${agent.id}`,
               label: `${agent.display_name} config`,
             })),
           ]}
         />
-        <Select
+        <PillDropdown
           label="Status"
+          prefix="Status"
           value={status}
-          onChange={setStatus}
+          onChange={(id) => setStatus(id as typeof status)}
           options={[
-            { value: "", label: "All", count: ofOwner.length },
+            { id: "", label: "All", count: ofOwner.length },
             {
-              value: "current",
+              id: "current",
               label: "Current",
               count: current,
               leading: DOT.current,
             },
             {
-              value: "previous",
+              id: "previous",
               label: "Previous",
               count: ofOwner.length - current,
               leading: DOT.previous,
@@ -227,11 +234,17 @@ export function ReleasesView() {
         <ListGroup>
           <ListHeader title="Release" columns={COLUMNS} />
           {releases.error ? (
-            <EmptyRow>{releases.error.message}</EmptyRow>
+            <MessageRow>
+              <span role="alert" className="text-aomi-danger">
+                {releases.error.message}
+              </span>
+            </MessageRow>
           ) : shown.length === 0 ? (
-            <EmptyRow>
-              {releases.pending ? "Loading…" : "No releases match"}
-            </EmptyRow>
+            releases.pending ? (
+              <MessageRow>Loading…</MessageRow>
+            ) : (
+              <EmptyRow>No releases match</EmptyRow>
+            )
           ) : (
             shown.map((entry) => {
               const { release } = entry;
@@ -248,7 +261,7 @@ export function ReleasesView() {
                   label={
                     <>
                       {entry.kind === "agent" ? entry.name : shortName(entry.id)}{" "}
-                      <span className="text-aomi-muted ml-1 font-mono text-[11.5px] font-normal">
+                      <span className="text-aomi-muted ml-1 type-address font-normal">
                         {entry.kind === "agent" ? "config " : ""}
                         {releaseLabel(release)}
                       </span>
@@ -264,7 +277,7 @@ export function ReleasesView() {
                     <SourceCell source={liveSource(entry)} />
                   </Cell>
                   <Cell width={120}>
-                    <span className="text-[13px]">
+                    <span className="type-meta">
                       {uploaded(release.created_at)}
                     </span>
                   </Cell>

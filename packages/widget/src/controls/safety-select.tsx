@@ -12,7 +12,7 @@ import {
   type FC,
   type ReactNode,
 } from "react";
-import { TriangleAlert } from "lucide-react";
+import { WarningIcon } from "@/icons/ui-icons";
 import { useOptionalAomiRuntime } from "@aomi-labs/react";
 import type { TransactionSafetyMode } from "@aomi-labs/client";
 import { Button } from "@/ui/button";
@@ -232,7 +232,7 @@ export const SafetySelect: FC<SafetySelectProps> = ({ className }) => {
                 )}
               />
             ) : (
-              <TriangleAlert className="h-3 w-3 shrink-0" />
+              <WarningIcon className="h-3 w-3 shrink-0" />
             )}
             <span className="truncate">{level?.label ?? "Unavailable"}</span>
           </div>
@@ -252,7 +252,7 @@ export const SafetySelect: FC<SafetySelectProps> = ({ className }) => {
             <ControlMenuTitle>Guard policy</ControlMenuTitle>
             <p
               role="alert"
-              className="text-aomi-danger break-words px-2.5 text-[12px] leading-[18px]"
+              className="text-aomi-danger break-words px-2.5 type-meta"
             >
               {safety.error ?? "Could not load this chat's safety level."}
             </p>
@@ -277,11 +277,11 @@ export const SafetySelect: FC<SafetySelectProps> = ({ className }) => {
           >
             <p
               id="aomi-yolo-confirm-title"
-              className="text-aomi-danger text-[13px] font-medium"
+              className="text-aomi-danger type-meta font-medium"
             >
               {YOLO_CONFIRM_TITLE}
             </p>
-            <p className="text-aomi-muted mt-1 text-[12px] leading-[18px]">
+            <p className="text-aomi-muted mt-1 type-meta">
               {YOLO_CONFIRM_BODY}
             </p>
             <div className="mt-3 flex justify-end gap-1.5">
@@ -305,7 +305,7 @@ export const SafetySelect: FC<SafetySelectProps> = ({ className }) => {
           <>
             <ControlMenuTitle>Guard policy</ControlMenuTitle>
             {locked && (
-              <p className="text-aomi-muted px-2.5 pb-1.5 text-[11px] leading-4">
+              <p className="text-aomi-muted px-2.5 pb-1.5 type-label">
                 Set after your first message
               </p>
             )}
@@ -333,13 +333,13 @@ export const SafetySelect: FC<SafetySelectProps> = ({ className }) => {
                   <span className="min-w-0 flex-1">
                     <span
                       className={cn(
-                        "block text-[13px] font-medium",
+                        "block type-meta font-medium",
                         item.danger && "text-aomi-danger",
                       )}
                     >
                       {item.label}
                     </span>
-                    <span className="text-aomi-muted block text-[11px] leading-4">
+                    <span className="text-aomi-muted block type-label">
                       {item.description}
                     </span>
                   </span>
@@ -350,13 +350,13 @@ export const SafetySelect: FC<SafetySelectProps> = ({ className }) => {
             {safety.error && (
               <p
                 role="alert"
-                className="text-aomi-danger break-words px-2.5 pt-1.5 text-[11px] leading-4"
+                className="text-aomi-danger break-words px-2.5 pt-1.5 type-label"
               >
                 {safety.error}
               </p>
             )}
             {accountLevel && (
-              <div className="border-aomi-border mt-1.5 flex items-center gap-2 border-t px-2.5 pb-0.5 pt-2 text-[12px]">
+              <div className="border-aomi-border mt-1.5 flex items-center gap-2 border-t px-2.5 pb-0.5 pt-2 type-meta">
                 <span className="text-aomi-muted min-w-0 flex-1 truncate">
                   New chats start on {accountLevel.label}
                 </span>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Check, Lock } from "lucide-react";
+import { CheckIcon, LockIcon } from "@/icons/ui-icons";
 import type {
   AccountTransport,
   AomiConnectionWalletsUpdate,
@@ -147,13 +147,13 @@ export function ConsentWallets({
       />
       {askOnly ? (
         <p className="type-meta text-aomi-muted flex items-start gap-1.5">
-          <Lock className="mt-px size-3.5 shrink-0" />
+          <LockIcon className="mt-px size-3.5 shrink-0" />
           This link asks you to approve every trade on Aomi. You can change that
           later in Settings → Connections.
         </p>
       ) : (
         <p className="type-meta text-aomi-muted flex items-start gap-1.5">
-          <Check className="mt-px size-3.5 shrink-0" />
+          <CheckIcon className="mt-px size-3.5 shrink-0" />
           Seeing a wallet never spends from it. Trades from sign-in wallets are
           signed in that wallet.
         </p>

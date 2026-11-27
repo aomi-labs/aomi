@@ -3,13 +3,13 @@
 import { cn } from "@/lib/cn";
 import { useState, type FC } from "react";
 import {
-  ShieldIcon,
   CheckIcon,
   EyeIcon,
-  EyeOffIcon,
+  EyeSlashIcon,
   PlusIcon,
+  ShieldIcon,
   XIcon,
-} from "lucide-react";
+} from "@/icons/ui-icons";
 import { useControl } from "@aomi-labs/react";
 import { Button } from "@/ui/button";
 import { Input } from "@/ui/input";
@@ -112,14 +112,14 @@ export const SecretInput: FC<SecretInputProps> = ({
           />
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-w-[340px] rounded-3xl pl-4">
+      <DialogContent className="max-w-[340px] rounded-shell pl-4">
         <DialogHeader className="border-0">
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 py-4">
           {hasSecrets && (
-            <div className="text-muted-foreground text-xs">
+            <div className="text-muted-foreground type-meta">
               <CheckIcon className="mr-1 inline h-3 w-3 text-green-500" />
               {savedNames.length} secret{savedNames.length > 1 ? "s" : ""}{" "}
               configured: {savedNames.join(", ")}
@@ -129,18 +129,18 @@ export const SecretInput: FC<SecretInputProps> = ({
           {entries.map((entry, index) => (
             <div key={index} className="flex items-end gap-2">
               <div className="grid flex-1 gap-1">
-                {index === 0 && <Label className="text-xs">Name</Label>}
+                {index === 0 && <Label className="type-meta">Name</Label>}
                 <Input
                   type="text"
                   placeholder="MY_API_KEY"
                   value={entry.name}
                   onChange={(e) => updateEntry(index, "name", e.target.value)}
-                  className="h-8 rounded-full text-xs"
+                  className="h-8 rounded-full type-label"
                 />
               </div>
               <div className="grid flex-1 gap-1">
                 {index === 0 && (
-                  <Label className="flex items-center gap-1 text-xs">
+                  <Label className="flex items-center gap-1 type-meta">
                     Value
                     <Button
                       type="button"
@@ -153,7 +153,7 @@ export const SecretInput: FC<SecretInputProps> = ({
                       {showValues ? (
                         <EyeIcon className="h-3 w-3" />
                       ) : (
-                        <EyeOffIcon className="h-3 w-3" />
+                        <EyeSlashIcon className="h-3 w-3" />
                       )}
                     </Button>
                   </Label>
@@ -163,7 +163,7 @@ export const SecretInput: FC<SecretInputProps> = ({
                   placeholder="sk-..."
                   value={entry.value}
                   onChange={(e) => updateEntry(index, "value", e.target.value)}
-                  className="h-8 rounded-full text-xs"
+                  className="h-8 rounded-full type-label"
                 />
               </div>
               {entries.length > 1 && (
@@ -185,7 +185,7 @@ export const SecretInput: FC<SecretInputProps> = ({
             type="button"
             variant="ghost"
             size="sm"
-            className="w-fit rounded-full text-xs"
+            className="w-fit rounded-full type-label"
             onClick={addEntry}
           >
             <PlusIcon className="mr-1 h-3 w-3" />

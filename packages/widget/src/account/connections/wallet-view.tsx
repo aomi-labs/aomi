@@ -3,21 +3,23 @@
 import { cn } from "@/lib/cn";
 import { useState, type ReactNode } from "react";
 import {
-  BadgeCheck,
-  ChevronLeft,
-  ChevronRight,
-  Lock,
-  Search,
-  SquarePen,
-  UserCheck,
-  Zap,
-  type LucideIcon,
-} from "lucide-react";
+  CaretLeftIcon,
+  CaretRightIcon,
+  type IconComponent,
+  LightningIcon,
+  LockIcon,
+  MagnifyingGlassIcon,
+  NotePencilIcon,
+  SealCheckIcon,
+  UserCheckIcon,
+} from "@/icons/ui-icons";
 import { shortAddress, type AomiLane } from "@aomi-labs/client";
 import { ListGroup, ListRow } from "@/ui/aomi/list-group";
 import { SectionHeader } from "@/ui/aomi/section-header";
 import { aomiButton } from "@/ui/aomi/button";
 import { StatusPill } from "@/ui/aomi/status-pill";
+import { Segmented } from "@/ui/aomi/segmented";
+import { EmptyState } from "@/ui/aomi/empty-state";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
 import {
   ControlMenuCheck,
@@ -50,7 +52,7 @@ type LaneOption = {
   id: AomiLane;
   label: string;
   description: string;
-  Icon: LucideIcon;
+  Icon: IconComponent;
 };
 
 /**
@@ -65,7 +67,7 @@ function laneOptions(
     id: "instant",
     label: "Instant",
     description: "Signs at once, nobody approves",
-    Icon: Zap,
+    Icon: LightningIcon,
   };
   if (portal)
     return [
@@ -73,7 +75,7 @@ function laneOptions(
         id: "ask_client",
         label: "Ask",
         description: "You approve each trade",
-        Icon: UserCheck,
+        Icon: UserCheckIcon,
       },
       instant,
     ];
@@ -82,13 +84,13 @@ function laneOptions(
       id: "ask_aomi",
       label: "Ask on Aomi",
       description: "You approve each trade in Aomi",
-      Icon: UserCheck,
+      Icon: UserCheckIcon,
     },
     {
       id: "ask_client",
       label: `Ask in ${client}`,
       description: `${client} can approve its own trades`,
-      Icon: BadgeCheck,
+      Icon: SealCheckIcon,
     },
     instant,
   ];
@@ -128,7 +130,7 @@ export function LaneSelect({
   if (askOnly)
     return (
       <span className={cn(lanePill, "pointer-events-none")}>
-        <Lock className="h-3 w-3 shrink-0 opacity-60" />
+        <LockIcon className="h-3 w-3 shrink-0 opacity-60" />
         <span className="truncate">{first.label}</span>
       </span>
     );
@@ -161,7 +163,7 @@ export function LaneSelect({
         collisionPadding={8}
         onOpenAutoFocus={(event) => event.preventDefault()}
         // Above the sheet it opens in, like the rows' ⋯ menus.
-        className={cn(controlMenuContentClass, "z-[90]")}
+        className={cn(controlMenuContentClass, "z-popover")}
       >
         <ControlMenuTitle>Trades from {wallet}</ControlMenuTitle>
         <div className="space-y-0.5">
@@ -180,10 +182,10 @@ export function LaneSelect({
                 <item.Icon className="size-4" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-[13px] font-medium">
+                <span className="block type-meta font-medium">
                   {item.label}
                 </span>
-                <span className="text-aomi-muted block text-[11px] leading-4">
+                <span className="text-aomi-muted block type-label">
                   {item.description}
                 </span>
               </span>
@@ -203,7 +205,7 @@ export function LaneSelect({
 export function FixedLane({ brand }: { brand: string }) {
   return (
     <span className={cn(lanePill, "pointer-events-none")}>
-      <SquarePen className="h-3 w-3 shrink-0 opacity-60" />
+      <NotePencilIcon className="h-3 w-3 shrink-0 opacity-60" />
       <span className="truncate">Sign in {brand}</span>
     </span>
   );
@@ -237,7 +239,7 @@ export function Pager({
         onClick={() => onPage(page - 1)}
         className={aomiButton({ variant: "ghost", size: "icon-sm" })}
       >
-        <ChevronLeft className="size-4" />
+        <CaretLeftIcon className="size-4" />
       </button>
       <button
         type="button"
@@ -246,7 +248,7 @@ export function Pager({
         onClick={() => onPage(page + 1)}
         className={aomiButton({ variant: "ghost", size: "icon-sm" })}
       >
-        <ChevronRight className="size-4" />
+        <CaretRightIcon className="size-4" />
       </button>
     </div>
   );
@@ -262,33 +264,6 @@ export function usePage<T>(items: readonly T[], pageSize: number) {
     setPage,
     shown: items.slice(at * pageSize, at * pageSize + pageSize),
   };
-}
-
-/** A filter chip, as on the usage statement. */
-export function FilterChip({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className={cn(
-        "rounded-full border px-3 py-[5px] text-xs transition-colors",
-        active
-          ? "bg-aomi-surface-2 text-aomi-fg border-transparent font-medium"
-          : "border-aomi-border text-aomi-muted hover:text-aomi-fg",
-      )}
-    >
-      {children}
-    </button>
-  );
 }
 
 const addressLine = (row: WalletViewRow) =>
@@ -362,8 +337,8 @@ export function WalletView({
         }
       />
       {rows.length > SEARCH_FROM ? (
-        <label className="bg-aomi-surface-2/55 flex h-8 items-center gap-[7px] rounded-lg px-2.5">
-          <Search className="text-aomi-muted size-3.5 shrink-0" />
+        <label className="bg-aomi-surface flex h-8 items-center gap-[7px] rounded-control px-2.5">
+          <MagnifyingGlassIcon className="text-aomi-muted size-3.5 shrink-0" />
           <input
             value={query}
             onChange={(event) => {
@@ -372,34 +347,25 @@ export function WalletView({
             }}
             aria-label="Search wallets"
             placeholder="Search wallets or addresses..."
-            className="placeholder:text-aomi-muted min-w-0 flex-1 bg-transparent text-xs outline-none"
+            className="placeholder:text-aomi-muted min-w-0 flex-1 bg-transparent type-control outline-none"
           />
         </label>
       ) : null}
       {kinds.length > 1 ? (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <FilterChip
-            active={kind === "all"}
-            onClick={() => {
-              setKind("all");
-              setPage(0);
-            }}
-          >
-            All
-          </FilterChip>
-          {kinds.map((entry) => (
-            <FilterChip
-              key={entry}
-              active={kind === entry}
-              onClick={() => {
-                setKind(entry);
-                setPage(0);
-              }}
-            >
-              {KINDS[entry]}
-            </FilterChip>
-          ))}
-        </div>
+        <Segmented
+          label="Wallet kind"
+          size="sm"
+          className="self-start"
+          value={kind}
+          onChange={(next) => {
+            setKind(next);
+            setPage(0);
+          }}
+          options={[
+            { value: "all" as const, label: "All" },
+            ...kinds.map((entry) => ({ value: entry, label: KINDS[entry] })),
+          ]}
+        />
       ) : null}
       <ListGroup>
         {shown.map((row) => (
@@ -446,9 +412,13 @@ export function WalletView({
           />
         ))}
         {shown.length === 0 ? (
-          <p className="type-meta text-aomi-muted px-3.5 py-4">
-            {rows.length ? `No wallet matches “${query}”.` : "No wallets yet."}
-          </p>
+          <EmptyState
+            compact
+            title={rows.length ? "No wallet matches" : "No wallets yet"}
+            description={
+              rows.length ? `Nothing matches “${query}”.` : undefined
+            }
+          />
         ) : null}
       </ListGroup>
     </section>

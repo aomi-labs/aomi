@@ -1,8 +1,10 @@
-// Table primitives shared by the Operate surfaces: a titled card shell plus the
-// header/cell class pair every Operate table uses.
+// The Operate tables use the shared table recipe (`dataTable` from the
+// widget): a card frame, the plain grey header, hairline rows and the shared
+// row padding. `Card` adds the section heading above the frame.
+import { dataTable, SectionHeader } from "@aomi-labs/widget/host-composition";
 
-export const TH = "px-3 py-2 text-left text-xs uppercase text-aomi-muted font-medium";
-export const TD = "px-3 py-2";
+export const TH = dataTable.th;
+export const TD = dataTable.td;
 
 export function Card({
   title,
@@ -14,12 +16,9 @@ export function Card({
   children: React.ReactNode;
 }) {
   return (
-    <div className="border-border bg-surface rounded-control border">
-      <div className="border-border flex items-center justify-between border-b px-3 py-2">
-        <span className="text-aomi-muted text-xs font-medium uppercase">{title}</span>
-        {right}
-      </div>
-      {children}
-    </div>
+    <section className="flex flex-col gap-2">
+      <SectionHeader as="h2" size="page" title={title} action={right} />
+      <div className={dataTable.frame}>{children}</div>
+    </section>
   );
 }

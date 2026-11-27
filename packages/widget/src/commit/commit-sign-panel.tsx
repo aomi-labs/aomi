@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Clock, Send, Wallet } from "lucide-react";
+import { ClockIcon, PaperPlaneTiltIcon, WalletIcon } from "@/icons/ui-icons";
 import {
   CommitStaleError,
   isAomiError,
@@ -246,7 +246,7 @@ export function CommitSignPanel({ handle, onClose }: CommitSignPanelProps) {
         href={telegramBack}
         className={`${aomiButton({ variant: primary ? "primary" : "secondary" })} h-10 w-full`}
       >
-        <Send />
+        <PaperPlaneTiltIcon />
         Back to {source!.name}
       </a>
     ) : !goBack && view.origin !== "telegram" ? (
@@ -294,7 +294,7 @@ export function CommitSignPanel({ handle, onClose }: CommitSignPanelProps) {
     return done(
       "This request expired",
       goBack ?? "Nothing was signed. Ask again in the chat.",
-      <Clock className="text-aomi-muted size-12" strokeWidth={1.5} />,
+      <ClockIcon className="text-aomi-muted size-12" />,
       backButton(false),
     );
   const refused = refusedSigned(settled.failed?.failure_code);
@@ -355,7 +355,7 @@ export function CommitSignPanel({ handle, onClose }: CommitSignPanelProps) {
                         {signerRow?.brand ? (
                           <BrandMark brand={signerRow.brand} size={16} />
                         ) : (
-                          <Wallet />
+                          <WalletIcon />
                         )}
                         {/* A wallet the account already has is only switched to. */}
                         {signerRow

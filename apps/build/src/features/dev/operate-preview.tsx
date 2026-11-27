@@ -430,15 +430,15 @@ export default function DevOperatePreview() {
 
   return (
     <GitHubSessionProvider>
-      <div className="border-border mx-auto flex w-full max-w-7xl gap-2 border-b px-4 pt-4 sm:px-6 lg:px-8">
+      <div className="border-aomi-border mx-auto flex w-full max-w-7xl gap-2 border-b px-4 pt-4 sm:px-6 lg:px-8">
         {KINDS.map((k) => (
           <button
             key={k}
             type="button"
             onClick={() => setKind(k)}
-            className={`rounded-t-control px-3 py-1.5 text-sm capitalize ${
+            className={`rounded-t-control px-3 py-1.5 type-control capitalize ${
               k === kind
-                ? "bg-surface text-foreground border-border border border-b-0"
+                ? "bg-aomi-raised text-aomi-fg border-aomi-border border border-b-0"
                 : "text-aomi-muted"
             }`}
           >

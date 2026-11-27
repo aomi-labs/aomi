@@ -4,36 +4,47 @@ import type { ReactNode } from "react";
 export const pageFrame =
   "mx-auto flex w-full max-w-[1080px] flex-col gap-6 px-4 pb-16 pt-8 sm:px-8";
 
-/** The page title: 22/28 semibold. */
-export const pageTitle =
-  "text-aomi-fg text-[22px] font-semibold leading-7 tracking-[-0.02em]";
+/** The page title: `type-title-page` (24), the full-page size. Every page
+ * gets it through `PageHeader`. */
+export const pageTitle = "text-aomi-fg type-title-page";
 
-/** Title (with optional pills), a muted line under it, and actions at the right. */
+/**
+ * The one header block on every Build page: an optional leading mark (a
+ * package tile, an agent mark, a back link), the title with optional pills,
+ * an optional muted description under it, and actions at the right.
+ */
 export function PageHeader({
   title,
+  leading,
   badges,
-  summary,
+  description,
   actions,
 }: {
   title: ReactNode;
+  leading?: ReactNode;
   badges?: ReactNode;
-  summary?: ReactNode;
+  description?: ReactNode;
   actions?: ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4">
-      <div className="flex min-w-0 flex-[1_1_480px] flex-col gap-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className={pageTitle}>{title}</h1>
-          {badges}
-        </div>
-        {summary ? (
-          <div className="text-aomi-muted flex flex-col gap-1 text-[14px]">
-            {summary}
+    <header className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex min-w-0 flex-[1_1_480px] items-start gap-3.5">
+        {leading}
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className={pageTitle}>{title}</h1>
+            {badges}
           </div>
-        ) : null}
+          {description ? (
+            <div className="text-aomi-muted flex flex-col gap-1 type-row font-normal">
+              {description}
+            </div>
+          ) : null}
+        </div>
       </div>
-      {actions ? <div className="flex gap-2">{actions}</div> : null}
-    </div>
+      {actions ? (
+        <div className="flex flex-wrap items-center gap-2">{actions}</div>
+      ) : null}
+    </header>
   );
 }

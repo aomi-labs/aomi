@@ -16,7 +16,7 @@ import {
   useState,
 } from "react";
 import { useMessage } from "@assistant-ui/react";
-import { CheckIcon, CopyIcon } from "lucide-react";
+import { CheckIcon, CopyIcon } from "@/icons/ui-icons";
 
 import { TooltipIconButton } from "./tooltip-icon-button";
 import { OnchainLink } from "./onchain-link";
@@ -75,7 +75,7 @@ const CodeHeader: FC<CodeHeaderProps> = ({ language, code }) => {
   };
 
   return (
-    <div className="aui-code-header-root border-border/50 bg-muted/50 mt-2.5 flex items-center justify-between rounded-t-lg border border-b-0 px-3 py-1.5 text-xs">
+    <div className="aui-code-header-root border-border/50 bg-muted/50 mt-2.5 flex items-center justify-between rounded-t-lg border border-b-0 px-3 py-1.5 type-meta">
       <span className="aui-code-header-language text-muted-foreground font-medium lowercase">
         {language}
       </span>
@@ -110,7 +110,7 @@ const defaultComponents = memoizeMarkdownComponents({
   h1: ({ className, ...props }) => (
     <h1
       className={cn(
-        "aui-md-h1 mb-2 scroll-m-20 text-base font-semibold first:mt-0 last:mb-0",
+        "aui-md-h1 mb-2 scroll-m-20 type-section first:mt-0 last:mb-0",
         className,
       )}
       {...(props as ComponentPropsWithoutRef<"h1">)}
@@ -119,7 +119,7 @@ const defaultComponents = memoizeMarkdownComponents({
   h2: ({ className, ...props }) => (
     <h2
       className={cn(
-        "aui-md-h2 mb-1.5 mt-3 scroll-m-20 text-sm font-semibold first:mt-0 last:mb-0",
+        "aui-md-h2 mb-1.5 mt-3 scroll-m-20 type-row font-semibold first:mt-0 last:mb-0",
         className,
       )}
       {...(props as ComponentPropsWithoutRef<"h2">)}
@@ -128,7 +128,7 @@ const defaultComponents = memoizeMarkdownComponents({
   h3: ({ className, ...props }) => (
     <h3
       className={cn(
-        "aui-md-h3 mb-1 mt-2.5 scroll-m-20 text-sm font-semibold first:mt-0 last:mb-0",
+        "aui-md-h3 mb-1 mt-2.5 scroll-m-20 type-row font-semibold first:mt-0 last:mb-0",
         className,
       )}
       {...(props as ComponentPropsWithoutRef<"h3">)}
@@ -137,7 +137,7 @@ const defaultComponents = memoizeMarkdownComponents({
   h4: ({ className, ...props }) => (
     <h4
       className={cn(
-        "aui-md-h4 mb-1 mt-2 scroll-m-20 text-sm font-medium first:mt-0 last:mb-0",
+        "aui-md-h4 mb-1 mt-2 scroll-m-20 type-row font-normal first:mt-0 last:mb-0",
         className,
       )}
       {...(props as ComponentPropsWithoutRef<"h4">)}
@@ -146,7 +146,7 @@ const defaultComponents = memoizeMarkdownComponents({
   h5: ({ className, ...props }) => (
     <h5
       className={cn(
-        "aui-md-h5 mb-1 mt-2 text-sm font-medium first:mt-0 last:mb-0",
+        "aui-md-h5 mb-1 mt-2 type-row font-normal first:mt-0 last:mb-0",
         className,
       )}
       {...(props as ComponentPropsWithoutRef<"h5">)}
@@ -155,7 +155,7 @@ const defaultComponents = memoizeMarkdownComponents({
   h6: ({ className, ...props }) => (
     <h6
       className={cn(
-        "aui-md-h6 mb-1 mt-2 text-sm font-medium first:mt-0 last:mb-0",
+        "aui-md-h6 mb-1 mt-2 type-row font-normal first:mt-0 last:mb-0",
         className,
       )}
       {...(props as ComponentPropsWithoutRef<"h6">)}
@@ -221,7 +221,7 @@ const defaultComponents = memoizeMarkdownComponents({
   th: ({ className, ...props }) => (
     <th
       className={cn(
-        "aui-md-th bg-muted [[align=center]]:text-center [[align=right]]:text-right px-2 py-1 text-left font-medium first:rounded-tl-lg last:rounded-tr-lg",
+        "aui-md-th text-aomi-muted border-aomi-border [[align=center]]:text-center [[align=right]]:text-right border-b px-2 py-1 text-left type-meta font-medium",
         className,
       )}
       {...(props as ComponentPropsWithoutRef<"th">)}
@@ -230,7 +230,7 @@ const defaultComponents = memoizeMarkdownComponents({
   td: ({ className, ...props }) => (
     <td
       className={cn(
-        "aui-md-td border-muted-foreground/20 [[align=center]]:text-center [[align=right]]:text-right border-b border-l px-2 py-1 text-left last:border-r",
+        "aui-md-td border-aomi-border [[align=center]]:text-center [[align=right]]:text-right border-b px-2 py-[7px] text-left",
         className,
       )}
       {...(props as ComponentPropsWithoutRef<"td">)}
@@ -239,7 +239,7 @@ const defaultComponents = memoizeMarkdownComponents({
   tr: ({ className, ...props }) => (
     <tr
       className={cn(
-        "aui-md-tr m-0 border-b p-0 first:border-t [&:last-child>td:first-child]:rounded-bl-lg [&:last-child>td:last-child]:rounded-br-lg",
+        "aui-md-tr m-0 border-b p-0 first:border-t",
         className,
       )}
       {...(props as ComponentPropsWithoutRef<"tr">)}
@@ -253,14 +253,14 @@ const defaultComponents = memoizeMarkdownComponents({
   ),
   sup: ({ className, ...props }) => (
     <sup
-      className={cn("aui-md-sup [&>a]:text-xs [&>a]:no-underline", className)}
+      className={cn("aui-md-sup [&>a]:type-meta [&>a]:no-underline", className)}
       {...(props as ComponentPropsWithoutRef<"sup">)}
     />
   ),
   pre: ({ className, ...props }) => (
     <pre
       className={cn(
-        "aui-md-pre border-border/50 bg-muted/30 overflow-x-auto rounded-b-lg rounded-t-none border border-t-0 p-3 text-xs leading-relaxed",
+        "aui-md-pre border-border/50 bg-muted/30 overflow-x-auto rounded-b-lg rounded-t-none border border-t-0 p-3 type-meta leading-relaxed",
         className,
       )}
       {...(props as ComponentPropsWithoutRef<"pre">)}
@@ -272,7 +272,7 @@ const defaultComponents = memoizeMarkdownComponents({
       <code
         className={cn(
           !isCodeBlock &&
-            "aui-md-inline-code border-border/50 bg-muted/50 rounded-md border px-1.5 py-0.5 font-mono text-[0.85em] [overflow-wrap:anywhere]",
+            "aui-md-inline-code border-border/50 bg-muted/50 rounded-control border px-1.5 py-0.5 font-mono text-[0.85em] [overflow-wrap:anywhere]",
           className,
         )}
         {...(props as ComponentPropsWithoutRef<"code">)}

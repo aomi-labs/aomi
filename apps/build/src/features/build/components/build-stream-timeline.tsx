@@ -1,5 +1,9 @@
 import { cn } from "@aomi-labs/widget";
-import { Check, Circle, Loader2 } from "lucide-react";
+import {
+  CheckIcon,
+  CircleIcon,
+  CircleNotchIcon,
+} from "@aomi-labs/widget/icons";
 
 import {
   STREAM_STAGE_LABELS,
@@ -18,13 +22,13 @@ export function BuildStreamTimeline({
   return (
     <div
       className={cn(
-        "border-border bg-aomi-raised rounded-card border",
+        "border-aomi-border bg-aomi-raised rounded-card border",
         compact ? "p-3" : "p-4",
       )}
     >
       {!compact ? (
         <div className="mb-3 flex items-center justify-between gap-2">
-          <p className="text-aomi-muted text-[12px] font-medium">Progress</p>
+          <p className="text-aomi-muted type-meta font-medium">Progress</p>
         </div>
       ) : null}
       <ol className={cn("space-y-3", compact && "space-y-2.5")}>
@@ -32,26 +36,26 @@ export function BuildStreamTimeline({
           <li key={event.stage} className="flex gap-3">
             <div className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center">
               {event.status === "done" ? (
-                <Check className="text-aomi-success size-3.5" />
+                <CheckIcon className="text-aomi-success size-3.5" />
               ) : event.status === "active" ? (
-                <Loader2 className="text-aomi-warning size-3.5 animate-spin" />
+                <CircleNotchIcon className="text-aomi-warning size-3.5 animate-spin" />
               ) : (
-                <Circle className="text-aomi-muted size-3" />
+                <CircleIcon className="text-aomi-muted size-3" />
               )}
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
-                <span className="text-foreground text-[12px] font-medium">
+                <span className="text-aomi-fg type-meta font-medium">
                   {STREAM_STAGE_LABELS[event.stage]}
                 </span>
                 {event.status === "active" ? (
-                  <span className="text-aomi-warning text-[10px]">Running</span>
+                  <span className="text-aomi-warning type-label">Running</span>
                 ) : null}
                 {event.time ? (
-                  <span className="text-aomi-muted text-[10px]">{event.time}</span>
+                  <span className="text-aomi-muted type-label">{event.time}</span>
                 ) : null}
               </div>
-              <p className="text-aomi-muted mt-0.5 text-[12px]">{event.message}</p>
+              <p className="text-aomi-muted mt-0.5 type-meta">{event.message}</p>
             </div>
           </li>
         ))}

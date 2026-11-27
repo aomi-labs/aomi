@@ -6,7 +6,7 @@ import {
   normalizeSolanaCluster,
   shortAddress,
 } from "@aomi-labs/client";
-import { FileSignature, Layers3 } from "lucide-react";
+import { SignatureIcon, StackIcon } from "@/icons/ui-icons";
 import { STAGED_ACTION_ICON_REGISTRY } from "@aomi-labs/client/trace";
 import { traceIcon } from "@/thread/trace-icons";
 import { getDefaultSvmNetworkLabel } from "@/wallet/catalog/svm-networks";
@@ -31,7 +31,7 @@ const STALE_FAILED_SIMULATION_WARNING = "simulation did not pass";
  * overflow, so an offset outline would be cut off: draw it inside the control
  * instead, and none after a pointer click. */
 export const focusRing =
-  "outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-aomi-ring/50";
+  "outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-aomi-ring";
 
 export type TransactionView = {
   label: string;
@@ -51,7 +51,7 @@ export function transactionSemantic(
   const icon = STAGED_ACTION_ICON_REGISTRY.find(([pattern]) =>
     pattern.test(text),
   )?.[1];
-  const Icon = icon ? traceIcon(icon) : Layers3;
+  const Icon = icon ? traceIcon(icon) : StackIcon;
   return {
     kind: /approv|allowance|permit/.test(text) ? "approval" : "action",
     Icon,

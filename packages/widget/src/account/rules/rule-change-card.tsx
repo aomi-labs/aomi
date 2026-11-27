@@ -2,7 +2,7 @@
 
 import { cn } from "@/lib/cn";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowUp, Minus } from "lucide-react";
+import { ArrowUpIcon, MinusIcon } from "@/icons/ui-icons";
 import {
   shortAddress,
   type AccountTransport,
@@ -224,7 +224,7 @@ export function RuleChangeCard({
       {stale ? (
         <div
           role="alert"
-          className="rounded-control bg-aomi-warning/15 type-meta flex items-center justify-between gap-3 px-3 py-2"
+          className="rounded-control bg-aomi-warning-tint type-meta flex items-center justify-between gap-3 px-3 py-2"
         >
           <span>For a rule change, sign in again.</span>
           <AomiButton
@@ -290,12 +290,12 @@ function ChangeLines({ change }: { change: AomiRuleChange }) {
           className="flex items-start gap-2"
         >
           {line.loosens ? (
-            <ArrowUp
+            <ArrowUpIcon
               aria-label="Gives the agent more"
               className="text-aomi-danger mt-0.5 size-4 shrink-0"
             />
           ) : (
-            <Minus
+            <MinusIcon
               aria-hidden
               className="text-aomi-muted mt-0.5 size-4 shrink-0"
             />

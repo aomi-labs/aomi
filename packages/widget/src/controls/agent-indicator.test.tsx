@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { testIds } from "@/test-ids";
 import type { AgentCard } from "@aomi-labs/client";
 import { AgentIndicator } from "./agent-indicator";
+import { AppWindowIcon } from "@/icons/ui-icons";
+import { hasIcon } from "@/test/icon-glyph";
 
 const fixture = vi.hoisted(() => ({ agents: [] as AgentCard[] }));
 vi.mock("@aomi-labs/react", () => ({
@@ -22,14 +24,14 @@ describe("composer agent indicator", () => {
     const indicator = screen.getByLabelText("Selected agent: Hoodit");
     expect(indicator).toHaveTextContent(/^Hoodit$/);
     // A package-backed agent has no logo in TS.
-    expect(indicator.querySelector("svg")).toHaveClass("lucide-app-window");
+    expect(hasIcon(indicator.querySelector("svg"), AppWindowIcon)).toBe(true);
     expect(screen.queryByRole("button")).toBeNull();
     expect(indicator).not.toHaveAttribute("tabindex");
   });
   it("uses a generic icon for agents without a reviewed logo", () => {
     render(<AgentIndicator agent={{ agent: "aomi/my-private-agent" }} />);
     const indicator = screen.getByLabelText("Selected agent: My Private Agent");
-    expect(indicator.querySelector("svg")).toHaveClass("lucide-app-window");
+    expect(hasIcon(indicator.querySelector("svg"), AppWindowIcon)).toBe(true);
     expect(indicator).toHaveAttribute("title", "My Private Agent");
   });
   it("selects the exact publisher slug and preserves its own branding", () => {
@@ -51,7 +53,7 @@ describe("composer agent indicator", () => {
     const indicator = screen.getByLabelText(
       "Selected agent: My Research Agent",
     );
-    expect(indicator.querySelector("svg")).toHaveClass("lucide-app-window");
+    expect(hasIcon(indicator.querySelector("svg"), AppWindowIcon)).toBe(true);
   });
   it("refreshes the display name for the same canonical slug", () => {
     const view = render(

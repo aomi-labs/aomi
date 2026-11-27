@@ -14,7 +14,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { ArrowLeft, Library, Plus } from "lucide-react";
+import { ArrowLeftIcon, BooksIcon, PlusIcon } from "@/icons/ui-icons";
 import { useShellTransport } from "@/account/transport";
 import { useAccountOverview } from "@/account/account-overview";
 import { requestCapabilityMention } from "@/composer/capability-composer/model";
@@ -296,7 +296,7 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
       <ModalSidebar
         title="Library"
         titleId="library-title"
-        icon={Library}
+        icon={BooksIcon}
         className={mobileDetailOpen ? "max-md:hidden" : undefined}
       >
         <ModalNav label="Library sections" className="mt-2 md:mt-[17px]">
@@ -349,7 +349,7 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
               className="h-9 pl-2.5"
               onClick={() => setCodeOpen(true)}
             >
-              <Plus /> <span className="max-md:sr-only">Add with code</span>
+              <PlusIcon /> <span className="max-md:sr-only">Add with code</span>
             </AomiButton>
           ) : null}
         </div>
@@ -419,6 +419,7 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
 
       {selected && (inspector || mobileDetailOpen) ? (
         <div
+          /* z-10: local stacking, the phone detail view over the list. */
           className={
             mobileDetailOpen
               ? "bg-aomi-raised absolute inset-0 z-10 flex min-h-0 flex-col md:static md:z-auto"
@@ -430,7 +431,7 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
             onClick={() => setMobileDetailOpen(false)}
             className="border-aomi-border type-control flex shrink-0 items-center gap-2 border-b px-4 py-4 pr-14 md:hidden"
           >
-            <ArrowLeft className="size-4" />
+            <ArrowLeftIcon className="size-4" />
             Back to library
           </button>
           <LibraryDetailPanel

@@ -43,13 +43,13 @@ export const ExampleTool = makeAssistantToolUI<
     return (
       <div className="my-4">
         {/* Show the tool call */}
-        <pre className="text-muted-foreground mb-2 text-xs">
+        <pre className="text-muted-foreground mb-2 type-meta">
           example_tool({argsText})
         </pre>
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-lg">
+            <CardTitle className="type-section">
               {status.type === "running" ? "Searching..." : "Search Results"}
             </CardTitle>
           </CardHeader>
@@ -58,7 +58,7 @@ export const ExampleTool = makeAssistantToolUI<
             {status.type === "running" && (
               <div className="flex items-center gap-2">
                 <div className="border-primary h-4 w-4 animate-spin rounded-full border-2 border-t-transparent" />
-                <span className="text-sm">
+                <span className="type-row font-normal">
                   Searching for &quot;{args.query}&quot;...
                 </span>
               </div>
@@ -67,7 +67,7 @@ export const ExampleTool = makeAssistantToolUI<
             {/* Results */}
             {result && (
               <div className="space-y-3">
-                <p className="text-muted-foreground text-sm">
+                <p className="text-muted-foreground type-row font-normal">
                   Found {result.total} results
                   {args.limit && ` (showing top ${args.limit})`}
                 </p>
@@ -76,10 +76,10 @@ export const ExampleTool = makeAssistantToolUI<
                   {result.data.map((item) => (
                     <div
                       key={item.id}
-                      className="hover:bg-muted/50 rounded-lg border p-3 transition-colors"
+                      className="hover:bg-muted/50 rounded-control border p-3 transition-colors"
                     >
                       <h4 className="font-medium">{item.title}</h4>
-                      <p className="text-muted-foreground mt-1 text-sm">
+                      <p className="text-muted-foreground mt-1 type-row font-normal">
                         {item.description}
                       </p>
                     </div>
@@ -90,7 +90,7 @@ export const ExampleTool = makeAssistantToolUI<
 
             {/* Error state (if your result includes error) */}
             {status.type === "incomplete" && (
-              <div className="text-destructive text-sm">
+              <div className="text-destructive type-row font-normal">
                 Failed to complete the search
               </div>
             )}

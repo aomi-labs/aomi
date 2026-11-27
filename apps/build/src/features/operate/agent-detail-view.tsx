@@ -2,11 +2,21 @@
 // design harness. Product data is rendered as received; empty series are an
 // honest no-data state rather than substituted example values.
 
-import { ArrowLeft, ExternalLink } from "lucide-react";
+import { ArrowLeftIcon, ArrowSquareOutIcon } from "@aomi-labs/widget/icons";
 import type { AgentFixture, TxRecord } from "@/features/operate/fixtures";
 
 import type { ObservabilityWindow } from "./client";
-import { pageFrame, pageTitle } from "@/components/control-plane/page";
+import { PageHeader, pageFrame } from "@/components/control-plane/page";
+import {
+  aomiButton,
+  dataTable,
+  EmptyState,
+  Segmented,
+  StatusPill,
+  statusTone,
+  Tag,
+  type StatusTone,
+} from "@aomi-labs/widget/controls";
 
 const WINDOW_SECONDS = {
   "1h": 3600,
@@ -32,7 +42,7 @@ function BarChart({
   if (!series.some((item) => item.values.length)) {
     return (
       <div
-        className="text-aomi-muted flex items-center justify-center text-xs"
+        className="text-aomi-muted flex items-center justify-center type-meta"
         style={{ height }}
       >
         No data in this window.
@@ -86,7 +96,7 @@ export function LatencyChart({
   if (!samples.length) {
     return (
       <div
-        className="text-aomi-muted flex items-center justify-center text-xs"
+        className="text-aomi-muted flex items-center justify-center type-meta"
         style={{ height }}
       >
         No latency samples in the selected {window} window.
@@ -147,7 +157,7 @@ export function LatencyChart({
           <span
             key={index}
             title={label}
-            className="bg-foreground absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full"
+            className="bg-aomi-fg absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full"
             style={{ left: `${x}%`, top: y }}
           />
         );
@@ -168,49 +178,47 @@ function Tile({
   tone?: "bad" | "warn";
 }) {
   return (
-    <div className="border-border bg-surface rounded-control border px-3 py-2.5">
-      <div className="text-aomi-muted text-xs">{label}</div>
+    <div className="border-aomi-border bg-aomi-raised rounded-card border px-4 py-3">
+      <div className="text-aomi-muted type-meta">{label}</div>
       <div
-        className={`text-lg font-semibold ${tone === "bad" ? "text-aomi-danger" : tone === "warn" ? "text-aomi-warning" : "text-foreground"}`}
+        className={`type-section-page tabular-nums ${tone === "bad" ? "text-aomi-danger" : tone === "warn" ? "text-aomi-warning" : "text-aomi-fg"}`}
       >
         {value}
       </div>
-      {sub ? <div className="text-aomi-muted text-xs">{sub}</div> : null}
+      {sub ? <div className="text-aomi-muted type-meta">{sub}</div> : null}
     </div>
   );
 }
 
+/** A titled card. `table` drops the body padding so a table fills it. */
 function Panel({
   title,
   right,
+  table = false,
   children,
 }: {
   title: string;
   right?: React.ReactNode;
+  table?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <div className="border-border bg-surface rounded-control border">
-      <div className="border-border flex items-center justify-between border-b px-3 py-2">
-        <span className="text-aomi-muted text-xs font-medium uppercase">{title}</span>
+    <div className="border-aomi-border bg-aomi-raised rounded-card overflow-hidden border">
+      <div className="border-aomi-border flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5">
+        <span className="text-aomi-fg type-row font-normal">{title}</span>
         {right}
       </div>
-      <div className="px-3 py-3">{children}</div>
+      <div className={table ? "overflow-x-auto" : "px-4 py-3"}>{children}</div>
     </div>
   );
 }
 
-const STATUS_CHIP: Record<TxRecord["status"], string> = {
-  confirmed: "bg-aomi-success/10 text-aomi-success border-aomi-success/30",
-  submitted: "bg-aomi-warning/10 text-aomi-warning border-aomi-warning/30",
-  failed: "bg-aomi-danger/10 text-aomi-danger border-aomi-danger/30",
-  created: "bg-surface-subtle text-aomi-muted border-border",
-};
-
-const STATUS_DOT: Record<string, string> = {
-  healthy: "bg-aomi-success",
-  not_loaded: "bg-aomi-warning",
-  inactive: "bg-aomi-surface-2",
+/** An agent's runtime state: loaded and serving, deployed but not loaded,
+ * or switched off. */
+const AGENT_TONE: Record<string, StatusTone> = {
+  healthy: "success",
+  not_loaded: "warning",
+  inactive: "neutral",
 };
 
 function clockOf(tx: TxRecord): string {
@@ -253,80 +261,64 @@ export function AgentDetailView({
     .slice(0, 4);
   return (
     <div className={pageFrame}>
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+      <PageHeader
+        leading={
           <button
             type="button"
             aria-label="Back to observability"
             onClick={onBack}
-            className="border-border bg-surface hover:bg-aomi-hover rounded-control border p-2"
+            className={aomiButton({ size: "icon" })}
           >
-            <ArrowLeft className="size-4" />
+            <ArrowLeftIcon className="size-4" />
           </button>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className={pageTitle}>{displayName ?? meta.name}</h1>
-              {example ? (
-                <span
-                  title="Live data for this view isn't connected yet — showing example data."
-                  className="border-border bg-surface-subtle text-aomi-muted rounded-full border px-2 py-0.5 text-xs"
-                >
-                  Example data
-                </span>
-              ) : null}
-              <span className="flex items-center gap-1.5 text-xs">
-                <span
-                  className={`size-2 rounded-full ${STATUS_DOT[meta.status] ?? "bg-aomi-surface-2"}`}
-                />{" "}
-                {meta.status}
-              </span>
-              {meta.families.map((family) => (
-                <span
-                  key={family}
-                  className="border-border bg-surface-subtle text-aomi-muted rounded-full border px-2 py-0.5 text-[10px] uppercase"
-                >
-                  {family}
-                </span>
-              ))}
-            </div>
-            <div className="text-aomi-muted text-xs">
-              {meta.releaseTag ?? "No release"} · SDK {meta.sdkVersion ?? "—"} ·{" "}
-              {meta.repo}
-            </div>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <div
-            className="border-border bg-surface flex rounded-control border text-xs"
-            role="group"
-            aria-label="Activity time range"
-          >
-            {(["1h", "24h", "7d", "30d"] as const).map((range) => (
-              <button
-                key={range}
-                type="button"
-                aria-pressed={range === window}
-                disabled={!onWindowChange}
-                onClick={() => onWindowChange?.(range)}
-                className={`px-3 py-1.5 ${range === window ? "bg-aomi-hover text-foreground rounded-control" : "text-aomi-muted"}`}
-              >
-                {range}
-              </button>
+        }
+        title={displayName ?? meta.name}
+        badges={
+          <>
+            {example ? (
+              <Tag title="Live data for this view isn't connected yet — showing example data.">
+                Example data
+              </Tag>
+            ) : null}
+            <StatusPill dot tone={AGENT_TONE[meta.status] ?? "neutral"}>
+              {String(meta.status).replace(/_/g, " ")}
+            </StatusPill>
+            {meta.families.map((family) => (
+              <Tag key={family}>{family}</Tag>
             ))}
-          </div>
-          {dashboardHref ? (
-            <a
-              href={dashboardHref}
-              target="_blank"
-              rel="noreferrer"
-              className="border-border bg-surface hover:bg-aomi-hover flex items-center gap-1.5 rounded-control border px-3 py-1.5 text-xs"
-            >
-              Grafana <ExternalLink className="size-3" />
-            </a>
-          ) : null}
-        </div>
-      </div>
+          </>
+        }
+        description={
+          <p>
+            {meta.releaseTag ?? "No release"} · SDK {meta.sdkVersion ?? "—"} ·{" "}
+            {meta.repo}
+          </p>
+        }
+        actions={
+          <>
+            <Segmented
+              label="Activity time range"
+              value={window}
+              disabled={!onWindowChange}
+              onChange={(range) => onWindowChange?.(range)}
+              options={(["1h", "24h", "7d", "30d"] as const).map((range) => ({
+                value: range,
+                label: range,
+              }))}
+            />
+            {dashboardHref ? (
+              <a
+                href={dashboardHref}
+                target="_blank"
+                rel="noreferrer"
+                className={aomiButton()}
+              >
+                Grafana <ArrowSquareOutIcon className="size-3" />
+              </a>
+            ) : null}
+          </>
+        }
+      />
 
       {/* Funnel */}
       <Panel title={`Conversion funnel · ${window}`}>
@@ -340,21 +332,21 @@ export function AgentDetailView({
             return (
               <div key={stage.label} className="flex items-center">
                 {i > 0 ? (
-                  <div className="text-aomi-muted px-3 text-center text-xs">
+                  <div className="text-aomi-muted px-3 text-center type-meta">
                     <div>→</div>
                     <div>{prev ? `${conv}%` : "—"}</div>
                   </div>
                 ) : null}
-                <div className="border-border bg-surface-subtle min-w-28 rounded-control border px-4 py-3 text-center">
-                  <div className="text-2xl font-semibold">
+                <div className="bg-aomi-surface-2 min-w-28 rounded-control px-4 py-3 text-center">
+                  <div className="type-title-page tabular-nums">
                     {stage.value ?? "—"}
                   </div>
-                  <div className="text-aomi-muted text-xs">{stage.label}</div>
+                  <div className="text-aomi-muted type-meta">{stage.label}</div>
                 </div>
               </div>
             );
           })}
-          <div className="text-aomi-muted ml-auto flex flex-col justify-center pl-4 text-xs">
+          <div className="text-aomi-muted ml-auto flex flex-col justify-center pl-4 type-meta">
             {detail.funnelNote.map((note) => (
               <div key={note}>{note}</div>
             ))}
@@ -380,12 +372,12 @@ export function AgentDetailView({
         <Panel
           title={`Activity · ${window}`}
           right={
-            <span className="text-aomi-muted flex items-center gap-3 text-xs">
+            <span className="text-aomi-muted flex items-center gap-3 type-meta">
               <span className="flex items-center gap-1">
-                <span className="size-2 rounded-md bg-aomi-success/80" /> chats
+                <span className="size-2 rounded-control bg-aomi-success" /> chats
               </span>
               <span className="flex items-center gap-1">
-                <span className="bg-foreground/30 size-2 rounded-md" /> tool
+                <span className="bg-aomi-muted-soft size-2 rounded-control" /> tool
                 calls
               </span>
             </span>
@@ -395,12 +387,12 @@ export function AgentDetailView({
             series={[
               {
                 values: detail.toolCallsHourly,
-                className: "fill-foreground/25",
+                className: "fill-aomi-muted-soft",
               },
-              { values: detail.chatsHourly, className: "fill-aomi-success/80" },
+              { values: detail.chatsHourly, className: "fill-aomi-success" },
             ]}
           />
-          <div className="text-aomi-muted mt-1 flex justify-between text-[10px]">
+          <div className="text-aomi-muted mt-1 flex justify-between type-label">
             {[1, 0.75, 0.5, 0.25, 0]
               .map((fraction) => ago(seconds * fraction))
               .map((label) => (
@@ -410,10 +402,10 @@ export function AgentDetailView({
         </Panel>
         <Panel
           title="P95 turn latency"
-          right={<span className="text-aomi-muted text-xs">seconds · {window}</span>}
+          right={<span className="text-aomi-muted type-meta">seconds · {window}</span>}
         >
           <LatencyChart values={detail.p95Hourly} window={window} />
-          <div className="text-aomi-muted mt-1 flex justify-between text-[10px]">
+          <div className="text-aomi-muted mt-1 flex justify-between type-label">
             <span>{ago((seconds * 23) / 24)}</span>
             <span>
               peak{" "}
@@ -423,7 +415,7 @@ export function AgentDetailView({
             </span>
             <span>Now</span>
           </div>
-          <p className="text-aomi-muted mt-2 text-xs">
+          <p className="text-aomi-muted mt-2 type-meta">
             {latencySamples.length} sample
             {latencySamples.length === 1 ? "" : "s"} · Gaps mean no
             measurements.
@@ -432,18 +424,18 @@ export function AgentDetailView({
         <Panel
           title="Credits per day"
           right={
-            <span className="text-aomi-muted text-xs">7d · from usage ledger</span>
+            <span className="text-aomi-muted type-meta">7d · from usage ledger</span>
           }
         >
           <BarChart
             series={[
               {
                 values: detail.creditsDaily.values,
-                className: "fill-aomi-warning/70",
+                className: "fill-aomi-warning",
               },
             ]}
           />
-          <div className="text-aomi-muted mt-1 flex justify-between text-[10px]">
+          <div className="text-aomi-muted mt-1 flex justify-between type-label">
             <span>{detail.creditsDaily.days[0] ?? "—"}</span>
             <span>
               {detail.creditsDaily.days.at(-1) ?? "—"} ·{" "}
@@ -455,122 +447,120 @@ export function AgentDetailView({
 
       {/* Tools table → click a row to open its trace in Logs */}
       <Panel
+        table
         title={`Tools · ${window}`}
         right={
-          <span className="text-aomi-muted text-xs">
+          <span className="text-aomi-muted type-meta">
             {detail.toolsSummary} · click a row to open its trace in Logs
           </span>
         }
       >
-        <div className="overflow-x-auto">
-          <table className="min-w-full text-sm">
-            <thead className="text-aomi-muted text-left text-xs uppercase">
+          <table className={dataTable.table}>
+            <thead className={dataTable.head}>
               <tr>
-                <th className="py-1.5 pr-3">Tool</th>
-                <th className="py-1.5 pr-3">Calls</th>
-                <th className="py-1.5 pr-3">Errors</th>
-                <th className="py-1.5 pr-3">Error rate</th>
-                <th className="py-1.5 pr-3">P95</th>
-                <th className="py-1.5">Last error</th>
+                <th className={dataTable.th}>Tool</th>
+                <th className={dataTable.th}>Calls</th>
+                <th className={dataTable.th}>Errors</th>
+                <th className={dataTable.th}>Error rate</th>
+                <th className={dataTable.th}>P95</th>
+                <th className={dataTable.th}>Last error</th>
               </tr>
             </thead>
-            <tbody className="divide-border divide-y">
+            <tbody className={dataTable.body}>
               {detail.tools.length ? (
                 detail.tools.map((row) => (
                   <tr
                     key={row.tool}
                     onClick={() => onOpenTrace(row.tool)}
-                    className="hover:bg-surface-subtle cursor-pointer"
+                    className={dataTable.rowInteractive}
                   >
-                    <td className="py-2 pr-3 font-mono text-xs">{row.tool}</td>
-                    <td className="py-2 pr-3">{row.calls ?? "—"}</td>
-                    <td className="py-2 pr-3">{row.errors ?? "—"}</td>
+                    <td className={`${dataTable.td} type-address`}>{row.tool}</td>
+                    <td className={dataTable.td}>{row.calls ?? "—"}</td>
+                    <td className={dataTable.td}>{row.errors ?? "—"}</td>
                     <td
-                      className={`py-2 pr-3 font-medium ${row.bad ? "text-aomi-danger" : ""}`}
+                      className={`${dataTable.td} font-medium ${row.bad ? "text-aomi-danger" : ""}`}
                     >
                       {row.errorRate}
                     </td>
-                    <td className="py-2 pr-3">{row.p95}</td>
-                    <td className="text-aomi-muted py-2 text-xs">{row.last}</td>
+                    <td className={dataTable.td}>{row.p95}</td>
+                    <td className={`${dataTable.td} text-aomi-muted type-meta`}>{row.last}</td>
                   </tr>
                 ))
               ) : (
                 <tr>
-                  <td colSpan={6} className="text-aomi-muted py-6 text-center text-sm">
-                    No tool calls in this window.
+                  <td colSpan={6} className="p-0">
+                    <EmptyState compact title="No tool calls in this window" />
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
-        </div>
       </Panel>
 
       {/* Transactions + right column */}
       <div className="grid gap-2 lg:grid-cols-[1fr_340px]">
         <Panel
+          table
           title="Recent transactions"
           right={
-            <span className="text-aomi-muted text-xs">
+            <span className="text-aomi-muted type-meta">
               {detail.fees24h} · click a row to open it in Transactions
             </span>
           }
         >
           {recentTx.length ? (
-            <div className="overflow-x-auto">
-              <table className="min-w-full text-sm">
-                <thead className="text-aomi-muted text-left text-xs uppercase">
+              <table className={dataTable.table}>
+                <thead className={dataTable.head}>
                   <tr>
-                    <th className="py-1.5 pr-3">Time</th>
-                    <th className="py-1.5 pr-3">Action</th>
-                    <th className="py-1.5 pr-3">Chain</th>
-                    <th className="py-1.5 pr-3">Status</th>
-                    <th className="py-1.5 pr-3">Fee</th>
-                    <th className="py-1.5">Platform fee</th>
+                    <th className={dataTable.th}>Time</th>
+                    <th className={dataTable.th}>Action</th>
+                    <th className={dataTable.th}>Chain</th>
+                    <th className={dataTable.th}>Status</th>
+                    <th className={dataTable.th}>Fee</th>
+                    <th className={dataTable.th}>Platform fee</th>
                   </tr>
                 </thead>
-                <tbody className="divide-border divide-y">
+                <tbody className={dataTable.body}>
                   {recentTx.map((tx) => (
                     <tr
                       key={tx.id}
                       onClick={() => onOpenTx(tx.id)}
-                      className="hover:bg-surface-subtle cursor-pointer"
+                      className={dataTable.rowInteractive}
                     >
-                      <td className="text-aomi-muted py-2 pr-3 text-xs">
+                      <td className={`${dataTable.td} text-aomi-muted type-meta`}>
                         {clockOf(tx)}
                       </td>
-                      <td className="max-w-64 truncate py-2 pr-3">
+                      <td className={`${dataTable.td} max-w-64 truncate`}>
                         {tx.description}
                       </td>
-                      <td className="py-2 pr-3">{tx.chain}</td>
-                      <td className="py-2 pr-3">
-                        <span
-                          className={`rounded-full border px-2 py-0.5 text-xs ${STATUS_CHIP[tx.status]}`}
-                        >
+                      <td className={dataTable.td}>{tx.chain}</td>
+                      <td className={dataTable.td}>
+                        <StatusPill tone={statusTone(tx.status)}>
                           {tx.status}
-                        </span>
+                        </StatusPill>
                       </td>
-                      <td className="py-2 pr-3 font-mono text-xs">
+                      <td className={`${dataTable.td} type-address`}>
                         {tx.txFee ?? "—"}
                       </td>
-                      <td className="py-2 font-mono text-xs">
+                      <td className={`${dataTable.td} type-address`}>
                         {tx.platformFee ?? "—"}
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-            </div>
           ) : (
-            <div className="text-aomi-muted py-6 text-center text-sm">
-              No transactions — read-only agent.
-            </div>
+            <EmptyState
+              compact
+              title="No transactions"
+              description="This agent is read-only."
+            />
           )}
         </Panel>
 
         <div className="flex flex-col gap-2">
           <Panel title="Lifecycle">
-            <dl className="space-y-1.5 text-sm">
+            <dl className="space-y-1.5 type-row font-normal">
               {detail.lifecycle.map(([k, v]) => (
                 <div key={k} className="flex justify-between">
                   <dt className="text-aomi-muted">{k}</dt>
@@ -580,30 +570,26 @@ export function AgentDetailView({
             </dl>
           </Panel>
           <Panel title="Releases">
-            <div className="space-y-2 text-sm">
+            <div className="space-y-2 type-row font-normal">
               {detail.releases.length ? (
                 detail.releases.map((release) => (
                   <div
                     key={release.id ?? release.tag}
                     className="flex items-center justify-between gap-2"
                   >
-                    <span className="min-w-0 truncate font-mono text-xs">
+                    <span className="min-w-0 truncate type-address">
                       {release.tag}
                     </span>
-                    <span className="text-aomi-muted text-xs">{release.when}</span>
+                    <span className="text-aomi-muted type-meta">{release.when}</span>
                     {release.current ? (
-                      <span className="rounded-full border border-aomi-success/30 bg-aomi-success/10 px-2 py-0.5 text-xs text-aomi-success">
-                        current
-                      </span>
+                      <StatusPill tone="success">current</StatusPill>
                     ) : (
-                      <span className="text-aomi-muted text-xs">{release.note}</span>
+                      <span className="text-aomi-muted type-meta">{release.note}</span>
                     )}
                   </div>
                 ))
               ) : (
-                <div className="text-aomi-muted py-2 text-center text-sm">
-                  No release history.
-                </div>
+                <EmptyState compact title="No release history" />
               )}
             </div>
           </Panel>
@@ -614,7 +600,7 @@ export function AgentDetailView({
       <Panel
         title="Recent events"
         right={
-          <span className="text-aomi-muted text-xs">
+          <span className="text-aomi-muted type-meta">
             agent-filtered · full stream in Logs
           </span>
         }
@@ -624,22 +610,20 @@ export function AgentDetailView({
             recentEvents.map((entry) => (
               <div
                 key={`${entry.at}-${entry.eventType}`}
-                className="flex items-baseline justify-between gap-3 text-sm"
+                className="flex items-baseline justify-between gap-3 type-row font-normal"
               >
                 <span
                   className={`min-w-0 truncate ${entry.status === "error" ? "text-aomi-danger" : ""}`}
                 >
                   {entry.summary}
                 </span>
-                <span className="text-aomi-muted shrink-0 text-xs">
+                <span className="text-aomi-muted shrink-0 type-meta">
                   {entry.eventType} · {entry.at}
                 </span>
               </div>
             ))
           ) : (
-            <div className="text-aomi-muted py-4 text-center text-sm">
-              No recent events.
-            </div>
+            <EmptyState compact title="No recent events" />
           )}
         </div>
       </Panel>

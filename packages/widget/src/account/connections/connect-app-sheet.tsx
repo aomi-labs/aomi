@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { ExternalLink } from "lucide-react";
+import { ArrowSquareOutIcon } from "@/icons/ui-icons";
 import type { AomiConnectionKind } from "@aomi-labs/client";
 import { aomiButton } from "@/ui/aomi/button";
 import { AomiSheet } from "@/ui/aomi/aomi-sheet";
@@ -79,7 +79,7 @@ function GuideLink({ href, children }: { href: string; children: ReactNode }) {
       className={`${aomiButton({ variant: "secondary" })} h-10 w-full`}
     >
       {children}
-      <ExternalLink />
+      <ArrowSquareOutIcon />
     </a>
   );
 }

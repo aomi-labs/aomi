@@ -40,7 +40,7 @@ export function IconCard({ iconUrl }: { iconUrl: string | null }) {
     >
       <div className="flex items-center gap-3 px-3.5 py-3">
         <PackageTile iconUrl={preview ?? iconUrl} />
-        <div className="flex min-w-0 flex-1 flex-col gap-1 text-[13px]">
+        <div className="flex min-w-0 flex-1 flex-col gap-1 type-meta">
           <label className={`${aomiButton({ size: "sm" })} cursor-pointer self-start`}>
             Check an SVG icon
             <input

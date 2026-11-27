@@ -2,19 +2,20 @@ import {
   aomiButton,
   ListGroup,
   PackageTile,
+  Segmented,
   StatusPill,
   type StatusTone,
 } from "@aomi-labs/widget/host-composition";
 import { useState, type ReactNode } from "react";
 import {
-  ChevronRight,
-  Code,
-  Globe,
-  Plus,
-  Search,
-  Send,
-  Terminal,
-} from "lucide-react";
+  CaretRightIcon,
+  CodeIcon,
+  GlobeIcon,
+  MagnifyingGlassIcon,
+  PaperPlaneTiltIcon,
+  PlusIcon,
+  TerminalIcon,
+} from "@aomi-labs/widget/icons";
 
 import { UrlLink as Link } from "@/components/url-link";
 import { PageHeader, pageFrame } from "@/components/control-plane/page";
@@ -28,6 +29,7 @@ import { shortName, type Agent, type Publisher } from "./client";
 import { useAgents, usePackages, usePublisher } from "./hooks";
 import {
   AgentMark,
+  NameChip,
   Card,
   Cell,
   EmptyRow,
@@ -79,20 +81,20 @@ const ROW_LINK =
   "after:absolute after:inset-0 after:content-[''] hover:underline";
 
 const CHANNEL_ICON: Record<string, ReactNode> = {
-  telegram: <Send aria-hidden />,
-  widget: <Code aria-hidden />,
-  page: <Globe aria-hidden />,
-  sdk: <Terminal aria-hidden />,
-  api: <Terminal aria-hidden />,
+  telegram: <PaperPlaneTiltIcon aria-hidden />,
+  widget: <CodeIcon aria-hidden />,
+  page: <GlobeIcon aria-hidden />,
+  sdk: <TerminalIcon aria-hidden />,
+  api: <TerminalIcon aria-hidden />,
 };
 
 const RowChevron = () => (
-  <ChevronRight className="text-aomi-muted size-4 shrink-0" aria-hidden />
+  <CaretRightIcon className="text-aomi-muted size-4 shrink-0" aria-hidden />
 );
 
 /** A muted cell text, for empty states inside a column. */
 const Quiet = ({ children }: { children: ReactNode }) => (
-  <span className="text-aomi-muted truncate text-[13px]">{children}</span>
+  <span className="text-aomi-muted truncate type-meta">{children}</span>
 );
 
 /** An agent's status, or "No config live" for an active agent without one. */
@@ -109,11 +111,11 @@ function agentRowStatus(
 function ChannelKinds({ channels }: { channels: Agent["channels"] }) {
   const kinds = [...new Set(channels.map((channel) => channel.kind))];
   return (
-    <span className="text-aomi-fg flex min-w-0 items-center gap-1.5 text-[13px] [&_svg]:text-aomi-muted [&_svg]:size-3.5 [&_svg]:shrink-0">
+    <span className="text-aomi-fg flex min-w-0 items-center gap-1.5 type-meta [&_svg]:text-aomi-muted [&_svg]:size-3.5 [&_svg]:shrink-0">
       {kinds.map((kind, index) => (
         <span key={kind} className="flex min-w-0 items-center gap-1.5">
           {index > 0 ? <span className="text-aomi-muted">+</span> : null}
-          {CHANNEL_ICON[kind] ?? <Globe aria-hidden />}
+          {CHANNEL_ICON[kind] ?? <GlobeIcon aria-hidden />}
           <span className="truncate">{channelLabel(kind)}</span>
         </span>
       ))}
@@ -171,7 +173,7 @@ function AgentList({ publisher }: { publisher: Publisher }) {
                   </Cell>
                   <Cell width={100}>
                     {config ? (
-                      <span className="text-[13px]">
+                      <span className="type-meta">
                         {config.packages.length}
                       </span>
                     ) : null}
@@ -226,7 +228,7 @@ function AgentList({ publisher }: { publisher: Publisher }) {
               key={channel.id}
               leading={
                 <span className="bg-aomi-surface-2 text-aomi-muted rounded-control flex size-8 shrink-0 items-center justify-center [&_svg]:size-4">
-                  {CHANNEL_ICON[channel.kind] ?? <Globe aria-hidden />}
+                  {CHANNEL_ICON[channel.kind] ?? <GlobeIcon aria-hidden />}
                 </span>
               }
               label={channel.external_bot_id}
@@ -262,10 +264,7 @@ function AgentList({ publisher }: { publisher: Publisher }) {
 /** An agent's name in a chip, after its 16px mark. */
 function AgentChip({ name }: { name: string }) {
   return (
-    <span className="border-aomi-border bg-aomi-raised inline-flex h-6 max-w-full items-center gap-1.5 rounded-full border pl-1 pr-2 text-[12px]">
-      <AgentMark size={16} />
-      <span className="truncate">{name}</span>
-    </span>
+    <NameChip leading={<AgentMark size={16} />}>{name}</NameChip>
   );
 }
 
@@ -273,7 +272,7 @@ function AgentChip({ name }: { name: string }) {
 function UsedBy({ names }: { names: string[] }) {
   if (names.length === 0) return <Quiet>No agent yet</Quiet>;
   if (names.length === 1) return <AgentChip name={names[0]} />;
-  return <span className="text-[13px]">{plural(names.length, "agent")}</span>;
+  return <span className="type-meta">{plural(names.length, "agent")}</span>;
 }
 
 const FILTERS = ["All", "Live", "Not live"] as const;
@@ -334,34 +333,30 @@ function PackageList({ publisher }: { publisher: Publisher }) {
     <>
       <div className="flex flex-wrap gap-2">
         <label className="border-aomi-border bg-aomi-raised rounded-control flex h-9 min-w-60 flex-1 items-center gap-2 border px-3">
-          <Search className="text-aomi-muted size-4 shrink-0" aria-hidden />
+          <MagnifyingGlassIcon className="text-aomi-muted size-4 shrink-0" aria-hidden />
           <input
             aria-label="Search packages"
             placeholder="Search packages"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            className="min-w-0 flex-1 bg-transparent text-[13px] outline-none"
+            className="min-w-0 flex-1 bg-transparent type-control outline-none"
           />
         </label>
-        <div
-          role="tablist"
-          aria-label="Filter packages"
-          className="bg-aomi-surface-2 rounded-control inline-flex h-9 items-center gap-0.5 p-[3px]"
-        >
-          {FILTERS.map((name) => (
-            <button
-              key={name}
-              type="button"
-              role="tab"
-              aria-selected={filter === name}
-              onClick={() => setFilter(name)}
-              className={`inline-flex h-full items-center gap-1.5 rounded-md px-3 text-[12px] font-medium ${filter === name ? "bg-aomi-raised text-aomi-fg ring-aomi-border ring-1" : "text-aomi-muted hover:text-aomi-fg"}`}
-            >
-              {name}
-              <span className="font-normal">{count(name)}</span>
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label="Filter packages"
+          className="self-center"
+          value={filter}
+          onChange={setFilter}
+          options={FILTERS.map((name) => ({
+            value: name,
+            label: (
+              <span className="inline-flex items-center gap-1.5">
+                {name}
+                <span className="font-normal opacity-70">{count(name)}</span>
+              </span>
+            ),
+          }))}
+        />
       </div>
       <section className="flex flex-col gap-2">
         <ListGroup>
@@ -390,14 +385,14 @@ function PackageList({ publisher }: { publisher: Publisher }) {
                 >
                   <Cell width={112}>
                     {live ? (
-                      <span className="text-[13px]">
+                      <span className="type-meta">
                         {packageKind(live.tools.length)}
                       </span>
                     ) : null}
                   </Cell>
                   <Cell width={120}>
                     {live ? (
-                      <span className="truncate text-[13px]">
+                      <span className="truncate type-meta">
                         {live.tools.length
                           ? `${plural(live.skills.length, "skill")} · ${plural(live.tools.length, "tool")}`
                           : plural(live.skills.length, "skill")}
@@ -461,7 +456,7 @@ export function InventoryView({ only }: { only: "agents" | "packages" }) {
     <div className={pageFrame}>
       <PageHeader
         title={only === "agents" ? "Agents" : "Packages"}
-        summary={
+        description={
           <p>
             {only === "agents"
               ? "An agent is Aomi set up for your users: a voice, the packages it may use, wallet rules and the channels people reach it through. It holds no code."
@@ -471,7 +466,7 @@ export function InventoryView({ only }: { only: "agents" | "packages" }) {
         actions={
           only === "packages" ? (
             <Link href="/new" className={aomiButton({ variant: "primary" })}>
-              <Plus />
+              <PlusIcon />
               New package
             </Link>
           ) : null

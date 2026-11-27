@@ -1,6 +1,6 @@
 "use client";
 
-import { Code, Terminal } from "lucide-react";
+import { CodeIcon, TerminalIcon } from "@/icons/ui-icons";
 import type { AomiConnectionKind } from "@aomi-labs/client";
 import { AomiMark } from "@/ui/aomi-mark";
 import {
@@ -30,7 +30,7 @@ export function ConnectionMark({
     ) : kind === "telegram" ? (
       <TelegramMark size={size} />
     ) : kind === "cli" ? (
-      <Terminal size={size - 2} className="text-aomi-fg" />
+      <TerminalIcon size={size - 2} className="text-aomi-fg" />
     ) : /claude/i.test(name) ? (
       <ClaudeMark size={size} />
     ) : /codex|openai|chatgpt/i.test(name) ? (
@@ -40,7 +40,7 @@ export function ConnectionMark({
     ) : kind === "ai" ? (
       <McpMark size={size - 2} className="text-aomi-fg" />
     ) : (
-      <Code size={size - 2} className="text-aomi-fg" />
+      <CodeIcon size={size - 2} className="text-aomi-fg" />
     );
   return (
     <span

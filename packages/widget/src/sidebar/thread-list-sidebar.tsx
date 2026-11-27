@@ -14,6 +14,11 @@ import { AomiLogo } from "@/ui/aomi-logo";
 import { ProductSwitcher, type SidebarProduct } from "./product-switcher";
 import type { WalletAccountMenuOptions } from "@/account/account-menu-types";
 import { testIds } from "@/test-ids";
+import { cn } from "@/lib/cn";
+import {
+  sidebarFooterClass,
+  sidebarHeaderClass,
+} from "@/ui/aomi/sidebar-recipes";
 
 type ThreadListSidebarProps = React.ComponentProps<typeof Sidebar> & {
   /** Position of the wallet button: "header" (top), "footer" (bottom), or null (hidden) */
@@ -44,8 +49,8 @@ export function ThreadListSidebar({
       data-testid={testIds.sidebar}
       {...props}
     >
-      <SidebarHeader className="aomi-sidebar-header">
-        <div className="aomi-sidebar-header-content mb-3 ml-4 mt-4 flex items-center justify-between">
+      <SidebarHeader className="aomi-sidebar-header gap-0 p-0">
+        <div className={cn("aomi-sidebar-header-content", sidebarHeaderClass)}>
           {/* Wordmark row per the design mock: logo · Aomi · badge · chevron */}
           {products && products.length > 0 ? (
             <ProductSwitcher
@@ -53,6 +58,7 @@ export function ThreadListSidebar({
               currentProductId={currentProductId}
             />
           ) : (
+            /* Brand mark: the logo scales with its font size (allowed literal). */
             <AomiLogo
               className="aomi-sidebar-header-logo text-[17px]"
               markClassName="aomi-sidebar-header-icon"
@@ -72,8 +78,9 @@ export function ThreadListSidebar({
       </SidebarContent>
       <SidebarRail />
       {walletPosition === "footer" && (
-        <SidebarFooter className="aomi-sidebar-footer mx-3 mb-4 border-0 pt-1">
-          <div className="border-aomi-border mx-2 mb-1 border-t" />
+        <SidebarFooter
+          className={cn("aomi-sidebar-footer m-0 border-0 p-0", sidebarFooterClass)}
+        >
           <ConnectButton
             className="w-full"
             families={walletFamilies}

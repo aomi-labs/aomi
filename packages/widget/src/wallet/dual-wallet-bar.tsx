@@ -1,9 +1,10 @@
 "use client";
 
 import { cn } from "@/lib/cn";
+import { accountCardClass } from "@/ui/aomi/sidebar-recipes";
 import { Fragment, useEffect, useState, type FC } from "react";
 import { LoadingLine } from "@/ui/aomi/loading-pane";
-import { ChevronsUpDownIcon } from "lucide-react";
+import { CaretUpDownIcon } from "@/icons/ui-icons";
 import { getChainInfo } from "@aomi-labs/react";
 import { useAomiWalletKit } from "./context";
 import { formatWalletAddress } from "./identity";
@@ -258,12 +259,13 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
     };
   };
 
+  // One card shape for every state so signing in does not resize it; the
+  // same recipe as Build's account card.
   const chipClassName = cn(
-    "inline-flex w-full items-center justify-between gap-2.5 whitespace-nowrap text-left transition-colors",
-    "border-aomi-border bg-aomi-raised text-aomi-fg hover:border-aomi-muted/60 shadow-[0_1px_2px_rgba(0,0,0,0.04)]",
+    "inline-flex w-full items-center justify-between gap-2.5 whitespace-nowrap text-left",
+    accountCardClass,
+    "@container",
     "focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
-    // One chip shape for every state so signing in does not resize it.
-    "@container rounded-card border p-2",
     className,
   );
 
@@ -291,12 +293,12 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
                 <>
                   <AccountAvatar seed={snapshot.accountId} size={AVATAR_SIZE} />
                   <span className="flex min-w-0 flex-1 flex-col gap-1">
-                    <span className="text-aomi-fg truncate text-[13px] font-medium leading-none">
+                    <span className="text-aomi-fg truncate type-meta font-medium leading-none">
                       {snapshot.name}
                     </span>
                     {snapshot.creditsLine ? (
                       // Same wrapper as the live line, so nothing shifts on swap.
-                      <span className="text-aomi-muted truncate text-[11.5px] leading-none">
+                      <span className="text-aomi-muted truncate type-label leading-none">
                         <AccountStatusLine
                           creditsLine={snapshot.creditsLine}
                           planLabel={snapshot.planLabel}
@@ -310,7 +312,7 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
                 </>
               ) : (
                 <>
-                  <LoadingLine className="size-[30px] shrink-0 rounded-lg" />
+                  <LoadingLine className="size-[30px] shrink-0 rounded-control" />
                   <span className="flex min-w-0 flex-1 flex-col gap-1.5">
                     <LoadingLine className="h-[11px] w-28" />
                     <LoadingLine className="h-[11px] w-16" />
@@ -323,7 +325,7 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
               <AccountAvatar seed={accountId} size={AVATAR_SIZE} />
               <span className="flex min-w-0 flex-1 flex-col gap-1">
                 <span className="flex min-w-0 items-center gap-1.5">
-                  <span className="text-aomi-fg truncate text-[13px] font-medium leading-none">
+                  <span className="text-aomi-fg truncate type-meta font-medium leading-none">
                     {accountMenu?.primaryLine ??
                       (primaryWallet
                         ? shortAddress(primaryWallet.address, {
@@ -335,14 +337,14 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
                   {needsVerify ? (
                     <StatusPill
                       tone="warning"
-                      className="h-4 px-1.5 text-[10px]"
+                      className="h-4 px-1.5 type-label"
                     >
                       Verify
                     </StatusPill>
                   ) : null}
                 </span>
                 {secondaryLine ? (
-                  <span className="text-aomi-muted truncate text-[11.5px] leading-none">
+                  <span className="text-aomi-muted truncate type-label leading-none">
                     {secondaryLine}
                   </span>
                 ) : null}
@@ -371,11 +373,11 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
                 )}
               </span>
               <span className="flex min-w-0 flex-col">
-                <span className="min-w-0 truncate text-[13px] font-medium">
+                <span className="min-w-0 truncate type-meta font-medium">
                   {connectedWallets.map((wallet, index) => (
                     <Fragment key={wallet.family}>
                       {index > 0 ? (
-                        <span className="text-aomi-muted/60">{" / "}</span>
+                        <span className="text-aomi-muted-soft">{" / "}</span>
                       ) : null}
                       {singleWallet ? (
                         <>
@@ -396,7 +398,7 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
                   ))}
                 </span>
                 {secondaryLine ? (
-                  <span className="text-aomi-muted min-w-0 truncate text-[11px]">
+                  <span className="text-aomi-muted min-w-0 truncate type-label">
                     {secondaryLine}
                   </span>
                 ) : null}
@@ -407,13 +409,13 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
               {accountId ? (
                 <AccountAvatar seed={accountId} size={AVATAR_SIZE} />
               ) : null}
-              <span className="truncate text-sm font-medium">
+              <span className="truncate type-row font-normal">
                 {signingIn ? "Signing in…" : disconnectedLabel}
               </span>
               {signingIn ? <PendingMark /> : null}
             </span>
           )}
-          <ChevronsUpDownIcon className="text-aomi-muted size-4 shrink-0" />
+          <CaretUpDownIcon className="text-aomi-muted size-4 shrink-0" />
         </button>
 
         {accountMenuEnabled ? (

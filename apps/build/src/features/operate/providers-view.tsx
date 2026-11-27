@@ -4,16 +4,18 @@
 // assignment, and rotate/remove flows. Key material is write-only — only the
 // stored prefix is ever shown.
 //
-// Styling follows the settings-redesign inventory, mapped onto agents/build's
-// radius scale: rounded-control (12px) cards/tables, rounded-md (8px) in-card
-// controls, rounded-full pills. 10px uppercase tracked micro-labels, neutral
-// badges for facts and sky-tinted badges for state, mono for key prefixes,
-// and the button ramp (accent commit + accent repair in flow, solid red pill
-// for the destructive commit).
+// Styling uses the shared recipes: rounded-card provider cards, the shared
+// table (`dataTable`), borderless `StatusPill`s for state, `aomiButton` for
+// every action (soft-black commit, quiet danger entry, danger-fill commit).
 
 import type { OperableAgent } from "@aomi-labs/deploy";
 import { cn } from "@aomi-labs/widget";
-import { Check, ChevronDown, KeyRound } from "lucide-react";
+import {
+  aomiButton,
+  dataTable,
+  StatusPill,
+} from "@aomi-labs/widget/controls";
+import { CaretDownIcon, CheckIcon } from "@aomi-labs/widget/icons";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useGitHubSession } from "@/components/control-plane/github-session-context";
@@ -29,7 +31,7 @@ import {
 import { modelKeysFetch } from "@/features/operate/client";
 import { API_PATHS } from "@/lib/api-paths";
 import { readJsonResponse } from "@/lib/request-retry";
-import { pageFrame, pageTitle } from "@/components/control-plane/page";
+import { PageHeader, pageFrame } from "@/components/control-plane/page";
 
 export const PROVIDERS = ["openai", "anthropic", "openrouter"] as const;
 export type Provider = (typeof PROVIDERS)[number];
@@ -138,38 +140,23 @@ function agentOptions(agents: OperableAgent[]): AgentOption[] {
   }));
 }
 
-const COMMIT_BTN =
-  "bg-aomi-accent text-aomi-on-accent hover:opacity-90 inline-flex h-8 items-center justify-center rounded-md px-3.5 text-[13px] font-medium disabled:cursor-not-allowed disabled:opacity-50";
-const REPAIR_BTN =
-  "border-aomi-accent/50 text-aomi-accent hover:bg-aomi-accent/10 inline-flex h-8 items-center gap-1 rounded-md border px-3 text-[13px] font-medium disabled:opacity-50";
-const OUTLINE_BTN =
-  "border-border hover:bg-aomi-surface-2 text-foreground inline-flex h-7 items-center rounded-md border px-2.5 text-xs font-medium disabled:opacity-50";
-const GHOST_BTN =
-  "text-aomi-muted hover:text-foreground inline-flex h-8 items-center rounded-md px-2.5 text-[13px]";
-const DANGER_BTN =
-  "bg-aomi-danger text-aomi-on-danger hover:opacity-90 inline-flex h-8 items-center rounded-full px-4 text-[13px] font-medium disabled:opacity-50";
+const COMMIT_BTN = aomiButton({ variant: "primary" });
+const REPAIR_BTN = aomiButton({ size: "sm" });
+const OUTLINE_BTN = aomiButton({ size: "sm" });
+const GHOST_BTN = aomiButton({ variant: "ghost" });
+const DANGER_BTN = aomiButton({ variant: "danger-fill" });
 const INPUT =
-  "bg-input text-foreground placeholder:text-aomi-muted h-8 rounded-md border border-border px-2.5 text-[13px]";
-const TH =
-  "px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-[0.07em] text-aomi-muted";
-
-const BADGE =
-  "inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.05em] whitespace-nowrap";
+  "bg-aomi-raised text-aomi-fg placeholder:text-aomi-muted h-8 rounded-control border border-aomi-border px-2.5 type-control";
+const TH = dataTable.th;
+const TD = dataTable.td;
 
 function StatusBadge({ projectCount }: { projectCount: number }) {
   return projectCount > 0 ? (
-    <span
-      className={cn(
-        BADGE,
-        "border-aomi-accent/40 bg-aomi-accent/10 text-aomi-accent",
-      )}
-    >
+    <StatusPill tone="success" dot>
       Active · {projectCount} project{projectCount === 1 ? "" : "s"}
-    </span>
+    </StatusPill>
   ) : (
-    <span className={cn(BADGE, "border-border bg-aomi-surface-2 text-aomi-muted")}>
-      Unassigned
-    </span>
+    <StatusPill>Unassigned</StatusPill>
   );
 }
 
@@ -178,13 +165,13 @@ function CheckboxGlyph({ checked }: { checked: boolean }) {
     <span
       aria-hidden
       className={cn(
-        "flex size-4 shrink-0 items-center justify-center rounded border transition-colors",
+        "rounded-check flex size-4 shrink-0 items-center justify-center border transition-colors",
         checked
-          ? "bg-aomi-accent text-aomi-on-accent border-transparent"
-          : "border-aomi-muted/60 bg-transparent",
+          ? "bg-aomi-accent text-aomi-bg border-transparent"
+          : "border-aomi-muted-soft bg-transparent",
       )}
     >
-      {checked ? <Check className="size-3" /> : null}
+      {checked ? <CheckIcon className="size-3" /> : null}
     </span>
   );
 }
@@ -211,7 +198,7 @@ function FundingSummary({
   const rotated = keyRow.updatedAt > keyRow.createdAt;
 
   return (
-    <section className="border-border bg-aomi-surface-2/70 overflow-hidden rounded-control border">
+    <section className="border-aomi-border bg-aomi-surface overflow-hidden rounded-card border">
       <div className="px-3.5 py-3">
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
@@ -223,17 +210,17 @@ function FundingSummary({
                   projectCount > 0 ? "bg-aomi-success" : "bg-aomi-muted",
                 )}
               />
-              <h3 className="text-[13px] font-medium">
+              <h3 className="type-meta font-medium">
                 {projectCount > 0
                   ? `Sponsoring ${projectCount} project${projectCount === 1 ? "" : "s"}`
                   : "Ready to sponsor model usage"}
               </h3>
             </div>
-            <p className="text-aomi-muted mt-1 max-w-2xl text-xs leading-relaxed">
+            <p className="text-aomi-muted mt-1 max-w-2xl type-meta leading-relaxed">
               {projectCount > 0 ? (
                 <>
                   Provider spend for{" "}
-                  <span className="text-foreground">
+                  <span className="text-aomi-fg">
                     {fundedNames.join(", ")}
                   </span>{" "}
                   routes through this key, so their users aren&apos;t charged
@@ -252,7 +239,7 @@ function FundingSummary({
               type="button"
               disabled={rotateDisabled}
               onClick={onRotate}
-              className={cn(REPAIR_BTN, "h-7 px-2.5")}
+              className={REPAIR_BTN}
             >
               Rotate
             </button>
@@ -260,7 +247,7 @@ function FundingSummary({
               type="button"
               disabled={removeDisabled}
               onClick={onRemove}
-              className={cn(DANGER_BTN, "h-7 rounded-md px-2.5")}
+              className={aomiButton({ variant: "danger", size: "sm" })}
             >
               Remove
             </button>
@@ -268,34 +255,34 @@ function FundingSummary({
         </div>
       </div>
 
-      <dl className="border-border grid grid-cols-3 divide-x border-y">
+      <dl className="border-aomi-border grid grid-cols-3 divide-x border-y">
         <div className="bg-aomi-raised px-3 py-2.5">
-          <dt className="text-aomi-muted text-[10px] font-semibold uppercase tracking-[0.07em]">
+          <dt className="text-aomi-muted type-eyebrow">
             Projects funded
           </dt>
-          <dd className="text-foreground mt-0.5 font-mono text-base font-medium tabular-nums">
+          <dd className="text-aomi-fg type-section mt-0.5 font-mono font-medium tabular-nums">
             {projectCount}
           </dd>
         </div>
         <div className="bg-aomi-raised px-3 py-2.5">
-          <dt className="text-aomi-muted text-[10px] font-semibold uppercase tracking-[0.07em]">
+          <dt className="text-aomi-muted type-eyebrow">
             Tokens sponsored
           </dt>
-          <dd className="text-foreground mt-0.5 font-mono text-base font-medium tabular-nums">
+          <dd className="text-aomi-fg type-section mt-0.5 font-mono font-medium tabular-nums">
             {tokensCell(total.tokens)}
           </dd>
         </div>
         <div className="bg-aomi-raised px-3 py-2.5">
-          <dt className="text-aomi-muted text-[10px] font-semibold uppercase tracking-[0.07em]">
+          <dt className="text-aomi-muted type-eyebrow">
             Provider spend
           </dt>
-          <dd className="text-foreground mt-0.5 font-mono text-base font-medium tabular-nums">
+          <dd className="text-aomi-fg type-section mt-0.5 font-mono font-medium tabular-nums">
             {costCell(total.costUsd)}
           </dd>
         </div>
       </dl>
 
-      <div className="text-aomi-muted flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2 text-[11px]">
+      <div className="text-aomi-muted flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2 type-label">
         <span className="font-mono">{keyRow.keyPrefix}…</span>
         <span>Added {formatTs(keyRow.createdAt)}</span>
         {rotated ? <span>Rotated {formatTs(keyRow.updatedAt)}</span> : null}
@@ -320,9 +307,9 @@ function ProjectsTable({
 }) {
   const total = sumUsage(options, keyRow.usage);
   return (
-    <div className="bg-aomi-raised overflow-x-auto">
-      <table className="w-full min-w-[640px] table-fixed text-[13px]">
-        <thead className="border-border border-b">
+    <div className={dataTable.frame}>
+      <table className={cn(dataTable.table, "min-w-[640px] table-fixed")}>
+        <thead className={dataTable.head}>
           <tr>
             <th className={TH}>Agent</th>
             <th className={TH}>ID</th>
@@ -331,16 +318,16 @@ function ProjectsTable({
             <th className={cn(TH, "text-right")}>Cost</th>
           </tr>
         </thead>
-        <tbody className="divide-border divide-y">
+        <tbody className={dataTable.body}>
           {options.map((option) => {
             const isChecked = checked.has(option.agentId);
             const holders = fundedBy.get(option.agentId) ?? [];
             return (
               <tr
                 key={option.agentId}
-                className="hover:bg-aomi-surface-2/60 transition-colors"
+                className="hover:bg-aomi-hover transition-colors"
               >
-                <td className="px-3 py-2">
+                <td className={TD}>
                   <label className="flex cursor-pointer items-center gap-2.5">
                     <input
                       type="checkbox"
@@ -351,15 +338,15 @@ function ProjectsTable({
                       }
                     />
                     <CheckboxGlyph checked={isChecked} />
-                    <span className="text-foreground truncate">
+                    <span className="text-aomi-fg truncate">
                       {option.name}
                     </span>
                   </label>
                 </td>
-                <td className="text-aomi-muted truncate px-3 py-2 text-xs">
+                <td className={cn(TD, "text-aomi-muted truncate type-meta")}>
                   {option.slug}
                 </td>
-                <td className="px-3 py-2 text-xs">
+                <td className={cn(TD, "type-meta")}>
                   <span className="text-aomi-muted">
                     {holders.length
                       ? holders
@@ -372,25 +359,45 @@ function ProjectsTable({
                       : "—"}
                   </span>
                 </td>
-                <td className="text-aomi-muted whitespace-nowrap px-3 py-2 text-right font-mono text-xs">
+                <td
+                  className={cn(
+                    TD,
+                    "text-aomi-muted whitespace-nowrap text-right type-address",
+                  )}
+                >
                   {tokensCell(keyRow.usage?.[option.agentId]?.tokens)}
                 </td>
-                <td className="text-aomi-muted whitespace-nowrap px-3 py-2 text-right font-mono text-xs">
+                <td
+                  className={cn(
+                    TD,
+                    "text-aomi-muted whitespace-nowrap text-right type-address",
+                  )}
+                >
                   {costCell(keyRow.usage?.[option.agentId]?.costUsd)}
                 </td>
               </tr>
             );
           })}
         </tbody>
-        <tfoot className="border-border bg-aomi-raised border-t">
+        <tfoot className="border-aomi-border bg-aomi-surface border-t">
           <tr>
-            <td className="text-foreground px-3 py-2 font-medium">Total</td>
+            <td className={cn(TD, "text-aomi-fg font-medium")}>Total</td>
             <td />
             <td />
-            <td className="text-foreground px-3 py-2 text-right font-mono text-xs font-medium">
+            <td
+              className={cn(
+                TD,
+                "text-aomi-fg text-right type-address font-medium",
+              )}
+            >
               {tokensCell(total.tokens)}
             </td>
-            <td className="text-foreground px-3 py-2 text-right font-mono text-xs font-medium">
+            <td
+              className={cn(
+                TD,
+                "text-aomi-fg text-right type-address font-medium",
+              )}
+            >
               {costCell(total.costUsd)}
             </td>
           </tr>
@@ -464,26 +471,26 @@ function KeyRow({
           setChecked(new Set(keyRow.agentIds));
         }}
         aria-expanded={open}
-        className="hover:bg-aomi-surface-2/60 flex w-full items-center gap-3 px-4 py-3 text-left transition-colors"
+        className="hover:bg-aomi-hover flex w-full items-center gap-3 px-4 py-3 text-left transition-colors"
       >
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <span className="text-foreground truncate font-mono text-sm font-medium">
+            <span className="text-aomi-fg truncate font-mono type-row font-normal">
               {keyDisplayName(keyRow)}
             </span>
             {/* The prefix is identity, so it sits with the name — but only
                 when a label exists, else it would just repeat the name. */}
             {keyRow.label?.trim() ? (
-              <span className="text-aomi-muted shrink-0 font-mono text-xs">
+              <span className="text-aomi-muted shrink-0 type-address">
                 {keyRow.keyPrefix}…
               </span>
             ) : null}
             <StatusBadge projectCount={projectCount} />
           </div>
         </div>
-        <ChevronDown
+        <CaretDownIcon
           className={cn(
-            "text-aomi-muted size-4 shrink-0 transition-transform duration-150",
+            "text-aomi-muted size-4 shrink-0 transition-transform duration-fast",
             open && "rotate-180",
           )}
         />
@@ -505,7 +512,7 @@ function KeyRow({
           />
 
           {flow === "rotate" ? (
-            <div className="border-aomi-accent/30 bg-aomi-accent-subtle rounded-md border p-3">
+            <div className="border-aomi-accent-outline bg-aomi-accent-subtle rounded-control border p-3">
               <div className="flex flex-wrap items-center gap-2">
                 <input
                   type="password"
@@ -538,13 +545,13 @@ function KeyRow({
               </div>
             </div>
           ) : flow === "remove" ? (
-            <div className="border-aomi-danger/30 bg-aomi-danger/5 rounded-md border p-3">
+            <div className="border-aomi-danger-line bg-aomi-danger-tint rounded-control border p-3">
               <div className="flex flex-wrap items-center gap-3">
-                <p className="text-aomi-muted min-w-0 flex-1 text-xs leading-snug">
+                <p className="text-aomi-muted min-w-0 flex-1 type-meta leading-snug">
                   {projectCount > 0 ? (
                     <>
                       This key currently funds{" "}
-                      <span className="text-foreground">
+                      <span className="text-aomi-fg">
                         {projectCount} project
                         {projectCount === 1 ? "" : "s"}
                       </span>
@@ -575,28 +582,28 @@ function KeyRow({
           ) : null}
 
           <div className="pt-2">
-            <label className="block text-sm">
+            <label className="block type-row font-normal">
               Sponsored models
               <input
                 aria-label="Sponsored models"
                 value={coverage}
                 onChange={(event) => setCoverage(event.target.value)}
-                className="border-border bg-aomi-raised mt-2 w-full rounded border p-2"
+                className="border-aomi-border bg-aomi-raised rounded-control mt-2 w-full border p-2"
               />
-              <span className="text-aomi-muted mt-1 block text-xs">
+              <span className="text-aomi-muted mt-1 block type-meta">
                 Use * for this provider&apos;s models, or comma-separated route
                 IDs such as openai:gpt-6.1-sol.
               </span>
             </label>
             <div className="mb-2 mt-4">
-              <h4 className="text-sm font-medium">Add to project</h4>
-              <p className="text-aomi-muted mt-1.5 text-xs">
+              <h4 className="type-row">Add to project</h4>
+              <p className="text-aomi-muted mt-1.5 type-meta">
                 Use this key to fund projects when users select models from this
                 provider.
               </p>
             </div>
             {options.length === 0 ? (
-              <p className="text-aomi-muted text-xs">
+              <p className="text-aomi-muted type-meta">
                 No deployed projects available for this account.
               </p>
             ) : (
@@ -697,10 +704,10 @@ function ProviderSection({
   };
 
   return (
-    <section className="border-border bg-aomi-raised rounded-control border">
+    <section className="border-aomi-border bg-aomi-raised rounded-card overflow-hidden border">
       <div className="flex items-center gap-2.5 px-4 py-3">
-        <h2 className="text-[13px] font-medium">{PROVIDER_LABELS[provider]}</h2>
-        <span className="text-aomi-muted text-[11px]">
+        <h2 className="type-section">{PROVIDER_LABELS[provider]}</h2>
+        <span className="text-aomi-muted type-label">
           {keys.length === 0
             ? "No keys"
             : `${keys.length} key${keys.length === 1 ? "" : "s"}`}
@@ -710,14 +717,14 @@ function ProviderSection({
           onClick={() => (adding ? closeForm() : setAdding(true))}
           disabled={busy}
           aria-expanded={adding}
-          className={cn(OUTLINE_BTN, "ml-auto", adding && "bg-aomi-surface-2")}
+          className={cn(OUTLINE_BTN, "ml-auto", adding && "bg-aomi-hover")}
         >
           + Add key
         </button>
       </div>
 
       {adding || keys.length > 0 ? (
-        <div className="divide-border border-border divide-y border-t">
+        <div className="divide-aomi-border border-aomi-border divide-y border-t">
           {adding ? (
             <div className="flex flex-wrap items-center gap-2 px-4 py-3">
               <input
@@ -894,34 +901,35 @@ export function ProvidersView() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
-      <header>
-        <div className="flex items-center gap-2">
-          <KeyRound className="text-aomi-muted size-5" aria-hidden />
-          <h1 className={pageTitle}>Model providers</h1>
-        </div>
-        <p className="text-aomi-muted mt-1.5 max-w-3xl text-sm leading-5">
-          Your keys fund inference for your agents&apos; users — model cost is
-          waived when a key covers their selected model.
-        </p>
-        <p className="text-aomi-muted mt-1 max-w-3xl text-xs leading-5">
-          Keys are encrypted and never shown again. Agent tool secrets live in
-          each project&apos;s Environment.
-        </p>
-      </header>
+    <div className={pageFrame}>
+      <PageHeader
+        title="Model providers"
+        description={
+          <>
+            <p>
+              Your keys fund inference for your agents&apos; users — model
+              cost is waived when a key covers their selected model.
+            </p>
+            <p className="type-meta">
+              Keys are encrypted and never shown again. Agent tool secrets
+              live in each project&apos;s Environment.
+            </p>
+          </>
+        }
+      />
 
       {formError ? (
-        <div className="border-aomi-danger/30 bg-aomi-danger/5 text-aomi-danger rounded-control border px-3 py-2 text-[13px]">
+        <div className="border-aomi-danger-line bg-aomi-danger-tint text-aomi-danger rounded-card border px-3 py-2 type-meta">
           {formError}
         </div>
       ) : null}
 
       {loading ? (
-        <div className="border-border bg-aomi-raised text-aomi-muted rounded-control border px-4 py-10 text-center text-[13px]">
+        <div className="border-aomi-border bg-aomi-raised text-aomi-muted rounded-card border px-4 py-10 text-center type-meta">
           Loading
         </div>
       ) : error ? (
-        <div className="border-aomi-danger/30 bg-aomi-danger/5 text-aomi-danger rounded-control border px-4 py-3 text-[13px]">
+        <div className="border-aomi-danger-line bg-aomi-danger-tint text-aomi-danger rounded-card border px-4 py-3 type-meta">
           {error}
         </div>
       ) : (

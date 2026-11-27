@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
-import { Github } from "lucide-react";
+import { GithubLogoIcon } from "@aomi-labs/widget/icons";
 import { githubSigninUrl } from "@/features/deploy/client";
+import { aomiButton, EmptyState } from "@aomi-labs/widget/controls";
 
 export function LoadingPanel({ label }: { label: string }) {
   return (
-    <div className="text-aomi-muted flex min-h-[260px] items-center justify-center px-4 py-10 text-center text-[14px]">
+    <div className="text-aomi-muted flex min-h-[260px] items-center justify-center px-4 py-10 text-center type-row font-normal">
       {label}
     </div>
   );
@@ -12,17 +13,29 @@ export function LoadingPanel({ label }: { label: string }) {
 
 export function ErrorPanel({ message }: { message: string }) {
   return (
-    <div className="text-aomi-danger flex min-h-[260px] items-center justify-center px-4 py-10 text-center text-[14px]">
+    <div className="text-aomi-danger flex min-h-[260px] items-center justify-center px-4 py-10 text-center type-row font-normal">
       {message}
     </div>
   );
 }
 
-export function EmptyPanel({ children }: { children: ReactNode }) {
+/** A page with nothing to show: the shared empty state. */
+export function EmptyPanel({
+  title,
+  description,
+  action,
+}: {
+  title: ReactNode;
+  description?: ReactNode;
+  action?: ReactNode;
+}) {
   return (
-    <div className="text-aomi-muted flex min-h-[260px] flex-col items-center justify-center gap-2 px-4 py-10 text-center text-[14px]">
-      {children}
-    </div>
+    <EmptyState
+      className="min-h-[260px]"
+      title={title}
+      description={description}
+      action={action}
+    />
   );
 }
 
@@ -41,25 +54,25 @@ export function GitHubSignInPanel({ error }: { error?: string | null }) {
   return (
     <div className="flex min-h-[320px] flex-col items-center justify-center gap-4 px-4 py-10 text-center">
       <div className="border-aomi-border flex size-10 items-center justify-center rounded-full border">
-        <Github className="size-5" aria-hidden />
+        <GithubLogoIcon className="size-5" aria-hidden />
       </div>
       <div>
         <div className="type-title">Sign in with GitHub</div>
-        <div className="text-aomi-muted mt-1 max-w-md text-[14px]">
+        <div className="text-aomi-muted mt-1 max-w-md type-row font-normal">
           Deployment history is scoped to repositories connected to your GitHub
           account.
         </div>
       </div>
       {errorMessage && (
-        <div className="border-aomi-warning/40 bg-aomi-warning/10 text-aomi-warning max-w-xl rounded-control border px-3 py-2 text-left text-sm leading-6">
+        <div className="border-aomi-warning-line bg-aomi-warning-tint text-aomi-warning max-w-xl rounded-control border px-3 py-2 text-left type-row font-normal leading-6">
           {errorMessage}
         </div>
       )}
       <a
         href={githubSigninUrl}
-        className="bg-aomi-fg text-aomi-bg rounded-control type-control inline-flex h-10 items-center justify-center gap-2 px-4 font-medium hover:opacity-90"
+        className={`${aomiButton({ variant: "primary" })} h-10 gap-2 px-4`}
       >
-        <Github className="size-4" aria-hidden />
+        <GithubLogoIcon className="size-4" aria-hidden />
         Continue with GitHub
       </a>
     </div>

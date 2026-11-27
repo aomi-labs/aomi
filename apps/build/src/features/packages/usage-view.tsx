@@ -1,8 +1,13 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Aomi } from "@aomi-labs/client";
-import { Plus } from "lucide-react";
-import { aomiButton, PackageTile, StatusPill } from "@aomi-labs/widget/host-composition";
+import { PlusIcon } from "@aomi-labs/widget/icons";
+import {
+  aomiButton,
+  PackageTile,
+  Segmented,
+  StatusPill,
+} from "@aomi-labs/widget/host-composition";
 
 import { UrlLink as Link } from "@/components/url-link";
 import { PageHeader, pageFrame } from "@/components/control-plane/page";
@@ -15,7 +20,15 @@ import { operateFetch } from "@/features/operate/client";
 import { shortName, type Package } from "./client";
 import { useAgents, usePackages, usePublisher } from "./hooks";
 import { channelLabel } from "./inventory-view";
-import { AgentMark, Card, Cell, EmptyRow, ListHeader, Row } from "./ui";
+import {
+  AgentMark,
+  Card,
+  Cell,
+  EmptyRow,
+  ListHeader,
+  NameChip,
+  Row,
+} from "./ui";
 
 const PERIODS = ["7 days", "30 days", "This month"] as const;
 type Period = (typeof PERIODS)[number];
@@ -79,12 +92,12 @@ function CallCells({ detail }: { detail: Package | undefined }) {
     <>
       <Cell width={140}>
         <span className="flex flex-col">
-          <span className="text-[13px]">{label.count}</span>
+          <span className="type-meta">{label.count}</span>
           {label.note ? <span className="type-meta text-aomi-muted">{label.note}</span> : null}
         </span>
       </Cell>
       <Cell width={130}>
-        <span className="text-[13px]">
+        <span className="type-meta">
           {p95 == null ? "—" : `${Math.round(p95).toLocaleString("en-US")} ms`}
         </span>
       </Cell>
@@ -125,7 +138,7 @@ export function UsageView() {
     <div className={pageFrame}>
       <PageHeader
         title="Usage"
-        summary={
+        description={
           <p>
             Chats and model cost are counted per agent. Tool calls, fees and
             hosting are counted per package, wherever it is used; calls in
@@ -133,24 +146,12 @@ export function UsageView() {
           </p>
         }
         actions={
-          <div
-            role="tablist"
-            aria-label="Period"
-            className="bg-aomi-surface-2 rounded-control inline-flex gap-0.5 p-[3px]"
-          >
-            {PERIODS.map((name) => (
-              <button
-                key={name}
-                type="button"
-                role="tab"
-                aria-selected={period === name}
-                onClick={() => setPeriod(name)}
-                className={`inline-flex h-[26px] items-center rounded-md px-[11px] text-[12px] font-medium ${period === name ? "bg-aomi-raised text-aomi-fg ring-aomi-border ring-1" : "text-aomi-muted hover:text-aomi-fg"}`}
-              >
-                {name}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            label="Period"
+            value={period}
+            onChange={setPeriod}
+            options={PERIODS.map((name) => ({ value: name, label: name }))}
+          />
         }
       />
       <Card
@@ -186,12 +187,9 @@ export function UsageView() {
                 <Cell width={240}>
                   <span className="flex flex-wrap gap-1">
                     {(detail?.channels ?? []).map((channel) => (
-                      <span
-                        key={channel.id}
-                        className="border-aomi-border bg-aomi-surface inline-flex h-6 items-center rounded-full border px-2 text-[12px]"
-                      >
+                      <NameChip key={channel.id}>
                         {channelLabel(channel.kind)}
-                      </span>
+                      </NameChip>
                     ))}
                     {detail && detail.channels.length === 0 ? (
                       <span className="type-meta text-aomi-muted">No channels</span>
@@ -199,7 +197,7 @@ export function UsageView() {
                   </span>
                 </Cell>
                 <Cell width={120}>
-                  <span className="text-[13px]">
+                  <span className="type-meta">
                     {usage.data
                       ? `${creditsOf([agent.display_name, shortName(agent.id), agent.id]).toLocaleString("en-US")} credits`
                       : "—"}
@@ -254,22 +252,13 @@ export function UsageView() {
               <Cell width={240}>
                 <span className="flex flex-wrap gap-1">
                   {usedIn(pkg.id).map((name) => (
-                    <span
-                      key={name}
-                      className="border-aomi-border bg-aomi-surface inline-flex h-6 items-center rounded-full border px-2 text-[12px]"
-                    >
-                      {name}
-                    </span>
+                    <NameChip key={name}>{name}</NameChip>
                   ))}
                   {pkg.listed && pkg.live_release != null ? (
-                    <span className="border-aomi-border bg-aomi-surface inline-flex h-6 items-center rounded-full border px-2 text-[12px]">
-                      Aomi Chat
-                    </span>
+                    <NameChip>Aomi Chat</NameChip>
                   ) : null}
                   {packages[index]?.calls?.where.some((place) => place.kind === "others") ? (
-                    <span className="border-aomi-border bg-aomi-surface inline-flex h-6 items-center rounded-full border px-2 text-[12px]">
-                      Other agents
-                    </span>
+                    <NameChip>Other agents</NameChip>
                   ) : null}
                   {pkg.live_release == null ? (
                     <span className="type-meta text-aomi-muted">Not live</span>
@@ -291,7 +280,7 @@ export function UsageView() {
       >
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4">
           <div className="flex flex-col gap-0.5">
-            <span className="text-[24px] font-semibold leading-7 tracking-[-0.02em]">
+            <span className="type-title-page tabular-nums">
               {credits.data ? usd(credits.data.balance_microusd) : "—"}
             </span>
             <span className="type-meta text-aomi-muted">
@@ -304,7 +293,7 @@ export function UsageView() {
             href="/settings/billing"
             className={aomiButton({ variant: "primary" })}
           >
-            <Plus />
+            <PlusIcon />
             Add credits
           </Link>
         </div>

@@ -3,7 +3,12 @@
 import { cn } from "@/lib/cn";
 import { type FC, memo, useEffect, useRef } from "react";
 import { TextMessagePartProvider } from "@assistant-ui/react";
-import { BanIcon, ChevronRightIcon, ClockIcon, XIcon } from "lucide-react";
+import {
+  CaretRightIcon,
+  ClockIcon,
+  ProhibitIcon,
+  XIcon,
+} from "@/icons/ui-icons";
 
 import { useChatViewFlag } from "@aomi-labs/react";
 import { MarkdownText } from "./markdown-text";
@@ -41,7 +46,7 @@ export const toDetailString = (result: unknown): string =>
  * answer below it — far down the page.
  */
 export const DETAIL_BOX_CLASS =
-  "border-aomi-border bg-aomi-surface text-aomi-muted max-h-[26rem] overflow-auto whitespace-pre-wrap break-words rounded-md border p-2 font-mono text-xs leading-relaxed";
+  "border-aomi-border bg-aomi-surface text-aomi-muted max-h-[26rem] overflow-auto whitespace-pre-wrap break-words rounded-control border p-2 type-address leading-relaxed";
 
 const MAX_VISIBLE_CHIPS = 4;
 
@@ -124,7 +129,7 @@ export const ToolStepRow: FC<{
       className={cn(
         "aui-working-step py-[9px]",
         animate &&
-          "animate-in fade-in-0 slide-in-from-bottom-1 duration-300 motion-reduce:animate-none",
+          "animate-in fade-in-0 slide-in-from-bottom-1 duration-slow motion-reduce:animate-none",
         className,
       )}
     >
@@ -140,11 +145,11 @@ export const ToolStepRow: FC<{
             outcome === "failed" ? (
               <XIcon className="text-aomi-danger size-3.5" />
             ) : outcome === "cancelled" ? (
-              <BanIcon className="text-aomi-danger size-3.5" />
+              <ProhibitIcon className="text-aomi-danger size-3.5" />
             ) : outcome === "waiting" || outcome === "incomplete" ? (
               <ClockIcon className="text-aomi-muted size-3.5" />
             ) : (
-              <Icon className="text-aomi-muted size-[15px]" />
+              <Icon className="text-aomi-muted size-4" />
             )
           ) : (
             <Icon className="text-aomi-muted size-3.5" />
@@ -152,7 +157,7 @@ export const ToolStepRow: FC<{
         </span>
         <span
           className={cn(
-            "line-clamp-2 flex-1 text-[13px] leading-[18px]",
+            "line-clamp-2 flex-1 type-meta",
             active ? "aui-working-shimmer" : "text-aomi-fg",
           )}
         >
@@ -160,9 +165,9 @@ export const ToolStepRow: FC<{
         </span>
         {/* Detail affordance stays quiet until the row is hovered (or open). */}
         {hasDetail && (
-          <ChevronRightIcon
+          <CaretRightIcon
             className={cn(
-              "text-aomi-muted/60 size-3 shrink-0 transition-[transform,opacity]",
+              "text-aomi-muted-soft size-3 shrink-0 transition-[transform,opacity]",
               open
                 ? "rotate-90 opacity-100"
                 : "opacity-0 group-hover/step:opacity-100",
@@ -223,18 +228,18 @@ export const WorkingNote: FC<{
       className={cn(
         "aui-working-note flex items-start gap-2 py-1",
         animate &&
-          "animate-in fade-in-0 slide-in-from-bottom-1 duration-300 motion-reduce:animate-none",
+          "animate-in fade-in-0 slide-in-from-bottom-1 duration-slow motion-reduce:animate-none",
       )}
     >
       <span
         className="relative flex h-[19px] w-4 shrink-0 items-center justify-center"
         aria-hidden="true"
       >
-        <span className="bg-aomi-muted/60 size-1 rounded-full" />
+        <span className="bg-aomi-muted-soft size-1 rounded-full" />
       </span>
       <div
         className={cn(
-          "min-w-0 flex-1 text-[12px] leading-5 [&_p+p]:mt-2 [&_p]:my-0",
+          "min-w-0 flex-1 type-meta leading-5 [&_p+p]:mt-2 [&_p]:my-0",
           active ? "aui-working-shimmer font-medium" : "text-aomi-muted",
         )}
       >

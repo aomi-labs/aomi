@@ -6,8 +6,6 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-  controlMenuContentClass,
-  controlMenuItemClass,
 } from "@aomi-labs/widget/host-composition";
 
 export type SelectOption<T extends string> = {
@@ -20,36 +18,43 @@ export type SelectOption<T extends string> = {
 };
 
 /**
- * The toolbar filter: a 36px trigger reading "Label Value ▾" that opens the
- * widget's control menu. One value is chosen at a time.
+ * The form select: a control-styled field (36px, hairline, 10px corner, the
+ * same as `INPUT`) that opens the shared menu panel with `aomi-menu-row`
+ * rows. Filters and pick-one toolbar menus use `PillDropdown` instead.
  */
 export function Select<T extends string>({
   label,
   value,
   options,
   onChange,
+  className,
 }: {
+  /** Accessible name; also shown muted before the value. */
   label: string;
   value: T;
-  options: SelectOption<T>[];
+  options: readonly SelectOption<T>[];
   onChange: (value: T) => void;
+  className?: string;
 }) {
   const [open, setOpen] = useState(false);
   const current = options.find((option) => option.value === value);
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
-        className="border-aomi-border bg-aomi-raised text-aomi-fg rounded-control hover:border-aomi-muted/60 data-[state=open]:border-aomi-muted/60 inline-flex h-9 min-w-0 shrink-0 items-center gap-1.5 border pl-3 pr-2.5 text-[13px]"
+        aria-label={label}
+        className={cn(
+          "border-aomi-border bg-aomi-raised text-aomi-fg rounded-control hover:border-aomi-muted-soft data-[state=open]:border-aomi-muted-soft inline-flex h-9 min-w-0 shrink-0 items-center gap-1.5 border pl-3 pr-2.5 type-control transition-colors",
+          className,
+        )}
       >
         <span className="text-aomi-muted">{label}</span>
-        <span className="truncate font-medium">{current?.label ?? value}</span>
+        <span className="min-w-0 flex-1 truncate text-left font-medium">
+          {current?.label ?? value}
+        </span>
         <ControlSelectChevron className="size-3.5" />
       </PopoverTrigger>
-      <PopoverContent
-        align="start"
-        className={cn(controlMenuContentClass, "w-auto min-w-[220px] p-1")}
-      >
-        <div role="menu" aria-label={label} className="flex flex-col gap-px">
+      <PopoverContent align="start" className="w-auto min-w-[220px] p-1">
+        <div role="menu" aria-label={label} className="flex flex-col gap-0.5">
           {options.map((option) => (
             <button
               key={option.value}
@@ -60,15 +65,12 @@ export function Select<T extends string>({
                 onChange(option.value);
                 setOpen(false);
               }}
-              className={cn(
-                controlMenuItemClass,
-                "hover:bg-aomi-surface-2 aria-checked:bg-aomi-surface-2 min-h-8 rounded-[8px] px-2",
-              )}
+              className="aomi-menu-row text-aomi-fg flex min-h-9 w-full items-center gap-2 px-2.5 py-1.5 text-left type-meta"
             >
               {option.leading}
               <span className="min-w-0 flex-1 truncate">{option.label}</span>
               {option.count != null ? (
-                <span className="text-aomi-muted text-[12px]">
+                <span className="text-aomi-muted type-meta">
                   {option.count}
                 </span>
               ) : null}

@@ -22,6 +22,7 @@ export function AomiLogo({
     >
       <AomiMark className={cn("size-[1em] shrink-0", markClassName)} />
       <span
+        // Brand mark: the wordmark's own tracking (allowed literal).
         className={cn(
           "font-semibold leading-none tracking-[-0.025em]",
           wordmarkClassName,

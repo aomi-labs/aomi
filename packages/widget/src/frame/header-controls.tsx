@@ -1,7 +1,13 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { LibraryBig, ListTree, Moon, Settings, Sun } from "lucide-react";
+import {
+  BooksIcon,
+  GearSixIcon,
+  ListBulletsIcon,
+  MoonIcon,
+  SunIcon,
+} from "@/icons/ui-icons";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui/tooltip";
 import { NetworkSelect } from "@/controls/network-select";
 import { useActivityPanel } from "@/sidebar/activity/activity-panel-context";
@@ -71,7 +77,10 @@ export function HeaderControls({
     <div className="flex min-w-0 items-center gap-1 md:gap-2.5">
       {showNetwork ? (
         <>
-          <NetworkSelect className="border-aomi-border bg-aomi-raised text-aomi-fg hover:border-aomi-muted/60 hover:bg-aomi-raised hover:text-aomi-fg focus-visible:border-aomi-border data-[state=open]:border-aomi-muted/60 h-8 rounded-full border pl-2 pr-2.5 text-[13px] font-medium shadow-[0_1px_2px_rgba(0,0,0,0.04)] focus-visible:ring-0 max-md:mr-1 max-md:h-9 max-md:[&>span.truncate]:sr-only" />
+          <NetworkSelect
+            flat
+            className="bg-aomi-surface-2 text-aomi-fg hover:bg-aomi-fill-hover hover:text-aomi-fg data-[state=open]:bg-aomi-fill-hover h-8 rounded-full border border-transparent pl-2 pr-2.5 type-meta font-medium focus-visible:ring-0 max-md:mr-1 max-md:h-9 max-md:[&>span.truncate]:sr-only"
+          />
           {showLibrary || showSettings || showTheme || showActivity ? (
             <span
               aria-hidden="true"
@@ -88,7 +97,7 @@ export function HeaderControls({
             className={headerButtonClass}
             aria-label="Open capability library"
           >
-            <LibraryBig size={18} />
+            <BooksIcon size={20} />
           </button>
         </HeaderTip>
       ) : null}
@@ -100,7 +109,7 @@ export function HeaderControls({
             className={headerButtonClass}
             aria-label="Open settings"
           >
-            <Settings size={18} />
+            <GearSixIcon size={20} />
           </button>
         </HeaderTip>
       ) : null}
@@ -142,7 +151,7 @@ export function HeaderControls({
             }
             aria-pressed={activity.worthShowing ? activity.open : false}
           >
-            <ListTree size={18} />
+            <ListBulletsIcon size={20} />
             {activity.reviewing && !activity.open ? (
               <span
                 aria-hidden="true"
@@ -174,7 +183,7 @@ function ThemeSwitch({
       onClick={onToggle}
       className={headerButtonClass}
     >
-      {dark ? <Moon size={18} /> : <Sun size={18} />}
+      {dark ? <MoonIcon size={20} /> : <SunIcon size={20} />}
     </button>
   );
 }

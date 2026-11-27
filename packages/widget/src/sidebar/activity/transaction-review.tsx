@@ -8,14 +8,14 @@ import {
   shortAddress,
 } from "@aomi-labs/client";
 import {
-  ChevronDown,
-  ExternalLink,
-  Wallet,
-  Fuel,
-  ShieldAlert,
-  ShieldCheck,
-  ShieldQuestion,
-} from "lucide-react";
+  ArrowSquareOutIcon,
+  CaretDownIcon,
+  GasPumpIcon,
+  ShieldCheckIcon,
+  ShieldIcon,
+  ShieldWarningIcon,
+  WalletIcon,
+} from "@/icons/ui-icons";
 import { AomiButton, aomiButton } from "@/ui/aomi/button";
 import { testIds } from "@/test-ids";
 import { ImpactPanel } from "./wallet-impact";
@@ -185,10 +185,10 @@ export function TransactionReview({
       data-testid={testIds.txReview}
       data-action-id={review.id}
       aria-label="Wallet impact"
-      className="text-aomi-fg animate-in fade-in-0 slide-in-from-top-2 mt-3 min-w-0 duration-300 motion-reduce:animate-none"
+      className="text-aomi-fg animate-in fade-in-0 slide-in-from-top-2 mt-3 min-w-0 duration-slow motion-reduce:animate-none"
     >
       {warnings.length > 0 && (
-        <div className="border-aomi-warning/20 bg-aomi-warning/5 text-aomi-warning rounded-card type-meta mb-3 border p-3">
+        <div className="border-aomi-warning-line bg-aomi-warning-tint text-aomi-warning rounded-card type-meta mb-3 border p-3">
           {warnings.map((warning, index) => (
             <p key={index} className="break-words">
               {warning}
@@ -226,6 +226,15 @@ export function TransactionReview({
             eligibility?.state === "eligible" && eligibility.reason
               ? eligibility.reason
               : undefined
+          }
+          guard={
+            request.transactionSafety
+              ? request.transactionSafety.assessment.coverage === "supported"
+                ? "full"
+                : "limited"
+              : request.type === "sign"
+                ? undefined
+                : "none"
           }
           gas={simulationCostSummary(simulation)}
         />
@@ -321,7 +330,7 @@ export function TransactionReview({
               {connect.label}
             </AomiButton>
           ) : split ? (
-            <div className="rounded-control flex min-w-0 overflow-hidden bg-[var(--aomi-action-primary)] text-[color:var(--aomi-on-action-primary)]">
+            <div className="rounded-control bg-aomi-action-primary text-aomi-action-ink flex min-w-0 overflow-hidden">
               <button
                 type="button"
                 onClick={onApprove}
@@ -331,7 +340,7 @@ export function TransactionReview({
                 <span className="truncate">{label}</span>
               </button>
               <span
-                className="bg-aomi-bg/25 my-2 w-px shrink-0"
+                className="bg-aomi-muted my-2 w-px shrink-0"
                 aria-hidden="true"
               />
               <button
@@ -356,7 +365,7 @@ export function TransactionReview({
               <span className="truncate">
                 {approveLabel ?? "Approve on Aomi"}
               </span>
-              <ExternalLink />
+              <ArrowSquareOutIcon />
             </a>
           ) : (
             <AomiButton
@@ -365,7 +374,7 @@ export function TransactionReview({
               onClick={onApprove}
               disabled={busy || approveDisabled}
             >
-              <Wallet />
+              <WalletIcon />
               <span className="truncate">{busy ? busyLabel : label}</span>
             </AomiButton>
           ))}
@@ -402,6 +411,7 @@ function ReviewFacts({
   signatures,
   check,
   coverage,
+  guard,
   gas,
 }: {
   signers: string[];
@@ -409,16 +419,20 @@ function ReviewFacts({
   signatures: number;
   check?: "passed" | "unavailable" | "check";
   coverage?: string;
+  /** How much of the request the guards check; shown beside the simulation
+   * so the reader always sees it, not only when it is limited. */
+  guard?: "full" | "limited" | "none";
   gas: string;
 }) {
   const [open, setOpen] = useState(false);
   const reasons = coverage?.split(" · ").filter(Boolean) ?? [];
+  const shownGuard = coverage ? "limited" : guard;
   const detailsId = useId();
   return (
     <div className="type-meta flex min-w-0 flex-col gap-2">
       {signers.length > 0 || signatures > 1 ? (
         <p className="flex min-w-0 items-center gap-1.5">
-          <Wallet className="text-aomi-muted size-3.5 shrink-0" />
+          <WalletIcon className="text-aomi-muted size-3.5 shrink-0" />
           {signers.map((signer, index) => (
             <span
               key={signer}
@@ -456,9 +470,9 @@ function ReviewFacts({
             )}
           >
             {check === "unavailable" ? (
-              <ShieldQuestion className="size-3.5 shrink-0" />
+              <ShieldIcon className="size-3.5 shrink-0" />
             ) : (
-              <ShieldCheck className="size-3.5 shrink-0" />
+              <ShieldCheckIcon className="size-3.5 shrink-0" />
             )}
             {check === "check"
               ? "Check passed"
@@ -467,24 +481,32 @@ function ReviewFacts({
                 : "Simulation unavailable"}
           </span>
         ) : null}
-        {check && coverage ? (
+        {check && shownGuard ? (
           <span className="text-aomi-muted" aria-hidden="true">
             ·
           </span>
         ) : null}
-        {coverage ? (
+        {shownGuard === "limited" ? (
           <span className="text-aomi-warning inline-flex items-center gap-1.5 whitespace-nowrap">
-            <ShieldAlert className="size-3.5 shrink-0" />
+            {check ? null : <ShieldWarningIcon className="size-3.5 shrink-0" />}
             Limited coverage
           </span>
+        ) : shownGuard === "full" ? (
+          <span className="text-aomi-success whitespace-nowrap">
+            Full coverage
+          </span>
+        ) : shownGuard === "none" ? (
+          <span className="text-aomi-muted whitespace-nowrap">
+            No guard coverage
+          </span>
         ) : null}
-        {!check && !coverage ? (
+        {!check && !shownGuard ? (
           <span className="text-aomi-muted">Details</span>
         ) : null}
-        <ChevronDown
+        <CaretDownIcon
           aria-hidden="true"
           className={cn(
-            "text-aomi-muted group-hover/facts:text-aomi-fg size-3 shrink-0 transition-transform duration-200 motion-reduce:transition-none",
+            "text-aomi-muted group-hover/facts:text-aomi-fg size-3 shrink-0 transition-transform duration-base motion-reduce:transition-none",
             open && "rotate-180",
           )}
         />
@@ -503,7 +525,7 @@ function ReviewFacts({
                   {code ? (
                     <>
                       {code[1]}{" "}
-                      <code className="type-address bg-aomi-surface-2 text-aomi-fg rounded-[4px] px-1 text-[11px] [word-break:break-all]">
+                      <code className="type-address bg-aomi-surface-2 text-aomi-fg rounded-chip px-1 [word-break:break-all]">
                         {code[2]}
                       </code>
                     </>
@@ -516,7 +538,7 @@ function ReviewFacts({
           </ul>
         ) : null}
         <p className="flex items-center gap-1.5">
-          <Fuel className="size-3.5 shrink-0" />
+          <GasPumpIcon className="size-3.5 shrink-0" />
           {gas}
         </p>
       </div>

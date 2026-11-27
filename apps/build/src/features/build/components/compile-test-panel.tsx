@@ -1,5 +1,6 @@
 import { cn } from "@aomi-labs/widget";
-import { Check, Play, Terminal } from "lucide-react";
+import { CheckIcon, PlayIcon, TerminalIcon } from "@aomi-labs/widget/icons";
+import { aomiButton } from "@aomi-labs/widget/controls";
 
 type CompileTestPanelProps = {
   compileDone: boolean;
@@ -18,12 +19,12 @@ export function CompileTestPanel({
   onTest,
 }: CompileTestPanelProps) {
   return (
-    <div className="border-border bg-aomi-raised mx-auto my-2 max-w-3xl space-y-3 rounded-card border p-4">
+    <div className="border-aomi-border bg-aomi-raised mx-auto my-2 max-w-3xl space-y-3 rounded-card border p-4">
       <div>
-        <p className="text-foreground text-[13px] font-medium">
+        <p className="text-aomi-fg type-meta font-medium">
           Verify before you ship
         </p>
-        <p className="text-aomi-muted mt-0.5 text-[12px] leading-5">
+        <p className="text-aomi-muted mt-0.5 type-meta leading-5">
           Compile the generated package and run its checks.
         </p>
       </div>
@@ -33,16 +34,15 @@ export function CompileTestPanel({
           onClick={onCompile}
           disabled={compileDone || busy !== null}
           className={cn(
-            "inline-flex h-8 items-center gap-1.5 rounded-control px-3 text-[12px] font-medium transition-colors",
-            compileDone
-              ? "border-aomi-success/40 text-aomi-success border bg-transparent"
-              : "bg-aomi-fg text-aomi-bg hover:opacity-90 disabled:opacity-50",
+            aomiButton({ variant: "primary" }),
+            compileDone &&
+              "border-aomi-success-line text-aomi-success bg-transparent hover:bg-transparent disabled:opacity-100",
           )}
         >
           {compileDone ? (
-            <Check className="size-3.5" />
+            <CheckIcon className="size-3.5" />
           ) : (
-            <Terminal className="size-3.5" />
+            <TerminalIcon className="size-3.5" />
           )}
           {busy === "compile"
             ? "Compiling…"
@@ -55,16 +55,16 @@ export function CompileTestPanel({
           onClick={onTest}
           disabled={!compileDone || testDone || busy !== null}
           className={cn(
-            "inline-flex h-8 items-center gap-1.5 rounded-control border px-3 text-[12px] font-medium transition-colors",
+            "inline-flex h-8 items-center gap-1.5 rounded-control border px-3 type-control font-medium transition-colors",
             testDone
-              ? "border-aomi-success/40 text-aomi-success"
-              : "border-border text-foreground hover:bg-aomi-accent-subtle/40 disabled:opacity-40",
+              ? "border-aomi-success-line text-aomi-success"
+              : "border-aomi-border text-aomi-fg hover:bg-aomi-hover disabled:opacity-40",
           )}
         >
           {testDone ? (
-            <Check className="size-3.5" />
+            <CheckIcon className="size-3.5" />
           ) : (
-            <Play className="size-3.5" />
+            <PlayIcon className="size-3.5" />
           )}
           {busy === "test"
             ? "Testing…"
@@ -74,7 +74,7 @@ export function CompileTestPanel({
         </button>
       </div>
       {compileDone && testDone ? (
-        <p className="text-aomi-success text-[12px]">
+        <p className="text-aomi-success type-meta">
           Looking good — ship when you’re ready.
         </p>
       ) : null}

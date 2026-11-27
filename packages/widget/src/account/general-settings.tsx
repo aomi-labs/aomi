@@ -15,7 +15,7 @@ import { useUsageStatement } from "./usage/use-usage-statement";
 import { AllowanceRing } from "@/ui/aomi/allowance-ring";
 import { CreditCheckoutDialog } from "./usage/credits/credit-checkout-dialog";
 import { billingFromPosition, formatDollars } from "./usage/credits/format";
-import { ChevronRight } from "lucide-react";
+import { CaretRightIcon } from "@/icons/ui-icons";
 import { walletConnectionSummary } from "@/wallet/account-presentation";
 import {
   tierLabel,
@@ -138,7 +138,7 @@ export function GeneralSettings({
           <Divider />
 
           <FlatSettingRow label="Default network">
-            <div className="text-aomi-fg flex items-center gap-2 text-[13px] font-medium">
+            <div className="text-aomi-fg flex items-center gap-2 type-meta font-medium">
               {NetworkIcon ? (
                 <NetworkIcon className="text-aomi-muted size-4 shrink-0" />
               ) : null}
@@ -199,7 +199,7 @@ function AccountSummaryCard({
       <button
         type="button"
         onClick={onManageAccount}
-        className="hover:bg-aomi-hover/60 group flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors sm:px-5"
+        className="hover:bg-aomi-hover group flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors sm:px-5"
       >
         <AccountAvatar seed={accountId} size={36} />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -215,7 +215,7 @@ function AccountSummaryCard({
         </span>
         <span className="type-meta text-aomi-muted group-hover:text-aomi-fg flex shrink-0 items-center gap-1 transition-colors">
           <span className="@[30rem]:inline hidden">Manage account</span>
-          <ChevronRight size={14} aria-hidden />
+          <CaretRightIcon size={14} aria-hidden />
         </span>
       </button>
 
@@ -233,7 +233,7 @@ function AccountSummaryCard({
                   billing.allowanceUsd > 0 ? (
                     <>
                       {formatDollars(billing.allowanceLeftUsd)}{" "}
-                      <span className="text-aomi-muted text-[12px] font-normal">
+                      <span className="text-aomi-muted type-meta font-normal">
                         of {formatDollars(billing.allowanceUsd)}
                       </span>
                     </>
@@ -280,7 +280,7 @@ function AccountSummaryCard({
               </AomiButton>
               <AomiButton size="sm" onClick={onViewBilling}>
                 Billing
-                <ChevronRight />
+                <CaretRightIcon />
               </AomiButton>
             </div>
           </div>
@@ -309,7 +309,7 @@ function Stat({
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
       <span className="type-meta text-aomi-muted">{label}</span>
-      <span className="text-[16px] font-semibold tabular-nums leading-6 tracking-[-0.01em]">
+      <span className="type-section tabular-nums">
         {value}
       </span>
       <span className="type-meta text-aomi-muted truncate">{detail}</span>
@@ -331,10 +331,10 @@ function FlatSettingRow({
   return (
     <div className="flex flex-col items-start gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5">
       <div className="min-w-0 flex-1">
-        <span className="text-[14px] font-medium leading-none">{label}</span>
+        <span className="type-row font-normal leading-none">{label}</span>
         {hint && (
           <span
-            className={`text-aomi-muted mt-1 block text-[12px] leading-snug [overflow-wrap:anywhere] ${
+            className={`text-aomi-muted mt-1 block type-meta leading-snug [overflow-wrap:anywhere] ${
               hintMono ? "font-mono" : ""
             }`}
           >

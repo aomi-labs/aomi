@@ -9,17 +9,16 @@ import type {
 import { createScopedStorage, isAomiError } from "@aomi-labs/client";
 import type { ComponentType } from "react";
 import {
-  BadgeCheck,
-  Box,
-  KeyRound,
-  Package,
-  PenLine,
-  Send,
-  ShieldCheck,
-  Tag,
-  ToggleRight,
-  type LucideIcon,
-} from "lucide-react";
+  CubeIcon,
+  KeyIcon,
+  PackageIcon,
+  PaperPlaneTiltIcon,
+  PencilSimpleLineIcon,
+  SealCheckIcon,
+  ShieldCheckIcon,
+  TagIcon,
+  ToggleRightIcon,
+} from "@/icons/ui-icons";
 import {
   ArbitrumIcon,
   ArcIcon,
@@ -49,13 +48,13 @@ export type LibraryGroup =
   | "other"
   | "connect";
 
-export const NAV_ITEMS: { id: LibraryView; label: string; icon: LucideIcon }[] =
+export const NAV_ITEMS: { id: LibraryView; label: string; icon: IconComponent }[] =
   [
-    { id: "all", label: "All packages", icon: Package },
-    { id: "on", label: "On", icon: ToggleRight },
-    { id: "verified", label: "Verified", icon: BadgeCheck },
-    { id: "not_verified", label: "Not verified", icon: Box },
-    { id: "connect", label: "To connect", icon: KeyRound },
+    { id: "all", label: "All packages", icon: PackageIcon },
+    { id: "on", label: "On", icon: ToggleRightIcon },
+    { id: "verified", label: "Verified", icon: SealCheckIcon },
+    { id: "not_verified", label: "Not verified", icon: CubeIcon },
+    { id: "connect", label: "To connect", icon: KeyIcon },
   ];
 
 export const GROUP_TITLES: Record<LibraryGroup, (agent: string) => string> = {
@@ -240,7 +239,7 @@ export function networkItems(rows: readonly AomiPublicPackage[]): FilterItem[] {
     CHAINS,
   ).map((name) => {
     const chain = chainItem(name);
-    return { ...chain, icon: chain.icon ?? Package };
+    return { ...chain, icon: chain.icon ?? PackageIcon };
   });
 }
 
@@ -249,7 +248,7 @@ export function tagItems(rows: readonly AomiPublicPackage[]): FilterItem[] {
   return ordered(
     rows.flatMap((row) => row.tags),
     TAGS,
-  ).map((id) => ({ id, label: TAGS[id] ?? id, icon: tagIcon(id) ?? Tag }));
+  ).map((id) => ({ id, label: TAGS[id] ?? id, icon: tagIcon(id) ?? TagIcon }));
 }
 
 const FAMILY_WORDS: Record<AomiPackageFamily, string> = {
@@ -311,7 +310,7 @@ function checkedCalls(
 
 export interface WalletLine {
   kind: "transactions" | "signature" | "guard";
-  icon: LucideIcon;
+  icon: IconComponent;
   title: string;
   detail: string;
 }
@@ -332,7 +331,7 @@ export function walletLines(row: AomiPackage): WalletLine[] {
       ? [
           {
             kind: "transactions" as const,
-            icon: Send,
+            icon: PaperPlaneTiltIcon,
             title: `Prepares ${row.prepares.map((family) => FAMILY_WORDS[family]).join(" and ")} transactions`,
             detail: APPROVAL,
           },
@@ -340,7 +339,7 @@ export function walletLines(row: AomiPackage): WalletLine[] {
       : []),
     ...[...signs].map((what) => ({
       kind: "signature" as const,
-      icon: PenLine,
+      icon: PencilSimpleLineIcon,
       title: `Asks you to sign ${what}`,
       detail: APPROVAL,
     })),
@@ -349,7 +348,7 @@ export function walletLines(row: AomiPackage): WalletLine[] {
       ? [
           {
             kind: "guard" as const,
-            icon: ShieldCheck,
+            icon: ShieldCheckIcon,
             title: "Checked before signing",
             detail: checkedCalls(row.checked, row.prepares),
           },

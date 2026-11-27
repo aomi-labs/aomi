@@ -1,6 +1,5 @@
-import { cn } from "@aomi-labs/widget";
 import { useEffect, useMemo, useState } from "react";
-import { LayoutTemplate, X } from "lucide-react";
+import { LayoutIcon, XIcon } from "@aomi-labs/widget/icons";
 
 import type { BuildTemplate } from "@/features/build/contracts";
 import { FEATURED_TEMPLATE_IDS } from "@/features/build/templates";
@@ -13,32 +12,22 @@ type TemplateGalleryProps = {
 function TemplateCard({
   template,
   onSelect,
-  dense,
 }: {
   template: BuildTemplate;
   onSelect: (template: BuildTemplate) => void;
+  /** Kept for callers; both densities now share the one type scale. */
   dense?: boolean;
 }) {
   return (
     <button
       type="button"
       onClick={() => onSelect(template)}
-      className="panel-row hover:border-aomi-muted/60 hover:bg-aomi-hover/40 text-left transition-colors"
+      className="panel-row hover:border-aomi-muted-soft hover:bg-aomi-hover text-left transition-colors"
     >
-      <p
-        className={cn(
-          "text-foreground font-medium",
-          dense ? "text-[12px]" : "text-[13px]",
-        )}
-      >
+      <p className="text-aomi-fg type-meta font-medium">
         {template.name}
       </p>
-      <p
-        className={cn(
-          "text-aomi-muted mt-0.5 line-clamp-2 leading-4",
-          dense ? "text-[10px]" : "text-[11px]",
-        )}
-      >
+      <p className="text-aomi-muted type-label mt-0.5 line-clamp-2">
         {template.description}
       </p>
     </button>
@@ -82,8 +71,8 @@ export function TemplateGallery({ templates, onSelect }: TemplateGalleryProps) {
 
   return (
     <div className="mt-5 w-full">
-      <div className="text-aomi-muted mb-2.5 flex items-center gap-2 text-[12px] font-medium">
-        <LayoutTemplate className="text-aomi-muted size-3.5" />
+      <div className="text-aomi-muted mb-2.5 flex items-center gap-2 type-meta font-medium">
+        <LayoutIcon className="text-aomi-muted size-3.5" />
         Start from a template
       </div>
 
@@ -102,7 +91,7 @@ export function TemplateGallery({ templates, onSelect }: TemplateGalleryProps) {
           <button
             type="button"
             onClick={() => setBrowseOpen(true)}
-            className="text-aomi-muted hover:text-foreground inline-flex items-center gap-1 px-1 text-[11px] transition-colors"
+            className="text-aomi-muted hover:text-aomi-fg inline-flex items-center gap-1 px-1 type-label transition-colors"
           >
             Browse all ({templates.length})
           </button>
@@ -110,10 +99,10 @@ export function TemplateGallery({ templates, onSelect }: TemplateGalleryProps) {
       ) : null}
 
       {browseOpen ? (
-        <div className="fixed inset-0 z-50 flex justify-end">
+        <div className="z-modal fixed inset-0 flex justify-end">
           <button
             type="button"
-            className="absolute inset-0 bg-black/20"
+            className="absolute inset-0 bg-aomi-backdrop backdrop-blur-aomi"
             aria-label="Close templates"
             onClick={() => setBrowseOpen(false)}
           />
@@ -121,24 +110,24 @@ export function TemplateGallery({ templates, onSelect }: TemplateGalleryProps) {
             role="dialog"
             aria-modal="true"
             aria-label="All templates"
-            className="border-border bg-background relative flex h-full w-full max-w-md flex-col border-l shadow-popover sm:max-w-lg"
+            className="border-aomi-border bg-aomi-bg relative flex h-full w-full max-w-md flex-col border-l shadow-popover sm:max-w-lg"
           >
-            <div className="border-border flex items-center justify-between gap-3 border-b px-4 py-3">
+            <div className="border-aomi-border flex items-center justify-between gap-3 border-b px-4 py-3">
               <div>
-                <p className="text-foreground text-[13px] font-medium">
+                <p className="text-aomi-fg type-meta font-medium">
                   All templates
                 </p>
-                <p className="text-aomi-muted text-[11px]">
+                <p className="text-aomi-muted type-label">
                   Pick one to seed the composer
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setBrowseOpen(false)}
-                className="text-aomi-muted hover:text-foreground inline-flex size-8 items-center justify-center rounded-control"
+                className="text-aomi-muted hover:text-aomi-fg inline-flex size-8 items-center justify-center rounded-control"
                 aria-label="Close"
               >
-                <X className="size-4" />
+                <XIcon className="size-4" />
               </button>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto p-4">

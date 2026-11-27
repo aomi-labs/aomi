@@ -3,23 +3,23 @@
 import { useState, type FC } from "react";
 import {
   ArrowDownLeftIcon,
-  ArrowLeftRightIcon,
+  ArrowsLeftRightIcon,
   ArrowUpRightIcon,
-  BanIcon,
-  ChevronDownIcon,
-  ChevronRightIcon,
+  BankIcon,
+  CaretDownIcon,
+  CaretRightIcon,
+  ClockCounterClockwiseIcon,
   ClockIcon,
   CoinsIcon,
-  HistoryIcon,
-  LandmarkIcon,
   ListIcon,
-  PencilLineIcon,
-  SearchIcon,
-  TrendingUpIcon,
+  MagnifyingGlassIcon,
+  PencilSimpleLineIcon,
+  ProhibitIcon,
+  TrendUpIcon,
   UserIcon,
   WalletIcon,
   WrenchIcon,
-} from "lucide-react";
+} from "@/icons/ui-icons";
 
 import { cn } from "@/lib/cn";
 import { Fold } from "@/thread/trace-motion";
@@ -77,21 +77,21 @@ export function toolSummary(description: string): string {
 }
 
 const ICONS: [RegExp, FC<{ className?: string }>][] = [
-  [/cancel|discard|revoke|archive|delete/, BanIcon],
+  [/cancel|discard|revoke|archive|delete/, ProhibitIcon],
   [/schedul|cron|wake|remind|alert/, ClockIcon],
-  [/history|fills|trades|latest/, HistoryIcon],
-  [/^(find|search|resolve|lookup)/, SearchIcon],
+  [/history|fills|trades|latest/, ClockCounterClockwiseIcon],
+  [/^(find|search|resolve|lookup)/, MagnifyingGlassIcon],
   [/^list|_list$|chains|orders$|^top/, ListIcon],
   [/balance|holding|portfolio|position|wallet|allowance/, WalletIcon],
-  [/swap|quote|route|bridge|exchange/, ArrowLeftRightIcon],
+  [/swap|quote|route|bridge|exchange/, ArrowsLeftRightIcon],
   [/withdraw|claim|redeem|unstake|receive/, ArrowDownLeftIcon],
   [/send|transfer|submit|execute|post$|cast$|bet$/, ArrowUpRightIcon],
-  [/prepare|stage|build|create|approve|sign|order$/, PencilLineIcon],
-  [/yield|apy|price|rate$|trend|candle|tvl|funding|mids/, TrendingUpIcon],
-  [/lend|supply|deposit|stake|vault|reserve|protocol|market/, LandmarkIcon],
+  [/prepare|stage|build|create|approve|sign|order$/, PencilSimpleLineIcon],
+  [/yield|apy|price|rate$|trend|candle|tvl|funding|mids/, TrendUpIcon],
+  [/lend|supply|deposit|stake|vault|reserve|protocol|market/, BankIcon],
   [/token|coin/, CoinsIcon],
   [/user|profile|account|holder/, UserIcon],
-  [/search|find/, SearchIcon],
+  [/search|find/, MagnifyingGlassIcon],
 ];
 
 const toolIcon = (name: string) =>
@@ -104,13 +104,13 @@ const ToolRow: FC<{ tool: Tool; title: string }> = ({ tool, title }) => {
   const line = (
     <>
       <span className="text-aomi-muted group-hover/tool:text-aomi-fg flex w-4 shrink-0 justify-center transition-colors">
-        <Icon className="size-[15px]" />
+        <Icon className="size-4" />
       </span>
       <span className="min-w-0 truncate">{title}</span>
     </>
   );
   const row =
-    "flex min-h-[34px] w-full items-center gap-2.5 text-left text-[13px] leading-[18px]";
+    "flex min-h-[34px] w-full items-center gap-2.5 text-left type-meta";
   if (!summary)
     return (
       <li title={tool.name} className={row}>
@@ -130,9 +130,9 @@ const ToolRow: FC<{ tool: Tool; title: string }> = ({ tool, title }) => {
         )}
       >
         {line}
-        <ChevronRightIcon
+        <CaretRightIcon
           className={cn(
-            "text-aomi-muted group-hover/tool:text-aomi-fg size-3 shrink-0 transition-[rotate,opacity,color] duration-300",
+            "text-aomi-muted group-hover/tool:text-aomi-fg size-3 shrink-0 transition-[rotate,opacity,color] duration-slow",
             open
               ? "rotate-90 opacity-75"
               : "opacity-40 group-hover/tool:opacity-75",
@@ -178,11 +178,11 @@ export const ToolList: FC<{ tools: readonly Tool[]; packageId: string }> = ({
             type="button"
             aria-expanded={all}
             onClick={() => setAll((value) => !value)}
-            className="text-aomi-muted hover:text-aomi-fg rounded-control focus-visible:outline-aomi-accent flex min-h-[34px] w-fit items-center gap-2.5 text-[13px] leading-[18px] outline-offset-2 transition-colors focus-visible:outline-2"
+            className="text-aomi-muted hover:text-aomi-fg rounded-control focus-visible:outline-aomi-accent flex min-h-[34px] w-fit items-center gap-2.5 type-control outline-offset-2 transition-colors focus-visible:outline-2"
           >
-            <ChevronDownIcon
+            <CaretDownIcon
               className={cn(
-                "mx-0.5 size-3 opacity-75 transition-[rotate] duration-300",
+                "mx-0.5 size-3 opacity-75 transition-[rotate] duration-slow",
                 all && "rotate-180",
               )}
             />

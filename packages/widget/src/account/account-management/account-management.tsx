@@ -2,9 +2,16 @@
 
 import { useState, type ReactNode } from "react";
 import type { AomiUserRef, LinkedAuthAccount } from "@/wallet/account/types";
-import { LogOut, Mail, Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  EnvelopeIcon,
+  PencilSimpleIcon,
+  PlusIcon,
+  SignOutIcon,
+  TrashIcon,
+} from "@/icons/ui-icons";
 import { AccountAvatar } from "../account-avatar";
 import { aomiButton } from "@/ui/aomi/button";
+import { EmptyState } from "@/ui/aomi/empty-state";
 import { ListGroup, ListRow, listGroupClass } from "@/ui/aomi/list-group";
 import { SectionHeader } from "@/ui/aomi/section-header";
 import { useRenameDialog } from "@/ui/aomi/rename-dialog";
@@ -84,7 +91,7 @@ export function AccountManagement({
   if (onRenameAccount)
     profileItems.push({
       label: "Rename",
-      icon: Pencil,
+      icon: PencilSimpleIcon,
       onSelect: () =>
         rename({
           title: "Rename account",
@@ -102,7 +109,7 @@ export function AccountManagement({
   if (email)
     profileItems.push({
       label: "Copy email",
-      icon: Mail,
+      icon: EnvelopeIcon,
       onSelect: () => copyText(email),
     });
 
@@ -111,7 +118,7 @@ export function AccountManagement({
       {error ? (
         <div
           role="alert"
-          className="border-aomi-danger/30 bg-aomi-danger/5 text-aomi-danger rounded-control type-control border px-3 py-2"
+          className="border-aomi-danger-line bg-aomi-danger-tint text-aomi-danger rounded-control type-control border px-3 py-2"
         >
           {error}
         </div>
@@ -150,7 +157,7 @@ export function AccountManagement({
                 onClick={onAddWallet}
                 className={aomiButton({ variant: "secondary", size: "sm" })}
               >
-                <Plus />
+                <PlusIcon />
                 Add a wallet
               </button>
             ) : undefined
@@ -191,9 +198,11 @@ export function AccountManagement({
           </div>
         ) : (
           <ListGroup>
-            <p className="type-control text-aomi-muted px-3.5 py-4">
-              No wallets are connected or linked yet.
-            </p>
+            <EmptyState
+              compact
+              title="No wallets yet"
+              description="Connect or link a wallet to see it here."
+            />
           </ListGroup>
         )}
       </section>
@@ -206,7 +215,7 @@ export function AccountManagement({
               <ListRow
                 leading={
                   <RowIcon>
-                    <LogOut className="size-4" />
+                    <SignOutIcon className="size-4" />
                   </RowIcon>
                 }
                 title="Sign out"
@@ -218,7 +227,7 @@ export function AccountManagement({
               <ListRow
                 leading={
                   <RowIcon danger>
-                    <Trash2 className="size-4" />
+                    <TrashIcon className="size-4" />
                   </RowIcon>
                 }
                 title="Delete account"
@@ -260,7 +269,7 @@ function RowIcon({
     <span
       className={`flex size-8 shrink-0 items-center justify-center rounded-full ${
         danger
-          ? "bg-aomi-danger/10 text-aomi-danger"
+          ? "bg-aomi-danger-tint text-aomi-danger"
           : "bg-aomi-surface-2 text-aomi-muted"
       }`}
     >

@@ -2,25 +2,25 @@
 
 import { cn } from "@/lib/cn";
 import { useCallback, useRef, useState, type FC, type ReactNode } from "react";
-import { CheckIcon, ChevronDownIcon } from "lucide-react";
+import { CaretDownIcon, CheckIcon } from "@/icons/ui-icons";
 
 export const controlSelectTriggerClass =
-  "text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg rounded-control h-8 min-w-0 gap-1.5 px-2.5 text-xs";
+  "text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg rounded-control h-8 min-w-0 gap-1.5 px-2.5 type-meta";
 
 export const controlMenuContentClass =
-  "border-aomi-border bg-aomi-raised rounded-card shadow-popover w-[248px] overflow-hidden border p-2";
+  "aomi-menu-panel w-[248px] overflow-hidden p-2";
 
 export const controlMenuCommandClass =
-  "bg-transparent rounded-lg [&_[cmdk-input-wrapper]]:bg-aomi-surface-2/55 [&_[cmdk-input-wrapper]]:mb-1.5 [&_[cmdk-input-wrapper]]:rounded-lg [&_[cmdk-input-wrapper]]:border-0 [&_[cmdk-input-wrapper]]:px-2.5 [&_[cmdk-input-wrapper]_svg]:mr-[7px] [&_[cmdk-input-wrapper]_svg]:size-3.5 [&_[cmdk-input]]:h-8 [&_[cmdk-input]]:py-1 [&_[cmdk-input]]:text-xs";
+  "bg-transparent rounded-control [&_[cmdk-input-wrapper]]:bg-aomi-surface [&_[cmdk-input-wrapper]]:mb-1.5 [&_[cmdk-input-wrapper]]:rounded-control [&_[cmdk-input-wrapper]]:border-0 [&_[cmdk-input-wrapper]]:px-2.5 [&_[cmdk-input-wrapper]_svg]:mr-[7px] [&_[cmdk-input-wrapper]_svg]:size-3.5 [&_[cmdk-input]]:h-8 [&_[cmdk-input]]:py-1 [&_[cmdk-input]]:type-meta";
 
 export const controlMenuListClass =
   "max-h-[240px] overscroll-contain overflow-y-auto overflow-x-hidden p-0 pr-1";
 
 export const controlMenuGroupClass =
-  "p-0 [&_[cmdk-group-heading]]:text-aomi-muted [&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-[0.09em] [&_[cmdk-group-items]]:flex [&_[cmdk-group-items]]:flex-col [&_[cmdk-group-items]]:gap-0.5";
+  "p-0 [&_[cmdk-group-heading]]:text-aomi-muted [&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:type-label [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]: [&_[cmdk-group-items]]:flex [&_[cmdk-group-items]]:flex-col [&_[cmdk-group-items]]:gap-0.5";
 
 export const controlMenuItemClass =
-  "aria-selected:bg-aomi-surface-2 aria-selected:text-aomi-fg flex min-h-9 w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13px]";
+  "aomi-menu-row aria-selected:bg-aomi-hover aria-selected:text-aomi-fg flex min-h-9 w-full items-center gap-2 px-2.5 py-1.5 text-left type-meta";
 
 export const controlMenuIconClass =
   "text-aomi-muted flex size-6 shrink-0 items-center justify-center";
@@ -70,14 +70,14 @@ export function useControlMenuHighlight() {
 export const ControlSelectChevron: FC<{ className?: string }> = ({
   className,
 }) => (
-  <ChevronDownIcon
+  <CaretDownIcon
     aria-hidden="true"
     className={cn("size-3 shrink-0 opacity-50", className)}
   />
 );
 
 export const ControlMenuTitle: FC<{ children: ReactNode }> = ({ children }) => (
-  <div className="text-aomi-muted px-2.5 pb-1 pt-0.5 text-[10px] font-medium uppercase tracking-[0.09em]">
+  <div className="text-aomi-muted px-2.5 pb-1 pt-0.5 type-eyebrow">
     {children}
   </div>
 );

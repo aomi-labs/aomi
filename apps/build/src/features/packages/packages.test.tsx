@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -135,7 +135,11 @@ it("says so when the live release moved before a promote", async () => {
     body: { code: "live_changed", message: "live moved", live: 6 },
   };
   renderWithQueries(<PackageDetailView name="trade" />);
-  fireEvent.click(await screen.findByRole("tab", { name: "Releases" }));
+  fireEvent.click(
+    within(
+      await screen.findByRole("navigation", { name: "Package sections" }),
+    ).getByRole("button", { name: "Releases" }),
+  );
   await screen.findByText("#6 · 6a3f9c");
   fireEvent.click(screen.getByRole("button", { name: "Promote" }));
   expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -156,10 +160,18 @@ it("replaces a builder secret through the package's secret route, never showing 
     body: { slot: "GMGN_API_KEY", status: "set" },
   };
   renderWithQueries(<PackageDetailView name="trade" />);
-  fireEvent.click(await screen.findByRole("tab", { name: "Guards" }));
+  fireEvent.click(
+    within(
+      await screen.findByRole("navigation", { name: "Package sections" }),
+    ).getByRole("button", { name: "Guards" }),
+  );
   expect(screen.getByText("api.gmgn.ai")).toBeInTheDocument();
   expect(screen.getByRole("img", { name: "Verified" })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("tab", { name: "Secrets" }));
+  fireEvent.click(
+    within(
+      screen.getByRole("navigation", { name: "Package sections" }),
+    ).getByRole("button", { name: "Secrets" }),
+  );
   expect(screen.getByText("Users add their own")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Add value" })).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Replace" }));

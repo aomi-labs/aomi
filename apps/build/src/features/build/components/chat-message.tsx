@@ -1,5 +1,5 @@
 import { cn } from "@aomi-labs/widget";
-import { Square } from "lucide-react";
+import { SquareIcon } from "@aomi-labs/widget/icons";
 
 import { MarkdownContent } from "@/features/build/components/markdown-content";
 
@@ -27,7 +27,7 @@ export function ChatMessage({
   if (role === "system") {
     return (
       <div className="mx-auto max-w-3xl px-1 py-1.5">
-        <div className="border-border bg-aomi-raised text-aomi-muted rounded-control border px-3 py-1.5 text-center text-[12px] leading-5">
+        <div className="border-aomi-border bg-aomi-raised text-aomi-muted rounded-control border px-3 py-1.5 text-center type-meta leading-5">
           {content}
         </div>
       </div>
@@ -39,11 +39,11 @@ export function ChatMessage({
       <div className="w-full py-1.5">
         <div className="mx-auto flex max-w-3xl justify-end">
           <div className="max-w-[85%] sm:max-w-[75%]">
-            <div className="text-aomi-muted mb-0.5 flex items-center justify-end gap-2 text-[11px]">
+            <div className="text-aomi-muted mb-0.5 flex items-center justify-end gap-2 type-label">
               {timestamp ? <span>{timestamp}</span> : null}
               <span>You</span>
             </div>
-            <div className="bg-aomi-surface-2 text-foreground rounded-shell rounded-br-control px-3.5 py-2 text-[13px] leading-relaxed whitespace-pre-wrap">
+            <div className="bg-aomi-surface-2 text-aomi-fg rounded-shell rounded-br-control px-3.5 py-2 type-body whitespace-pre-wrap">
               {content}
             </div>
           </div>
@@ -55,7 +55,7 @@ export function ChatMessage({
   return (
     <div className="w-full py-2">
       <div className="mx-auto max-w-3xl">
-        <div className="text-aomi-muted mb-1 flex items-center gap-2 text-[11px]">
+        <div className="text-aomi-muted mb-1 flex items-center gap-2 type-label">
           <span className="text-aomi-muted font-medium">Aomi</span>
           {model &&
           model.toLowerCase() !== "aomi" &&
@@ -68,7 +68,7 @@ export function ChatMessage({
         <MarkdownContent content={content} />
         {isStreaming ? (
           <span
-            className="bg-foreground/70 mt-1 inline-block h-4 w-[2px] animate-pulse"
+            className="bg-aomi-muted mt-1 inline-block h-4 w-[2px] animate-pulse"
             aria-hidden
           />
         ) : null}
@@ -78,10 +78,10 @@ export function ChatMessage({
             type="button"
             onClick={onStop}
             className={cn(
-              "border-border bg-aomi-raised text-aomi-muted hover:text-foreground mt-2 inline-flex items-center gap-1.5 rounded-control border px-2.5 py-1 text-[11px] transition-colors",
+              "border-aomi-border bg-aomi-raised text-aomi-muted hover:text-aomi-fg mt-2 inline-flex items-center gap-1.5 rounded-control border px-2.5 py-1 type-label transition-colors",
             )}
           >
-            <Square className="size-2.5 fill-current" />
+            <SquareIcon weight="fill" className="size-2.5" />
             Skip to end
           </button>
         ) : null}
@@ -94,13 +94,13 @@ export function TypingIndicator() {
   return (
     <div className="w-full py-2">
       <div className="mx-auto max-w-3xl">
-        <div className="text-aomi-muted mb-1 text-[11px]">
+        <div className="text-aomi-muted mb-1 type-label">
           <span className="text-aomi-muted font-medium">Aomi</span>
         </div>
         <div className="flex items-center gap-1.5" aria-label="Thinking">
-          <span className="bg-aomi-muted h-1.5 w-1.5 animate-bounce rounded-full [animation-delay:0ms]" />
-          <span className="bg-aomi-muted h-1.5 w-1.5 animate-bounce rounded-full [animation-delay:150ms]" />
-          <span className="bg-aomi-muted h-1.5 w-1.5 animate-bounce rounded-full [animation-delay:300ms]" />
+          <span className="bg-aomi-muted h-1.5 w-1.5 animate-bounce rounded-full" />
+          <span className="bg-aomi-muted h-1.5 w-1.5 animate-bounce rounded-full [animation-delay:var(--aomi-stagger)]" />
+          <span className="bg-aomi-muted h-1.5 w-1.5 animate-bounce rounded-full [animation-delay:calc(var(--aomi-stagger)*2)]" />
         </div>
       </div>
     </div>

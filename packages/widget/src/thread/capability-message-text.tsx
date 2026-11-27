@@ -1,7 +1,7 @@
 "use client";
 
 import { useMessage, type TextMessagePartComponent } from "@assistant-ui/react";
-import { AppWindowIcon, Globe2Icon } from "lucide-react";
+import { AppWindowIcon, GlobeHemisphereWestIcon } from "@/icons/ui-icons";
 import { useMemo, type FC } from "react";
 import { SUPPORTED_CHAINS, getChainInfo, useControl } from "@aomi-labs/react";
 
@@ -188,7 +188,7 @@ export const CapabilityMessageText: TextMessagePartComponent = ({ text }) => {
             ...hint,
             label: chain.name,
             token: `◇ ${chain.name}`,
-            Icon: getChainIcon(chainId) ?? Globe2Icon,
+            Icon: getChainIcon(chainId) ?? GlobeHemisphereWestIcon,
           },
         ];
       }

@@ -1,6 +1,6 @@
 import { PackageTile, StatusPill } from "@aomi-labs/widget/host-composition";
 import { UrlLink as Link } from "@/components/url-link";
-import { pageFrame, pageTitle } from "@/components/control-plane/page";
+import { PageHeader, pageFrame } from "@/components/control-plane/page";
 import {
   ErrorPanel,
   LoadingPanel,
@@ -104,7 +104,7 @@ function Voice({ config }: { config: Config }) {
       <div className="flex flex-col gap-4 px-3.5 py-3.5">
         <div className="flex flex-col gap-1">
           <span className="type-meta text-aomi-muted font-medium">Name</span>
-          <span className="text-[14px]">
+          <span className="type-row font-normal">
             {config.display_name}{" "}
             <span className="text-aomi-muted">
               <Mono>{config.name}</Mono>
@@ -115,7 +115,7 @@ function Voice({ config }: { config: Config }) {
           <span className="type-meta text-aomi-muted font-medium">
             Instructions
           </span>
-          <span className="whitespace-pre-wrap text-[14px] leading-5">
+          <span className="whitespace-pre-wrap type-row font-normal">
             {config.voice ?? (
               <span className="text-aomi-muted">
                 No voice written: it speaks as Aomi.
@@ -261,18 +261,18 @@ export function AgentDetailView({ name }: { name: string }) {
   const { live } = data;
   return (
     <div className={pageFrame}>
-      <div className="flex min-w-0 items-start gap-3.5">
-        <AgentMark size={48} />
-        <div className="flex min-w-0 flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className={pageTitle}>{data.agent.display_name}</h1>
-            <StatusPill tone={status.tone} dot={status.tone === "success"}>
-              {status.label}
-            </StatusPill>
-          </div>
-          {live ? (
+      <PageHeader
+        leading={<AgentMark size={48} />}
+        title={data.agent.display_name}
+        badges={
+          <StatusPill tone={status.tone} dot={status.tone === "success"}>
+            {status.label}
+          </StatusPill>
+        }
+        description={
+          live ? (
             <>
-              <p className="text-aomi-muted text-[14px]">
+              <p>
                 {plural(live.config.packages.length, "package")} ·{" "}
                 {plural(data.channels.length, "channel")} · config{" "}
                 <Mono>{releaseLabel(live)}</Mono> live since{" "}
@@ -280,9 +280,9 @@ export function AgentDetailView({ name }: { name: string }) {
               </p>
               <SourceStrip repo={live.source_repo} commit={live.commit} />
             </>
-          ) : null}
-        </div>
-      </div>
+          ) : null
+        }
+      />
       <StatusNotice agent={data} name={name} />
       <BaseNotice agent={data} name={name} />
       <Columns

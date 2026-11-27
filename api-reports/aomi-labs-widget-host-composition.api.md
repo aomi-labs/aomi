@@ -21,6 +21,7 @@ import type { Chain } from 'viem';
 import { ClassProp } from 'class-variance-authority/types';
 import { CommitHandle } from '@aomi-labs/client';
 import type { ComponentProps } from 'react';
+import type { ComponentPropsWithoutRef } from 'react';
 import { Context } from 'react';
 import type { CreateConnectorFn } from 'wagmi';
 import { createEvmPaymentClient } from '@aomi-labs/client';
@@ -48,6 +49,9 @@ import { WalletTxPayload } from '@aomi-labs/client';
 
 // @public
 export function AccountAvatar(input: AccountAvatarProps): JSX.Element;
+
+// @public
+export const accountCardClass = "border-aomi-border bg-aomi-raised text-aomi-fg hover:border-aomi-muted/60 shadow-lift rounded-card border p-2 transition-colors";
 
 // @public
 export function accountDisplayName(user: AomiUserRef | undefined, displayEmailHint?: string): string;
@@ -120,7 +124,7 @@ export function AomiButton(input: AomiButtonProps): JSX.Element;
 
 // @public
 export const aomiButton: (props?: ({
-    variant?: "primary" | "secondary" | "ghost" | "danger" | "danger-fill" | null | undefined;
+    variant?: "secondary" | "primary" | "on-band" | "ghost" | "danger" | "danger-fill" | null | undefined;
     size?: "icon" | "md" | "sm" | "icon-sm" | null | undefined;
 } & ClassProp) | undefined) => string;
 
@@ -353,7 +357,7 @@ export const CardHeader: React_2.ForwardRefExoticComponent<React_2.HTMLAttribute
 // @public (undocumented)
 export const CardTitle: React_2.ForwardRefExoticComponent<React_2.HTMLAttributes<HTMLHeadingElement> & React_2.RefAttributes<HTMLParagraphElement>>;
 
-// @public (undocumented)
+// @public
 export function Chip(input: {
     children: ReactNode;
     accent?: boolean;
@@ -403,10 +407,10 @@ export const ControlMenuCheck: FC<{
 }>;
 
 // @public (undocumented)
-export const controlMenuContentClass = "border-aomi-border bg-aomi-raised rounded-card shadow-popover w-[248px] overflow-hidden border p-2";
+export const controlMenuContentClass = "aomi-menu-panel w-[248px] overflow-hidden p-2";
 
 // @public (undocumented)
-export const controlMenuItemClass = "aria-selected:bg-aomi-surface-2 aria-selected:text-aomi-fg flex min-h-9 w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13px]";
+export const controlMenuItemClass = "aomi-menu-row aria-selected:bg-aomi-hover aria-selected:text-aomi-fg flex min-h-9 w-full items-center gap-2 px-2.5 py-1.5 text-left text-[13px]";
 
 // @public (undocumented)
 export const ControlSelectChevron: FC<{
@@ -425,6 +429,20 @@ export function CreditCheckoutDialog(input: {
     onSuccess: () => Promise<void>;
 }): JSX.Element;
 
+// @public
+export const dataTable: {
+    readonly frame: "border-aomi-border bg-aomi-raised rounded-card overflow-x-auto border";
+    readonly table: "w-full border-collapse text-left text-[13px]";
+    readonly head: "bg-aomi-surface text-aomi-muted text-[12px] font-medium";
+    readonly th: "h-9 whitespace-nowrap px-4 text-left align-middle font-medium";
+    readonly headRow: "flex h-9 items-center gap-4 px-4";
+    readonly body: "divide-aomi-border border-aomi-border divide-y border-t";
+    readonly row: "transition-colors";
+    readonly rowInteractive: "hover:bg-aomi-hover cursor-pointer transition-colors";
+    readonly td: "aomi-row-padding align-middle";
+    readonly group: "bg-aomi-surface text-aomi-muted px-4 py-1.5 text-[12px] font-medium";
+};
+
 // @public (undocumented)
 export const DEFAULT_SIDEBAR_PRODUCTS: SidebarProduct[];
 
@@ -439,6 +457,16 @@ export type DualWalletBarProps = {
     onConnectionChange?: (connected: boolean) => void;
     accountMenu?: WalletAccountMenuOptions;
 };
+
+// @public
+export function EmptyState(input: {
+    icon?: ReactNode;
+    title: ReactNode;
+    description?: ReactNode;
+    action?: ReactNode;
+    compact?: boolean;
+    className?: string;
+}): JSX.Element;
 
 // @public (undocumented)
 export function EthereumIcon(props: SVGProps<SVGSVGElement>): JSX.Element;
@@ -497,7 +525,6 @@ export function LoadingPane(input: {
 export function MatrixTable(input: {
     month: MonthlyStatement;
     agentScope?: string;
-    framed?: boolean;
 }): JSX.Element;
 
 // @public (undocumented)
@@ -516,6 +543,7 @@ export const NetworkSelect: FC<NetworkSelectProps>;
 export type NetworkSelectProps = {
     className?: string;
     chains?: readonly Chain[];
+    flat?: boolean;
 };
 
 // @public (undocumented)
@@ -600,6 +628,25 @@ export function SectionHeader(input: {
     className?: string;
 }): JSX.Element;
 
+// @public
+export function Segmented<T extends string>(input: {
+    label: string;
+    value: T;
+    onChange: (value: T) => void;
+    options: readonly SegmentedOption<T>[];
+    size?: "sm" | "md";
+    fullWidth?: boolean;
+    disabled?: boolean;
+    className?: string;
+}): JSX.Element;
+
+// @public (undocumented)
+export type SegmentedOption<T extends string> = {
+    value: T;
+    label: ReactNode;
+    disabled?: boolean;
+};
+
 // @public @deprecated (undocumented)
 export function sessionScopedFetch<T>(path: string, options?: RequestInit & {
     secret?: string | null;
@@ -662,6 +709,9 @@ export function SidebarMenuButton(input: React_2.ComponentProps<"button"> & {
 export function SidebarMenuItem(input: React_2.ComponentProps<"li">): JSX.Element;
 
 // @public
+export const sidebarNewClass = "aomi-nav-row rounded-chip text-aomi-fg flex items-center justify-start gap-2 px-3 py-[9px] text-start text-sm font-medium transition-colors";
+
+// @public
 export type SidebarProduct = {
     id: string;
     badge: string;
@@ -671,7 +721,7 @@ export type SidebarProduct = {
 };
 
 // @public
-export const sidebarRowClass = "hover:bg-aomi-hover/60 focus-visible:bg-aomi-hover/60 data-active:bg-aomi-accent-subtle data-active:ring-aomi-accent/20 data-active:ring-1 data-active:ring-inset rounded-[12px] transition-all focus-visible:outline-none";
+export const sidebarRowClass = "aomi-nav-row rounded-chip transition-colors focus-visible:outline-none";
 
 // @public
 export function signOutAndDisconnect(adapter: AomiWalletKit): Promise<void>;
@@ -691,18 +741,25 @@ export function StatementSection(input: {
 export function StatementView(): JSX.Element;
 
 // @public
-export function StatusPill(input: {
+export function StatusPill(input: Omit<ComponentPropsWithoutRef<"span">, "children"> & {
     tone?: StatusTone;
     dot?: boolean;
-    className?: string;
     children: ReactNode;
 }): JSX.Element;
 
 // @public (undocumented)
 export type StatusTone = "neutral" | "accent" | "success" | "warning" | "danger";
 
+// @public
+export function statusTone(status: unknown): StatusTone;
+
 // @public (undocumented)
 export function SvmWalletBindingGate(): JSX.Element | null;
+
+// @public
+export function Tag(input: Omit<ComponentPropsWithoutRef<"span">, "children"> & {
+    children: ReactNode;
+}): JSX.Element;
 
 // @public
 export function TelegramLinkPanel(props: TelegramLinkPanelProps): JSX.Element;

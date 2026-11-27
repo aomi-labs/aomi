@@ -6,7 +6,7 @@ export function IntegrationsView() {
     <div className={pageFrame}>
       <PageHeader
         title="Channels"
-        summary={
+        description={
           <p>
             Connect the channels where your users already work. Each channel is
             configured once and serves one Aomi agent.

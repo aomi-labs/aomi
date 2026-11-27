@@ -1,5 +1,5 @@
 import { useId, type FC, type SVGProps } from "react";
-import { CoinsIcon } from "lucide-react";
+import { CoinsIcon } from "@/icons/ui-icons";
 
 type SkillIconProps = SVGProps<SVGSVGElement>;
 

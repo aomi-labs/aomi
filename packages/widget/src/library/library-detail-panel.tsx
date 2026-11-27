@@ -2,15 +2,15 @@
 import type { AomiPackage, AomiPublicPackage } from "@aomi-labs/client";
 import { useState, type ReactNode } from "react";
 import {
-  CircleCheck,
-  FileText,
-  KeyRound,
-  Loader2,
-  Lock,
-  MessageCircle,
-  Plus,
-  Trash2,
-} from "lucide-react";
+  ChatCircleIcon,
+  CheckCircleIcon,
+  CircleNotchIcon,
+  FileTextIcon,
+  KeyIcon,
+  LockIcon,
+  PlusIcon,
+  TrashIcon,
+} from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
 import { AomiButton } from "@/ui/aomi/button";
 import { SectionHeader } from "@/ui/aomi/section-header";
@@ -59,11 +59,11 @@ function Lines({
   rows: { key: string; name: string; description: string; status?: string }[];
 }) {
   return (
-    <ul className="border-aomi-border divide-aomi-border divide-y rounded-xl border">
+    <ul className="border-aomi-border divide-aomi-border divide-y rounded-card border">
       {rows.map((row) => (
         <li key={row.key} className="flex gap-3 px-3 py-2.5">
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="font-mono text-[12px] leading-4 [overflow-wrap:anywhere]">
+            <span className="type-address [overflow-wrap:anywhere]">
               {row.name}
             </span>
             {row.description ? (
@@ -153,31 +153,31 @@ function ActivationBar({
       {row.removable ? (
         <AomiButton
           variant="ghost"
-          className="text-aomi-danger hover:bg-aomi-danger/10 hover:text-aomi-danger -ml-2 px-2"
+          className="text-aomi-danger hover:bg-aomi-danger-tint hover:text-aomi-danger -ml-2 px-2"
           disabled={busy}
           onClick={() => onRemove(row)}
         >
-          <Trash2 /> Remove
+          <TrashIcon /> Remove
         </AomiButton>
       ) : null}
       {row.agent_listed ? (
         <span className="text-aomi-muted flex items-center gap-1.5">
-          <Lock className="size-3.5 shrink-0" /> Always on
+          <LockIcon className="size-3.5 shrink-0" /> Always on
         </span>
       ) : null}
       <span className="ml-auto flex items-center gap-1">
         {busy ? (
-          <Loader2
+          <CircleNotchIcon
             aria-label="Saving"
             className="text-aomi-muted size-4 animate-spin"
           />
         ) : action === "connect" ? (
           <AomiButton variant="primary" onClick={() => onConnect(row)}>
-            <KeyRound /> Connect
+            <KeyIcon /> Connect
           </AomiButton>
         ) : action === "turn_on" ? (
           <AomiButton variant="primary" onClick={() => onToggle(row, true)}>
-            <Plus /> Turn on
+            <PlusIcon /> Turn on
           </AomiButton>
         ) : (
           <>
@@ -187,7 +187,7 @@ function ActivationBar({
               </AomiButton>
             )}
             <AomiButton variant="primary" onClick={() => onUse(row)}>
-              <MessageCircle /> Use in chat
+              <ChatCircleIcon /> Use in chat
             </AomiButton>
           </>
         )}
@@ -237,6 +237,7 @@ export function LibraryDetailPanel({
             shell's close button (top 16px, 28px tall). */}
         <div
           aria-hidden
+          /* z-10: local stacking, the sticky header above the scrolling rows. */
           className={`bg-aomi-raised pointer-events-none sticky top-0 z-10 -mb-8 h-[52px] shrink-0 ${scrolled ? "border-aomi-border border-b" : "invisible"}`}
         />
         <div className="flex flex-1 flex-col gap-6 px-6 pb-6 pt-1">
@@ -250,7 +251,7 @@ export function LibraryDetailPanel({
                 <Publisher row={row} />
               </div>
             </div>
-            <p className="type-control text-aomi-fg/80 mt-3">
+            <p className="type-control text-aomi-muted mt-3">
               {row.description}
             </p>
           </header>
@@ -275,7 +276,7 @@ export function LibraryDetailPanel({
                     disabled={busy}
                     onClick={() => onConnect(account)}
                   >
-                    <Plus /> Add keys
+                    <PlusIcon /> Add keys
                   </AomiButton>
                 </>
               }
@@ -317,10 +318,10 @@ export function LibraryDetailPanel({
               {row.skills.map((skill) => (
                 <div
                   key={skill.id}
-                  className="flex gap-2.5 py-0.5 text-[13px] leading-[18px]"
+                  className="flex gap-2.5 py-0.5 type-meta"
                 >
                   <span className="text-aomi-muted flex h-[18px] w-4 shrink-0 items-center justify-center">
-                    <FileText className="size-[15px]" />
+                    <FileTextIcon className="size-4" />
                   </span>
                   <span className="flex min-w-0 flex-col gap-0.5">
                     <span className="first-letter:uppercase">
@@ -346,7 +347,7 @@ export function LibraryDetailPanel({
               count={hosts.length > 1 ? hosts.length : undefined}
             >
               {hosts.length > 0 ? (
-                <ul className="text-aomi-fg/80 font-mono text-[12px] leading-5">
+                <ul className="text-aomi-muted type-address leading-5">
                   {hosts.map((host) => (
                     <li key={host} className="[overflow-wrap:anywhere]">
                       {host}
@@ -365,7 +366,7 @@ export function LibraryDetailPanel({
           {account?.live.release != null ? (
             <p className="type-meta text-aomi-muted mt-auto">
               Release {account.live.release} ·{" "}
-              <span className="font-mono text-[11.5px]">
+              <span className="type-address">
                 {shortDigest(account.live.digest)}
               </span>
             </p>
@@ -389,9 +390,9 @@ export function LibraryDetailPanel({
       ) : added && account?.enabled ? (
         <p
           role="status"
-          className="bg-aomi-success/12 text-aomi-success rounded-control type-meta mx-6 mb-2 flex items-center gap-2 px-3 py-2 font-medium"
+          className="bg-aomi-success-tint text-aomi-success rounded-control type-meta mx-6 mb-2 flex items-center gap-2 px-3 py-2 font-medium"
         >
-          <CircleCheck aria-hidden className="size-3.5 shrink-0" />
+          <CheckCircleIcon aria-hidden className="size-3.5 shrink-0" />
           {needsConnect(account)
             ? "Added. Connect your key to use it."
             : "Added and on"}

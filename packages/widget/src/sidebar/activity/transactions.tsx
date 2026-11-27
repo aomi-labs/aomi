@@ -11,12 +11,12 @@ import {
 } from "react";
 import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import {
-  ArrowUpRight,
-  Circle,
-  FileSignature,
-  Layers3,
-  PenLine,
-} from "lucide-react";
+  ArrowUpRightIcon,
+  CircleIcon,
+  PencilSimpleLineIcon,
+  SignatureIcon,
+  StackIcon,
+} from "@/icons/ui-icons";
 import { getChainInfo } from "@aomi-labs/react";
 import { getChainIcon } from "@/icons/chain-map";
 import { SolanaIcon } from "@/icons/chain-icons";
@@ -94,7 +94,7 @@ export function TransactionList({
           role="region"
           aria-label="Transactions, newest batch first; signing order within each batch"
           // Outlines paint above the cards; an inset ring would sit under them.
-          className="aui-current-transactions rounded-card focus-visible:outline-aomi-ring/50 overflow-y-auto overscroll-contain outline-none [overflow-anchor:none] focus-visible:outline-2 focus-visible:-outline-offset-2"
+          className="aui-current-transactions rounded-card focus-visible:outline-aomi-ring overflow-y-auto overscroll-contain outline-none [overflow-anchor:none] focus-visible:outline-2 focus-visible:-outline-offset-2"
         >
           <div className="space-y-2.5">
             <AnimatePresence>{children}</AnimatePresence>
@@ -209,17 +209,17 @@ export function TransactionCard({
   const { title } = transactionTitle(label);
   const Icon =
     tx.kind === "message"
-      ? PenLine
+      ? PencilSimpleLineIcon
       : tx.kind === "signature"
-        ? FileSignature
-        : (transactionSemantic(label, tx.kind).Icon ?? Layers3);
+        ? SignatureIcon
+        : (transactionSemantic(label, tx.kind).Icon ?? StackIcon);
   const Chain = useMemo(
     () =>
       tx.family === "svm"
         ? SolanaIcon
         : tx.chainId
-          ? (getChainIcon(tx.chainId) ?? Circle)
-          : Circle,
+          ? (getChainIcon(tx.chainId) ?? CircleIcon)
+          : CircleIcon,
     [tx.family, tx.chainId],
   );
   // Shown only when known: an EVM signature that names no chain has none.
@@ -277,15 +277,15 @@ export function TransactionCard({
         ease: [0.22, 1, 0.36, 1],
       }}
       className={cn(
-        "group/tx flex flex-col justify-center px-3 transition-colors duration-200 motion-reduce:transition-none",
+        "group/tx flex flex-col justify-center px-3 transition-colors duration-base motion-reduce:transition-none",
         row
           ? "overflow-hidden bg-transparent"
           : cn(
               "bg-aomi-surface rounded-card h-[84px] border py-3",
               pendingStyle
                 ? reviewing
-                  ? "border-aomi-accent/50 border-dashed"
-                  : "border-aomi-muted/40 border-dashed"
+                  ? "border-aomi-accent-outline border-dashed"
+                  : "border-aomi-muted-soft border-dashed"
                 : "border-aomi-border",
             ),
       )}
@@ -369,12 +369,12 @@ export function TransactionCard({
               />
               <span
                 className={cn(
-                  "mt-1.5 block truncate text-[10px] leading-3 transition-colors",
+                  "mt-1.5 block truncate type-label leading-3 transition-colors",
                   animating && index === animatedStep
                     ? "text-aomi-fg font-medium"
                     : index <= step || (index === 3 && signed)
                       ? "text-aomi-muted"
-                      : "text-aomi-muted/60",
+                      : "text-aomi-muted-soft",
                 )}
               >
                 {name}
@@ -402,15 +402,15 @@ export function HistoryRow({
   const { title } = transactionTitle(label);
   const Icon =
     tx.kind === "message"
-      ? PenLine
+      ? PencilSimpleLineIcon
       : tx.kind === "signature"
-        ? FileSignature
-        : (transactionSemantic(label, tx.kind).Icon ?? Layers3);
+        ? SignatureIcon
+        : (transactionSemantic(label, tx.kind).Icon ?? StackIcon);
   const Chain =
     tx.family === "svm"
       ? SolanaIcon
       : tx.chainId
-        ? (getChainIcon(tx.chainId) ?? Circle)
+        ? (getChainIcon(tx.chainId) ?? CircleIcon)
         : undefined;
   const network =
     tx.family === "svm"
@@ -449,7 +449,7 @@ export function HistoryRow({
     >
       {status.word}
       {href ? (
-        <ArrowUpRight
+        <ArrowUpRightIcon
           className="size-3 transition-transform group-hover/row:-translate-y-px group-hover/row:translate-x-px motion-reduce:transition-none"
           aria-hidden="true"
         />

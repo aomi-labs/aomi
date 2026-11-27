@@ -1,6 +1,7 @@
 import { aomiButton, StatusPill } from "@aomi-labs/widget/host-composition";
 import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { Select } from "@/components/select";
 
 import {
   fetchCodes,
@@ -15,6 +16,7 @@ import {
   Card,
   Cell,
   EmptyRow,
+  MessageRow,
   INPUT,
   Mono,
   Row,
@@ -40,7 +42,7 @@ function NewCode({ packages }: { packages: Private[] }) {
         label="Copy this code now. It is not shown again."
         hint={`Opens ${issue.data.package} for ${issue.data.agent ?? "anyone who adds it"}`}
       >
-        <code className="select-all font-mono text-[11.5px]">
+        <code className="select-all type-address">
           {issue.data.code}
         </code>
       </Row>
@@ -53,18 +55,16 @@ function NewCode({ packages }: { packages: Private[] }) {
         issue.mutate();
       }}
     >
-      <select
-        aria-label="Package"
-        className={INPUT}
+      <Select
+        label="Package"
+        className="flex-1"
         value={id}
-        onChange={(event) => setId(event.target.value)}
-      >
-        {packages.map((option) => (
-          <option key={option.id} value={option.id}>
-            {option.label}
-          </option>
-        ))}
-      </select>
+        onChange={setId}
+        options={packages.map((option) => ({
+          value: option.id,
+          label: option.label,
+        }))}
+      />
       <input
         aria-label="Agent"
         placeholder="For one agent (optional), e.g. alice/bot"
@@ -214,9 +214,8 @@ export function AccessKeys() {
       footer="People add the package with Add with code in the Aomi Chat Library. Revoking a code ends it for everyone who used it."
     >
       {packages.length === 0 ? (
-        <EmptyRow>
-          Every package you publish is listed in the Library, so none needs a
-          code. A package that is not listed is private: codes open it.
+        <EmptyRow description="Every package you publish is listed in the Library, so none needs a code. A package that is not listed is private: codes open it.">
+          No private packages
         </EmptyRow>
       ) : (
         <>
@@ -233,11 +232,11 @@ export function AccessKeys() {
             )),
           )}
           {error ? (
-            <EmptyRow>
+            <MessageRow>
               <span role="alert" className="text-aomi-danger">
                 {error.message}
               </span>
-            </EmptyRow>
+            </MessageRow>
           ) : null}
           <NewCode packages={packages} />
         </>

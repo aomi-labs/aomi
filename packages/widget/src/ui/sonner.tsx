@@ -1,5 +1,6 @@
 "use client";
 
+// shadcn primitive, unused by Aomi surfaces: keeps its stock sizes (allowed exception to the type scale).
 import { cn } from "@/lib/cn";
 import type { ComponentProps } from "react";
 import { Toaster as Sonner } from "sonner";

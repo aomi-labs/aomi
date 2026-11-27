@@ -22,7 +22,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { ChevronDown, LoaderCircle, X } from "lucide-react";
+import { CaretDownIcon, CircleNotchIcon, XIcon } from "@/icons/ui-icons";
 import { useAomiRuntime } from "@aomi-labs/react";
 import { projectCommitLifecycle, reviewEligibility } from "@aomi-labs/client";
 import { useTraceAttribution } from "@/thread/trace-attribution";
@@ -271,7 +271,7 @@ function ActivitySidebarContent() {
         <div
           role="region"
           aria-label="Transactions to sign, in signing order"
-          className="aui-current-transactions bg-aomi-surface rounded-control divide-aomi-border/70 divide-y overflow-hidden"
+          className="aui-current-transactions bg-aomi-surface rounded-control divide-aomi-border-soft divide-y overflow-hidden"
         >
           <AnimatePresence initial={false}>
             {toSign.map((tx) => card(progress(tx), true))}
@@ -314,7 +314,7 @@ function ActivitySidebarContent() {
           summary={
             runningAgents > 0 ? (
               <span className="inline-flex items-center gap-1.5">
-                <LoaderCircle
+                <CircleNotchIcon
                   className="size-3.5 animate-spin motion-reduce:animate-none"
                   aria-hidden="true"
                 />
@@ -477,6 +477,7 @@ function ActivitySidebarContent() {
             }}
             className={cn(
               "aui-activity-sidebar max-h-full max-w-full shrink-0 overflow-y-auto overflow-x-hidden",
+              // z-30: local stacking, the compact panel above the thread.
               compact ? "absolute right-0 top-0 z-30" : "relative top-0 block",
             )}
           >
@@ -523,6 +524,7 @@ function ActivitySheet({
     <LazyMotion features={domMax}>
       <m.div
         ref={frameRef}
+        /* z-30: local stacking, the panel above the thread it overlays. */
         className="absolute inset-0 z-30"
         data-testid="activity-sheet"
       >
@@ -533,7 +535,7 @@ function ActivitySheet({
           exit={{ opacity: 0 }}
           transition={transition}
           onClick={onClose}
-          className="absolute inset-0 bg-black/40"
+          className="absolute inset-0 bg-aomi-backdrop backdrop-blur-aomi"
         />
         <m.aside
           role="dialog"
@@ -578,7 +580,7 @@ function ActivitySheet({
                   "bg-aomi-surface-2 text-aomi-muted hover:text-aomi-fg flex size-8 items-center justify-center rounded-full transition-colors",
                 )}
               >
-                <X className="size-4" />
+                <XIcon className="size-4" />
               </button>
             </div>
           </div>
@@ -740,7 +742,7 @@ function Group({
         inert={!open}
         data-activity-group-content={title}
         className={cn(
-          "grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none",
+          "grid transition-[grid-template-rows,opacity] duration-base ease-aomi motion-reduce:transition-none",
           open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
         )}
       >
@@ -797,9 +799,9 @@ function GroupHeader({
                 "text-aomi-muted group-hover/header:text-aomi-fg rounded-control flex size-7 items-center justify-center transition-colors after:absolute after:inset-0 after:content-['']",
               )}
             >
-              <ChevronDown
+              <CaretDownIcon
                 className={cn(
-                  "size-3.5 transition-transform duration-200 ease-out motion-reduce:transition-none",
+                  "size-3.5 transition-transform duration-base ease-aomi motion-reduce:transition-none",
                   open && "rotate-180",
                 )}
               />

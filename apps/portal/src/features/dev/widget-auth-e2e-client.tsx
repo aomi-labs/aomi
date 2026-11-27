@@ -165,10 +165,10 @@ function WidgetAuthE2EPanel() {
   }, [pushLog]);
 
   return (
-    <main className="h-screen overflow-auto bg-white p-6 text-sm text-slate-950">
+    <main className="h-screen overflow-auto bg-white p-6 type-row font-normal text-slate-950">
       <section className="mx-auto flex max-w-6xl flex-col gap-4">
         <header>
-          <h1 className="text-2xl font-semibold">Widget Auth E2E</h1>
+          <h1 className="type-title-page">Widget Auth E2E</h1>
           <p className="text-slate-600">
             Para + account-backend harness for local verification.
           </p>
@@ -176,7 +176,7 @@ function WidgetAuthE2EPanel() {
 
         <div className="flex flex-wrap gap-2">
           <button
-            className="rounded border px-3 py-2"
+            className="rounded-control border px-3 py-2"
             disabled={!!pending}
             onClick={() =>
               void run("para google login", async () => {
@@ -187,7 +187,7 @@ function WidgetAuthE2EPanel() {
             Para Google Login
           </button>
           <button
-            className="rounded border px-3 py-2"
+            className="rounded-control border px-3 py-2"
             disabled={!!pending}
             onClick={() =>
               void run("open account ui", async () => {
@@ -198,7 +198,7 @@ function WidgetAuthE2EPanel() {
             Open Para Account UI
           </button>
           <button
-            className="rounded border px-3 py-2"
+            className="rounded-control border px-3 py-2"
             disabled={!!pending}
             onClick={() =>
               void run("refresh", async () => {
@@ -209,14 +209,14 @@ function WidgetAuthE2EPanel() {
             Refresh
           </button>
           <button
-            className="rounded border px-3 py-2"
+            className="rounded-control border px-3 py-2"
             disabled={!!pending}
             onClick={() => void run("test SIWE sign-in", signInWithTestWallet)}
           >
             Test SIWE Sign In
           </button>
           <button
-            className="rounded border px-3 py-2"
+            className="rounded-control border px-3 py-2"
             disabled={!!pending}
             onClick={() =>
               void run("link second test wallet", linkSecondTestWallet)
@@ -225,7 +225,7 @@ function WidgetAuthE2EPanel() {
             Link 2nd Test Wallet
           </button>
           <button
-            className="rounded border px-3 py-2"
+            className="rounded-control border px-3 py-2"
             disabled={!!pending}
             onClick={() =>
               void run("exchange provider token", exchangeProviderToken)
@@ -234,7 +234,7 @@ function WidgetAuthE2EPanel() {
             Exchange Para Token
           </button>
           <button
-            className="rounded border px-3 py-2"
+            className="rounded-control border px-3 py-2"
             disabled={!!pending}
             onClick={() =>
               void run("provider logout", async () => {
@@ -248,7 +248,7 @@ function WidgetAuthE2EPanel() {
             Provider Logout
           </button>
           <button
-            className="rounded border px-3 py-2"
+            className="rounded-control border px-3 py-2"
             disabled={!!pending}
             onClick={() =>
               void run("betterauth signout", async () => {
@@ -264,7 +264,7 @@ function WidgetAuthE2EPanel() {
             BetterAuth Sign Out
           </button>
           <button
-            className="rounded border border-red-300 px-3 py-2 text-red-700"
+            className="rounded-control border border-red-300 px-3 py-2 text-red-700"
             disabled={!!pending}
             onClick={() =>
               void run("delete account", async () => {
@@ -281,7 +281,7 @@ function WidgetAuthE2EPanel() {
             {walletIds.map((walletId) => (
               <button
                 key={walletId}
-                className="rounded border px-3 py-2"
+                className="rounded-control border px-3 py-2"
                 disabled={!!pending}
                 onClick={() =>
                   void run(`unlink ${walletId}`, async () => {
@@ -303,8 +303,8 @@ function WidgetAuthE2EPanel() {
         </div>
 
         <section>
-          <h2 className="mb-2 text-lg font-semibold">Log</h2>
-          <pre className="min-h-24 overflow-auto rounded border bg-slate-50 p-3">
+          <h2 className="type-section-page mb-2">Log</h2>
+          <pre className="min-h-24 overflow-auto rounded-card border bg-slate-50 p-3">
             {log.join("\n")}
           </pre>
         </section>
@@ -328,8 +328,8 @@ async function readJsonOrThrow<T = unknown>(
 function StateBlock({ title, value }: { title: string; value: unknown }) {
   return (
     <section>
-      <h2 className="mb-2 text-lg font-semibold">{title}</h2>
-      <pre className="max-h-[520px] overflow-auto rounded border bg-slate-50 p-3 text-xs">
+      <h2 className="type-section-page mb-2">{title}</h2>
+      <pre className="max-h-[520px] overflow-auto rounded-card border bg-slate-50 p-3 type-meta">
         {JSON.stringify(value, null, 2)}
       </pre>
     </section>

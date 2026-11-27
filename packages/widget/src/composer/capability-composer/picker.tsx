@@ -1,6 +1,6 @@
 "use client";
 import type { RefObject } from "react";
-import { Globe2Icon } from "lucide-react";
+import { GlobeHemisphereWestIcon } from "@/icons/ui-icons";
 import { getChainInfo } from "@aomi-labs/react";
 import { getChainIcon } from "@/icons/chain-map";
 import { MENTION_NOUN, type CapabilityKind, type PickerItem } from "./model";
@@ -26,7 +26,7 @@ export function SupportedChainStack({ chainIds }: { chainIds?: number[] }) {
       className="flex shrink-0 items-center pl-1"
     >
       {visibleChainIds.map((chainId, index) => {
-        const ChainIcon = getChainIcon(chainId) ?? Globe2Icon;
+        const ChainIcon = getChainIcon(chainId) ?? GlobeHemisphereWestIcon;
         return (
           <span
             key={chainId}
@@ -38,7 +38,7 @@ export function SupportedChainStack({ chainIds }: { chainIds?: number[] }) {
         );
       })}
       {remaining > 0 ? (
-        <span className="bg-aomi-surface-2 text-aomi-muted -ml-1 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[9px] font-medium">
+        <span className="bg-aomi-surface-2 text-aomi-muted -ml-1 flex h-5 min-w-5 items-center justify-center rounded-full px-1 type-label">
           +{remaining}
         </span>
       ) : null}
@@ -71,7 +71,7 @@ export function CapabilityPicker({
     <div
       ref={containerRef}
       style={{ maxHeight: height }}
-      className={`border-aomi-border bg-aomi-raised text-aomi-fg animate-in-pop absolute left-0 z-50 flex w-full flex-col overflow-hidden rounded-2xl border p-2 shadow-[0_18px_50px_rgba(0,0,0,0.22)] ${above ? "bottom-full mb-8" : "top-full mt-2"}`}
+      className={`aomi-menu-panel animate-in-pop z-popover absolute left-0 flex w-full flex-col overflow-hidden p-2 ${above ? "bottom-full mb-8" : "top-full mt-2"}`}
     >
       {hasItems ? (
         <div
@@ -87,7 +87,7 @@ export function CapabilityPicker({
               .reduce((count, prior) => count + prior.items.length, 0);
             return (
               <section key={group.kind} aria-label={group.label}>
-                <div className="text-aomi-muted px-2.5 pb-1 pt-2 text-[10px] font-medium uppercase tracking-[0.09em] first:pt-1.5">
+                <div className="text-aomi-muted px-2.5 pb-1 pt-2 type-eyebrow first:pt-1.5">
                   {group.label}
                 </div>
                 <div className="flex flex-col gap-0.5">
@@ -106,19 +106,19 @@ export function CapabilityPicker({
                         onMouseDown={(event) => event.preventDefault()}
                         onPointerMove={() => onHighlight(index)}
                         onClick={() => onSelect(item)}
-                        className="hover:bg-aomi-surface-2 aria-selected:bg-aomi-surface-2 flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+                        className="hover:bg-aomi-hover aria-selected:bg-aomi-hover flex min-h-11 w-full items-center gap-2.5 rounded-control px-2.5 py-1.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         <span className="text-aomi-muted flex size-7 shrink-0 items-center justify-center">
                           <item.Icon className="size-3.5" />
                         </span>
                         <span className="min-w-0 flex-1 py-px">
-                          <span className="block truncate text-[13px] font-medium leading-4">
+                          <span className="block truncate type-meta font-medium">
                             {item.label}
                           </span>
                           {item.description ? (
                             <span
                               title={item.fullDescription ?? item.description}
-                              className="text-aomi-muted mt-px block truncate text-[11px] leading-4"
+                              className="text-aomi-muted mt-px block truncate type-label"
                             >
                               {item.description}
                             </span>
@@ -128,7 +128,7 @@ export function CapabilityPicker({
                           {item.kind !== "chain" ? (
                             <SupportedChainStack chainIds={item.chainIds} />
                           ) : null}
-                          <span className="bg-aomi-surface-2 text-aomi-muted min-w-12 rounded-full px-2 py-1 text-center text-[9px] font-medium uppercase tracking-[0.08em]">
+                          <span className="bg-aomi-surface-2 text-aomi-muted min-w-12 rounded-full px-2 py-1 text-center type-label uppercase">
                             {MENTION_NOUN[item.kind]}
                           </span>
                         </span>
@@ -149,17 +149,17 @@ export function CapabilityPicker({
         >
           <div
             role="status"
-            className="text-aomi-muted px-3 py-7 text-center text-xs"
+            className="text-aomi-muted px-3 py-7 text-center type-meta"
           >
             No matching capabilities
           </div>
         </div>
       )}
-      <div className="border-aomi-border/70 text-aomi-muted mt-1.5 flex min-h-8 shrink-0 items-center justify-between gap-3 border-t px-2.5 pb-0.5 pt-2 text-[11px]">
+      <div className="border-aomi-border-soft text-aomi-muted mt-1.5 flex min-h-8 shrink-0 items-center justify-between gap-3 border-t px-2.5 pb-0.5 pt-2 type-label">
         <span className="truncate">Type to search {searched}</span>
         <span
           aria-hidden="true"
-          className="hidden shrink-0 items-center gap-2 text-[10px] sm:flex"
+          className="hidden shrink-0 items-center gap-2 type-label sm:flex"
         >
           <span className="inline-flex items-center gap-1">
             <kbd className="font-sans">↑↓</kbd>

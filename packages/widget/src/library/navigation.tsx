@@ -1,6 +1,7 @@
 "use client";
 import type { RefObject } from "react";
-import { Search, X } from "lucide-react";
+import { MagnifyingGlassIcon, XIcon } from "@/icons/ui-icons";
+import { EmptyState } from "@/ui/aomi/empty-state";
 
 export function SearchField({
   query,
@@ -13,14 +14,15 @@ export function SearchField({
 }) {
   return (
     <label className="border-aomi-border bg-aomi-surface focus-within:border-aomi-muted rounded-control flex h-9 min-w-0 items-center gap-2 border px-3">
-      <Search className="text-aomi-muted size-4 shrink-0" />
+      <MagnifyingGlassIcon className="text-aomi-muted size-4 shrink-0" />
       <input
         ref={searchRef}
         value={query}
         onChange={(event) => onQueryChange(event.target.value)}
         aria-label="Search library"
         placeholder="Search packages"
-        className="placeholder:text-aomi-muted min-w-0 flex-1 bg-transparent text-base outline-none md:text-[14px]"
+        /* text-base (16px) below md: iOS zooms into smaller fields (allowed literal). */
+        className="placeholder:text-aomi-muted min-w-0 flex-1 bg-transparent text-base outline-none md:type-control"
       />
       {query ? (
         <button
@@ -29,10 +31,10 @@ export function SearchField({
           onClick={() => onQueryChange("")}
           className="text-aomi-muted hover:bg-aomi-hover flex size-5 items-center justify-center rounded-full"
         >
-          <X className="size-3" />
+          <XIcon className="size-3" />
         </button>
       ) : (
-        <kbd className="border-aomi-border text-aomi-muted rounded-md border px-1.5 py-0.5 font-mono text-[9px] leading-3">
+        <kbd className="border-aomi-border text-aomi-muted rounded-control border px-1.5 py-0.5 type-address leading-3">
           /
         </kbd>
       )}
@@ -42,12 +44,10 @@ export function SearchField({
 
 export function EmptyList() {
   return (
-    <div className="flex min-h-44 flex-col items-center justify-center text-center">
-      <Search className="text-aomi-muted size-5" />
-      <p className="type-section mt-3">No packages found</p>
-      <p className="type-meta text-aomi-muted mt-1">
-        Try another search or section.
-      </p>
-    </div>
+    <EmptyState
+      icon={<MagnifyingGlassIcon />}
+      title="No packages found"
+      description="Try another search or section."
+    />
   );
 }

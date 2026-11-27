@@ -98,8 +98,8 @@ const SingleConnectButton: FC<Omit<ConnectButtonProps, "families">> = ({
       type="button"
       onClick={handleClick}
       className={cn(
-        "inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium",
-        "rounded-3xl px-5 py-2.5",
+        "inline-flex items-center justify-center gap-2 whitespace-nowrap type-control font-medium",
+        "rounded-shell px-5 py-2.5",
         "bg-primary text-primary-foreground",
         "hover:bg-primary/90",
         "transition-colors",
