@@ -11,6 +11,10 @@
 #
 # AOMI_BUILDER_KEY is a builder API key holding `package:publish`,
 # `package:promote`, `agent:publish` and `agent:promote`.
+#
+# Builds are reproducible: the CLI is an exact version, and Rust is the
+# caller's rust-toolchain.toml (in the root or above it) or else the pinned
+# `rust-toolchain` input.
 name: Publish Aomi packages
 
 on:
@@ -25,9 +29,13 @@ on:
         type: boolean
         default: true
       cli-version:
-        description: The @aomi-labs/cli version to run
+        description: The exact @aomi-labs/cli version to run
         type: string
-        default: latest
+        default: 2.0.1
+      rust-toolchain:
+        description: The Rust toolchain when the repository has no rust-toolchain.toml
+        type: string
+        default: 1.98.0
     secrets:
       AOMI_BUILDER_KEY:
         required: true
@@ -42,7 +50,28 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - run: rustup target add wasm32-wasip2
+      - name: Install Rust
+        working-directory: ${{ inputs.root }}
+        env:
+          RUST_TOOLCHAIN: ${{ inputs.rust-toolchain }}
+        run: |
+          dir=$PWD
+          while :; do
+            if [ -f "$dir/rust-toolchain.toml" ] || [ -f "$dir/rust-toolchain" ]; then
+              # The toolchain the file names: rustup >= 1.28 installs it with
+              # a bare `toolchain install`, older ones on `show`.
+              rustup toolchain install 2>/dev/null || rustup show >/dev/null
+              rustup target add wasm32-wasip2
+              break
+            fi
+            if [ "$dir" = "$GITHUB_WORKSPACE" ] || [ "$dir" = / ]; then
+              rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --target wasm32-wasip2
+              rustup default "$RUST_TOOLCHAIN"
+              break
+            fi
+            dir=$(dirname "$dir")
+          done
+          rustc --version
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22

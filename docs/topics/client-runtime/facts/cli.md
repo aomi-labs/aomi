@@ -75,7 +75,9 @@ code of its own.
   `@aomi-labs/internal` with a builder API key from `AOMI_BUILDER_KEY` or
   `--key-file`. A refusal prints `code: message` and exits 1.
 - `.github/workflows/publish-packages.yml` is the reusable workflow a builder
-  repository calls to run `aomi build publish --promote` on its runner.
+  repository calls to run `aomi build publish --promote` on its runner. It
+  runs an exact CLI version (`cli-version`) and the caller's
+  `rust-toolchain.toml`, or the pinned `rust-toolchain` input without one.
 
 ## Output
 
