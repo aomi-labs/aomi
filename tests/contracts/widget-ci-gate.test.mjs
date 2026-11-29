@@ -46,6 +46,13 @@ test("main CI calls the full widget guard without duplicate automatic runs", () 
   assert.match(contracts, /AOMI_DOCS_DIRECTORY:/);
 });
 
+test("fresh widget contracts reuse the build validated by the API check", () => {
+  assert.match(
+    contracts,
+    /run: pnpm run build:packages\n[\s\S]*run: pnpm run check:package-api\n[\s\S]*run: pnpm run check:fresh-widget --use-built-widget\n/,
+  );
+});
+
 test("Frontend CI Passed fails closed when selected widget coverage is missing", () => {
   const aggregate = job("all-checks");
   assert.match(aggregate, /\bwidget-contracts,/);

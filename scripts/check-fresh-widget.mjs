@@ -59,8 +59,19 @@ const sourceSha = execFileSync("git", ["rev-parse", "HEAD"], {
 }).trim();
 rmSync(output, { recursive: true, force: true });
 mkdirSync(tarballsFolder, { recursive: true });
-// npm pack does not run prepublishOnly; build the current widget source explicitly.
-run("corepack", ["pnpm", "--dir", widgetFolder, "build"]);
+if (process.argv.includes("--use-built-widget")) {
+  assert.ok(
+    sourceSha === process.env.GITHUB_SHA,
+    "--use-built-widget requires the checkout at GITHUB_SHA",
+  );
+  assert.ok(
+    existsSync(join(root, widgetFolder, manifest.main)),
+    "--use-built-widget requires a widget build in this checkout",
+  );
+} else {
+  // npm pack does not run prepublishOnly.
+  run("corepack", ["pnpm", "--dir", widgetFolder, "build"]);
+}
 for (const directory of ["packages/client", "packages/react", widgetFolder])
   run("corepack", [
     "pnpm",

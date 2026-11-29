@@ -121,6 +121,10 @@ consumer compatibility. Plain documentation and historical work-log changes do
 not run product builds. Landing content under `apps/landing/content` is product
 input and still selects Landing.
 
+The widget package contract job builds packages from the checked-out candidate.
+Its API and fresh-install checks use that job's widget build. A standalone
+`pnpm run check:fresh-widget` builds the widget before packing it.
+
 The advisory PR smoke checks Cloudflare staging Chat and the immutable Build
 preview for the PR SHA. The required Portal browser contracts exercise the PR's
 Portal build. The nightly fallback smoke checks both canonical staging hosts.
