@@ -867,6 +867,9 @@
           },
           {
             "$ref": "#/components/parameters/PipelineAgent"
+          },
+          {
+            "$ref": "#/components/parameters/PipelineOperationPackage"
           }
         ],
         "responses": {
@@ -897,6 +900,9 @@
           },
           {
             "$ref": "#/components/parameters/PipelineAgent"
+          },
+          {
+            "$ref": "#/components/parameters/PipelineOperationPackage"
           }
         ],
         "requestBody": {
@@ -5469,6 +5475,16 @@
           "pattern": "^[^/]+/[^/]+$"
         }
       },
+      "PipelineOperationPackage": {
+        "name": "package",
+        "in": "query",
+        "required": false,
+        "description": "The one package a core operation may use the labels of, `publisher/name`; omitted, the labels its arguments name choose.",
+        "schema": {
+          "type": "string",
+          "pattern": "^[^/]+/[^/]+$"
+        }
+      },
       "CatalogCursor": {
         "name": "cursor",
         "in": "query",
@@ -8068,6 +8084,7 @@
           "chain_name",
           "holder",
           "source",
+          "coverage",
           "complete",
           "items",
           "total_matching",
@@ -8104,11 +8121,16 @@
           },
           "source": {
             "type": "string",
-            "enum": ["alchemy_portfolio"]
+            "enum": ["alchemy_portfolio", "rpc"]
+          },
+          "coverage": {
+            "type": "string",
+            "enum": ["indexed", "known_tokens_only"],
+            "description": "known_tokens_only: the chain has no indexer; only the native balance and the tokens known there were read."
           },
           "complete": {
             "type": "boolean",
-            "description": "True when all indexer pages were traversed; incomplete traversal returns an error. Does not imply price coverage or a stable snapshot."
+            "description": "True when all indexer pages were traversed; always false for known_tokens_only. Does not imply price coverage or a stable snapshot."
           },
           "total_matching": {
             "type": "integer"
@@ -9805,6 +9827,9 @@
           "approval": {
             "$ref": "#/components/schemas/CommitApprovalView"
           },
+          "account_change": {
+            "$ref": "#/components/schemas/AccountChange"
+          },
           "supported_transports": {
             "type": "array",
             "description": "Additive capability advertisement. Absence on an older cached view means the legacy sign-and-broadcast route.",
@@ -10090,10 +10115,10 @@
             "type": ["string", "null"],
             "description": "The agent that made the agent wallet."
           },
-          "ask_mode": {
+          "lane": {
             "type": "string",
             "enum": ["ask_aomi", "ask_client", "instant"],
-            "description": "An agent wallet's ask mode for the caller's connection: ask_aomi (the user approves its trades on Aomi), ask_client (the caller approves its own trades), instant (they sign at once)."
+            "description": "An agent wallet's lane for the caller's connection: ask_aomi (the user approves its trades on Aomi), ask_client (the caller approves its own trades), instant (they sign at once). Before the rename these were portal, here and instant."
           }
         }
       },
@@ -10302,8 +10327,8 @@
         "description": "Better Auth OAuth 2.1 authorization-code/device grants. Access tokens are exact-resource bound; the Portal BFF verifies them and delegates a downscoped internal bearer.",
         "flows": {
           "authorizationCode": {
-            "authorizationUrl": "https://aomi.chat/api/auth/oauth2/authorize",
-            "tokenUrl": "https://aomi.chat/api/auth/oauth2/token",
+            "authorizationUrl": "http://localhost:3000/api/auth/oauth2/authorize",
+            "tokenUrl": "http://localhost:3000/api/auth/oauth2/token",
             "scopes": {
               "agent:read": "Read owned Agent turns and sessions",
               "agent:write": "Start, continue, interrupt, update, or delete Agent sessions",
@@ -10321,22 +10346,22 @@
             }
           }
         },
-        "x-device-authorization-url": "https://aomi.chat/api/auth/device/code",
+        "x-device-authorization-url": "http://localhost:3000/api/auth/device/code",
         "x-aomi-resources": {
-          "agent": "https://aomi.chat/v1/agent",
-          "pipeline": "https://aomi.chat/v1/pipeline",
-          "agentGatewayMcp": "https://aomi.chat/v1/agent/mcp",
-          "agentMcp": "https://aomi.chat/v1/agents/{agent}/mcp",
-          "pipelineMcp": "https://aomi.chat/v1/pipeline/mcp",
-          "account": "https://aomi.chat/v1/account"
+          "agent": "http://localhost:3000/v1/agent",
+          "pipeline": "http://localhost:3000/v1/pipeline",
+          "agentGatewayMcp": "http://localhost:3000/v1/agent/mcp",
+          "agentMcp": "http://localhost:3000/v1/agents/{agent}/mcp",
+          "pipelineMcp": "http://localhost:3000/v1/pipeline/mcp",
+          "account": "http://localhost:3000/v1/account"
         }
       },
       "paymentOAuth": {
         "type": "oauth2",
         "flows": {
           "authorizationCode": {
-            "authorizationUrl": "https://aomi.chat/api/auth/oauth2/authorize",
-            "tokenUrl": "https://aomi.chat/api/auth/oauth2/token",
+            "authorizationUrl": "http://localhost:3000/api/auth/oauth2/authorize",
+            "tokenUrl": "http://localhost:3000/api/auth/oauth2/token",
             "scopes": {
               "account:credits:read": "Read personal credits",
               "account:credits:fund": "Fund personal credits",
