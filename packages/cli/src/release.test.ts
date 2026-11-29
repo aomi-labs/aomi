@@ -296,15 +296,7 @@ answer({});
       const modules = join(root, "node_modules");
       const bin = join(modules, platform, "bin");
       mkdirSync(bin, { recursive: true });
-      copyFileSync(
-        BUILT_CORE!,
-        join(
-          bin,
-          process.platform === "win32"
-            ? "aomi-build-core.exe"
-            : "aomi-build-core",
-        ),
-      );
+      copyFileSync(BUILT_CORE!, join(bin, "aomi-build-core"));
       write(
         "packages/price/aomi.toml",
         '[package]\nname = "price"\ndescription = "Prices"\ncontract = 1\nskills = [{ id = "quote", path = "skills/quote.md", description = "Quotes" }]',

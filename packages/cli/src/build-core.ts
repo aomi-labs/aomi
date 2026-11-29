@@ -2,6 +2,9 @@ import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { CliError, messageOf } from "./context";
 
+/** The platforms an `aomi-build-core` package ships for. */
+const TARGETS = ["linux-x64", "darwin-arm64"];
+
 /**
  * `aomi-build-core`: `AOMI_BUILD_CORE`, else the binary that the platform's
  * optional dependency installed with the CLI (D13).
@@ -9,11 +12,16 @@ import { CliError, messageOf } from "./context";
 function binary(): string {
   const path = process.env.AOMI_BUILD_CORE;
   if (path) return path;
-  const name = `@aomi-labs/build-core-${process.platform}-${process.arch}`;
-  const file =
-    process.platform === "win32" ? "aomi-build-core.exe" : "aomi-build-core";
+  const target = `${process.platform}-${process.arch}`;
+  if (!TARGETS.includes(target))
+    throw new CliError(
+      `aomi build runs on ${TARGETS.join(" and ")}, not ${target}: set AOMI_BUILD_CORE to an aomi-build-core built for this machine`,
+    );
+  const name = `@aomi-labs/build-core-${target}`;
   try {
-    return createRequire(import.meta.url).resolve(`${name}/bin/${file}`);
+    return createRequire(import.meta.url).resolve(
+      `${name}/bin/aomi-build-core`,
+    );
   } catch {
     throw new CliError(
       `aomi-build-core is missing: reinstall the CLI with optional dependencies (${name}), or set AOMI_BUILD_CORE`,

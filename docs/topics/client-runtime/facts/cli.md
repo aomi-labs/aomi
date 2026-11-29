@@ -54,7 +54,9 @@ code of its own.
 
 - Every author command is under `aomi build` (`src/commands/build.ts`,
   `release.ts`). Anything about a package or agent runs in `aomi-build-core`
-  (`AOMI_BUILD_CORE`, or the platform's optional dependency): `init`,
+  (`AOMI_BUILD_CORE`, or the platform's optional dependency, published for
+  linux-x64 and darwin-arm64 only; another platform gets a clear refusal):
+  `init`,
   `new package|agent`, `contracts add` (the CLI fetches a registry lookup
   through the pipeline's `evm_get_contract`/`svm_get_program`), `tool add`,
   `gen`, `doctor`, and `manifest`, which lists the root's packages and agents.

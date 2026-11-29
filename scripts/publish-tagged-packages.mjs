@@ -54,6 +54,9 @@ for (const directory of [
   "packages/service-identity",
   "packages/account",
   "packages/deploy",
+  // The CLI's optional binaries go first, so its install can resolve them.
+  "packages/build-core-linux-x64",
+  "packages/build-core-darwin-arm64",
   "packages/cli",
   "packages/widget",
 ]) {
@@ -62,6 +65,11 @@ for (const directory of [
     throw new Error(`Missing publishable manifest: ${directory}`);
   const manifest = JSON.parse(readFileSync(path, "utf8"));
   if (manifest.private) continue;
+  // npm leaves a missing listed file out silently: a binary package would
+  // publish empty.
+  for (const file of manifest.files ?? [])
+    if (!/[*?]/.test(file) && !existsSync(resolve(directory, file)))
+      throw new Error(`${manifest.name} is missing ${file}`);
   execFileSync(
     process.execPath,
     ["scripts/publish-package-if-needed.mjs", directory],

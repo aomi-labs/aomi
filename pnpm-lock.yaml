@@ -1003,13 +1003,7 @@ importers:
 
   packages/build-core-darwin-arm64: {}
 
-  packages/build-core-darwin-x64: {}
-
-  packages/build-core-linux-arm64: {}
-
   packages/build-core-linux-x64: {}
-
-  packages/build-core-win32-x64: {}
 
   packages/cli:
     dependencies:
@@ -1048,18 +1042,9 @@ importers:
       '@aomi-labs/build-core-darwin-arm64':
         specifier: workspace:2.0.1
         version: link:../build-core-darwin-arm64
-      '@aomi-labs/build-core-darwin-x64':
-        specifier: workspace:2.0.1
-        version: link:../build-core-darwin-x64
-      '@aomi-labs/build-core-linux-arm64':
-        specifier: workspace:2.0.1
-        version: link:../build-core-linux-arm64
       '@aomi-labs/build-core-linux-x64':
         specifier: workspace:2.0.1
         version: link:../build-core-linux-x64
-      '@aomi-labs/build-core-win32-x64':
-        specifier: workspace:2.0.1
-        version: link:../build-core-win32-x64
 
   packages/client:
     dependencies:
