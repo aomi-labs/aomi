@@ -21,6 +21,18 @@ const publicPackages = [
   "cli",
   "widget",
 ];
+// The CLI's platform binaries, published by the tag flow before the CLI.
+const buildCorePackages = ["build-core-linux-x64", "build-core-darwin-arm64"];
+const tagOrder = [
+  "client",
+  "react",
+  "service-identity",
+  "account",
+  "deploy",
+  ...buildCorePackages,
+  "cli",
+  "widget",
+];
 const realGit = execFileSync("which", ["git"], { encoding: "utf8" }).trim();
 let directory;
 let candidate;
@@ -88,8 +100,25 @@ beforeEach(() => {
       JSON.stringify({ name: `@aomi-labs/${name}`, version: "1.0.0" }),
     );
   }
+  for (const name of buildCorePackages) {
+    mkdirSync(join(directory, "packages", name, "bin"), { recursive: true });
+    writeFileSync(
+      join(directory, "packages", name, "package.json"),
+      JSON.stringify({
+        name: `@aomi-labs/${name}`,
+        version: "1.0.0",
+        files: ["bin/aomi-build-core"],
+      }),
+    );
+  }
   git("add", ".");
   git("commit", "-qm", "Frozen candidate");
+  // The workflow builds each binary into its untracked bin/ before publishing.
+  for (const name of buildCorePackages)
+    writeFileSync(
+      join(directory, "packages", name, "bin/aomi-build-core"),
+      "binary",
+    );
   candidate = git("rev-parse", "HEAD");
   git("update-ref", "refs/remotes/origin/main", candidate);
   git("tag", "packages-v3.1.0", candidate);
@@ -170,7 +199,7 @@ describe("immutable package publication policy", () => {
     expect(
       readFileSync(environment.PUBLISH_LOG, "utf8").trim().split("\n"),
     ).toEqual([
-      ...publicPackages.map((name) => `packages/${name}`),
+      ...tagOrder.map((name) => `packages/${name}`),
       "verified-cli-install",
     ]);
     const calls = readFileSync(environment.GH_CALL_LOG, "utf8");
@@ -179,6 +208,20 @@ describe("immutable package publication policy", () => {
     );
     expect(calls).toContain("actions/runs/123/jobs?filter=latest");
     expect(calls).toContain('.conclusion == "success"');
+  });
+
+  it("refuses to publish a CLI binary package whose binary was not built", () => {
+    rmSync(join(directory, "packages/build-core-darwin-arm64/bin"), {
+      recursive: true,
+    });
+    const result = publish();
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain(
+      "@aomi-labs/build-core-darwin-arm64 is missing bin/aomi-build-core",
+    );
+    expect(
+      readFileSync(environment.PUBLISH_LOG, "utf8").trim().split("\n"),
+    ).not.toContain("packages/cli");
   });
 
   it("publishes the Account dependency before Account in the token workflow", () => {
