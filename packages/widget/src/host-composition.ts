@@ -91,7 +91,11 @@ export { toCatalogPackage } from "./library/packages-catalog";
 export { PackagesModal } from "./library/packages-modal";
 export { usePortalWalletAccountMenu } from "./account/use-portal-wallet-account-menu";
 export { StatementView } from "./account/usage/statement-view";
-export { CommitSignPanel, type CommitSignPanelProps } from "./commit";
+export {
+  CommitSignPanel,
+  preloadCommitSignPanel,
+  type CommitSignPanelProps,
+} from "./commit";
 export {
   TelegramLinkPanel,
   type TelegramLinkPanelProps,

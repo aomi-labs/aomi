@@ -536,6 +536,9 @@ export type PolicyFocus = {
 };
 
 // @public
+export function preloadCommitSignPanel(): void;
+
+// @public
 export function requestSettingsOpen(tab: SettingsTab): void;
 
 // @public
