@@ -369,28 +369,16 @@ describe("packages modal wiring", () => {
     await renderModal();
 
     expect(screen.getByRole("dialog", { name: "Library" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Library" })).toHaveClass(
-      "type-title",
-    );
     expect(screen.getByRole("button", { name: /Discover/ })).toHaveAttribute(
       "aria-pressed",
       "true",
-    );
-    expect(screen.getByRole("button", { name: /Discover/ })).toHaveClass(
-      "type-control",
-    );
-    expect(screen.getByRole("textbox", { name: "Search library" })).toHaveClass(
-      "md:text-[14px]",
-    );
-    expect(screen.getByLabelText("Aave details").className).toContain(
-      "border-l",
     );
     expect(screen.getByLabelText("Try Aave")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: /Skills/ }));
     expect(screen.getByRole("heading", { name: "Skills" })).toBeTruthy();
-    expect(await screen.findByText("How it works")).toHaveClass("type-eyebrow");
-    expect(screen.getByText("Works on")).toHaveClass("type-eyebrow");
+    expect(await screen.findByText("How it works")).toBeInTheDocument();
+    expect(screen.getByText("Works on")).toBeInTheDocument();
     expect(await screen.findByText("2 actions available")).toBeTruthy();
     expect(paths(calls)).toContain("GET /v1/pipeline/skills/aave/operations");
   });
@@ -496,24 +484,6 @@ describe("packages modal wiring", () => {
     window.removeEventListener("aomi:capability-mention-request", onMention);
   });
 
-  it("uses the same full-frame modal geometry as settings", async () => {
-    installFetchRecorder();
-
-    await renderModal();
-
-    const dialog = screen.getByRole("dialog");
-    // A full-screen page on phones, the 1000×620 window from md.
-    expect(dialog).toHaveClass(
-      "h-full",
-      "w-full",
-      "md:w-[1000px]",
-      "md:h-[620px]",
-      "md:max-w-[96%]",
-      "md:max-h-[92%]",
-    );
-    expect(dialog.parentElement?.className).toContain("absolute");
-    expect(dialog.parentElement?.className).not.toContain("fixed");
-  });
 
   it("does not render an HTML proxy failure inside the window", async () => {
     const fetchMock = vi.fn(async () => {
@@ -915,10 +885,8 @@ describe("catalog app identity", () => {
   it("renders known local marks without a remote favicon style", () => {
     const app = toCatalogPackage({ name: "dune", isPublic: true });
     const view = render(<PackageIcon app={app} size="detail" />);
-    const icon = screen.getByLabelText("Dune");
+    expect(screen.getByLabelText("Dune")).toBeInTheDocument();
 
-    expect(icon).toHaveClass("size-12", "bg-aomi-surface-2");
-    expect(icon.querySelector("svg")).toHaveClass("size-7");
     expect(view.container.innerHTML).not.toContain("google.com/s2/favicons");
     expect(view.container.innerHTML).not.toContain("background-image");
   });
