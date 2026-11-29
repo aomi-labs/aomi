@@ -22,6 +22,20 @@ internal bearer; the Edge strips public credentials before proxying.
 plus account-specific package cards. `GET /api/agents/resolve` uses the explicit
 `Aomi-Agent-Key` header and returns one canonical agent card. Public discovery
 uses `/api/public/catalog/{models,toolsets,skills}`.
+Each environment also has an MCP host (`AGENT_MCP_HOST`: `mcp.aomi.dev`,
+`mcp-staging.aomi.dev`, `mcp-rc.aomi.dev`). It serves the agent MCP at `/`
+and the pipeline MCP at `/pipeline`, each with its protected-resource
+document, and answers 404 on every other path. Its resources are separate
+audiences: a token for `https://mcp.aomi.dev/` is refused at
+`/v1/agent/mcp` and the reverse. The Edge forwards an accepted request to the
+same backend route with the portal resource, so the backend sees no
+difference. Sign-in, consent and token refresh stay on the portal host.
+
+The MCP paths are unversioned OAuth resources and require a valid exact-
+resource token even for `initialize` and `tools/list`. `/api/mcp` and
+`/api/mcp/direct` are removed, without aliases. REST accepts either the exact
+resource OAuth grant or a first-party Better Auth session; anonymous/Bearer
+sessions are bounded to the guest ceiling and are never tokenless requests.
 
 Generic MCP resources are `/v1/agent/mcp` and `/v1/pipeline/mcp`. A hosted agent's
 resource is `/v1/agents/<publisher%2Fname>/mcp`. Each MCP transport requires its

@@ -29,7 +29,7 @@ import {
 /** The panel's one decision: 40 px high, with every button's corner. */
 const reviewButtonClass = cn(focusRing, "rounded-control h-10");
 // One half of the "<action> · n of m | Submit all" split button. No size
-// variant: the shared pill container owns the radius, so the halves stay square.
+// variant: the shared container owns the radius, so the halves stay square.
 const splitSegment = cn(
   aomiButton({ variant: "primary", size: null }),
   focusRing,
@@ -64,9 +64,11 @@ export function TransactionReview({
   approveDisabled = false,
   approveHidden = false,
   approveLabel,
+  pendingLabel,
   approveHref,
   connect,
   note,
+  notices = [],
   rejectDisabled = false,
   status,
   statusIsError = false,
@@ -84,14 +86,17 @@ export function TransactionReview({
   supportedChains?: readonly SupportedChain[];
   approving?: boolean;
   approveDisabled?: boolean;
-  /** Approving cannot work (a wallet rule refused it): only Reject is offered. */
+  /** Approving cannot work (a wallet policy refused it): only Reject is offered. */
   approveHidden?: boolean;
   approveLabel?: string;
+  pendingLabel?: string;
   /** Approve happens elsewhere: the primary action opens this URL. */
   approveHref?: string;
   connect?: ConnectAction;
   /** One line above the actions, e.g. who signs after approval. */
   note?: string;
+  /** Warnings the commit itself carries, shown with the simulation's. */
+  notices?: readonly string[];
   rejectDisabled?: boolean;
   status?: string;
   statusIsError?: boolean;
@@ -132,11 +137,14 @@ export function TransactionReview({
   const messageReview: MessageReview | undefined = message
     ? (message.messageReview ?? { kind: "generic", rows: [] })
     : undefined;
-  const warnings = messageReview
-    ? messageReview.warning
-      ? [messageReview.warning]
-      : []
-    : visibleSimulationWarnings(simulation);
+  const warnings = [
+    ...notices,
+    ...(messageReview
+      ? messageReview.warning
+        ? [messageReview.warning]
+        : []
+      : visibleSimulationWarnings(simulation)),
+  ];
   const simulationFailed =
     simulation?.status === "failed" ||
     simulation?.guards.some((guard) => guard.status === "failed");
@@ -160,7 +168,7 @@ export function TransactionReview({
       ? action
       : `${action} · ${batchProgress.current} of ${batchProgress.total}`;
   const busy = approving || submitting;
-  const busyLabel = signs ? "Signing…" : "Sending…";
+  const busyLabel = pendingLabel ?? (signs ? "Signing…" : "Sending…");
   const split = Boolean(onApproveAll && batchProgress && !busy);
   const signers =
     request.type === "sign"

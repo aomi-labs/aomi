@@ -14,7 +14,7 @@ import {
   signOutAndDisconnect,
   accountDisplayName,
   useAomiWalletKit,
-  useConsentLanes,
+  useConsentAskModes,
 } from "@aomi-labs/widget/host-composition";
 import { StandalonePage } from "@/components/shell/standalone-page";
 import { useOAuthClientName } from "./oauth-client-name";
@@ -125,18 +125,20 @@ export function ConsentSheet({ name }: { name: string }) {
   }, [params, guest]);
   const lines = scopeLines(scopes);
   const [pending, setPending] = useState(false);
-  const [connected, setConnected] = useState(false);
+  // Where to hand back once connected.
+  const [connected, setConnected] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   // The grant went through but the wallet settings did not: where to go next.
   const [unsaved, setUnsaved] = useState<string | null>(null);
+  const [note, setNote] = useState<string>();
   const client = useMemo(() => createPortalAomi(), []);
   const resource = params.get("resource");
   const agent = consentAgent(resource);
   const agentName = agent?.split("/").at(-1);
   const askOnly = params.get("mode") === "ask";
   const clientId = params.get("client_id");
-  // The lanes to write once the grant is made; Allow waits until they load.
-  const lanes = useConsentLanes(client);
+  // The ask modes to write once the grant is made; Allow waits until they load.
+  const askModes = useConsentAskModes(client);
   const connectionKey = clientId ? `oauth:${clientId}` : undefined;
 
   const decide = async (accept: boolean) => {
@@ -173,13 +175,18 @@ export function ConsentSheet({ name }: { name: string }) {
    */
   const saveWallets = async (redirect: string) => {
     setPending(true);
-    const saved = guest || !connectionKey || (await lanes.save(connectionKey));
+    const { saved, note } =
+      guest || !connectionKey
+        ? { saved: true }
+        : await askModes.save(connectionKey);
     setPending(false);
+    setNote(note);
     if (!saved) return setUnsaved(redirect);
     setUnsaved(null);
-    // Show "connected" for a moment before handing back to the client.
-    setConnected(true);
-    setTimeout(() => window.location.assign(redirect), 1200);
+    // Show "connected" for a moment before handing back to the client; a
+    // note waits to be read.
+    setConnected(redirect);
+    if (!note) setTimeout(() => window.location.assign(redirect), 1200);
   };
 
   if (unsaved)
@@ -193,7 +200,7 @@ export function ConsentSheet({ name }: { name: string }) {
         <div className="flex flex-col gap-4 px-5 pb-5">
           <SheetAlert>
             {name} is connected, but its wallet settings didn’t save. Set them
-            in Settings → Connections.
+            in Settings → Connections.{note ? ` (${note})` : null}
           </SheetAlert>
           <AomiButton
             variant="primary"
@@ -225,8 +232,17 @@ export function ConsentSheet({ name }: { name: string }) {
           <CheckCircleIcon
             className="text-aomi-success size-12"
           />
+          {note ? <SheetAlert>{note}</SheetAlert> : null}
           <SheetFootnote>
             Change which wallets it may use in Settings → Connections.
+            {note ? (
+              <>
+                {" "}
+                <FootnoteLink onClick={() => window.location.assign(connected)}>
+                  Go back to {name}
+                </FootnoteLink>
+              </>
+            ) : null}
           </SheetFootnote>
         </div>
       </AomiSheet>
@@ -263,7 +279,7 @@ export function ConsentSheet({ name }: { name: string }) {
             name={name}
             agent={agent}
             askOnly={askOnly}
-            onChange={lanes.onChange}
+            onChange={askModes.onChange}
           />
         )}
         <SheetFootnote>
@@ -283,7 +299,7 @@ export function ConsentSheet({ name }: { name: string }) {
         <AomiButton
           variant="primary"
           className="h-10 w-full"
-          disabled={pending || (!guest && !lanes.ready)}
+          disabled={pending || (!guest && !askModes.ready)}
           onClick={() => void decide(true)}
         >
           Allow

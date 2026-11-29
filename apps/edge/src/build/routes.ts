@@ -11,6 +11,7 @@
  * and release routes, whose manager calls carry the key's builder bearer. Every other
  * route, builder credits and the pass-through answer it 403.
  */
+import { runnerRequest } from "./runner";
 import { EdgeError } from "../kernel/errors";
 import { PACKAGE_ICON, packageIcon } from "../kernel/package-icon";
 import { passThrough as passThroughTo, proxy, target } from "../kernel/proxy";
@@ -131,11 +132,8 @@ function matches(route: BuildRoute, pathname: string): boolean {
     : route.path.test(pathname);
 }
 
-export function passThrough(
-  request: Request,
-  ctx: BuildContext,
-): Promise<Response> {
-  return passThroughTo(request, ctx.upstreamOrigin, ctx.fetchImpl, "build");
+export function passThrough(request: Request, ctx: BuildContext): Promise<Response> {
+  return passThroughTo(request, ctx.upstreamOrigin, ctx.fetchImpl, "build", ctx.env.BUILD_PAGES);
 }
 
 async function run(
@@ -163,10 +161,9 @@ export async function handleBuildRequest(
 ): Promise<Response> {
   const url = new URL(request.url);
   const withKey = carriesApiKey(request);
-  if (
-    url.pathname === BUILDER_CREDITS_PREFIX ||
-    url.pathname.startsWith(`${BUILDER_CREDITS_PREFIX}/`)
-  )
+  if (ctx.env.BUILD_RUNNER && /^\/api\/build\/runs(?:\/|$)/.test(url.pathname))
+    return run("build.runner", withKey ? refuseKey : runnerRequest, request, ctx);
+  if (url.pathname === BUILDER_CREDITS_PREFIX || url.pathname.startsWith(`${BUILDER_CREDITS_PREFIX}/`))
     return run("builder.credits", withKey ? refuseKey : credits, request, ctx);
   if (PACKAGE_ICON.test(url.pathname))
     return packageIcon(request, ctx.env, ctx.fetchImpl, "build");
@@ -193,5 +190,26 @@ export async function handleBuildRequest(
     );
   }
   if (withKey) return run("pass_through", refuseKey, request, ctx);
+  const canonical = legacyPageRedirect(request, ctx);
+  if (canonical) return canonical;
   return passThrough(request, ctx);
+}
+
+/**
+ * The first BUILD_HOSTS entry is the canonical Build host. A page on any other
+ * listed host (production's old build.aomi.dev) answers 308 there, so pages
+ * and GitHub sign-in live on one origin. Its /api/ and /v1/ paths keep being
+ * served in place: an API client following a cross-origin redirect would drop
+ * its Authorization header.
+ */
+function legacyPageRedirect(request: Request, ctx: BuildContext): Response | null {
+  const url = new URL(request.url);
+  const [canonical] = ctx.config.hosts;
+  if (!canonical || url.host.toLowerCase() === canonical) return null;
+  if (request.method !== "GET" && request.method !== "HEAD") return null;
+  if (/^\/(?:api|v1)(?:\/|$)/.test(url.pathname)) return null;
+  return new Response(null, {
+    status: 308,
+    headers: { "cache-control": "no-store", location: `https://${canonical}${url.pathname}${url.search}` },
+  });
 }

@@ -3,27 +3,27 @@
 import { useState } from "react";
 import {
   AomiApiError,
-  RULES_ERROR_CODES,
+  POLICY_ERROR_CODES,
   type AomiAccountConnection,
   type AomiConnectionWalletsUpdate,
-  type AomiLane,
-  type AomiWalletRules,
+  type AomiAskMode,
+  type AomiWalletPolicies,
 } from "@aomi-labs/client";
 import { useConfirmDialog } from "@/ui/aomi/confirm-dialog";
 import { useShellAomi } from "@/account/transport";
 import { useRefreshWallets } from "@/account/agent-wallets/use-refresh-wallets";
 
 /**
- * Sets a connection's lane on an agent wallet; Instant asks first. While a
+ * Sets a connection's ask mode on an agent wallet; Instant asks first. While a
  * connection saves, `saving[key]` is the list it will hold, so the picker
  * moves at once and the server catches up behind it. Render `dialog`.
  *
- * Instant on a wallet whose rules admin is a wallet is refused with 403
- * `rules_signature_required`: the change is filed as a rule change instead,
- * and `onRulesFiled` gets the rules it now waits in.
+ * Instant on a wallet whose policy admin is a wallet is refused with 403
+ * `rules_signature_required`: the change is filed as a policy change instead,
+ * and `onPoliciesFiled` gets the policies it now waits in.
  */
 export function useAccessWrite(
-  onRulesFiled?: (rules: AomiWalletRules) => void,
+  onPoliciesFiled?: (policies: AomiWalletPolicies) => void,
 ) {
   const aomi = useShellAomi();
   const refresh = useRefreshWallets();
@@ -36,14 +36,14 @@ export function useAccessWrite(
   const write = async (
     connection: AomiAccountConnection,
     wallet: { id: string; name: string },
-    lane: AomiLane,
+    askMode: AomiAskMode,
     /** The connection's name in the Instant prompt. */
     title: string,
   ) => {
     const { key } = connection;
     if (saving[key]) return;
     if (
-      lane === "instant" &&
+      askMode === "instant" &&
       !(await confirm({
         title: "Sign without asking?",
         description: `Trades from ${title} with "${wallet.name}" will sign without asking.`,
@@ -51,12 +51,12 @@ export function useAccessWrite(
       }))
     )
       return;
-    // Archived wallets stay listed too, so a Restore brings their lanes back.
+    // Archived wallets stay listed too, so a Restore brings their ask modes back.
     const wallets: AomiConnectionWalletsUpdate["wallets"] = [
       ...connection.wallets
         .filter((entry) => entry.id !== wallet.id)
-        .map((entry) => ({ id: entry.id, lane: entry.lane })),
-      { id: wallet.id, lane: connection.ask_only ? "ask_aomi" : lane },
+        .map((entry) => ({ id: entry.id, ask_mode: entry.ask_mode })),
+      { id: wallet.id, ask_mode: connection.ask_only ? "ask_aomi" : askMode },
     ];
     setSaving((current) => ({ ...current, [key]: wallets }));
     setError(null);
@@ -66,17 +66,17 @@ export function useAccessWrite(
     } catch (caught) {
       if (
         !(caught instanceof AomiApiError) ||
-        caught.code !== RULES_ERROR_CODES.signatureRequired
+        caught.code !== POLICY_ERROR_CODES.signatureRequired
       )
         return setError("Couldn’t save that. Try again.");
       try {
-        const filed = await aomi.account.rules.change(wallet.id, {
+        const filed = await aomi.account.policy.change(wallet.id, {
           instant: [key],
         });
-        if (onRulesFiled) onRulesFiled(filed.rules);
+        if (onPoliciesFiled) onPoliciesFiled(filed.rules);
         else
           setError(
-            `Instant on "${wallet.name}" needs its admin wallet to sign. Open the wallet in Settings to approve it.`,
+            `Instant on "${wallet.name}" needs its admin wallet to sign. Open Policies in Settings to approve it.`,
           );
       } catch {
         setError("Couldn’t save that. Try again.");

@@ -22,6 +22,6 @@ export type CommandRunner = (
 export type ResolvedBinaries = {
   aomiBuild: string;
   sdkRoot: string;
-  source: "fresh-cargo-build" | "stale-target-fallback" | "path-fallback";
+  source: "runner-image" | "fresh-cargo-build" | "stale-target-fallback" | "path-fallback";
   warning?: string;
 };

@@ -17,7 +17,7 @@ import {
 import {
   shortAddress,
   type AomiAgentWallet,
-  type AomiWalletRules,
+  type AomiWalletPolicies,
 } from "@aomi-labs/client";
 import { AomiSheet } from "@/ui/aomi/aomi-sheet";
 import { aomiButton } from "@/ui/aomi/button";
@@ -35,8 +35,8 @@ import {
   familyTag,
 } from "@/account/account-management/wallet-model";
 import { usedLabel } from "@/account/connections/connections-settings";
-import { ConnectionLanes } from "@/account/connections/connection-lanes";
-import { WalletRules } from "@/account/rules/wallet-rules";
+import { ConnectionAskModes } from "@/account/connections/connection-ask-modes";
+import { AgentWalletPolicySummary } from "@/account/policies/wallet-policy-summary";
 import { explorerUrl } from "@/thread/explorer-links";
 import { AddressQr } from "./address-qr";
 import { FamilyLabel } from "./family-label";
@@ -45,10 +45,11 @@ import { useRenameWallet, type AgentWalletActions } from "./agent-wallet-row";
 
 /**
  * Account › agent wallet › Manage: its addresses behind one Receive row,
- * every connection with its lane on it, its rules, then Send, Rename and
- * Pause as rows, and Archive alone at the bottom.
- * Changes save at once; a rule change that gives the agent power waits for
- * the wallet's admin.
+ * every connection with its ask mode on it, how many connections and policies it
+ * has with the way to the tabs that manage them, then Send, Rename and Pause
+ * as rows, and Archive alone at the bottom.
+ * Changes save at once; an ask mode that needs the admin wallet's signature is
+ * filed as a policy change, reviewed in Settings › Policies.
  */
 export function AgentWalletManage({
   wallet,
@@ -72,8 +73,8 @@ export function AgentWalletManage({
 }) {
   const { renameWallet, dialog: renameDialog } = useRenameWallet(onRename);
   const [receive, setReceive] = useState<WalletFamily | null>(null);
-  // A lane made Instant on a wallet-admin wallet files a rule change instead.
-  const [filed, setFiled] = useState<AomiWalletRules | null>(null);
+  // An ask mode made Instant on a wallet-admin wallet files a rule change instead.
+  const [filed, setFiled] = useState<AomiWalletPolicies | null>(null);
   const archived = wallet.archived_at !== null;
   const paused = wallet.paused || pausedAll;
   // Deposits go where the funds live: under on-chain limits that is the
@@ -174,12 +175,12 @@ export function AgentWalletManage({
           </ListGroup>
         ) : null}
 
-        <ConnectionLanes
+        <ConnectionAskModes
           agentWallet={archived ? undefined : wallet}
           brand="Aomi"
           disabled={paused}
-          onClose={onClose}
-          onRulesFiled={setFiled}
+          onClose={archived ? onClose : undefined}
+          onPoliciesFiled={setFiled}
         />
         {paused ? (
           <p className="type-meta text-aomi-muted -mt-2 flex items-start gap-1.5">
@@ -188,7 +189,13 @@ export function AgentWalletManage({
           </p>
         ) : null}
 
-        {archived ? null : <WalletRules wallet={wallet} filed={filed} />}
+        {archived ? null : (
+          <AgentWalletPolicySummary
+            wallet={wallet}
+            filed={filed}
+            onClose={onClose}
+          />
+        )}
 
         <ListGroup>
           <ActionRow icon={ArrowUpRightIcon} label="Send" step onClick={onSend} />

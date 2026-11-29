@@ -13,6 +13,7 @@ import {
   CreditCardIcon,
   GearSixIcon,
   PlugsIcon,
+  ScrollIcon,
   ShieldCheckIcon,
   SlidersHorizontalIcon,
   UserCircleIcon,
@@ -31,8 +32,15 @@ import { GeneralSettings } from "./general-settings";
 import { BillingSettings } from "@/account/usage/billing-settings";
 import { PolicyPage } from "@/account/policy/policy-page";
 import { useAomiSession, type AomiSessionStatus } from "./aomi-session-bridge";
-/** Tab ids are stable deep-link keys; "policy" is labelled Safety. */
-import { SettingsNavContext, type SettingsTab } from "./settings-events";
+/**
+ * Tab ids are stable deep-link keys; "policy" is labelled Safety and
+ * "policies" holds the agent wallets' policies.
+ */
+import {
+  SettingsNavContext,
+  type PolicyFocus,
+  type SettingsTab,
+} from "./settings-events";
 
 // Load with their tab, off the host bundle.
 const AccountSettings = lazy(() =>
@@ -45,8 +53,13 @@ const ConnectionsSettings = lazy(() =>
     default: module.ConnectionsSettings,
   })),
 );
+const PoliciesSettings = lazy(() =>
+  import("@/account/policies/policies-settings").then((module) => ({
+    default: module.PoliciesSettings,
+  })),
+);
 
-export type { SettingsTab };
+export type { PolicyFocus, SettingsTab };
 
 const NAV: {
   id: SettingsTab;
@@ -71,6 +84,12 @@ const NAV: {
     label: "Connections",
     description: "Apps, bots and terminals that use your account",
     Icon: PlugsIcon,
+  },
+  {
+    id: "policies",
+    label: "Policies",
+    description: "What agent wallets may sign",
+    Icon: ScrollIcon,
   },
   {
     id: "policy",
@@ -159,9 +178,12 @@ export function SettingsModal({
   initialTab = "general",
   accountOnly = false,
   initialTopUp = false,
+  policyFocus,
 }: {
   onClose: () => void;
   initialTab?: SettingsTab;
+  /** The wallet and policy the Policies tab opens on. */
+  policyFocus?: PolicyFocus;
   accountOnly?: boolean;
   initialTopUp?: boolean;
 }) {
@@ -248,6 +270,13 @@ export function SettingsModal({
             ) : id === "connections" ? (
               <Suspense fallback={<LoadingPane label="Loading connections" />}>
                 <ConnectionsSettings />
+              </Suspense>
+            ) : id === "policies" ? (
+              <Suspense fallback={<LoadingPane label="Loading policies" />}>
+                <PoliciesSettings
+                  active={tab === "policies"}
+                  focus={policyFocus}
+                />
               </Suspense>
             ) : id === "usage" ? (
               <BillingSettings initialTopUp={initialTopUp} />

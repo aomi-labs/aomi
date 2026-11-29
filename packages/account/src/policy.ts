@@ -80,6 +80,8 @@ export type Resources = {
   portalOrigin: string;
   authorizationServerIssuer: string;
   agentGatewayMcp: string;
+  dedicatedAgentGatewayMcp?: string;
+  dedicatedPipelineMcp?: string;
   pipelineMcp: string;
   agentRest: string;
   pipelineRest: string;
@@ -88,9 +90,10 @@ export type Resources = {
   apiRest: string;
 };
 
-export function resourcesFor(portalOrigin: string): Resources {
+export function resourcesFor(portalOrigin: string, mcpHost?: string): Resources {
   return {
     portalOrigin,
+    ...(mcpHost && { dedicatedAgentGatewayMcp: `https://${mcpHost}/`, dedicatedPipelineMcp: `https://${mcpHost}/pipeline` }),
     authorizationServerIssuer: `${portalOrigin}${AOMI_OAUTH_BASE_PATH}`,
     agentGatewayMcp: `${portalOrigin}/v1/agent/mcp`,
     pipelineMcp: `${portalOrigin}/v1/pipeline/mcp`,
@@ -190,6 +193,12 @@ export function resourcePolicies(
       dpopBoundAccessTokensRequired: dpopRequired,
     },
   ];
+  for (const [kind, identifier] of [
+    ["agentGatewayMcp", resources.dedicatedAgentGatewayMcp],
+    ["pipelineMcp", resources.dedicatedPipelineMcp],
+  ] as const) {
+    if (identifier) base.push({ ...base.find((policy) => policy.kind === kind)!, identifier });
+  }
   return base.map((policy) => ({
     ...policy,
     grantableScopes: [...policy.allowedScopes, OFFLINE_ACCESS_SCOPE],
@@ -457,20 +466,20 @@ export type Requirement =
 
 /**
  * Only a signed-in, non-guest portal cookie session: never a widget, a CLI
- * session or an OAuth client. Agent-wallet, lane and link writes; the backend
+ * session or an OAuth client. Agent-wallet, ask mode and link writes; the backend
  * checks the same thing on the bearer's `auth_source`.
  */
 export const PORTAL_SESSION = "portal_session";
 
 /**
  * The owner's own signed-in session: the portal cookie or a CLI session
- * bearer, never a guest, a widget or an OAuth client. Wallet rule changes;
+ * bearer, never a guest, a widget or an OAuth client. Wallet policy changes;
  * the backend checks the same thing on the bearer's `auth_source`.
  */
 export const OWNER_SESSION = "owner_session";
 
 /**
- * How recent a portal sign-in must be to approve a rule change with a click.
+ * How recent a portal sign-in must be to approve a policy change with a click.
  * A wallet signature in the body proves the admin instead.
  */
 export const FRESH_LOGIN_SECONDS = 10 * 60;
@@ -566,7 +575,8 @@ const FUNDING = "\\/v1\\/account\\/credits\\/funding-events";
  * withdraw), pause-all, each connection's label and agent wallets, and linking
  * a platform account with a one-time code. Served by the backend under /v1.
  * Reads take the scope api-server asks of OAuth clients; writes are for a
- * portal session only, except wallet rules, which a CLI session also changes.
+ * portal session only, except wallet policies, which a CLI session also
+ * changes, and a policy proposal, which an OAuth agent:write client files.
  */
 const wallets = (
   path: RegExp,
@@ -732,38 +742,44 @@ export const ROUTES: readonly Route[] = [
   wallets(/^\/v1\/account\/agent-wallets\/[^/]+\/withdraw$/, {
     POST: PORTAL_SESSION,
   }),
-  // Wallet rules: anyone with agent:read sees them, only the owner's own
+  // Wallet policies: anyone with agent:read sees them, only the owner's own
   // session changes them, and a click-approval needs a recent portal sign-in.
   wallets(
-    /^\/v1\/account\/agent-wallets\/[^/]+\/rules$/,
+    /^\/v1\/account\/agent-wallets\/[^/]+\/policy$/,
     { GET: "agent:read", POST: OWNER_SESSION },
-    { operation: "account.rules" },
+    { operation: "account.policy" },
   ),
-  // The same rules on chain: the owner's wallet signs, so the chain decides.
+  // The same policies on chain: the owner's wallet signs, so the chain decides.
   wallets(
-    /^\/v1\/account\/agent-wallets\/[^/]+\/rules\/enforcement\/[a-z]+\/(?:prepare|confirm)$/,
+    /^\/v1\/account\/agent-wallets\/[^/]+\/policy\/enforcement\/[a-z]+\/(?:prepare|confirm)$/,
     { POST: OWNER_SESSION },
-    { operation: "account.rules" },
+    { operation: "account.policy" },
+  ),
+  // An agent client asks for a change; the backend files it for the owner.
+  wallets(
+    /^\/v1\/account\/agent-wallets\/[^/]+\/policy\/propose$/,
+    { POST: "agent:write" },
+    { operation: "account.policy" },
   ),
   wallets(
-    /^\/v1\/account\/rules\/catalog$/,
+    /^\/v1\/account\/policy\/catalog$/,
     { GET: "agent:read" },
-    { operation: "account.rules" },
+    { operation: "account.policy" },
   ),
   wallets(
-    /^\/v1\/account\/rule-changes\/[^/]+$/,
+    /^\/v1\/account\/policy-changes\/[^/]+$/,
     { GET: "agent:read" },
-    { operation: "account.rules" },
+    { operation: "account.policy" },
   ),
   wallets(
-    /^\/v1\/account\/rule-changes\/[^/]+\/approve$/,
+    /^\/v1\/account\/policy-changes\/[^/]+\/approve$/,
     { POST: OWNER_SESSION },
-    { operation: "account.rules", freshLogin: true },
+    { operation: "account.policy", freshLogin: true },
   ),
   wallets(
-    /^\/v1\/account\/rule-changes\/[^/]+\/decline$/,
+    /^\/v1\/account\/policy-changes\/[^/]+\/decline$/,
     { POST: OWNER_SESSION },
-    { operation: "account.rules" },
+    { operation: "account.policy" },
   ),
   wallets(/^\/v1\/account\/pause-all$/, { PUT: PORTAL_SESSION }),
   wallets(/^\/v1\/account\/connection-settings\/[^/]+$/, {
@@ -792,7 +808,7 @@ export const ROUTES: readonly Route[] = [
     methods: { POST: "agent:write" },
   },
   // An OAuth client (the CLI, an AI or SDK agent) reaches the backend, which
-  // lets it approve only where its lane on the wallet asks in that client.
+  // lets it approve only where its ask mode on the wallet asks in that client.
   {
     ...commit,
     path: new RegExp(`^\\/v1\\/commits\\/${REF}\\/approve$`),

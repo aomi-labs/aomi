@@ -13,16 +13,34 @@ import {
   CommitExpiredError,
   CommitStaleError,
   isMessageCommit,
+  type AomiPolicyChangeRequest,
   type CommitHandle,
   type CommitView,
 } from "@aomi-labs/client";
 import { requestSettingsOpen } from "@/account/settings-events";
+import { useShellAomi } from "@/account/transport";
 import { useAomiWalletKit } from "@/wallet/context";
 import { TransactionReview } from "@/sidebar/activity/transaction-review";
 import { useApprovalAuthority } from "./approval-authority";
 import { useSignHref, useSignUrl } from "./sign-href";
 
 const APPROVAL_NOTE = "Aomi signs with your agent wallet after you approve.";
+
+/**
+ * The operation also points the agent wallet's own account at new code
+ * (EIP-7702). The wallet runs that contract from then on, so say so first.
+ */
+export function accountChangeNotices(commit: CommitView): string[] {
+  const change = commit.account_change;
+  if (!change) return [];
+  const short = (address: string) =>
+    `${address.slice(0, 6)}…${address.slice(-4)}`;
+  return [
+    change.from
+      ? `This also changes your agent wallet's account code (EIP-7702) from ${short(change.from)} to ${short(change.delegate)}. The wallet runs the new contract from now on.`
+      : `This also turns your agent wallet into a smart account (EIP-7702) running ${short(change.delegate)}. The wallet runs that contract from now on.`,
+  ];
+}
 
 function approveLabel(commit: CommitView): string {
   if (isMessageCommit(commit)) return "Approve message";
@@ -38,16 +56,31 @@ const REFUSALS: Record<string, string> = {
     "This connection can't use this wallet. Nothing was signed.",
 };
 
-/** A wallet rule refused the commit; `details.rule.message` says which and why. */
-const isRuleRefusal = (error: unknown): error is AomiApiError =>
+/** A wallet policy refused the commit; `details.rule.message` says which and why. */
+const isPolicyRefusal = (error: unknown): error is AomiApiError =>
   error instanceof AomiApiError && error.code.startsWith("commit_rule_");
 
-function ruleMessage(error: AomiApiError): string {
+function policyMessage(error: AomiApiError): string {
   const rule = (error.details as { rule?: { message?: unknown } } | undefined)
     ?.rule;
   return typeof rule?.message === "string" && rule.message
     ? rule.message
-    : "A wallet rule refused this. Nothing was signed.";
+    : "A wallet policy refused this. Nothing was signed.";
+}
+
+/** The change a policy refusal says would let this exact trade through. */
+type PolicyAllow = { walletId: string; change: AomiPolicyChangeRequest };
+
+function policyAllow(error: unknown): PolicyAllow | undefined {
+  if (!isPolicyRefusal(error)) return undefined;
+  const details = error.details as
+    | { agent_wallet_id?: unknown; rule?: { allow?: AomiPolicyChangeRequest } }
+    | undefined;
+  const walletId = details?.agent_wallet_id;
+  const change = details?.rule?.allow;
+  return typeof walletId === "string" && change?.rules
+    ? { walletId, change }
+    : undefined;
 }
 
 function approvalError(error: unknown): string {
@@ -55,7 +88,7 @@ function approvalError(error: unknown): string {
     return "This request changed. Review it again.";
   if (error instanceof CommitExpiredError)
     return "Expired · nothing was signed";
-  if (isRuleRefusal(error)) return ruleMessage(error);
+  if (isPolicyRefusal(error)) return policyMessage(error);
   if (error instanceof AomiApiError)
     return REFUSALS[error.code] ?? "Couldn't approve right now. Try again.";
   return error instanceof Error ? error.message : "The request failed";
@@ -65,8 +98,9 @@ function approvalError(error: unknown): string {
 function useApprovalStep() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  // A rule refused it: approving again cannot work until the rules change.
-  const [ruled, setRuled] = useState(false);
+  // A policy refused it: approving again cannot work until the policies change.
+  const [refusedByPolicy, setRefusedByPolicy] = useState(false);
+  const [allow, setAllow] = useState<PolicyAllow>();
   const run = async (
     step: () => Promise<unknown>,
     onError?: (caught: unknown) => boolean | void,
@@ -79,12 +113,13 @@ function useApprovalStep() {
     } catch (caught) {
       if (onError?.(caught)) return;
       setError(approvalError(caught));
-      setRuled(isRuleRefusal(caught));
+      setRefusedByPolicy(isPolicyRefusal(caught));
+      setAllow(policyAllow(caught));
     } finally {
       setBusy(false);
     }
   };
-  return { busy, error, ruled, run };
+  return { busy, error, refusedByPolicy, allow, run };
 }
 
 /**
@@ -95,9 +130,10 @@ function useApprovalStep() {
 export function ParkedReview({ commit }: { commit: CommitView }) {
   const { commitController } = useAomiRuntime();
   const { supportedChains } = useAomiWalletKit();
+  const aomi = useShellAomi();
   const authority = useApprovalAuthority();
   const [forbidden, setForbidden] = useState(false);
-  const { busy, error, ruled, run } = useApprovalStep();
+  const { busy, error, refusedByPolicy, allow, run } = useApprovalStep();
   const id = commit.commit_id;
   const linkOnly = !authority || forbidden;
   const signUrl = useSignUrl(linkOnly ? id : undefined);
@@ -115,17 +151,31 @@ export function ParkedReview({ commit }: { commit: CommitView }) {
       approveLabel={linkOnly ? "Approve on Aomi" : approveLabel(commit)}
       approveHref={linkOnly ? signUrl : undefined}
       approveDisabled={linkOnly}
-      approveHidden={ruled}
-      note={ruled ? undefined : APPROVAL_NOTE}
+      approveHidden={refusedByPolicy}
+      note={refusedByPolicy ? undefined : APPROVAL_NOTE}
+      notices={accountChangeNotices(commit)}
       status={error}
       statusIsError={Boolean(error)}
       statusAction={
-        ruled
+        allow
           ? {
-              label: "Open wallet settings",
-              onClick: () => requestSettingsOpen("account"),
+              // Files the change for the owner to approve in Settings.
+              label: "Allow this",
+              onClick: () =>
+                void run(async () => {
+                  await aomi.account.policy.change(
+                    allow.walletId,
+                    allow.change,
+                  );
+                  requestSettingsOpen("account");
+                }),
             }
-          : undefined
+          : refusedByPolicy
+            ? {
+                label: "Open wallet settings",
+                onClick: () => requestSettingsOpen("account"),
+              }
+            : undefined
       }
       onApprove={() =>
         void run(
@@ -186,12 +236,14 @@ export function ScheduledApproval({ refs }: { refs: readonly string[] }) {
 export function CommitApprovePanel({
   handle,
   signing = false,
+  pendingLabel,
 }: {
   handle: CommitHandle;
   signing?: boolean;
+  pendingLabel?: string;
 }) {
   const { supportedChains } = useAomiWalletKit();
-  const { busy, error, ruled, run } = useApprovalStep();
+  const { busy, error, refusedByPolicy, run } = useApprovalStep();
   const view = handle.view;
   const review = handle.review;
   if (!view.can_approve && !signing)
@@ -206,6 +258,11 @@ export function CommitApprovePanel({
         This request has no review to show yet.
       </p>
     );
+  const retrying =
+    signing && view.state === "needs_signature" && !!view.failure_code;
+  const retryNote = view.failure_code?.startsWith("commit_paymaster_")
+    ? "Gas sponsorship is unavailable. Aomi will retry this approved request."
+    : "Hosted signing is unavailable. Aomi will retry this approved request.";
   const refresh = (caught: unknown) => {
     if (
       caught instanceof CommitStaleError ||
@@ -222,9 +279,11 @@ export function CommitApprovePanel({
       }}
       supportedChains={supportedChains}
       approving={busy || signing}
+      pendingLabel={retrying ? "Retrying…" : pendingLabel}
       approveLabel={approveLabel(view)}
-      approveHidden={ruled}
-      note={ruled ? undefined : APPROVAL_NOTE}
+      approveHidden={refusedByPolicy}
+      note={refusedByPolicy ? undefined : retrying ? retryNote : APPROVAL_NOTE}
+      notices={accountChangeNotices(view)}
       status={error}
       statusIsError={Boolean(error)}
       onApprove={() => void run(() => handle.approve(view), refresh)}

@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -247,7 +248,7 @@ describe("CommitSignPanel", () => {
         version: 3,
         state: "submitted",
         action: null,
-        transaction_id: "0xhash",
+        transaction_id: null,
       }),
     );
     render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
@@ -327,22 +328,34 @@ describe("CommitSignPanel", () => {
     expect(kit.connect).not.toHaveBeenCalled();
   });
 
-  it("shows a settled commit's result without an explorer link", async () => {
-    const { handle } = await open(
-      view({
-        state: "confirmed",
-        action: null,
-        transaction_id: "0xhash",
-        transaction_url: "https://etherscan.io/tx/0xhash",
-      }),
-    );
+  it("links the broadcast hash while awaiting confirmation and after indexing", async () => {
+    const hash = `0x${"ab".repeat(32)}`;
+    const initial = parked({ state: "submitted", transaction_id: hash });
+    const { handle } = await open(initial);
     render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
 
     expect(
+      await screen.findByRole("button", {
+        name: "Submitted, waiting for confirmation",
+      }),
+    ).toBeDisabled();
+    const receipt = () =>
+      screen.getByRole("link", { name: /0xabababab.*abab.*explorer/i });
+    expect(receipt()).toHaveAttribute(
+      "href",
+      `https://etherscan.io/tx/${hash}`,
+    );
+
+    initial.state = "confirmed";
+    initial.version++;
+    await act(() => handle.refresh().then(() => undefined));
+    expect(
       screen.getByRole("heading", { name: "Transaction confirmed" }),
     ).toBeTruthy();
-    expect(screen.queryByRole("link", { name: /explorer/i })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Send/ })).toBeNull();
+    expect(receipt()).toHaveAttribute(
+      "href",
+      `https://etherscan.io/tx/${hash}`,
+    );
   });
 });
 
@@ -538,6 +551,27 @@ describe("CommitSignPanel · approvals", () => {
     ).toHaveProperty("disabled", true);
     expect(screen.queryByText("Signing…")).toBeNull();
     expect(signTransaction).not.toHaveBeenCalled();
+  });
+
+  it("shows the sponsorship failure while an approved commit waits for signing", async () => {
+    const waiting = parked({
+      state: "needs_signature",
+      can_approve: false,
+      failure_code: "commit_paymaster_data_unavailable",
+      approval: {
+        ...parked().approval!,
+        state: "approved",
+        approved_by: "portal",
+        approved_at: 1_760_529_700,
+      },
+    });
+    const { handle, writes } = await open(waiting);
+    render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
+    expect(
+      await screen.findByRole("button", { name: "Retrying…" }),
+    ).toHaveProperty("disabled", true);
+    expect(screen.getByText(/Gas sponsorship is unavailable/)).toBeTruthy();
+    expect(writes).toHaveLength(0);
   });
 
   it.each([

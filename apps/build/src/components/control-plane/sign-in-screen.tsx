@@ -1,3 +1,4 @@
+import { useLocation } from "@tanstack/react-router";
 import { GithubLogoIcon } from "@aomi-labs/widget/icons";
 
 import { AomiMark } from "@aomi-labs/widget/host-composition";
@@ -6,8 +7,27 @@ import { BuildLogo } from "@/components/brand/build-logo";
 import { DevSignIn } from "@/components/dev-sign-in";
 import { githubSigninUrl } from "@/features/deploy/client";
 
+/** The Edge's `github_error` codes, as a builder should read them. */
+const GITHUB_ERRORS: Record<string, string> = {
+  invalid_oauth_state:
+    "That GitHub sign-in expired or started in another tab. Try again.",
+  service_auth_forbidden:
+    "Aomi could not confirm your GitHub sign-in. Try again in a few minutes.",
+};
+
+function githubErrorMessage(code: string | null): string | null {
+  if (!code) return null;
+  return GITHUB_ERRORS[code] ?? "GitHub sign-in did not finish. Try again.";
+}
+
 /** What a signed-out visitor sees in place of the console. */
 export function SignInScreen() {
+  const error = githubErrorMessage(
+    useLocation({
+      select: (location) =>
+        new URLSearchParams(location.searchStr).get("github_error"),
+    }),
+  );
   return (
     <div className="bg-aomi-bg text-aomi-fg flex min-h-screen flex-col">
       <div className="flex px-5 py-4">
@@ -26,6 +46,11 @@ export function SignInScreen() {
             </p>
           </div>
           <div className="flex flex-col gap-3 px-5 pb-5">
+            {error && (
+              <p role="alert" className="type-meta text-aomi-danger">
+                {error}
+              </p>
+            )}
             <a
               href={githubSigninUrl}
               className={`${aomiButton({ variant: "primary" })} h-10 gap-2`}

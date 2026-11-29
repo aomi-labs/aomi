@@ -59,6 +59,10 @@ export type SafeSvmWalletState = {
         connection: SolanaConnection,
       ) => Promise<string>)
     | undefined;
+  /** Signs v1 wire bytes; set only for a wallet that lists version 1. */
+  signV1Transactions?: (
+    transactions: readonly Uint8Array[],
+  ) => Promise<Uint8Array[]>;
 };
 
 const DISCONNECTED_SVM_WALLET: SafeSvmWalletState = {
@@ -106,6 +110,33 @@ function isMissingSvmProviderContext(
   return Boolean(Object.getOwnPropertyDescriptor(wallet, "publicKey")?.get);
 }
 
+/**
+ * A raw signer when the connected Wallet Standard wallet lists version 1:
+ * web3.js 1.x cannot decode v1, so its bytes go straight to the wallet.
+ */
+export function standardV1Signer(
+  adapter:
+    | NonNullable<ReturnType<typeof useSolanaWallet>["wallet"]>["adapter"]
+    | undefined,
+  address: string | undefined,
+): SafeSvmWalletState["signV1Transactions"] {
+  // TransactionVersion is typed `"legacy" | 0`; v1 wallets add 1.
+  const versions = adapter?.supportedTransactionVersions as
+    | ReadonlySet<unknown>
+    | null
+    | undefined;
+  if (!adapter || !("standard" in adapter) || !versions?.has(1)) return;
+  const { features, accounts } = adapter.wallet;
+  const account = accounts.find((candidate) => candidate.address === address);
+  if (!account || !("solana:signTransaction" in features)) return;
+  return async (transactions) =>
+    (
+      await features["solana:signTransaction"].signTransaction(
+        ...transactions.map((transaction) => ({ account, transaction })),
+      )
+    ).map((output) => output.signedTransaction);
+}
+
 export function useSafeSvmWallet(): SafeSvmWalletState {
   const context = useSolanaWallet();
   if (isMissingSvmProviderContext(context)) {
@@ -125,6 +156,10 @@ export function useSafeSvmWallet(): SafeSvmWalletState {
     signAllTransactions: context.signAllTransactions,
     signMessage: context.signMessage,
     sendTransaction: context.sendTransaction,
+    signV1Transactions: standardV1Signer(
+      context.wallet?.adapter,
+      context.publicKey?.toBase58(),
+    ),
   };
 }
 
@@ -325,6 +360,7 @@ export function getSvmCapabilitySnapshot(
     canSignAllTransactions: Boolean(wallet.signAllTransactions),
     canSendTransaction: Boolean(wallet.sendTransaction),
     canSignAndSendTransaction: Boolean(wallet.sendTransaction),
+    canSignV1Transaction: Boolean(wallet.signV1Transactions),
   };
 }
 

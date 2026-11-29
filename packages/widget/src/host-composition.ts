@@ -75,7 +75,7 @@ export {
   ConsentWallets,
   type ConsentWalletsProps,
   type ConsentWalletsState,
-  useConsentLanes,
+  useConsentAskModes,
 } from "./account/connections/consent-wallets-loader";
 export { accountDisplayName } from "./wallet/account-presentation";
 export {
@@ -89,7 +89,11 @@ export { useSvmWalletBinding } from "./wallet/use-svm-wallet-binding";
 
 // Account, settings and Library
 export { ShellTransportProvider } from "./account/transport";
-export { SettingsModal, type SettingsTab } from "./account/settings-modal";
+export {
+  SettingsModal,
+  type PolicyFocus,
+  type SettingsTab,
+} from "./account/settings-modal";
 export { HeaderControls } from "./frame/header-controls";
 export { useAccountSnapshot } from "./account/account-snapshot";
 export { useRuntimeAccount } from "./frame/runtime-account";
@@ -97,16 +101,20 @@ export { PackageMark, PackageTile } from "./icons/package-mark";
 export { PackagesModal } from "./library/packages-modal";
 export { usePortalWalletAccountMenu } from "./account/use-portal-wallet-account-menu";
 export { StatementView } from "./account/usage/statement-view";
-export { CommitSignPanel, type CommitSignPanelProps } from "./commit";
+export {
+  CommitSignPanel,
+  preloadCommitSignPanel,
+  type CommitSignPanelProps,
+} from "./commit";
 export {
   TelegramLinkPanel,
   type TelegramLinkPanelProps,
 } from "./account/telegram-link";
 export {
-  RuleChangeCard,
-  RuleChangePanel,
-  type RuleChangePanelProps,
-} from "./account/rules/rule-change-card";
+  PolicyChangeCard,
+  PolicyChangePanel,
+  type PolicyChangePanelProps,
+} from "./account/policies/policy-change-card";
 export {
   Chip,
   MatrixTable,
@@ -183,3 +191,4 @@ export { testIds, type TestId } from "./test-ids";
 export { AccountMenu, type AccountMenuProps } from "./account/account-menu";
 export { AccountAvatar } from "./account/account-avatar";
 export { CreditCheckoutDialog } from "./account/usage/credits/credit-checkout-dialog";
+

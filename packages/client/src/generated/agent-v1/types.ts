@@ -1669,6 +1669,7 @@ export interface components {
         | "failed"
         | "expired";
       approval?: components["schemas"]["CommitApprovalView"];
+      account_change?: components["schemas"]["AccountChange"];
       /** @description Additive capability advertisement. Absence on an older cached view means the legacy sign-and-broadcast route. */
       supported_transports?: components["schemas"]["CommitTransport"][];
       transaction_id: string | null;
@@ -1719,6 +1720,13 @@ export interface components {
       approved_at: number | null;
       /** @description portal, cli or telegram:<bot id>:<telegram user id>. */
       approved_by: string | null;
+    };
+    /** @description The agent wallet's operation also points its account at new code (EIP-7702): the address runs delegate from then on. */
+    AccountChange: {
+      /** @description The contract the account runs from now on. */
+      delegate: string;
+      /** @description The contract it ran before, or null for a plain address. */
+      from: string | null;
     };
     SignableCommit:
       | {
@@ -3028,7 +3036,7 @@ export interface components {
       sign_url: string;
       /** @description Commit creation time, unix seconds. */
       created_at: number;
-      /** @description The commit awaits approval and this caller may approve it: the owner's portal session, or the connection the trade came from when its lane on the signing wallet is "Ask in" that connection or Instant. */
+      /** @description The commit awaits approval and this caller may approve it: the owner's portal session, or the connection the trade came from when its ask mode on the signing wallet is "Ask in" that connection or Instant. */
       can_approve: boolean;
     };
     CommitRefSign: {
@@ -3071,10 +3079,10 @@ export interface components {
       /** @description The agent that made the agent wallet. */
       maker_agent: string | null;
       /**
-       * @description An agent wallet's lane for the caller's connection: ask_aomi (the user approves its trades on Aomi), ask_client (the caller approves its own trades), instant (they sign at once). Before the rename these were portal, here and instant.
+       * @description An agent wallet's ask mode for the caller's connection: ask_aomi (the user approves its trades on Aomi), ask_client (the caller approves its own trades), instant (they sign at once).
        * @enum {string}
        */
-      lane?: "ask_aomi" | "ask_client" | "instant";
+      ask_mode?: "ask_aomi" | "ask_client" | "instant";
     };
     FundingEvent: {
       id: string;

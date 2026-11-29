@@ -8,7 +8,7 @@ import {
   ConsentWallets,
   SheetAlert,
   SheetHeader,
-  useConsentLanes,
+  useConsentAskModes,
 } from "@aomi-labs/widget/host-composition";
 import { StandalonePage } from "@/components/shell/standalone-page";
 import { scopeLines } from "./oauth-consent-client";
@@ -25,9 +25,9 @@ type DeviceRequest = {
 
 type Step =
   | ({ step: "confirm" } & DeviceRequest)
-  | ({ step: "unsaved" } & DeviceRequest)
+  | ({ step: "unsaved"; note?: string } & DeviceRequest)
   | { step: "enter" }
-  | { step: "connected"; name?: string }
+  | { step: "connected"; name?: string; note?: string }
   | { step: "denied" }
   | { step: "failed" };
 
@@ -107,8 +107,8 @@ export function DeviceSheet() {
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState(false);
   const client = useMemo(() => createPortalAomi(), []);
-  // The terminal's lanes, written once the login went through.
-  const lanes = useConsentLanes(client);
+  // The terminal's ask modes, written once the login went through.
+  const askModes = useConsentAskModes(client);
 
   const check = useCallback(async (code: string) => {
     setPending(true);
@@ -145,12 +145,13 @@ export function DeviceSheet() {
   /** The login went through; its wallet settings are never claimed unsaved. */
   const saveWallets = async (request: DeviceRequest) => {
     setPending(true);
-    const saved =
-      !request.clientId || (await lanes.save(`oauth:${request.clientId}`));
+    const { saved, note } = request.clientId
+      ? await askModes.save(`oauth:${request.clientId}`)
+      : { saved: true };
     setState(
       saved
-        ? { step: "connected", name: request.name }
-        : { ...request, step: "unsaved" },
+        ? { step: "connected", name: request.name, note }
+        : { ...request, step: "unsaved", note },
     );
     setPending(false);
   };
@@ -168,6 +169,7 @@ export function DeviceSheet() {
           <SheetAlert>
             The wallet settings you picked didn’t save, so it keeps its current
             ones. Try again, or set them in Settings → Connections.
+            {state.note ? ` (${state.note})` : null}
           </SheetAlert>
           <AomiButton
             variant="primary"
@@ -233,8 +235,8 @@ export function DeviceSheet() {
               client={client}
               connectionKey={`oauth:${state.clientId}`}
               name={cli ? "terminal" : name}
-              startLane="ask_client"
-              onChange={lanes.onChange}
+              startAskMode="ask_client"
+              onChange={askModes.onChange}
             />
           ) : null}
         </div>
@@ -243,7 +245,7 @@ export function DeviceSheet() {
           <AomiButton
             variant="primary"
             className="h-10 w-full"
-            disabled={pending || (Boolean(state.clientId) && !lanes.ready)}
+            disabled={pending || (Boolean(state.clientId) && !askModes.ready)}
             onClick={() => void decide(state, true)}
           >
             Connect
@@ -316,10 +318,11 @@ export function DeviceSheet() {
         onClose={home}
       />
       {state.step === "connected" ? (
-        <div className="flex justify-center px-5 pb-5">
+        <div className="flex flex-col items-center gap-4 px-5 pb-5">
           <CheckCircleIcon
             className="text-aomi-success size-12"
           />
+          {state.note ? <SheetAlert>{state.note}</SheetAlert> : null}
         </div>
       ) : null}
     </AomiSheet>

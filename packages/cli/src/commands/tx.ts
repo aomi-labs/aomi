@@ -9,8 +9,8 @@ import {
   type CommitRefView,
 } from "@aomi-labs/client";
 import {
-  confirm,
   CliError,
+  confirm,
   connect,
   err,
   json,
@@ -47,7 +47,7 @@ function outcome(view: CommitRefView): string {
 }
 
 /** Follow the whole batch until it is over, or the timeout. */
-async function follow(handle: CommitHandle): Promise<CommitRefView> {
+export async function follow(handle: CommitHandle): Promise<CommitRefView> {
   const deadline = Date.now() + TIMEOUT_MS;
   while (!handle.settlement.done && Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, 1000));
@@ -198,10 +198,29 @@ export async function reject(flags: Decide, ref: string): Promise<void> {
   }
 }
 
-/** Sign with the local signer what was shown. */
-export async function sign(flags: Decide, ref: string): Promise<void> {
+/** The commit `ref` with the local signer, its EVM key on the commit's chain
+ * rather than the saved default. */
+export async function signable(
+  flags: ConnectFlags,
+  ref: string,
+): Promise<{ aomi: Aomi; handle: CommitHandle }> {
   const aomi = await connect(flags);
   const handle = await open(aomi, ref);
+  const chain = Number(handle.view.chain_ref);
+  if (
+    handle.view.chain_family !== "evm" ||
+    flags.chain !== undefined ||
+    chain === (loadState().chain ?? 1)
+  )
+    return { aomi, handle };
+  handle.close();
+  const onChain = await connect({ ...flags, chain });
+  return { aomi: onChain, handle: await open(onChain, ref) };
+}
+
+/** Sign with the local signer what was shown. */
+export async function sign(flags: Decide, ref: string): Promise<void> {
+  const { aomi, handle } = await signable(flags, ref);
   try {
     if (handle.state === "awaiting_approval")
       throw new CliError(`It waits for approval: aomi tx approve ${ref}`, 3);

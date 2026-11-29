@@ -134,7 +134,7 @@ function description(row: AomiAccountConnection): ReactNode {
   const lead =
     handle ?? (telegram ? null : (row.detail ?? KIND_LABEL[row.kind]));
   const instant = liveWallets(row).filter(
-    (wallet) => wallet.lane === "instant",
+    (wallet) => wallet.ask_mode === "instant",
   ).length;
   const rest = [
     instant ? `Instant on ${plural(instant, "wallet")}` : null,
@@ -317,7 +317,7 @@ export function ConnectionsSettings() {
   const telegramInstant = new Set(
     bots.flatMap((row) =>
       liveWallets(row)
-        .filter((wallet) => wallet.lane === "instant")
+        .filter((wallet) => wallet.ask_mode === "instant")
         .map((wallet) => wallet.id),
     ),
   ).size;
@@ -379,7 +379,7 @@ export function ConnectionsSettings() {
   })).filter((band) => band.items.length > 0);
 
   return (
-    <section className="flex flex-col gap-2">
+    <section className="aomi-section-body">
       <SectionHeader
         title="Connected"
         detail="Each one uses only the agent wallets you allow"
@@ -477,7 +477,7 @@ function TelegramSheet({
         onClose={onClose}
       />
       <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-5 pb-5">
-        <section className="flex flex-col gap-2">
+        <section className="aomi-section-body">
           <SectionHeader
             title="Bots"
             detail="Each bot uses only the wallets you allow it"

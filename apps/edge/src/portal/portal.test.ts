@@ -471,12 +471,8 @@ describe("portal surface: widget sessions", () => {
     expect(response.headers.get("access-control-allow-credentials")).toBeNull();
     expect(response.headers.get("vary")).toContain("Origin");
     const { payload } = await upstreamBearer(seen[0]);
-    // A widget-started chat is the widget's, never the portal's (its lane may be Instant).
-    expect(payload).toMatchObject({
-      sub: "acct-widget",
-      auth_source: "widget",
-      scope: "agent:write",
-    });
+    // A widget-started chat is the widget's, never the portal's (its ask mode may be Instant).
+    expect(payload).toMatchObject({ sub: "acct-widget", auth_source: "widget", scope: "agent:write" });
     expect(seen[0].headers.origin).toBe(PARTNER);
     expect(seen[0].body).toBe('{"message":"hi"}');
   });
@@ -1218,6 +1214,26 @@ describe("portal surface: backend /api allowlist, payment and public routes", ()
     expect(seen).toHaveLength(0);
   });
 
+  it("lets Build frame the chat page and nothing else", async () => {
+    const pages = (headers?: HeadersInit) => ({
+      BUILD_HOSTS: "build-staging.aomi.dev",
+      PORTAL_PAGES: { fetch: async () => new Response("page", { headers }) },
+    });
+    const chat = await portal("/?app=demo&lock_app=1", { env: pages() });
+    expect(chat.headers.get("content-security-policy")).toBe("frame-ancestors 'self' https://build-staging.aomi.dev");
+    expect(chat.headers.get("x-frame-options")).toBeNull();
+
+    const settings = await portal("/settings", { env: pages() });
+    expect(settings.headers.get("content-security-policy")).toBeNull();
+    expect(settings.headers.get("x-frame-options")).toBe("DENY");
+
+    const own = await portal("/", { env: pages({ "content-security-policy": "frame-ancestors 'none'" }) });
+    expect(own.headers.get("content-security-policy")).toBe("frame-ancestors 'none'");
+
+    const noBuild = await portal("/", { env: { ...pages(), BUILD_HOSTS: undefined } });
+    expect(noBuild.headers.get("x-frame-options")).toBe("DENY");
+  });
+
   it("streams a page request body to the binding and preserves redirects", async () => {
     const response = await portal("/page-action?next=home", {
       method: "POST",
@@ -1537,12 +1553,8 @@ describe("portal surface: the backend bearer says who is calling", () => {
   });
 });
 
-describe("portal surface: wallets, agent wallets and connection lanes", () => {
-  const READS = [
-    "/v1/account/wallets",
-    "/v1/account/agent-wallets",
-    "/v1/account/agent-wallets/g-1/balances",
-  ];
+describe("portal surface: wallets, agent wallets and connection ask modes", () => {
+  const READS = ["/v1/account/wallets", "/v1/account/agent-wallets", "/v1/account/agent-wallets/g-1/balances"];
   const WRITES = [
     ["POST", "/v1/account/agent-wallets"],
     ["PATCH", "/v1/account/agent-wallets/g-1"],
@@ -1674,21 +1686,17 @@ describe("portal surface: wallets, agent wallets and connection lanes", () => {
   });
 });
 
-describe("portal surface: wallet rules", () => {
-  const READS = [
-    "/v1/account/agent-wallets/g-1/rules",
-    "/v1/account/rules/catalog",
-    "/v1/account/rule-changes/ch-1",
-  ];
+describe("portal surface: wallet policies", () => {
+  const READS = ["/v1/account/agent-wallets/g-1/policy", "/v1/account/policy/catalog", "/v1/account/policy-changes/ch-1"];
   const WRITES = [
-    "/v1/account/agent-wallets/g-1/rules",
-    "/v1/account/agent-wallets/g-1/rules/enforcement/swig/prepare",
-    "/v1/account/agent-wallets/g-1/rules/enforcement/swig/confirm",
-    "/v1/account/rule-changes/ch-1/approve",
-    "/v1/account/rule-changes/ch-1/decline",
+    "/v1/account/agent-wallets/g-1/policy",
+    "/v1/account/agent-wallets/g-1/policy/enforcement/swig/prepare",
+    "/v1/account/agent-wallets/g-1/policy/enforcement/swig/confirm",
+    "/v1/account/policy-changes/ch-1/approve",
+    "/v1/account/policy-changes/ch-1/decline",
   ];
   const approve = (headers: Record<string, string>, body: unknown) =>
-    portal("/v1/account/rule-changes/ch-1/approve", {
+    portal("/v1/account/policy-changes/ch-1/approve", {
       method: "POST",
       origin: "authorization" in headers ? undefined : PORTAL,
       headers: { ...headers, "content-type": "application/json" },
@@ -1724,37 +1732,35 @@ describe("portal surface: wallet rules", () => {
     },
   );
 
-  it.each(WRITES)(
-    "lets the portal session and a CLI session POST %s, and nobody else",
-    async (path) => {
-      for (const [name, source] of [
-        ["portal user", "session"],
-        ["CLI session", "cli_session"],
-      ] as const) {
-        expect((await call(name, "POST", path)).status).toBe(200);
-        const record = seen.at(-1)!;
-        expect(record).toMatchObject({
-          url: `${BACKEND}${path}`,
-          method: "POST",
-        });
-        expect((await upstreamBearer(record)).payload).toMatchObject({
-          auth_source: source,
-          principal_class: "user",
-        });
-      }
-      for (const name of ["portal guest", "widget user", "widget guest"]) {
-        const refused = await call(name, "POST", path);
-        expect([name, refused.status, await refused.json()]).toEqual([
-          name,
-          403,
-          { error: "owner_session_required" },
-        ]);
-      }
-      // An OAuth grant never reaches a rule change.
-      expect((await call("OAuth user", "POST", path)).status).toBe(401);
-      expect(seen).toHaveLength(2);
-    },
-  );
+  it.each(WRITES)("lets the portal session and a CLI session POST %s, and nobody else", async (path) => {
+    for (const [name, source] of [
+      ["portal user", "session"],
+      ["CLI session", "cli_session"],
+    ] as const) {
+      expect((await call(name, "POST", path)).status).toBe(200);
+      const record = seen.at(-1)!;
+      expect(record).toMatchObject({ url: `${BACKEND}${path}`, method: "POST" });
+      expect((await upstreamBearer(record)).payload).toMatchObject({ auth_source: source, principal_class: "user" });
+    }
+    for (const name of ["portal guest", "widget user", "widget guest"]) {
+      const refused = await call(name, "POST", path);
+      expect([name, refused.status, await refused.json()]).toEqual([name, 403, { error: "owner_session_required" }]);
+    }
+    // An OAuth grant never reaches a policy change.
+    expect((await call("OAuth user", "POST", path)).status).toBe(401);
+    expect(seen).toHaveLength(2);
+  });
+
+  it("lets an agent:write grant propose a change, and never an agent:read one", async () => {
+    const path = "/v1/account/agent-wallets/g-1/policy/propose";
+    expect((await call("OAuth user", "POST", path)).status).toBe(200);
+    expect(seen[0]).toMatchObject({ url: `${BACKEND}${path}`, method: "POST" });
+    const readOnly = await oauthToken({ sub: "user", scope: "agent:read", aud: `${PORTAL}/v1/agent` });
+    const refused = await portal(path, { method: "POST", headers: { authorization: `Bearer ${readOnly}`, "content-type": "application/json" }, body: "{}" });
+    expect(refused.status).toBe(403);
+    expect((await call("OAuth user", "GET", path)).status).toBe(404);
+    expect(seen).toHaveLength(1);
+  });
 
   it("forwards the approval body and its signature unchanged", async () => {
     expect(
@@ -1819,35 +1825,21 @@ describe("portal surface: wallet rules", () => {
       ).status,
     ).toBe(200);
     // Declining and filing a change take power away or wait for the admin: any age.
-    expect(
-      (
-        await call(
-          "portal user",
-          "POST",
-          "/v1/account/rule-changes/ch-1/decline",
-        )
-      ).status,
-    ).toBe(200);
-    expect(
-      (await call("portal user", "POST", "/v1/account/agent-wallets/g-1/rules"))
-        .status,
-    ).toBe(200);
+    expect((await call("portal user", "POST", "/v1/account/policy-changes/ch-1/decline")).status).toBe(200);
+    expect((await call("portal user", "POST", "/v1/account/agent-wallets/g-1/policy")).status).toBe(200);
     expect(seen).toHaveLength(4);
   });
 
   it.each([
-    ["PUT", "/v1/account/agent-wallets/g-1/rules"],
-    ["POST", "/v1/account/rules/catalog"],
-    ["POST", "/v1/account/rule-changes/ch-1"],
-    ["GET", "/v1/account/rule-changes/ch-1/approve"],
-  ] as const)(
-    "answers %s %s with 404 before identifying the caller",
-    async (method, path) => {
-      expect((await call("portal user", method, path)).status).toBe(404);
-      expect(seen).toHaveLength(0);
-      expect(account.lookups).toBe(0);
-    },
-  );
+    ["PUT", "/v1/account/agent-wallets/g-1/policy"],
+    ["POST", "/v1/account/policy/catalog"],
+    ["POST", "/v1/account/policy-changes/ch-1"],
+    ["GET", "/v1/account/policy-changes/ch-1/approve"],
+  ] as const)("answers %s %s with 404 before identifying the caller", async (method, path) => {
+    expect((await call("portal user", method, path)).status).toBe(404);
+    expect(seen).toHaveLength(0);
+    expect(account.lookups).toBe(0);
+  });
 });
 
 describe("portal surface: thread-less commits", () => {
@@ -2163,5 +2155,38 @@ describe("portal transport aliases retain canonical OAuth identity", () => {
       (await call("/v1/agent/sessions", { headers: await headers(PORTAL) }))
         .status,
     ).toBe(401);
+  });
+});
+
+describe("dedicated agent MCP host", () => {
+  const origin = "https://mcp.example";
+  const resource = origin + "/";
+  const bindings = { ...env, AGENT_MCP_HOST: "mcp.example", BETTER_AUTH_URL: PORTAL };
+  const call = (url: string, init?: RequestInit) => handleRequest(new Request(url, init), bindings, world);
+
+  it("advertises its own resource and the portal issuer and exposes only MCP", async () => {
+    const metadata = origin + "/.well-known/oauth-protected-resource";
+    const denied = await call(resource, { method: "POST" });
+    expect(denied.status).toBe(401);
+    expect(denied.headers.get("www-authenticate")).toContain(`resource_metadata="${metadata}"`);
+    expect(await (await call(metadata)).json()).toMatchObject({ resource, authorization_servers: [ISSUER] });
+    for (const path of ["/api/auth", "/v1/agent/mcp", "/.well-known/oauth-authorization-server"]) {
+      expect((await call(origin + path)).status).toBe(404);
+    }
+  });
+
+  it.each([["/", "/v1/agent/mcp", "mcp:agent agent:read"], ["/pipeline", "/v1/pipeline/mcp", "mcp:pipeline pipeline:catalog"]])("requires the transport's exact audience and forwards to the existing Rust route (%s)", async (path, backendPath, scope) => {
+    const resource = origin + path;
+    const legacy = PORTAL + backendPath;
+    const post = async (url: string, aud: string) => {
+      const token = await oauthToken({ sub: "user", scope, aud });
+      return call(url, { method: "POST", headers: { authorization: `Bearer ${token}` }, body: "{}" });
+    };
+    expect((await post(resource, origin + (path === "/" ? "/pipeline" : "/"))).status).toBe(401);
+    expect((await post(resource, legacy)).status).toBe(401);
+    expect((await post(legacy, resource)).status).toBe(401);
+    expect((await post(resource, resource)).status).toBe(200);
+    expect(seen[0].url).toBe(AGENT + backendPath);
+    expect((await upstreamBearer(seen[0])).payload).toMatchObject({ resource: legacy, scope });
   });
 });

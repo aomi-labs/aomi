@@ -20,7 +20,7 @@ export type EdgeTopologyName = import("@aomi-labs/service-identity").Tier;
 /**
  * Worker bindings. Per-environment values are `--var`s from scripts/deploy.mjs.
  * The secrets (EDGE_SERVICE_PRIVATE_KEY, BETTER_AUTH_SECRET, BUILD_SESSION_SECRET,
- * BUILD_GITHUB_TOKEN and the provider keys) live in product-mono's GitHub
+ * BUILD_GITHUB_TOKEN and the provider keys) live in aomi-labs/release's GitHub
  * Environments and are pushed by its deploy pipeline. Nobody sets them by hand.
  * Constants live in code.
  */
@@ -59,13 +59,14 @@ export interface EdgeEnv {
   RC_OIDC_REPLAY?: ReplayStore;
   /** Canonical account id of the one RC test account the OIDC exchange resolves to. */
   RC_OIDC_ACCOUNT_ID?: string;
-  /** Exact GitHub Actions `sub` claim accepted, e.g. repo:aomi-labs/product-mono:environment:rc. */
+  /** Exact GitHub Actions `sub` claim accepted, e.g. repo:aomi-labs/release:environment:rc. */
   RC_OIDC_SUBJECT?: string;
   /** Comma-separated accepted `workflow_ref` values. */
   RC_OIDC_WORKFLOWS?: string;
 
   // Portal surface: the edge is routed on these hosts' /api/* and /v1/* paths.
   /** Comma-separated public portal hosts (for example aomi.chat). */
+  AGENT_MCP_HOST?: string;
   PORTAL_HOSTS?: string;
   /**
    * Comma-separated legacy-host=canonical-origin redirects. The canonical
@@ -91,7 +92,15 @@ export interface EdgeEnv {
 
   // Build surface: the edge is routed on these hosts' /api/* and /v1/* paths.
   /** Comma-separated public Build hosts (for example build.aomi.dev). */
+  BUILD_RUNNER?: { fetch(request: Request): Promise<Response> };
+  BUILD_PAGES?: { fetch(request: Request): Promise<Response> };
   BUILD_HOSTS?: string;
+  /**
+   * Public OAuth client id of this environment's one-shot GitHub App (Manager's
+   * index 2), which Build's GitHub sign-in sends users to. Manager exchanges the
+   * code with the same App's secret, so the two must name one App.
+   */
+  BUILD_GITHUB_CLIENT_ID?: string;
   /** Where the Vercel Build app is reached from the edge (its *.vercel.app alias). */
   BUILD_UPSTREAM_ORIGIN?: string;
   /**

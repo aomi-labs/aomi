@@ -154,18 +154,14 @@ async function startGitHubOAuth(
   ctx: BuildContext,
   continuation: GitHubOAuthContinuation,
 ): Promise<Response> {
+  // The environment's one-shot App (Manager's index 2); its secret stays in
+  // Manager, which exchanges the code. The id is public.
+  const clientId = ctx.config.githubClientId;
+  if (!clientId) return Response.json({ error: "Build GitHub sign-in is not configured" }, { status: 503 });
   const oauthState = randomHex(32);
   const authorize = new URL("https://github.com/login/oauth/authorize");
-  authorize.searchParams.set(
-    "client_id",
-    // The one-shot Agent OAuth client ids (package index 2). Their secrets stay in
-    // Manager's index-2 config; the ids are public.
-    ctx.production ? "Iv23li4wPpAfoGOJ6v0Q" : "Iv23lilgvJz13pJekLSZ",
-  );
-  authorize.searchParams.set(
-    "redirect_uri",
-    new URL(GITHUB_CALLBACK_PATH, ctx.buildOrigin).toString(),
-  );
+  authorize.searchParams.set("client_id", clientId);
+  authorize.searchParams.set("redirect_uri", new URL(GITHUB_CALLBACK_PATH, ctx.buildOrigin).toString());
   authorize.searchParams.set("state", oauthState);
   const response = redirect(authorize);
   appendCookie(
@@ -259,19 +255,9 @@ export async function claim(
   return startGitHubOAuth(request, ctx, { kind: "claim", projectId });
 }
 
-function browserReturnUrl(
-  ctx: BuildContext,
-  continuation: GitHubOAuthContinuation | undefined,
-): URL {
-  if (continuation?.kind === "template") {
-    const url = new URL("/operate/deployments/new", ctx.buildOrigin);
-    url.searchParams.set("platform", continuation.platform);
-    url.searchParams.set("mode", "template");
-    return url;
-  }
-  const url = new URL("/operate/deployments", ctx.buildOrigin);
-  url.searchParams.set("launch", "github");
-  return url;
+/** Build's home: where a browser sign-in lands, and where its sign-in screen shows an error. */
+function buildHome(ctx: BuildContext): URL {
+  return new URL("/", ctx.buildOrigin);
 }
 
 function oauthError(
@@ -280,9 +266,7 @@ function oauthError(
   error: string,
 ): Response {
   const cli = continuation?.kind === "cli";
-  const target = cli
-    ? new URL(continuation.redirectUri)
-    : browserReturnUrl(ctx, continuation);
+  const target = cli ? new URL(continuation.redirectUri) : buildHome(ctx);
   target.searchParams.set(cli ? "error" : "github_error", error);
   if (cli) target.searchParams.set("state", continuation.state);
   return redirect(target);
@@ -318,12 +302,7 @@ export async function callback(
       });
       if (claimed.githubUserId !== existing.githubUserId)
         return oauthError(ctx, continuation, "github_account_changed");
-      const response = redirect(
-        new URL(
-          `/projects/${continuation.projectId}?claim=success`,
-          ctx.buildOrigin,
-        ),
-      );
+      const response = redirect(buildHome(ctx));
       clearOAuthRequestCookie(response, ctx);
       return response;
     }
@@ -344,7 +323,7 @@ export async function callback(
     const response =
       continuation.kind === "cli"
         ? await finishCliAuthorization(ctx, session, continuation)
-        : redirect(browserReturnUrl(ctx, continuation));
+        : redirect(buildHome(ctx));
     clearOAuthRequestCookie(response, ctx);
     setSessionCookie(response, ctx, await signer.issueSession(session));
     setVisibilityGrantCookie(response, ctx, identity.visibilityGrant ?? null);

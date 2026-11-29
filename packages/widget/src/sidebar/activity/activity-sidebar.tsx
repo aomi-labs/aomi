@@ -32,9 +32,17 @@ import { traceIcon } from "@/thread/trace-icons";
 import { SectionHeader } from "@/ui/aomi/section-header";
 import {
   selectActivity,
+  selectPolicyChangeIds,
+  selectPolicyFilings,
   selectReviewCommit,
   type ActivityTransaction,
 } from "./model";
+import {
+  WaitingPolicyChange,
+  usePolicyChanges,
+  usePolicyWallets,
+  WalletSignatures,
+} from "./policy-changes";
 import { focusRing } from "./presentation";
 import { SubagentRow } from "./subagent-row";
 import {
@@ -127,6 +135,17 @@ function ActivitySidebarContent() {
         -Infinity,
       ),
     [events],
+  );
+  const policyChangeIds = useMemo(
+    () => selectPolicyChangeIds(events),
+    [events],
+  );
+  const policy = usePolicyChanges(policyChangeIds);
+  const policyFilings = useMemo(() => selectPolicyFilings(events), [events]);
+  const policyWallets = usePolicyWallets(policyFilings);
+  const policySignatures = policyWallets.signing.reduce(
+    (count, wallet) => count + wallet.rows.length,
+    0,
   );
   const pending = pendingActions[0];
   const pendingCommit = selectReviewCommit(commits, commitController);
@@ -230,16 +249,28 @@ function ActivitySidebarContent() {
     activity.history.length ||
     pendingActions.length ||
     commits.length ||
-    scheduled.length,
+    scheduled.length ||
+    policy.changes.length ||
+    policySignatures,
   );
-  const waiting = Boolean(pending || pendingCommit || scheduled.length);
+  const waiting = Boolean(
+    pending ||
+    pendingCommit ||
+    scheduled.length ||
+    policy.changes.length ||
+    policySignatures,
+  );
   useEffect(() => {
     setWorthShowing(hasActivity, waiting);
   }, [hasActivity, waiting, setWorthShowing]);
   useEffect(() => () => setWorthShowing(false, false), [setWorthShowing]);
   // A new wallet request reopens the sheet: it holds the only sign controls.
   // Key it like WalletReview picks its request: the live commit comes first.
-  const reviewKey = pendingCommit?.commit_id ?? pending?.id;
+  const reviewKey =
+    pendingCommit?.commit_id ??
+    pending?.id ??
+    policy.changes[0]?.id ??
+    policyWallets.signing[0]?.rows[0]?.id;
   useEffect(() => {
     if (sheet && reviewKey) setPanelOpen(true);
   }, [sheet, reviewKey, setPanelOpen]);
@@ -337,6 +368,38 @@ function ActivitySidebarContent() {
                 <SubagentRow key={agent.agentId} agent={agent} index={index} />
               ))}
           />
+        </Group>
+      )}
+      {policy.changes.length > 0 && (
+        <Group title="Review policy change" count={policy.changes.length}>
+          <div className="flex flex-col gap-3">
+            {policy.changes.map((change) => (
+              <WaitingPolicyChange
+                key={change.id}
+                change={change}
+                onDecided={(id) => {
+                  policy.drop(id);
+                  policyWallets.reload();
+                }}
+                onStale={policy.reload}
+              />
+            ))}
+          </div>
+        </Group>
+      )}
+      {policySignatures > 0 && (
+        <Group title="Sign policy on chain" count={policySignatures}>
+          <div className="flex flex-col gap-3">
+            {policyWallets.signing.map((wallet) => (
+              <WalletSignatures
+                key={wallet.policies.agent_wallet_id}
+                wallet={wallet.policies}
+                rows={wallet.rows}
+                onConfirmed={policyWallets.update}
+                onStale={policyWallets.reload}
+              />
+            ))}
+          </div>
         </Group>
       )}
       <SectionPresence show={hasToSign} id="to-sign">

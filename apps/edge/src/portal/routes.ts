@@ -17,11 +17,12 @@ import {
 
 import { edgeService } from "../identity";
 import { config } from "../kernel/config";
-import { openWidget, preflight, publicRead, withCors } from "../kernel/cors";
+import { openWidget, preflight, publicRead, withCors, withFrameAncestors } from "../kernel/cors";
 import { minted, unreachable } from "../kernel/errors";
 import { apiOrigins } from "../kernel/manager";
 import { rankedPool } from "../kernel/pool";
 import { passThrough, proxy, target } from "../kernel/proxy";
+import { oauthDiscovery } from "../auth/well-known";
 import { handleAuthRequest } from "../auth/routes";
 import { PUBLIC_CATALOG, servePublicCatalog } from "./catalog";
 import { PACKAGE_ICON, packageIcon } from "../kernel/package-icon";
@@ -63,10 +64,8 @@ function serviceOrigin(
   return origin;
 }
 
-/** How the caller signed in, as the backend records it: thread origin, approval lane, portal-only writes. */
-export function authSource(
-  principal: Exclude<Principal, { kind: "none" }>,
-): "session" | "cli_session" | "widget" | "oauth" {
+/** How the caller signed in, as the backend records it: thread origin, ask mode, portal-only writes. */
+export function authSource(principal: Exclude<Principal, { kind: "none" }>): "session" | "cli_session" | "widget" | "oauth" {
   switch (principal.kind) {
     case "cookie":
       return "session";
@@ -83,7 +82,7 @@ export function authSource(
  * Who the caller is, for a first-party backend bearer: how it signed in, its
  * class and, for an OAuth client, which one. No `scope`: the backend reads a
  * scope-less `aomi-edge` user bearer with an `auth_source` as a first-party
- * session, and an OAuth caller by its client id (an approval lane is per client).
+ * session, and an OAuth caller by its client id (an ask mode is per client).
  */
 export function callerClaims(principal: Exclude<Principal, { kind: "none" }>) {
   return {
@@ -187,6 +186,9 @@ async function toScopedApi(
   ctx: PortalContext,
 ): Promise<Response> {
   const { pathname, search } = new URL(request.url);
+  const upstreamResource = resource === ctx.resources.dedicatedAgentGatewayMcp ? ctx.resources.agentGatewayMcp
+    : resource === ctx.resources.dedicatedPipelineMcp ? ctx.resources.pipelineMcp : resource;
+  const upstreamPath = upstreamResource === resource ? pathname : new URL(upstreamResource).pathname;
   const oauth = principal.kind === "oauth" ? principal : null;
   const bearer = await mint(ctx, request, {
     role: "user",
@@ -195,7 +197,7 @@ async function toScopedApi(
     ttlSeconds: ACCOUNT_BEARER_TTL_SECONDS,
     delegated: {
       scope: scopes.join(" "),
-      resource,
+      resource: upstreamResource,
       ...callerClaims(principal),
       grant_id: oauth?.grantId,
       // A raw session token never enters an internal assertion; only the fact that one exists.
@@ -203,7 +205,7 @@ async function toScopedApi(
     },
   });
   const send = (attempt: Request) =>
-    proxy(attempt, target(serviceOrigin(ctx, service), pathname, search), {
+    proxy(attempt, target(serviceOrigin(ctx, service), upstreamPath, search), {
       fetchImpl: ctx.fetchImpl,
       headers: AGENT_API_HEADERS,
       bearer,
@@ -312,11 +314,7 @@ async function serve(
 }
 
 /** Serve the request with the rows its path matches. */
-async function served(
-  rows: readonly Route[],
-  request: Request,
-  ctx: PortalContext,
-): Promise<Response> {
+async function served(rows: readonly Route[], request: Request, ctx: PortalContext, publicResource?: string): Promise<Response> {
   const methods = [...new Set(rows.flatMap((row) => Object.keys(row.methods)))];
   const cfg = config(ctx.env);
   const cors = openWidget(methods);
@@ -324,7 +322,7 @@ async function served(
   const row =
     rows.find((candidate) => request.method in candidate.methods) ?? rows[0];
   const requirement = row.methods[request.method as Method];
-  const resource = resourceOf(row, request, ctx.resources);
+  const resource = publicResource ?? resourceOf(row, request, ctx.resources);
   let response: Response;
   if (requirement === undefined)
     // A protected resource answers in its own error shape; the backend allowlist in the plain one.
@@ -418,11 +416,14 @@ async function catalog(
 }
 
 /** Serve one request on the portal surface. */
-export async function handlePortalRequest(
-  request: Request,
-  ctx: PortalContext,
-): Promise<Response> {
-  const { pathname } = new URL(request.url);
+export async function handlePortalRequest(request: Request, ctx: PortalContext): Promise<Response> {
+  const { host, pathname } = new URL(request.url);
+  if (host === ctx.env.AGENT_MCP_HOST) {
+    if (pathname === "/.well-known/oauth-protected-resource" || pathname === "/.well-known/oauth-protected-resource/pipeline") return oauthDiscovery(request, ctx);
+    if (pathname === "/pipeline") return served(ROUTES.filter((row) => row.on === "pipelineMcp"), request, ctx, ctx.resources.dedicatedPipelineMcp);
+    if (pathname === "/") return served(ROUTES.filter((row) => row.on === "agentGatewayMcp"), request, ctx, ctx.resources.dedicatedAgentGatewayMcp);
+    return new Response(null, { status: 404 });
+  }
   const account = await handleAuthRequest(request, ctx);
   if (account) return account;
   if (pathname === "/.well-known/api-catalog") return discovery(request, ctx);
@@ -432,11 +433,7 @@ export async function handlePortalRequest(
     return packageIcon(request, ctx.env, ctx.fetchImpl, "portal");
   const rows = ROUTES.filter((row) => row.path.test(pathname));
   if (rows.length) return served(rows, request, ctx);
-  return passThrough(
-    request,
-    ctx.upstreamOrigin,
-    ctx.fetchImpl,
-    "portal",
-    ctx.env.PORTAL_PAGES,
-  );
+  const page = await passThrough(request, ctx.upstreamOrigin, ctx.fetchImpl, "portal", ctx.env.PORTAL_PAGES);
+  // Build embeds the chat page in a project's Chat tab; no other page is framed.
+  return pathname === "/" ? withFrameAncestors(page, config(ctx.env).build.hosts) : page;
 }

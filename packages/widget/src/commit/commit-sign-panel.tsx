@@ -15,7 +15,9 @@ import {
   isAomiError,
   isMessageCommit,
   isTerminalCommit,
+  normalizeSolanaCluster,
   projectCommitLifecycle,
+  shortAddress,
   type AomiAccountConnection,
   type CommitHandle,
   type CommitRefView,
@@ -39,6 +41,9 @@ import {
   refusedSigned,
   reviewErrorTitle,
 } from "@/sidebar/activity/presentation";
+import { TransactionReview } from "@/sidebar/activity/transaction-review";
+import { explorerUrl } from "@/thread/explorer-links";
+import { OnchainLink } from "@/thread/onchain-link";
 import { StatusPill } from "@/ui/aomi/status-pill";
 import { CommitTransactions } from "./commit-transactions";
 
@@ -160,6 +165,38 @@ export function CommitSignPanel({ handle, onClose }: CommitSignPanelProps) {
       isTerminalCommit(view) ||
       lifecycle.phase === "signing" ||
       lifecycle.phase === "submitted");
+  const receipts = new Map<string, ReactNode>();
+  let pendingLabel: string | undefined;
+  for (const member of handle.members) {
+    const current = member.view;
+    if (isMessageCommit(current) || current.state === "awaiting_broadcast")
+      continue;
+    const hash =
+      current.transaction_id ??
+      projectCommitLifecycle(current, undefined, member.recoveryRecord)
+        .transactionId;
+    if (!hash) continue;
+    if (
+      member.ref === leg.ref &&
+      !isTerminalCommit(view) &&
+      lifecycle.phase !== "failed"
+    )
+      pendingLabel = lifecycle.onChain
+        ? lifecycle.label
+        : "Submitted, waiting for confirmation";
+    const chain =
+      current.chain_family === "evm"
+        ? Number(current.chain_ref)
+        : normalizeSolanaCluster(current.chain_ref);
+    const url = chain === undefined ? null : explorerUrl(chain, "tx", hash);
+    const label = shortAddress(hash, { head: 10, tail: 4 });
+    receipts.set(
+      url ?? hash,
+      <p key={url ?? hash} className="type-meta mt-2" title={hash}>
+        {url ? <OnchainLink href={url}>{label}</OnchainLink> : label}
+      </p>,
+    );
+  }
   const awaitingWallet = Boolean(view.action) && !terminal && !parkedOrSigning;
   const canSign = connected && leg.canSign(capabilities);
   const signerRow = wallet.wallets.find(
@@ -272,6 +309,7 @@ export function CommitSignPanel({ handle, onClose }: CommitSignPanelProps) {
         className="flex flex-col items-center gap-4 px-5 pb-5"
       >
         {icon}
+        {settled.confirmed && Array.from(receipts.values())}
         {action}
       </div>
     </AomiSheet>
@@ -324,9 +362,19 @@ export function CommitSignPanel({ handle, onClose }: CommitSignPanelProps) {
         className="flex min-h-0 flex-col overflow-y-auto px-5 pb-5"
       >
         {review ? <CommitTransactions handle={handle} review={review} /> : null}
+        {pendingLabel && (!review || !inFlight) && (
+          <p role="status" className="type-meta mt-2">
+            {pendingLabel}
+          </p>
+        )}
+        {Array.from(receipts.values())}
         {parkedOrSigning ? (
           <Suspense fallback={null}>
-            <CommitApprovePanel handle={handle} signing={inFlight} />
+            <CommitApprovePanel
+              handle={handle}
+              signing={inFlight}
+              pendingLabel={pendingLabel}
+            />
           </Suspense>
         ) : null}
         {!parkedOrSigning && review ? (
@@ -346,6 +394,7 @@ export function CommitSignPanel({ handle, onClose }: CommitSignPanelProps) {
                 lifecycle.phase,
               )
             }
+            pendingLabel={pendingLabel}
             approveDisabled={!canSign}
             connect={
               awaitingWallet && !connected

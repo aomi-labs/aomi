@@ -1,4 +1,4 @@
-import { aomiOAuthResourcePolicy } from "@aomi-labs/account/better-auth";
+import { MCP_DPOP_REQUIRED, resourcePolicy } from "@aomi-labs/account/policy";
 import { oauthProviderAuthServerMetadata } from "@better-auth/oauth-provider";
 import { oauthProviderResourceClient } from "@better-auth/oauth-provider/resource-client";
 
@@ -48,11 +48,16 @@ async function document(
   }
   // The root names the agent MCP; a path names that resource, agent-locked MCP paths included.
   const path = PROTECTED_RESOURCE.exec(pathname)?.[1];
-  const policy = aomiOAuthResourcePolicy(
-    path
-      ? `${ctx.resources.portalOrigin}${path}`
-      : ctx.resources.agentGatewayMcp,
-  );
+  const identifier =
+    new URL(request.url).host === ctx.env.AGENT_MCP_HOST
+      ? path
+        ? ctx.resources.dedicatedPipelineMcp
+        : ctx.resources.dedicatedAgentGatewayMcp
+      : path
+        ? `${ctx.resources.portalOrigin}${path}`
+        : ctx.resources.agentGatewayMcp;
+  const policy =
+    identifier && resourcePolicy(ctx.resources, MCP_DPOP_REQUIRED, identifier);
   if (!policy) return Response.json({ error: "not_found" }, { status: 404 });
   return Response.json(
     await oauthProviderResourceClient(auth)

@@ -12,14 +12,12 @@ export type BuildContext = {
   config: Config["build"];
   /** The public Build origin this request arrived on (its own host). */
   buildOrigin: string;
-  /** Where the Vercel Build package is reached from the edge (never the public host). */
-  upstreamOrigin: string;
+  /** Where the Vercel Build app is reached from the edge (never the public host). */
+  upstreamOrigin: string | null;
   /** Origins whose cookie writes Build trusts: its own origin only. */
   trustedOrigins: readonly string[];
   /** Cookies are Secure everywhere except local development. */
   secureCookies: boolean;
-  /** Whether this is the production Build (which GitHub OAuth package to use). */
-  production: boolean;
   fetchImpl: FetchLike;
   now: () => number;
   /** Builder API keys, in the database behind `HYPERDRIVE`. */
@@ -40,7 +38,7 @@ export function buildContext(
 ): BuildContext | null {
   const url = new URL(request.url);
   const { build } = config(env);
-  if (!build.hosts.has(url.host.toLowerCase()) || !build.upstream) return null;
+  if (!build.hosts.has(url.host.toLowerCase()) || (!build.upstream && !env.BUILD_PAGES)) return null;
   return {
     env,
     config: build,
@@ -48,7 +46,6 @@ export function buildContext(
     upstreamOrigin: build.upstream,
     trustedOrigins: [url.origin],
     secureCookies: !LOCAL_HOSTS.has(url.hostname),
-    production: env.EDGE_TOPOLOGY === "production",
     fetchImpl,
     now,
     keys: postgresKeys(() => {

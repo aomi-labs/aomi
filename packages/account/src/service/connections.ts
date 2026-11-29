@@ -41,14 +41,14 @@ export type AccountConnection = {
   /** Always `ask_aomi`, whatever its wallets say. */
   ask_only: boolean;
   /**
-   * Its lanes set on agent wallets (`ask_aomi`, `ask_client`, `instant`); a wallet
-   * left out has the client's default. An archived wallet's lane is kept
+   * Its ask modes set on agent wallets (`ask_aomi`, `ask_client`, `instant`); a wallet
+   * left out has the client's default. An archived wallet's ask mode is kept
    * (marked) so it comes back on restore.
    */
   wallets: {
     id: string;
     name: string;
-    lane: "ask_aomi" | "ask_client" | "instant";
+    ask_mode: "ask_aomi" | "ask_client" | "instant";
     archived: boolean;
   }[];
   /** Unix seconds. */
@@ -72,10 +72,9 @@ export async function listAccountConnections(
   userId: AomiUserId,
 ): Promise<AccountConnections> {
   const resources = aomiOAuthResources();
-  const mcp = new Set<string>([
-    resources.agentGatewayMcp,
-    resources.pipelineMcp,
-  ]);
+  const mcp = new Set<string>([resources.agentGatewayMcp, resources.pipelineMcp]);
+  if (resources.dedicatedPipelineMcp) mcp.add(resources.dedicatedPipelineMcp);
+  if (resources.dedicatedAgentGatewayMcp) mcp.add(resources.dedicatedAgentGatewayMcp);
   const [oauth, telegram, settings] = await Promise.all([
     listOAuthConnections(userId),
     findTelegramConnection(userId),
@@ -122,11 +121,12 @@ export async function listAccountConnections(
               CLI_CLIENT_NAME
           : (client.name ?? client.clientId),
         {
-          detail: client.resources.includes(resources.pipelineMcp)
+          detail: client.resources.some((id) => id === resources.pipelineMcp || id === resources.dedicatedPipelineMcp)
             ? "Pipeline MCP"
             : client.resources.some(
                   (resource) =>
                     resource === resources.agentGatewayMcp ||
+                    resource === resources.dedicatedAgentGatewayMcp ||
                     agentMcpName(resource),
                 )
               ? "Agent MCP"

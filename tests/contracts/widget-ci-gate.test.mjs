@@ -23,7 +23,7 @@ function job(name) {
   return block[1];
 }
 
-test("main CI calls the full widget guard without duplicate PR runs", () => {
+test("main CI calls the full widget guard without duplicate automatic runs", () => {
   const guard = job("widget-contracts");
   // The guard installs and builds on its own, so it must not wait for (or be
   // skipped by) the Packages job.
@@ -35,8 +35,7 @@ test("main CI calls the full widget guard without duplicate PR runs", () => {
   );
   assert.match(contracts, /^  workflow_call:/m);
   assert.doesNotMatch(contracts, /^  pull_request:/m);
-  // Same-SHA main runs remain the publication proof required by the tag workflow.
-  assert.match(contracts, /^  push:\n    branches: \[main\]/m);
+  assert.doesNotMatch(contracts, /^  push:/m);
   for (const command of [
     "check:package-changesets",
     "check:package-api",
@@ -45,6 +44,13 @@ test("main CI calls the full widget guard without duplicate PR runs", () => {
     assert.ok(contracts.includes(command), `Missing guard ${command}`);
   assert.match(contracts, /repository: aomi-labs\/docs/);
   assert.match(contracts, /AOMI_DOCS_DIRECTORY:/);
+});
+
+test("fresh widget contracts reuse the build validated by the API check", () => {
+  assert.match(
+    contracts,
+    /run: pnpm run build:packages\n[\s\S]*run: pnpm run check:package-api\n[\s\S]*run: pnpm run check:fresh-widget --use-built-widget\n/,
+  );
 });
 
 test("Frontend CI Passed fails closed when selected widget coverage is missing", () => {

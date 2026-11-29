@@ -399,6 +399,7 @@ export type ConsentWalletsProps = {
 export type ConsentWalletsState = {
     ready: boolean;
     update: AomiConnectionWalletsUpdate | null;
+    instant?: string[];
 };
 
 // @public (undocumented)
@@ -591,27 +592,21 @@ export function ProductSwitcher(input: {
 }): JSX.Element;
 
 // @public
-export function requestSettingsOpen(tab: SettingsTab): void;
-
-// @public
-export function requestWalletPickerOpen(): void;
-
-// @public
-export function RuleChangeCard(input: {
-    change: AomiRuleChange;
-    client: RulesClient;
-    onDecided: (rules: AomiWalletRules, outcome: "approved" | "declined") => void;
+export function PolicyChangeCard(input: {
+    change: AomiPolicyChange;
+    client: PolicyClient;
+    onDecided: (policies: AomiWalletPolicies, outcome: "approved" | "declined") => void;
     onStale: () => void;
     onLater?: () => void;
     className?: string;
 }): JSX.Element;
 
 // @public
-export function RuleChangePanel(input: RuleChangePanelProps): JSX.Element;
+export function PolicyChangePanel(input: PolicyChangePanelProps): JSX.Element;
 
 // @public (undocumented)
-export type RuleChangePanelProps = {
-    client: RulesClient;
+export type PolicyChangePanelProps = {
+    client: PolicyClient;
     changeId: string;
     onClose: () => void;
 };
@@ -656,12 +651,13 @@ export function sessionScopedFetch<T>(path: string, options?: RequestInit & {
 export function SettingsModal(input: {
     onClose: () => void;
     initialTab?: SettingsTab;
+    policyFocus?: PolicyFocus;
     accountOnly?: boolean;
     initialTopUp?: boolean;
 }): JSX.Element;
 
 // @public
-export type SettingsTab = "general" | "account" | "connections" | "policy" | "usage";
+export type SettingsTab = "general" | "account" | "connections" | "policies" | "policy" | "usage";
 
 // @public (undocumented)
 export function SheetAlert(input: {
@@ -844,12 +840,15 @@ export const useActivityPanel: () => ActivityPanelContextValue;
 export function useAomiWalletKit(): AomiWalletKit;
 
 // @public
-export function useConsentLanes(client: {
+export function useConsentAskModes(client: {
     account: AccountTransport;
 }): {
     onChange: (next: ConsentWalletsState) => void;
     ready: boolean;
-    save: (key: string) => Promise<boolean>;
+    save: (key: string) => Promise<{
+        saved: boolean;
+        note?: string;
+    }>;
 };
 
 // @public (undocumented)
