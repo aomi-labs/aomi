@@ -1,7 +1,15 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { EventEmitter } from "node:events";
 import path from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { publishPackageIfNeeded } from "./publish-package-if-needed.mjs";
+
+vi.mock("node:child_process", () => ({ spawn: vi.fn() }));
+afterEach(() => {
+  vi.resetAllMocks();
+  vi.unstubAllEnvs();
+});
 
 const packageDirectory = path.resolve("packages/client");
 const packageManifest = JSON.parse(
@@ -72,34 +80,41 @@ describe("publishPackageIfNeeded", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
-  // Regression guard for the 2.0.0 release: publishing moved to `npm publish`
-  // in the release hardening (fdbea398), which uploads the manifest verbatim.
-  // Every publishable manifest declares its siblings as `workspace:*`, a
-  // pnpm-only protocol, so @aomi-labs/widget-lib@2.0.0 and
-  // @aomi-labs/react@0.6.0 reached the registry unresolvable by npm/yarn
-  // consumers — with a green publish job both times. Only `pnpm publish`
-  // rewrites the protocol, so the default implementation must stay pnpm.
-  it("defaults to pnpm publish so workspace:* is rewritten in the published manifest", async () => {
-    // Walk up from cwd: vitest runs from the repo root, but the suite is also
-    // runnable from packages/client. `import.meta.url` is not a file: URL once
-    // vitest has transformed the module, so it cannot be used here.
-    let dir = process.cwd();
-    let scriptPath = "";
-    for (let i = 0; i < 5; i += 1) {
-      const candidate = path.join(dir, "scripts/publish-package-if-needed.mjs");
-      if (existsSync(candidate)) {
-        scriptPath = candidate;
-        break;
-      }
-      dir = path.dirname(dir);
-    }
-    expect(scriptPath, "publish script not found from cwd").not.toBe("");
-    const source = readFileSync(scriptPath, "utf8");
-    expect(source).toMatch(/publishImpl\s*=\s*publishWithPnpm/);
-    expect(source).toMatch(/spawn\(\s*["']pnpm["']/);
-    // `npm publish` must not be the transport, under any function name.
-    expect(source).not.toMatch(/spawn\(\s*["']npm["']/);
-    // Detached candidate-SHA checkouts have no branch; pnpm refuses without it.
-    expect(source).toContain("--no-git-checks");
+  // Exercise the default transport; never invoke a real package publisher.
+  it.each([
+    ["", ["publish", "--access", "public", "--no-git-checks"]],
+    [" next ", ["publish", "--access", "public", "--no-git-checks", "--tag", "next"]],
+  ])("publishes through pnpm with dist-tag %j", async (tag, args) => {
+    vi.stubEnv("NPM_DIST_TAG", tag);
+    vi.mocked(spawn).mockImplementation(() => {
+      const child = new EventEmitter();
+      queueMicrotask(() => child.emit("exit", 0, null));
+      return child;
+    });
+
+    await expect(
+      publishPackageIfNeeded(packageDirectory, {
+        fetchImpl: vi.fn(async () => new Response(null, { status: 404 })),
+      }),
+    ).resolves.toBe("published");
+
+    expect(spawn).toHaveBeenCalledExactlyOnceWith("pnpm", args, {
+      cwd: packageDirectory,
+      stdio: "inherit",
+    });
+  });
+
+  it("rejects a failed default publisher when the version remains absent", async () => {
+    vi.mocked(spawn).mockImplementation(() => {
+      const child = new EventEmitter();
+      queueMicrotask(() => child.emit("exit", 1, null));
+      return child;
+    });
+
+    await expect(
+      publishPackageIfNeeded(packageDirectory, {
+        fetchImpl: vi.fn(async () => new Response(null, { status: 404 })),
+      }),
+    ).rejects.toThrow("with exit code 1");
   });
 });
