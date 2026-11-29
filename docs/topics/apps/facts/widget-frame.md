@@ -60,3 +60,5 @@ hosts while reusing the same presentation and interaction implementation.
 - [apps/facts/app-surfaces.md](../../apps/facts/app-surfaces.md)
 
 The sign page shows **Retrying…** while an approved hosted commit reports a signing failure. A paymaster failure identifies gas sponsorship as the blocked step.
+
+The Portal's `/sign/:ref` page reads the commit and loads the review sheet's code, Approve step included (`preloadCommitSignPanel`), while the session restores, so the review renders when the commit arrives.
