@@ -5,6 +5,7 @@ import {
   AssistantRuntimeProvider,
   ThreadPrimitive,
   useExternalStoreRuntime,
+  type ThreadMessageLike,
 } from "@assistant-ui/react";
 import { ChatViewContext } from "../../../react/src/state/use-chat-view";
 import {
@@ -103,23 +104,31 @@ function Fixture({
   id = "a",
   running = false,
   ready = true,
+  sent = false,
 }: {
   store: ChatViewStore;
   id?: string;
   running?: boolean;
   ready?: boolean;
+  /** The reader has just sent a message. */
+  sent?: boolean;
 }) {
   const view = useMemo(() => ({ store, threadId: id }), [store, id]);
+  const messages: ThreadMessageLike[] = [
+    {
+      id: `${id}-message`,
+      role: "assistant",
+      content: [{ type: "text", text: "Native scroll fixture" }],
+    },
+  ];
+  if (sent)
+    messages.push({
+      id: `${id}-sent`,
+      role: "user",
+      content: [{ type: "text", text: "Next question" }],
+    });
   const runtime = useExternalStoreRuntime({
-    messages: ready
-      ? [
-          {
-            id: `${id}-message`,
-            role: "assistant" as const,
-            content: [{ type: "text" as const, text: "Native scroll fixture" }],
-          },
-        ]
-      : [],
+    messages: ready ? messages : [],
     isRunning: running,
     onNew: async () => {},
     convertMessage: (message) => message,
@@ -193,7 +202,7 @@ describe("saved scroll with the native assistant viewport", () => {
     expect(view.getByTestId("viewport").scrollTop).toBe(100);
   });
 
-  it("keeps saved bottom-follow and freshly admitted live run scrolling", async () => {
+  it("keeps saved bottom-follow, and follows a live run again only once the reader sends", async () => {
     const store = createChatViewStore();
     store.patch("a", { scroll: { top: 1700, atBottom: true } });
     const view = render(<Fixture store={store} />);
@@ -210,8 +219,13 @@ describe("saved scroll with the native assistant viewport", () => {
     height = 2500;
     resize();
     expect(viewport.scrollTop).toBe(100);
+    // A run alone does not pull back a reader who scrolled up.
     view.rerender(<Fixture store={store} running />);
     await frames();
+    expect(viewport.scrollTop).toBe(100);
+    // Sending re-arms following and the chat glides to the bottom.
+    view.rerender(<Fixture store={store} running sent />);
+    await act(() => vi.advanceTimersByTimeAsync(1500));
     expect(viewport.scrollTop).toBe(2200);
   });
 

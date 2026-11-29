@@ -869,7 +869,11 @@ describe("packages modal", () => {
     const panel = within(details("Jupiter"));
     expect(
       panel.getAllByRole("heading", { level: 3 }).map((h) => h.textContent),
-    ).toEqual(["Chains", "Wallet", "Instructions", "Tools2", "Connects to"]);
+    ).toEqual(["Chains", "Wallet", "Instructions", "Tools", "Connects to"]);
+    // The tally sits beside the heading, not inside it.
+    expect(
+      panel.getByRole("heading", { name: "Tools" }).nextElementSibling,
+    ).toHaveTextContent("2");
     expect(panel.getByText("Solana")).toBeTruthy();
     expect(panel.getByText("Prepares Solana transactions")).toBeTruthy();
     expect(panel.getByText("Checked before signing")).toBeTruthy();
@@ -881,10 +885,15 @@ describe("packages modal", () => {
     expect(panel.getByText(/Release 4/)).toHaveTextContent(
       "Release 4 · 7c21…9a",
     );
-    expect(panel.queryByText("quote")).toBeNull();
-    fireEvent.click(panel.getByRole("button", { name: /Tools/ }));
-    expect(panel.getByText("quote")).toBeTruthy();
-    expect(panel.getByText("Prepare a swap.")).toBeTruthy();
+    // Tools read by plain name; each opens to its one-sentence summary.
+    expect(panel.getByRole("button", { name: "Quote" })).toBeTruthy();
+    const prepare = panel.getByRole("button", { name: "Prepare" });
+    expect(prepare).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(prepare);
+    expect(prepare).toHaveAttribute("aria-expanded", "true");
+    expect(
+      panel.getByText("Prepare a swap.").closest("[aria-hidden]"),
+    ).toHaveAttribute("aria-hidden", "false");
 
     fireEvent.click(screen.getByLabelText("Open Aave details"));
     const aave = within(details("Aave"));
