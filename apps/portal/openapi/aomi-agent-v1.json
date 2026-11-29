@@ -10115,10 +10115,10 @@
             "type": ["string", "null"],
             "description": "The agent that made the agent wallet."
           },
-          "lane": {
+          "ask_mode": {
             "type": "string",
             "enum": ["ask_aomi", "ask_client", "instant"],
-            "description": "An agent wallet's lane for the caller's connection: ask_aomi (the user approves its trades on Aomi), ask_client (the caller approves its own trades), instant (they sign at once). Before the rename these were portal, here and instant."
+            "description": "An agent wallet's ask mode for the caller's connection: ask_aomi (the user approves its trades on Aomi), ask_client (the caller approves its own trades), instant (they sign at once). Before the rename these were portal, here and instant."
           }
         }
       },
