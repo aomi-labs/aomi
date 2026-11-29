@@ -61,4 +61,6 @@ hosts while reusing the same presentation and interaction implementation.
 
 The sign page shows **Retrying…** while an approved hosted commit reports a signing failure. A paymaster failure identifies gas sponsorship as the blocked step.
 
+When a wallet rule refuses an approval, the parked-commit card shows the rule's message. If the refusal carries `rule.allow`, the card offers **Allow this**, which files that change on the owner's rules route (`aomi.account.policy.change`) and opens Settings, where the owner approves it; otherwise it offers **Open wallet settings**.
+
 The Portal's `/sign/:ref` page reads the commit and loads the review sheet's code, Approve step included (`preloadCommitSignPanel`), while the session restores, so the review renders when the commit arrives.
