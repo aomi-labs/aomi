@@ -1,5 +1,18 @@
 # @aomi-labs/react
 
+## 2.0.0
+
+### Major Changes
+
+Built on `@aomi-labs/client` 2.0, with the same backend requirements.
+
+- `usePrivateApps` is `usePrivateAgents`, and `useAppSecrets` is removed from the package entry. `AgentMode` is exported.
+
+### Patch Changes
+
+- A rate-limited send ends without a pending turn and keeps the refusal visible with the draft; saved scroll positions restore after a partial transcript grows.
+- The mobile sidebar closes when a chat is chosen; archiving the open chat moves to an empty chat at once.
+
 ## 1.1.0
 
 ### Minor Changes

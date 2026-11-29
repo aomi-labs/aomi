@@ -1,5 +1,30 @@
 # @aomi-labs/widget
 
+## 6.0.0
+
+### Major Changes
+
+Built on `@aomi-labs/client` 2.0, with the same backend requirements (`aomi.chat` by default, `ask_mode`, the `/policy` routes).
+
+- `ConnectionLanes` is `ConnectionAskModes`, `useConsentLanes` is `useConsentAskModes`, and `ConsentWallets` takes `startAskMode` (was `startLane`).
+- `useConsentAskModes().save` resolves to `{ saved, note? }` instead of a boolean, and saves Instant on a wallet whose admin is a wallet as a policy change.
+- In `@aomi-labs/widget/host-composition`, `RuleChangeCard`, `RuleChangePanel` and `RuleChangePanelProps` are `PolicyChangeCard`, `PolicyChangePanel` and `PolicyChangePanelProps`, with no alias.
+- The Limits step, its form and the Swig-specific policy helpers are removed; Settings › Policies replaces them.
+
+### Minor Changes
+
+- Settings has a Policies tab (`policies`) for every agent wallet's policies and their on-chain enforcement. `SettingsModal` takes `policyFocus` (`PolicyFocus`) to bring one wallet's policy into view.
+- `host-composition` exports `ProductSwitcher`, `sidebarRowClass`, `StatusPill`, `ListGroup`, `SectionHeader` and `aomiButton`.
+- `TransactionReview` takes `notices`, and the approval card warns when an agent wallet's account would point at new code.
+- Library rows offer "Use in chat", "Turn on" and "Connect" in place.
+- Para embedded wallets and wallets that list version 1 sign Solana transactions, including v1.
+
+### Patch Changes
+
+- The working trace shows Working with its time while it runs, waits for a signature in the open, and no longer counts failed steps in its header.
+- The sign page gives each card of a batch its own progress and sends every leg from one Send. A card's last phase is always "Signed".
+- A refused send keeps its draft; the mobile sidebar closes on a chat choice; a hosted signing or sponsorship retry shows on the review.
+
 ## 5.1.9
 
 ### Patch Changes

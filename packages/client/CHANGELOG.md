@@ -1,5 +1,31 @@
 # @aomi-labs/client
 
+## 2.0.1
+
+### Major Changes
+
+Upgrade together with the backend that serves `ask_mode` and the `/policy` routes; older clients and backends refuse each other's shapes.
+
+- The production host is `https://aomi.chat` and is the default. `chat.aomi.dev` only redirects, and sessions and OAuth tokens it issued no longer verify: upgrade, or pass `baseUrl: "https://aomi.chat"`.
+- An agent wallet's lane is its ask mode: the wire field `lane` is `ask_mode` and `AomiLane` is `AomiAskMode`, with the values `ask_aomi`, `ask_client` and `instant` (were `portal` / `here`). `TransactionSafetyMode` is `strict`, `balanced` or `yolo` (was `guarded_only` / `unrestricted`). The old spellings are neither read nor sent.
+- `aomi.account.rules` is `aomi.account.policy`, with no alias: `AomiRule*` / `AomiRules*` types are `AomiPolicy*` (`AomiWalletRules` is `AomiWalletPolicies`, `AomiRuleChange` is `AomiPolicyChange`, `AccountRulesTransport` is `AccountPolicyTransport`), `RULES_ERROR_CODES` is `POLICY_ERROR_CODES`, `hasRules` is `hasPolicies` and `ruleKey` is `policyKey`. Wire field names and error codes still say `rules`.
+- A wallet's policies are `{ mode, rules, linked_only }` (`whitelist` or `blacklist`); an amount is a total that never resets, with `active_from` / `active_until`. `usage`, `window_ends_at` and `AomiRuleUsage` are removed. Enforcement has one entry per policy and provider, with `next` naming the wallet action `prepare` will ask for; `prepareEnforcement` / `confirmEnforcement` take the policy's `rule` key, and `confirmEnforcement` takes a `signature` for a `typed_data` action.
+- `aomi.account.policies` (`AccountPoliciesTransport`) and the Swig-only types `AomiOnchainPolicyProviderCtx`, `AomiBindOnchainPolicy` and `AomiPreparedOnchainPolicy` are removed.
+- `aomi.account.packages` writes take `account`, the id of the account the write is for; the server refuses another with `account_changed`.
+- `CapabilityKind` drops `skill` (read back as a package), and `ToolChip.attribution` is `"agent" | "skill"` (was `"toolset"`).
+- Solana builds commit like EVM ones: `build.commit()` and `pipeline.svm.commit()` return Commit Service commits, followed with `pipeline.svm.commits(result)`, under `/v1/pipeline/svm/commits/:id`. Commit results are a union tagged by `family`. The `execute_svm` wallet capability is removed.
+
+### Minor Changes
+
+- `wallet(signer)` signs in with SIWS for a Solana signer. `solanaSigner(key, { cluster })` takes a `cluster`, broadcasts on the commit's own cluster and signs v1 transactions (`canSignV1Transaction`). `SvmCluster` replaces `SiwsChainId`, which stays as a deprecated alias for this release.
+- `aomi.account.policy.enforce` runs the owner's deploy flow and answers `{ policies, settled, transaction? }`; a step that fails after sending throws `AomiPolicySentError` with the `transaction`. `revise`, `policyOnChain`, `expectedPolicyAction`, `matchPolicyIds` and the policy draft helpers are exported.
+- `CommitHandle.members` lists each batch member as its own handle, and `CommitHandle.groupView` is the batch as its card shows it.
+- A commit view carries `account_change` when an agent wallet's operation points its own account at new code (EIP-7702).
+
+### Patch Changes
+
+- A rate-limited send ends without leaving a pending turn. Guest sign-in errors on staging name `https://staging.aomi.chat`.
+
 ## 1.1.3
 
 ### Patch Changes

@@ -1,5 +1,17 @@
 # @aomi-labs/deploy
 
+## 2.0.0
+
+### Major Changes
+
+- The activation request exports (`buildActivationRequest`, `buildActivationRequestDiscordBody`, `ACTIVATION_REQUEST_*` and their types) are removed.
+- `@aomi-labs/deploy/launch` keeps the browser-safe project reads and GitHub authentication only: the launch state (`loadLaunch`, `saveLaunch`, …), the deployment watchers (`waitForDeploymentReady`, `watchDeploymentLoop`, …) and the template and launch-flow types are removed. App status types are `LaunchAgentStatusAgent` and `LaunchAgentStatusesResult`.
+- The `bots` schemas are replaced by `channels`. The unused `ScaffoldInput` type is removed.
+
+### Patch Changes
+
+- The deploy skill points at `https://aomi.chat`.
+
 ## 1.0.0
 
 ### Major Changes

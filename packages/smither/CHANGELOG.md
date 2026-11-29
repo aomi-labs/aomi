@@ -1,5 +1,11 @@
 # @aomi-labs/smither
 
+## 0.2.0
+
+### Minor Changes
+
+- Fresh SQLite runs start in isolated containers and reuse the SDK binaries built into the runner image; the unattended CLI exits when execution settles.
+
 ## 0.1.2
 
 ### Patch Changes

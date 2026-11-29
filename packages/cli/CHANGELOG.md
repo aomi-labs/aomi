@@ -1,5 +1,24 @@
 # @aomi-labs/cli
 
+## 2.0.1
+
+### Major Changes
+
+- Every author command is under `aomi build`: `init`, `new package|agent`, `contracts add`, `tool add`, `gen`, `doctor`, `test`, `pack`, `publish`, `promote`, `rollback`, `releases` and `codes`, using a builder API key. The top-level `publish`, `promote`, `rollback`, `releases`, `codes` and `deploy` (with `deploy status` and `deploy activate`) are removed, with no aliases.
+- `aomi packages` is `aomi library` and `aomi pipeline build` is `aomi pipeline stage`. `aomi pipeline` takes `--agent` and `--package` (was `--toolset` and `--skill`).
+- The default host is `https://aomi.chat`; sessions from `chat.aomi.dev` no longer verify, so sign in again.
+
+### Minor Changes
+
+- `aomi policy` lists, sets, removes, approves and declines an agent wallet's policies, and `aomi policy deploy` / `undeploy` put one on chain with the local signer. A write left waiting exits 3; `--json` names a sent transaction.
+- `--solana-private-key` signs in with SIWS, `--cluster` picks the Solana cluster, and `whoami` names both local signers.
+- The chat screen signs a commit with the local key in place (`s`) instead of asking you to quit and run `aomi tx sign`.
+
+### Patch Changes
+
+- `aomi tx sign` signs an EVM commit on its own chain when `--chain` is not given. A local Solana key reports that it signs v1 transactions.
+- A failed send never prints the RPC URL.
+
 ## 1.1.0
 
 ### Minor Changes
