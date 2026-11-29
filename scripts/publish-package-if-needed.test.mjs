@@ -5,7 +5,12 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { publishPackageIfNeeded } from "./publish-package-if-needed.mjs";
 
-vi.mock("node:child_process", () => ({ spawn: vi.fn() }));
+// Keep the default export: the module under test may be loaded through CJS interop.
+vi.mock("node:child_process", async (importOriginal) => {
+  const actual = await importOriginal();
+  const spawn = vi.fn();
+  return { ...actual, default: { ...actual, spawn }, spawn };
+});
 afterEach(() => {
   vi.resetAllMocks();
   vi.unstubAllEnvs();
@@ -83,7 +88,10 @@ describe("publishPackageIfNeeded", () => {
   // Exercise the default transport; never invoke a real package publisher.
   it.each([
     ["", ["publish", "--access", "public", "--no-git-checks"]],
-    [" next ", ["publish", "--access", "public", "--no-git-checks", "--tag", "next"]],
+    [
+      " next ",
+      ["publish", "--access", "public", "--no-git-checks", "--tag", "next"],
+    ],
   ])("publishes through pnpm with dist-tag %j", async (tag, args) => {
     vi.stubEnv("NPM_DIST_TAG", tag);
     vi.mocked(spawn).mockImplementation(() => {

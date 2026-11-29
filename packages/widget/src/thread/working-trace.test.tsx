@@ -246,6 +246,104 @@ describe("WorkingTrace", () => {
     ]);
   });
 
+  it("animates only badges that arrive on an existing live row", () => {
+    const base = {
+      icon: "tool" as const,
+      title: "Commit transactions",
+      confidence: "high" as const,
+      rawLabel: "evm_commit_txs",
+      failed: false,
+    };
+    const { getByText, rerender } = render(
+      <ToolStepRow
+        interpretation={{
+          ...base,
+          chips: [{ label: "Pending", icon: "pending" }],
+        }}
+        done={false}
+        active
+        animate={false}
+        animateUpdates
+      />,
+    );
+
+    expect(getByText("Pending").parentElement).not.toHaveClass("animate-in");
+
+    rerender(
+      <ToolStepRow
+        interpretation={{
+          ...base,
+          chips: [
+            { label: "Base", icon: "block" },
+            { label: "Pending", icon: "pending" },
+          ],
+        }}
+        done
+        active={false}
+        animate={false}
+        animateUpdates
+      />,
+    );
+
+    expect(getByText("Base").parentElement).toHaveClass("animate-in");
+    expect(getByText("Pending").parentElement).not.toHaveClass("animate-in");
+
+    rerender(
+      <ToolStepRow
+        interpretation={{
+          ...base,
+          chips: [
+            { label: "Base", icon: "block" },
+            { label: "Success", icon: "success" },
+          ],
+        }}
+        done
+        active={false}
+        animate={false}
+        animateUpdates
+      />,
+    );
+
+    expect(getByText("Base").parentElement).not.toHaveClass("animate-in");
+    expect(getByText("Success").parentElement).toHaveClass("animate-in");
+
+    rerender(
+      <ToolStepRow
+        interpretation={{
+          ...base,
+          chips: [
+            { label: "Base", icon: "block" },
+            { label: "Success", icon: "success" },
+          ],
+        }}
+        done
+        active={false}
+        animate={false}
+        animateUpdates
+      />,
+    );
+
+    expect(getByText("Base").parentElement).not.toHaveClass("animate-in");
+    expect(getByText("Success").parentElement).not.toHaveClass("animate-in");
+
+    rerender(
+      <ToolStepRow
+        interpretation={{
+          ...base,
+          chips: [
+            { label: "Base", icon: "block" },
+            { label: "21,000 gas", icon: "gas" },
+            { label: "Success", icon: "success" },
+          ],
+        }}
+        done
+        active={false}
+        animate={false}
+      />,
+    );
+
+    expect(getByText("21,000 gas").parentElement).not.toHaveClass("animate-in");
+  });
 
   it("announces Thinking before trace steps arrive", () => {
     const { getByRole } = render(<MinimalWorkingTrace />);
