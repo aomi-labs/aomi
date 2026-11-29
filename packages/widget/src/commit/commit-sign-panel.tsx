@@ -41,7 +41,6 @@ import {
   refusedSigned,
   reviewErrorTitle,
 } from "@/sidebar/activity/presentation";
-import { TransactionReview } from "@/sidebar/activity/transaction-review";
 import { explorerUrl } from "@/thread/explorer-links";
 import { OnchainLink } from "@/thread/onchain-link";
 import { StatusPill } from "@/ui/aomi/status-pill";

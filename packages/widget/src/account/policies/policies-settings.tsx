@@ -13,7 +13,7 @@ import { useDisplayQuery } from "@aomi-labs/react";
 import { BrandMark } from "@/account/account-management/controls";
 import {
   AGENT_WALLET,
-  appName,
+  walletName,
   rowEmail,
 } from "@/account/account-management/wallet-model";
 import { agentWalletsQuery } from "@/account/account-queries";
@@ -256,7 +256,7 @@ function authorityWallets(
     if (!current && !row?.connected) return [];
     return [
       {
-        brand: row ? appName(row) : "Wallet",
+        brand: row ? walletName(row) : "Wallet",
         address: wallet.address,
         login: row ? (rowEmail(row) ?? row.label) : undefined,
         family: wallet.family === "evm" ? ("EVM" as const) : ("SVM" as const),

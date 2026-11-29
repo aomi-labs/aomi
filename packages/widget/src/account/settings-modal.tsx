@@ -88,7 +88,7 @@ const NAV: {
   {
     id: "policies",
     label: "Policies",
-    description: "What agent wallets may sign",
+    description: "What your agent wallets may spend, and where",
     Icon: ScrollIcon,
   },
   {
@@ -296,7 +296,11 @@ export function SettingsModal({
       closeLabel="Close settings"
       onClose={onClose}
     >
-      <ModalSidebar title="Settings" titleId="settings-title" icon={GearSixIcon}>
+      <ModalSidebar
+        title="Settings"
+        titleId="settings-title"
+        icon={GearSixIcon}
+      >
         <ModalNav label="Settings sections" className="mt-2 md:mt-[17px]">
           {NAV.filter((item) => !accountOnly || item.id === "account").map(
             ({ id, label, Icon }) => (

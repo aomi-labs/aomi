@@ -260,6 +260,9 @@ export async function connect(
   return open({ guest: persistedGuest(baseUrl, state) });
 }
 
+/** Where the owner deploys a policy without this machine's key. */
+const POLICY_PAGE = "Settings › Policies on Aomi";
+
 /**
  * The local keys as the wallet that puts a policy on chain: the EVM key signs
  * typed data and sends a transaction itself, the Solana key signs and
@@ -287,10 +290,14 @@ export function policySigner(
     ...(key
       ? {
           sendEvmTransaction: async ({ chainId, to, data, value }) => {
-            const on = {
-              chain: chainOf(chainId),
-              transport: http(flags.rpcUrl),
-            };
+            // INTEGRATE-Q1: a policy is sent on a checked RPC, as a commit is.
+            const url = await rpcChecked(
+              aomi,
+              flags,
+              `eip155:${chainId}`,
+              POLICY_PAGE,
+            );
+            const on = { chain: chainOf(chainId), transport: http(url) };
             const hash = await createWalletClient({
               account: privateKeyToAccount(key),
               ...on,
@@ -316,6 +323,8 @@ export function policySigner(
     ...(signTransaction && broadcastTransaction
       ? {
           sendSolanaTransaction: async ({ unsignedBase64, cluster }) => {
+            // INTEGRATE-Q1: a policy is sent on a checked RPC, as a commit is.
+            await rpcChecked(aomi, flags, parseCluster(cluster), POLICY_PAGE);
             const signed = await signTransaction({
               transactionBase64: unsignedBase64,
               cluster,
@@ -329,6 +338,7 @@ export function policySigner(
         }
       : {}),
   };
+}
 
 /** A connection's backend, and the RPC `rpcReady` passed per chain
  * (undefined is the public one): the only one it sends on. */
@@ -400,20 +410,37 @@ export async function rpcReady(
   view: CommitRefView,
 ): Promise<void> {
   if (view.broadcaster !== "wallet" || isMessageCommit(view)) return;
+  await rpcChecked(
+    aomi,
+    flags,
+    chainKey(view.chain_family, view.chain_ref),
+    view.sign_url ?? "its sign page",
+  );
+}
+
+/**
+ * The RPC this machine sends on for `chain` (undefined is the public one),
+ * checked and kept: only a production Aomi, and an EVM RPC on that chain.
+ * `elsewhere` is where a person can sign instead.
+ */
+async function rpcChecked(
+  aomi: Aomi,
+  flags: ConnectFlags,
+  chain: string,
+  elsewhere: string,
+): Promise<string | undefined> {
   const { baseUrl, rpc } = sending.get(aomi)!;
-  const evm = view.chain_family === "evm";
-  const chain = chainKey(view.chain_family, view.chain_ref);
   const url = (flags.rpcUrl ?? loadState().rpc?.[baseUrl]?.[chain])?.trim();
   // A copy has its chain's id and its blocks: nothing tells the copy's RPC
   // from the real chain's.
   if (!PRODUCTION.has(new URL(baseUrl).href))
     throw new CliError(
-      `This Aomi is not production, so a key here sends nothing for ${chain}: use ${view.sign_url ?? "its sign page"}`,
+      `This Aomi is not production, so a key here sends nothing for ${chain}: use ${elsewhere}`,
       3,
     );
   // Only none at all means the public RPC, where production sends.
   if (url === "") throw usage(`The RPC URL for ${chain} is blank`);
-  if (url && evm) {
+  if (url && chain.startsWith("eip155:")) {
     const is = `eip155:${Number(await rpcCall(url, "eth_chainId", []))}`;
     if (is !== chain)
       throw new CliError(`The RPC is on ${is}, the commit on ${chain}`);
@@ -426,6 +453,7 @@ export async function rpcReady(
         [baseUrl]: { ...state.rpc?.[baseUrl], [chain]: url },
       },
     }));
+  return url;
 }
 
 /** The agents you can name, as the Portal has them: the one your agent key opens. */
@@ -585,17 +613,6 @@ export function table(rows: string[][]): string[] {
       .join("  ")
       .trimEnd(),
   );
-}
-
-/** Ask on stderr; outside a terminal the command needs `--yes`. */
-export async function confirm(question: string): Promise<boolean> {
-  if (!process.stdin.isTTY) throw usage("Pass --yes outside a terminal");
-  const rl = createInterface({ input: process.stdin, output: process.stderr });
-  try {
-    return /^y(es)?$/i.test((await rl.question(`${question} [y/N] `)).trim());
-  } finally {
-    rl.close();
-  }
 }
 
 /** One line: the error, the server's reason, and what to do. */

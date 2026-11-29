@@ -10,18 +10,18 @@ import {
 } from "react";
 import { toBaseUnits } from "@aomi-labs/client";
 import {
-  ArrowRight,
-  Blocks,
-  CalendarDays,
-  Check,
-  Coins,
-  ExternalLink,
-  Hand,
-  Plus,
-  X,
-} from "lucide-react";
+  ArrowRightIcon,
+  ArrowSquareOutIcon,
+  CalendarBlankIcon,
+  CheckIcon,
+  CoinsIcon,
+  CubeIcon,
+  HandIcon,
+  PlusIcon,
+  XIcon,
+} from "@/icons/ui-icons";
 import { EthereumIcon, SolanaIcon } from "@/icons/chain-icons";
-import { getAppIcon } from "@/icons/app-map";
+import { getAgentIcon } from "@/icons/agent-map";
 import { getChainIcon } from "@/icons/chain-map";
 import { BrandMark } from "@/account/account-management/controls";
 import { AGENT_WALLET } from "@/account/account-management/wallet-model";
@@ -175,13 +175,13 @@ export function WalletPolicyCard({
               aria-expanded={adding}
               onClick={() => setAdding((open) => !open)}
             >
-              {adding ? <X /> : <Plus />}
+              {adding ? <XIcon /> : <PlusIcon />}
               {adding ? "Cancel" : "Policy"}
             </AomiButton>
           </div>
           {wallet.stopped ? (
             <p className="type-meta text-aomi-muted flex items-start gap-1.5">
-              <Hand className="mt-px size-3.5 shrink-0" />
+              <HandIcon className="mt-px size-3.5 shrink-0" />
               Stopped by the agent until 00:00 UTC
             </p>
           ) : null}
@@ -292,7 +292,7 @@ export function chainGlyph(chain: PolicyChain): Glyph | undefined {
   return namespace === "solana" ? SolanaIcon : getChainIcon(Number(reference));
 }
 export const tokenGlyph = (symbol: string): Glyph =>
-  symbol === "SOL" ? SolanaIcon : symbol === "ETH" ? EthereumIcon : Coins;
+  symbol === "SOL" ? SolanaIcon : symbol === "ETH" ? EthereumIcon : CoinsIcon;
 
 export function ChainMark({ chain }: { chain: PolicyChain }) {
   const Icon = chainGlyph(chain);
@@ -382,7 +382,7 @@ export function PolicyRow({
             onClick={onRemove}
             className={aomiButton({ variant: "ghost", size: "icon-sm" })}
           >
-            <X />
+            <XIcon />
           </button>
         ) : null}
       </div>
@@ -412,7 +412,7 @@ export function PolicyRow({
               className="text-aomi-fg inline-flex items-center gap-0.5 font-medium underline-offset-2 hover:underline"
             >
               {enforcement.name}
-              <ArrowRight className="size-3" />
+              <ArrowRightIcon className="size-3" />
             </a>
           ) : (
             <span className="text-aomi-fg font-medium">{enforcement.name}</span>
@@ -501,7 +501,7 @@ export function RemovedPolicyRow({
               className="text-aomi-fg inline-flex items-center gap-0.5 font-medium underline-offset-2 hover:underline"
             >
               {enforcement.name}
-              <ArrowRight className="size-3" />
+              <ArrowRightIcon className="size-3" />
             </a>
           ) : (
             <span className="text-aomi-fg font-medium">{enforcement.name}</span>
@@ -777,7 +777,7 @@ export function PolicyPicker({
           )}
         </div>
         <AomiButton variant="primary" size="sm" disabled={saving} onClick={add}>
-          <Plus />
+          <PlusIcon />
           Policy
         </AomiButton>
         {error ? (
@@ -848,7 +848,7 @@ export function PolicyPicker({
               onClick={() => setOpen("to")}
             >
               Next
-              <ArrowRight />
+              <ArrowRightIcon />
             </AomiButton>
           </div>
         ) : (
@@ -862,7 +862,7 @@ export function PolicyPicker({
             className="flex flex-wrap gap-1.5"
           >
             <PickChip
-              icon={Blocks}
+              icon={CubeIcon}
               label="Any protocol"
               selected={to?.kind === "any_app"}
               onClick={() => {
@@ -874,7 +874,7 @@ export function PolicyPicker({
             {apps.map((app) => (
               <PickChip
                 key={app.id}
-                icon={getAppIcon(app.id) ?? Blocks}
+                icon={getAgentIcon(app.id) ?? CubeIcon}
                 label={app.label}
                 selected={to?.kind === "app" && to.id === app.id}
                 onClick={() => {
@@ -930,7 +930,7 @@ export function PolicyPicker({
                     className="type-address hover:text-aomi-fg inline-flex items-center gap-1 underline-offset-2 hover:underline"
                   >
                     {shortContract(entry.address)}
-                    <ExternalLink aria-hidden className="size-3" />
+                    <ArrowSquareOutIcon aria-hidden className="size-3" />
                   </a>
                 ) : entry.address ? (
                   <span className="type-address">
@@ -967,7 +967,7 @@ export function PolicyPicker({
             />
           ))}
           <PickChip
-            icon={CalendarDays}
+            icon={CalendarBlankIcon}
             label="Pick a date"
             selected={custom}
             onClick={() => setCustom(true)}
@@ -1000,7 +1000,7 @@ export function PolicyPicker({
               setUntil("");
             }}
           >
-            <X />
+            <XIcon />
             Remove period
           </AomiButton>
         </div>
@@ -1150,7 +1150,7 @@ export function PolicyAuthorityPicker({
                     </span>
                   </span>
                   {selected ? (
-                    <Check aria-hidden className="size-4 shrink-0" />
+                    <CheckIcon aria-hidden className="size-4 shrink-0" />
                   ) : null}
                 </button>
               );
@@ -1219,7 +1219,7 @@ export function WalletPolicySummary({
           className="type-meta text-aomi-fg inline-flex items-center gap-1 font-medium underline-offset-2 hover:underline"
         >
           {action}
-          <ArrowRight className="size-3" />
+          <ArrowRightIcon className="size-3" />
         </button>
       </div>
       <p className="type-meta text-aomi-muted">{detail}</p>

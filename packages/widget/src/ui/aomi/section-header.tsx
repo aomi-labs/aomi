@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+
 import { cn } from "@/lib/cn";
 import type { ReactNode } from "react";
 import { QuestionIcon } from "@/icons/ui-icons";
@@ -76,13 +78,19 @@ export function SectionHeader({
 
 /** A small (?) button that explains `label` in a tooltip. */
 export function HelpHint({ label, text }: { label: string; text: string }) {
+  const [open, setOpen] = useState(false);
   return (
-    <Tooltip>
+    <Tooltip open={open} onOpenChange={setOpen}>
       <TooltipTrigger asChild>
         <button
           type="button"
           aria-label={`About ${label}`}
           className="text-aomi-muted hover:text-aomi-fg flex size-5 shrink-0 items-center justify-center rounded-full transition-colors"
+          onClick={(event) => {
+            // Radix normally closes tooltips on activation. Help also opens on tap.
+            event.preventDefault();
+            setOpen(true);
+          }}
         >
           <QuestionIcon size={16} />
         </button>

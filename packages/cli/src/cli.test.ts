@@ -15,12 +15,13 @@ const dir = vi.hoisted(() => {
   return path;
 });
 
-// The local Solana key never reaches a node here: what it is asked to sign
-// and to broadcast is only recorded.
+// With `fake` on (the policy deploy tests), the local Solana key never
+// reaches a node: what it is asked to sign and to broadcast is only recorded.
 const chain = vi.hoisted(() => {
   const asked = { signed: [] as unknown[], sent: [] as unknown[][] };
   return {
     ...asked,
+    fake: false,
     sign: async (input: unknown) => {
       asked.signed.push(input);
       return { signedTransaction: "c2lnbmVk" };
@@ -35,11 +36,16 @@ vi.mock("@aomi-labs/client/solana", async (original) => {
   const real = await original<typeof import("@aomi-labs/client/solana")>();
   return {
     ...real,
-    solanaSigner: (...args: Parameters<typeof real.solanaSigner>) => ({
-      ...real.solanaSigner(...args),
-      signTransaction: chain.sign,
-      broadcastTransaction: chain.broadcast,
-    }),
+    solanaSigner: (...args: Parameters<typeof real.solanaSigner>) => {
+      const signer = real.solanaSigner(...args);
+      return chain.fake
+        ? {
+            ...signer,
+            signTransaction: chain.sign,
+            broadcastTransaction: chain.broadcast,
+          }
+        : signer;
+    },
   };
 });
 
@@ -975,7 +981,9 @@ describe("aomi tx", () => {
   ])(
     "%s decides nothing that changed after it was shown",
     async (verb, commit) => {
-      routes[`GET /v1/commits/${ref}`] = [commit, { ...commit, version: 2 }];
+      // Signing opens it again with the EVM key on the commit's chain.
+      const shown = verb === "sign" ? [commit, commit] : [commit];
+      routes[`GET /v1/commits/${ref}`] = [...shown, { ...commit, version: 2 }];
       const { code, stderr } = await (verb === "sign"
         ? live("--rpc-url", "https://rpc.example/")
         : tx(verb, ...yes));
@@ -1739,8 +1747,16 @@ describe("aomi policy", () => {
       ...swig(rule, state, state !== "on", "transaction"),
       signer: { family: "svm", address: OWNER },
     });
+    // A local key sends only for a production Aomi.
     const run = (...argv: string[]) =>
-      cli("policy", ...argv, "--solana-private-key", SOLANA_KEY);
+      cli(
+        "policy",
+        ...argv,
+        "--solana-private-key",
+        SOLANA_KEY,
+        "--backend-url",
+        "https://aomi.chat",
+      );
     const sent = (step: keyof typeof steps) =>
       requests
         .filter((request) => request.key === steps[step])
@@ -1754,6 +1770,7 @@ describe("aomi policy", () => {
       },
     };
     beforeEach(() => {
+      chain.fake = true;
       chain.signed.length = 0;
       chain.sent.length = 0;
       routes[owns] = {
@@ -1772,7 +1789,23 @@ describe("aomi policy", () => {
       routes[steps.confirm] = { rules: body };
     });
     afterEach(() => {
+      chain.fake = false;
       for (const key of [...Object.values(steps), owns]) delete routes[key];
+    });
+
+    it("sends nothing for an Aomi that is not production", async () => {
+      const { code, stderr } = await cli(
+        "policy",
+        "deploy",
+        SOL_ID,
+        "--yes",
+        "--solana-private-key",
+        SOLANA_KEY,
+      );
+      expect(code).toBe(3);
+      expect(stderr).toContain("This Aomi is not production");
+      expect(chain.signed).toEqual([]);
+      expect(chain.sent).toEqual([]);
     });
 
     it("deploys with the local signer: the checks, the three steps, then where it stands", async () => {
@@ -1857,7 +1890,7 @@ describe("aomi policy", () => {
         ["deploy", SOL_ID],
         { wallets: [] },
         3,
-        `The local signer ${OWNER} is not one of this account's wallets, so it cannot own this policy. Sign in with it (--solana-private-key without --private-key) or link it to this account at ${BASE}. Nothing was signed`,
+        `The local signer ${OWNER} is not one of this account's wallets, so it cannot own this policy. Sign in with it (--solana-private-key without --private-key) or link it to this account at https://aomi.chat. Nothing was signed`,
       ],
       [
         "a policy Aomi no longer holds",

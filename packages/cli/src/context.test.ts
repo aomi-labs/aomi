@@ -59,7 +59,7 @@ beforeEach(() => {
 
 it("sends a policy transaction with the key the client was connected with, not one saved since", async () => {
   save(CHECKED);
-  const aomi = await connect({ backendUrl: "https://chat.example" });
+  const aomi = await connect({ backendUrl: "https://aomi.chat" });
   const checked = privateKeyToAccount(CHECKED).address;
   expect(aomi.wallet?.evm?.address).toBe(checked);
   // `aomi wallets signer set` in another terminal, while the owner is asked.
@@ -73,7 +73,7 @@ it("sends a policy transaction with the key the client was connected with, not o
 it("answers the hash of a sent transaction whose receipt does not come, and refuses a reverted one by its hash", async () => {
   save(CHECKED);
   const signer = policySigner(
-    await connect({ backendUrl: "https://chat.example" }),
+    await connect({ backendUrl: "https://aomi.chat" }),
     {},
   );
   const send = () => signer.sendEvmTransaction!(TX);
@@ -93,6 +93,18 @@ it("answers the hash of a sent transaction whose receipt does not come, and refu
   } finally {
     receipt.wait = held;
   }
+});
+
+it("sends no policy transaction for an Aomi that is not production", async () => {
+  save(CHECKED);
+  const signer = policySigner(
+    await connect({ backendUrl: "https://chat.example" }),
+    {},
+  );
+  await expect(signer.sendEvmTransaction!(TX)).rejects.toThrow(
+    "This Aomi is not production",
+  );
+  expect(sentFrom).toEqual([]);
 });
 
 it("tells the backend a local Solana key signs v1, so a large move fits one transaction", async () => {

@@ -89,7 +89,14 @@ describe("WorkingTrace", () => {
         />,
       );
       expect(view.getByLabelText("Working time")).toHaveTextContent("5s");
-      expect(view.getByText("1 step")).toBeInTheDocument();
+      expect(view.getByLabelText("Working time")).toHaveClass(
+        "inline-flex",
+        "items-center",
+        "leading-none",
+      );
+      expect(view.getByText("1 step").className).toBe(
+        view.getByLabelText("Working time").className,
+      );
       act(() => vi.advanceTimersByTime(2_000));
       expect(view.getByLabelText("Working time")).toHaveTextContent("7s");
       view.rerender(
@@ -358,12 +365,63 @@ describe("WorkingTrace", () => {
     expect(getByText("21,000 gas").parentElement).not.toHaveClass("animate-in");
   });
 
-  it("announces Thinking before trace steps arrive", () => {
-    const { getByRole } = render(<MinimalWorkingTrace />);
+  it("uses a compact status pill before trace steps arrive", () => {
+    const { container, getByRole } = render(<MinimalWorkingTrace />);
 
     expect(getByRole("status", { name: "Aomi is thinking" })).toHaveTextContent(
-      /^Thinking$/,
+      "Thinking",
     );
+    expect(container.querySelector(".aui-working-trace-start")).toHaveClass(
+      "h-8",
+      "w-fit",
+      "rounded-full",
+      "pl-3",
+      "pr-4",
+      "border-aomi-border",
+      "bg-aomi-surface",
+    );
+    expect(container.querySelector(".aui-working-trace-start")).not.toHaveClass(
+      "h-9",
+      "px-3",
+      "-mt-px",
+    );
+    expect(container.querySelector(".aui-working-shimmer")).toHaveClass(
+      "text-[13px]",
+      "font-medium",
+      "leading-none",
+    );
+    expect(container.querySelector(".aui-working-shimmer")).not.toHaveClass(
+      "-top-px",
+    );
+    expect(container.querySelector(".aui-thinking-glyph")).toBeTruthy();
+    expect(container.querySelector(".aui-thinking-bulb")).toBeTruthy();
+    expect(container.querySelector(".aui-working-glyph")).toBeNull();
+    expect(container.querySelector(".aui-working-trace")).toBeNull();
+    expect(getByRole("status")).toHaveTextContent(/^Thinking$/);
+  });
+
+  it("keeps Thinking and collapsed Worked chips the same size", () => {
+    const { getByRole } = render(
+      <>
+        <MinimalWorkingTrace />
+        <WorkingTrace running={false} items={[]} revealed={0} />
+      </>,
+    );
+
+    const thinking = getByRole("status", { name: "Aomi is thinking" });
+    const worked = getByRole("button", { name: /Worked it out/ });
+    for (const className of [
+      "h-8",
+      "w-fit",
+      "rounded-full",
+      "pl-3",
+      "pr-4",
+      "border-aomi-border",
+      "bg-aomi-surface",
+    ]) {
+      expect(thinking).toHaveClass(className);
+      expect(worked).toHaveClass(className);
+    }
   });
 
   it("shows completed duration as whole seconds", () => {
@@ -437,12 +495,21 @@ describe("WorkingTrace", () => {
   });
 
   it("uses Working without exposing the internal execution mode", () => {
-    const { container } = render(
+    const { container, getByText } = render(
       <WorkingTrace running items={[]} revealed={0} />,
     );
 
     expect(container).toHaveTextContent("Working");
+    expect(getByText("Working")).toHaveClass(
+      "text-[13px]",
+      "font-medium",
+      "leading-none",
+      "aui-working-shimmer",
+    );
     expect(container).not.toHaveTextContent(/orchestrat/i);
+    expect(container.querySelector(".aui-working-glyph")).toBeTruthy();
+    expect(container.querySelector(".aui-working-cog")).toBeTruthy();
+    expect(container.querySelector(".aui-thinking-glyph")).toBeNull();
     expect(container).not.toHaveTextContent("0 steps");
   });
 

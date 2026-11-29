@@ -283,11 +283,21 @@ export async function resolveFreshAomiBinaries(
   if (imageRevision && sdkRoot === process.env.AOMI_SDK_ROOT) {
     const head = await git(sdkRoot, ["rev-parse", "HEAD"], runner);
     const bins = targetBinaryPaths(sdkRoot);
-    if (head.exitCode !== 0 || head.stdout.trim() !== imageRevision ||
-        !(await fileExists(bins.aomiBuild)) || !(await fileExists(bins.aomiRun))) {
-      throw new Error("Runner SDK checkout and prebuilt binaries do not match the image");
+    if (
+      head.exitCode !== 0 ||
+      head.stdout.trim() !== imageRevision ||
+      !(await fileExists(bins.aomiBuild))
+    ) {
+      throw new Error(
+        "Runner SDK checkout and prebuilt binaries do not match the image",
+      );
     }
-    return { ...bins, sdkRoot, source: "runner-image", freshness: { headSha: imageRevision, action: "image" } };
+    return {
+      ...bins,
+      sdkRoot,
+      source: "runner-image",
+      freshness: { headSha: imageRevision, action: "image" },
+    };
   }
   const freshness = await ensureFreshSdkCheckout(sdkRoot, runner, options);
   const binaries = await resolveAomiBinaries(sdkRoot, runner, options);

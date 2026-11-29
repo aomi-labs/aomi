@@ -17,6 +17,7 @@ export { BookOpenIcon } from "@phosphor-icons/react/dist/icons/BookOpen";
 export { BooksIcon } from "@phosphor-icons/react/dist/icons/Books";
 export { BoxArrowUpIcon } from "@phosphor-icons/react/dist/icons/BoxArrowUp";
 export { BracketsCurlyIcon } from "@phosphor-icons/react/dist/icons/BracketsCurly";
+export { CalendarBlankIcon } from "@phosphor-icons/react/dist/icons/CalendarBlank";
 export { CardholderIcon } from "@phosphor-icons/react/dist/icons/Cardholder";
 export { CaretDownIcon } from "@phosphor-icons/react/dist/icons/CaretDown";
 export { CaretLeftIcon } from "@phosphor-icons/react/dist/icons/CaretLeft";

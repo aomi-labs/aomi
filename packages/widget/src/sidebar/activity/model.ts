@@ -161,6 +161,8 @@ function requestCard(request: Action["request"], index: number) {
     cluster: string(raw.cluster),
     raw,
   };
+}
+
 /** Changes this chat's agent filed with `rules_propose`, oldest first; the server says which still wait. */
 export function selectPolicyChangeIds(events: readonly Event[]): string[] {
   const ids: string[] = [];
