@@ -10,7 +10,12 @@
 #         AOMI_BUILDER_KEY: ${{ secrets.AOMI_BUILDER_KEY }}
 #
 # AOMI_BUILDER_KEY is a builder API key holding `package:publish`,
-# `package:promote`, `agent:publish` and `agent:promote`.
+# `package:promote`, `agent:publish` and `agent:promote`. A caller that keeps
+# it in a GitHub environment names that environment in `environment` (a job
+# that calls a reusable workflow cannot set one), and `build-url` picks the
+# Aomi Build to publish to. AOMI_GIT_READ_TOKEN, when set, is a read-only token
+# used only for git fetches: cargo resolves the whole workspace, private git
+# dependencies included, before it builds a package.
 #
 # Builds are reproducible: the CLI is an exact version, and Rust is the
 # caller's rust-toolchain.toml (in the root or above it) or else the pinned
@@ -36,9 +41,20 @@ on:
         description: The Rust toolchain when the repository has no rust-toolchain.toml
         type: string
         default: 1.98.0
+      environment:
+        description: GitHub environment of the calling repository whose secrets the job reads
+        type: string
+        default: ""
+      build-url:
+        description: The Aomi Build to publish to
+        type: string
+        default: https://build.aomi.dev
     secrets:
       AOMI_BUILDER_KEY:
         required: true
+      AOMI_GIT_READ_TOKEN:
+        description: Read-only token for private git dependencies; used only for git fetches
+        required: false
 
 permissions:
   contents: read
@@ -46,10 +62,20 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    env:
+      CARGO_NET_GIT_FETCH_WITH_CLI: "true"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - name: Let git read private dependencies
+        env:
+          AOMI_GIT_READ_TOKEN: ${{ secrets.AOMI_GIT_READ_TOKEN }}
+        run: |
+          if [ -n "${AOMI_GIT_READ_TOKEN}" ]; then
+            git config --global url."https://x-access-token:${AOMI_GIT_READ_TOKEN}@github.com/".insteadOf "https://github.com/"
+          fi
       - name: Install Rust
         working-directory: ${{ inputs.root }}
         env:
@@ -86,5 +112,6 @@ jobs:
           fi
         env:
           AOMI_BUILDER_KEY: ${{ secrets.AOMI_BUILDER_KEY }}
+          AOMI_BUILD_URL: ${{ inputs.build-url }}
           ROOT: ${{ inputs.root }}
           PROMOTE: ${{ inputs.promote }}

@@ -78,6 +78,9 @@ code of its own.
   repository calls to run `aomi build publish --promote` on its runner. It
   runs an exact CLI version (`cli-version`) and the caller's
   `rust-toolchain.toml`, or the pinned `rust-toolchain` input without one.
+  The caller names the GitHub environment holding `AOMI_BUILDER_KEY`
+  (`environment`), the Build to publish to (`build-url`), and may pass
+  `AOMI_GIT_READ_TOKEN`, used only for git fetches of private dependencies.
 
 ## Output
 
