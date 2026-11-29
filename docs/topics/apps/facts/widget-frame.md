@@ -60,3 +60,5 @@ hosts while reusing the same presentation and interaction implementation.
 - [apps/facts/app-surfaces.md](../../apps/facts/app-surfaces.md)
 
 The sign page shows **Retrying…** while an approved hosted commit reports a signing failure. A paymaster failure identifies gas sponsorship as the blocked step.
+
+When a wallet rule refuses an approval, the parked-commit card shows the rule's message. If the refusal carries `rule.allow`, the card offers **Allow this**, which files that change on the owner's rules route (`aomi.account.policy.change`) and opens Settings, where the owner approves it; otherwise it offers **Open wallet settings**.

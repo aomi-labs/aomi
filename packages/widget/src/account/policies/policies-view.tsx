@@ -1035,7 +1035,7 @@ export function PolicyPicker({
             </span>
           ))}
           {chains.some(providerOf)
-            ? `. It starts when you sign its deployment.${destinationNote}`
+            ? `. Aomi enforces it at once; the chain holds it once you sign its deployment.${destinationNote}`
             : onlyListed
               ? ". Aomi checks the destination and period; the total isn’t enforced."
               : ". With the switch off nothing goes on chain: a block works, a total isn’t enforced."}

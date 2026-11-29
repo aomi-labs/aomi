@@ -13,10 +13,12 @@ import {
   CommitExpiredError,
   CommitStaleError,
   isMessageCommit,
+  type AomiPolicyChangeRequest,
   type CommitHandle,
   type CommitView,
 } from "@aomi-labs/client";
 import { requestSettingsOpen } from "@/account/settings-events";
+import { useShellAomi } from "@/account/transport";
 import { useAomiWalletKit } from "@/wallet/context";
 import { TransactionReview } from "@/sidebar/activity/transaction-review";
 import { useApprovalAuthority } from "./approval-authority";
@@ -49,6 +51,21 @@ function policyMessage(error: AomiApiError): string {
     : "A wallet policy refused this. Nothing was signed.";
 }
 
+/** The change a policy refusal says would let this exact trade through. */
+type PolicyAllow = { walletId: string; change: AomiPolicyChangeRequest };
+
+function policyAllow(error: unknown): PolicyAllow | undefined {
+  if (!isPolicyRefusal(error)) return undefined;
+  const details = error.details as
+    | { agent_wallet_id?: unknown; rule?: { allow?: AomiPolicyChangeRequest } }
+    | undefined;
+  const walletId = details?.agent_wallet_id;
+  const change = details?.rule?.allow;
+  return typeof walletId === "string" && change?.rules
+    ? { walletId, change }
+    : undefined;
+}
+
 function approvalError(error: unknown): string {
   if (error instanceof CommitStaleError)
     return "This request changed. Review it again.";
@@ -66,6 +83,7 @@ function useApprovalStep() {
   const [error, setError] = useState<string>();
   // A policy refused it: approving again cannot work until the policies change.
   const [refusedByPolicy, setRefusedByPolicy] = useState(false);
+  const [allow, setAllow] = useState<PolicyAllow>();
   const run = async (
     step: () => Promise<unknown>,
     onError?: (caught: unknown) => boolean | void,
@@ -79,11 +97,12 @@ function useApprovalStep() {
       if (onError?.(caught)) return;
       setError(approvalError(caught));
       setRefusedByPolicy(isPolicyRefusal(caught));
+      setAllow(policyAllow(caught));
     } finally {
       setBusy(false);
     }
   };
-  return { busy, error, refusedByPolicy, run };
+  return { busy, error, refusedByPolicy, allow, run };
 }
 
 /** The commit's sign page URL, fetched while `enabled`. */
@@ -112,9 +131,10 @@ function useSignUrl(ref: string, enabled: boolean) {
 export function ParkedReview({ commit }: { commit: CommitView }) {
   const { commitController } = useAomiRuntime();
   const { supportedChains } = useAomiWalletKit();
+  const aomi = useShellAomi();
   const authority = useApprovalAuthority();
   const [forbidden, setForbidden] = useState(false);
-  const { busy, error, refusedByPolicy, run } = useApprovalStep();
+  const { busy, error, refusedByPolicy, allow, run } = useApprovalStep();
   const id = commit.commit_id;
   const linkOnly = !authority || forbidden;
   const signUrl = useSignUrl(id, linkOnly);
@@ -137,12 +157,25 @@ export function ParkedReview({ commit }: { commit: CommitView }) {
       status={error}
       statusIsError={Boolean(error)}
       statusAction={
-        refusedByPolicy
+        allow
           ? {
-              label: "Open wallet settings",
-              onClick: () => requestSettingsOpen("account"),
+              // Files the change for the owner to approve in Settings.
+              label: "Allow this",
+              onClick: () =>
+                void run(async () => {
+                  await aomi.account.policy.change(
+                    allow.walletId,
+                    allow.change,
+                  );
+                  requestSettingsOpen("account");
+                }),
             }
-          : undefined
+          : refusedByPolicy
+            ? {
+                label: "Open wallet settings",
+                onClick: () => requestSettingsOpen("account"),
+              }
+            : undefined
       }
       onApprove={() =>
         void run(
