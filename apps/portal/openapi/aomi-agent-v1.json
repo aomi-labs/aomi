@@ -6103,6 +6103,9 @@
           "approval": {
             "$ref": "#/components/schemas/CommitApprovalView"
           },
+          "account_change": {
+            "$ref": "#/components/schemas/AccountChange"
+          },
           "supported_transports": {
             "type": "array",
             "description": "Additive capability advertisement. Absence on an older cached view means the legacy sign-and-broadcast route.",
@@ -6252,6 +6255,22 @@
           "approved_by": {
             "type": ["string", "null"],
             "description": "portal, cli or telegram:<bot id>:<telegram user id>."
+          }
+        }
+      },
+      "AccountChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The agent wallet's operation also points its account at new code (EIP-7702): the address runs delegate from then on.",
+        "required": ["delegate", "from"],
+        "properties": {
+          "delegate": {
+            "type": "string",
+            "description": "The contract the account runs from now on."
+          },
+          "from": {
+            "type": ["string", "null"],
+            "description": "The contract it ran before, or null for a plain address."
           }
         }
       },

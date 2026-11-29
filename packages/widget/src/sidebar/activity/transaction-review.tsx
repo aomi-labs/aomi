@@ -56,6 +56,7 @@ export function TransactionReview({
   approveHref,
   connect,
   note,
+  notices = [],
   rejectDisabled = false,
   status,
   statusIsError = false,
@@ -82,6 +83,8 @@ export function TransactionReview({
   connect?: ConnectAction;
   /** One line above the actions, e.g. who signs after approval. */
   note?: string;
+  /** Warnings the commit itself carries, shown with the simulation's. */
+  notices?: readonly string[];
   rejectDisabled?: boolean;
   status?: string;
   statusIsError?: boolean;
@@ -121,11 +124,14 @@ export function TransactionReview({
   const messageReview: MessageReview | undefined = message
     ? (message.messageReview ?? { kind: "generic", rows: [] })
     : undefined;
-  const warnings = messageReview
-    ? messageReview.warning
-      ? [messageReview.warning]
-      : []
-    : visibleSimulationWarnings(simulation);
+  const warnings = [
+    ...notices,
+    ...(messageReview
+      ? messageReview.warning
+        ? [messageReview.warning]
+        : []
+      : visibleSimulationWarnings(simulation)),
+  ];
   const simulationFailed =
     simulation?.status === "failed" ||
     simulation?.guards.some((guard) => guard.status === "failed");
@@ -340,7 +346,7 @@ export function TransactionReview({
                 <span className="truncate">{label}</span>
               </button>
               <span
-                className="bg-white/25 my-2 w-px shrink-0"
+                className="my-2 w-px shrink-0 bg-white/25"
                 aria-hidden="true"
               />
               <button

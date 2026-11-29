@@ -875,7 +875,7 @@ describe("Settings › Policies", () => {
       holds: "total_and_period",
       note: null,
     };
-    const STARTS = "It starts when you sign its deployment.";
+    const STARTS = "the chain holds it once you sign its deployment.";
     const sol = ["SOL", "0.3", "Jupiter"];
     const usdc = ["USDC", "10", "Uniswap", ["Base"]];
     const hint = () =>
@@ -926,7 +926,7 @@ describe("Settings › Policies", () => {
           "Onchain Enforcement:None",
           "With the switch off nothing goes on chain: a block works, a total isn’t enforced.",
         ],
-        lacks: ["starts when you sign"],
+        lacks: [STARTS],
       },
     ])("$name", async ({ providers, blacklist, fill, ...want }) => {
       const extra = providers ? { providers } : {};
@@ -998,11 +998,7 @@ describe("Settings › Policies", () => {
         }),
       );
       await renderPolicies();
-      has(
-        rows()[0],
-        "Active period: always on, starts when you sign",
-        "Onchain Enforcement:Vault",
-      );
+      has(rows()[0], "Active period: always on", "Onchain Enforcement:Vault");
       lacks(rows()[0], "Total not enforced");
       await sign();
       // On chain, the name links to the holding account, with what is left.
