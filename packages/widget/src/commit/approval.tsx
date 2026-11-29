@@ -204,9 +204,11 @@ export function ScheduledApproval({ refs }: { refs: readonly string[] }) {
 export function CommitApprovePanel({
   handle,
   signing = false,
+  pendingLabel,
 }: {
   handle: CommitHandle;
   signing?: boolean;
+  pendingLabel?: string;
 }) {
   const { supportedChains } = useAomiWalletKit();
   const { busy, error, refusedByPolicy, run } = useApprovalStep();
@@ -245,7 +247,7 @@ export function CommitApprovePanel({
       }}
       supportedChains={supportedChains}
       approving={busy || signing}
-      pendingLabel={retrying ? "Retrying…" : undefined}
+      pendingLabel={retrying ? "Retrying…" : pendingLabel}
       approveLabel={approveLabel(view)}
       approveHidden={refusedByPolicy}
       note={refusedByPolicy ? undefined : retrying ? retryNote : APPROVAL_NOTE}
