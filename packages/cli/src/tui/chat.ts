@@ -392,6 +392,7 @@ export async function runTui(flags: ChatFlags): Promise<void> {
     }
     // s does nothing for a watched address and is not typed into the composer.
     if (key === "s" && isWatched(commit.view.signer)) return { consume: true };
+    if (key === "e") return undefined;
     const go = commit.state === "awaiting_approval" ? "a" : "s";
     if (key === "o" && commit.signUrl) openUrl(commit.signUrl);
     if (key === "d") details = !details;
@@ -729,6 +730,10 @@ export async function runTui(flags: ChatFlags): Promise<void> {
         if (started) await aomi.account.wallets.use(wallet.id, { thread });
         else walletPick = { ...walletPick, [wallet.family]: wallet.id };
         active = { ...active, [wallet.family]: wallet.id };
+        // A chosen wallet replaces its family's watched address.
+        updateState({
+          watch: { ...loadState().watch, [wallet.family]: undefined },
+        });
       }
       note(`Wallet ${own[0]!.label} · ${signsWith(own[0]!)}`);
     } catch (error) {

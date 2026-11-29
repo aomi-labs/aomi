@@ -194,6 +194,11 @@ it("signs a commit with the local key without leaving the chat", async () => {
     screen.editor!.onSubmit("refinance into Kamino");
     await vi.waitFor(() => expect(send).toHaveBeenCalled());
     await vi.waitFor(() =>
+      expect(screen.input?.("d")).toEqual({ consume: true }),
+    );
+    // e exports only a watched commit; otherwise it is typed.
+    expect(screen.input?.("e")).toBeUndefined();
+    await vi.waitFor(() =>
       expect(screen.input?.("s")).toEqual({ consume: true }),
     );
     await vi.waitFor(() => expect(commit.settled).toHaveBeenCalled());
