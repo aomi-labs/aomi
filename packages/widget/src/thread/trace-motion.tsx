@@ -288,7 +288,6 @@ export const StepWindow: FC<{
       observer.disconnect();
       cancelAnimationFrame(frame.current);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [live, count]);
 
   useIsomorphicLayoutEffect(() => {
@@ -297,7 +296,6 @@ export const StepWindow: FC<{
     follow.current = live;
     el.scrollTop = live ? el.scrollHeight : 0;
     edges();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const was = useRef(expanded);
@@ -346,7 +344,7 @@ export const StepWindow: FC<{
           ref={top}
           aria-hidden
           className={cn(
-            "aui-working-trace-edge-fade-top pointer-events-none absolute inset-x-0 top-0 z-1 h-[52px]",
+            "aui-working-trace-edge-fade-top z-1 pointer-events-none absolute inset-x-0 top-0 h-[52px]",
             !capped && "hidden",
           )}
           style={{ opacity: 0 }}
@@ -355,7 +353,7 @@ export const StepWindow: FC<{
           ref={bottom}
           aria-hidden
           className={cn(
-            "aui-working-trace-edge-fade-bottom pointer-events-none absolute inset-x-0 bottom-0 z-1 h-[52px]",
+            "aui-working-trace-edge-fade-bottom z-1 pointer-events-none absolute inset-x-0 bottom-0 h-[52px]",
             !capped && "hidden",
           )}
           style={{ opacity: 0 }}
@@ -365,7 +363,7 @@ export const StepWindow: FC<{
         <button
           type="button"
           onClick={() => onExpandedChange(!expanded)}
-          className="aui-working-trace-more text-aomi-muted hover:text-aomi-fg rounded-control ml-[26px] flex min-h-7 items-center gap-2.5 type-control transition-colors"
+          className="aui-working-trace-more text-aomi-muted hover:text-aomi-fg rounded-control type-control ml-[26px] flex min-h-7 items-center gap-2.5 transition-colors"
         >
           {more(expanded, count)}
         </button>
@@ -428,7 +426,6 @@ export function useFit<T extends HTMLElement>(text: string) {
     const observer = new ResizeObserver(fit);
     observer.observe(parent);
     return () => observer.disconnect();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return ref;
 }

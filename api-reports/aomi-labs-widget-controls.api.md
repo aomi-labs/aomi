@@ -13,7 +13,7 @@ import { ReactNode } from 'react';
 import { VariantProps } from 'class-variance-authority';
 
 // @public
-export const accountCardClass = "border-aomi-border bg-aomi-raised text-aomi-fg hover:border-aomi-muted/60 shadow-lift rounded-card border p-2 transition-colors";
+export const accountCardClass = "border-aomi-border bg-aomi-raised text-aomi-fg hover:border-aomi-muted-soft shadow-lift rounded-card border p-2 transition-colors";
 
 // @public (undocumented)
 export function AomiButton(input: AomiButtonProps): JSX.Element;
@@ -27,15 +27,15 @@ export const aomiButton: (props?: ({
 // @public
 export const dataTable: {
     readonly frame: "border-aomi-border bg-aomi-raised rounded-card overflow-x-auto border";
-    readonly table: "w-full border-collapse text-left text-[13px]";
-    readonly head: "bg-aomi-surface text-aomi-muted text-[12px] font-medium";
+    readonly table: "w-full border-collapse text-left type-meta";
+    readonly head: "bg-aomi-surface text-aomi-muted type-meta font-medium";
     readonly th: "h-9 whitespace-nowrap px-4 text-left align-middle font-medium";
     readonly headRow: "flex h-9 items-center gap-4 px-4";
     readonly body: "divide-aomi-border border-aomi-border divide-y border-t";
     readonly row: "transition-colors";
     readonly rowInteractive: "hover:bg-aomi-hover cursor-pointer transition-colors";
     readonly td: "aomi-row-padding align-middle";
-    readonly group: "bg-aomi-surface text-aomi-muted px-4 py-1.5 text-[12px] font-medium";
+    readonly group: "bg-aomi-surface text-aomi-muted px-4 py-1.5 type-meta font-medium";
 };
 
 // @public
@@ -96,7 +96,16 @@ export type SegmentedOption<T extends string> = {
 };
 
 // @public
-export const sidebarNewClass = "aomi-nav-row rounded-chip text-aomi-fg flex items-center justify-start gap-2 px-3 py-[9px] text-start text-sm font-medium transition-colors";
+export const sidebarFooterClass = "shrink-0 px-5 pb-6 pt-3";
+
+// @public
+export const sidebarGroupLabelClass = "text-aomi-muted px-4 pb-2 type-meta font-medium";
+
+// @public
+export const sidebarHeaderClass = "flex shrink-0 items-center justify-between pb-5 pl-6 pr-2 pt-6";
+
+// @public
+export const sidebarNewClass = "aomi-nav-row rounded-chip text-aomi-fg flex items-center justify-start gap-2 px-3 py-[9px] text-start type-row transition-colors";
 
 // @public
 export const sidebarRowClass = "aomi-nav-row rounded-chip transition-colors focus-visible:outline-none";

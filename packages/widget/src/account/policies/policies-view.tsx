@@ -53,7 +53,7 @@ import {
 } from "./policy-model";
 
 export const INPUT =
-  "border-aomi-border bg-aomi-raised focus-visible:ring-aomi-ring/50 h-8 rounded-[8px] border px-2 text-[13px] outline-none focus-visible:ring-2";
+  "border-aomi-border bg-aomi-raised focus-visible:ring-aomi-ring rounded-control type-control h-8 border px-2 outline-none focus-visible:ring-1";
 
 /** Settings › Policies: waiting changes first, then one card per wallet. */
 export function PoliciesView({
@@ -572,17 +572,17 @@ export function PickChip({
       aria-pressed={selected}
       onClick={onClick}
       className={cn(
-        "inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[11px] tabular-nums leading-none outline-none transition-colors focus-visible:ring-2",
+        "rounded-pill type-label inline-flex min-w-0 max-w-full items-center gap-1.5 border px-2.5 py-1.5 tabular-nums leading-none outline-none transition-colors focus-visible:ring-2",
         selected
           ? "bg-aomi-fg text-aomi-bg border-transparent"
-          : "border-aomi-border/80 bg-aomi-raised text-aomi-muted hover:border-aomi-muted/60 hover:text-aomi-fg",
+          : "border-aomi-border bg-aomi-raised text-aomi-muted hover:border-aomi-muted-soft hover:text-aomi-fg",
       )}
     >
       {Icon ? (
         <Icon
           className={cn(
             "size-3.5 shrink-0",
-            selected ? "text-aomi-bg" : "text-aomi-fg/80",
+            selected ? "text-aomi-bg" : "text-aomi-muted",
           )}
         />
       ) : null}
@@ -667,7 +667,7 @@ export function PolicyPicker({
         setOpen(open === name ? null : name);
       }}
       className={cn(
-        "hover:bg-aomi-hover h-7 shrink-0 truncate rounded-[6px] px-2 text-[13px] outline-none focus-visible:ring-2",
+        "hover:bg-aomi-hover rounded-chip type-control h-7 shrink-0 truncate px-2 outline-none focus-visible:ring-2",
         open === name && "bg-aomi-hover",
         !value && "text-aomi-muted",
       )}
@@ -675,7 +675,7 @@ export function PolicyPicker({
       {value ?? name}
     </button>
   );
-  const slash = <span className="text-aomi-muted/60 px-0.5">/</span>;
+  const slash = <span className="text-aomi-muted-soft px-0.5">/</span>;
 
   const toggleChain = (entry: PolicyTokenChain) => {
     const next = picked(entry)
@@ -738,7 +738,7 @@ export function PolicyPicker({
         <div
           role="group"
           aria-label="New policy"
-          className="border-aomi-border bg-aomi-bg focus-within:ring-aomi-ring/50 flex h-9 min-w-56 flex-1 items-center overflow-x-auto rounded-[10px] border px-1 focus-within:ring-2"
+          className="border-aomi-border bg-aomi-bg focus-within:ring-aomi-ring rounded-control flex h-9 min-w-56 flex-1 items-center overflow-x-auto border px-1 focus-within:ring-1"
         >
           {segment("token", symbol)}
           {slash}
@@ -747,7 +747,7 @@ export function PolicyPicker({
             aria-label="Total amount"
             placeholder="amount"
             disabled={saving}
-            className="placeholder:text-aomi-muted h-7 w-20 min-w-0 rounded-[6px] bg-transparent px-2 text-[13px] tabular-nums outline-none"
+            className="placeholder:text-aomi-muted rounded-chip type-control h-7 w-20 min-w-0 bg-transparent px-2 tabular-nums outline-none"
             value={draft}
             onChange={(event) =>
               setDraft(

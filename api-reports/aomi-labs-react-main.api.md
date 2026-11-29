@@ -48,6 +48,7 @@ export function AomiChatBoundary(input: {
 // @public (undocumented)
 export type AomiRuntimeApi = {
     commits?: readonly CommitView[];
+    retainedEvents?: readonly Event_2[];
     commitController?: CommitController;
     account: AccountTransport;
     transactionSafety?: TransactionSafetyTransport;

@@ -11,11 +11,11 @@ import { AccountGraphWallet } from '@aomi-labs/client';
 import { AccountMergeOffer } from '@aomi-labs/client';
 import { AccountTransport } from '@aomi-labs/client';
 import { AomiAccountProfile } from '@aomi-labs/client';
+import type { AomiAskMode } from '@aomi-labs/client';
 import type { AomiConnectionKind } from '@aomi-labs/client';
 import type { AomiConnectionWalletsUpdate } from '@aomi-labs/client';
-import type { AomiLane } from '@aomi-labs/client';
-import { AomiRuleChange } from '@aomi-labs/client';
-import { AomiWalletRules } from '@aomi-labs/client';
+import { AomiPolicyChange } from '@aomi-labs/client';
+import { AomiWalletPolicies } from '@aomi-labs/client';
 import type { ButtonHTMLAttributes } from 'react';
 import type { Chain } from 'viem';
 import { ClassProp } from 'class-variance-authority/types';
@@ -51,7 +51,7 @@ import { WalletTxPayload } from '@aomi-labs/client';
 export function AccountAvatar(input: AccountAvatarProps): JSX.Element;
 
 // @public
-export const accountCardClass = "border-aomi-border bg-aomi-raised text-aomi-fg hover:border-aomi-muted/60 shadow-lift rounded-card border p-2 transition-colors";
+export const accountCardClass = "border-aomi-border bg-aomi-raised text-aomi-fg hover:border-aomi-muted-soft shadow-lift rounded-card border p-2 transition-colors";
 
 // @public
 export function accountDisplayName(user: AomiUserRef | undefined, displayEmailHint?: string): string;
@@ -389,7 +389,7 @@ export type ConsentWalletsProps = {
     };
     connectionKey?: string;
     name: string;
-    startLane?: AomiLane;
+    startAskMode?: AomiAskMode;
     agent?: string;
     askOnly?: boolean;
     onChange: (state: ConsentWalletsState) => void;
@@ -411,7 +411,7 @@ export const ControlMenuCheck: FC<{
 export const controlMenuContentClass = "aomi-menu-panel w-[248px] overflow-hidden p-2";
 
 // @public (undocumented)
-export const controlMenuItemClass = "aomi-menu-row aria-selected:bg-aomi-hover aria-selected:text-aomi-fg flex min-h-9 w-full items-center gap-2 px-2.5 py-1.5 text-left text-[13px]";
+export const controlMenuItemClass = "aomi-menu-row aria-selected:bg-aomi-hover aria-selected:text-aomi-fg flex min-h-9 w-full items-center gap-2 px-2.5 py-1.5 text-left type-meta";
 
 // @public (undocumented)
 export const ControlSelectChevron: FC<{
@@ -433,15 +433,15 @@ export function CreditCheckoutDialog(input: {
 // @public
 export const dataTable: {
     readonly frame: "border-aomi-border bg-aomi-raised rounded-card overflow-x-auto border";
-    readonly table: "w-full border-collapse text-left text-[13px]";
-    readonly head: "bg-aomi-surface text-aomi-muted text-[12px] font-medium";
+    readonly table: "w-full border-collapse text-left type-meta";
+    readonly head: "bg-aomi-surface text-aomi-muted type-meta font-medium";
     readonly th: "h-9 whitespace-nowrap px-4 text-left align-middle font-medium";
     readonly headRow: "flex h-9 items-center gap-4 px-4";
     readonly body: "divide-aomi-border border-aomi-border divide-y border-t";
     readonly row: "transition-colors";
     readonly rowInteractive: "hover:bg-aomi-hover cursor-pointer transition-colors";
     readonly td: "aomi-row-padding align-middle";
-    readonly group: "bg-aomi-surface text-aomi-muted px-4 py-1.5 text-[12px] font-medium";
+    readonly group: "bg-aomi-surface text-aomi-muted px-4 py-1.5 type-meta font-medium";
 };
 
 // @public (undocumented)
@@ -576,21 +576,6 @@ export function PackageTile(input: {
 // @public (undocumented)
 export function parseRpcOverrides(raw: string): Record<number, string>;
 
-// @public (undocumented)
-export function Popover(input: React_2.ComponentProps<typeof PopoverPrimitive.Root>): JSX.Element;
-
-// @public (undocumented)
-export function PopoverContent(input: React_2.ComponentProps<typeof PopoverPrimitive.Content>): JSX.Element;
-
-// @public (undocumented)
-export function PopoverTrigger(input: React_2.ComponentProps<typeof PopoverPrimitive.Trigger>): JSX.Element;
-
-// @public
-export function ProductSwitcher(input: {
-    products: SidebarProduct[];
-    currentProductId: string;
-}): JSX.Element;
-
 // @public
 export function PolicyChangeCard(input: {
     change: AomiPolicyChange;
@@ -612,8 +597,39 @@ export type PolicyChangePanelProps = {
 };
 
 // @public
+export type PolicyFocus = {
+    wallet: string;
+    policy?: string;
+};
+
+// @public (undocumented)
+export function Popover(input: React_2.ComponentProps<typeof PopoverPrimitive.Root>): JSX.Element;
+
+// @public (undocumented)
+export function PopoverContent(input: React_2.ComponentProps<typeof PopoverPrimitive.Content>): JSX.Element;
+
+// @public (undocumented)
+export function PopoverTrigger(input: React_2.ComponentProps<typeof PopoverPrimitive.Trigger>): JSX.Element;
+
+// @public
+export function preloadCommitSignPanel(): void;
+
+// @public
+export function ProductSwitcher(input: {
+    products: SidebarProduct[];
+    currentProductId: string;
+}): JSX.Element;
+
+// @public
+export function requestSettingsOpen(tab: SettingsTab): void;
+
+// @public
+export function requestWalletPickerOpen(): void;
+
+// @public
 export function SectionHeader(input: {
     title: string;
+    size?: "panel" | "page";
     as?: "h2" | "h3";
     id?: string;
     count?: ReactNode;
@@ -691,6 +707,15 @@ export function ShellTransportProvider(input: {
     children: ReactNode;
 }): JSX.Element;
 
+// @public
+export const sidebarFooterClass = "shrink-0 px-5 pb-6 pt-3";
+
+// @public
+export const sidebarGroupLabelClass = "text-aomi-muted px-4 pb-2 type-meta font-medium";
+
+// @public
+export const sidebarHeaderClass = "flex shrink-0 items-center justify-between pb-5 pl-6 pr-2 pt-6";
+
 // @public (undocumented)
 export function SidebarMenu(input: React_2.ComponentProps<"ul">): JSX.Element;
 
@@ -705,7 +730,7 @@ export function SidebarMenuButton(input: React_2.ComponentProps<"button"> & {
 export function SidebarMenuItem(input: React_2.ComponentProps<"li">): JSX.Element;
 
 // @public
-export const sidebarNewClass = "aomi-nav-row rounded-chip text-aomi-fg flex items-center justify-start gap-2 px-3 py-[9px] text-start text-sm font-medium transition-colors";
+export const sidebarNewClass = "aomi-nav-row rounded-chip text-aomi-fg flex items-center justify-start gap-2 px-3 py-[9px] text-start type-row transition-colors";
 
 // @public
 export type SidebarProduct = {
