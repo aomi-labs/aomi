@@ -23,6 +23,22 @@ import { useApprovalAuthority } from "./approval-authority";
 
 const APPROVAL_NOTE = "Aomi signs with your agent wallet after you approve.";
 
+/**
+ * The operation also points the agent wallet's own account at new code
+ * (EIP-7702). The wallet runs that contract from then on, so say so first.
+ */
+export function accountChangeNotices(commit: CommitView): string[] {
+  const change = commit.account_change;
+  if (!change) return [];
+  const short = (address: string) =>
+    `${address.slice(0, 6)}…${address.slice(-4)}`;
+  return [
+    change.from
+      ? `This also changes your agent wallet's account code (EIP-7702) from ${short(change.from)} to ${short(change.delegate)}. The wallet runs the new contract from now on.`
+      : `This also turns your agent wallet into a smart account (EIP-7702) running ${short(change.delegate)}. The wallet runs that contract from now on.`,
+  ];
+}
+
 function approveLabel(commit: CommitView): string {
   if (isMessageCommit(commit)) return "Approve message";
   const legs = commit.batch?.ordered_commit_ids.length ?? 1;
@@ -134,6 +150,7 @@ export function ParkedReview({ commit }: { commit: CommitView }) {
       approveDisabled={linkOnly}
       approveHidden={refusedByPolicy}
       note={refusedByPolicy ? undefined : APPROVAL_NOTE}
+      notices={accountChangeNotices(commit)}
       status={error}
       statusIsError={Boolean(error)}
       statusAction={
@@ -249,6 +266,7 @@ export function CommitApprovePanel({
       approveLabel={approveLabel(view)}
       approveHidden={refusedByPolicy}
       note={refusedByPolicy ? undefined : retrying ? retryNote : APPROVAL_NOTE}
+      notices={accountChangeNotices(view)}
       status={error}
       statusIsError={Boolean(error)}
       onApprove={() => void run(() => handle.approve(view), refresh)}
