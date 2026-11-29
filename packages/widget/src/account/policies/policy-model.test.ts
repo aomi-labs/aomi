@@ -325,18 +325,16 @@ describe("per-rule enforcement rows", () => {
     expect(rows([rule(BASE_USDC), rule(OP_USDC)], entries)).toHaveLength(count);
   });
 
-  it("says a rule waiting for its deployment starts when you sign", () => {
+  it("says a rule without a start is in force", () => {
     const waiting = (extra: object) =>
       rows(
         [rule(SOL, { active_from: undefined, ...extra })],
         [provider({ ready: true })],
       )[0]!;
     expect(waiting({}).activeFrom).toBeNull();
-    expect(periodLine(waiting({}))).toBe(
-      "Active period: always on, starts when you sign",
-    );
+    expect(periodLine(waiting({}))).toBe("Active period: always on");
     expect(periodLine(waiting({ active_until: DEC_11 }))).toBe(
-      "Active period: starts when you sign, through 11/12/2026",
+      "Active period: through 11/12/2026",
     );
   });
 

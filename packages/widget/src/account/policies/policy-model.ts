@@ -184,12 +184,9 @@ export function periodLine(
 ) {
   const end = policy.activeUntil ? policyDay(policy.activeUntil) : null;
   if (policy.ended && end) return `Ended ${end}`;
+  // A stored rule with no start is in force.
   if (!policy.activeFrom)
-    return `Active period: ${
-      end
-        ? `starts when you sign, through ${end}`
-        : "always on, starts when you sign"
-    }`;
+    return `Active period: ${end ? `through ${end}` : "always on"}`;
   const start = policyDay(policy.activeFrom);
   return `Active period: ${end ? `${start} – ${end}` : `Always on, since ${start}`}`;
 }
