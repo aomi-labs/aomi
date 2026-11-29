@@ -20,6 +20,8 @@ import {
 } from "@/account/policies/policy-change-card";
 import { policyFailure, sameWallet } from "@/account/policies/policy-format";
 
+const SOL_FUNDING_ERROR =
+  /insufficient[ _-]?(funds|lamports)|no record of a prior credit|simulation failed/i;
 const FAMILY = { evm: "an EVM", svm: "a Solana" };
 
 export async function switchToChain(
@@ -56,7 +58,7 @@ export async function sendPlainTransaction(
 }
 
 /** The connected wallet kit as the SDK's policy signer. */
-function policySigner(kit: AomiWalletKit): AomiPolicySigner {
+function policySigner(kit: AomiWalletKit, owner?: string): AomiPolicySigner {
   const { signTypedData, sendTransaction } = kit;
   return {
     evmAddress: connectedAddress(kit, "evm"),
@@ -83,9 +85,21 @@ function policySigner(kit: AomiWalletKit): AomiPolicySigner {
       : {}),
     ...(canSendSolana(kit)
       ? {
-          sendSolanaTransaction: async ({ unsignedBase64, ...payload }) =>
-            (await sendSolana(kit, { unsignedTx: unsignedBase64, ...payload }))
-              .signature,
+          sendSolanaTransaction: async ({
+            unsignedBase64: unsignedTx,
+            ...payload
+          }) => {
+            try {
+              const sent = await sendSolana(kit, { unsignedTx, ...payload });
+              return sent.signature;
+            } catch (cause) {
+              if (owner && SOL_FUNDING_ERROR.test(failureText(cause)))
+                throw new Error(
+                  `Your admin wallet needs a little SOL for fees and rent to deploy this rule. Fund ${owner}.`,
+                );
+              throw cause;
+            }
+          },
         }
       : {}),
   };
@@ -202,10 +216,12 @@ export function usePolicyEnforcement({
     setBusy(key);
     setErrors(({ [key]: _, ...rest }) => rest);
     try {
+      const deployOwner =
+        entry.provider === "swig" && !remove ? owner : undefined;
       const done = await client.account.policy.enforce(
         walletId,
         entry,
-        policySigner(kit),
+        policySigner(kit, deployOwner),
         {
           revision,
           owner,
