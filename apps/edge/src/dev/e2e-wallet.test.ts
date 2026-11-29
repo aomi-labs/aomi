@@ -500,17 +500,9 @@ describe("EVM E2E executor batching", () => {
    * Base-side return deposit died with "does not match seed" while the
    * agent told the camera the funds were on their way).
    */
-  it("executes on a non-seed chain that has its own configured fork", async () => {
+  it("requires a configured RPC for a non-seed chain", async () => {
     enable();
-    // Seeded on chain 1; the batch targets chain 8453. No RPC URL is
-    // configured for 8453 here, so passing the chain gate surfaces as
-    // rpc_unavailable — NOT the old "does not match seed" policy reject.
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () =>
-        Response.json({ jsonrpc: "2.0", id: 1, result: { forkConfig: {} } }),
-      ),
-    );
+    vi.stubEnv("AOMI_E2E_RPC_URL_8453", "");
     const result = await executeE2EvmTransaction({
       seed: seed(),
       payload: {
