@@ -12,6 +12,9 @@ const dir = vi.hoisted(() => {
 
 // No node is reached: only the account each transaction is sent from is kept.
 const sentFrom = vi.hoisted(() => [] as string[]);
+const send = vi.hoisted(() => ({
+  transaction: async (): Promise<string> => "0xhash",
+}));
 const receipt = vi.hoisted(() => ({
   wait: async (): Promise<{ status: string }> => ({ status: "success" }),
 }));
@@ -25,7 +28,7 @@ vi.mock("viem", async (original) => {
       Object.assign(real.createWalletClient(config), {
         sendTransaction: async () => {
           sentFrom.push((config.account as { address: string }).address);
-          return "0xhash";
+          return send.transaction();
         },
       }),
     createPublicClient: () => ({
@@ -105,6 +108,37 @@ it("sends no policy transaction for an Aomi that is not production", async () =>
     "This Aomi is not production",
   );
   expect(sentFrom).toEqual([]);
+});
+
+it("keeps the RPC URL out of a failed policy send's error", async () => {
+  save(CHECKED);
+  const rpcUrl = "https://base.example/v2/secret-api-key";
+  vi.stubGlobal("fetch", async () => ({
+    json: async () => ({ result: "0x2105" }),
+  }));
+  const held = send.transaction;
+  try {
+    // viem names the URL it failed to reach.
+    send.transaction = async () => {
+      throw Object.assign(new Error(`HTTP request failed.\n\nURL: ${rpcUrl}`), {
+        details: `fetch failed at ${rpcUrl}`,
+      });
+    };
+    const signer = policySigner(
+      await connect({ backendUrl: "https://aomi.chat" }),
+      { rpcUrl },
+    );
+    const failure = await signer.sendEvmTransaction!(TX).catch(
+      (error: Error) => error,
+    );
+    expect(failure).toBeInstanceOf(Error);
+    expect((failure as Error).message).toMatch(/^Not sent: /);
+    expect((failure as Error).message).not.toContain("base.example");
+    expect((failure as Error).message).not.toContain("secret-api-key");
+  } finally {
+    send.transaction = held;
+    vi.unstubAllGlobals();
+  }
 });
 
 it("tells the backend a local Solana key signs v1, so a large move fits one transaction", async () => {

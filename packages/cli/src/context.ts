@@ -290,7 +290,9 @@ export function policySigner(
     ...(key
       ? {
           sendEvmTransaction: async ({ chainId, to, data, value }) => {
-            // INTEGRATE-Q1: a policy is sent on a checked RPC, as a commit is.
+            // A local key sends a policy only to production, on a checked
+            // RPC, and its errors never name that RPC: the same rules as a
+            // commit.
             const url = await rpcChecked(
               aomi,
               flags,
@@ -298,14 +300,16 @@ export function policySigner(
               POLICY_PAGE,
             );
             const on = { chain: chainOf(chainId), transport: http(url) };
-            const hash = await createWalletClient({
-              account: privateKeyToAccount(key),
-              ...on,
-            }).sendTransaction({
-              to: to as Hex,
-              data: data as Hex,
-              value: BigInt(value),
-            });
+            const hash = await sent(() =>
+              createWalletClient({
+                account: privateKeyToAccount(key),
+                ...on,
+              }).sendTransaction({
+                to: to as Hex,
+                data: data as Hex,
+                value: BigInt(value),
+              }),
+            );
             // It is sent: with no receipt in time, the hash still goes back
             // and Aomi's read of the chain says whether it landed.
             const receipt = await createPublicClient(on)
@@ -323,7 +327,8 @@ export function policySigner(
     ...(signTransaction && broadcastTransaction
       ? {
           sendSolanaTransaction: async ({ unsignedBase64, cluster }) => {
-            // INTEGRATE-Q1: a policy is sent on a checked RPC, as a commit is.
+            // Production and a checked RPC, as for a commit; the broadcast
+            // below is the signer's, which already hides the RPC in errors.
             await rpcChecked(aomi, flags, parseCluster(cluster), POLICY_PAGE);
             const signed = await signTransaction({
               transactionBase64: unsignedBase64,
