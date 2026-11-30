@@ -5,10 +5,10 @@ import publicApi from "../../../apps/portal/openapi/aomi-agent-v1.json";
 describe("public Agent, Pipeline, and Account OpenAPI snapshot", () => {
   it("freezes the Rust route manifest and excludes deleted chat controllers", () => {
     expect(publicApi["x-aomi-route-manifest"]).toHaveLength(112);
-    // Phase F: an agent's operations and packages, no toolsets or skills.
+    // An agent's operations and packages; the retired app and skill routes are gone.
     expect(
       publicApi["x-aomi-route-manifest"].filter((route: string) =>
-        /\/v1\/pipeline\/(toolsets|skills)\b/u.test(route),
+        /\/v1\/pipeline\/(apps|skills)\b/u.test(route),
       ),
     ).toEqual([]);
     expect(publicApi["x-aomi-route-manifest"]).toContain(

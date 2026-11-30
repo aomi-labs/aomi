@@ -23,6 +23,7 @@ Built on `@aomi-labs/client` 2.0, with the same backend requirements (`aomi.chat
 
 ### Patch Changes
 
+- Main wears its mark whether it is named `aomi/main` or `default`, in traces, wallet rows and the agent indicator.
 - The working trace shows Working with its time while it runs, waits for a signature in the open, and no longer counts failed steps in its header.
 - The sign page gives each card of a batch its own progress and sends every leg from one Send. A card's last phase is always "Signed".
 - A refused send keeps its draft; the mobile sidebar closes on a chat choice; a hosted signing or sponsorship retry shows on the review.

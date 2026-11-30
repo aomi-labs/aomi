@@ -569,7 +569,7 @@ describe("active transaction presentation", () => {
     runtime.pendingActions = [];
     runtime.events = [
       {
-        toolset: "aomi/research",
+        agent: "aomi/research",
         type: "task_started",
         event_id: "task-started",
         sequence: 1,
@@ -581,7 +581,7 @@ describe("active transaction presentation", () => {
         resumed: false,
       },
       {
-        toolset: "aomi/research",
+        agent: "aomi/research",
         type: "task_phase",
         event_id: "task-phase",
         sequence: 2,
@@ -649,7 +649,7 @@ describe("active transaction presentation", () => {
     runtime.pendingActions = [];
     runtime.events = [
       {
-        toolset: "aomi/research",
+        agent: "aomi/research",
         type: "task_started",
         event_id: "task-started",
         sequence: 1,

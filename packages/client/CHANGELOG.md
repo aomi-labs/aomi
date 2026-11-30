@@ -12,7 +12,9 @@ Upgrade together with the backend that serves `ask_mode` and the `/policy` route
 - A wallet's policies are `{ mode, rules, linked_only }` (`whitelist` or `blacklist`); an amount is a total that never resets, with `active_from` / `active_until`. `usage`, `window_ends_at` and `AomiRuleUsage` are removed. Enforcement has one entry per policy and provider, with `next` naming the wallet action `prepare` will ask for; `prepareEnforcement` / `confirmEnforcement` take the policy's `rule` key, and `confirmEnforcement` takes a `signature` for a `typed_data` action.
 - `aomi.account.policies` (`AccountPoliciesTransport`) and the Swig-only types `AomiOnchainPolicyProviderCtx`, `AomiBindOnchainPolicy` and `AomiPreparedOnchainPolicy` are removed.
 - `aomi.account.packages` writes take `account`, the id of the account the write is for; the server refuses another with `account_changed`.
-- `CapabilityKind` drops `skill` (read back as a package), and `ToolChip.attribution` is `"agent" | "skill"` (was `"toolset"`).
+- `CapabilityKind` drops `skill` (read back as a package), and `ToolChip.attribution` is `"agent"` (was `"app" | "skill"`).
+- `TaskStartedEvent` and `TaskPhaseEvent` name their agent in `agent` (was `app`), as its `publisher/name` (`aomi/main` for main, where the backend sent `default`).
+- Trace icons say agent: the unbranded agent glyph `app` is `agent-card` and an agent's logo key `app:<brand>` is `agent:<brand>`.
 - The old app brand table is removed: `AGENT_CATEGORIES`, `CURATED_AGENT_IDS`, `canonicalAgentId`, `AgentCategoryInfo`, `agentIdentityKey` and `UNTAGGABLE_AGENTS` go, and `AgentInfo` is `{ id, brandId, displayName }`. `resolveAgentIdentity` names an agent by its card's display name, else by its slug's name.
 - Solana builds commit like EVM ones: `build.commit()` and `pipeline.svm.commit()` return Commit Service commits, followed with `pipeline.svm.commits(result)`, under `/v1/pipeline/svm/commits/:id`. Commit results are a union tagged by `family`. The `execute_svm` wallet capability is removed.
 

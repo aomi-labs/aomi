@@ -18,7 +18,7 @@ export async function startUpstream() {
       "/api/public/catalog/models": ["gpt-5", "claude-sonnet-4-5"],
       "/api/public/catalog/packages": { packages: [] },
       "/api/thread/models": ["gpt-5", "claude-sonnet-4-5"],
-      "/api/thread/catalog": { toolsets: [], packages: [] },
+      "/api/thread/catalog": { packages: [] },
       "/api/resource/skills": [],
     },
   });

@@ -89,7 +89,7 @@ describe("trace attribution", () => {
             agent: `publisher/${name}`,
             display_name: "Custom Agent",
             metadata: {
-              registered_via: "activate_toolsets",
+              registered_via: "official_source",
               tool_names: ["fetch_record"],
             },
           },
@@ -236,7 +236,7 @@ describe("trace attribution", () => {
             agent_id: 77,
             agent: "publisher/hyperliquid",
             display_name: "Community Exchange",
-            metadata: { registered_via: "activate_toolsets" },
+            metadata: { registered_via: "official_source" },
           },
         ],
       },

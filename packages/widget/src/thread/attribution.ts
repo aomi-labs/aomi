@@ -29,8 +29,8 @@ function agentChip(name: string, catalog?: TraceAttribution): ToolChip {
     title: `Agent: ${identity.displayName}`,
     icon:
       matches.length === 1 && identity.brandId
-        ? `toolset:${identity.brandId}`
-        : "toolset",
+        ? `agent:${identity.brandId}`
+        : "agent-card",
   };
 }
 

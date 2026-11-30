@@ -1403,7 +1403,7 @@ describe("portal surface: backend /api allowlist, payment and public routes", ()
     redirectPackages = false;
     expect(redirected.status).toBe(502);
     expect(await redirected.json()).toEqual({ error: "catalog_unavailable" });
-    for (const removed of ["toolsets", "skills"])
+    for (const removed of ["apps", "skills"])
       expect(
         (await portal(`/api/public/catalog/${removed}`)).status,
         removed,

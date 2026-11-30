@@ -288,7 +288,7 @@ export type TaskRunState = {
     agentId: string;
     callId: string;
     label: string;
-    toolset: string;
+    agent: string;
     status: TaskRunStatus;
     startedAt: number;
     phase?: string;

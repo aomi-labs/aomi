@@ -58,8 +58,8 @@ type Icon = FC<SVGProps<SVGSVGElement>>;
 
 const GLYPHS: Record<TraceGlyph, Icon> = {
   agent: RobotIcon,
+  "agent-card": AppWindowIcon,
   allowance: PencilSimpleLineIcon,
-  toolset: AppWindowIcon,
   approve: PencilSimpleLineIcon,
   archive: ArchiveIcon,
   block: SquaresFourIcon,
@@ -115,7 +115,7 @@ export const traceIcon = (key: TraceIcon): Icon => {
   switch (key.slice(0, split)) {
     case "chain":
       return getChainIcon(Number(id)) ?? NetworkIcon;
-    case "toolset":
+    case "agent":
       return getAgentIcon(id) ?? AppWindowIcon;
     default:
       return getSkillIcon(id) ?? PuzzlePieceIcon;

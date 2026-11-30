@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { resolveAgentIdentity } from "@aomi-labs/client";
 import { PauseIcon, SquaresFourIcon } from "@/icons/ui-icons";
 import type { WalletFamily } from "@/wallet/types";
 import { getAgentIcon } from "@/icons/agent-map";
@@ -44,7 +45,7 @@ export function AgentLabel({
 }: {
   agent: { name: string; label: string };
 }) {
-  const Icon = getAgentIcon(agent.name);
+  const Icon = getAgentIcon(resolveAgentIdentity(agent.name).brandId);
   return (
     <span className="inline-flex items-center gap-1 whitespace-nowrap align-[-2px] font-sans">
       {Icon ? (

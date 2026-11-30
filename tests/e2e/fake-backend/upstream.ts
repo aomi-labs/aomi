@@ -660,7 +660,7 @@ const AGENT_GROUP = {
   name: AGENT_WALLET.label,
   paused: false,
   archived_at: null,
-  toolset: null,
+  agent: null,
   last_used_at: null,
   created_at: AGENT_WALLET.created_at,
   addresses: [
@@ -1103,13 +1103,7 @@ function accountBody(route: AccountRoute, principal: Principal) {
 
 function catalogResponse(path: string): unknown {
   if (path.endsWith("/models")) return ["fixture-model"];
-  if (path === "/api/thread/catalog")
-    return {
-      toolsets: [{ name: "default", display_name: "Default" }],
-      packages: [],
-    };
-  if (path.endsWith("/toolsets"))
-    return { toolsets: [{ name: "default", display_name: "Default" }] };
+  if (path === "/api/thread/catalog") return { packages: [] };
   if (path === "/api/resource/skills") return { skills: [] };
   return undefined;
 }

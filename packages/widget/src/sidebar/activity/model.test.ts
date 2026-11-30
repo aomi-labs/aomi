@@ -655,7 +655,7 @@ describe("thread-wide activity", () => {
     const events: Event[] = [
       tool(1, "activate_package", { activated: ["aave", "common_erc20"] }),
       {
-        toolset: "aomi/swap",
+        agent: "aomi/swap",
         ...meta(2),
         type: "task_started",
         call_id: "call",
@@ -732,7 +732,7 @@ describe("thread-wide activity", () => {
     });
     const subagent = (sequence: number, turn: string, agent: string): Event =>
       ({
-        toolset: "aomi/swap",
+        agent: "aomi/swap",
         ...meta(sequence, turn),
         type: "task_started",
         call_id: agent,

@@ -153,7 +153,7 @@ describe("OAuthConsentClient", () => {
       name: "Trading",
       paused: false,
       archived_at: null,
-      toolset: null,
+      agent: null,
       last_used_at: null,
       created_at: 1,
       addresses: [],

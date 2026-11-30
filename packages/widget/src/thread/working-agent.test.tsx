@@ -13,7 +13,7 @@ import { visibleAgentSteps, WorkingAgent } from "./working-agent";
 const makeRun = (over: Partial<TaskRunState> = {}): TaskRunState => ({
   agentId: "task-agent:9f2c1a2b3c4d",
   callId: "call-1",
-  toolset: "default",
+  agent: "aomi/main",
   label: "swap-worker",
   status: "running",
   startedAt: Date.now(),

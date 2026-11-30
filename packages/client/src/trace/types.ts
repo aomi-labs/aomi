@@ -4,8 +4,8 @@
  */
 export type TraceGlyph =
   | "agent"
+  | "agent-card"
   | "allowance"
-  | "toolset"
   | "approve"
   | "archive"
   | "block"
@@ -56,7 +56,7 @@ export type TraceGlyph =
 export type TraceIcon =
   | TraceGlyph
   | `chain:${number}`
-  | `toolset:${string}`
+  | `agent:${string}`
   | `skill:${string}`;
 
 export type ToolConfidence = "high" | "medium" | "fallback";

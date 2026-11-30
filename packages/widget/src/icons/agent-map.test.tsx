@@ -4,10 +4,10 @@ import { describe, expect, it } from "vitest";
 
 import { getAgentIcon } from "./agent-map";
 
-const MARKED = ["default", "auto", "orchestrator", "svm", "world-markets"];
+const MARKED = ["main", "default", "auto", "orchestrator", "svm", "world-markets"];
 
 describe("getAgentIcon", () => {
-  it("marks Aomi's own modes and built-in toolsets in currentColor", () => {
+  it("marks Aomi's own modes and built-in agents in currentColor", () => {
     for (const id of MARKED) {
       const Icon = getAgentIcon(id);
       expect(Icon, id).toBeTypeOf("function");

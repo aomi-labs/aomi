@@ -45,10 +45,12 @@ export function AllAgentsIcon(props: SVGProps<SVGSVGElement>) {
 }
 
 /**
- * Marks for Aomi's own modes and built-in toolsets. Packages are not here:
- * a package draws its own `icon_url` (`PackageMark`).
+ * Marks for Aomi's own modes and built-in agents, by brand id. Main is
+ * `main` (`aomi/main`) or `default` (production's bare name). Packages are not
+ * here: a package draws its own `icon_url` (`PackageMark`).
  */
 const AGENT_ICONS: Readonly<Record<string, AgentIcon>> = {
+  main: AllAgentsIcon,
   default: AllAgentsIcon,
   auto: AutoModeIcon,
   orchestrator: AutoModeIcon,

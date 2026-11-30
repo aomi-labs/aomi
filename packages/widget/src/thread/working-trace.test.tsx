@@ -86,7 +86,7 @@ const fold = (toggle: HTMLElement) => toggle.nextElementSibling as HTMLElement;
 const run = (steps: TaskRunState["steps"]): TaskRunState => ({
   agentId: "task-agent:9f2c1a2b3c4d",
   callId: "call-1",
-  toolset: "default",
+  agent: "aomi/main",
   label: "swap-worker",
   status: "running",
   startedAt: Date.now(),

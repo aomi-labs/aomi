@@ -241,7 +241,7 @@ describe("thread rendering under live runtime updates", () => {
       view.getByRole("status", { name: "Waiting for response" }),
     ).toBeVisible();
     const started = {
-      toolset: "aomi/market",
+      agent: "aomi/market",
       type: "task_started",
       agent_id: "child",
       call_id: "child-call",
