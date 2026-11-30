@@ -1104,6 +1104,7 @@ function accountBody(route: AccountRoute, principal: Principal) {
 function catalogResponse(path: string): unknown {
   if (path.endsWith("/models")) return ["fixture-model"];
   if (path === "/api/thread/catalog") return { packages: [] };
+  if (path === "/api/catalog/packages") return { packages: [] };
   if (path === "/api/resource/skills") return { skills: [] };
   return undefined;
 }
