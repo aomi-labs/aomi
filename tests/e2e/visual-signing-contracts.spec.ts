@@ -85,8 +85,8 @@ test("signed-in chat, account, settings, and usage surfaces match visual contrac
   await settleVisuals(page);
   await expect(settings).toHaveScreenshot("billing-settings.png", screenshot());
   await settings
-    .getByRole("group", { name: "Billing view" })
-    .getByRole("button", { name: "Usage", exact: true })
+    .getByRole("radiogroup", { name: "Billing view" })
+    .getByRole("radio", { name: "Usage", exact: true })
     .click();
   await expect(
     settings.getByRole("link", { name: /Full statement/ }),
@@ -161,7 +161,10 @@ test("wallet handoff failure, rejection, replay, and reload preserve one durable
       return page.getByTestId(testIds.txReview).count();
     })
     .toBe(0);
-  const rejected = page.locator('[aria-label$="signing: rejected"]');
+  // A rejected Action is finished: one History line that says so.
+  const rejected = page
+    .getByTestId("activity-history-row")
+    .filter({ hasText: "Rejected" });
   await expect(rejected).toHaveCount(1);
   await settleVisuals(page);
   await expect(sidebar).toHaveScreenshot(
@@ -216,10 +219,10 @@ test("wallet handoff failure, rejection, replay, and reload preserve one durable
   await page.reload({ waitUntil: "domcontentloaded" });
   await openActionThread(page);
   await expect(page.getByTestId(testIds.txReview)).toHaveCount(0);
-  await expect(page.locator('[aria-label$="signing: rejected"]')).toHaveCount(
-    1,
-  );
-  await expect(page.getByTestId("activity-transaction")).toHaveCount(1);
+  // A finished Action leaves To sign for one History line.
+  await expect(rejected).toHaveCount(1);
+  await expect(page.getByTestId("activity-transaction")).toHaveCount(0);
+  await expect(page.getByTestId("activity-history-row")).toHaveCount(1);
 });
 
 test("controlled delayed child activity follows inner layout growth without moving the outer reader", async ({
@@ -656,7 +659,10 @@ test("unfinished callback transactions animate beside a completed sibling throug
   });
   const card = (label: string) =>
     page
-      .locator('[data-testid="activity-transaction"]')
+      // Waiting work sits in To sign, finished work as a History line.
+      .locator(
+        '[data-testid="activity-transaction"], [data-testid="activity-history-row"]',
+      )
       .filter({ has: page.locator(`[title="${label}"]`) });
   const active = (label: string) =>
     card(label).locator('[data-active-phase="true"]');
