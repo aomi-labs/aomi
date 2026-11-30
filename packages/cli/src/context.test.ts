@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { RpcRequestError } from "viem";
+import bs58 from "bs58";
+import { keccak256, RpcRequestError } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { beforeEach, expect, it, vi } from "vitest";
 
@@ -11,6 +12,8 @@ const dir = vi.hoisted(() => {
   return path;
 });
 
+const SIGNED = "0x02f8abcdef";
+
 // No node is reached: only the account each transaction is sent from is kept.
 const sentFrom = vi.hoisted(() => [] as string[]);
 const send = vi.hoisted(() => ({
@@ -19,6 +22,20 @@ const send = vi.hoisted(() => ({
 const receipt = vi.hoisted(() => ({
   wait: async (): Promise<{ status: string }> => ({ status: "success" }),
 }));
+// A local Solana key signs for real; only its broadcast is replaced.
+const solanaSend = vi.hoisted(() => ({
+  transaction: async (): Promise<string> => "signature",
+}));
+vi.mock("@aomi-labs/client/solana", async (original) => {
+  const real = await original<typeof import("@aomi-labs/client/solana")>();
+  return {
+    ...real,
+    solanaSigner: (...args: Parameters<typeof real.solanaSigner>) => ({
+      ...real.solanaSigner(...args),
+      broadcastTransaction: () => solanaSend.transaction(),
+    }),
+  };
+});
 vi.mock("viem", async (original) => {
   const real = await original<typeof import("viem")>();
   return {
@@ -28,7 +45,7 @@ vi.mock("viem", async (original) => {
     ) =>
       Object.assign(real.createWalletClient(config), {
         prepareTransactionRequest: async (request: object) => request,
-        signTransaction: async () => "0x02signed",
+        signTransaction: async () => SIGNED,
         sendRawTransaction: async () => {
           sentFrom.push((config.account as { address: string }).address);
           return send.transaction();
@@ -113,13 +130,20 @@ it("sends no policy transaction for an Aomi that is not production", async () =>
   expect(sentFrom).toEqual([]);
 });
 
-it("keeps the RPC URL out of a failed policy send's error, and says a lost broadcast may have landed", async () => {
+it("keeps the RPC URL out of a failed policy send's error, and names the hash of one that may have landed", async () => {
   save(CHECKED);
   const rpcUrl = "https://base.example/v2/secret-api-key";
   vi.stubGlobal("fetch", async () => ({
     json: async () => ({ result: "0x2105" }),
   }));
   const held = send.transaction;
+  const answer = (message: string) => async () => {
+    throw new RpcRequestError({
+      body: {},
+      error: { code: -32000, message },
+      url: rpcUrl,
+    });
+  };
   try {
     const signer = policySigner(
       await connect({ backendUrl: "https://aomi.chat" }),
@@ -135,27 +159,93 @@ it("keeps the RPC URL out of a failed policy send's error, and says a lost broad
       expect(message).not.toContain("secret-api-key");
       return message;
     };
+    const unknown = new RegExp(
+      `^Broadcast outcome unknown: .*Look up ${keccak256(SIGNED)} before retrying$`,
+      "su",
+    );
     // viem names the URL it failed to reach; the bytes may have arrived.
     send.transaction = async () => {
       throw Object.assign(new Error(`HTTP request failed.\n\nURL: ${rpcUrl}`), {
         details: `fetch failed at ${rpcUrl}`,
       });
     };
-    expect(await failed()).toMatch(
-      /^Broadcast outcome unknown: .*Check the account before retrying$/su,
-    );
-    // The RPC answered with an error: it refused the transaction.
-    send.transaction = async () => {
-      throw new RpcRequestError({
-        body: {},
-        error: { code: -32000, message: "nonce too low" },
-        url: rpcUrl,
-      });
-    };
+    expect(await failed()).toMatch(unknown);
+    // Answers that can mean it is in already.
+    for (const words of [
+      "nonce too low",
+      "already known",
+      "request timed out",
+    ]) {
+      send.transaction = answer(words);
+      expect(await failed()).toMatch(unknown);
+    }
+    // An answer that proves the node did not take it.
+    send.transaction = answer("insufficient funds for gas * price + value");
     expect(await failed()).toMatch(/^Not sent: /);
   } finally {
     send.transaction = held;
     vi.unstubAllGlobals();
+  }
+});
+
+it("says a Solana policy send may have landed unless preflight refused it, and names its signature", async () => {
+  const { Keypair, SendTransactionError, SystemProgram, Transaction } =
+    await import("@solana/web3.js");
+  const owner = Keypair.generate();
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(
+    join(dir, "cli.json"),
+    JSON.stringify({ svmKey: JSON.stringify(Array.from(owner.secretKey)) }),
+  );
+  const transaction = new Transaction({
+    feePayer: owner.publicKey,
+    recentBlockhash: Keypair.generate().publicKey.toBase58(),
+  }).add(
+    SystemProgram.transfer({
+      fromPubkey: owner.publicKey,
+      toPubkey: owner.publicKey,
+      lamports: 1,
+    }),
+  );
+  const unsignedBase64 = transaction
+    .serialize({ requireAllSignatures: false, verifySignatures: false })
+    .toString("base64");
+  transaction.sign(owner);
+  const signature = bs58.encode(transaction.signature!);
+  const held = solanaSend.transaction;
+  const answer = (transactionMessage: string) => async () => {
+    throw new SendTransactionError({
+      action: "simulate",
+      signature: "",
+      transactionMessage,
+    });
+  };
+  try {
+    const signer = policySigner(
+      await connect({ backendUrl: "https://aomi.chat" }),
+      {},
+    );
+    const failed = () =>
+      signer.sendSolanaTransaction!({
+        unsignedBase64,
+        cluster: "solana:mainnet",
+        description: "Enforce policy on chain",
+      }).catch((error: Error) => error.message);
+    solanaSend.transaction = answer(
+      "Transaction simulation failed: This transaction has already been processed",
+    );
+    expect(await failed()).toMatch(
+      new RegExp(
+        `^Broadcast outcome unknown: .*Look up ${signature} before retrying$`,
+        "su",
+      ),
+    );
+    solanaSend.transaction = answer(
+      "Transaction simulation failed: Blockhash not found",
+    );
+    expect(await failed()).toMatch(/^Not sent: /);
+  } finally {
+    solanaSend.transaction = held;
   }
 });
 

@@ -26,10 +26,12 @@ import {
   createPublicClient,
   createWalletClient,
   http,
+  keccak256,
   type Chain,
   type Hex,
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
+import bs58 from "bs58";
 import * as chains from "viem/chains";
 import { grants, loadState, updateState, type CliState } from "./state";
 import { plain, plainText } from "./trace";
@@ -212,24 +214,28 @@ export async function connect(
       ? {
           ...evmOn(flags.chain ?? state.chain ?? 1),
           broadcastTransaction: (signed: string, id: number) =>
-            sent(async () =>
-              evmOn(id, rpcOn(`eip155:${id}`)).broadcastTransaction!(
-                signed,
-                id,
-              ),
+            sent(
+              async () =>
+                evmOn(id, rpcOn(`eip155:${id}`)).broadcastTransaction!(
+                  signed,
+                  id,
+                ),
+              keccak256(signed as Hex),
             ),
         }
       : undefined,
     svm: svmKey
       ? {
           ...svmOn(cluster),
-          broadcastTransaction: (signed: string, name: string) =>
-            sent(async () => {
+          broadcastTransaction: async (signed: string, name: string) => {
+            const { signature } = await unsent(() => solanaSigned(signed));
+            return sent(async () => {
               const chain = parseCluster(name);
               const url = rpcOn(chain);
               if (url !== undefined) await knowsBlock(url, signed, chain);
               return svmOn(chain, url).broadcastTransaction!(signed, name);
-            }),
+            }, signature);
+          },
         }
       : undefined,
   };
@@ -314,8 +320,9 @@ export function policySigner(
                 }),
               ),
             );
-            const hash = await sent(() =>
-              client.sendRawTransaction({ serializedTransaction }),
+            const hash = await sent(
+              () => client.sendRawTransaction({ serializedTransaction }),
+              keccak256(serializedTransaction),
             );
             // It is sent: with no receipt in time, the hash still goes back
             // and Aomi's read of the chain says whether it landed.
@@ -377,6 +384,32 @@ async function rpcCall(url: string, method: string, params: unknown[]) {
   return answer.result;
 }
 
+/**
+ * A signed Solana transaction's first signature (its id) and blockhash, read
+ * in its own format: v1 (SIMD-0385) by its 0x81 prefix, since web3.js 1.x
+ * cannot decode it, else v0 or legacy.
+ */
+async function solanaSigned(
+  signed: string,
+): Promise<{ signature: string; blockhash: string }> {
+  const bytes = Buffer.from(signed, "base64");
+  if (bytes[0] === 0x81) {
+    // The message (0x81, a 3-byte header with the signer count first, a
+    // 4-byte config mask, the blockhash, …), then one signature per signer.
+    const first = bytes.length - (bytes[1] ?? 0) * 64;
+    return {
+      signature: bs58.encode(bytes.subarray(first, first + 64)),
+      blockhash: bs58.encode(bytes.subarray(8, 40)),
+    };
+  }
+  const { VersionedTransaction } = await import("@solana/web3.js");
+  const { signatures, message } = VersionedTransaction.deserialize(bytes);
+  return {
+    signature: bs58.encode(signatures[0]!),
+    blockhash: message.recentBlockhash,
+  };
+}
+
 /** A Solana RPC is on the commit's chain, and no copy of it, when it knows
  * the block Aomi put in the transaction. */
 async function knowsBlock(url: string, signed: string, chain: string) {
@@ -412,29 +445,68 @@ async function unsent<T>(step: () => Promise<T>): Promise<T> {
   }
 }
 
-/** The RPC answered the broadcast with an error (viem's `RpcRequestError`,
- * web3.js's `SendTransactionError`): it refused the transaction. */
-function refused(error: unknown): boolean {
-  for (let cause = error; cause instanceof Error; cause = cause.cause)
-    if (
-      cause.name === "RpcRequestError" ||
-      cause.constructor.name === "SendTransactionError"
-    )
-      return true;
-  return false;
+/** JSON-RPC codes for a request the node could not read at all. */
+const UNREAD = new Set([-32700, -32600, -32601, -32602]);
+
+/**
+ * A node's answer that proves it did not take the transaction, and why.
+ * EVM: the transaction is invalid on any node (geth's words). Solana: preflight
+ * failed (-32002) or a signature did not verify (-32003), both before the node
+ * forwards it.
+ */
+const NOT_TAKEN: [RegExp, string][] = [
+  [/insufficient funds/iu, "insufficient funds"],
+  [/intrinsic gas too low/iu, "intrinsic gas too low"],
+  [/exceeds block gas limit/iu, "gas above the block limit"],
+  [/invalid sender/iu, "invalid signature"],
+  [/^Transaction signature verification failure/u, "invalid signature"],
+  [
+    /^Transaction simulation failed: (?!This transaction has already been processed)/u,
+    "preflight failed",
+  ],
+];
+
+/**
+ * Why the node provably did not take the transaction, read from its answer
+ * (viem's JSON-RPC `code` and `details`, web3.js's `transactionMessage`).
+ * Undefined for everything else: "already known", "nonce too low", a
+ * gateway's timeout and "already processed" can each mean it is in.
+ */
+function notTaken(error: unknown): string | undefined {
+  for (let cause = error; cause instanceof Error; cause = cause.cause) {
+    const { code, details, transactionMessage } = cause as {
+      code?: unknown;
+      details?: unknown;
+      transactionMessage?: unknown;
+    };
+    const words =
+      typeof transactionMessage === "string"
+        ? transactionMessage
+        : typeof code === "number" && typeof details === "string"
+          ? details
+          : undefined;
+    if (words === undefined) continue;
+    if (typeof code === "number" && UNREAD.has(code))
+      return "the node could not read the request";
+    return NOT_TAKEN.find(([pattern]) => pattern.test(words))?.[1];
+  }
+  return undefined;
 }
 
-/** A broadcast. Only a refusal the RPC answered is "Not sent"; a lost
- * connection or a timeout may still have put it on chain. */
-async function sent<T>(send: () => Promise<T>): Promise<T> {
+/**
+ * A broadcast of the transaction `id` (an EVM hash, a Solana signature).
+ * Its outcome is unknown unless the node's answer proves it did not take it.
+ */
+async function sent<T>(send: () => Promise<T>, id: string): Promise<T> {
   try {
     return await send();
   } catch (error) {
     if (error instanceof CliError) throw error;
+    const reason = notTaken(error);
     throw new CliError(
-      refused(error)
-        ? `Not sent: ${scrubbed(error)}`
-        : `Broadcast outcome unknown: ${scrubbed(error)}. Check the account before retrying`,
+      reason
+        ? `Not sent: ${reason}: ${scrubbed(error)}`
+        : `Broadcast outcome unknown: ${scrubbed(error)}. Look up ${id} before retrying`,
     );
   }
 }
