@@ -183,7 +183,7 @@ const world: FetchLike = async (request) => {
   }
   if (url.origin === AGENT) {
     const response = echo(request, body, "agent");
-    if (url.pathname === "/v1/agent/mcp") response.headers.set("mcp-protocol-version", "2026-07-28");
+    if (url.pathname === "/v1/mcp") response.headers.set("mcp-protocol-version", "2026-07-28");
     return response;
   }
   if (url.origin === MANAGER) return echo(request, body, "manager");
@@ -592,113 +592,6 @@ describe("portal surface: OAuth tokens", () => {
     });
     expect(ok.status).toBe(200);
     expect(seen.at(-1)!.headers.dpop).toBeUndefined();
-  });
-});
-
-describe("portal surface: MCP", () => {
-  it.each([
-    ["server/discover", undefined],
-    ["tools/list", undefined],
-    ["tools/call", "aomi_chat"],
-  ])("preserves the modern %s routing headers through the edge", async (method, name) => {
-    const token = await oauthToken({
-      sub: "user", scope: "mcp:agent agent:read agent:write",
-      aud: `${PORTAL}/v1/agent/mcp`,
-      client_id: "https://oauth-client.example/metadata/client.json",
-    });
-    const response = await portal("/v1/agent/mcp", {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${token}`, "content-type": "application/json",
-        "mcp-protocol-version": "2026-07-28", "mcp-method": method,
-        ...(name ? { "mcp-name": name } : {}),
-      },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params: {
-        ...(name ? { name, arguments: {} } : {}),
-        _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {} },
-      } }),
-    });
-    expect(response.status).toBe(200);
-    expect(seen[0].headers["mcp-method"]).toBe(method);
-    expect(seen[0].headers["mcp-name"]).toBe(name);
-    expect(seen[0].headers["mcp-protocol-version"]).toBe("2026-07-28");
-    expect((await upstreamBearer(seen[0])).payload.client_id).toBe("https://oauth-client.example/metadata/client.json");
-  });
-
-  it("exposes the upstream MCP protocol version to an authorized browser client", async () => {
-    const token = await oauthToken({
-      sub: "user", scope: "mcp:agent agent:read agent:write", aud: `${PORTAL}/v1/agent/mcp`,
-    });
-    const response = await portal("/v1/agent/mcp", {
-      method: "POST", origin: PARTNER,
-      headers: {
-        authorization: `Bearer ${token}`, "content-type": "application/json",
-        "mcp-protocol-version": "2026-07-28", "mcp-method": "tools/list",
-      },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
-    });
-    expect(response.status).toBe(200);
-    expect(response.headers.get("access-control-allow-origin")).toBe(PARTNER);
-    expect(response.headers.get("mcp-protocol-version")).toBe("2026-07-28");
-    expect(response.headers.get("access-control-expose-headers")!.toLowerCase().split(/,\s*/))
-      .toContain("mcp-protocol-version");
-  });
-
-  it("admits browser MCP routing headers in preflight", async () => {
-    const response = await portal("/v1/agent/mcp", {
-      method: "OPTIONS", origin: "https://client.example",
-      headers: { "access-control-request-method": "POST", "access-control-request-headers": "authorization,content-type,mcp-protocol-version,mcp-method,mcp-name" },
-    });
-    expect(response.status).toBe(204);
-    const allowed = response.headers.get("access-control-allow-headers")!.toLowerCase().split(/,\s*/);
-    for (const header of ["mcp-protocol-version", "mcp-method", "mcp-name"]) expect(allowed).toContain(header);
-  });
-
-  it("challenges an anonymous MCP call with the resource metadata and re-authorization scopes", async () => {
-    const response = await portal("/v1/agent/mcp", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: '{"jsonrpc":"2.0","method":"initialize","id":1}',
-    });
-    expect(response.status).toBe(401);
-    expect(response.headers.get("www-authenticate")).toBe(
-      `Bearer error="invalid_token", resource_metadata="${PORTAL}/.well-known/oauth-protected-resource/v1/agent/mcp", scope="mcp:agent agent:read agent:write offline_access"`,
-    );
-    expect(await response.json()).toMatchObject({ jsonrpc: "2.0", error: { code: -32000 }, id: null });
-    expect(response.headers.get("access-control-allow-origin")).toBe("*");
-  });
-
-  it("refuses a session cookie on MCP and forwards an OAuth grant with every scope it holds", async () => {
-    const cookie = await portal("/v1/agent/mcp", {
-      method: "POST",
-      headers: { cookie: "session=user", "content-type": "application/json" },
-      origin: PORTAL,
-      body: "{}",
-    });
-    expect(cookie.status).toBe(401);
-    const token = await oauthToken({
-      sub: "user",
-      scope: "mcp:agent agent:read agent:write",
-      aud: `${PORTAL}/v1/agent/mcp`,
-    });
-    const response = await portal("/v1/agent/mcp", {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${token}`,
-        "content-type": "application/json",
-        "mcp-protocol-version": "2026-07-28",
-      },
-      body: '{"jsonrpc":"2.0","method":"tools/list","id":2}',
-    });
-    expect(response.status).toBe(200);
-    const [upstream] = seen;
-    expect(upstream.url).toBe(`${AGENT}/v1/agent/mcp`);
-    expect(upstream.headers["mcp-protocol-version"]).toBe("2026-07-28");
-    expect(upstream.body).toBe('{"jsonrpc":"2.0","method":"tools/list","id":2}');
-    expect((await upstreamBearer(upstream)).payload).toMatchObject({
-      scope: "mcp:agent agent:read agent:write",
-      resource: `${PORTAL}/v1/agent/mcp`,
-    });
   });
 });
 
@@ -1304,7 +1197,7 @@ describe("portal surface: the /v1 sign-in and app-locked MCP", () => {
     // A scope the token lacks is still refused.
     expect((await portal("/v1/agent/chat", { method: "POST", headers, body: "{}" })).status).toBe(403);
     const mcp = await portal("/v1/agent/mcp", { method: "POST", headers, body: "{}" });
-    expect(mcp.status).toBe(401);
+    expect(mcp.status).toBe(404);
     expect(seen).toHaveLength(3);
   });
 
@@ -1481,35 +1374,60 @@ describe("portal transport aliases retain canonical OAuth identity", () => {
   });
 });
 
-describe("dedicated agent MCP host", () => {
+describe("unified MCP host", () => {
   const origin = "https://mcp.example";
-  const resource = origin + "/";
-  const bindings = { ...env, AGENT_MCP_HOST: "mcp.example", BETTER_AUTH_URL: PORTAL };
-  const call = (url: string, init?: RequestInit) => handleRequest(new Request(url, init), bindings, world);
+  const address = origin + "/";
+  const allowed = { limit: async () => ({ success: true }) };
+  const bindings = { ...env, AGENT_MCP_HOST: "mcp.example", BETTER_AUTH_URL: PORTAL, MCP_PUBLIC_RATE: allowed, MCP_PREPARE_RATE: allowed };
+  function post(method: string, params = {}, headers = {}) {
+    return new Request(address, { method: "POST", headers: { "content-type": "application/json", ...headers },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 2, method, params }) });
+  }
 
-  it("advertises its own resource and the portal issuer and exposes only MCP", async () => {
-    const metadata = origin + "/.well-known/oauth-protected-resource";
-    const denied = await call(resource, { method: "POST" });
-    expect(denied.status).toBe(401);
-    expect(denied.headers.get("www-authenticate")).toContain(`resource_metadata="${metadata}"`);
-    expect(await (await call(metadata)).json()).toMatchObject({ resource, authorization_servers: [ISSUER] });
-    for (const path of ["/api/auth", "/v1/agent/mcp", "/.well-known/oauth-authorization-server"]) {
-      expect((await call(origin + path)).status).toBe(404);
-    }
+  it("admits public discovery, retains negotiated headers, and delegates an anonymous grant", async () => {
+    const res = await handleRequest(post("tools/list", {}, { "mcp-method": "tools/list", "mcp-protocol-version": "2026-07-28" }), bindings, world);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("mcp-protocol-version")).toBe("2026-07-28");
+    expect(seen[0].url).toBe(AGENT + "/v1/mcp");
+    expect(seen[0].headers["mcp-method"]).toBe("tools/list");
+    expect((await upstreamBearer(seen[0])).payload).toMatchObject({ sub: "guest:public", scope: "mcp", principal_class: "guest", resource: PORTAL + "/v1/mcp" });
+    const metadata = await handleRequest(new Request(origin + "/.well-known/oauth-protected-resource"), bindings, world);
+    expect(await metadata.json()).toMatchObject({ resource: address, authorization_servers: [ISSUER] });
   });
 
-  it.each([["/", "/v1/agent/mcp", "mcp:agent agent:read"], ["/pipeline", "/v1/pipeline/mcp", "mcp:pipeline pipeline:catalog"]])("requires the transport's exact audience and forwards to the existing Rust route (%s)", async (path, backendPath, scope) => {
-    const resource = origin + path;
-    const legacy = PORTAL + backendPath;
-    const post = async (url: string, aud: string) => {
-      const token = await oauthToken({ sub: "user", scope, aud });
-      return call(url, { method: "POST", headers: { authorization: `Bearer ${token}` }, body: "{}" });
-    };
-    expect((await post(resource, origin + (path === "/" ? "/pipeline" : "/"))).status).toBe(401);
-    expect((await post(resource, legacy)).status).toBe(401);
-    expect((await post(legacy, resource)).status).toBe(401);
-    expect((await post(resource, resource)).status).toBe(200);
-    expect(seen[0].url).toBe(AGENT + backendPath);
-    expect((await upstreamBearer(seen[0])).payload).toMatchObject({ resource: legacy, scope });
+  it("returns native challenges and an actionable client sign-in link with no side effects", async () => {
+    const params = { name: "aomi_list", arguments: { kind: "wallets" } };
+    for (const [agent, status] of [["codex-cli", 401], ["unknown-client", 200]] as const) {
+      const res = await handleRequest(post("tools/call", params, { "user-agent": agent }), bindings, world);
+      expect(res.status).toBe(status);
+      expect(res.headers.get("www-authenticate")).toContain("aomi:read");
+      expect(await res.json()).toMatchObject({ result: { isError: true, content: [{ text: expect.stringContaining(origin + "/connect") }] } });
+    }
+    expect(seen).toHaveLength(0);
+  });
+
+  it("rejects cross-resource tokens and legacy grants, and forwards only the requested authority", async () => {
+    const call = (token: string) => handleRequest(post("tools/call", { name: "aomi_policy", arguments: { wallet_id: "w" } }, { authorization: "Bearer " + token }), bindings, world);
+    for (const aud of [PORTAL + "/v1", PORTAL + "/v1/apps/example/mcp", origin + "/pipeline"])
+      expect((await call(await oauthToken({ sub: "user", scope: "mcp aomi:read", aud }))).status).toBe(401);
+    expect((await call(await oauthToken({ sub: "user", scope: "mcp:agent agent:read", aud: address }))).status).toBe(403);
+    expect((await call(await oauthToken({ sub: "user", scope: "mcp aomi:read aomi:write", aud: address }))).status).toBe(200);
+    expect((await upstreamBearer(seen[0])).payload).toMatchObject({ resource: PORTAL + "/v1/mcp", scope: "mcp aomi:read", principal_class: "user" });
+  });
+
+  it("retains browser preflight and retires the generic legacy paths", async () => {
+    const preflight = await handleRequest(new Request(address, { method: "OPTIONS", headers: { origin: PARTNER } }), bindings, world);
+    expect(preflight.headers.get("access-control-allow-headers")).toContain("Mcp-Method");
+    for (const url of [PORTAL + "/v1/agent/mcp", PORTAL + "/v1/pipeline/mcp", origin + "/pipeline", origin + "/.well-known/oauth-protected-resource/pipeline"])
+      expect((await handleRequest(new Request(url, { method: "POST" }), bindings, world)).status).toBe(404);
+  });
+
+  it("refuses an over-budget anonymous request before dispatch", async () => {
+    const calls = vi.fn(async () => ({ success: false }));
+    const res = await handleRequest(post("tools/call", { name: "aomi_task" }), { ...bindings, MCP_PREPARE_RATE: { limit: calls } }, world);
+    expect(res.status).toBe(429);
+    expect(res.headers.get("retry-after")).toBe("60");
+    expect(calls).toHaveBeenCalledTimes(1);
+    expect(seen).toHaveLength(0);
   });
 });

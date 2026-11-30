@@ -24,7 +24,13 @@ export type EdgeTopologyName = import("@aomi-labs/service-identity").Tier;
  * Environments and are pushed by its deploy pipeline. Nobody sets them by hand.
  * Constants live in code.
  */
+interface McpRateLimit {
+  limit(input: { key: string }): Promise<{ success: boolean }>;
+}
+
 export interface EdgeEnv {
+  MCP_PUBLIC_RATE?: McpRateLimit;
+  MCP_PREPARE_RATE?: McpRateLimit;
   /** Private, environment-local working Builds and immutable Task packages. */
   AOMI_MCP_BUILDS?: {
     get(key: string): Promise<{ body: ReadableStream<Uint8Array>; text(): Promise<string> } | null>;

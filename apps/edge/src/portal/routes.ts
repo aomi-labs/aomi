@@ -9,6 +9,7 @@
  */
 import { FRESH_LOGIN_SECONDS, ROUTES, type Method, type Need, type Route } from "@aomi-labs/account/policy";
 
+import { connectionHelp, unifiedMcp } from "../mcp/surface";
 import { taskArtifact } from "../mcp/artifacts";
 import { edgeService } from "../identity";
 import { config } from "../kernel/config";
@@ -305,11 +306,12 @@ export async function handlePortalRequest(request: Request, ctx: PortalContext):
   if (host === ctx.env.AGENT_MCP_HOST) {
     const artifact = /^\/_internal\/mcp\/task-artifacts\/([a-f0-9]{64})$/.exec(pathname);
     if (artifact) return taskArtifact(request, artifact[1]!, ctx);
-    if (pathname === "/.well-known/oauth-protected-resource" || pathname === "/.well-known/oauth-protected-resource/pipeline") return oauthDiscovery(request, ctx);
-    if (pathname === "/pipeline") return served(ROUTES.filter((row) => row.on === "pipelineMcp"), request, ctx, ctx.resources.dedicatedPipelineMcp);
-    if (pathname === "/") return served(ROUTES.filter((row) => row.on === "agentMcp"), request, ctx, ctx.resources.dedicatedAgentMcp);
+    if (pathname === "/.well-known/oauth-protected-resource") return oauthDiscovery(request, ctx);
+    if (pathname === "/connect") return connectionHelp(request);
+    if (pathname === "/") return unifiedMcp(request, ctx);
     return new Response(null, { status: 404 });
   }
+  if (pathname === "/v1/agent/mcp" || pathname === "/v1/pipeline/mcp") return new Response(null, { status: 404 });
   const account = await handleAuthRequest(request, ctx);
   if (account) return account;
   if (pathname === "/.well-known/api-catalog") return discovery(request, ctx);

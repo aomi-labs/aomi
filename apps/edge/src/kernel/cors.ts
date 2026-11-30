@@ -28,7 +28,7 @@ export const openWidget = (methods: readonly string[]): CorsPolicy => ({
     "Authorization", "Content-Type", "Aomi-App-Key", "Last-Event-ID", "DPoP", "Idempotency-Key",
     "Payment-Signature", "X-Aomi-Inference-Funding", "X-Aomi-Run-Budget-Microusd", "X-Aomi-CSRF",
     "X-Request-Id", "X-Session-Id", "X-Thread-Id",
-    "Mcp-Protocol-Version", "Mcp-Method", "Mcp-Name",
+    "Mcp-Protocol-Version", "Mcp-Method", "Mcp-Name", "X-Aomi-Task-Token",
   ],
   expose: [
     "DPoP-Nonce", "WWW-Authenticate", "Payment-Required", "Payment-Receipt", "Payment-Response",

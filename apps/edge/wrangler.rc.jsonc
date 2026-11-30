@@ -34,6 +34,10 @@
   // "kv_namespaces": [{ "binding": "EDGE_CACHE", "id": "" }],
   // No committed vars: constants live in code, per-environment values come
   // from scripts/deploy.mjs and secrets from aomi-labs/release's deploy pipeline.
+  "ratelimits": [
+    { "name": "MCP_PUBLIC_RATE", "namespace_id": "183101", "simple": { "limit": 120, "period": 60 } },
+    { "name": "MCP_PREPARE_RATE", "namespace_id": "183102", "simple": { "limit": 6, "period": 60 } }
+  ],
   "vars": {},
   "env": {
     // Local development only: adds the E2E wallet harness (src/dev.ts). Never deployed.
