@@ -17,12 +17,12 @@ The Edge Worker (`apps/edge`) serves the portal's server routes; the portal app 
 pages only. They translate browser-facing portal calls into backend
 requests: `/api/auth/widget/*` (widget sign-in), `/api/delegation/{para,privy}/*`,
 `/api/public/catalog/[kind]`, `/api/dev/e2e/*` (test wallets) and the
-`/api/[...slug]` proxy to the Rust backend, all in `apps/edge`. Public developer routes also live at
-`/v1/agent/*`, `/v1/pipeline/*`, `/v1/agent/mcp`, and `/v1/pipeline/mcp`.
+`/api/[...slug]` proxy to the Rust backend, all in `apps/edge`. The portal serves the Agent and Pipeline REST APIs under
+`/v1/agent` and `/v1/pipeline`.
 The deploy and launch routes below belong to Aomi Build, not the portal.
 
 Each environment also has an MCP host (`AGENT_MCP_HOST`: `mcp.aomi.dev`,
-`mcp-staging.aomi.dev`, `mcp-rc.aomi.dev`). Its root serves Aomi MCP. New clients register the root URL including its trailing slash. The dedicated `/pipeline` URL is a compatibility entry point. Existing OAuth credentials retain their exact audience and scopes. The canonical resource accepts `mcp`, `aomi:read`, and `aomi:write`. App installations retain their exact `/v1/apps/<name>/mcp` audiences and agent scopes. Public discovery works before sign-in. Account tools request consent on the portal host.
+`mcp-staging.aomi.dev`, `mcp-rc.aomi.dev`). Its root serves Aomi MCP. New clients register the root URL including its trailing slash. Existing OAuth credentials retain their exact audience and scopes. The canonical resource accepts `mcp`, `aomi:read`, and `aomi:write`. App installations retain their exact `/v1/apps/<name>/mcp` audiences and agent scopes. Public discovery works before sign-in. Account tools request consent on the portal host.
 
 REST accepts either the exact
 resource OAuth grant or a first-party Better Auth session; anonymous/Bearer

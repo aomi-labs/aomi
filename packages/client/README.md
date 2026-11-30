@@ -84,11 +84,12 @@ acquisition can still supply a low-level `oauth` token provider to
 `AomiClient`. Headless grant stores contain rotating refresh tokens and must
 be treated as secrets.
 
-The public MCP resources are `https://<portal>/v1/agent/mcp` and
-`https://<portal>/v1/pipeline/mcp`. The removed `/api/mcp` and `/api/mcp/direct`
-paths are not aliases. MCP always uses Better Auth OAuth with PKCE and an exact
-resource audience; anonymous MCP users still complete the normal login,
-consent, and token flow.
+Connect general-purpose MCP clients to `https://mcp.aomi.dev/`, including the
+trailing slash. The unified scopes are `mcp`, `aomi:read`, and `aomi:write`.
+Account tools require consent. Of the unified scopes, guests can receive only
+`mcp`. App-locked installations keep their exact
+`https://<portal>/v1/apps/<name>/mcp` audience and existing Agent scopes.
+Existing grants retain the resource and scopes the user approved.
 
 OAuth providers receive the operation's least-privilege scopes and may return
 Bearer or DPoP credentials. The client serializes refresh through one mutex,
@@ -636,9 +637,3 @@ aomi whoami --private-key "$PRIVATE_KEY"                         # EVM, SIWE
 aomi whoami --solana-private-key "$SOLANA_KEY" --cluster devnet  # Solana, SIWS
 aomi pipeline build supply --app aave '{"asset":"USDC","amount":"100"}' --commit
 ```
-
-## Hosted MCP
-
-MCP clients connect to `https://mcp.aomi.dev/`. Use the portal origin as the
-SDK base URL. A CLI or SDK OAuth grant for `/v1` covers the REST APIs. An MCP
-grant is issued for its exact resource and the scopes approved for that client.
