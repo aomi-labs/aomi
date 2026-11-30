@@ -15,6 +15,16 @@ export interface ReplayStore {
   get(id: unknown): { fetch(request: Request): Promise<Response> };
 }
 
+/** Minimal subset of an R2 bucket binding for private canonical MCP Build handles. */
+export interface EdgeObjectStore {
+  get(key: string): Promise<{ text(): Promise<string> } | null>;
+  put(
+    key: string,
+    value: string,
+    options?: { httpMetadata?: { contentType?: string } },
+  ): Promise<unknown>;
+}
+
 export type EdgeTopologyName = import("@aomi-labs/service-identity").Tier;
 
 /**
@@ -67,6 +77,8 @@ export interface EdgeEnv {
   // Portal surface: the edge is routed on these hosts' /api/* and /v1/* paths.
   /** Comma-separated public portal hosts (for example aomi.chat). */
   AGENT_MCP_HOST?: string;
+  /** Private R2 bucket for canonical MCP `aomi_run` Build handle exchange. */
+  MCP_BUILD_OBJECTS?: EdgeObjectStore;
   PORTAL_HOSTS?: string;
   /**
    * Comma-separated legacy-host=canonical-origin redirects. The canonical

@@ -36,6 +36,8 @@ PARA_JWT_AUDIENCE=
 PARA_JWKS_URL=
 PARA_API_BASE_URL=
 
-# Deploy-only input to scripts/deploy.mjs (not a runtime string variable):
+# Deploy-only inputs to scripts/deploy.mjs (not runtime string variables):
 # PORTAL_PAGES_SERVICE names the already deployed page Worker in the same account.
 # Unset retains PORTAL_UPSTREAM_ORIGIN. Target must not be the Edge Worker itself.
+# MCP_BUILD_OBJECTS_BUCKET names the environment's private R2 bucket for canonical
+# MCP Build handle exchange; unset omits the R2 binding from deployed configs.

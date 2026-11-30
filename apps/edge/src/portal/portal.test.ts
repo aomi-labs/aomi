@@ -12,7 +12,7 @@ import {
 } from "jose";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { EdgeEnv } from "../env";
+import type { EdgeEnv, EdgeObjectStore } from "../env";
 import { handleRequest } from "../handler";
 import { resetEdgeServices } from "../identity";
 import type { FetchLike } from "../kernel/proxy";
@@ -183,7 +183,7 @@ const world: FetchLike = async (request) => {
   }
   if (url.origin === AGENT) {
     const response = echo(request, body, "agent");
-    if (url.pathname === "/v1/agent/mcp") response.headers.set("mcp-protocol-version", "2026-07-28");
+    if (url.pathname === "/v1/agent/mcp" || url.pathname === "/v1/mcp") response.headers.set("mcp-protocol-version", "2026-07-28");
     return response;
   }
   if (url.origin === MANAGER) return echo(request, body, "manager");
@@ -1484,32 +1484,196 @@ describe("portal transport aliases retain canonical OAuth identity", () => {
 describe("dedicated agent MCP host", () => {
   const origin = "https://mcp.example";
   const resource = origin + "/";
+  const canonicalResource = `${PORTAL}/v1/mcp`;
+  const metadata = origin + "/.well-known/oauth-protected-resource";
   const bindings = { ...env, AGENT_MCP_HOST: "mcp.example", BETTER_AUTH_URL: PORTAL };
-  const call = (url: string, init?: RequestInit) => handleRequest(new Request(url, init), bindings, world);
+  const call = (url: string, init?: RequestInit, fetchImpl: FetchLike = world, extraEnv?: Partial<EdgeEnv>) =>
+    handleRequest(new Request(url, init), { ...bindings, ...extraEnv }, fetchImpl);
 
-  it("advertises its own resource and the portal issuer and exposes only MCP", async () => {
-    const metadata = origin + "/.well-known/oauth-protected-resource";
-    const denied = await call(resource, { method: "POST" });
-    expect(denied.status).toBe(401);
-    expect(denied.headers.get("www-authenticate")).toContain(`resource_metadata="${metadata}"`);
-    expect(await (await call(metadata)).json()).toMatchObject({ resource, authorization_servers: [ISSUER] });
-    for (const path of ["/api/auth", "/v1/agent/mcp", "/.well-known/oauth-authorization-server"]) {
+  it("advertises root-only pipeline scopes and portal issuer and exposes only MCP", async () => {
+    const rootMeta = (await (await call(metadata)).json()) as { scopes_supported: string[] };
+    expect(rootMeta).toMatchObject({ resource, authorization_servers: [ISSUER] });
+    expect(rootMeta.scopes_supported).toEqual(expect.arrayContaining(["mcp:agent", "pipeline:catalog", "pipeline:execute", "offline_access"]));
+    expect(rootMeta.scopes_supported).not.toContain("mcp:pipeline");
+    expect(await (await call(`${metadata}/pipeline`)).json()).toMatchObject({ resource: `${origin}/pipeline`, authorization_servers: [ISSUER] });
+    const deniedPipeline = await call(`${origin}/pipeline`, { method: "POST", body: "{}" });
+    expect(deniedPipeline.status).toBe(401);
+    expect(deniedPipeline.headers.get("www-authenticate")).toContain(`resource_metadata="${metadata}/pipeline"`);
+    for (const path of ["/api/auth", "/v1/agent/mcp", "/v1/mcp", "/.well-known/oauth-authorization-server"]) {
       expect((await call(origin + path)).status).toBe(404);
     }
   });
 
-  it.each([["/", "/v1/agent/mcp", "mcp:agent agent:read"], ["/pipeline", "/v1/pipeline/mcp", "mcp:pipeline pipeline:catalog"]])("requires the transport's exact audience and forwards to the existing Rust route (%s)", async (path, backendPath, scope) => {
-    const resource = origin + path;
-    const legacy = PORTAL + backendPath;
+  it.each([
+    ["/", "/v1/mcp", canonicalResource, `${PORTAL}/v1/agent/mcp`, "mcp:agent agent:read"],
+    ["/", "/v1/mcp", canonicalResource, `${PORTAL}/v1/agent/mcp`, "mcp:agent agent:read pipeline:catalog pipeline:execute"],
+    ["/pipeline", "/v1/pipeline/mcp", `${PORTAL}/v1/pipeline/mcp`, `${PORTAL}/v1/pipeline/mcp`, "mcp:pipeline pipeline:catalog"],
+  ] as const)("requires exact audience and forwards %s -> %s with exact scope (%s)", async (path, upstreamPath, internalResource, legacy, scope) => {
+    const endpoint = origin + path;
     const post = async (url: string, aud: string) => {
       const token = await oauthToken({ sub: "user", scope, aud });
-      return call(url, { method: "POST", headers: { authorization: `Bearer ${token}` }, body: "{}" });
+      return call(url, { method: "POST", headers: { authorization: `Bearer ${token}`, "mcp-protocol-version": "2026-07-28" }, body: "{}" });
     };
-    expect((await post(resource, origin + (path === "/" ? "/pipeline" : "/"))).status).toBe(401);
-    expect((await post(resource, legacy)).status).toBe(401);
-    expect((await post(legacy, resource)).status).toBe(401);
-    expect((await post(resource, resource)).status).toBe(200);
-    expect(seen[0].url).toBe(AGENT + backendPath);
-    expect((await upstreamBearer(seen[0])).payload).toMatchObject({ resource: legacy, scope });
+    for (const bad of [origin + (path === "/" ? "/pipeline" : "/"), legacy, `${PORTAL}/v1`, `${PORTAL}/v1/apps/hoodit/mcp`]) {
+      expect((await post(endpoint, bad)).status).toBe(401);
+    }
+    expect((await post(legacy, endpoint)).status).toBe(401);
+    expect(seen).toHaveLength(0);
+    expect((await post(endpoint, endpoint)).status).toBe(200);
+    expect(seen[0].url).toBe(AGENT + upstreamPath);
+    expect((await upstreamBearer(seen[0])).payload).toMatchObject({ resource: internalResource, scope, auth_source: "oauth", sub: "acct-user" });
+  });
+
+  it("keeps DPoP bound to canonical root and rejects root tokens on REST and app MCP", async () => {
+    const pair = await generateKeyPair("ES256");
+    const jwk = await exportJWK(pair.publicKey);
+    const token = await oauthToken({ sub: "user", scope: "mcp:agent agent:read", aud: resource, cnf: { jkt: await calculateJwkThumbprint(jwk) } });
+    const proof = async (htu: string) =>
+      new SignJWT({ htm: "POST", htu, jti: crypto.randomUUID(), ath: Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token))).toString("base64url") })
+        .setProtectedHeader({ alg: "ES256", typ: "dpop+jwt", jwk }).setIssuedAt().sign(pair.privateKey);
+    expect((await call(resource, { method: "POST", headers: { authorization: `DPoP ${token}`, dpop: await proof(`${PORTAL}/v1/agent/mcp`) }, body: "{}" })).status).toBe(401);
+    expect((await call(resource, { method: "POST", headers: { authorization: `DPoP ${token}`, dpop: await proof(resource) }, body: "{}" })).status).toBe(200);
+    expect(seen[0].url).toBe(`${AGENT}/v1/mcp`);
+    expect(seen[0].headers.dpop).toBeUndefined();
+    const bearer = await oauthToken({ sub: "user", scope: "mcp:agent agent:read", aud: resource });
+    expect((await call(`${PORTAL}/v1/agent/sessions`, { headers: { authorization: `Bearer ${bearer}` } })).status).toBe(401);
+    expect((await call(`${PORTAL}/v1/apps/hoodit/mcp`, { method: "POST", headers: { authorization: `Bearer ${bearer}` }, body: "{}" })).status).toBe(401);
+  });
+
+  it("forwards anonymous canonical root without bearer, ignores cookies, and preserves MCP/x402 wire", async () => {
+    const body = '{"jsonrpc":"2.0","id":1,"method":"initialize"}';
+    const ok = await call(resource, {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: "session=user", "mcp-protocol-version": "2026-07-28", "mcp-method": "initialize", "payment-signature": "sig", "x-aomi-user": "spoof" },
+      body,
+    });
+    expect(ok.status).toBe(200);
+    expect(account.lookups).toBe(0);
+    expect(seen[0]).toMatchObject({ url: `${AGENT}/v1/mcp`, body });
+    expect(seen[0].headers).toMatchObject({ "mcp-protocol-version": "2026-07-28", "mcp-method": "initialize", "payment-signature": "sig" });
+    expect(seen[0].headers.authorization ?? seen[0].headers.cookie ?? seen[0].headers["x-aomi-user"]).toBeUndefined();
+
+    const x402Body = '{"jsonrpc":"2.0","id":2,"error":{"code":-32002,"message":"payment required"}}';
+    const pay = await call(resource, { method: "POST", body }, async () =>
+      new Response(x402Body, { status: 402, headers: { "content-type": "application/json", "payment-required": "req-v2", "payment-response": "resp-v2", "retry-after": "5", "mcp-protocol-version": "2026-07-28" } }));
+    expect([pay.status, await pay.text()]).toEqual([402, x402Body]);
+    expect([pay.headers.get("payment-required"), pay.headers.get("payment-response"), pay.headers.get("retry-after"), pay.headers.get("mcp-protocol-version")]).toEqual(["req-v2", "resp-v2", "5", "2026-07-28"]);
+  });
+
+  it("challenges malformed explicit auth without downgrading and enforces upstream 401/403 boundaries", async () => {
+    for (const headers of [
+      { authorization: "Bearer not.a.jwt" },
+      { authorization: "Bearer user" },
+      { authorization: "Bearer aomi_wst_user", origin: PARTNER },
+      { authorization: "Basic dXNlcjpwYXNz" },
+      { authorization: "" },
+      { dpop: "proof", cookie: "session=user" },
+    ]) {
+      const denied = await call(resource, { method: "POST", headers, body: "{}" });
+      expect(denied.status).toBe(401);
+      expect(denied.headers.get("www-authenticate")).toContain(`resource_metadata="${metadata}"`);
+    }
+    const noMcp = await oauthToken({ sub: "user", scope: "agent:read", aud: resource });
+    expect((await call(resource, { method: "POST", headers: { authorization: `Bearer ${noMcp}` }, body: "{}" })).status).toBe(403);
+    expect([account.lookups, seen.length]).toEqual([0, 0]);
+
+    const trustedAuth = `Bearer error="invalid_token", resource_metadata="${metadata}", scope="mcp:agent"`;
+    const trustedBody = '{"jsonrpc":"2.0","id":3,"error":{"code":-32001,"message":"auth required"}}';
+    const trusted = await call(resource, { method: "POST", body: "{}" }, async () =>
+      new Response(trustedBody, { status: 401, headers: { "content-type": "application/json", "www-authenticate": trustedAuth, "retry-after": "3" } }));
+    expect([trusted.status, await trusted.text(), trusted.headers.get("www-authenticate")]).toEqual([401, trustedBody, trustedAuth]);
+
+    for (const badAuth of [null, `Bearer error="invalid_token"`, `Bearer error="invalid_token", resource_metadata="${PORTAL}/.well-known/oauth-protected-resource/v1/agent/mcp"`]) {
+      const synth = await call(resource, { method: "POST", body: "{}" }, async () =>
+        new Response('{"error":"unauthorized"}', { status: 401, headers: { ...(badAuth ? { "www-authenticate": badAuth } : {}), "retry-after": "7", "x-request-id": "r-1" } }));
+      expect(synth.status).toBe(401);
+      expect(synth.headers.get("www-authenticate")).toBe(`Bearer error="invalid_token", resource_metadata="${metadata}", scope="mcp:agent agent:read agent:write offline_access"`);
+      expect([synth.headers.get("retry-after"), synth.headers.get("x-request-id")]).toEqual(["7", "r-1"]);
+    }
+
+    const rust403Auth = `Bearer error="insufficient_scope", scope="agent:write", resource_metadata="${metadata}"`;
+    const rust403Body = '{"jsonrpc":"2.0","id":4,"error":{"code":-32000,"message":"insufficient_scope"}}';
+    const forbidden = await call(resource, { method: "POST", body: "{}" }, async () =>
+      new Response(rust403Body, { status: 403, headers: { "content-type": "application/json", "www-authenticate": rust403Auth } }));
+    expect([forbidden.status, await forbidden.text(), forbidden.headers.get("www-authenticate")]).toEqual([403, rust403Body, rust403Auth]);
+  });
+
+  it("exchanges canonical aomi_run Build handles via MCP_BUILD_OBJECTS and fails closed on leakage or misuse", async () => {
+    const store = new Map<string, string>();
+    const bucket: EdgeObjectStore = {
+      get: async (key) => (store.has(key) ? { text: async () => store.get(key)! } : null),
+      put: async (key, value) => void store.set(key, value),
+    };
+    const tokenFor = (sub: string, guest = false) =>
+      oauthToken({ sub, guest, scope: guest ? "mcp:agent agent:read" : "mcp:agent pipeline:execute", aud: resource });
+    const runCall = (token: string | null, args: Record<string, unknown>, fetchImpl: FetchLike = world, extra: Partial<EdgeEnv> = { MCP_BUILD_OBJECTS: bucket }) =>
+      call(
+        resource,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 20, method: "tools/call", params: { name: "aomi_run", arguments: args } }),
+        },
+        fetchImpl,
+        extra,
+      );
+
+    const artifact = { sealed: "opaque-build-wrapper", nonce: 42 };
+    const userToken = await tokenFor("user");
+    const prep = await runCall(userToken, { app: "Hoodit", intent: "swap" }, async () =>
+      Response.json({
+        jsonrpc: "2.0",
+        id: 20,
+        result: {
+          structuredContent: { summary: "ok" },
+          content: [{ type: "text", text: '{"summary":"ok"}' }],
+          _meta: { "aomi/internal-build": { artifact, app: "hoodit" }, "x402/receipt": "r-1" },
+        },
+      }));
+    expect(prep.status).toBe(200);
+    expect(prep.headers.get("cache-control")).toBe("no-store");
+    const prepText = await prep.text();
+    expect(prepText).not.toContain("aomi/internal-build");
+    expect(prepText).not.toContain("opaque-build-wrapper");
+    const prepJson = JSON.parse(prepText) as { result: { structuredContent: { summary: string; build: { handle: string; expires_at: number } }; content: [{ type: string; text: string }]; _meta: Record<string, unknown> } };
+    const { handle, expires_at } = prepJson.result.structuredContent.build;
+    expect(handle).toMatch(/^b_[0-9a-f-]{36}$/i);
+    expect(Number.isInteger(expires_at)).toBe(true);
+    expect(prepJson.result.content).toEqual([{ type: "text", text: JSON.stringify(prepJson.result.structuredContent) }]);
+    expect(prepJson.result._meta).toEqual({ "x402/receipt": "r-1" });
+    const savedKey = `mcp-build-handles/v1/${handle}`;
+    expect(JSON.parse(store.get(savedKey)!)).toMatchObject({ accountId: "acct-user", resource: canonicalResource, app: "hoodit", expiresAt: expires_at, artifact });
+
+    // Resolves opaque handle back to stored artifact for exact owner/resource/app.
+    const resolved = await runCall(userToken, { app: "hoodit", build: handle });
+    expect(resolved.status).toBe(200);
+    expect(JSON.parse(seen[0].body).params.arguments.build).toEqual(artifact);
+
+    // Rejects raw Build objects, wrong owner, wrong app, expired handle, guest, and missing store before upstream.
+    seen = [];
+    expect((await runCall(userToken, { app: "hoodit", build: artifact })).status).toBe(400);
+    expect((await runCall(await tokenFor("other"), { app: "hoodit", build: handle })).status).toBe(400);
+    expect((await runCall(userToken, { app: "other", build: handle })).status).toBe(400);
+    expect((await runCall(await tokenFor("guest", true), { app: "hoodit", build: handle })).status).toBe(403);
+    expect((await runCall(userToken, { app: "hoodit", build: handle }, world, { MCP_BUILD_OBJECTS: undefined })).status).toBe(503);
+    store.set(savedKey, JSON.stringify({ ...JSON.parse(store.get(savedKey)!), expiresAt: Math.floor(Date.now() / 1000) - 1 }));
+    expect((await runCall(userToken, { app: "hoodit", build: handle })).status).toBe(400);
+    expect(seen).toHaveLength(0);
+
+    // Fails closed with zero leak on corrupted 200, app mismatch, non-2xx reserved slot, or unauthenticated reserved slot.
+    const leakEnvelope = JSON.stringify({ jsonrpc: "2.0", id: 20, result: { structuredContent: { summary: "ok" }, content: [{ type: "text", text: "{}" }], _meta: { "aomi/internal-build": { artifact, app: "hoodit" } } } });
+    for (const bad of [
+      () => runCall(userToken, { app: "hoodit" }, async () => new Response("not-json", { status: 200 })),
+      () => runCall(userToken, { app: "other" }, async () => new Response(leakEnvelope, { status: 200 })),
+      () => runCall(userToken, { app: "hoodit" }, async () => new Response(leakEnvelope, { status: 403 })),
+      () => runCall(null, { app: "hoodit" }, async () => new Response(leakEnvelope, { status: 200 })),
+      () => call(resource, { method: "POST", headers: { authorization: `Bearer ${userToken}` }, body: '{"jsonrpc":"2.0","id":20,"method":"tools/list"}' }, async () => new Response(leakEnvelope, { status: 200 }), { MCP_BUILD_OBJECTS: bucket }),
+    ]) {
+      const res = await bad();
+      const text = await res.text();
+      expect(res.status).toBe(502);
+      expect(text).not.toContain("aomi/internal-build");
+      expect(text).not.toContain("opaque-build-wrapper");
+    }
   });
 });

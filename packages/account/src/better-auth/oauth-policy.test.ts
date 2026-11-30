@@ -263,4 +263,41 @@ describe("Aomi OAuth resource policy", () => {
       expect(aomiOAuthResourcePolicy(resource, env)).toBeNull();
     }
   });
+
+  it("extends only the dedicated root MCP grantable ceiling with pipeline catalog/execute", () => {
+    const mcpEnv = { ...env, AGENT_MCP_HOST: "mcp.example" };
+    const resources = aomiOAuthResources(mcpEnv);
+    const root = aomiOAuthResourcePolicy(resources.dedicatedAgentMcp!, mcpEnv)!;
+    const portalAgent = aomiOAuthResourcePolicy(resources.agentMcp, mcpEnv)!;
+    const app = aomiOAuthResourcePolicy(appMcpResource("world", mcpEnv), mcpEnv)!;
+    const pipeline = aomiOAuthResourcePolicy(resources.dedicatedPipelineMcp!, mcpEnv)!;
+
+    expect(root.grantableScopes).toEqual([
+      ...portalAgent.allowedScopes,
+      "pipeline:catalog",
+      "pipeline:execute",
+      OFFLINE_ACCESS_SCOPE,
+    ]);
+    expect(root.grantableScopes).not.toContain("mcp:pipeline");
+    expect(root.guestScopes).toEqual(portalAgent.guestScopes);
+    expect(
+      guestScopesForAomiResource(
+        resources.dedicatedAgentMcp!,
+        ["mcp:agent", "agent:read", "pipeline:catalog", "pipeline:execute"],
+        mcpEnv,
+      ),
+    ).toEqual(["mcp:agent", "agent:read"]);
+    expect(
+      validateAomiResourceScopes(
+        resources.dedicatedAgentMcp!,
+        ["mcp:agent", "agent:read", "pipeline:catalog", "pipeline:execute"],
+        mcpEnv,
+      ),
+    ).toMatchObject({ ok: true });
+    for (const other of [portalAgent.identifier, app.identifier, resources.agentRest]) {
+      expect(validateAomiResourceScopes(other, ["pipeline:catalog"], mcpEnv)).toMatchObject({ ok: false });
+      expect(validateAomiResourceScopes(other, ["pipeline:execute"], mcpEnv)).toMatchObject({ ok: false });
+    }
+    expect(pipeline.allowedScopes).not.toContain("mcp:agent");
+  });
 });

@@ -193,11 +193,19 @@ export function resourcePolicies(
       dpopBoundAccessTokensRequired: dpopRequired,
     },
   ];
-  for (const [kind, identifier] of [
-    ["agentMcp", resources.dedicatedAgentMcp],
-    ["pipelineMcp", resources.dedicatedPipelineMcp],
-  ] as const) {
-    if (identifier) base.push({ ...base.find((policy) => policy.kind === kind)!, identifier });
+  if (resources.dedicatedAgentMcp) {
+    const agent = base.find((policy) => policy.kind === "agentMcp")!;
+    base.push({
+      ...agent,
+      identifier: resources.dedicatedAgentMcp,
+      allowedScopes: [...agent.allowedScopes, "pipeline:catalog", "pipeline:execute"],
+    });
+  }
+  if (resources.dedicatedPipelineMcp) {
+    base.push({
+      ...base.find((policy) => policy.kind === "pipelineMcp")!,
+      identifier: resources.dedicatedPipelineMcp,
+    });
   }
   return base.map((policy) => ({
     ...policy,

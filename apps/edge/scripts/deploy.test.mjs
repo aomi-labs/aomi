@@ -24,6 +24,18 @@ describe("edge deploy script", () => {
     ]);
   });
 
+  it("binds MCP_BUILD_OBJECTS R2 only when MCP_BUILD_OBJECTS_BUCKET is configured", () => {
+    const source = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8");
+    const parse = (text) => ts.parseConfigFileTextToJson("wrangler.jsonc", text).config;
+    expect(parse(deployConfig(source, "")).r2_buckets).toBeUndefined();
+    expect(parse(deployConfig(source, "", "", "", "", "aomi-mcp-build-rc")).r2_buckets).toEqual([
+      { binding: "MCP_BUILD_OBJECTS", bucket_name: "aomi-mcp-build-rc" },
+    ]);
+    for (const bad of ["Bad_Bucket", "ab", "-leading", "trailing-", "has space"]) {
+      expect(() => deployConfig(source, "", "", "", "", bad)).toThrow(/not an R2 bucket name/);
+    }
+  });
+
   it("binds the Portal page Worker without changing unrelated bindings", () => {
     const source = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8");
     const id = "9b2f30980123456789abcdef01234567";

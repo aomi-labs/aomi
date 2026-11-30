@@ -15,17 +15,28 @@ import { openWidget, preflight, publicRead, withCors, withFrameAncestors } from 
 import { minted, unreachable } from "../kernel/errors";
 import { apiOrigins } from "../kernel/manager";
 import { rankedPool } from "../kernel/pool";
-import { passThrough, proxy, target } from "../kernel/proxy";
+import { passThrough, proxy, target, type HeaderPolicy } from "../kernel/proxy";
 import { oauthDiscovery } from "../auth/well-known";
 import { handleAuthRequest } from "../auth/routes";
 import { isPublicCatalogKind, publicCatalog } from "./catalog";
+import { finalizeCanonicalMcpResponse, prepareCanonicalAomiRun } from "./build-handles";
 import type { PortalContext } from "./context";
 import { portalError } from "./errors";
-import { AGENT_API_HEADERS, BACKEND_API_HEADERS, PUBLIC_DISCOVERY_HEADERS } from "./headers";
-import type { Principal } from "@aomi-labs/account/principal";
-import { authorize, needOf, PrincipalError, resolvePrincipal, resourceOf, scopesOn } from "./principal";
+import { AGENT_API_HEADERS, BACKEND_API_HEADERS, CANONICAL_MCP_HEADERS, PUBLIC_DISCOVERY_HEADERS } from "./headers";
+import { isOAuthCredential, type Principal } from "@aomi-labs/account/principal";
+import { authorize, needOf, PrincipalError, protectedResourceMetadataUrl, resolvePrincipal, resourceOf, scopesOn } from "./principal";
 
 export const ACCOUNT_BEARER_TTL_SECONDS = 15 * 60;
+const PRESERVED_CHALLENGE_HEADERS = ["retry-after", "x-request-id", "mcp-protocol-version"] as const;
+
+function hasExplicitAuth(request: Request): boolean {
+  return request.headers.has("authorization") || request.headers.has("dpop");
+}
+
+function hasPublicResourceMetadata(header: string | null, resource: string): boolean {
+  if (!header || !/^(?:Bearer|DPoP)(?:\s|$)/i.test(header.trim())) return false;
+  return /(?:^|[\s,])resource_metadata="([^"]+)"/.exec(header)?.[1] === protectedResourceMetadataUrl(resource);
+}
 
 /** The backend's thread extractors read X-Thread-Id; widgets send X-Session-Id. */
 function threadId(request: Request): Record<string, string> | undefined {
@@ -124,18 +135,19 @@ async function toBackend(row: Route, request: Request, principal: Principal, ctx
 /** The agent API or payment service, with a bearer scoped to both the resource and the service. */
 async function toScopedApi(
   request: Request,
-  principal: Exclude<Principal, { kind: "none" }>,
+  principal: Principal,
   scopes: readonly string[],
   resource: string,
   service: "agent" | "payment",
   ctx: PortalContext,
+  headers: HeaderPolicy = AGENT_API_HEADERS,
 ): Promise<Response> {
   const { pathname, search } = new URL(request.url);
-  const upstreamResource = resource === ctx.resources.dedicatedAgentMcp ? ctx.resources.agentMcp
+  const upstreamResource = resource === ctx.resources.dedicatedAgentMcp ? `${ctx.resources.portalOrigin}/v1/mcp`
     : resource === ctx.resources.dedicatedPipelineMcp ? ctx.resources.pipelineMcp : resource;
   const upstreamPath = upstreamResource === resource ? pathname : new URL(upstreamResource).pathname;
   const oauth = principal.kind === "oauth" ? principal : null;
-  const bearer = await mint(ctx, request, {
+  const bearer = principal.kind === "none" ? undefined : await mint(ctx, request, {
     role: "user",
     subject: principal.accountId,
     audience: service === "payment" ? "aomi-payment" : "aomi-api-server",
@@ -152,7 +164,7 @@ async function toScopedApi(
   const send = (attempt: Request) =>
     proxy(attempt, target(serviceOrigin(ctx, service), upstreamPath, search), {
       fetchImpl: ctx.fetchImpl,
-      headers: AGENT_API_HEADERS,
+      headers,
       bearer,
       set: threadId(request),
     });
@@ -191,10 +203,13 @@ async function serve(
   ctx: PortalContext,
 ): Promise<Response> {
   if (need === "public") return toBackend(row, request, { kind: "none" }, ctx);
+  const canonicalMcp = row.to === "mcp" && Boolean(resource && resource === ctx.resources.dedicatedAgentMcp);
   const started = Date.now();
-  const principal = await resolvePrincipal(request, need, ctx);
-  if (row.to === "mcp" && principal.kind !== "oauth") throw new PrincipalError(401, "invalid_token");
-  const scopes = authorize(principal, need, ctx);
+  const anonymousCanonical = canonicalMcp && !hasExplicitAuth(request);
+  if (!anonymousCanonical && row.to === "mcp" && !isOAuthCredential(request)) throw new PrincipalError(401, "invalid_token");
+  const principal: Principal = anonymousCanonical ? { kind: "none" } : await resolvePrincipal(request, need, ctx);
+  if (!anonymousCanonical && row.to === "mcp" && principal.kind !== "oauth") throw new PrincipalError(401, "invalid_token");
+  const scopes = anonymousCanonical ? [] : authorize(principal, need, ctx);
   if (row.approve && principal.kind !== "none" && !mayApprove(principal))
     return Response.json({ code: "commit_approval_forbidden", status: 403 }, { status: 403 });
   // Approving with a click is only as strong as the login: an old session signs in again. A session sent as a
@@ -210,9 +225,8 @@ async function serve(
   let response: Response;
   if (row.to === "backend") {
     response = await toBackend(row, request, principal, ctx);
-  } else if (principal.kind === "none" || (row.to === "bearer" && principal.kind === "oauth")) {
-    throw new PrincipalError(401, "unauthenticated");
   } else if (row.to === "bearer") {
+    if (principal.kind === "none" || principal.kind === "oauth") throw new PrincipalError(401, "unauthenticated");
     // Hosted backends trust `aomi-edge` only, so the former Vercel `aomi-build` mint moved here.
     const { accessToken, expiresAt } = await mintToken(ctx, request, {
       role: "user",
@@ -221,11 +235,58 @@ async function serve(
       ttlSeconds: ACCOUNT_BEARER_TTL_SECONDS,
     });
     response = Response.json({ bearer: accessToken, expires_at: expiresAt }, { headers: { "cache-control": "no-store" } });
+  } else if (!canonicalMcp && principal.kind === "none") {
+    throw new PrincipalError(401, "unauthenticated");
   } else {
     // MCP: Rust maps each tools/call to its business scope, so the bearer
-    // carries every scope of the grant; the edge never reads the body.
-    const minted = row.to === "mcp" ? scopesOn(principal, resource!, ctx) : scopes;
-    response = await toScopedApi(request, principal, minted, resource!, row.to === "payment" ? "payment" : "agent", ctx);
+    // carries every scope of the grant; the edge never reads the body except
+    // for canonical OAuth `aomi_run` Build handle exchange.
+    const canonicalResource = `${ctx.resources.portalOrigin}/v1/mcp`;
+    let upstreamRequest = request;
+    let aomiRun: { app: string | null | undefined; id: unknown } | null = null;
+    if (canonicalMcp && principal.kind === "oauth") {
+      const prepared = await prepareCanonicalAomiRun(request, {
+        accountId: principal.accountId,
+        guest: principal.guest,
+        resource: canonicalResource,
+        bucket: ctx.env.MCP_BUILD_OBJECTS,
+        now: ctx.now,
+      });
+      if (prepared.kind === "respond") return prepared.response;
+      if (prepared.kind === "run") {
+        upstreamRequest = prepared.request;
+        aomiRun = { app: prepared.app, id: prepared.id };
+      }
+    }
+    const minted = principal.kind === "none" ? [] : row.to === "mcp" ? scopesOn(principal, resource!, ctx) : scopes;
+    response = await toScopedApi(
+      upstreamRequest,
+      principal,
+      minted,
+      resource!,
+      row.to === "payment" ? "payment" : "agent",
+      ctx,
+      canonicalMcp ? CANONICAL_MCP_HEADERS : AGENT_API_HEADERS,
+    );
+    if (canonicalMcp && response.status === 401 && !hasPublicResourceMetadata(response.headers.get("www-authenticate"), resource!)) {
+      const preserved = new Headers();
+      for (const name of PRESERVED_CHALLENGE_HEADERS) {
+        const value = response.headers.get(name);
+        if (value) preserved.set(name, value);
+      }
+      void response.body?.cancel();
+      throw new PrincipalError(401, "invalid_token", [], preserved);
+    }
+    if (canonicalMcp) {
+      response = await finalizeCanonicalMcpResponse(response, {
+        aomiRun,
+        accountId: principal.kind === "oauth" ? principal.accountId : undefined,
+        guest: principal.kind === "oauth" ? principal.guest : false,
+        resource: canonicalResource,
+        bucket: ctx.env.MCP_BUILD_OBJECTS,
+        now: ctx.now,
+      });
+    }
   }
   response = new Response(response.body, response);
   response.headers.append("server-timing", `edge_auth;dur=${authMs.toFixed(1)}`);

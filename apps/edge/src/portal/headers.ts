@@ -44,6 +44,12 @@ export const AGENT_API_HEADERS: Required<HeaderPolicy> = {
   response: new Set([...BACKEND_API_HEADERS.response, "mcp-protocol-version"]),
 };
 
+/** Canonical MCP root (`mcp.aomi.dev/` -> `/v1/mcp`): allows validated upstream challenge headers. */
+export const CANONICAL_MCP_HEADERS: Required<HeaderPolicy> = {
+  request: AGENT_API_HEADERS.request,
+  response: new Set([...AGENT_API_HEADERS.response, "www-authenticate"]),
+};
+
 /** Public, credential-free discovery documents. */
 export const PUBLIC_DISCOVERY_HEADERS: Required<HeaderPolicy> = {
   request: new Set(["accept", "x-request-id"]),

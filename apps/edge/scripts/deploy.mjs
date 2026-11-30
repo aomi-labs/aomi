@@ -151,18 +151,25 @@ export function deployArgs(env = process.env) {
   ];
 }
 
-/** The config a deploy runs: the checked-in one with the environment's Hyperdrive binding, or none. */
-export function deployConfig(source, hyperdriveId, portalPagesService = "", buildPagesService = "", runnerService = "") {
+/** The config a deploy runs: the checked-in one with the environment's Hyperdrive, service and R2 bindings, or none. */
+export function deployConfig(source, hyperdriveId, portalPagesService = "", buildPagesService = "", runnerService = "", buildObjectsBucket = "") {
+  const bindings = [];
   const services = [];
   for (const [binding, service] of [["PORTAL_PAGES", portalPagesService], ["BUILD_PAGES", buildPagesService], ["BUILD_RUNNER", runnerService]]) {
     if (!service) continue;
     if (!/^[a-zA-Z0-9_-]+$/.test(service)) throw new Error(`${binding}_SERVICE must be a Worker service name`);
     services.push({ binding, service });
   }
-  if (services.length) {
+  if (services.length) bindings.push(`"services": ${JSON.stringify(services)},`);
+  if (buildObjectsBucket) {
+    if (!/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(buildObjectsBucket))
+      throw new Error(`MCP_BUILD_OBJECTS_BUCKET: ${buildObjectsBucket} is not an R2 bucket name`);
+    bindings.push(`"r2_buckets": ${JSON.stringify([{ binding: "MCP_BUILD_OBJECTS", bucket_name: buildObjectsBucket }])},`);
+  }
+  if (bindings.length) {
     const marker = '"vars": {},';
     if (!source.includes(marker)) throw new Error("Worker config has no service insertion point");
-    source = source.replace(marker, `"services": ${JSON.stringify(services)},\n  ${marker}`);
+    source = source.replace(marker, `${bindings.join("\n  ")}\n  ${marker}`);
   }
   if (!source.includes(LOCAL_HYPERDRIVE)) {
     if (hyperdriveId) throw new Error("EDGE_HYPERDRIVE_ID is set, but this Worker config has no Hyperdrive binding");
@@ -180,7 +187,17 @@ export function deploy(env = process.env) {
     const args = deployArgs(env);
     // rc alone binds the replay Durable Object; see wrangler.rc.jsonc.
     const source = value("EDGE_TOPOLOGY", env) === "rc" ? "wrangler.rc.jsonc" : "wrangler.jsonc";
-    writeFileSync(output, deployConfig(readFileSync(resolve(ROOT, source), "utf8"), value("EDGE_HYPERDRIVE_ID", env), value("PORTAL_PAGES_SERVICE", env), value("BUILD_PAGES_SERVICE", env), value("BUILD_RUNNER_SERVICE", env)));
+    writeFileSync(
+      output,
+      deployConfig(
+        readFileSync(resolve(ROOT, source), "utf8"),
+        value("EDGE_HYPERDRIVE_ID", env),
+        value("PORTAL_PAGES_SERVICE", env),
+        value("BUILD_PAGES_SERVICE", env),
+        value("BUILD_RUNNER_SERVICE", env),
+        value("MCP_BUILD_OBJECTS_BUCKET", env),
+      ),
+    );
     return spawnSync("pnpm", args, { cwd: ROOT, stdio: "inherit", env }).status ?? 1;
   } catch (error) {
     console.error(error.message);
