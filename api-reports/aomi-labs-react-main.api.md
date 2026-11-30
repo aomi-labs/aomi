@@ -477,6 +477,14 @@ export function useActions(session: Session | undefined): {
                 }[];
             };
             readonly commitStages?: string[];
+            outcomeFee?: {
+                asset: "USDC";
+                chargedOn: "confirmation";
+                unit: "gas" | "cu";
+                quantity: string;
+                ratePerMillionMicrousd: string;
+                amountMicrousd: string;
+            };
             transactionSafety?: {
                 assessment: {
                     checks: {
@@ -630,6 +638,14 @@ export function useActions(session: Session | undefined): {
                     data: string;
                     step?: number | null;
                 }[];
+            };
+            outcomeFee?: {
+                asset: "USDC";
+                chargedOn: "confirmation";
+                unit: "gas" | "cu";
+                quantity: string;
+                ratePerMillionMicrousd: string;
+                amountMicrousd: string;
             };
             transactionSafety?: {
                 assessment: {

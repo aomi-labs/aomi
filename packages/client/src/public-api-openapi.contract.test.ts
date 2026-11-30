@@ -36,6 +36,7 @@ describe("public Agent, Pipeline, and Account OpenAPI snapshot", () => {
     expect(publicApi.paths["/v1/task/build"].post.parameters).toContainEqual({
       in: "header",
       name: "Payment-Signature",
+      description: "Only for recovery of legacy paid preparation",
       schema: { type: "string" },
     });
     // The agent MCP locked to one app.
