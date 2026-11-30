@@ -13,9 +13,11 @@
 # `package:promote`, `agent:publish` and `agent:promote`. A caller that keeps
 # it in a GitHub environment names that environment in `environment` (a job
 # that calls a reusable workflow cannot set one), and `build-url` picks the
-# Aomi Build to publish to. AOMI_GIT_READ_TOKEN, when set, is a read-only token
-# used only for git fetches: cargo resolves the whole workspace, private git
-# dependencies included, before it builds a package.
+# Aomi Build to publish to: https://build.aomi.dev or https://build-staging.aomi.dev,
+# since the builder key goes nowhere else. AOMI_GIT_READ_TOKEN, when set, is a
+# read-only token used only by `cargo fetch`, which downloads every package's
+# dependencies, private git ones included, and runs no build script. The token
+# lives in that step's environment alone, and the builds after it run offline.
 #
 # Builds are reproducible: the CLI is an exact version, and Rust is the
 # caller's rust-toolchain.toml (in the root or above it) or else the pinned
@@ -66,16 +68,21 @@ jobs:
     env:
       CARGO_NET_GIT_FETCH_WITH_CLI: "true"
     steps:
+      - name: Check the Aomi Build URL
+        env:
+          BUILD_URL: ${{ inputs.build-url }}
+        run: |
+          # The builder key is sent only to an Aomi Build, over HTTPS.
+          case "${BUILD_URL%/}" in
+            https://build.aomi.dev | https://build-staging.aomi.dev) ;;
+            *)
+              echo "::error::build-url must be https://build.aomi.dev or https://build-staging.aomi.dev, not ${BUILD_URL}"
+              exit 1
+              ;;
+          esac
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - name: Let git read private dependencies
-        env:
-          AOMI_GIT_READ_TOKEN: ${{ secrets.AOMI_GIT_READ_TOKEN }}
-        run: |
-          if [ -n "${AOMI_GIT_READ_TOKEN}" ]; then
-            git config --global url."https://x-access-token:${AOMI_GIT_READ_TOKEN}@github.com/".insteadOf "https://github.com/"
-          fi
       - name: Install Rust
         working-directory: ${{ inputs.root }}
         env:
@@ -107,6 +114,26 @@ jobs:
       - run: npm install -g "@aomi-labs/cli@${CLI_VERSION}"
         env:
           CLI_VERSION: ${{ inputs.cli-version }}
+      - name: Fetch Rust dependencies
+        working-directory: ${{ inputs.root }}
+        env:
+          AOMI_GIT_READ_TOKEN: ${{ secrets.AOMI_GIT_READ_TOKEN }}
+        run: |
+          # Git reads the token from this step's environment only; nothing is
+          # written to git config for later steps.
+          if [ -n "${AOMI_GIT_READ_TOKEN}" ]; then
+            export GIT_CONFIG_COUNT=1
+            export GIT_CONFIG_KEY_0="url.https://x-access-token:${AOMI_GIT_READ_TOKEN}@github.com/.insteadOf"
+            export GIT_CONFIG_VALUE_0="https://github.com/"
+          fi
+          python3 -c 'import tomllib
+          for entry in tomllib.load(open("aomi.toml", "rb")).get("packages", []):
+              print(entry["path"])' |
+            while IFS= read -r path; do
+              if [ -f "$path/Cargo.toml" ]; then
+                cargo fetch --manifest-path "$path/Cargo.toml"
+              fi
+            done
       - run: |
           if [ "${PROMOTE}" = "true" ]; then
             aomi build publish --root "${ROOT}" --promote
@@ -114,6 +141,8 @@ jobs:
             aomi build publish --root "${ROOT}"
           fi
         env:
+          # Every dependency was fetched above, with the token.
+          CARGO_NET_OFFLINE: "true"
           AOMI_BUILDER_KEY: ${{ secrets.AOMI_BUILDER_KEY }}
           AOMI_BUILD_URL: ${{ inputs.build-url }}
           ROOT: ${{ inputs.root }}
