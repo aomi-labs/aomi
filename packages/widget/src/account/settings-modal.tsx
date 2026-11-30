@@ -64,43 +64,36 @@ export type { PolicyFocus, SettingsTab };
 const NAV: {
   id: SettingsTab;
   label: string;
-  description: string;
   Icon: ComponentType<{ className?: string }>;
 }[] = [
   {
     id: "general",
     label: "General",
-    description: "Appearance, defaults, and account overview",
     Icon: SlidersHorizontalIcon,
   },
   {
     id: "account",
     label: "Account",
-    description: "Wallets and sign-in methods",
     Icon: UserCircleIcon,
   },
   {
     id: "connections",
     label: "Connections",
-    description: "Apps, bots and terminals that use your account",
     Icon: PlugsIcon,
   },
   {
     id: "policies",
     label: "Policies",
-    description: "What your agent wallets may spend, and where",
     Icon: ScrollIcon,
   },
   {
     id: "policy",
     label: "Safety",
-    description: "Guard policy for new chats",
     Icon: ShieldCheckIcon,
   },
   {
     id: "usage",
     label: "Billing",
-    description: "Plan, balance, usage and payments",
     Icon: CreditCardIcon,
   },
 ];
@@ -317,10 +310,7 @@ export function SettingsModal({
       </ModalSidebar>
 
       <section className="flex min-h-0 min-w-0 flex-col">
-        <ModalHeader
-          title={activeNav.label}
-          description={activeNav.description}
-        />
+        <ModalHeader title={activeNav.label} />
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
           <SettingsNavContext.Provider value={accountOnly ? null : selectTab}>
             {renderContent()}
