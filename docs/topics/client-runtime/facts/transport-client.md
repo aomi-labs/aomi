@@ -32,12 +32,14 @@ sources_of_truth:
 
 ## Target and catalog contracts
 
-Public turns select an agent with one `agent` slug (`publisher/name`), plus
-`mode: "auto" | "direct"`. Thread-scoped requests use the thread's stored
-binding. They do not accept a numeric target query.
+Public turns name their agent with one `agent` slug (`publisher/name`); none
+is `aomi/main`. There is no routing mode. Thread-scoped requests use the
+thread's stored binding and do not accept a numeric target query. Task events
+name the delegated agent in `agent`; events replayed from older threads carry
+`app`, with `default` for `aomi/main`.
 
 `listCatalog(threadId)` reads `/api/thread/catalog` with account and thread
-credentials and returns `{ toolsets, packages }`. Package cards carry Library
+credentials and returns `{ packages }`. Package cards carry Library
 state for that account. `resolveAgentKey(key)` sends only the explicit
 `Aomi-Agent-Key` header to `/api/agents/resolve` and returns one `AgentCard`.
 Pipeline discovery and calls name an agent with `?agent=publisher/name` (none

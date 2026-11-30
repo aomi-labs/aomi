@@ -18,10 +18,10 @@ and Build web surfaces. `packages/account/src/policy.ts` defines the Portal
 methods, caller requirements and upstreams. Requests carry a short-lived
 internal bearer; the Edge strips public credentials before proxying.
 
-`GET /api/thread/catalog` requires an account and thread and returns toolsets
-plus account-specific package cards. `GET /api/agents/resolve` uses the explicit
+`GET /api/thread/catalog` requires an account and thread and returns
+account-specific package cards. `GET /api/agents/resolve` uses the explicit
 `Aomi-Agent-Key` header and returns one canonical agent card. Public discovery
-uses `/api/public/catalog/{models,toolsets,skills}`.
+uses `/api/public/catalog/{models,packages}`.
 Each environment also has an MCP host (`AGENT_MCP_HOST`: `mcp.aomi.dev`,
 `mcp-staging.aomi.dev`, `mcp-rc.aomi.dev`). It serves the agent MCP at `/`
 and the pipeline MCP at `/pipeline`, each with its protected-resource

@@ -23,8 +23,9 @@ code of its own.
 - `packages/cli/package.json` exposes the `aomi` bin as `./dist/bin.js`.
 - `packages/cli/src/app.ts` is the Stricli route table. Root `--help` prints
   it in groups with aliases; flags are scoped to the commands that use them
-  and internal ones show only under `--help-all`. Old paths (`session`,
-  `wallet`, `toolset`, `byok`, `account login`, `tx show`) are aliases.
+  and internal ones show only under `--help-all`. Retired commands (`session`,
+  `wallet`, `app`, `byok`, top-level `publish` and the like) are usage errors
+  with no aliases.
 - `aomi` with no command, or root flags such as `-p`, runs `chat`.
 
 ## Sign-in

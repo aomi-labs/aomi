@@ -52,8 +52,7 @@ const ENDPOINTS: EndpointDef[] = [
     label: "Get Catalog",
     method: "GET",
     path: "/api/thread/catalog",
-    description:
-      "List toolsets and packages for the signed-in account and thread.",
+    description: "List packages for the signed-in account and thread.",
     params: [{ key: "public_key", placeholder: "0x…" }],
     headers: [SESSION_HEADER, AGENT_KEY_HEADER],
   },
@@ -72,7 +71,7 @@ const ENDPOINTS: EndpointDef[] = [
       "Set the model for a session. Returns { success, rig, baml, created }.",
     params: [
       { key: "rig", placeholder: "gpt-4o", required: true },
-      { key: "toolset", placeholder: "default" },
+      { key: "agent", placeholder: "aomi/main" },
     ],
     headers: [SESSION_HEADER, AGENT_KEY_HEADER],
   },

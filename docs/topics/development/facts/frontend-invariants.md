@@ -218,8 +218,8 @@ account isolation and package-install checks remain required.
 
 ## Packaging cutover
 
-The unified-packages release removes Pipeline's `apps()`, `skills()`, `app()`
-and `toolset()`. The `packaging-v1` baseline freezes the headless and Vite
+The unified-packages release removes Pipeline's `apps()`, `skills()` and
+`app()`. The `packaging-v1` baseline freezes the headless and Vite
 consumers at commit `02f7bad7eb6650737e8d5c7a61adc9ba636bf674`, tagged
 `consumer-baseline/packaging-v1`, where they discover and scope by package
 (`aomi.pipeline.build(operation, args, { package })`). It replaces the

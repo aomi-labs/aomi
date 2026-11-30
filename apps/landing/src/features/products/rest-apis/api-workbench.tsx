@@ -82,7 +82,7 @@ const examples = {
     "label": "Supply USDC",
     "kind": "transaction"
   }],
-  "origin": { "toolset": "default", "operations": [] },
+  "origin": { "agent": "aomi/main", "operations": [] },
   "expiresAt": 1788174300,
   "digest": "sha256:…",
   "attestation": "eyJ…"

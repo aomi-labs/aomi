@@ -25,9 +25,9 @@ Generated wire types and the public SDK facade remain supported.
 
 A conversation's thread ID is distinct from an authentication session ID. An
 Aomi account ID is distinct from a provider user ID, a token subject, an owner
-ID and a signer address. An agent ID is distinct from a builtin toolset
-name and a package ID. Map these explicitly at each boundary. Public targets use
-the canonical agent slug `publisher/name`; retired aliases are rejected.
+ID and a signer address. An agent ID is distinct from an agent slug and a
+package ID. Map these explicitly at each boundary. Public targets use the
+canonical agent slug `publisher/name`; retired aliases are rejected.
 
 ## Requests and events
 

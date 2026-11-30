@@ -106,8 +106,8 @@ const surfaceMatrix = [
     state: "Stateless · Agent passed per call",
     signing: "Hand-off → portal or CLI",
     trace: [
-      "aomi_list_toolsets",
-      "aomi_select_toolset",
+      "aomi_get_agent_context",
+      "aomi_list_packages",
       "aomi_list_tools",
       "aomi_describe_tool",
       "aomi_call_tool",

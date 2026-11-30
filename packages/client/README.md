@@ -147,9 +147,11 @@ const aomi = new Aomi({
   },
 });
 
-const build = await aomi.pipeline
-  .toolset("aave")
-  .build("supply", { asset: "USDC", amount: "100" });
+const build = await aomi.pipeline.build(
+  "supply",
+  { asset: "USDC", amount: "100" },
+  { package: "aomi/aave" },
+);
 
 renderPreview(build.summary, build.actions, build.simulation);
 // Commit is always explicit. On EVM it prepares a durable execution group
@@ -171,16 +173,12 @@ console.log(agentResult.commits); // durable CommitView snapshots
 await aomi.raw.pipeline.root();
 ```
 
-Agent runs use **Auto** routing by default. Select **Direct** only when the
-caller intentionally pins a turn to one agent:
+Agent runs talk to `aomi/main` by default. Name another agent by its
+`publisher/name` to run the turn as that agent:
 
 ```ts
 await aomi.agent.run("Summarize this market", {
-  target: { mode: "direct", agent: "aomi/polymarket" },
-});
-
-await aomi.agent.run("Use our hosted research agent", {
-  target: { mode: "direct", agentId: 2936682 },
+  target: { agent: "aomi/polymarket" },
 });
 ```
 
@@ -533,11 +531,11 @@ unsubscribe();
 session.close();
 ```
 
-To pin a session to one agent, pass a typed Direct target:
+To run a session as one agent, name it in `target`:
 
 ```ts
-const directSession = new Session(client, {
-  target: { mode: "direct", agent: "aomi/uniswap" },
+const uniswapSession = new Session(client, {
+  target: { agent: "aomi/uniswap" },
 });
 ```
 
@@ -554,14 +552,14 @@ new Session(client: AomiClient, sessionOptions?: SessionOptions)
 | Option         | Default               | Description                                           |
 | -------------- | --------------------- | ----------------------------------------------------- |
 | `sessionId`    | `crypto.randomUUID()` | Agent session ID                                      |
-| `target`       | `{ mode: "auto" }`    | Auto, or a Direct `agent` slug target                 |
+| `target`       | `{}` (`aomi/main`)    | `{ agent: "publisher/name" }`: the agent it runs as   |
 | `model`        | —                     | Optional model preference                             |
 | `getUserState` | —                     | Reads canonical UserState when a turn starts          |
 | `actions`      | `{}`                  | Legacy wallet Action capabilities                     |
 | `commits`      | `{}`                  | Durable signing, broadcast, and recovery capabilities |
 | `logger`       | —                     | Pass `console` for debug output                       |
 
-Thread sessions retain their bound agent. Pass a canonical `publisher/name` slug when selecting a Direct target.
+Thread sessions keep their bound agent; naming another is refused with `thread_agent_mismatch`.
 
 #### Methods
 
