@@ -2886,31 +2886,26 @@
       "post": {
         "operationId": "prepareTask",
         "security": [],
-        "summary": "Purchase one preparation attempt for 0.01 USDC",
-        "description": "Validate intent, then pay the x402 challenge by retrying the same body. Returns a private job capability. Preparation attempts are non-refundable; no TaskAuthorization or execution signature is required.",
+        "summary": "Prepare an unsigned task and return a private retrieval capability",
+        "description": "New tasks prepare for free. A private UUIDv4 Idempotency-Key recovers the same task on retry. An existing paid preparation may replay its original proof.",
         "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
           {
             "in": "header",
             "name": "Payment-Signature",
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "Only for recovery of legacy paid preparation"
           }
         ],
-        "x-payment-info": {
-          "price": {
-            "mode": "fixed",
-            "currency": "USD",
-            "amount": "0.01"
-          },
-          "protocols": [
-            {
-              "x402": {
-                "scheme": "GatewayWalletBatched"
-              }
-            }
-          ]
-        },
         "requestBody": {
           "required": true,
           "content": {
@@ -3006,21 +3001,11 @@
         },
         "responses": {
           "202": {
-            "description": "Preparation payment pending or accepted; quoteId, retrievalToken, statusUrl, resultUrl, retryAfter",
+            "description": "Preparation queued or existing job recovered, with a private retrievalToken",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TaskJob"
-                }
-              }
-            }
-          },
-          "402": {
-            "description": "0.01 USDC preparation challenge",
-            "headers": {
-              "Payment-Required": {
-                "schema": {
-                  "type": "string"
                 }
               }
             }
@@ -3038,7 +3023,7 @@
       "post": {
         "operationId": "taskStatus",
         "security": [],
-        "summary": "Free progress, terminal failure, or attested preview and 3% retrieval quote",
+        "summary": "Free task progress or an attested preview with ordered operation prices",
         "parameters": [
           {
             "in": "path",
@@ -3070,7 +3055,7 @@
         },
         "responses": {
           "200": {
-            "description": "Free progress, terminal failure, or attested preview and 3% retrieval quote",
+            "description": "Free task progress or an attested preview with ordered operation prices",
             "content": {
               "application/json": {
                 "schema": {
@@ -3102,7 +3087,7 @@
       "post": {
         "operationId": "taskResult",
         "security": [],
-        "summary": "Purchase frozen bundle for 3% of gross outgoing USDC; zero outflow is free. Repeat retrieval lasts 30 days",
+        "summary": "Retrieve one frozen operation at its quoted gas or compute-unit rate. Accepted packages remain retrievable for 30 days. Legacy purchases retain their original terms.",
         "parameters": [
           {
             "in": "path",
@@ -3112,6 +3097,14 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Binds a retry to the selected operation."
           },
           {
             "in": "header",
@@ -3133,6 +3126,14 @@
                   "retrievalToken": {
                     "type": "string",
                     "writeOnly": true
+                  },
+                  "operationId": {
+                    "type": "string",
+                    "description": "Required to select an item from a multi-operation task"
+                  },
+                  "payer": {
+                    "type": "string",
+                    "description": "Settlement wallet on the quoted x402 network. Required for a nonzero cross-family purchase with no prior payer."
                   }
                 }
               }
@@ -3141,7 +3142,7 @@
         },
         "responses": {
           "200": {
-            "description": "Purchase frozen bundle for 3% of gross outgoing USDC; zero outflow is free. Repeat retrieval lasts 30 days"
+            "description": "Retrieve one frozen operation at its quoted gas or compute-unit rate. Accepted packages remain retrievable for 30 days. Legacy purchases retain their original terms."
           },
           "202": {
             "description": "Work or payment pending; retry existing job"
@@ -7188,6 +7189,9 @@
                 },
                 "description": "Server-authored ordered durable Commit Service stage references. Clients must resolve all references and use Commit Service; never fall back to a direct wallet send."
               },
+              "outcomeFee": {
+                "$ref": "#/components/schemas/PortalOutcomeFee"
+              },
               "transactionSafety": {
                 "$ref": "#/components/schemas/TransactionSafetyProjection"
               }
@@ -7210,6 +7214,9 @@
               },
               "simulation": {
                 "$ref": "#/components/schemas/PipelineSimulation"
+              },
+              "outcomeFee": {
+                "$ref": "#/components/schemas/PortalOutcomeFee"
               },
               "transactionSafety": {
                 "$ref": "#/components/schemas/TransactionSafetyProjection"
@@ -9302,7 +9309,16 @@
                 "type": "string"
               },
               "preparation_fee_microusd": {
-                "const": "10000"
+                "enum": ["0", "10000"]
+              },
+              "model": {
+                "const": "operation"
+              },
+              "rate_per_million": {
+                "type": "string"
+              },
+              "usage": {
+                "type": "object"
               }
             }
           },
@@ -9340,7 +9356,9 @@
                   "preparing",
                   "failed",
                   "expired",
-                  "ready"
+                  "ready",
+                  "needs_input",
+                  "cancelled"
                 ]
               },
               "purchased": {
@@ -9356,6 +9374,44 @@
             }
           }
         ]
+      },
+      "PortalOutcomeFee": {
+        "type": "object",
+        "readOnly": true,
+        "additionalProperties": false,
+        "description": "The host-priced fee for the complete confirmed operation. All legs of a reviewed batch share this fee.",
+        "required": [
+          "asset",
+          "unit",
+          "quantity",
+          "ratePerMillionMicrousd",
+          "amountMicrousd",
+          "chargedOn"
+        ],
+        "properties": {
+          "asset": {
+            "const": "USDC"
+          },
+          "chargedOn": {
+            "const": "confirmation"
+          },
+          "unit": {
+            "type": "string",
+            "enum": ["gas", "cu"]
+          },
+          "quantity": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          },
+          "ratePerMillionMicrousd": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          },
+          "amountMicrousd": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          }
+        }
       },
       "TransactionSafetyMode": {
         "type": "string",
