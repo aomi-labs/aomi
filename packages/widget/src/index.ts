@@ -12,11 +12,7 @@ export {
   type PrivyAuthOptions,
   type WalletPresentationConfig,
 } from "./frame/aomi-widget";
-export type {
-  AomiRoutingConfig,
-  AomiRoutingTarget,
-  DirectRoutingAgent,
-} from "./controls/routing";
+export type { AomiRoutingConfig } from "./controls/routing";
 export { preloadWalletProvider } from "./wallet/providers/provider-registry";
 /** Merge Tailwind classes, aware of the Aomi theme's names. */
 export { cn } from "./lib/cn";

@@ -206,13 +206,12 @@ export function AomiRuntimeCore({
     },
     isSavedThread: (threadId) => remoteThreadIdsRef.current.has(threadId),
     onSendError: (threadId, error) => {
-      // Only a Direct target names the agent. Auto threads keep the last
-      // Direct agent in control, so scoping to it could reject the right key.
+      // The host's fixed target wins; else the thread's agent, if it names one.
       const control =
         threadContextRef.current.getThreadMetadata(threadId)?.control;
       const target = agentTarget?.agent
         ? agentTarget
-        : !agentTarget && control?.agentMode === "direct"
+        : !agentTarget && control?.agent
           ? control
           : undefined;
       const failure = describeSendFailure(

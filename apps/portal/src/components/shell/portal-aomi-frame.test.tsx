@@ -491,7 +491,7 @@ describe("PortalAomiFrame account bootstrap", () => {
     );
   });
 
-  it("runs Auto only, with no Direct targets", () => {
+  it("talks to aomi/main, with no routed agent", () => {
     walletKitState.current = {
       accountStatus: "ready",
       accountUser: { id: "acct-a" },
@@ -500,11 +500,11 @@ describe("PortalAomiFrame account bootstrap", () => {
     render(<PortalAomiFrame />);
 
     expect(JSON.parse(screen.getByTestId("composer").dataset.routing!)).toEqual(
-      { targets: [{ mode: "auto" }] },
+      {},
     );
   });
 
-  it("pre-tags an unlocked ?agent= link instead of routing it Direct", () => {
+  it("pre-tags an unlocked ?agent= link instead of routing to it", () => {
     walletKitState.current = {
       accountStatus: "ready",
       accountUser: { id: "acct-a" },
@@ -517,9 +517,7 @@ describe("PortalAomiFrame account bootstrap", () => {
     render(<PortalAomiFrame />);
 
     const composer = screen.getByTestId("composer");
-    expect(JSON.parse(composer.dataset.routing!)).toEqual({
-      targets: [{ mode: "auto" }],
-    });
+    expect(JSON.parse(composer.dataset.routing!)).toEqual({});
     expect(JSON.parse(composer.dataset.agentTag!)).toEqual({
       agent: "aomi/credential-demo",
     });
@@ -806,15 +804,7 @@ describe("PortalAomiFrame account bootstrap", () => {
       JSON.stringify({ agent: "aomi/goal-digger" }),
     );
     expect(JSON.parse(screen.getByTestId("composer").dataset.routing!)).toEqual(
-      {
-        targets: [
-          {
-            mode: "direct",
-            agents: [{ agent: "aomi/goal-digger" }],
-          },
-        ],
-        defaultMode: "direct",
-      },
+      { defaultAgent: "aomi/goal-digger" },
     );
     expect(JSON.parse(screen.getByTestId("composer").dataset.agentTag!)).toBe(
       null,

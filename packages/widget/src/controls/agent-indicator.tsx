@@ -3,18 +3,13 @@
 import { createElement } from "react";
 import { AppWindowIcon } from "@/icons/ui-icons";
 import { useAuthEndpoints } from "@aomi-labs/react";
-import type { DirectRoutingAgent } from "./routing";
 import type { AgentTagRequest } from "@/composer/capability-composer/model";
 import { resolveAgentIdentity } from "@aomi-labs/client";
 import { getAgentIcon } from "@/icons/agent-map";
 import { testIds } from "@/test-ids";
 
 /** Informational agent context beside the composer's model and safety controls. */
-export function AgentIndicator({
-  agent,
-}: {
-  agent?: DirectRoutingAgent | AgentTagRequest;
-}) {
+export function AgentIndicator({ agent }: { agent?: AgentTagRequest }) {
   const { state } = useAuthEndpoints();
   if (!agent) return null;
   // Hosted identity takes precedence over a name shared by several publishers.

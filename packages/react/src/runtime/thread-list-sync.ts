@@ -116,10 +116,6 @@ export function mergeThreadListMetadata(
   return merged;
 }
 
-export function initRemoteThreadControl() {
-  return { ...initThreadControl(), agentMode: "auto" as const };
-}
-
 export function useThreadListSync({
   aomiClientRef,
   sessionManager,
@@ -222,7 +218,7 @@ export function useThreadListSync({
           title: isPlaceholderTitle(thread.title ?? "") ? "" : thread.title!,
           status: thread.archived ? "archived" : "regular",
           lastActiveAt: thread.updatedAt,
-          control: latest.get(thread.id)?.control ?? initRemoteThreadControl(),
+          control: latest.get(thread.id)?.control ?? initThreadControl(),
           ...(thread.origin ? { origin: thread.origin } : {}),
         });
       }
@@ -450,7 +446,7 @@ export function useThreadListSync({
           // preference cannot present the first agent as its historical
           // target. Threads created in this client retain their exact local
           // control through existingControl and the commit-time merge.
-          control: existingControl ?? initRemoteThreadControl(),
+          control: existingControl ?? initThreadControl(),
           ...(thread.origin ? { origin: thread.origin } : {}),
           ...threadAwaitingApproval(thread),
         });

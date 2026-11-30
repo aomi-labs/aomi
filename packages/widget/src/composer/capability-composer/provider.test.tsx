@@ -14,7 +14,6 @@ import {
   useCapabilityComposer,
 } from "./provider";
 import { requestCapabilityMention, type PickerItem } from "./model";
-import type { DirectRoutingAgent } from "@/controls/routing";
 import { AgentIndicator } from "@/controls/agent-indicator";
 import { AppWindowIcon } from "@/icons/ui-icons";
 import { hasIcon } from "@/test/icon-glyph";
@@ -31,14 +30,12 @@ const fixture = vi.hoisted(() => ({
   },
   threadId: "thread-a",
   onSend: () => {},
-  mode: "auto" as "auto" | "direct",
-  defaultMode: "auto" as "auto" | "direct",
-  directAgents: [{ agent: "aomi/main" }] as DirectRoutingAgent[],
-  currentAgent: { agent: "aomi/main" } as DirectRoutingAgent,
+  agents: ["aomi/main"] as string[],
+  defaultAgent: undefined as string | undefined,
+  threadAgent: null as string | null,
   agentTag: undefined as undefined | { agent: string; agentId?: number },
   sent: [] as unknown[],
   getAuthorizedAgents: vi.fn(async () => []),
-  onAgentModeSelect: vi.fn(),
   onAgentTargetSelect: vi.fn(),
 }));
 vi.mock("@assistant-ui/react", () => ({
@@ -85,7 +82,7 @@ vi.mock("@aomi-labs/react", () => ({
     currentThreadId: fixture.threadId,
     threadViewKey: fixture.threadId,
     getThreadMetadata: () => ({
-      control: { agentMode: fixture.mode, ...fixture.currentAgent },
+      control: { agent: fixture.threadAgent },
     }),
   }),
 }));
@@ -175,13 +172,7 @@ function Composer() {
 function Harness() {
   return (
     <CapabilityComposerProvider
-      routing={{
-        targets: [
-          { mode: "auto" },
-          { mode: "direct", agents: fixture.directAgents },
-        ],
-        defaultMode: fixture.defaultMode,
-      }}
+      routing={{ agents: fixture.agents, defaultAgent: fixture.defaultAgent }}
       initialAgentTag={fixture.agentTag}
     >
       <Composer />
@@ -200,13 +191,11 @@ beforeEach(() => {
   fixture.items = [];
   localStorage.clear();
   fixture.threadId = "thread-a";
-  fixture.mode = "auto";
-  fixture.defaultMode = "auto";
-  fixture.directAgents = [{ agent: "aomi/main" }];
-  fixture.currentAgent = { agent: "aomi/main" };
+  fixture.agents = ["aomi/main"];
+  fixture.defaultAgent = undefined;
+  fixture.threadAgent = null;
   fixture.agentTag = undefined;
   fixture.sent = [];
-  fixture.onAgentModeSelect.mockClear();
   fixture.onAgentTargetSelect.mockClear();
 });
 afterEach(cleanup);
@@ -248,7 +237,7 @@ describe("capability configuration before send", () => {
       ]);
     },
   );
-  it("removes hints when selection is empty or the host routes Direct", async () => {
+  it("removes hints when selection is empty or the host routes to an agent", async () => {
     const view = render(<Harness />);
     await act(async () => {
       fireEvent.click(screen.getByText("Choose Base"));
@@ -262,7 +251,7 @@ describe("capability configuration before send", () => {
     await act(async () => {
       fireEvent.click(screen.getByText("Choose Base"));
     });
-    fixture.defaultMode = "direct";
+    fixture.defaultAgent = "aomi/main";
     await act(async () => {
       view.rerender(<Harness />);
     });
@@ -273,23 +262,20 @@ describe("capability configuration before send", () => {
 });
 
 describe("host-owned routing", () => {
-  it("returns a chat with a stored Direct mode to the host's Auto default", async () => {
-    fixture.mode = "direct";
+  it("returns a chat whose agent the host does not list to aomi/main", async () => {
+    fixture.threadAgent = "aomi/aave";
     render(<Harness />);
     await act(async () => {});
-    expect(fixture.onAgentModeSelect).toHaveBeenCalledWith("auto", {
-      persist: false,
-    });
+    expect(fixture.onAgentTargetSelect).toHaveBeenCalledWith({});
   });
 
-  it("pins the host's Direct agent silently", async () => {
-    fixture.defaultMode = "direct";
+  it("routes a chat to the host's default agent silently", async () => {
+    fixture.defaultAgent = "aomi/main";
     render(<Harness />);
     await act(async () => {});
-    expect(fixture.onAgentTargetSelect).toHaveBeenCalledWith(
-      { agent: "aomi/main" },
-      { persist: false },
-    );
+    expect(fixture.onAgentTargetSelect).toHaveBeenCalledWith({
+      agent: "aomi/main",
+    });
   });
 });
 
@@ -672,9 +658,9 @@ describe("the Library's Use in chat", () => {
     expect(screen.getByLabelText("Edit message").textContent).toBe("");
   });
 
-  it("only focuses a Direct chat, which has no tags", async () => {
-    fixture.defaultMode = "direct";
-    fixture.mode = "direct";
+  it("only focuses a chat routed to an agent, which has no tags", async () => {
+    fixture.defaultAgent = "aomi/main";
+    fixture.threadAgent = "aomi/main";
     fixture.items = [aave];
     render(<Harness />);
     await use();
@@ -684,19 +670,25 @@ describe("the Library's Use in chat", () => {
 });
 
 describe("selected agent context", () => {
-  it("hides allowed Direct agents under Auto, even with a stored Direct target", () => {
-    fixture.mode = "direct";
-    fixture.currentAgent = { agent: "aomi/aave" };
-    fixture.directAgents = [{ agent: "aomi/main" }, { agent: "aomi/aave" }];
+  it("hides listed agents while the chat talks to aomi/main", () => {
+    fixture.agents = ["aomi/main", "aomi/aave"];
     render(<Harness />);
     expect(screen.queryByTestId(testIds.composerSelectedAgent)).toBeNull();
+    expect(fixture.onAgentTargetSelect).not.toHaveBeenCalled();
   });
 
-  it("shows the active Direct agent rather than the first allowed agent", () => {
-    fixture.mode = "direct";
-    fixture.defaultMode = "direct";
-    fixture.currentAgent = { agent: "aomi/aave" };
-    fixture.directAgents = [{ agent: "aomi/main" }, { agent: "aomi/aave" }];
+  it("keeps a listed agent the thread picked, with no default", () => {
+    fixture.agents = ["aomi/main", "aomi/aave"];
+    fixture.threadAgent = "aomi/aave";
+    render(<Harness />);
+    expect(screen.getByLabelText("Selected agent: Aave")).toBeVisible();
+    expect(fixture.onAgentTargetSelect).not.toHaveBeenCalled();
+  });
+
+  it("shows the thread's listed agent rather than the default", () => {
+    fixture.defaultAgent = "aomi/main";
+    fixture.threadAgent = "aomi/aave";
+    fixture.agents = ["aomi/main", "aomi/aave"];
     render(<Harness />);
     const indicator = screen.getByLabelText("Selected agent: Aave");
     expect(indicator).toHaveTextContent(/^Aave$/);
@@ -704,23 +696,23 @@ describe("selected agent context", () => {
     expect(fixture.onAgentTargetSelect).not.toHaveBeenCalled();
   });
 
-  it("updates the configured Direct agent and clears it on an Auto transition", () => {
-    fixture.defaultMode = "direct";
-    fixture.directAgents = [{ agent: "aomi/aave" }];
+  it("follows the host's default agent and clears it when the default goes", () => {
+    fixture.agents = [];
+    fixture.defaultAgent = "aomi/aave";
     const view = render(<Harness />);
     expect(screen.getByLabelText("Selected agent: Aave")).toBeVisible();
-    fixture.directAgents = [{ agent: "aomi/research" }];
+    fixture.defaultAgent = "aomi/research";
     view.rerender(<Harness />);
     expect(
       screen.getByLabelText("Selected agent: Research Agent"),
     ).toBeVisible();
     expect(screen.queryByLabelText("Selected agent: Aave")).toBeNull();
-    fixture.defaultMode = "auto";
+    fixture.defaultAgent = undefined;
     view.rerender(<Harness />);
     expect(screen.queryByTestId(testIds.composerSelectedAgent)).toBeNull();
   });
 
-  it("preserves an explicit Portal tag in Auto and follows host tag changes", () => {
+  it("preserves an explicit Portal tag on aomi/main and follows host tag changes", () => {
     fixture.agentTag = { agent: "aomi/aave" };
     const view = render(<Harness />);
     expect(screen.getByLabelText("Selected agent: Aave")).toBeVisible();
@@ -735,8 +727,8 @@ describe("selected agent context", () => {
     expect(screen.queryByTestId(testIds.composerSelectedAgent)).toBeNull();
   });
 
-  it("gives the explicit host tag precedence over a Direct target", () => {
-    fixture.defaultMode = "direct";
+  it("gives the explicit host tag precedence over a routed agent", () => {
+    fixture.defaultAgent = "aomi/main";
     fixture.agentTag = { agent: "aomi/research" };
     render(<Harness />);
     expect(

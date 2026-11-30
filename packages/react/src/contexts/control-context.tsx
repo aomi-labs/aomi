@@ -114,14 +114,12 @@ export function usePerThreadControl(): {
   return {
     actions: {
       getCurrentThreadControl: ctx.getCurrentThreadControl,
-      getCurrentThreadAgentMode: ctx.getCurrentThreadAgentMode,
       getCurrentThreadTarget: ctx.getCurrentThreadTarget,
       getCurrentThreadAgent: ctx.getCurrentThreadAgent,
       getPreferredThreadControl: ctx.getPreferredThreadControl,
       onModelSelect: ctx.onModelSelect,
       onAgentSelect: ctx.onAgentSelect,
       onAgentTargetSelect: ctx.onAgentTargetSelect,
-      onAgentModeSelect: ctx.onAgentModeSelect,
       markControlSynced: ctx.markControlSynced,
     },
   };

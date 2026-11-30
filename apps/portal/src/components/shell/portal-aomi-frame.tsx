@@ -6,7 +6,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import type { AomiRoutingConfig, DirectRoutingAgent } from "@aomi-labs/widget";
+import type { AomiRoutingConfig } from "@aomi-labs/widget";
 import { AomiFrame } from "@aomi-labs/widget/frame";
 import {
   DEFAULT_SIDEBAR_PRODUCTS,
@@ -40,20 +40,20 @@ const SETTINGS_TABS: readonly SettingsTab[] = [
   "usage",
 ];
 
-const AUTO_ROUTING: AomiRoutingConfig = { targets: [{ mode: "auto" }] };
+const MAIN_ROUTING: AomiRoutingConfig = {};
 
 /**
- * Portal chats always run Auto; users tag agents with the composer's + picker.
+ * Portal chats talk to aomi/main; users tag agents with the composer's + picker.
  * An unlocked `?agent=` link pre-tags its agent the same way; only a locked
- * project link pins its agent, silently, as a Direct target.
+ * project link routes every chat to its agent, silently.
  */
 function PortalComposer({
-  lockedTarget,
+  lockedAgent,
   agentTag,
   sendDisabled,
   opening,
 }: {
-  lockedTarget?: DirectRoutingAgent;
+  lockedAgent: string | null;
   agentTag?: { agent: string };
   sendDisabled: boolean;
   opening: boolean;
@@ -61,14 +61,8 @@ function PortalComposer({
   // A list that failed never confirms the link; the new chat is usable then.
   const { threadListError } = useAomiRuntime();
   const routing = useMemo<AomiRoutingConfig>(
-    () =>
-      lockedTarget
-        ? {
-            targets: [{ mode: "direct", agents: [lockedTarget] }],
-            defaultMode: "direct",
-          }
-        : AUTO_ROUTING,
-    [lockedTarget],
+    () => (lockedAgent ? { defaultAgent: lockedAgent } : MAIN_ROUTING),
+    [lockedAgent],
   );
   return (
     <AomiFrame.Composer
@@ -549,7 +543,7 @@ export function PortalAomiFrame() {
             />
           </AomiFrame.Header>
           <PortalComposer
-            lockedTarget={lockedTarget}
+            lockedAgent={lockedAgent}
             agentTag={agentTag}
             // First Send joins the shared cookie preparation. A linked chat
             // waits for its target so admission cannot create a different chat.

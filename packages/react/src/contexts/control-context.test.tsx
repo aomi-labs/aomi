@@ -226,7 +226,6 @@ describe("ControlContextProvider", () => {
       agent: null,
       controlDirty: true,
     });
-    expect(selectedControl?.agentMode).not.toBe("direct");
     expect(
       JSON.parse(
         createScopedStorage({ backendUrl: "" }).get("modelSelection")!,
@@ -489,7 +488,6 @@ describe("ControlContextProvider", () => {
 
     expect(threadMetadata.get("session-1")?.control).toMatchObject({
       model: "gpt-5",
-      agentMode: "direct",
       agent: "docs",
       controlDirty: true,
     });
@@ -504,22 +502,25 @@ describe("ControlContextProvider", () => {
     act(() => {
       getControl().onAgentTargetSelect({ agent: "publisher/agent" });
     });
-    expect(createScopedStorage({ backendUrl: "" }).get("agentMode")).toBe(
-      "direct",
-    );
     expect(getControl().getCurrentThreadTarget()).toEqual({
       agent: "publisher/agent",
     });
 
     act(() => {
-      getControl().onAgentModeSelect("auto");
+      getControl().onAgentTargetSelect({});
     });
-    expect(createScopedStorage({ backendUrl: "" }).get("agentMode")).toBe(
-      "auto",
-    );
-    expect(getControl().getPreferredThreadControl()).toMatchObject({
-      agentMode: "auto",
-    });
+    expect(threadMetadata.get("session-1")?.control.agent).toBeNull();
+    expect(getControl().getCurrentThreadTarget()).toEqual({});
+  });
+
+  it("drops a mode saved by an older session without naming an agent", () => {
+    localStorage.setItem("aomi_agent_mode", "direct");
+    const threadMetadata = createThreadMetadata();
+    const { getControl } = renderControlContext({}, threadMetadata);
+
+    expect(localStorage.getItem("aomi_agent_mode")).toBeNull();
+    expect(createScopedStorage({ backendUrl: "" }).get("agentMode")).toBeNull();
+    expect(getControl().getPreferredThreadControl().agent).toBeNull();
     expect(getControl().getCurrentThreadTarget()).toEqual({});
   });
 });

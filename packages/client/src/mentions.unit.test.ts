@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   appendCapabilityHints,
+  capabilityHintPayload,
   extractCapabilityHints,
   mentionGroups,
   packageMentions,
@@ -228,5 +229,49 @@ describe("packageMentions", () => {
     ]);
     expect(items[0]!.description).toBe("Token prices and TVL from DefiLlama");
     expect(mentionGroups(items, "pool yields")).toHaveLength(1);
+  });
+});
+
+describe("capabilityHintPayload", () => {
+  it("keeps selections as hints", () => {
+    const selections = [
+      { kind: "agent" as const, id: "agent:aomi/uniswap" },
+      { kind: "chain" as const, id: "eip155:8453" },
+    ];
+    expect(capabilityHintPayload(selections)).toEqual({
+      capabilities: selections,
+    });
+  });
+
+  it("keeps a tagged wallet's name beside its w_N id", () => {
+    expect(
+      capabilityHintPayload([
+        { kind: "wallet", id: "w_12", label: "Trading" },
+        { kind: "chain", id: "eip155:8453", label: "Base" },
+      ]),
+    ).toEqual({
+      capabilities: [
+        { kind: "wallet", id: "w_12", label: "Trading" },
+        { kind: "chain", id: "eip155:8453" },
+      ],
+    });
+  });
+
+  it("gives a grouped wallet's every address id as a hint", () => {
+    expect(
+      capabilityHintPayload([
+        {
+          kind: "wallet",
+          id: "w_3",
+          walletIds: ["w_3", "w_4"],
+          label: "Privy",
+        },
+      ]),
+    ).toEqual({
+      capabilities: [
+        { kind: "wallet", id: "w_3", label: "Privy" },
+        { kind: "wallet", id: "w_4", label: "Privy" },
+      ],
+    });
   });
 });

@@ -23,11 +23,11 @@ export type ControlBarProps = {
   hideModel?: boolean;
   /** Hide the per-chat transaction safety selector (signed-in accounts only) */
   hideSafety?: boolean;
-  /** @deprecated There is no agent selector; pin a Direct agent with `routing`. */
+  /** @deprecated There is no agent selector; route chats to an agent with `routing`. */
   hideAgent?: boolean;
   /**
-   * Host-owned agent routing with no user-facing control. Chats run
-   * `defaultMode`: Auto unless the host allows only Direct.
+   * Host-owned agent routing with no user-facing control: the agents a chat
+   * may talk to and the default. No agent means `aomi/main`.
    */
   routing?: AomiRoutingConfig;
   /** Open the composer with this agent tagged, as if chosen from the + picker. */
@@ -75,7 +75,7 @@ export const ControlBar: FC<ControlBarProps> = ({
 
 export { ModelSelect, type ModelSelectProps } from "./model-select";
 export { SafetySelect, type SafetySelectProps } from "./safety-select";
-export type { AomiRoutingConfig, DirectRoutingAgent } from "./routing";
+export type { AomiRoutingConfig } from "./routing";
 export { ApiKeyInput, type ApiKeyInputProps } from "./api-key-input";
 export {
   ConnectButton,

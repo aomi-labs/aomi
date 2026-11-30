@@ -1,114 +1,50 @@
-import { isAgentSlug, type AgentTarget } from "@aomi-labs/client";
-import type { AgentMode } from "@aomi-labs/react";
-
-export type DirectRoutingAgent = { agent: string };
-
-export type AomiRoutingTarget =
-  | { mode: "auto" }
-  | { mode: "direct"; agents: readonly DirectRoutingAgent[] };
+import { isAgentSlug } from "@aomi-labs/client";
 
 /**
- * Host-owned agent routing. Users get no mode control: every chat runs
- * `defaultMode`, and Direct keeps the thread's agent when `targets` allows it,
- * else the first listed agent.
+ * Host-owned agent routing; users get no agent control. A chat talks to its
+ * thread's agent when `agents` lists it, else to `defaultAgent`, else to
+ * `aomi/main`. A host's own switcher picks a listed agent for the current
+ * thread with `useControl().onAgentSelect`.
  */
 export type AomiRoutingConfig = {
-  targets?: readonly AomiRoutingTarget[];
-  defaultMode?: AgentMode;
+  /** Agents a chat may talk to, each `publisher/name`. */
+  agents?: readonly string[];
+  /** The agent a chat talks to unless its thread picked a listed one; it counts as listed. */
+  defaultAgent?: string;
 };
 
 export type NormalizedAomiRouting = {
-  modes: readonly AgentMode[];
-  directAgents: readonly DirectRoutingAgent[];
-  defaultMode: AgentMode;
+  agents: readonly string[];
+  defaultAgent: string | null;
   error: string | null;
 };
-
-const DEFAULT_ROUTING: NormalizedAomiRouting = {
-  modes: ["auto"],
-  directAgents: [],
-  defaultMode: "auto",
-  error: null,
-};
-
-function directAgentKey(target: DirectRoutingAgent): string {
-  return target.agent;
-}
-
-export function toAgentTarget(target: DirectRoutingAgent): AgentTarget {
-  return { ...target };
-}
-
-export function sameDirectRoutingAgent(
-  left: DirectRoutingAgent,
-  right: DirectRoutingAgent,
-): boolean {
-  return directAgentKey(left) === directAgentKey(right);
-}
 
 export function normalizeAomiRouting(
   routing?: AomiRoutingConfig,
 ): NormalizedAomiRouting {
-  if (!routing) return DEFAULT_ROUTING;
-  const targets = routing.targets ?? [{ mode: "auto" as const }];
-  if (targets.length === 0) {
-    return {
-      ...DEFAULT_ROUTING,
-      error: "Routing must allow at least one mode.",
-    };
-  }
-
-  const hasAuto = targets.some((target) => target.mode === "auto");
-  const directTargets = targets.filter(
-    (target): target is Extract<AomiRoutingTarget, { mode: "direct" }> =>
-      target.mode === "direct",
-  );
-  const directAgents = [
-    ...new Map(
-      directTargets
-        .flatMap((target) => target.agents)
-        .map((target) => [directAgentKey(target), target]),
-    ).values(),
+  const defaultAgent = routing?.defaultAgent ?? null;
+  const agents = [
+    ...new Set([
+      ...(routing?.agents ?? []),
+      ...(defaultAgent ? [defaultAgent] : []),
+    ]),
   ];
-  const invalidDirectAgent = directAgents.some(
-    (target) => !isAgentSlug(target.agent),
-  );
-  if (invalidDirectAgent) {
+  if (!agents.every(isAgentSlug)) {
     return {
-      ...DEFAULT_ROUTING,
-      error: "Direct routing agents need a publisher/name slug.",
+      agents: [],
+      defaultAgent: null,
+      error: "Routing agents need a publisher/name slug.",
     };
   }
-  if (directTargets.length > 0 && directAgents.length === 0) {
-    return {
-      ...DEFAULT_ROUTING,
-      error: "Direct routing must include at least one agent.",
-    };
-  }
+  return { agents, defaultAgent, error: null };
+}
 
-  const modes: AgentMode[] = [
-    ...(hasAuto ? (["auto"] as const) : []),
-    ...(directTargets.length > 0 ? (["direct"] as const) : []),
-  ];
-  if (modes.length === 0) {
-    return {
-      ...DEFAULT_ROUTING,
-      error: "Routing must allow Auto or Direct.",
-    };
-  }
-  const defaultMode = routing.defaultMode ?? (hasAuto ? "auto" : "direct");
-  if (!modes.includes(defaultMode)) {
-    return {
-      modes,
-      directAgents,
-      defaultMode: modes[0]!,
-      error: `The default mode ${defaultMode} is not enabled by routing.`,
-    };
-  }
-  return {
-    modes,
-    directAgents,
-    defaultMode,
-    error: null,
-  };
+/** The agent a thread talks to under `routing`; `null` is `aomi/main`. */
+export function routedAgent(
+  routing: NormalizedAomiRouting,
+  threadAgent: string | null,
+): string | null {
+  return threadAgent && routing.agents.includes(threadAgent)
+    ? threadAgent
+    : routing.defaultAgent;
 }

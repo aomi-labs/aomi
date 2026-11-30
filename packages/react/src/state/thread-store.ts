@@ -1,9 +1,6 @@
 import type { SetStateAction } from "react";
 import { safeEnv, type ThreadOrigin } from "@aomi-labs/client";
 
-/** The picker's choice: `aomi/main` (auto) or the named `agent` (direct). */
-export type AgentMode = "auto" | "direct";
-
 import type { ThreadContext } from "../contexts/thread-context";
 import { generateUUID } from "../utils/client-session";
 import { DEFAULT_THREAD_TITLE } from "../runtime/thread-title";
@@ -16,10 +13,9 @@ export type ThreadStatus = "regular" | "archived";
 export type ModelSelectionMode = "auto" | "manual";
 
 export type ThreadControlState = {
-  /** Missing on persisted threads created before Auto became the default. */
-  agentMode?: AgentMode;
   model: string | null;
   modelMode?: ModelSelectionMode;
+  /** The agent this thread's turns name; `null` talks to `aomi/main`. */
   agent: string | null;
   controlDirty: boolean;
 };

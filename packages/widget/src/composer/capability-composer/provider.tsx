@@ -19,27 +19,24 @@ import {
   useControl,
   useThreadContext,
 } from "@aomi-labs/react";
+import { capabilityHintPayload } from "@aomi-labs/client";
 import {
   normalizeAomiRouting,
-  sameDirectRoutingAgent,
-  toAgentTarget,
+  routedAgent,
   type AomiRoutingConfig,
-  type DirectRoutingAgent,
 } from "@/controls/routing";
-import { buildCapabilityHintPayload } from "@/thread/capability-hint-payload";
 import {
   onCapabilityMentionRequest,
   type AgentTagRequest,
   type CapabilityMention,
   type CapabilityMentionRequest,
-  type ExecutionPolicy,
 } from "./model";
 
 type CapabilityComposerContextValue = {
   mentions: CapabilityMention[];
-  policy: ExecutionPolicy;
-  /** Explicit host tag or active Direct target; an Auto allowlist is not selection. */
-  selectedAgent: DirectRoutingAgent | AgentTagRequest | null;
+  /** Explicit host tag, else the routed agent; a listed agent is not selection. */
+  selectedAgent: AgentTagRequest | null;
+  /** Tags are hints for `aomi/main`, so they are offered only while the chat talks to it. */
   hintsEnabled: boolean;
   hostError: string | null;
   capabilityPickerRequest: number;
@@ -76,7 +73,7 @@ export function CapabilityComposerProvider({
   routing?: AomiRoutingConfig;
   initialAgentTag?: AgentTagRequest;
 }) {
-  const { onAgentModeSelect, onAgentTargetSelect } = useControl();
+  const { onAgentTargetSelect } = useControl();
   const threadContext = useThreadContext();
   const view = useChatView();
   const composerRuntime = useComposerRuntime();
@@ -90,21 +87,10 @@ export function CapabilityComposerProvider({
   const currentControl = threadContext.getThreadMetadata(
     threadContext.currentThreadId,
   )?.control;
-  const storedMode = currentControl?.agentMode;
-  const policy: ExecutionPolicy = normalizedRouting.defaultMode;
-  const currentDirectAgent: DirectRoutingAgent | null = currentControl?.agent
-    ? { agent: currentControl.agent }
-    : null;
-  const selectedDirectAgent =
-    (currentDirectAgent
-      ? normalizedRouting.directAgents.find((candidate) =>
-          sameDirectRoutingAgent(candidate, currentDirectAgent),
-        )
-      : undefined) ??
-    normalizedRouting.directAgents[0] ??
-    null;
-  const selectedAgent =
-    initialAgentTag ?? (policy === "direct" ? selectedDirectAgent : null);
+  const threadAgent = currentControl?.agent ?? null;
+  const agent = routedAgent(normalizedRouting, threadAgent);
+  const selectedAgent = initialAgentTag ?? (agent ? { agent } : null);
+  const hintsEnabled = agent === null;
   const [mentions, setMentions] = useState<CapabilityMention[]>(
     () =>
       (view?.store.get(view.threadId)?.mentions ?? []) as CapabilityMention[],
@@ -120,17 +106,17 @@ export function CapabilityComposerProvider({
   );
   const [capabilityPickerRequest, setCapabilityPickerRequest] = useState(0);
 
-  const previousPolicy = useRef(policy);
+  const previousHints = useRef(hintsEnabled);
   const previousThread = useRef(threadContext.currentThreadId);
   useEffect(() => {
     if (
-      previousPolicy.current !== policy ||
+      previousHints.current !== hintsEnabled ||
       (!view && previousThread.current !== threadContext.currentThreadId)
     )
       setMentions([]);
     previousThread.current = threadContext.currentThreadId;
-    previousPolicy.current = policy;
-  }, [policy, view, threadContext.currentThreadId]);
+    previousHints.current = hintsEnabled;
+  }, [hintsEnabled, view, threadContext.currentThreadId]);
   useEffect(() => {
     view?.store.patch(view.threadId, { mentions });
   }, [view, mentions]);
@@ -164,34 +150,9 @@ export function CapabilityComposerProvider({
   const consumeTagRequest = useCallback(() => setTagRequest(null), []);
 
   useEffect(() => {
-    if (normalizedRouting.error) return;
-    if (policy === "auto") {
-      if (storedMode && storedMode !== "auto") {
-        onAgentModeSelect("auto", { persist: false });
-      }
-      return;
-    }
-    if (
-      selectedDirectAgent &&
-      (storedMode !== "direct" ||
-        !currentDirectAgent ||
-        !sameDirectRoutingAgent(selectedDirectAgent, currentDirectAgent))
-    ) {
-      onAgentTargetSelect(toAgentTarget(selectedDirectAgent), {
-        persist: false,
-      });
-    }
-  }, [
-    currentDirectAgent,
-    normalizedRouting,
-    onAgentModeSelect,
-    onAgentTargetSelect,
-    policy,
-    selectedDirectAgent,
-    storedMode,
-  ]);
-
-  const hintsEnabled = policy === "auto";
+    if (normalizedRouting.error || agent === threadAgent) return;
+    onAgentTargetSelect(agent ? { agent } : {});
+  }, [agent, normalizedRouting.error, onAgentTargetSelect, threadAgent]);
 
   const openCapabilityPicker = useCallback(() => {
     if (!hintsEnabled) return;
@@ -205,7 +166,7 @@ export function CapabilityComposerProvider({
     setMentions,
     hintsEnabled,
   );
-  useHintRunConfig(policy, mentions);
+  useHintRunConfig(hintsEnabled, mentions);
 
   const prepareSubmit = useCallback(
     (event: FormEvent<HTMLFormElement>) => {
@@ -217,7 +178,6 @@ export function CapabilityComposerProvider({
   const value = useMemo<CapabilityComposerContextValue>(
     () => ({
       mentions,
-      policy,
       selectedAgent,
       hintsEnabled,
       hostError: normalizedRouting.error,
@@ -240,7 +200,6 @@ export function CapabilityComposerProvider({
       mentions,
       normalizedRouting.error,
       openCapabilityPicker,
-      policy,
       prepareSubmit,
       retainMentions,
       selectedAgent,
@@ -283,7 +242,7 @@ function useMentionEdits(
  * states its own (even none), so a tag removed while editing stays removed.
  */
 function useHintRunConfig(
-  policy: ExecutionPolicy,
+  hintsEnabled: boolean,
   mentions: readonly CapabilityMention[],
   edit = false,
 ) {
@@ -291,13 +250,14 @@ function useHintRunConfig(
   useEffect(() => {
     const current = composerRuntime.getState().runConfig;
     const custom = { ...(current.custom ?? {}) };
-    const payload =
-      buildCapabilityHintPayload(policy, mentions) ??
-      (edit && policy === "auto" ? { capabilities: [] } : undefined);
+    const payload = hintsEnabled
+      ? (capabilityHintPayload(mentions) ??
+        (edit ? { capabilities: [] } : undefined))
+      : undefined;
     if (payload) custom.aomiCapabilityHints = payload;
     else delete custom.aomiCapabilityHints;
     composerRuntime.setRunConfig({ ...current, custom });
-  }, [composerRuntime, edit, policy, mentions]);
+  }, [composerRuntime, edit, hintsEnabled, mentions]);
 }
 
 const noop = () => {};
@@ -317,7 +277,7 @@ export function EditCapabilityComposerProvider({
     setMentions,
     thread.hintsEnabled,
   );
-  useHintRunConfig(thread.policy, mentions, true);
+  useHintRunConfig(thread.hintsEnabled, mentions, true);
   const value = useMemo<CapabilityComposerContextValue>(
     () => ({
       ...thread,

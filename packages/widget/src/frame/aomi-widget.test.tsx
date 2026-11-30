@@ -89,14 +89,14 @@ describe("AomiWidget props", () => {
       agent: "aomi/main",
     });
     expect(screen.getByTestId("widget-root").dataset.target).toBe(
-      JSON.stringify({ mode: "direct", agent: "aomi/main" }),
+      JSON.stringify({ agent: "aomi/main" }),
     );
   });
 
   it("creates every thread for the configured agent", () => {
     render(<AomiWidget agent="acme/assistant" />);
     expect(screen.getByTestId("widget-root").dataset.target).toBe(
-      JSON.stringify({ mode: "direct", agent: "acme/assistant" }),
+      JSON.stringify({ agent: "acme/assistant" }),
     );
   });
 

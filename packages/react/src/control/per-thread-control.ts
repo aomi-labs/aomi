@@ -7,7 +7,7 @@
 //   - Reading / writing that per-thread metadata.
 //   - The auto-effect that fills in a missing model from stored preference
 //     OR re-aligns "auto" threads to the latest available default.
-//   - The two user-facing setters (onModelSelect, onAgentSelect).
+//   - The user-facing setters (onModelSelect, onAgentSelect, onAgentTargetSelect).
 //   - The pending-control state carried by the next Agent start.
 //
 // State that isn't per-thread (apiKey, available models, authorized agents)
@@ -17,7 +17,6 @@ import { createScopedStorage, type ScopedStorage } from "@aomi-labs/client";
 import { useCallback, useEffect } from "react";
 import type { MutableRefObject } from "react";
 import type { AgentTarget } from "@aomi-labs/client";
-import type { AgentMode } from "../state/thread-store";
 import {
   initThreadControl,
   type ThreadControlState,
@@ -36,22 +35,15 @@ type StoredModelPreference = {
   model: string | null;
 };
 
-type DirectAgentTarget = AgentTarget;
-type AgentModeSelectionOptions = { persist?: boolean };
-
-function readStoredAgentMode(storage: ScopedStorage): AgentMode {
+/**
+ * Older sessions saved an Auto/Direct mode here. It never named an agent, so
+ * it is read once and dropped: a new thread talks to `aomi/main` unless the
+ * host routes it to an agent.
+ */
+function dropStoredAgentMode(storage: ScopedStorage): void {
   try {
-    return storage.migrate("agentMode", AGENT_MODE_STORAGE_KEY) === "direct"
-      ? "direct"
-      : "auto";
-  } catch {
-    return "auto";
-  }
-}
-
-function writeStoredAgentMode(storage: ScopedStorage, mode: AgentMode): void {
-  try {
-    storage.set("agentMode", mode);
+    storage.migrate("agentMode", AGENT_MODE_STORAGE_KEY);
+    storage.remove("agentMode");
   } catch {
     // localStorage not available
   }
@@ -114,7 +106,6 @@ function getFallbackModel(
 
 export type PerThreadControlActions = {
   getCurrentThreadControl: () => ThreadControlState;
-  getCurrentThreadAgentMode: () => AgentMode;
   getCurrentThreadTarget: () => AgentTarget;
   getCurrentThreadAgent: () => string;
   getPreferredThreadControl: () => ThreadControlState;
@@ -123,14 +114,8 @@ export type PerThreadControlActions = {
     options?: { mode?: ModelSelectionMode },
   ) => Promise<void>;
   onAgentSelect: (agent: string) => void;
-  onAgentTargetSelect: (
-    target: DirectAgentTarget,
-    options?: AgentModeSelectionOptions,
-  ) => void;
-  onAgentModeSelect: (
-    mode: AgentMode,
-    options?: AgentModeSelectionOptions,
-  ) => void;
+  /** Name `target.agent` on this thread's turns; `{}` talks to `aomi/main`. */
+  onAgentTargetSelect: (target: AgentTarget) => void;
   markControlSynced: () => void;
 };
 
@@ -180,7 +165,6 @@ export function usePerThreadControlImpl({
     );
     return {
       ...initThreadControl(),
-      agentMode: readStoredAgentMode(storage),
       model: selection.model,
       modelMode: selection.mode,
       controlDirty: selection.model !== null,
@@ -192,31 +176,26 @@ export function usePerThreadControlImpl({
     [getCurrentThreadControl],
   );
 
-  const getCurrentThreadAgentMode = useCallback(
-    (): AgentMode => getCurrentThreadControl().agentMode ?? "auto",
-    [getCurrentThreadControl],
-  );
-
   const getCurrentThreadTarget = useCallback((): AgentTarget => {
     const agent = getCurrentThreadControl().agent;
-    return getCurrentThreadAgentMode() === "direct" && agent ? { agent } : {};
-  }, [getCurrentThreadAgentMode, getCurrentThreadControl]);
+    return agent ? { agent } : {};
+  }, [getCurrentThreadControl]);
 
   const onAgentTargetSelect = useCallback(
-    (target: DirectAgentTarget, options?: AgentModeSelectionOptions) => {
+    (target: AgentTarget) => {
       const threadId = sessionIdRef.current;
       updateThreadMetadataRef.current(threadId, {
         control: {
           ...getCurrentThreadControl(),
-          agentMode: "direct",
-          agent: target.agent ?? "aomi/main",
+          agent: target.agent ?? null,
           controlDirty: true,
         },
       });
-      if (options?.persist !== false) writeStoredAgentMode(storage, "direct");
     },
-    [storage, getCurrentThreadControl],
+    [getCurrentThreadControl],
   );
+
+  useEffect(() => dropStoredAgentMode(storage), [storage]);
 
   const onModelSelect = useCallback(
     async (model: string, options?: { mode?: ModelSelectionMode }) => {
@@ -254,23 +233,6 @@ export function usePerThreadControlImpl({
     [onAgentTargetSelect],
   );
 
-  const onAgentModeSelect = useCallback(
-    (agentMode: AgentMode, options?: AgentModeSelectionOptions) => {
-      const threadId = sessionIdRef.current;
-      const currentControl =
-        getThreadMetadataRef.current(threadId)?.control ?? initThreadControl();
-      updateThreadMetadataRef.current(threadId, {
-        control: {
-          ...currentControl,
-          agentMode,
-          controlDirty: true,
-        },
-      });
-      if (options?.persist !== false) writeStoredAgentMode(storage, agentMode);
-    },
-    [storage],
-  );
-
   const markControlSynced = useCallback(() => {
     const threadId = sessionIdRef.current;
     const currentControl =
@@ -306,22 +268,13 @@ export function usePerThreadControlImpl({
         model: preferredModel,
       });
     }
-    const storedAgentMode = readStoredAgentMode(storage);
-    let nextControl: ThreadControlState | null =
-      !currentControl.agentMode && storedAgentMode === "direct"
-        ? {
-            ...currentControl,
-            agentMode: storedAgentMode,
-            controlDirty: true,
-          }
-        : null;
-    const baseControl = nextControl ?? currentControl;
+    let nextControl: ThreadControlState | null = null;
 
     if (currentControl.model === null) {
       const preferred = getPreferredThreadControl();
       if (preferred.model) {
         nextControl = {
-          ...baseControl,
+          ...currentControl,
           model: preferred.model,
           modelMode: preferred.modelMode,
           controlDirty: true,
@@ -334,7 +287,7 @@ export function usePerThreadControlImpl({
         const autoModel = getFallbackModel(availableModels, defaultModel);
         if (autoModel && currentControl.model !== autoModel) {
           nextControl = {
-            ...baseControl,
+            ...currentControl,
             model: autoModel,
             modelMode: "auto",
             controlDirty: true,
@@ -349,7 +302,7 @@ export function usePerThreadControlImpl({
           catalogModel ?? getFallbackModel(availableModels, defaultModel);
         if (model && model !== currentControl.model) {
           nextControl = {
-            ...baseControl,
+            ...currentControl,
             model,
             modelMode: catalogModel ? "manual" : "auto",
             controlDirty: true,
@@ -370,14 +323,12 @@ export function usePerThreadControlImpl({
 
   return {
     getCurrentThreadControl,
-    getCurrentThreadAgentMode,
     getCurrentThreadTarget,
     getCurrentThreadAgent,
     getPreferredThreadControl,
     onModelSelect,
     onAgentSelect,
     onAgentTargetSelect,
-    onAgentModeSelect,
     markControlSynced,
   };
 }

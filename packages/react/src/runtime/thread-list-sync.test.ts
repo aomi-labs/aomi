@@ -2,10 +2,7 @@ import { describe, expect, it } from "vitest";
 import { reconcileGeneratedThreadTitle } from "./thread-title";
 
 import { initThreadControl, type ThreadMetadata } from "../state/thread-store";
-import {
-  initRemoteThreadControl,
-  mergeThreadListMetadata,
-} from "./thread-list-sync";
+import { mergeThreadListMetadata } from "./thread-list-sync";
 
 function metadata(
   title: string,
@@ -29,20 +26,12 @@ describe("mergeThreadListMetadata", () => {
       mergeThreadListMetadata(fetched, latest).get("saved-chat")?.title,
     ).toBe("Reply with UI CHECK OK");
   });
-  it("does not invent a Direct agent for a remote thread without target data", () => {
-    expect(initRemoteThreadControl()).toMatchObject({
-      agentMode: "auto",
-      agent: null,
-    });
-  });
-
-  it("preserves a Direct target selected while the thread list loads", () => {
+  it("preserves an agent selected while the thread list loads", () => {
     const fetched = new Map([
       ["new-thread", metadata("Credential Validation Check")],
     ]);
     const selectedControl = {
       ...initThreadControl(),
-      agentMode: "direct" as const,
       agent: "credential-demo",
       agentId: 16,
       controlDirty: true,

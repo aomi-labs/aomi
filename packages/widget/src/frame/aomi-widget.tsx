@@ -287,10 +287,7 @@ function WidgetFrame({
   const showNetworkInHeader =
     showHeader && controlBarProps?.hideNetwork !== true;
   // One agent per widget: every thread is created for it, never a picker.
-  const agentTarget = useMemo(
-    () => ({ mode: "direct" as const, agent }),
-    [agent],
-  );
+  const agentTarget = useMemo(() => ({ agent }), [agent]);
   return (
     <ShellTransportProvider
       baseUrl={baseUrl}
