@@ -229,7 +229,7 @@ function clockOf(tx: TxRecord): string {
   return clock.replace(/(\d+:\d+):\d+ (AM|PM)/, "$1 $2");
 }
 
-export function AgentDetailView({
+export function AgentHealthView({
   agent,
   displayName,
   example = false,

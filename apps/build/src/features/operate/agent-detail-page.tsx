@@ -11,7 +11,7 @@ import {
   GitHubSignInPanel,
   LoadingPanel,
 } from "@/features/deploy/components/deployments/ui/state-panels";
-import { AgentDetailView } from "./agent-detail-view";
+import { AgentHealthView } from "./agent-health-view";
 import { operateAgentDetailFetch, type ObservabilityWindow } from "./client";
 import {
   liveAgentDetailView,
@@ -103,7 +103,7 @@ export function AgentDetailPage({ agentId }: { agentId: number }) {
     ? String(payload.detail.project.id)
     : null;
   return (
-    <AgentDetailView
+    <AgentHealthView
       agent={view.agent}
       window={window}
       onWindowChange={setWindow}

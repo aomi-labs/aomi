@@ -7,7 +7,7 @@ import { Suspense, useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { GitHubSessionProvider } from "@/components/control-plane/github-session-context";
 import { OperateView, type ViewKind } from "@/features/operate/operate-view";
-import { AgentDetailView } from "@/features/operate/agent-detail-view";
+import { AgentHealthView } from "@/features/operate/agent-health-view";
 import {
   ALL_LOGS,
   ALL_TRANSACTIONS,
@@ -400,7 +400,7 @@ export default function DevOperatePreview() {
   const detail = detailAgent ? agentFixture(detailAgent) : undefined;
   if (detail) {
     return (
-      <AgentDetailView
+      <AgentHealthView
         agent={detail}
         example
         dashboardHref="https://grafana.example.com/d/agent"
