@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { RpcRequestError } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { beforeEach, expect, it, vi } from "vitest";
 
@@ -26,7 +27,9 @@ vi.mock("viem", async (original) => {
       config: Parameters<typeof real.createWalletClient>[0],
     ) =>
       Object.assign(real.createWalletClient(config), {
-        sendTransaction: async () => {
+        prepareTransactionRequest: async (request: object) => request,
+        signTransaction: async () => "0x02signed",
+        sendRawTransaction: async () => {
           sentFrom.push((config.account as { address: string }).address);
           return send.transaction();
         },
@@ -110,7 +113,7 @@ it("sends no policy transaction for an Aomi that is not production", async () =>
   expect(sentFrom).toEqual([]);
 });
 
-it("keeps the RPC URL out of a failed policy send's error", async () => {
+it("keeps the RPC URL out of a failed policy send's error, and says a lost broadcast may have landed", async () => {
   save(CHECKED);
   const rpcUrl = "https://base.example/v2/secret-api-key";
   vi.stubGlobal("fetch", async () => ({
@@ -118,23 +121,38 @@ it("keeps the RPC URL out of a failed policy send's error", async () => {
   }));
   const held = send.transaction;
   try {
-    // viem names the URL it failed to reach.
+    const signer = policySigner(
+      await connect({ backendUrl: "https://aomi.chat" }),
+      { rpcUrl },
+    );
+    const failed = async () => {
+      const failure = await signer.sendEvmTransaction!(TX).catch(
+        (error: Error) => error,
+      );
+      expect(failure).toBeInstanceOf(Error);
+      const { message } = failure as Error;
+      expect(message).not.toContain("base.example");
+      expect(message).not.toContain("secret-api-key");
+      return message;
+    };
+    // viem names the URL it failed to reach; the bytes may have arrived.
     send.transaction = async () => {
       throw Object.assign(new Error(`HTTP request failed.\n\nURL: ${rpcUrl}`), {
         details: `fetch failed at ${rpcUrl}`,
       });
     };
-    const signer = policySigner(
-      await connect({ backendUrl: "https://aomi.chat" }),
-      { rpcUrl },
+    expect(await failed()).toMatch(
+      /^Broadcast outcome unknown: .*Check the account before retrying$/su,
     );
-    const failure = await signer.sendEvmTransaction!(TX).catch(
-      (error: Error) => error,
-    );
-    expect(failure).toBeInstanceOf(Error);
-    expect((failure as Error).message).toMatch(/^Not sent: /);
-    expect((failure as Error).message).not.toContain("base.example");
-    expect((failure as Error).message).not.toContain("secret-api-key");
+    // The RPC answered with an error: it refused the transaction.
+    send.transaction = async () => {
+      throw new RpcRequestError({
+        body: {},
+        error: { code: -32000, message: "nonce too low" },
+        url: rpcUrl,
+      });
+    };
+    expect(await failed()).toMatch(/^Not sent: /);
   } finally {
     send.transaction = held;
     vi.unstubAllGlobals();

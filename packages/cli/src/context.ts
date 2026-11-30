@@ -300,15 +300,22 @@ export function policySigner(
               POLICY_PAGE,
             );
             const on = { chain: chainOf(chainId), transport: http(url) };
+            const client = createWalletClient({
+              account: privateKeyToAccount(key),
+              ...on,
+            });
+            // Nothing leaves this machine until the signed bytes go out.
+            const serializedTransaction = await unsent(async () =>
+              client.signTransaction(
+                await client.prepareTransactionRequest({
+                  to: to as Hex,
+                  data: data as Hex,
+                  value: BigInt(value),
+                }),
+              ),
+            );
             const hash = await sent(() =>
-              createWalletClient({
-                account: privateKeyToAccount(key),
-                ...on,
-              }).sendTransaction({
-                to: to as Hex,
-                data: data as Hex,
-                value: BigInt(value),
-              }),
+              client.sendRawTransaction({ serializedTransaction }),
             );
             // It is sent: with no receipt in time, the hash still goes back
             // and Aomi's read of the chain says whether it landed.
@@ -387,20 +394,47 @@ async function knowsBlock(url: string, signed: string, chain: string) {
     );
 }
 
-/** A refused send, without the RPC's URL or the signed bytes. */
+/** An error's text without the RPC's URL or the signed bytes. */
+function scrubbed(error: unknown): string {
+  const { details, message } = error as { details?: unknown; message: string };
+  return plain(String(details ?? message))
+    .replace(/\w+:\/\/\S+/gu, "the RPC")
+    .replace(/[\w+/=]{80,}/gu, "…");
+}
+
+/** A step before anything is broadcast: when it fails, nothing was sent. */
+async function unsent<T>(step: () => Promise<T>): Promise<T> {
+  try {
+    return await step();
+  } catch (error) {
+    if (error instanceof CliError) throw error;
+    throw new CliError(`Not sent: ${scrubbed(error)}`);
+  }
+}
+
+/** The RPC answered the broadcast with an error (viem's `RpcRequestError`,
+ * web3.js's `SendTransactionError`): it refused the transaction. */
+function refused(error: unknown): boolean {
+  for (let cause = error; cause instanceof Error; cause = cause.cause)
+    if (
+      cause.name === "RpcRequestError" ||
+      cause.constructor.name === "SendTransactionError"
+    )
+      return true;
+  return false;
+}
+
+/** A broadcast. Only a refusal the RPC answered is "Not sent"; a lost
+ * connection or a timeout may still have put it on chain. */
 async function sent<T>(send: () => Promise<T>): Promise<T> {
   try {
     return await send();
   } catch (error) {
     if (error instanceof CliError) throw error;
-    const { details, message } = error as {
-      details?: unknown;
-      message: string;
-    };
     throw new CliError(
-      `Not sent: ${plain(String(details ?? message))
-        .replace(/\w+:\/\/\S+/gu, "the RPC")
-        .replace(/[\w+/=]{80,}/gu, "…")}`,
+      refused(error)
+        ? `Not sent: ${scrubbed(error)}`
+        : `Broadcast outcome unknown: ${scrubbed(error)}. Check the account before retrying`,
     );
   }
 }

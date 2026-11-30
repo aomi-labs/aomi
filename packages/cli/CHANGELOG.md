@@ -17,7 +17,7 @@
 ### Patch Changes
 
 - `aomi tx sign` signs an EVM commit on its own chain when `--chain` is not given. A local Solana key reports that it signs v1 transactions.
-- A failed send never prints the RPC URL.
+- A failed send never prints the RPC URL. Only a send the RPC refused says "Not sent"; a broadcast whose answer was lost says its outcome is unknown, so check the account before retrying.
 
 ## 1.1.0
 
