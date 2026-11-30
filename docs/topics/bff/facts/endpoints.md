@@ -22,19 +22,23 @@ requests: `/api/auth/widget/*` (widget sign-in), `/api/delegation/{para,privy}/*
 The deploy and launch routes below belong to Aomi Build, not the portal.
 
 Each environment also has an MCP host (`AGENT_MCP_HOST`: `mcp.aomi.dev`,
-`mcp-staging.aomi.dev`, `mcp-rc.aomi.dev`). It serves the agent MCP at `/`
-and the pipeline MCP at `/pipeline`, each with its protected-resource
-document, and answers 404 on every other path. Its resources are separate
-audiences: a token for `https://mcp.aomi.dev/` is refused at
-`/v1/agent/mcp` and the reverse. The Edge forwards an accepted request to the
-same backend route with the portal resource, so the backend sees no
-difference. Sign-in, consent and token refresh stay on the portal host.
+`mcp-staging.aomi.dev`, `mcp-rc.aomi.dev`). Its canonical MCP endpoint at `/`
+forwards to Rust `/v1/mcp`. The backend assertion uses
+`<portal-origin>/v1/mcp` as its resource. The dedicated `/pipeline` endpoint
+and the legacy portal and app-bound MCP routes each retain their own exact
+OAuth audience. Sign-in, consent and token refresh stay on the portal host.
 
-The MCP paths are unversioned OAuth resources and require a valid exact-
-resource token even for `initialize` and `tools/list`. `/api/mcp` and
-`/api/mcp/direct` are removed, without aliases. REST accepts either the exact
-resource OAuth grant or a first-party Better Auth session; anonymous/Bearer
-sessions are bounded to the guest ceiling and are never tokenless requests.
+Discovery at the canonical root, including `initialize` and `tools/list`, can
+be anonymous. The Edge forwards anonymous discovery without an upstream
+bearer. Protected tool calls require an exact-audience OAuth grant and the
+scope enforced by the Rust tool. A newly consented root grant can include
+explicitly requested `pipeline:catalog` and `pipeline:execute` scopes. Existing
+grants retain their exact scopes.
+
+`/api/mcp` and `/api/mcp/direct` are removed, without aliases. REST accepts
+either the exact resource OAuth grant or a first-party Better Auth session;
+anonymous/Bearer sessions are bounded to the guest ceiling and are never
+tokenless requests.
 
 Every public auth header is stripped before proxying. The portal sends only a
 short-lived, operation-downscoped Aomi internal bearer to `api-server`, while
