@@ -113,7 +113,6 @@ const ThreadBody = memo(function ThreadBody({
 
   return (
     <CapabilityComposerProvider
-      enabledAgentIds={controlBarProps.enabledAgentIds}
       routing={controlBarProps.routing}
       initialAgentTag={controlBarProps.initialAgentTag}
     >

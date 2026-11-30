@@ -30,8 +30,6 @@ export type ControlBarProps = {
    * `defaultMode`: Auto unless the host allows only Direct.
    */
   routing?: AomiRoutingConfig;
-  /** Account-enabled agent names offered by the composer capability picker. */
-  enabledAgentIds?: readonly string[];
   /** Open the composer with this agent tagged, as if chosen from the + picker. */
   initialAgentTag?: AgentTagRequest;
   /** Hide the API key input */

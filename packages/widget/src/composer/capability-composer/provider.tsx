@@ -51,7 +51,6 @@ type CapabilityComposerContextValue = {
   addMention: (mention: CapabilityMention) => void;
   retainMentions: (keys: ReadonlySet<string>) => void;
   prepareSubmit: (event: FormEvent<HTMLFormElement>) => void;
-  enabledAgentIds?: readonly string[];
   allowAgentMentions: boolean;
 };
 
@@ -70,12 +69,10 @@ export function useCapabilityComposer(): CapabilityComposerContextValue {
 
 export function CapabilityComposerProvider({
   children,
-  enabledAgentIds,
   routing,
   initialAgentTag,
 }: {
   children: ReactNode;
-  enabledAgentIds?: readonly string[];
   routing?: AomiRoutingConfig;
   initialAgentTag?: AgentTagRequest;
 }) {
@@ -232,7 +229,6 @@ export function CapabilityComposerProvider({
       addMention,
       retainMentions,
       prepareSubmit,
-      enabledAgentIds,
       allowAgentMentions: hintsEnabled,
     }),
     [
@@ -240,7 +236,6 @@ export function CapabilityComposerProvider({
       capabilityPickerRequest,
       consumeCapabilityPickerRequest,
       consumeTagRequest,
-      enabledAgentIds,
       hintsEnabled,
       mentions,
       normalizedRouting.error,

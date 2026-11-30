@@ -70,9 +70,6 @@ const runtimeState = vi.hoisted(() => ({
 const settingsOpenRequest = vi.hoisted(() => ({
   current: undefined as undefined | ((tab: string) => void),
 }));
-const accountOverviewState = vi.hoisted(() => ({
-  current: null as null | { user: { user_id: string; agents?: string[] } },
-}));
 
 vi.mock("@aomi-labs/react", () => ({
   useAomiRuntime: () => ({
@@ -136,7 +133,6 @@ vi.mock("@aomi-labs/widget/frame", async () => {
         controlBarProps?: {
           routing?: unknown;
           initialAgentTag?: unknown;
-          enabledAgentIds?: readonly string[];
         };
         sendDisabled?: boolean;
       }) => (
@@ -146,7 +142,6 @@ vi.mock("@aomi-labs/widget/frame", async () => {
           data-agent-tag={JSON.stringify(
             controlBarProps?.initialAgentTag ?? null,
           )}
-          data-enabled-agents={JSON.stringify(controlBarProps?.enabledAgentIds)}
           data-testid="composer"
         />
       ),
@@ -209,13 +204,6 @@ vi.mock("@aomi-labs/widget/host-composition", async () => {
         data-topup={String(initialTopUp)}
       />
     ),
-    useAccountOverview: () => {
-      if (!React.useContext(frameScope.context!))
-        throw new Error(
-          "Portal account display reads require the frame runtime",
-        );
-      return accountOverviewState.current;
-    },
     usePortalWalletAccountMenu: () => undefined,
     // Mirrors the widget: a user, a confirmed guest, nobody, or not known yet.
     useRuntimeAccount: () => {
@@ -263,7 +251,6 @@ describe("PortalAomiFrame account bootstrap", () => {
       agent: null,
       locked: false,
     };
-    accountOverviewState.current = null;
     settingsOpenRequest.current = undefined;
     window.history.replaceState({}, "", "/");
     runtimeState.current.currentThreadId = "initial";
@@ -303,21 +290,6 @@ describe("PortalAomiFrame account bootstrap", () => {
     expect(
       screen.getByRole("button", { name: "Open capability library" }),
     ).toBeVisible();
-  });
-
-  it("reads installed packages from the frame's account display cache", () => {
-    walletKitState.current = {
-      accountStatus: "ready",
-      accountUser: { id: "acct-a" },
-    };
-    accountOverviewState.current = {
-      user: { user_id: "acct-a", agents: ["aomi/main", "aomi/uniswap"] },
-    };
-    render(<PortalAomiFrame />);
-    expect(screen.getByTestId("composer")).toHaveAttribute(
-      "data-enabled-agents",
-      '["aomi/main","aomi/uniswap"]',
-    );
   });
 
   it("waits for a booting wallet kit with no account status before validating a saved URL", async () => {
@@ -519,16 +491,10 @@ describe("PortalAomiFrame account bootstrap", () => {
     );
   });
 
-  it("runs Auto only, with no Direct targets, even with installed packages", () => {
+  it("runs Auto only, with no Direct targets", () => {
     walletKitState.current = {
       accountStatus: "ready",
       accountUser: { id: "acct-a" },
-    };
-    accountOverviewState.current = {
-      user: {
-        user_id: "acct-a",
-        agents: ["aomi/main", "aomi/credential-demo"],
-      },
     };
 
     render(<PortalAomiFrame />);

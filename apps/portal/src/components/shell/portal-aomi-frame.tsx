@@ -14,7 +14,6 @@ import {
   HeaderControls,
   PackagesModal,
   SettingsModal,
-  useAccountOverview,
   useAccountSnapshot,
   useAomiWalletKit,
   usePortalWalletAccountMenu,
@@ -32,7 +31,6 @@ import {
 } from "@/lib/portal-client-options";
 import { SvmWalletBindingGate } from "@aomi-labs/widget/host-composition";
 
-const DEFAULT_ENABLED_AGENTS = ["default"] as const;
 const SETTINGS_TABS: readonly SettingsTab[] = [
   "general",
   "account",
@@ -62,8 +60,6 @@ function PortalComposer({
 }) {
   // A list that failed never confirms the link; the new chat is usable then.
   const { threadListError } = useAomiRuntime();
-  const enabledAgents =
-    useAccountOverview()?.user.agents ?? DEFAULT_ENABLED_AGENTS;
   const routing = useMemo<AomiRoutingConfig>(
     () =>
       lockedTarget
@@ -82,7 +78,6 @@ function PortalComposer({
       controlBarProps={{
         hideApiKey: true,
         routing,
-        enabledAgentIds: enabledAgents,
         initialAgentTag: agentTag,
         hideNetwork: true,
       }}

@@ -10,6 +10,7 @@ Built on `@aomi-labs/client` 2.0, with the same backend requirements (`aomi.chat
 - `useConsentAskModes().save` resolves to `{ saved, note? }` instead of a boolean, and saves Instant on a wallet whose admin is a wallet as a policy change.
 - In `@aomi-labs/widget/host-composition`, `RuleChangeCard`, `RuleChangePanel` and `RuleChangePanelProps` are `PolicyChangeCard`, `PolicyChangePanel` and `PolicyChangePanelProps`, with no alias.
 - The Limits step, its form and the Swig-specific policy helpers are removed; Settings › Policies replaces them.
+- `controlBarProps.enabledAgentIds` is removed; it was never read.
 
 ### Minor Changes
 

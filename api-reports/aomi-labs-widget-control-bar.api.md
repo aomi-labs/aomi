@@ -48,7 +48,6 @@ export type ControlBarProps = {
     hideSafety?: boolean;
     hideAgent?: boolean;
     routing?: AomiRoutingConfig;
-    enabledAgentIds?: readonly string[];
     initialAgentTag?: AgentTagRequest;
     hideApiKey?: boolean;
     hideWallet?: boolean;
