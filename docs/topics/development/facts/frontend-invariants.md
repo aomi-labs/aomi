@@ -216,6 +216,15 @@ are introduced. Retired widget paths/props, the SDK wallet option, CLI aliases
 and old session files are outside this release's contract. Boundary, auth,
 account isolation and package-install checks remain required.
 
+## Packaging cutover
+
+The unified-packages release removes Pipeline's `apps()`, `skills()`, `app()`
+and `toolset()`. The `packaging-v1` baseline freezes the headless and Vite
+consumers at commit `02f7bad7eb6650737e8d5c7a61adc9ba636bf674`, tagged
+`consumer-baseline/packaging-v1`, where they discover and scope by package
+(`aomi.pipeline.build(operation, args, { package })`). It replaces the
+`ts-reform-clean-cutover-v2` pin.
+
 Portal and Build share the interaction palette and layout scale in `@aomi-labs/widget/design-tokens.css`. Use G1 for neutral controls, labels and outlines, G2 for hover, G3 for secondary copy, B2 for navigation selection, and B3 with white ink for table group headers and summary footers. Segmented controls have a white selected segment. On-band actions use white with black ink. Primary actions use brand blue with white text and icons in both themes. Keep color literals in the shared palette. Use semantic theme aliases in feature code.
 
 Use level 1 for page titles and primary amounts (24px), level 2 for section titles (18px), level 3 for row labels (14px), and captions for supporting text (13px). Use the section stack and section body layouts for 24px between sections and 16px below headings. Rows have 12px vertical and 16px horizontal inset, with 4px between label and detail. Align inline amounts and qualifiers on their text baselines.
