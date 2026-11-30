@@ -14,6 +14,8 @@ export const AOMI_PRINCIPAL_CLASS_CLAIM =
 export const AOMI_OAUTH_BASE_PATH = "/api/auth" as const;
 export const OFFLINE_ACCESS_SCOPE = "offline_access" as const;
 
+export const MCP_SCOPES = ["mcp", "aomi:read", "aomi:write"] as const;
+
 export const AGENT_SCOPES = [
   "agent:read",
   "agent:write",
@@ -197,7 +199,17 @@ export function resourcePolicies(
     ["agentMcp", resources.dedicatedAgentMcp],
     ["pipelineMcp", resources.dedicatedPipelineMcp],
   ] as const) {
-    if (identifier) base.push({ ...base.find((policy) => policy.kind === kind)!, identifier });
+    if (!identifier) continue;
+    const legacy = base.find((policy) => policy.kind === kind)!;
+    base.push({
+      ...legacy,
+      identifier,
+      ...(identifier === resources.dedicatedAgentMcp && {
+        // Refresh and consent keep the scopes originally granted on this audience.
+        allowedScopes: [...MCP_SCOPES, ...legacy.allowedScopes],
+        guestScopes: ["mcp", ...legacy.guestScopes],
+      }),
+    });
   }
   return base.map((policy) => ({
     ...policy,
@@ -360,7 +372,8 @@ export function scopesOn(
   principal: Exclude<PolicyPrincipal, { kind: "none" }>,
   policy: ResourcePolicy,
 ): readonly string[] {
-  if (principal.kind === "oauth") return principal.scopes;
+  if (principal.kind === "oauth")
+    return principal.scopes.filter((scope) => policy.allowedScopes.includes(scope));
   const granted = capabilitiesOf(principal.kind, principal.guest);
   return policy.allowedScopes.filter((scope) => {
     const capability = capabilityOfScope(scope);

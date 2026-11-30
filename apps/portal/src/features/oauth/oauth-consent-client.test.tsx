@@ -82,6 +82,15 @@ describe("OAuthConsentClient", () => {
     ).toBeInTheDocument();
   });
 
+  it("submits only the unified scopes explicitly requested", async () => {
+    mocks.search = "client_id=codex&scope=mcp+aomi%3Aread&resource=https%3A%2F%2Fmcp.aomi.dev%2F";
+    render(<ConsentSheet name="Codex" />);
+    expect(screen.getByText("Read your Aomi data")).toBeInTheDocument();
+    fireEvent.click(await allowButton());
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/auth/oauth2/consent",
+      expect.objectContaining({body: JSON.stringify({accept:true, oauth_query:mocks.search, scope:"mcp aomi:read"})})));
+  });
+
   it("reads the app an app-locked resource names", () => {
     expect(consentApp("https://aomi.chat/v1/apps/world/mcp")).toBe("world");
     expect(consentApp("https://aomi.chat/v1/agent/mcp")).toBeUndefined();

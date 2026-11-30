@@ -44,19 +44,19 @@ const mcpClients: Record<
   codex: {
     label: "Codex",
     format: "Terminal",
-    code: "codex mcp add aomi-agent --url https://mcp.aomi.dev/\ncodex mcp login aomi-agent",
+    code: "codex mcp add aomi --url https://mcp.aomi.dev/\ncodex mcp login aomi",
   },
   claude: {
     label: "Claude Code",
     format: "Terminal",
-    code: "claude mcp add --transport http aomi-agent https://mcp.aomi.dev/",
+    code: "claude mcp add --transport http aomi https://mcp.aomi.dev/",
   },
   cursor: {
     label: "Cursor",
     format: "mcp.json",
     code: `{
   "mcpServers": {
-    "aomi-agent": {
+    "aomi": {
       "url": "https://mcp.aomi.dev/"
     }
   }
@@ -82,36 +82,14 @@ const surfaceMatrix = [
     ],
   },
   {
-    id: "mcp-agent",
-    name: "MCP · agent",
-    sub: "mcp.aomi.dev",
-    api: "Agent API · aomi_chat",
+    id: "mcp",
+    name: "Aomi MCP",
+    sub: "mcp.aomi.dev/",
+    api: "Search, chat and transaction preparation",
     runs: "Aomi server",
-    state: "Thread on your account",
-    signing: "Hand-off → portal or CLI",
-    trace: [
-      "aomi_chat",
-      "aomi_check …",
-      "awaiting_action",
-      "sign in portal / CLI",
-      "aomi_check ✓",
-    ],
-  },
-  {
-    id: "mcp-pipeline",
-    name: "MCP · pipeline",
-    sub: "mcp.aomi.dev/pipeline",
-    api: "Pipeline API · catalog + tools",
-    runs: "Aomi server",
-    state: "Stateless · App passed per call",
-    signing: "Hand-off → portal or CLI",
-    trace: [
-      "aomi_list_apps",
-      "aomi_select_app",
-      "aomi_list_tools",
-      "aomi_describe_tool",
-      "aomi_call_tool",
-    ],
+    state: "Account and task",
+    signing: "Portal or CLI",
+    trace: ["aomi_search", "aomi_chat", "Review in Portal or CLI"],
   },
   {
     id: "cli",
@@ -246,7 +224,7 @@ export function AgenticLab() {
                 <div className={styles.oauthNotice}>
                   <KeyRound aria-hidden />
                   <span>
-                    <strong>Browser OAuth opens next.</strong> Approve account
+                    <strong>Account tools open browser OAuth.</strong> Approve account
                     access there; do not paste a private key into the client.
                   </span>
                 </div>
@@ -261,8 +239,7 @@ export function AgenticLab() {
                   <span className={styles.panelEyebrow}>
                     Connect through browser OAuth
                   </span>
-                  Add the hosted endpoint, then complete authorization in the
-                  browser. The MCP client works inside account-owned Aomi
+                  Add the hosted endpoint and call aomi_search. Authorize account access in the browser when requested. The MCP client works inside account-owned Aomi
                   sessions.
                 </p>
                 <ol className={styles.stepRow}>

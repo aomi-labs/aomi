@@ -121,11 +121,13 @@ export async function listAccountConnections(
               CLI_CLIENT_NAME
           : (client.name ?? client.clientId),
         {
-          detail: client.resources.some((id) => id === resources.pipelineMcp || id === resources.dedicatedPipelineMcp)
+          detail: client.resources.some((id) => id === resources.dedicatedAgentMcp || id === resources.dedicatedPipelineMcp)
+            ? "Aomi MCP"
+            : client.resources.includes(resources.pipelineMcp)
             ? "Pipeline MCP"
             : client.resources.some(
                   (resource) =>
-                    resource === resources.agentMcp || resource === resources.dedicatedAgentMcp || appMcpName(resource),
+                    resource === resources.agentMcp || appMcpName(resource),
                 )
               ? "Agent MCP"
               : null,

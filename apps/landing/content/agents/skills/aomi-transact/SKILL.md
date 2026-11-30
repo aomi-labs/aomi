@@ -17,13 +17,13 @@ compatibility: >
   Verified against published CLI 0.2.0 and SDK 0.11.2. Require CLI 0.2.0 or newer
   and check command capabilities. Installing a skill does not upgrade a global binary.
 license: MIT
-version: "0.14.2"
+version: "0.15.0"
 author: 'aomi-labs <hello@aomi.dev>'
 tags: [crypto, defi, web3, evm, ethereum, wallet, account-abstraction, trading, mcp, agent]
 allowed-tools: 'Bash(aomi:*), Bash(npx:*)'
 metadata:
   author: 'aomi-labs <hello@aomi.dev>'
-  version: "0.14.2"
+  version: "0.15.0"
   repository: aomi-labs/skills
   homepage: https://github.com/aomi-labs/skills/tree/main/aomi-transact
 permissions:
@@ -112,25 +112,20 @@ Source: https://github.com/aomi-labs/skills/tree/main/aomi-transact
 
 ## Hosted MCP
 
-Use `https://aomi.chat` as the production CLI backend. If your CLI still targets the
-retired host, run `aomi config set-backend https://aomi.chat` and update any
-`AOMI_BACKEND_URL` or `--backend-url` override. Existing Chat MCP connections continue to work. When switching URLs,
-authorize the new resource.
-
-For hosted tools, connect Agent and Pipeline separately with OAuth:
+The CLI uses `https://aomi.chat`. To migrate a saved backend, run
+`aomi config set-backend https://aomi.chat` and update any `AOMI_BACKEND_URL` or
+`--backend-url` override. Connect the MCP client with this command.
 
 ```sh
-codex mcp add aomi-agent --url https://mcp.aomi.dev/
-codex mcp add aomi-pipeline --url https://mcp.aomi.dev/pipeline
+codex mcp add aomi --url https://mcp.aomi.dev/
 ```
 
-Codex derives the resource from each URL; omit `--oauth-resource` to avoid a
-second resource parameter. If the authorization page reports a CIMD metadata
-fetch error, retry that server's login with `--oauth-client-registration dcr`.
-Use a fresh client session to discover both tool sets, then perform a read-only
-session-list or catalog call. Enabled configuration alone is not a successful smoke.
+Open a fresh client session and call `aomi_search` to verify public discovery.
+A call that needs account access prompts for sign-in. If the client needs an
+explicit login, use `codex mcp login aomi`. Existing users can remove the old
+Agent and Pipeline entries after verifying the new connection.
 
-Each grant must have the exact connected resource URL as its audience. Agent,
-Pipeline, REST and guest credentials are not interchangeable. OAuth grants tool
-access; wallet execution still follows the approved Commit and designated signer.
-A browser GET can return 404 because these resources accept POST and OPTIONS.
+Headless preparation returns an ordered preview with a price for each operation.
+Requesting a selected operation’s signable package can require payment. Use the
+receipt when retrying delivery. Wallet approval and submission still require
+the user’s authorization.

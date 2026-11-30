@@ -14,6 +14,7 @@ import {
   SheetHeader,
 } from "@/wallet/picker/sheet-parts";
 import { CopyButton } from "@/account/account-management/controls";
+import { hostedMcpUrl } from "./hosted-mcp-url";
 import { ConnectionMark } from "./connection-mark";
 
 type App = {
@@ -39,30 +40,6 @@ const MORE: App[] = [
 ];
 
 const MCP_GUIDE = "https://aomi.dev/docs/guides/mcp";
-
-/** Aomi's two MCP servers: talk to its agent, or drive its tools yourself. */
-const MCP_SERVERS = [
-  {
-    title: "Agent MCP",
-    path: "/v1/agent/mcp",
-    publicPath: "/",
-    detail:
-      "Chat with Aomi's agent. It picks the tools, stages trades and asks before signing.",
-  },
-  {
-    title: "Pipeline MCP",
-    path: "/v1/pipeline/mcp",
-    publicPath: "/pipeline",
-    detail:
-      "Your client's own model searches and calls Aomi's tools directly. For agents that plan for themselves.",
-  },
-];
-
-const MCP_ORIGINS: Record<string, string> = {
-  "https://aomi.chat": "https://mcp.aomi.dev",
-  "https://staging.aomi.chat": "https://mcp-staging.aomi.dev",
-  "https://rc.aomi.chat": "https://mcp-rc.aomi.dev",
-};
 
 const SDK_GUIDE = "https://aomi.dev/docs/reference/sdk";
 
@@ -138,29 +115,10 @@ export function ConnectAppSheet({ onClose }: { onClose: () => void }) {
     app.kind === "ai"
       ? {
           title: other ? "Connect an MCP client" : `Connect ${app.name}`,
-          description: `Add one of Aomi's MCP servers in ${other ? "your client" : app.name}.`,
+          description: `Add the Aomi MCP server in ${other ? "your client" : app.name}.`,
           body: (
             <>
-              <div className="flex w-full flex-col gap-3">
-                {MCP_SERVERS.map((server) => (
-                  <div
-                    key={server.path}
-                    className="border-aomi-border flex flex-col gap-2 rounded-[14px] border p-3"
-                  >
-                    <div className="flex flex-col gap-0.5">
-                      <span className="type-row">{server.title}</span>
-                      <span className="type-meta text-aomi-muted">
-                        {server.detail}
-                      </span>
-                    </div>
-                    <CopyRow
-                      value={MCP_ORIGINS[window.location.origin]
-                        ? MCP_ORIGINS[window.location.origin] + server.publicPath
-                        : new URL(server.path, window.location.origin).href}
-                    />
-                  </div>
-                ))}
-              </div>
+              <CopyRow value={hostedMcpUrl(window.location.origin)} />
               <GuideLink href={MCP_GUIDE}>Open the setup guide</GuideLink>
             </>
           ),

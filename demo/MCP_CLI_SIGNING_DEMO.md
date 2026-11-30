@@ -12,8 +12,7 @@ same address as the signer.
 ## Fixed staging values
 
 - Portal origin: `https://staging.aomi.chat`
-- Agent MCP endpoint: `https://mcp-staging.aomi.dev/`
-- Pipeline MCP endpoint: `https://mcp-staging.aomi.dev/pipeline`
+- MCP endpoint: `https://mcp-staging.aomi.dev/`
 - EVM chain: Base (`8453`)
 - Required CLI version: `@aomi-labs/client@0.5.1` or a build of this change
 
@@ -68,10 +67,7 @@ discover the protected-resource and authorization metadata, then complete the
 opened Aomi SIWE/OAuth flow. Do not copy OAuth tokens, cookies, authorization
 codes, or PKCE values between clients.
 
-The Agent endpoint should expose `aomi_chat`, `aomi_check`, `aomi_interrupt`,
-and `aomi_list_sessions`. The separate `/v1/pipeline/mcp` endpoint exposes the
-twelve direct discovery/execution tools, including skill discovery, and is not
-used for the signing handoff.
+Verify discovery with `aomi_search` on the same connection before starting the signing handoff.
 
 ## Stage the minimal transaction through MCP
 

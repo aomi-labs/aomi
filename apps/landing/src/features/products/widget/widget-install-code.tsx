@@ -66,8 +66,8 @@ aomi account login --wallet
 
 aomi wallet current --json`,
   MCP: `npx skills add aomi-labs/skills
-codex mcp add aomi-agent --url https://mcp.aomi.dev/
-codex mcp login aomi-agent
+codex mcp add aomi --url https://mcp.aomi.dev/
+codex mcp login aomi
 
 # OAuth binds the session to your Aomi account.
 # Wallets remain account-scoped.`,
