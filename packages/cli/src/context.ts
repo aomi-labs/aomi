@@ -194,14 +194,12 @@ export async function connect(
     return rpc.get(chain);
   };
   // Each signs for any chain and sends on that chain's own RPC.
-  const evmOn = (id: number, rpcUrl?: string) =>
-    viemSigner(
-      createWalletClient({
-        account: privateKeyToAccount(evmKey!),
-        chain: chainOf(id),
-        transport: http(rpcUrl),
-      }),
-    );
+  const evmClient = (id: number, rpcUrl?: string) =>
+    createWalletClient({
+      account: privateKeyToAccount(evmKey!),
+      chain: chainOf(id),
+      transport: http(rpcUrl),
+    });
   // Loaded only when used: @solana/web3.js is heavy and warns on import.
   const solana = svmKey ? await import("@aomi-labs/client/solana") : undefined;
   const svmOn = (id: SvmCluster, rpcUrl?: string) =>
@@ -212,29 +210,38 @@ export async function connect(
   const signer = {
     evm: evmKey
       ? {
-          ...evmOn(flags.chain ?? state.chain ?? 1),
-          broadcastTransaction: (signed: string, id: number) =>
-            sent(
-              async () =>
-                evmOn(id, rpcOn(`eip155:${id}`)).broadcastTransaction!(
-                  signed,
-                  id,
-                ),
-              keccak256(signed as Hex),
-            ),
+          ...viemSigner(evmClient(flags.chain ?? state.chain ?? 1)),
+          broadcastTransaction: async (signed: string, id: number) => {
+            const client = evmClient(id, rpcOn(`eip155:${id}`));
+            // Read before the bytes go out: a failed read sent nothing.
+            const on = await unsent(() => client.getChainId());
+            if (on !== id)
+              throw new CliError(
+                `Not sent: the RPC sends on chain ${on}, the commit is on ${id}`,
+              );
+            const serializedTransaction = signed as Hex;
+            return sent(
+              () => client.sendRawTransaction({ serializedTransaction }),
+              keccak256(serializedTransaction),
+            );
+          },
         }
       : undefined,
     svm: svmKey
       ? {
           ...svmOn(cluster),
           broadcastTransaction: async (signed: string, name: string) => {
-            const { signature } = await unsent(() => solanaSigned(signed));
-            return sent(async () => {
-              const chain = parseCluster(name);
-              const url = rpcOn(chain);
-              if (url !== undefined) await knowsBlock(url, signed, chain);
-              return svmOn(chain, url).broadcastTransaction!(signed, name);
-            }, signature);
+            const chain = parseCluster(name);
+            const url = rpcOn(chain);
+            const { signature, blockhash } = await unsent(() =>
+              solanaSigned(signed),
+            );
+            if (url !== undefined)
+              await unsent(() => knowsBlock(url, blockhash, chain));
+            return sent(
+              () => svmOn(chain, url).broadcastTransaction!(signed, name),
+              signature,
+            );
           },
         }
       : undefined,
@@ -412,13 +419,9 @@ async function solanaSigned(
 
 /** A Solana RPC is on the commit's chain, and no copy of it, when it knows
  * the block Aomi put in the transaction. */
-async function knowsBlock(url: string, signed: string, chain: string) {
-  const { VersionedTransaction } = await import("@solana/web3.js");
-  const { message } = VersionedTransaction.deserialize(
-    Buffer.from(signed, "base64"),
-  );
+async function knowsBlock(url: string, blockhash: string, chain: string) {
   const known = await rpcCall(url, "isBlockhashValid", [
-    message.recentBlockhash,
+    blockhash,
     { commitment: "processed" },
   ]);
   if (!(known as { value?: boolean }).value)

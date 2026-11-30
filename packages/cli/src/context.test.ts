@@ -19,6 +19,9 @@ const sentFrom = vi.hoisted(() => [] as string[]);
 const send = vi.hoisted(() => ({
   transaction: async (): Promise<string> => "0xhash",
 }));
+const chainLookup = vi.hoisted(() => ({
+  answer: async (): Promise<number> => 8453,
+}));
 const receipt = vi.hoisted(() => ({
   wait: async (): Promise<{ status: string }> => ({ status: "success" }),
 }));
@@ -44,6 +47,7 @@ vi.mock("viem", async (original) => {
       config: Parameters<typeof real.createWalletClient>[0],
     ) =>
       Object.assign(real.createWalletClient(config), {
+        getChainId: () => chainLookup.answer(),
         prepareTransactionRequest: async (request: object) => request,
         signTransaction: async () => SIGNED,
         sendRawTransaction: async () => {
@@ -57,7 +61,8 @@ vi.mock("viem", async (original) => {
   };
 });
 
-import { connect, policySigner, turnOptions } from "./context";
+import type { CommitRefView } from "@aomi-labs/client";
+import { connect, policySigner, rpcReady, turnOptions } from "./context";
 
 const CHECKED =
   "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d";
@@ -260,4 +265,87 @@ it("tells the backend a local Solana key signs v1, so a large move fits one tran
     svm: { capabilities?: string[] };
   };
   expect(svm.capabilities).toEqual(["can_sign_v1_transaction"]);
+});
+
+/** A wallet-broadcast commit on `chain_family`/`chain_ref`, as far as
+ * `rpcReady` reads it. */
+const walletCommit = (chain_family: string, chain_ref: string) =>
+  ({ broadcaster: "wallet", chain_family, chain_ref }) as CommitRefView;
+
+it("reports a failed chain lookup before an EVM commit's broadcast as not sent", async () => {
+  save(CHECKED);
+  const aomi = await connect({ backendUrl: "https://aomi.chat" });
+  await rpcReady(aomi, {}, walletCommit("evm", "8453"));
+  const held = chainLookup.answer;
+  try {
+    chainLookup.answer = async () => {
+      throw new Error("fetch failed");
+    };
+    await expect(
+      aomi.wallet!.evm!.broadcastTransaction!(SIGNED, 8453),
+    ).rejects.toThrow(/^Not sent: /);
+    chainLookup.answer = async () => 1;
+    await expect(
+      aomi.wallet!.evm!.broadcastTransaction!(SIGNED, 8453),
+    ).rejects.toThrow(/^Not sent: /);
+    expect(sentFrom).toEqual([]);
+    chainLookup.answer = held;
+    expect(await aomi.wallet!.evm!.broadcastTransaction!(SIGNED, 8453)).toBe(
+      "0xhash",
+    );
+  } finally {
+    chainLookup.answer = held;
+  }
+});
+
+it("checks a custom Solana RPC knows a v1 transaction's block before broadcasting it", async () => {
+  const { Keypair } = await import("@solana/web3.js");
+  const owner = Keypair.generate();
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(
+    join(dir, "cli.json"),
+    JSON.stringify({ svmKey: JSON.stringify(Array.from(owner.secretKey)) }),
+  );
+  const blockhash = Keypair.generate().publicKey.toBytes();
+  // v1: 0x81, header (one signer), config mask, blockhash, no instructions,
+  // one address, then the signer's signature.
+  const signed = Buffer.concat([
+    Buffer.from([0x81, 1, 0, 0, 0, 0, 0, 0]),
+    blockhash,
+    Buffer.from([0, 1]),
+    owner.publicKey.toBytes(),
+    Buffer.alloc(64, 7),
+  ]).toString("base64");
+  const asked: unknown[] = [];
+  let known = false;
+  vi.stubGlobal("fetch", async (_: string, init: { body: string }) => {
+    asked.push(JSON.parse(init.body).params[0]);
+    return { json: async () => ({ result: { value: known } }) };
+  });
+  const broadcasts: number[] = [];
+  const held = solanaSend.transaction;
+  try {
+    solanaSend.transaction = async () => {
+      broadcasts.push(1);
+      return "signature";
+    };
+    const aomi = await connect({ backendUrl: "https://aomi.chat" });
+    await rpcReady(
+      aomi,
+      { rpcUrl: "https://solana.example/key" },
+      walletCommit("svm", "mainnet-beta"),
+    );
+    const broadcast = () =>
+      aomi.wallet!.svm!.broadcastTransaction!(signed, "mainnet-beta");
+    await expect(broadcast()).rejects.toThrow(
+      /^Not sent: the RPC doesn't know the block/,
+    );
+    expect(asked).toEqual([bs58.encode(blockhash)]);
+    expect(broadcasts).toEqual([]);
+    known = true;
+    expect(await broadcast()).toBe("signature");
+  } finally {
+    solanaSend.transaction = held;
+    vi.unstubAllGlobals();
+  }
 });
