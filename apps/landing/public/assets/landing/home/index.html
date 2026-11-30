@@ -1425,18 +1425,15 @@
 <div style="color:#71717a">}</div>
 </sc-if>
 <sc-if value="{{tIsMcp}}" hint-placeholder-val="{{false}}">
-<div style="color:#71717a"># Add the Aomi MCP server (opens browser OAuth)</div>
+<div style="color:#71717a"># Add the Aomi MCP server</div>
 <div style="color:#09090b">claude mcp add --transport http aomi https://mcp.aomi.dev/</div>
 <div>&nbsp;</div>
-<div style="color:#71717a">Starting the OAuth flow for aomi (aomi.chat).</div>
-<div style="color:#71717a">Open this in your browser to authorize:</div>
-<div style="color:#71717a">https://aomi.chat/api/auth/mcp/authorize?response_type=code&amp;…</div>
-<div>&nbsp;</div>
-<div style="color:#71717a"># Authenticated. The aomi agent tools are now live:</div>
+<div style="color:#09090b">aomi_search<span style="color:#71717a"> — discover available operations</span></div>
+<div style="color:#71717a">Account tools open browser OAuth for approval.</div>
 <div style="color:#09090b">aomi_chat<span style="color:#71717a"> — start a turn with the Aomi agent</span></div>
-<div style="color:#09090b">aomi_check<span style="color:#71717a"> — poll a running turn</span></div>
-<div style="color:#09090b">aomi_interrupt<span style="color:#71717a"> — stop a running turn</span></div>
-<div style="color:#09090b">aomi_list_sessions<span style="color:#71717a"> — find prior conversations</span></div>
+<div style="color:#09090b">aomi_wait<span style="color:#71717a"> — poll a running turn</span></div>
+<div style="color:#09090b">aomi_stop<span style="color:#71717a"> — stop a running turn</span></div>
+<div style="color:#09090b">aomi_list<span style="color:#71717a"> — find prior conversations</span></div>
 <div>&nbsp;</div>
 <div style="color:#71717a"># Wallets are account-scoped — embedded wallets ride on your login</div>
 <div style="color:#09090b">Privy · EVM 0xdc27…80e12&nbsp;&nbsp;Privy · SVM DUcPA…M7L4U</div>
