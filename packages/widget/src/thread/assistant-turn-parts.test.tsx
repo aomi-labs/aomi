@@ -102,7 +102,7 @@ vi.mock("./working-trace-rows", async (importOriginal) => ({
   prefersReducedMotion: () => true,
 }));
 
-import { AssistantTurnParts } from "./working-trace";
+import { AssistantTurnParts } from "./assistant-turn-parts";
 
 afterEach(cleanup);
 beforeEach(() => {

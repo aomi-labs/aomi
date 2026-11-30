@@ -18,8 +18,6 @@ import {
 } from "react";
 import {
   TextMessagePartProvider,
-  useMessage,
-  type TextMessagePart,
   type ToolCallMessagePart,
 } from "@assistant-ui/react";
 import { CaretRightIcon } from "@/icons/ui-icons";
@@ -27,23 +25,16 @@ import { CaretRightIcon } from "@/icons/ui-icons";
 import {
   useChatViewFlag,
   useChatView,
-  useOptionalAomiRuntime,
-  useThreadTaskRuns,
-  walletContinuationPending,
   type TaskRunState,
 } from "@aomi-labs/react";
-import type { Event, TurnState } from "@aomi-labs/client";
-import {
-  buildTraceItems,
-  type TraceItem as TraceRow,
-} from "@aomi-labs/client/trace";
+import type { Event } from "@aomi-labs/client";
+import type { TraceItem as TraceRow } from "@aomi-labs/client/trace";
 import { MarkdownText } from "./markdown-text";
 import { testIds } from "@/test-ids";
 import { TraceBurst } from "./trace-burst";
 import { Fold, Swap, useFlip } from "./trace-motion";
 import { holdStill } from "./use-follow";
 import { agentStepCount } from "./working-agent";
-import { isWorkLimitPause } from "./notice-codes";
 
 /** Interstitial prose and tool progress share one chronological trace. */
 
@@ -140,7 +131,11 @@ function toSegments(items: readonly TraceItem[]): Segment[] {
   return segments;
 }
 
-type WorkingTraceOutcome = "running" | "complete" | "failed" | "interrupted";
+export type WorkingTraceOutcome =
+  | "running"
+  | "complete"
+  | "failed"
+  | "interrupted";
 
 export const WorkingTrace: FC<{
   viewKey?: string;
@@ -536,284 +531,3 @@ export const RenderedText: FC<{ text: string }> = memo(function RenderedText({
     </TextMessagePartProvider>
   );
 });
-
-/** Keep working notes with their tools; only the final answer sits outside. */
-export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
-  sending = false,
-}) => {
-  const messageId = useMessage((s) => s.id);
-  // A follow-up splits a turn: the work above it is a closed segment.
-  const segment = useMessage(
-    (s) =>
-      s.metadata?.custom as
-        | {
-            aomiTurnId?: string;
-            aomiTraceStartedAt?: number;
-            aomiTraceClosedAt?: number;
-          }
-        | undefined,
-  );
-  const closed = segment?.aomiTraceClosedAt !== undefined;
-  const pausedAtWorkLimit = useMessage((s) =>
-    isWorkLimitPause(
-      (s.metadata?.custom as { aomiNoticeCode?: string } | undefined)
-        ?.aomiNoticeCode,
-    ),
-  );
-  const content = useMessage((s) => s.content);
-  const finalAnswerStartIndex = useMessage(
-    (s) =>
-      (s.metadata?.custom as { aomiFinalAnswerStartIndex?: number } | undefined)
-        ?.aomiFinalAnswerStartIndex,
-  );
-  const continuationTurnIds = useMessage(
-    (s) =>
-      (s.metadata?.custom as { aomiContinuationTurnIds?: string[] } | undefined)
-        ?.aomiContinuationTurnIds,
-  );
-  const projectedContinuationStates = useMessage(
-    (s) =>
-      (
-        s.metadata?.custom as
-          | { aomiContinuationTurnStates?: Record<string, TurnState> }
-          | undefined
-      )?.aomiContinuationTurnStates,
-  );
-  const projectedTurnState = useMessage(
-    (s) =>
-      (s.metadata?.custom as { aomiTurnState?: TurnState } | undefined)
-        ?.aomiTurnState,
-  );
-  const running = useMessage((s) => s.status?.type === "running");
-  const isLast = useMessage((s) => s.isLast);
-  const runtime = useOptionalAomiRuntime();
-  const taskRuns = useThreadTaskRuns("turn");
-  const turnId =
-    segment?.aomiTurnId ??
-    (messageId.startsWith("turn:")
-      ? messageId.slice("turn:".length)
-      : undefined);
-  const turnEvents = runtime?.events ?? [];
-  const ownState = turnId
-    ? turnEvents.findLast(
-        (event) =>
-          event.type === "turn_state_changed" && event.turn_id === turnId,
-      )
-    : undefined;
-  const stoppedContinuation = (continuationTurnIds ?? [])
-    .map((turnId) => projectedContinuationStates?.[turnId])
-    .findLast((state) => state === "failed" || state === "interrupted");
-  const ownStatus =
-    stoppedContinuation ??
-    projectedTurnState ??
-    (ownState?.type === "turn_state_changed" ? ownState.state : undefined);
-  const ownTerminal =
-    ownStatus !== undefined &&
-    ["complete", "failed", "interrupted"].includes(ownStatus);
-  const ownStopped = ownStatus === "failed" || ownStatus === "interrupted";
-  const walletContinuation = walletContinuationPending(
-    (continuationTurnIds ?? []).filter((turnId) => {
-      const state = projectedContinuationStates?.[turnId];
-      return !state || !["complete", "failed", "interrupted"].includes(state);
-    }),
-    turnEvents,
-  );
-  // A commit returns before wallet approval and the backend marks its model
-  // turn complete. Keep this trace live through the durable commit and its
-  // broadcast-terminal continuation. A later turn's processing state must not
-  // reanimate an unrelated completed trace.
-  const live =
-    !closed &&
-    !ownStopped &&
-    (walletContinuation ||
-      (isLast &&
-        !ownTerminal &&
-        (running ||
-          ["processing", "awaiting_action"].includes(
-            runtime?.turnState ?? "",
-          ))));
-  // The model turn ended and its transaction needs the reader: nothing runs
-  // until a wallet callback starts.
-  const callbackRunning = (continuationTurnIds ?? []).some((id) => {
-    const state = turnEvents.findLast(
-      (event) => event.type === "turn_state_changed" && event.turn_id === id,
-    );
-    return state?.type === "turn_state_changed" && state.state === "processing";
-  });
-  const waiting =
-    live &&
-    !callbackRunning &&
-    (ownStatus === "awaiting_action" ||
-      (walletContinuation && ownStatus === "complete"));
-  const outcome: WorkingTraceOutcome = live
-    ? "running"
-    : closed
-      ? "complete"
-      : ownStatus === "failed" || (isLast && runtime?.turnState === "failed")
-        ? "failed"
-        : ownStatus === "interrupted" ||
-            (isLast && runtime?.turnState === "interrupted")
-          ? "interrupted"
-          : "complete";
-  const delegations = isLast
-    ? Object.values(taskRuns).sort((a, b) => a.startedAt - b.startedAt)
-    : [];
-  // When the work actually began, for the header's "Worked for Ns". Anchored to
-  // the earliest signal available: the moment this turn was first seen live, or
-  // the earliest delegation's client-clock start — whichever is older. Mount
-  // time alone lies when the trace mounts late, and a delegating turn's `task`
-  // part only lands once its children have already finished.
-  const firstSeenLive = useRef<number | undefined>(
-    live ? Date.now() : undefined,
-  );
-  if (live && firstSeenLive.current === undefined) {
-    firstSeenLive.current = Date.now();
-  }
-  const earliestDelegation = delegations.reduce<number | undefined>(
-    (earliest, run) =>
-      run.startedAt > 0
-        ? Math.min(earliest ?? run.startedAt, run.startedAt)
-        : earliest,
-    undefined,
-  );
-  const startedAtMs =
-    firstSeenLive.current !== undefined && earliestDelegation !== undefined
-      ? Math.min(firstSeenLive.current, earliestDelegation)
-      : (firstSeenLive.current ?? earliestDelegation);
-  const parts = content.filter(
-    (part): part is TextMessagePart | ToolCallMessagePart =>
-      part.type === "text" || part.type === "tool-call",
-  );
-  const lastToolIndex = parts.findLastIndex(
-    (part) => part.type === "tool-call",
-  );
-  const firstToolIndex = parts.findIndex((part) => part.type === "tool-call");
-  const explicitAnswerBoundary =
-    typeof finalAnswerStartIndex === "number" &&
-    finalAnswerStartIndex >= 0 &&
-    finalAnswerStartIndex <= parts.length;
-  // A response key identifies which prose is the answer, not whether the
-  // operation has finished. Parent completion precedes wallet callbacks, and
-  // response text can arrive before the callback's durable complete event.
-  // Waiting for a signature is not the end: text stays in the open trace
-  // until the wallet callback's own answer.
-  const answerReady =
-    closed ||
-    (!live &&
-      !ownStopped &&
-      (ownStatus === "complete" ||
-        (ownStatus === undefined &&
-          isLast &&
-          runtime?.turnState === "complete")));
-  const represented = new Set(
-    parts
-      .filter((part) => part.type === "tool-call")
-      .map((part) => part.toolCallId),
-  );
-  const pending = delegations.filter(
-    (run) => !run.callId || !represented.has(run.callId),
-  );
-  // Any live text, including the first part, may still precede a tool call.
-  // Completion is the boundary that identifies the final answer; until then
-  // keep prose in the trace rather than moving it back when a tool arrives.
-  const traceEnd = !answerReady
-    ? parts.length
-    : explicitAnswerBoundary
-      ? finalAnswerStartIndex
-      : lastToolIndex + 1;
-  // Only one message is the final answer. Earlier narration can follow the
-  // last tool too; a transient tool-free interval is not an answer boundary.
-  const finalTextIndex = answerReady
-    ? explicitAnswerBoundary &&
-      parts[finalAnswerStartIndex]?.type === "text" &&
-      (parts[finalAnswerStartIndex] as TextMessagePart).text.trim()
-      ? finalAnswerStartIndex
-      : parts.findLastIndex(
-          (part, index) =>
-            index >= traceEnd &&
-            part.type === "text" &&
-            Boolean(part.text.trim()),
-        )
-    : -1;
-  const answerIndexes = new Set(finalTextIndex >= 0 ? [finalTextIndex] : []);
-  // A late tool completion or an empty final-answer marker can leave the
-  // completed prose before the boundary. Keep the tool in the trace while
-  // showing the last nonempty text as the answer instead of hiding it there.
-  if (
-    answerReady &&
-    !live &&
-    outcome === "complete" &&
-    !ownStopped &&
-    answerIndexes.size === 0 &&
-    firstToolIndex >= 0
-  ) {
-    const lastTextIndex = parts.findLastIndex(
-      (part) => part.type === "text" && part.text.trim().length > 0,
-    );
-    if (lastTextIndex > firstToolIndex) answerIndexes.add(lastTextIndex);
-  }
-  const traceItems = buildTraceItems<ToolCallMessagePart, TaskRunState>(
-    parts.filter((part, index) => !answerIndexes.has(index)),
-    delegations,
-  );
-  const answerParts = parts.filter(
-    (part, index): part is TextMessagePart =>
-      part.type === "text" && answerIndexes.has(index),
-  );
-  const hasTrace = traceItems.length > 0 || (live && pending.length === 0);
-  // A plain reply had only the Working row: close it instead of dropping it.
-  const lastLive = useRef<string | undefined>(undefined);
-  if (live) lastLive.current = messageId;
-  const leaving =
-    !hasTrace && outcome === "complete" && lastLive.current === messageId;
-  return (
-    <>
-      {(hasTrace || leaving) && (
-        <WorkingTrace
-          key="turn-trace"
-          viewKey={messageId}
-          running={live}
-          outcome={
-            pausedAtWorkLimit && outcome === "failed" ? "interrupted" : outcome
-          }
-          paused={pausedAtWorkLimit}
-          items={traceItems}
-          revealed={traceItems.length}
-          collapseReady={!live}
-          waiting={waiting}
-          sending={sending}
-          leaving={leaving}
-          startedAtMs={startedAtMs}
-          phaseEvents={turnEvents}
-          phaseTurnIds={turnId ? [turnId, ...(continuationTurnIds ?? [])] : []}
-          phaseBounds={{
-            start: segment?.aomiTraceStartedAt,
-            end: segment?.aomiTraceClosedAt,
-          }}
-        />
-      )}
-      {answerParts.map((part, index) =>
-        part.text ? (
-          <div
-            className={cn(
-              "aui-working-answer",
-              // Level with the logo when nothing stands above it.
-              !hasTrace && !leaving && index === 0 && "pt-[2.5px]",
-            )}
-            key={`answer:${index}`}
-          >
-            <RenderedText text={part.text} />
-          </div>
-        ) : null,
-      )}
-      {/* A work-limit pause has its own notice with Continue. */}
-      {outcome === "failed" && !pausedAtWorkLimit && <TurnFailureFallback />}
-    </>
-  );
-};
-
-const TurnFailureFallback: FC = () => (
-  <p className="text-aomi-danger mt-2 type-row font-normal" role="status">
-    This run failed before it could finish.
-  </p>
-);

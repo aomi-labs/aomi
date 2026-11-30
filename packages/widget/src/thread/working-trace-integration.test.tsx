@@ -30,7 +30,7 @@ vi.mock("./markdown-text", async () => {
   return { MarkdownText: () => <span>{useMessagePartText().text}</span> };
 });
 import { testIds } from "@/test-ids";
-import { AssistantTurnParts } from "./working-trace";
+import { AssistantTurnParts } from "./assistant-turn-parts";
 
 function AssistantMessage() {
   return (

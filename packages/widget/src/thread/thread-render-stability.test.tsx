@@ -71,7 +71,7 @@ vi.mock("@/composer/capability-composer/provider", () => ({
 vi.mock("@/composer/capability-composer/input", () => ({
   CapabilityMentionInput: () => <ComposerPrimitive.Input />,
 }));
-vi.mock("./working-trace", () => ({
+vi.mock("./assistant-turn-parts", () => ({
   AssistantTurnParts: () => {
     const text = useMessage((message) =>
       message.content

@@ -41,7 +41,7 @@ import { AomiButton } from "@/ui/aomi/button";
 import { Skeleton } from "@/ui/skeleton";
 import { MarkdownText } from "./markdown-text";
 import { ToolFallback } from "./tool-fallback";
-import { AssistantTurnParts } from "./working-trace";
+import { AssistantTurnParts } from "./assistant-turn-parts";
 import { isWorkLimitPause } from "./notice-codes";
 import { TooltipIconButton } from "./tooltip-icon-button";
 
