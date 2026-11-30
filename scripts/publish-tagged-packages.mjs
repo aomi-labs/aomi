@@ -48,7 +48,7 @@ if (
   }).trim()
 )
   throw new Error("Refuse to publish a modified tracked checkout");
-for (const directory of [
+const directories = [
   "packages/client",
   "packages/react",
   "packages/service-identity",
@@ -59,23 +59,28 @@ for (const directory of [
   "packages/build-core-darwin-arm64",
   "packages/cli",
   "packages/widget",
-]) {
+];
+// Every package is checked before the first registry write, so a missing
+// file publishes nothing rather than half a release.
+const publishable = directories.filter((directory) => {
   const path = resolve(directory, "package.json");
   if (!existsSync(path))
     throw new Error(`Missing publishable manifest: ${directory}`);
   const manifest = JSON.parse(readFileSync(path, "utf8"));
-  if (manifest.private) continue;
+  if (manifest.private) return false;
   // npm leaves a missing listed file out silently: a binary package would
   // publish empty.
   for (const file of manifest.files ?? [])
     if (!/[*?]/.test(file) && !existsSync(resolve(directory, file)))
       throw new Error(`${manifest.name} is missing ${file}`);
+  return true;
+});
+for (const directory of publishable)
   execFileSync(
     process.execPath,
     ["scripts/publish-package-if-needed.mjs", directory],
     { stdio: "inherit" },
   );
-}
 execFileSync(process.execPath, ["scripts/check-published-cli.mjs"], {
   stdio: "inherit",
 });

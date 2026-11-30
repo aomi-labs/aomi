@@ -1,6 +1,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   chmodSync,
+  existsSync,
   mkdtempSync,
   mkdirSync,
   readFileSync,
@@ -219,9 +220,25 @@ describe("immutable package publication policy", () => {
     expect(result.stderr).toContain(
       "@aomi-labs/build-core-darwin-arm64 is missing bin/aomi-build-core",
     );
-    expect(
-      readFileSync(environment.PUBLISH_LOG, "utf8").trim().split("\n"),
-    ).not.toContain("packages/cli");
+    // Checked before the first registry write: nothing is published.
+    expect(existsSync(environment.PUBLISH_LOG)).toBe(false);
+  });
+
+  it("refuses a token publication of a CLI that ships aomi-build-core", () => {
+    writeFileSync(
+      join(directory, "packages/cli/package.json"),
+      JSON.stringify({
+        name: "@aomi-labs/cli",
+        version: "1.0.0",
+        optionalDependencies: {
+          "@aomi-labs/build-core-linux-x64": "workspace:1.0.0",
+        },
+      }),
+    );
+    const result = publishWithToken();
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("publish it with a packages-v* tag");
+    expect(existsSync(environment.PUBLISH_LOG)).toBe(false);
   });
 
   it("publishes the Account dependency before Account in the token workflow", () => {
