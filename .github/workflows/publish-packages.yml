@@ -76,7 +76,8 @@ jobs:
           case "${BUILD_URL%/}" in
             https://build.aomi.dev | https://build-staging.aomi.dev) ;;
             *)
-              echo "::error::build-url must be https://build.aomi.dev or https://build-staging.aomi.dev, not ${BUILD_URL}"
+              # The rejected URL is not echoed: it may hold credentials.
+              echo "::error::build-url must be https://build.aomi.dev or https://build-staging.aomi.dev"
               exit 1
               ;;
           esac
@@ -119,6 +120,11 @@ jobs:
         env:
           AOMI_GIT_READ_TOKEN: ${{ secrets.AOMI_GIT_READ_TOKEN }}
         run: |
+          # The manifest's package paths, read by isolated Python (no
+          # caller-local modules) that never sees the token.
+          paths=$(env -u AOMI_GIT_READ_TOKEN python3 -I -c 'import tomllib
+          for entry in tomllib.load(open("aomi.toml", "rb")).get("packages", []):
+              print(entry["path"])')
           # Git reads the token from this step's environment only; nothing is
           # written to git config for later steps.
           if [ -n "${AOMI_GIT_READ_TOKEN}" ]; then
@@ -126,11 +132,9 @@ jobs:
             export GIT_CONFIG_KEY_0="url.https://x-access-token:${AOMI_GIT_READ_TOKEN}@github.com/.insteadOf"
             export GIT_CONFIG_VALUE_0="https://github.com/"
           fi
-          python3 -c 'import tomllib
-          for entry in tomllib.load(open("aomi.toml", "rb")).get("packages", []):
-              print(entry["path"])' |
+          printf '%s\n' "$paths" |
             while IFS= read -r path; do
-              if [ -f "$path/Cargo.toml" ]; then
+              if [ -n "$path" ] && [ -f "$path/Cargo.toml" ]; then
                 cargo fetch --manifest-path "$path/Cargo.toml"
               fi
             done
