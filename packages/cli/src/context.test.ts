@@ -207,6 +207,15 @@ it("keeps the RPC URL out of a failed policy send's error, and names the hash on
     expect(await failed()).toMatch(
       /^Broadcast outcome unknown: HttpRequestError 404\. /,
     );
+    // A transport's own class names and string codes are not printed.
+    send.transaction = async () => {
+      throw Object.assign(new Error("failed"), {
+        name: "KEY_sk_live_abc",
+        code: "SK_LIVE_ABC",
+        status: "TOKEN_XYZ",
+      });
+    };
+    expect(await failed()).toMatch(/^Broadcast outcome unknown: Error\. /);
   } finally {
     send.transaction = held;
     vi.unstubAllGlobals();

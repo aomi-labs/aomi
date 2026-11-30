@@ -430,22 +430,74 @@ async function knowsBlock(url: string, blockhash: string, chain: string) {
     );
 }
 
+/** Error classes a failed send can name: viem's, web3.js's and the runtime's. */
+const KNOWN_ERRORS = new Set([
+  "AbortError",
+  "ChainDisconnectedError",
+  "ChainMismatchError",
+  "ExecutionRevertedError",
+  "FeeCapTooHighError",
+  "FeeCapTooLowError",
+  "HttpRequestError",
+  "InsufficientFundsError",
+  "InternalRpcError",
+  "IntrinsicGasTooHighError",
+  "IntrinsicGasTooLowError",
+  "InvalidInputRpcError",
+  "InvalidParamsRpcError",
+  "InvalidRequestRpcError",
+  "JsonRpcVersionUnsupportedError",
+  "LimitExceededRpcError",
+  "MethodNotFoundRpcError",
+  "MethodNotSupportedRpcError",
+  "NonceMaxValueError",
+  "NonceTooHighError",
+  "NonceTooLowError",
+  "ParseRpcError",
+  "ProviderDisconnectedError",
+  "RangeError",
+  "ResourceNotFoundRpcError",
+  "ResourceUnavailableRpcError",
+  "RpcRequestError",
+  "SendTransactionError",
+  "SolanaJSONRPCError",
+  "SyntaxError",
+  "TimeoutError",
+  "TipAboveFeeCapError",
+  "TransactionExecutionError",
+  "TransactionExpiredBlockheightExceededError",
+  "TransactionExpiredTimeoutError",
+  "TransactionRejectedRpcError",
+  "TransactionTypeNotSupportedError",
+  "TypeError",
+  "UnauthorizedProviderError",
+  "UnknownNodeError",
+  "UnknownRpcError",
+  "UnsupportedProviderMethodError",
+  "UserRejectedRequestError",
+  "WebSocketRequestError",
+]);
+
+/** A JSON-RPC error code (the reserved range or EIP-1193's), or an HTTP status. */
+const knownCode = (value: unknown) =>
+  Number.isInteger(value) &&
+  (((value as number) >= -32768 && (value as number) <= -32000) ||
+    [4001, 4100, 4200, 4900, 4901].includes(value as number) ||
+    ((value as number) >= 100 && (value as number) <= 599));
+
 /**
- * What failed, as each error class in the cause chain and its numeric or
- * system code. Never the RPC's own words: an answer or an HTTP error body
- * can echo the RPC's URL, and with it a key.
+ * What failed, as each error class in the cause chain and its numeric code,
+ * both from a fixed list: an answer, an HTTP error body or a gateway's own
+ * error fields can echo the RPC's URL, and with it a key.
  */
 function described(error: unknown): string {
   const parts: string[] = [];
   for (let cause = error; cause instanceof Error; cause = cause.cause) {
     const { code, status } = cause as { code?: unknown; status?: unknown };
-    const id = [code, status].find(
-      (value) =>
-        typeof value === "number" ||
-        (typeof value === "string" && /^[A-Z][A-Z_]+$/u.test(value)),
-    );
+    const id = [code, status].find(knownCode);
     const name = cause.name === "Error" ? cause.constructor.name : cause.name;
-    const part = id === undefined ? name : `${name} ${String(id)}`;
+    const label = KNOWN_ERRORS.has(name) ? name : "Error";
+    const part = id === undefined ? label : `${label} ${String(id)}`;
     if (parts.at(-1) !== part) parts.push(part);
   }
   return parts.join(" › ") || "an unknown error";
