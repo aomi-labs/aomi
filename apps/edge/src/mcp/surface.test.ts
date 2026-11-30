@@ -88,6 +88,7 @@ describe("public MCP envelopes", () => {
     expect(challenge.structuredContent.x402Version).toBe(2);
     expect(JSON.parse(challenge.content[0].text)).toEqual(challenge.structuredContent);
     const proof = { x402Version: 2, payload: { fixture: true } };
+    expect((await call("aomi_read", { ...args, view: "preview" }, { "x402/payment": proof })).status).toBe(400);
     const delivered = (await (await call("aomi_read", { ...args, view: "execution_package" }, { "x402/payment": proof })).json()).result;
     expect(JSON.parse(Buffer.from(latest.headers.get("payment-signature")!, "base64").toString())).toEqual(proof);
     expect(latest.headers.get("x-aomi-task-token")).toBe(args.task_token);

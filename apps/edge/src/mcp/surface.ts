@@ -139,9 +139,11 @@ async function dispatch(request: Request, ctx: PortalContext): Promise<Response>
   const origin = config(ctx.env).apiServer;
   if (!origin) throw new EdgeError(503, "mcp_api_unconfigured");
   const upstreamScopes = scopes.length ? [...scopes] : (account ? account.scopes.filter(s => ["mcp", "aomi:read", "aomi:write"].includes(s)) : ["mcp"]);
+  const purchase = tool && params.name === "aomi_read" && args.view === "execution_package";
   const payment = meta["x402/payment"];
   if (payment != null && (!isRecord(payment) || request.headers.has("payment-signature"))) throw new EdgeError(400, "invalid_payment_metadata");
   if (payment || request.headers.has("payment-signature")) {
+    if (!purchase) throw new EdgeError(400, "payment_requires_execution_package");
     upstreamScopes.push("payments:submit");
   }
   const bearer = await edgeService(ctx.env).mint({
@@ -157,6 +159,7 @@ async function dispatch(request: Request, ctx: PortalContext): Promise<Response>
   if (taskToken) set["x-aomi-task-token"] = String(taskToken);
   const translated = new Request(request.url, { method: "POST", headers: request.headers, body: JSON.stringify(message) });
   const response = await proxy(translated, new URL("/v1/mcp", origin), { bearer: bearer.accessToken, fetchImpl: ctx.fetchImpl, headers: AGENT_API_HEADERS, set });
+  if (response.status === 402 && !purchase) throw new EdgeError(502, "unexpected_mcp_payment_challenge");
   if (response.status === 402 && response.headers.has("payment-required")) {
     const challenge = decodePayment(response.headers.get("payment-required")!);
     return Response.json({ jsonrpc: "2.0", id: message.id, result: { isError: true, structuredContent: challenge, content: [{ type: "text", text: JSON.stringify(challenge) }] } }, { headers: PRIVATE_HEADERS });
@@ -174,7 +177,7 @@ async function dispatch(request: Request, ctx: PortalContext): Promise<Response>
   const result = envelope.result;
   if (isRecord(result)) {
     const output = result.structuredContent;
-    const packageRead = params.name === "aomi_read" && args.view === "execution_package" && isRecord(output) ? output : undefined;
+    const packageRead = purchase && isRecord(output) ? output : undefined;
     if (typeof packageRead?.payment_required === "string" && !packageRead.payment_response) {
       const challenge = decodePayment(packageRead.payment_required);
       result.isError = true;
@@ -190,7 +193,7 @@ async function dispatch(request: Request, ctx: PortalContext): Promise<Response>
       result.structuredContent = visible;
       result.content = [{ type: "text", text: JSON.stringify(visible) }];
     }
-    const receipt = response.headers.get("payment-response") ?? packageRead?.payment_response;
+    const receipt = purchase ? response.headers.get("payment-response") ?? packageRead?.payment_response : undefined;
     if (typeof receipt === "string") result._meta = { ...(isRecord(result._meta) && result._meta), "x402/payment-response": decodePayment(receipt) };
   }
   const headers = new Headers(response.headers);
