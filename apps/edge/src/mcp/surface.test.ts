@@ -48,7 +48,7 @@ function setup() {
 describe("public MCP envelopes", () => {
   it("swaps both copies of a Build, confines its handle to the guest capability, and enforces expiry", async () => {
     const { call, latest } = setup();
-    const first = (await (await call("aomi_run", { program: "fixture" })).json()).result;
+    const first = (await (await call("aomi_run", { program: "fixture", app: "market", platform: "web", application_id: 42 })).json()).result;
     const { build, run_token } = first.structuredContent;
     expect(build.handle).toMatch(/^b_[0-9a-f]{64}$/);
     expect(JSON.parse(first.content[0].text)).toEqual(first.structuredContent);
@@ -62,6 +62,9 @@ describe("public MCP envelopes", () => {
     expect((await call("aomi_run", { build: build.handle, run_token: "r_" + "0".repeat(64) })).status).toBe(404);
     expect((await call("aomi_run", { build: { transactions: [] }, run_token })).status).toBe(400);
     expect((await call("aomi_run", { build: build.handle, run_token })).status).toBe(200);
+    expect(latest.headers.get("x-aomi-build-application-id")).toBe("42");
+    expect(latest.headers.get("x-aomi-build-platform")).toBe("web");
+    expect((await call("aomi_run", { build: build.handle, run_token, application_id: 43 })).status).toBe(400);
     expect(latest.request.params.arguments).toEqual({ build: { transactions: ["private-payload"] } });
     latest.now += 86400_000;
     expect((await call("aomi_run", { build: build.handle, run_token })).status).toBe(404);
@@ -72,7 +75,7 @@ describe("public MCP envelopes", () => {
     const first = await storeBuild(ctx, "account-one/app-a", { transactions: [] }, undefined);
     await expect(lookupBuild(ctx, "account-one/app-b", first.handle)).rejects.toMatchObject({ status: 404 });
     await expect(lookupBuild(ctx, "account-two/app-a", first.handle)).rejects.toMatchObject({ status: 404 });
-    await expect(lookupBuild(ctx, "account-one/app-a", first.handle)).resolves.toEqual({ transactions: [] });
+    await expect(lookupBuild(ctx, "account-one/app-a", first.handle)).resolves.toMatchObject({ build: { transactions: [] } });
   });
 
   it("translates x402 only for the selected operation's execution package and preserves receipts", async () => {

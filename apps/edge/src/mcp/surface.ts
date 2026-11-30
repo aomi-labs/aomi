@@ -9,7 +9,7 @@ import { AGENT_API_HEADERS } from "../portal/headers";
 import { PrincipalError, resolvePrincipal } from "../portal/principal";
 import { portalError } from "../portal/errors";
 import { boundedBytes, PRIVATE_HEADERS } from "./artifacts";
-import { isRecord, keyedId, lookupBuild, storeBuild } from "./builds";
+import { buildContext, isRecord, keyedId, lookupBuild, storeBuild } from "./builds";
 
 const READ = ["mcp", "aomi:read"];
 const WRITE = ["mcp", "aomi:write"];
@@ -117,15 +117,24 @@ async function dispatch(request: Request, ctx: PortalContext): Promise<Response>
   const owner = JSON.stringify([external, subject, account?.clientId ?? null]);
   if (readsBuild) {
     if (args.view && !["preview", "summary"].includes(String(args.view))) throw new EdgeError(400, "invalid_build_view");
-    const preview = await lookupBuild(ctx, owner, args.id, "preview");
+    const { preview } = await lookupBuild(ctx, owner, args.id);
     return Response.json({ jsonrpc: "2.0", id: message.id, result: {
       structuredContent: preview, content: [{ type: "text", text: JSON.stringify(preview) }],
     } }, { headers: PRIVATE_HEADERS });
   }
+  let context = buildContext(args);
+  const set: Record<string, string> = {};
   if (Object.hasOwn(args, "build")) {
     if (typeof args.build !== "string") throw new EdgeError(400, "invalid_build_handle");
     if (!account && !runToken && !taskToken) throw new EdgeError(404, "build_not_found");
-    args.build = await lookupBuild(ctx, owner, args.build);
+    const saved = await lookupBuild(ctx, owner, args.build);
+    for (const field of ["app", "platform", "application_id"] as const) {
+      if (args[field] !== undefined && args[field] !== saved.context[field]) throw new EdgeError(400, "build_context_mismatch");
+    }
+    context = saved.context;
+    if (context.platform) set["x-aomi-build-platform"] = context.platform;
+    if (context.application_id) set["x-aomi-build-application-id"] = String(context.application_id);
+    args.build = saved.build;
   }
   const origin = config(ctx.env).apiServer;
   if (!origin) throw new EdgeError(503, "mcp_api_unconfigured");
@@ -144,7 +153,6 @@ async function dispatch(request: Request, ctx: PortalContext): Promise<Response>
       sid: account?.sessionBound ? "session-bound" : undefined,
     },
   });
-  const set: Record<string, string> = {};
   if (payment) set["payment-signature"] = Buffer.from(JSON.stringify(payment)).toString("base64");
   if (taskToken) set["x-aomi-task-token"] = String(taskToken);
   const translated = new Request(request.url, { method: "POST", headers: request.headers, body: JSON.stringify(message) });
@@ -175,7 +183,7 @@ async function dispatch(request: Request, ctx: PortalContext): Promise<Response>
     }
     if (isRecord(output) && Object.hasOwn(output, "build") && output.build != null) {
       if (!isRecord(output.build)) throw new EdgeError(502, "invalid_mcp_upstream_build");
-      output.build = await storeBuild(ctx, owner, output.build, output.quote_expires_at, output.family);
+      output.build = await storeBuild(ctx, owner, output.build, output.quote_expires_at, output.family, context);
       delete output.quote_expires_at;
       const visible = !account && params.name === "aomi_run" ? anonymousRunPreview(output) : output;
       if (issued) visible.run_token = issued;
