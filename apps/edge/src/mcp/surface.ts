@@ -42,13 +42,21 @@ function signIn(request: Request, id: unknown, scopes: string[]): Response {
 
 /** Anonymous preparation may return chain bytes in arbitrary DSL values, step
  * logs and provider messages. Only project typed, independently bounded facts. */
-function anonymousRunPreview(output: Record<string, unknown>): Record<string, unknown> {
-  const preview: Record<string, unknown> = { build: output.build };
+const SIMULATION_STATUS = new Set(["passed", "failed", "unavailable"]);
+const BUILD_BLOCKERS = new Set(["plan_failed", "no_build", "simulation_required", "simulation_did_not_pass"]);
+
+function safeBuildFacts(output: Record<string, unknown>): Record<string, unknown> {
+  const preview: Record<string, unknown> = {};
   if (output.family === "evm" || output.family === "svm") preview.family = output.family;
   if (typeof output.commit_ready === "boolean") preview.commit_ready = output.commit_ready;
   if (Array.isArray(output.steps)) preview.step_count = output.steps.length;
+  if (Array.isArray(output.blockers)) {
+    preview.blockers = [...new Set(output.blockers.filter((item) => typeof item === "string" && BUILD_BLOCKERS.has(item)))];
+  }
   if (isRecord(output.simulation)) {
     const simulation: Record<string, unknown> = {};
+    const status = output.simulation.status;
+    if (typeof status === "string" && SIMULATION_STATUS.has(status)) simulation.status = status;
     for (const field of ["gas", "gas_used", "compute_units", "cu", "failing_ix"]) {
       const number = output.simulation[field];
       if ((typeof number === "number" && Number.isSafeInteger(number) && number >= 0) ||
@@ -197,9 +205,10 @@ async function dispatch(request: Request, ctx: PortalContext): Promise<Response>
     }
     if (isRecord(output) && Object.hasOwn(output, "build") && output.build != null) {
       if (!isRecord(output.build)) throw new EdgeError(502, "invalid_mcp_upstream_build");
-      output.build = await storeBuild(ctx, owner, output.build, output.quote_expires_at, output.family, context);
+      const facts = safeBuildFacts(output);
+      output.build = await storeBuild(ctx, owner, output.build, output.quote_expires_at, facts, context);
       delete output.quote_expires_at;
-      const visible = !account && params.name === "aomi_run" ? anonymousRunPreview(output) : output;
+      const visible = !account && params.name === "aomi_run" ? { ...facts, build: output.build } : output;
       if (issued) visible.run_token = issued;
       result.structuredContent = visible;
       result.content = [{ type: "text", text: JSON.stringify(visible) }];

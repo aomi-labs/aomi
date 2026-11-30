@@ -34,7 +34,7 @@ function setup() {
     latest.request = (await req.json()) as Record<string, any>;
     const { name, arguments: args } = latest.request.params;
     let output;
-    if (name === "aomi_run") output = { family: "evm", value: { tx: "private-payload" }, steps: [{ log: "private-payload" }], build: { transactions: ["private-payload"] }, quote_expires_at: "2026-11-30T00:01:00.000Z" };
+    if (name === "aomi_run") output = { family: "evm", commit_ready: false, blockers: ["simulation_did_not_pass", "private-payload"], simulation: { status: "failed", gas_used: "21000", warnings: ["private-payload"] }, value: { tx: "private-payload" }, steps: [{ log: "private-payload" }], build: { transactions: ["private-payload"] }, quote_expires_at: "2026-11-30T00:01:00.000Z" };
     else if (args.view === "execution_package") output = req.headers.has("payment-signature")
       ? { package: "paid outcome", payment_response: Buffer.from('{"success":true}').toString("base64") }
       : { payment_required: Buffer.from('{"x402Version":2,"accepts":[]}').toString("base64") };
@@ -55,7 +55,7 @@ describe("public MCP envelopes", () => {
     expect(JSON.stringify(first)).not.toContain("private-payload");
     expect(build.quote_expires_at).toBe("2026-11-30T00:01:00.000Z");
     const preview = await (await call("aomi_read", { id: build.handle, view: "preview", run_token })).json();
-    expect(preview.result.structuredContent).toEqual({ family: "evm", build });
+    expect(preview.result.structuredContent).toEqual({ family: "evm", build, blockers: ["simulation_did_not_pass"], commit_ready: false, step_count: 1, simulation: { status: "failed", gas_used: "21000" } });
     expect(JSON.stringify(preview)).not.toContain("private-payload");
     expect((await call("aomi_read", { id: build.handle, view: "execution_package", run_token })).status).toBe(400);
     expect((await call("aomi_run", { build: build.handle })).status).toBe(404);

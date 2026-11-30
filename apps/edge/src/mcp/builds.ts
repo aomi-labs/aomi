@@ -26,13 +26,13 @@ export function buildContext(args: Record<string, unknown>) {
   };
 }
 
-export async function storeBuild(ctx: PortalContext, owner: string, build: Record<string, unknown>, quote: unknown, family?: unknown, context = buildContext({})) {
+export async function storeBuild(ctx: PortalContext, owner: string, build: Record<string, unknown>, quote: unknown, facts: Record<string, unknown> = {}, context = buildContext({})) {
   const encoded = JSON.stringify(build);
   const handle = "b_" + keyedId(ctx, "mcp:working-build:v1", JSON.stringify([owner, encoded, context]));
   const expires = ctx.now() + 86400_000;
   // Replacing the identical immutable bytes starts a fresh R2 working/ lifetime.
   const details = { handle, expires_at: new Date(expires).toISOString(), ...(typeof quote === "string" && { quote_expires_at: quote }) };
-  const preview = { build: details, ...(family === "evm" || family === "svm" ? { family } : {}) };
+  const preview = { ...facts, build: details };
   await storage(ctx).put("working/" + handle, JSON.stringify({ owner, build, context, expires, preview }));
   return details;
 }
