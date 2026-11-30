@@ -94,10 +94,19 @@ async function dispatch(request: Request, ctx: PortalContext): Promise<Response>
   const external = ctx.resources.dedicatedAgentMcp;
   if (!external) throw new EdgeError(503, "mcp_host_unconfigured");
   let account;
+  let oauthGuest: string | undefined;
   if (request.headers.has("authorization")) {
     const principal = await resolvePrincipal(request, { resource: external, scopes: scopes.length ? scopes : ["mcp"] }, ctx);
     if (principal.kind !== "oauth" || principal.guest) throw new PrincipalError(401, "invalid_token", scopes);
-    account = principal;
+    const guestContinuation = runToken && (readsBuild || params.name === "aomi_run");
+    if (!scopes.length && (!principal.scopes.includes("aomi:read") || guestContinuation)) {
+      if (!principal.clientId) throw new PrincipalError(401, "invalid_token");
+      // Token jti rotates on refresh. The verified account/client and the
+      // private continuation capability together identify this guest work.
+      oauthGuest = keyedId(ctx, "mcp:oauth-guest:v1", JSON.stringify([external, principal.accountId, principal.clientId]));
+    } else {
+      account = principal;
+    }
   } else if (scopes.length) return signIn(request, message.id ?? null, scopes);
   if (!account) {
     const prepare = tool && (params.name === "aomi_run" || params.name === "aomi_task");
@@ -112,7 +121,9 @@ async function dispatch(request: Request, ctx: PortalContext): Promise<Response>
   const issued = !account && tool && params.name === "aomi_run" && !runToken && !args.build
     ? "r_" + crypto.randomUUID().replaceAll("-", "") + crypto.randomUUID().replaceAll("-", "") : undefined;
   const guestKey = taskToken || runToken || issued || (params.name === "aomi_task" ? args.client_request_id : null);
-  const guest = guestKey ? keyedId(ctx, "mcp:anonymous-owner:v1", String(guestKey)) : "public";
+  const guest = oauthGuest
+    ? keyedId(ctx, "mcp:oauth-guest-work:v1", JSON.stringify([oauthGuest, guestKey ?? null]))
+    : guestKey ? keyedId(ctx, "mcp:anonymous-owner:v1", String(guestKey)) : "public";
   const subject = account?.accountId ?? "guest:" + guest;
   const owner = JSON.stringify([external, subject, account?.clientId ?? null]);
   if (readsBuild) {

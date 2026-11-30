@@ -147,6 +147,7 @@ async function oauthToken(input: {
   scope: string;
   aud: string;
   client_id?: string;
+  jti?: string;
   cnf?: { jkt: string };
 }) {
   return signPortal(
@@ -154,7 +155,7 @@ async function oauthToken(input: {
       sub: input.sub,
       scope: input.scope,
       client_id: input.client_id ?? "client-1",
-      jti: "grant-1",
+      jti: input.jti ?? "grant-1",
       "https://aomi.dev/canonical_user_id": `acct-${input.sub}`,
       "https://aomi.dev/principal_class": input.guest ? "guest" : "user",
       ...(input.cnf ? { cnf: input.cnf } : {}),
@@ -1416,6 +1417,43 @@ describe("unified MCP host", () => {
     expect((await call(await oauthToken({ sub: "user", scope: "mcp:agent agent:read", aud: address }))).status).toBe(403);
     expect((await call(await oauthToken({ sub: "user", scope: "mcp aomi:read aomi:write", aud: address }))).status).toBe(200);
     expect((await upstreamBearer(seen[0])).payload).toMatchObject({ resource: PORTAL + "/v1/mcp", scope: "mcp aomi:read", principal_class: "user" });
+  });
+
+  it("keeps baseline OAuth preparation in guest mode through refresh and consent expansion", async () => {
+    const objects = new Map<string, string>();
+    const store: NonNullable<EdgeEnv["AOMI_MCP_BUILDS"]> = {
+      async get(key) {
+        const value = objects.get(key);
+        return value === undefined ? null : { body: new Response(value).body!, text: async () => value };
+      },
+      async put(key, value) { objects.set(key, String(value)); },
+    };
+    const testEnv = { ...bindings, BETTER_AUTH_SECRET: "test-key", AOMI_MCP_BUILDS: store };
+    const upstream: FetchLike = async request => {
+      echo(request, await request.text(), "agent");
+      return Response.json({ jsonrpc: "2.0", id: 2, result: { structuredContent: { family: "evm", build: { private: "fixture-bytes" } } } });
+    };
+    const token = (scope: string, client_id = "client-1", sub = "user", jti = "first") =>
+      oauthToken({ sub, scope, aud: address, client_id, jti });
+    const call = (bearer: string, name: string, args: Record<string, unknown>) =>
+      handleRequest(post("tools/call", { name, arguments: args }, { authorization: "Bearer " + bearer }), testEnv, upstream);
+    const baseline = await token("mcp");
+    const first = await (await call(baseline, "aomi_run", { program: "prepare" })).json();
+    const { build, run_token } = first.result.structuredContent;
+    expect(JSON.stringify(first)).not.toContain("fixture-bytes");
+    const guest = (await upstreamBearer(seen[0])).payload;
+    expect(guest).toMatchObject({ scope: "mcp", principal_class: "guest" });
+    expect(guest.sub).toMatch(/^guest:[a-f0-9]{64}$/);
+    const follow = { build: build.handle, run_token, program: "continue" };
+    for (const bearer of [await token("mcp", "client-1", "user", "refreshed"), await token("mcp aomi:read aomi:write")]) {
+      expect((await call(bearer, "aomi_run", follow)).status).toBe(200);
+      expect((await upstreamBearer(seen.at(-1)!)).payload).toMatchObject({ sub: guest.sub, scope: "mcp", principal_class: "guest" });
+    }
+    expect((await call(await token("mcp", "client-2"), "aomi_run", follow)).status).toBe(404);
+    expect((await call(await token("mcp", "client-1", "other"), "aomi_run", follow)).status).toBe(404);
+    expect((await call(baseline, "aomi_run", { ...follow, run_token: "r_" + "0".repeat(64) })).status).toBe(404);
+    expect((await call(await token("mcp aomi:read aomi:write"), "aomi_commit", { build: build.handle })).status).toBe(404);
+    expect((await call("invalid", "aomi_run", follow)).status).toBe(401);
   });
 
   it("retains browser preflight and retires the generic legacy paths", async () => {
