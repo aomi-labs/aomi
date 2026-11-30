@@ -432,20 +432,12 @@ test("controlled delayed child activity follows inner layout growth without movi
     });
   await expect(trace).toContainText("Last streamed line is visible.");
   await expect(burst).toHaveText("2 steps");
-  const inner = trace.locator(".aui-working-trace-viewport");
-  await expect
-    .poll(() =>
-      inner.evaluate((element) => element.scrollHeight - element.clientHeight),
-    )
-    .toBeGreaterThan(100);
-  await expect
-    .poll(() =>
-      inner.evaluate(
-        (element) =>
-          element.scrollHeight - element.clientHeight - element.scrollTop,
-      ),
-    )
-    .toBeLessThan(3);
+  // Since 3aa160d5a the trace has no inner scrolling viewport: the note grows
+  // in place and only a burst of more than five steps scrolls in its own
+  // window, which two child steps do not reach.
+  await expect(
+    trace.locator('.aui-working-trace-scroll[role="group"]'),
+  ).toHaveCount(0);
   expect(
     Math.abs(
       (await viewport.evaluate((element) => element.scrollTop)) - before,
