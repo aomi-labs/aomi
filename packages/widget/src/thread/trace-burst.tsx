@@ -235,9 +235,13 @@ export const TraceBurst: FC<{
   );
   const failed = live ? 0 : steps.filter((step) => step.failed).length;
   // Fit first, so what slides starts from the final layout.
-  const line = useFit<HTMLButtonElement>(label);
-  const flip = useFlip<HTMLButtonElement>();
   const iconId = `${head?.step?.icon}:${chip?.packageId ?? ""}`;
+  const line = useFit<HTMLButtonElement>(
+    label,
+    // What else sets the line's width.
+    [iconId, ...pills.map((item) => item.label), count, failed].join("\u0000"),
+  );
+  const flip = useFlip<HTMLButtonElement>();
 
   return (
     <Arrive animate={animate} className="aui-trace-burst -ml-[1.5px]">
@@ -252,7 +256,7 @@ export const TraceBurst: FC<{
           onTouch?.();
           setOpen((value) => !value);
         }}
-        className="group/line focus-visible:outline-aomi-accent rounded-control relative flex min-h-7 w-fit max-w-full items-center gap-2.5 text-left type-row font-normal outline-offset-[3px] focus-visible:outline-2"
+        className="group/line focus-visible:outline-aomi-accent rounded-control type-row relative flex min-h-7 w-fit max-w-full items-center gap-2.5 text-left font-normal outline-offset-[3px] focus-visible:outline-2"
       >
         <span className="text-aomi-muted group-hover/line:text-aomi-fg flex w-4 shrink-0 justify-center transition-colors">
           <Swap id={iconId}>
@@ -281,7 +285,7 @@ export const TraceBurst: FC<{
         {count > 1 && (
           <span
             data-flip="count"
-            className="text-aomi-muted shrink-0 type-meta tabular-nums"
+            className="text-aomi-muted type-meta shrink-0 tabular-nums"
           >
             {count} steps
           </span>
@@ -289,7 +293,7 @@ export const TraceBurst: FC<{
         {failed > 0 && (
           <span
             data-flip="failed"
-            className="text-aomi-muted shrink-0 type-meta"
+            className="text-aomi-muted type-meta shrink-0"
           >
             {failed} failed
           </span>
@@ -297,7 +301,7 @@ export const TraceBurst: FC<{
         <span data-flip="arrow" className="shrink-0">
           <CaretRightIcon
             className={cn(
-              "text-aomi-muted group-hover/line:text-aomi-fg size-3 opacity-75 transition-[rotate,opacity,color] duration-slow group-hover/line:opacity-100",
+              "text-aomi-muted group-hover/line:text-aomi-fg duration-slow size-3 opacity-75 transition-[rotate,opacity,color] group-hover/line:opacity-100",
               open && "rotate-90",
             )}
           />
@@ -315,7 +319,7 @@ export const TraceBurst: FC<{
               <>
                 <CaretDownIcon
                   className={cn(
-                    "mx-0.5 size-3 opacity-75 transition-[rotate] duration-slow",
+                    "duration-slow mx-0.5 size-3 opacity-75 transition-[rotate]",
                     expanded && "rotate-180",
                   )}
                 />

@@ -96,20 +96,47 @@ export const Swap: FC<{
   );
 };
 
-/** Children marked `data-flip` slide to their new place instead of jumping. */
+/**
+ * Children marked `data-flip` slide to their new place instead of jumping.
+ * Measuring forces a layout inside React's commit, so it measures only when
+ * the marked children or their text changed, and a line's first positions
+ * (nothing slides on arrival) are read once the browser has laid it out.
+ */
 export function useFlip<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   const lefts = useRef(new Map<string, number>());
+  const shape = useRef<string | null>(null);
+  const baseline = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(baseline.current), []);
   useIsomorphicLayoutEffect(() => {
     const root = ref.current;
     if (!root) return;
+    const items = [...root.querySelectorAll<HTMLElement>("[data-flip]")];
+    const next = items
+      .map((el) => `${el.dataset.flip}\u0001${el.textContent}`)
+      .join("\u0000");
+    if (next === shape.current) return;
+    const first = shape.current === null;
+    shape.current = next;
+    cancelAnimationFrame(baseline.current);
+    if (first) {
+      baseline.current = requestAnimationFrame(() => {
+        lefts.current = new Map(
+          [...root.querySelectorAll<HTMLElement>("[data-flip]")].map((el) => [
+            el.dataset.flip!,
+            el.offsetLeft,
+          ]),
+        );
+      });
+      return;
+    }
     const origin = root.getBoundingClientRect().left;
-    const next = new Map<string, number>();
-    root.querySelectorAll<HTMLElement>("[data-flip]").forEach((el) => {
+    const placed = new Map<string, number>();
+    items.forEach((el) => {
       const key = el.dataset.flip!;
       const left = el.getBoundingClientRect().left - origin;
       const before = lefts.current.get(key);
-      next.set(key, el.offsetLeft);
+      placed.set(key, el.offsetLeft);
       if (before !== undefined && Math.abs(before - el.offsetLeft) > 0.5)
         move(
           el,
@@ -122,7 +149,7 @@ export function useFlip<T extends HTMLElement>() {
       else if (before === undefined && lefts.current.size > 0 && left >= 0)
         move(el, [{ opacity: 0 }, { opacity: 1 }], 280);
     });
-    lefts.current = next;
+    lefts.current = placed;
   });
   return ref;
 }
@@ -377,7 +404,7 @@ export const StepWindow: FC<{
  * completely, first come first. A text that is still too long gets its full
  * wording on hover.
  */
-export function useFit<T extends HTMLElement>(text: string) {
+export function useFit<T extends HTMLElement>(text: string, layout = text) {
   const ref = useRef<T>(null);
   const fit = () => {
     const row = ref.current;
@@ -419,7 +446,9 @@ export function useFit<T extends HTMLElement>(text: string) {
     if (box) box.hidden = shown === 0;
     row.title = label && label.scrollWidth > label.clientWidth + 1 ? text : "";
   };
-  useIsomorphicLayoutEffect(fit);
+  // Fitting writes and then measures, forcing a layout inside React's commit:
+  // only when what the line holds changes (its room is watched below).
+  useIsomorphicLayoutEffect(fit, [text, layout]);
   useEffect(() => {
     const parent = ref.current?.parentElement;
     if (!parent || typeof ResizeObserver === "undefined") return;
