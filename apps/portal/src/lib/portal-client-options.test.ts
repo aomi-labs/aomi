@@ -20,7 +20,7 @@ describe("withDebugLogging", () => {
   it("passes Request inputs through untouched", async () => {
     // Regression: rebuilding via `new Request(url, request)` treated the
     // Request as a RequestInit, turning its buffered body into a stream —
-    // POST /api/exec/simulate then left the page with an empty body (or died
+    // POST /v1/simulations/batch then left the page with an empty body (or died
     // with ERR_ALPN_NEGOTIATION_FAILED on plain-http localhost).
     const seen: Array<RequestInfo | URL> = [];
     const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
@@ -32,7 +32,7 @@ describe("withDebugLogging", () => {
       fetchImpl as unknown as typeof fetch,
     );
 
-    const request = new Request("http://localhost:3000/api/exec/simulate", {
+    const request = new Request("http://localhost:3000/v1/simulations/batch", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: '{"transactions":[]}',
@@ -52,13 +52,13 @@ describe("withDebugLogging", () => {
     );
 
     const init: RequestInit = { method: "POST", body: '{"a":1}' };
-    await wrapped("/api/exec/simulate", init);
+    await wrapped("/v1/simulations/batch", init);
 
     const [input, forwardedInit] = fetchImpl.mock.calls[0] as [
       string,
       RequestInit,
     ];
-    expect(input).toBe(new URL("/api/exec/simulate", PAGE_HREF).toString());
+    expect(input).toBe(new URL("/v1/simulations/batch", PAGE_HREF).toString());
     expect(forwardedInit).toBe(init);
   });
 });
@@ -99,7 +99,7 @@ describe("applyLockedAppScope", () => {
   });
 
   it("leaves non-send-path routes and unlocked sessions alone", async () => {
-    const request = new Request("http://localhost:3000/api/exec/simulate", {
+    const request = new Request("http://localhost:3000/v1/simulations/batch", {
       method: "POST",
       body: "{}",
     });

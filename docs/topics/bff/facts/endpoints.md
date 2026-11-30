@@ -28,6 +28,8 @@ REST accepts either the exact
 resource OAuth grant or a first-party Better Auth session; anonymous/Bearer
 sessions are bounded to the guest ceiling and are never tokenless requests.
 
+The SDK sends raw transaction batches with their thread headers to `POST /v1/simulations/batch`. The edge forwards this request to the backend batch simulator. Pipeline staged-build simulation retains its artifact request contract.
+
 Every public auth header is stripped before proxying. The portal sends only a
 short-lived, operation-downscoped Aomi internal bearer to `api-server`, while
 preserving the Gate F app-key, idempotency, payment, response-header, action,

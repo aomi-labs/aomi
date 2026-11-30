@@ -12,7 +12,7 @@ import {
   guestScopesForAomiResource,
   validateAomiResourceScopes,
 } from "./oauth-policy";
-import { MCP_DPOP_REQUIRED, resourcePolicies } from "../policy";
+import { MCP_DPOP_REQUIRED, ROUTES, resourcePolicies } from "../policy";
 
 const env = {
   NODE_ENV: "test",
@@ -51,6 +51,13 @@ describe("Aomi OAuth resource policy", () => {
       expect(narrowScopesForAomiResource(resource, scopes, env)).toEqual(scopes);
     }
     expect(MCP_CLIENT_REGISTRATION_SCOPES).toEqual(["mcp", "offline_access"]);
+  });
+
+  it("exposes the existing batch simulation contract on its public route only", () => {
+    const batch = ROUTES.find(row => row.path.test("/v1/simulations/batch"));
+    expect(batch?.methods.POST).toEqual({capability:"chat", anonymous:true});
+    expect(batch?.rewrite).toEqual(["/v1/simulations/batch", "/api/exec/simulate"]);
+    expect(ROUTES.some(row => row.path.test("/api/exec/simulate"))).toBe(false);
   });
 
   it("rejects cross-resource, OIDC-mixed, duplicate, and unknown scopes", () => {

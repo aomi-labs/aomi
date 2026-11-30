@@ -1,3 +1,4 @@
+import hostedMcpConfig from "../../../../public/mcp.json";
 import { Check, Copy, ExternalLink, KeyRound, LogIn } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { SessionTranscript } from "./agent-session";
@@ -44,7 +45,7 @@ const mcpClients: Record<
   codex: {
     label: "Codex",
     format: "Terminal",
-    code: "codex mcp add aomi --url https://mcp.aomi.dev/\ncodex mcp login aomi",
+    code: "codex mcp add aomi --url https://mcp.aomi.dev/",
   },
   claude: {
     label: "Claude Code",
@@ -54,13 +55,7 @@ const mcpClients: Record<
   cursor: {
     label: "Cursor",
     format: "mcp.json",
-    code: `{
-  "mcpServers": {
-    "aomi": {
-      "url": "https://mcp.aomi.dev/"
-    }
-  }
-}`,
+    code: JSON.stringify(hostedMcpConfig, null, 2),
   },
 };
 

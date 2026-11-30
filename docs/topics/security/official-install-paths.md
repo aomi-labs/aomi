@@ -36,3 +36,5 @@ codex mcp add aomi --url https://mcp.aomi.dev/
 ```
 
 Account tools request authorization in the browser. Existing installations retain their original credentials and resource-specific grants.
+
+Clients that import JSON configuration can use the [hosted MCP config](https://aomi.dev/mcp.json).

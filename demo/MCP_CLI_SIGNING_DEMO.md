@@ -79,15 +79,15 @@ wallet address:
 > transaction. Stop for external wallet approval.
 
 The MCP client should call `aomi_chat`. Record the returned `session`,
-`started_turn_id`, `cursor`, and redacted pending request ID. Call `aomi_check`
-with that `session` and latest `cursor`; set `wait_ms` only when a bounded long
+`started_turn_id`, `cursor`, and redacted pending request ID. Call `aomi_wait`
+with the returned turn ID and latest `cursor`; set `timeout_ms` only when a bounded long
 poll is useful. Follow `turn_state_changed` events and stop at
 `awaiting_action`, when the result also carries the human handoff.
 
 Before signing, establish that this new staged action has not executed:
 
 - the new turn reports `awaiting_action`, not `complete`;
-- `aomi_check` has no confirmed transaction hash for the new staged ID;
+- `aomi_wait` has no confirmed transaction hash for the new staged ID;
 - a fresh isolated CLI state contains no signed journal entry for that ID; and
 - `aomi tx list` shows the ID under **Pending**, not **Signed**.
 
@@ -163,7 +163,7 @@ missing backend notification). Never continue if it submits a second action.
 
 ## Confirm MCP completion and the public receipt
 
-Back in the MCP client, call `aomi_check` again with the wallet session ID and
+Back in the MCP client, call `aomi_wait` again with the turn ID and
 latest cursor. The state should advance from `awaiting_action` to `complete`, and
 the pending request list should be empty. Record the final status and cursor.
 
@@ -183,7 +183,7 @@ Show, in this order:
 
 1. The staging MCP endpoint and the four discovered primary tools.
 2. The exact 1 wei self-transfer prompt.
-3. `aomi_chat` followed by `aomi_check` reaching `awaiting_action`.
+3. `aomi_chat` followed by `aomi_wait` reaching `awaiting_action`.
 4. The session ID and pending staged ID, with all credentials redacted.
 5. CLI `0.5.1`, authenticated wallet address, and resumed MCP session.
 6. `aomi tx list`, the simulation, exact action value, and the fee in ETH plus
@@ -191,7 +191,7 @@ Show, in this order:
 7. The action hash and separately labeled fee outcome.
 8. `aomi tx list` showing no pending action.
 9. A second `tx sign` proving no rebroadcast.
-10. `aomi_check` reaching `complete` and the successful public Base receipt.
+10. `aomi_wait` reaching `complete` and the successful public Base receipt.
 
 Never show a private key, bearer token, cookie, authorization code, PKCE value,
 secret file contents, shell history, process environment, or unredacted network
@@ -208,7 +208,7 @@ secret file.
   after server metadata changes.
 - **Wrong account or wallet:** stop before signing. Clear the isolated take and
   repeat SIWE/OAuth with the intended test wallet; do not override a mismatch.
-- **No pending transaction:** keep polling the same session with `aomi_check`.
+- **No pending transaction:** keep polling the same session with `aomi_wait`.
   If it ends without `awaiting_action`, create a new session and restage; never
   invent a staged ID.
 - **Simulation fails:** do not sign. Capture the redacted failure and create a

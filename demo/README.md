@@ -377,7 +377,7 @@ independent guards, none of which should be downgraded:
 
 ## Known gaps / caveats
 
-- The recorder stubs `POST /api/exec/simulate` (FE bug: the browser sends an
+- The recorder stubs the batch simulation request (FE bug: the browser sends an
   empty body; fee injection 400s and the wallet request dies). Remove the
   WORKAROUND block in `record.ts` once the client fix lands.
 - Takes create **real threads** on the canonical user's account in the shared

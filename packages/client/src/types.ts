@@ -103,7 +103,7 @@ export interface AomiRequestOptions {
 }
 
 /**
- * POST /api/exec/simulate
+ * POST /v1/simulations/batch
  * Batch-simulate pending transactions atomically (snapshot → sequential send → revert).
  */
 export interface AomiSimulateFee {

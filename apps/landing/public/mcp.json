@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "aomi": {
+      "type": "http",
+      "url": "https://mcp.aomi.dev/"
+    }
+  }
+}

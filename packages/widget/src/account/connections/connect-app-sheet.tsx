@@ -135,7 +135,7 @@ export function ConnectAppSheet({ onClose }: { onClose: () => void }) {
             body: (
               <>
                 <CopyRow value="npm i -g @aomi-labs/cli" />
-                <CopyRow value="aomi account login" />
+                <CopyRow value="aomi login" />
               </>
             ),
             footnote: <>It opens this site to confirm a code. · {back}</>,

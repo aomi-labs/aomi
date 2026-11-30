@@ -864,7 +864,10 @@ export const ROUTES: readonly Route[] = [
     }),
     on: "agentRest",
   },
-  backend(/^\/api\/exec\/simulate$/, { POST: chat }),
+  {
+    ...backend(/^\/v1\/simulations\/batch$/, { POST: chat }),
+    rewrite: ["/v1/simulations/batch", "/api/exec/simulate"],
+  },
   own(/^\/v1\/account$/, "account", {
     GET: { ...signedIn, anonymous: true },
     PATCH: signedIn,
