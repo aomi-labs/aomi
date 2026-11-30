@@ -12,6 +12,7 @@ import {
   type SignableCommit,
 } from "./commits";
 import type { AomiClient } from "./client";
+import { portalOutcomeReviews } from "./test-fixtures/portal-outcome-reviews";
 import { PartialWalletExecutionError } from "./aa/execute";
 import { projectCommitLifecycle } from "./commit-lifecycle";
 
@@ -1765,6 +1766,43 @@ describe("Commit view surfaces", () => {
     expect(controller.review(unsigned.commit_id)).toBe(review);
     controller.close();
   });
+
+  it.each(portalOutcomeReviews)(
+    "preserves legacy and fee-bound $priced.request.type reviews",
+    ({ legacyDigest, priced }) => {
+      const { outcomeFee, ...legacyRequest } = priced.request;
+      const evm = legacyRequest.type === "execute_evm";
+      const view = evm ? external : unsigned;
+      const controller = new CommitController(
+        { request: vi.fn() } as unknown as AomiClient,
+        view.thread_id,
+      );
+      const legacy = {
+        ...priced,
+        digest: legacyDigest,
+        request: legacyRequest,
+      };
+      controller.ingest({ ...view, review: legacy });
+      expect(controller.review(view.commit_id)).toEqual(legacyRequest);
+      expect(controller.review(view.commit_id)).not.toHaveProperty(
+        "outcomeFee",
+      );
+
+      controller.ingest({ ...view, version: view.version + 1, review: priced });
+      expect(controller.review(view.commit_id)).toEqual(priced.request);
+      expect(controller.all()[0].review?.digest).toBe(priced.digest);
+      expect(priced.digest).not.toBe(legacy.digest);
+      expect(outcomeFee).toEqual({
+        asset: "USDC",
+        unit: evm ? "gas" : "cu",
+        quantity: evm ? "55000" : "200001",
+        ratePerMillionMicrousd: evm ? "123" : "100",
+        amountMicrousd: evm ? "7" : "21",
+        chargedOn: "confirmation",
+      });
+      controller.close();
+    },
+  );
 
   it("does not expose malformed durable review JSON", () => {
     const controller = new CommitController(

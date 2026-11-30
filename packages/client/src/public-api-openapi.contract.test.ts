@@ -5,8 +5,7 @@ import publicApi from "../../../apps/portal/openapi/aomi-agent-v1.json";
 describe("public Agent, Pipeline, and Account OpenAPI snapshot", () => {
   it("freezes the Rust route manifest and excludes deleted chat controllers", () => {
     expect(publicApi["x-aomi-route-manifest"]).toHaveLength(113);
-    // The two-purchase Task API (product-mono #1356): prepare, then status
-    // and result by quote.
+    // Prepare a task, then retrieve status and result by quote.
     for (const route of [
       "POST /v1/task/build",
       "POST /v1/task/{quoteId}/status",
@@ -33,12 +32,19 @@ describe("public Agent, Pipeline, and Account OpenAPI snapshot", () => {
     expect(publicApi.components.schemas).not.toHaveProperty(
       "TaskAuthorization",
     );
-    expect(publicApi.paths["/v1/task/build"].post.parameters).toContainEqual({
-      in: "header",
-      name: "Payment-Signature",
-      description: "Only for recovery of legacy paid preparation",
-      schema: { type: "string" },
-    });
+    expect(publicApi.paths["/v1/task/build"].post.parameters).toEqual([
+      {
+        in: "header",
+        name: "Idempotency-Key",
+        schema: { type: "string", format: "uuid" },
+      },
+      {
+        in: "header",
+        name: "Payment-Signature",
+        schema: { type: "string" },
+        description: "Only for recovery of legacy paid preparation",
+      },
+    ]);
     // The agent MCP locked to one app.
     expect(publicApi.paths["/v1/apps/{app}/mcp"].post.operationId).toBe(
       "appMcp",
