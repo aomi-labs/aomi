@@ -16,7 +16,7 @@ import { PillDropdown } from "@aomi-labs/widget/controls";
 import {
   ErrorPanel,
   LoadingPanel,
-} from "@/features/deploy/components/deployments/ui/state-panels";
+} from "@/components/control-plane/state-panels";
 
 import { LiveChanged, releaseLabel, shortName, type Source } from "./client";
 import {

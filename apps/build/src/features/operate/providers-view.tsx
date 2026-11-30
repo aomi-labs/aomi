@@ -20,14 +20,13 @@ import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useGitHubSession } from "@/components/control-plane/github-session-context";
 import {
-  GitHubSignInPanel,
   LoadingPanel,
-} from "@/features/deploy/components/deployments/ui/state-panels";
+} from "@/components/control-plane/state-panels";
 import {
   buildQueryKeys,
   buildQueryStaleTime,
   githubAccountKey,
-} from "@/features/deploy/query-keys";
+} from "@/lib/query-keys";
 import { modelKeysFetch } from "@/features/operate/client";
 import { API_PATHS } from "@/lib/api-paths";
 import { readJsonResponse } from "@/lib/request-retry";
@@ -887,13 +886,6 @@ export function ProvidersView() {
     return (
       <div className={pageFrame}>
         <LoadingPanel label="Checking GitHub session..." />
-      </div>
-    );
-  }
-  if (!account.signedIn) {
-    return (
-      <div className={pageFrame}>
-        <GitHubSignInPanel error={null} />
       </div>
     );
   }

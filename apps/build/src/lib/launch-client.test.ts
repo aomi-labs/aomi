@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { githubAppInstallUrl, launchSignOutGitHub } from "./client";
+import { launch, signOutGitHub } from "./launch-client";
 
 describe("githubAppInstallUrl", () => {
   const fetch = vi.fn();
@@ -17,7 +17,7 @@ describe("githubAppInstallUrl", () => {
 
   it("signs a repo-specific platform and Build return page into OAuth start", async () => {
     await expect(
-      githubAppInstallUrl({
+      launch.githubAppInstallUrl({
         platform: "somm.finance",
         repo: "PeggyJV/somm-agent",
         returnTo: "https://build.aomi.dev/projects?platform=somm.finance",
@@ -55,7 +55,7 @@ describe("GitHub sign-out state isolation", () => {
       if (fails) fetch.mockRejectedValue(new Error("offline"));
       else fetch.mockResolvedValue(new Response(null, { status: 204 }));
 
-      const result = launchSignOutGitHub();
+      const result = signOutGitHub();
       if (fails) await expect(result).rejects.toThrow("offline");
       else await result;
 

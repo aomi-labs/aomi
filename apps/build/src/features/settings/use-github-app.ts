@@ -2,12 +2,12 @@ import { useCallback, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { GitHubAppInstallationsResult } from "@aomi-labs/deploy";
 import { useGitHubSession } from "@/components/control-plane/github-session-context";
-import { deploymentGitHubAppInstallations } from "@/features/deploy/client";
+import { launch } from "@/lib/launch-client";
 import {
   buildQueryKeys,
   buildQueryStaleTime,
   githubAccountKey,
-} from "../query-keys";
+} from "@/lib/query-keys";
 
 export type GitHubAppState =
   | { status: "loading" }
@@ -21,7 +21,7 @@ export function useGitHubAppInstallations() {
   const accountKey = githubAccountKey(account.githubLogin);
   const report = useQuery({
     queryKey: buildQueryKeys.githubApp(accountKey ?? "unavailable"),
-    queryFn: () => deploymentGitHubAppInstallations(),
+    queryFn: () => launch.deployments.githubAppInstallations(),
     enabled: account.signedIn && accountKey !== null,
     staleTime: buildQueryStaleTime.githubApp,
   });

@@ -8,25 +8,23 @@ const report = {
   repositories: [],
 };
 
-vi.mock("@/features/deploy/client", () => ({
-  deploymentGitHubAppInstallations: vi.fn(async () => report),
-
-  launchFetchGitHubSession: vi.fn(async () => ({
-    signedIn: true,
-    githubLogin: "alice",
-    githubUserId: "u1",
-  })),
+vi.mock("@/lib/launch-client", () => ({
+  launch: {
+    deployments: { githubAppInstallations: vi.fn(async () => report) },
+    fetchGitHubSession: vi.fn(async () => ({
+      signedIn: true,
+      githubLogin: "alice",
+      githubUserId: "u1",
+    })),
+  },
 }));
 
 import { GitHubSessionProvider } from "@/components/control-plane/github-session-context";
 import { useGitHubAppInstallations } from "./use-github-app";
-import {
-  deploymentGitHubAppInstallations,
-  launchFetchGitHubSession,
-} from "@/features/deploy/client";
+import { launch } from "@/lib/launch-client";
 
-const list = vi.mocked(deploymentGitHubAppInstallations);
-const session = vi.mocked(launchFetchGitHubSession);
+const list = vi.mocked(launch.deployments.githubAppInstallations);
+const session = vi.mocked(launch.fetchGitHubSession);
 
 function wrapper() {
   const client = new QueryClient({

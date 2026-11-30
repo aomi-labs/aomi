@@ -5,7 +5,7 @@ import { AomiMark } from "@aomi-labs/widget/host-composition";
 import { aomiButton } from "@aomi-labs/widget/controls";
 import { BuildLogo } from "@/components/brand/build-logo";
 import { DevSignIn } from "@/components/dev-sign-in";
-import { githubSigninUrl } from "@/features/deploy/client";
+import { launch } from "@/lib/launch-client";
 
 /** The Edge's `github_error` codes, as a builder should read them. */
 const GITHUB_ERRORS: Record<string, string> = {
@@ -52,7 +52,7 @@ export function SignInScreen() {
               </p>
             )}
             <a
-              href={githubSigninUrl}
+              href={launch.githubSigninUrl}
               className={`${aomiButton({ variant: "primary" })} h-10 gap-2`}
             >
               <GithubLogoIcon className="size-4" aria-hidden />
@@ -76,6 +76,30 @@ export function SignInScreen() {
           Docs
         </a>
       </footer>
+    </div>
+  );
+}
+
+/** Sign-in inside a page that works signed out (Settings). */
+export function GitHubSignInPanel() {
+  return (
+    <div className="flex min-h-[320px] flex-col items-center justify-center gap-4 px-4 py-10 text-center">
+      <div className="border-aomi-border flex size-10 items-center justify-center rounded-full border">
+        <GithubLogoIcon className="size-5" aria-hidden />
+      </div>
+      <div>
+        <div className="type-title">Sign in with GitHub</div>
+        <div className="text-aomi-muted mt-1 max-w-md type-row font-normal">
+          Publish packages and agents from your GitHub repositories.
+        </div>
+      </div>
+      <a
+        href={launch.githubSigninUrl}
+        className={`${aomiButton({ variant: "primary" })} h-10 gap-2 px-4`}
+      >
+        <GithubLogoIcon className="size-4" aria-hidden />
+        Continue with GitHub
+      </a>
     </div>
   );
 }

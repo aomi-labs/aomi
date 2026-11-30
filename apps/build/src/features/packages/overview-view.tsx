@@ -6,7 +6,7 @@ import { PageHeader, pageFrame } from "@/components/control-plane/page";
 import {
   ErrorPanel,
   LoadingPanel,
-} from "@/features/deploy/components/deployments/ui/state-panels";
+} from "@/components/control-plane/state-panels";
 
 import { releaseLabel, shortName, type Agent, type Package } from "./client";
 import { useAgents, useAllReleases, usePackages, usePublisher } from "./hooks";

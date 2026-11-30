@@ -4,7 +4,7 @@ import { PageHeader, pageFrame } from "@/components/control-plane/page";
 import {
   ErrorPanel,
   LoadingPanel,
-} from "@/features/deploy/components/deployments/ui/state-panels";
+} from "@/components/control-plane/state-panels";
 
 import { Chains } from "./chains";
 import { releaseLabel, shortName, type Agent } from "./client";

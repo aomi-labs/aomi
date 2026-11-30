@@ -9,13 +9,13 @@ import type {
   GitHubRepositoryAccessStatus,
 } from "@aomi-labs/deploy";
 
-import { githubAppInstallUrl } from "@/features/deploy/client";
-import { useGitHubAppInstallations } from "@/features/deploy/hooks/use-github-app";
+import { GitHubSignInPanel } from "@/components/control-plane/sign-in-screen";
+import { launch } from "@/lib/launch-client";
+import { useGitHubAppInstallations } from "./use-github-app";
 import {
   ErrorPanel,
-  GitHubSignInPanel,
   LoadingPanel,
-} from "@/features/deploy/components/deployments/ui/state-panels";
+} from "@/components/control-plane/state-panels";
 import {
   aomiButton,
   EmptyState,
@@ -114,7 +114,7 @@ export function SettingsGitHubAppPanel() {
     setActionError(null);
     try {
       window.location.assign(
-        await githubAppInstallUrl({
+        await launch.githubAppInstallUrl({
           platform: repository.platform,
           repo: repository.githubRepo,
           returnTo: `${window.location.origin}/settings/general#github-app`,
@@ -159,7 +159,7 @@ export function SettingsGitHubAppPanel() {
       {state.status === "loading" && (
         <LoadingPanel label="Checking GitHub repository access…" />
       )}
-      {state.status === "signed_out" && <GitHubSignInPanel error={null} />}
+      {state.status === "signed_out" && <GitHubSignInPanel />}
       {state.status === "error" && <ErrorPanel message={state.error} />}
       {state.status === "ready" && state.report.repositories.length === 0 && (
         <div className="border-aomi-border bg-aomi-raised rounded-card border">

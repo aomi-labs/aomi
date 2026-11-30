@@ -29,15 +29,3 @@ export function writePlatform(platform: string | null) {
     // Storage can be blocked or full; never let that break navigation.
   }
 }
-
-import { platformParam as rawPlatformParam } from "@aomi-labs/deploy/launch";
-import { DEFAULT_DEPLOY_PLATFORM } from "@/lib/deploy-platform";
-
-/**
- * The platform a page renders against. Build has no unscoped view — every
- * source is bound to exactly one platform, and a URL without `?platform=`
- * means the default (Community).
- */
-export function platformParam(value: string | string[] | undefined): string {
-  return rawPlatformParam(value) ?? DEFAULT_DEPLOY_PLATFORM;
-}

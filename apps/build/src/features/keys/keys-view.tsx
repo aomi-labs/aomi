@@ -14,7 +14,7 @@ import {
 import {
   ErrorPanel,
   LoadingPanel,
-} from "@/features/deploy/components/deployments/ui/state-panels";
+} from "@/components/control-plane/state-panels";
 import { createKey, fetchKeys, revokeKey } from "@/features/packages/client";
 import { usePublisher } from "@/features/packages/hooks";
 import { Select } from "@/components/select";

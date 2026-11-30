@@ -93,15 +93,6 @@ afterEach(() => {
 });
 
 describe("ChannelsView", () => {
-  it("shows the sign-in panel when not signed in with GitHub", () => {
-    mockSession({ loading: false, signedIn: false });
-    render(<ChannelsView />);
-    expect(
-      screen.getByRole("link", { name: /continue with github/i }),
-    ).toBeInTheDocument();
-    expect(mockedOperateFetch).not.toHaveBeenCalled();
-  });
-
   it("renders registered channels as cards with masked tokens", async () => {
     mockSession({ loading: false, signedIn: true, githubLogin: "octocat" });
     mockedOperateFetch.mockResolvedValue({

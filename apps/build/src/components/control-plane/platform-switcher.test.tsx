@@ -19,11 +19,9 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
       searchStr: new URLSearchParams().toString(),
     }),
 }));
-vi.mock("@/features/deploy/client", async (importOriginal) => {
-  const original =
-    await importOriginal<typeof import("@/features/deploy/client")>();
-  return { ...original, deploymentProjects };
-});
+vi.mock("@/lib/launch-client", () => ({
+  launch: { deployments: { projects: deploymentProjects } },
+}));
 vi.mock("@/components/control-plane/github-session-context", () => ({
   useGitHubSession: () => ({
     account: {
@@ -36,8 +34,8 @@ vi.mock("@/components/control-plane/github-session-context", () => ({
   }),
 }));
 
-import { LaunchRequestError } from "@/features/deploy/client";
-import { buildQueryKeys } from "@/features/deploy/query-keys";
+import { LaunchRequestError } from "@aomi-labs/deploy/launch";
+import { buildQueryKeys } from "@/lib/query-keys";
 import { PlatformSwitcher } from "./platform-switcher";
 
 function renderSwitcher(currentPlatform: string | null = null) {
@@ -70,7 +68,7 @@ describe("PlatformSwitcher", () => {
     await waitFor(() =>
       expect(push).toHaveBeenCalledWith("/packages?platform=somm.finance"),
     );
-    expect(deploymentProjects).toHaveBeenCalledWith("somm.finance");
+    expect(deploymentProjects).toHaveBeenCalledWith({ platform: "somm.finance" });
     expect(
       client.getQueryData(buildQueryKeys.projects("alice", "somm.finance")),
     ).toEqual(result);

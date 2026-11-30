@@ -14,14 +14,13 @@ import { useCallback, useId, useMemo, useState } from "react";
 import type React from "react";
 import { useGitHubSession } from "@/components/control-plane/github-session-context";
 import {
-  GitHubSignInPanel,
   LoadingPanel,
-} from "@/features/deploy/components/deployments/ui/state-panels";
+} from "@/components/control-plane/state-panels";
 import {
   buildQueryKeys,
   buildQueryStaleTime,
   githubAccountKey,
-} from "@/features/deploy/query-keys";
+} from "@/lib/query-keys";
 import { TelegramHowItWorks } from "@/features/integrations/how-it-works";
 import { ThreadModeControl } from "@/features/integrations/thread-mode-control";
 import { API_PATHS } from "@/lib/api-paths";
@@ -1037,10 +1036,6 @@ export function ChannelsView() {
 
   if (account.loading) {
     return <LoadingPanel label="Checking GitHub session..." />;
-  }
-
-  if (!account.signedIn) {
-    return <GitHubSignInPanel error={null} />;
   }
 
   return (

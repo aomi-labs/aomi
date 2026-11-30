@@ -5,13 +5,11 @@ import { CircleNotchIcon, StackIcon } from "@aomi-labs/widget/icons";
 
 import { useGitHubSession } from "@/components/control-plane/github-session-context";
 import { HelpBadge } from "@/components/help-badge";
-import {
-  deploymentProjects,
-  LaunchRequestError,
-} from "@/features/deploy/client";
-import { buildQueryKeys, githubAccountKey } from "@/features/deploy/query-keys";
-import { writePlatform } from "@/features/deploy/platform";
-import { usePlatform } from "@/features/deploy/use-platform";
+import { LaunchRequestError } from "@aomi-labs/deploy/launch";
+import { launch } from "@/lib/launch-client";
+import { buildQueryKeys, githubAccountKey } from "@/lib/query-keys";
+import { writePlatform } from "./platform";
+import { usePlatform } from "./use-platform";
 import { DEFAULT_DEPLOY_PLATFORM } from "@/lib/deploy-platform";
 import { aomiButton } from "@aomi-labs/widget/controls";
 
@@ -58,7 +56,7 @@ export function PlatformSwitcher({
     setChecking(true);
     setError(null);
     try {
-      const result = await deploymentProjects(platform);
+      const result = await launch.deployments.projects({ platform });
       const accountKey = githubAccountKey(account.githubLogin);
       if (accountKey) {
         queryClient.setQueryData(

@@ -6,11 +6,10 @@ import {
   buildQueryKeys,
   buildQueryStaleTime,
   githubAccountKey,
-} from "@/features/deploy/query-keys";
+} from "@/lib/query-keys";
 import {
-  GitHubSignInPanel,
   LoadingPanel,
-} from "@/features/deploy/components/deployments/ui/state-panels";
+} from "@/components/control-plane/state-panels";
 import { AgentHealthView } from "./agent-health-view";
 import { operateAgentDetailFetch, type ObservabilityWindow } from "./client";
 import {
@@ -55,9 +54,6 @@ export function AgentDetailPage({ agentId }: { agentId: number }) {
 
   if (account.loading) {
     return <LoadingPanel label="Checking GitHub session..." />;
-  }
-  if (!account.signedIn) {
-    return <GitHubSignInPanel error={null} />;
   }
 
   if (error) {

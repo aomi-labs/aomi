@@ -3,7 +3,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import {
   buildQueryKeys,
   buildQueryStaleTime,
-} from "@/features/deploy/query-keys";
+} from "@/lib/query-keys";
 import {
   modelKeysFetch,
   operateAgentDetailFetch,

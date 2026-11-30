@@ -10,14 +10,13 @@ import { useEffect, useMemo, useState } from "react";
 import { ControlPlaneLink } from "@/components/control-plane/control-plane-link";
 import { useGitHubSession } from "@/components/control-plane/github-session-context";
 import {
-  GitHubSignInPanel,
   LoadingPanel,
-} from "@/features/deploy/components/deployments/ui/state-panels";
+} from "@/components/control-plane/state-panels";
 import {
   buildQueryKeys,
   buildQueryStaleTime,
   githubAccountKey,
-} from "@/features/deploy/query-keys";
+} from "@/lib/query-keys";
 import { operateFetch, operatePaymentsFetch, type OperateKind } from "./client";
 import {
   countLabel,
@@ -675,13 +674,6 @@ export function OperateView({ kind }: { kind: ViewKind }) {
     );
   }
 
-  if (!account.signedIn) {
-    return (
-      <div className={pageFrame}>
-        <GitHubSignInPanel error={null} />
-      </div>
-    );
-  }
 
   async function loadMore() {
     if (!nextCursor || loadingMore) return;

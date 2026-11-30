@@ -52,7 +52,7 @@ import {
 } from "@/components/control-plane/github-session-context";
 import { SignInScreen } from "@/components/control-plane/sign-in-screen";
 import { ToastProvider } from "@/components/control-plane/toast";
-import { githubSigninUrl, launchSignOutGitHub } from "@/features/deploy/client";
+import { launch, signOutGitHub } from "@/lib/launch-client";
 
 type NavItem = {
   label: string;
@@ -187,7 +187,7 @@ function AccountCard({
 
   if (!account.loading && !account.signedIn) {
     return (
-      <a href={githubSigninUrl} className={card}>
+      <a href={launch.githubSigninUrl} className={card}>
         <Avatar account={account} />
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="type-meta font-medium leading-none">
@@ -204,7 +204,7 @@ function AccountCard({
   async function signOut() {
     setSigningOut(true);
     try {
-      await launchSignOutGitHub();
+      await signOutGitHub();
       onSignedOut();
     } finally {
       setSigningOut(false);
@@ -511,7 +511,7 @@ function ControlPlaneShellContent({ children }: { children: React.ReactNode }) {
           >
             <p>Session expired.</p>
             <a
-              href={githubSigninUrl}
+              href={launch.githubSigninUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="text-aomi-warning shrink-0 font-medium underline underline-offset-4"
