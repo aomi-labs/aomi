@@ -148,11 +148,26 @@ export async function act(
         3,
       );
     if (error instanceof CommitExpiredError)
-      throw new CliError("Expired · nothing was signed");
+      throw new CliError(expired(how, handle.view));
     throw error;
   } finally {
     handle.close();
   }
+}
+
+/**
+ * A 410. Approving or rejecting signs nothing here. Signing can expire at the
+ * callback after the broadcast, so it names the transaction it may have sent.
+ */
+function expired(how: Parameters<typeof act>[2], view: CommitRefView): string {
+  if (how !== "sign") return "Expired · nothing was signed";
+  const sent =
+    (view.action?.kind === "broadcast"
+      ? view.action.transaction_id
+      : undefined) ?? view.transaction_id;
+  return sent
+    ? `Expired · ${sent} may have been sent: look it up before signing again`
+    : "Expired";
 }
 
 /** Approve a commit parked for you; Aomi then signs with the agent wallet. */
