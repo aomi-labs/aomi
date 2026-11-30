@@ -28,7 +28,3 @@ export function normalizeAgentCard(value: unknown): AgentCard | null {
         : {},
   };
 }
-
-export function agentIdentityKey(card: AgentCard): string {
-  return `agent:${card.agent}`;
-}

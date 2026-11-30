@@ -13,6 +13,7 @@ Upgrade together with the backend that serves `ask_mode` and the `/policy` route
 - `aomi.account.policies` (`AccountPoliciesTransport`) and the Swig-only types `AomiOnchainPolicyProviderCtx`, `AomiBindOnchainPolicy` and `AomiPreparedOnchainPolicy` are removed.
 - `aomi.account.packages` writes take `account`, the id of the account the write is for; the server refuses another with `account_changed`.
 - `CapabilityKind` drops `skill` (read back as a package), and `ToolChip.attribution` is `"agent" | "skill"` (was `"toolset"`).
+- The old app brand table is removed: `AGENT_CATEGORIES`, `CURATED_AGENT_IDS`, `canonicalAgentId`, `AgentCategoryInfo`, `agentIdentityKey` and `UNTAGGABLE_AGENTS` go, and `AgentInfo` is `{ id, brandId, displayName }`. `resolveAgentIdentity` names an agent by its card's display name, else by its slug's name.
 - Solana builds commit like EVM ones: `build.commit()` and `pipeline.svm.commit()` return Commit Service commits, followed with `pipeline.svm.commits(result)`, under `/v1/pipeline/svm/commits/:id`. Commit results are a union tagged by `family`. The `execute_svm` wallet capability is removed.
 
 ### Minor Changes

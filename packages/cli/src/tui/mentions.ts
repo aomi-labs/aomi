@@ -49,14 +49,14 @@ export async function mentionCatalog(
   const chainName = (id: number) => CHAIN_NAMES[id] ?? String(id);
   const items: MentionItem[] = [
     ...agents.map((card): MentionItem => {
-      const { displayName, category } = resolveAgentIdentity(card);
+      const { displayName } = resolveAgentIdentity(card);
       return {
         kind: "agent",
         id: `agent:${card.agent}`,
         label: displayName,
-        description: category.label,
+        description: card.agent,
         agentName: card.agent,
-        searchText: `${card.agent} ${card.display_name} ${category.label}`,
+        searchText: `${card.agent} ${card.display_name}`,
       };
     }),
     ...packageMentions(packages),

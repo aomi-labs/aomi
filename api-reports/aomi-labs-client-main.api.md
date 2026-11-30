@@ -475,70 +475,6 @@ export type ActionResultFor<Type extends ActionType> = Type extends "sign" ? Ext
 // @public (undocumented)
 export type ActionType = ActionRequest["type"];
 
-// @public (undocumented)
-export const AGENT_CATEGORIES: {
-    default: {
-        id: string;
-        label: string;
-        order: number;
-    };
-    modes: {
-        id: string;
-        label: string;
-        order: number;
-    };
-    cex: {
-        id: string;
-        label: string;
-        order: number;
-    };
-    dex: {
-        id: string;
-        label: string;
-        order: number;
-    };
-    analytics: {
-        id: string;
-        label: string;
-        order: number;
-    };
-    perps: {
-        id: string;
-        label: string;
-        order: number;
-    };
-    social: {
-        id: string;
-        label: string;
-        order: number;
-    };
-    prediction: {
-        id: string;
-        label: string;
-        order: number;
-    };
-    yield: {
-        id: string;
-        label: string;
-        order: number;
-    };
-    gaming: {
-        id: string;
-        label: string;
-        order: number;
-    };
-    wallets: {
-        id: string;
-        label: string;
-        order: number;
-    };
-    custom: {
-        id: string;
-        label: string;
-        order: number;
-    };
-};
-
 // @public
 export type AgentAccessErrorCode = "agent_not_found" | "agent_inactive" | "agent_key_required" | "agent_key_not_scoped";
 
@@ -567,23 +503,10 @@ export interface AgentCard {
 }
 
 // @public (undocumented)
-export type AgentCategoryInfo = {
-    id: string;
-    label: string;
-    order: number;
-};
-
-// @public (undocumented)
-export function agentIdentityKey(card: AgentCard): string;
-
-// @public (undocumented)
 export type AgentInfo = {
     id: string;
     brandId: string;
-    agentId?: AgentCard["agent_id"];
     displayName: string;
-    abbr: string;
-    category: AgentCategoryInfo;
 };
 
 // @public
@@ -2468,9 +2391,6 @@ export type CallVerificationField = "request" | "simulation" | "count" | "chainI
 // @public
 export type CallVerificationSubject = Action | ActionRequest | SignableCommit | null | undefined;
 
-// @public
-export function canonicalAgentId(name: string | null | undefined): string;
-
 // @public (undocumented)
 export type CapabilityHint = {
     kind: CapabilityKind;
@@ -2896,9 +2816,6 @@ export type CreditLedger = components["schemas"]["CreditLedger"];
 
 // @public (undocumented)
 export type CreditLedgerEntry = CreditLedger["entries"][number];
-
-// @public (undocumented)
-export const CURATED_AGENT_IDS: readonly (keyof typeof CURATED_AGENT_INFO)[];
 
 // @public (undocumented)
 export const DELEGATION_MANAGER = "0xdb9b1e94b5b69df7e401ddbede43491141047db3";
@@ -4943,9 +4860,6 @@ export class TypedEventEmitter<EventMap extends Record<string, unknown> = Record
     // (undocumented)
     removeAllListeners(): void;
 }
-
-// @public
-export const UNTAGGABLE_AGENTS: ReadonlySet<string>;
 
 // @public
 export function upsertPolicy(policies: readonly AomiPolicy[], policy: AomiPolicy): AomiPolicy[];

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeAgentCard, agentIdentityKey } from "./agent-card";
+import { normalizeAgentCard } from "./agent-card";
 describe("agent key resolution cards", () => {
   it("retains canonical slugs and exact identities without merging publishers", () => {
     const first = normalizeAgentCard({
@@ -15,7 +15,6 @@ describe("agent key resolution cards", () => {
       metadata: {},
     })!;
     expect(first.agent).toBe("alice/venue");
-    expect(agentIdentityKey(first)).not.toBe(agentIdentityKey(second));
     expect(normalizeAgentCard({ name: "venue" })).toBeNull();
   });
 });

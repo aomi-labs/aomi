@@ -336,19 +336,8 @@ export {
   type AccountSessionProvider,
   type AccountSessionSigner,
 } from "./widget-session";
-export {
-  normalizeAgentCard,
-  agentIdentityKey,
-  isAgentSlug,
-} from "./agent-card";
-export {
-  AGENT_CATEGORIES,
-  CURATED_AGENT_IDS,
-  canonicalAgentId,
-  resolveAgentIdentity,
-  type AgentCategoryInfo,
-  type AgentInfo,
-} from "./agent-identity";
+export { normalizeAgentCard, isAgentSlug } from "./agent-card";
+export { resolveAgentIdentity, type AgentInfo } from "./agent-identity";
 export { safeEnv } from "./internal/env";
 export type { AomiClientType } from "./user-state";
 

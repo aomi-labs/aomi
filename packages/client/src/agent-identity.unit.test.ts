@@ -10,5 +10,13 @@ it("uses a hosted agent's own display name without borrowing another publisher's
   expect(result.displayName).toBe("Alice's agent");
   expect(result.id).toBe("alice/aave");
   expect(result.brandId).toBe("");
-  expect(resolveAgentIdentity("aave").displayName).toBe("Aave");
+});
+
+it("names an agent with no card by its slug's name", () => {
+  expect(resolveAgentIdentity("aomi/world-markets")).toEqual({
+    id: "aomi/world-markets",
+    brandId: "world-markets",
+    displayName: "World Markets",
+  });
+  expect(resolveAgentIdentity("alice/aave").displayName).toBe("Aave");
 });

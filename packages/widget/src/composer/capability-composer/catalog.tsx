@@ -192,10 +192,10 @@ export function useCapabilityCatalog(): PickerItem[] {
               ? "Checking model availability…"
               : disabled
                 ? "Choose a sponsored model"
-                : info.category.label,
+                : agent.agent,
             disabled,
             agentName: agent.agent,
-            searchText: `${agent.agent} ${agent.display_name ?? ""} ${info.displayName} ${info.category.label} ${chainSearch}`,
+            searchText: `${agent.agent} ${agent.display_name ?? ""} ${info.displayName} ${chainSearch}`,
             Icon: getAgentIcon(info.brandId) ?? AppWindowIcon,
           };
         })

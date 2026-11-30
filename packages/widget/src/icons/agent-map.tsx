@@ -1,8 +1,6 @@
 import type { FC, SVGProps } from "react";
 import { GlobeHemisphereWestIcon } from "@/icons/ui-icons";
 
-import { canonicalAgentId } from "@aomi-labs/client";
-
 import { AutoModeIcon } from "./auto-mode";
 import { SolanaIcon } from "./chain-icons";
 
@@ -62,8 +60,6 @@ const AGENT_ICONS: Readonly<Record<string, AgentIcon>> = {
 export function getAgentIcon(
   agentScope: string | null | undefined,
 ): AgentIcon | undefined {
-  const canonicalId = canonicalAgentId(agentScope);
-  return Object.hasOwn(AGENT_ICONS, canonicalId)
-    ? AGENT_ICONS[canonicalId]
-    : undefined;
+  const name = agentScope?.trim().toLowerCase() ?? "";
+  return Object.hasOwn(AGENT_ICONS, name) ? AGENT_ICONS[name] : undefined;
 }
