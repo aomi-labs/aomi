@@ -41,6 +41,7 @@ type Sent = {
   path: string;
   auth: string | null;
   type: string | null;
+  redirect: RequestRedirect;
   body: Uint8Array;
 };
 let sent: Sent[];
@@ -123,6 +124,7 @@ beforeEach(() => {
         path: url.origin + url.pathname,
         auth: request.headers.get("authorization"),
         type: request.headers.get("content-type"),
+        redirect: request.redirect,
         body: new Uint8Array(await request.arrayBuffer()),
       });
       const answer = answers[key];
@@ -224,6 +226,44 @@ answer({});
   afterEach(() => {
     if (BUILT_CORE) process.env.AOMI_BUILD_CORE = BUILT_CORE;
     else delete process.env.AOMI_BUILD_CORE;
+  });
+
+  it("refuses a redirect on the bundle upload instead of following it", async () => {
+    answers["POST /api/build/packages/price/releases"] = new Response(null, {
+      status: 307,
+      headers: { location: "https://elsewhere.example/upload" },
+    });
+    answers["POST /api/build/agents/hoodit/configs"] = Response.json(
+      {
+        agent: "alice/hoodit",
+        config: { number: 1, digest: "sha256:c", created_at: "now" },
+        live: null,
+      },
+      { status: 201 },
+    );
+    const { code, stderr } = await cli(
+      "build",
+      "publish",
+      "--root",
+      root,
+      "--no-build",
+      "--wasm",
+      `price=${join(root, "price.wasm")}`,
+    );
+    expect(code).toBe(1);
+    expect(stderr).toContain(
+      `price: Not uploaded: ${BUILD} answered the upload with a redirect`,
+    );
+    const [upload, ...rest] = sent;
+    expect(upload).toMatchObject({
+      path: `${BUILD}/api/build/packages/price/releases`,
+      redirect: "manual",
+    });
+    // The agent's JSON publish is untouched.
+    expect(rest.map(({ redirect }) => redirect)).toEqual(["follow"]);
+    expect(sent.map(({ path }) => path)).not.toContain(
+      "https://elsewhere.example/upload",
+    );
   });
 
   it("packs and checks with aomi-build-core, uploads that bundle, then publishes the agent with its voice", async () => {

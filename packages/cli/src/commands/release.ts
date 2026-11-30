@@ -45,10 +45,21 @@ function builder(flags: BuilderFlags): ManagerClient {
   return new ManagerClient({
     url: origin,
     bearer: builderKey(flags),
-    fetch: (input, init) => {
+    fetch: async (input, init) => {
       const url = new URL(String(input));
       url.pathname = url.pathname.replace(/^\/api\//, "/api/build/");
-      return fetch(url, init);
+      // A bundle goes only where it was sent: a redirect could hand a
+      // private bundle to another origin.
+      if (!(init?.body instanceof Uint8Array)) return fetch(url, init);
+      const response = await fetch(url, { ...init, redirect: "manual" });
+      if (
+        response.type === "opaqueredirect" ||
+        (response.status >= 300 && response.status < 400)
+      )
+        throw new CliError(
+          `Not uploaded: ${url.origin} answered the upload with a redirect`,
+        );
+      return response;
     },
   });
 }
@@ -57,7 +68,11 @@ function builder(flags: BuilderFlags): ManagerClient {
 async function refused<T>(call: Promise<T>): Promise<T> {
   return call.catch((error: unknown) => {
     const rejection = rejectionOf(error);
-    if (!rejection) throw error;
+    // The client wraps what its transport throws: a CLI error reads as itself.
+    if (!rejection)
+      throw error instanceof Error && error.cause instanceof CliError
+        ? error.cause
+        : error;
     throw new CliError(
       [rejection.code, rejection.message].filter(Boolean).join(": "),
     );
