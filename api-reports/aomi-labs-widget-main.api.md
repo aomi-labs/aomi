@@ -4,7 +4,6 @@
 
 ```ts
 
-import type { AgentMode } from '@aomi-labs/react';
 import { AomiClientOptions } from '@aomi-labs/client';
 import type { Chain } from 'viem';
 import { ClassValue } from 'clsx';
@@ -17,16 +16,8 @@ import type { Transport } from 'viem';
 
 // @public
 export type AomiRoutingConfig = {
-    targets?: readonly AomiRoutingTarget[];
-    defaultMode?: AgentMode;
-};
-
-// @public (undocumented)
-export type AomiRoutingTarget = {
-    mode: "auto";
-} | {
-    mode: "direct";
-    agents: readonly DirectRoutingAgent[];
+    agents?: readonly string[];
+    defaultAgent?: string;
 };
 
 // @public (undocumented)
@@ -81,11 +72,6 @@ export type AomiWidgetTheme = "light" | "dark" | "system";
 
 // @public
 export function cn(...inputs: ClassValue[]): string;
-
-// @public (undocumented)
-export type DirectRoutingAgent = {
-    agent: string;
-};
 
 // @public
 export function paraAuth(options: ParaAuthOptions): AomiWidgetAuth;

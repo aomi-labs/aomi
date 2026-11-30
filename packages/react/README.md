@@ -61,12 +61,14 @@ Root provider that composes thread selection, notifications, the client-owned
 | Prop          | Default                   | Description                                       |
 | ------------- | ------------------------- | ------------------------------------------------- |
 | `backendUrl`  | `"http://localhost:8080"` | Aomi backend URL                                  |
-| `agentTarget` | Auto                      | Optional fixed Auto or Direct target              |
-| `agentId`     | —                         | Catalog/persistence scope; does not select Direct |
+| `agentTarget` | `aomi/main`               | Optional fixed agent for every turn               |
+| `agentId`     | —                         | Catalog/persistence scope; does not pick an agent |
 | `children`    | —                         | React children                                    |
 
-Omit `agentTarget` for Auto. A host that intentionally pins every turn can
-pass `{ mode: "direct", agent: "aomi/uniswap" }`.
+Omit `agentTarget` to talk to `aomi/main`. A host that intentionally pins every
+turn can pass `{ agent: "aomi/uniswap" }`. Without it, each thread's control
+names its agent: `useControl().onAgentSelect("aomi/uniswap")` picks one and
+`onAgentTargetSelect({})` returns to `aomi/main`.
 
 ## Hooks
 

@@ -8,8 +8,10 @@ import "@aomi-labs/widget/styles.css";
 ```
 
 The default API is `https://aomi.chat`. Set `baseUrl` explicitly for a local
-backend or another deployment. `agent` identifies the hosted agent by its `publisher/name` slug; the
-optional `routing` configuration separately selects Auto or Direct execution.
+backend or another deployment. `agent` identifies the hosted agent by its `publisher/name` slug.
+A host composing `AomiFrame` routes chats with `controlBarProps.routing`:
+`{ agents: ["aomi/uniswap"], defaultAgent: "aomi/uniswap" }` lists the agents a
+chat may talk to and the default; no agent means `aomi/main`.
 The default auth mode is `browser_wallet`, so guest chat starts without an
 embedded wallet SDK. Embeds do not provision backend AA wallets.
 

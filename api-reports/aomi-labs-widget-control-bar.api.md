@@ -4,15 +4,14 @@
 
 ```ts
 
-import type { AgentMode } from '@aomi-labs/react';
 import type { Chain } from 'viem';
 import { FC } from 'react';
 import type { ReactNode } from 'react';
 
 // @public
 export type AomiRoutingConfig = {
-    targets?: readonly AomiRoutingTarget[];
-    defaultMode?: AgentMode;
+    agents?: readonly string[];
+    defaultAgent?: string;
 };
 
 // @public (undocumented)
@@ -53,11 +52,6 @@ export type ControlBarProps = {
     hideWallet?: boolean;
     hideNetwork?: boolean;
     hideSecrets?: boolean;
-};
-
-// @public (undocumented)
-export type DirectRoutingAgent = {
-    agent: string;
 };
 
 // @public (undocumented)

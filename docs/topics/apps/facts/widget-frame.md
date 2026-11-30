@@ -38,7 +38,7 @@ React chat widget and for first-party host composition.
   "Turn on" (off) or "Connect" (a required person key is missing). "Use in
   chat" closes the Library and asks the same frame's composer for the package's
   @ tag (`requestCapabilityMention`, private to that frame and dropped when the
-  account or chat changes first); a Direct chat is only focused. A package
+  account or chat changes first); a chat routed to an agent is only focused. A package
   added with a code has "Remove". Open sheets and confirms close when the
   account changes, and each write first reads `/api/account` and is not sent
   unless the account that started it is still signed in. Every change invalidates all of the account's
@@ -52,10 +52,17 @@ React chat widget and for first-party host composition.
   `POST /api/account/packages/activate`; the code is never stored. The package
   then turns on, a not verified one after its notice.
 - `AomiWidget` embeds one agent: the `agent="publisher/name"` prop (default
-  `aomi/main`) is the Direct target of every new thread, sent as `agent` in the
+  `aomi/main`) is the target of every new thread, sent as `agent` in the
   start intent. A thread keeps its agent; `thread_agent_mismatch` shows a
   notice and is never retried with another agent. There is no agent
   picker and no `routing` prop.
+- `AomiFrame.Composer` takes host-owned routing in `controlBarProps.routing`:
+  `agents` (slugs a chat may talk to) and an optional `defaultAgent`, which
+  counts as listed. A chat talks to its thread's agent when listed (a host
+  switcher sets it with `useControl().onAgentSelect`), else the default, else
+  `aomi/main`. The composer's @ tags are model hints for `aomi/main`, so they
+  are offered only while the chat talks to it. Portal passes `{}`, or
+  `{ defaultAgent }` for a locked project link.
 
 ## Layout Behavior
 

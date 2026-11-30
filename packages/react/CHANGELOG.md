@@ -6,7 +6,8 @@
 
 Built on `@aomi-labs/client` 2.0, with the same backend requirements.
 
-- `usePrivateApps` and its tab-local private agent key store are removed (nothing writes to them), and `useAppSecrets` is removed from the package entry. `AgentMode` is exported.
+- `usePrivateApps` and its tab-local private agent key store are removed (nothing writes to them), and `useAppSecrets` is removed from the package entry.
+- Thread control has no Auto/Direct mode: `AgentMode`, `ThreadControlState.agentMode`, `getCurrentThreadAgentMode` and `onAgentModeSelect` are removed. A thread's `agent` names its target and `null` talks to `aomi/main`; `onAgentTargetSelect(target)` takes no options and `onAgentTargetSelect({})` returns to `aomi/main`. A mode saved by an older version (`aomi_agent_mode`) is dropped on first load.
 
 ### Patch Changes
 

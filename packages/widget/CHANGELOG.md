@@ -11,6 +11,7 @@ Built on `@aomi-labs/client` 2.0, with the same backend requirements (`aomi.chat
 - In `@aomi-labs/widget/host-composition`, `RuleChangeCard`, `RuleChangePanel` and `RuleChangePanelProps` are `PolicyChangeCard`, `PolicyChangePanel` and `PolicyChangePanelProps`, with no alias.
 - The Limits step, its form and the Swig-specific policy helpers are removed; Settings › Policies replaces them.
 - `controlBarProps.enabledAgentIds` is removed; it was never read.
+- `AomiRoutingConfig` is a list of agents with an optional default: `{ agents?: string[]; defaultAgent?: string }`, replacing `targets` and `defaultMode`. A chat talks to its thread's agent when listed, else `defaultAgent`, else `aomi/main`; the composer offers @ tags only while it talks to `aomi/main`. `AomiRoutingTarget` and `DirectRoutingAgent` are removed. The old shape is not accepted: `{ targets: [{ mode: "auto" }] }` becomes `{}`, and a Direct target `{ targets: [{ mode: "direct", agents: [{ agent }] }], defaultMode: "direct" }` becomes `{ defaultAgent: agent }`.
 
 ### Minor Changes
 

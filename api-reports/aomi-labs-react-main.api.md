@@ -38,9 +38,6 @@ import { TurnState } from '@aomi-labs/client';
 import { UserState } from '@aomi-labs/client';
 
 // @public
-export type AgentMode = "auto" | "direct";
-
-// @public
 export function AomiChatBoundary(input: {
     children: ReactNode;
 }): react_jsx_runtime.JSX.Element;
@@ -339,7 +336,6 @@ export function ThreadContextProvider(input: ThreadContextProviderProps): react_
 
 // @public (undocumented)
 export type ThreadControlState = {
-    agentMode?: AgentMode;
     model: string | null;
     modelMode?: ModelSelectionMode;
     agent: string | null;
