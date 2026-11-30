@@ -234,6 +234,10 @@ from the app service tags (`portal` and `build`); it does not name a signer.
 The dedicated MCP host accepts discovery and tool calls at its root. Public
 calls use an edge-minted guest assertion. Account calls verify the exact
 resource and per-tool scopes before forwarding to API Server at `/v1/mcp`.
+A client holding only `mcp` uses the same guest preparation budget and safe
+preview as an anonymous client. Its Build also belongs to that OAuth account
+and client. To continue it after gaining broader consent, keep sending the
+original `run_token`. An account cannot commit a guest Build.
 Anonymous preparation has a separate per-location rate budget from catalog
 reads. The dedicated host serves client sign-in instructions at `/connect`.
 
@@ -247,7 +251,8 @@ API Server verifies each task entitlement and issues a short-lived assertion
 bound to the digest and HTTP method. Frozen objects can be shared across
 independent entitlements. Removal requires checking every retained entitlement.
 
-A client buying one operation supplies its x402 proof in
+A client buying one operation calls `aomi_read` with `view="execution_package"`,
+the task and operation IDs, and its client request ID. It supplies its x402 proof in
 `params._meta["x402/payment"]` and receives the receipt in
 `result._meta["x402/payment-response"]`. The Task service owns the price,
 frozen digest and idempotent entitlement across REST and MCP.
