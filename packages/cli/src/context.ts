@@ -461,68 +461,18 @@ async function unsent<T>(step: () => Promise<T>): Promise<T> {
   }
 }
 
-/** JSON-RPC codes for a request the node could not read at all. */
-const UNREAD = new Set([-32700, -32600, -32601, -32602]);
-
-/**
- * A node's answer that proves it did not take the transaction, and why.
- * EVM: the transaction is invalid on any node (geth's words). Solana: preflight
- * failed (-32002) or a signature did not verify (-32003), both before the node
- * forwards it.
- */
-const NOT_TAKEN: [RegExp, string][] = [
-  [/insufficient funds/iu, "insufficient funds"],
-  [/intrinsic gas too low/iu, "intrinsic gas too low"],
-  [/exceeds block gas limit/iu, "gas above the block limit"],
-  [/invalid sender/iu, "invalid signature"],
-  [/^Transaction signature verification failure/u, "invalid signature"],
-  [
-    /^Transaction simulation failed: (?!This transaction has already been processed)/u,
-    "preflight failed",
-  ],
-];
-
-/**
- * Why the node provably did not take the transaction, read from its answer
- * (viem's JSON-RPC `code` and `details`, web3.js's `transactionMessage`).
- * Undefined for everything else: "already known", "nonce too low", a
- * gateway's timeout and "already processed" can each mean it is in.
- */
-function notTaken(error: unknown): string | undefined {
-  for (let cause = error; cause instanceof Error; cause = cause.cause) {
-    const { code, details, transactionMessage } = cause as {
-      code?: unknown;
-      details?: unknown;
-      transactionMessage?: unknown;
-    };
-    const words =
-      typeof transactionMessage === "string"
-        ? transactionMessage
-        : typeof code === "number" && typeof details === "string"
-          ? details
-          : undefined;
-    if (words === undefined) continue;
-    if (typeof code === "number" && UNREAD.has(code))
-      return "the node could not read the request";
-    return NOT_TAKEN.find(([pattern]) => pattern.test(words))?.[1];
-  }
-  return undefined;
-}
-
 /**
  * A broadcast of the transaction `id` (an EVM hash, a Solana signature).
- * Its outcome is unknown unless the node's answer proves it did not take it.
+ * Once the signed bytes reach the transport, every failure leaves the outcome
+ * unknown: behind a proxy any answer can follow another node taking them.
  */
 async function sent<T>(send: () => Promise<T>, id: string): Promise<T> {
   try {
     return await send();
   } catch (error) {
     if (error instanceof CliError) throw error;
-    const reason = notTaken(error);
     throw new CliError(
-      reason
-        ? `Not sent: ${reason} (${described(error)})`
-        : `Broadcast outcome unknown: ${described(error)}. Look up ${id} before retrying`,
+      `Broadcast outcome unknown: ${described(error)}. Look up ${id} before retrying`,
     );
   }
 }

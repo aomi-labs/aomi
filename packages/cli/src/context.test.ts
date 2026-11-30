@@ -135,20 +135,22 @@ it("sends no policy transaction for an Aomi that is not production", async () =>
   expect(sentFrom).toEqual([]);
 });
 
-it("keeps the RPC URL out of a failed policy send's error, and names the hash of one that may have landed", async () => {
+it("keeps the RPC URL out of a failed policy send's error, and names the hash once the bytes are out, whatever the node answers", async () => {
   save(CHECKED);
   const rpcUrl = "https://base.example/v2/secret-api-key";
   vi.stubGlobal("fetch", async () => ({
     json: async () => ({ result: "0x2105" }),
   }));
   const held = send.transaction;
-  const answer = (message: string) => async () => {
-    throw new RpcRequestError({
-      body: {},
-      error: { code: -32000, message },
-      url: rpcUrl,
-    });
-  };
+  const answer =
+    (message: string, code = -32000) =>
+    async () => {
+      throw new RpcRequestError({
+        body: {},
+        error: { code, message },
+        url: rpcUrl,
+      });
+    };
   try {
     const signer = policySigner(
       await connect({ backendUrl: "https://aomi.chat" }),
@@ -175,13 +177,21 @@ it("keeps the RPC URL out of a failed policy send's error, and names the hash of
       });
     };
     expect(await failed()).toMatch(unknown);
-    // Answers that can mean it is in already.
+    // Behind a proxy any answer can follow another node taking the bytes.
     for (const words of [
       "nonce too low",
       "already known",
       "request timed out",
+      "insufficient funds for gas * price + value",
+      "intrinsic gas too low",
+      "exceeds block gas limit",
+      "invalid sender",
     ]) {
       send.transaction = answer(words);
+      expect(await failed()).toMatch(unknown);
+    }
+    for (const code of [-32700, -32600, -32601, -32602]) {
+      send.transaction = answer("invalid request", code);
       expect(await failed()).toMatch(unknown);
     }
     // A gateway's error body can echo the key in its path: only the error's
@@ -197,18 +207,13 @@ it("keeps the RPC URL out of a failed policy send's error, and names the hash of
     expect(await failed()).toMatch(
       /^Broadcast outcome unknown: HttpRequestError 404\. /,
     );
-    // An answer that proves the node did not take it.
-    send.transaction = answer("insufficient funds for gas * price + value");
-    expect(await failed()).toBe(
-      "Not sent: insufficient funds (RpcRequestError -32000)",
-    );
   } finally {
     send.transaction = held;
     vi.unstubAllGlobals();
   }
 });
 
-it("says a Solana policy send may have landed unless preflight refused it, and names its signature", async () => {
+it("says a Solana policy send may have landed whatever the node answers, and names its signature", async () => {
   const { Keypair, SendTransactionError, SystemProgram, Transaction } =
     await import("@solana/web3.js");
   const owner = Keypair.generate();
@@ -251,19 +256,19 @@ it("says a Solana policy send may have landed unless preflight refused it, and n
         cluster: "solana:mainnet",
         description: "Enforce policy on chain",
       }).catch((error: Error) => error.message);
-    solanaSend.transaction = answer(
+    for (const words of [
       "Transaction simulation failed: This transaction has already been processed",
-    );
-    expect(await failed()).toMatch(
-      new RegExp(
-        `^Broadcast outcome unknown: .*Look up ${signature} before retrying$`,
-        "su",
-      ),
-    );
-    solanaSend.transaction = answer(
       "Transaction simulation failed: Blockhash not found",
-    );
-    expect(await failed()).toMatch(/^Not sent: /);
+      "Transaction signature verification failure",
+    ]) {
+      solanaSend.transaction = answer(words);
+      expect(await failed()).toMatch(
+        new RegExp(
+          `^Broadcast outcome unknown: .*Look up ${signature} before retrying$`,
+          "su",
+        ),
+      );
+    }
   } finally {
     solanaSend.transaction = held;
   }
@@ -287,11 +292,12 @@ it("tells the backend a local Solana key signs v1, so a large move fits one tran
 const walletCommit = (chain_family: string, chain_ref: string) =>
   ({ broadcaster: "wallet", chain_family, chain_ref }) as CommitRefView;
 
-it("reports a failed chain lookup before an EVM commit's broadcast as not sent", async () => {
+it("reports a failed chain lookup before an EVM commit's broadcast as not sent, and any failed send as outcome unknown", async () => {
   save(CHECKED);
   const aomi = await connect({ backendUrl: "https://aomi.chat" });
   await rpcReady(aomi, {}, walletCommit("evm", "8453"));
   const held = chainLookup.answer;
+  const sendHeld = send.transaction;
   try {
     chainLookup.answer = async () => {
       throw new Error("fetch failed");
@@ -308,8 +314,21 @@ it("reports a failed chain lookup before an EVM commit's broadcast as not sent",
     expect(await aomi.wallet!.evm!.broadcastTransaction!(SIGNED, 8453)).toBe(
       "0xhash",
     );
+    send.transaction = async () => {
+      throw new RpcRequestError({
+        body: {},
+        error: { code: -32000, message: "insufficient funds" },
+        url: "https://base.example",
+      });
+    };
+    await expect(
+      aomi.wallet!.evm!.broadcastTransaction!(SIGNED, 8453),
+    ).rejects.toThrow(
+      `Broadcast outcome unknown: RpcRequestError -32000. Look up ${keccak256(SIGNED)} before retrying`,
+    );
   } finally {
     chainLookup.answer = held;
+    send.transaction = sendHeld;
   }
 });
 
@@ -359,6 +378,18 @@ it("checks a custom Solana RPC knows a v1 transaction's block before broadcastin
     expect(broadcasts).toEqual([]);
     known = true;
     expect(await broadcast()).toBe("signature");
+    const { SendTransactionError } = await import("@solana/web3.js");
+    solanaSend.transaction = async () => {
+      throw new SendTransactionError({
+        action: "simulate",
+        signature: "",
+        transactionMessage:
+          "Transaction simulation failed: Blockhash not found",
+      });
+    };
+    await expect(broadcast()).rejects.toThrow(
+      `Broadcast outcome unknown: SendTransactionError. Look up ${bs58.encode(Buffer.alloc(64, 7))} before retrying`,
+    );
   } finally {
     solanaSend.transaction = held;
     vi.unstubAllGlobals();
