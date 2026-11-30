@@ -394,9 +394,16 @@ test("controlled delayed child activity follows inner layout growth without movi
   ).toHaveCount(0);
   gates[0]!.release();
   await expect(trace).toContainText("Get chain context");
-  await expect(trace.locator(".aui-working-trace-header")).toContainText(
-    "3 steps",
-  );
+  // While the turn runs, the header shows Working and its time; the step
+  // count sits on the burst line (the agent row and its child step).
+  const header = trace.locator(".aui-working-trace-header");
+  await expect(header.getByLabel("Working time")).toBeVisible();
+  await expect(header).not.toContainText("steps");
+  const burst = trace
+    .locator(".aui-trace-burst")
+    .last()
+    .locator('[data-flip="count"]');
+  await expect(burst).toHaveText("2 steps");
 
   const viewport = page.locator(".aui-thread-viewport");
   await expect
@@ -424,9 +431,7 @@ test("controlled delayed child activity follows inner layout growth without movi
       element.textContent = `Controlled progress stays visible while the child works. ${"Growing streamed paragraph with wrapped lines. ".repeat(100)} Last streamed line is visible.`;
     });
   await expect(trace).toContainText("Last streamed line is visible.");
-  await expect(trace.locator(".aui-working-trace-header")).toContainText(
-    "3 steps",
-  );
+  await expect(burst).toHaveText("2 steps");
   const inner = trace.locator(".aui-working-trace-viewport");
   await expect
     .poll(() =>
@@ -449,9 +454,8 @@ test("controlled delayed child activity follows inner layout growth without movi
 
   gates[1]!.release();
   await expect(trace).toContainText("Estimate fee");
-  await expect(trace.locator(".aui-working-trace-header")).toContainText(
-    "4 steps",
-  );
+  await expect(burst).toHaveText("3 steps");
+  await expect(header).not.toContainText("steps");
   await expect(trace).toContainText("Controlled progress stays visible");
   const after = await viewport.evaluate((element) => element.scrollTop);
   expect(Math.abs(after - before)).toBeLessThan(4);
