@@ -21,7 +21,7 @@ import {
   XIcon,
 } from "@/icons/ui-icons";
 import { EthereumIcon, SolanaIcon } from "@/icons/chain-icons";
-import { getAgentIcon } from "@/icons/agent-map";
+import { packageIcon } from "@/composer/capability-composer/catalog";
 import { getChainIcon } from "@/icons/chain-map";
 import { BrandMark } from "@/account/account-management/controls";
 import { AGENT_WALLET } from "@/account/account-management/wallet-model";
@@ -874,7 +874,7 @@ export function PolicyPicker({
             {apps.map((app) => (
               <PickChip
                 key={app.id}
-                icon={getAgentIcon(app.id) ?? CubeIcon}
+                icon={app.iconUrl ? packageIcon(app.iconUrl) : CubeIcon}
                 label={app.label}
                 selected={to?.kind === "app" && to.id === app.id}
                 onClick={() => {

@@ -14,7 +14,7 @@ Built on `@aomi-labs/client` 2.0, with the same backend requirements (`aomi.chat
 
 ### Minor Changes
 
-- Settings has a Policies tab (`policies`) for every agent wallet's policies and their on-chain enforcement. `SettingsModal` takes `policyFocus` (`PolicyFocus`) to bring one wallet's policy into view.
+- Settings has a Policies tab (`policies`) for every agent wallet's policies and their on-chain enforcement. Each destination in its picker wears its package's icon, as in the Library, else a cube. `SettingsModal` takes `policyFocus` (`PolicyFocus`) to bring one wallet's policy into view.
 - `host-composition` exports `ProductSwitcher`, `sidebarRowClass`, `StatusPill`, `ListGroup`, `SectionHeader` and `aomiButton`.
 - `TransactionReview` takes `notices`, and the approval card warns when an agent wallet's account would point at new code.
 - Library rows offer "Use in chat", "Turn on" and "Connect" in place.

@@ -26,7 +26,8 @@ import {
   timeUntil,
 } from "@/account/policies/policy-format";
 import type { PolicyFocus } from "@/account/settings-events";
-import { useShellAomi } from "@/account/transport";
+import { useAomi, useShellAomi } from "@/account/transport";
+import { publicPackageQuery } from "@/library/use-package-catalog";
 import { AomiButton } from "@/ui/aomi/button";
 import { ListGroup } from "@/ui/aomi/list-group";
 import { LoadingPane } from "@/ui/aomi/loading-pane";
@@ -319,9 +320,11 @@ export function PoliciesSettings({
     shown.current = active;
   }, [active, reload]);
 
+  // Each app wears its package's icon, as in the Library.
+  const packages = useDisplayQuery(publicPackageQuery(useAomi())).data;
   const picker = useMemo(
-    () => (catalog ? policyCatalog(catalog) : null),
-    [catalog],
+    () => (catalog ? policyCatalog(catalog, packages) : null),
+    [catalog, packages],
   );
 
   if (!agents.data)

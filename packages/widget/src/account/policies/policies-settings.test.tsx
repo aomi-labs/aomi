@@ -308,6 +308,16 @@ beforeEach(() => {
         return Response.json({ pause_all: false, wallets });
       if (url.pathname === "/v1/account/policy/catalog")
         return Response.json(catalog);
+      if (url.pathname === "/api/public/catalog/packages")
+        return Response.json({
+          packages: [
+            {
+              id: "aomi/aerodrome",
+              display_name: "Aerodrome",
+              icon_url: "https://cdn.test/aerodrome.svg",
+            },
+          ],
+        });
       return Response.json(rules);
     }),
   );
@@ -630,6 +640,26 @@ describe("Settings › Policies", () => {
       { ...HELD, amount: "1000000000" },
       { ...HELD, asset: OP_USDC, amount: "1000000000" },
     ]);
+  });
+
+  it("marks each destination with its package's icon, and the cube when it has none", async () => {
+    await renderPolicies();
+    await openUsdcOn("Base");
+    const list = within(
+      screen.getByRole("group", { name: "To: a protocol, or an address" }),
+    );
+    await waitFor(() =>
+      expect(
+        list
+          .getByRole("button", { name: "Aerodrome" })
+          .querySelector("[data-package-icon]"),
+      ).toHaveAttribute("data-package-icon", "https://cdn.test/aerodrome.svg"),
+    );
+    expect(
+      list
+        .getByRole("button", { name: "Uniswap" })
+        .querySelector("[data-package-icon]"),
+    ).toBeNull();
   });
 
   it("opens the waiting change at the top when a save gives the agent more", async () => {
