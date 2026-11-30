@@ -488,10 +488,10 @@ describe("portal surface: OAuth tokens", () => {
     });
   });
 
-  it("does not extend Agent grants to unrelated backend controls", async () => {
+  it("returns 404 for the retired simulation path even with an Agent grant", async () => {
     const token = await oauthToken({ sub: "user", scope: "agent:write", aud: `${PORTAL}/v1/agent` });
     const response = await portal("/api/exec/simulate", { method: "POST", headers: { authorization: `Bearer ${token}` }, body: "{}" });
-    expect(response.status).toBe(401);
+    expect(response.status).toBe(404);
     expect(seen).toHaveLength(0);
   });
 

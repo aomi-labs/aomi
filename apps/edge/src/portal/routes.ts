@@ -311,7 +311,9 @@ export async function handlePortalRequest(request: Request, ctx: PortalContext):
     if (pathname === "/") return unifiedMcp(request, ctx);
     return new Response(null, { status: 404 });
   }
-  if (pathname === "/v1/agent/mcp" || pathname === "/v1/pipeline/mcp") return new Response(null, { status: 404 });
+  if (["/v1/agent/mcp", "/v1/pipeline/mcp", "/api/exec/simulate"].includes(pathname)) {
+    return new Response(null, { status: 404 });
+  }
   const account = await handleAuthRequest(request, ctx);
   if (account) return account;
   if (pathname === "/.well-known/api-catalog") return discovery(request, ctx);
