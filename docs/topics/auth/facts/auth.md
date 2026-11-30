@@ -21,12 +21,12 @@ sources_of_truth:
 provider-token sign-in/linking, anonymous users, OAuth Provider 1.7, and
 canonical Aomi account resolution.
 
-One Better Auth issuer serves Agent REST, Pipeline REST, Agent MCP, and
-Pipeline MCP. It uses the official OAuth Provider, MCP, CIMD, JWT/JWKS,
-Anonymous, Bearer, and device-authorization components. The four exact
-resources and scope vocabulary live in `better-auth/oauth-policy.ts`; custom
-Aomi token, refresh, registration, PKCE, or revocation implementations are not
-part of this architecture.
+One Better Auth issuer serves the REST APIs, the hosted MCP server and exact
+app MCP resources. The hosted root accepts `mcp`, `aomi:read` and `aomi:write`.
+Guest grants on that audience can carry the transport scope. Existing root
+and legacy endpoint grants retain their approved scopes. The account policy
+defines each audience and its scope ceiling in `packages/account/src/policy.ts`.
+Better Auth handles registration, PKCE, token issuance, refresh and revocation.
 
 A client's declared `grant_types` are a request, not a contract: clients list
 every grant they can use with any authorization server. Both registration

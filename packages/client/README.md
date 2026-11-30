@@ -636,3 +636,9 @@ aomi whoami --private-key "$PRIVATE_KEY"                         # EVM, SIWE
 aomi whoami --solana-private-key "$SOLANA_KEY" --cluster devnet  # Solana, SIWS
 aomi pipeline build supply --app aave '{"asset":"USDC","amount":"100"}' --commit
 ```
+
+## Hosted MCP
+
+MCP clients connect to `https://mcp.aomi.dev/`. Use the portal origin as the
+SDK base URL. A CLI or SDK OAuth grant for `/v1` covers the REST APIs. An MCP
+grant is issued for its exact resource and the scopes approved for that client.

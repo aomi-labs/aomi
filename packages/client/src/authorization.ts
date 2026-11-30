@@ -7,7 +7,10 @@ export type AomiOAuthResource =
   | `${string}/v1/pipeline`
   | `${string}/v1/account`
   | `${string}/v1/agent/mcp`
-  | `${string}/v1/pipeline/mcp`;
+  | `${string}/v1/pipeline/mcp`
+  | `${string}/v1/apps/${string}/mcp`
+  | `https://${string}/`
+  | `https://${string}/pipeline`;
 
 export type AomiOAuthTokenSet = {
   accessToken: string;
@@ -145,7 +148,11 @@ export function createAomiOAuthGrantManager(input: {
   const tokenProvider: AomiOAuthTokenProvider = async (asked) => {
     await ready;
     // The three REST APIs share one `/v1` sign-in; MCP keeps its own.
-    const request = { ...asked, resource: apiResource(asked.resource) };
+    const exact = bestGrant(grants, asked);
+    const request = {
+      ...asked,
+      resource: exact?.resource ?? apiResource(asked.resource),
+    };
     let grant = bestGrant(grants, request);
     // Calls that find the sign-in short at the same time share one approval.
     const inFlight = grant ? undefined : pendingAcquire.get(request.resource);
@@ -165,9 +172,8 @@ export function createAomiOAuthGrantManager(input: {
             ...new Set([
               // The `/v1` sign-in asks for every configured REST scope.
               ...(new URL(request.resource).pathname === "/v1"
-                ? (input.scopes ?? [])
+                ? [...(input.scopes ?? []), ...held]
                 : []),
-              ...held,
               ...request.scopes,
             ]),
           ],
@@ -198,15 +204,7 @@ export function createAomiOAuthGrantManager(input: {
         .refresh(copyGrant(grant), { ...request, scopes: grant.scopes })
         .then(async (refreshed) => {
           assertGrantContext(refreshed, issuer, input.clientId, input.subject);
-          if (
-            refreshed.resource !== grant?.resource ||
-            refreshed.scopes.some((scope) => !grant?.scopes.includes(scope))
-          ) {
-            throw new AomiOAuthError(
-              "invalid_grant",
-              "OAuth refresh attempted to expand its resource or scopes",
-            );
-          }
+          assertRefreshWithinGrant(held, refreshed);
           grants = [
             ...grants.filter((candidate) => grantKey(candidate) !== key),
             copyGrant(refreshed),
@@ -247,7 +245,9 @@ export function createAomiOAuthGrantManager(input: {
     },
     async revoke(resource) {
       await ready;
-      const target = apiResource(resource);
+      const target = grants.some((grant) => grant.resource === resource)
+        ? resource
+        : apiResource(resource);
       const selected = grants.filter((grant) => grant.resource === target);
       for (const grant of selected) await input.revoke?.(copyGrant(grant));
       const keys = new Set(selected.map(grantKey));
@@ -290,9 +290,16 @@ export function createOAuthTokenProvider(input: {
       return current;
     }
     if (!current || !matches) return null;
-    pending ??= input.refresh(current, request).finally(() => {
-      pending = null;
-    });
+    const held = current;
+    pending ??= input
+      .refresh(held, request)
+      .then((refreshed) => {
+        assertRefreshWithinGrant(held, refreshed);
+        return refreshed;
+      })
+      .finally(() => {
+        pending = null;
+      });
     current = await pending;
     return current;
   };
@@ -313,6 +320,21 @@ export function apiResource(resource: AomiOAuthResource): AomiOAuthResource {
   return /^\/v1\/(agent|pipeline|account)\/?$/.test(url.pathname)
     ? (`${url.origin}/v1` as AomiOAuthResource)
     : resource;
+}
+
+function assertRefreshWithinGrant(
+  held: AomiOAuthTokenSet,
+  refreshed: AomiOAuthTokenSet,
+) {
+  if (
+    refreshed.resource !== held.resource ||
+    refreshed.scopes.some((scope) => !held.scopes.includes(scope))
+  ) {
+    throw new AomiOAuthError(
+      "invalid_grant",
+      "OAuth refresh attempted to expand its resource or scopes",
+    );
+  }
 }
 
 function bestGrant(

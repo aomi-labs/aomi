@@ -30,8 +30,7 @@ export type AccountConnection = {
   /** The user's label, else the registered name, else `@bot`. */
   name: string;
   /**
-   * `Telegram @user` for a bot; `Agent MCP` or `Pipeline MCP` for an AI
-   * client (which MCP it signed in to); null otherwise.
+   * The Telegram handle for a bot or the MCP server name for an AI client.
    */
   detail: string | null;
   /** A Telegram bot's handles: the linked user (`@user`) and the bot (`@bot`). */
@@ -121,11 +120,13 @@ export async function listAccountConnections(
               CLI_CLIENT_NAME
           : (client.name ?? client.clientId),
         {
-          detail: client.resources.some((id) => id === resources.pipelineMcp || id === resources.dedicatedPipelineMcp)
+          detail: client.resources.some((id) => id === resources.dedicatedAgentMcp || id === resources.dedicatedPipelineMcp)
+            ? "Aomi MCP"
+            : client.resources.includes(resources.pipelineMcp)
             ? "Pipeline MCP"
             : client.resources.some(
                   (resource) =>
-                    resource === resources.agentMcp || resource === resources.dedicatedAgentMcp || appMcpName(resource),
+                    resource === resources.agentMcp || appMcpName(resource),
                 )
               ? "Agent MCP"
               : null,

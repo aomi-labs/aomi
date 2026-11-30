@@ -16,6 +16,8 @@ import {
   AOMI_CANONICAL_USER_CLAIM,
   AOMI_PRINCIPAL_CLASS_CLAIM,
   AOMI_SCOPES,
+  AGENT_SCOPES,
+  OFFLINE_ACCESS_SCOPE,
   MCP_CLIENT_REGISTRATION_SCOPES,
   aomiOAuthResourcePolicies,
   aomiOAuthResources,
@@ -282,7 +284,7 @@ export function createAuth(input: Env) {
           mcp({
             loginPage: "/oauth/authorize",
             consentPage: "/oauth/consent",
-            resource: resources.agentMcp,
+            resource: resources.dedicatedAgentMcp ?? resources.agentMcp,
             resources: seedOAuthResources
               ? resourcePolicies.map((policy) => ({
                   identifier: policy.identifier,
@@ -303,9 +305,9 @@ export function createAuth(input: Env) {
             clientRegistrationAllowedResources: seedOAuthResources
               ? resourcePolicies.map((policy) => policy.identifier)
               : [],
-            clientRegistrationDefaultScopes: [
-              ...MCP_CLIENT_REGISTRATION_SCOPES,
-            ],
+            clientRegistrationDefaultScopes: resources.dedicatedAgentMcp
+              ? [...MCP_CLIENT_REGISTRATION_SCOPES]
+              : [...AGENT_SCOPES, OFFLINE_ACCESS_SCOPE],
             // What a client may ASK for at registration. Better Auth fails a
             // registration outright on any requested scope missing from this
             // list, and MCP clients do request `openid` — Codex does — so

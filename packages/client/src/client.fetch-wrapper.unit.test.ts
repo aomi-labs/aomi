@@ -18,7 +18,7 @@ describe("wrapFetchWithAccountBearer", () => {
     );
 
     const body = JSON.stringify({ transactions: [{ to: "0x1" }] });
-    await wrapped("http://127.0.0.1:8080/api/exec/simulate", {
+    await wrapped("http://127.0.0.1:8080/v1/simulations/batch", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body,
@@ -26,7 +26,7 @@ describe("wrapFetchWithAccountBearer", () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [input, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(input).toBe("http://127.0.0.1:8080/api/exec/simulate");
+    expect(input).toBe("http://127.0.0.1:8080/v1/simulations/batch");
     expect(init.body).toBe(body);
     const headers = new Headers(init.headers);
     expect(headers.get("Authorization")).toBe("Bearer tok");
@@ -45,7 +45,7 @@ describe("wrapFetchWithAccountBearer", () => {
     );
 
     const body = '{"a":1}';
-    const response = await wrapped("http://127.0.0.1:8080/api/exec/simulate", {
+    const response = await wrapped("http://127.0.0.1:8080/v1/simulations/batch", {
       method: "POST",
       body,
     });
@@ -74,7 +74,7 @@ describe("wrapFetchWithAccountBearer", () => {
       bearerSource("tok"),
     );
 
-    const request = new Request("http://127.0.0.1:8080/api/exec/simulate", {
+    const request = new Request("http://127.0.0.1:8080/v1/simulations/batch", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: '{"message":"hi"}',

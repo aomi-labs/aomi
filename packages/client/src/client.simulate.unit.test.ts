@@ -67,6 +67,7 @@ describe("AomiClient.simulateBatch", () => {
     );
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("http://127.0.0.1:8080/v1/simulations/batch");
     const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
     const body = JSON.parse(String(init.body)) as {
       transactions: Array<{ to: string; chain_id?: number }>;

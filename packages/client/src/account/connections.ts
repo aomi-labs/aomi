@@ -27,8 +27,7 @@ export type AomiAccountConnection = {
   /** The user's label, else the registered name, else `@bot`. */
   name: string;
   /**
-   * `Telegram @user` for a bot; `Agent MCP` or `Pipeline MCP` for an AI
-   * client (which MCP it signed in to); null otherwise.
+   * The Telegram handle for a bot or the MCP server name for an AI client.
    */
   detail: string | null;
   /** A Telegram bot's handles: the linked user (`@user`) and the bot (`@bot`). */

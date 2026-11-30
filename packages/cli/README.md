@@ -31,6 +31,12 @@ Two ways, nothing else:
 Without either you are a guest: chat and public reads work, and the guest's
 threads stay yours on this machine.
 
+## Hosted MCP
+
+Configure a coding agent with `codex mcp add aomi --url https://mcp.aomi.dev/`.
+Run `aomi_search` in the agent to check discovery. The CLI continues to use the
+portal REST origin and its existing device grant.
+
 ## Output
 
 `aomi -p` writes the reply (and only the reply) to stdout. The trace goes to

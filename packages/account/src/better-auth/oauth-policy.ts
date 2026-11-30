@@ -1,6 +1,6 @@
 import {
   acceptsApiToken,
-  AGENT_SCOPES,
+  MCP_SCOPES,
   appMcpName as appMcpNameOn,
   appMcpResource as appMcpResourceOn,
   MCP_DPOP_REQUIRED,
@@ -14,6 +14,7 @@ import {
 import { readAccountAuthEnv } from "./env";
 
 export {
+  MCP_SCOPES,
   ACCOUNT_SCOPES,
   AGENT_REST_SCOPES,
   AGENT_SCOPES,
@@ -26,6 +27,7 @@ export {
 } from "../policy";
 
 export const AOMI_SCOPES = [
+  ...MCP_SCOPES,
   "agent:read",
   "agent:write",
   "agent:actions:resolve",
@@ -51,8 +53,8 @@ export const AOMI_SCOPES = [
 
 /**
  * What a dynamically registered client is granted when it asks for nothing.
- * Agent MCP is the documented primary path, and this set must stay valid for
- * that one resource on its own, which a test pins.
+ * The hosted root defaults to transport access. Business operations request
+ * their scopes when the user authorizes them.
  *
  * It does not constrain what a client may later request: MCP clients build
  * their scope request from the authorization server's `scopes_supported`, and
@@ -60,7 +62,7 @@ export const AOMI_SCOPES = [
  * `narrowScopesForAomiResource`.
  */
 export const MCP_CLIENT_REGISTRATION_SCOPES = [
-  ...AGENT_SCOPES,
+  "mcp",
   OFFLINE_ACCESS_SCOPE,
 ] as const;
 

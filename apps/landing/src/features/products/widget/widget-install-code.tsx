@@ -58,19 +58,14 @@ export default function AssistantPage() {
 }
 
 const terminalSnippets = {
-  CLI: `# Sign in with an embedded provider in your browser
-aomi account login --provider privy
-
-# Or authenticate with the configured EVM wallet
-aomi account login --wallet
-
-aomi wallet current --json`,
+  CLI: `npm install -g @aomi-labs/cli
+aomi login
+aomi whoami`,
   MCP: `npx skills add aomi-labs/skills
-codex mcp add aomi-agent --url https://mcp.aomi.dev/
-codex mcp login aomi-agent
+codex mcp add aomi --url https://mcp.aomi.dev/
 
-# OAuth binds the session to your Aomi account.
-# Wallets remain account-scoped.`,
+# In your MCP client, call aomi_search to verify discovery.
+# Account tools prompt for OAuth.`,
 } as const;
 
 export function WidgetInstallCode() {

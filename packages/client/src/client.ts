@@ -1043,7 +1043,7 @@ export class AomiClient {
     }>,
     options?: { from?: string; chainId?: number },
   ): Promise<AomiSimulateResponse> {
-    const url = joinApiPath(this.baseUrl, "/api/exec/simulate");
+    const url = joinApiPath(this.baseUrl, "/v1/simulations/batch");
     const headers = new Headers(
       withSessionHeader(sessionId, { "Content-Type": "application/json" }),
     );

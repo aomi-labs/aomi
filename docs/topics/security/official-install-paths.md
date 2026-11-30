@@ -29,7 +29,12 @@ npx skills add aomi-labs/skills
 
 ## Hosted MCP
 
-- Agent: `https://mcp.aomi.dev/`
-- Pipeline: `https://mcp.aomi.dev/pipeline`
+Register the hosted server once and verify discovery with `aomi_search`.
 
-Copy these URLs exactly when you configure your MCP client.
+```sh
+codex mcp add aomi --url https://mcp.aomi.dev/
+```
+
+Account tools request authorization in the browser. Existing installations retain their original credentials and resource-specific grants.
+
+Clients that import JSON configuration can use the [hosted MCP config](https://aomi.dev/mcp.json).

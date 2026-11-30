@@ -35,6 +35,9 @@ const TRADE = "Propose trades. Each one waits for you.";
 
 /** What each scope lets the client do, in plain words; unknown scopes show as-is. */
 const SCOPE_LINES: Record<string, string[]> = {
+  mcp: ["Connect to Aomi MCP"],
+  "aomi:read": ["Read your Aomi data"],
+  "aomi:write": ["Create and update Aomi tasks and transaction proposals"],
   "agent:read": [CHAT],
   "agent:write": [CHAT, TRADE],
   "mcp:agent": [CHAT, TRADE],
@@ -67,6 +70,7 @@ export function scopeLines(scopes: readonly string[]): string[] {
 
 /** Scopes a guest account may grant. */
 const GUEST_SCOPES = new Set([
+  "mcp",
   "agent:read",
   "agent:write",
   "pipeline:catalog",

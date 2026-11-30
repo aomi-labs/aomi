@@ -12,10 +12,16 @@ import {
   guestScopesForAomiResource,
   validateAomiResourceScopes,
 } from "./oauth-policy";
-import { MCP_DPOP_REQUIRED, resourcePolicies } from "../policy";
+import {
+  authorize,
+  MCP_DPOP_REQUIRED,
+  ROUTES,
+  resourcePolicies,
+} from "../policy";
 
 const env = {
   NODE_ENV: "test",
+  AGENT_MCP_HOST: "mcp.test",
   DATABASE_URL: "postgres://test.invalid/aomi",
   BETTER_AUTH_URL: "https://portal.example",
 };
@@ -29,6 +35,61 @@ describe("Aomi OAuth resource policy", () => {
     expect(resources.agentMcp).toBe("https://portal.example/v1/agent/mcp");
     expect(resources.pipelineMcp).toBe(
       "https://portal.example/v1/pipeline/mcp",
+    );
+  });
+
+  it("restricts new scopes to the canonical audience and preserves exact legacy grants", () => {
+    const r = aomiOAuthResources(env);
+    const root = r.dedicatedAgentMcp!;
+    const unified = ["mcp", "aomi:read", "aomi:write"];
+    expect(root).toBe("https://mcp.test/");
+    expect(validateAomiResourceScopes(root, unified, env).ok).toBe(true);
+    expect(guestScopesForAomiResource(root, unified, env)).toEqual(["mcp"]);
+    for (const resource of [
+      r.agentMcp,
+      r.pipelineMcp,
+      r.dedicatedPipelineMcp!,
+      r.apiRest,
+      appMcpResource("world", env),
+    ]) {
+      for (const scope of unified) {
+        expect(validateAomiResourceScopes(resource, [scope], env)).toEqual({
+          ok: false,
+          error: "invalid_scope",
+        });
+        expect(
+          authorize(
+            { kind: "oauth", scopes: unified },
+            { resource, scopes: [scope] },
+            () => aomiOAuthResourcePolicy(resource, env)!,
+          ),
+        ).toMatchObject({ denied: { code: "insufficient_scope" } });
+      }
+    }
+    for (const [resource, scopes] of [
+      [root, ["agent:read", "mcp:agent"]],
+      [r.dedicatedPipelineMcp!, ["pipeline:execute", "mcp:pipeline"]],
+      [appMcpResource("world", env), ["mcp:agent", "agent:write"]],
+    ] as const) {
+      expect(narrowScopesForAomiResource(resource, scopes, env)).toEqual(
+        scopes,
+      );
+    }
+    expect(MCP_CLIENT_REGISTRATION_SCOPES).toEqual(["mcp", "offline_access"]);
+  });
+
+  it("exposes the existing batch simulation contract on its public route only", () => {
+    const batch = ROUTES.find((row) => row.path.test("/v1/simulations/batch"));
+    expect(batch?.methods.POST).toEqual({
+      capability: "chat",
+      anonymous: true,
+    });
+    expect(batch?.rewrite).toEqual([
+      "/v1/simulations/batch",
+      "/api/exec/simulate",
+    ]);
+    expect(ROUTES.some((row) => row.path.test("/api/exec/simulate"))).toBe(
+      false,
     );
   });
 
@@ -123,7 +184,7 @@ describe("Aomi OAuth resource policy", () => {
   it("registers MCP clients with a scope set one resource can satisfy", () => {
     const resources = aomiOAuthResources(env);
     const result = validateAomiResourceScopes(
-      resources.agentMcp,
+      resources.dedicatedAgentMcp!,
       [...MCP_CLIENT_REGISTRATION_SCOPES],
       env,
     );
