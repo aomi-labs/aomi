@@ -25,8 +25,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function normalizeApp(value: unknown): string | null | undefined {
   if (value === undefined || value === null) return null;
   if (typeof value !== "string") return undefined;
-  const trimmed = value.trim().toLowerCase();
-  return trimmed && trimmed !== "default" ? trimmed : null;
+  const trimmed = value.trim();
+  const app = trimmed.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
+  return app && app !== "default" ? app : null;
 }
 
 function jsonRpcError(id: unknown, code: number, message: string, status: number): Response {

@@ -1680,6 +1680,7 @@ describe("dedicated agent MCP host", () => {
     for (const bad of [
       () => runCall(userToken, { app: "hoodit" }, async () => new Response("not-json", { status: 200 })),
       () => runCall(userToken, { app: "other" }, async () => new Response(leakEnvelope, { status: 200 })),
+      () => runCall(userToken, { app: "Kelvin" }, preparedBuild("kelvin")),
       () => runCall(userToken, { app: "hoodit" }, async () => new Response(leakEnvelope, { status: 403 })),
       () => runCall(null, { app: "hoodit" }, async () => new Response(leakEnvelope, { status: 200 })),
       () => call(resource, { method: "POST", headers: { authorization: `Bearer ${userToken}` }, body: '{"jsonrpc":"2.0","id":20,"method":"tools/list"}' }, async () => new Response(leakEnvelope, { status: 200 }), { MCP_BUILD_OBJECTS: bucket }),
