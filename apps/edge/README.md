@@ -41,8 +41,7 @@ venue-specific URL.
     `/v1/account/{apps,transaction-safety,credits,statement}`, the account's
     wallets, agent wallets, ask modes and platform links (`/v1/account/{wallets,
 agent-wallets,pause-all,connection-settings,connections/:key/wallets,
-link}`), thread-less commits (`/v1/commits/:ref/**`), the agent, pipeline
-    and app-locked (`/v1/apps/:app/mcp`) MCP transports, the `/api/*` backend
+link}`), thread-less commits (`/v1/commits/:ref/**`), the app-locked (`/v1/apps/:app/mcp`) MCP transport, the `/api/*` backend
     allowlist, discovery and the public catalog. Bearers are minted as
     `aomi-edge` with the same delegated claims the portal minted as
     `aomi-bff`; a backend bearer carries no scope, only how the caller signed
@@ -229,3 +228,26 @@ Before deploying the stack, reconcile these external settings together:
 
 The Sentry project slug `aomi-bff` is an external project identifier, separate
 from the app service tags (`portal` and `build`); it does not name a signer.
+
+### MCP gateway
+
+The dedicated MCP host accepts discovery and tool calls at its root. Public
+calls use an edge-minted guest assertion. Account calls verify the exact
+resource and per-tool scopes before forwarding to API Server at `/v1/mcp`.
+Anonymous preparation has a separate per-location rate budget from catalog
+reads. The dedicated host serves client sign-in instructions at `/connect`.
+
+The release configuration passes `MCP_BUILDS_BUCKET_NAME` to the deploy script,
+which binds the private bucket as `AOMI_MCP_BUILDS`. Working handles use the
+`working/` prefix and expire after one day. A standalone anonymous run returns
+a private `run_token` with its first Build. Supply that token on subsequent
+`aomi_run` or `aomi_read` calls. A handle alone never grants access.
+Service-authenticated Task artifact uploads and reads use `frozen/` keys.
+API Server verifies each task entitlement and issues a short-lived assertion
+bound to the digest and HTTP method. Frozen objects can be shared across
+independent entitlements. Removal requires checking every retained entitlement.
+
+A client buying one operation supplies its x402 proof in
+`params._meta["x402/payment"]` and receives the receipt in
+`result._meta["x402/payment-response"]`. The Task service owns the price,
+frozen digest and idempotent entitlement across REST and MCP.

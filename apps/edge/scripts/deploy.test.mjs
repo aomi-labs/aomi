@@ -15,6 +15,15 @@ const staging = {
 };
 
 describe("edge deploy script", () => {
+  it.each(["wrangler.jsonc", "wrangler.rc.jsonc"])("binds one private MCP bucket in %s", (name) => {
+    const source = readFileSync(new URL("../" + name, import.meta.url), "utf8");
+    const result = deployConfig(source, "", "", "", "", "aomi-mcp-builds-rc");
+    expect(ts.parseConfigFileTextToJson(name, result).config.r2_buckets).toEqual([
+      { binding: "AOMI_MCP_BUILDS", bucket_name: "aomi-mcp-builds-rc" },
+    ]);
+    expect(() => deployConfig(source, "", "", "", "", "bad/name")).toThrow(/MCP_BUILDS_BUCKET_NAME/);
+  });
+
   it("binds the private Build and Portal Workers together", () => {
     const source = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8");
     const bound = deployConfig(source, "", "aomi-portal-staging", "aomi-build-staging");

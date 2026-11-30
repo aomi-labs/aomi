@@ -34,7 +34,7 @@ function setup() {
     latest.request = (await req.json()) as Record<string, any>;
     const { name, arguments: args } = latest.request.params;
     let output;
-    if (name === "aomi_run") output = { family: "evm", build: { transactions: ["private-payload"] }, quote_expires_at: "2026-11-30T00:01:00.000Z" };
+    if (name === "aomi_run") output = { family: "evm", value: { tx: "private-payload" }, steps: [{ log: "private-payload" }], build: { transactions: ["private-payload"] }, quote_expires_at: "2026-11-30T00:01:00.000Z" };
     else if (args.view === "execution_package") output = req.headers.has("payment-signature")
       ? { package: "paid outcome", payment_response: Buffer.from('{"success":true}').toString("base64") }
       : { payment_required: Buffer.from('{"x402Version":2,"accepts":[]}').toString("base64") };

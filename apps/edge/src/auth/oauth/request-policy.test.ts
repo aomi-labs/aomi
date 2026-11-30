@@ -46,6 +46,7 @@ function scopeOf(request: Request): string[] {
 
 beforeEach(() => {
   vi.stubEnv("NODE_ENV", "test");
+  vi.stubEnv("AGENT_MCP_HOST", "mcp.example");
   vi.stubEnv("DATABASE_URL", "postgres://test.invalid/aomi");
   vi.stubEnv("BETTER_AUTH_URL", "https://portal.example");
   mocks.bindClientResource.mockReset().mockResolvedValue("already_bound");
@@ -200,7 +201,9 @@ describe("OAuth request policy", () => {
           }),
         }),
       );
-    await expectContinue(register("https://portal.example/v1/agent/mcp"));
+    await expectContinue(register("https://mcp.example/"));
+    await expectReject(register("https://portal.example/v1/agent/mcp"));
+    await expectReject(register("https://mcp.example/pipeline"));
     await expectReject(
       register(`https://portal.example/${["agent", "mcp"].join("/")}`),
     );

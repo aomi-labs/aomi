@@ -268,7 +268,7 @@ async function enforceAomiRegistration(
   if (authorizationCodeClient) {
     // RFC 7591 does not define a resource field and real MCP clients omit it;
     // their one exact resource is enforced on authorize/token. If a client
-    // declares one, it must be exactly one MCP surface: the agent or pipeline
+    // declares one, it must be exactly one MCP surface: the dedicated root
     // MCP, or an active app's MCP (registered here, before Better Auth binds
     // the client to it). Better Auth's registration allowlist is static, so
     // an app's resource is dropped here and bound at first authorize, like a
@@ -279,7 +279,7 @@ async function enforceAomiRegistration(
       requestedResources.length > 1 ||
       (declared !== undefined &&
         !appMcp &&
-        ![resources.agentMcp, resources.dedicatedAgentMcp, resources.pipelineMcp, resources.dedicatedPipelineMcp].includes(declared)) ||
+        declared !== resources.dedicatedAgentMcp) ||
       (appMcp && !(await registerAppMcpResource(declared!)))
     ) {
       return oauthError(

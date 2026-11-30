@@ -1397,12 +1397,15 @@ describe("unified MCP host", () => {
 
   it("returns native challenges and an actionable client sign-in link with no side effects", async () => {
     const params = { name: "aomi_list", arguments: { kind: "wallets" } };
-    for (const [agent, status] of [["codex-cli", 401], ["unknown-client", 200]] as const) {
+    for (const [agent, status] of [["codex-mcp-client/0.166.0", 401], ["claude-code/2.1.308 (sdk-cli)", 401], ["unknown-client", 200]] as const) {
       const res = await handleRequest(post("tools/call", params, { "user-agent": agent }), bindings, world);
       expect(res.status).toBe(status);
       expect(res.headers.get("www-authenticate")).toContain("aomi:read");
       expect(await res.json()).toMatchObject({ result: { isError: true, content: [{ text: expect.stringContaining(origin + "/connect") }] } });
     }
+    const help = await handleRequest(new Request(origin + "/connect"), bindings, world);
+    expect(help.status).toBe(200);
+    expect(await help.text()).toContain("retry the original call");
     expect(seen).toHaveLength(0);
   });
 

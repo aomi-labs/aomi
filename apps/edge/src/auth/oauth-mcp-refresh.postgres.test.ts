@@ -138,25 +138,10 @@ describePostgres("MCP grants keep a refresh token", () => {
   // died for good five minutes later — the access-token lifetime — with
   // nothing to refresh. This drives the exact loop a client runs: read the
   // advertised scopes, ask for precisely those, then refresh.
-  it.each([
-    ["dedicated DCR Pipeline MCP", "/pipeline", "dcr"],
-    ["dedicated CIMD Pipeline MCP", "/pipeline", "cimd-jwt"],
-    ["dedicated DCR Agent MCP", "/", "dcr"],
-    ["dedicated CIMD Agent MCP", "/", "cimd-jwt"],
-    ["DCR Agent MCP", "/v1/agent/mcp", "dcr"],
-    ["DCR Pipeline MCP", "/v1/pipeline/mcp", "dcr"],
-    ["extra-grant DCR Agent MCP", "/v1/agent/mcp", "dcr-extra-grant"],
-    ["extra-grant DCR Pipeline MCP", "/v1/pipeline/mcp", "dcr-extra-grant"],
-    ["extra-grant CIMD Agent MCP", "/v1/agent/mcp", "cimd-extra-grant"],
-    ["extra-grant CIMD Pipeline MCP", "/v1/pipeline/mcp", "cimd-extra-grant"],
-    ["CIMD Agent MCP", "/v1/agent/mcp", "cimd"],
-    ["CIMD Pipeline MCP", "/v1/pipeline/mcp", "cimd"],
-    ["CIMD private_key_jwt Agent MCP", "/v1/agent/mcp", "cimd-jwt"],
-    ["CIMD private_key_jwt Pipeline MCP", "/v1/pipeline/mcp", "cimd-jwt"],
-  ])(
-    "refreshes a grant for %s built from the advertised scopes",
-    async (_name, path, strategy) => {
-      const resource = new URL(path, !path.startsWith("/v1/") ? dedicatedOrigin : origin).href;
+  it.each(["dcr", "dcr-extra-grant", "cimd", "cimd-extra-grant", "cimd-jwt"])(
+    "refreshes a unified MCP grant built from the advertised scopes (%s)",
+    async (strategy) => {
+      const resource = dedicatedOrigin + "/";
       const dcr = strategy.startsWith("dcr");
       const extraGrant = strategy.endsWith("extra-grant");
       const redirectUri =
@@ -208,6 +193,11 @@ describePostgres("MCP grants keep a refresh token", () => {
       const signedIn = await jsonRequest("/guest", {});
       expect(signedIn.response.status).toBe(200);
       const sessionCookie = responseCookie(signedIn.response);
+      // Exercise signed-in consent using the session issued by the test
+      // identity. The anonymous principal has no wallet or writing authority.
+      await pool.query("update ba_users set is_anonymous = false where id = $1", [
+        requiredString(signedIn.body.user, "id"),
+      ]);
 
       const verifier = "a".repeat(64);
       const withoutPkce = await getRequest(
@@ -329,7 +319,7 @@ describePostgres("MCP grants keep a refresh token", () => {
         grant_type: "refresh_token",
         refresh_token: requiredString(refreshed.body, "refresh_token"),
         client_id: clientId,
-        resource: `${origin}${path === "/v1/agent/mcp" ? "/v1/pipeline/mcp" : "/v1/agent/mcp"}`,
+        resource: dedicatedOrigin + "/pipeline",
       });
       expect(wrongAudience.response.status).toBe(400);
 

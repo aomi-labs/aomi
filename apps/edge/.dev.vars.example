@@ -39,3 +39,6 @@ PARA_API_BASE_URL=
 # Deploy-only input to scripts/deploy.mjs (not a runtime string variable):
 # PORTAL_PAGES_SERVICE names the already deployed page Worker in the same account.
 # Unset retains PORTAL_UPSTREAM_ORIGIN. Target must not be the Edge Worker itself.
+
+# Deploy-time bucket name. The deploy script binds this bucket to AOMI_MCP_BUILDS.
+# MCP_BUILDS_BUCKET_NAME=aomi-mcp-builds-staging

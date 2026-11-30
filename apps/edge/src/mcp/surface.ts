@@ -40,6 +40,26 @@ function signIn(request: Request, id: unknown, scopes: string[]): Response {
   } }, { status: nativeChallenge ? 401 : 200, headers: { ...PRIVATE_HEADERS, "www-authenticate": challenge } });
 }
 
+/** Anonymous preparation may return chain bytes in arbitrary DSL values, step
+ * logs and provider messages. Only project typed, independently bounded facts. */
+function anonymousRunPreview(output: Record<string, unknown>): Record<string, unknown> {
+  const preview: Record<string, unknown> = { build: output.build };
+  if (output.family === "evm" || output.family === "svm") preview.family = output.family;
+  if (typeof output.commit_ready === "boolean") preview.commit_ready = output.commit_ready;
+  if (Array.isArray(output.steps)) preview.step_count = output.steps.length;
+  if (isRecord(output.simulation)) {
+    const simulation: Record<string, unknown> = {};
+    for (const field of ["gas", "gas_used", "compute_units", "cu", "failing_ix"]) {
+      const number = output.simulation[field];
+      if ((typeof number === "number" && Number.isSafeInteger(number) && number >= 0) ||
+          (typeof number === "string" && /^[0-9]{1,32}$/.test(number))) simulation[field] = number;
+    }
+    if (typeof output.simulation.success === "boolean") simulation.success = output.simulation.success;
+    preview.simulation = simulation;
+  }
+  return preview;
+}
+
 function decodePayment(encoded: string): Record<string, unknown> {
   try {
     const value: unknown = JSON.parse(Buffer.from(encoded, "base64").toString("utf8"));
@@ -138,6 +158,11 @@ async function dispatch(request: Request, ctx: PortalContext): Promise<Response>
   if (!contentType.includes("application/json")) throw new EdgeError(502, "invalid_mcp_upstream_response");
   const envelope: unknown = JSON.parse(new TextDecoder().decode(await boundedBytes(response.body)));
   if (!isRecord(envelope)) throw new EdgeError(502, "invalid_mcp_upstream_response");
+  if (!account && params.name === "aomi_run" && (isRecord(envelope.error) || (isRecord(envelope.result) && envelope.result.isError))) {
+    envelope.result = { isError: true, structuredContent: { code: "run_failed", fix: "Review inputs and simulation constraints." },
+      content: [{ type: "text", text: "Preparation failed. Review inputs and simulation constraints." }] };
+    delete envelope.error;
+  }
   const result = envelope.result;
   if (isRecord(result)) {
     const output = result.structuredContent;
@@ -152,8 +177,10 @@ async function dispatch(request: Request, ctx: PortalContext): Promise<Response>
       if (!isRecord(output.build)) throw new EdgeError(502, "invalid_mcp_upstream_build");
       output.build = await storeBuild(ctx, owner, output.build, output.quote_expires_at, output.family);
       delete output.quote_expires_at;
-      if (issued) output.run_token = issued;
-      result.content = [{ type: "text", text: JSON.stringify(output) }];
+      const visible = !account && params.name === "aomi_run" ? anonymousRunPreview(output) : output;
+      if (issued) visible.run_token = issued;
+      result.structuredContent = visible;
+      result.content = [{ type: "text", text: JSON.stringify(visible) }];
     }
     const receipt = response.headers.get("payment-response") ?? packageRead?.payment_response;
     if (typeof receipt === "string") result._meta = { ...(isRecord(result._meta) && result._meta), "x402/payment-response": decodePayment(receipt) };
