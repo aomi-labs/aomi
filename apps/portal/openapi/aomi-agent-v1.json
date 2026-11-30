@@ -6868,7 +6868,7 @@
               "call_id",
               "agent_id",
               "label",
-              "toolset",
+              "agent",
               "resumed"
             ],
             "properties": {
@@ -6884,7 +6884,7 @@
               "label": {
                 "type": ["string", "null"]
               },
-              "toolset": {
+              "agent": {
                 "type": "string"
               },
               "resumed": {
@@ -6905,7 +6905,7 @@
               "type",
               "call_id",
               "agent_id",
-              "toolset",
+              "agent",
               "phase",
               "elapsed_ms",
               "observed_at_ms"
@@ -6920,7 +6920,7 @@
               "agent_id": {
                 "type": "string"
               },
-              "toolset": {
+              "agent": {
                 "type": "string"
               },
               "phase": {
@@ -10092,7 +10092,7 @@
           },
           "label": {
             "type": "string",
-            "description": "An agent wallet's name; else the user's label or a default: the wallet toolset, 'Privy' or 'Para'."
+            "description": "An agent wallet's name; else the user's label or a default: the wallet app, 'Privy' or 'Para'."
           },
           "custom_label": {
             "type": ["string", "null"]
