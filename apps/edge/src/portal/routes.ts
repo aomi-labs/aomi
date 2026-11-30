@@ -9,6 +9,7 @@
  */
 import { FRESH_LOGIN_SECONDS, ROUTES, type Method, type Need, type Route } from "@aomi-labs/account/policy";
 
+import { taskArtifact } from "../mcp/artifacts";
 import { edgeService } from "../identity";
 import { config } from "../kernel/config";
 import { openWidget, preflight, publicRead, withCors, withFrameAncestors } from "../kernel/cors";
@@ -302,6 +303,8 @@ async function catalog(request: Request, kind: string, ctx: PortalContext): Prom
 export async function handlePortalRequest(request: Request, ctx: PortalContext): Promise<Response> {
   const { host, pathname } = new URL(request.url);
   if (host === ctx.env.AGENT_MCP_HOST) {
+    const artifact = /^\/_internal\/mcp\/task-artifacts\/([a-f0-9]{64})$/.exec(pathname);
+    if (artifact) return taskArtifact(request, artifact[1]!, ctx);
     if (pathname === "/.well-known/oauth-protected-resource" || pathname === "/.well-known/oauth-protected-resource/pipeline") return oauthDiscovery(request, ctx);
     if (pathname === "/pipeline") return served(ROUTES.filter((row) => row.on === "pipelineMcp"), request, ctx, ctx.resources.dedicatedPipelineMcp);
     if (pathname === "/") return served(ROUTES.filter((row) => row.on === "agentMcp"), request, ctx, ctx.resources.dedicatedAgentMcp);
