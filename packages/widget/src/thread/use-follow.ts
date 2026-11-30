@@ -104,10 +104,21 @@ export function useFollow(
       cancelAnimationFrame(frame);
       frame = 0;
     };
+    const release = () => {
+      cancelAnimationFrame(holding);
+      holding = 0;
+      el.style.removeProperty("overflow-anchor");
+    };
     const onScroll = () => {
       const top = el.scrollTop;
       const height = el.scrollHeight;
-      if (!holding) {
+      // The hold records every offset it sets. Any other move, apart from the
+      // browser clamping a shrunk transcript, is the reader's: it ends the hold.
+      const clamped = height < lastHeight && gap(el) <= 1;
+      if (holding && Math.abs(top - lastTop) > 2 && !clamped) {
+        release();
+        if (top < lastTop) letGo();
+      } else if (!holding) {
         // A drop together with a height change is the browser's own clamp.
         if (top < lastTop - 2 && height === lastHeight) letGo();
         else if (top > lastTop && gap(el) <= BOTTOM_PX) follow.current = true;
@@ -156,8 +167,7 @@ export function useFollow(
           holding = requestAnimationFrame(hold);
           return;
         }
-        holding = 0;
-        el.style.removeProperty("overflow-anchor");
+        release();
       };
       holding = requestAnimationFrame(hold);
     };
