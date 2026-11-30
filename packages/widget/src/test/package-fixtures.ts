@@ -14,6 +14,7 @@ export function packageRow(overrides: Partial<AomiPackage> = {}): AomiPackage {
     skills: [{ id: "jupiter", description: "Quote and swap on Jupiter." }],
     live: { release: 3, digest: "sha256:aa" },
     verified: true,
+    source: "registry",
     listed: true,
     agent_listed: false,
     available: true,

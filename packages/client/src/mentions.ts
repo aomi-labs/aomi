@@ -407,6 +407,7 @@ function parsePublicPackage(value: unknown): AomiPublicPackage | null {
         )
       : [],
     verified: row.verified === true,
+    source: row.source === "host" ? "host" : "registry",
   };
 }
 

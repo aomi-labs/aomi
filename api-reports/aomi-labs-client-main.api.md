@@ -1944,6 +1944,7 @@ export interface AomiPublicPackage {
         id: string;
         description: string;
     }[];
+    source: "registry" | "host";
     tags: string[];
     // (undocumented)
     tool_count: number;
@@ -4711,8 +4712,6 @@ export class Thread {
 export interface ThreadCatalog {
     // (undocumented)
     packages: AomiPackage[];
-    // (undocumented)
-    toolsets: ToolsetCard[];
 }
 
 // @public
@@ -4756,14 +4755,6 @@ export type ToolCompleteEvent = Schemas$3["ToolCompleteEvent"];
 
 // @public (undocumented)
 export type ToolOutputTrimmedEvent = Schemas$3["ToolOutputTrimmedEvent"];
-
-// @public
-export interface ToolsetCard {
-    // (undocumented)
-    display_name: string;
-    // (undocumented)
-    name: string;
-}
 
 // @public
 export type ToolStep = {

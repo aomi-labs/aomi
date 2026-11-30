@@ -274,7 +274,6 @@ export type {
 // ======================================================================
 export type {
   AgentCard,
-  ToolsetCard,
   ThreadCatalog,
   AomiFeatureCategory,
   AomiRequestOptions,

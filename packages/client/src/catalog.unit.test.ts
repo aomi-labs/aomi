@@ -3,7 +3,6 @@ import { AomiClient } from "./client";
 
 it("reads effective package state with account and thread credentials", async () => {
   const catalog = {
-    toolsets: [{ name: "default", display_name: "Default" }],
     packages: [{ package_id: 3, id: "aomi/reader", enabled: true }],
   };
   const fetch = vi.fn(async () => Response.json(catalog));

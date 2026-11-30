@@ -5,8 +5,10 @@ const agent: AgentCard = {
   display_name: "Name",
   metadata: {},
 };
-const catalog: ThreadCatalog = {
-  toolsets: [{ name: "default", display_name: "Default" }],
+const catalog: ThreadCatalog = { packages: [] };
+const toolsets: ThreadCatalog = {
   packages: [],
+  // @ts-expect-error The backend's thread catalog has packages only.
+  toolsets: [],
 };
-void [agent, catalog];
+void [agent, catalog, toolsets];

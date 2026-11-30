@@ -553,7 +553,7 @@ export class AomiClient {
   // Control API
   // ===========================================================================
 
-  /** Effective package state and builtin toolsets for this account and thread. */
+  /** The thread's Library rows, with this account's effective state. */
   async listCatalog(
     sessionId: string,
     options: { signal?: AbortSignal; apiKey?: string } = {},

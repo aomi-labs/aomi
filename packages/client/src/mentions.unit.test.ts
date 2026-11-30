@@ -198,6 +198,7 @@ describe("packageMentions", () => {
         tool_count: 5,
         skills: [{ id: "llama-yields", description: "Find pool yields" }],
         verified: true,
+        source: "registry",
         enabled: true,
       },
       { display_name: "No id" },
@@ -216,6 +217,7 @@ describe("packageMentions", () => {
       tool_count: 5,
       skills: [{ id: "llama-yields", description: "Find pool yields" }],
       verified: true,
+      source: "registry",
     });
   });
 

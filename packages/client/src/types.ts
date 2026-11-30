@@ -406,6 +406,8 @@ export interface AomiPublicPackage {
   skills: { id: string; description: string }[];
   /** The live envelope is within the approved one. */
   verified: boolean;
+  /** `registry` for a published bundle, `host` for a package the server declares, which has no release. */
+  source: "registry" | "host";
 }
 
 /** What the live release's guards check on a transaction. */
@@ -457,12 +459,6 @@ export interface AomiPackageSecretStatus {
   status: "ready" | "missing";
 }
 
-/** A builtin tool surface available to the thread. */
-export interface ToolsetCard {
-  name: string;
-  display_name: string;
-}
-
 /** The one live hosted agent resolved by an agent key. */
 export interface AgentCard {
   agent_id: number;
@@ -471,9 +467,8 @@ export interface AgentCard {
   metadata: Record<string, unknown>;
 }
 
-/** Account- and thread-scoped catalog, including effective Library state. */
+/** `GET /api/thread/catalog`: the thread's Library rows, with this account's effective state. */
 export interface ThreadCatalog {
-  toolsets: ToolsetCard[];
   packages: AomiPackage[];
 }
 
