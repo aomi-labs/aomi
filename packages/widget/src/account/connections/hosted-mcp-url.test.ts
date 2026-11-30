@@ -6,7 +6,7 @@ it.each([
   ["https://staging.aomi.chat", "https://mcp-staging.aomi.dev/"],
   ["https://rc.aomi.chat", "https://mcp-rc.aomi.dev/"],
   ["https://partner.example", "https://mcp.aomi.dev/"],
-  ["http://localhost:3000", "http://localhost:3000/v1/agent/mcp"],
+  ["http://localhost:3000", "https://mcp.aomi.dev/"],
 ])("offers one MCP URL for %s", (origin, url) => {
   expect(hostedMcpUrl(origin)).toBe(url);
 });

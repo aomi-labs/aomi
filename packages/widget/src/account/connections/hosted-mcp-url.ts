@@ -5,8 +5,5 @@ const MCP_ORIGINS: Record<string, string> = {
 };
 
 export function hostedMcpUrl(origin: string): string {
-  const { hostname } = new URL(origin);
-  if (["localhost", "127.0.0.1", "[::1]"].includes(hostname))
-    return new URL("/v1/agent/mcp", origin).href;
   return (MCP_ORIGINS[origin] ?? MCP_ORIGINS["https://aomi.chat"]) + "/";
 }
