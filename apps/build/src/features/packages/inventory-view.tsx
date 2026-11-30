@@ -213,7 +213,7 @@ function AgentList({ publisher }: { publisher: Publisher }) {
         title="Channels"
         action={
           <Link
-            href="/operate/channels"
+            href="/integrations"
             className="type-meta text-aomi-muted hover:text-aomi-fg"
           >
             Manage channels
@@ -247,7 +247,7 @@ function AgentList({ publisher }: { publisher: Publisher }) {
               </Cell>
               <Cell width={96} end>
                 <Link
-                  href="/operate/channels"
+                  href="/integrations"
                   className={aomiButton({ size: "sm" })}
                 >
                   Manage

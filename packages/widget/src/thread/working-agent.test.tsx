@@ -162,7 +162,6 @@ describe("WorkingAgent", () => {
     expect(summary).toHaveTextContent(
       "Fees: ~$0.0053 gas; $0.0001 route fee · Output: 0.0000265986 WETH",
     );
-    expect(summary?.querySelector("svg.lucide-layers")).toBeNull();
     expect(summary).not.toHaveTextContent('{"fees"');
   });
 
@@ -212,7 +211,6 @@ describe("WorkingAgent", () => {
     expect(summary).toHaveTextContent(
       "Input: 0.000058926935921387 WETH · Output: 0.109671 USDC · Minimum: 0.109122 USDC",
     );
-    expect(summary?.querySelector("svg.lucide-layers")).toBeNull();
 
     const visible = visibleAgentSteps(state);
     expect(visible[visible.length - 1]).toMatchObject({

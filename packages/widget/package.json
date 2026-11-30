@@ -100,7 +100,6 @@
     "class-variance-authority": "0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.0.0",
-    "lucide-react": "0.545.0",
     "motion": "^12.23.22",
     "remark-gfm": "^4.0.1",
     "sonner": "^1.7.4",

@@ -12,7 +12,6 @@ import {
 } from "@/features/operate/client";
 
 const OPERATE_ROUTES: Record<string, OperateKind> = {
-  "/operate/channels": "channels",
   "/operate/logs": "logs",
   "/operate/observability": "observability",
   "/operate/transactions": "transactions",
@@ -34,9 +33,10 @@ export function prefetchControlPlaneRoute(
   const detailMatch = path.match(/^\/operate\/observability\/([1-9]\d*)$/);
   if (detailMatch) {
     const agentId = Number(detailMatch[1]);
+    // The page's key: the detail at its default window.
     void queryClient.prefetchQuery({
-      queryKey: buildQueryKeys.agentDetail(accountKey, agentId),
-      queryFn: () => operateAgentDetailFetch(agentId),
+      queryKey: [...buildQueryKeys.agentDetail(accountKey, agentId), "24h"],
+      queryFn: () => operateAgentDetailFetch(agentId, "24h"),
       staleTime: buildQueryStaleTime.operate,
       retry: false,
     });
@@ -69,14 +69,8 @@ export function prefetchControlPlaneRoute(
   const scopedProjectId =
     Number.isSafeInteger(projectId) && projectId > 0 ? projectId : null;
   void queryClient.prefetchQuery({
-    queryKey:
-      kind === "channels"
-        ? buildQueryKeys.channels(accountKey)
-        : buildQueryKeys.operate(accountKey, kind, scopedProjectId),
-    queryFn: () =>
-      kind === "channels"
-        ? operateFetch(kind)
-        : operateFetch(kind, { projectId: scopedProjectId }),
+    queryKey: buildQueryKeys.operate(accountKey, kind, scopedProjectId),
+    queryFn: () => operateFetch(kind, { projectId: scopedProjectId }),
     staleTime: buildQueryStaleTime.operate,
     retry: false,
   });

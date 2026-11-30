@@ -3,9 +3,6 @@
 // row padding. `Card` adds the section heading above the frame.
 import { dataTable, SectionHeader } from "@aomi-labs/widget/host-composition";
 
-export const TH = dataTable.th;
-export const TD = dataTable.td;
-
 export function Card({
   title,
   right,

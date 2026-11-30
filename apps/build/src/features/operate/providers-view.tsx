@@ -147,8 +147,6 @@ const GHOST_BTN = aomiButton({ variant: "ghost" });
 const DANGER_BTN = aomiButton({ variant: "danger-fill" });
 const INPUT =
   "bg-aomi-raised text-aomi-fg placeholder:text-aomi-muted h-8 rounded-control border border-aomi-border px-2.5 type-control";
-const TH = dataTable.th;
-const TD = dataTable.td;
 
 function StatusBadge({ projectCount }: { projectCount: number }) {
   return projectCount > 0 ? (
@@ -311,11 +309,11 @@ function ProjectsTable({
       <table className={cn(dataTable.table, "min-w-[640px] table-fixed")}>
         <thead className={dataTable.head}>
           <tr>
-            <th className={TH}>Agent</th>
-            <th className={TH}>ID</th>
-            <th className={TH}>Funded by</th>
-            <th className={cn(TH, "text-right")}>Tokens</th>
-            <th className={cn(TH, "text-right")}>Cost</th>
+            <th className={dataTable.th}>Agent</th>
+            <th className={dataTable.th}>ID</th>
+            <th className={dataTable.th}>Funded by</th>
+            <th className={cn(dataTable.th, "text-right")}>Tokens</th>
+            <th className={cn(dataTable.th, "text-right")}>Cost</th>
           </tr>
         </thead>
         <tbody className={dataTable.body}>
@@ -327,7 +325,7 @@ function ProjectsTable({
                 key={option.agentId}
                 className="hover:bg-aomi-hover transition-colors"
               >
-                <td className={TD}>
+                <td className={dataTable.td}>
                   <label className="flex cursor-pointer items-center gap-2.5">
                     <input
                       type="checkbox"
@@ -343,10 +341,10 @@ function ProjectsTable({
                     </span>
                   </label>
                 </td>
-                <td className={cn(TD, "text-aomi-muted truncate type-meta")}>
+                <td className={cn(dataTable.td, "text-aomi-muted truncate type-meta")}>
                   {option.slug}
                 </td>
-                <td className={cn(TD, "type-meta")}>
+                <td className={cn(dataTable.td, "type-meta")}>
                   <span className="text-aomi-muted">
                     {holders.length
                       ? holders
@@ -361,7 +359,7 @@ function ProjectsTable({
                 </td>
                 <td
                   className={cn(
-                    TD,
+                    dataTable.td,
                     "text-aomi-muted whitespace-nowrap text-right type-address",
                   )}
                 >
@@ -369,7 +367,7 @@ function ProjectsTable({
                 </td>
                 <td
                   className={cn(
-                    TD,
+                    dataTable.td,
                     "text-aomi-muted whitespace-nowrap text-right type-address",
                   )}
                 >
@@ -381,12 +379,12 @@ function ProjectsTable({
         </tbody>
         <tfoot className="border-aomi-border bg-aomi-surface border-t">
           <tr>
-            <td className={cn(TD, "text-aomi-fg font-medium")}>Total</td>
+            <td className={cn(dataTable.td, "text-aomi-fg font-medium")}>Total</td>
             <td />
             <td />
             <td
               className={cn(
-                TD,
+                dataTable.td,
                 "text-aomi-fg text-right type-address font-medium",
               )}
             >
@@ -394,7 +392,7 @@ function ProjectsTable({
             </td>
             <td
               className={cn(
-                TD,
+                dataTable.td,
                 "text-aomi-fg text-right type-address font-medium",
               )}
             >

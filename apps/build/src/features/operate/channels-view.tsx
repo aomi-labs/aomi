@@ -147,8 +147,6 @@ function channelsUrl(extra: Record<string, string> = {}): string {
 
 // ── shared glyphs (recipes shared with providers-view.tsx) ──────────────────
 
-const TH = dataTable.th;
-
 function RadioGlyph({
   checked,
   disabled,
@@ -192,9 +190,9 @@ function AgentTable({
       <table className={cn(dataTable.table, "table-fixed")}>
         <thead className={dataTable.head}>
           <tr>
-            <th className={cn(TH, "w-11")} aria-label="Selected" />
-            <th className={TH}>Agent</th>
-            <th className={TH}>ID</th>
+            <th className={cn(dataTable.th, "w-11")} aria-label="Selected" />
+            <th className={dataTable.th}>Agent</th>
+            <th className={dataTable.th}>ID</th>
           </tr>
         </thead>
         <tbody className={dataTable.body}>

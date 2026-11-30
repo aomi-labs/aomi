@@ -108,9 +108,6 @@ export function activeWorkDurationMs(
 /** One rendered row of the trace, over this transcript's parts and runs. */
 type TraceItem = TraceRow<ToolCallMessagePart, TaskRunState>;
 
-// Published from ./components/assistant-ui/working-trace before the decoder moved.
-export { buildTraceItems };
-
 /** Child steps an agent row contributes to the header step count. */
 const childStepCount = (item: TraceItem): number =>
   item.kind === "agent" ? agentStepCount(item.run) : 0;
@@ -172,8 +169,8 @@ export const WorkingTrace: FC<{
   leaving?: boolean;
 }> = ({
   viewKey = "trace",
-  running: live,
-  outcome: turnOutcome = live ? "running" : "complete",
+  running,
+  outcome = running ? "running" : "complete",
   items,
   revealed,
   collapseReady = true,
@@ -188,8 +185,6 @@ export const WorkingTrace: FC<{
 }) => {
   // A signature request is part of the work, like a question in a coding
   // harness: the trace stays open and closes when the last turn ends.
-  const running = live;
-  const outcome = turnOutcome;
   const [open, setOpen] = useChatViewFlag(`${viewKey}:open`, running);
   const header = useFlip<HTMLButtonElement>();
   const touched = useRef(false);

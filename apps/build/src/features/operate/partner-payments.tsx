@@ -4,7 +4,7 @@
 
 import { ArrowSquareOutIcon } from "@aomi-labs/widget/icons";
 import { dataTable, EmptyState } from "@aomi-labs/widget/controls";
-import { Card, TD, TH } from "./table";
+import { Card } from "./table";
 import {
   caipChainLabel,
   plural,
@@ -82,26 +82,26 @@ function ConfiguredPrices({ resources }: { resources: Row[] }) {
       <table className={dataTable.table}>
           <thead className={dataTable.head}>
             <tr>
-              <th className={TH}>Tool</th>
-              <th className={TH}>Price</th>
-              <th className={TH}>Beneficiary</th>
-              <th className={TH}>Observed</th>
+              <th className={dataTable.th}>Tool</th>
+              <th className={dataTable.th}>Price</th>
+              <th className={dataTable.th}>Beneficiary</th>
+              <th className={dataTable.th}>Observed</th>
             </tr>
           </thead>
           <tbody className={dataTable.body}>
             {resources.map((resource, index) => (
               <tr key={`${resource.agentId}-${resource.tool}-${index}`}>
-                <td className={TD}>
+                <td className={dataTable.td}>
                   <div className="type-address">{resource.tool}</div>
                   <div className="text-aomi-muted type-meta">{resource.agent}</div>
                 </td>
-                <td className={`${TD} whitespace-nowrap type-address`}>
+                <td className={`${dataTable.td} whitespace-nowrap type-address`}>
                   {Number(resource.flatCredits ?? 0).toFixed(2)} credits
                   <div className="text-aomi-muted">
                     {usdLabel(resource.flatUsd)} / success
                   </div>
                 </td>
-                <td className={TD}>
+                <td className={dataTable.td}>
                   <div
                     className="type-address"
                     title={resource.recipient ?? ""}
@@ -112,7 +112,7 @@ function ConfiguredPrices({ resources }: { resources: Row[] }) {
                     {caipChainLabel(resource.chain)}
                   </div>
                 </td>
-                <td className={`${TD} type-meta`}>
+                <td className={`${dataTable.td} type-meta`}>
                   {plural(Number(resource.observedCalls ?? 0), "call")}
                 </td>
               </tr>
@@ -129,31 +129,31 @@ function PaymentActivity({ events }: { events: Row[] }) {
       <table className={dataTable.table}>
           <thead className={dataTable.head}>
             <tr>
-              <th className={TH}>Time</th>
-              <th className={TH}>Event</th>
-              <th className={TH}>Amount</th>
-              <th className={TH}>Receipt</th>
+              <th className={dataTable.th}>Time</th>
+              <th className={dataTable.th}>Event</th>
+              <th className={dataTable.th}>Amount</th>
+              <th className={dataTable.th}>Receipt</th>
             </tr>
           </thead>
           <tbody className={dataTable.body}>
             {events.map((event) => (
               <tr key={event.id}>
-                <td className={`${TD} text-aomi-muted whitespace-nowrap type-meta`}>
+                <td className={`${dataTable.td} text-aomi-muted whitespace-nowrap type-meta`}>
                   {secondsLabel(event.occurredAt)}
                 </td>
-                <td className={TD}>
+                <td className={dataTable.td}>
                   <div className="type-meta">{eventLabel(event)}</div>
                   <div className="text-aomi-muted type-meta">
                     {event.agent ?? truncateAddress(event.recipient)}
                   </div>
                 </td>
-                <td className={`${TD} whitespace-nowrap type-address`}>
+                <td className={`${dataTable.td} whitespace-nowrap type-address`}>
                   {usdLabel(event.usd)}
                   <div className="text-aomi-muted">
                     {Number(event.credits ?? 0).toFixed(2)} credits
                   </div>
                 </td>
-                <td className={`${TD} type-address`}>
+                <td className={`${dataTable.td} type-address`}>
                   <Receipt event={event} />
                 </td>
               </tr>

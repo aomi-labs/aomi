@@ -41,7 +41,7 @@ import {
   StatusPill,
   type StatusTone,
 } from "@aomi-labs/widget/controls";
-import { Card, TD, TH } from "./table";
+import { Card } from "./table";
 
 // OperateView renders every operate surface except Channels, which has its own
 // dedicated ChannelsView (register form + table) instead of the generic
@@ -524,15 +524,15 @@ function Rows({
           <table className={dataTable.table}>
             <thead className={dataTable.head}>
               <tr>
-                <th className={TH}>Metric</th>
-                <th className={TH}>Value</th>
-                <th className={TH}>Scope</th>
+                <th className={dataTable.th}>Metric</th>
+                <th className={dataTable.th}>Value</th>
+                <th className={dataTable.th}>Scope</th>
               </tr>
             </thead>
             <tbody className={dataTable.body}>
               {platformMetrics.map((metric, index) => (
                 <tr key={`${metric.label}-${index}`}>
-                  <td className={TD}>
+                  <td className={dataTable.td}>
                     <div>{metric.label}</div>
                     {metric.description ? (
                       <div className="text-aomi-muted type-meta">
@@ -540,10 +540,10 @@ function Rows({
                       </div>
                     ) : null}
                   </td>
-                  <td className={TD}>
+                  <td className={dataTable.td}>
                     {unitLabel(metric.value, String(metric.unit ?? ""))}
                   </td>
-                  <td className={`${TD} text-aomi-muted`}>{metric.scope}</td>
+                  <td className={`${dataTable.td} text-aomi-muted`}>{metric.scope}</td>
                 </tr>
               ))}
             </tbody>
