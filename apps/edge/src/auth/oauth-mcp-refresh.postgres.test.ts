@@ -142,6 +142,8 @@ describePostgres("MCP grants keep a refresh token", () => {
     ["dedicated DCR Pipeline MCP", "/pipeline", "dcr"],
     ["dedicated CIMD Pipeline MCP", "/pipeline", "cimd-jwt"],
     ["dedicated DCR Agent MCP", "/", "dcr"],
+    ["dedicated DCR root with Pipeline scopes", "/", "dcr-root-pipeline"],
+    ["dedicated DCR root with Agent read scope", "/", "dcr-root-narrow"],
     ["dedicated CIMD Agent MCP", "/", "cimd-jwt"],
     ["DCR Agent MCP", "/v1/agent/mcp", "dcr"],
     ["DCR Pipeline MCP", "/v1/pipeline/mcp", "dcr"],
@@ -163,7 +165,18 @@ describePostgres("MCP grants keep a refresh token", () => {
         strategy === "cimd-extra-grant" ? hostedRedirectUri : localRedirectUri;
       const advertised = await protectedResourceMetadata(new URL(resource));
       expect(advertised.resource).toBe(resource);
-      const scope = advertised.scopes.join(" ");
+      const rootProfile = strategy.startsWith("dcr-root-");
+      if (rootProfile) {
+        expect(advertised.scopes).toEqual(
+          expect.arrayContaining(["pipeline:catalog", "pipeline:execute"]),
+        );
+      }
+      const scope =
+        strategy === "dcr-root-pipeline"
+          ? "mcp:agent pipeline:catalog pipeline:execute offline_access"
+          : strategy === "dcr-root-narrow"
+            ? "mcp:agent agent:read offline_access"
+            : advertised.scopes.join(" ");
       expect(advertised.scopes).toContain("offline_access");
 
       let clientId =
@@ -208,6 +221,14 @@ describePostgres("MCP grants keep a refresh token", () => {
       const signedIn = await jsonRequest("/guest", {});
       expect(signedIn.response.status).toBe(200);
       const sessionCookie = responseCookie(signedIn.response);
+      if (rootProfile) {
+        const userId = requiredString(recordValue(signedIn.body, "user"), "id");
+        const updated = await pool.query(
+          "update ba_users set is_anonymous=false where id=$1",
+          [userId],
+        );
+        expect(updated.rowCount).toBe(1);
+      }
 
       const verifier = "a".repeat(64);
       const withoutPkce = await getRequest(
@@ -302,11 +323,21 @@ describePostgres("MCP grants keep a refresh token", () => {
         resource,
       };
       const token = await tokenRequest(exchange);
-      expect(token.response.status, JSON.stringify(token.body)).toBe(200);
+      expect(token.response.status).toBe(200);
       // Without this the grant cannot outlive one access token.
       const refreshToken = requiredString(token.body, "refresh_token");
       expect(scopesOf(token.body)).toContain("offline_access");
-      expect(accessTokenClaims(token.body)).toMatchObject({ aud: resource });
+      const expectedClaims = {
+        aud: resource,
+        ...(rootProfile ? { "https://aomi.dev/principal_class": "user" } : {}),
+      };
+      const claims = accessTokenClaims(token.body);
+      expect(claims).toMatchObject(expectedClaims);
+      if (rootProfile) {
+        const requestedScopes = scope.split(" ").sort();
+        expect(scopesOf(token.body).sort()).toEqual(requestedScopes);
+        expect(scopesOf(claims).sort()).toEqual(requestedScopes);
+      }
 
       // Codex follows RFC 8707 and does not repeat `resource` on refresh; the
       // grant's stored binding is what has to carry the audience through.
@@ -316,15 +347,13 @@ describePostgres("MCP grants keep a refresh token", () => {
         client_id: clientId,
       });
       expect(refreshed.response.status).toBe(200);
-      expect(accessTokenClaims(refreshed.body)).toMatchObject({
-        aud: resource,
-      });
+      expect(accessTokenClaims(refreshed.body)).toMatchObject(expectedClaims);
       expect(scopesOf(refreshed.body)).toEqual(scopesOf(token.body));
       // Rotation has to hand back a usable successor, or the next expiry ends
       // the session just as surely as no refresh token at all.
-      expect(requiredString(refreshed.body, "refresh_token")).not.toBe(
-        refreshToken,
-      );
+      expect(
+        requiredString(refreshed.body, "refresh_token") === refreshToken,
+      ).toBe(false);
       const wrongAudience = await tokenRequest({
         grant_type: "refresh_token",
         refresh_token: requiredString(refreshed.body, "refresh_token"),
