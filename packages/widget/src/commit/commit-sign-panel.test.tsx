@@ -350,6 +350,14 @@ describe("CommitSignPanel · sequential batch", () => {
     ...review,
     request: {
       ...request,
+      outcomeFee: {
+        asset: "USDC" as const,
+        amountMicrousd: "7",
+        unit: "gas" as const,
+        quantity: "55000",
+        ratePerMillionMicrousd: "123",
+        chargedOn: "confirmation" as const,
+      },
       transactions: [
         { ...request.transactions[0]!, label: "Approve" },
         { ...request.transactions[0]!, label: "Swap" },
@@ -405,6 +413,11 @@ describe("CommitSignPanel · sequential batch", () => {
     const { handle, writes } = await openBatch("confirmed");
     render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
 
+    expect(
+      screen.getAllByText(
+        /Aomi charges an outcome fee of 0.000007 USDC once the operation confirms/,
+      ),
+    ).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: SEND }));
     expect(
       await screen.findByRole(

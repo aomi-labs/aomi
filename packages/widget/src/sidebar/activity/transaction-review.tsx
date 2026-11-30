@@ -1,6 +1,7 @@
 "use client";
 import { cn } from "@/lib/cn";
 import { useEffect, useRef, type ReactNode } from "react";
+import { formatUnits } from "viem";
 import type { Action, ActionRequest, MessageReview } from "@aomi-labs/client";
 import {
   isMessageReview,
@@ -139,6 +140,7 @@ export function TransactionReview({
     !recoveringExistingAttempt &&
     (eligibility ? eligibility.state !== "eligible" : simulationFailed);
   const request = review.request;
+  const fee = request.type === "sign" ? undefined : request.outcomeFee;
   // A signed Solana transaction is still sent; any other sign is a message.
   const signs =
     request.type === "sign" && request.executionKind !== "transaction";
@@ -296,6 +298,13 @@ export function TransactionReview({
               </button>
             </>
           ) : null}
+        </p>
+      )}
+      {fee && (
+        <p className="type-meta mt-3">
+          Aomi charges an outcome fee of{" "}
+          {formatUnits(BigInt(fee.amountMicrousd), 6)} USDC once the operation
+          confirms.
         </p>
       )}
       {note && !failed ? (
