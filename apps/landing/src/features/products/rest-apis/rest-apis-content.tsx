@@ -139,7 +139,7 @@ const aomi = new Aomi({
 
 const run = aomi.agent.run(
   "Move my USDC into the best yield on Base",
-  { target: { mode: "direct", agent: "aomi/main" } },
+  { target: { agent: "aomi/main" } },
 );
 
 run.on("action", (action) => renderApproval(action));

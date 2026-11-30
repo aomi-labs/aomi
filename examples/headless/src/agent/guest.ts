@@ -2,7 +2,7 @@ import { Aomi } from "@aomi-labs/client";
 
 const baseUrl = process.env.AOMI_BASE_URL?.trim() || "https://aomi.chat";
 
-// Guest identity and Auto agent routing are both defaults. In Node, the first
+// Guest identity and the aomi/main agent are the defaults. In Node, the first
 // request creates an anonymous Better Auth session and reuses its credential.
 const aomi = new Aomi({ baseUrl });
 const sessionId = crypto.randomUUID();
@@ -15,7 +15,7 @@ const result = await aomi.agent.run(
 // Pin a task only when your integration explicitly needs one agent:
 // await aomi.agent.run("Get a Uniswap quote", {
 //   sessionId: crypto.randomUUID(),
-//   target: { mode: "direct", agent: "aomi/uniswap" },
+//   target: { agent: "aomi/uniswap" },
 // });
 const reply = [...result.messages]
   .reverse()

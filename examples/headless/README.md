@@ -25,9 +25,8 @@ Guest authentication is automatic. The first request creates a Better Auth
 anonymous session, and the Node client retains its official session cookie in
 memory for the life of the client.
 
-Agent routing is also automatic by default. Omit `target` for Auto, or pin a
-specific integration with
-`target: { mode: "direct", agent: "publisher/name" }`. The target is one canonical agent slug.
+Omit `target` to use `aomi/main`, or select an agent with
+`target: { agent: "publisher/name" }`.
 
 ## Pick an authentication path
 

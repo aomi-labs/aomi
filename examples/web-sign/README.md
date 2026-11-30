@@ -64,7 +64,7 @@ const session = new Session(aomi.raw, {
   actions: walletCapabilities(wallets),
   commits: commitCapabilities(wallets, recoveryStore),
   getUserState: () => walletUserState(wallets),
-  // target: { mode: "direct", agentId }  // only to pin an Agent
+  // target: { agent: "publisher/name" }  // only to pin an Agent
 });
 
 session.subscribe(render); // streamed messages and Actions

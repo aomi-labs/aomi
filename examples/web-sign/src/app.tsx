@@ -93,9 +93,8 @@ export function Agent() {
     if (!wallet) return;
     const wallets = wallet.toAomiWallets();
     const next = new Session(aomi.raw, {
-      // Omit `target` for the default Agent routing; pin an Agent with
-      // `{ mode: "direct", agent }`.
-      ...(agent ? { target: { mode: "direct" as const, agent } } : {}),
+      // Leave the target unset to use aomi/main.
+      ...(agent ? { target: { agent } } : {}),
       actions: walletCapabilities(wallets),
       commits: commitCapabilities(wallets, new LocalCommitRecovery()),
       // Tells the agent which address and chain it is building for.
