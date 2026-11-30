@@ -98,58 +98,57 @@ export const Swap: FC<{
 
 /**
  * Children marked `data-flip` slide to their new place instead of jumping.
- * Measuring forces a layout inside React's commit, so it measures only when
- * the marked children or their text changed, and a line's first positions
- * (nothing slides on arrival) are read once the browser has laid it out.
+ * It notices a change in the commit (the marked children or their text) but
+ * measures in the next frame, before that frame is painted: a read inside
+ * React's commit would force a layout of the whole page there, on top of the
+ * one the browser does for the frame anyway.
  */
 export function useFlip<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   const lefts = useRef(new Map<string, number>());
   const shape = useRef<string | null>(null);
-  const baseline = useRef(0);
-  useEffect(() => () => cancelAnimationFrame(baseline.current), []);
+  const frame = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
   useIsomorphicLayoutEffect(() => {
     const root = ref.current;
     if (!root) return;
-    const items = [...root.querySelectorAll<HTMLElement>("[data-flip]")];
-    const next = items
+    const next = [...root.querySelectorAll<HTMLElement>("[data-flip]")]
       .map((el) => `${el.dataset.flip}\u0001${el.textContent}`)
       .join("\u0000");
     if (next === shape.current) return;
+    // A line's first positions: nothing slides on arrival.
     const first = shape.current === null;
     shape.current = next;
-    cancelAnimationFrame(baseline.current);
-    if (first) {
-      baseline.current = requestAnimationFrame(() => {
+    cancelAnimationFrame(frame.current);
+    frame.current = requestAnimationFrame(() => {
+      const items = [...root.querySelectorAll<HTMLElement>("[data-flip]")];
+      if (first) {
         lefts.current = new Map(
-          [...root.querySelectorAll<HTMLElement>("[data-flip]")].map((el) => [
-            el.dataset.flip!,
-            el.offsetLeft,
-          ]),
+          items.map((el) => [el.dataset.flip!, el.offsetLeft]),
         );
+        return;
+      }
+      const origin = root.getBoundingClientRect().left;
+      const placed = new Map<string, number>();
+      items.forEach((el) => {
+        const key = el.dataset.flip!;
+        const left = el.getBoundingClientRect().left - origin;
+        const before = lefts.current.get(key);
+        placed.set(key, el.offsetLeft);
+        if (before !== undefined && Math.abs(before - el.offsetLeft) > 0.5)
+          move(
+            el,
+            [
+              { translate: `${before - el.offsetLeft}px 0` },
+              { translate: "0 0" },
+            ],
+            320,
+          );
+        else if (before === undefined && lefts.current.size > 0 && left >= 0)
+          move(el, [{ opacity: 0 }, { opacity: 1 }], 280);
       });
-      return;
-    }
-    const origin = root.getBoundingClientRect().left;
-    const placed = new Map<string, number>();
-    items.forEach((el) => {
-      const key = el.dataset.flip!;
-      const left = el.getBoundingClientRect().left - origin;
-      const before = lefts.current.get(key);
-      placed.set(key, el.offsetLeft);
-      if (before !== undefined && Math.abs(before - el.offsetLeft) > 0.5)
-        move(
-          el,
-          [
-            { translate: `${before - el.offsetLeft}px 0` },
-            { translate: "0 0" },
-          ],
-          320,
-        );
-      else if (before === undefined && lefts.current.size > 0 && left >= 0)
-        move(el, [{ opacity: 0 }, { opacity: 1 }], 280);
+      lefts.current = placed;
     });
-    lefts.current = placed;
   });
   return ref;
 }
