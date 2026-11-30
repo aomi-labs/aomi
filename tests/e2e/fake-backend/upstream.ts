@@ -521,8 +521,21 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
       return json(response, 404, { error: "wallet_not_found" });
     }
 
-    if (url.pathname.startsWith("/api/")) {
-      const accountRoute = accountResponse(method, url.pathname);
+    // The API server's own translation (`BackendClient::account`): the public
+    // safety routes the client calls (reaching the API server, so with its
+    // audience) are the backend's account and thread safety routes, the
+    // thread named by X-Thread-Id.
+    const safety =
+      /^\/v1\/account\/transaction-safety(?:\/threads\/([^/]+))?$/.exec(
+        url.pathname,
+      );
+    const backendPath = safety
+      ? safety[1]
+        ? "/api/thread/transaction-safety"
+        : "/api/account/transaction-safety"
+      : url.pathname;
+    if (backendPath.startsWith("/api/")) {
+      const accountRoute = accountResponse(method, backendPath);
       if (!accountRoute) {
         record(null);
         const catalog = catalogResponse(url.pathname);
@@ -530,12 +543,17 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
           ? json(response, 200, catalog)
           : json(response, 404, { error: "fixture_route_not_found" });
       }
-      const principal = verifyBearer(request, "aomi-backend");
+      const principal = verifyBearer(
+        request,
+        safety ? "aomi-api-server" : "aomi-backend",
+      );
       record(principal);
       if (!principal)
         return json(response, 401, { error: { code: "invalid_token" } });
       if (accountRoute === "thread-safety") {
-        const threadId = request.headers["x-thread-id"];
+        const threadId = safety?.[1]
+          ? decodeURIComponent(safety[1])
+          : request.headers["x-thread-id"];
         if (
           typeof threadId !== "string" ||
           owners.get(threadId) !== principal.sub
