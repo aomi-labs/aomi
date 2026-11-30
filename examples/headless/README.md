@@ -120,7 +120,7 @@ non-exportable DPoP keys and intentionally remains memory-only.
   local key: `wallet(solanaSigner(key))` signs in over SIWS, one chat turn, a
   Pipeline Build, and its Commit signed and sent after you confirm. Run
   `pnpm example:solana-build` with `AOMI_SOLANA_PRIVATE_KEY` and the Build's
-  `AOMI_PIPELINE_TOOLSET`, `AOMI_PIPELINE_OPERATION` and `AOMI_PIPELINE_ARGS`. It
+  `AOMI_PIPELINE_PACKAGE`, `AOMI_PIPELINE_OPERATION` and `AOMI_PIPELINE_ARGS`. It
   uses devnet unless `AOMI_SOLANA_CLUSTER` says otherwise; outside this
   workspace, install `@solana/web3.js`, `bs58` and `tweetnacl` next to the
   client.
@@ -170,7 +170,7 @@ The guided walkthrough can build and simulate one catalog operation when all
 three inputs are present:
 
 ```sh
-AOMI_PIPELINE_TOOLSET=aave \
+AOMI_PIPELINE_PACKAGE=aomi/aave \
 AOMI_PIPELINE_OPERATION=supply \
 AOMI_PIPELINE_ARGS='{"asset":"USDC","amount":"100"}' \
 pnpm example:walkthrough
@@ -256,15 +256,15 @@ was submitted.
 | Command                                             | Variables                                                                                                                                                                | Expected evidence                                                                                                                                       |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `corepack pnpm example:agent:guest`                 | `AOMI_BASE_URL`                                                                                                                                                          | A guest Agent session ID and one agent reply.                                                                                                           |
-| `corepack pnpm example:pipeline:guest`              | `AOMI_BASE_URL`                                                                                                                                                          | Guest-visible toolset and skill counts when the deployment enables guest Pipeline; otherwise an explicit 403 access error.                              |
-| `corepack pnpm example:walkthrough`                 | `AOMI_BASE_URL`; optionally `AOMI_PIPELINE_TOOLSET`, `AOMI_PIPELINE_OPERATION`, `AOMI_PIPELINE_ARGS`                                                                     | Two turns reuse one session; optional Pipeline section reports access policy and never commits.                                                         |
+| `corepack pnpm example:pipeline:guest`              | `AOMI_BASE_URL`                                                                                                                                                          | Guest-visible operation and package counts when the deployment enables guest Pipeline; otherwise an explicit 403 access error.                          |
+| `corepack pnpm example:walkthrough`                 | `AOMI_BASE_URL`; optionally `AOMI_PIPELINE_PACKAGE`, `AOMI_PIPELINE_OPERATION`, `AOMI_PIPELINE_ARGS`                                                                     | Two turns reuse one session; optional Pipeline section reports access policy and never commits.                                                         |
 | `corepack pnpm example:oauth`                       | `AOMI_BASE_URL`, `AOMI_OAUTH_CLIENT_ID`; optionally `AOMI_OAUTH_RESOURCE`, `AOMI_OAUTH_STORE_PATH`                                                                       | Device authorization and an authenticated Agent or Pipeline request, matching the client's exact resource. Requires browser approval.                   |
 | `corepack pnpm example:oauth-token`                 | `AOMI_BASE_URL`, `AOMI_OAUTH_ACCESS_TOKEN`, `AOMI_OAUTH_RESOURCE`, `AOMI_OAUTH_SCOPES`                                                                                   | A host-supplied exact-resource token is accepted for the requested scope.                                                                               |
 | `corepack pnpm example:account:credits`             | `AOMI_BASE_URL`, `AOMI_ACCOUNT_BEARER`, `AOMI_PRIVATE_KEY`; `AOMI_PAYMENT_CHAIN_ID`; optionally `AOMI_FUNDING_CREDITS` with `AOMI_FUNDING_KEY`                           | Reads credit balance; setting top-up credits adds a paid operation.                                                                                     |
 | `corepack pnpm example:wallet-terminal`             | `AOMI_BASE_URL`; for EVM wallet work also `AOMI_PRIVATE_KEY`, `EVM_CHAIN_ID`, `EVM_RPC_URL`; optionally `AOMI_WALLET_AUTH=siwe`                                          | Guest or signed-in SIWE Agent session, with terminal approval for every pending Commit step or historical Action. `/exit` quits.                        |
 | `corepack pnpm example:custom-contract:anchor-root` | `AOMI_BASE_URL`, `AOMI_PRIVATE_KEY`, `EVM_CHAIN_ID`, `EVM_RPC_URL`, `ANCHOR_REGISTRY_ADDRESS`; optionally `ANCHOR_ROOT`                                                  | A Commit whose review decodes to `registerRoot(root)` on the registry with passed simulation, signed locally; mismatches are rejected with exit code 1. |
 | `corepack pnpm example:auth:siws:disposable`        | `AOMI_BASE_URL`; optionally `AOMI_SIWS_CHAIN_ID`                                                                                                                         | Disposable-key SIWS challenge/verify and authenticated Agent read; no funded key or Solana transaction.                                                 |
-| `corepack pnpm example:solana-build`                | `AOMI_BASE_URL`, `AOMI_SOLANA_PRIVATE_KEY`, `AOMI_PIPELINE_TOOLSET`, `AOMI_PIPELINE_OPERATION`, `AOMI_PIPELINE_ARGS`; optionally `AOMI_SOLANA_CLUSTER`, `SOLANA_RPC_URL` | SIWS sign-in, a chat reply, a simulated Solana Build, and its Commit signed with the local key after a `y`; anything else rejects it.                   |
+| `corepack pnpm example:solana-build`                | `AOMI_BASE_URL`, `AOMI_SOLANA_PRIVATE_KEY`, `AOMI_PIPELINE_PACKAGE`, `AOMI_PIPELINE_OPERATION`, `AOMI_PIPELINE_ARGS`; optionally `AOMI_SOLANA_CLUSTER`, `SOLANA_RPC_URL` | SIWS sign-in, a chat reply, a simulated Solana Build, and its Commit signed with the local key after a `y`; anything else rejects it.                   |
 
 `corepack pnpm --filter @aomi-labs/example-headless-client build` typechecks
 every example. `corepack pnpm --filter @aomi-labs/example-headless-client test`

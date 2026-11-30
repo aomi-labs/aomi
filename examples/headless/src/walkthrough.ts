@@ -111,22 +111,22 @@ try {
 //
 // It does NOT commit. `await build.commit()` is always a separate explicit
 // boundary and is deliberately absent from this walkthrough.
-const pipelineToolset = process.env.AOMI_PIPELINE_TOOLSET?.trim();
+const pipelinePackage = process.env.AOMI_PIPELINE_PACKAGE?.trim();
 const pipelineOperation = process.env.AOMI_PIPELINE_OPERATION?.trim();
 const pipelineArgs = process.env.AOMI_PIPELINE_ARGS?.trim();
 
-if (pipelineAvailable && pipelineToolset && pipelineOperation && pipelineArgs) {
+if (pipelineAvailable && pipelinePackage && pipelineOperation && pipelineArgs) {
   const args = parseArguments(pipelineArgs);
   const operation = await aomi.pipeline
-    .toolset(pipelineToolset)
+    .scope({ package: pipelinePackage })
     .operation(pipelineOperation);
   console.log(`\n7. Pipeline operation: ${operation.name}`);
   console.log(`   ${operation.description}`);
 
-  const build = await aomi.pipeline
-    .toolset(pipelineToolset)
-    .build(pipelineOperation, args);
-  console.log(`   status: ${build.status}`);
+  const build = await aomi.pipeline.build(pipelineOperation, args, {
+    package: pipelinePackage,
+  });
+  console.log(`   chain: ${build.chainFamily}`);
   console.log(`   simulation: ${build.simulation.status}`);
   console.log(`   actions: ${build.actions.length}`);
   console.log("   commit: skipped (review boundary stays explicit)");
@@ -134,7 +134,7 @@ if (pipelineAvailable && pipelineToolset && pipelineOperation && pipelineArgs) {
   console.log("\n7. Pipeline build skipped");
   console.log(
     pipelineAvailable
-      ? "   Set AOMI_PIPELINE_TOOLSET, AOMI_PIPELINE_OPERATION, and AOMI_PIPELINE_ARGS to run it."
+      ? "   Set AOMI_PIPELINE_PACKAGE, AOMI_PIPELINE_OPERATION, and AOMI_PIPELINE_ARGS to run it."
       : "   Guest Pipeline access is disabled on this deployment.",
   );
 }
