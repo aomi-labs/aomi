@@ -1,7 +1,5 @@
 "use client";
 
-import { usePrivateAgents } from "../control/private-agents";
-
 import {
   useCallback,
   useEffect,
@@ -59,7 +57,6 @@ import {
   type ChatBoundaryValue,
 } from "./assistant-runtime-boundary";
 import { describeSendFailure } from "./send-error-notices";
-import { privateAgentKey } from "./private-agent-key";
 import { accountChange, type RuntimeOwner } from "./account-change";
 import {
   hasConversation,
@@ -144,7 +141,6 @@ export function AomiRuntimeCore({
     getPreferredThreadControl,
     markControlSynced,
   } = useControl();
-  const privateAgents = usePrivateAgents();
   const displayCache = useAomiDisplayCache();
   const displayCacheRef = useRef(displayCache);
   displayCacheRef.current = displayCache;
@@ -180,10 +176,6 @@ export function AomiRuntimeCore({
   } = useRuntimeOrchestrator(aomiClient, {
     getUserState: userContext.getUserState,
     getTarget: () => agentTarget ?? getCurrentThreadTarget(),
-    getAgentKey: (target, text) =>
-      privateAgentKey(target, text, privateAgents.getKey, (id) =>
-        getControlState().agentCards.some((agent) => agent.agent === id),
-      ),
     getModel: () => {
       const control = getCurrentThreadControl();
       return control.modelMode === "manual" ? control.model : null;

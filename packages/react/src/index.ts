@@ -120,5 +120,3 @@ export type {
 } from "./query/display-cache";
 export type { DisplayPersistence } from "./query/display-persistence";
 export { displayQueries } from "./query/queries";
-
-export { usePrivateAgents } from "./control/private-agents";

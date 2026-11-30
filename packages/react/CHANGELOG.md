@@ -6,7 +6,7 @@
 
 Built on `@aomi-labs/client` 2.0, with the same backend requirements.
 
-- `usePrivateApps` is `usePrivateAgents`, and `useAppSecrets` is removed from the package entry. `AgentMode` is exported.
+- `usePrivateApps` and its tab-local private agent key store are removed (nothing writes to them), and `useAppSecrets` is removed from the package entry. `AgentMode` is exported.
 
 ### Patch Changes
 

@@ -827,14 +827,6 @@ export function usePerThreadControl(): {
     actions: PerThreadControlActions;
 };
 
-// @public (undocumented)
-export function usePrivateAgents(persistence?: "memory" | "session"): {
-    agents: AgentCard[];
-    add: (agent: AgentCard, key: string) => void;
-    remove: (id: string) => void;
-    getKey: (id: string) => string | undefined;
-};
-
 // @public
 export type UserConfig = {
     user: UserState;

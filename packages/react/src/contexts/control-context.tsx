@@ -1,6 +1,5 @@
 "use client";
 
-import { usePrivateAgents } from "../control/private-agents";
 import { createScopedStorage } from "@aomi-labs/client";
 
 // Assembles the focused control hooks in ../control/ into useControl().
@@ -194,7 +193,6 @@ export function ControlContextProvider({
     clientIdRef.current = getOrCreateClientId(storage);
     clientIdScopeRef.current = storage.key("clientId");
   }
-  const privateAgents = usePrivateAgents(apiKeyPersistence);
   const apiKey = useApiKeyImpl(storageScope, apiKeyPersistence);
   const apiKeyRef = useRef(apiKey.state.apiKey);
   apiKeyRef.current = apiKey.state.apiKey;
@@ -222,19 +220,7 @@ export function ControlContextProvider({
     agent,
   });
 
-  const agentCards = useMemo(
-    () => [
-      ...authEndpoints.state.agentCards.filter(
-        (agent) =>
-          !privateAgents.agents.some(
-            (saved) =>
-              agent.agent_id != null && saved.agent_id === agent.agent_id,
-          ),
-      ),
-      ...privateAgents.agents,
-    ],
-    [authEndpoints.state.agentCards, privateAgents.agents],
-  );
+  const { agentCards } = authEndpoints.state;
   const authorizedAgents = useMemo(
     () => [...new Set(agentCards.map((agent) => agent.agent))],
     [agentCards],
