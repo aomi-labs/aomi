@@ -23,7 +23,7 @@ jobs:
           - target: linux-x64
             runner: ubuntu-24.04
           - target: darwin-arm64
-            runner: macos-14
+            runner: macos-15
     runs-on: ${{ matrix.runner }}
     env:
       # product-mono commit whose aomi-build-core ships with this tag. Move it
@@ -36,6 +36,8 @@ jobs:
           ref: ${{ env.BUILD_CORE_REF }}
           # product-mono is private: a token with read access to its contents.
           token: ${{ secrets.PRODUCT_MONO_READ_TOKEN }}
+          # Cargo build scripts run next: leave the token out of git config.
+          persist-credentials: false
           path: product-mono
       - name: Build aomi-build-core with product-mono's own toolchain
         working-directory: product-mono/aomi
