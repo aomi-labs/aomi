@@ -97,6 +97,9 @@ jobs:
             fi
             dir=$(dirname "$dir")
           done
+          # Every package builds with the root's toolchain, the one that got
+          # the wasm target: a nested toolchain file must not pick another.
+          echo "RUSTUP_TOOLCHAIN=$(rustup show active-toolchain | cut -d' ' -f1)" >> "$GITHUB_ENV"
           rustc --version
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
