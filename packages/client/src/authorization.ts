@@ -149,7 +149,10 @@ export function createAomiOAuthGrantManager(input: {
     await ready;
     // The three REST APIs share one `/v1` sign-in; MCP keeps its own.
     const exact = bestGrant(grants, asked);
-    const request = { ...asked, resource: exact?.resource ?? apiResource(asked.resource) };
+    const request = {
+      ...asked,
+      resource: exact?.resource ?? apiResource(asked.resource),
+    };
     let grant = bestGrant(grants, request);
     // Calls that find the sign-in short at the same time share one approval.
     const inFlight = grant ? undefined : pendingAcquire.get(request.resource);
@@ -242,7 +245,9 @@ export function createAomiOAuthGrantManager(input: {
     },
     async revoke(resource) {
       await ready;
-      const target = grants.some((grant) => grant.resource === resource) ? resource : apiResource(resource);
+      const target = grants.some((grant) => grant.resource === resource)
+        ? resource
+        : apiResource(resource);
       const selected = grants.filter((grant) => grant.resource === target);
       for (const grant of selected) await input.revoke?.(copyGrant(grant));
       const keys = new Set(selected.map(grantKey));
@@ -286,12 +291,15 @@ export function createOAuthTokenProvider(input: {
     }
     if (!current || !matches) return null;
     const held = current;
-    pending ??= input.refresh(held, request).then((refreshed) => {
-      assertRefreshWithinGrant(held, refreshed);
-      return refreshed;
-    }).finally(() => {
-      pending = null;
-    });
+    pending ??= input
+      .refresh(held, request)
+      .then((refreshed) => {
+        assertRefreshWithinGrant(held, refreshed);
+        return refreshed;
+      })
+      .finally(() => {
+        pending = null;
+      });
     current = await pending;
     return current;
   };
@@ -314,9 +322,18 @@ export function apiResource(resource: AomiOAuthResource): AomiOAuthResource {
     : resource;
 }
 
-function assertRefreshWithinGrant(held: AomiOAuthTokenSet, refreshed: AomiOAuthTokenSet) {
-  if (refreshed.resource !== held.resource || refreshed.scopes.some(scope => !held.scopes.includes(scope))) {
-    throw new AomiOAuthError("invalid_grant", "OAuth refresh attempted to expand its resource or scopes");
+function assertRefreshWithinGrant(
+  held: AomiOAuthTokenSet,
+  refreshed: AomiOAuthTokenSet,
+) {
+  if (
+    refreshed.resource !== held.resource ||
+    refreshed.scopes.some((scope) => !held.scopes.includes(scope))
+  ) {
+    throw new AomiOAuthError(
+      "invalid_grant",
+      "OAuth refresh attempted to expand its resource or scopes",
+    );
   }
 }
 

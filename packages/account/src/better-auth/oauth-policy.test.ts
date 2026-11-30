@@ -12,7 +12,12 @@ import {
   guestScopesForAomiResource,
   validateAomiResourceScopes,
 } from "./oauth-policy";
-import { MCP_DPOP_REQUIRED, ROUTES, resourcePolicies } from "../policy";
+import {
+  authorize,
+  MCP_DPOP_REQUIRED,
+  ROUTES,
+  resourcePolicies,
+} from "../policy";
 
 const env = {
   NODE_ENV: "test",
@@ -40,24 +45,52 @@ describe("Aomi OAuth resource policy", () => {
     expect(root).toBe("https://mcp.test/");
     expect(validateAomiResourceScopes(root, unified, env).ok).toBe(true);
     expect(guestScopesForAomiResource(root, unified, env)).toEqual(["mcp"]);
-    for (const resource of [r.agentMcp, r.pipelineMcp, r.dedicatedPipelineMcp!, r.apiRest, appMcpResource("world",env)]) {
-      expect(validateAomiResourceScopes(resource, unified, env)).toEqual({ok: false, error: "invalid_scope"});
+    for (const resource of [
+      r.agentMcp,
+      r.pipelineMcp,
+      r.dedicatedPipelineMcp!,
+      r.apiRest,
+      appMcpResource("world", env),
+    ]) {
+      for (const scope of unified) {
+        expect(validateAomiResourceScopes(resource, [scope], env)).toEqual({
+          ok: false,
+          error: "invalid_scope",
+        });
+        expect(
+          authorize(
+            { kind: "oauth", scopes: unified },
+            { resource, scopes: [scope] },
+            () => aomiOAuthResourcePolicy(resource, env)!,
+          ),
+        ).toMatchObject({ denied: { code: "insufficient_scope" } });
+      }
     }
     for (const [resource, scopes] of [
       [root, ["agent:read", "mcp:agent"]],
-      [r.dedicatedPipelineMcp!, ["pipeline:execute","mcp:pipeline"]],
-      [appMcpResource("world",env), ["mcp:agent","agent:write"]],
+      [r.dedicatedPipelineMcp!, ["pipeline:execute", "mcp:pipeline"]],
+      [appMcpResource("world", env), ["mcp:agent", "agent:write"]],
     ] as const) {
-      expect(narrowScopesForAomiResource(resource, scopes, env)).toEqual(scopes);
+      expect(narrowScopesForAomiResource(resource, scopes, env)).toEqual(
+        scopes,
+      );
     }
     expect(MCP_CLIENT_REGISTRATION_SCOPES).toEqual(["mcp", "offline_access"]);
   });
 
   it("exposes the existing batch simulation contract on its public route only", () => {
-    const batch = ROUTES.find(row => row.path.test("/v1/simulations/batch"));
-    expect(batch?.methods.POST).toEqual({capability:"chat", anonymous:true});
-    expect(batch?.rewrite).toEqual(["/v1/simulations/batch", "/api/exec/simulate"]);
-    expect(ROUTES.some(row => row.path.test("/api/exec/simulate"))).toBe(false);
+    const batch = ROUTES.find((row) => row.path.test("/v1/simulations/batch"));
+    expect(batch?.methods.POST).toEqual({
+      capability: "chat",
+      anonymous: true,
+    });
+    expect(batch?.rewrite).toEqual([
+      "/v1/simulations/batch",
+      "/api/exec/simulate",
+    ]);
+    expect(ROUTES.some((row) => row.path.test("/api/exec/simulate"))).toBe(
+      false,
+    );
   });
 
   it("rejects cross-resource, OIDC-mixed, duplicate, and unknown scopes", () => {

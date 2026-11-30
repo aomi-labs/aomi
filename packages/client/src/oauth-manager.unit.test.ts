@@ -86,12 +86,24 @@ describe("Aomi OAuth grant manager", () => {
     const legacy = ["mcp:agent", "agent:read"];
     const acquire = vi.fn(async () => null);
     const manager = createAomiOAuthGrantManager({
-      issuer, clientId, acquire, now: () => 1, refresh: vi.fn(),
+      issuer,
+      clientId,
+      acquire,
+      now: () => 1,
+      refresh: vi.fn(),
       scopes: ["agent:write"],
       initial: [
-        {...grant(root, "old-root", legacy), expiresAt: 100000},
-        {...grant(agentResource, "old-rest", ["agent:read"]), expiresAt: 100000},
-        {...grant("https://mcp.example/pipeline", "old-alias", ["mcp:pipeline"]), expiresAt: 100000},
+        { ...grant(root, "old-root", legacy), expiresAt: 100000 },
+        {
+          ...grant(agentResource, "old-rest", ["agent:read"]),
+          expiresAt: 100000,
+        },
+        {
+          ...grant("https://mcp.example/pipeline", "old-alias", [
+            "mcp:pipeline",
+          ]),
+          expiresAt: 100000,
+        },
       ],
     });
     for (const [resource, scopes, token] of [
@@ -99,18 +111,39 @@ describe("Aomi OAuth grant manager", () => {
       [agentResource, ["agent:read"], "old-rest"],
       ["https://mcp.example/pipeline", ["mcp:pipeline"], "old-alias"],
     ] as const) {
-      expect((await manager.tokenProvider({resource, scopes}))?.accessToken).toBe(token);
+      expect(
+        (await manager.tokenProvider({ resource, scopes }))?.accessToken,
+      ).toBe(token);
     }
     expect(acquire).not.toHaveBeenCalled();
-    expect(await manager.tokenProvider({resource: root, scopes: ["mcp","aomi:read"]})).toBeNull();
-    expect(acquire).toHaveBeenCalledWith({resource: root, scopes: ["mcp","aomi:read"]});
-    expect((await manager.grants()).find(g => g.resource === root)?.scopes).toEqual(legacy);
+    expect(
+      await manager.tokenProvider({
+        resource: root,
+        scopes: ["mcp", "aomi:read"],
+      }),
+    ).toBeNull();
+    expect(acquire).toHaveBeenCalledWith({
+      resource: root,
+      scopes: ["mcp", "aomi:read"],
+    });
+    expect(
+      (await manager.grants()).find((g) => g.resource === root)?.scopes,
+    ).toEqual(legacy);
   });
 
   it("rejects a widened standalone token refresh on the original root audience", async () => {
     const held = grant("https://mcp.example/", "old", ["mcp:agent"]);
-    const provider = createOAuthTokenProvider({initial:held, refresh:async () => ({...held, scopes:["mcp:agent","aomi:write"]})});
-    await expect(provider({resource:held.resource, scopes:["mcp:agent"], forceRefresh:true})).rejects.toThrow("expand");
+    const provider = createOAuthTokenProvider({
+      initial: held,
+      refresh: async () => ({ ...held, scopes: ["mcp:agent", "aomi:write"] }),
+    });
+    await expect(
+      provider({
+        resource: held.resource,
+        scopes: ["mcp:agent"],
+        forceRefresh: true,
+      }),
+    ).rejects.toThrow("expand");
     expect(provider.current()?.scopes).toEqual(["mcp:agent"]);
   });
 
