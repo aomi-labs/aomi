@@ -26,7 +26,7 @@ function normalizeApp(value: unknown): string | null | undefined {
   if (value === undefined || value === null) return null;
   if (typeof value !== "string") return undefined;
   const trimmed = value.trim().toLowerCase();
-  return trimmed.length > 0 ? trimmed : null;
+  return trimmed && trimmed !== "default" ? trimmed : null;
 }
 
 function jsonRpcError(id: unknown, code: number, message: string, status: number): Response {
@@ -142,13 +142,11 @@ export async function finalizeCanonicalMcpResponse(
   const internal = meta![INTERNAL_BUILD_META_KEY];
   const structured = result!.structuredContent;
   const content = result!.content;
-  const buildApp = isRecord(internal)
-    ? internal.app === null
-      ? null
-      : typeof internal.app === "string" && internal.app.trim().length > 0
-        ? internal.app.trim().toLowerCase()
-        : undefined
-    : undefined;
+  const rawBuildApp = isRecord(internal) ? internal.app : undefined;
+  const buildApp =
+    rawBuildApp === null || (typeof rawBuildApp === "string" && rawBuildApp.trim())
+      ? normalizeApp(rawBuildApp)
+      : undefined;
   const singleTextContent =
     Array.isArray(content) &&
     content.length === 1 &&

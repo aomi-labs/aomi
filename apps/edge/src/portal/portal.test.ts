@@ -1620,16 +1620,17 @@ describe("dedicated agent MCP host", () => {
 
     const artifact = { sealed: "opaque-build-wrapper", nonce: 42 };
     const userToken = await tokenFor("user");
-    const prep = await runCall(userToken, { app: "Hoodit", intent: "swap" }, async () =>
+    const preparedBuild = (app: string | null) => async () =>
       Response.json({
         jsonrpc: "2.0",
         id: 20,
         result: {
           structuredContent: { summary: "ok" },
           content: [{ type: "text", text: '{"summary":"ok"}' }],
-          _meta: { "aomi/internal-build": { artifact, app: "hoodit" }, "x402/receipt": "r-1" },
+          _meta: { "aomi/internal-build": { artifact, app }, "x402/receipt": "r-1" },
         },
-      }));
+      });
+    const prep = await runCall(userToken, { app: "Hoodit", intent: "swap" }, preparedBuild("hoodit"));
     expect(prep.status).toBe(200);
     expect(prep.headers.get("cache-control")).toBe("no-store");
     const prepText = await prep.text();
@@ -1648,6 +1649,20 @@ describe("dedicated agent MCP host", () => {
     const resolved = await runCall(userToken, { app: "hoodit", build: handle });
     expect(resolved.status).toBe(200);
     expect(JSON.parse(seen[0].body).params.arguments.build).toEqual(artifact);
+
+    const defaultPrep = await runCall(userToken, { app: "default", intent: "swap" }, preparedBuild(null));
+    expect(defaultPrep.status).toBe(200);
+    const defaultHandle = (await defaultPrep.json() as typeof prepJson).result.structuredContent.build.handle;
+    expect(JSON.parse(store.get(`mcp-build-handles/v1/${defaultHandle}`)!)).toMatchObject({ app: null, artifact });
+    for (const appArgs of [{}, { app: "default" }]) {
+      const refreshed = await runCall(userToken, { ...appArgs, build: defaultHandle }, async (input, init) => {
+        const forwarded = new Request(input, init);
+        expect((await forwarded.json() as { params: { arguments: { build: unknown } } }).params.arguments.build).toEqual(artifact);
+        return preparedBuild(null)();
+      });
+      expect(refreshed.status).toBe(200);
+      expect((await refreshed.json() as typeof prepJson).result.structuredContent.build.handle).toMatch(/^b_[0-9a-f-]{36}$/i);
+    }
 
     // Rejects raw Build objects, wrong owner, wrong app, expired handle, guest, and missing store before upstream.
     seen = [];
