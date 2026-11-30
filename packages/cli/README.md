@@ -114,6 +114,11 @@ prints `code: message` and exits 1. If a `--promote` run fails part way, it
 lists the pointers that already moved and how to put each back. A builder repository can run it from CI with the
 reusable workflow `aomi-labs/aomi/.github/workflows/publish-packages.yml`.
 
+During `aomi build publish`, the build scripts of a package's dependencies run
+with the builder key in the environment and can read it. Use a builder key that
+can only publish and promote that publisher's packages, keep it in CI secrets,
+and pin and review your dependencies.
+
 ## The chat screen
 
 `aomi` opens it. Each turn shows "Worked Ns · N steps" (ctrl+o expands the
