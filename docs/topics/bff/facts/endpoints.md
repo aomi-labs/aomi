@@ -44,9 +44,7 @@ own exact OAuth resource grant, including discovery requests.
 ## Project and channel reads
 
 Build's `/api/build/deployments/projects` lists the caller's projects or reads
-one owned `projectId`. `/api/build/deployments/agents` returns the owned
-project's agent status. `/api/build/deployments/agent-key` reads or rotates an
-owned agent's key. GitHub installation access is read through
+one owned `projectId`. GitHub installation access is read through
 `/api/build/deployments/github-app`.
 
 `/api/build/operate/channels` lists, creates, updates or deletes channels.

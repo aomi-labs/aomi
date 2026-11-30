@@ -47,7 +47,6 @@ type Seen = {
 };
 let seen: Seen[];
 let exchangeStatus: number;
-let claimOwner: string;
 let edgePublicKey: KeyLike;
 
 function record(request: Request, body: string): Seen {
@@ -80,11 +79,6 @@ const world: FetchLike = async (request) => {
         visibility_grant: `grant-for-${url.searchParams.get("code")}`,
       });
     }
-    if (url.pathname === "/api/integrations/github-app/oauth/claim")
-      return Response.json({
-        github_user_id: claimOwner,
-        project: { id: 7, platform_name: "web" },
-      });
     return Response.json({ tag: "backend", ...entry });
   }
   if (url.origin === PAYMENT)
@@ -147,13 +141,12 @@ beforeAll(async () => {
 beforeEach(() => {
   seen = [];
   exchangeStatus = 200;
-  claimOwner = "4242";
   resetEdgeServices();
 });
 
 describe("build surface: GitHub sign-in", () => {
   it("starts OAuth at GitHub with the environment's app and a signed request cookie", async () => {
-    const response = await build("/api/build/auth/github/login?resume=template&platform=web");
+    const response = await build("/api/build/auth/github/login");
     expect(response.status).toBe(302);
     const location = new URL(response.headers.get("location")!);
     expect(location.origin + location.pathname).toBe("https://github.com/login/oauth/authorize");
@@ -165,19 +158,12 @@ describe("build surface: GitHub sign-in", () => {
       kind: "github_oauth_request",
       aud: "aomi-build-github-oauth-request",
       oauthState: location.searchParams.get("state"),
-      continuation: { kind: "template", platform: "web" },
+      continuation: { kind: "browser" },
     });
     expect(seen).toEqual([]);
   });
 
-  it("rejects an invalid template platform and a wrong method", async () => {
-    expect(
-      (
-        await build(
-          "/api/build/auth/github/login?resume=template&platform=bad/one",
-        )
-      ).status,
-    ).toBe(400);
+  it("rejects a wrong method", async () => {
     const wrong = await build("/api/build/auth/github/login", {
       method: "POST",
     });
@@ -423,70 +409,6 @@ describe("build surface: dev sign-in", () => {
       expect(response.headers.getSetCookie()).toEqual([]);
     }
     expect(seen).toEqual([]);
-  });
-});
-
-describe("build surface: claim", () => {
-  it("needs a session and a project, then binds the project to the same GitHub user", async () => {
-    expect(
-      (await build("/api/build/auth/github/claim?projectId=7")).status,
-    ).toBe(401);
-    const cookie = await signedIn();
-    expect(
-      (
-        await build("/api/build/auth/github/claim?projectId=-1", {
-          headers: { cookie },
-        })
-      ).status,
-    ).toBe(400);
-
-    const start = await build("/api/build/auth/github/claim?projectId=7", {
-      headers: { cookie },
-    });
-    const state = new URL(start.headers.get("location")!).searchParams.get(
-      "state",
-    )!;
-    const oauthCookie = cookiesOf(start).aomi_github_oauth_request.value;
-    seen = [];
-    const done = await build(
-      `/api/build/auth/github/callback?code=c2&state=${state}`,
-      {
-        headers: {
-          cookie: `${cookie}; aomi_github_oauth_request=${oauthCookie}`,
-        },
-      },
-    );
-    expect(done.headers.get("location")).toBe(
-      `${BUILD}/`,
-    );
-    const [claim] = seen;
-    expect(claim.url).toBe(
-      `${BACKEND}/api/integrations/github-app/oauth/claim`,
-    );
-    expect(JSON.parse(claim.body)).toEqual({
-      code: "c2",
-      project_id: 7,
-      redirect_uri: `${BUILD}/api/build/auth/github/callback`,
-    });
-    expect(await bearerOf(claim)).toMatchObject({
-      role: "service",
-      sub: "aomi-edge",
-    });
-
-    claimOwner = "1";
-    const changed = await build(
-      `/api/build/auth/github/callback?code=c2&state=${state}`,
-      {
-        headers: {
-          cookie: `${cookie}; aomi_github_oauth_request=${oauthCookie}`,
-        },
-      },
-    );
-    expect(
-      new URL(changed.headers.get("location")!).searchParams.get(
-        "github_error",
-      ),
-    ).toBe("github_account_changed");
   });
 });
 

@@ -17,7 +17,6 @@ import {
   GITHUB_VISIBILITY_GRANT_COOKIE,
   GitHubSessionSigner,
   OAUTH_REQUEST_TTL_SECONDS,
-  PLATFORM_PATTERN,
   SESSION_TTL_SECONDS,
   VISIBILITY_GRANT_TTL_SECONDS,
   bearerOf,
@@ -197,13 +196,6 @@ export async function login(
   request: Request,
   ctx: BuildContext,
 ): Promise<Response> {
-  const params = new URL(request.url).searchParams;
-  if (params.get("resume") === "template") {
-    const platform = params.get("platform");
-    if (!platform || !PLATFORM_PATTERN.test(platform))
-      return Response.json({ error: "Invalid platform" }, { status: 400 });
-    return startGitHubOAuth(request, ctx, { kind: "template", platform });
-  }
   return startGitHubOAuth(request, ctx, { kind: "browser" });
 }
 
@@ -233,26 +225,6 @@ export async function devSignIn(
   setSessionCookie(response, ctx, await signerFor(ctx).issueSession(session));
   setVisibilityGrantCookie(response, ctx, null);
   return response;
-}
-
-/**
- * GET /api/build/auth/github/claim?projectId — the project viewer is the entry
- * point for Claim. GitHub OAuth only starts after this explicit click.
- */
-export async function claim(
-  request: Request,
-  ctx: BuildContext,
-): Promise<Response> {
-  const session = await githubSessionOf(request, ctx);
-  if (!session)
-    return Response.json(
-      { error: "not signed in with GitHub" },
-      { status: 401 },
-    );
-  const projectId = Number(new URL(request.url).searchParams.get("projectId"));
-  if (!Number.isSafeInteger(projectId) || projectId <= 0)
-    return Response.json({ error: "invalid projectId" }, { status: 400 });
-  return startGitHubOAuth(request, ctx, { kind: "claim", projectId });
 }
 
 /** Build's home: where a browser sign-in lands, and where its sign-in screen shows an error. */
@@ -290,22 +262,6 @@ export async function callback(
   const redirectUri = new URL(GITHUB_CALLBACK_PATH, ctx.buildOrigin).toString();
 
   try {
-    if (continuation.kind === "claim") {
-      const existing = await githubSessionOf(request, ctx);
-      if (!existing) return oauthError(ctx, continuation, "not_signed_in");
-      const claimed = await (
-        await managerClient(request, ctx)
-      ).claimGitHubProject({
-        code,
-        projectId: continuation.projectId,
-        redirectUri,
-      });
-      if (claimed.githubUserId !== existing.githubUserId)
-        return oauthError(ctx, continuation, "github_account_changed");
-      const response = redirect(buildHome(ctx));
-      clearOAuthRequestCookie(response, ctx);
-      return response;
-    }
     const identity = await (
       await managerClient(request, ctx)
     ).exchangeGitHubCode({

@@ -33,11 +33,6 @@ describe("project client", () => {
     await client.deployments.projects({ platform: "community" });
     expect(calls[0]?.url).toContain("platform=community");
   });
-  it("reads agent status through its owned project", async () => {
-    const { client, calls } = recordingClient("community");
-    await client.agentStatuses({ projectId: 1578 });
-    expect(calls[0]?.url).toBe("/api/build/deployments/agents?projectId=1578");
-  });
   it("keeps a derived client's platform independent", async () => {
     const { client, calls } = recordingClient("somm.finance");
     await client.forPlatform("community").deployments.projects();

@@ -7,11 +7,9 @@
  */
 import { DeployError } from "@aomi-labs/deploy";
 import type {
-  BuilderAgentKeyInput,
   BuilderChannelsInput,
   BuilderModelKeysInput,
   CheckUserChannelWebhookInput,
-  ClaimGitHubProjectInput,
   CreateUserChannelInput,
   DeleteBuilderModelKeyInput,
   DeleteUserChannelInput,
@@ -24,7 +22,6 @@ import type {
   ListUserTransactionsInput,
   OperateLogCursor,
   OperateTransactionCursor,
-  OwnedOperateProjectInput,
   RevealUserChannelCommandSecretInput,
   SaveBuilderModelKeyInput,
   SetModelKeyGrantsInput,
@@ -35,11 +32,9 @@ import type {
 import {
   Channel as ChannelSchema,
   ChannelWebhookStatus,
-  BuilderAgentKey as BuilderAgentKeySchema,
   BuilderAgent,
   BuilderModelKey,
   BuilderModelKeysResult,
-  ClaimGitHubProjectResult as ClaimGitHubProjectResultSchema,
   GitHubAppInstallationsResult,
   GitHubIdentity,
   OperateAgentDetailResult,
@@ -50,7 +45,6 @@ import {
   UserChannelsResult,
   UserLogsResult,
   UserProject,
-  UserProjectAgentsResult,
   UserTransactionsResult,
   list,
 } from "@aomi-labs/deploy/schemas";
@@ -261,28 +255,11 @@ export const ENDPOINTS = {
     },
     read: read(GitHubIdentity),
   }),
-  claimGitHubProject: (input: ClaimGitHubProjectInput) => ({
-    op: "claim_github_project",
-    method: "POST" as const,
-    path: `${GITHUB_APP}/oauth/claim`,
-    body: {
-      code: required(input.code, "code"),
-      project_id: positive(input.projectId, "projectId"),
-      redirect_uri: input.redirectUri,
-    },
-    read: read(ClaimGitHubProjectResultSchema),
-  }),
   listUserProjects: (input: ListUserProjectsInput) =>
     user(input, "projects", {
       op: "list_user_projects",
       query: { platform: trimmed(input.platform) },
       read: read(list(UserProject), "projects"),
-    }),
-  deleteUserProject: (input: GetUserProjectInput) =>
-    project(input, "", {
-      op: "delete_user_project",
-      method: "DELETE",
-      read: () => undefined,
     }),
   getUserProject: (input: GetUserProjectInput) =>
     project(input, "", {
@@ -294,11 +271,6 @@ export const ENDPOINTS = {
     user(input, "installations", {
       op: "list_user_github_app_installations",
       read: read(GitHubAppInstallationsResult),
-    }),
-  listUserProjectAgents: (input: OwnedOperateProjectInput) =>
-    project(input, "agents", {
-      op: "list_user_project_agents",
-      read: read(UserProjectAgentsResult),
     }),
   getBuilderAgent: (input: GetBuilderAgentInput) =>
     agent(input, "", {
@@ -312,25 +284,6 @@ export const ENDPOINTS = {
       op: "get_builder_agent_detail",
       query: { window: input.window },
       read: read(OperateAgentDetailResult),
-    }),
-  getBuilderAgentKey: (input: BuilderAgentKeyInput) =>
-    agent(input, "agent-key", {
-      op: "get_builder_agent_key",
-      read: read(BuilderAgentKeySchema, "agent_key"),
-    }),
-  regenerateBuilderAgentKey: (input: BuilderAgentKeyInput) =>
-    agent(input, "agent-key", {
-      op: "regenerate_builder_agent_key",
-      method: "POST",
-      read: (raw) => {
-        const key = BuilderAgentKeySchema.parse(raw.agent_key);
-        if (!key)
-          throw new DeployError(
-            "BACKEND",
-            "agent key response is missing `agent_key`",
-          );
-        return key;
-      },
     }),
   listUserChannels: (input: BuilderChannelsInput) =>
     user(input, "channels", {

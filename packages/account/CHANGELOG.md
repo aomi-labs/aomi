@@ -8,6 +8,7 @@ Ships with the backend that serves the `/policy` routes.
 
 - The route policy serves the agent-wallet policy paths under `/policy` (operation `account.policy`), adds `POST /v1/account/agent-wallets/:id/policy/propose` for an `agent:write` grant, and no longer admits `/rules`, `/rules/catalog`, `/rule-changes` or `/v1/account/policies/*`.
 - Policy changes need an owner session (`OWNER_SESSION`); approving one without a wallet signature needs a sign-in from the last 10 minutes (403 `login_stale`), also for a session sent as a bearer.
+- A GitHub OAuth continuation is `browser` or `cli`: the `template` and `claim` kinds and `PLATFORM_PATTERN` are removed.
 - A Solana commit continues under `/v1/pipeline/svm/commits/:id`, and `POST /v1/commits/:ref/renew` renews its blockhash.
 
 ### Patch Changes

@@ -28,7 +28,6 @@ import { OPERATE_ROUTES } from "./operate";
 import { RELEASE_ROUTES } from "./releases";
 import {
   callback,
-  claim,
   cliExchange,
   cliLogin,
   cliStatus,
@@ -77,12 +76,6 @@ export const BUILD_ROUTES: readonly BuildRoute[] = [
     method: "GET",
     path: "/api/build/auth/github/callback",
     handle: callback,
-  },
-  {
-    operation: "github.claim",
-    method: "GET",
-    path: "/api/build/auth/github/claim",
-    handle: claim,
   },
   {
     operation: "github.status",

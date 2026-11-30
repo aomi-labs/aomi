@@ -1,8 +1,5 @@
-// Browser client for project reads, agent keys and GitHub sign-in.
-import type {
-  DeploymentProjectsResult,
-  LaunchAgentStatusesResult,
-} from "./contracts";
+// Browser client for project reads and GitHub sign-in.
+import type { DeploymentProjectsResult } from "./contracts";
 import type { GitHubAppInstallationsResult, UserProject } from "../types";
 import { normalizeRepo } from "./state";
 
@@ -170,17 +167,6 @@ function createBaseClient(options: LaunchClientOptions) {
   return {
     githubSigninUrl: `${authBasePath}/login`,
     platform: boundPlatform,
-    agentStatuses(input: {
-      projectId: number;
-    }): Promise<LaunchAgentStatusesResult> {
-      const params = new URLSearchParams({
-        projectId: String(input.projectId),
-      });
-      return launchFetch(
-        `${deploymentsPath}/agents?${params}`,
-        "launch agent statuses",
-      );
-    },
     async fetchGitHubSession(): Promise<GitHubSessionInfo> {
       try {
         const res = await doFetch(`${authBasePath}/status`, {

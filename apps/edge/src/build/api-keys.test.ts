@@ -187,7 +187,7 @@ describe("builder API key management", () => {
   it("returns the key once and stores only its hash", async () => {
     const created = await createKey(
       ALICE,
-      ["project:deploy", "project:activate", "project:deploy"],
+      ["package:publish", "agent:promote", "package:publish"],
       { label: " ci " },
     );
     expect(created.key).toMatch(/^aomi_key_[A-Za-z0-9_-]{43}$/);
@@ -195,7 +195,7 @@ describe("builder API key management", () => {
       id: 1,
       prefix: created.key.slice(0, 16),
       label: "ci",
-      capabilities: ["project:deploy", "project:activate"],
+      capabilities: ["package:publish", "agent:promote"],
       publisher: null,
       lastUsedAt: null,
       revokedAt: null,
@@ -208,7 +208,7 @@ describe("builder API key management", () => {
       id: 1,
       prefix: created.prefix,
       label: "ci",
-      capabilities: ["project:deploy", "project:activate"],
+      capabilities: ["package:publish", "agent:promote"],
       publisher: null,
       createdAt: created.createdAt,
       lastUsedAt: null,
@@ -217,7 +217,7 @@ describe("builder API key management", () => {
   });
 
   it("lists and revokes only the caller's own keys", async () => {
-    const mine = await createKey(ALICE, ["project:deploy"]);
+    const mine = await createKey(ALICE, ["package:publish"]);
     expect(await listKeys(BOB)).toEqual([]);
 
     const foreign = await portalWrite(BOB, "DELETE", { id: mine.id });
@@ -247,7 +247,7 @@ describe("builder API key management", () => {
     for (const body of [
       { capabilities: ["publisher:observe"] },
       { capabilities: ["publisher:observe"], publisher: "Alice" },
-      { capabilities: ["project:deploy"], publisher: "alice" },
+      { capabilities: ["package:publish"], publisher: "alice" },
     ])
       expect((await portalWrite(ALICE, "POST", body)).status).toBe(400);
     expect(keys.rows).toEqual([]);
@@ -263,7 +263,7 @@ describe("builder API key management", () => {
   });
 
   it("takes the portal session only", async () => {
-    const body = JSON.stringify({ capabilities: ["project:deploy"] });
+    const body = JSON.stringify({ capabilities: ["package:publish"] });
     const json = { "content-type": "application/json" };
     expect((await build("/api/build/keys")).status).toBe(401);
     // A cookie write from another origin.
@@ -305,7 +305,7 @@ describe("builder API key management", () => {
 
 describe("builder API key callers", () => {
   it("refuses an unknown or revoked key, even beside a valid session", async () => {
-    const { key, id } = await createKey(ALICE, ["project:deploy"]);
+    const { key, id } = await createKey(ALICE, ["package:publish"]);
     const unknown = `aomi_key_${"x".repeat(43)}`;
     expect(
       (await build("/api/build/deployments/projects", withKey(unknown))).status,
@@ -332,8 +332,8 @@ describe("builder API key callers", () => {
 
   it("calls the manager as the key's builder, never as the edge service", async () => {
     const { key } = await createKey(ALICE, [
-      "project:deploy",
-      "project:activate",
+      "package:publish",
+      "agent:promote",
     ]);
     // A key for Alice beside Bob's cookie is still Alice.
     const response = await build(
@@ -356,7 +356,7 @@ describe("builder API key callers", () => {
     expect(payload).toMatchObject({
       sub: ALICE,
       role: "user",
-      scope: "project:deploy project:activate",
+      scope: "package:publish agent:promote",
       resource: `${BUILD}/api/build`,
       auth_source: "api_key",
       principal_class: "builder",
@@ -402,8 +402,23 @@ describe("builder API key callers", () => {
     expect(payload).not.toHaveProperty("resource");
   });
 
+  it("still honours a stored key holding a capability new keys cannot take", async () => {
+    const { key } = await createKey(ALICE, ["package:publish"]);
+    keys.rows[0].capabilities = ["project:deploy"];
+    expect(
+      (await build("/api/build/deployments/projects", withKey(key))).status,
+    ).toBe(200);
+    expect(
+      decodeJwt(seen[0].authorization!.replace(/^Bearer /, "")),
+    ).toMatchObject({ sub: ALICE, scope: "project:deploy" });
+    expect(
+      (await portalWrite(ALICE, "POST", { capabilities: ["project:deploy"] }))
+        .status,
+    ).toBe(400);
+  });
+
   it("serves the request when the last-used timestamp cannot be written", async () => {
-    const { key } = await createKey(ALICE, ["project:deploy"]);
+    const { key } = await createKey(ALICE, ["package:publish"]);
     keys.failTouches();
     expect(
       (await build("/api/build/deployments/projects", withKey(key))).status,
@@ -412,8 +427,8 @@ describe("builder API key callers", () => {
 
   it("answers 403 without an upstream call on every route that is not a manager endpoint", async () => {
     const { key } = await createKey(ALICE, [
-      "project:deploy",
-      "project:activate",
+      "package:publish",
+      "agent:promote",
     ]);
     // The cookie would open each of these; the key closes them.
     const signedIn = withKey(key, {
@@ -461,7 +476,6 @@ describe("builder API key callers", () => {
       "github.login",
       "github.dev_sign_in",
       "github.callback",
-      "github.claim",
       "github.status",
       "github.signout",
       "cli.login",
@@ -475,7 +489,7 @@ describe("builder API key callers", () => {
   });
 
   it("never mints the service bearer for a request that presents a key", async () => {
-    const { key } = await createKey(ALICE, ["project:deploy"]);
+    const { key } = await createKey(ALICE, ["package:publish"]);
     const request = new Request(
       `${BUILD}/api/build/deployments/projects`,
       withKey(key),
@@ -489,7 +503,7 @@ describe("builder API key callers", () => {
   });
 
   it("keeps the builder bearer on manager routes", async () => {
-    const { key } = await createKey(ALICE, ["project:deploy"]);
+    const { key } = await createKey(ALICE, ["package:publish"]);
     const request = new Request(
       `${BUILD}/api/build/deployments/secrets`,
       withKey(key),

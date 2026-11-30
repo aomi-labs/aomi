@@ -17,7 +17,6 @@ export const deployRoute = (preflight: boolean) =>
     : at("POST", deployments("deploy"));
 export const activateRoute = at("POST", deployments("activate"));
 export const createRepoRoute = at("POST", deployments("create"));
-export const projectAgentsRoute = at("GET", deployments("agents"));
 export const userProjectsRoute = at("GET", deployments("projects"));
 export const redeployRoute = at("POST", deployments("redeploy"));
 export const sdkStatusRoute = at("GET", deployments("sdk-status"));
@@ -41,7 +40,6 @@ export const deploymentSecretsDeleteRoute = at(
   "DELETE",
   deployments("secrets"),
 );
-export const agentKeyRoute = at(undefined, deployments("agent-key"));
 
 export const operateChannelsRoute = at("GET", operate("channels"));
 export const operateChannelsCreateRoute = at("POST", operate("channels"));

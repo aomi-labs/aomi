@@ -37,8 +37,6 @@ export const RELEASE_CAPABILITIES = [
 const OBSERVE = "publisher:observe";
 /** The capabilities a key can hold; the manager's route labels. */
 export const KEY_CAPABILITIES = [
-  "project:deploy",
-  "project:activate",
   OBSERVE,
   ...RELEASE_CAPABILITIES,
 ] as const;
