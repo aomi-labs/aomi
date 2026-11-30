@@ -430,12 +430,25 @@ async function knowsBlock(url: string, blockhash: string, chain: string) {
     );
 }
 
-/** An error's text without the RPC's URL or the signed bytes. */
-function scrubbed(error: unknown): string {
-  const { details, message } = error as { details?: unknown; message: string };
-  return plain(String(details ?? message))
-    .replace(/\w+:\/\/\S+/gu, "the RPC")
-    .replace(/[\w+/=]{80,}/gu, "…");
+/**
+ * What failed, as each error class in the cause chain and its numeric or
+ * system code. Never the RPC's own words: an answer or an HTTP error body
+ * can echo the RPC's URL, and with it a key.
+ */
+function described(error: unknown): string {
+  const parts: string[] = [];
+  for (let cause = error; cause instanceof Error; cause = cause.cause) {
+    const { code, status } = cause as { code?: unknown; status?: unknown };
+    const id = [code, status].find(
+      (value) =>
+        typeof value === "number" ||
+        (typeof value === "string" && /^[A-Z][A-Z_]+$/u.test(value)),
+    );
+    const name = cause.name === "Error" ? cause.constructor.name : cause.name;
+    const part = id === undefined ? name : `${name} ${String(id)}`;
+    if (parts.at(-1) !== part) parts.push(part);
+  }
+  return parts.join(" › ") || "an unknown error";
 }
 
 /** A step before anything is broadcast: when it fails, nothing was sent. */
@@ -444,7 +457,7 @@ async function unsent<T>(step: () => Promise<T>): Promise<T> {
     return await step();
   } catch (error) {
     if (error instanceof CliError) throw error;
-    throw new CliError(`Not sent: ${scrubbed(error)}`);
+    throw new CliError(`Not sent: ${described(error)}`);
   }
 }
 
@@ -508,8 +521,8 @@ async function sent<T>(send: () => Promise<T>, id: string): Promise<T> {
     const reason = notTaken(error);
     throw new CliError(
       reason
-        ? `Not sent: ${reason}: ${scrubbed(error)}`
-        : `Broadcast outcome unknown: ${scrubbed(error)}. Look up ${id} before retrying`,
+        ? `Not sent: ${reason} (${described(error)})`
+        : `Broadcast outcome unknown: ${described(error)}. Look up ${id} before retrying`,
     );
   }
 }

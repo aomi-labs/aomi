@@ -2,7 +2,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import bs58 from "bs58";
-import { keccak256, RpcRequestError } from "viem";
+import { HttpRequestError, keccak256, RpcRequestError } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { beforeEach, expect, it, vi } from "vitest";
 
@@ -184,9 +184,24 @@ it("keeps the RPC URL out of a failed policy send's error, and names the hash of
       send.transaction = answer(words);
       expect(await failed()).toMatch(unknown);
     }
+    // A gateway's error body can echo the key in its path: only the error's
+    // class and status are printed.
+    send.transaction = async () => {
+      throw new HttpRequestError({
+        body: {},
+        details: "Cannot POST /v2/secret-api-key",
+        status: 404,
+        url: rpcUrl,
+      });
+    };
+    expect(await failed()).toMatch(
+      /^Broadcast outcome unknown: HttpRequestError 404\. /,
+    );
     // An answer that proves the node did not take it.
     send.transaction = answer("insufficient funds for gas * price + value");
-    expect(await failed()).toMatch(/^Not sent: /);
+    expect(await failed()).toBe(
+      "Not sent: insufficient funds (RpcRequestError -32000)",
+    );
   } finally {
     send.transaction = held;
     vi.unstubAllGlobals();
