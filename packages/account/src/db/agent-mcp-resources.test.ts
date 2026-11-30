@@ -1,10 +1,13 @@
 // @vitest-environment node
-import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { Client } from "pg";
 import { describe, expect, it } from "vitest";
 
-const container = process.env.AOMI_MIGRATION_TEST_CONTAINER;
+const connectionString = process.env.AOMI_AUTH_TEST_DATABASE_URL;
+const enabled = Boolean(
+  connectionString && process.env.AOMI_TEST_DATABASE_DISPOSABLE === "1",
+);
 const migration = readFileSync(
   new URL(
     "./migrations/20261117160000_agent_mcp_resources.sql",
@@ -12,34 +15,26 @@ const migration = readFileSync(
   ),
   "utf8",
 );
-const suite = container ? describe : describe.skip;
 
-function sql(source: string): string {
-  if (container !== "aomi-unified-packages-pgscratch")
-    throw new Error("Use the unified-packages local scratch container");
-  return execFileSync(
-    "docker",
-    [
-      "exec",
-      "-i",
-      container,
-      "psql",
-      "-X",
-      "-U",
-      "postgres",
-      "-d",
-      "postgres",
-      "-v",
-      "ON_ERROR_STOP=1",
-      "-At",
-    ],
-    { input: source, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] },
-  );
+/** Runs `source` in its own session; each returned row is one line of `|`-joined values. */
+async function sql(source: string): Promise<string> {
+  const client = new Client({ connectionString });
+  await client.connect();
+  try {
+    const results = [await client.query(source)].flat();
+    return results
+      .flatMap((result) =>
+        (result.rows ?? []).map((row) => `${Object.values(row).join("|")}\n`),
+      )
+      .join("");
+  } finally {
+    await client.end();
+  }
 }
 
-function fixture(run: (schema: string) => void) {
+async function fixture(run: (schema: string) => Promise<void>) {
   const schema = `fe_oauth_${randomUUID().replaceAll("-", "")}`;
-  sql(`create schema ${schema}; set search_path to ${schema};
+  await sql(`create schema ${schema}; set search_path to ${schema};
     create table agents (publisher text, name text);
     insert into agents values ('aomi', 'world');
     create table ba_oauth_resources (
@@ -65,18 +60,19 @@ function fixture(run: (schema: string) => void) {
       .join("")}
   `);
   try {
-    run(schema);
+    await run(schema);
   } finally {
-    sql(`drop schema ${schema} cascade;`);
+    await sql(`drop schema ${schema} cascade;`);
   }
 }
 
-suite("hosted MCP resource migration", () => {
-  it("preserves grants and opaque tokens, resolves duplicate links, and is idempotent", () => {
-    fixture((schema) => {
-      sql(`set search_path to ${schema}; ${migration}`);
-      sql(`set search_path to ${schema}; ${migration}`);
-      const rows = sql(`set search_path to ${schema};
+// skip-reason: Requires the explicitly marked disposable PostgreSQL fixture; CI's Packages job provides it.
+describe.skipIf(!enabled)("hosted MCP resource migration", () => {
+  it("preserves grants and opaque tokens, resolves duplicate links, and is idempotent", async () => {
+    await fixture(async (schema) => {
+      await sql(`set search_path to ${schema}; ${migration}`);
+      await sql(`set search_path to ${schema}; ${migration}`);
+      const rows = await sql(`set search_path to ${schema};
         select count(*) from ba_oauth_resources where identifier like '%/v1/apps/%';
         select count(*) from ba_oauth_client_resources;
         select name from ba_oauth_resources;
@@ -89,14 +85,16 @@ suite("hosted MCP resource migration", () => {
       );
     });
   });
-  it("refuses ambiguous old names without moving their grants", () => {
-    fixture((schema) => {
-      sql(
+  it("refuses ambiguous old names without moving their grants", async () => {
+    await fixture(async (schema) => {
+      await sql(
         `set search_path to ${schema}; insert into agents values ('bob', 'world');`,
       );
-      expect(() => sql(`set search_path to ${schema}; ${migration}`)).toThrow();
+      await expect(
+        sql(`set search_path to ${schema}; ${migration}`),
+      ).rejects.toThrow();
       expect(
-        sql(
+        await sql(
           `set search_path to ${schema}; select count(*) from ba_oauth_client_resources where resource_id = 'https://portal.test/v1/apps/world/mcp';`,
         ),
       ).toContain("1\n");
