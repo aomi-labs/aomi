@@ -12,5 +12,5 @@ tarball for review.
 
 Composed plans support compute and agent steps, clarify and approval gates,
 validation loops, parallel branches and external signals. Publishing and
-promotion use the separate `aomi release` commands and numbered package
-releases or agent configs.
+promotion use the separate `aomi build publish` and `aomi build promote`
+commands and numbered package releases or agent configs.

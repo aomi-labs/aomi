@@ -245,8 +245,8 @@ export default defineConfig({
     sdkRuntimeCheck,
     `import { Aomi, AomiClient } from "@aomi-labs/client";
 import { AomiRuntimeProvider } from "@aomi-labs/react";
-import { deploymentLifecycleFromProject } from "@aomi-labs/deploy/lifecycle";
-for (const [name, value] of Object.entries({ Aomi, AomiClient, AomiRuntimeProvider, deploymentLifecycleFromProject })) {
+import { DeployError } from "@aomi-labs/deploy";
+for (const [name, value] of Object.entries({ Aomi, AomiClient, AomiRuntimeProvider, DeployError })) {
   if (typeof value !== "function") throw new Error(\`Fresh SDK install lacks \${name}\`);
 }
 `,

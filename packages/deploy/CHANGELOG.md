@@ -6,6 +6,7 @@
 
 - The activation request exports (`buildActivationRequest`, `buildActivationRequestDiscordBody`, `ACTIVATION_REQUEST_*` and their types) are removed.
 - `@aomi-labs/deploy/launch` keeps the browser-safe project reads and GitHub authentication only: the launch state (`loadLaunch`, `saveLaunch`, …), the deployment watchers (`waitForDeploymentReady`, `watchDeploymentLoop`, …) and the template and launch-flow types are removed. The launch client's `agentStatuses` and its `LaunchAgentStatusAgent` / `LaunchAgentStatusesResult` types are removed.
+- `@aomi-labs/deploy/lifecycle` is removed.
 - The `bots` schemas are replaced by `channels`. The unused `ScaffoldInput` type is removed.
 
 ### Patch Changes
