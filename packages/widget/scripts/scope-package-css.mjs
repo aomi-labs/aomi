@@ -44,20 +44,26 @@ export function scopePackageCss(root) {
       return `.aomi-widget ${selector}`;
     });
   });
+  // A keyframe name is a whole identifier: `pulse` is not the tail of
+  // `status-pulse` or of `var(--aomi-loop-pulse)`.
+  const keyframe = names.size
+    ? new RegExp(
+        `(?<![\\w-])(?:${[...names.keys()]
+          .sort((a, b) => b.length - a.length)
+          .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+          .join("|")})(?![\\w-])`,
+        "g",
+      )
+    : null;
   root.walkDecls((decl) => {
     decl.prop = decl.prop.replace(/--tw-/g, "--aomi-tw-");
     decl.value = decl.value.replace(/--tw-/g, "--aomi-tw-");
     if (
-      /^animation(-name)?$/.test(decl.prop) ||
-      decl.prop.startsWith("--animate-")
-    ) {
-      for (const [name, scoped] of names) {
-        decl.value = decl.value.replace(
-          new RegExp(`\\b${name}\\b`, "g"),
-          scoped,
-        );
-      }
-    }
+      keyframe &&
+      (/^animation(-name)?$/.test(decl.prop) ||
+        decl.prop.startsWith("--animate-"))
+    )
+      decl.value = decl.value.replace(keyframe, (name) => names.get(name));
   });
   root.walkAtRules("property", (rule) => {
     rule.params = rule.params.replace(/--tw-/g, "--aomi-tw-");
