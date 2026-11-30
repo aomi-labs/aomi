@@ -19,18 +19,21 @@ const dir = vi.hoisted(() => {
 // reaches a node: what it is asked to sign and to broadcast is only recorded.
 const chain = vi.hoisted(() => {
   const asked = { signed: [] as unknown[], sent: [] as unknown[][] };
-  return {
+  const fake = {
     ...asked,
     fake: false,
+    /** What signing answers: a signed transaction, set below. */
+    signedTransaction: "",
     sign: async (input: unknown) => {
       asked.signed.push(input);
-      return { signedTransaction: "c2lnbmVk" };
+      return { signedTransaction: fake.signedTransaction };
     },
     broadcast: async (...call: unknown[]) => {
       asked.sent.push(call);
       return "5igSent";
     },
   };
+  return fake;
 });
 vi.mock("@aomi-labs/client/solana", async (original) => {
   const real = await original<typeof import("@aomi-labs/client/solana")>();
@@ -58,6 +61,22 @@ const KEY =
   "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d";
 const SOLANA = Keypair.fromSeed(new Uint8Array(32).fill(7));
 const SOLANA_KEY = bs58.encode(SOLANA.secretKey);
+{
+  // The fake signer's answer is a real signed transaction: the CLI reads its
+  // signature before broadcasting it.
+  const signed = new Transaction({
+    feePayer: SOLANA.publicKey,
+    recentBlockhash: SOLANA.publicKey.toBase58(),
+  }).add(
+    SystemProgram.transfer({
+      fromPubkey: SOLANA.publicKey,
+      toPubkey: SOLANA.publicKey,
+      lamports: 1,
+    }),
+  );
+  signed.sign(SOLANA);
+  chain.signedTransaction = signed.serialize().toString("base64");
+}
 
 const view = (id: string, state: string) => ({
   version: 1,
@@ -817,7 +836,11 @@ describe("aomi tx", () => {
       "https://rpc.example/s3cret",
     );
     expect(code).toBe(1);
-    expect(stderr).toContain("Not sent: ");
+    // "nonce too low" can mean it is in already: the hash is named instead.
+    const payload = JSON.parse(wrote()[0]!.body).payloads[0];
+    expect(stderr).toContain(
+      `Broadcast outcome unknown: InvalidInputRpcError -32000 › RpcRequestError -32000. Look up ${keccak256(payload)} before retrying`,
+    );
     expect(stdout + stderr).not.toMatch(/s3cret|(ab){40}|0x02f8/);
   });
 
@@ -1833,7 +1856,7 @@ describe("aomi policy", () => {
       expect(chain.signed).toEqual([
         { transactionBase64: "dW5zaWduZWQ=", cluster: "solana:mainnet" },
       ]);
-      expect(chain.sent).toEqual([["c2lnbmVk", "solana:mainnet"]]);
+      expect(chain.sent).toEqual([[chain.signedTransaction, "solana:mainnet"]]);
     });
 
     it("asks before signing, and signs nothing without an answer", async () => {
