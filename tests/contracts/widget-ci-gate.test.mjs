@@ -81,7 +81,7 @@ test("Frontend CI Passed fails closed when selected widget coverage is missing",
   };
   for (const prefix of [
     "PACKAGES",
-    "AGENTS",
+    "APPS",
     "JOURNEYS",
     "BROWSER",
     "CONSUMER",
