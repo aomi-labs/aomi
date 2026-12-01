@@ -2,14 +2,16 @@ import { useState } from "react";
 import {
   ArrowsClockwiseIcon,
   GithubLogoIcon,
-  MagnifyingGlassIcon,
 } from "@aomi-labs/widget/icons";
 import {
   aomiButton,
   ListGroup,
   PackageTile,
+  SearchField,
   StatusPill,
 } from "@aomi-labs/widget/host-composition";
+
+import { ListPanel } from "@/components/control-plane/list-panel";
 
 import { PageHeader, pageFrame } from "@/components/control-plane/page";
 import { PillDropdown } from "@aomi-labs/widget/controls";
@@ -39,8 +41,8 @@ import {
   repoUrl,
 } from "./ui";
 
+const SOURCE_COLUMN = { label: "Source", width: 220 };
 const COLUMNS = [
-  { label: "Source", width: 220 },
   { label: "Uploaded", width: 120 },
   { label: "Status", width: 96 },
   { width: 104 },
@@ -158,6 +160,8 @@ export function ReleasesView() {
     (entry) => !status || entry.live === (status === "current"),
   );
   const current = ofOwner.filter((entry) => entry.live).length;
+  // Only live releases record a source; the column goes when none has one.
+  const sourced = shown.some((entry) => liveSource(entry)?.source_repo);
 
   return (
     <div className={pageFrame}>
@@ -181,16 +185,16 @@ export function ReleasesView() {
         }
       />
       <div className="flex flex-wrap gap-2">
-        <label className="border-aomi-border bg-aomi-raised rounded-control flex h-9 min-w-60 flex-1 items-center gap-2 border px-3">
-          <MagnifyingGlassIcon className="text-aomi-muted size-4 shrink-0" aria-hidden />
-          <input
-            aria-label="Search by number or digest"
+        <div className="min-w-60 flex-1">
+          <SearchField
+            query={query}
+            onQueryChange={setQuery}
+            label="Search by number or digest"
             placeholder="Search by number or digest"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            className="min-w-0 flex-1 bg-transparent type-control outline-none"
+            shortcut={null}
+            clearOnEscape
           />
-        </label>
+        </div>
         <PillDropdown
           label="Showing"
           prefix="Showing"
@@ -232,71 +236,92 @@ export function ReleasesView() {
       </div>
       <section className="flex flex-col gap-2">
         <ListGroup>
-          <ListHeader title="Release" columns={COLUMNS} />
           {releases.error ? (
             <MessageRow>
               <span role="alert" className="text-aomi-danger">
                 {releases.error.message}
               </span>
             </MessageRow>
-          ) : shown.length === 0 ? (
-            releases.pending ? (
-              <MessageRow>Loading…</MessageRow>
-            ) : (
-              <EmptyRow>No releases match</EmptyRow>
-            )
           ) : (
-            shown.map((entry) => {
-              const { release } = entry;
-              return (
-                <Row
-                  key={`${entry.kind}:${entry.id}:${release.number}`}
-                  leading={
-                    entry.kind === "agent" ? (
-                      <AgentMark />
-                    ) : (
-                      <PackageTile iconUrl={iconUrl(entry.id)} />
-                    )
-                  }
-                  label={
-                    <>
-                      {entry.kind === "agent" ? entry.name : shortName(entry.id)}{" "}
-                      <span className="text-aomi-muted ml-1 type-address font-normal">
-                        {entry.kind === "agent" ? "config " : ""}
-                        {releaseLabel(release)}
+            <ListPanel
+              items={shown}
+              itemKey={(entry) =>
+                `${entry.kind}:${entry.id}:${entry.release.number}`
+              }
+              noun="release"
+              label="Releases"
+              header={
+                <ListHeader
+                  title="Release"
+                  columns={sourced ? [SOURCE_COLUMN, ...COLUMNS] : COLUMNS}
+                />
+              }
+              empty={
+                releases.pending ? (
+                  <MessageRow>Loading…</MessageRow>
+                ) : (
+                  <EmptyRow>
+                    {releases.entries.length
+                      ? "No releases match"
+                      : "Nothing published yet"}
+                  </EmptyRow>
+                )
+              }
+              renderItem={(entry) => {
+                const { release } = entry;
+                return (
+                  <Row
+                    leading={
+                      entry.kind === "agent" ? (
+                        <AgentMark />
+                      ) : (
+                        <PackageTile iconUrl={iconUrl(entry.id)} />
+                      )
+                    }
+                    label={
+                      <>
+                        {entry.kind === "agent"
+                          ? entry.name
+                          : shortName(entry.id)}{" "}
+                        <span className="text-aomi-muted ml-1 type-address font-normal">
+                          {entry.kind === "agent" ? "config " : ""}
+                          {releaseLabel(release)}
+                        </span>
+                      </>
+                    }
+                    hint={
+                      "size" in release
+                        ? `Package · ${plural(release.tools.length, "tool")} · ${sizeLabel(release.size)}`
+                        : "Agent config"
+                    }
+                  >
+                    {sourced ? (
+                      <Cell width={SOURCE_COLUMN.width}>
+                        <SourceCell source={liveSource(entry)} />
+                      </Cell>
+                    ) : null}
+                    <Cell width={120}>
+                      <span className="type-meta">
+                        {uploaded(release.created_at)}
                       </span>
-                    </>
-                  }
-                  hint={
-                    "size" in release
-                      ? `Package · ${plural(release.tools.length, "tool")} · ${sizeLabel(release.size)}`
-                      : "Agent config"
-                  }
-                >
-                  <Cell width={220}>
-                    <SourceCell source={liveSource(entry)} />
-                  </Cell>
-                  <Cell width={120}>
-                    <span className="type-meta">
-                      {uploaded(release.created_at)}
-                    </span>
-                  </Cell>
-                  <Cell width={96}>
-                    <StatusPill
-                      tone={entry.live ? "success" : "neutral"}
-                      dot={entry.live}
-                    >
-                      {entry.live ? "Current" : "Previous"}
-                    </StatusPill>
-                  </Cell>
-                  <Cell width={104} end>
-                    {entry.live ? null : (
-                      <PromoteButton entry={entry} onRefused={setRefusal} />
-                    )}
-                  </Cell>
-                </Row>
-              );
-            })
+                    </Cell>
+                    <Cell width={96}>
+                      <StatusPill
+                        tone={entry.live ? "success" : "neutral"}
+                        dot={entry.live}
+                      >
+                        {entry.live ? "Current" : "Previous"}
+                      </StatusPill>
+                    </Cell>
+                    <Cell width={104} end>
+                      {entry.live ? null : (
+                        <PromoteButton entry={entry} onRefused={setRefusal} />
+                      )}
+                    </Cell>
+                  </Row>
+                );
+              }}
+            />
           )}
         </ListGroup>
         {refusal ? (
