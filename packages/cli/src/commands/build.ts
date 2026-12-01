@@ -7,7 +7,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { core } from "../build-core";
 import {
   CliError,
@@ -212,21 +212,58 @@ export async function test(flags: Each): Promise<void> {
 
 type Finding = { level: string; subject: string; message: string };
 
-/** `aomi build doctor [path]`: the server's checks, without building. */
-export async function doctor(
-  flags: { json?: boolean },
-  path = ".",
-): Promise<void> {
-  const report = core<{ ok: boolean; findings: Finding[] }>([
-    "doctor",
-    resolve(path),
-  ]);
-  if (flags.json) json(report);
-  else
-    for (const { level, subject, message } of report.findings)
-      out(`${level}  ${subject}  ${message}`);
-  if (!report.ok) throw new CliError("doctor found errors");
-  if (!flags.json && !report.findings.length) out("ok");
+/** Run project-wide checks, or check only the named package folders. */
+export async function doctor(flags: Each): Promise<void> {
+  const root = resolve(flags.root ?? ".");
+  const dirs = flags.package?.length
+    ? selected(
+        root,
+        packagesOf(root, core<Project>(["manifest", root])),
+        flags.package,
+      ).map((entry) => entry.dir)
+    : [root];
+  let ok = true;
+  for (const dir of dirs) {
+    const report = core<{ ok: boolean; findings: Finding[] }>(["doctor", dir]);
+    if (flags.json) json(report);
+    else if (!report.findings.length && report.ok) out("ok");
+    else
+      for (const { level, subject, message } of report.findings)
+        out([level, subject, message].join("  "));
+    if (!report.ok) ok = false;
+  }
+  if (!ok) throw new CliError("doctor found errors");
+}
+
+type PackageFlags = { root?: string; package?: string; json?: boolean };
+
+function packageFolder(flags: PackageFlags): string {
+  const cwd = process.cwd();
+  let dir = resolve(flags.root ?? cwd);
+  while (true) {
+    if (existsSync(join(dir, "aomi.toml"))) {
+      const manifest = core<Project | { package: string }>(["manifest", dir]);
+      if ("packages" in manifest) {
+        const listed = packagesOf(dir, manifest);
+        if (flags.package)
+          return selected(dir, listed, [flags.package])[0]!.dir;
+        const current = listed
+          .filter(
+            (entry) => cwd === entry.dir || cwd.startsWith(entry.dir + sep),
+          )
+          .sort((left, right) => right.dir.length - left.dir.length)[0];
+        if (!current)
+          throw usage(
+            "The current folder is outside the project's packages; pass --package",
+          );
+        return current.dir;
+      }
+      if (!flags.root && !flags.package) return dir;
+    }
+    if (flags.root || dirname(dir) === dir)
+      throw usage("No project aomi.toml; pass --root");
+    dir = dirname(dir);
+  }
 }
 
 /** Prints the core's answer: JSON, or each value on one line. */
@@ -262,57 +299,52 @@ export function create(kind: "package" | "agent") {
 
 /** `aomi build tool add <name>`: a tool stub in the package's `src/lib.rs`. */
 export async function addTool(
-  flags: { package?: string; json?: boolean },
+  flags: PackageFlags,
   name: string,
 ): Promise<void> {
-  show(
-    flags,
-    core(["tool", "add", name, "--package", resolve(flags.package ?? ".")]),
-  );
+  show(flags, core(["tool", "add", name, "--package", packageFolder(flags)]));
 }
 
 /** `aomi build gen`: `generated/` from the package's `[onchain]` sections. */
-export async function gen(flags: {
-  package?: string;
-  json?: boolean;
-}): Promise<void> {
-  show(flags, core(["gen", resolve(flags.package ?? ".")]));
+export async function gen(flags: PackageFlags): Promise<void> {
+  show(flags, core(["gen", packageFolder(flags)]));
 }
 
-type ContractFlags = ConnectFlags & {
-  package?: string;
-  file?: string;
-  address?: string[];
-  json?: boolean;
-};
+type OnchainFlags = ConnectFlags &
+  PackageFlags & {
+    file?: string;
+    address?: string[];
+  };
 
 /**
- * `aomi build contracts add <label> [address]`: the ABI or IDL from
+ * `aomi build onchain add <label> [address]`: the ABI or IDL from
  * Aomi's registry (`--chain` for an EVM address, none for a Solana
  * program), or `--file`, written into the package with an
  * `[onchain.<label>]` stub.
  */
-export async function addContract(
-  flags: ContractFlags,
+export async function addOnchain(
+  flags: OnchainFlags,
   label: string,
   address?: string,
 ): Promise<void> {
   if (!flags.file === !address)
     throw usage("Pass an address to look up, or --file");
+  const evm = address?.startsWith("0x");
+  if (evm && flags.chain === undefined)
+    throw usage(
+      "--chain <chain> names the EVM chain to look the address up on",
+    );
   const deployments = (flags.address ?? []).flatMap((a) => ["--address", a]);
   const args = [
-    "contracts",
+    "onchain",
     "add",
     label,
     ...deployments,
     "--package",
-    resolve(flags.package ?? "."),
+    packageFolder(flags),
   ];
   if (flags.file)
     return show(flags, core([...args, "--file", resolve(flags.file)]));
-  const evm = address!.startsWith("0x");
-  if (evm && flags.chain === undefined)
-    throw usage("--chain <id> names the EVM chain to look the address up on");
   const aomi = await connect(flags);
   const { result } = await aomi.pipeline.invoke<{
     result: unknown;

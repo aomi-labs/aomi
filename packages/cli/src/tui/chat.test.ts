@@ -518,7 +518,7 @@ describe("packages and agents", () => {
 
   it("adds a package with its code, off until accepted, and removes one", async () => {
     const { store, slash, choose, drawn, close } = await open();
-    slash("/\tlibrary  add s3cret");
+    slash("/\tlibrary  activate s3cret");
     await choose("no");
     expect(store.activate).toHaveBeenCalledWith("s3cret");
     expect(drawn()).toContain("acme/vault is added, but off");

@@ -3,6 +3,8 @@ import {
   buildCommand,
   buildRouteMap,
   proposeCompletions,
+  text_en,
+  UnexpectedPositionalError,
   run,
   type CommandContext,
   type RouteMap,
@@ -20,7 +22,13 @@ import * as settings from "./commands/settings";
 import * as threads from "./commands/threads";
 import * as tx from "./commands/tx";
 import * as wallets from "./commands/wallets";
-import { exitCodeOf, messageOf, parseChain, parseCluster } from "./context";
+import {
+  exitCodeOf,
+  messageOf,
+  libraryChain,
+  parseChain,
+  parseCluster,
+} from "./context";
 
 type Run = (flags: never, ...args: never[]) => Promise<void>;
 type Flag = Record<string, unknown> & { brief: string };
@@ -74,7 +82,10 @@ const signing = {
   rpcUrl: text("RPC URL that sends what you sign here; kept for its chain", {
     placeholder: "url",
   }),
-  chain: text("Chain id", { parse: parseChain, placeholder: "id" }),
+  chain: text("Chain: a word (base) or an EVM id (8453)", {
+    parse: parseChain,
+    placeholder: "chain",
+  }),
 };
 /** Decides without asking, for the version a script reviewed. */
 const deciding = {
@@ -104,7 +115,10 @@ const building = {
 const rootFlag = text("Folder with the root aomi.toml (default .)", {
   placeholder: "dir",
 });
-const packageFlag = text("Package folder (default .)", { placeholder: "dir" });
+const packageFlag = text(
+  "Package name (default: the package of the current folder)",
+  { placeholder: "name" },
+);
 /** Who publishes: a builder key, and where Build is. */
 const builder = {
   ...json,
@@ -162,10 +176,10 @@ function command(
   flags: Record<string, Flag>,
   args: ReturnType<typeof arg>[] | { rest: ReturnType<typeof arg> },
   action: Run,
-  more: { aliases?: Record<string, string> } = {},
+  more: { aliases?: Record<string, string>; fullDescription?: string } = {},
 ) {
   return buildCommand({
-    docs: { brief },
+    docs: { brief, fullDescription: more.fullDescription },
     parameters: {
       flags,
       aliases: more.aliases,
@@ -209,7 +223,7 @@ const routes = <R extends string>(
 
 const BRIEFS = {
   chat: "Ask once or continue a thread",
-  threads: "List, open, rename, archive",
+  threads: "List, show, open, rename, archive",
   login: "Sign in with one device code",
   logout: "Sign out on this machine",
   whoami: "Who you're signed in as",
@@ -218,13 +232,13 @@ const BRIEFS = {
   policy: "What the agent may sign",
   tx: "Review, approve, sign, export",
   guard: "Spending limits for signing",
-  library: "Add packages, turn them on or off, connect keys",
+  library: "Find packages, turn them on or off, add your secrets",
   pipeline: "Call operations directly",
   build: "Make, check and publish packages and agents",
   model: "Pick the model",
   chain: "Pick the chain",
-  keys: "Your own provider keys",
-  secret: "Secrets the agent's tools can use",
+  "model-keys": "Your own model provider keys",
+  secrets: "Session secrets your tools can use",
   config: "Where the CLI points",
   completion: "Shell completion script",
 };
@@ -235,7 +249,9 @@ const chatCommand = command(
     prompt: text("Ask once, print the answer", { placeholder: "message" }),
     thread: text("Continue this thread", { placeholder: "id" }),
     new: yes("Start a new thread"),
-    agent: text("Route to this agent (Direct)", { placeholder: "name" }),
+    agent: text("Route to this agent (Direct)", {
+      placeholder: "publisher/name",
+    }),
     model: text("Model for this turn", { placeholder: "name" }),
     ...json,
     ...signing,
@@ -272,7 +288,22 @@ const signerSet = command(
   wallets.setSigner,
 );
 
-const root = routes("the Aomi agent in your terminal", {
+const sessionSecrets = routes(
+  BRIEFS.secrets,
+  {
+    list: command("Secret names", { ...json, ...conn }, [], settings.secrets),
+    add: command(
+      "Add session secrets (one value per line on stdin or a hidden prompt)",
+      conn,
+      { rest: arg("Secret name", "NAME") },
+      settings.addSecrets,
+    ),
+    clear: command("Remove every secret", conn, [], settings.clearSecrets),
+  },
+  { default: "list" },
+);
+
+const commands = {
   chat: chatCommand,
   threads: routes(
     BRIEFS.threads,
@@ -404,10 +435,8 @@ const root = routes("the Aomi agent in your terminal", {
         },
         { default: "show" },
       ),
-      current: signerShow,
-      set: signerSet,
     },
-    { default: "list", hidden: ["current", "set"] },
+    { default: "list" },
   ),
   policy: routes(
     BRIEFS.policy,
@@ -554,11 +583,13 @@ const root = routes("the Aomi agent in your terminal", {
           ...json,
           ...conn,
           ...inThread,
+          agent: scoped.agent,
           search: text("Names and descriptions containing this", {
             placeholder: "text",
           }),
-          chain: text("Works on this chain, e.g. base", {
-            placeholder: "name",
+          chain: text("Works on this chain, e.g. base or 8453", {
+            parse: libraryChain,
+            placeholder: "chain",
           }),
           tag: text("Has this tag, e.g. lending", { placeholder: "tag" }),
           on: yes("Only those that are on"),
@@ -568,7 +599,13 @@ const root = routes("the Aomi agent in your terminal", {
       ),
       show: command(
         "What a package may do, what is checked, and what is in it",
-        { ...json, ...conn, ...inThread },
+        {
+          ...json,
+          ...conn,
+          ...inThread,
+          agent: scoped.agent,
+          instructions: yes("Print its instructions"),
+        },
         [packageArg],
         packages.show,
       ),
@@ -590,11 +627,11 @@ const root = routes("the Aomi agent in your terminal", {
         [packageArg],
         packages.reset,
       ),
-      add: command(
-        "Add a private package and turn it on (code from stdin or a prompt)",
+      activate: command(
+        "Activate a private package with a code and turn it on",
         { ...json, ...conn, yes: yes("Skip the confirmation") },
         [],
-        packages.add,
+        packages.activate,
       ),
       remove: command(
         "Remove a package you added with a code",
@@ -603,13 +640,13 @@ const root = routes("the Aomi agent in your terminal", {
         packages.remove,
       ),
       connect: command(
-        "Add your key for a slot (value from stdin or a prompt)",
+        "Add your secret for a slot (value from stdin or a prompt)",
         { ...json, ...conn },
         [packageArg, arg("Slot", "slot")],
         packages.connectSlot,
       ),
       disconnect: command(
-        "Remove your key for a slot",
+        "Remove your secret for a slot",
         conn,
         [packageArg, arg("Slot", "slot")],
         packages.disconnectSlot,
@@ -636,28 +673,6 @@ const root = routes("the Aomi agent in your terminal", {
         { ...conn, ...scoped },
         [arg("Operation", "name")],
         pipeline.operation,
-      ),
-      packages: command(
-        "Packages on for an agent",
-        {
-          ...json,
-          ...conn,
-          agent: scoped.agent,
-          filter: text("Names containing this", { placeholder: "text" }),
-        },
-        [],
-        pipeline.packages,
-      ),
-      package: command(
-        "One package",
-        {
-          ...json,
-          ...conn,
-          agent: scoped.agent,
-          instructions: yes("Print its instructions"),
-        },
-        [arg("Package, publisher/name", "name")],
-        pipeline.describePackage,
       ),
       invoke: command(
         "Run a read operation",
@@ -723,45 +738,50 @@ const root = routes("the Aomi agent in your terminal", {
         build.create("agent"),
       ),
     }),
-    contracts: routes("A package's contracts", {
+    onchain: routes("A package's [onchain] entries", {
       add: command(
         "Add an ABI or IDL from Aomi's registry, or --file",
         {
           ...json,
           ...conn,
-          chain: text("EVM chain id of the address", {
+          chain: text("Chain: a word (base) or an EVM id (8453)", {
             parse: parseChain,
-            placeholder: "id",
+            placeholder: "chain",
           }),
           file: text("ABI or IDL JSON file", { placeholder: "path" }),
           address: many("A deployment (repeatable)", "chain=address"),
+          root: rootFlag,
           package: packageFlag,
         },
         [
           arg("Label, [a-z0-9-]", "label"),
           arg("Address or program id to look up", "address", true),
         ],
-        build.addContract,
+        build.addOnchain,
       ),
     }),
     tool: routes("A package's tools", {
       add: command(
         "Add a tool stub to src/lib.rs",
-        { ...json, package: packageFlag },
+        { ...json, root: rootFlag, package: packageFlag },
         [arg("Tool name, [a-z][a-z0-9_]*", "name")],
         build.addTool,
       ),
     }),
     gen: command(
       "Write generated/ from the package's [onchain] sections",
-      { ...json, package: packageFlag },
+      { ...json, root: rootFlag, package: packageFlag },
       [],
       build.gen,
     ),
     doctor: command(
       "Run publish's checks without building",
-      json,
-      [arg("Project or package folder (default .)", "path", true)],
+      {
+        ...json,
+        root: rootFlag,
+        package: many("Only this package (repeatable)", "name"),
+      },
+      [],
       build.doctor,
     ),
     test: command(
@@ -828,6 +848,36 @@ const root = routes("the Aomi agent in your terminal", {
       [arg("package or agent", "kind"), arg("Name", "name")],
       release.releases,
     ),
+    secret: routes("Builder secrets for a package", {
+      set: command(
+        "Set a builder secret's value (from stdin or a prompt)",
+        builder,
+        [arg("Package name", "package"), arg("Slot name", "slot")],
+        release.setSecret,
+      ),
+      clear: command(
+        "Remove a builder secret's value",
+        builder,
+        [arg("Package name", "package"), arg("Slot name", "slot")],
+        release.clearSecret,
+      ),
+      list: command(
+        "A package's secret slots and whether each is set",
+        builder,
+        [arg("Package name", "package")],
+        release.listSecrets,
+      ),
+    }),
+    whoami: command(
+      "Your publisher, what this key may do, your packages and agents",
+      builder,
+      [],
+      release.whoami,
+      {
+        fullDescription:
+          "Build identity; for your Chat sign-in use aomi whoami",
+      },
+    ),
     codes: routes("Activation codes for a private package", {
       create: command(
         "Make a code (shown once)",
@@ -853,7 +903,7 @@ const root = routes("the Aomi agent in your terminal", {
         release.revokeCode,
       ),
     }),
-  }),
+  }, { hidden: ["rollback"] }),
   model: routes(
     BRIEFS.model,
     {
@@ -881,14 +931,14 @@ const root = routes("the Aomi agent in your terminal", {
       set: command(
         "Use this chain",
         {},
-        [{ ...arg("Chain id", "id"), parse: parseChain }],
+        [{ ...arg("Chain word or EVM id", "chain"), parse: parseChain }],
         settings.setChain,
       ),
     },
     { default: "current" },
   ),
-  keys: routes(
-    BRIEFS.keys,
+  "model-keys": routes(
+    BRIEFS["model-keys"],
     {
       list: command(
         "Providers with a saved key",
@@ -897,13 +947,13 @@ const root = routes("the Aomi agent in your terminal", {
         settings.keys,
       ),
       set: command(
-        "Save a provider key (from stdin or a prompt)",
+        "Save a model key (from stdin or a prompt)",
         conn,
         [arg("Provider, e.g. anthropic", "provider")],
         settings.setKey,
       ),
       remove: command(
-        "Remove a provider key",
+        "Remove a model key",
         conn,
         [arg("Provider", "provider")],
         settings.removeKey,
@@ -911,20 +961,8 @@ const root = routes("the Aomi agent in your terminal", {
     },
     { default: "list" },
   ),
-  secret: routes(
-    BRIEFS.secret,
-    {
-      list: command("Secret names", { ...json, ...conn }, [], settings.secrets),
-      add: command(
-        "Add NAME=value secrets",
-        conn,
-        { rest: arg("NAME=value", "secret") },
-        settings.addSecrets,
-      ),
-      clear: command("Remove every secret", conn, [], settings.clearSecrets),
-    },
-    { default: "list" },
-  ),
+  secrets: sessionSecrets,
+  secret: sessionSecrets,
   config: routes(
     BRIEFS.config,
     {
@@ -949,10 +987,25 @@ const root = routes("the Aomi agent in your terminal", {
     [arg("bash or zsh", "shell", true)],
     completion,
   ),
+};
+
+const root = routes("the Aomi agent in your terminal", commands, {
+  hidden: ["secret"],
 });
 
 export const app = buildApplication(root, {
   name: "aomi",
+  localization: {
+    text: {
+      ...text_en,
+      exceptionWhileParsingArguments(error, color) {
+        // An extra positional argument can be a secret accidentally passed in argv.
+        if (error instanceof UnexpectedPositionalError)
+          return "Too many arguments, expected " + error.expectedCount;
+        return text_en.exceptionWhileParsingArguments(error, color);
+      },
+    },
+  },
   scanner: { caseStyle: "allow-kebab-for-camel" },
   documentation: { disableAnsiColor: !process.stdout.isTTY },
   determineExitCode: exitCodeOf,
@@ -968,8 +1021,8 @@ const GROUPS: [string, (keyof typeof BRIEFS)[]][] = [
 const SETTINGS: (keyof typeof BRIEFS)[] = [
   "model",
   "chain",
-  "keys",
-  "secret",
+  "model-keys",
+  "secrets",
   "config",
   "completion",
 ];

@@ -4,6 +4,7 @@ import {
   clientIdOf,
   connect,
   json,
+  err,
   out,
   usage,
   type ConnectFlags,
@@ -70,9 +71,13 @@ export async function keys(flags: Flags): Promise<void> {
   const names = (await store.list(scope)).filter((name) =>
     name.startsWith(BYOK),
   );
-  for (const name of names) out(name.slice(BYOK.length));
+  for (const name of names) {
+    const provider = name.slice(BYOK.length);
+    if (flags.json) json(provider);
+    else out(provider);
+  }
   if (!names.length && !flags.json)
-    out("No provider keys; aomi keys set <provider>");
+    out("No model keys; aomi model-keys set <provider>");
 }
 
 /** Your own provider key (e.g. `anthropic`), read from stdin or a hidden prompt. */
@@ -97,18 +102,36 @@ export async function secrets(flags: Flags): Promise<void> {
   for (const name of names) flags.json ? json(name) : out(name);
 }
 
-/** `aomi secret add NAME=value …`: values the agent's tools can use by handle. */
+/** Session secrets from one hidden prompt or stdin line per name. */
 export async function addSecrets(
   flags: Flags,
-  ...pairs: string[]
+  ...names: string[]
 ): Promise<void> {
-  const secrets = Object.fromEntries(
-    pairs.map((pair) => {
-      const at = pair.indexOf("=");
-      if (at < 1) throw usage(`Expected NAME=value, got ${pair}`);
-      return [pair.slice(0, at), pair.slice(at + 1)];
-    }),
-  );
+  if (!names.length || names.some((name) => !name || name.startsWith("=")))
+    throw usage("Expected a secret name");
+  if (names.some((name) => name.includes("=")))
+    err("values in argv end up in shell history; pipe them on stdin");
+  const count = names.filter((name) => !name.includes("=")).length;
+  const lines =
+    count && !process.stdin.isTTY
+      ? (await readSecret("")).split(/\r?\n/)
+      : undefined;
+  if (lines && lines.length !== count)
+    throw usage("Pipe one value per name on stdin");
+  const entries: [string, string][] = [];
+  for (const arg of names) {
+    const at = arg.indexOf("=");
+    const name = at < 0 ? arg : arg.slice(0, at);
+    const value =
+      at >= 0
+        ? arg.slice(at + 1)
+        : lines
+          ? lines.shift()!
+          : await readSecret(name + ": ");
+    if (!value) throw usage("empty value");
+    entries.push([name, value]);
+  }
+  const secrets = Object.fromEntries(entries);
   const { store, scope } = await vault(flags);
   const handles = await store.set(secrets, scope);
   for (const [name, handle] of Object.entries(handles))

@@ -9,6 +9,7 @@ import {
   usage,
   type ConnectFlags,
 } from "../context";
+import { printDirectory } from "./pipeline";
 import { plain } from "../trace";
 
 type Flags = ConnectFlags & { json?: boolean; thread?: string };
@@ -92,6 +93,7 @@ export function keeps(
 export async function list(
   flags: Omit<Flags, "chain"> & {
     search?: string;
+    agent?: string;
     chain?: string;
     tag?: string;
     on?: boolean;
@@ -100,11 +102,34 @@ export async function list(
   // `--chain` names a chain here, not the one to sign in on.
   const { chain, ...rest } = flags;
   const aomi = await connect(rest);
+  if (flags.agent) {
+    const directory = await aomi.pipeline.packages({ agent: flags.agent });
+    let entries = directory.entries;
+    if (chain || flags.tag) {
+      const library = await aomi.account.packages.list({
+        threadId: flags.thread,
+      });
+      const ids = new Set(
+        library.packages
+          .filter((row) => keeps(row, { chain, tag: flags.tag }))
+          .map((row) => row.id),
+      );
+      entries = entries.filter((entry) => ids.has(entry.name));
+    }
+    const search = flags.search?.trim().toLowerCase();
+    if (search)
+      entries = entries.filter((entry) =>
+        [entry.name, entry.description ?? ""].some((text) =>
+          text.toLowerCase().includes(search),
+        ),
+      );
+    return printDirectory(flags, { ...directory, entries });
+  }
   const { packages } = await aomi.account.packages.list({
     threadId: flags.thread,
   });
   const rows = packages.filter((row) => keeps(row, flags));
-  if (flags.json) return rows.forEach(json);
+  if (flags.json) return rows.forEach((row) => json(row));
   for (const row of rows) {
     const missing = row.slots.filter((slot) => slot.status === "missing");
     out(
@@ -137,7 +162,7 @@ export function packageLines(row: AomiPackage): string[] {
       row.skills.map((skill) => named({ ...skill, name: skill.id })),
     ),
     ...section(
-      "Keys",
+      "Secrets",
       row.slots.map(
         (slot) =>
           `${slot.name}  ${slot.status} (${slot.owner === "person" ? "yours" : "the publisher's"}${slot.required ? "" : ", optional"})`,
@@ -146,8 +171,20 @@ export function packageLines(row: AomiPackage): string[] {
   ].map(plain);
 }
 
-export async function show(flags: Flags, ref: string): Promise<void> {
+export async function show(
+  flags: Flags & { agent?: string; instructions?: boolean },
+  ref: string,
+): Promise<void> {
   const aomi = await connect(flags);
+  if (flags.agent || flags.instructions) {
+    const pkg = aomi.pipeline.raw.agent(flags.agent).package(ref);
+    const directory = await pkg.directory();
+    if (!flags.instructions) return printDirectory(flags, directory);
+    for (const entry of directory.entries)
+      if (entry.kind === "document")
+        process.stdout.write(await pkg.skill(entry.name));
+    return;
+  }
   const row = await packageRow(aomi, ref, flags.thread);
   if (flags.json) return json(row);
   packageLines(row).forEach((line) => out(line));
@@ -180,7 +217,9 @@ export async function on(
 }
 
 /** Add a private package with its code. An unverified one asks before it turns on. */
-export async function add(flags: Flags & { yes?: boolean }): Promise<void> {
+export async function activate(
+  flags: Flags & { yes?: boolean },
+): Promise<void> {
   const code = (await readSecret("Code: ")).trim();
   const aomi = await connect(flags);
   const row = await aomi.account.packages
@@ -216,7 +255,7 @@ export async function remove(
 }
 
 export const removal = (row: AomiPackage) =>
-  `Remove ${plain(row.display_name)}? It leaves your Library and your saved keys for it are permanently deleted. Adding it again needs a valid code from its publisher.`;
+  `Remove ${plain(row.display_name)}? It leaves your Library and your saved secrets for it are permanently deleted. Adding it again needs a valid code from its publisher.`;
 
 export async function off(flags: Flags, ref: string): Promise<void> {
   const aomi = await connect(flags);
@@ -272,10 +311,11 @@ export async function disconnectSlot(
 
 export async function readSecret(prompt: string): Promise<string> {
   if (!process.stdin.isTTY) {
-    let text = "";
-    for await (const chunk of process.stdin) text += chunk;
+    const chunks: Buffer[] = [];
+    for await (const chunk of process.stdin) chunks.push(Buffer.from(chunk));
+    const text = Buffer.concat(chunks).toString("utf8");
     const value = text.replace(/\r?\n$/, "");
-    if (!value) throw usage("Pipe the value on stdin");
+    if (!value) throw usage("empty value");
     return value;
   }
   process.stderr.write(prompt);
@@ -291,7 +331,7 @@ export async function readSecret(prompt: string): Promise<string> {
       stdin.pause();
       process.stderr.write("\n");
       if (error) reject(error);
-      else if (!value) reject(usage("The value cannot be empty"));
+      else if (!value) reject(usage("empty value"));
       else resolve(value);
     };
     const onData = (chunk: string) => {

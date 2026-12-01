@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { Readable } from "node:stream";
 import { execFile } from "node:child_process";
 import { createServer } from "node:http";
 import { promisify } from "node:util";
@@ -233,10 +234,10 @@ answer({});
       status: 307,
       headers: { location: "https://elsewhere.example/upload" },
     });
-    answers["POST /api/build/agents/hoodit/configs"] = Response.json(
+    answers["POST /api/build/agents/hoodit/releases"] = Response.json(
       {
         agent: "alice/hoodit",
-        config: { number: 1, digest: "sha256:c", created_at: "now" },
+        release: { number: 1, digest: "sha256:c", created_at: "now" },
         live: null,
       },
       { status: 201 },
@@ -271,10 +272,10 @@ answer({});
       { package: "alice/price", release: release(3), live: 2, verified: false },
       { status: 201 },
     );
-    answers["POST /api/build/agents/hoodit/configs"] = Response.json(
+    answers["POST /api/build/agents/hoodit/releases"] = Response.json(
       {
         agent: "alice/hoodit",
-        config: { number: 1, digest: "sha256:c", created_at: "now" },
+        release: { number: 1, digest: "sha256:c", created_at: "now" },
         live: null,
       },
       { status: 201 },
@@ -317,7 +318,7 @@ answer({});
       ["check", bundle],
     ]);
     expect(existsSync(bundle)).toBe(false);
-    expect(agent!.path).toBe(`${BUILD}/api/build/agents/hoodit/configs`);
+    expect(agent!.path).toBe(`${BUILD}/api/build/agents/hoodit/releases`);
     expect(JSON.parse(new TextDecoder().decode(agent!.body))).toEqual({
       root: expect.stringContaining('name = "hoodit"'),
       files: { "agents/hoodit.md": "Be brief." },
@@ -463,7 +464,7 @@ answer({});
       { package: "alice/price", release: release(1), live: null },
       { status: 201 },
     );
-    answers["POST /api/build/agents/hoodit/configs"] = Response.json(
+    answers["POST /api/build/agents/hoodit/releases"] = Response.json(
       { code: "agent_invalid", message: "agent hoodit: unknown tool" },
       { status: 422 },
     );
@@ -518,7 +519,7 @@ answer({});
     );
     expect(sent.map((request) => request.path)).toEqual([
       `${BUILD}/api/build/packages/price/releases`,
-      `${BUILD}/api/build/agents/hoodit/configs`,
+      `${BUILD}/api/build/agents/hoodit/releases`,
     ]);
     // Each package packs once; an agent-only publish reads no package.
     const packs = readFileSync(join(root, "core.log"), "utf8")
@@ -526,10 +527,10 @@ answer({});
       .filter((line) => line.startsWith('["pack"'));
     expect(packs).toHaveLength(2);
     rmSync(join(root, "core.log"));
-    answers["POST /api/build/agents/hoodit/configs"] = Response.json(
+    answers["POST /api/build/agents/hoodit/releases"] = Response.json(
       {
         agent: "alice/hoodit",
-        config: { number: 1, digest: "sha256:c", created_at: "now" },
+        release: { number: 1, digest: "sha256:c", created_at: "now" },
         live: null,
       },
       { status: 201 },
@@ -704,7 +705,7 @@ answer({});
       package: "alice/price",
       live: 3,
     });
-    answers["POST /api/build/agents/hoodit/configs"] = Response.json(
+    answers["POST /api/build/agents/hoodit/releases"] = Response.json(
       { code: "agent_invalid", message: "agent hoodit: unknown tool" },
       { status: 422 },
     );
@@ -723,7 +724,7 @@ answer({});
       [
         "error: hoodit: agent_invalid: agent hoodit: unknown tool",
         "These pointers moved before the failure:",
-        "  package alice/price  live 3 (was 2)  undo: aomi build rollback package price 2",
+        "  package alice/price  live 3 (was 2)  undo: aomi build promote package price 2",
         "",
       ].join("\n"),
     );
@@ -744,7 +745,7 @@ answer({});
     required: Object.keys(keys),
   });
 
-  it("contracts add looks an address up in Aomi's registry and hands the answer to aomi-build-core", async () => {
+  it("onchain add looks an address up in Aomi's registry and hands the answer to aomi-build-core", async () => {
     mkdirSync(STATE, { recursive: true });
     writeFileSync(
       join(STATE, "cli.json"),
@@ -781,21 +782,23 @@ answer({});
     });
     answers[`POST ${operation}`] = Response.json({ result: found });
 
-    const refused = await cli("build", "contracts", "add", "usdc", "0xa0b8");
+    const refused = await cli("build", "onchain", "add", "usdc", "0xa0b8");
     expect(refused.code).toBe(2);
     expect(refused.stderr).toContain("--chain");
     expect(sent).toHaveLength(0);
 
     const { code, stderr } = await cli(
       "build",
-      "contracts",
+      "onchain",
       "add",
       "usdc",
       "0xa0b8",
       "--chain",
-      "1",
+      "ethereum",
+      "--root",
+      root,
       "--package",
-      join(root, "packages/price"),
+      "price",
     );
     expect(stderr).toBe("");
     expect(code).toBe(0);
@@ -806,8 +809,8 @@ answer({});
     expect(JSON.parse(readFileSync(join(root, "lookup.json"), "utf8"))).toEqual(
       found,
     );
-    expect(log()[0]!.slice(0, 5)).toEqual([
-      "contracts",
+    expect(log().at(-1)!.slice(0, 5)).toEqual([
+      "onchain",
       "add",
       "usdc",
       "--package",
@@ -815,7 +818,7 @@ answer({});
     ]);
   });
 
-  it("contracts add looks a Solana program up", async () => {
+  it("onchain add looks a Solana program up", async () => {
     mkdirSync(STATE, { recursive: true });
     writeFileSync(
       join(STATE, "cli.json"),
@@ -837,12 +840,14 @@ answer({});
     answers[`POST ${operation}`] = Response.json({ result: { programs: [] } });
     const { code, stderr } = await cli(
       "build",
-      "contracts",
+      "onchain",
       "add",
       "jup",
       "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4",
+      "--root",
+      root,
       "--package",
-      join(root, "packages/price"),
+      "price",
     );
     expect(stderr).toBe("");
     expect(code).toBe(0);
@@ -909,13 +914,60 @@ answer({});
       findings: [{ level, subject: "packages/price", message: "a finding" }],
     });
     write("canned.json", JSON.stringify({ doctor: report("warn") }));
-    const fine = await cli("build", "doctor", root);
+    const fine = await cli("build", "doctor", "--root", root);
     expect(fine.code).toBe(0);
     expect(fine.stdout).toBe("warn  packages/price  a finding\n");
     write("canned.json", JSON.stringify({ doctor: report("error") }));
-    const failed = await cli("build", "doctor", root);
+    const failed = await cli("build", "doctor", "--root", root);
     expect(failed.code).toBe(1);
     expect(failed.stderr).toBe("error: doctor found errors\n");
+  });
+
+  it("resolves package manifest names independent of directory names and checks repeated selections", async () => {
+    const first = join(root, "members/first");
+    const second = join(root, "members/second");
+    write(
+      "canned.json",
+      JSON.stringify({
+        manifest: {
+          publisher: "alice",
+          packages: [
+            { path: "members/first", package: "rates" },
+            { path: "members/second", package: "prices" },
+          ],
+          agents: [],
+        },
+        doctor: { ok: true, findings: [] },
+      }),
+    );
+    expect(
+      (await cli("build", "gen", "--root", root, "--package", "prices")).code,
+    ).toBe(0);
+    expect(
+      (
+        await cli(
+          "build",
+          "doctor",
+          "--root",
+          root,
+          "--package",
+          "rates",
+          "--package",
+          "prices",
+        )
+      ).code,
+    ).toBe(0);
+    expect(log()).toEqual([
+      ["manifest", root],
+      ["gen", second],
+      ["manifest", root],
+      ["doctor", first],
+      ["doctor", second],
+    ]);
+    expect(
+      (await cli("build", "gen", "--root", root, "--package", "second")).code,
+    ).toBe(2);
+    expect((await cli("build", "doctor", root)).code).toBe(2);
   });
 
   it("init, new, tool add and gen hand the folder to aomi-build-core and print its refusal", async () => {
@@ -953,17 +1005,30 @@ answer({});
       root,
     );
     expect(added.code).toBe(0);
-    const tool = await cli("build", "tool", "add", "price", "--package", root);
+    const tool = await cli(
+      "build",
+      "tool",
+      "add",
+      "price",
+      "--root",
+      root,
+      "--package",
+      "price",
+    );
     expect(tool.code).toBe(1);
     expect(tool.stderr).toBe(
       "error: tool_exists: src/lib.rs already has a tool named price\n",
     );
-    expect((await cli("build", "gen", "--package", root)).code).toBe(1);
+    expect(
+      (await cli("build", "gen", "--root", root, "--package", "price")).code,
+    ).toBe(1);
     expect(log()).toEqual([
       ["init", join(root, "kit"), "--publisher", "alice"],
       ["new", "package", "quotes", "--root", root],
-      ["tool", "add", "price", "--package", root],
-      ["gen", root],
+      ["manifest", root],
+      ["tool", "add", "price", "--package", join(root, "packages/price")],
+      ["manifest", root],
+      ["gen", join(root, "packages/price")],
     ]);
   });
 });
@@ -1002,10 +1067,10 @@ describe("aomi build rollback", () => {
   });
 
   it("names the moved pointer when the live release changed", async () => {
-    answers["GET /api/build/agents/hoodit/configs"] = Response.json({
+    answers["GET /api/build/agents/hoodit/releases"] = Response.json({
       agent: "alice/hoodit",
       live: 2,
-      configs: [{ number: 2 }, { number: 1 }],
+      releases: [{ number: 2 }, { number: 1 }],
     });
     answers["POST /api/build/agents/hoodit/promote"] = Response.json(
       { code: "live_changed", message: "live is 3", live: 3 },
@@ -1212,5 +1277,162 @@ describe.runIf(BUILT_CORE && existsSync(OFFICIAL))("aomi-build-core", () => {
     expect(code).toBe(1);
     expect(stderr).toMatch(/^error: lido: not_a_component: /);
     expect(sent).toHaveLength(0);
+  });
+});
+
+describe("builder identity and secret slots", () => {
+  const identity = {
+    publisher: "alice",
+    capabilities: ["package:publish", "package:secrets"],
+    packages: [
+      {
+        id: "alice/price",
+        live_release: 3,
+        verified: false,
+        listed: true,
+        active: true,
+      },
+    ],
+    agents: [{ id: "alice/main", live_release: null, status: "active" }],
+  };
+  const path = "/api/build/packages/price/secrets/TOKEN";
+  beforeEach(() => {
+    answers["GET /api/build/publishers/me"] = Response.json(identity);
+  });
+  const input = (value: string) =>
+    vi
+      .spyOn(process, "stdin", "get")
+      .mockReturnValue(
+        Readable.from([Buffer.from(value)]) as typeof process.stdin,
+      );
+
+  it("reports the publisher, key scopes and live releases", async () => {
+    expect((await cli("build", "whoami")).stdout).toBe(
+      "publisher  alice\nkey        package:publish package:secrets\npackages   alice/price (live 3)\nagents     alice/main (no live release)\n",
+    );
+    expect(lines((await cli("build", "whoami", "--json")).stdout)).toEqual([
+      identity,
+    ]);
+    answers["GET /api/build/publishers/me"] = Response.json({
+      ...identity,
+      capabilities: undefined,
+    });
+    expect(
+      lines((await cli("build", "whoami", "--json")).stdout)[0].capabilities,
+    ).toEqual([]);
+    delete process.env.AOMI_BUILDER_KEY;
+    expect(await cli("build", "whoami")).toMatchObject({
+      code: 2,
+      stderr: "error: Set AOMI_BUILDER_KEY or pass --key-file\n",
+    });
+  });
+
+  it("sets a builder secret from stdin, preserving whitespace and stripping one newline", async () => {
+    answers["PUT " + path] = Response.json({ slot: "TOKEN", status: "set" });
+    for (const json of [false, true]) {
+      input(" private\nvalue\n\r\n");
+      const result = await cli(
+        "build",
+        "secret",
+        "set",
+        "price",
+        "TOKEN",
+        ...(json ? ["--json"] : []),
+      );
+      expect(result.code).toBe(0);
+      expect(result.stderr).toBe("");
+      expect(result.stdout).not.toContain("private");
+      if (json)
+        expect(lines(result.stdout)).toEqual([
+          { package: "alice/price", slot: "TOKEN", status: "set" },
+        ]);
+      else expect(result.stdout).toBe("alice/price TOKEN: set\n");
+      expect(sent.at(-1)).toMatchObject({
+        method: "PUT",
+        path: BUILD + path,
+        auth: "Bearer " + KEY,
+        redirect: "error",
+      });
+      expect(JSON.parse(new TextDecoder().decode(sent.at(-1)!.body))).toEqual({
+        value: " private\nvalue\n",
+      });
+    }
+  });
+
+  it("rejects empty input and an extra positional value before sending", async () => {
+    input("\n");
+    expect(await cli("build", "secret", "set", "price", "TOKEN")).toMatchObject(
+      { code: 2, stderr: "error: empty value\n" },
+    );
+    const unexpected = await cli(
+      "build",
+      "secret",
+      "set",
+      "price",
+      "TOKEN",
+      "unwanted-private-value",
+    );
+    expect(unexpected.code).toBe(2);
+    expect(unexpected.stdout + unexpected.stderr).not.toContain(
+      "unwanted-private-value",
+    );
+    expect(sent).toEqual([]);
+  });
+
+  it("clears a qualified slot and reports the manager refusal", async () => {
+    const route = "/api/build/packages/alice%2Fprice/secrets/TOKEN";
+    answers["DELETE " + route] = Response.json({
+      slot: "TOKEN",
+      status: "missing",
+    });
+    const command = ["build", "secret", "clear", "alice/price", "TOKEN"];
+    expect((await cli(...command)).stdout).toBe("alice/price TOKEN: cleared\n");
+    expect(lines((await cli(...command, "--json")).stdout)).toEqual([
+      { package: "alice/price", slot: "TOKEN", status: "missing" },
+    ]);
+    expect(sent[0]).toMatchObject({
+      method: "DELETE",
+      path: BUILD + route,
+      body: new Uint8Array(),
+    });
+    answers["DELETE " + route] = Response.json(
+      { code: "insufficient_scope", message: "package:secrets required" },
+      { status: 403 },
+    );
+    expect(await cli(...command)).toMatchObject({
+      code: 1,
+      stderr: "error: insufficient_scope: package:secrets required\n",
+    });
+  });
+
+  it("lists slot metadata as rows or JSON lines and handles an empty release", async () => {
+    const slots = [
+      {
+        name: "TOKEN",
+        owner: "builder",
+        required: true,
+        status: "set",
+        description: "",
+      },
+      {
+        name: "KEY",
+        owner: "person",
+        required: false,
+        status: "users_add_their_own",
+        description: "",
+      },
+    ];
+    const route = "GET /api/build/packages/price";
+    const command = ["build", "secret", "list", "price"];
+    answers[route] = Response.json({ slots });
+    expect(lines((await cli(...command, "--json")).stdout)).toEqual(slots);
+    const { stdout } = await cli(...command);
+    expect(stdout).toMatch(/NAME\s+OWNER\s+REQUIRED\s+STATUS/);
+    expect(stdout).toMatch(/KEY\s+person\s+no\s+each person adds their own/);
+    answers[route] = Response.json({ slots: [] });
+    expect((await cli(...command)).stdout).toBe(
+      "No secret slots in the live release\n",
+    );
+    expect((await cli(...command, "--json")).stdout).toBe("");
   });
 });

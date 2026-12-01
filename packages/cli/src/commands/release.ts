@@ -7,8 +7,9 @@ import {
   type Published,
   type ReleaseKind,
 } from "@aomi-labs/internal/manager";
+import { readSecret } from "./packages";
 import { core } from "../build-core";
-import { CliError, json, messageOf, out, usage } from "../context";
+import { CliError, json, messageOf, out, table, usage } from "../context";
 import {
   bundle,
   packagesOf,
@@ -48,8 +49,10 @@ function builder(flags: BuilderFlags): ManagerClient {
     fetch: async (input, init) => {
       const url = new URL(String(input));
       url.pathname = url.pathname.replace(/^\/api\//, "/api/build/");
-      // A bundle goes only where it was sent: a redirect could hand a
-      // private bundle to another origin.
+      // A redirect must never forward a builder secret to another origin.
+      if (init?.method === "PUT")
+        return fetch(url, { ...init, redirect: "error" });
+      // A bundle goes only where it was sent, too.
       if (!(init?.body instanceof Uint8Array)) return fetch(url, init);
       const response = await fetch(url, { ...init, redirect: "manual" });
       if (
@@ -174,7 +177,7 @@ export async function publish(flags: PublishFlags): Promise<void> {
             }),
           );
           moved.push(
-            `${kind} ${result.id}  live ${live} (was ${result.live ?? "-"})${result.live === null ? "" : `  undo: aomi build rollback ${kind} ${name} ${result.live}`}`,
+            `${kind} ${result.id}  live ${live} (was ${result.live ?? "-"})${result.live === null ? "" : `  undo: aomi build promote ${kind} ${name} ${result.live}`}`,
           );
           result.live = live;
         }
@@ -327,4 +330,94 @@ export async function revokeCode(
   const result = await refused(builder(flags).revokeCode({ name, code }));
   if (flags.json) return json(result);
   out(`code ${code} revoked`);
+}
+
+/** Secret writes return only slot and status. Resolve the display id before writing. */
+async function secretPackageId(client: ManagerClient, name: string) {
+  if (name.includes("/")) return name;
+  const { publisher } = await refused(client.getPublisher());
+  return `${publisher}/${name}`;
+}
+
+export async function setSecret(
+  flags: BuilderFlags,
+  name: string,
+  slot: string,
+) {
+  const client = builder(flags);
+  const value = await readSecret(`Value for ${slot}: `);
+  const id = await secretPackageId(client, name);
+  const { status } = await refused(
+    client.setPackageSecret({ name, slot, value }),
+  );
+  if (flags.json) json({ package: id, slot, status });
+  else out(`${id} ${slot}: set`);
+}
+
+export async function clearSecret(
+  flags: BuilderFlags,
+  name: string,
+  slot: string,
+) {
+  const client = builder(flags);
+  const id = await secretPackageId(client, name);
+  const { status } = await refused(client.clearPackageSecret({ name, slot }));
+  if (flags.json) json({ package: id, slot, status });
+  else out(`${id} ${slot}: cleared`);
+}
+
+export async function listSecrets(flags: BuilderFlags, name: string) {
+  const { slots } = await refused(builder(flags).getPackage({ name }));
+  if (flags.json) return slots.forEach((slot) => json(slot));
+  if (!slots.length) return out("No secret slots in the live release");
+  for (const row of table([
+    ["NAME", "OWNER", "REQUIRED", "STATUS"],
+    ...slots.map((slot) => [
+      slot.name,
+      slot.owner,
+      slot.required ? "yes" : "no",
+      slot.owner === "person" ? "each person adds their own" : slot.status,
+    ]),
+  ]))
+    out(row);
+}
+
+export async function whoami(flags: BuilderFlags) {
+  const { publisher, capabilities, packages, agents } = await refused(
+    builder(flags).getPublisher(),
+  );
+  if (flags.json)
+    return json({
+      publisher,
+      capabilities,
+      packages: packages.map(
+        ({ id, live_release, verified, listed, active }) => ({
+          id,
+          live_release,
+          verified,
+          listed,
+          active,
+        }),
+      ),
+      agents: agents.map(({ id, live_release, status }) => ({
+        id,
+        live_release,
+        status,
+      })),
+    });
+  const describe = ({
+    id,
+    live_release,
+  }: {
+    id: string;
+    live_release?: number | null;
+  }) => {
+    if (live_release === undefined) return id + " (live release unavailable)";
+    if (live_release === null) return id + " (no live release)";
+    return id + " (live " + live_release + ")";
+  };
+  out(`publisher  ${publisher}`);
+  out(`key        ${capabilities.join(" ") || "-"}`);
+  out(`packages   ${packages.map(describe).join(", ") || "-"}`);
+  out(`agents     ${agents.map(describe).join(", ") || "-"}`);
 }

@@ -49,6 +49,7 @@ code of its own.
   without calling the backend. `reset <id>` clears the choice.
 - `connect <id> <slot>` reads the value from stdin or a hidden prompt, never
   an argument, and never prints it; `disconnect <id> <slot>` clears it.
+- `library activate` reads an activation code from stdin or a hidden prompt. `library list --agent` and `library show --agent` read the pipeline package directory. `--instructions` prints the package’s skill files.
 - Device sign-in asks for `account:packages:read` and `account:packages:write`.
 
 ## Releases
@@ -58,7 +59,7 @@ code of its own.
   (`AOMI_BUILD_CORE`, or the platform's optional dependency, published for
   linux-x64 and darwin-arm64 only; another platform gets a clear refusal):
   `init`,
-  `new package|agent`, `contracts add` (the CLI fetches a registry lookup
+  `new package|agent`, `onchain add` (the CLI fetches a registry lookup
   through the pipeline's `evm_get_contract`/`svm_get_program`), `tool add`,
   `gen`, `doctor`, and `manifest`, which lists the root's packages and agents.
 - `aomi build test`, `pack` and `publish` build each package folder with
@@ -68,9 +69,8 @@ code of its own.
   agent's root text and voice file. `--package` and `--agent` select;
   `--promote` promotes each new release with the live number the upload
   answered.
-- `aomi build promote|rollback <package|agent> <name> <number>` (rollback
-  always names its release) and `aomi build releases <package|agent> <name>`
-  read the list first and send its live number as `expected_live`.
+- `aomi build promote <package|agent> <name> <number>` reads the release list first and sends its live number as `expected_live`. Promote an earlier release to roll back.
+- `build secret set|clear|list` manages builder secret slots. `build whoami` reports the publisher, key capabilities, packages and agents.
 - They call the Build edge's `/api/build/{packages,agents}/*` (default
   `https://aomi.build`, `AOMI_BUILD_URL`) through `ManagerClient` from
   `@aomi-labs/internal` with a builder API key from `AOMI_BUILDER_KEY` or

@@ -257,6 +257,10 @@ describe("help", () => {
     [["policy"]],
     [["pipeline", "stage"]],
     [["build"]],
+    [["build", "secret", "set"]],
+    [["build", "secret", "clear"]],
+    [["build", "secret", "list"]],
+    [["build", "whoami"]],
   ])("prints %j --help", async (route) => {
     const { code, stdout } = await cli(...route, "--help");
     expect(code).toBe(0);
@@ -267,7 +271,7 @@ describe("help", () => {
     [[]],
     [["pipeline"]],
     [["pipeline", "ops"]],
-    [["pipeline", "package"]],
+    [["library", "show"]],
     [["library"]],
     [["build"]],
     [["build", "publish"]],
@@ -310,9 +314,9 @@ describe("command validation", () => {
     expect((await cli("pipeline", "agents")).code).toBe(2);
   });
 
-  it("is a usage error to mistype a command or pass a non-decimal chain", async () => {
+  it("is a usage error to mistype a command or pass an unknown chain", async () => {
     expect((await cli("thraeds")).code).toBe(2);
-    expect((await cli("chat", "--chain", "base", "hi")).code).toBe(2);
+    expect((await cli("chat", "--chain", "zzbase", "hi")).code).toBe(2);
     expect((await cli("chat", "--chain", "8453abc", "hi")).code).toBe(2);
     expect((await cli("whoami", "--cluster", "localnet")).code).toBe(2);
   });
@@ -530,6 +534,61 @@ describe("aomi pipeline", () => {
       if (key.includes("/v1/pipeline")) delete routes[key];
   });
 
+  it("reads an agent's package directories through the Library commands", async () => {
+    const path = "/v1/pipeline/packages";
+    const selected = path + "/acme%2Ffeeds";
+    const item = {
+      name: "acme/feeds",
+      description: "Price data",
+      kind: "directory",
+      href: selected,
+    };
+    routes["GET " + path] = {
+      kind: "directory",
+      path,
+      entries: [item, { ...item, name: "acme/other", description: "Other" }],
+    };
+    routes["GET " + selected] = {
+      kind: "directory",
+      path: selected,
+      entries: [
+        { name: "guide", kind: "document", href: selected + "/skills/guide" },
+      ],
+    };
+    const result = await cli(
+      "library",
+      "list",
+      "--agent",
+      "acme/prices",
+      "--search",
+      "PRICE",
+      "--json",
+    );
+    expect(result.code).toBe(0);
+    expect(JSON.parse(result.stdout)).toEqual(item);
+    expect(requests.at(-1)?.url).toBe(BASE + path + "?" + AGENT);
+    expect(
+      (await cli("library", "show", "acme/feeds", "--agent", "acme/prices"))
+        .stdout,
+    ).toBe("guide\n");
+    expect(requests.at(-1)?.url).toBe(BASE + selected + "?" + AGENT);
+    routes["GET " + selected + "/skills/guide"] = new Response("# Guide\n");
+    expect(
+      (
+        await cli(
+          "library",
+          "show",
+          "acme/feeds",
+          "--agent",
+          "acme/prices",
+          "--instructions",
+        )
+      ).stdout,
+    ).toBe("# Guide\n");
+    expect(requests.at(-1)?.url).toBe(
+      BASE + selected + "/skills/guide?" + AGENT,
+    );
+  });
   it("lists one package's operations for the named agent", async () => {
     const { code, stdout } = await cli(
       "pipeline",
@@ -1211,6 +1270,7 @@ describe("aomi library", () => {
         .split("\n")
         .map((line) => line.split("  ")[0]);
     expect(await ids("--search", "VAULT")).toEqual(["acme/vault"]);
+    expect(await ids("--chain", "8453")).toEqual(await ids("--chain", "base"));
     expect(await ids("--chain", "solana")).toEqual(["acme/vault"]);
     expect(await ids("--on", "--tag", "lending")).toEqual([
       "acme/swap",
@@ -1264,6 +1324,59 @@ describe("aomi library", () => {
     }
   };
 
+  it("lists model keys separately from session secrets across both command spellings", async () => {
+    const path = "GET /v1/account/keys";
+    routes[path] = { names: ["BYOK:anthropic", "TOKEN"] };
+    try {
+      expect((await typed("", "model-keys", "list", "--json")).stdout).toBe('"anthropic"\n');
+      expect((await typed("", "secrets", "list", "--json")).stdout).toBe('"TOKEN"\n');
+      expect((await typed("", "secret", "list")).stdout).toBe("TOKEN\n");
+    } finally {
+      delete routes[path];
+    }
+  });
+
+  it("reads a line per session secret and warns once for values in argv", async () => {
+    const path = "POST /v1/account/keys";
+    routes[path] = { handles: { ONE: "$SECRET:ONE", TWO: "$SECRET:TWO" } };
+    try {
+      const current = await typed(
+        "first value\r\nsecond value\n",
+        "secrets",
+        "add",
+        "ONE",
+        "TWO",
+      );
+      expect(current.code).toBe(0);
+      expect(current.stderr).toBe("");
+      expect(JSON.parse(requests.at(-1)!.body).secrets).toEqual({
+        ONE: "first value",
+        TWO: "second value",
+      });
+      const old = await typed(
+        "second value\n",
+        "secret",
+        "add",
+        "ONE=old value",
+        "TWO",
+      );
+      expect(old.code).toBe(0);
+      expect(old.stderr).toBe(
+        "values in argv end up in shell history; pipe them on stdin\n",
+      );
+      expect(old.stdout).not.toContain("old value");
+      expect(JSON.parse(requests.at(-1)!.body).secrets).toEqual({
+        ONE: "old value",
+        TWO: "second value",
+      });
+      expect(
+        (await typed("only one\n", "secrets", "add", "ONE", "TWO")).code,
+      ).toBe(2);
+    } finally {
+      delete routes[path];
+    }
+  });
+
   it("claims no check for an unverified release", async () => {
     routes["GET /api/account/packages"] = {
       packages: [{ ...packages[2], verified: false }],
@@ -1280,11 +1393,11 @@ describe("aomi library", () => {
   });
 
   it("takes no code on the command line", async () => {
-    expect((await cli("library", "add", "code")).code).toBe(2);
+    expect((await cli("library", "activate", "code")).code).toBe(2);
   });
 
   it("adds an unverified package off until its notice is accepted", async () => {
-    const asked = await typed(" code \n", "library", "add");
+    const asked = await typed(" code \n", "library", "activate");
     expect(asked.code).toBe(2);
     expect(asked.stderr).toContain("acme/vault is added, but off");
     expect(asked.stdout).toContain("Not verified by Aomi.");
@@ -1292,14 +1405,14 @@ describe("aomi library", () => {
     expect(requests.find((r) => r.key.endsWith("activate"))?.body).toBe(
       '{"code":"code"}',
     );
-    const yes = await typed("c", "library", "add", "--yes");
+    const yes = await typed("c", "library", "activate", "--yes");
     expect(yes.code).toBe(0);
     expect(yes.stdout).toBe("acme/vault is on\n");
   });
 
   it("adds a verified package on, without asking", async () => {
     routes["POST /api/account/packages/activate"] = packages[0];
-    const { code, stdout } = await typed("code", "library", "add");
+    const { code, stdout } = await typed("code", "library", "activate");
     expect(code).toBe(0);
     expect(stdout).toBe("acme/swap is added and on\n");
     expect(requests.some((r) => r.key.startsWith("PUT"))).toBe(false);

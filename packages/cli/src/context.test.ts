@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { CHAIN_WORDS } from "./context";
 import { join } from "node:path";
 import bs58 from "bs58";
 import { HttpRequestError, keccak256, RpcRequestError } from "viem";
@@ -403,4 +404,33 @@ it("checks a custom Solana RPC knows a v1 transaction's block before broadcastin
     solanaSend.transaction = held;
     vi.unstubAllGlobals();
   }
+});
+
+it("pins the package vocabulary's EVM words to their chain IDs", () => {
+  expect(Object.fromEntries(CHAIN_WORDS)).toEqual({
+    ethereum: 1,
+    sepolia: 11155111,
+    arbitrum: 42161,
+    optimism: 10,
+    polygon: 137,
+    base: 8453,
+    megaeth: 4326,
+    robinhood: 4663,
+    "robinhood-testnet": 46630,
+    monad: 143,
+    "monad-testnet": 10143,
+    arc: 5042,
+    "arc-testnet": 5042002,
+    "unifi-testnet": 2092151908,
+    bsc: 56,
+    gnosis: 100,
+    unichain: 130,
+    "zksync-era": 324,
+    worldchain: 480,
+    stable: 988,
+    hyperevm: 999,
+    tempo: 4217,
+    avalanche: 43114,
+    katana: 747474,
+  });
 });

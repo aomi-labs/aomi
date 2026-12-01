@@ -108,7 +108,7 @@ npx skills add aomi-labs/skills
 
 ## Key concepts (one paragraph each)
 
-**Agents and packages.** An agent has a canonical `publisher/name` slug and a configuration naming its packages. Packages are WASI components exposing tools. Choose a chat target with `--agent aomi/main`; list the agents and packages with Pipeline operations with `aomi pipeline agents` and `aomi pipeline packages`.
+**Agents and packages.** An agent has a canonical `publisher/name` slug and a configuration naming its packages. Packages are WASI components exposing tools. Choose a chat target with `--agent aomi/main`; list its enabled packages with `aomi library list --agent aomi/main`.
 
 **Sessions.** Conversation history persists on the Aomi backend; tx state and pointers live locally under `~/.aomi/`. Use `--new-session` on the first command of a fresh task. Resume with `aomi session resume <id>`. Read https://aomi.dev/docs/reference/sessions.md.
 

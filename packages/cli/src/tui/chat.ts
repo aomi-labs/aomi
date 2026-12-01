@@ -123,7 +123,7 @@ const HELP = [
   "/wallet                the wallet this thread trades with, and how it signs",
   "/agent [name | auto]   pin an agent, publisher/name, for this run",
   "/library [search]      packages: turn on or off, show, remove",
-  "/library add <code>    add a private package",
+  "/library activate <code>    add a private package",
   "/threads               continue another thread",
   "/guard [strict | balanced | yolo]  how guards gate this thread's actions",
   "/rpc <url>             the RPC that sends what you sign here",
@@ -791,7 +791,7 @@ export async function runTui(flags: ChatFlags): Promise<void> {
       );
     };
     const [verb, code] = arg.split(/\s+/);
-    if (verb === "add" && code) {
+    if (verb === "activate" && code) {
       const row = await store.activate(code);
       loadMentions();
       note(`${row.id} is added${row.enabled ? " and on" : ", but off"}`);
@@ -843,7 +843,7 @@ export async function runTui(flags: ChatFlags): Promise<void> {
     if (!text) return;
     const command = text.startsWith("/") && text.slice(1).trim().split(/\s+/);
     // A code or an RPC's key stays out of recall.
-    if (!command || !/^(library add|rpc)\b/u.test(command.join(" ")))
+    if (!command || !/^(library (?:activate|add)|rpc)\b/u.test(command.join(" ")))
       editor.addToHistory?.(text);
     if (command) {
       if (commandRunning) return note("A command is still working");

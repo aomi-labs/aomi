@@ -20,7 +20,7 @@ export type CliState = {
   owner?: string;
   model?: string;
   chain?: number;
-  /** The secrets vault client (`aomi secret`, `aomi keys`). */
+  /** The secrets vault client (`aomi secrets`, `aomi model-keys`). */
   clientId?: string;
   /** The guest bearer, and the backend it belongs to. */
   guest?: { baseUrl: string; token: string };

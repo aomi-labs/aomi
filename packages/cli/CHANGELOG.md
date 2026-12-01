@@ -4,7 +4,8 @@
 
 ### Major Changes
 
-- Every author command is under `aomi build`: `init`, `new package|agent`, `contracts add`, `tool add`, `gen`, `doctor`, `test`, `pack`, `publish`, `promote`, `rollback`, `releases` and `codes`, using a builder API key. The top-level `publish`, `promote`, `rollback`, `releases`, `codes` and `deploy` (with `deploy status` and `deploy activate`) are removed, with no aliases.
+- Every author command is under `aomi build`: `init`, `new package|agent`, `onchain add`, `tool add`, `gen`, `doctor`, `test`, `pack`, `publish`, `promote`, `releases`, `codes`, `secret` and `whoami`, using a builder API key. The top-level `publish`, `promote`, `rollback`, `releases`, `codes` and `deploy` (with `deploy status` and `deploy activate`) are removed, with no aliases.
+- Use `library activate` for activation codes, `library list --agent` and `library show` for an agent’s packages, `model-keys` for model provider keys, and `secrets` for session secrets. The shipped `secret` spelling remains hidden. Build authoring commands select packages by name. Chain flags accept words or decimal EVM IDs.
 - `aomi packages` is `aomi library` and `aomi pipeline build` is `aomi pipeline stage`. `aomi pipeline` takes `--agent` and `--package` (was `--app` and `--skill`).
 - The default host is `https://aomi.chat`; sessions from `chat.aomi.dev` no longer verify, so sign in again.
 

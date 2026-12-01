@@ -10,11 +10,14 @@ type Flags = ConnectFlags & {
   filter?: string;
 };
 
-function printDirectory(flags: Flags, directory: PipelineDirectory) {
+export function printDirectory(
+  flags: { json?: boolean; filter?: string },
+  directory: PipelineDirectory,
+) {
   const entries = directory.entries.filter(
     (entry) => !flags.filter || entry.name.includes(flags.filter),
   );
-  if (flags.json) return entries.forEach(json);
+  if (flags.json) return entries.forEach((entry) => json(entry));
   for (const entry of entries)
     out(`${entry.name}${entry.description ? `  ${entry.description}` : ""}`);
 }
@@ -25,7 +28,9 @@ function scope(aomi: Awaited<ReturnType<typeof connect>>, flags: Flags) {
 }
 
 /** A JSON object, a file, @file, or - for stdin. */
-export async function readArgs(input?: string): Promise<Record<string, unknown>> {
+export async function readArgs(
+  input?: string,
+): Promise<Record<string, unknown>> {
   if (!input) return {};
   const text =
     input === "-"
@@ -47,25 +52,6 @@ export async function operations(flags: Flags): Promise<void> {
 export async function operation(flags: Flags, name: string): Promise<void> {
   const aomi = await connect(flags);
   json(await scope(aomi, flags).operation(name));
-}
-
-export async function packages(flags: Flags): Promise<void> {
-  const aomi = await connect(flags);
-  printDirectory(flags, await aomi.pipeline.packages({ agent: flags.agent }));
-}
-
-/** Its instruction files and operations; with --instructions, their text. */
-export async function describePackage(
-  flags: Flags & { instructions?: boolean },
-  name: string,
-): Promise<void> {
-  const aomi = await connect(flags);
-  const selected = aomi.pipeline.raw.agent(flags.agent).package(name);
-  const directory = await selected.directory();
-  if (!flags.instructions) return printDirectory(flags, directory);
-  for (const entry of directory.entries)
-    if (entry.kind === "document")
-      process.stdout.write(await selected.skill(entry.name));
 }
 
 export async function invoke(
