@@ -105,7 +105,7 @@ export class AomiAccountPackages {
   }
 
   /** Take out a package the account added with a code (`removable`): its
-   * access and saved keys end and it is off, and the same code adds it again
+   * access and saved secrets end and it is off, and the same code adds it again
    * unless the owner revoked it. 404 for any other package. Needs
    * `account:packages:write` and `account:credentials:write`. */
   remove(

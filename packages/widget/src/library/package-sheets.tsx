@@ -147,7 +147,7 @@ export function AddWithCodeSheet({
 }
 
 /**
- * The person's own keys for a package: one hidden field per person slot.
+ * The person's own secrets for a package: one hidden field per person slot.
  * Saved values are never shown again; an empty field keeps its saved value.
  */
 export function ConnectSheet({
@@ -177,14 +177,14 @@ export function ConnectSheet({
   return (
     <SheetForm
       title={`Connect ${row.display_name}`}
-      description="Add your key once. It works in every chat."
+      description="Add your secret once (usually an API key). It works in every chat."
       leading={<PackageTile iconUrl={packageIconUrl(row)} />}
       submit={replacing ? "Save" : "Connect"}
       canSubmit={complete && filled.length > 0}
       error={error}
       onSubmit={async () => {
         if (await onSave(filled)) onClose();
-        else setError("Couldn’t save the key. Please try again.");
+        else setError("Couldn’t save the secret. Please try again.");
       }}
       onClose={onClose}
     >
@@ -203,8 +203,8 @@ export function ConnectSheet({
               autoComplete="new-password"
               placeholder={
                 slot.status === "ready"
-                  ? "Saved · paste a new key"
-                  : "Paste your key"
+                  ? "Saved · paste a new secret"
+                  : "Paste your secret"
               }
               value={drafts[slot.name] ?? ""}
               onChange={(event) => {

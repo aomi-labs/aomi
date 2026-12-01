@@ -16,6 +16,7 @@ Built on `@aomi-labs/client` 2.0, with the same backend requirements (`aomi.chat
 
 ### Minor Changes
 
+- The Library labels each person’s saved package secrets as “Your secrets”. “Session secrets” identifies values kept in memory for the current session.
 - Settings has a Policies tab (`policies`) for every agent wallet's policies and their on-chain enforcement. Each destination in its picker wears its package's icon, as in the Library, else a cube. `SettingsModal` takes `policyFocus` (`PolicyFocus`) to bring one wallet's policy into view.
 - `host-composition` exports `ProductSwitcher`, `sidebarRowClass`, `StatusPill`, `ListGroup`, `SectionHeader` and `aomiButton`.
 - `TransactionReview` takes `notices`, and the approval card warns when an agent wallet's account would point at new code.

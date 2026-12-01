@@ -185,7 +185,7 @@ await aomi.agent.run("Summarize this market", {
 Signed-in clients read the Library and switch packages on or off for their
 chats. Each row carries the effective state for the thread's agent
 (`enabled`, `reason`), whether the live release is verified, its capability
-envelope, and its key slots. A person slot reports `ready` or `missing`;
+envelope, and its secret slots. A person slot reports `ready` or `missing`;
 saved values are never returned. Packages the agent lists stay on, so turning
 one off fails with HTTP 409.
 
@@ -199,7 +199,7 @@ await aomi.account.packages.clearChoice(jupiter.package_id); // back to its defa
 await aomi.account.packages.clearSecret(jupiter.package_id, "JUP_KEY");
 
 const added = await aomi.account.packages.activate(code); // on when verified
-await aomi.account.packages.remove(added.package_id); // and its saved keys
+await aomi.account.packages.remove(added.package_id); // and its saved secrets
 ```
 
 For event-driven Agent integrations, retain the run object:

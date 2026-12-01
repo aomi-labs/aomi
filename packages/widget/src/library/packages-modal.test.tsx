@@ -354,7 +354,7 @@ describe("packages modal", () => {
     expect(confirm.getByText("Remove Secret Tool?")).toBeTruthy();
     expect(
       confirm.getByText(
-        "It leaves your Library and your saved keys for it are permanently deleted. To add it again you need a valid code from the publisher.",
+        "It leaves your Library and your saved secrets for it are permanently deleted. To add it again you need a valid code from the publisher.",
       ),
     ).toBeTruthy();
     fireEvent.click(confirm.getByRole("button", { name: "Cancel" }));
@@ -677,8 +677,8 @@ describe("packages modal", () => {
     expect(keys.getByText("POLY_API_KEY")).toBeTruthy();
     expect(keys.getByText("Not added")).toBeTruthy();
     expect(keys.queryByText("POLY_BUILDER")).toBeNull();
-    expect(keys.getByRole("button", { name: "Add keys" })).toBeTruthy();
-    expect(keys.queryByRole("button", { name: "Remove keys" })).toBeNull();
+    expect(keys.getByRole("button", { name: "Add secrets" })).toBeTruthy();
+    expect(keys.queryByRole("button", { name: "Remove secrets" })).toBeNull();
     actOn("Polymarket", "Connect");
     const sheet = await screen.findByRole("dialog", {
       name: "Connect Polymarket",
@@ -703,10 +703,10 @@ describe("packages modal", () => {
     ]);
     expect(within(details("Polymarket")).getByText("Added")).toBeTruthy();
 
-    // Remove keys clears the saved person key; Connect comes back.
+    // Remove secrets clears the saved person key; Connect comes back.
     fireEvent.click(
       within(details("Polymarket")).getByRole("button", {
-        name: "Remove keys",
+        name: "Remove secrets",
       }),
     );
     await footerAction("Polymarket", "Connect");
@@ -717,7 +717,7 @@ describe("packages modal", () => {
     });
     expect(
       within(details("Polymarket")).queryByRole("button", {
-        name: "Remove keys",
+        name: "Remove secrets",
       }),
     ).toBeNull();
   });
@@ -881,7 +881,7 @@ describe("packages modal", () => {
       panel.getByText(/^Route and swap, on 2 programs in total\./),
     ).toBeTruthy();
     expect(panel.getByText("api.jup.ag")).toBeTruthy();
-    expect(panel.getByText("The publisher provides the API key.")).toBeTruthy();
+    expect(panel.getByText("The publisher provides the secret.")).toBeTruthy();
     expect(panel.getByText(/Release 4/)).toHaveTextContent(
       "Release 4 · 7c21…9a",
     );
@@ -969,9 +969,9 @@ describe("packages modal", () => {
     actOn("Hoodit trade", "Turn on");
     const notice = await screen.findByRole("alertdialog");
     expect(
-      within(notice).getByText("Add your own key: BINANCE_API_KEY · optional"),
+      within(notice).getByText("Add your own secret: BINANCE_API_KEY · optional"),
     ).toBeTruthy();
-    expect(within(notice).queryByText(/Needs your key/)).toBeNull();
+    expect(within(notice).queryByText(/Needs your secret/)).toBeNull();
   });
 
   it("shows a refused change in place", async () => {
@@ -1092,7 +1092,7 @@ describe("packages modal", () => {
     await footerAction("Secret Tool", "Connect");
     expect(
       within(details("Secret Tool")).getByRole("status"),
-    ).toHaveTextContent("Added. Connect your key to use it.");
+    ).toHaveTextContent("Added. Add your secret to use it.");
     expect(
       within(details("Secret Tool")).getByRole("button", { name: "Remove" }),
     ).toBeTruthy();

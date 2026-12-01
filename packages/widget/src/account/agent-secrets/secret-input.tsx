@@ -34,8 +34,8 @@ type SecretEntry = { name: string; value: string };
 
 export const SecretInput: FC<SecretInputProps> = ({
   className,
-  title = "Secrets",
-  description = "Add API keys for third-party services. Secrets are stored in memory only and never saved to disk.",
+  title = "Session secrets",
+  description = "API keys and other secrets your tools can use in this session. Kept in memory only, never saved.",
 }) => {
   const { ingestSecrets, clearSecrets } = useControl();
   const [open, setOpen] = useState(false);

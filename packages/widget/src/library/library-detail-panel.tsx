@@ -258,7 +258,7 @@ export function LibraryDetailPanel({
 
           {account && keys.length > 0 ? (
             <Section
-              title="Your keys"
+              title="Your secrets"
               action={
                 <>
                   {keys.some((slot) => slot.status === "ready") ? (
@@ -268,7 +268,7 @@ export function LibraryDetailPanel({
                       disabled={busy}
                       onClick={() => onDisconnect(account)}
                     >
-                      Remove keys
+                      Remove secrets
                     </AomiButton>
                   ) : null}
                   <AomiButton
@@ -276,7 +276,7 @@ export function LibraryDetailPanel({
                     disabled={busy}
                     onClick={() => onConnect(account)}
                   >
-                    <PlusIcon /> Add keys
+                    <PlusIcon /> Add secrets
                   </AomiButton>
                 </>
               }
@@ -357,7 +357,7 @@ export function LibraryDetailPanel({
               ) : null}
               {publisherKey ? (
                 <p className="type-meta text-aomi-muted">
-                  The publisher provides the API key.
+                  The publisher provides the secret.
                 </p>
               ) : null}
             </Section>
@@ -394,7 +394,7 @@ export function LibraryDetailPanel({
         >
           <CheckCircleIcon aria-hidden className="size-3.5 shrink-0" />
           {needsConnect(account)
-            ? "Added. Connect your key to use it."
+            ? "Added. Add your secret to use it."
             : "Added and on"}
         </p>
       ) : null}

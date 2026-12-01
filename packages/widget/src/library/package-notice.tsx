@@ -31,9 +31,9 @@ export function PackageNotice({
         ...walletLines(row)
           .filter((line) => line.kind !== "guard")
           .map((line) => line.title),
-        ...(required.length ? [`Needs your key: ${required.join(", ")}`] : []),
+        ...(required.length ? [`Needs your secret: ${required.join(", ")}`] : []),
         ...(optional.length
-          ? [`Add your own key: ${optional.join(", ")}`]
+          ? [`Add your own secret: ${optional.join(", ")}`]
           : []),
       ]
     : [];
