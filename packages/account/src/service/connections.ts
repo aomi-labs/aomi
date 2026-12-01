@@ -72,8 +72,12 @@ export async function listAccountConnections(
   userId: AomiUserId,
 ): Promise<AccountConnections> {
   const resources = aomiOAuthResources();
+  // Consents granted before the one Aomi MCP name the retired agent and
+  // pipeline MCPs; they are still MCP clients the user connected.
+  const legacy = [`${resources.portalOrigin}/v1/agent/mcp`, `${resources.portalOrigin}/v1/pipeline/mcp`];
+  if (resources.dedicatedAgentMcp) legacy.push(`${resources.dedicatedAgentMcp}pipeline`);
   const isMcp = (resource: string) => resource === resources.agentMcp ||
-    resource === resources.dedicatedAgentMcp || Boolean(appMcpName(resource));
+    resource === resources.dedicatedAgentMcp || legacy.includes(resource) || Boolean(appMcpName(resource));
   const [oauth, telegram, settings] = await Promise.all([
     listOAuthConnections(userId),
     findTelegramConnection(userId),

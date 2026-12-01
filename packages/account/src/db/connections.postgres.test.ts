@@ -102,7 +102,8 @@ describe.skipIf(!enabled)("account connections", () => {
        values ('cr1', 'claude', $1, now())`,
       [`${origin}/v1/agent/mcp`],
     );
-    // claude: bound to Agent MCP. codex: its consent names Pipeline MCP.
+    // claude: bound to the retired Agent MCP. codex: its consent names the
+    // retired Pipeline MCP. Both still list as the one Aomi MCP.
     await pool.query(
       `insert into ba_oauth_consents (id, client_id, user_id, scopes, resources, created_at, updated_at)
        values ('c1', 'claude', 'ba-1', '["mcp:agent"]', null, to_timestamp(1760400000), now()),
@@ -245,7 +246,7 @@ describe.skipIf(!enabled)("account connections", () => {
       connections: [
         portal,
         oauth("claude", "ai", "Laptop Claude", 1760400000, {
-          detail: "Agent MCP",
+          detail: "Aomi MCP",
           // The archived wallet's pair stays, marked, for a restore.
           wallets: [
             {
@@ -273,7 +274,7 @@ describe.skipIf(!enabled)("account connections", () => {
         }),
         oauth("partner", "app", "Partner app", 1760400100),
         oauth("cli", "cli", "Aomi CLI", 1760400200),
-        oauth("codex", "ai", "codex", 1760400300, { detail: "Pipeline MCP" }),
+        oauth("codex", "ai", "codex", 1760400300, { detail: "Aomi MCP" }),
         bot("7712345678", "@HooditBot"),
       ],
     });
@@ -284,7 +285,7 @@ describe.skipIf(!enabled)("account connections", () => {
       connections: [
         portal,
         oauth("claude", "ai", "Claude Code", 1760400000, {
-          detail: "Agent MCP",
+          detail: "Aomi MCP",
         }),
       ],
     });
