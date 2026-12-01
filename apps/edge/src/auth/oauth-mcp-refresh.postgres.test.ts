@@ -139,20 +139,13 @@ describePostgres("MCP grants keep a refresh token", () => {
   // nothing to refresh. This drives the exact loop a client runs: read the
   // advertised scopes, ask for precisely those, then refresh.
   it.each([
-    ["dedicated DCR Pipeline MCP", "/pipeline", "dcr"],
-    ["dedicated CIMD Pipeline MCP", "/pipeline", "cimd-jwt"],
     ["dedicated DCR Agent MCP", "/", "dcr"],
     ["dedicated CIMD Agent MCP", "/", "cimd-jwt"],
-    ["DCR Agent MCP", "/v1/agent/mcp", "dcr"],
-    ["DCR Pipeline MCP", "/v1/pipeline/mcp", "dcr"],
-    ["extra-grant DCR Agent MCP", "/v1/agent/mcp", "dcr-extra-grant"],
-    ["extra-grant DCR Pipeline MCP", "/v1/pipeline/mcp", "dcr-extra-grant"],
-    ["extra-grant CIMD Agent MCP", "/v1/agent/mcp", "cimd-extra-grant"],
-    ["extra-grant CIMD Pipeline MCP", "/v1/pipeline/mcp", "cimd-extra-grant"],
-    ["CIMD Agent MCP", "/v1/agent/mcp", "cimd"],
-    ["CIMD Pipeline MCP", "/v1/pipeline/mcp", "cimd"],
-    ["CIMD private_key_jwt Agent MCP", "/v1/agent/mcp", "cimd-jwt"],
-    ["CIMD private_key_jwt Pipeline MCP", "/v1/pipeline/mcp", "cimd-jwt"],
+    ["DCR Agent MCP", "/v1/mcp", "dcr"],
+    ["extra-grant DCR Agent MCP", "/v1/mcp", "dcr-extra-grant"],
+    ["extra-grant CIMD Agent MCP", "/v1/mcp", "cimd-extra-grant"],
+    ["CIMD Agent MCP", "/v1/mcp", "cimd"],
+    ["CIMD private_key_jwt Agent MCP", "/v1/mcp", "cimd-jwt"],
   ])(
     "refreshes a grant for %s built from the advertised scopes",
     async (_name, path, strategy) => {
@@ -329,7 +322,7 @@ describePostgres("MCP grants keep a refresh token", () => {
         grant_type: "refresh_token",
         refresh_token: requiredString(refreshed.body, "refresh_token"),
         client_id: clientId,
-        resource: `${origin}${path === "/v1/agent/mcp" ? "/v1/pipeline/mcp" : "/v1/agent/mcp"}`,
+        resource: `${origin}${path === "/v1/mcp" ? "/v1/pipeline/mcp" : "/v1/mcp"}`,
       });
       expect(wrongAudience.response.status).toBe(400);
 

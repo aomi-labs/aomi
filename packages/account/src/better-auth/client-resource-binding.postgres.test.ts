@@ -10,8 +10,8 @@ const databaseUrl = baseDatabaseUrl
 const describePostgres = isLoopbackPostgres(baseDatabaseUrl)
   ? describe
   : describe.skip;
-const agent = "https://portal.example/v1/agent/mcp";
-const pipeline = "https://portal.example/v1/pipeline/mcp";
+const agent = "https://portal.example/v1/mcp";
+const pipeline = "https://portal.example/v1/apps/world/mcp";
 const originalDatabaseUrl = process.env.DATABASE_URL;
 
 describePostgres("PostgreSQL OAuth client resource binding", () => {

@@ -131,8 +131,7 @@ async function toScopedApi(
   ctx: PortalContext,
 ): Promise<Response> {
   const { pathname, search } = new URL(request.url);
-  const upstreamResource = resource === ctx.resources.dedicatedAgentMcp ? ctx.resources.agentMcp
-    : resource === ctx.resources.dedicatedPipelineMcp ? ctx.resources.pipelineMcp : resource;
+  const upstreamResource = resource === ctx.resources.dedicatedAgentMcp ? ctx.resources.agentMcp : resource;
   const upstreamPath = upstreamResource === resource ? pathname : new URL(upstreamResource).pathname;
   const oauth = principal.kind === "oauth" ? principal : null;
   const bearer = await mint(ctx, request, {
@@ -191,6 +190,17 @@ async function serve(
   ctx: PortalContext,
 ): Promise<Response> {
   if (need === "public") return toBackend(row, request, { kind: "none" }, ctx);
+  if (row.operation === "aomi.mcp" && !request.headers.has("authorization")) {
+    const rpc = await request.clone().json().catch(() => null) as
+      { method?: string; params?: { name?: string } } | null;
+    if (rpc && (["initialize", "ping", "tools/list", "server/discover"].includes(rpc.method ?? "")
+      || (typeof rpc.method === "string" && rpc.method.startsWith("notifications/"))
+      || (rpc.method === "tools/call" && ["aomi_search", "aomi_describe"].includes(rpc.params?.name ?? "")))) {
+      return proxy(request, target(serviceOrigin(ctx, "agent"), "/v1/mcp", ""), {
+        fetchImpl: ctx.fetchImpl, headers: AGENT_API_HEADERS,
+      });
+    }
+  }
   const started = Date.now();
   const principal = await resolvePrincipal(request, need, ctx);
   if (row.to === "mcp" && principal.kind !== "oauth") throw new PrincipalError(401, "invalid_token");
@@ -302,11 +312,11 @@ async function catalog(request: Request, kind: string, ctx: PortalContext): Prom
 export async function handlePortalRequest(request: Request, ctx: PortalContext): Promise<Response> {
   const { host, pathname } = new URL(request.url);
   if (host === ctx.env.AGENT_MCP_HOST) {
-    if (pathname === "/.well-known/oauth-protected-resource" || pathname === "/.well-known/oauth-protected-resource/pipeline") return oauthDiscovery(request, ctx);
-    if (pathname === "/pipeline") return served(ROUTES.filter((row) => row.on === "pipelineMcp"), request, ctx, ctx.resources.dedicatedPipelineMcp);
+    if (pathname === "/.well-known/oauth-protected-resource") return oauthDiscovery(request, ctx);
     if (pathname === "/") return served(ROUTES.filter((row) => row.on === "agentMcp"), request, ctx, ctx.resources.dedicatedAgentMcp);
     return new Response(null, { status: 404 });
   }
+  if (pathname === "/v1/agent/mcp" || pathname === "/v1/pipeline/mcp") return new Response(null, { status: 404 });
   const account = await handleAuthRequest(request, ctx);
   if (account) return account;
   if (pathname === "/.well-known/api-catalog") return discovery(request, ctx);

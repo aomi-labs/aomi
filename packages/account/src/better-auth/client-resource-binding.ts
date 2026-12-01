@@ -97,7 +97,7 @@ export async function bindAomiPublicClientResource(input: {
     // the first MCP it used. DCR and managed-widget clients keep their policy.
     if (
       metadataClient &&
-      !["agentMcp", "pipelineMcp", "appMcp"].includes(aomiOAuthResourcePolicy(input.resource)?.kind ?? "")
+      !["agentMcp", "appMcp"].includes(aomiOAuthResourcePolicy(input.resource)?.kind ?? "")
     ) {
       await client.query("rollback");
       return "resource_conflict";

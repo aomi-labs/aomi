@@ -30,7 +30,7 @@ export type AccountConnection = {
   /** The user's label, else the registered name, else `@bot`. */
   name: string;
   /**
-   * `Telegram @user` for a bot; `Agent MCP` or `Pipeline MCP` for an AI
+   * `Telegram @user` for a bot; `Aomi MCP` for an AI
    * client (which MCP it signed in to); null otherwise.
    */
   detail: string | null;
@@ -72,9 +72,8 @@ export async function listAccountConnections(
   userId: AomiUserId,
 ): Promise<AccountConnections> {
   const resources = aomiOAuthResources();
-  const mcp = new Set([resources.agentMcp, resources.pipelineMcp]);
-  if (resources.dedicatedPipelineMcp) mcp.add(resources.dedicatedPipelineMcp);
-  if (resources.dedicatedAgentMcp) mcp.add(resources.dedicatedAgentMcp);
+  const isMcp = (resource: string) => resource === resources.agentMcp ||
+    resource === resources.dedicatedAgentMcp || Boolean(appMcpName(resource));
   const [oauth, telegram, settings] = await Promise.all([
     listOAuthConnections(userId),
     findTelegramConnection(userId),
@@ -109,9 +108,7 @@ export async function listAccountConnections(
     ...oauth.map((client) =>
       connection(
         `oauth:${client.clientId}`,
-        client.resources.some(
-          (resource) => mcp.has(resource) || appMcpName(resource),
-        )
+        client.resources.some(isMcp)
           ? "ai"
           : isCliClient(client.name)
             ? "cli"
@@ -121,14 +118,7 @@ export async function listAccountConnections(
               CLI_CLIENT_NAME
           : (client.name ?? client.clientId),
         {
-          detail: client.resources.some((id) => id === resources.pipelineMcp || id === resources.dedicatedPipelineMcp)
-            ? "Pipeline MCP"
-            : client.resources.some(
-                  (resource) =>
-                    resource === resources.agentMcp || resource === resources.dedicatedAgentMcp || appMcpName(resource),
-                )
-              ? "Agent MCP"
-              : null,
+          detail: client.resources.some(isMcp) ? "Aomi MCP" : null,
           telegram: null,
           connected_at: client.connectedAt,
           removable: true,

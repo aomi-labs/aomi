@@ -1,6 +1,6 @@
 import {
   acceptsApiToken,
-  AGENT_SCOPES,
+  MCP_SCOPES,
   appMcpName as appMcpNameOn,
   appMcpResource as appMcpResourceOn,
   MCP_DPOP_REQUIRED,
@@ -26,13 +26,13 @@ export {
 } from "../policy";
 
 export const AOMI_SCOPES = [
+  ...MCP_SCOPES,
   "agent:read",
   "agent:write",
   "agent:actions:resolve",
   "pipeline:catalog",
   "pipeline:execute",
   "mcp:agent",
-  "mcp:pipeline",
   "payments:submit",
   "account:credits:read",
   "account:credits:fund",
@@ -60,7 +60,7 @@ export const AOMI_SCOPES = [
  * `narrowScopesForAomiResource`.
  */
 export const MCP_CLIENT_REGISTRATION_SCOPES = [
-  ...AGENT_SCOPES,
+  ...MCP_SCOPES,
   OFFLINE_ACCESS_SCOPE,
 ] as const;
 

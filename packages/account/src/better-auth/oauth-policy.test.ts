@@ -26,10 +26,7 @@ describe("Aomi OAuth resource policy", () => {
     expect(resources.authorizationServerIssuer).toBe(
       "https://portal.example/api/auth",
     );
-    expect(resources.agentMcp).toBe("https://portal.example/v1/agent/mcp");
-    expect(resources.pipelineMcp).toBe(
-      "https://portal.example/v1/pipeline/mcp",
-    );
+    expect(resources.agentMcp).toBe("https://portal.example/v1/mcp");
   });
 
   it("rejects cross-resource, OIDC-mixed, duplicate, and unknown scopes", () => {
@@ -65,13 +62,6 @@ describe("Aomi OAuth resource policy", () => {
         env,
       ),
     ).toEqual(["pipeline:catalog", "pipeline:execute"]);
-    expect(
-      guestScopesForAomiResource(
-        resources.pipelineMcp,
-        ["mcp:pipeline", "pipeline:execute", "custody:delegate"],
-        env,
-      ),
-    ).toEqual(["mcp:pipeline", "pipeline:execute"]);
   });
 
   // Agent wallets v1 step 4: per-client signing rules replace delegated
@@ -139,7 +129,7 @@ describe("Aomi OAuth resource policy", () => {
     const resources = aomiOAuthResources(env);
     // The full advertised set, which is what a client actually asks for.
     const requested = [...AOMI_SCOPES];
-    for (const resource of [resources.agentMcp, resources.pipelineMcp]) {
+    for (const resource of [resources.agentMcp, appMcpResource("world", env)]) {
       const narrowed = narrowScopesForAomiResource(resource, requested, env);
       expect(narrowed.length).toBeGreaterThan(0);
       expect(validateAomiResourceScopes(resource, narrowed, env).ok).toBe(true);
@@ -154,7 +144,7 @@ describe("Aomi OAuth resource policy", () => {
     const resources = aomiOAuthResources(env);
     for (const identity of ["openid", "profile", "email"]) {
       expect([...AOMI_SCOPES]).toContain(identity);
-      for (const resource of [resources.agentMcp, resources.pipelineMcp]) {
+      for (const resource of [resources.agentMcp, appMcpResource("world", env)]) {
         expect(
           narrowScopesForAomiResource(resource, [...AOMI_SCOPES], env),
         ).not.toContain(identity);
@@ -247,7 +237,7 @@ describe("Aomi OAuth resource policy", () => {
     const policy = aomiOAuthResourcePolicy(world, env);
     expect(policy).toMatchObject({ kind: "appMcp", identifier: world });
     expect(policy?.grantableScopes).toEqual(
-      aomiOAuthResourcePolicy(resources.agentMcp, env)?.grantableScopes,
+      ["agent:read", "agent:write", "agent:actions:resolve", "mcp:agent", "payments:submit", "offline_access"],
     );
     expect(
       validateAomiResourceScopes(world, ["mcp:agent", "agent:write"], env),

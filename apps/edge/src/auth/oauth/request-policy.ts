@@ -279,7 +279,7 @@ async function enforceAomiRegistration(
       requestedResources.length > 1 ||
       (declared !== undefined &&
         !appMcp &&
-        ![resources.agentMcp, resources.dedicatedAgentMcp, resources.pipelineMcp, resources.dedicatedPipelineMcp].includes(declared)) ||
+        ![resources.agentMcp, resources.dedicatedAgentMcp].includes(declared)) ||
       (appMcp && !(await registerAppMcpResource(declared!)))
     ) {
       return oauthError(

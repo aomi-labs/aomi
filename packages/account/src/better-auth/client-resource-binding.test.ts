@@ -67,8 +67,8 @@ class BindingDatabase implements ClientResourceBindingDatabase {
   }
 }
 
-const agent = "https://portal.example/v1/agent/mcp";
-const pipeline = "https://portal.example/v1/pipeline/mcp";
+const agent = "https://portal.example/v1/mcp";
+const pipeline = "https://portal.example/v1/apps/world/mcp";
 
 describe("public OAuth client resource binding", () => {
   it.each(["none", "private_key_jwt"])(
@@ -81,7 +81,7 @@ describe("public OAuth client resource binding", () => {
         discoveryId: "cimd",
       });
       const resources = aomiOAuthResources();
-      for (const resource of [resources.agentMcp, resources.pipelineMcp]) {
+      for (const resource of [resources.agentMcp, `${resources.portalOrigin}/v1/apps/world/mcp`]) {
         await expect(
           bindAomiPublicClientResource({ clientId: "metadata", resource, db }),
         ).resolves.toBe("bound");
@@ -99,13 +99,13 @@ describe("public OAuth client resource binding", () => {
       await expect(
         bindAomiPublicClientResource({
           clientId: "metadata",
-          resource: "https://foreign.example/v1/agent/mcp",
+          resource: "https://foreign.example/v1/mcp",
           db,
         }),
       ).resolves.toBe("resource_conflict");
       expect([...db.resources.get("metadata")!]).toEqual([
         resources.agentMcp,
-        resources.pipelineMcp,
+        `${resources.portalOrigin}/v1/apps/world/mcp`,
       ]);
     },
   );

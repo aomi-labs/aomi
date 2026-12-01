@@ -257,7 +257,6 @@ async function validateHandoff(body: z.infer<typeof handoffSchema>) {
     !client.resources.includes(ticket.resource) ||
     !resourcePolicy ||
     resourcePolicy.kind === "agentMcp" ||
-    resourcePolicy.kind === "pipelineMcp" ||
     ticket.scopes.some(
       (scope) =>
         !client.scopes.includes(scope) ||

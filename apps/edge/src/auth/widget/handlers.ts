@@ -221,7 +221,6 @@ export async function issueOAuthBootstrap({
   if (
     !policy ||
     policy.kind === "agentMcp" ||
-    policy.kind === "pipelineMcp" ||
     !client.resources.includes(policy.identifier)
   )
     throw new WidgetAuthError("invalid_oauth_resource", 400);

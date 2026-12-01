@@ -14,6 +14,7 @@ export const AOMI_PRINCIPAL_CLASS_CLAIM =
 export const AOMI_OAUTH_BASE_PATH = "/api/auth" as const;
 export const OFFLINE_ACCESS_SCOPE = "offline_access" as const;
 
+export const MCP_SCOPES = ["mcp", "aomi:read", "aomi:write"] as const;
 export const AGENT_SCOPES = [
   "agent:read",
   "agent:write",
@@ -24,7 +25,6 @@ export const AGENT_SCOPES = [
 export const PIPELINE_SCOPES = [
   "pipeline:catalog",
   "pipeline:execute",
-  "mcp:pipeline",
   "payments:submit",
 ] as const;
 export const ACCOUNT_SCOPES = [
@@ -42,16 +42,13 @@ export const ACCOUNT_SCOPES = [
 export const AGENT_REST_SCOPES = AGENT_SCOPES.filter(
   (scope) => scope !== "mcp:agent",
 );
-export const PIPELINE_REST_SCOPES = PIPELINE_SCOPES.filter(
-  (scope) => scope !== "mcp:pipeline",
-);
+export const PIPELINE_REST_SCOPES = PIPELINE_SCOPES;
 
 export type ResourceKind =
   | "apiRest"
   | "agentRest"
   | "pipelineRest"
   | "agentMcp"
-  | "pipelineMcp"
   | "appMcp"
   | "accountRest";
 
@@ -81,8 +78,6 @@ export type Resources = {
   authorizationServerIssuer: string;
   agentMcp: string;
   dedicatedAgentMcp?: string;
-  dedicatedPipelineMcp?: string;
-  pipelineMcp: string;
   agentRest: string;
   pipelineRest: string;
   accountRest: string;
@@ -93,10 +88,9 @@ export type Resources = {
 export function resourcesFor(portalOrigin: string, mcpHost?: string): Resources {
   return {
     portalOrigin,
-    ...(mcpHost && { dedicatedAgentMcp: `https://${mcpHost}/`, dedicatedPipelineMcp: `https://${mcpHost}/pipeline` }),
+    ...(mcpHost && { dedicatedAgentMcp: `https://${mcpHost}/` }),
     authorizationServerIssuer: `${portalOrigin}${AOMI_OAUTH_BASE_PATH}`,
-    agentMcp: `${portalOrigin}/v1/agent/mcp`,
-    pipelineMcp: `${portalOrigin}/v1/pipeline/mcp`,
+    agentMcp: `${portalOrigin}/v1/mcp`,
     agentRest: `${portalOrigin}/v1/agent`,
     pipelineRest: `${portalOrigin}/v1/pipeline`,
     accountRest: `${portalOrigin}/v1/account`,
@@ -171,33 +165,13 @@ export function resourcePolicies(
     {
       kind: "agentMcp",
       identifier: resources.agentMcp,
-      allowedScopes: AGENT_SCOPES,
-      guestScopes: [
-        "mcp:agent",
-        "agent:read",
-        "agent:write",
-        OFFLINE_ACCESS_SCOPE,
-      ],
-      dpopBoundAccessTokensRequired: dpopRequired,
-    },
-    {
-      kind: "pipelineMcp",
-      identifier: resources.pipelineMcp,
-      allowedScopes: PIPELINE_SCOPES,
-      guestScopes: [
-        "mcp:pipeline",
-        "pipeline:catalog",
-        "pipeline:execute",
-        OFFLINE_ACCESS_SCOPE,
-      ],
+      allowedScopes: MCP_SCOPES,
+      guestScopes: [...MCP_SCOPES, OFFLINE_ACCESS_SCOPE],
       dpopBoundAccessTokensRequired: dpopRequired,
     },
   ];
-  for (const [kind, identifier] of [
-    ["agentMcp", resources.dedicatedAgentMcp],
-    ["pipelineMcp", resources.dedicatedPipelineMcp],
-  ] as const) {
-    if (identifier) base.push({ ...base.find((policy) => policy.kind === kind)!, identifier });
+  if (resources.dedicatedAgentMcp) {
+    base.push({ ...base.find(policy => policy.kind === "agentMcp")!, identifier: resources.dedicatedAgentMcp });
   }
   return base.map((policy) => ({
     ...policy,
@@ -240,9 +214,12 @@ export function resourcePolicy(
   const policies = resourcePolicies(resources, dpopRequired);
   const fixed = policies.find((policy) => policy.identifier === resource);
   if (fixed) return fixed;
-  const agentMcp = policies.find((policy) => policy.kind === "agentMcp")!;
   return appMcpName(resources, resource)
-    ? { ...agentMcp, kind: "appMcp", identifier: resource }
+    ? { kind: "appMcp", identifier: resource, dpopBoundAccessTokensRequired: dpopRequired,
+        allowedScopes: AGENT_SCOPES,
+        grantableScopes: [...AGENT_SCOPES, OFFLINE_ACCESS_SCOPE],
+        guestScopes: ["mcp:agent", "agent:read", "agent:write", OFFLINE_ACCESS_SCOPE],
+      }
     : null;
 }
 
@@ -333,8 +310,8 @@ const SCOPE_CAPABILITY: Record<string, Capability> = {
   "account:apps:write": "settings",
   "account:credentials:read": "settings",
   "account:credentials:write": "settings",
+  "mcp": "mcp",
   "mcp:agent": "mcp",
-  "mcp:pipeline": "mcp",
 };
 
 export function capabilitiesOf(
@@ -439,7 +416,6 @@ export type ResourceKey =
   | "pipelineRest"
   | "accountRest"
   | "agentMcp"
-  | "pipelineMcp"
   | "appMcp";
 
 /**
@@ -584,34 +560,12 @@ const wallets = (
 
 export const ROUTES: readonly Route[] = [
   {
-    path: /^\/v1\/agent\/mcp$/,
-    operation: "agent.mcp",
+    path: /^\/v1\/mcp$/,
+    operation: "aomi.mcp",
     to: "mcp",
     on: "agentMcp",
-    paid: true,
-    methods: { POST: "mcp:agent" },
-    challengeScopes: [
-      "mcp:agent",
-      "agent:read",
-      "agent:write",
-      "offline_access",
-    ],
-  },
-  {
-    path: /^\/v1\/pipeline\/mcp$/,
-    operation: "pipeline.mcp",
-    to: "mcp",
-    on: "pipelineMcp",
-    paid: true,
-    methods: { POST: "mcp:pipeline" },
-    // Every tool scope the MCP serves: a client signs in once for what its
-    // tools/call needs (aomi_call_tool, aomi_run, aomi_wallets execute).
-    challengeScopes: [
-      "mcp:pipeline",
-      "pipeline:catalog",
-      "pipeline:execute",
-      "offline_access",
-    ],
+    methods: { POST: "mcp" },
+    challengeScopes: [...MCP_SCOPES, OFFLINE_ACCESS_SCOPE],
   },
   {
     // The agent MCP locked to one app; the token must be for exactly this
