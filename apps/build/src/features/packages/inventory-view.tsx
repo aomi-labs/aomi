@@ -23,6 +23,7 @@ import {
 } from "@/components/control-plane/state-panels";
 
 import { ListPanel } from "@/components/control-plane/list-panel";
+import { useChannelUsernames } from "@/features/operate/channel-names";
 
 import { agentPackageRows, PackageItem } from "./agent-packages";
 import { Chains } from "./chains";
@@ -145,6 +146,11 @@ const AGENT_COLUMNS = [
 
 function AgentList({ publisher }: { publisher: Publisher }) {
   const details = useAgents(publisher.agents.map((agent) => agent.id));
+  const usernames = useChannelUsernames();
+  const rows = publisher.agents.map((agent, index) => ({
+    agent,
+    detail: details[index],
+  }));
   const channels = details.flatMap((agent) =>
     (agent?.channels ?? []).map((channel) => ({
       channel,
@@ -155,17 +161,20 @@ function AgentList({ publisher }: { publisher: Publisher }) {
     <>
       <section className="flex flex-col gap-2">
         <ListGroup>
-          <ListHeader title="Agent" columns={AGENT_COLUMNS} chevron />
-          {publisher.agents.length === 0 ? (
-            <EmptyRow>No agents yet</EmptyRow>
-          ) : (
-            publisher.agents.map((agent, index) => {
-              const detail = details[index];
+          <ListPanel
+            items={rows}
+            itemKey={({ agent }) => agent.id}
+            noun="agent"
+            label="Agents"
+            header={<ListHeader title="Agent" columns={AGENT_COLUMNS} chevron />}
+            searchText={({ agent }) => [agent.id, agent.display_name]}
+            searchFrom={9}
+            empty={<EmptyRow>No agents yet</EmptyRow>}
+            renderItem={({ agent, detail }) => {
               const config = detail?.live?.config;
               const status = agentRowStatus(agent, detail);
               return (
                 <Row
-                  key={agent.id}
                   leading={<AgentMark />}
                   label={
                     <Link
@@ -205,8 +214,8 @@ function AgentList({ publisher }: { publisher: Publisher }) {
                   <RowChevron />
                 </Row>
               );
-            })
-          )}
+            }}
+          />
         </ListGroup>
         <p className="type-meta text-aomi-muted px-0.5">
           An agent is added by an <Mono>[[agents]]</Mono> table in{" "}
@@ -224,6 +233,7 @@ function AgentList({ publisher }: { publisher: Publisher }) {
       </section>
       <Card
         title="Channels"
+        count={channels.length || undefined}
         action={
           <Link
             href="/integrations"
@@ -233,38 +243,60 @@ function AgentList({ publisher }: { publisher: Publisher }) {
           </Link>
         }
       >
-        {channels.length === 0 ? (
-          <EmptyRow>No channels yet</EmptyRow>
-        ) : (
-          channels.map(({ channel, agent }) => (
-            <Row
-              key={channel.id}
-              leading={<ChannelMark kind={channel.kind} />}
-              label={channel.external_bot_id}
-              hint={channelLabel(channel.kind)}
-            >
-              <Cell width={144}>
-                <AgentChip name={agent} />
-              </Cell>
-              <Cell width={132}>
-                <StatusPill
-                  tone={channel.live ? "success" : "neutral"}
-                  dot={channel.live}
-                >
-                  {channel.live ? "Active" : "Off"}
-                </StatusPill>
-              </Cell>
-              <Cell width={96} end>
-                <Link
-                  href="/integrations"
-                  className={aomiButton({ size: "sm" })}
-                >
-                  Manage
-                </Link>
-              </Cell>
-            </Row>
-          ))
-        )}
+        <ListPanel
+          items={channels}
+          itemKey={({ channel }) => channel.id}
+          noun="channel"
+          label="Channels"
+          searchText={({ channel, agent }) => [
+            channel.external_bot_id,
+            usernames.get(channel.external_bot_id),
+            channelLabel(channel.kind),
+            agent,
+          ]}
+          searchFrom={9}
+          empty={<EmptyRow>No channels yet</EmptyRow>}
+          renderItem={({ channel, agent }) => {
+            const username = usernames.get(channel.external_bot_id);
+            return (
+              <Row
+                leading={<ChannelMark kind={channel.kind} />}
+                label={username ? `@${username}` : channel.external_bot_id}
+                hint={
+                  <>
+                    {channelLabel(channel.kind)}
+                    {username ? (
+                      <>
+                        {" · "}
+                        <Mono>{channel.external_bot_id}</Mono>
+                      </>
+                    ) : null}
+                  </>
+                }
+              >
+                <Cell width={144}>
+                  <AgentChip name={agent} />
+                </Cell>
+                <Cell width={132}>
+                  <StatusPill
+                    tone={channel.live ? "success" : "neutral"}
+                    dot={channel.live}
+                  >
+                    {channel.live ? "Active" : "Off"}
+                  </StatusPill>
+                </Cell>
+                <Cell width={96} end>
+                  <Link
+                    href="/integrations"
+                    className={aomiButton({ size: "sm" })}
+                  >
+                    Manage
+                  </Link>
+                </Cell>
+              </Row>
+            );
+          }}
+        />
       </Card>
     </>
   );
