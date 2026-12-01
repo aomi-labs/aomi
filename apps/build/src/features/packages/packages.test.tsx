@@ -79,11 +79,10 @@ it("lists the publisher's agents and packages apart", async () => {
   ).not.toBeInTheDocument();
 });
 
-it("shows required packages before optional defaults and discloses the complete list", async () => {
+async function renderAgentWithPackages() {
   const live = agentFixture.live!;
   const required = ["arixoneth/trade", "aomi/wallets"];
   const optional = ["aomi/zeta", "aomi/swap", "aomi/alpha", "aomi/notes"];
-  const ids = [...required, ...optional];
   routes["GET /api/build/agents/hoodit"] = {
     body: {
       ...agentFixture,
@@ -91,55 +90,122 @@ it("shows required packages before optional defaults and discloses the complete 
       base: { agent: "aomi/main", pinned: 2, live: 2 },
     },
   };
+  const entry = (id: string, display_name: string, description: string, tags: string[] = [], icon_url: string | null = null) =>
+    ({ id, display_name, description, icon_url, chains: [], tags, tool_count: 1, skills: [], verified: true, source: "registry" });
   routes["GET /api/public/catalog/packages"] = {
     body: {
       packages: [
-        { id: "aomi/wallets", display_name: "Wallets", icon_url: "/api/packages/aomi%2Fwallets/icon" },
-        { id: "aomi/alpha", display_name: "Alpha Tools", icon_url: null },
-        { id: "aomi/unrelated", display_name: "Unrelated" },
+        entry("aomi/wallets", "Wallets", "See and manage the wallets in this chat.", [], "/api/packages/aomi%2Fwallets/icon"),
+        entry("aomi/alpha", "Alpha Tools", "Research early market signals."),
+        entry("aomi/swap", "Swap", "Trade one token for another.", ["dex"]),
+        entry("aomi/unrelated", "Unrelated", "Not in this agent."),
       ],
     },
   };
-
   renderWithQueries(<AgentDetailView name="hoodit" />);
-  expect(await screen.findByText(/6 packages · 2 always on/)).toBeInTheDocument();
-  expect(screen.getByText("Extends")).toHaveTextContent("Extends aomi/main");
-  const list = await screen.findByRole("list", { name: "Agent packages" });
-  const rows = () => screen.getAllByRole("list", { name: /agent packages/i })
-    .flatMap((group) => within(group).getAllByRole("listitem"));
-  const toggle = screen.getByRole("button", { name: "Show all 6" });
-  const extra = document.getElementById(toggle.getAttribute("aria-controls")!)!;
-  expect(extra).not.toBeVisible();
-  expect(toggle).toHaveAttribute("aria-expanded", "false");
-  expect(rows()).toHaveLength(5);
-  expect(within(list).getAllByText("Always on")).toHaveLength(2);
-  expect(await within(rows()[0]).findByText("Trade")).toBeInTheDocument();
-  expect(await within(rows()[1]).findByText("Wallets")).toBeInTheDocument();
-  expect(rows()[1].querySelector("[data-package-icon]")).toHaveAttribute("data-package-icon", "/api/packages/aomi%2Fwallets/icon");
-  expect(within(rows()[4]).getByText("Alpha Tools")).toBeInTheDocument();
-  expect(rows()[4].querySelector("svg[aria-hidden=true]")).toBeInTheDocument();
-  expect(rows()[4].querySelector("[data-package-icon]")).toBeNull();
+  await screen.findByText("Wallets");
+}
 
-  toggle.focus();
-  fireEvent.click(toggle);
-  expect(toggle).toHaveAccessibleName("Show fewer");
-  expect(toggle).toHaveAttribute("aria-expanded", "true");
-  expect(rows()).toHaveLength(6);
-  ids.forEach((id, index) => expect(within(rows()[index]).getByText(id)).toBeInTheDocument());
-  expect(extra).toBeVisible();
-  expect(screen.getAllByText("Optional")).toHaveLength(4);
+const packageRows = () =>
+  within(screen.getByRole("list", { name: "Agent packages" })).getAllByRole("listitem");
+
+it("lists every agent package as a Library row in one scroll area, always-on first", async () => {
+  await renderAgentWithPackages();
+  expect(screen.getByText(/6 packages · 2 always on/)).toBeInTheDocument();
+  expect(screen.getByText("Extends")).toHaveTextContent("Extends aomi/main");
+
+  const scroll = screen.getByRole("region", { name: "Agent package list" });
+  expect(scroll).toHaveAttribute("data-package-scroll");
+  expect(scroll.className).toMatch(/overflow-y-auto/);
+  expect(scroll.className).toMatch(/max-h-/);
+  expect(within(scroll).getByRole("list", { name: "Agent packages" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Show (all|fewer)/ })).not.toBeInTheDocument();
+
+  const rows = packageRows();
+  expect(rows).toHaveLength(6);
+  expect(rows.map((row) => row.firstElementChild?.getAttribute("title"))).toEqual([
+    "arixoneth/trade", "aomi/wallets", "aomi/zeta", "aomi/swap", "aomi/alpha", "aomi/notes",
+  ]);
+  // One quiet word marks the always-on packages; optional rows carry none.
+  expect(screen.getAllByText("Always on", { selector: "li span" })).toHaveLength(2);
+  expect(within(rows[0]).getByText("Always on")).toBeInTheDocument();
+  expect(within(rows[2]).queryByText(/always on|optional/i)).not.toBeInTheDocument();
+  // Library row: name, "by publisher", verified mark, one-line description.
+  expect(within(rows[1]).getByText("by aomi")).toBeInTheDocument();
+  expect(within(rows[1]).getByLabelText("Verified")).toBeInTheDocument();
+  expect(within(rows[1]).getByText("See and manage the wallets in this chat.")).toBeInTheDocument();
+  expect(rows[1].querySelector("[data-package-icon]")).toHaveAttribute("data-package-icon", "/api/packages/aomi%2Fwallets/icon");
+  // The publisher's own package opens its Build page; others are not links.
+  expect(within(rows[0]).getByRole("link")).toHaveAttribute("href", "/packages/trade");
+  expect(within(rows[1]).queryByRole("link")).not.toBeInTheDocument();
   expect(screen.queryByText("Unrelated")).not.toBeInTheDocument();
-  fireEvent.click(toggle);
-  expect(toggle).toHaveFocus();
-  expect(toggle).toHaveAttribute("aria-expanded", "false");
-  expect(screen.queryByText("aomi/notes")).not.toBeInTheDocument();
 });
 
-it("shows older configs with no defaults without a disclosure", async () => {
+it("draws the package glyph for a package with no logo and keeps an unknown package's id", async () => {
+  await renderAgentWithPackages();
+  expect(within(packageRows()[4]).getByText("Alpha Tools")).toBeInTheDocument();
+  const alpha = packageRows()[4];
+  expect(alpha.querySelector("svg[aria-hidden=true]")).toBeInTheDocument();
+  expect(alpha.querySelector("[data-package-icon]")).toBeNull();
+  expect(within(packageRows()[2]).getByText("zeta")).toBeInTheDocument();
+  expect(within(packageRows()[2]).getByText("aomi/zeta")).toBeInTheDocument();
+});
+
+it("searches agent packages by name, id, description and tag, and says when none match", async () => {
+  await renderAgentWithPackages();
+  const search = screen.getByRole("textbox", { name: "Search agent packages" });
+  const status = screen.getByRole("status");
+  expect(status).toHaveTextContent("6 packages");
+  const names = () => packageRows().map((row) => row.firstElementChild?.getAttribute("title"));
+
+  fireEvent.change(search, { target: { value: "alpha tools" } });
+  expect(names()).toEqual(["aomi/alpha"]);
+  expect(status).toHaveTextContent("1 of 6 packages");
+
+  fireEvent.change(search, { target: { value: "arixoneth/" } });
+  expect(names()).toEqual(["arixoneth/trade"]);
+
+  fireEvent.change(search, { target: { value: "manage the wallets" } });
+  expect(names()).toEqual(["aomi/wallets"]);
+
+  fireEvent.change(search, { target: { value: "dex" } });
+  expect(names()).toEqual(["aomi/swap"]);
+
+  fireEvent.change(search, { target: { value: "nothing like it" } });
+  expect(screen.queryByRole("list", { name: "Agent packages" })).not.toBeInTheDocument();
+  expect(screen.getByText("No packages match “nothing like it”")).toBeInTheDocument();
+  expect(status).toHaveTextContent("0 of 6 packages");
+
+  fireEvent.keyDown(search, { key: "Escape" });
+  expect(search).toHaveValue("");
+  expect(packageRows()).toHaveLength(6);
+
+  fireEvent.change(search, { target: { value: "swap" } });
+  fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+  expect(packageRows()).toHaveLength(6);
+});
+
+it("filters agent packages to always-on or optional", async () => {
+  await renderAgentWithPackages();
+  const filter = screen.getByRole("radiogroup", { name: "Show packages" });
+  expect(within(filter).getByRole("radio", { name: /All 6/ })).toBeChecked();
+  const names = () => packageRows().map((row) => row.firstElementChild?.getAttribute("title"));
+
+  fireEvent.click(within(filter).getByRole("radio", { name: /Always on 2/ }));
+  expect(names()).toEqual(["arixoneth/trade", "aomi/wallets"]);
+
+  fireEvent.click(within(filter).getByRole("radio", { name: /Optional 4/ }));
+  expect(names()).toEqual(["aomi/zeta", "aomi/swap", "aomi/alpha", "aomi/notes"]);
+  fireEvent.change(screen.getByRole("textbox", { name: "Search agent packages" }), { target: { value: "wallets" } });
+  expect(screen.getByText("No packages match “wallets”")).toBeInTheDocument();
+});
+
+it("shows older configs with no defaults without a filter", async () => {
   routes["GET /api/build/agents/hoodit"] = { body: agentFixture };
   renderWithQueries(<AgentDetailView name="hoodit" />);
   expect(await screen.findByText(/2 packages · 2 always on/)).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: /Show all/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole("radiogroup", { name: "Show packages" })).not.toBeInTheDocument();
+  expect(screen.getByRole("textbox", { name: "Search agent packages" })).toBeInTheDocument();
 });
 
 it("tells the builder an agent carried over from an earlier deployment needs a rebuild", async () => {

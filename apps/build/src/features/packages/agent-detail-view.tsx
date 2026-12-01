@@ -1,31 +1,14 @@
-import { useId, useState } from "react";
-import {
-  AomiButton,
-  PackageTile,
-  StatusPill,
-  Tag,
-} from "@aomi-labs/widget/host-composition";
-import { UrlLink as Link } from "@/components/url-link";
+import { StatusPill } from "@aomi-labs/widget/host-composition";
 import { PageHeader, pageFrame } from "@/components/control-plane/page";
 import {
   ErrorPanel,
   LoadingPanel,
 } from "@/components/control-plane/state-panels";
 
+import { AgentPackages, agentPackageRows } from "./agent-packages";
 import { Chains } from "./chains";
-import {
-  agentPackageIds,
-  releaseLabel,
-  shortName,
-  type Agent,
-  type Publisher,
-} from "./client";
-import {
-  useAgent,
-  usePackageCatalog,
-  usePackages,
-  usePublisher,
-} from "./hooks";
+import { agentPackageIds, releaseLabel, type Agent } from "./client";
+import { useAgent, usePackageCatalog, usePublisher } from "./hooks";
 import { agentStatus } from "./inventory-view";
 import { ReleaseHistory } from "./release-history";
 import {
@@ -145,111 +128,6 @@ function Voice({ config }: { config: Config }) {
   );
 }
 
-function Packages({
-  config,
-  ids,
-  owned,
-  base,
-}: {
-  config: Config;
-  ids: string[];
-  owned: Publisher["packages"];
-  base?: string;
-}) {
-  const [expanded, setExpanded] = useState(false);
-  const listId = useId();
-  const catalog = usePackageCatalog();
-  const shown = expanded ? ids : ids.slice(0, 5);
-  const ownedById = new Map(owned.map((pkg) => [pkg.id, pkg]));
-  const details = usePackages(shown.filter((id) => ownedById.has(id)));
-  function row(id: string) {
-    const own = ownedById.get(id);
-    const pkg = own ?? catalog.data?.get(id);
-    const live = details.find((detail) => detail?.package.id === id)?.live;
-    return (
-      <li key={id}>
-        <Row
-          leading={<PackageTile iconUrl={pkg?.icon_url} />}
-          label={
-            <>
-              {pkg?.display_name ?? shortName(id)}
-              {pkg?.verified ? <VerifiedCheck /> : null}
-            </>
-          }
-          hint={<Mono>{id}</Mono>}
-        >
-          {live ? (
-            <Cell width={132}>
-              <StatusPill>
-                Live{" "}
-                {releaseLabel({
-                  number: live.release,
-                  digest: live.digest,
-                })}
-              </StatusPill>
-            </Cell>
-          ) : null}
-          {own ? (
-            <Cell width={96} end>
-              <Link
-                href={`/packages/${shortName(id)}`}
-                className="text-aomi-muted hover:text-aomi-fg type-meta font-medium"
-              >
-                View package
-              </Link>
-            </Cell>
-          ) : null}
-          <Tag>{config.packages.includes(id) ? "Always on" : "Optional"}</Tag>
-        </Row>
-      </li>
-    );
-  }
-  return (
-    <Card
-      title="Packages"
-      count={ids.length}
-      origin="repo"
-      action={
-        base && (
-          <span className="type-meta text-aomi-muted">
-            Extends <Mono>{base}</Mono>
-          </span>
-        )
-      }
-    >
-      {ids.length === 0 ? (
-        <EmptyRow>No packages: Aomi&apos;s own tools only</EmptyRow>
-      ) : (
-        <ul aria-label="Agent packages" className="divide-aomi-border divide-y">
-          {ids.slice(0, 5).map(row)}
-        </ul>
-      )}
-      {ids.length > 5 ? (
-        <>
-          <div className="px-3.5 py-2">
-            <AomiButton
-              size="sm"
-              aria-expanded={expanded}
-              aria-controls={listId}
-              onClick={() => setExpanded(!expanded)}
-            >
-              {expanded ? "Show fewer" : `Show all ${ids.length}`}
-            </AomiButton>
-          </div>
-          <ul
-            id={listId}
-            aria-label="More agent packages"
-            hidden={!expanded}
-            className="divide-aomi-border divide-y"
-          >
-            {expanded && ids.slice(5).map(row)}
-          </ul>
-        </>
-      ) : null}
-    </Card>
-  );
-}
-
 function Rules({ config }: { config: Config }) {
   const rules = config.wallet_rules;
   return (
@@ -321,6 +199,7 @@ function Reach({ config }: { config: Config }) {
 export function AgentDetailView({ name }: { name: string }) {
   const { data, error, isPending } = useAgent(name);
   const publisher = usePublisher();
+  const catalog = usePackageCatalog();
   if (isPending) return <LoadingPanel label="Loading agent…" />;
   if (error) return <ErrorPanel message={error.message} />;
   const status = agentStatus(data.agent.status);
@@ -358,11 +237,14 @@ export function AgentDetailView({ name }: { name: string }) {
             {live ? (
               <>
                 <Voice config={live.config} />
-                <Packages
+                <AgentPackages
                   key={data.agent.id}
-                  config={live.config}
-                  ids={ids}
-                  owned={publisher.data?.packages ?? []}
+                  rows={agentPackageRows(
+                    ids,
+                    live.config.packages,
+                    publisher.data?.packages ?? [],
+                    catalog.data,
+                  )}
                   base={data.base?.agent}
                 />
                 <Rules config={live.config} />

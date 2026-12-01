@@ -23,7 +23,7 @@ The app surfaces in `apps/` are the main product and validation targets for pack
 - `apps/build` is the Aomi Build control plane (TanStack Start).
 - `apps/edge` is the Cloudflare Worker that serves auth, account, the proxy and the Build BFF.
 
-Build lists each live agent’s required packages first, followed by its optional defaults in published order. The pinned config supplies membership, and the publisher inventory and public catalog supply package names and logos. The agent page shows five rows until expanded.
+Build lists each live agent’s required packages first, followed by its optional defaults in published order. The pinned config supplies membership, and the publisher inventory and public catalog supply package names and logos. The agent page lists them as Library rows (the widget's shared `PackageSummary`) in a searchable list that scrolls in place, with an All / Always on / Optional filter.
 
 ## Common Workflows
 
