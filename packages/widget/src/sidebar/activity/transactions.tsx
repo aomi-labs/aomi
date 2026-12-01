@@ -17,7 +17,6 @@ import { StatusPill } from "@/ui/aomi/status-pill";
 import {
   normalizeSolanaCluster,
   projectCommitLifecycle,
-  type CommitPresentation,
 } from "@aomi-labs/client";
 import { explorerUrl } from "@/thread/explorer-links";
 import type { ActivityTransaction } from "./model";
@@ -101,11 +100,8 @@ export function TransactionCard({
   reviewing = false,
   executing,
   current,
-  onChain,
 }: {
   transaction: ActivityTransaction;
-  /** The chain's receipt verdict while Commit Service has not settled. */
-  onChain?: Pick<CommitPresentation, "label" | "onChain">;
   reviewing?: boolean;
   executing: boolean;
   /** Staged in the current turn, including its callback turns. */
@@ -214,13 +210,11 @@ export function TransactionCard({
               key={name}
               title={
                 index === 3
-                  ? onChain
-                    ? onChain.label
-                    : rejected
-                      ? "Signing rejected"
-                      : signed
-                        ? "Signed"
-                        : "Not yet signed"
+                  ? rejected
+                    ? "Signing rejected"
+                    : signed
+                      ? "Signed"
+                      : "Not yet signed"
                   : name
               }
             >
@@ -246,8 +240,7 @@ export function TransactionCard({
                     "animate-phase-sweep motion-reduce:animate-none",
                   "h-[3px] rounded-full transition-colors motion-reduce:transition-none",
                   (index === 1 && failed) ||
-                    (index === 3 &&
-                      (rejected || onChain?.onChain === "reverted"))
+                    (index === 3 && rejected)
                     ? "bg-aomi-danger"
                     : index <= step || (index === 3 && signed)
                       ? "bg-aomi-accent"
@@ -280,10 +273,8 @@ export function TransactionCard({
  */
 export function HistoryRow({
   transaction: tx,
-  onChain,
 }: {
   transaction: ActivityTransaction;
-  onChain?: Pick<CommitPresentation, "label" | "onChain">;
 }) {
   const label = friendlyTransactionLabel(tx.label, tx.kind);
   const { title } = transactionTitle(label);
@@ -306,11 +297,10 @@ export function HistoryRow({
         ? (getChainInfo(tx.chainId)?.name ?? `Chain ${tx.chainId}`)
         : undefined;
   const { signed, rejected, failed } = transactionProgress(tx);
-  const confirmed =
-    tx.commit?.state === "confirmed" || onChain?.onChain === "success";
+  const confirmed = tx.commit?.state === "confirmed";
   const status = rejected
     ? { word: "Rejected", tone: "muted" as const }
-    : failed || onChain?.onChain === "reverted"
+    : failed
       ? { word: "Failed", tone: "danger" as const }
       : confirmed
         ? { word: "Confirmed", tone: "done" as const }

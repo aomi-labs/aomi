@@ -512,6 +512,74 @@ describe("WalletReview", () => {
     controller.close();
   });
 
+  it("follows Commit Service, not the wallet's receipt, once a transaction is out", () => {
+    const signer = "0x1111111111111111111111111111111111111111";
+    const commit: CommitView = {
+      version: 3,
+      commit_id: "sent-commit",
+      thread_id: "thread-1",
+      stage_id: "evm:1",
+      chain_family: "evm",
+      chain_ref: "8453",
+      signer,
+      broadcaster: "wallet",
+      state: "needs_signature",
+      transaction_id: null,
+      failure_code: null,
+      batch: null,
+      review: {
+        version: 1,
+        revision: 1,
+        digest: "review-1",
+        request: {
+          type: "execute_evm",
+          transactions: [
+            {
+              chain_id: 8453,
+              from: signer,
+              to: "0x2222222222222222222222222222222222222222",
+              data: "0x",
+              label: "Send ETH",
+              kind: "transfer",
+            },
+          ],
+          simulation: simulation(),
+        },
+        legs: [],
+      },
+      wallet_attempt: {
+        attempt_id: "attempt-1",
+        transport: "browser_send",
+        state: "observing",
+        transaction_id: `0x${"cd".repeat(32)}`,
+        failure_code: null,
+      },
+      action: null,
+    };
+    const controller = new CommitController(
+      { request: vi.fn(async () => commit) } as never,
+      commit.thread_id,
+      { walletSend: vi.fn(), walletSendPreflight: vi.fn() },
+    );
+    controller.ingest(commit);
+    controller.ingestReview(commit.commit_id, commit.review!.request);
+    // The browser wallet saw a receipt on its own network.
+    vi.spyOn(controller, "onChainOutcome").mockReturnValue("success");
+    runtime.commitController = controller;
+    runtime.commits = [commit];
+    render(<ActivitySidebar />);
+
+    expect(
+      screen.getByRole("button", { name: "Sent, waiting for confirmation" }),
+    ).toBeDisabled();
+    expect(screen.queryByText(/Confirmed on chain/)).toBeNull();
+    expect(screen.queryByTitle(/Confirmed on chain/)).toBeNull();
+    // The row agrees: signed, still in To sign, not a confirmed History line.
+    expect(screen.getByLabelText(/signing: signed/)).toBeInTheDocument();
+    expect(screen.queryByTestId("activity-history-row")).toBeNull();
+    controller.close();
+  });
+
   it("requires explicit approval before executing an EVM Action", async () => {
     runtime.pendingActions = [
       action({

@@ -21,7 +21,12 @@ import { useAomiWalletKit } from "@/wallet/context";
 import { selectLegacyReviewAction, selectReviewQueue } from "./model";
 import { useSignHref } from "@/commit/sign-href";
 import { olderReviewLink, TransactionReview } from "./transaction-review";
-import { olderReviewRef, reviewErrorTitle } from "./presentation";
+import {
+  commitSent,
+  olderReviewRef,
+  reviewErrorTitle,
+  SENT_LABEL,
+} from "./presentation";
 import { useSignerSwitch } from "./signer-switch";
 
 const ParkedReview = lazy(() =>
@@ -161,12 +166,13 @@ export function WalletReview() {
   const recovery = liveCommit
     ? commitController?.recoveryRecord?.(liveCommit.commit_id)
     : undefined;
+  // Commit Service's state only, as on the sign page: the browser wallet's
+  // receipt never says "confirmed" ahead of it.
   const lifecycle = liveCommit
     ? projectCommitLifecycle(
         liveCommit,
         commitController?.submissionPhase?.(liveCommit.commit_id),
         recovery,
-        commitController?.onChainOutcome?.(liveCommit.commit_id),
       )
     : undefined;
   const recoveringExistingAttempt = Boolean(
@@ -418,8 +424,7 @@ export function WalletReview() {
         ? `Execution blocked: ${eligibility.reason ?? "review failed"}`
         : eligibilityBlocksNewAttempt && eligibility?.state === "unresolved"
           ? eligibility.reason
-          : lifecycle?.onChain ||
-              (lifecycle && NOTICE_PHASES.has(lifecycle.phase))
+          : lifecycle && NOTICE_PHASES.has(lifecycle.phase)
             ? lifecycle.label
             : refused?.reason;
   const statusIsRefusal = Boolean(refused) && status === refused?.reason;
@@ -455,6 +460,10 @@ export function WalletReview() {
         approveAllDisabled={cohortBlocked}
         supportedChains={wallet.supportedChains}
         approving={approving}
+        // Out and not yet confirmed by Commit Service: the page's words.
+        pendingLabel={
+          liveCommit && commitSent(liveCommit) ? SENT_LABEL : undefined
+        }
         submitting={Boolean(batchSubmission)}
         prompts={plan?.prompts}
         approveDisabled={
@@ -472,7 +481,6 @@ export function WalletReview() {
           signatureAdmissionUnavailable ||
           walletMismatch ||
           statusIsRefusal ||
-          lifecycle?.onChain === "reverted" ||
           (eligibilityBlocksNewAttempt && eligibility?.state === "blocked")
         }
         statusAction={statusIsRefusal ? olderReviewLink(olderHref) : undefined}

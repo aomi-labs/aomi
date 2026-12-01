@@ -19,7 +19,6 @@ import {
   type AomiAccountConnection,
   type CommitHandle,
   type CommitRefView,
-  type CommitView,
   type ThreadOrigin,
 } from "@aomi-labs/client";
 import { useDisplayQuery } from "@aomi-labs/react";
@@ -36,9 +35,11 @@ import {
   TransactionReview,
 } from "@/sidebar/activity/transaction-review";
 import {
+  commitSent,
   olderReviewRef,
   refusedSigned,
   reviewErrorTitle,
+  SENT_LABEL,
 } from "@/sidebar/activity/presentation";
 import { StatusPill } from "@/ui/aomi/status-pill";
 import { CommitTransactions } from "./commit-transactions";
@@ -104,24 +105,6 @@ function sourceOf(
   );
 }
 
-/** What the page says once a transaction is out, until Commit Service
- * confirms it. */
-const SENT_LABEL = "Sent, waiting for confirmation";
-
-/**
- * Commit Service holds the transaction the wallet sent: it is submitted, or
- * the wallet attempt is reported or being observed. The browser wallet's own
- * receipt does not count: the wallet may sit on another network than the
- * one Commit Service watches, and the page follows Commit Service.
- */
-function backendSent(view: CommitView): boolean {
-  return (
-    view.state === "submitted" ||
-    view.wallet_attempt?.state === "reported" ||
-    view.wallet_attempt?.state === "observing"
-  );
-}
-
 export type CommitSignPanelProps = {
   /** The commit, opened with `aomi.commits.get(ref)`. */
   handle: CommitHandle;
@@ -182,7 +165,7 @@ export function CommitSignPanel({ handle, onClose }: CommitSignPanelProps) {
       lifecycle.phase === "submitted");
   // The leg is out and Commit Service has not confirmed it yet.
   const pendingLabel =
-    !terminal && !message && backendSent(view) ? SENT_LABEL : undefined;
+    !terminal && !message && commitSent(view) ? SENT_LABEL : undefined;
   // Every member is out (or finished): nothing is left to sign here, so the
   // page drops the review for one "sent" screen. A batch still sending its
   // later members keeps the review, its button saying where it stands.
@@ -191,7 +174,7 @@ export function CommitSignPanel({ handle, onClose }: CommitSignPanelProps) {
     !message &&
     !parkedOrSigning &&
     handle.members.every(
-      (member) => isTerminalCommit(member.view) || backendSent(member.view),
+      (member) => isTerminalCommit(member.view) || commitSent(member.view),
     );
   const awaitingWallet = Boolean(view.action) && !terminal && !parkedOrSigning;
   const canSign = connected && leg.canSign(capabilities);

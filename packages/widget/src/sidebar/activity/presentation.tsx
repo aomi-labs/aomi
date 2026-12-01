@@ -1,5 +1,5 @@
 import type { FC, SVGProps } from "react";
-import type { ActionRequest } from "@aomi-labs/client";
+import type { ActionRequest, CommitView } from "@aomi-labs/client";
 import {
   AomiApiError,
   isAomiError,
@@ -10,6 +10,24 @@ import { SignatureIcon, StackIcon } from "@/icons/ui-icons";
 import { STAGED_ACTION_ICON_REGISTRY } from "@aomi-labs/client/trace";
 import { traceIcon } from "@/thread/trace-icons";
 import { getDefaultSvmNetworkLabel } from "@/wallet/catalog/svm-networks";
+
+/** What the panel and the sign page say once a transaction is out, until
+ * Commit Service confirms it. */
+export const SENT_LABEL = "Sent, waiting for confirmation";
+
+/**
+ * Commit Service holds the transaction the wallet sent: it is submitted, or
+ * the wallet attempt is reported or being observed. The browser wallet's own
+ * receipt never counts: the wallet may sit on another network than the one
+ * Commit Service watches, and the UI follows Commit Service.
+ */
+export function commitSent(view: CommitView): boolean {
+  return (
+    view.state === "submitted" ||
+    view.wallet_attempt?.state === "reported" ||
+    view.wallet_attempt?.state === "observing"
+  );
+}
 
 export type Simulation = Extract<
   ActionRequest,

@@ -193,17 +193,6 @@ function ActivitySidebarContent() {
     }
     return (b.sequence ?? 0) - (a.sequence ?? 0);
   });
-  const onChainPresentation = (tx: ActivityTransaction) => {
-    const lifecycle = tx.commit
-      ? projectCommitLifecycle(
-          tx.commit,
-          undefined,
-          undefined,
-          commitController?.onChainOutcome?.(tx.commit.commit_id),
-        )
-      : undefined;
-    return lifecycle?.onChain ? lifecycle : undefined;
-  };
   // An atomic group moves together: a member shares its leader's progress.
   const progress = (tx: ActivityTransaction): ActivityTransaction => {
     const commit = tx.commit && commitController?.groupView?.(tx.commit);
@@ -213,7 +202,6 @@ function ActivitySidebarContent() {
     <TransactionCard
       key={tx.id}
       transaction={tx}
-      onChain={onChainPresentation(tx)}
       reviewing={Boolean(
         pending
           ? tx.action?.id === pending.id
@@ -314,10 +302,7 @@ function ActivitySidebarContent() {
   ).length;
   const failedHistory = history.filter((tx) => {
     const state = transactionProgress(tx);
-    return (
-      !state.rejected &&
-      (state.failed || onChainPresentation(tx)?.onChain === "reverted")
-    );
+    return !state.rejected && state.failed;
   }).length;
   const groups = (
     <>
@@ -439,10 +424,7 @@ function ActivitySidebarContent() {
                 }}
                 className="overflow-hidden"
               >
-                <HistoryRow
-                  transaction={tx}
-                  onChain={onChainPresentation(tx)}
-                />
+                <HistoryRow transaction={tx} />
               </m.div>
             ))}
           />

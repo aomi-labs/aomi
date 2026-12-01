@@ -77,7 +77,7 @@ describe("transaction network chip", () => {
     expect(screen.getByTitle("Solana")).toBeInTheDocument();
   });
 
-  it("keeps the last phase labelled Signed and puts the receipt in its title", () => {
+  it("keeps the last phase labelled Signed, from Commit Service's state", () => {
     render(
       <TransactionCard
         transaction={{
@@ -89,15 +89,13 @@ describe("transaction network chip", () => {
           raw: {},
           stage: "committed",
         }}
-        onChain={{ label: "Confirmed on chain", onChain: "success" }}
         executing={false}
         current={false}
       />,
     );
     const card = screen.getByTestId("activity-transaction");
     expect(card).toHaveTextContent("Signed");
-    expect(card).not.toHaveTextContent("Confirmed on chain");
-    expect(screen.getByTitle("Confirmed on chain")).toBeInTheDocument();
+    expect(screen.getByTitle("Not yet signed")).toBeInTheDocument();
   });
 });
 
