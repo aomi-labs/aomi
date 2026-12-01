@@ -83,10 +83,10 @@ const MIN_SECRET_LENGTH = 32;
 
 type StoredBuild = { digest: string; expires_at: number; build: Record<string, unknown> };
 
-/** A signed Build as api-server returns it: `{ family, build: { digest, expires_at, ... } }`. */
+/** A signed Build as api-server returns it: `{ family, build: { digest, expiresAt, ... } }` (camelCase, like the Rust `Build`). */
 function signedBuild(value: unknown): { digest: string; expiresAt: number; build: Record<string, unknown> } | null {
   if (!isRecord(value) || typeof value.family !== "string" || !isRecord(value.build)) return null;
-  const { digest, expires_at: expiresAt } = value.build;
+  const { digest, expiresAt } = value.build;
   return typeof digest === "string" && digest && typeof expiresAt === "number"
     ? { digest, expiresAt, build: value }
     : null;

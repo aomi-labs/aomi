@@ -768,7 +768,7 @@ describe("portal surface: MCP Build handles", () => {
   const SECRET = "test-only-build-handle-secret-0123456789";
   const buildOf = (digest: string, expiresAt = Math.floor(Date.now() / 1000) + 600) => ({
     family: "evm",
-    build: { status: "simulated", digest, expires_at: expiresAt, actions: [{ id: 1 }], attestation: "sig" },
+    build: { status: "simulated", digest, expiresAt, actions: [{ id: 1 }], attestation: "sig" },
   });
   let objects: Map<string, string>;
   const bucket = {
