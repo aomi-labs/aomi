@@ -6,6 +6,7 @@
 
 Built on `@aomi-labs/client` 2.0, with the same backend requirements (`aomi.chat` by default, `ask_mode`, the `/policy` routes).
 
+- Replace the numeric `applicationId` prop on `AomiWidget` with `agent="publisher/name"`. Omitting `agent` selects `aomi/main`.
 - `ConnectionLanes` is `ConnectionAskModes`, `useConsentLanes` is `useConsentAskModes`, and `ConsentWallets` takes `startAskMode` (was `startLane`).
 - `useConsentAskModes().save` resolves to `{ saved, note? }` instead of a boolean, and saves Instant on a wallet whose admin is a wallet as a policy change.
 - In `@aomi-labs/widget/host-composition`, `RuleChangeCard`, `RuleChangePanel` and `RuleChangePanelProps` are `PolicyChangeCard`, `PolicyChangePanel` and `PolicyChangePanelProps`, with no alias.

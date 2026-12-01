@@ -6,6 +6,7 @@
 
 Ships with the backend that serves the `/policy` routes.
 
+- Agent-specific MCP resources move from `/v1/apps/{app}/mcp` to `/v1/agents/{agent}/mcp` (for example `/v1/agents/acme%2Fassistant/mcp`). Use `agentMcpName` and `agentMcpResource` in place of `appMcpName` and `appMcpResource`. The resource kind for the shared agent gateway is now `agentGatewayMcp`, and the per-agent kind is `agentMcp`.
 - The route policy serves the agent-wallet policy paths under `/policy` (operation `account.policy`), adds `POST /v1/account/agent-wallets/:id/policy/propose` for an `agent:write` grant, and no longer admits `/rules`, `/rules/catalog`, `/rule-changes` or `/v1/account/policies/*`.
 - Policy changes need an owner session (`OWNER_SESSION`); approving one without a wallet signature needs a sign-in from the last 10 minutes (403 `login_stale`), also for a session sent as a bearer.
 - A GitHub OAuth continuation is `browser` or `cli`: the `template` and `claim` kinds and `PLATFORM_PATTERN` are removed.

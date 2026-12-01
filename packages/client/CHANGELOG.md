@@ -6,6 +6,7 @@
 
 Upgrade together with the backend that serves `ask_mode` and the `/policy` routes; older clients and backends refuse each other's shapes.
 
+- Chat targets take `{ agent: "publisher/name" }` in place of a numeric `applicationId`. For an agent-specific MCP connection, replace `/v1/apps/{app}/mcp` with `/v1/agents/{agent}/mcp` and encode the full agent name as one path segment (for example `/v1/agents/acme%2Fassistant/mcp`).
 - The production host is `https://aomi.chat` and is the default. `chat.aomi.dev` only redirects, and sessions and OAuth tokens it issued no longer verify: upgrade, or pass `baseUrl: "https://aomi.chat"`.
 - An agent wallet's lane is its ask mode: the wire field `lane` is `ask_mode` and `AomiLane` is `AomiAskMode`, with the values `ask_aomi`, `ask_client` and `instant` (were `portal` / `here`). `TransactionSafetyMode` is `strict`, `balanced` or `yolo` (was `guarded_only` / `unrestricted`). The old spellings are neither read nor sent.
 - `aomi.account.rules` is `aomi.account.policy`, with no alias: `AomiRule*` / `AomiRules*` types are `AomiPolicy*` (`AomiWalletRules` is `AomiWalletPolicies`, `AomiRuleChange` is `AomiPolicyChange`, `AccountRulesTransport` is `AccountPolicyTransport`), `RULES_ERROR_CODES` is `POLICY_ERROR_CODES`, `hasRules` is `hasPolicies` and `ruleKey` is `policyKey`. Wire field names and error codes still say `rules`.
