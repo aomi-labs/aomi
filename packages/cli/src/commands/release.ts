@@ -401,7 +401,7 @@ export async function whoami(flags: BuilderFlags) {
       ),
       agents: agents.map(({ id, live_release, status }) => ({
         id,
-        live_release,
+        live_release: live_release ?? null,
         status,
       })),
     });

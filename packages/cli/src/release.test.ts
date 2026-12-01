@@ -1316,10 +1316,11 @@ describe("builder identity and secret slots", () => {
     answers["GET /api/build/publishers/me"] = Response.json({
       ...identity,
       capabilities: undefined,
+      agents: [{ id: "alice/main", status: "active", live_config: 3 }],
     });
-    expect(
-      lines((await cli("build", "whoami", "--json")).stdout)[0].capabilities,
-    ).toEqual([]);
+    expect(lines((await cli("build", "whoami", "--json")).stdout)).toEqual([
+      { ...identity, capabilities: [] },
+    ]);
     delete process.env.AOMI_BUILDER_KEY;
     expect(await cli("build", "whoami")).toMatchObject({
       code: 2,

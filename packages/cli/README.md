@@ -85,7 +85,7 @@ sign-in, 4 sent but not settled yet.
 | `build whoami`                   | Publisher, builder-key capabilities, packages and agents                                                                                                                                                                                                                                                                                                                 |
 | `build releases`                  | `<package\|agent> <name>`: every release, newest first                                                                                                                                                                                                                                                                                                                   |
 | `model`, `chain`                  | `current`, `list`, `set`                                                                                                                                                                                                                                                                                                                                                 |
-| `model-keys`                     | Your own model provider keys: `list`, `set <provider>`, `remove`                                                                                                                                                                                                                                                                                                         |
+| `model-keys`                     | Your own model provider keys: `list`, `set <provider>`, `remove <provider>`                                                                                                                                                                                                                                                                                                |
 | `secrets`                        | `list`, `add NAME…`, `clear`                                                                                                                                                                                                                                                                                                                                             |
 | `config`                          | `current`, `set-backend <url>`                                                                                                                                                                                                                                                                                                                                           |
 | `completion`                      | `eval "$(aomi completion)"`                                                                                                                                                                                                                                                                                                                                              |
@@ -108,10 +108,11 @@ manifest and listed files. The CLI uses the platform's optional
 `@aomi-labs/build-core-<platform>-<arch>` binary to pack and check each upload,
 then publishes the root's agents. That binary ships for linux-x64 and
 darwin-arm64; elsewhere, or for a local build, `AOMI_BUILD_CORE` points to the
-executable. Publishing needs a
-builder API key in `AOMI_BUILDER_KEY` (or `--key-file`) holding
-`package:publish` and `agent:publish`, plus `package:promote` and
-`agent:promote` for `--promote`, `promote` and `codes`. A refusal
+executable. Set `AOMI_BUILDER_KEY` or pass `--key-file`. Publishing a package
+requires `package:publish` and publishing an agent requires `agent:publish`.
+Promotion requires `package:promote` or `agent:promote` for the corresponding
+release. Issuing or revoking activation codes requires `package:promote`.
+Setting or clearing a builder secret requires `package:secrets`. A refusal
 prints `code: message` and exits 1. If a `--promote` run fails part way, it
 lists the pointers that already moved and how to put each back. A builder repository can run it from CI with the
 reusable workflow `aomi-labs/aomi/.github/workflows/publish-packages.yml`.
