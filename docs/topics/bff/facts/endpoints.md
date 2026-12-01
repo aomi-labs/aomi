@@ -44,6 +44,17 @@ accepts either the exact resource OAuth grant or a first-party Better Auth
 session; anonymous/Bearer sessions are bounded to the guest ceiling and are
 never tokenless requests.
 
+Where the Worker binds the `MCP_BUILDS` R2 bucket and the
+`EDGE_BUILD_HANDLE_SECRET` secret (rc and production; both or neither), a
+signed Build in an MCP tool result is stored at `working/<handle>` and the
+client receives the handle `b_<hmac>`: an HMAC-SHA256 of the caller's account
+and the Build digest. A tool call whose `build` argument is a handle gets the
+stored Build back before api-server sees it; a handle of another account, an
+unknown or malformed one answers `build_not_found`, and an expired Build
+`build_expired`, as tool errors. The bucket expires `working/` after a day;
+the Edge never touches `frozen/`. Without the binding, signed Builds pass
+through unchanged.
+
 Every public auth header is stripped before proxying. The portal sends only a
 short-lived, operation-downscoped Aomi internal bearer to `api-server`, while
 preserving the Gate F app-key, idempotency, payment, response-header, action,

@@ -21,7 +21,7 @@ import { handleAuthRequest } from "../auth/routes";
 import { isPublicCatalogKind, publicCatalog } from "./catalog";
 import type { PortalContext } from "./context";
 import { portalError } from "./errors";
-import { callScopes, isOpenCall, readMcpCall } from "./mcp";
+import { BuildHandles, callScopes, isOpenCall, readMcpCall } from "./mcp";
 import { AGENT_API_HEADERS, BACKEND_API_HEADERS, PUBLIC_DISCOVERY_HEADERS } from "./headers";
 import type { Principal } from "@aomi-labs/account/principal";
 import { authorize, needOf, PrincipalError, resolvePrincipal, resourceOf, scopesOn } from "./principal";
@@ -234,7 +234,12 @@ async function serve(
     // MCP: Rust maps each tools/call to its business scope, so the bearer
     // carries every scope of the grant; the edge never reads the body.
     const minted = row.to === "mcp" ? scopesOn(principal, resource!, ctx) : scopes;
-    response = await toScopedApi(request, principal, minted, resource!, row.to === "payment" ? "payment" : "agent", ctx);
+    const handles = unified && call?.method === "tools/call" ? BuildHandles.from(ctx.env, ctx.now) : null;
+    const hydrated = handles && call ? await handles.hydrate(request, call, principal.accountId) : { ok: true as const, request };
+    response = hydrated.ok
+      ? await toScopedApi(hydrated.request, principal, minted, resource!, row.to === "payment" ? "payment" : "agent", ctx)
+      : hydrated.response;
+    if (handles && hydrated.ok) response = await handles.compact(response, principal.accountId);
   }
   response = new Response(response.body, response);
   response.headers.append("server-timing", `edge_auth;dur=${authMs.toFixed(1)}`);

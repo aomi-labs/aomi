@@ -9,6 +9,12 @@ export interface EdgeCache {
   delete(key: string): Promise<void>;
 }
 
+/** The subset of the R2 binding the MCP Build handle exchange uses. */
+export interface McpBuildStore {
+  get(key: string): Promise<{ json<T = unknown>(): Promise<T> } | null>;
+  put(key: string, value: string, options?: { httpMetadata?: { contentType?: string } }): Promise<unknown>;
+}
+
 /** The subset of a Durable Object namespace the RC replay store uses. */
 export interface ReplayStore {
   idFromName(name: string): unknown;
@@ -115,4 +121,10 @@ export interface EdgeEnv {
   BUILD_DEFAULT_PLATFORM?: string;
   /** GitHub token the release-manifest secret gate reads with (secret, pushed by deploy). */
   BUILD_GITHUB_TOKEN?: string;
+
+  // One Aomi MCP: Build handles (see portal/mcp.ts). Both or neither.
+  /** Private R2 bucket of MCP Builds (`EDGE_MCP_BUILD_BUCKET`, bound by scripts/deploy.mjs on rc and production). */
+  MCP_BUILDS?: McpBuildStore;
+  /** HMAC key of `b_` Build handles (secret, pushed by deploy, at least 32 characters). */
+  EDGE_BUILD_HANDLE_SECRET?: string;
 }

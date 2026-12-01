@@ -165,6 +165,8 @@ async function oauthToken(input: {
 
 type Seen = { url: string; method: string; headers: Record<string, string>; body: string };
 let seen: Seen[];
+/** What api-server's MCP answers instead of an echo, when a test sets it. */
+let mcpReply: ((message: { id?: unknown; params?: { name?: string } }) => unknown) | null;
 
 function echo(request: Request, body: string, tag: string): Response {
   const headers: Record<string, string> = {};
@@ -180,6 +182,10 @@ const world: FetchLike = async (request) => {
   const body = request.method === "GET" || request.method === "HEAD" ? "" : await request.text();
   if (url.origin === UPSTREAM) {
     return echo(request, body, "vercel");
+  }
+  if (url.origin === AGENT && url.pathname === "/v1/mcp" && mcpReply) {
+    echo(request, body, "agent");
+    return Response.json(mcpReply(JSON.parse(body)));
   }
   if (url.origin === AGENT) {
     const response = echo(request, body, "agent");
@@ -224,6 +230,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   seen = [];
+  mcpReply = null;
   account.lookups = 0;
   account.sessionFails = false;
   account.sessionAgeMs = 0;
@@ -754,6 +761,124 @@ describe("portal surface: per-tool scopes on the one Aomi MCP", () => {
       expect(response.headers.get("www-authenticate")).toContain('error="invalid_token"');
     }
     expect(seen).toHaveLength(2);
+  });
+});
+
+describe("portal surface: MCP Build handles", () => {
+  const SECRET = "test-only-build-handle-secret-0123456789";
+  const buildOf = (digest: string, expiresAt = Math.floor(Date.now() / 1000) + 600) => ({
+    family: "evm",
+    build: { status: "simulated", digest, expires_at: expiresAt, actions: [{ id: 1 }], attestation: "sig" },
+  });
+  let objects: Map<string, string>;
+  const bucket = {
+    get: async (key: string) => {
+      const value = objects.get(key);
+      return value === undefined ? null : { json: async () => JSON.parse(value) };
+    },
+    put: async (key: string, value: string) => {
+      objects.set(key, value);
+    },
+  };
+  const handles = { MCP_BUILDS: bucket, EDGE_BUILD_HANDLE_SECRET: SECRET } satisfies Partial<EdgeEnv>;
+  const call = async (sub: string, name: string, args: Record<string, unknown>, extra: Partial<EdgeEnv> = handles) =>
+    portal("/v1/mcp", {
+      method: "POST",
+      env: extra,
+      headers: {
+        authorization: `Bearer ${await oauthToken({ sub, scope: "mcp aomi:read aomi:write", aud: `${PORTAL}/v1/mcp` })}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 9, method: "tools/call", params: { name, arguments: args } }),
+    });
+  const runReturns = (build: unknown) => {
+    mcpReply = (message) => {
+      const result = { app: "default", value: null, steps: [], build, build_status: "simulated" };
+      return {
+        jsonrpc: "2.0",
+        id: message.id,
+        result: { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result, isError: false },
+      };
+    };
+  };
+  const run = async (sub: string, build = buildOf("d-1")) => {
+    runReturns(build);
+    const response = await call(sub, "aomi_run", { program: "noop" });
+    const body = (await response.json()) as { result: { structuredContent: { build: string }; content: { text: string }[] } };
+    return body.result;
+  };
+
+  beforeEach(() => {
+    objects = new Map();
+  });
+
+  it("hands the client a handle and keeps the signed Build under working/", async () => {
+    const result = await run("user");
+    const handle = result.structuredContent.build;
+    expect(handle).toMatch(/^b_[A-Za-z0-9_-]{43}$/);
+    expect(JSON.parse(result.content[0]!.text)).toEqual(result.structuredContent);
+    expect([...objects.keys()]).toEqual([`working/${handle}`]);
+    expect(JSON.parse(objects.get(`working/${handle}`)!)).toMatchObject({ digest: "d-1", build: buildOf("d-1") });
+    // The same Build for the same account is the same handle.
+    expect((await run("user")).structuredContent.build).toBe(handle);
+    expect((await run("other")).structuredContent.build).not.toBe(handle);
+  });
+
+  it("hydrates the caller's own handle into the signed Build before api-server", async () => {
+    const handle = (await run("user")).structuredContent.build;
+    mcpReply = (message) => ({ jsonrpc: "2.0", id: message.id, result: { structuredContent: { ok: true }, isError: false } });
+    seen = [];
+    const response = await call("user", "aomi_commit", { build: handle, app: "default" });
+    expect(response.status).toBe(200);
+    expect(JSON.parse(seen[0]!.body)).toMatchObject({
+      id: 9,
+      params: { name: "aomi_commit", arguments: { build: buildOf("d-1"), app: "default" } },
+    });
+  });
+
+  it.each([
+    ["another account's handle", "other", (handle: string) => handle],
+    ["an unknown handle", "user", () => `b_${"A".repeat(43)}`],
+    ["a malformed handle", "user", () => "b_../frozen/x"],
+  ])("answers %s with a tool error and never forwards it", async (_label, sub, pick) => {
+    const handle = pick((await run("user")).structuredContent.build);
+    seen = [];
+    const response = await call(sub, "aomi_commit", { build: handle });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      id: 9,
+      result: { isError: true, structuredContent: { code: "build_not_found" } },
+    });
+    expect(seen).toHaveLength(0);
+  });
+
+  it("refuses a tampered stored Build and an expired one", async () => {
+    const handle = (await run("user")).structuredContent.build;
+    const key = `working/${handle}`;
+    const stored = JSON.parse(objects.get(key)!);
+    objects.set(key, JSON.stringify({ ...stored, build: buildOf("d-2") }));
+    seen = [];
+    expect(await (await call("user", "aomi_commit", { build: handle })).json()).toMatchObject({
+      result: { structuredContent: { code: "build_not_found" } },
+    });
+    const expired = (await run("user", buildOf("d-3", 1))).structuredContent.build;
+    seen = [];
+    expect(await (await call("user", "aomi_run", { build: expired, program: "noop" })).json()).toMatchObject({
+      result: { isError: true, structuredContent: { code: "build_expired" } },
+    });
+    expect(seen).toHaveLength(0);
+  });
+
+  it("passes signed Builds through when the Worker has no bucket, and fails loud on half a configuration", async () => {
+    runReturns(buildOf("d-1"));
+    const plain = (await (await call("user", "aomi_run", { program: "noop" }, {})).json()) as {
+      result: { structuredContent: { build: unknown } };
+    };
+    expect(plain.result.structuredContent.build).toEqual(buildOf("d-1"));
+    expect((await call("user", "aomi_run", { program: "noop" }, { MCP_BUILDS: bucket })).status).toBe(500);
+    expect((await call("user", "aomi_run", { program: "noop" }, { EDGE_BUILD_HANDLE_SECRET: SECRET })).status).toBe(500);
+    expect((await call("user", "aomi_run", { program: "noop" }, { ...handles, EDGE_BUILD_HANDLE_SECRET: "short" })).status).toBe(500);
+    expect(objects.size).toBe(0);
   });
 });
 

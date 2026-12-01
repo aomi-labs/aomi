@@ -25,6 +25,9 @@ BUILD_DEFAULT_PLATFORM=web
 BUILD_GITHUB_CLIENT_ID=Iv23lilgvJz13pJekLSZ
 # Read access to the template and project repos for the release-manifest secret gate.
 BUILD_GITHUB_TOKEN=
+# One Aomi MCP Build handles: set together with an MCP_BUILDS R2 binding (rc and
+# production bind one at deploy). Unset, /v1/mcp returns signed Builds as they are.
+EDGE_BUILD_HANDLE_SECRET=
 # Account surface: Better Auth on the local database (the Hyperdrive binding's
 # local connection string, CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE).
 BETTER_AUTH_URL=http://localhost:8787
