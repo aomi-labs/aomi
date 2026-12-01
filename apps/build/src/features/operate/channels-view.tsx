@@ -21,11 +21,19 @@ import {
   buildQueryStaleTime,
   githubAccountKey,
 } from "@/lib/query-keys";
+import { ListPanel } from "@/components/control-plane/list-panel";
 import { TelegramHowItWorks } from "@/features/integrations/how-it-works";
 import { ThreadModeControl } from "@/features/integrations/thread-mode-control";
 import { API_PATHS } from "@/lib/api-paths";
 import { operateFetch } from "./client";
 import { readJsonResponse } from "@/lib/request-retry";
+import {
+  DetailRow,
+  detailValueClass,
+  ListGroup,
+  SectionHeader,
+} from "@aomi-labs/widget/host-composition";
+import { DETAIL_INSET } from "@/features/packages/ui";
 import {
   aomiButton,
   dataTable,
@@ -480,19 +488,14 @@ function ChannelCard({
   const displayName = displayChannelName(channel);
 
   return (
-    <div
-      className={cn(
-        "border-aomi-border bg-aomi-raised rounded-card border",
-        editing && "border-aomi-muted-soft",
-      )}
-    >
-      <div className="flex flex-wrap items-center gap-4 px-5 py-5">
-        <div className="bg-aomi-accent-subtle text-aomi-accent flex size-9 shrink-0 items-center justify-center rounded-full type-label font-semibold">
+    <div className={cn(editing && "bg-aomi-surface")}>
+      <div className="flex min-h-14 flex-wrap items-center gap-3 [padding:var(--aomi-row-padding)]">
+        <div className="bg-aomi-accent-subtle text-aomi-accent flex size-8 shrink-0 items-center justify-center rounded-full type-label font-semibold">
           {monogram(channel)}
         </div>
-        <div className="min-w-0 space-y-1.5">
+        <div className="flex min-w-0 flex-col gap-[var(--aomi-caption-gap)]">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-aomi-fg type-row font-normal">
+            <span className="text-aomi-fg type-row">
               {displayName}
             </span>
             {channel.label && channel.platformUsername ? (
@@ -500,7 +503,6 @@ function ChannelCard({
                 @{channel.platformUsername}
               </span>
             ) : null}
-            <ChannelStatus status={channel.status} />
           </div>
           <div className="text-aomi-muted type-address">
             {maskedToken(channel)}
@@ -510,6 +512,7 @@ function ChannelCard({
           <span className="text-aomi-muted type-meta">
             {threadModeLabel(channel.threadMode)}
           </span>
+          <ChannelStatus status={channel.status} />
           {editing ? (
             <span className="text-aomi-accent type-meta font-medium">
               Editing
@@ -539,7 +542,7 @@ function ChannelCard({
       </div>
 
       {editing ? (
-        <div className="border-aomi-border border-t p-5">
+        <div className="border-aomi-border border-t p-4">
           <div className="mb-3 flex justify-end">
             <ThreadModeControl
               value={draftThreadMode}
@@ -659,30 +662,80 @@ function ChannelCard({
           </div>
         </div>
       ) : (
-        <div className="border-aomi-border flex flex-wrap gap-2 border-t px-5 py-3.5">
-          <StatusPill tone="accent">
-            {channel.agent.displayName}
-            {channel.agent.projectLabel ? (
-              <span className="opacity-60">· {channel.agent.projectLabel}</span>
-            ) : null}
-          </StatusPill>
-          <span
-            className="text-aomi-muted w-full truncate pt-1 type-address"
-            data-testid="channel-command-summary"
-          >
-            Mini App:{" "}
-            {channel.miniAppUrl
-              ? `${channel.miniAppLabel ?? "Open"} → ${channel.miniAppUrl}`
-              : "none"}
-            {channel.commandEndpoint
-              ? ` · endpoint: ${channel.commandEndpoint}`
-              : ""}
-            {(channel.commands ?? []).length
-              ? ` · ${(channel.commands ?? []).map((command) => `/${command}`).join(" ")}`
-              : ""}
-          </span>
+        <div className="divide-aomi-border border-aomi-border divide-y border-t">
+          <DetailRow label="Agent" className={DETAIL_INSET}>
+            <span className={detailValueClass}>
+              {channel.agent.displayName}
+              {channel.agent.projectLabel ? (
+                <span className="text-aomi-muted font-normal">
+                  {" "}
+                  · {channel.agent.projectLabel}
+                </span>
+              ) : null}
+            </span>
+          </DetailRow>
+          <DetailRow
+            label="Mini App and commands"
+            className={DETAIL_INSET}
+            hint={
+              <span
+                className="type-address"
+                data-testid="channel-command-summary"
+              >
+                Mini App:{" "}
+                {channel.miniAppUrl
+                  ? `${channel.miniAppLabel ?? "Open"} → ${channel.miniAppUrl}`
+                  : "none"}
+                {channel.commandEndpoint
+                  ? ` · endpoint: ${channel.commandEndpoint}`
+                  : ""}
+                {(channel.commands ?? []).length
+                  ? ` · ${(channel.commands ?? []).map((command) => `/${command}`).join(" ")}`
+                  : ""}
+              </span>
+            }
+          />
           {channel.kind === "telegram" ? (
-            <div className="flex w-full flex-wrap items-center gap-3 pt-1">
+            <DetailRow
+              label="Webhook"
+              className={DETAIL_INSET}
+              hint={
+                webhook || warning || checkError ? (
+                  <span className="flex flex-col gap-0.5">
+                    {webhook ? (
+                      <span
+                        className={cn(
+                          "type-meta",
+                          webhook.urlMatches || webhook.reasserted
+                            ? "text-aomi-muted"
+                            : "text-aomi-danger",
+                        )}
+                        data-testid="channel-webhook-status"
+                      >
+                        {webhook.urlMatches
+                          ? "Webhook OK"
+                          : webhook.reasserted
+                            ? "Webhook was not pointed at Aomi; re-pointed now"
+                            : `Webhook is not pointed at Aomi and could not be re-pointed: ${webhook.warning ?? "unknown error"}`}
+                        {` · ${webhook.pendingUpdateCount} pending update${webhook.pendingUpdateCount === 1 ? "" : "s"}`}
+                        {webhook.lastErrorMessage
+                          ? ` · last Telegram error: ${webhook.lastErrorMessage}`
+                          : ""}
+                      </span>
+                    ) : warning ? (
+                      <span className="text-aomi-warning type-meta">
+                        Saved, but the webhook was not re-asserted: {warning}
+                      </span>
+                    ) : null}
+                    {checkError ? (
+                      <span className="text-aomi-danger type-meta">{checkError}</span>
+                    ) : null}
+                  </span>
+                ) : (
+                  "Where Telegram sends this bot's messages"
+                )
+              }
+            >
               <button
                 type="button"
                 disabled={checking || removing}
@@ -715,35 +768,7 @@ function ChannelCard({
               >
                 {checking ? "Checking..." : "Check webhook"}
               </button>
-              {webhook ? (
-                <span
-                  className={cn(
-                    "type-label",
-                    webhook.urlMatches || webhook.reasserted
-                      ? "text-aomi-muted"
-                      : "text-aomi-danger",
-                  )}
-                  data-testid="channel-webhook-status"
-                >
-                  {webhook.urlMatches
-                    ? "Webhook OK"
-                    : webhook.reasserted
-                      ? "Webhook was not pointed at Aomi; re-pointed now"
-                      : `Webhook is not pointed at Aomi and could not be re-pointed: ${webhook.warning ?? "unknown error"}`}
-                  {` · ${webhook.pendingUpdateCount} pending update${webhook.pendingUpdateCount === 1 ? "" : "s"}`}
-                  {webhook.lastErrorMessage
-                    ? ` · last Telegram error: ${webhook.lastErrorMessage}`
-                    : ""}
-                </span>
-              ) : warning ? (
-                <span className="text-aomi-warning type-label">
-                  Saved, but the webhook was not re-asserted: {warning}
-                </span>
-              ) : null}
-              {checkError ? (
-                <span className="text-aomi-danger type-label">{checkError}</span>
-              ) : null}
-            </div>
+            </DetailRow>
           ) : null}
         </div>
       )}
@@ -1071,43 +1096,70 @@ export function ChannelsView() {
           {queryError}
         </div>
       ) : (
-        <div className="flex flex-col gap-6">
-          {channels.map((channel) => (
-            // Keyed on the configuration version so a channel refreshed from the
-            // server (another admin's save, or our own) remounts the card
-            // with fresh seeds. Drafts are only ever compared against the
-            // seed they were taken from, so a stale draft can never restore
-            // an older config during an unrelated save.
-            <ChannelCard
-              key={`${channel.id}:${channel.configurationVersion ?? 0}`}
-              channel={channel}
-              options={options}
-              editing={editingId === channel.id}
-              onBeginEdit={() => setEditingId(channel.id)}
-              onCancel={() => setEditingId(null)}
-              onSave={(agentId, threadMode, commandConfig) =>
-                handleSaveAgent(channel, agentId, threadMode, commandConfig)
+        <section className="flex flex-col gap-2">
+          <SectionHeader
+            as="h2"
+            size="page"
+            title="Your bots"
+            count={channels.length || undefined}
+          />
+          <ListGroup>
+            <ListPanel
+              items={channels}
+              itemKey={(channel) =>
+                // Keyed on the configuration version so a channel refreshed
+                // from the server (another admin's save, or our own) remounts
+                // the card with fresh seeds. Drafts are only ever compared
+                // against the seed they were taken from, so a stale draft can
+                // never restore an older config during an unrelated save.
+                `${channel.id}:${channel.configurationVersion ?? 0}`
               }
-              onRemove={() => void handleRemove(channel)}
-              removing={removingId === channel.id}
-              warning={webhookWarnings[channel.id] ?? null}
-              onWebhookChecked={() =>
-                setWebhookWarnings(
-                  ({ [channel.id]: _checked, ...rest }) => rest,
+              noun="bot"
+              label="Telegram bots"
+              height="page"
+              searchText={(channel) => [
+                channel.label,
+                channel.platformUsername,
+                channel.externalBotId,
+                channel.agent.displayName,
+              ]}
+              searchFrom={9}
+              empty={
+                adding ? (
+                  <div className="type-control text-aomi-muted px-4 py-3">
+                    No bots yet
+                  </div>
+                ) : (
+                  <EmptyState
+                    icon={<ChatCircleIcon />}
+                    title="No Telegram bots yet"
+                    description="Add one to start receiving messages."
+                  />
                 )
               }
+              renderItem={(channel) => (
+                <ChannelCard
+                  channel={channel}
+                  options={options}
+                  editing={editingId === channel.id}
+                  onBeginEdit={() => setEditingId(channel.id)}
+                  onCancel={() => setEditingId(null)}
+                  onSave={(agentId, threadMode, commandConfig) =>
+                    handleSaveAgent(channel, agentId, threadMode, commandConfig)
+                  }
+                  onRemove={() => void handleRemove(channel)}
+                  removing={removingId === channel.id}
+                  warning={webhookWarnings[channel.id] ?? null}
+                  onWebhookChecked={() =>
+                    setWebhookWarnings(
+                      ({ [channel.id]: _checked, ...rest }) => rest,
+                    )
+                  }
+                />
+              )}
             />
-          ))}
-          {channels.length === 0 && !adding ? (
-            <div className="border-aomi-border bg-aomi-raised rounded-card border">
-              <EmptyState
-                icon={<ChatCircleIcon />}
-                title="No Telegram bots yet"
-                description="Add one to start receiving messages."
-              />
-            </div>
-          ) : null}
-        </div>
+          </ListGroup>
+        </section>
       )}
     </div>
   );

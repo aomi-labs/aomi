@@ -82,6 +82,7 @@ export function ListPanel<T>({
   header,
   empty,
   layout = "table",
+  height = "panel",
 }: {
   items: T[];
   itemKey: (item: T) => string;
@@ -97,6 +98,8 @@ export function ListPanel<T>({
   /** Shown in place of the list when there are no rows at all. */
   empty: ReactNode;
   layout?: "table" | "rows";
+  /** `page` for a list that is the page's main content (taller scroll area). */
+  height?: "panel" | "page";
 }) {
   const [query, setQuery] = useState("");
   const [filterValue, setFilterValue] = useState(filters?.[0]?.value ?? "");
@@ -189,7 +192,7 @@ export function ListPanel<T>({
         aria-label={regionLabel}
         tabIndex={focusable ? 0 : undefined}
         data-list-scroll
-        className={`focus-visible:ring-aomi-ring ${LIST_MAX_HEIGHT} overflow-y-auto overscroll-contain outline-none focus-visible:ring-2 focus-visible:ring-inset ${layout === "rows" ? "p-1.5" : ""}`}
+        className={`focus-visible:ring-aomi-ring ${height === "page" ? PAGE_LIST_MAX_HEIGHT : LIST_MAX_HEIGHT} overflow-y-auto overscroll-contain outline-none focus-visible:ring-2 focus-visible:ring-inset ${layout === "rows" ? "p-1.5" : ""}`}
       >
         {shown.length === 0 ? (
           <p className="type-meta text-aomi-muted px-2.5 py-6 text-center">
