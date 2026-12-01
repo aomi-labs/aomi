@@ -12,10 +12,17 @@ import { AomiButton } from "@/ui/aomi/button";
 import { StatusPill } from "@/ui/aomi/status-pill";
 import { PackageTile } from "@/icons/package-mark";
 import { packageIconUrl } from "@/icons/preview-package-icons";
+import type { ReactNode } from "react";
 import { isAccountRow, packageAction, publisher } from "./model";
 
+/** What a package row shows: the Library row and Build's agent packages. */
+export type PackageSummaryRow = Pick<
+  AomiPublicPackage,
+  "id" | "display_name" | "description" | "icon_url" | "verified"
+>;
+
 /** "by publisher", with the verified mark for a package Aomi verified. */
-export function Publisher({ row }: { row: AomiPublicPackage }) {
+export function Publisher({ row }: { row: Pick<AomiPublicPackage, "id" | "verified"> }) {
   return (
     <span className="type-meta text-aomi-muted inline-flex shrink-0 items-center gap-1 whitespace-nowrap">
       by {publisher(row)}
@@ -25,6 +32,40 @@ export function Publisher({ row }: { row: AomiPublicPackage }) {
           className="text-aomi-accent-strong size-3.5"
         />
       ) : null}
+    </span>
+  );
+}
+
+/**
+ * A package's logo, name, "by publisher" and one-line description: the body of
+ * a Library row, shared with hosts that list packages (Build's agent page).
+ */
+export function PackageSummary({
+  row,
+  dimmed = false,
+  badge,
+}: {
+  row: PackageSummaryRow;
+  /** Greyed logo, for a package turned off in this account. */
+  dimmed?: boolean;
+  /** Small mark after the publisher, e.g. a Private pill. */
+  badge?: ReactNode;
+}) {
+  return (
+    <span className="flex min-w-0 flex-1 items-center gap-3">
+      <span className={cn("flex", dimmed && "opacity-45 grayscale")}>
+        <PackageTile iconUrl={packageIconUrl(row)} />
+      </span>
+      <span className="block min-w-0 flex-1">
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="type-row truncate">{row.display_name}</span>
+          <Publisher row={row} />
+          {badge}
+        </span>
+        <span className="type-meta text-aomi-muted mt-0.5 block truncate">
+          {row.description}
+        </span>
+      </span>
     </span>
   );
 }
@@ -143,26 +184,15 @@ export function CatalogRow({
         aria-current={selected || undefined}
         className="rounded-control focus-visible:ring-aomi-ring flex min-w-0 flex-1 items-center gap-3 self-stretch px-2.5 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset"
       >
-        <span
-          className={cn(
-            "flex",
-            account && !account.enabled && "opacity-45 grayscale",
-          )}
-        >
-          <PackageTile iconUrl={packageIconUrl(row)} />
-        </span>
-        <span className="block min-w-0 flex-1">
-          <span className="flex min-w-0 items-center gap-1.5">
-            <span className="type-row truncate">{row.display_name}</span>
-            <Publisher row={row} />
-            {account && !account.listed ? (
+        <PackageSummary
+          row={row}
+          dimmed={account !== null && !account.enabled}
+          badge={
+            account && !account.listed ? (
               <StatusPill tone="accent">Private</StatusPill>
-            ) : null}
-          </span>
-          <span className="type-meta text-aomi-muted mt-0.5 block truncate">
-            {row.description}
-          </span>
-        </span>
+            ) : null
+          }
+        />
       </button>
       {account ? <RowAction row={account} busy={busy} {...actions} /> : null}
     </article>

@@ -99,6 +99,11 @@ export { useAccountSnapshot } from "./account/account-snapshot";
 export { useRuntimeAccount } from "./frame/runtime-account";
 export { PackageMark, PackageTile } from "./icons/package-mark";
 export { PackagesModal } from "./library/packages-modal";
+export {
+  PackageSummary,
+  type PackageSummaryRow,
+} from "./library/catalog-row";
+export { SearchField } from "./library/navigation";
 export { usePortalWalletAccountMenu } from "./account/use-portal-wallet-account-menu";
 export { StatementView } from "./account/usage/statement-view";
 export {

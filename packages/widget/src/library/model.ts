@@ -167,7 +167,7 @@ export function matches(
 }
 
 /** `publisher/name` → publisher. */
-export function publisher(row: AomiPublicPackage): string {
+export function publisher(row: Pick<AomiPublicPackage, "id">): string {
   return row.id.split("/")[0] ?? row.id;
 }
 
