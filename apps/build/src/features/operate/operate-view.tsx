@@ -9,9 +9,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { ControlPlaneLink } from "@/components/control-plane/control-plane-link";
 import { useGitHubSession } from "@/components/control-plane/github-session-context";
-import {
-  LoadingPanel,
-} from "@/components/control-plane/state-panels";
+import { LoadingPanel } from "@/components/control-plane/state-panels";
 import {
   buildQueryKeys,
   buildQueryStaleTime,
@@ -41,6 +39,7 @@ import {
   type StatusTone,
 } from "@aomi-labs/widget/controls";
 import { Card } from "./table";
+import { SectionHeader } from "@aomi-labs/widget/host-composition";
 
 // OperateView renders every operate surface except Channels, which has its own
 // dedicated ChannelsView (register form + table) instead of the generic
@@ -87,6 +86,9 @@ const meta: Record<ViewKind, { title: string; summary?: string }> = {
       "How your agents are running. Open one for charts, tools and recent events.",
   },
 };
+
+const capitalize = (text: string) =>
+  text.charAt(0).toUpperCase() + text.slice(1);
 
 function projectLabel({ project }: UserProjectRef) {
   return project.repositoryLink || `Project ${project.id}`;
@@ -295,7 +297,7 @@ function Rows({
   const paymentSummary = payments?.summary;
   return (
     <div className="space-y-4">
-      <div className="border-aomi-border bg-aomi-raised rounded-card flex flex-wrap items-center justify-between gap-3 border px-4 py-2.5 type-row font-normal">
+      <div className="border-aomi-border bg-aomi-raised rounded-card type-row flex flex-wrap items-center justify-between gap-3 border px-4 py-2.5 font-normal">
         <div>
           <span className="text-aomi-muted">Monitoring</span>{" "}
           <span className="text-aomi-fg">
@@ -330,14 +332,16 @@ function Rows({
           <div className="text-aomi-fg type-row font-normal">
             Payment health
           </div>
-          <div className="text-aomi-muted mt-2 type-meta">Loading payment health…</div>
+          <div className="text-aomi-muted type-meta mt-2">
+            Loading payment health…
+          </div>
         </div>
       ) : payment?.error ? (
         <div className="bg-aomi-danger-tint rounded-card px-4 py-3">
           <div className="text-aomi-fg type-row font-normal">
             Payment health
           </div>
-          <div className="text-aomi-danger mt-1 type-meta">{payment.error}</div>
+          <div className="text-aomi-danger type-meta mt-1">{payment.error}</div>
           <button
             type="button"
             onClick={payment.retry}
@@ -348,16 +352,15 @@ function Rows({
         </div>
       ) : payments?.available ||
         (Array.isArray(payments?.resources) && payments.resources.length) ? (
-        <div className="border-aomi-border bg-aomi-raised rounded-card overflow-hidden border">
-          <div className="border-aomi-border border-b px-4 py-2.5">
-            <div className="text-aomi-fg type-row font-normal">
-              Payment health
-            </div>
-            <div className="text-aomi-muted type-meta">
-              24h activity · outstanding is the live recipient-bucket balance
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-3 px-4 py-3 type-meta lg:grid-cols-4">
+        <section className="flex flex-col gap-2">
+          <SectionHeader
+            as="h2"
+            size="page"
+            title="Payment health"
+            detail="24h activity"
+            help="Outstanding is the live recipient-bucket balance."
+          />
+          <div className="border-aomi-border bg-aomi-raised rounded-card type-meta grid grid-cols-2 gap-3 border px-4 py-3 lg:grid-cols-4">
             <div>
               <div className="text-aomi-muted">Priced calls</div>
               <div className="text-aomi-fg type-section tabular-nums">
@@ -389,134 +392,147 @@ function Rows({
               </div>
             </div>
           </div>
-        </div>
+        </section>
       ) : null}
 
-      <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
-        {agents.map((agent) => {
-          const metrics = agent.metrics ?? {};
-          const hasTrend =
-            metrics.chats24h != null ||
-            metrics.toolCalls24h != null ||
-            metrics.transactions24h != null;
-          const hasErrorSplit =
-            metrics.toolErrorRate != null || metrics.txErrorRate != null;
-          const lifecycle = [
-            agent.sdkVersion ? `SDK ${agent.sdkVersion}` : null,
-            Object.keys(agent.pricing?.config?.resources ?? {}).length
-              ? `${Object.keys(agent.pricing.config.resources).length} priced tool${Object.keys(agent.pricing.config.resources).length === 1 ? "" : "s"}`
-              : null,
-            metrics.coldStartMs != null
-              ? `cold start ${unitLabel(metrics.coldStartMs, "ms", 0)}`
-              : null,
-          ].filter(Boolean);
-          const detailHref = agentDetailHref(agent);
-          const card = (
-            <>
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="truncate type-row font-normal">
-                    {agent.agent}
-                  </div>
-                  <div className="text-aomi-muted truncate type-meta">
-                    {agent.releaseTag ?? "No release"}
-                  </div>
-                </div>
-                <StatusPill dot tone={AGENT_TONE[String(agent.status)] ?? "neutral"}>
-                  {String(agent.status ?? "unknown").replace(/_/g, " ")}
-                </StatusPill>
-              </div>
-              {hasTrend ? (
-                <div className="mt-3 grid grid-cols-3 gap-x-3 type-meta">
-                  <TrendTile
-                    label="Chats 24h"
-                    count={metrics.chats24h}
-                    series={metrics.chatsHourly}
-                  />
-                  <TrendTile
-                    label="Tool calls 24h"
-                    count={metrics.toolCalls24h}
-                    series={metrics.toolCallsHourly}
-                  />
-                  <TrendTile
-                    label="Tx 24h"
-                    count={metrics.transactions24h}
-                    series={metrics.transactionsHourly}
-                  />
-                </div>
-              ) : null}
-              <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 type-meta">
-                {hasTrend ? null : (
-                  <div>
-                    <div className="text-aomi-muted">Requests/min</div>
-                    <div className="text-aomi-fg font-medium">
-                      {numberLabel(metrics.requestsPerMinute)}
+      <section className="flex flex-col gap-2">
+        <SectionHeader
+          as="h2"
+          size="page"
+          title="Agents"
+          count={agents.length}
+        />
+        <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+          {agents.map((agent) => {
+            const metrics = agent.metrics ?? {};
+            const hasTrend =
+              metrics.chats24h != null ||
+              metrics.toolCalls24h != null ||
+              metrics.transactions24h != null;
+            const hasErrorSplit =
+              metrics.toolErrorRate != null || metrics.txErrorRate != null;
+            const lifecycle = [
+              agent.sdkVersion ? `SDK ${agent.sdkVersion}` : null,
+              Object.keys(agent.pricing?.config?.resources ?? {}).length
+                ? `${Object.keys(agent.pricing.config.resources).length} priced tool${Object.keys(agent.pricing.config.resources).length === 1 ? "" : "s"}`
+                : null,
+              metrics.coldStartMs != null
+                ? `cold start ${unitLabel(metrics.coldStartMs, "ms", 0)}`
+                : null,
+            ].filter(Boolean);
+            const detailHref = agentDetailHref(agent);
+            const card = (
+              <>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="type-row truncate font-normal">
+                      {agent.agent}
+                    </div>
+                    <div className="text-aomi-muted type-meta truncate">
+                      {agent.releaseTag ?? "No release"}
                     </div>
                   </div>
-                )}
-                <div>
-                  <div className="text-aomi-muted">
-                    {hasErrorSplit ? "Chat errors" : "Error rate"}
-                  </div>
-                  <div className="text-aomi-fg font-medium">
-                    {percentLabel(metrics.errorRate)}
-                  </div>
+                  <StatusPill
+                    dot
+                    tone={AGENT_TONE[String(agent.status)] ?? "neutral"}
+                  >
+                    {capitalize(
+                      String(agent.status ?? "unknown").replace(/_/g, " "),
+                    )}
+                  </StatusPill>
                 </div>
-                {hasErrorSplit ? (
-                  <>
-                    <div>
-                      <div className="text-aomi-muted">Tool errors</div>
-                      <div className="text-aomi-fg font-medium">
-                        {percentLabel(metrics.toolErrorRate)}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-aomi-muted">Tx failures</div>
-                      <div className="text-aomi-fg font-medium">
-                        {percentLabel(metrics.txErrorRate)}
-                      </div>
-                    </div>
-                  </>
+                {hasTrend ? (
+                  <div className="type-meta mt-3 grid grid-cols-3 gap-x-3">
+                    <TrendTile
+                      label="Chats 24h"
+                      count={metrics.chats24h}
+                      series={metrics.chatsHourly}
+                    />
+                    <TrendTile
+                      label="Tool calls 24h"
+                      count={metrics.toolCalls24h}
+                      series={metrics.toolCallsHourly}
+                    />
+                    <TrendTile
+                      label="Tx 24h"
+                      count={metrics.transactions24h}
+                      series={metrics.transactionsHourly}
+                    />
+                  </div>
                 ) : null}
-                <div>
-                  <div className="text-aomi-muted">P95 latency</div>
-                  <div className="text-aomi-fg font-medium">
-                    {unitLabel(metrics.p95LatencyMs, "ms", 0)}
+                <div className="type-meta mt-3 grid grid-cols-2 gap-x-3 gap-y-2">
+                  {hasTrend ? null : (
+                    <div>
+                      <div className="text-aomi-muted">Requests/min</div>
+                      <div className="text-aomi-fg font-medium">
+                        {numberLabel(metrics.requestsPerMinute)}
+                      </div>
+                    </div>
+                  )}
+                  <div>
+                    <div className="text-aomi-muted">
+                      {hasErrorSplit ? "Chat errors" : "Error rate"}
+                    </div>
+                    <div className="text-aomi-fg font-medium">
+                      {percentLabel(metrics.errorRate)}
+                    </div>
+                  </div>
+                  {hasErrorSplit ? (
+                    <>
+                      <div>
+                        <div className="text-aomi-muted">Tool errors</div>
+                        <div className="text-aomi-fg font-medium">
+                          {percentLabel(metrics.toolErrorRate)}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-aomi-muted">Tx failures</div>
+                        <div className="text-aomi-fg font-medium">
+                          {percentLabel(metrics.txErrorRate)}
+                        </div>
+                      </div>
+                    </>
+                  ) : null}
+                  <div>
+                    <div className="text-aomi-muted">P95 latency</div>
+                    <div className="text-aomi-fg font-medium">
+                      {unitLabel(metrics.p95LatencyMs, "ms", 0)}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-aomi-muted">Inflight</div>
+                    <div className="text-aomi-fg font-medium">
+                      {numberLabel(metrics.inflightRequests, 0)}
+                    </div>
                   </div>
                 </div>
-                <div>
-                  <div className="text-aomi-muted">Inflight</div>
-                  <div className="text-aomi-fg font-medium">
-                    {numberLabel(metrics.inflightRequests, 0)}
+                {lifecycle.length ? (
+                  <div className="border-aomi-border text-aomi-muted type-meta mt-3 border-t pt-2">
+                    {lifecycle.join(" · ")}
                   </div>
-                </div>
+                ) : null}
+              </>
+            );
+            const key = String(agent.agentId);
+            const className =
+              "border-aomi-border bg-aomi-raised rounded-card border px-4 py-3";
+            return detailHref ? (
+              <ControlPlaneLink
+                key={key}
+                href={detailHref}
+                aria-label={`Open ${agent.agent} observability details`}
+                className={`${className} hover:bg-aomi-hover focus-visible:ring-aomi-ring transition focus-visible:outline-none focus-visible:ring-1`}
+              >
+                {card}
+              </ControlPlaneLink>
+            ) : (
+              <div key={key} className={className}>
+                {card}
               </div>
-              {lifecycle.length ? (
-                <div className="border-aomi-border text-aomi-muted mt-3 border-t pt-2 type-meta">
-                  {lifecycle.join(" · ")}
-                </div>
-              ) : null}
-            </>
-          );
-          const key = String(agent.agentId);
-          const className =
-            "border-aomi-border bg-aomi-raised rounded-card border px-4 py-3";
-          return detailHref ? (
-            <ControlPlaneLink
-              key={key}
-              href={detailHref}
-              aria-label={`Open ${agent.agent} observability details`}
-              className={`${className} hover:bg-aomi-hover focus-visible:ring-aomi-ring transition focus-visible:outline-none focus-visible:ring-1`}
-            >
-              {card}
-            </ControlPlaneLink>
-          ) : (
-            <div key={key} className={className}>
-              {card}
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      </section>
 
       {platformMetrics.length ? (
         <Card title="Platform metrics">
@@ -542,7 +558,9 @@ function Rows({
                   <td className={dataTable.td}>
                     {unitLabel(metric.value, String(metric.unit ?? ""))}
                   </td>
-                  <td className={`${dataTable.td} text-aomi-muted`}>{metric.scope}</td>
+                  <td className={`${dataTable.td} text-aomi-muted`}>
+                    {metric.scope}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -674,7 +692,6 @@ export function OperateView({ kind }: { kind: ViewKind }) {
     );
   }
 
-
   async function loadMore() {
     if (!nextCursor || loadingMore) return;
     setLoadingMore(true);
@@ -754,7 +771,7 @@ export function OperateView({ kind }: { kind: ViewKind }) {
       {loading ? (
         <LoadingPanel label="Loading" />
       ) : error ? (
-        <div className="bg-aomi-danger-tint text-aomi-danger rounded-card px-4 py-3 type-row font-normal">
+        <div className="bg-aomi-danger-tint text-aomi-danger rounded-card type-row px-4 py-3 font-normal">
           {error}
         </div>
       ) : payload ? (

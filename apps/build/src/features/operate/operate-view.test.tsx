@@ -207,10 +207,10 @@ describe("OperateView transactions", () => {
     expect(screen.getByText("Tool errors")).toBeInTheDocument();
     expect(screen.getByText("12.0%")).toBeInTheDocument();
     expect(screen.getByText("Tx failures")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Payment health" })).toBeInTheDocument();
+    expect(screen.getByText("24h activity")).toBeInTheDocument();
     expect(
-      screen.getByText(
-        "24h activity · outstanding is the live recipient-bucket balance",
-      ),
+      screen.getByRole("button", { name: "About Payment health" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Outstanding").nextElementSibling).toHaveClass(
       "text-aomi-warning",
