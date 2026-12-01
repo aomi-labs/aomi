@@ -1,14 +1,20 @@
 import { PlusIcon } from "@aomi-labs/widget/icons";
-import { aomiButton, PackageTile, StatusPill } from "@aomi-labs/widget/host-composition";
+import {
+  aomiButton,
+  ListRow,
+  PackageTile,
+  StatusPill,
+} from "@aomi-labs/widget/host-composition";
 
 import { UrlLink as Link } from "@/components/url-link";
+import { ListPanel } from "@/components/control-plane/list-panel";
 import { PageHeader, pageFrame } from "@/components/control-plane/page";
 import {
   ErrorPanel,
   LoadingPanel,
 } from "@/components/control-plane/state-panels";
 
-import { agentPackageIds, agentsUsingPackage, releaseLabel, shortName, type Agent, type Package } from "./client";
+import { agentPackageIds, agentsUsingPackage, digestLabel, shortName, type Agent, type Package } from "./client";
 import { useAgents, useAllReleases, usePackages, usePublisher } from "./hooks";
 import { agentStatus, channelLabel, packageStatus } from "./inventory-view";
 import { fromDate, toolCalls, useUsage } from "./usage-view";
@@ -147,15 +153,21 @@ export function OverviewView() {
             count={data.packages.length}
             action={<ViewAll href="/packages" />}
           >
-            {data.packages.length === 0 ? (
-              <EmptyRow>No packages yet</EmptyRow>
-            ) : (
-              data.packages.map((pkg, index) => {
+            <ListPanel
+              items={data.packages.map((pkg, index) => ({
+                pkg,
+                detail: packages[index],
+              }))}
+              itemKey={({ pkg }) => pkg.id}
+              noun="package"
+              label="Your packages"
+              searchText={({ pkg }) => [pkg.id, pkg.display_name]}
+              searchFrom={9}
+              empty={<EmptyRow>No packages yet</EmptyRow>}
+              renderItem={({ pkg, detail }) => {
                 const status = packageStatus(pkg);
-                const detail = packages[index];
                 return (
                   <Row
-                    key={pkg.id}
                     leading={<PackageTile iconUrl={pkg.icon_url} />}
                     label={
                       <Link
@@ -175,7 +187,7 @@ export function OverviewView() {
                         </span>
                       ) : null}
                     </Cell>
-                    <Cell width={132}>
+                    <Cell width={132} end>
                       <StatusPill
                         tone={status.tone}
                         dot={status.tone === "success"}
@@ -185,8 +197,8 @@ export function OverviewView() {
                     </Cell>
                   </Row>
                 );
-              })
-            )}
+              }}
+            />
           </Card>
           <Card
             title="Agents"
@@ -221,7 +233,7 @@ export function OverviewView() {
                       .filter(Boolean)
                       .join(" · ")}
                   >
-                    <Cell width={132}>
+                    <Cell width={132} end>
                       <StatusPill
                         tone={status.tone}
                         dot={status.tone === "success"}
@@ -245,20 +257,13 @@ export function OverviewView() {
               )
             ) : (
               releases.entries.slice(0, 4).map((entry) => (
-                <div
+                <ListRow
                   key={`${entry.kind}:${entry.id}:${entry.release.number}`}
-                  className="flex items-center gap-3 px-3.5 py-3"
-                >
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="type-control truncate font-medium">
-                      {entry.kind === "agent"
-                        ? `${entry.name} config`
-                        : shortName(entry.id)}{" "}
-                      <span className="text-aomi-muted font-mono font-normal">
-                        {releaseLabel(entry.release)}
-                      </span>
-                    </span>
-                    <span className="type-meta text-aomi-muted">
+                  title={`${entry.kind === "agent" ? `${entry.name} config` : shortName(entry.id)} #${entry.release.number}`}
+                  description={
+                    <>
+                      <Mono>{digestLabel(entry.release.digest)}</Mono>
+                      {" · "}
                       {new Date(entry.release.created_at).toLocaleString(
                         "en-GB",
                         {
@@ -268,14 +273,17 @@ export function OverviewView() {
                           minute: "2-digit",
                         },
                       )}
-                    </span>
-                  </span>
-                  <Cell width={84}>
-                    <StatusPill tone={entry.live ? "success" : "neutral"} dot={entry.live}>
+                    </>
+                  }
+                  trailing={
+                    <StatusPill
+                      tone={entry.live ? "success" : "neutral"}
+                      dot={entry.live}
+                    >
                       {entry.live ? "Current" : "Previous"}
                     </StatusPill>
-                  </Cell>
-                </div>
+                  }
+                />
               ))
             )}
           </Card>
