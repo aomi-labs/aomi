@@ -23,6 +23,7 @@ import {
   useAccountOverviewStore,
 } from "./account-overview";
 import { LoadingPane } from "@/ui/aomi/loading-pane";
+import { DetailRow } from "@/ui/aomi/detail-row";
 import { useSettings, type ColorMode } from "./use-settings";
 import {
   Divider,
@@ -123,7 +124,7 @@ export function GeneralSettings({
           detail="Theme, network, and wallets"
         />
         <div className={settingsPanelClass}>
-          <FlatSettingRow label="Theme">
+          <DetailRow label="Theme">
             <Segmented
               label="Theme"
               value={settings.colorMode}
@@ -133,22 +134,22 @@ export function GeneralSettings({
                 label,
               }))}
             />
-          </FlatSettingRow>
+          </DetailRow>
 
           <Divider />
 
-          <FlatSettingRow label="Default network">
+          <DetailRow label="Default network">
             <div className="text-aomi-fg flex items-center gap-2 type-meta font-medium">
               {NetworkIcon ? (
                 <NetworkIcon className="text-aomi-muted size-4 shrink-0" />
               ) : null}
               <span>{networkName ?? "—"}</span>
             </div>
-          </FlatSettingRow>
+          </DetailRow>
 
           <Divider />
 
-          <FlatSettingRow
+          <DetailRow
             label="Wallets"
             hint={`${connectedWallets} connected · ${linkedWallets} linked`}
           >
@@ -157,7 +158,7 @@ export function GeneralSettings({
                 Manage
               </AomiButton>
             ) : null}
-          </FlatSettingRow>
+          </DetailRow>
         </div>
       </section>
     </div>
@@ -313,36 +314,6 @@ function Stat({
         {value}
       </span>
       <span className="type-meta text-aomi-muted truncate">{detail}</span>
-    </div>
-  );
-}
-
-function FlatSettingRow({
-  label,
-  hint,
-  hintMono,
-  children,
-}: {
-  label: string;
-  hint?: string;
-  hintMono?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex flex-col items-start gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5">
-      <div className="min-w-0 flex-1">
-        <span className="type-row font-normal leading-none">{label}</span>
-        {hint && (
-          <span
-            className={`text-aomi-muted mt-1 block type-meta leading-snug [overflow-wrap:anywhere] ${
-              hintMono ? "font-mono" : ""
-            }`}
-          >
-            {hint}
-          </span>
-        )}
-      </div>
-      <div className="shrink-0">{children}</div>
     </div>
   );
 }

@@ -15,6 +15,7 @@ import type { AomiAskMode } from '@aomi-labs/client';
 import type { AomiConnectionKind } from '@aomi-labs/client';
 import type { AomiConnectionWalletsUpdate } from '@aomi-labs/client';
 import { AomiPolicyChange } from '@aomi-labs/client';
+import type { AomiPublicPackage } from '@aomi-labs/client';
 import { AomiWalletPolicies } from '@aomi-labs/client';
 import type { ButtonHTMLAttributes } from 'react';
 import type { Chain } from 'viem';
@@ -35,6 +36,7 @@ import { ProviderCredential } from '@aomi-labs/client';
 import * as React_2 from 'react';
 import { ReactNode } from 'react';
 import { ReactPortal } from 'react';
+import type { RefObject } from 'react';
 import type { RuntimeAccount } from '@aomi-labs/react';
 import { SponsorshipPaymasterServiceContext } from '@aomi-labs/client';
 import type { SVGProps } from 'react';
@@ -448,6 +450,19 @@ export const dataTable: {
 export const DEFAULT_SIDEBAR_PRODUCTS: SidebarProduct[];
 
 // @public
+export function DetailRow(input: {
+    label: ReactNode;
+    hint?: ReactNode;
+    hintMono?: boolean;
+    wrap?: boolean;
+    className?: string;
+    children?: ReactNode;
+}): JSX.Element;
+
+// @public
+export const detailValueClass = "text-aomi-fg type-meta font-medium";
+
+// @public
 export const DualWalletBar: FC<DualWalletBarProps>;
 
 // @public (undocumented)
@@ -517,6 +532,9 @@ export type LinkedAuthAccount = AccountGraphLinkedAccount;
 export function ListGroup(input: ComponentProps<"div">): JSX.Element;
 
 // @public
+export function ListRow(input: ListRowProps): JSX.Element;
+
+// @public
 export function LoadingPane(input: {
     label: string;
     className?: string;
@@ -566,6 +584,16 @@ export function PackageMark(input: {
 
 // @public (undocumented)
 export function PackagesModal(input: PackagesModalProps): JSX.Element;
+
+// @public
+export function PackageSummary(input: {
+    row: PackageSummaryRow;
+    dimmed?: boolean;
+    badge?: ReactNode;
+}): JSX.Element;
+
+// @public
+export type PackageSummaryRow = Pick<AomiPublicPackage, "id" | "display_name" | "description" | "icon_url" | "verified">;
 
 // @public
 export function PackageTile(input: {
@@ -625,6 +653,17 @@ export function requestSettingsOpen(tab: SettingsTab): void;
 
 // @public
 export function requestWalletPickerOpen(): void;
+
+// @public
+export function SearchField(input: {
+    query: string;
+    onQueryChange: (query: string) => void;
+    searchRef?: RefObject<HTMLInputElement | null>;
+    label?: string;
+    placeholder?: string;
+    shortcut?: string | null;
+    clearOnEscape?: boolean;
+}): JSX.Element;
 
 // @public
 export function SectionHeader(input: {

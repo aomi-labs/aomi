@@ -52,7 +52,8 @@ export { WalletPicker } from "./wallet/picker/wallet-picker";
 export { AomiSheet } from "./ui/aomi/aomi-sheet";
 export { LoadingPane } from "./ui/aomi/loading-pane";
 export { AomiButton, aomiButton } from "./ui/aomi/button";
-export { ListGroup } from "./ui/aomi/list-group";
+export { ListGroup, ListRow } from "./ui/aomi/list-group";
+export { DetailRow, detailValueClass } from "./ui/aomi/detail-row";
 export { SectionHeader } from "./ui/aomi/section-header";
 export {
   StatusPill,
