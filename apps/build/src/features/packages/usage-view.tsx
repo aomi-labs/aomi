@@ -10,6 +10,7 @@ import {
 } from "@aomi-labs/widget/host-composition";
 
 import { UrlLink as Link } from "@/components/url-link";
+import { ListPanel } from "@/components/control-plane/list-panel";
 import { PageHeader, pageFrame } from "@/components/control-plane/page";
 import {
   ErrorPanel,
@@ -160,27 +161,31 @@ export function UsageView() {
         }
         footer={usage.error ? `Usage could not be read: ${usage.error.message}` : null}
       >
-        <ListHeader
-          title="Agent"
-          columns={[
-            { label: "Channels", width: 240 },
-            { label: "Model cost", width: 120 },
-            { label: "Paid by", width: 160 },
-          ]}
-        />
-        {publisher.data.agents.length === 0 ? (
-          <EmptyRow>No agents yet</EmptyRow>
-        ) : (
-          publisher.data.agents.map((agent, index) => {
-            const detail = agents[index];
+        <ListPanel
+          items={publisher.data.agents.map((agent, index) => ({
+            agent,
+            detail: agents[index],
+          }))}
+          itemKey={({ agent }) => agent.id}
+          noun="agent"
+          label="Usage by agent"
+          header={
+            <ListHeader
+              title="Agent"
+              columns={[
+                { label: "Channels", width: 240 },
+                { label: "Model cost", width: 120 },
+                { label: "Paid by", width: 160 },
+              ]}
+            />
+          }
+          searchText={({ agent }) => [agent.id, agent.display_name]}
+          searchFrom={9}
+          empty={<EmptyRow>No agents yet</EmptyRow>}
+          renderItem={({ agent, detail }) => {
             const config = detail?.live?.config;
             return (
-              <Row
-                key={agent.id}
-                leading={<AgentMark />}
-                label={agent.display_name}
-                hint="Your agent"
-              >
+              <Row leading={<AgentMark />} label={agent.display_name} hint="Your agent">
                 <Cell width={240}>
                   <span className="flex flex-wrap gap-1">
                     {(detail?.channels ?? []).map((channel) => (
@@ -211,8 +216,8 @@ export function UsageView() {
                 </Cell>
               </Row>
             );
-          })
-        )}
+          }}
+        />
       </Card>
       <Card
         title="By package"
@@ -222,20 +227,29 @@ export function UsageView() {
           </span>
         }
       >
-        <ListHeader
-          title="Package"
-          columns={[
-            { label: "Used in", width: 240 },
-            { label: "Calls · 30 days", width: 140 },
-            { label: "P95 · last 14 days", width: 130 },
-          ]}
-        />
-        {publisher.data.packages.length === 0 ? (
-          <EmptyRow>No packages yet</EmptyRow>
-        ) : (
-          publisher.data.packages.map((pkg, index) => (
+        <ListPanel
+          items={publisher.data.packages.map((pkg, index) => ({
+            pkg,
+            detail: packages[index],
+          }))}
+          itemKey={({ pkg }) => pkg.id}
+          noun="package"
+          label="Usage by package"
+          header={
+            <ListHeader
+              title="Package"
+              columns={[
+                { label: "Used in", width: 240 },
+                { label: "Calls · 30 days", width: 140 },
+                { label: "P95 · last 14 days", width: 130 },
+              ]}
+            />
+          }
+          searchText={({ pkg }) => [pkg.id, pkg.display_name, ...usedIn(pkg.id)]}
+          searchFrom={9}
+          empty={<EmptyRow>No packages yet</EmptyRow>}
+          renderItem={({ pkg, detail }) => (
             <Row
-              key={pkg.id}
               leading={<PackageTile iconUrl={pkg.icon_url} />}
               label={
                 <>
@@ -254,7 +268,7 @@ export function UsageView() {
                   {pkg.listed && pkg.live_release != null ? (
                     <NameChip>Aomi Chat</NameChip>
                   ) : null}
-                  {packages[index]?.calls?.where.some((place) => place.kind === "others") ? (
+                  {detail?.calls?.where.some((place) => place.kind === "others") ? (
                     <NameChip>Other agents</NameChip>
                   ) : null}
                   {pkg.live_release == null ? (
@@ -262,10 +276,10 @@ export function UsageView() {
                   ) : null}
                 </span>
               </Cell>
-              <CallCells detail={packages[index]} />
+              <CallCells detail={detail} />
             </Row>
-          ))
-        )}
+          )}
+        />
       </Card>
       <Card
         title="Builder credits"
