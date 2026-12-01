@@ -63,7 +63,12 @@
   --aomi-shadow-popover: 0 4px 14px rgb(0 0 0 / 0.08);
   --aomi-shadow-modal: 0 24px 70px rgb(0 0 0 / 0.08);
 
-  /* Layers: dialogs, then menus and tooltips above a dialog, then toasts. */
+  /* Layers, one scale: windows (Settings, Library, full pages), then dialogs
+     and sheets opened over them, then menus and tooltips, then toasts.
+     Anything opened from inside a window must sit on a higher layer than
+     the window, never on the same one: ties go to DOM order. Third-party
+     wallet modals (Para, Privy, WalletConnect) bring their own, higher. */
+  --aomi-z-window: 70;
   --aomi-z-modal: 80;
   --aomi-z-popover: 90;
   --aomi-z-toast: 100;

@@ -171,7 +171,7 @@
      rows), rounded-segment (the selected segment inside its track),
      rounded-pill, rounded-check (checkboxes); shadow-lift (resting controls), shadow-popover (menus),
      shadow-modal (sheets); ease-aomi (the one curve). Layers and speeds are
-     plain utilities below (z-modal, duration-fast, …): Tailwind has no theme
+     plain utilities below (z-window, z-modal, duration-fast, …): Tailwind has no theme
      names for them. */
   --radius-shell: var(--aomi-radius-shell);
   --radius-card: var(--aomi-radius-card);
@@ -187,6 +187,9 @@
   --blur-aomi: var(--aomi-backdrop-blur);
 }
 
+@utility z-window {
+  z-index: var(--aomi-z-window);
+}
 @utility z-modal {
   z-index: var(--aomi-z-modal);
 }

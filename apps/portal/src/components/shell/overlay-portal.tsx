@@ -32,8 +32,10 @@ export function OverlayPortal({ children }: { children: ReactNode }) {
   return createPortal(
     // `position: fixed` makes this a stacking context, so the z-index the
     // modals set inside it counts only against each other. It takes the
-    // modal layer to clear the sidebar's `z-10`.
-    <div className="z-modal fixed inset-0" data-slot="overlay-portal">
+    // window layer: above the sidebar's `z-10`, and below the sheets and
+    // menus the window opens (modal, popover), which portal into the widget's
+    // overlay root earlier in the DOM and would lose a tie.
+    <div className="z-window fixed inset-0" data-slot="overlay-portal">
       {children}
     </div>,
     host,

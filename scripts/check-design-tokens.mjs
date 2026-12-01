@@ -58,7 +58,16 @@ const RULES = [
     fix: "use shadow-lift/popover/modal",
     pattern: /\bshadow-\[/g,
   },
-  { id: "z-arbitrary", fix: "use z-modal/popover/toast", pattern: /\bz-\[/g },
+  {
+    id: "z-arbitrary",
+    fix: "use z-window/modal/popover/toast",
+    pattern: /\bz-\[/g,
+  },
+  {
+    id: "z-inline",
+    fix: "use z-window/modal/popover/toast",
+    pattern: /\bzIndex:\s*\d/g,
+  },
   {
     id: "duration-arbitrary",
     fix: "use duration-fast/base/slow",

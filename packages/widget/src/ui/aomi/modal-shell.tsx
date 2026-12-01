@@ -42,10 +42,9 @@ export function ModalShell({
   children: ReactNode;
 }) {
   return (
-    <div
-      className="absolute inset-0 flex items-center justify-center"
-      style={{ zIndex: 60 }}
-    >
+    // The window layer: dialogs, sheets and menus opened from inside take the
+    // higher modal and popover layers, so they land above it and its backdrop.
+    <div className="z-window absolute inset-0 flex items-center justify-center">
       <ModalBackdrop aria-label={dismissLabel} onClick={onClose} />
       <div
         role="dialog"

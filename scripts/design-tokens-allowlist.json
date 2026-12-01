@@ -11,7 +11,7 @@
     { "path": "apps/build/src/features/operate/channels-view.tsx", "rules": ["hex"], "reason": "Brand marks: the Telegram, Discord and Slack logos." },
     { "path": "apps/build/src/features/integrations/how-it-works.tsx", "rules": ["hex"], "reason": "Brand mark: a picture of a Telegram chat, drawn in Telegram's own dark colours." },
     { "path": "packages/widget/src/account/account-avatar.tsx", "rules": ["hex"], "reason": "Identity hues: ten fixed avatar colours, one per account seed, the same in both themes." },
-    { "path": "packages/widget/src/wallet/providers/para/para-transaction-review.tsx", "rules": ["hex", "rgb"], "reason": "Floats above Para's own modal (z 2147483000), outside the widget root and its stylesheet, so it carries inline styles." },
+    { "path": "packages/widget/src/wallet/providers/para/para-transaction-review.tsx", "rules": ["hex", "rgb", "z-inline"], "reason": "Floats above Para's own modal (z 2147483000), outside the widget root and its stylesheet, so it carries inline styles." },
     { "path": "apps/portal/src/features/errors/global-error.tsx", "rules": ["hex"], "reason": "The last-resort error page renders when the app shell, and maybe its CSS, failed; it styles itself inline." },
     { "path": "apps/portal/src/routes/__root.tsx", "rules": ["hex"], "reason": "The browser's theme-color meta needs literal colours (the page background, light and dark)." },
     { "path": "apps/portal/src/components/providers/settings-initializer.tsx", "rules": ["hex"], "reason": "Updates the theme-color meta, which needs literal colours (the page background, light and dark)." },
