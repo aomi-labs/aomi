@@ -1,4 +1,4 @@
-import { AomiClient, parsePackageCatalog } from "@aomi-labs/client";
+import { Aomi, parsePackageCatalog } from "@aomi-labs/client";
 import {
   useMutation,
   useQueries,
@@ -35,7 +35,7 @@ export const usePackageCatalog = () =>
   useQuery({
     queryKey: ["build", "public-package-catalog"],
     queryFn: ({ signal }) =>
-      new AomiClient({ baseUrl: "", guest: false })
+      new Aomi({ baseUrl: "", guest: false }).raw
         .getPublicCatalog("packages", { signal })
         .then(parsePackageCatalog),
     select: (rows) => new Map(rows.map((pkg) => [pkg.id, pkg])),
