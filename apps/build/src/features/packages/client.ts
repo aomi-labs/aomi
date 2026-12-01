@@ -56,6 +56,20 @@ export function shortName(id: string): string {
   return id.slice(id.indexOf("/") + 1);
 }
 
+/** Config order is the display order, with always-on packages first. */
+export function agentPackageIds(config?: NonNullable<Agent["live"]>["config"]): string[] {
+  return [...new Set([...(config?.packages ?? []), ...(config?.defaults ?? [])])];
+}
+
+export function agentsUsingPackage(agents: (Agent | undefined)[], id: string): string[] {
+  return agents.flatMap((agent) => {
+    const config = agent?.live?.config;
+    return agent && (config?.packages.includes(id) || config?.defaults?.includes(id))
+      ? [agent.agent.display_name]
+      : [];
+  });
+}
+
 /** `#14 · a3f9c1`: a release number and the first six hex digits of its digest. */
 export function releaseLabel(release: {
   number: number;

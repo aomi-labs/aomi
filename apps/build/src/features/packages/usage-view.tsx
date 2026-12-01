@@ -17,7 +17,7 @@ import {
 } from "@/components/control-plane/state-panels";
 import { operateFetch } from "@/features/operate/client";
 
-import { shortName, type Package } from "./client";
+import { agentsUsingPackage, shortName, type Package } from "./client";
 import { useAgents, usePackages, usePublisher } from "./hooks";
 import { channelLabel } from "./inventory-view";
 import {
@@ -129,10 +129,7 @@ export function UsageView() {
     (usage.data?.daily ?? [])
       .filter((day) => day.agent && names.includes(day.agent))
       .reduce((sum, day) => sum + (day.creditsUsed ?? 0), 0);
-  const usedIn = (id: string) =>
-    agents
-      .filter((agent) => agent?.live?.config.packages.includes(id))
-      .map((agent) => agent!.agent.display_name);
+  const usedIn = (id: string) => agentsUsingPackage(agents, id);
 
   return (
     <div className={pageFrame}>

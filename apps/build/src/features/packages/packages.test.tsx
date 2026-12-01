@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { AgentDetailView } from "./agent-detail-view";
 import {
   agentConfigsFixture,
+  agentFixture,
   needsRebuildAgentFixture,
   packageFixture,
   packageReleasesFixture,
@@ -76,6 +77,69 @@ it("lists the publisher's agents and packages apart", async () => {
   expect(
     screen.queryByRole("link", { name: "Hoodit" }),
   ).not.toBeInTheDocument();
+});
+
+it("shows required packages before optional defaults and discloses the complete list", async () => {
+  const live = agentFixture.live!;
+  const required = ["arixoneth/trade", "aomi/wallets"];
+  const optional = ["aomi/zeta", "aomi/swap", "aomi/alpha", "aomi/notes"];
+  const ids = [...required, ...optional];
+  routes["GET /api/build/agents/hoodit"] = {
+    body: {
+      ...agentFixture,
+      live: { ...live, config: { ...live.config, packages: required, defaults: [...optional, required[1]] } },
+      base: { agent: "aomi/main", pinned: 2, live: 2 },
+    },
+  };
+  routes["GET /api/public/catalog/packages"] = {
+    body: {
+      packages: [
+        { id: "aomi/wallets", display_name: "Wallets", icon_url: "/api/packages/aomi%2Fwallets/icon" },
+        { id: "aomi/alpha", display_name: "Alpha Tools", icon_url: null },
+        { id: "aomi/unrelated", display_name: "Unrelated" },
+      ],
+    },
+  };
+
+  renderWithQueries(<AgentDetailView name="hoodit" />);
+  expect(await screen.findByText(/6 packages · 2 always on/)).toBeInTheDocument();
+  expect(screen.getByText("Extends")).toHaveTextContent("Extends aomi/main");
+  const list = await screen.findByRole("list", { name: "Agent packages" });
+  const rows = () => screen.getAllByRole("list", { name: /agent packages/i })
+    .flatMap((group) => within(group).getAllByRole("listitem"));
+  const toggle = screen.getByRole("button", { name: "Show all 6" });
+  const extra = document.getElementById(toggle.getAttribute("aria-controls")!)!;
+  expect(extra).not.toBeVisible();
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  expect(rows()).toHaveLength(5);
+  expect(within(list).getAllByText("Always on")).toHaveLength(2);
+  expect(await within(rows()[0]).findByText("Trade")).toBeInTheDocument();
+  expect(await within(rows()[1]).findByText("Wallets")).toBeInTheDocument();
+  expect(rows()[1].querySelector("[data-package-icon]")).toHaveAttribute("data-package-icon", "/api/packages/aomi%2Fwallets/icon");
+  expect(within(rows()[4]).getByText("Alpha Tools")).toBeInTheDocument();
+  expect(rows()[4].querySelector("svg[aria-hidden=true]")).toBeInTheDocument();
+  expect(rows()[4].querySelector("[data-package-icon]")).toBeNull();
+
+  toggle.focus();
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAccessibleName("Show fewer");
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  expect(rows()).toHaveLength(6);
+  ids.forEach((id, index) => expect(within(rows()[index]).getByText(id)).toBeInTheDocument());
+  expect(extra).toBeVisible();
+  expect(screen.getAllByText("Optional")).toHaveLength(4);
+  expect(screen.queryByText("Unrelated")).not.toBeInTheDocument();
+  fireEvent.click(toggle);
+  expect(toggle).toHaveFocus();
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  expect(screen.queryByText("aomi/notes")).not.toBeInTheDocument();
+});
+
+it("shows older configs with no defaults without a disclosure", async () => {
+  routes["GET /api/build/agents/hoodit"] = { body: agentFixture };
+  renderWithQueries(<AgentDetailView name="hoodit" />);
+  expect(await screen.findByText(/2 packages · 2 always on/)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Show all/ })).not.toBeInTheDocument();
 });
 
 it("tells the builder an agent carried over from an earlier deployment needs a rebuild", async () => {

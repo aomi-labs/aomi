@@ -1,4 +1,10 @@
-import { PackageTile, StatusPill } from "@aomi-labs/widget/host-composition";
+import { useId, useState } from "react";
+import {
+  AomiButton,
+  PackageTile,
+  StatusPill,
+  Tag,
+} from "@aomi-labs/widget/host-composition";
 import { UrlLink as Link } from "@/components/url-link";
 import { PageHeader, pageFrame } from "@/components/control-plane/page";
 import {
@@ -7,8 +13,19 @@ import {
 } from "@/components/control-plane/state-panels";
 
 import { Chains } from "./chains";
-import { releaseLabel, shortName, type Agent } from "./client";
-import { useAgent, usePackages, usePublisher } from "./hooks";
+import {
+  agentPackageIds,
+  releaseLabel,
+  shortName,
+  type Agent,
+  type Publisher,
+} from "./client";
+import {
+  useAgent,
+  usePackageCatalog,
+  usePackages,
+  usePublisher,
+} from "./hooks";
 import { agentStatus } from "./inventory-view";
 import { ReleaseHistory } from "./release-history";
 import {
@@ -76,8 +93,8 @@ function StatusNotice({ agent, name }: { agent: Agent; name: string }) {
     return (
       <Notice>
         No config is live yet. Publish it with{" "}
-        <code className="font-mono">aomi build publish --agent {name}</code>, then
-        promote it below.
+        <code className="font-mono">aomi build publish --agent {name}</code>,
+        then promote it below.
       </Notice>
     );
   return null;
@@ -115,7 +132,7 @@ function Voice({ config }: { config: Config }) {
           <span className="type-meta text-aomi-muted font-medium">
             Instructions
           </span>
-          <span className="whitespace-pre-wrap type-row font-normal">
+          <span className="type-row whitespace-pre-wrap font-normal">
             {config.voice ?? (
               <span className="text-aomi-muted">
                 No voice written: it speaks as Aomi.
@@ -128,57 +145,107 @@ function Voice({ config }: { config: Config }) {
   );
 }
 
-function Packages({ config, owned }: { config: Config; owned: Set<string> }) {
-  // Only this publisher's packages are readable; others show their id.
-  const details = usePackages(config.packages.filter((id) => owned.has(id)));
-  const detail = (id: string) =>
-    details.find((pkg) => pkg?.package.id === id);
+function Packages({
+  config,
+  ids,
+  owned,
+  base,
+}: {
+  config: Config;
+  ids: string[];
+  owned: Publisher["packages"];
+  base?: string;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const listId = useId();
+  const catalog = usePackageCatalog();
+  const shown = expanded ? ids : ids.slice(0, 5);
+  const ownedById = new Map(owned.map((pkg) => [pkg.id, pkg]));
+  const details = usePackages(shown.filter((id) => ownedById.has(id)));
+  function row(id: string) {
+    const own = ownedById.get(id);
+    const pkg = own ?? catalog.data?.get(id);
+    const live = details.find((detail) => detail?.package.id === id)?.live;
+    return (
+      <li key={id}>
+        <Row
+          leading={<PackageTile iconUrl={pkg?.icon_url} />}
+          label={
+            <>
+              {pkg?.display_name ?? shortName(id)}
+              {pkg?.verified ? <VerifiedCheck /> : null}
+            </>
+          }
+          hint={<Mono>{id}</Mono>}
+        >
+          {live ? (
+            <Cell width={132}>
+              <StatusPill>
+                Live{" "}
+                {releaseLabel({
+                  number: live.release,
+                  digest: live.digest,
+                })}
+              </StatusPill>
+            </Cell>
+          ) : null}
+          {own ? (
+            <Cell width={96} end>
+              <Link
+                href={`/packages/${shortName(id)}`}
+                className="text-aomi-muted hover:text-aomi-fg type-meta font-medium"
+              >
+                View package
+              </Link>
+            </Cell>
+          ) : null}
+          <Tag>{config.packages.includes(id) ? "Always on" : "Optional"}</Tag>
+        </Row>
+      </li>
+    );
+  }
   return (
-    <Card title="Packages" count={config.packages.length} origin="repo">
-      {config.packages.length === 0 ? (
+    <Card
+      title="Packages"
+      count={ids.length}
+      origin="repo"
+      action={
+        base && (
+          <span className="type-meta text-aomi-muted">
+            Extends <Mono>{base}</Mono>
+          </span>
+        )
+      }
+    >
+      {ids.length === 0 ? (
         <EmptyRow>No packages: Aomi&apos;s own tools only</EmptyRow>
       ) : (
-        config.packages.map((id) => (
-          <Row
-            key={id}
-            leading={<PackageTile iconUrl={detail(id)?.package.icon_url} />}
-            label={
-              <>
-                {id}
-                {detail(id)?.verified ? <VerifiedCheck /> : null}
-              </>
-            }
-            hint={(() => {
-              const live = detail(id)?.live;
-              return live
-                ? `${plural(live.skills.length, "skill")} · ${plural(live.tools.length, "tool")}`
-                : detail(id)?.package.description;
-            })()}
-          >
-            <Cell width={132}>
-              {detail(id)?.live ? (
-                <StatusPill>
-                  Live{" "}
-                  {releaseLabel({
-                    number: detail(id)!.live!.release,
-                    digest: detail(id)!.live!.digest,
-                  })}
-                </StatusPill>
-              ) : null}
-            </Cell>
-            <Cell width={96} end>
-              {owned.has(id) ? (
-                <Link
-                  href={`/packages/${shortName(id)}`}
-                  className="text-aomi-muted hover:text-aomi-fg type-meta font-medium"
-                >
-                  View package
-                </Link>
-              ) : null}
-            </Cell>
-          </Row>
-        ))
+        <ul aria-label="Agent packages" className="divide-aomi-border divide-y">
+          {ids.slice(0, 5).map(row)}
+        </ul>
       )}
+      {ids.length > 5 ? (
+        <>
+          <div className="px-3.5 py-2">
+            <AomiButton
+              size="sm"
+              aria-expanded={expanded}
+              aria-controls={listId}
+              onClick={() => setExpanded(!expanded)}
+            >
+              {expanded ? "Show fewer" : `Show all ${ids.length}`}
+            </AomiButton>
+          </div>
+          <ul
+            id={listId}
+            aria-label="More agent packages"
+            hidden={!expanded}
+            className="divide-aomi-border divide-y"
+          >
+            {expanded && ids.slice(5).map(row)}
+          </ul>
+        </>
+      ) : null}
     </Card>
   );
 }
@@ -257,8 +324,8 @@ export function AgentDetailView({ name }: { name: string }) {
   if (isPending) return <LoadingPanel label="Loading agent…" />;
   if (error) return <ErrorPanel message={error.message} />;
   const status = agentStatus(data.agent.status);
-  const owned = new Set(publisher.data?.packages.map((pkg) => pkg.id) ?? []);
   const { live } = data;
+  const ids = agentPackageIds(live?.config);
   return (
     <div className={pageFrame}>
       <PageHeader
@@ -273,8 +340,8 @@ export function AgentDetailView({ name }: { name: string }) {
           live ? (
             <>
               <p>
-                {plural(live.config.packages.length, "package")} ·{" "}
-                {plural(data.channels.length, "channel")} · config{" "}
+                {plural(ids.length, "package")} · {live.config.packages.length}{" "}
+                always on · {plural(data.channels.length, "channel")} · config{" "}
                 <Mono>{releaseLabel(live)}</Mono> live since{" "}
                 {formatTime(live.created_at)}
               </p>
@@ -291,7 +358,13 @@ export function AgentDetailView({ name }: { name: string }) {
             {live ? (
               <>
                 <Voice config={live.config} />
-                <Packages config={live.config} owned={owned} />
+                <Packages
+                  key={data.agent.id}
+                  config={live.config}
+                  ids={ids}
+                  owned={publisher.data?.packages ?? []}
+                  base={data.base?.agent}
+                />
                 <Rules config={live.config} />
               </>
             ) : null}

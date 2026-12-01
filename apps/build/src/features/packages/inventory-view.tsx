@@ -25,8 +25,8 @@ import {
 } from "@/components/control-plane/state-panels";
 
 import { Chains } from "./chains";
-import { shortName, type Agent, type Publisher } from "./client";
-import { useAgents, usePackages, usePublisher } from "./hooks";
+import { agentPackageIds, agentsUsingPackage, shortName, type Agent, type Publisher } from "./client";
+import { useAgents, usePackageCatalog, usePackages, usePublisher } from "./hooks";
 import {
   AgentMark,
   NameChip,
@@ -174,7 +174,7 @@ function AgentList({ publisher }: { publisher: Publisher }) {
                   <Cell width={100}>
                     {config ? (
                       <span className="type-meta">
-                        {config.packages.length}
+                        {agentPackageIds(config).length}
                       </span>
                     ) : null}
                   </Cell>
@@ -299,14 +299,12 @@ function PackageName({ id, verified }: { id: string; verified?: boolean }) {
 
 function PackageList({ publisher }: { publisher: Publisher }) {
   const { packages } = publisher;
+  const catalog = usePackageCatalog();
   const details = usePackages(packages.map((pkg) => pkg.id));
   const agents = useAgents(publisher.agents.map((agent) => agent.id));
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("All");
   const [query, setQuery] = useState("");
-  const usedBy = (id: string) =>
-    agents
-      .filter((agent) => agent?.live?.config.packages.includes(id))
-      .map((agent) => agent!.agent.display_name);
+  const usedBy = (id: string) => agentsUsingPackage(agents, id);
   const isLive = (pkg: Publisher["packages"][number]) =>
     packageStatus(pkg).tone === "success";
   const count = (name: (typeof FILTERS)[number]) =>
@@ -322,10 +320,10 @@ function PackageList({ publisher }: { publisher: Publisher }) {
         (!needle || pkg.id.toLowerCase().includes(needle)),
     );
   // Packages of other publishers that this publisher's agents use. Their
-  // details are not readable here: the manager serves only owned packages.
+  // display metadata comes from the same public catalog as the agent page.
   const foreign = [
     ...new Set(
-      agents.flatMap((agent) => agent?.live?.config.packages ?? []),
+      agents.flatMap((agent) => agentPackageIds(agent?.live?.config)),
     ),
   ].filter((id) => !packages.some((pkg) => pkg.id === id));
 
@@ -424,8 +422,9 @@ function PackageList({ publisher }: { publisher: Publisher }) {
           {foreign.map((id) => (
             <Row
               key={id}
-              leading={<PackageTile />}
-              label={<PackageName id={id} />}
+              leading={<PackageTile iconUrl={catalog.data?.get(id)?.icon_url} />}
+              label={catalog.data?.get(id)?.display_name ?? shortName(id)}
+              hint={<Mono>{id}</Mono>}
             >
               <Cell width={112} />
               <Cell width={120} />

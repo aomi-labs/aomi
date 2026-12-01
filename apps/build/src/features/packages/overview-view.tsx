@@ -8,7 +8,7 @@ import {
   LoadingPanel,
 } from "@/components/control-plane/state-panels";
 
-import { releaseLabel, shortName, type Agent, type Package } from "./client";
+import { agentPackageIds, agentsUsingPackage, releaseLabel, shortName, type Agent, type Package } from "./client";
 import { useAgents, useAllReleases, usePackages, usePublisher } from "./hooks";
 import { agentStatus, channelLabel, packageStatus } from "./inventory-view";
 import { fromDate, toolCalls, useUsage } from "./usage-view";
@@ -78,10 +78,7 @@ export function OverviewView() {
   if (isPending) return <LoadingPanel label="Loading your overview…" />;
   if (error) return <ErrorPanel message={error.message} />;
 
-  const usedBy = (id: string) =>
-    agents
-      .filter((agent) => agent?.live?.config.packages.includes(id))
-      .map((agent) => agent!.agent.display_name);
+  const usedBy = (id: string) => agentsUsingPackage(agents, id);
   const live = data.packages.filter(
     (pkg) => packageStatus(pkg).tone === "success",
   ).length;
@@ -202,7 +199,7 @@ export function OverviewView() {
               data.agents.map((agent, index) => {
                 const status = agentStatus(agent.status);
                 const detail = agents[index];
-                const used = detail?.live?.config.packages.length;
+                const used = detail?.live ? agentPackageIds(detail.live.config).length : undefined;
                 return (
                   <Row
                     key={agent.id}

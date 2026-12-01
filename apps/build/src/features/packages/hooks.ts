@@ -1,3 +1,4 @@
+import { AomiClient, parsePackageCatalog } from "@aomi-labs/client";
 import {
   useMutation,
   useQueries,
@@ -28,6 +29,17 @@ export const keys = {
 
 export const usePublisher = () =>
   useQuery({ queryKey: keys.publisher, queryFn: fetchPublisher });
+
+/** Public display metadata only. The agent config determines membership. */
+export const usePackageCatalog = () =>
+  useQuery({
+    queryKey: ["build", "public-package-catalog"],
+    queryFn: ({ signal }) =>
+      new AomiClient({ baseUrl: "", guest: false })
+        .getPublicCatalog("packages", { signal })
+        .then(parsePackageCatalog),
+    select: (rows) => new Map(rows.map((pkg) => [pkg.id, pkg])),
+  });
 
 export const useAgent = (name: string) =>
   useQuery({ queryKey: keys.agent(name), queryFn: () => fetchAgent(name) });
