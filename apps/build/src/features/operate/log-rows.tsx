@@ -4,7 +4,10 @@
 // surface. Privacy: user intents never reach it; args/results are operational
 // payloads.
 
+import { useState } from "react";
 import { LockIcon, XIcon } from "@aomi-labs/widget/icons";
+import { SearchField } from "@aomi-labs/widget/host-composition";
+import { PAGE_LIST_MAX_HEIGHT } from "@/components/control-plane/list-panel";
 import {
   aomiButton,
   dataTable,
@@ -201,7 +204,16 @@ export function LogRows({
   openId: string | null;
   onToggle: (id: string | null) => void;
 }) {
+  const [query, setQuery] = useState("");
+  const needle = query.trim().toLowerCase();
   const visible = rows.filter((row) => {
+    if (
+      needle &&
+      ![row.tool, row.eventType, row.summary, row.agent].some((text) =>
+        String(text ?? "").toLowerCase().includes(needle),
+      )
+    )
+      return false;
     if (filter.agent && row.agent !== filter.agent) return false;
     if (filter.tool && (!isInvocation(row) || row.tool !== filter.tool))
       return false;
@@ -216,6 +228,16 @@ export function LogRows({
     <div className="space-y-3">
       {/* Filter bar */}
       <div className="flex flex-wrap items-center gap-2">
+        <div className="min-w-56 flex-1 sm:max-w-72">
+          <SearchField
+            query={query}
+            onQueryChange={setQuery}
+            label="Search logs"
+            placeholder="Search tool, summary or agent"
+            shortcut={null}
+            clearOnEscape
+          />
+        </div>
         <PillDropdown
           label="Filter by agent"
           prefix="Agent"
@@ -263,14 +285,15 @@ export function LogRows({
             <XIcon className="size-3" /> Clear filters
           </button>
         ) : null}
-        <span className="text-aomi-muted ml-auto flex items-center gap-1.5 type-meta">
-          <LockIcon className="size-3" />
-          user messages and intents are never shown
-        </span>
       </div>
 
       {/* Stream: one line per record */}
-      <div className={`${dataTable.frame} divide-aomi-border divide-y`}>
+      <div
+        role="region"
+        aria-label="Log records"
+        tabIndex={0}
+        className={`${dataTable.frame} ${PAGE_LIST_MAX_HEIGHT} divide-aomi-border focus-visible:ring-aomi-ring divide-y overflow-y-auto overscroll-contain outline-none focus-visible:ring-2`}
+      >
         {visible.map((row, position) => {
           const rowId = `${row.eventType ?? "invocation"}-${row.id}`;
           const prev = position > 0 ? visible[position - 1] : null;
@@ -284,7 +307,7 @@ export function LogRows({
           return (
             <div key={rowId}>
               {showDay && day ? (
-                <div className={`${dataTable.group} border-aomi-border border-b`}>
+                <div className={`${dataTable.group} border-aomi-border sticky top-0 z-10 border-b`}>
                   {day}
                 </div>
               ) : null}
@@ -357,6 +380,10 @@ export function LogRows({
           />
         ) : null}
       </div>
+      <p className="text-aomi-muted flex items-center gap-1.5 px-0.5 type-meta">
+        <LockIcon className="size-3" aria-hidden />
+        User messages and intents are never shown.
+      </p>
     </div>
   );
 }

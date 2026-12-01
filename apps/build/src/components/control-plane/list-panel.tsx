@@ -17,6 +17,9 @@ export type ListFilter<T> = {
 /** The scroll area's height: about 7½ Library rows, never over 60% of the screen. */
 export const LIST_MAX_HEIGHT = "max-h-[min(27rem,60dvh)]";
 
+/** The scroll area of a page that is one long list (Logs, Transactions). */
+export const PAGE_LIST_MAX_HEIGHT = "max-h-[min(44rem,70dvh)]";
+
 /** `1 package`, `2 packages`. */
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 

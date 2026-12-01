@@ -4,7 +4,16 @@ import { CHAIN_NAMES, caipChainId } from "@aomi-labs/internal/operate-format";
 
 export function secondsLabel(value: unknown) {
   const n = Number(value ?? 0);
-  return n > 0 ? new Date(n * 1000).toLocaleString() : "";
+  return n > 0
+    ? new Date(n * 1000).toLocaleString("en-GB", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      })
+    : "";
 }
 
 export function clockLabel(value: unknown) {

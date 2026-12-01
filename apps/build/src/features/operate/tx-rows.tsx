@@ -4,6 +4,7 @@
 // EVM/SVM vocabulary flexes on the row's `family`.
 
 import { Fragment } from "react";
+import { PAGE_LIST_MAX_HEIGHT } from "@/components/control-plane/list-panel";
 import {
   ArrowSquareOutIcon,
   CaretDownIcon,
@@ -246,6 +247,12 @@ function TxDetail({ tx }: { tx: TxRow }) {
   );
 }
 
+/** `confirmed` → `Confirmed`, as every other pill in Build reads. */
+const statusWord = (status: unknown) => {
+  const text = String(status ?? "");
+  return text.charAt(0).toUpperCase() + text.slice(1).replace(/_/g, " ");
+};
+
 export function TransactionRows({
   rows,
   agents,
@@ -262,6 +269,13 @@ export function TransactionRows({
   onToggle: (id: string | null) => void;
 }) {
   const visible = rows.filter((tx) => !agentFilter || tx.agent === agentFilter);
+  // A column empty for every row shown is left out, so the table fits.
+  const show = {
+    to: visible.some((tx) => Boolean(tx.toAddress)),
+    value: visible.some((tx) => valueLabel(tx.value) !== "—"),
+    description: visible.some((tx) => Boolean(tx.description)),
+  };
+  const columns = 7 + Number(show.to) + Number(show.value) + Number(show.description);
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -288,9 +302,16 @@ export function TransactionRows({
           {visible.length} records
         </span>
       </div>
-      <div className={dataTable.frame}>
-        <table className={`${dataTable.table} min-w-[960px] table-fixed`}>
-          <thead className={dataTable.head}>
+      <div
+        role="region"
+        aria-label="Transactions list"
+        tabIndex={0}
+        className={`${dataTable.frame} ${PAGE_LIST_MAX_HEIGHT} focus-visible:ring-aomi-ring overflow-y-auto overscroll-contain outline-none focus-visible:ring-2`}
+      >
+        <table
+          className={`${dataTable.table} table-fixed ${columns === 10 ? "min-w-[960px]" : "min-w-[720px]"}`}
+        >
+          <thead className={`${dataTable.head} sticky top-0 z-10`}>
             <tr>
               <th className={`${dataTable.th} w-10`} aria-label="expand" />
               <th className={`${dataTable.th} w-44`}>Time</th>
@@ -298,9 +319,9 @@ export function TransactionRows({
               <th className={`${dataTable.th} w-28`}>Status</th>
               <th className={`${dataTable.th} w-28`}>Chain</th>
               <th className={`${dataTable.th} w-28`}>From</th>
-              <th className={`${dataTable.th} w-28`}>To</th>
-              <th className={`${dataTable.th} w-24`}>Value</th>
-              <th className={dataTable.th}>Description</th>
+              {show.to ? <th className={`${dataTable.th} w-28`}>To</th> : null}
+              {show.value ? <th className={`${dataTable.th} w-24`}>Value</th> : null}
+              {show.description ? <th className={dataTable.th}>Description</th> : null}
               <th className={`${dataTable.th} w-28`}>Hash</th>
             </tr>
           </thead>
@@ -335,7 +356,7 @@ export function TransactionRows({
                     </td>
                     <td className={dataTable.td}>
                       <StatusPill tone={statusTone(tx.status)}>
-                        {tx.status}
+                        {statusWord(tx.status)}
                       </StatusPill>
                     </td>
                     <td
@@ -350,21 +371,27 @@ export function TransactionRows({
                     >
                       {truncateAddress(tx.fromAddress)}
                     </td>
-                    <td
-                      className={`${dataTable.td} max-w-36 truncate type-address`}
-                      title={String(tx.toAddress ?? "")}
-                    >
-                      {truncateAddress(tx.toAddress)}
-                    </td>
-                    <td className={`${dataTable.td} whitespace-nowrap type-address`}>
-                      {valueLabel(tx.value)}
-                    </td>
-                    <td
-                      className={`${dataTable.td} max-w-56 truncate type-meta`}
-                      title={String(tx.description ?? "")}
-                    >
-                      {tx.description ? String(tx.description) : "—"}
-                    </td>
+                    {show.to ? (
+                      <td
+                        className={`${dataTable.td} max-w-36 truncate type-address`}
+                        title={String(tx.toAddress ?? "")}
+                      >
+                        {truncateAddress(tx.toAddress)}
+                      </td>
+                    ) : null}
+                    {show.value ? (
+                      <td className={`${dataTable.td} whitespace-nowrap type-address`}>
+                        {valueLabel(tx.value)}
+                      </td>
+                    ) : null}
+                    {show.description ? (
+                      <td
+                        className={`${dataTable.td} max-w-56 truncate type-meta`}
+                        title={String(tx.description ?? "")}
+                      >
+                        {tx.description ? String(tx.description) : "—"}
+                      </td>
+                    ) : null}
                     <td
                       className={`${dataTable.td} max-w-36 truncate type-address`}
                       title={String(tx.txHash ?? "")}
@@ -374,7 +401,7 @@ export function TransactionRows({
                   </tr>
                   {open ? (
                     <tr>
-                      <td colSpan={10} className="p-0">
+                      <td colSpan={columns} className="p-0">
                         <TxDetail tx={tx} />
                       </td>
                     </tr>
