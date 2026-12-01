@@ -94,20 +94,36 @@ describe("holding the answer still while the trace above it folds", () => {
   it("keeps the answer in place, and lets the reader's own scroll win", async () => {
     const view = render(<Chat />);
     const viewport = view.getByTestId("viewport");
-    viewport.scrollTop = 600;
+    // Returning to the bottom resumes following.
+    answerAt = 1900;
+    viewport.scrollTop = 1700;
     fireEvent.scroll(viewport);
     await frames();
 
     holdStill(view.getByTestId("header"), 800);
     await frames();
     // The trace folds: the answer moves up by 200 and the hold follows it.
-    answerAt = 600;
+    answerAt -= 200;
     await frames();
-    expect(viewport.scrollTop).toBe(400);
+    expect(viewport.scrollTop).toBe(1500);
 
     // Still inside the hold window, the reader scrolls elsewhere.
     viewport.scrollTop = 100;
     fireEvent.scroll(viewport);
+    await frames(1000);
+    expect(viewport.scrollTop).toBe(100);
+  });
+
+  it("keeps the reader's position when a delayed fold starts after they scroll up", async () => {
+    const view = render(<Chat />);
+    const viewport = view.getByTestId("viewport");
+    viewport.scrollTop = 1700;
+    fireEvent.scroll(viewport);
+    viewport.scrollTop = 100;
+    fireEvent.scroll(viewport);
+
+    holdStill(view.getByTestId("header"), 800);
+    answerAt -= 50;
     await frames(1000);
     expect(viewport.scrollTop).toBe(100);
   });

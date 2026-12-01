@@ -147,6 +147,8 @@ export function useFollow(
         letGo();
     };
     const onHold = (event: Event) => {
+      // A delayed auto-fold must respect a reader who already scrolled away.
+      if (!follow.current) return;
       const from = event.target as Element;
       const row = from.closest(".aui-assistant-message-root");
       const keep =

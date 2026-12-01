@@ -67,6 +67,8 @@ React chat widget and for first-party host composition.
 
 ## Layout Behavior
 
+When the reader scrolls up, automatic trace folds leave the thread scroll position under the reader’s control.
+
 - The default layout shows the thread list sidebar unless `showSidebar={false}` is passed.
 - Wallet controls can live in the sidebar header, sidebar footer, or be hidden entirely.
 - The public widget receives its BFF `apiUrl` explicitly. Lower-level
