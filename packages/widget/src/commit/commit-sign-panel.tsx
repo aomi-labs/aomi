@@ -15,12 +15,11 @@ import {
   isAomiError,
   isMessageCommit,
   isTerminalCommit,
-  normalizeSolanaCluster,
   projectCommitLifecycle,
-  shortAddress,
   type AomiAccountConnection,
   type CommitHandle,
   type CommitRefView,
+  type CommitView,
   type ThreadOrigin,
 } from "@aomi-labs/client";
 import { useDisplayQuery } from "@aomi-labs/react";
@@ -41,8 +40,6 @@ import {
   refusedSigned,
   reviewErrorTitle,
 } from "@/sidebar/activity/presentation";
-import { explorerUrl } from "@/thread/explorer-links";
-import { OnchainLink } from "@/thread/onchain-link";
 import { StatusPill } from "@/ui/aomi/status-pill";
 import { CommitTransactions } from "./commit-transactions";
 
@@ -107,6 +104,24 @@ function sourceOf(
   );
 }
 
+/** What the page says once a transaction is out, until Commit Service
+ * confirms it. */
+const SENT_LABEL = "Sent, waiting for confirmation";
+
+/**
+ * Commit Service holds the transaction the wallet sent: it is submitted, or
+ * the wallet attempt is reported or being observed. The browser wallet's own
+ * receipt does not count: the wallet may sit on another network than the
+ * one Commit Service watches, and the page follows Commit Service.
+ */
+function backendSent(view: CommitView): boolean {
+  return (
+    view.state === "submitted" ||
+    view.wallet_attempt?.state === "reported" ||
+    view.wallet_attempt?.state === "observing"
+  );
+}
+
 export type CommitSignPanelProps = {
   /** The commit, opened with `aomi.commits.get(ref)`. */
   handle: CommitHandle;
@@ -137,11 +152,12 @@ export function CommitSignPanel({ handle, onClose }: CommitSignPanelProps) {
   const [error, setError] = useState<string>();
   const [olderRef, setOlderRef] = useState<string>();
   const review = leg.review;
+  // Commit Service's state only: the browser wallet's receipt (`leg.onChain`)
+  // is left out, so the page never says "confirmed" before Commit Service.
   const lifecycle = projectCommitLifecycle(
     view,
     leg.submissionPhase,
     leg.recoveryRecord,
-    leg.onChain,
   );
   const expiry = useExpiry(
     view.state === "awaiting_approval" ? view.approval?.expires_at : undefined,
@@ -164,38 +180,19 @@ export function CommitSignPanel({ handle, onClose }: CommitSignPanelProps) {
       isTerminalCommit(view) ||
       lifecycle.phase === "signing" ||
       lifecycle.phase === "submitted");
-  const receipts = new Map<string, ReactNode>();
-  let pendingLabel: string | undefined;
-  for (const member of handle.members) {
-    const current = member.view;
-    if (isMessageCommit(current) || current.state === "awaiting_broadcast")
-      continue;
-    const hash =
-      current.transaction_id ??
-      projectCommitLifecycle(current, undefined, member.recoveryRecord)
-        .transactionId;
-    if (!hash) continue;
-    if (
-      member.ref === leg.ref &&
-      !isTerminalCommit(view) &&
-      lifecycle.phase !== "failed"
-    )
-      pendingLabel = lifecycle.onChain
-        ? lifecycle.label
-        : "Submitted, waiting for confirmation";
-    const chain =
-      current.chain_family === "evm"
-        ? Number(current.chain_ref)
-        : normalizeSolanaCluster(current.chain_ref);
-    const url = chain === undefined ? null : explorerUrl(chain, "tx", hash);
-    const label = shortAddress(hash, { head: 10, tail: 4 });
-    receipts.set(
-      url ?? hash,
-      <p key={url ?? hash} className="type-meta mt-2" title={hash}>
-        {url ? <OnchainLink href={url}>{label}</OnchainLink> : label}
-      </p>,
+  // The leg is out and Commit Service has not confirmed it yet.
+  const pendingLabel =
+    !terminal && !message && backendSent(view) ? SENT_LABEL : undefined;
+  // Every member is out (or finished): nothing is left to sign here, so the
+  // page drops the review for one "sent" screen. A batch still sending its
+  // later members keeps the review, its button saying where it stands.
+  const allSent =
+    !terminal &&
+    !message &&
+    !parkedOrSigning &&
+    handle.members.every(
+      (member) => isTerminalCommit(member.view) || backendSent(member.view),
     );
-  }
   const awaitingWallet = Boolean(view.action) && !terminal && !parkedOrSigning;
   const canSign = connected && leg.canSign(capabilities);
   const signerRow = wallet.wallets.find(
@@ -308,7 +305,6 @@ export function CommitSignPanel({ handle, onClose }: CommitSignPanelProps) {
         className="flex flex-col items-center gap-4 px-5 pb-5"
       >
         {icon}
-        {settled.confirmed && Array.from(receipts.values())}
         {action}
       </div>
     </AomiSheet>
@@ -319,7 +315,12 @@ export function CommitSignPanel({ handle, onClose }: CommitSignPanelProps) {
       message ? "Message signed" : "Transaction confirmed",
       goBack,
       review ? (
-        <CommitTransactions handle={handle} review={review} />
+        // As the panel's History: a confirmed line that opens the explorer.
+        <CommitTransactions
+          handle={handle}
+          review={review}
+          history={!message}
+        />
       ) : (
         <StatusPill tone="success" dot>
           {outcome.label}
@@ -332,6 +333,18 @@ export function CommitSignPanel({ handle, onClose }: CommitSignPanelProps) {
       "This request expired",
       goBack ?? "Nothing was signed. Ask again in the chat.",
       <ClockIcon className="text-aomi-muted size-12" />,
+      backButton(false),
+    );
+  if (allSent)
+    return done(
+      handle.members.length > 1 ? "Transactions sent" : "Transaction sent",
+      goBack,
+      <>
+        {review ? <CommitTransactions handle={handle} review={review} /> : null}
+        <p role="status" className="type-meta text-aomi-muted">
+          {SENT_LABEL}
+        </p>
+      </>,
       backButton(false),
     );
   const refused = refusedSigned(settled.failed?.failure_code);
@@ -361,12 +374,11 @@ export function CommitSignPanel({ handle, onClose }: CommitSignPanelProps) {
         className="flex min-h-0 flex-col overflow-y-auto px-5 pb-5"
       >
         {review ? <CommitTransactions handle={handle} review={review} /> : null}
-        {pendingLabel && (!review || !inFlight) && (
+        {pendingLabel && !review && (
           <p role="status" className="type-meta mt-2">
             {pendingLabel}
           </p>
         )}
-        {Array.from(receipts.values())}
         {parkedOrSigning ? (
           <Suspense fallback={null}>
             <CommitApprovePanel
@@ -421,8 +433,15 @@ export function CommitSignPanel({ handle, onClose }: CommitSignPanelProps) {
                   }
                 : undefined
             }
-            status={error ?? (lifecycle.onChain ? lifecycle.label : undefined)}
-            statusIsError={Boolean(error) || lifecycle.onChain === "reverted"}
+            // As the panel: only outcomes that need attention get a line.
+            status={
+              error ??
+              (lifecycle.phase === "checking_submission" ||
+              lifecycle.phase === "failed"
+                ? lifecycle.label
+                : undefined)
+            }
+            statusIsError={Boolean(error) || lifecycle.phase === "failed"}
             statusAction={olderReviewLink(
               olderRef && `/sign/${encodeURIComponent(olderRef)}`,
             )}

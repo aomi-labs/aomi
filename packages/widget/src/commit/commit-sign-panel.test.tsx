@@ -263,11 +263,66 @@ describe("CommitSignPanel", () => {
       path: `/v1/commits/${ref}/sign`,
       body: { version: 2, review_digest: "digest-2", payloads: ["0xsigned"] },
     });
-    // Send spins in place until the transaction confirms.
+    // Sent: one screen saying so until Commit Service confirms, with the
+    // panel's row (Signed lit) and no buttons left to press.
     expect(
-      await screen.findByRole("button", { name: /Sending…/ }),
-    ).toHaveProperty("disabled", true);
-    expect(screen.getByRole("heading", { name: "Review trade" })).toBeTruthy();
+      await screen.findByRole("heading", { name: "Transaction sent" }),
+    ).toBeTruthy();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Sent, waiting for confirmation",
+    );
+    expect(
+      screen.getByLabelText(
+        /Transaction preparation: committed; signing: signed/,
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Reject|Send/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /explorer/i })).toBeNull();
+  });
+
+  it("follows Commit Service, not the wallet's receipt, until it confirms", async () => {
+    const hash = `0x${"cd".repeat(32)}`;
+    const initial = view({
+      broadcaster: "wallet",
+      wallet_attempt: {
+        attempt_id: "attempt-1",
+        transport: "browser_send",
+        state: "observing",
+        transaction_id: hash,
+        failure_code: null,
+      },
+    });
+    const { handle } = await open(initial);
+    // The browser wallet saw a receipt on its own network.
+    for (const leg of new Set([handle, handle.next]))
+      Object.defineProperty(leg, "onChain", { get: () => "success" });
+    render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
+
+    expect(
+      screen.getByRole("heading", { name: "Transaction sent" }),
+    ).toBeTruthy();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Sent, waiting for confirmation",
+    );
+    expect(screen.queryByText(/Confirmed on chain/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reject" })).toBeNull();
+    // The step bar agrees: signed, and not yet in History.
+    expect(screen.getByLabelText(/signing: signed/)).toBeTruthy();
+    expect(screen.queryByTestId("activity-history-row")).toBeNull();
+    expect(screen.queryByRole("link", { name: /explorer/i })).toBeNull();
+
+    initial.state = "confirmed";
+    initial.transaction_id = hash;
+    initial.version++;
+    await act(() => handle.refresh().then(() => undefined));
+    expect(
+      screen.getByRole("heading", { name: "Transaction confirmed" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("link", {
+        name: "Transfer, Confirmed. Open in the explorer",
+      }),
+    ).toHaveAttribute("href", `https://etherscan.io/tx/${hash}`);
   });
 
   it("links the earlier review a signature waits for", async () => {
@@ -328,7 +383,7 @@ describe("CommitSignPanel", () => {
     expect(kit.connect).not.toHaveBeenCalled();
   });
 
-  it("links the broadcast hash while awaiting confirmation and after indexing", async () => {
+  it("links the transaction only once it is confirmed, as History does", async () => {
     const hash = `0x${"ab".repeat(32)}`;
     const initial = parked({ state: "submitted", transaction_id: hash });
     const { handle } = await open(initial);
@@ -336,15 +391,11 @@ describe("CommitSignPanel", () => {
 
     expect(
       await screen.findByRole("button", {
-        name: "Submitted, waiting for confirmation",
+        name: "Sent, waiting for confirmation",
       }),
     ).toBeDisabled();
-    const receipt = () =>
-      screen.getByRole("link", { name: /0xabababab.*abab.*explorer/i });
-    expect(receipt()).toHaveAttribute(
-      "href",
-      `https://etherscan.io/tx/${hash}`,
-    );
+    // No explorer link under the review.
+    expect(screen.queryByRole("link", { name: /explorer/i })).toBeNull();
 
     initial.state = "confirmed";
     initial.version++;
@@ -352,10 +403,11 @@ describe("CommitSignPanel", () => {
     expect(
       screen.getByRole("heading", { name: "Transaction confirmed" }),
     ).toBeTruthy();
-    expect(receipt()).toHaveAttribute(
-      "href",
-      `https://etherscan.io/tx/${hash}`,
-    );
+    expect(
+      screen.getByRole("link", {
+        name: "Transfer, Confirmed. Open in the explorer",
+      }),
+    ).toHaveAttribute("href", `https://etherscan.io/tx/${hash}`);
   });
 });
 
