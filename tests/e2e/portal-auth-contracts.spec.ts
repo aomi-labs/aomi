@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import {
   expectVerifiedAppRecord,
   portalAccount,
@@ -15,6 +15,19 @@ import { installBrowserWallet } from "./hosted-wallet-fixture";
 
 const portalOrigin = requiredOrigin("BROWSER_CONTRACT_PORTAL_URL");
 const keys = fixtureKeys;
+
+/** The element painted at the dialog card's centre belongs to that card. */
+const isOnTop = (dialog: Locator) =>
+  dialog.evaluate((node) => {
+    // AomiSheet's dialog fills the viewport; its card is the last child.
+    const card = (node.lastElementChild as HTMLElement | null) ?? node;
+    const box = card.getBoundingClientRect();
+    const hit = document.elementFromPoint(
+      box.left + box.width / 2,
+      box.top + box.height / 2,
+    );
+    return Boolean(hit && card.contains(hit));
+  });
 
 test.beforeEach(async () => resetContractState());
 test.beforeEach(async ({}, testInfo) => testInfo.setTimeout(90_000));
@@ -91,6 +104,36 @@ for (const family of ["evm", "svm"] as const) {
         if (open === 0) firstOpenRequests = settingsRequests.length;
         else expect(settingsRequests).toHaveLength(firstOpenRequests);
       }
+
+      // A popup opened from inside Settings lands above it, and Escape
+      // closes only that popup.
+      await page
+        .getByRole("button", { name: "Open settings", exact: true })
+        .click();
+      const settings = page.getByRole("dialog", {
+        name: "Settings",
+        exact: true,
+      });
+      await settings
+        .getByRole("button", { name: "Account", exact: true })
+        .click();
+      await settings
+        .getByRole("button", { name: "Add a wallet", exact: true })
+        .first()
+        .click();
+      const picker = page.getByRole("dialog", {
+        name: "Add a wallet",
+        exact: true,
+      });
+      await expect(picker).toBeVisible();
+      await expect.poll(() => isOnTop(picker)).toBe(true);
+      await page.keyboard.press("Escape");
+      await expect(picker).toBeHidden();
+      await expect(settings).toBeVisible();
+      await settings
+        .getByRole("button", { name: "Close settings", exact: true })
+        .click();
+      await expect(settings).toBeHidden();
     }
 
     await page.reload({ waitUntil: "domcontentloaded" });
