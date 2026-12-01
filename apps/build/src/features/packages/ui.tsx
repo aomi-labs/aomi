@@ -341,9 +341,9 @@ export function Notice({ children }: { children: ReactNode }) {
   );
 }
 
-/** How a package's tools run: every release is one sandbox component; with no tools it is instructions only. */
+/** Display the release as a text-only or Rust package. */
 export const packageKind = (tools: number) =>
-  tools === 0 ? "Instructions only" : "Sandbox";
+  tools === 0 ? "Text-only" : "Rust";
 
 /** `1 tool`, `2 tools`. */
 export const plural = (count: number, noun: string) =>

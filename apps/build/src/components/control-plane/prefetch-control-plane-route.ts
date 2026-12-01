@@ -43,7 +43,7 @@ export function prefetchControlPlaneRoute(
     return true;
   }
 
-  if (path === "/integrations") {
+  if (path === "/channels") {
     void queryClient.prefetchQuery({
       queryKey: buildQueryKeys.channels(accountKey),
       queryFn: () => operateFetch("channels"),
@@ -53,7 +53,7 @@ export function prefetchControlPlaneRoute(
     return true;
   }
 
-  if (path === "/providers") {
+  if (path === "/model-keys") {
     void queryClient.prefetchQuery({
       queryKey: buildQueryKeys.modelKeys(accountKey),
       queryFn: () => modelKeysFetch<unknown>(),

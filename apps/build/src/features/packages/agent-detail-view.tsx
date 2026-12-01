@@ -31,7 +31,7 @@ import {
   plural,
 } from "./ui";
 
-type Config = NonNullable<Agent["live"]>["config"];
+type Config = NonNullable<Agent["live"]>["manifest"];
 
 const CHANNEL_KIND: Record<string, string> = {
   telegram: "Telegram bot",
@@ -79,7 +79,7 @@ function StatusNotice({ agent, name }: { agent: Agent; name: string }) {
   if (!agent.live)
     return (
       <Notice>
-        No config is live yet. Publish it with{" "}
+        No release is live yet. Publish it with{" "}
         <code className="font-mono">aomi build publish --agent {name}</code>,
         then promote it below.
       </Notice>
@@ -93,7 +93,7 @@ function BaseNotice({ agent, name }: { agent: Agent; name: string }) {
   if (!base || base.live === null || base.live === base.pinned) return null;
   return (
     <Notice>
-      Built on <Mono>{base.agent}</Mono> config {base.pinned}; config{" "}
+      Built on <Mono>{base.agent}</Mono> release {base.pinned}; release{" "}
       {base.live} is live now. Republish to take its packages:{" "}
       <code className="font-mono">
         aomi build publish --promote --agent {name}
@@ -110,7 +110,7 @@ function Voice({ config }: { config: Config }) {
       </Field>
       <DetailRow
         className={DETAIL_INSET}
-        label="Instructions"
+        label="Text"
         hint={
           config.voice ? (
             <span className="text-aomi-fg whitespace-pre-wrap">
@@ -268,7 +268,8 @@ export function AgentDetailView({ name }: { name: string }) {
   if (error) return <ErrorPanel message={error.message} />;
   const status = agentStatus(data.agent.status);
   const { live } = data;
-  const ids = agentPackageIds(live?.config);
+  const manifest = live?.manifest;
+  const ids = agentPackageIds(manifest);
   return (
     <div className={pageFrame}>
       <PageHeader
@@ -283,8 +284,8 @@ export function AgentDetailView({ name }: { name: string }) {
           live ? (
             <>
               <p>
-                {plural(ids.length, "package")} · {live.config.packages.length}{" "}
-                always on · {plural(data.channels.length, "channel")} · config{" "}
+                {manifest && <>{plural(ids.length, "package")} · {manifest.packages.length} always on · </>}
+                {plural(data.channels.length, "channel")} · release{" "}
                 <Mono>{releaseLabel(live)}</Mono> live since{" "}
                 {formatTime(live.created_at)}
               </p>
@@ -298,27 +299,27 @@ export function AgentDetailView({ name }: { name: string }) {
       <Columns
         main={
           <>
-            {live ? (
+            {manifest ? (
               <>
-                <Voice config={live.config} />
+                <Voice config={manifest} />
                 <AgentPackages
                   key={data.agent.id}
                   rows={agentPackageRows(
                     ids,
-                    live.config.packages,
+                    manifest.packages,
                     publisher.data?.packages ?? [],
                     catalog.data,
                   )}
                   base={data.base?.agent}
                 />
-                <Rules config={live.config} />
+                <Rules config={manifest} />
               </>
             ) : null}
             <AgentChannels channels={data.channels} />
             <ReleaseHistory kind="agent" name={name} />
           </>
         }
-        side={live ? <Reach config={live.config} /> : null}
+        side={manifest ? <Reach config={manifest} /> : null}
       />
     </div>
   );

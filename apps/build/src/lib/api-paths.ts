@@ -24,8 +24,8 @@ export const API_PATHS = {
     },
     publisher: `${BUILD_API}/publishers/me`,
     agent: (name: string) => `${BUILD_API}/agents/${encodeURIComponent(name)}`,
-    agentConfigs: (name: string) =>
-      `${BUILD_API}/agents/${encodeURIComponent(name)}/configs`,
+    agentReleases: (name: string) =>
+      `${BUILD_API}/agents/${encodeURIComponent(name)}/releases`,
     agentPromote: (name: string) =>
       `${BUILD_API}/agents/${encodeURIComponent(name)}/promote`,
     package: (name: string) =>

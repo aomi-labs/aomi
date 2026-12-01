@@ -1,5 +1,5 @@
 /**
- * The release API: package releases and agent configs, published and promoted
+ * The release API: package and agent releases, published and promoted
  * by a builder, and the builder's read models over them (its publisher's
  * agents and packages, one agent, one package) with a package's builder
  * secrets. A package release is uploaded as one `application/x-tar` body;
@@ -26,18 +26,18 @@ export type PackageRelease = {
   created_at: string;
 };
 
-export type AgentConfigRelease = { number: number; digest: string; created_at: string };
+export type AgentRelease = { number: number; digest: string; created_at: string };
 
 /** A publish answer: the id (`publisher/name`), the release it stored and the live number. */
 export type Published = {
   id: string;
-  release: PackageRelease | AgentConfigRelease;
+  release: PackageRelease | AgentRelease;
   live: number | null;
   verified?: boolean;
 };
 
 /** Every release of one package or agent, newest first. */
-export type Releases = { id: string; live: number | null; releases: (PackageRelease | AgentConfigRelease)[] };
+export type Releases = { id: string; live: number | null; releases: (PackageRelease | AgentRelease)[] };
 
 export type Promoted = { id: string; live: number };
 
@@ -67,7 +67,8 @@ export type AgentStatus = "active" | "inactive" | "needs_rebuild" | "retired";
 /** The builder's publisher and everything it owns: agents and packages, listed apart. */
 export type Publisher = {
   publisher: string;
-  agents: { id: string; display_name: string; status: AgentStatus; live_config: number | null }[];
+  capabilities: string[];
+  agents: { id: string; display_name: string; status: AgentStatus; live_release: number | null }[];
   packages: {
     id: string;
     display_name: string;
@@ -119,7 +120,7 @@ export type Channel = { id: string; kind: string; external_bot_id: string; live:
 
 export type Agent = {
   agent: { id: string; display_name: string; status: AgentStatus };
-  live: (Source & { number: number; digest: string; config: AgentConfig }) | null;
+  live: (Source & { number: number; digest: string; manifest: AgentConfig }) | null;
   /** The agent the live config extends: the config it pinned and the one live now. */
   base: { agent: string; pinned: number | null; live: number | null } | null;
   channels: Channel[];
@@ -207,7 +208,7 @@ export type ActivationCode = {
 /** A new code: the plain code, shown once. */
 export type IssuedCode = { id: number; package: string; code: string; agent: string | null; created_at: string };
 
-const PATHS = { package: ["packages", "releases"], agent: ["agents", "configs"] } as const;
+const PATHS = { package: ["packages", "releases"], agent: ["agents", "releases"] } as const;
 
 function named(value: string, field = "name"): string {
   const clean = value.trim();
@@ -261,7 +262,7 @@ export const RELEASE_ENDPOINTS = {
   getPublisher: (): ManagerRequest<Publisher> => ({
     op: "get_publisher",
     path: "/api/publishers/me",
-    read: (raw) => ({ publisher: String(raw.publisher ?? ""), agents: raw.agents ?? [], packages: raw.packages ?? [] }),
+    read: (raw) => ({ publisher: String(raw.publisher ?? ""), capabilities: raw.capabilities ?? [], agents: raw.agents ?? [], packages: raw.packages ?? [] }),
   }),
 
   getAgent: (input: { name: string }): ManagerRequest<Agent> => ({
@@ -309,7 +310,7 @@ export const RELEASE_ENDPOINTS = {
     method: "POST",
     path: path("agent", input.name, "list"),
     body: { root: input.root, files: input.files },
-    read: (raw) => ({ id: idOf("agent", raw), release: raw.config, live: raw.live ?? null }),
+    read: (raw) => ({ id: idOf("agent", raw), release: raw.release, live: raw.live ?? null }),
   }),
 
   listReleases: (input: { kind: ReleaseKind; name: string }): ManagerRequest<Releases> => ({
@@ -318,7 +319,7 @@ export const RELEASE_ENDPOINTS = {
     read: (raw) => ({
       id: idOf(input.kind, raw),
       live: raw.live ?? null,
-      releases: raw.releases ?? raw.configs ?? [],
+      releases: raw.releases ?? [],
     }),
   }),
 

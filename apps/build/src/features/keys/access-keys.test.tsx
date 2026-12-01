@@ -92,7 +92,7 @@ it("lists a private package's codes with their holders and shows a new code once
   expect(screen.getByText("5f0c2a71")).toBeInTheDocument();
   expect(screen.queryByText("77aa0000")).not.toBeInTheDocument();
 
-  fireEvent.click(screen.getByRole("button", { name: "New access key" }));
+  fireEvent.click(screen.getByRole("button", { name: "New activation code" }));
   expect(
     await screen.findByText("Copy this code now. It is not shown again."),
   ).toBeInTheDocument();

@@ -632,7 +632,7 @@
         ]
       }
     },
-    "/api/agents/{name}/configs": {
+    "/api/agents/{name}/releases": {
       "post": {
         "responses": {
           "200": {

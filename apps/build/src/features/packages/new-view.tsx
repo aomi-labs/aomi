@@ -107,7 +107,7 @@ export function NewView() {
       <div className="grid gap-3 sm:grid-cols-2">
         <Choice
           first
-          href="/build"
+          href="/create"
           icon={<SparkleIcon />}
           title="Describe it"
           body="Tell Aomi what you want. Review the plan and the files it writes, then release."

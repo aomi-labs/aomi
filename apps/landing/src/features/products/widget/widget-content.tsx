@@ -55,7 +55,7 @@ export function WidgetProductPageContent({
               wallet—and decides for themselves whether the agent may sign.
             </p>
             <a
-              href="https://build.aomi.dev/integrations"
+              href="https://build.aomi.dev/channels"
               target="_blank"
               rel="noreferrer"
               className={pageStyles.textLink}

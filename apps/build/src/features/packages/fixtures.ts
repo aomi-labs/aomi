@@ -8,18 +8,19 @@ import type {
 
 export const publisherFixture: Publisher = {
   publisher: "arixoneth",
+  capabilities: [],
   agents: [
     {
       id: "arixoneth/hoodit",
       display_name: "Hoodit",
       status: "active",
-      live_config: 3,
+      live_release: 3,
     },
     {
       id: "arixoneth/dottie",
       display_name: "Dottie",
       status: "needs_rebuild",
-      live_config: 1,
+      live_release: 1,
     },
   ],
   packages: [
@@ -52,7 +53,7 @@ export const agentFixture: Agent = {
     source_repo: "arixoneth/hoodit-agents",
     commit: "7be02d1a9c",
     created_at: "2026-11-12T14:02:00Z",
-    config: {
+    manifest: {
       name: "hoodit",
       display_name: "Hoodit",
       voice:
@@ -201,7 +202,7 @@ export const packageReleasesFixture: ReleaseList = {
   })),
 };
 
-export const agentConfigsFixture: ReleaseList = {
+export const agentReleasesFixture: ReleaseList = {
   live: 3,
   releases: [3, 2, 1].map((number) => ({
     number,

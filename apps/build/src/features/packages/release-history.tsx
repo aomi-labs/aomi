@@ -30,7 +30,7 @@ export function ReleaseHistory({
   const { data, error, isPending } = useReleases(kind, name);
   const promote = usePromote(kind, name);
   const [refusal, setRefusal] = useState<string | null>(null);
-  const title = kind === "package" ? "Releases" : "Config history";
+  const title = "Releases";
 
   if (isPending)
     return (
@@ -72,7 +72,7 @@ export function ReleaseHistory({
       help={
         kind === "package"
           ? "Each release is built by your CI and uploaded with aomi build publish. Which one is live is set here."
-          : "Configs come from aomi.toml. Which one is live is set here."
+          : "Releases come from aomi.toml. Which one is live is set here."
       }
       footer={
         refusal ? (
@@ -85,7 +85,7 @@ export function ReleaseHistory({
       <ListPanel
         items={data.releases}
         itemKey={(release) => String(release.number)}
-        noun={kind === "package" ? "release" : "config"}
+        noun="release"
         label={title}
         searchText={(release) => [
           releaseLabel(release),
@@ -99,7 +99,7 @@ export function ReleaseHistory({
         }
         renderItem={(release) => (
           <ListRow
-            title={`${kind === "package" ? "Release" : "Config"} #${release.number}`}
+            title={`Release #${release.number}`}
             description={
               <>
                 <Mono>{digestLabel(release.digest)}</Mono>

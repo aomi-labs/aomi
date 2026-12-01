@@ -763,7 +763,7 @@ describe("manager cutover routing", () => {
       "/api/platforms",
       "/api/platforms/community/activate",
       "/api/packages/demo/releases",
-      "/api/agents/demo/configs",
+      "/api/agents/demo/releases",
       "/api/integrations/github-app/webhook",
       "/api/integrations/github-app/oauth/claim",
       "/api/integrations/github-app/builder/agents/77/tools/swap_quote/trace",

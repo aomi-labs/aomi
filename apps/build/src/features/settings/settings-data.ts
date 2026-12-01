@@ -70,7 +70,7 @@ export const settingsSections: SettingsSection[] = [
     status: "soon",
     detail:
       "Credential save is coming soon. Open Account → Integrations for docs.",
-    actionHref: "/integrations",
+    actionHref: "/channels",
     actionLabel: "Open Integrations",
   },
   {

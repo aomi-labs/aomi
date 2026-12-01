@@ -111,13 +111,13 @@ const Quiet = ({ children }: { children: ReactNode }) => (
   <span className="text-aomi-muted truncate type-meta">{children}</span>
 );
 
-/** An agent's status, or "No config live" for an active agent without one. */
+/** An agent's status, or "No release live" for an active agent without one. */
 function agentRowStatus(
   agent: Publisher["agents"][number],
   detail: Agent | undefined,
 ) {
   if (agent.status === "active" && detail && !detail.live)
-    return { label: "No config live", tone: "neutral" as const };
+    return { label: "No release live", tone: "neutral" as const };
   return agentStatus(agent.status);
 }
 
@@ -171,7 +171,7 @@ function AgentList({ publisher }: { publisher: Publisher }) {
             searchFrom={9}
             empty={<EmptyRow>No agents yet</EmptyRow>}
             renderItem={({ agent, detail }) => {
-              const config = detail?.live?.config;
+              const config = detail?.live?.manifest;
               const status = agentRowStatus(agent, detail);
               return (
                 <Row
@@ -220,7 +220,7 @@ function AgentList({ publisher }: { publisher: Publisher }) {
         <p className="type-meta text-aomi-muted px-0.5">
           An agent is added by an <Mono>[[agents]]</Mono> table in{" "}
           <Mono>aomi.toml</Mono>. Commit it and release; the agent shows up
-          here. Build only holds channel tokens and which config is live.{" "}
+          here. Build only holds channel tokens and which release is live.{" "}
           <a
             href="https://aomi.dev/docs"
             target="_blank"
@@ -236,7 +236,7 @@ function AgentList({ publisher }: { publisher: Publisher }) {
         count={channels.length || undefined}
         action={
           <Link
-            href="/integrations"
+            href="/channels"
             className="type-meta text-aomi-muted hover:text-aomi-fg"
           >
             Manage channels
@@ -287,7 +287,7 @@ function AgentList({ publisher }: { publisher: Publisher }) {
                 </Cell>
                 <Cell width={96} end>
                   <Link
-                    href="/integrations"
+                    href="/channels"
                     className={aomiButton({ size: "sm" })}
                   >
                     Manage
@@ -412,7 +412,7 @@ function PackageList({ publisher }: { publisher: Publisher }) {
   // display metadata comes from the same public catalog as the agent page.
   const foreignIds = [
     ...new Set(
-      agents.flatMap((agent) => agentPackageIds(agent?.live?.config)),
+      agents.flatMap((agent) => agentPackageIds(agent?.live?.manifest)),
     ),
   ].filter((id) => !packages.some((pkg) => pkg.id === id));
   const foreign = agentPackageRows(foreignIds, [], [], catalog.data);

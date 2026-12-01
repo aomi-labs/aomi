@@ -1,10 +1,13 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { BuildView } from "@/features/build/build-view";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/_control/build")({
-  component: BuildPage,
+  beforeLoad: ({ location }) => {
+    throw redirect({
+      href:
+        "/create" +
+        location.searchStr +
+        (location.hash ? "#" + location.hash : ""),
+      statusCode: 307,
+    });
+  },
 });
-
-function BuildPage() {
-  return <BuildView />;
-}

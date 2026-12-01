@@ -180,7 +180,7 @@ export const AOMI_BACKEND_ENDPOINTS = [
   },
   {
     method: "GET",
-    path: "/api/agents/:name/configs",
+    path: "/api/agents/:name/releases",
     auth: ["builder"],
   },
   {
@@ -540,13 +540,13 @@ export const AOMI_BACKEND_ENDPOINTS = [
   },
   {
     method: "POST",
-    path: "/api/agents/:name/configs",
-    auth: ["builder","agent:publish"],
+    path: "/api/agents/:name/promote",
+    auth: ["builder","agent:promote"],
   },
   {
     method: "POST",
-    path: "/api/agents/:name/promote",
-    auth: ["builder","agent:promote"],
+    path: "/api/agents/:name/releases",
+    auth: ["builder","agent:publish"],
   },
   {
     method: "POST",

@@ -79,7 +79,7 @@ function NewCode({ packages }: { packages: Private[] }) {
         className={aomiButton({ size: "sm" })}
         disabled={issue.isPending || !id}
       >
-        New access key
+        New activation code
       </button>
       {issue.error ? (
         <span role="alert" className="text-aomi-danger type-meta">
@@ -178,7 +178,7 @@ function Code({
 
 /**
  * Codes that open a private package: made here, given to people (who add the
- * package with Add with code in the Aomi Chat Library) or to one agent.
+ * package with Activate package in the Aomi Chat Library) or to one agent.
  */
 export function AccessKeys() {
   const queries = useQueryClient();
@@ -207,8 +207,8 @@ export function AccessKeys() {
   const error = revoke.error ?? remove.error;
   return (
     <Card
-      title="Access keys"
-      help="People add the package with Add with code in the Aomi Chat Library. Revoking a code ends it for everyone who used it."
+      title="Activation codes"
+      help="People add the package with Activate package in the Aomi Chat Library. Revoking a code ends it for everyone who used it."
       action={
         <HeaderNote>Codes that open a private package</HeaderNote>
       }
@@ -225,7 +225,7 @@ export function AccessKeys() {
             )}
             itemKey={({ code }) => String(code.id)}
             noun="code"
-            label="Access codes"
+            label="Codes"
             searchText={({ pkg, code }) => [
               pkg.label,
               pkg.id,

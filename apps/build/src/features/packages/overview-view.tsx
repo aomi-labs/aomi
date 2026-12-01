@@ -211,7 +211,7 @@ export function OverviewView() {
               data.agents.map((agent, index) => {
                 const status = agentStatus(agent.status);
                 const detail = agents[index];
-                const used = detail?.live ? agentPackageIds(detail.live.config).length : undefined;
+                const used = detail?.live ? agentPackageIds(detail.live.manifest).length : undefined;
                 return (
                   <Row
                     key={agent.id}
@@ -259,7 +259,7 @@ export function OverviewView() {
               releases.entries.slice(0, 4).map((entry) => (
                 <ListRow
                   key={`${entry.kind}:${entry.id}:${entry.release.number}`}
-                  title={`${entry.kind === "agent" ? `${entry.name} config` : shortName(entry.id)} #${entry.release.number}`}
+                  title={`${entry.kind === "agent" ? `${entry.name} release` : shortName(entry.id)} #${entry.release.number}`}
                   description={
                     <>
                       <Mono>{digestLabel(entry.release.digest)}</Mono>

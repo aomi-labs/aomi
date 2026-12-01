@@ -1,10 +1,13 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { ProvidersView } from "@/features/operate/providers-view";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/_control/providers")({
-  component: ProvidersPage,
+  beforeLoad: ({ location }) => {
+    throw redirect({
+      href:
+        "/model-keys" +
+        location.searchStr +
+        (location.hash ? "#" + location.hash : ""),
+      statusCode: 307,
+    });
+  },
 });
-
-function ProvidersPage() {
-  return <ProvidersView />;
-}

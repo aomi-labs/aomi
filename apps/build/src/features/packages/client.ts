@@ -5,7 +5,7 @@
 import type {
   ActivationCode,
   Agent,
-  AgentConfigRelease,
+  AgentRelease,
   IssuedCode,
   Package,
   PackageRelease,
@@ -22,7 +22,7 @@ import { buildFetch } from "@/lib/session-expiry";
 export type {
   ActivationCode,
   Agent,
-  AgentConfigRelease,
+  AgentRelease,
   Package,
   PackageRelease,
   Publisher,
@@ -30,7 +30,7 @@ export type {
   Source,
 };
 
-export type Release = PackageRelease | AgentConfigRelease;
+export type Release = PackageRelease | AgentRelease;
 export type ReleaseList = { live: number | null; releases: Release[] };
 
 const paths = API_PATHS.build;
@@ -57,13 +57,13 @@ export function shortName(id: string): string {
 }
 
 /** Config order is the display order, with always-on packages first. */
-export function agentPackageIds(config?: NonNullable<Agent["live"]>["config"]): string[] {
+export function agentPackageIds(config?: NonNullable<Agent["live"]>["manifest"]): string[] {
   return [...new Set([...(config?.packages ?? []), ...(config?.defaults ?? [])])];
 }
 
 export function agentsUsingPackage(agents: (Agent | undefined)[], id: string): string[] {
   return agents.flatMap((agent) => {
-    const config = agent?.live?.config;
+    const config = agent?.live?.manifest;
     return agent && (config?.packages.includes(id) || config?.defaults?.includes(id))
       ? [agent.agent.display_name]
       : [];
@@ -96,15 +96,14 @@ export async function fetchReleases(
   name: string,
 ): Promise<ReleaseList> {
   const url =
-    kind === "package" ? paths.packageReleases(name) : paths.agentConfigs(name);
+    kind === "package" ? paths.packageReleases(name) : paths.agentReleases(name);
   const raw = await json<{
     live?: number | null;
     releases?: Release[];
-    configs?: Release[];
   }>(url, "Releases");
   return {
     live: raw.live ?? null,
-    releases: raw.releases ?? raw.configs ?? [],
+    releases: raw.releases ?? [],
   };
 }
 
@@ -217,7 +216,7 @@ export const fetchCodes = (name: string) =>
 export const issueCode = (name: string, agent?: string) =>
   managed<IssuedCode>(
     paths.packageCodes(name),
-    "New access key",
+    "New activation code",
     send("POST", agent ? { agent } : {}),
   );
 

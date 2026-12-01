@@ -56,7 +56,7 @@ const MANAGER_ROUTE_PATTERNS: readonly RegExp[] = [
   /^\/api\/packages\/[^\/]+\/codes\/[^\/]+$/,
   /^\/api\/packages\/[^\/]+\/grants\/[^\/]+$/,
   /^\/api\/agents\/[^\/]+$/,
-  /^\/api\/agents\/[^\/]+\/configs$/,
+  /^\/api\/agents\/[^\/]+\/releases$/,
   /^\/api\/agents\/[^\/]+\/promote$/,
   /^\/api\/agents\/[^\/]+\/tokens\/[^\/]+$/,
   /^\/api\/account\/channels$/,

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { AgentDetailView } from "./agent-detail-view";
 import {
-  agentConfigsFixture,
+  agentReleasesFixture,
   agentFixture,
   needsRebuildAgentFixture,
   packageFixture,
@@ -34,11 +34,11 @@ beforeEach(() => {
       body: { package: "arixoneth/trade", ...packageReleasesFixture },
     },
     "GET /api/build/agents/dottie": { body: needsRebuildAgentFixture },
-    "GET /api/build/agents/dottie/configs": {
+    "GET /api/build/agents/dottie/releases": {
       body: {
         agent: "arixoneth/dottie",
-        live: agentConfigsFixture.live,
-        configs: agentConfigsFixture.releases,
+        live: agentReleasesFixture.live,
+        releases: agentReleasesFixture.releases,
       },
     },
   };
@@ -119,8 +119,8 @@ it("lists other publishers' packages as Library rows, naming the one agent that 
 
 it("names an agent's channel by its bot id when no username is known, with its state at the row end", async () => {
   routes["GET /api/build/agents/hoodit"] = { body: agentFixture };
-  routes["GET /api/build/agents/hoodit/configs"] = {
-    body: { agent: "arixoneth/hoodit", live: null, configs: [] },
+  routes["GET /api/build/agents/hoodit/releases"] = {
+    body: { agent: "arixoneth/hoodit", live: null, releases: [] },
   };
   renderWithQueries(<AgentDetailView name="hoodit" />);
   const channels = await screen.findByRole("list", { name: "Agent channels" });
@@ -131,13 +131,13 @@ it("names an agent's channel by its bot id when no username is known, with its s
   // The explanation sits behind the header's (?), as in Chat.
   expect(screen.getByRole("button", { name: "About Channels" })).toBeInTheDocument();
   expect(await screen.findByText("Nothing published yet")).toBeInTheDocument();
-  expect(screen.getByRole("heading", { name: "Config history" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Releases" })).toBeInTheDocument();
 });
 
 it("lists every release in one scroll area and drops Source when no release shown records one", async () => {
   const none = { status: 200, body: { live: null, releases: [] } };
   routes["GET /api/build/packages/token-notes/releases"] = none;
-  routes["GET /api/build/agents/hoodit/configs"] = { body: { agent: "arixoneth/hoodit", live: null, configs: [] } };
+  routes["GET /api/build/agents/hoodit/releases"] = { body: { agent: "arixoneth/hoodit", live: null, releases: [] } };
   routes["GET /api/build/packages/trade"] = {
     body: { ...packageFixture, live: { ...packageFixture.live, source_repo: null, commit: null } },
   };
@@ -159,7 +159,7 @@ async function renderAgentWithPackages() {
   routes["GET /api/build/agents/hoodit"] = {
     body: {
       ...agentFixture,
-      live: { ...live, config: { ...live.config, packages: required, defaults: [...optional, required[1]] } },
+      live: { ...live, manifest: { ...live.manifest, packages: required, defaults: [...optional, required[1]] } },
       base: { agent: "aomi/main", pinned: 2, live: 2 },
     },
   };
@@ -296,10 +296,10 @@ it("tells the builder an agent carried over from an earlier deployment needs a r
   expect(
     screen.queryByRole("button", { name: /save/i }),
   ).not.toBeInTheDocument();
-  // The config history: number as the title, digest and date under it.
-  const configs = await screen.findByRole("list", { name: "Config history" });
-  expect(within(configs).getByText("Config #3")).toBeInTheDocument();
-  expect(within(configs).getByText("37be02")).toBeInTheDocument();
+  // The release history: number as the title, digest and date under it.
+  const releases = await screen.findByRole("list", { name: "Releases" });
+  expect(within(releases).getByText("Release #3")).toBeInTheDocument();
+  expect(within(releases).getByText("37be02")).toBeInTheDocument();
 });
 
 it("offers a republish when the agent it extends has moved on", async () => {
@@ -313,9 +313,9 @@ it("offers a republish when the agent it extends has moved on", async () => {
   renderWithQueries(<AgentDetailView name="dottie" />);
   expect(
     await screen.findByText(
-      /config 5 is live now\. Republish to take its packages/,
+      /release 5 is live now\. Republish to take its packages/,
     ),
-  ).toHaveTextContent("Built on aomi/main config 3");
+  ).toHaveTextContent("Built on aomi/main release 3");
   expect(
     screen.getByText("aomi build publish --promote --agent dottie"),
   ).toBeInTheDocument();

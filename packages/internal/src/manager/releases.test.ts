@@ -12,6 +12,7 @@ describe("builder read rows", () => {
     );
     expect(await client.getPublisher()).toEqual({
       publisher: "arixoneth",
+      capabilities: [],
       agents: [{ id: "arixoneth/hoodit" }],
       packages: [],
     });
@@ -26,10 +27,10 @@ describe("builder read rows", () => {
 
   it("reads the excluded package selectors from a live agent config", async () => {
     const exclude = ["alice/trade", "tag:bridge"];
-    const { client } = fakeManager({ live: { config: { exclude } } });
+    const { client } = fakeManager({ live: { manifest: { exclude } } });
     const { live } = await client.getAgent({ name: "hoodit" });
-    expectTypeOf(live!.config.exclude).toEqualTypeOf<string[]>();
-    expect(live?.config.exclude).toEqual(exclude);
+    expectTypeOf(live!.manifest.exclude).toEqualTypeOf<string[]>();
+    expect(live?.manifest.exclude).toEqual(exclude);
   });
 
   it("sets and clears a builder secret by package and slot", async () => {

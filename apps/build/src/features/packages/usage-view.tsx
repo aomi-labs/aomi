@@ -182,7 +182,7 @@ export function UsageView() {
           searchFrom={9}
           empty={<EmptyRow>No agents yet</EmptyRow>}
           renderItem={({ agent, detail }) => {
-            const config = detail?.live?.config;
+            const config = detail?.live?.manifest;
             return (
               <Row leading={<AgentMark />} label={agent.display_name} hint="Your agent">
                 <Cell width={240}>

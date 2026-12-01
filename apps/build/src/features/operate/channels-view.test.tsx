@@ -88,7 +88,7 @@ const CHANNEL = {
 
 afterEach(() => {
   mockedOperateFetch.mockReset();
-  window.history.replaceState({}, "", "/integrations");
+  window.history.replaceState({}, "", "/channels");
   window.localStorage.clear();
 });
 
@@ -111,7 +111,7 @@ describe("ChannelsView", () => {
     window.history.replaceState(
       {},
       "",
-      "/integrations?platform=world-market-agents",
+      "/channels?platform=world-market-agents",
     );
     mockSession({ loading: false, signedIn: true, githubLogin: "octocat" });
     mockedOperateFetch.mockResolvedValue({

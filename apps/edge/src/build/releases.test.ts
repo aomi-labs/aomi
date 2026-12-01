@@ -121,7 +121,7 @@ describe("release routes", () => {
     });
     expect(promote.status).toBe(403);
     expect(await promote.json()).toEqual({ error: "insufficient_scope" });
-    const publish = await build("/api/build/agents/hoodit/configs", {
+    const publish = await build("/api/build/agents/hoodit/releases", {
       method: "POST",
       headers: { authorization: `Bearer ${OBSERVE_KEY}`, "content-type": "application/json" },
       body: JSON.stringify({ root: "", files: {} }),
@@ -155,12 +155,12 @@ describe("release routes", () => {
 
   it("sends a CLI session as a builder bearer holding the release capabilities", async () => {
     const cli = await new GitHubSessionSigner(SECRET).issueCliSession({ githubUserId: ALICE, githubLogin: "alice" });
-    const response = await build("/api/build/agents/hoodit/configs", {
+    const response = await build("/api/build/agents/hoodit/releases", {
       method: "GET",
       headers: { authorization: `Bearer ${cli}` },
     });
     expect(response.status).toBe(201);
-    expect(seen.map((call) => call.url)).toEqual([`${MANAGER}/api/agents/hoodit/configs`]);
+    expect(seen.map((call) => call.url)).toEqual([`${MANAGER}/api/agents/hoodit/releases`]);
     expect(await claims(seen[0])).toMatchObject({
       sub: ALICE,
       role: "user",

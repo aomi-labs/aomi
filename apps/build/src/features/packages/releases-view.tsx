@@ -208,7 +208,7 @@ export function ReleasesView() {
             })),
             ...publisher.data.agents.map((agent) => ({
               id: `agent:${agent.id}`,
-              label: `${agent.display_name} config`,
+              label: `${agent.display_name} release`,
             })),
           ]}
         />
@@ -284,7 +284,7 @@ export function ReleasesView() {
                           ? entry.name
                           : shortName(entry.id)}{" "}
                         <span className="text-aomi-muted ml-1 type-address font-normal">
-                          {entry.kind === "agent" ? "config " : ""}
+                          {entry.kind === "agent" ? "release " : ""}
                           {releaseLabel(release)}
                         </span>
                       </>
@@ -292,7 +292,7 @@ export function ReleasesView() {
                     hint={
                       "size" in release
                         ? `Package · ${plural(release.tools.length, "tool")} · ${sizeLabel(release.size)}`
-                        : "Agent config"
+                        : "Agent release"
                     }
                   >
                     {sourced ? (

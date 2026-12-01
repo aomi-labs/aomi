@@ -119,7 +119,7 @@ function NewKey() {
   );
 }
 
-/** The builder's model keys per provider; they are added and changed on Providers. */
+/** The builder's model keys per provider; they are added and changed on Model keys. */
 function ModelKeys() {
   const { data } = useQuery({
     queryKey: ["build", "model-keys"],
@@ -157,7 +157,7 @@ function ModelKeys() {
               )}
             </Cell>
             <Cell width={96} end>
-              <Link href="/providers" className={aomiButton({ size: "sm" })}>
+              <Link href="/model-keys" className={aomiButton({ size: "sm" })}>
                 {key ? "Manage" : "Add key"}
               </Link>
             </Cell>
@@ -168,7 +168,7 @@ function ModelKeys() {
   );
 }
 
-/** Model keys, builder keys (CLI and CI), and access keys for private packages. */
+/** Model keys, builder keys (CLI and CI), and activation codes for private packages. */
 export function KeysView() {
   const queries = useQueryClient();
   const { data, error, isPending } = useQuery({
@@ -188,7 +188,7 @@ export function KeysView() {
         description={
           <p>
             Model keys pay for the model. Builder keys are for the CLI and CI.
-            Access keys open private packages. Secrets a package&apos;s tools
+            Activation codes open private packages. Secrets a package&apos;s tools
             need are set on the package.
           </p>
         }

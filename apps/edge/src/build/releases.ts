@@ -1,5 +1,5 @@
 /**
- * The release API at the edge: package releases and agent configs, published,
+ * The release API at the edge: package and agent releases, published,
  * listed and promoted by a builder API key, a CLI bearer or the GitHub session
  * cookie, plus the builder's read models (its publisher's agents and packages,
  * one agent, one package), a package's builder secret values, the
@@ -82,7 +82,7 @@ function route(
 }
 
 const PACKAGE_RELEASES = /^\/api\/build\/packages\/[^/]+\/releases$/;
-const AGENT_CONFIGS = /^\/api\/build\/agents\/[^/]+\/configs$/;
+const AGENT_RELEASES = /^\/api\/build\/agents\/[^/]+\/releases$/;
 const PACKAGE_SECRET = /^\/api\/build\/packages\/[^/]+\/secrets\/[^/]+$/;
 const PACKAGE_CODES = /^\/api\/build\/packages\/[^/]+\/codes$/;
 
@@ -100,8 +100,8 @@ export const RELEASE_ROUTES: readonly BuildRoute[] = [
   route("package.code.issue", "POST", PACKAGE_CODES, "package:promote", "activate"),
   route("package.code.revoke", "DELETE", /^\/api\/build\/packages\/[^/]+\/codes\/\d+$/, "package:promote", "activate"),
   route("package.grant.remove", "DELETE", /^\/api\/build\/packages\/[^/]+\/grants\/\d+$/, "package:promote", "activate"),
-  route("agent.publish", "POST", AGENT_CONFIGS, "agent:publish", "deploy"),
-  route("agent.configs", "GET", AGENT_CONFIGS, null, "deployment:read"),
+  route("agent.publish", "POST", AGENT_RELEASES, "agent:publish", "deploy"),
+  route("agent.releases", "GET", AGENT_RELEASES, null, "deployment:read"),
   route("agent.promote", "POST", /^\/api\/build\/agents\/[^/]+\/promote$/, "agent:promote", "activate"),
   route("agent.token.revoke", "DELETE", /^\/api\/build\/agents\/[^/]+\/tokens\/[^/]+$/, "agent:promote", "activate"),
 ];

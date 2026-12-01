@@ -68,8 +68,8 @@ capabilities; a session's bearer carries all five.
 | `POST /api/build/packages/:name/releases`        | `POST /api/packages/:name/releases` (`application/x-tar`) | `package:publish` |
 | `GET /api/build/packages/:name/releases`         | `GET /api/packages/:name/releases`                        | none              |
 | `POST /api/build/packages/:name/promote`         | `POST /api/packages/:name/promote`                        | `package:promote` |
-| `POST /api/build/agents/:name/configs`           | `POST /api/agents/:name/configs`                          | `agent:publish`   |
-| `GET /api/build/agents/:name/configs`            | `GET /api/agents/:name/configs`                           | none              |
+| `POST /api/build/agents/:name/releases`           | `POST /api/agents/:name/releases`                          | `agent:publish`   |
+| `GET /api/build/agents/:name/releases`            | `GET /api/agents/:name/releases`                           | none              |
 | `POST /api/build/agents/:name/promote`           | `POST /api/agents/:name/promote`                          | `agent:promote`   |
 | `GET /api/build/publishers/me`                   | `GET /api/publishers/me`                                  | none              |
 | `GET /api/build/agents/:name`                    | `GET /api/agents/:name`                                   | none              |
