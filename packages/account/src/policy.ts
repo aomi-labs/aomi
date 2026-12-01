@@ -99,6 +99,17 @@ export function resourcesFor(portalOrigin: string, mcpHost?: string): Resources 
 }
 
 /**
+ * MCP resources retired by the one Aomi MCP. Grants and client bindings made
+ * for them still name them; a client bound to one may move to the unified
+ * MCP on the same host, and nothing serves them.
+ */
+export function retiredMcpResources(resources: Resources): string[] {
+  const retired = [`${resources.portalOrigin}/v1/agent/mcp`, `${resources.portalOrigin}/v1/pipeline/mcp`];
+  if (resources.dedicatedAgentMcp) retired.push(`${resources.dedicatedAgentMcp}pipeline`);
+  return retired;
+}
+
+/**
  * The MCP DPoP rollout switch, one committed value for the portal and the edge.
  * Flip it here to require DPoP-bound access tokens on every MCP resource.
  */

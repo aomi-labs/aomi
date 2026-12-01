@@ -42,6 +42,11 @@ class BindingDatabase implements ClientResourceBindingDatabase {
               : ([] as Row[]),
           };
         }
+        if (text.includes("delete from ba_oauth_client_resources")) {
+          const links = this.resources.get(clientId);
+          for (const resource of values[1] as string[]) links?.delete(resource);
+          return { rows: [] as Row[] };
+        }
         if (text.includes("from ba_oauth_client_resources")) {
           return {
             rows: [...(this.resources.get(clientId) ?? [])].map(
@@ -274,5 +279,33 @@ describe("public OAuth client resource binding", () => {
         db,
       }),
     ).resolves.toBe("resource_conflict");
+  });
+
+  it("moves a client bound to a retired MCP to the unified MCP on the same host", async () => {
+    const resources = aomiOAuthResources();
+    for (const retired of [`${resources.portalOrigin}/v1/agent/mcp`, `${resources.portalOrigin}/v1/pipeline/mcp`]) {
+      const db = new BindingDatabase();
+      db.clients.set("claude", { authMethod: "none", grants: ["authorization_code", "refresh_token"] });
+      db.resources.set("claude", new Set([retired]));
+      await expect(
+        bindAomiPublicClientResource({ clientId: "claude", resource: resources.agentMcp, db }),
+      ).resolves.toBe("bound");
+      expect([...db.resources.get("claude")!]).toEqual([resources.agentMcp]);
+      expect(db.statements.at(-1)).toBe("commit");
+    }
+  });
+
+  it("never moves a retired MCP binding to another resource or host", async () => {
+    const resources = aomiOAuthResources();
+    const retired = `${resources.portalOrigin}/v1/agent/mcp`;
+    for (const resource of [pipeline, resources.agentRest, "https://other.example/v1/mcp"]) {
+      const db = new BindingDatabase();
+      db.clients.set("claude", { authMethod: "none", grants: ["authorization_code", "refresh_token"] });
+      db.resources.set("claude", new Set([retired]));
+      await expect(
+        bindAomiPublicClientResource({ clientId: "claude", resource, db }),
+      ).resolves.toBe("resource_conflict");
+      expect([...db.resources.get("claude")!]).toEqual([retired]);
+    }
   });
 });

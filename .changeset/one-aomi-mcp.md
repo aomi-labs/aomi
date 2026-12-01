@@ -9,3 +9,6 @@ One Aomi MCP: OAuth names a single MCP resource, `<portal>/v1/mcp`, with the
 keeps its agent scopes). `AomiOAuthResource` drops the retired
 `/v1/agent/mcp` and `/v1/pipeline/mcp` members, the connections list shows
 every MCP client as `Aomi MCP`, and the connect sheet offers one MCP URL.
+
+`@aomi-labs/account/policy` exports `retiredMcpResources`; a dynamically registered client
+bound to a retired MCP is rebound to the unified MCP on the same host.

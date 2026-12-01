@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { getPool } from "../db/pool";
+import { retiredMcpResources } from "../policy";
 import {
   aomiOAuthResourcePolicy,
   acceptsAomiApiToken,
@@ -132,7 +133,16 @@ export async function bindAomiPublicClientResource(input: {
       await client.query("commit");
       return "already_bound";
     }
-    if (resources.length > 0 && !metadataClient) {
+    // A client bound to an MCP the one Aomi MCP retired moves to the unified
+    // MCP on the same host: its link to the retired resource is replaced, so
+    // it still holds exactly one.
+    if (resources.length > 0 && !metadataClient && movesToUnifiedMcp(resources, input.resource)) {
+      await client.query(
+        `delete from ba_oauth_client_resources
+          where client_id = $1 and resource_id = any($2::text[])`,
+        [input.clientId, resources],
+      );
+    } else if (resources.length > 0 && !metadataClient) {
       await client.query("rollback");
       return "resource_conflict";
     }
@@ -174,4 +184,13 @@ function exactSet(actual: string[], expected: ReadonlySet<string>): boolean {
     new Set(actual).size === actual.length &&
     actual.every((entry) => expected.has(entry))
   );
+}
+
+/** Whether every resource a client is bound to is a retired MCP on the host of the unified MCP it now asks for. */
+function movesToUnifiedMcp(bound: readonly string[], resource: string): boolean {
+  const resources = aomiOAuthResources();
+  if (resource !== resources.agentMcp && resource !== resources.dedicatedAgentMcp) return false;
+  const retired = retiredMcpResources(resources);
+  const origin = new URL(resource).origin;
+  return bound.every((link) => retired.includes(link) && new URL(link).origin === origin);
 }

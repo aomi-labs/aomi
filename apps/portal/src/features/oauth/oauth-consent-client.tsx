@@ -35,13 +35,15 @@ const TRADE = "Propose trades. Each one waits for you.";
 
 /** What each scope lets the client do, in plain words; unknown scopes show as-is. */
 const SCOPE_LINES: Record<string, string[]> = {
+  mcp: [],
+  "aomi:read": ["Read your chats, wallets and policies"],
+  "aomi:write": [CHAT, TRADE],
   "agent:read": [CHAT],
   "agent:write": [CHAT, TRADE],
   "mcp:agent": [CHAT, TRADE],
   "agent:actions:resolve": [TRADE],
   "pipeline:execute": [TRADE],
   "pipeline:catalog": ["Browse Aomi apps and tools"],
-  "mcp:pipeline": ["Browse Aomi apps and tools"],
   "payments:submit": ["Pay for its own requests"],
   "account:apps:read": ["See your installed apps"],
   "account:apps:write": ["Install and remove apps"],
@@ -71,7 +73,9 @@ const GUEST_SCOPES = new Set([
   "agent:write",
   "pipeline:catalog",
   "mcp:agent",
-  "mcp:pipeline",
+  "mcp",
+  "aomi:read",
+  "aomi:write",
   "offline_access",
 ]);
 
