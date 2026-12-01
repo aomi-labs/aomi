@@ -595,7 +595,7 @@ it("keeps one chip shape and expand icon when signed out and signed in", () => {
   );
   const signedOut = screen.getByRole("button", { name: "Sign in" });
   const signedOutClass = signedOut.className;
-  const signedOutIcon = signedOut.querySelector("svg")?.getAttribute("class");
+  const signedOutIcon = signedOut.querySelector(":scope > svg")?.getAttribute("class");
   unmount();
 
   render(

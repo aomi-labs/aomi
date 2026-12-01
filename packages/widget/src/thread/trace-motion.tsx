@@ -235,7 +235,9 @@ export const Fold: FC<{
       transitionTimingFunction: slow ? "cubic-bezier(.4,0,.1,1)" : EASE,
     }}
   >
-    <div className="min-h-0 overflow-hidden">{children}</div>
+    {/* The clip box reaches 8px past each side so the rows' focus outlines and
+        optically nudged icons are not cut; content keeps its position. */}
+    <div className="-mx-2 min-h-0 overflow-hidden px-2">{children}</div>
   </div>
 );
 

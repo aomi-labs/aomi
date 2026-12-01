@@ -4,7 +4,7 @@ import { cn } from "@/lib/cn";
 import { accountCardClass } from "@/ui/aomi/sidebar-recipes";
 import { Fragment, useEffect, useState, type FC } from "react";
 import { LoadingLine } from "@/ui/aomi/loading-pane";
-import { CaretUpDownIcon } from "@/icons/ui-icons";
+import { CaretUpDownIcon, UserIcon } from "@/icons/ui-icons";
 import { getChainInfo } from "@aomi-labs/react";
 import { useAomiWalletKit } from "./context";
 import { formatWalletAddress } from "./identity";
@@ -405,11 +405,16 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
               </span>
             </span>
           ) : (
-            <span className="flex h-7 min-w-0 flex-1 items-center gap-2.5">
+            <span className="flex min-w-0 flex-1 items-center gap-2.5">
               {accountId ? (
                 <AccountAvatar seed={accountId} size={AVATAR_SIZE} />
-              ) : null}
-              <span className="truncate type-row font-normal">
+              ) : (
+                // Same footprint as the signed-in avatar so the card keeps its shape.
+                <span className="bg-aomi-surface-2 text-aomi-muted rounded-control flex size-[30px] shrink-0 items-center justify-center">
+                  <UserIcon className="size-4" />
+                </span>
+              )}
+              <span className="text-aomi-fg truncate type-meta font-medium leading-none">
                 {signingIn ? "Signing in…" : disconnectedLabel}
               </span>
               {signingIn ? <PendingMark /> : null}
