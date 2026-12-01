@@ -59,6 +59,8 @@ afterEach(() => {
 
 describe("AomiWidget props", () => {
   it.each([
+    [{ applicationId: 42 }, /applicationId.*agent="publisher\/name"/],
+    [{ applicationId: 42, agent: "acme/assistant" }, /applicationId/],
     [{ agent: "default" }, /agent must look like/],
     [{ agent: "a/b/c" }, /agent must look like/],
     [{ agent: "acme/assistant", baseUrl: "aomi.chat" }, /baseUrl must be/],
@@ -78,6 +80,7 @@ describe("AomiWidget props", () => {
     const alert = screen.getByRole("alert");
     expect(alert.textContent).toMatch(message);
     expect(alert.className).toContain("aomi-widget");
+    expect(kit.provider).not.toHaveBeenCalled();
   });
 
   it("accepts a baseUrl and defaults to the main agent", () => {

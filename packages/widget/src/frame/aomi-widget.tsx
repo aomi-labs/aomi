@@ -162,6 +162,13 @@ export function AomiWidget(props: AomiWidgetProps) {
       }),
     [agent, baseUrl, theme, authKey],
   );
+  if ("applicationId" in props)
+    return (
+      <WidgetConfigError
+        message='The applicationId prop was removed. Use agent="publisher/name" to select your agent.'
+        className={props.className}
+      />
+    );
   if ("error" in config)
     return (
       <WidgetConfigError message={config.error} className={props.className} />
