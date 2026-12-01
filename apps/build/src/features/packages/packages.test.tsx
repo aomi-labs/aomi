@@ -104,10 +104,12 @@ it("lists other publishers' packages as Library rows, naming the one agent that 
   expect(within(swap).getByText("Swap")).toBeInTheDocument();
   expect(within(swap).getByText("by aomi")).toBeInTheDocument();
   expect(within(swap).getByText("Trade one token for another.")).toBeInTheDocument();
-  // Every row is used by Hoodit alone: the header says so, the rows do not.
+  // Every row is used by Hoodit alone: the header says so (under the list on
+  // a phone), the rows do not.
   const section = foreign.closest("section")!;
-  expect(within(section).getByText("Used by")).toBeInTheDocument();
-  expect(within(section).getAllByText("Hoodit")).toHaveLength(1);
+  expect(within(section).getAllByText("Used by")).toHaveLength(2);
+  expect(within(section).getAllByText("Hoodit")).toHaveLength(2);
+  expect(within(foreign).queryByText("Hoodit")).toBeNull();
   // Your own packages keep their columns and their search and filter.
   const own = screen.getByRole("list", { name: "Your packages" });
   expect(within(own).getAllByRole("listitem")).toHaveLength(2);

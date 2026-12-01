@@ -460,7 +460,15 @@ function PackageList({ publisher }: { publisher: Publisher }) {
           help="Packages other publishers made that your agents use. Their pages are in the Library in Aomi Chat."
           action={
             shared?.length ? (
-              <span className="type-meta text-aomi-muted flex items-center gap-1.5">
+              <span className="type-meta text-aomi-muted flex items-center gap-1.5 max-sm:hidden">
+                Used by <UsedBy names={shared} />
+              </span>
+            ) : null
+          }
+          // A phone has no room beside the title: the line moves under the list.
+          footer={
+            shared?.length ? (
+              <span className="flex items-center gap-1.5 sm:hidden">
                 Used by <UsedBy names={shared} />
               </span>
             ) : null
