@@ -15,7 +15,8 @@ import {
   dataTable,
   StatusPill,
 } from "@aomi-labs/widget/controls";
-import { CaretDownIcon, CheckIcon } from "@aomi-labs/widget/icons";
+import { CaretDownIcon, CheckIcon, PlusIcon } from "@aomi-labs/widget/icons";
+import { ListGroup, SectionHeader } from "@aomi-labs/widget/host-composition";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useGitHubSession } from "@/components/control-plane/github-session-context";
@@ -701,27 +702,26 @@ function ProviderSection({
   };
 
   return (
-    <section className="border-aomi-border bg-aomi-raised rounded-card overflow-hidden border">
-      <div className="flex items-center gap-2.5 px-4 py-3">
-        <h2 className="type-section">{PROVIDER_LABELS[provider]}</h2>
-        <span className="text-aomi-muted type-label">
-          {keys.length === 0
-            ? "No keys"
-            : `${keys.length} key${keys.length === 1 ? "" : "s"}`}
-        </span>
-        <button
-          type="button"
-          onClick={() => (adding ? closeForm() : setAdding(true))}
-          disabled={busy}
-          aria-expanded={adding}
-          className={cn(OUTLINE_BTN, "ml-auto", adding && "bg-aomi-hover")}
-        >
-          + Add key
-        </button>
-      </div>
-
-      {adding || keys.length > 0 ? (
-        <div className="divide-aomi-border border-aomi-border divide-y border-t">
+    <section className="flex flex-col gap-2">
+      <SectionHeader
+        as="h2"
+        size="page"
+        title={PROVIDER_LABELS[provider]}
+        count={keys.length || undefined}
+        action={
+          <button
+            type="button"
+            onClick={() => (adding ? closeForm() : setAdding(true))}
+            disabled={busy}
+            aria-expanded={adding}
+            className={cn(OUTLINE_BTN, adding && "bg-aomi-hover")}
+          >
+            <PlusIcon aria-hidden />
+            Add key
+          </button>
+        }
+      />
+      <ListGroup>
           {adding ? (
             <div className="flex flex-wrap items-center gap-2 px-4 py-3">
               <input
@@ -769,8 +769,12 @@ function ProviderSection({
               busy={busy}
             />
           ))}
-        </div>
-      ) : null}
+          {!adding && keys.length === 0 ? (
+            <div className="type-control text-aomi-muted px-4 py-3">
+              No keys yet
+            </div>
+          ) : null}
+      </ListGroup>
     </section>
   );
 }
