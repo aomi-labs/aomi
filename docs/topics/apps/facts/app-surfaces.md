@@ -25,6 +25,8 @@ The app surfaces in `apps/` are the main product and validation targets for pack
 
 Build lists each live agent’s required packages first, followed by its optional defaults in published order. The pinned config supplies membership, and the publisher inventory and public catalog supply package names and logos. The agent page lists them as Library rows (the widget's shared `PackageSummary`) in a searchable list that scrolls in place, with an All / Always on / Optional filter.
 
+Build has two shared layouts. Every list that can grow sits in `ListPanel` (`apps/build/src/components/control-plane/list-panel.tsx`): a search, an optional filter, and rows in a scroll area of fixed maximum height, so a page does not grow with its row count. Label and value rows (Chains, Wallet rules, Reach, Voice) use the widget's `DetailRow`, the row of Chat's Settings, with the value at the row end. A section's longer explanation sits behind its header's (?) as in Chat.
+
 ## Common Workflows
 
 - `pnpm --filter landing dev` runs the main demo app.

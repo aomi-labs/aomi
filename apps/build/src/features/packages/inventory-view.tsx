@@ -2,16 +2,14 @@ import {
   aomiButton,
   ListGroup,
   PackageTile,
-  Segmented,
   StatusPill,
   type StatusTone,
 } from "@aomi-labs/widget/host-composition";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import {
   CaretRightIcon,
   CodeIcon,
   GlobeIcon,
-  MagnifyingGlassIcon,
   PaperPlaneTiltIcon,
   PlusIcon,
   TerminalIcon,
@@ -24,6 +22,9 @@ import {
   LoadingPanel,
 } from "@/components/control-plane/state-panels";
 
+import { ListPanel } from "@/components/control-plane/list-panel";
+
+import { agentPackageRows, PackageItem } from "./agent-packages";
 import { Chains } from "./chains";
 import { agentPackageIds, agentsUsingPackage, shortName, type Agent, type Publisher } from "./client";
 import { useAgents, usePackageCatalog, usePackages, usePublisher } from "./hooks";
@@ -87,6 +88,18 @@ const CHANNEL_ICON: Record<string, ReactNode> = {
   sdk: <TerminalIcon aria-hidden />,
   api: <TerminalIcon aria-hidden />,
 };
+
+/** A channel's mark: its kind's glyph on a grey tile, as a row's leading mark. */
+export function ChannelMark({ kind }: { kind: string }) {
+  return (
+    <span
+      aria-hidden
+      className="bg-aomi-surface-2 text-aomi-muted rounded-control flex size-8 shrink-0 items-center justify-center [&_svg]:size-4"
+    >
+      {CHANNEL_ICON[kind] ?? <GlobeIcon aria-hidden />}
+    </span>
+  );
+}
 
 const RowChevron = () => (
   <CaretRightIcon className="text-aomi-muted size-4 shrink-0" aria-hidden />
@@ -226,11 +239,7 @@ function AgentList({ publisher }: { publisher: Publisher }) {
           channels.map(({ channel, agent }) => (
             <Row
               key={channel.id}
-              leading={
-                <span className="bg-aomi-surface-2 text-aomi-muted rounded-control flex size-8 shrink-0 items-center justify-center [&_svg]:size-4">
-                  {CHANNEL_ICON[channel.kind] ?? <GlobeIcon aria-hidden />}
-                </span>
-              }
+              leading={<ChannelMark kind={channel.kind} />}
               label={channel.external_bot_id}
               hint={channelLabel(channel.kind)}
             >
@@ -275,8 +284,6 @@ function UsedBy({ names }: { names: string[] }) {
   return <span className="type-meta">{plural(names.length, "agent")}</span>;
 }
 
-const FILTERS = ["All", "Live", "Not live"] as const;
-
 const PACKAGE_COLUMNS = [
   { label: "Runs as", width: 112 },
   { label: "Contents", width: 120 },
@@ -297,150 +304,165 @@ function PackageName({ id, verified }: { id: string; verified?: boolean }) {
   );
 }
 
+type OwnedPackage = {
+  pkg: Publisher["packages"][number];
+  detail: ReturnType<typeof usePackages>[number];
+};
+
+const isLive = (pkg: Publisher["packages"][number]) =>
+  packageStatus(pkg).tone === "success";
+
+function OwnedPackageRow({
+  item: { pkg, detail },
+  usedBy,
+}: {
+  item: OwnedPackage;
+  usedBy: string[];
+}) {
+  const status = packageStatus(pkg);
+  const live = detail?.live;
+  return (
+    <Row
+      leading={<PackageTile iconUrl={pkg.icon_url} />}
+      label={
+        <Link href={`/packages/${shortName(pkg.id)}`} className={ROW_LINK}>
+          <PackageName id={pkg.id} verified={pkg.verified} />
+        </Link>
+      }
+      hint={detail?.package.description || null}
+    >
+      <Cell width={112}>
+        {live ? (
+          <span className="type-meta">{packageKind(live.tools.length)}</span>
+        ) : null}
+      </Cell>
+      <Cell width={120}>
+        {live ? (
+          <span className="truncate type-meta">
+            {live.tools.length
+              ? `${plural(live.skills.length, "skill")} · ${plural(live.tools.length, "tool")}`
+              : plural(live.skills.length, "skill")}
+          </span>
+        ) : null}
+      </Cell>
+      <Cell width={140}>
+        <UsedBy names={usedBy} />
+      </Cell>
+      <Cell width={120}>
+        <StatusPill tone={status.tone} dot={status.tone === "success"}>
+          {status.label}
+        </StatusPill>
+      </Cell>
+      <RowChevron />
+    </Row>
+  );
+}
+
+/** The same agents use every row: say it once in the header, not per row. */
+function sameUsers(lists: string[][]): string[] | null {
+  const first = lists[0];
+  if (!first) return null;
+  const key = (names: string[]) => [...names].sort().join("\n");
+  return lists.every((names) => key(names) === key(first)) ? first : null;
+}
+
 function PackageList({ publisher }: { publisher: Publisher }) {
   const { packages } = publisher;
   const catalog = usePackageCatalog();
   const details = usePackages(packages.map((pkg) => pkg.id));
   const agents = useAgents(publisher.agents.map((agent) => agent.id));
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]>("All");
-  const [query, setQuery] = useState("");
   const usedBy = (id: string) => agentsUsingPackage(agents, id);
-  const isLive = (pkg: Publisher["packages"][number]) =>
-    packageStatus(pkg).tone === "success";
-  const count = (name: (typeof FILTERS)[number]) =>
-    packages.filter((pkg) =>
-      name === "All" ? true : isLive(pkg) === (name === "Live"),
-    ).length;
-  const needle = query.trim().toLowerCase();
-  const shown = packages
-    .map((pkg, index) => ({ pkg, detail: details[index] }))
-    .filter(
-      ({ pkg }) =>
-        (filter === "All" || isLive(pkg) === (filter === "Live")) &&
-        (!needle || pkg.id.toLowerCase().includes(needle)),
-    );
+  const owned: OwnedPackage[] = packages.map((pkg, index) => ({
+    pkg,
+    detail: details[index],
+  }));
   // Packages of other publishers that this publisher's agents use. Their
   // display metadata comes from the same public catalog as the agent page.
-  const foreign = [
+  const foreignIds = [
     ...new Set(
       agents.flatMap((agent) => agentPackageIds(agent?.live?.config)),
     ),
   ].filter((id) => !packages.some((pkg) => pkg.id === id));
+  const foreign = agentPackageRows(foreignIds, [], [], catalog.data);
+  const shared = sameUsers(foreignIds.map(usedBy));
 
   return (
     <>
-      <div className="flex flex-wrap gap-2">
-        <label className="border-aomi-border bg-aomi-raised rounded-control flex h-9 min-w-60 flex-1 items-center gap-2 border px-3">
-          <MagnifyingGlassIcon className="text-aomi-muted size-4 shrink-0" aria-hidden />
-          <input
-            aria-label="Search packages"
-            placeholder="Search packages"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            className="min-w-0 flex-1 bg-transparent type-control outline-none"
-          />
-        </label>
-        <Segmented
-          label="Filter packages"
-          className="self-center"
-          value={filter}
-          onChange={setFilter}
-          options={FILTERS.map((name) => ({
-            value: name,
-            label: (
-              <span className="inline-flex items-center gap-1.5">
-                {name}
-                <span className="font-normal opacity-70">{count(name)}</span>
-              </span>
-            ),
-          }))}
-        />
-      </div>
-      <section className="flex flex-col gap-2">
-        <ListGroup>
-          <ListHeader title="Your packages" columns={PACKAGE_COLUMNS} chevron />
-          {shown.length === 0 ? (
-            <EmptyRow>
-              {packages.length === 0 ? "No packages yet" : "No packages match"}
+      <Card title="Your packages" count={packages.length}>
+        <ListPanel
+          items={owned}
+          itemKey={({ pkg }) => pkg.id}
+          noun="package"
+          label="Your packages"
+          header={
+            <ListHeader title="Package" columns={PACKAGE_COLUMNS} chevron />
+          }
+          searchText={({ pkg, detail }) => [
+            pkg.id,
+            pkg.display_name,
+            detail?.package.description,
+          ]}
+          filters={[
+            { value: "all", label: "All", match: () => true },
+            { value: "live", label: "Live", match: ({ pkg }) => isLive(pkg) },
+            {
+              value: "not-live",
+              label: "Not live",
+              match: ({ pkg }) => !isLive(pkg),
+            },
+          ]}
+          empty={
+            <EmptyRow description="Packages you list appear in the Library in Aomi Chat once they are live.">
+              No packages yet
             </EmptyRow>
-          ) : (
-            shown.map(({ pkg, detail }) => {
-              const status = packageStatus(pkg);
-              const live = detail?.live;
-              return (
-                <Row
-                  key={pkg.id}
-                  leading={<PackageTile iconUrl={pkg.icon_url} />}
-                  label={
-                    <Link
-                      href={`/packages/${shortName(pkg.id)}`}
-                      className={ROW_LINK}
-                    >
-                      <PackageName id={pkg.id} verified={pkg.verified} />
-                    </Link>
-                  }
-                  hint={detail?.package.description || null}
-                >
-                  <Cell width={112}>
-                    {live ? (
-                      <span className="type-meta">
-                        {packageKind(live.tools.length)}
-                      </span>
-                    ) : null}
-                  </Cell>
-                  <Cell width={120}>
-                    {live ? (
-                      <span className="truncate type-meta">
-                        {live.tools.length
-                          ? `${plural(live.skills.length, "skill")} · ${plural(live.tools.length, "tool")}`
-                          : plural(live.skills.length, "skill")}
-                      </span>
-                    ) : null}
-                  </Cell>
-                  <Cell width={140}>
-                    <UsedBy names={usedBy(pkg.id)} />
-                  </Cell>
-                  <Cell width={120}>
-                    <StatusPill
-                      tone={status.tone}
-                      dot={status.tone === "success"}
-                    >
-                      {status.label}
-                    </StatusPill>
-                  </Cell>
-                  <RowChevron />
-                </Row>
-              );
-            })
+          }
+          renderItem={(item) => (
+            <OwnedPackageRow item={item} usedBy={usedBy(item.pkg.id)} />
           )}
-          {foreign.length ? (
-            <ListHeader
-              title="From other publishers, used by your agents"
-              columns={[]}
-            />
-          ) : null}
-          {foreign.map((id) => (
-            <Row
-              key={id}
-              leading={<PackageTile iconUrl={catalog.data?.get(id)?.icon_url} />}
-              label={catalog.data?.get(id)?.display_name ?? shortName(id)}
-              hint={<Mono>{id}</Mono>}
-            >
-              <Cell width={112} />
-              <Cell width={120} />
-              <Cell width={140}>
-                <UsedBy names={usedBy(id)} />
-              </Cell>
-              <Cell width={120} />
-              <span className="w-4 shrink-0" />
-            </Row>
-          ))}
-        </ListGroup>
-      </section>
-      <p className="type-meta text-aomi-muted text-center">
-        Packages you list appear in the Library in Aomi Chat once they are
-        live.
-      </p>
+        />
+      </Card>
+      {foreign.length ? (
+        <Card
+          title="From other publishers"
+          count={foreign.length}
+          help="Packages other publishers made that your agents use. Their pages are in the Library in Aomi Chat."
+          action={
+            shared?.length ? (
+              <span className="type-meta text-aomi-muted flex items-center gap-1.5">
+                Used by <UsedBy names={shared} />
+              </span>
+            ) : null
+          }
+        >
+          <ListPanel
+            items={foreign}
+            itemKey={(row) => row.id}
+            noun="package"
+            label="Packages from other publishers"
+            layout="rows"
+            searchText={(row) => [
+              row.display_name,
+              row.id,
+              row.id.split("/")[0],
+              row.description,
+              ...row.tags,
+            ]}
+            empty={null}
+            renderItem={(row) => (
+              <PackageItem
+                row={row}
+                trailing={shared ? null : <UsedBy names={usedBy(row.id)} />}
+              />
+            )}
+          />
+        </Card>
+      ) : null}
+      {packages.length ? (
+        <p className="type-meta text-aomi-muted text-center">
+          Packages you list appear in the Library in Aomi Chat once they are
+          live.
+        </p>
+      ) : null}
     </>
   );
 }

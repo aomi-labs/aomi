@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { cn } from "@aomi-labs/widget";
 import {
   dataTable,
+  DetailRow,
+  detailValueClass,
   EmptyState,
   ListGroup,
   SectionHeader,
@@ -54,13 +56,15 @@ export function Mono({ children }: { children: ReactNode }) {
 }
 
 /**
- * A section: header (title, count, and where its values come from or an
- * action), a list group of rows, and an optional note under it.
+ * A section: header (title, count, a (?) with the longer explanation, and
+ * where its values come from or an action), a list group of rows, and an
+ * optional line under it for what needs to stay in view (an error).
  */
 export function Card({
   title,
   count,
   origin,
+  help,
   action,
   children,
   footer,
@@ -68,6 +72,8 @@ export function Card({
   title: string;
   count?: number;
   origin?: "repo" | "build";
+  /** The section's explanation, behind the header's (?) as in Chat. */
+  help?: string;
   action?: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
@@ -79,6 +85,7 @@ export function Card({
         size="page"
         title={title}
         count={count}
+        help={help}
         action={
           action ??
           (origin ? (
@@ -97,8 +104,8 @@ export function Card({
 }
 
 /**
- * A list row: leading mark and title 14/500 over a 12px line in the flexing
- * name column, then fixed-width trailing cells.
+ * A list row with columns: Chat's `ListRow` (leading mark, title 14/500 over a
+ * 12px line, the shared row padding), then fixed-width trailing cells.
  */
 export function Row({
   leading,
@@ -112,10 +119,10 @@ export function Row({
   children?: ReactNode;
 }) {
   return (
-    <div className={cn("relative flex min-h-14 items-center gap-4 px-3.5 py-3", NARROW_CELLS)}>
+    <div className={cn("relative flex min-h-14 items-center gap-4 [padding:var(--aomi-row-padding)]", NARROW_CELLS)}>
       <div className="flex min-w-0 flex-1 items-center gap-3">
         {leading}
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex min-w-0 flex-1 flex-col gap-[var(--aomi-caption-gap)]">
           <div className="type-row truncate">{label}</div>
           {hint ? (
             <div className="type-meta text-aomi-muted truncate">{hint}</div>
@@ -145,7 +152,7 @@ export function ListHeader({
 }) {
   return (
     <div
-      className={cn(dataTable.head, "flex h-9 items-center gap-4 px-3.5", NARROW_CELLS)}
+      className={cn(dataTable.head, "flex h-9 items-center gap-4 px-4", NARROW_CELLS)}
     >
       <span className={cn("min-w-0 flex-1", marked && "pl-11")}>{title}</span>
       {columns.map((column, index) => (
@@ -210,7 +217,14 @@ export function MessageRow({ children }: { children: ReactNode }) {
   );
 }
 
-/** A key/value row: muted label (with an optional line under it), value at the right. */
+/** Build's detail rows keep the 16px inset of its list rows, so one card's
+ * text lines up with the next. */
+export const DETAIL_INSET = "sm:px-4";
+
+/**
+ * A label and its value, as Chat's Settings rows: the shared `DetailRow`,
+ * with the value 12/500 at the row end (wrapping there when long).
+ */
 export function Field({
   label,
   hint,
@@ -221,17 +235,9 @@ export function Field({
   children: ReactNode;
 }) {
   return (
-    <div className="flex items-start justify-between gap-3 px-3.5 py-2.5 type-meta">
-      <div className="min-w-0">
-        <div className="text-aomi-muted">{label}</div>
-        {hint ? (
-          <div className="type-meta text-aomi-muted-soft">{hint}</div>
-        ) : null}
-      </div>
-      <div className="text-aomi-fg min-w-0 text-right [overflow-wrap:anywhere]">
-        {children}
-      </div>
-    </div>
+    <DetailRow label={label} hint={hint} wrap className={DETAIL_INSET}>
+      <div className={detailValueClass}>{children}</div>
+    </DetailRow>
   );
 }
 

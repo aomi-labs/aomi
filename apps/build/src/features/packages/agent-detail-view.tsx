@@ -1,4 +1,10 @@
-import { StatusPill } from "@aomi-labs/widget/host-composition";
+import {
+  DetailRow,
+  ListRow,
+  StatusPill,
+} from "@aomi-labs/widget/host-composition";
+import { ListPanel } from "@/components/control-plane/list-panel";
+import { useChannelUsernames } from "@/features/operate/channel-names";
 import { PageHeader, pageFrame } from "@/components/control-plane/page";
 import {
   ErrorPanel,
@@ -9,20 +15,18 @@ import { AgentPackages, agentPackageRows } from "./agent-packages";
 import { Chains } from "./chains";
 import { agentPackageIds, releaseLabel, type Agent } from "./client";
 import { useAgent, usePackageCatalog, usePublisher } from "./hooks";
-import { agentStatus } from "./inventory-view";
 import { ReleaseHistory } from "./release-history";
+import { agentStatus, ChannelMark } from "./inventory-view";
 import {
   AgentMark,
   Card,
-  Cell,
   Columns,
+  DETAIL_INSET,
   EmptyRow,
   Field,
   Mono,
   Notice,
-  Row,
   SourceStrip,
-  VerifiedCheck,
   formatTime,
   plural,
 } from "./ui";
@@ -101,29 +105,22 @@ function BaseNotice({ agent, name }: { agent: Agent; name: string }) {
 function Voice({ config }: { config: Config }) {
   return (
     <Card title="Voice" origin="repo">
-      <div className="flex flex-col gap-4 px-3.5 py-3.5">
-        <div className="flex flex-col gap-1">
-          <span className="type-meta text-aomi-muted font-medium">Name</span>
-          <span className="type-row font-normal">
-            {config.display_name}{" "}
-            <span className="text-aomi-muted">
-              <Mono>{config.name}</Mono>
+      <Field label="Name" hint={<Mono>{config.name}</Mono>}>
+        {config.display_name}
+      </Field>
+      <DetailRow
+        className={DETAIL_INSET}
+        label="Instructions"
+        hint={
+          config.voice ? (
+            <span className="text-aomi-fg whitespace-pre-wrap">
+              {config.voice}
             </span>
-          </span>
-        </div>
-        <div className="flex flex-col gap-1">
-          <span className="type-meta text-aomi-muted font-medium">
-            Instructions
-          </span>
-          <span className="type-row whitespace-pre-wrap font-normal">
-            {config.voice ?? (
-              <span className="text-aomi-muted">
-                No voice written: it speaks as Aomi.
-              </span>
-            )}
-          </span>
-        </div>
-      </div>
+          ) : (
+            "No voice written: it speaks as Aomi."
+          )
+        }
+      />
     </Card>
   );
 }
@@ -154,13 +151,25 @@ function Rules({ config }: { config: Config }) {
       </Card>
       {config.shortcuts.length ? (
         <Card title="Shortcuts" count={config.shortcuts.length} origin="repo">
-          {config.shortcuts.map((shortcut) => (
-            <Row
-              key={shortcut.command}
-              label={<Mono>/{shortcut.command}</Mono>}
-              hint={<Mono>{shortcut.tool}</Mono>}
-            />
-          ))}
+          <ListPanel
+            items={config.shortcuts}
+            itemKey={(shortcut) => shortcut.command}
+            noun="shortcut"
+            label="Shortcuts"
+            searchText={(shortcut) => [shortcut.command, shortcut.tool]}
+            searchFrom={9}
+            empty={null}
+            renderItem={(shortcut) => (
+              <DetailRow
+                className={DETAIL_INSET}
+                label={<Mono>/{shortcut.command}</Mono>}
+              >
+                <span className="text-aomi-muted">
+                  <Mono>{shortcut.tool}</Mono>
+                </span>
+              </DetailRow>
+            )}
+          />
         </Card>
       ) : null}
     </>
@@ -192,6 +201,61 @@ function Reach({ config }: { config: Config }) {
           ? `On · ${config.telegram.group.tools.join(", ") || "no tools"}`
           : "Off"}
       </Field>
+    </Card>
+  );
+}
+
+/** The agent's channels, each named by its username when Telegram gave one. */
+function AgentChannels({ channels }: { channels: Agent["channels"] }) {
+  const usernames = useChannelUsernames();
+  return (
+    <Card
+      title="Channels"
+      count={channels.length}
+      origin="build"
+      help="Each channel talks to this one agent. Tokens are set in Build; everything else comes from the file."
+    >
+      <ListPanel
+        items={channels}
+        itemKey={(channel) => channel.id}
+        noun="channel"
+        label="Agent channels"
+        searchText={(channel) => [
+          channel.external_bot_id,
+          usernames.get(channel.external_bot_id),
+          CHANNEL_KIND[channel.kind] ?? channel.kind,
+        ]}
+        searchFrom={9}
+        empty={<EmptyRow>No channels yet</EmptyRow>}
+        renderItem={(channel) => {
+          const username = usernames.get(channel.external_bot_id);
+          return (
+            <ListRow
+              leading={<ChannelMark kind={channel.kind} />}
+              title={username ? `@${username}` : channel.external_bot_id}
+              description={
+                <>
+                  {CHANNEL_KIND[channel.kind] ?? channel.kind}
+                  {username ? (
+                    <>
+                      {" · "}
+                      <Mono>{channel.external_bot_id}</Mono>
+                    </>
+                  ) : null}
+                </>
+              }
+              trailing={
+                <StatusPill
+                  tone={channel.live ? "success" : "neutral"}
+                  dot={channel.live}
+                >
+                  {channel.live ? "Active" : "Off"}
+                </StatusPill>
+              }
+            />
+          );
+        }}
+      />
     </Card>
   );
 }
@@ -250,33 +314,7 @@ export function AgentDetailView({ name }: { name: string }) {
                 <Rules config={live.config} />
               </>
             ) : null}
-            <Card
-              title="Channels"
-              count={data.channels.length}
-              origin="build"
-              footer="Each channel talks to this one agent. Tokens are set in Build; everything else comes from the file."
-            >
-              {data.channels.length === 0 ? (
-                <EmptyRow>No channels yet</EmptyRow>
-              ) : (
-                data.channels.map((channel) => (
-                  <Row
-                    key={channel.id}
-                    label={channel.external_bot_id}
-                    hint={`${CHANNEL_KIND[channel.kind] ?? channel.kind} · talks to ${data.agent.display_name}`}
-                  >
-                    <Cell width={132}>
-                      <StatusPill
-                        tone={channel.live ? "success" : "neutral"}
-                        dot={channel.live}
-                      >
-                        {channel.live ? "Active" : "Off"}
-                      </StatusPill>
-                    </Cell>
-                  </Row>
-                ))
-              )}
-            </Card>
+            <AgentChannels channels={data.channels} />
             <ReleaseHistory kind="agent" name={name} />
           </>
         }

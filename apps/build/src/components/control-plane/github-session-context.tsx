@@ -154,3 +154,8 @@ export function useGitHubSession() {
   }
   return context;
 }
+
+/** The session, or null outside a `GitHubSessionProvider` (a page under test). */
+export function useOptionalGitHubSession() {
+  return useContext(GitHubSessionContext);
+}

@@ -79,6 +79,58 @@ it("lists the publisher's agents and packages apart", async () => {
   ).not.toBeInTheDocument();
 });
 
+it("lists other publishers' packages as Library rows, naming the one agent that uses them once", async () => {
+  routes["GET /api/build/agents/hoodit"] = { body: agentFixture };
+  routes["GET /api/build/agents/dottie"] = {
+    body: { ...needsRebuildAgentFixture, live: null },
+  };
+  routes["GET /api/build/packages/token-notes"] = { body: packageFixture };
+  routes["GET /api/public/catalog/packages"] = {
+    body: {
+      packages: [
+        {
+          id: "aomi/swap", display_name: "Swap", description: "Trade one token for another.",
+          icon_url: null, chains: [], tags: ["dex"], tool_count: 1, skills: [], verified: true, source: "registry",
+        },
+      ],
+    },
+  };
+  renderWithQueries(<InventoryView only="packages" />);
+  const foreign = await screen.findByRole("list", {
+    name: "Packages from other publishers",
+  });
+  const [swap] = within(foreign).getAllByRole("listitem");
+  expect(within(swap).getByText("Swap")).toBeInTheDocument();
+  expect(within(swap).getByText("by aomi")).toBeInTheDocument();
+  expect(within(swap).getByText("Trade one token for another.")).toBeInTheDocument();
+  // Every row is used by Hoodit alone: the header says so, the rows do not.
+  const section = foreign.closest("section")!;
+  expect(within(section).getByText("Used by")).toBeInTheDocument();
+  expect(within(section).getAllByText("Hoodit")).toHaveLength(1);
+  // Your own packages keep their columns and their search and filter.
+  const own = screen.getByRole("list", { name: "Your packages" });
+  expect(within(own).getAllByRole("listitem")).toHaveLength(2);
+  expect(screen.getByRole("textbox", { name: "Search your packages" })).toBeInTheDocument();
+  expect(screen.getAllByRole("region").every((region) => region.className.includes("max-h-"))).toBe(true);
+});
+
+it("names an agent's channel by its bot id when no username is known, with its state at the row end", async () => {
+  routes["GET /api/build/agents/hoodit"] = { body: agentFixture };
+  routes["GET /api/build/agents/hoodit/configs"] = {
+    body: { agent: "arixoneth/hoodit", live: null, configs: [] },
+  };
+  renderWithQueries(<AgentDetailView name="hoodit" />);
+  const channels = await screen.findByRole("list", { name: "Agent channels" });
+  const [telegram] = within(channels).getAllByRole("listitem");
+  expect(within(telegram).getByText("hoodit_bot")).toBeInTheDocument();
+  expect(within(telegram).getByText("Telegram bot")).toBeInTheDocument();
+  expect(screen.queryByText(/talks to Hoodit/)).not.toBeInTheDocument();
+  // The explanation sits behind the header's (?), as in Chat.
+  expect(screen.getByRole("button", { name: "About Channels" })).toBeInTheDocument();
+  expect(await screen.findByText("Nothing published yet")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Config history" })).toBeInTheDocument();
+});
+
 async function renderAgentWithPackages() {
   const live = agentFixture.live!;
   const required = ["arixoneth/trade", "aomi/wallets"];
@@ -114,8 +166,8 @@ it("lists every agent package as a Library row in one scroll area, always-on fir
   expect(screen.getByText(/6 packages · 2 always on/)).toBeInTheDocument();
   expect(screen.getByText("Extends")).toHaveTextContent("Extends aomi/main");
 
-  const scroll = screen.getByRole("region", { name: "Agent package list" });
-  expect(scroll).toHaveAttribute("data-package-scroll");
+  const scroll = screen.getByRole("region", { name: "Agent packages list" });
+  expect(scroll).toHaveAttribute("data-list-scroll");
   expect(scroll.className).toMatch(/overflow-y-auto/);
   expect(scroll.className).toMatch(/max-h-/);
   expect(within(scroll).getByRole("list", { name: "Agent packages" })).toBeInTheDocument();
@@ -210,12 +262,12 @@ it("shows older configs with no defaults without a filter", async () => {
 
 it("tells the builder an agent carried over from an earlier deployment needs a rebuild", async () => {
   renderWithQueries(<AgentDetailView name="dottie" />);
-  expect(
-    await screen.findByText(/Needs a rebuild: this agent was carried over/),
-  ).toBeInTheDocument();
+  const notice = await screen.findByText(
+    /Needs a rebuild: this agent was carried over/,
+  );
   // Packages first, then the agent: `--agent` alone publishes no package.
   expect(
-    screen.getAllByRole("listitem").map((item) => item.textContent),
+    within(notice).getAllByRole("listitem").map((item) => item.textContent),
   ).toEqual([
     "aomi build publish --promote --package <package> for each package it lists",
     "aomi build publish --promote --agent dottie",
@@ -223,7 +275,10 @@ it("tells the builder an agent carried over from an earlier deployment needs a r
   expect(
     screen.queryByRole("button", { name: /save/i }),
   ).not.toBeInTheDocument();
-  expect(await screen.findByText(/#3 · 37be02/)).toBeInTheDocument();
+  // The config history: number as the title, digest and date under it.
+  const configs = await screen.findByRole("list", { name: "Config history" });
+  expect(within(configs).getByText("Config #3")).toBeInTheDocument();
+  expect(within(configs).getByText("37be02")).toBeInTheDocument();
 });
 
 it("offers a republish when the agent it extends has moved on", async () => {
@@ -270,7 +325,7 @@ it("says so when the live release moved before a promote", async () => {
       await screen.findByRole("navigation", { name: "Package sections" }),
     ).getByRole("button", { name: "Releases" }),
   );
-  await screen.findByText("#6 · 6a3f9c");
+  await screen.findByText("Release #6");
   fireEvent.click(screen.getByRole("button", { name: "Promote" }));
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "The live release moved to #6 since this page loaded. Nothing was promoted",

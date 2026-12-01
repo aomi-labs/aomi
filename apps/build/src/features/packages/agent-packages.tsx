@@ -1,11 +1,10 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import type { ReactNode } from "react";
 import type { AomiPublicPackage } from "@aomi-labs/client";
 import {
   PackageSummary,
-  SearchField,
-  Segmented,
   type PackageSummaryRow,
 } from "@aomi-labs/widget/host-composition";
+import { ListPanel } from "@/components/control-plane/list-panel";
 import { UrlLink as Link } from "@/components/url-link";
 
 import { shortName, type Publisher } from "./client";
@@ -18,8 +17,6 @@ export type AgentPackageRow = PackageSummaryRow & {
   /** Published by the signed-in publisher, so Build has a page for it. */
   owned: boolean;
 };
-
-export type PackageFilter = "all" | "required" | "optional";
 
 /**
  * The agent's packages, always-on first, named from the publisher's own
@@ -52,70 +49,40 @@ export function agentPackageRows(
   ];
 }
 
-/** Rows in the filter whose name, id, publisher, description or tag holds the query. */
-export function filterPackageRows(
-  rows: AgentPackageRow[],
-  filter: PackageFilter,
-  query: string,
-): AgentPackageRow[] {
-  const needle = query.trim().toLowerCase();
-  return rows.filter(
-    (row) =>
-      (filter === "all" || row.required === (filter === "required")) &&
-      (!needle ||
-        [
-          row.display_name,
-          row.id,
-          row.id.split("/")[0] ?? "",
-          row.description,
-          ...row.tags,
-        ].some((text) => text.toLowerCase().includes(needle))),
-  );
-}
-
 const ROW =
   "rounded-control flex min-h-14 items-center gap-3 px-2.5 py-2 outline-none";
 
-function PackageItem({ row }: { row: AgentPackageRow }) {
+/** A package as a Library row; a link to its Build page when it is the publisher's own. */
+export function PackageItem({
+  row,
+  trailing,
+}: {
+  row: AgentPackageRow;
+  trailing?: ReactNode;
+}) {
   const body = (
     <>
       <PackageSummary row={row} />
       {row.required ? (
         <span className="type-meta text-aomi-muted shrink-0">Always on</span>
       ) : null}
+      {trailing ? <span className="shrink-0">{trailing}</span> : null}
     </>
   );
-  return (
-    <li>
-      {row.owned ? (
-        <Link
-          href={`/packages/${shortName(row.id)}`}
-          title={row.id}
-          data-package-row
-          className={`${ROW} hover:bg-aomi-hover focus-visible:ring-aomi-ring transition-colors focus-visible:ring-2 focus-visible:ring-inset motion-reduce:transition-none`}
-        >
-          {body}
-        </Link>
-      ) : (
-        <div title={row.id} className={ROW}>
-          {body}
-        </div>
-      )}
-    </li>
+  return row.owned ? (
+    <Link
+      href={`/packages/${shortName(row.id)}`}
+      title={row.id}
+      data-list-row
+      className={`${ROW} hover:bg-aomi-hover focus-visible:ring-aomi-ring transition-colors focus-visible:ring-2 focus-visible:ring-inset motion-reduce:transition-none`}
+    >
+      {body}
+    </Link>
+  ) : (
+    <div title={row.id} className={ROW}>
+      {body}
+    </div>
   );
-}
-
-/** Up and Down move between the rows that open a package page. */
-function moveFocus(event: KeyboardEvent<HTMLElement>) {
-  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-  const links = [
-    ...event.currentTarget.querySelectorAll<HTMLElement>("[data-package-row]"),
-  ];
-  const at = links.indexOf(document.activeElement as HTMLElement);
-  const next = links[at + (event.key === "ArrowDown" ? 1 : -1)];
-  if (!next) return;
-  event.preventDefault();
-  next.focus();
 }
 
 /**
@@ -130,24 +97,6 @@ export function AgentPackages({
   rows: AgentPackageRow[];
   base?: string;
 }) {
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<PackageFilter>("all");
-  const listRef = useRef<HTMLDivElement>(null);
-  const searchRef = useRef<HTMLInputElement>(null);
-  const shown = filterPackageRows(rows, filter, query);
-  const always = rows.filter((row) => row.required).length;
-  const anyLink = shown.some((row) => row.owned);
-
-  useLayoutEffect(() => {
-    if (listRef.current) listRef.current.scrollTop = 0;
-  }, [filter, query]);
-
-  const options = [
-    { value: "all" as const, name: "All", count: rows.length },
-    { value: "required" as const, name: "Always on", count: always },
-    { value: "optional" as const, name: "Optional", count: rows.length - always },
-  ];
-
   return (
     <Card
       title="Packages"
@@ -161,75 +110,27 @@ export function AgentPackages({
         )
       }
     >
-      {rows.length === 0 ? (
-        <EmptyRow>No packages: Aomi&apos;s own tools only</EmptyRow>
-      ) : (
-        <>
-          <div className="flex flex-wrap items-center gap-2 p-2.5">
-            <p role="status" className="sr-only">
-              {shown.length === rows.length
-                ? `${rows.length} packages`
-                : `${shown.length} of ${rows.length} packages`}
-            </p>
-            <div className="min-w-48 flex-1">
-              <SearchField
-                query={query}
-                onQueryChange={setQuery}
-                searchRef={searchRef}
-                label="Search agent packages"
-                placeholder={`Search ${rows.length} packages`}
-                shortcut={null}
-                clearOnEscape
-              />
-            </div>
-            {always > 0 && always < rows.length ? (
-              <Segmented
-                label="Show packages"
-                size="sm"
-                value={filter}
-                onChange={setFilter}
-                options={options.map((option) => ({
-                  value: option.value,
-                  label: (
-                    <span className="inline-flex items-center gap-1.5">
-                      {option.name}
-                      <span className="font-normal opacity-70">
-                        {option.count}
-                      </span>
-                    </span>
-                  ),
-                }))}
-              />
-            ) : null}
-          </div>
-          <div
-            ref={listRef}
-            role="region"
-            aria-label="Agent package list"
-            tabIndex={anyLink ? undefined : 0}
-            data-package-scroll
-            className="focus-visible:ring-aomi-ring max-h-[min(27rem,60dvh)] overflow-y-auto overscroll-contain p-1.5 outline-none focus-visible:ring-2 focus-visible:ring-inset"
-          >
-            {shown.length === 0 ? (
-              <p className="type-meta text-aomi-muted px-2.5 py-6 text-center">
-                {query.trim()
-                  ? `No packages match “${query.trim()}”`
-                  : "No packages here"}
-              </p>
-            ) : (
-              <ul
-                aria-label="Agent packages"
-                className="space-y-0.5"
-                onKeyDown={moveFocus}
-              >
-                {shown.map((row) => (
-                  <PackageItem key={row.id} row={row} />
-                ))}
-              </ul>
-            )}
-          </div>
-        </>
-      )}
+      <ListPanel
+        items={rows}
+        itemKey={(row) => row.id}
+        renderItem={(row) => <PackageItem row={row} />}
+        noun="package"
+        label="Agent packages"
+        layout="rows"
+        searchText={(row) => [
+          row.display_name,
+          row.id,
+          row.id.split("/")[0],
+          row.description,
+          ...row.tags,
+        ]}
+        filters={[
+          { value: "all", label: "All", match: () => true },
+          { value: "required", label: "Always on", match: (row) => row.required },
+          { value: "optional", label: "Optional", match: (row) => !row.required },
+        ]}
+        empty={<EmptyRow>No packages: Aomi&apos;s own tools only</EmptyRow>}
+      />
     </Card>
   );
 }
