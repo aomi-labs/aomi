@@ -15,6 +15,29 @@ export const AOMI_OAUTH_BASE_PATH = "/api/auth" as const;
 export const OFFLINE_ACCESS_SCOPE = "offline_access" as const;
 
 export const MCP_SCOPES = ["mcp", "aomi:read", "aomi:write"] as const;
+export type McpToolScope = "aomi:read" | "aomi:write";
+
+/**
+ * The scope each tool of the one Aomi MCP needs on top of `mcp`; `null` is
+ * discovery, served without a token. It mirrors api-server's `tool_access`,
+ * which checks the same table again: the Edge answers first, with a
+ * challenge a client can step up from. A tool missing here is unknown and
+ * only needs `mcp`; api-server names it in its own error.
+ */
+export const MCP_TOOL_SCOPES: Readonly<Record<string, McpToolScope | null>> = {
+  aomi_search: null,
+  aomi_describe: null,
+  aomi_run: "aomi:read",
+  aomi_list: "aomi:read",
+  aomi_wait: "aomi:read",
+  aomi_read: "aomi:read",
+  aomi_policy: "aomi:read",
+  aomi_chat: "aomi:write",
+  aomi_stop: "aomi:write",
+  aomi_approve: "aomi:write",
+  aomi_policy_change: "aomi:write",
+  aomi_commit: "aomi:write",
+};
 export const AGENT_SCOPES = [
   "agent:read",
   "agent:write",

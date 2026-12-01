@@ -702,6 +702,61 @@ describe("portal surface: MCP", () => {
   });
 });
 
+describe("portal surface: per-tool scopes on the one Aomi MCP", () => {
+  const call = (token: string | null, name: string, args: Record<string, unknown> = {}) =>
+    portal("/v1/mcp", {
+      method: "POST",
+      headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 7, method: "tools/call", params: { name, arguments: args } }),
+    });
+  const token = (scope: string) => oauthToken({ sub: "user", scope, aud: `${PORTAL}/v1/mcp` });
+
+  it.each([
+    ["mcp", "aomi_run"],
+    ["mcp", "aomi_wait"],
+    ["mcp aomi:read", "aomi_chat"],
+    ["mcp aomi:read", "aomi_commit"],
+    ["mcp aomi:write", "aomi_read"],
+    ["aomi:read aomi:write", "aomi_list"],
+  ])("steps a %s grant up before %s reaches api-server", async (scope, name) => {
+    const response = await call(await token(scope), name);
+    expect(response.status).toBe(403);
+    expect(response.headers.get("www-authenticate")).toBe(
+      `Bearer error="insufficient_scope", scope="mcp aomi:read aomi:write offline_access", resource_metadata="${PORTAL}/.well-known/oauth-protected-resource/v1/mcp"`,
+    );
+    expect(await response.json()).toMatchObject({ jsonrpc: "2.0", error: { code: -32000, message: "insufficient_scope" } });
+    expect(seen).toHaveLength(0);
+  });
+
+  it.each([
+    ["mcp aomi:read", "aomi_run"],
+    ["mcp aomi:read", "aomi_list"],
+    ["mcp aomi:write", "aomi_chat"],
+    ["mcp aomi:write", "aomi_commit"],
+    ["mcp", "aomi_search"],
+    ["mcp", "aomi_not_a_tool"],
+    ["mcp", "constructor"],
+  ])("forwards a %s grant's %s call", async (scope, name) => {
+    const response = await call(await token(scope), name);
+    expect(response.status).toBe(200);
+    expect(seen).toHaveLength(1);
+    expect((await upstreamBearer(seen[0])).payload.scope).toBe(scope);
+  });
+
+  it("serves the catalog tools without a token and challenges every other tool", async () => {
+    for (const name of ["aomi_search", "aomi_describe"]) {
+      expect((await call(null, name)).status).toBe(200);
+    }
+    expect(seen.every((record) => !record.headers.authorization)).toBe(true);
+    for (const name of ["aomi_run", "aomi_chat", "constructor"]) {
+      const response = await call(null, name);
+      expect(response.status).toBe(401);
+      expect(response.headers.get("www-authenticate")).toContain('error="invalid_token"');
+    }
+    expect(seen).toHaveLength(2);
+  });
+});
+
 describe("portal surface: backend /api allowlist, payment and public routes", () => {
   it("sends the manager's control-plane routes to MANAGER_ORIGIN, still as the signed-in account", async () => {
     const withManager = { ...env, MANAGER_ORIGIN: MANAGER };
@@ -1522,5 +1577,23 @@ describe("dedicated agent MCP host", () => {
     expect((await post(resource, resource)).status).toBe(200);
     expect(seen[0].url).toBe(AGENT + backendPath);
     expect((await upstreamBearer(seen[0])).payload).toMatchObject({ resource: legacy, scope });
+  });
+
+  it("checks each tool's scope with its own resource metadata", async () => {
+    const token = await oauthToken({ sub: "user", scope: "mcp aomi:read", aud: resource });
+    const post = (name: string) =>
+      call(resource, {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: {} } }),
+      });
+    const denied = await post("aomi_chat");
+    expect(denied.status).toBe(403);
+    expect(denied.headers.get("www-authenticate")).toContain(
+      `error="insufficient_scope", scope="mcp aomi:read aomi:write offline_access", resource_metadata="${origin}/.well-known/oauth-protected-resource"`,
+    );
+    expect(seen).toHaveLength(0);
+    expect((await post("aomi_wait")).status).toBe(200);
+    expect(seen).toHaveLength(1);
   });
 });

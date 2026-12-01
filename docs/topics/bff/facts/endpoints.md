@@ -18,23 +18,31 @@ pages only. They translate browser-facing portal calls into backend
 requests: `/api/auth/widget/*` (widget sign-in), `/api/delegation/{para,privy}/*`,
 `/api/public/catalog/[kind]`, `/api/dev/e2e/*` (test wallets) and the
 `/api/[...slug]` proxy to the Rust backend, all in `apps/edge`. Public developer routes also live at
-`/v1/agent/*`, `/v1/pipeline/*`, `/v1/agent/mcp`, and `/v1/pipeline/mcp`.
+`/v1/agent/*`, `/v1/pipeline/*`, `/v1/mcp` and `/v1/apps/<app>/mcp`; the retired
+`/v1/agent/mcp` and `/v1/pipeline/mcp` answer 404.
 The deploy and launch routes below belong to Aomi Build, not the portal.
 
 Each environment also has an MCP host (`AGENT_MCP_HOST`: `mcp.aomi.dev`,
-`mcp-staging.aomi.dev`, `mcp-rc.aomi.dev`). It serves the agent MCP at `/`
-and the pipeline MCP at `/pipeline`, each with its protected-resource
-document, and answers 404 on every other path. Its resources are separate
-audiences: a token for `https://mcp.aomi.dev/` is refused at
-`/v1/agent/mcp` and the reverse. The Edge forwards an accepted request to the
-same backend route with the portal resource, so the backend sees no
-difference. Sign-in, consent and token refresh stay on the portal host.
+`mcp-staging.aomi.dev`, `mcp-rc.aomi.dev`). It serves the one Aomi MCP at `/`
+with its protected-resource document and answers 404 on every other path,
+`/pipeline` included. Its resource is a separate audience: a token for
+`https://mcp.aomi.dev/` is refused at `/v1/mcp` and the reverse. The Edge
+forwards an accepted request to api-server's `/v1/mcp` with the portal
+resource, so the backend sees no difference. Sign-in, consent and token
+refresh stay on the portal host.
 
-The MCP paths are unversioned OAuth resources and require a valid exact-
-resource token even for `initialize` and `tools/list`. `/api/mcp` and
-`/api/mcp/direct` are removed, without aliases. REST accepts either the exact
-resource OAuth grant or a first-party Better Auth session; anonymous/Bearer
-sessions are bounded to the guest ceiling and are never tokenless requests.
+On the one Aomi MCP (`apps/edge/src/portal/mcp.ts`), `initialize`, `ping`,
+`tools/list`, `server/discover`, notifications and the catalog tools
+(`aomi_search`, `aomi_describe`) are forwarded without a token. Every other
+call needs an exact-resource OAuth token with `mcp` plus the tool's scope from
+`MCP_TOOL_SCOPES` (`aomi:read` or `aomi:write`, mirroring api-server's
+`tool_access`). A missing or invalid token gets 401 `error="invalid_token"`; a
+token without the tool's scope gets 403 `error="insufficient_scope"` naming
+every MCP scope, before api-server is called. App-locked MCPs keep their agent
+scopes. `/api/mcp` and `/api/mcp/direct` are removed, without aliases. REST
+accepts either the exact resource OAuth grant or a first-party Better Auth
+session; anonymous/Bearer sessions are bounded to the guest ceiling and are
+never tokenless requests.
 
 Every public auth header is stripped before proxying. The portal sends only a
 short-lived, operation-downscoped Aomi internal bearer to `api-server`, while

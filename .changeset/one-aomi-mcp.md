@@ -10,5 +10,6 @@ keeps its agent scopes). `AomiOAuthResource` drops the retired
 `/v1/agent/mcp` and `/v1/pipeline/mcp` members, the connections list shows
 every MCP client as `Aomi MCP`, and the connect sheet offers one MCP URL.
 
-`@aomi-labs/account/policy` exports `retiredMcpResources`; a dynamically registered client
+`@aomi-labs/account/policy` exports `MCP_TOOL_SCOPES` (the scope each unified
+MCP tool needs) and `retiredMcpResources`; a dynamically registered client
 bound to a retired MCP is rebound to the unified MCP on the same host.

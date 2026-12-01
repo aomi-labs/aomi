@@ -21,6 +21,7 @@ import { handleAuthRequest } from "../auth/routes";
 import { isPublicCatalogKind, publicCatalog } from "./catalog";
 import type { PortalContext } from "./context";
 import { portalError } from "./errors";
+import { callScopes, isOpenCall, readMcpCall } from "./mcp";
 import { AGENT_API_HEADERS, BACKEND_API_HEADERS, PUBLIC_DISCOVERY_HEADERS } from "./headers";
 import type { Principal } from "@aomi-labs/account/principal";
 import { authorize, needOf, PrincipalError, resolvePrincipal, resourceOf, scopesOn } from "./principal";
@@ -190,17 +191,15 @@ async function serve(
   ctx: PortalContext,
 ): Promise<Response> {
   if (need === "public") return toBackend(row, request, { kind: "none" }, ctx);
-  if (row.operation === "aomi.mcp" && !request.headers.has("authorization")) {
-    const rpc = await request.clone().json().catch(() => null) as
-      { method?: string; params?: { name?: string } } | null;
-    if (rpc && (["initialize", "ping", "tools/list", "server/discover"].includes(rpc.method ?? "")
-      || (typeof rpc.method === "string" && rpc.method.startsWith("notifications/"))
-      || (rpc.method === "tools/call" && ["aomi_search", "aomi_describe"].includes(rpc.params?.name ?? "")))) {
-      return proxy(request, target(serviceOrigin(ctx, "agent"), "/v1/mcp", ""), {
-        fetchImpl: ctx.fetchImpl, headers: AGENT_API_HEADERS,
-      });
-    }
+  // The one Aomi MCP: discovery needs no token, and each tool its own scope.
+  const unified = row.operation === "aomi.mcp";
+  const call = unified ? await readMcpCall(request) : null;
+  if (unified && !request.headers.has("authorization") && isOpenCall(call)) {
+    return proxy(request, target(serviceOrigin(ctx, "agent"), "/v1/mcp", ""), {
+      fetchImpl: ctx.fetchImpl, headers: AGENT_API_HEADERS,
+    });
   }
+  if (unified && "resource" in need) need = { ...need, scopes: [...new Set([...need.scopes, ...callScopes(call)])] };
   const started = Date.now();
   const principal = await resolvePrincipal(request, need, ctx);
   if (row.to === "mcp" && principal.kind !== "oauth") throw new PrincipalError(401, "invalid_token");
