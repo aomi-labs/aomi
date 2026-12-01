@@ -50,6 +50,14 @@ export function Cell({
  * other columns would squeeze the name to a few letters. */
 const NARROW_CELLS = "max-sm:[&>[data-cell]:has(~[data-cell])]:hidden";
 
+/** A section header's short note at the right. Hidden on a phone, where it
+ * would squeeze the title; the section reads without it. */
+export function HeaderNote({ children }: { children: ReactNode }) {
+  return (
+    <span className="type-meta text-aomi-muted max-sm:hidden">{children}</span>
+  );
+}
+
 /** Mono text for ids, commits and hosts. */
 export function Mono({ children }: { children: ReactNode }) {
   return <span className="type-address">{children}</span>;

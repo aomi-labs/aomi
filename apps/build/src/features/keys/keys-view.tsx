@@ -128,12 +128,7 @@ function ModelKeys() {
   return (
     <Card
       title="Model keys"
-      help="With no model key, people pay from their own Aomi balance."
-      action={
-        <span className="type-meta text-aomi-muted">
-          Pay the model cost for people using your agents
-        </span>
-      }
+      help="A model key pays the model cost for people using your agents. With no model key, people pay from their own Aomi balance."
     >
       {PROVIDERS.map((provider) => {
         const key = data?.keys?.find((row) => row.provider === provider);

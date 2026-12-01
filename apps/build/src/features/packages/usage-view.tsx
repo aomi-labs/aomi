@@ -26,6 +26,7 @@ import {
   Card,
   Cell,
   EmptyRow,
+  HeaderNote,
   ListHeader,
   NameChip,
   Row,
@@ -155,9 +156,7 @@ export function UsageView() {
       <Card
         title="By agent"
         action={
-          <span className="type-meta text-aomi-muted">
-            A chat belongs to one agent
-          </span>
+          <HeaderNote>A chat belongs to one agent</HeaderNote>
         }
         footer={usage.error ? `Usage could not be read: ${usage.error.message}` : null}
       >
@@ -222,9 +221,7 @@ export function UsageView() {
       <Card
         title="By package"
         action={
-          <span className="type-meta text-aomi-muted">
-            Where each package is used
-          </span>
+          <HeaderNote>Where each package is used</HeaderNote>
         }
       >
         <ListPanel
@@ -284,9 +281,7 @@ export function UsageView() {
       <Card
         title="Builder credits"
         action={
-          <span className="type-meta text-aomi-muted">
-            Pays hosting and the model cost you cover
-          </span>
+          <HeaderNote>Pays hosting and the model cost you cover</HeaderNote>
         }
       >
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4">

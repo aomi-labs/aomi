@@ -17,6 +17,7 @@ import {
   Card,
   Cell,
   EmptyRow,
+  HeaderNote,
   MessageRow,
   INPUT,
   Mono,
@@ -209,9 +210,7 @@ export function AccessKeys() {
       title="Access keys"
       help="People add the package with Add with code in the Aomi Chat Library. Revoking a code ends it for everyone who used it."
       action={
-        <span className="type-meta text-aomi-muted">
-          Codes that open a private package
-        </span>
+        <HeaderNote>Codes that open a private package</HeaderNote>
       }
     >
       {packages.length === 0 ? (

@@ -314,7 +314,14 @@ export function ReleasesView() {
                       </StatusPill>
                     </Cell>
                     <Cell width={104} end>
-                      {entry.live ? null : (
+                      {entry.live ? (
+                        // A phone keeps only the last cell: the state shows here.
+                        <span className="sm:hidden">
+                          <StatusPill tone="success" dot>
+                            Current
+                          </StatusPill>
+                        </span>
+                      ) : (
                         <PromoteButton entry={entry} onRefused={setRefusal} />
                       )}
                     </Cell>
