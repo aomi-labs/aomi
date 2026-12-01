@@ -152,7 +152,14 @@ export function deployArgs(env = process.env) {
 }
 
 /** The config a deploy runs: the checked-in one with the environment's Hyperdrive binding, or none. */
-export function deployConfig(source, hyperdriveId, portalPagesService = "", buildPagesService = "", runnerService = "") {
+export function deployConfig(source, hyperdriveId, portalPagesService = "", buildPagesService = "", runnerService = "", mcpBuildBucket = "") {
+  if (mcpBuildBucket) {
+    if (!/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(mcpBuildBucket)) throw new Error("Invalid MCP Build bucket name");
+    const marker = '"vars":';
+    if (!source.includes(marker)) throw new Error("Missing Worker vars configuration");
+    const bindings = [{ binding: "MCP_BUILDS", bucket_name: mcpBuildBucket }];
+    source = source.replace(marker, `"r2_buckets": ${JSON.stringify(bindings)},\n  ${marker}`);
+  }
   const services = [];
   for (const [binding, service] of [["PORTAL_PAGES", portalPagesService], ["BUILD_PAGES", buildPagesService], ["BUILD_RUNNER", runnerService]]) {
     if (!service) continue;
@@ -180,7 +187,7 @@ export function deploy(env = process.env) {
     const args = deployArgs(env);
     // rc alone binds the replay Durable Object; see wrangler.rc.jsonc.
     const source = value("EDGE_TOPOLOGY", env) === "rc" ? "wrangler.rc.jsonc" : "wrangler.jsonc";
-    writeFileSync(output, deployConfig(readFileSync(resolve(ROOT, source), "utf8"), value("EDGE_HYPERDRIVE_ID", env), value("PORTAL_PAGES_SERVICE", env), value("BUILD_PAGES_SERVICE", env), value("BUILD_RUNNER_SERVICE", env)));
+    writeFileSync(output, deployConfig(readFileSync(resolve(ROOT, source), "utf8"), value("EDGE_HYPERDRIVE_ID", env), value("PORTAL_PAGES_SERVICE", env), value("BUILD_PAGES_SERVICE", env), value("BUILD_RUNNER_SERVICE", env), value("EDGE_MCP_BUILD_BUCKET", env)));
     return spawnSync("pnpm", args, { cwd: ROOT, stdio: "inherit", env }).status ?? 1;
   } catch (error) {
     console.error(error.message);

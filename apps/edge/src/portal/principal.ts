@@ -193,7 +193,7 @@ async function oauthRequestPrincipal(
     });
   } catch (error) {
     if (error instanceof JwksUnavailableError) throw authUnavailable(error);
-    throw new PrincipalError(401, "invalid_token", requiredScopes, bearerChallenge(resource));
+    throw new PrincipalError(401, "invalid_token", requiredScopes);
   }
   const granted = grantedScopes(claims, resource, ctx);
   if (requiredScopes.some((scope) => !granted.includes(scope)))
@@ -227,13 +227,6 @@ async function oauthRequestPrincipal(
   )
     throw new PrincipalError(401, "invalid_token");
   return principal;
-}
-
-function bearerChallenge(resource: string, scopes: readonly string[] = []): Headers {
-  const scope = scopes.length ? `, scope="${[...new Set(scopes)].join(" ")}"` : "";
-  return new Headers({
-    "www-authenticate": `Bearer resource_metadata="${protectedResourceMetadataUrl(resource)}"${scope}`,
-  });
 }
 
 function dpopChallenge(error: DpopError, requiredScopes: readonly string[]): PrincipalError {
