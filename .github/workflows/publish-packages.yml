@@ -13,8 +13,9 @@
 # `package:promote`, `agent:publish` and `agent:promote`. A caller that keeps
 # it in a GitHub environment names that environment in `environment` (a job
 # that calls a reusable workflow cannot set one), and `build-url` picks the
-# Aomi Build to publish to: https://build.aomi.dev or https://build-staging.aomi.dev,
-# since the builder key goes nowhere else. AOMI_GIT_READ_TOKEN, when set, is a
+# Aomi Build to publish to (https://aomi.build or https://staging.aomi.build).
+# The two legacy Build origins are accepted for this release.
+# AOMI_GIT_READ_TOKEN, when set, is a
 # read-only token used only by `cargo fetch`, which downloads every package's
 # dependencies, private git ones included, and runs no build script. The token
 # lives in that step's environment alone, and the builds after it run offline.
@@ -50,7 +51,7 @@ on:
       build-url:
         description: The Aomi Build to publish to
         type: string
-        default: https://build.aomi.dev
+        default: https://aomi.build
     secrets:
       AOMI_BUILDER_KEY:
         required: true
@@ -74,10 +75,11 @@ jobs:
         run: |
           # The builder key is sent only to an Aomi Build, over HTTPS.
           case "${BUILD_URL%/}" in
+            https://aomi.build | https://staging.aomi.build) ;;
             https://build.aomi.dev | https://build-staging.aomi.dev) ;;
             *)
               # The rejected URL is not echoed: it may hold credentials.
-              echo "::error::build-url must be https://build.aomi.dev or https://build-staging.aomi.dev"
+              echo "::error::use https://aomi.build or https://staging.aomi.build for build-url"
               exit 1
               ;;
           esac

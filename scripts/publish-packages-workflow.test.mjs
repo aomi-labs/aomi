@@ -44,13 +44,22 @@ const run = (script, env) =>
   });
 
 describe("publish-packages workflow", () => {
+  it.each([
+    "https://aomi.build",
+    "https://staging.aomi.build/",
+    "https://build.aomi.dev",
+    "https://build-staging.aomi.dev",
+  ])("accepts the Build origin %s", (BUILD_URL) => {
+    expect(run(step("Check the Aomi Build URL"), { BUILD_URL }).status).toBe(0);
+  });
+
   it("rejects a build-url without echoing it", () => {
     const result = run(step("Check the Aomi Build URL"), {
       BUILD_URL: "https://user:pa55word@evil.example/?key=t0ken",
     });
     expect(result.status).toBe(1);
     expect(result.stdout).toContain(
-      "build-url must be https://build.aomi.dev or https://build-staging.aomi.dev",
+      "use https://aomi.build or https://staging.aomi.build for build-url",
     );
     expect(result.stdout + result.stderr).not.toMatch(/pa55word|t0ken|evil/);
   });

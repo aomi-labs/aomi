@@ -80,9 +80,10 @@ code of its own.
   runs an exact CLI version (`cli-version`) and the caller's
   `rust-toolchain.toml`, or the pinned `rust-toolchain` input without one.
   The caller names the GitHub environment holding `AOMI_BUILDER_KEY`
-  (`environment`), the Build to publish to (`build-url`: only
-  `https://build.aomi.dev` or `https://build-staging.aomi.dev` receive the key),
-  and may pass `AOMI_GIT_READ_TOKEN`, held only by a `cargo fetch` step; the
+  (`environment`), the Build to publish to (`build-url`, default `https://aomi.build`; staging uses
+  `https://staging.aomi.build`). The workflow also accepts the legacy
+  `https://build.aomi.dev` and `https://build-staging.aomi.dev` for one release.
+  The caller may pass `AOMI_GIT_READ_TOKEN`, held only by a `cargo fetch` step; the
   builds after it run offline.
 
 ## Output
