@@ -72,7 +72,7 @@ code of its own.
   always names its release) and `aomi build releases <package|agent> <name>`
   read the list first and send its live number as `expected_live`.
 - They call the Build edge's `/api/build/{packages,agents}/*` (default
-  `https://build.aomi.dev`, `AOMI_BUILD_URL`) through `ManagerClient` from
+  `https://aomi.build`, `AOMI_BUILD_URL`) through `ManagerClient` from
   `@aomi-labs/internal` with a builder API key from `AOMI_BUILDER_KEY` or
   `--key-file`. A refusal prints `code: message` and exits 1.
 - `.github/workflows/publish-packages.yml` is the reusable workflow a builder

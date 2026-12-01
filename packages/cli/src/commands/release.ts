@@ -40,7 +40,7 @@ function builder(flags: BuilderFlags): ManagerClient {
   const origin = (
     flags.buildUrl ??
     process.env.AOMI_BUILD_URL ??
-    "https://build.aomi.dev"
+    "https://aomi.build"
   ).replace(/\/+$/, "");
   return new ManagerClient({
     url: origin,

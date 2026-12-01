@@ -112,7 +112,7 @@ const builder = {
     placeholder: "path",
   }),
   buildUrl: text(
-    "Build URL (default https://build.aomi.dev); env AOMI_BUILD_URL",
+    "Build URL (default https://aomi.build); env AOMI_BUILD_URL",
     {
       hidden: true,
       placeholder: "url",
