@@ -36,6 +36,11 @@ After the push, wait for the repository to report `Ready` in VCR (it prepares
 an optimized image first); `Sandbox.create()` returns `image_not_ready` until
 then.
 
+Base tooling layers are cached independently of the source refs. A cold build
+resolves base tooling again; warm builds reuse those layers until their inputs
+change or the builder evicts them. The SDK and Smither builds still use the
+explicit refs supplied by the caller.
+
 Rebuild on aomi-sdk releases (pin `AOMI_SDK_REF` to the release sha — image
 releases are the freshness mechanism; runs execute with
 `AOMI_ALLOW_STALE_SDK=1` and never `git fetch`).

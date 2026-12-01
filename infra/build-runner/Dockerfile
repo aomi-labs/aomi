@@ -23,8 +23,6 @@
 # requirement, so use Debian slim for smaller layers and apt tooling.
 FROM debian:bookworm-slim AS build-runner-runtime
 
-ARG AOMI_SDK_REF=main
-ARG AOMI_REF=main
 # aomi-sdk's workspace pins rust-version 1.91; validate runs fmt+clippy.
 ARG RUST_VERSION=1.98.0
 ARG NODE_VERSION=24
@@ -66,6 +64,7 @@ WORKDIR /workspace
 # of the build artifacts inside this same RUN so the layer stays small.
 # In-sandbox package compiles start colder for it — revisit if validate gets
 # slow enough to matter.
+ARG AOMI_SDK_REF=main
 RUN --mount=type=secret,id=gh_token \
     GH_TOKEN=$(cat /run/secrets/gh_token 2>/dev/null || true); \
     git clone "https://${GH_TOKEN:+${GH_TOKEN}@}github.com/aomi-labs/aomi-sdk.git" aomi-sdk \
@@ -85,6 +84,7 @@ RUN --mount=type=secret,id=gh_token \
 # node_modules for the entire monorepo (~1 GB layer). Install only the
 # smither subtree, then drop the pnpm store, git history, and caches
 # inside this RUN so only what run-plan needs ships.
+ARG AOMI_REF=main
 RUN --mount=type=secret,id=gh_token \
     GH_TOKEN=$(cat /run/secrets/gh_token 2>/dev/null || true); \
     git clone "https://${GH_TOKEN:+${GH_TOKEN}@}github.com/aomi-labs/aomi.git" aomi \
