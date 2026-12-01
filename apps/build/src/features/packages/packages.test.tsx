@@ -14,6 +14,7 @@ import {
 } from "./fixtures";
 import { InventoryView } from "./inventory-view";
 import { PackageDetailView } from "./package-detail-view";
+import { ReleasesView } from "./releases-view";
 import { callsLabel } from "./usage-view";
 
 type Answer = { status?: number; body: unknown };
@@ -129,6 +130,24 @@ it("names an agent's channel by its bot id when no username is known, with its s
   expect(screen.getByRole("button", { name: "About Channels" })).toBeInTheDocument();
   expect(await screen.findByText("Nothing published yet")).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Config history" })).toBeInTheDocument();
+});
+
+it("lists every release in one scroll area and drops Source when no release shown records one", async () => {
+  const none = { status: 200, body: { live: null, releases: [] } };
+  routes["GET /api/build/packages/token-notes/releases"] = none;
+  routes["GET /api/build/agents/hoodit/configs"] = { body: { agent: "arixoneth/hoodit", live: null, configs: [] } };
+  routes["GET /api/build/packages/trade"] = {
+    body: { ...packageFixture, live: { ...packageFixture.live, source_repo: null, commit: null } },
+  };
+  routes["GET /api/build/agents/hoodit"] = { body: agentFixture };
+  routes["GET /api/build/agents/dottie"] = { body: { ...needsRebuildAgentFixture, live: null } };
+  renderWithQueries(<ReleasesView />);
+  const list = await screen.findByRole("list", { name: "Releases" });
+  expect(within(list).getAllByRole("listitem").length).toBeGreaterThan(0);
+  expect(screen.getByRole("region", { name: "Releases list" }).className).toMatch(/max-h-/);
+  expect(screen.queryByText("Source")).not.toBeInTheDocument();
+  expect(screen.getByText("Uploaded")).toBeInTheDocument();
+  expect(screen.getByRole("textbox", { name: "Search by number or digest" })).toBeInTheDocument();
 });
 
 async function renderAgentWithPackages() {

@@ -371,6 +371,47 @@ describe("OperateView transactions", () => {
     expect(screen.getByText(/amount_out/)).toBeInTheDocument();
   });
 
+  it("searches log records and scrolls them inside the frame", async () => {
+    operateFetch.mockResolvedValue({
+      projects: [],
+      logs: [
+        { id: "a", occurredAt: 1_700_000_000, eventType: "tool_invocation", agent: "goal-digger", summary: "quote ok", kind: "invocation", status: "ok", tool: "swap_quote" },
+        { id: "b", occurredAt: 1_699_999_000, eventType: "usage", agent: "goal-digger", summary: "Usage openai/gpt-5-nano" },
+      ],
+      nextCursor: null,
+    });
+    render(<OperateView kind="logs" />);
+    const records = await screen.findByRole("region", { name: "Log records" });
+    expect(records.className).toMatch(/max-h-\[min\(44rem,70dvh\)\]/);
+    expect(records.className).toMatch(/overflow-y-auto/);
+    fireEvent.change(screen.getByRole("textbox", { name: "Search logs" }), {
+      target: { value: "gpt-5" },
+    });
+    expect(screen.getByText("Usage openai/gpt-5-nano")).toBeInTheDocument();
+    expect(screen.queryByText("quote ok")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole("textbox", { name: "Search logs" }), {
+      target: { value: "nothing" },
+    });
+    expect(screen.getByText("No records match these filters.")).toBeInTheDocument();
+    expect(screen.getByText("User messages and intents are never shown.")).toBeInTheDocument();
+  });
+
+  it("leaves out transaction columns that no row fills, and reads dates as en-GB", async () => {
+    operateFetch.mockResolvedValue({
+      projects: [],
+      transactions: [
+        { id: "1", agent: "demo", status: "confirmed", chainId: 8453, fromAddress: "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", toAddress: null, value: null, description: null, txHash: "0xcc", createdAt: 1_700_000_000 },
+      ],
+      nextCursor: null,
+    });
+    render(<OperateView kind="transactions" />);
+    await screen.findByText("Confirmed");
+    const headers = screen.getAllByRole("columnheader").map((th) => th.textContent);
+    expect(headers).toEqual(["", "Time", "Agent", "Status", "Chain", "From", "Hash"]);
+    expect(screen.getByText(/14 Nov 2023, \d\d:\d\d:\d\d/)).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Transactions list" }).className).toMatch(/overflow-y-auto/);
+  });
+
   it("shows the builder model key on funded usage logs", async () => {
     operateFetch.mockResolvedValue({
       projects: [],
