@@ -6,8 +6,9 @@ import { isMessageReview, projectCommitLifecycle } from "@aomi-labs/client";
 import type { ActivityTransaction } from "@/sidebar/activity/model";
 import { svmTransactionLabel } from "@/sidebar/activity/transaction-label";
 import {
+  HistoryRow,
+  ToSignWell,
   TransactionCard,
-  TransactionList,
 } from "@/sidebar/activity/transactions";
 
 /** The commit's transactions as the sidebar's cards, in signing order. */
@@ -56,59 +57,63 @@ function commitTransactions(
 }
 
 /**
- * The sign page's list of what will be signed: one card per transaction
- * (or the message) with its Stage · Simulate · Commit · Signed progress,
- * like the sidebar. A batch's review lists every member's transaction, so
- * each card follows its own member.
+ * The sign page's transactions, drawn as the panel draws them: while the
+ * request is open, its rows (Stage · Simulate · Commit · Signed) in the To
+ * sign well; once Commit Service has settled it (`history`), History lines,
+ * where a confirmed one links to the explorer. A batch's review lists every
+ * member's transaction, so each row follows its own member. Progress comes
+ * from Commit Service only, not from the browser wallet's receipt.
  */
 export function CommitTransactions({
   handle,
   review,
+  history = false,
 }: {
   handle: CommitHandle;
   review: CommitReview;
+  history?: boolean;
 }) {
   const members = handle.members;
-  const transactions = commitTransactions(handle.view, review);
+  const transactions = commitTransactions(handle.view, review).map(
+    (tx, index) => {
+      const member =
+        members.length > 1 ? (members[index] ?? handle.next) : handle;
+      return { tx: { ...tx, commit: member.groupView }, member };
+    },
+  );
   if (!transactions.length) return null;
+  if (history)
+    return (
+      <section aria-label="Transactions" className="w-full">
+        {transactions.map(({ tx }) => (
+          <HistoryRow key={tx.id} transaction={tx} />
+        ))}
+      </section>
+    );
   return (
     <LazyMotion features={domMax}>
       <section aria-label="Transactions" className="w-full">
-        <TransactionList
-          newestId={transactions[0]?.id}
-          count={transactions.length}
-        >
-          {transactions.map((tx, index) => {
-            const member =
-              members.length > 1 ? (members[index] ?? handle.next) : handle;
-            const outcome = projectCommitLifecycle(
-              member.view,
-              undefined,
-              undefined,
-              member.onChain,
-            );
-            return (
-              <TransactionCard
-                key={tx.id}
-                transaction={{ ...tx, commit: member.groupView }}
-                onChain={outcome.onChain ? outcome : undefined}
-                reviewing
-                current
-                executing={[
-                  "preparing",
-                  "switching_chain",
-                  "awaiting_wallet",
-                ].includes(
-                  projectCommitLifecycle(
-                    member.view,
-                    member.submissionPhase,
-                    member.recoveryRecord,
-                  ).phase,
-                )}
-              />
-            );
-          })}
-        </TransactionList>
+        <ToSignWell>
+          {transactions.map(({ tx, member }) => (
+            <TransactionCard
+              key={tx.id}
+              transaction={tx}
+              reviewing
+              current
+              executing={[
+                "preparing",
+                "switching_chain",
+                "awaiting_wallet",
+              ].includes(
+                projectCommitLifecycle(
+                  member.view,
+                  member.submissionPhase,
+                  member.recoveryRecord,
+                ).phase,
+              )}
+            />
+          ))}
+        </ToSignWell>
       </section>
     </LazyMotion>
   );

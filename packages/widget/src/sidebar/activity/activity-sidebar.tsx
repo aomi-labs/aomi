@@ -47,6 +47,7 @@ import { focusRing } from "./presentation";
 import { SubagentRow } from "./subagent-row";
 import {
   HistoryRow,
+  ToSignWell,
   TransactionCard,
   isToSign,
   transactionProgress,
@@ -208,10 +209,9 @@ function ActivitySidebarContent() {
     const commit = tx.commit && commitController?.groupView?.(tx.commit);
     return commit && commit !== tx.commit ? { ...tx, commit } : tx;
   };
-  const card = (tx: ActivityTransaction, row = false) => (
+  const card = (tx: ActivityTransaction) => (
     <TransactionCard
       key={tx.id}
-      row={row}
       transaction={tx}
       onChain={onChainPresentation(tx)}
       reviewing={Boolean(
@@ -299,15 +299,7 @@ function ActivitySidebarContent() {
   const transactionContent = (
     <>
       {toSign.length > 0 && (
-        <div
-          role="region"
-          aria-label="Transactions to sign, in signing order"
-          className="aui-current-transactions bg-aomi-surface rounded-control divide-aomi-border-soft divide-y overflow-hidden"
-        >
-          <AnimatePresence initial={false}>
-            {toSign.map((tx) => card(progress(tx), true))}
-          </AnimatePresence>
-        </div>
+        <ToSignWell>{toSign.map((tx) => card(progress(tx)))}</ToSignWell>
       )}
       <WalletReview />
       {scheduled.length ? (
