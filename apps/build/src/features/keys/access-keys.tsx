@@ -1,3 +1,4 @@
+import { ListPanel } from "@/components/control-plane/list-panel";
 import { aomiButton, StatusPill } from "@aomi-labs/widget/host-composition";
 import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -106,7 +107,7 @@ function Code({
     ? []
     : code.grants.filter((grant) => !grant.revoked_at);
   return (
-    <>
+    <div className="divide-aomi-border divide-y">
       <Row
         label={pkg.label}
         hint={
@@ -170,7 +171,7 @@ function Code({
           </Cell>
         </Row>
       ))}
-    </>
+    </div>
   );
 }
 
@@ -206,12 +207,12 @@ export function AccessKeys() {
   return (
     <Card
       title="Access keys"
+      help="People add the package with Add with code in the Aomi Chat Library. Revoking a code ends it for everyone who used it."
       action={
         <span className="type-meta text-aomi-muted">
           Codes that open a private package
         </span>
       }
-      footer="People add the package with Add with code in the Aomi Chat Library. Revoking a code ends it for everyone who used it."
     >
       {packages.length === 0 ? (
         <EmptyRow description="Every package you publish is listed in the Library, so none needs a code. A package that is not listed is private: codes open it.">
@@ -219,18 +220,31 @@ export function AccessKeys() {
         </EmptyRow>
       ) : (
         <>
-          {packages.flatMap((pkg, index) =>
-            (codes[index]?.data?.codes ?? []).map((code) => (
+          <ListPanel
+            items={packages.flatMap((pkg, index) =>
+              (codes[index]?.data?.codes ?? []).map((code) => ({ pkg, code })),
+            )}
+            itemKey={({ code }) => String(code.id)}
+            noun="code"
+            label="Access codes"
+            searchText={({ pkg, code }) => [
+              pkg.label,
+              pkg.id,
+              `#${code.id}`,
+              code.agent,
+            ]}
+            searchFrom={9}
+            empty={null}
+            renderItem={({ pkg, code }) => (
               <Code
-                key={code.id}
                 pkg={pkg}
                 code={code}
                 busy={revoke.isPending || remove.isPending}
                 onRevoke={() => revoke.mutate({ pkg, id: code.id })}
                 onRemove={(id) => remove.mutate({ pkg, id })}
               />
-            )),
-          )}
+            )}
+          />
           {error ? (
             <MessageRow>
               <span role="alert" className="text-aomi-danger">

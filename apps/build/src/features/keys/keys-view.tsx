@@ -19,11 +19,14 @@ import { createKey, fetchKeys, revokeKey } from "@/features/packages/client";
 import { usePublisher } from "@/features/packages/hooks";
 import { Select } from "@/components/select";
 import { AccessKeys } from "@/features/keys/access-keys";
+import { ListPanel } from "@/components/control-plane/list-panel";
 import { PageHeader, pageFrame } from "@/components/control-plane/page";
 import {
   Card,
   Cell,
+  EmptyRow,
   INPUT,
+  ListHeader,
   Mono,
   NameChip,
   Row,
@@ -125,12 +128,12 @@ function ModelKeys() {
   return (
     <Card
       title="Model keys"
+      help="With no model key, people pay from their own Aomi balance."
       action={
         <span className="type-meta text-aomi-muted">
           Pay the model cost for people using your agents
         </span>
       }
-      footer="With no model key, people pay from their own Aomi balance."
     >
       {PROVIDERS.map((provider) => {
         const key = data?.keys?.find((row) => row.provider === provider);
@@ -198,66 +201,78 @@ export function KeysView() {
       <ModelKeys />
       <Card
         title="Builder keys"
+        count={data.keys.length || undefined}
+        help="A key may publish and promote packages and agents, and set package secrets. It can do only what its capabilities allow. Keys are not tied to an agent."
         action={
-          <span className="type-meta text-aomi-muted">
-            For the CLI and CI. A key may publish and promote packages and agents, and set package secrets.
-          </span>
+          <span className="type-meta text-aomi-muted">For the CLI and CI</span>
         }
-        footer="A key can do only what its capabilities allow. Keys are not tied to an agent."
       >
-        <div className="type-eyebrow text-aomi-muted bg-aomi-surface flex gap-3 px-3.5 py-2.5">
-          <span className="flex-1">Name</span>
-          <span className="w-[300px] shrink-0">Can do</span>
-          <span className="w-[132px] shrink-0">Status</span>
-          <span className="w-[96px] shrink-0" />
-        </div>
-        {data.keys.map((key) => (
-          <Row
-            key={key.id}
-            label={key.label ?? "Unnamed key"}
-            hint={
-              <>
-                <Mono>{key.prefix}…</Mono> ·{" "}
-                {key.lastUsedAt
-                  ? `last used ${formatTime(key.lastUsedAt)}`
-                  : `created ${formatTime(key.createdAt)}`}
-              </>
-            }
-          >
-            <Cell width={300}>
-              <span className="flex flex-wrap gap-1">
-                {key.capabilities.map((capability) => (
-                  <NameChip key={capability}>
-                    {capability === "publisher:observe" && key.publisher
-                      ? `${capability} · ${key.publisher}`
-                      : capability}
-                  </NameChip>
-                ))}
-              </span>
-            </Cell>
-            <Cell width={132}>
-              {key.revokedAt ? (
-                <StatusPill>Revoked</StatusPill>
-              ) : (
-                <StatusPill tone="success" dot>
-                  Active
-                </StatusPill>
-              )}
-            </Cell>
-            <Cell width={96} end>
-              {key.revokedAt ? null : (
-                <button
-                  type="button"
-                  className={aomiButton({ size: "sm" })}
-                  disabled={revoke.isPending}
-                  onClick={() => revoke.mutate(key.id)}
-                >
-                  Revoke
-                </button>
-              )}
-            </Cell>
-          </Row>
-        ))}
+        <ListPanel
+          items={data.keys}
+          itemKey={(key) => String(key.id)}
+          noun="builder key"
+          label="Builder keys"
+          header={
+            <ListHeader
+              title="Name"
+              marked={false}
+              columns={[
+                { label: "Can do", width: 300 },
+                { label: "Status", width: 132 },
+                { width: 96 },
+              ]}
+            />
+          }
+          searchText={(key) => [key.label, key.prefix, ...key.capabilities]}
+          searchFrom={9}
+          empty={<EmptyRow>No builder keys yet</EmptyRow>}
+          renderItem={(key) => (
+            <Row
+              label={key.label ?? "Unnamed key"}
+              hint={
+                <>
+                  <Mono>{key.prefix}…</Mono> ·{" "}
+                  {key.lastUsedAt
+                    ? `last used ${formatTime(key.lastUsedAt)}`
+                    : `created ${formatTime(key.createdAt)}`}
+                </>
+              }
+            >
+              <Cell width={300}>
+                <span className="flex flex-wrap gap-1">
+                  {key.capabilities.map((capability) => (
+                    <NameChip key={capability}>
+                      {capability === "publisher:observe" && key.publisher
+                        ? `${capability} · ${key.publisher}`
+                        : capability}
+                    </NameChip>
+                  ))}
+                </span>
+              </Cell>
+              <Cell width={132}>
+                {key.revokedAt ? (
+                  <StatusPill>Revoked</StatusPill>
+                ) : (
+                  <StatusPill tone="success" dot>
+                    Active
+                  </StatusPill>
+                )}
+              </Cell>
+              <Cell width={96} end>
+                {key.revokedAt ? null : (
+                  <button
+                    type="button"
+                    className={aomiButton({ size: "sm" })}
+                    disabled={revoke.isPending}
+                    onClick={() => revoke.mutate(key.id)}
+                  >
+                    Revoke
+                  </button>
+                )}
+              </Cell>
+            </Row>
+          )}
+        />
         <NewKey />
       </Card>
       <AccessKeys />
