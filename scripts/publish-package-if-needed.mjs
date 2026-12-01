@@ -35,7 +35,7 @@ export async function publishPackageIfNeeded(
 
   console.log(`${packageSpec} is not published; publishing now.`);
   try {
-    await publishImpl(packageDirectory);
+    await publishImpl(packageDirectory, manifest.name);
   } catch (error) {
     // A concurrent run may publish after our initial 404, or npm may accept a
     // PUT but return a transient error. Treat the package's durable registry
@@ -93,10 +93,19 @@ async function checkPublishedVersion({ fetchImpl, packageSpec, versionUrl }) {
  * detached checkout of the candidate SHA. `--tag` is kept so NPM_DIST_TAG
  * still works for prereleases.
  */
-function publishWithPnpm(packageDirectory) {
+function publishWithPnpm(packageDirectory, name) {
   return new Promise((resolve, reject) => {
     const args = ["publish", "--access", "public", "--no-git-checks"];
-    const distTag = process.env.NPM_DIST_TAG?.trim();
+    const staged = [
+      "@aomi-labs/client",
+      "@aomi-labs/react",
+      "@aomi-labs/cli",
+      "@aomi-labs/widget",
+    ];
+    const distTag =
+      staged.includes(name) || name.startsWith("@aomi-labs/build-core-")
+        ? "next"
+        : process.env.NPM_DIST_TAG?.trim();
     if (distTag) args.push("--tag", distTag);
     const child = spawn("pnpm", args, {
       cwd: path.resolve(packageDirectory),
