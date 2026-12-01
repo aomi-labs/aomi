@@ -157,7 +157,7 @@ describe("aomi build", () => {
         'name = "price"',
         'description = "Prices"',
         'icon = "icon.svg"',
-        "contract = 1",
+        "world = 1",
         'skills = [{ id = "quote", path = "skills/quote.md", description = "Quotes" }]',
         'guards = "guards.json"',
         "",
@@ -340,7 +340,7 @@ answer({});
       copyFileSync(BUILT_CORE!, join(bin, "aomi-build-core"));
       write(
         "packages/price/aomi.toml",
-        '[package]\nname = "price"\ndescription = "Prices"\ncontract = 1\nskills = [{ id = "quote", path = "skills/quote.md", description = "Quotes" }]',
+        '[package]\nname = "price"\ndescription = "Prices"\nworld = 1\nskills = [{ id = "quote", path = "skills/quote.md", description = "Quotes" }]',
       );
       const uploads: Buffer[] = [];
       const server = createServer(async (req, res) => {
@@ -657,7 +657,7 @@ answer({});
           .replace(/^/, '[project]\npublisher = "alice"\n\n'),
       );
       const manifest = (name: string, description: string) =>
-        `[package]\nname = "${name}"\n${description}contract = 1\nskills = [{ id = "quote", path = "skills/quote.md", description = "Quotes" }]\n`;
+        `[package]\nname = "${name}"\n${description}world = 1\nskills = [{ id = "quote", path = "skills/quote.md", description = "Quotes" }]\n`;
       write(
         "packages/price/aomi.toml",
         manifest("price", 'description = "Prices"\n'),
@@ -1185,30 +1185,12 @@ describe("aomi build codes", () => {
   });
 });
 
-/**
- * An official package copied out of the packages repo. Until the manifest
- * fill (phase A) declares `chains`, the copy declares Ethereum, which publish
- * needs for a package that stages transactions.
- */
-function official(name: string, dir: string): string {
-  const copy = join(dir, name);
-  cpSync(join(OFFICIAL, name), copy, { recursive: true });
-  const manifest = join(copy, "aomi.toml");
-  const text = readFileSync(manifest, "utf8");
-  if (text.includes("transactions") && !/^chains\s*=/m.test(text))
-    writeFileSync(
-      manifest,
-      text.replace(/^contract = 1$/m, 'contract = 1\nchains = ["ethereum"]'),
-    );
-  return copy;
-}
-
-describe.runIf(BUILT_CORE && existsSync(OFFICIAL))("aomi-build-core", () => {
+describe.runIf(BUILT_CORE)("aomi-build-core", () => {
   beforeEach(() => {
     process.env.AOMI_BUILD_CORE = BUILT_CORE;
   });
 
-  it("runs the authoring loop: init, new agent, contracts add, gen, doctor, test, pack", async () => {
+  it("runs the authoring loop: init, new agent, onchain add, gen, doctor, test, pack", async () => {
     const project = join(root, "kit");
     const package_ = join(project, "packages/kit");
     const usdc = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48";
@@ -1230,14 +1212,21 @@ describe.runIf(BUILT_CORE && existsSync(OFFICIAL))("aomi-build-core", () => {
     const steps = [
       ["init", project, "--publisher", "alice"],
       ["new", "agent", "desk", "--root", project],
-      ["contracts", "add", "usdc", "--file", join(root, "usdc.json")].concat([
+      [
+        "onchain",
+        "add",
+        "usdc",
+        "--file",
+        join(root, "usdc.json"),
         "--address",
         `ethereum=${usdc}`,
+        "--root",
+        project,
         "--package",
-        package_,
-      ]),
-      ["gen", "--package", package_],
-      ["doctor", project],
+        "kit",
+      ],
+      ["gen", "--root", project, "--package", "kit"],
+      ["doctor", "--root", project],
       ["test", "--root", project],
       ["pack", "--root", project, "--out", join(root, "dist")],
     ];
@@ -1258,26 +1247,29 @@ describe.runIf(BUILT_CORE && existsSync(OFFICIAL))("aomi-build-core", () => {
     expect(again.stderr).toMatch(/^error: project_exists: /);
   });
 
-  it("publish refuses what aomi-build-core rejects, before any upload", async () => {
-    write(
-      "aomi.toml",
-      `[project]\npublisher = "aomi"\n\n[[packages]]\npath = "lido"\n`,
-    );
-    official("lido", root);
-    write("lido.wasm", "\0asm");
-    const { code, stderr } = await cli(
-      "build",
-      "publish",
-      "--root",
-      root,
-      "--no-build",
-      "--wasm",
-      `lido=${join(root, "lido.wasm")}`,
-    );
-    expect(code).toBe(1);
-    expect(stderr).toMatch(/^error: lido: not_a_component: /);
-    expect(sent).toHaveLength(0);
-  });
+  it.runIf(existsSync(OFFICIAL))(
+    "publish refuses what aomi-build-core rejects, before any upload",
+    async () => {
+      write(
+        "aomi.toml",
+        `[project]\npublisher = "aomi"\n\n[[packages]]\npath = "aave"\n`,
+      );
+      cpSync(join(OFFICIAL, "aave"), join(root, "aave"), { recursive: true });
+      write("aave.wasm", "\0asm");
+      const { code, stderr } = await cli(
+        "build",
+        "publish",
+        "--root",
+        root,
+        "--no-build",
+        "--wasm",
+        `aave=${join(root, "aave.wasm")}`,
+      );
+      expect(code).toBe(1);
+      expect(stderr).toMatch(/^error: aave: not_a_component: /);
+      expect(sent).toHaveLength(0);
+    },
+  );
 });
 
 describe("builder identity and secret slots", () => {

@@ -113,13 +113,13 @@ or unavailable pinned commit fails instead of falling back to candidate consumer
 
 ## Conditional CI selection
 
-The required `Frontend CI Passed` check always runs, but expensive dependency
-jobs run only when their owned paths or a shared dependency changed. Portal and
+Every PR builds the CLI and runs its release suite with the pinned public SDK
+build-core and package fixture. The required `Frontend CI Passed` check also
+requires the jobs selected by changed paths and shared dependencies. Portal and
 Build changes select their preview smoke; Portal and widget/auth changes select
 the relevant browser contracts; publishable package changes select packed
-consumer compatibility. Plain documentation and historical work-log changes do
-not run product builds. Landing content under `apps/landing/content` is product
-input and still selects Landing.
+consumer compatibility. Plain documentation and historical work-log changes skip
+app builds. Landing content under `apps/landing/content` selects Landing.
 
 The widget package contract job builds packages from the checked-out candidate.
 Its API and fresh-install checks use that job's widget build. A standalone

@@ -62,6 +62,8 @@ code of its own.
   `new package|agent`, `onchain add` (the CLI fetches a registry lookup
   through the pipeline's `evm_get_contract`/`svm_get_program`), `tool add`,
   `gen`, `doctor`, and `manifest`, which lists the root's packages and agents.
+- PR CI and both native npm platform builds compile the same pinned public
+  `aomi-labs/aomi-sdk` commit with the lockfile in `.github/actions/build-core/`.
 - `aomi build test`, `pack` and `publish` build each package folder with
   `cargo build --release --target wasm32-wasip2` unless it is text-only
   (`--no-build`; `--wasm <name>=<path>` names the component), then pack and

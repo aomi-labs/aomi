@@ -159,7 +159,9 @@ afterEach(() => rmSync(directory, { recursive: true, force: true }));
 describe("immutable package publication policy", () => {
   it("rejects superseding changes in every public package and the historical widget path", () => {
     for (const path of [
-      ...publicPackages.map((name) => `packages/${name}`),
+      ...[...publicPackages, ...buildCorePackages].map(
+        (name) => `packages/${name}`,
+      ),
       "apps/shadcn-registry",
     ]) {
       git("reset", "--hard", candidate);
@@ -171,6 +173,14 @@ describe("immutable package publication policy", () => {
         verify({ ALLOW_PUBLISHABLE_PACKAGE_DRIFT: "true" }).status,
         path,
       ).toBe(0);
+    }
+  });
+
+  it("rejects a superseded build-core source pin or dependency lock", () => {
+    for (const file of ["action.yml", "Cargo.lock"]) {
+      git("reset", "--hard", candidate);
+      commitFile(`.github/actions/build-core/${file}`, "changed");
+      expect(verify().status).toBe(1);
     }
   });
 
