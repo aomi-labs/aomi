@@ -12,7 +12,10 @@ import { ActionResult } from '@aomi-labs/client';
 import { AgentCard } from '@aomi-labs/client';
 import { AgentTarget } from '@aomi-labs/client';
 import { Aomi } from '@aomi-labs/client';
+import { AomiAgentPackageResolution } from '@aomi-labs/client';
+import { AomiBuiltWith } from '@aomi-labs/client';
 import { AomiClientOptions } from '@aomi-labs/client';
+import { AomiReleaseVersion } from '@aomi-labs/client';
 import { AomiSimulateResponse } from '@aomi-labs/client';
 import { ChainInfo } from '@aomi-labs/client';
 import { CommitCapabilities } from '@aomi-labs/client';
@@ -37,10 +40,16 @@ import { TransactionSafetyTransport } from '@aomi-labs/client';
 import { TurnState } from '@aomi-labs/client';
 import { UserState } from '@aomi-labs/client';
 
+export { AomiAgentPackageResolution }
+
+export { AomiBuiltWith }
+
 // @public
 export function AomiChatBoundary(input: {
     children: ReactNode;
 }): react_jsx_runtime.JSX.Element;
+
+export { AomiReleaseVersion }
 
 // @public (undocumented)
 export type AomiRuntimeApi = {

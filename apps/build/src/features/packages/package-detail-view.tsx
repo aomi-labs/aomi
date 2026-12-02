@@ -1,3 +1,4 @@
+import { buildDescription, packageVersion } from "@aomi-labs/internal/release-format";
 import { NavigationTab } from "@aomi-labs/widget/controls";
 import {
   aomiButton,
@@ -138,6 +139,7 @@ function ReleaseStrip({ live }: { live: NonNullable<Package["live"]> }) {
   const dot = <span className="text-aomi-muted-soft">·</span>;
   return (
     <div className="border-aomi-border bg-aomi-surface rounded-card flex flex-wrap items-center gap-x-2 gap-y-1 border px-3.5 py-2.5 type-meta">
+      <span className="w-full">{packageVersion(live, live.release)} · {buildDescription(live)}</span>
       <GithubLogoIcon className="text-aomi-muted size-4 shrink-0" aria-hidden />
       {live.source_repo ? (
         <span className="font-medium">{live.source_repo}</span>
@@ -373,6 +375,7 @@ export function PackageDetailView({ name }: { name: string }) {
                         {releaseLabel({ number: live.release, digest: live.digest })}
                       </Mono>
                     </Field>
+                    {live.engine && <Field label="Engine"><Mono>{live.engine}</Mono></Field>}
                     <Field label="Uploaded">{formatTime(live.created_at)}</Field>
                     <Field label="Runs in">Sandbox</Field>
                   </Card>

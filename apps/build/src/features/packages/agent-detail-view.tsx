@@ -309,6 +309,7 @@ export function AgentDetailView({ name }: { name: string }) {
                     manifest.packages,
                     publisher.data?.packages ?? [],
                     catalog.data,
+                    live?.packages,
                   )}
                   base={data.base?.agent}
                 />

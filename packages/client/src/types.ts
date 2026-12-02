@@ -420,11 +420,35 @@ export interface AomiPackageChecks {
   evaluator?: string;
 }
 
+/** Toolchain and component imports recorded by build-core when it packed a release. */
+export interface AomiBuiltWith {
+  bundle_format: number;
+  build_core: string;
+  build_core_rev?: string | null;
+  sdk?: string | null;
+  interfaces: string[];
+}
+
+/** Older hosts omit these fields. A release published before versioning has null provenance. */
+export interface AomiReleaseVersion {
+  version?: string;
+  engine?: string;
+  built_with?: AomiBuiltWith | null;
+}
+
+export interface AomiAgentPackageResolution {
+  id: string;
+  range: string;
+  release: number | null;
+  version: string | null;
+  verified: boolean;
+}
+
 /** One Library row: a package with a live release and this account's effective state. */
 export interface AomiPackage extends AomiPublicPackage {
   package_id: number;
   /** A host package has no release; its digest is the server build's. */
-  live: { release: number | null; digest: string };
+  live: AomiReleaseVersion & { release: number | null; digest: string };
   listed: boolean;
   /** The agent lists it: always on, the switch is disabled. */
   agent_listed: boolean;

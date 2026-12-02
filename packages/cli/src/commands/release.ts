@@ -4,9 +4,14 @@ import { isAbsolute, join, normalize, resolve } from "node:path";
 import {
   ManagerClient,
   rejectionOf,
+  type PromoteReleaseInput,
   type Published,
   type ReleaseKind,
 } from "@aomi-labs/internal/manager";
+import {
+  buildDescription,
+  packageVersion,
+} from "@aomi-labs/internal/release-format";
 import { readSecret } from "./packages";
 import { core } from "../build-core";
 import { CliError, json, messageOf, out, table, usage } from "../context";
@@ -103,10 +108,19 @@ function inside(dir: string, path: string): string {
   return clean;
 }
 
-function print(kind: string, result: Published): void {
-  out(
-    `${kind} ${result.id}  release ${result.release.number}  ${result.release.digest}  live ${result.live ?? "-"}`,
-  );
+function print(kind: ReleaseKind, result: Published): void {
+  const { release } = result;
+  if (kind === "package" && "size" in release) {
+    out(
+      `published ${result.id} ${packageVersion(release, release.number)} (release ${release.number}, ${release.digest}) · live ${result.live ?? "-"}`,
+    );
+    out(buildDescription(release));
+  } else {
+    out(
+      `${kind} ${result.id}  release ${release.number}  ${release.digest}  live ${result.live ?? "-"}`,
+    );
+  }
+  for (const warning of result.warnings ?? []) out(`warning: ${warning}`);
 }
 
 type PublishFlags = BuilderFlags &
@@ -241,32 +255,60 @@ export async function publish(flags: PublishFlags): Promise<void> {
   }
 }
 
-/**
- * `aomi build promote <package|agent> <name> <number>`: make a release
- * live, and `aomi build rollback`, which takes the same explicit number: the release before
- * the live one may never have been live.
- */
+/** Promote a package by number or version, or an agent by config number. */
 export async function promote(
-  flags: BuilderFlags,
-  kind: string,
-  name: string,
-  number: string,
+  flags: BuilderFlags & { keepLive?: boolean },
+  kindOrName: string,
+  nameOrTarget: string,
+  explicitTarget?: string,
 ): Promise<void> {
+  const kind = explicitTarget === undefined ? "package" : kindOf(kindOrName);
+  const name = explicitTarget === undefined ? kindOrName : nameOrTarget;
+  const target = explicitTarget ?? nameOrTarget;
+  if (kind === "agent" && flags.keepLive)
+    throw usage("--keep-live applies only to packages");
   const client = builder(flags);
-  const releaseKind = kindOf(kind);
-  const { live } = await refused(
-    client.listReleases({ kind: releaseKind, name }),
-  );
-  const result = await refused(
-    client.promoteRelease({
-      kind: releaseKind,
+  const { live, releases } = await refused(client.listReleases({ kind, name }));
+  const selector =
+    kind === "package" && !/^\d+$/.test(target)
+      ? ({ kind, version: target } as const)
+      : { kind, number: numberOf(target) };
+  // Older hosts ignore keep_live on numeric requests. Sending only a
+  // version makes those hosts reject the request without moving live.
+  let input: PromoteReleaseInput = { ...selector, name, expectedLive: live };
+  if (flags.keepLive) {
+    const row = releases.find((release) => release.number === selector.number);
+    const version =
+      selector.version ?? (row && "version" in row ? row.version : undefined);
+    if (!version)
+      throw usage("--keep-live requires a versioned package release");
+    input = {
+      kind: "package",
       name,
-      number: numberOf(number),
+      version,
+      keepLive: true,
       expectedLive: live,
-    }),
+    };
+  }
+  const result = await refused(client.promoteRelease(input));
+  const row = releases.find(
+    (release) => release.number === (result.line ?? result.live),
   );
-  if (flags.json) return json(result);
-  out(`${kind} ${result.id}  live ${result.live} (was ${live ?? "-"})`);
+  const built = row && "size" in row ? row : undefined;
+  if (flags.json)
+    return json({
+      ...result,
+      built_with: built?.built_with,
+      engine: built?.engine,
+    });
+  const label =
+    result.line === undefined
+      ? `live ${result.live} (was ${live ?? "-"})`
+      : `promoted release ${result.line} · live ${result.live ?? "-"}`;
+  out(
+    `${kind} ${result.id}${result.version ? ` ${result.version}` : ""}  ${label}`,
+  );
+  if (built?.version) out(buildDescription(built));
 }
 
 /** `aomi build releases <package|agent> <name>`: newest first. */
@@ -279,10 +321,15 @@ export async function releases(
     builder(flags).listReleases({ kind: kindOf(kind), name }),
   );
   if (flags.json) return json(list);
-  for (const release of list.releases)
+  for (const release of list.releases) {
+    if ("size" in release)
+      out(
+        `${packageVersion(release, release.number)} · ${buildDescription(release)}`,
+      );
     out(
       `${String(release.number).padStart(4)}  ${release.digest}  ${release.created_at}${release.number === list.live ? "  live" : ""}`,
     );
+  }
 }
 
 /**
@@ -383,22 +430,42 @@ export async function listSecrets(flags: BuilderFlags, name: string) {
 }
 
 export async function whoami(flags: BuilderFlags) {
+  const client = builder(flags);
   const { publisher, capabilities, packages, agents } = await refused(
-    builder(flags).getPublisher(),
+    client.getPublisher(),
   );
+  const rows = [];
+  for (const {
+    id,
+    live_release,
+    live_version,
+    verified,
+    listed,
+    active,
+  } of packages) {
+    const row = { id, live_release, live_version, verified, listed, active };
+    // Identity carries the version. Read provenance only for version-aware
+    // hosts and only pair it with the release it actually describes.
+    const live =
+      live_version && live_release != null
+        ? (
+            await refused(
+              client.getPackage({ name: id.slice(id.indexOf("/") + 1) }),
+            )
+          ).live
+        : null;
+    rows.push({
+      ...row,
+      ...(live && live.release === live_release && live.version === live_version
+        ? { built_with: live.built_with, engine: live.engine }
+        : {}),
+    });
+  }
   if (flags.json)
     return json({
       publisher,
       capabilities,
-      packages: packages.map(
-        ({ id, live_release, verified, listed, active }) => ({
-          id,
-          live_release,
-          verified,
-          listed,
-          active,
-        }),
-      ),
+      packages: rows,
       agents: agents.map(({ id, live_release, status }) => ({
         id,
         live_release: live_release ?? null,
@@ -408,16 +475,20 @@ export async function whoami(flags: BuilderFlags) {
   const describe = ({
     id,
     live_release,
+    live_version,
   }: {
     id: string;
     live_release?: number | null;
+    live_version?: string | null;
   }) => {
     if (live_release === undefined) return id + " (live release unavailable)";
     if (live_release === null) return id + " (no live release)";
-    return id + " (live " + live_release + ")";
+    return `${id} (live ${live_release}${live_version ? `, ${live_version}` : ""})`;
   };
   out(`publisher  ${publisher}`);
   out(`key        ${capabilities.join(" ") || "-"}`);
-  out(`packages   ${packages.map(describe).join(", ") || "-"}`);
+  out(
+    `packages   ${rows.map((row) => (row.built_with === undefined ? describe(row) : `${describe(row)} · ${buildDescription(row)}`)).join(", ") || "-"}`,
+  );
   out(`agents     ${agents.map(describe).join(", ") || "-"}`);
 }

@@ -6,20 +6,22 @@
  * everything else is JSON. The manager parses and checks every upload; these
  * rows only shape the request and type the answer.
  */
+import type { AomiAgentPackageResolution, AomiReleaseVersion } from "@aomi-labs/client";
 import { BackendError, DeployError } from "@aomi-labs/deploy";
 
 import type { ManagerRequest, Raw } from "./endpoints";
+
+export type { AomiBuiltWith as BuiltWith } from "@aomi-labs/client";
 
 /** The largest release body the manager accepts. */
 export const RELEASE_MAX_BYTES = 10 * 1024 * 1024;
 
 export type ReleaseKind = "package" | "agent";
 
-export type PackageRelease = {
+export type PackageRelease = AomiReleaseVersion & {
   number: number;
   digest: string;
   size: number;
-  contract: number;
   envelope_hash: string;
   tools: string[];
   status: string;
@@ -34,12 +36,13 @@ export type Published = {
   release: PackageRelease | AgentRelease;
   live: number | null;
   verified?: boolean;
+  warnings?: string[];
 };
 
 /** Every release of one package or agent, newest first. */
 export type Releases = { id: string; live: number | null; releases: (PackageRelease | AgentRelease)[] };
 
-export type Promoted = { id: string; live: number };
+export type Promoted = { id: string; live: number | null; version?: string; line?: number };
 
 /** Why the manager refused a release call: `bundle_invalid`, `live_changed`, `too_large`, … */
 export type Rejection = { status: number; code: string; message: string; live?: number | null };
@@ -75,6 +78,7 @@ export type Publisher = {
     /** The live release's icon route, or null when it sets no `[package] icon`. */
     icon_url: string | null;
     live_release: number | null;
+    live_version?: string | null;
     verified: boolean;
     listed: boolean;
     active: boolean;
@@ -95,6 +99,7 @@ export type AgentConfig = {
   packages: string[];
   /** Optional packages enabled by default, resolved at publish alongside the required ones. */
   defaults?: string[];
+  versions?: Record<string, string>;
   exclude: string[];
   read_only: boolean;
   /** `publisher/name@number`: the agent config this one started from, pinned. */
@@ -120,7 +125,7 @@ export type Channel = { id: string; kind: string; external_bot_id: string; live:
 
 export type Agent = {
   agent: { id: string; display_name: string; status: AgentStatus };
-  live: (Source & { number: number; digest: string; manifest: AgentConfig }) | null;
+  live: (Source & { number: number; digest: string; manifest: AgentConfig; packages?: AomiAgentPackageResolution[] }) | null;
   /** The agent the live config extends: the config it pinned and the one live now. */
   base: { agent: string; pinned: number | null; live: number | null } | null;
   channels: Channel[];
@@ -147,7 +152,7 @@ export type Package = {
     active: boolean;
   };
   live:
-    | (Source & {
+    | (Source & AomiReleaseVersion & {
         release: number;
         digest: string;
         tools: { name: string; description: string; audience: string }[];
@@ -251,12 +256,16 @@ export type PublishAgentInput = {
 };
 
 export type PromoteReleaseInput = {
-  kind: ReleaseKind;
   name: string;
-  number: number;
   /** The live number the caller last read; null before the first promote. */
   expectedLive: number | null;
-};
+} & (
+  | { kind: ReleaseKind; number: number; version?: never; keepLive?: never }
+  | ({ kind: "package"; keepLive?: boolean } & (
+      | { version: string; number?: never }
+      | { number: number; version?: never }
+    ))
+);
 
 export const RELEASE_ENDPOINTS = {
   getPublisher: (): ManagerRequest<Publisher> => ({
@@ -310,7 +319,7 @@ export const RELEASE_ENDPOINTS = {
     method: "POST",
     path: path("agent", input.name, "list"),
     body: { root: input.root, files: input.files },
-    read: (raw) => ({ id: idOf("agent", raw), release: raw.release, live: raw.live ?? null }),
+    read: (raw) => ({ id: idOf("agent", raw), release: raw.release, live: raw.live ?? null, ...(raw.warnings && { warnings: raw.warnings }) }),
   }),
 
   listReleases: (input: { kind: ReleaseKind; name: string }): ManagerRequest<Releases> => ({
@@ -358,7 +367,13 @@ export const RELEASE_ENDPOINTS = {
     op: "promote_release",
     method: "POST",
     path: path(input.kind, input.name, "promote"),
-    body: { [input.kind === "package" ? "release" : "config"]: input.number, expected_live: input.expectedLive },
-    read: (raw) => ({ id: idOf(input.kind, raw), live: Number(raw.live) }),
+    body: {
+      ...(input.version !== undefined
+        ? { version: input.version }
+        : { [input.kind === "package" ? "release" : "config"]: input.number }),
+      expected_live: input.expectedLive,
+      ...(input.keepLive && { keep_live: true }),
+    },
+    read: (raw) => ({ id: idOf(input.kind, raw), live: raw.live ?? null, version: raw.version, line: raw.line }),
   }),
 };

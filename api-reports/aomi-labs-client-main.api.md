@@ -782,6 +782,20 @@ export class AomiAgent {
 }
 
 // @public (undocumented)
+export interface AomiAgentPackageResolution {
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    range: string;
+    // (undocumented)
+    release: number | null;
+    // (undocumented)
+    verified: boolean;
+    // (undocumented)
+    version: string | null;
+}
+
+// @public (undocumented)
 export type AomiAgentWallet = {
     id: string;
     name: string;
@@ -1001,6 +1015,20 @@ export type AomiBrowserOAuthOptions = CommonOAuthOptions & {
     getWidgetBearer: () => Promise<string | null | undefined>;
     popup?: (url: string, target: string, features: string) => Window | null;
 };
+
+// @public
+export interface AomiBuiltWith {
+    // (undocumented)
+    build_core: string;
+    // (undocumented)
+    build_core_rev?: string | null;
+    // (undocumented)
+    bundle_format: number;
+    // (undocumented)
+    interfaces: string[];
+    // (undocumented)
+    sdk?: string | null;
+}
 
 // @public (undocumented)
 export type AomiCardFundingMethod = {
@@ -1502,7 +1530,7 @@ export interface AomiPackage extends AomiPublicPackage {
     envelope: AomiPackageEnvelope;
     // (undocumented)
     listed: boolean;
-    live: {
+    live: AomiReleaseVersion & {
         release: number | null;
         digest: string;
     };
@@ -1949,6 +1977,16 @@ export interface AomiPublicPackage {
     // (undocumented)
     tool_count: number;
     verified: boolean;
+}
+
+// @public
+export interface AomiReleaseVersion {
+    // (undocumented)
+    built_with?: AomiBuiltWith | null;
+    // (undocumented)
+    engine?: string;
+    // (undocumented)
+    version?: string;
 }
 
 // @public (undocumented)

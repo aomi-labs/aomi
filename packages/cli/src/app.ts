@@ -774,6 +774,12 @@ const commands = {
       [],
       build.gen,
     ),
+    check: command(
+      "Check a package folder or bundle and show its version and provenance",
+      { ...json, wasm: text("Built component for a package folder", { placeholder: "path" }) },
+      [arg("Package folder or tar bundle (default .)", "path", true)],
+      build.check,
+    ),
     doctor: command(
       "Run publish's checks without building",
       {
@@ -824,12 +830,12 @@ const commands = {
       release.publish,
     ),
     promote: command(
-      "Make a release live",
-      builder,
+      "Promote a package version or release, or an agent config",
+      { ...builder, keepLive: yes("Promote the package version without moving live") },
       [
-        arg("package or agent", "kind"),
-        arg("Name", "name"),
-        arg("Release", "number"),
+        arg("Package name, or explicit kind (package or agent)", "package-or-kind"),
+        arg("Release number or version, or name after an explicit kind", "release-or-name"),
+        arg("Release number or package version after an explicit kind", "release", true),
       ],
       release.promote,
     ),

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { AomiPublicPackage } from "@aomi-labs/client";
+import type { AomiAgentPackageResolution, AomiPublicPackage } from "@aomi-labs/client";
 import {
   PackageSummary,
   type PackageSummaryRow,
@@ -12,6 +12,7 @@ import { Card, EmptyRow, Mono } from "./ui";
 
 export type AgentPackageRow = PackageSummaryRow & {
   tags: string[];
+  resolution?: AomiAgentPackageResolution;
   /** In the config's `packages`: on in every chat, not a person's choice. */
   required: boolean;
   /** Published by the signed-in publisher, so Build has a page for it. */
@@ -27,17 +28,21 @@ export function agentPackageRows(
   required: string[],
   owned: Publisher["packages"],
   catalog?: Map<string, AomiPublicPackage>,
+  resolutions: AomiAgentPackageResolution[] = [],
 ): AgentPackageRow[] {
   const ownedById = new Map(owned.map((pkg) => [pkg.id, pkg]));
+  const byId = new Map(resolutions.map((pkg) => [pkg.id, pkg]));
   const rows = ids.map((id) => {
     const own = ownedById.get(id);
     const listed = catalog?.get(id);
+    const resolution = byId.get(id);
     return {
       id,
+      resolution,
       display_name: own?.display_name ?? listed?.display_name ?? shortName(id),
       description: listed?.description || id,
       icon_url: own?.icon_url ?? listed?.icon_url ?? null,
-      verified: own?.verified ?? listed?.verified ?? false,
+      verified: resolution?.verified ?? own?.verified ?? listed?.verified ?? false,
       tags: listed?.tags ?? [],
       required: required.includes(id),
       owned: own !== undefined,
@@ -63,6 +68,11 @@ export function PackageItem({
   const body = (
     <>
       <PackageSummary row={row} />
+      {row.resolution && (
+        <span className={row.resolution.release === null ? "type-meta text-aomi-danger" : "type-meta"}>
+          {row.resolution.range} → {row.resolution.release === null ? "no match" : row.resolution.version}
+        </span>
+      )}
       {row.required ? (
         <span className="type-meta text-aomi-muted shrink-0">Always on</span>
       ) : null}

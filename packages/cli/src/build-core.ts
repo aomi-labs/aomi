@@ -1,6 +1,15 @@
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
+import type { AomiBuiltWith } from "@aomi-labs/client";
 import { CliError } from "./context";
+
+/** The check command nests this under release. Fixture reports carry it at the top level. */
+export type CoreRelease = {
+  package: string;
+  version?: string;
+  engine?: string;
+  provenance?: AomiBuiltWith;
+};
 
 /** The platforms an `aomi-build-core` package ships for. */
 const TARGETS = ["linux-x64", "darwin-arm64"];

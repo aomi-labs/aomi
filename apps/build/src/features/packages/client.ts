@@ -40,7 +40,15 @@ async function json<T>(
   label: string,
   init?: RequestInit,
 ): Promise<T> {
-  return readJsonResponse<T>(await buildFetch(url, init), `${label} failed`);
+  try {
+    return await readJsonResponse<T>(await buildFetch(url, init), `${label} failed`);
+  } catch (error) {
+    if (!(error instanceof HttpRequestError)) throw error;
+    const body = error.body as { code?: string; message?: string } | null;
+    if (!body?.message) throw error;
+    const message = body.code ? `${body.code}: ${body.message}` : body.message;
+    throw new HttpRequestError(message, error);
+  }
 }
 
 function send(method: "POST" | "PUT" | "DELETE", body?: unknown): RequestInit {
@@ -148,10 +156,6 @@ export async function promote(input: {
       refusal?.code === "live_changed"
     )
       throw new LiveChanged(refusal.live ?? null);
-    if (refusal?.message)
-      throw new HttpRequestError(refusal.message, {
-        status: (error as HttpRequestError).status,
-      });
     throw error;
   }
 }

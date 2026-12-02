@@ -9,6 +9,7 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./release-format": "./src/release-format.ts",
     "./manager": "./src/manager/index.ts",
     "./operate-format": "./src/operate/format.ts",
     "./operate-fixtures": "./src/operate/fixtures/index.ts",
@@ -22,6 +23,7 @@
     "@aomi-labs/deploy": "workspace:*"
   },
   "devDependencies": {
+    "@aomi-labs/client": "workspace:*",
     "fast-check": "^4.8.0"
   }
 }

@@ -119,3 +119,9 @@ export type {
 } from "./query/display-cache";
 export type { DisplayPersistence } from "./query/display-persistence";
 export { displayQueries } from "./query/queries";
+
+export type {
+  AomiAgentPackageResolution,
+  AomiBuiltWith,
+  AomiReleaseVersion,
+} from "@aomi-labs/client";

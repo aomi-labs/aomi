@@ -1,3 +1,4 @@
+import { buildDescription, packageVersion } from "@aomi-labs/internal/release-format";
 import { useState } from "react";
 import {
   ArrowsClockwiseIcon,
@@ -20,7 +21,7 @@ import {
   LoadingPanel,
 } from "@/components/control-plane/state-panels";
 
-import { LiveChanged, releaseLabel, shortName, type Source } from "./client";
+import { releaseLabel, shortName, type Source } from "./client";
 import {
   useAgents,
   useAllReleases,
@@ -41,6 +42,7 @@ import {
   repoUrl,
 } from "./ui";
 
+const VERSION_COLUMN = { label: "Version", width: 96 };
 const SOURCE_COLUMN = { label: "Source", width: 220 };
 const COLUMNS = [
   { label: "Uploaded", width: 120 },
@@ -110,12 +112,7 @@ function PromoteButton({
         promote.mutate(
           { number: entry.release.number, expectedLive: entry.liveNumber },
           {
-            onError: (failure) =>
-              onRefused(
-                failure instanceof LiveChanged
-                  ? failure.message
-                  : `Not promoted: ${failure.message}`,
-              ),
+            onError: (failure) => onRefused(failure.message),
           },
         )
       }
@@ -153,6 +150,7 @@ export function ReleasesView() {
     (entry) =>
       (!owner || `${entry.kind}:${entry.id}` === owner) &&
       (!needle ||
+        ("size" in entry.release && packageVersion(entry.release, entry.release.number).toLowerCase().includes(needle)) ||
         String(entry.release.number) === needle ||
         entry.release.digest.replace(/^sha256:/, "").startsWith(needle)),
   );
@@ -189,8 +187,8 @@ export function ReleasesView() {
           <SearchField
             query={query}
             onQueryChange={setQuery}
-            label="Search by number or digest"
-            placeholder="Search by number or digest"
+            label="Search by version, number or digest"
+            placeholder="Search by version, number or digest"
             shortcut={null}
             clearOnEscape
           />
@@ -253,7 +251,7 @@ export function ReleasesView() {
               header={
                 <ListHeader
                   title="Release"
-                  columns={sourced ? [SOURCE_COLUMN, ...COLUMNS] : COLUMNS}
+                  columns={[VERSION_COLUMN, ...(sourced ? [SOURCE_COLUMN] : []), ...COLUMNS]}
                 />
               }
               empty={
@@ -269,6 +267,7 @@ export function ReleasesView() {
               }
               renderItem={(entry) => {
                 const { release } = entry;
+                const version = "size" in release ? packageVersion(release, release.number) : null;
                 return (
                   <Row
                     leading={
@@ -283,6 +282,7 @@ export function ReleasesView() {
                         {entry.kind === "agent"
                           ? entry.name
                           : shortName(entry.id)}{" "}
+                        {version && <span className="sm:hidden">{version} </span>}
                         <span className="text-aomi-muted ml-1 type-address font-normal">
                           {entry.kind === "agent" ? "release " : ""}
                           {releaseLabel(release)}
@@ -290,11 +290,16 @@ export function ReleasesView() {
                       </>
                     }
                     hint={
-                      "size" in release
-                        ? `Package · ${plural(release.tools.length, "tool")} · ${sizeLabel(release.size)}`
-                        : "Agent release"
+                      "size" in release ? (
+                        <span className="block whitespace-normal">
+                          {buildDescription(release)} · {plural(release.tools.length, "tool")} · {sizeLabel(release.size)}
+                        </span>
+                      ) : "Agent release"
                     }
                   >
+                    <Cell width={VERSION_COLUMN.width}>
+                      <span className="break-all">{version ?? "—"}</span>
+                    </Cell>
                     {sourced ? (
                       <Cell width={SOURCE_COLUMN.width}>
                         <SourceCell source={liveSource(entry)} />

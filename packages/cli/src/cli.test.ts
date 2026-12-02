@@ -261,6 +261,8 @@ describe("help", () => {
     [["build", "secret", "clear"]],
     [["build", "secret", "list"]],
     [["build", "whoami"]],
+    [["build", "check"]],
+    [["build", "promote"]],
   ])("prints %j --help", async (route) => {
     const { code, stdout } = await cli(...route, "--help");
     expect(code).toBe(0);

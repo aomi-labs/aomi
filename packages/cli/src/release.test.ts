@@ -97,11 +97,22 @@ const write = (path: string, text: string) => {
   writeFileSync(join(root, path), text);
 };
 
+const builtWith = {
+  bundle_format: 1,
+  build_core: "8.0.0",
+  build_core_rev: "abc123",
+  sdk: "8.0.0",
+  interfaces: ["aomi:package/types@1.0.0"],
+};
+const builtLine = "built with build-core 8.0.0 · SDK 8.0.0 · needs engine ^1.0";
+
 const release = (number: number) => ({
   number,
   digest: `sha256:${number}`,
   size: 1,
-  contract: 1,
+  version: `1.${number + 1}.0`,
+  engine: "^1.0",
+  built_with: builtWith,
   envelope_hash: "sha256:e",
   tools: ["price"],
   status: "published",
@@ -159,7 +170,8 @@ describe("aomi build", () => {
         'name = "price"',
         'description = "Prices"',
         'icon = "icon.svg"',
-        "world = 1",
+        'version = "1.4.0"',
+        'engine = "^1.0"',
         'skills = [{ id = "quote", path = "skills/quote.md", description = "Quotes" }]',
         'guards = "guards.json"',
         "",
@@ -327,7 +339,7 @@ answer({});
     });
     expect(sent).toHaveLength(2);
     expect(stdout).toContain(
-      "package alice/price  release 3  sha256:3  live 2",
+      `published alice/price 1.4.0 (release 3, sha256:3) · live 2\n${builtLine}`,
     );
     expect(stdout).not.toContain(KEY);
   });
@@ -342,7 +354,7 @@ answer({});
       copyFileSync(BUILT_CORE!, join(bin, "aomi-build-core"));
       write(
         "packages/price/aomi.toml",
-        '[package]\nname = "price"\ndescription = "Prices"\nworld = 1\nskills = [{ id = "quote", path = "skills/quote.md", description = "Quotes" }]',
+        '[package]\nname = "price"\ndescription = "Prices"\nversion = "1.4.0"\nengine = "^1.0"\nskills = [{ id = "quote", path = "skills/quote.md", description = "Quotes" }]',
       );
       const uploads: Buffer[] = [];
       const server = createServer(async (req, res) => {
@@ -390,10 +402,11 @@ answer({});
             },
           },
         );
-        expect(stdout).toContain("package alice/price  release 1");
+        expect(stdout).toContain("published alice/price 1.2.0 (release 1");
         expect(uploads).toHaveLength(1);
         expect(Object.keys(untar(uploads[0]!)).sort()).toEqual([
           "aomi.toml",
+          "provenance.json",
           "skills/quote.md",
         ]);
       } finally {
@@ -463,7 +476,7 @@ answer({});
     );
     write(
       "packages/broken/aomi.toml",
-      '[package]\nname = "broken"\ndescription = "Missing skill file"\nworld = 1\nskills = [{ id = "x", path = "skills/x.md", description = "Missing" }]',
+      '[package]\nname = "broken"\ndescription = "Missing skill file"\nversion = "1.4.0"\nengine = "^1.0"\nskills = [{ id = "x", path = "skills/x.md", description = "Missing" }]',
     );
     write("packages/coded/src/lib.rs", "");
     answers["POST /api/build/packages/price/releases"] = Response.json(
@@ -579,8 +592,8 @@ answer({});
       "--root",
       root,
     );
-    expect(stdout).toContain("package alice/price  release 1");
-    expect(stdout).toContain("package alice/aave  release 1");
+    expect(stdout).toContain("published alice/price 1.2.0 (release 1");
+    expect(stdout).toContain("published alice/aave 1.2.0 (release 1");
     expect(code).toBe(1);
     expect(stderr).toBe(
       "error: packages/bad: manifest_invalid: aomi.toml: bad\n",
@@ -632,13 +645,21 @@ answer({});
     const text = await cli(...flags);
     expect(text.code).toBe(1);
     expect(text.stdout).toBe(
-      "package alice/price  release 3  sha256:3  live 2\n",
+      `published alice/price 1.4.0 (release 3, sha256:3) · live 2\n${builtLine}\n`,
     );
     expect(text.stderr).toBe("error: price: live_changed: live is 4, not 2\n");
 
     const { stdout } = await cli(...flags, "--json");
     const [published, failures] = lines(stdout);
-    expect(published).toMatchObject({ release: { number: 3 }, live: 2 });
+    expect(published).toMatchObject({
+      release: {
+        number: 3,
+        version: "1.4.0",
+        engine: "^1.0",
+        built_with: builtWith,
+      },
+      live: 2,
+    });
     expect(failures).toEqual({
       failed: [
         {
@@ -663,7 +684,7 @@ answer({});
           .replace(/^/, '[project]\npublisher = "alice"\n\n'),
       );
       const manifest = (name: string, description: string) =>
-        `[package]\nname = "${name}"\n${description}world = 1\nskills = [{ id = "quote", path = "skills/quote.md", description = "Quotes" }]\n`;
+        `[package]\nname = "${name}"\n${description}version = "1.4.0"\nengine = "^1.0"\nskills = [{ id = "quote", path = "skills/quote.md", description = "Quotes" }]\n`;
       write(
         "packages/price/aomi.toml",
         manifest("price", 'description = "Prices"\n'),
@@ -910,9 +931,79 @@ answer({});
     expect(unknown.stderr).toContain("nope is not a package of");
   });
 
+  it.each([
+    [
+      409,
+      "version_exists",
+      "alice/price 1.4.0 is release 3 already; bump [package] version to publish different content",
+    ],
+    [
+      422,
+      "engine_unsupported",
+      "engine ^2.0: this host serves aomi:package 1.0.0",
+    ],
+  ])(
+    "prints the exact %s %s publish refusal",
+    async (status, code, message) => {
+      answers["POST /api/build/packages/price/releases"] = Response.json(
+        { code, message },
+        { status },
+      );
+      const result = await cli(
+        "build",
+        "publish",
+        "--root",
+        root,
+        "--package",
+        "price",
+      );
+      expect(result).toMatchObject({
+        code: 1,
+        stderr: `error: price: ${code}: ${message}\n`,
+      });
+    },
+  );
+
+  it("surfaces the host's range warning when publishing an agent", async () => {
+    const warning =
+      "alice/price has no versioned release yet; the agent follows its live release until you publish it again";
+    answers["POST /api/build/agents/hoodit/releases"] = Response.json({
+      agent: "alice/hoodit",
+      release: { number: 1, digest: "sha256:a" },
+      live: null,
+      warnings: [warning],
+    });
+    const args = ["build", "publish", "--agent", "hoodit", "--root", root];
+    expect((await cli(...args)).stdout).toContain(`warning: ${warning}`);
+    expect(lines((await cli(...args, "--json")).stdout)[0].warnings).toEqual([
+      warning,
+    ]);
+  });
+
+  it("checks a bundle and preserves the core's provenance in JSON", async () => {
+    const checked = {
+      release: {
+        package: "price",
+        version: "1.4.0",
+        engine: "^1.0",
+        provenance: builtWith,
+      },
+    };
+    write("canned.json", JSON.stringify({ check: checked }));
+    expect((await cli("build", "check", "price.tar")).stdout).toContain(
+      `1.4.0 · ${builtLine}`,
+    );
+    expect(
+      lines((await cli("build", "check", "price.tar", "--json")).stdout),
+    ).toEqual([checked]);
+  });
+
   it("prints failed fixtures, staged legs and host checks before exiting 1", async () => {
     const report = {
       package: "price",
+      version: "1.4.0",
+      engine: "^1.0",
+      provenance: builtWith,
       digest: "sha256:b",
       passed: 1,
       failed: 1,
@@ -947,6 +1038,7 @@ answer({});
     expect(result.code).toBe(1);
     expect(result.stdout.split("\n")).toEqual([
       "price  1 passed, 1 failed",
+      `1.4.0 · ${builtLine}`,
       "pass  quote",
       "fail  swap  invalid transaction",
       "  tx 0  evm-stage-tx  pass  router",
@@ -959,6 +1051,9 @@ answer({});
       "  token owners",
       "",
     ]);
+    expect(
+      lines((await cli("build", "test", "--root", root, "--json")).stdout),
+    ).toEqual([report]);
     expect(result.stderr).toContain(
       "fixtures_failed: 1 of 2 cases failed: swap",
     );
@@ -1164,7 +1259,82 @@ describe("aomi build rollback", () => {
       release: 2,
       expected_live: 4,
     });
-    expect(stdout).toBe("package alice/price  live 2 (was 4)\n");
+    expect(stdout).toContain("package alice/price  live 2 (was 4)");
+  });
+
+  it("promotes a package line by version, preserving a null live pointer", async () => {
+    const row = release(3);
+    answers["GET /api/build/packages/price/releases"] = Response.json({
+      package: "alice/price",
+      live: null,
+      releases: [row],
+    });
+    answers["POST /api/build/packages/price/promote"] = Response.json({
+      package: "alice/price",
+      live: null,
+      line: 3,
+      version: row.version,
+    });
+    const args = ["build", "promote", "price", row.version, "--keep-live"];
+    const result = await cli(...args);
+    expect(result.stdout).toBe(
+      `package alice/price 1.4.0  promoted release 3 · live -\n${builtLine}\n`,
+    );
+    expect(JSON.parse(new TextDecoder().decode(sent[1]!.body))).toEqual({
+      version: row.version,
+      keep_live: true,
+      expected_live: null,
+    });
+    expect(lines((await cli(...args, "--json")).stdout)).toEqual([
+      {
+        id: "alice/price",
+        version: row.version,
+        live: null,
+        line: 3,
+        engine: row.engine,
+        built_with: builtWith,
+      },
+    ]);
+  });
+
+  it("never sends a numeric keep-live promote to a host without version metadata", async () => {
+    answers["GET /api/build/packages/price/releases"] = Response.json({
+      package: "alice/price",
+      live: 4,
+      releases: [{ ...release(3), version: undefined }],
+    });
+    const result = await cli("build", "promote", "price", "3", "--keep-live");
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain(
+      "--keep-live requires a versioned package release",
+    );
+    expect(sent.map((request) => request.method)).toEqual(["GET"]);
+  });
+
+  it("lists versioned, text-only and legacy releases", async () => {
+    const rows = [
+      release(3),
+      {
+        ...release(2),
+        built_with: { ...builtWith, interfaces: [], sdk: null },
+      },
+      { ...release(1), version: undefined, built_with: undefined },
+    ];
+    answers["GET /api/build/packages/price/releases"] = Response.json({
+      package: "alice/price",
+      live: 3,
+      releases: rows,
+    });
+    const args = ["build", "releases", "package", "price"];
+    const { stdout } = await cli(...args);
+    expect(stdout).toContain(`1.4.0 · ${builtLine}`);
+    expect(stdout).toContain(
+      "1.3.0 · built with build-core 8.0.0 · text-only · needs engine ^1.0",
+    );
+    expect(stdout).toContain("0.0.1 · published before versioning");
+    expect(lines((await cli(...args, "--json")).stdout)[0].releases).toEqual(
+      rows,
+    );
   });
 
   it("names the moved pointer when the live release changed", async () => {
@@ -1347,6 +1517,17 @@ describe.runIf(BUILT_CORE)("aomi-build-core", () => {
     }
     const toml = readFileSync(join(package_, "aomi.toml"), "utf8");
     expect(toml).toMatch(/^#:schema \.\.\/\.\.\/aomi\.schema\.json\n/);
+    expect(toml).toMatch(/^version = "0.1.0"$/m);
+    expect(toml).toMatch(/^engine = "\^1.0"$/m);
+    expect(
+      (await cli("build", "new", "package", "extra", "--root", project)).code,
+    ).toBe(0);
+    const extra = readFileSync(
+      join(project, "packages/extra/aomi.toml"),
+      "utf8",
+    );
+    expect(extra).toMatch(/^version = "0.1.0"$/m);
+    expect(extra).toMatch(/^engine = "\^1.0"$/m);
     expect(toml).toContain("[onchain.usdc]");
     expect(existsSync(join(package_, "generated/descriptor.json"))).toBe(true);
     const bundle = untar(readFileSync(join(root, "dist/kit.tar")));
@@ -1367,7 +1548,7 @@ describe.runIf(BUILT_CORE)("aomi-build-core", () => {
       );
       write(
         "members/notes/aomi.toml",
-        '[package]\nname = "notes"\ndescription = "Notes"\nworld = 1\n',
+        '[package]\nname = "notes"\ndescription = "Notes"\nversion = "1.4.0"\nengine = "^1.0"\n',
       );
       cpSync(
         join(SDK, "sdk/examples/hello-reader"),
@@ -1530,6 +1711,28 @@ describe("builder identity and secret slots", () => {
       code: 2,
       stderr: "error: Set AOMI_BUILDER_KEY or pass --key-file\n",
     });
+  });
+
+  it("includes the live version and its matching provenance in whoami", async () => {
+    const pkg = { ...identity.packages[0], live_version: "1.4.0" };
+    answers["GET /api/build/publishers/me"] = Response.json({
+      ...identity,
+      packages: [pkg],
+    });
+    answers["GET /api/build/packages/price"] = Response.json({
+      live: {
+        release: 3,
+        version: "1.4.0",
+        engine: "^1.0",
+        built_with: builtWith,
+      },
+    });
+    expect((await cli("build", "whoami")).stdout).toContain(
+      `alice/price (live 3, 1.4.0) · ${builtLine}`,
+    );
+    expect(
+      lines((await cli("build", "whoami", "--json")).stdout)[0].packages,
+    ).toEqual([{ ...pkg, engine: "^1.0", built_with: builtWith }]);
   });
 
   it("sets a builder secret from stdin, preserving whitespace and stripping one newline", async () => {

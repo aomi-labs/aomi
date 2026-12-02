@@ -1,3 +1,4 @@
+import { buildDescription, packageVersion } from "@aomi-labs/internal/release-format";
 import {
   aomiButton,
   ListRow,
@@ -7,7 +8,6 @@ import { useState } from "react";
 import { ListPanel } from "@/components/control-plane/list-panel";
 
 import {
-  LiveChanged,
   digestLabel,
   releaseLabel,
   type ReleaseKind,
@@ -55,11 +55,7 @@ export function ReleaseHistory({
       { number, expectedLive: data.live },
       {
         onError: (failure) =>
-          setRefusal(
-            failure instanceof LiveChanged
-              ? failure.message
-              : `Not promoted: ${failure.message}`,
-          ),
+          setRefusal(failure.message),
       },
     );
   };
@@ -88,6 +84,7 @@ export function ReleaseHistory({
         noun="release"
         label={title}
         searchText={(release) => [
+          "size" in release ? packageVersion(release, release.number) : "",
           releaseLabel(release),
           formatTime(release.created_at),
         ]}
@@ -99,9 +96,13 @@ export function ReleaseHistory({
         }
         renderItem={(release) => (
           <ListRow
-            title={`Release #${release.number}`}
+            title={"size" in release ? packageVersion(release, release.number) : `Release #${release.number}`}
             description={
               <>
+                {"size" in release && (
+                  <span className="block">{buildDescription(release)}</span>
+                )}
+                {"size" in release && `Release #${release.number} · `}
                 <Mono>{digestLabel(release.digest)}</Mono>
                 {" · "}
                 {formatTime(release.created_at)}

@@ -1,5 +1,42 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`help > prints ["build","check"] --help 1`] = `
+"USAGE
+  aomi build check [--json] [--wasm path] [<path>]
+  aomi build check --help
+
+Check a package folder or bundle and show its version and provenance
+
+FLAGS
+     [--json/--no-json]  Print JSON lines
+     [--wasm]            Built component for a package folder
+  -h  --help             Print help information and exit
+
+ARGUMENTS
+  [path]  Package folder or tar bundle (default .)
+"
+`;
+
+exports[`help > prints ["build","promote"] --help 1`] = `
+"USAGE
+  aomi build promote [--json] [--key-file path] [--keep-live] <package-or-kind> <release-or-name> [<release>]
+  aomi build promote --help
+
+Promote a package version or release, or an agent config
+
+FLAGS
+     [--json/--no-json]            Print JSON lines
+     [--key-file]                  Read the builder key from this file; env AOMI_BUILDER_KEY
+     [--keep-live/--no-keep-live]  Promote the package version without moving live
+  -h  --help                       Print help information and exit
+
+ARGUMENTS
+   package-or-kind  Package name, or explicit kind (package or agent)
+   release-or-name  Release number or version, or name after an explicit kind
+  [release]         Release number or package version after an explicit kind
+"
+`;
+
 exports[`help > prints ["build","secret","clear"] --help 1`] = `
 "USAGE
   aomi build secret clear [--json] [--key-file path] <package> <slot>
@@ -74,11 +111,12 @@ exports[`help > prints ["build"] --help 1`] = `
   aomi build onchain add ...
   aomi build tool add ...
   aomi build gen [--json] [--root dir] [--package name]
+  aomi build check [--json] [--wasm path] [<path>]
   aomi build doctor [--json] [--root dir] [--package name]...
   aomi build test [--json] [--build] [--wasm name=path]... [--root dir] [--package name]... [--case stem]...
   aomi build pack [--json] [--build] [--wasm name=path]... [--root dir] [--package name]... [--out dir]
   aomi build publish [--json] [--key-file path] [--build] [--wasm name=path]... [--root dir] [--package name]... [--agent name]... [--promote]
-  aomi build promote [--json] [--key-file path] <kind> <name> <number>
+  aomi build promote [--json] [--key-file path] [--keep-live] <package-or-kind> <release-or-name> [<release>]
   aomi build releases [--json] [--key-file path] <kind> <name>
   aomi build secret set|clear|list ...
   aomi build whoami [--json] [--key-file path]
@@ -96,11 +134,12 @@ COMMANDS
   onchain   A package's [onchain] entries
   tool      A package's tools
   gen       Write generated/ from the package's [onchain] sections
+  check     Check a package folder or bundle and show its version and provenance
   doctor    Run publish's checks without building
   test      Build each package and run its fixture cases in the sandbox
   pack      Write each package's checked bundle
   publish   Build and upload packages and agents
-  promote   Make a release live
+  promote   Promote a package version or release, or an agent config
   releases  A package's or agent's releases
   secret    Builder secrets for a package
   whoami    Your publisher, what this key may do, your packages and agents
@@ -286,7 +325,7 @@ COMMANDS
 `;
 
 exports[`help > prints the root help from the route table 1`] = `
-"aomi 2.0.1  the Aomi agent in your terminal
+"aomi 2.0.2  the Aomi agent in your terminal
 
 USAGE
   aomi                    Open the chat

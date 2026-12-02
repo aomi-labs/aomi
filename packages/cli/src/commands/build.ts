@@ -9,8 +9,14 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
+import { buildDescription } from "@aomi-labs/internal/release-format";
 import { parse as parseToml } from "smol-toml";
-import { core, coreReply, type CoreRefusal } from "../build-core";
+import {
+  core,
+  coreReply,
+  type CoreRefusal,
+  type CoreRelease,
+} from "../build-core";
 import {
   CliError,
   connect,
@@ -197,8 +203,32 @@ export async function pack(flags: Each & { out?: string }): Promise<void> {
   });
 }
 
-type FixtureReport = {
-  package: string;
+function printVersion(release: CoreRelease) {
+  if (release.version)
+    out(
+      `${release.version} · ${buildDescription({ built_with: release.provenance, engine: release.engine })}`,
+    );
+}
+
+export async function check(
+  flags: { json?: boolean; wasm?: string },
+  path = ".",
+) {
+  const reply = coreReply<{ release: CoreRelease }>([
+    "check",
+    resolve(path),
+    ...(flags.wasm ? ["--wasm", resolve(flags.wasm)] : []),
+  ]);
+  if (flags.json) json(reply);
+  if ("error" in reply)
+    throw new CliError(`${reply.error.code}: ${reply.error.message}`);
+  if (!flags.json) {
+    out(reply.release.package);
+    printVersion(reply.release);
+  }
+}
+
+type FixtureReport = CoreRelease & {
   digest: string;
   passed: number;
   failed: number;
@@ -220,6 +250,7 @@ type FixtureReport = {
 
 function printFixtures(report: FixtureReport) {
   out(`${report.package}  ${report.passed} passed, ${report.failed} failed`);
+  printVersion(report);
   const counts = { pass: 0, fail: 0, host: 0 };
   for (const fixture of report.cases) {
     out(

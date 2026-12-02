@@ -148,8 +148,10 @@ it("lists every release in one scroll area and drops Source when no release show
   expect(within(list).getAllByRole("listitem").length).toBeGreaterThan(0);
   expect(screen.getByRole("region", { name: "Releases list" }).className).toMatch(/max-h-/);
   expect(screen.queryByText("Source")).not.toBeInTheDocument();
+  expect(screen.getByText("Version")).toBeInTheDocument();
+  expect(screen.getByText(/published before versioning/)).toBeInTheDocument();
   expect(screen.getByText("Uploaded")).toBeInTheDocument();
-  expect(screen.getByRole("textbox", { name: "Search by number or digest" })).toBeInTheDocument();
+  expect(screen.getByRole("textbox", { name: "Search by version, number or digest" })).toBeInTheDocument();
 });
 
 async function renderAgentWithPackages() {
@@ -199,6 +201,8 @@ it("lists every agent package as a Library row in one scroll area, always-on fir
   expect(rows.map((row) => row.firstElementChild?.getAttribute("title"))).toEqual([
     "arixoneth/trade", "aomi/wallets", "aomi/zeta", "aomi/swap", "aomi/alpha", "aomi/notes",
   ]);
+  expect(within(rows[0]).getByText("^1 → 1.5.0")).toBeInTheDocument();
+  expect(within(rows[3]).getByText("^2 → no match")).toHaveClass("text-aomi-danger");
   // One quiet word marks the always-on packages; optional rows carry none.
   expect(screen.getAllByText("Always on", { selector: "li span" })).toHaveLength(2);
   expect(within(rows[0]).getByText("Always on")).toBeInTheDocument();
@@ -329,10 +333,33 @@ it("names no source when the live release was published without one", async () =
     },
   };
   renderWithQueries(<PackageDetailView name="trade" />);
+  expect(await screen.findByText("1.5.0 · built with build-core 8.0.0 · SDK 8.0.0 · needs engine ^1.0")).toBeInTheDocument();
+  expect(screen.getByText("^1.0")).toBeInTheDocument();
   expect(await screen.findByText(/no source recorded/)).toBeInTheDocument();
   expect(
     screen.queryByRole("link", { name: "Edit in GitHub" }),
   ).not.toBeInTheDocument();
+});
+
+it("reads a live package from a host that omits all version fields", async () => {
+  routes["GET /api/build/packages/trade"] = {
+    body: { ...packageFixture, live: { ...packageFixture.live, version: undefined, engine: undefined, built_with: undefined } },
+  };
+  renderWithQueries(<PackageDetailView name="trade" />);
+  expect(await screen.findByText("0.0.5 · published before versioning")).toBeInTheDocument();
+});
+
+it.each([
+  ["version_exists", "arixoneth/trade 1.5.0 is release 5 already; bump [package] version to publish different content"],
+  ["version_invalid", '[package] version is required: write version = "1.0.0"'],
+  ["engine_invalid", '[package] engine is required: write engine = "^1.0"'],
+  ["engine_mismatch", "the component imports aomi:package/types@1.0.0, which engine ^1.1 does not allow"],
+  ["engine_unsupported", "engine ^2.0: this host serves aomi:package 1.0.0"],
+  ["provenance_invalid", "the bundle has no provenance.json; pack it with aomi-build-core 8 or later"],
+])("shows the manager's %s refusal verbatim", async (code, message) => {
+  routes["GET /api/build/packages/trade"] = { status: code === "version_exists" ? 409 : 422, body: { code, message } };
+  renderWithQueries(<PackageDetailView name="trade" />);
+  expect(await screen.findByText(`${code}: ${message}`)).toBeInTheDocument();
 });
 
 it("says so when the live release moved before a promote", async () => {
@@ -346,7 +373,9 @@ it("says so when the live release moved before a promote", async () => {
       await screen.findByRole("navigation", { name: "Package sections" }),
     ).getByRole("button", { name: "Releases" }),
   );
-  await screen.findByText("Release #6");
+  await screen.findByText("1.6.0");
+  expect(screen.getByText("0.0.4")).toBeInTheDocument();
+  expect(screen.getByText("published before versioning")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Promote" }));
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "The live release moved to #6 since this page loaded. Nothing was promoted",
