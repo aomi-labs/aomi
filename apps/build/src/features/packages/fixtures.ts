@@ -4,7 +4,7 @@ import type {
   Package,
   Publisher,
   ReleaseList,
-} from "./client";
+} from "./types";
 
 const builtWith = {
   bundle_format: 1,

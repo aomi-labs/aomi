@@ -5,15 +5,15 @@
 import type {
   ActivationCode,
   Agent,
-  AgentRelease,
+  BuilderKey,
   IssuedCode,
   Package,
-  PackageRelease,
   Publisher,
+  Release,
   ReleaseKind,
+  ReleaseList,
   SlotStatus,
-  Source,
-} from "@aomi-labs/internal/manager";
+} from "./types";
 
 import { API_PATHS } from "@/lib/api-paths";
 import { HttpRequestError, readJsonResponse } from "@/lib/request-retry";
@@ -23,15 +23,15 @@ export type {
   ActivationCode,
   Agent,
   AgentRelease,
+  BuilderKey,
   Package,
   PackageRelease,
   Publisher,
+  Release,
   ReleaseKind,
+  ReleaseList,
   Source,
-};
-
-export type Release = PackageRelease | AgentRelease;
-export type ReleaseList = { live: number | null; releases: Release[] };
+} from "./types";
 
 const paths = API_PATHS.build;
 
@@ -178,19 +178,6 @@ export const setSecret = (name: string, slot: string, value: string) =>
     "Secret",
     send("PUT", { value }),
   );
-
-/** A builder key as the Edge lists it. Times are unix seconds. */
-export type BuilderKey = {
-  id: number;
-  prefix: string;
-  label: string | null;
-  capabilities: string[];
-  /** The publisher a `publisher:observe` key reads. */
-  publisher: string | null;
-  createdAt: number;
-  lastUsedAt: number | null;
-  revokedAt: number | null;
-};
 
 export const fetchKeys = () => json<{ keys: BuilderKey[] }>(paths.keys, "Keys");
 
