@@ -12,7 +12,7 @@ describe("ThreadModeControl", () => {
     expect(help).toHaveTextContent("?");
     expect(help).toHaveClass("h-[18px]", "w-[18px]", "type-label");
     expect(screen.getByRole("tooltip")).toHaveTextContent(
-      "Single thread keeps the bot to one conversation",
+      "In either mode, /new starts a fresh conversation.",
     );
 
     fireEvent.click(screen.getByRole("radio", { name: "Multiple threads" }));
