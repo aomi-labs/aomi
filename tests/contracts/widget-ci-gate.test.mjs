@@ -91,10 +91,11 @@ test("Frontend CI Passed fails closed when selected widget coverage is missing",
       [`${prefix}_SELECTED`]: "false",
       [`${prefix}_RESULT`]: "skipped",
     });
-  function status(selected, result) {
+  function status(selected, result, cliRelease = "success") {
     return spawnSync("bash", ["-c", script], {
       env: {
         ...env,
+        CLI_RELEASE_RESULT: cliRelease,
         WIDGET_CONTRACT_SELECTED: selected,
         WIDGET_CONTRACT_RESULT: result,
       },
@@ -103,6 +104,8 @@ test("Frontend CI Passed fails closed when selected widget coverage is missing",
   }
   assert.equal(status("true", "success"), 0);
   assert.equal(status("false", "skipped"), 0);
+  for (const result of ["failure", "skipped", "cancelled", ""])
+    assert.notEqual(status("true", "success", result), 0);
   for (const result of ["failure", "skipped", "cancelled", ""])
     assert.notEqual(
       status("true", result),
