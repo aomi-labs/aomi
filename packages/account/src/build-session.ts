@@ -110,6 +110,7 @@ export class GitHubSessionSigner {
       try {
         return (
           await jwtVerify(token, secret, {
+            algorithms: ["HS256"],
             audience,
             currentDate,
           })

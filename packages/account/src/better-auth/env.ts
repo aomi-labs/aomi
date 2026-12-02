@@ -6,8 +6,10 @@ export interface BetterAuthSecretEntry {
 export interface AccountAuthEnv {
   betterAuthSecret: string;
   /** Optional versioned keyring parsed from `BETTER_AUTH_SECRETS`
-   *  (`2:<secret>,1:<secret>`). When set, Better Auth uses slot 0 for new
-   *  signatures/envelopes and keeps `betterAuthSecret` as legacy fallback. */
+   *  (`2:<secret>,1:<secret>`). Better Auth 1.7.1 uses the full ring (plus
+   *  `betterAuthSecret` as legacy fallback) to decrypt stored encrypted
+   *  payloads (OAuth tokens, JWKS private keys); session cookies still sign
+   *  and verify with slot 0 only, so changing slot 0 signs users out once. */
   betterAuthSecrets?: BetterAuthSecretEntry[];
   betterAuthUrl: string;
   siweDomain: string;
@@ -116,7 +118,12 @@ export function parseBetterAuthSecrets(
     seen.add(version);
     entries.push({ version, value });
   }
-  return entries.length > 0 ? entries : undefined;
+  if (entries.length === 0) {
+    throw new Error(
+      "BETTER_AUTH_SECRETS entries must have the form `<version>:<secret>`",
+    );
+  }
+  return entries;
 }
 
 export function isAccountAuthLocalRuntime(

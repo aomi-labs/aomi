@@ -102,5 +102,16 @@ describe("readAccountAuthEnv", () => {
       "duplicate",
     );
     expect(() => parseBetterAuthSecrets("1:too-short")).toThrow("32");
+    expect(() => parseBetterAuthSecrets(",,")).toThrow("BETTER_AUTH_SECRETS");
+
+    const env = readAccountAuthEnv({
+      BETTER_AUTH_URL: "http://localhost:3001",
+      NODE_ENV: "test",
+      BETTER_AUTH_SECRETS: `2:${k2},1:${k1}`,
+    });
+    expect(env.betterAuthSecrets).toEqual([
+      { version: 2, value: k2 },
+      { version: 1, value: k1 },
+    ]);
   });
 });

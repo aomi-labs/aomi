@@ -80,5 +80,6 @@ describe("GitHub CLI sessions", () => {
       session,
     );
     await expect(retiredOnly.readSession(oldBrowserToken)).resolves.toBeNull();
+    await expect(retiredOnly.readCliExchange(oldCliCode)).resolves.toBeNull();
   });
 });
