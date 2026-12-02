@@ -140,9 +140,6 @@ function Rules({ config }: { config: Config }) {
             ? "A wallet made for this agent"
             : "The person's own wallets"}
         </Field>
-        <Field label="Families">
-          {rules.families.join(", ").toUpperCase()}
-        </Field>
         <Field label="Approval" hint="When the agent must ask">
           {rules.ask_only || rules.default === "ask"
             ? "Ask every time"

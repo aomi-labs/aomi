@@ -1,5 +1,9 @@
 # @aomi-labs/widget
 
+## 6.0.3
+
+- Show family-wide package support and include those packages in each matching network filter.
+
 ## 6.0.2
 
 - Show release verification and let people review initial or expanded capabilities in the Library.

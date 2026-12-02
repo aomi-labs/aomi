@@ -41,8 +41,9 @@ code of its own.
 
 - `aomi library` (`src/commands/packages.ts`) drives `aomi.account.packages`
   on `/v1/account/packages` after device sign-in and `/api/account/packages` for first-party sessions. `list [--thread <id>]` prints each package as
-  `publisher/name`, on or off with the reason, verified, families and missing
+  `publisher/name`, on or off with the reason, verification, supported chains and missing
   slots. A package is named by `publisher/name` or its numeric id.
+- Family wildcards display as “All EVM chains” or “All Solana chains”. A named chain filter includes packages that support its whole family. JSON retains the chain strings supplied by the host.
 - `on <id>` enables verified packages immediately. For an unverified release it
   prints the live capabilities and requires `--yes` to accept them. When a
   running package asks for more, the same command accepts the newer release.

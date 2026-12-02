@@ -24,7 +24,8 @@ import {
 } from "@/components/control-plane/state-panels";
 
 import { releaseLabel, shortName, type Package } from "./client";
-import { useListing, usePackage, useSecret } from "./hooks";
+import { Chains } from "./chains";
+import { usePackageCatalog, useListing, usePackage, useSecret } from "./hooks";
 import { IconCard } from "./icon-card";
 import { ReleaseHistory } from "./release-history";
 import {
@@ -287,11 +288,13 @@ function SecretsCard({ data, name }: { data: Package; name: string }) {
 
 export function PackageDetailView({ name }: { name: string }) {
   const { data, error, isPending } = usePackage(name);
+  const catalog = usePackageCatalog();
   const listing = useListing(name);
   const [tab, setTab] = useState<Tab>("Overview");
   if (isPending) return <LoadingPanel label="Loading package…" />;
   if (error) return <ErrorPanel message={error.message} />;
   const { live } = data;
+  const chains = live?.chains ?? catalog.data?.get(data.package.id)?.chains;
   const publisher = data.package.id.slice(0, data.package.id.indexOf("/"));
   const count: Partial<Record<Tab, number>> = live
     ? { Skills: live.skills.length, Tools: live.tools.length }
@@ -315,6 +318,7 @@ export function PackageDetailView({ name }: { name: string }) {
             ) : (
               <StatusPill>No release live</StatusPill>
             )}
+            {chains?.length ? <Chains chains={chains} /> : null}
             {live ? <Tag>{packageKind(live.tools.length)}</Tag> : null}
           </>
         }

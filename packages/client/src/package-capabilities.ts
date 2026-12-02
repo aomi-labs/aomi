@@ -1,3 +1,4 @@
+import { packageChainLabel } from "./package-chains";
 import type {
   AomiPackage,
   AomiPackageAcceptance,
@@ -59,7 +60,8 @@ export function capabilityLines(
   const lines: string[] = [];
   if (sites.length) lines.push(`Calls: ${sites.join(", ")}`);
   else if (!additionsOnly) lines.push("Calls no outside sites");
-  if (chains.length) lines.push(`Chains: ${chains.join(", ")}`);
+  if (chains.length)
+    lines.push(`Chains: ${chains.map(packageChainLabel).join(", ")}`);
   else if (!additionsOnly) lines.push("Chains: none declared");
   for (const family of transactions)
     lines.push(
@@ -75,7 +77,7 @@ export function capabilityLines(
         ? signature.primary_types.join(", ")
         : null,
       signature.chains.length
-        ? `chains: ${signature.chains.join(", ")}`
+        ? `chains: ${signature.chains.map(packageChainLabel).join(", ")}`
         : "any chain",
       signature.contracts.length
         ? `contracts: ${signature.contracts.join(", ")}`

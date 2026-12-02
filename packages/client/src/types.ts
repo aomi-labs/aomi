@@ -420,7 +420,7 @@ export interface AomiPublicPackage {
   display_name: string;
   description: string;
   icon_url: string | null;
-  /** Declared chains this backend serves, as chain names (`base`, `solana`); empty for a chain-neutral package. */
+  /** Chain names or family wildcards (`evm:*`, `svm:*`). Older releases may use `evm` or `svm`. */
   chains: string[];
   /** Words from the fixed tag list, e.g. `lending`. */
   tags: string[];

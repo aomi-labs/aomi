@@ -351,6 +351,7 @@ function PackageName({ id, verified }: { id: string; verified?: boolean }) {
 
 type OwnedPackage = {
   pkg: Publisher["packages"][number];
+  chains: string[];
   detail: ReturnType<typeof usePackages>[number];
 };
 
@@ -358,7 +359,7 @@ const isLive = (pkg: Publisher["packages"][number]) =>
   packageStatus(pkg).tone === "success";
 
 function OwnedPackageRow({
-  item: { pkg, detail },
+  item: { pkg, detail, chains },
   usedBy,
 }: {
   item: OwnedPackage;
@@ -375,9 +376,10 @@ function OwnedPackageRow({
         </Link>
       }
       hint={
-        pkg.listing === "delisted"
-          ? "Removed by Aomi"
-          : detail?.package.description || null
+        <>
+          {pkg.listing === "delisted" ? "Removed by Aomi" : detail?.package.description}
+          {chains.length > 0 && <Chains chains={chains} compact />}
+        </>
       }
     >
       <Cell width={112}>
@@ -424,6 +426,7 @@ function PackageList({ publisher }: { publisher: Publisher }) {
   const owned: OwnedPackage[] = packages.map((pkg, index) => ({
     pkg,
     detail: details[index],
+    chains: details[index]?.live?.chains ?? catalog.data?.get(pkg.id)?.chains ?? [],
   }));
   // Packages of other publishers that this publisher's agents use. Their
   // display metadata comes from the same public catalog as the agent page.

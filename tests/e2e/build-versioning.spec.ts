@@ -22,7 +22,13 @@ test.beforeEach(async ({ page }) => {
     },
     "/api/build/packages/trade": packageFixture,
     "/api/build/packages/trade/releases": packageReleasesFixture,
-    "/api/build/agents/hoodit": agentFixture,
+    "/api/build/agents/hoodit": {
+      ...agentFixture,
+      live: {
+        ...agentFixture.live,
+        manifest: { ...agentFixture.live!.manifest, chains: ["evm:*", "svm"] },
+      },
+    },
     "/api/build/agents/hoodit/releases": { live: null, releases: [] },
     "/api/public/catalog/packages": { packages: [] },
   };
@@ -73,6 +79,9 @@ test("finds a release by version and shows resolved and unmatched agent ranges",
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText(build);
   await page.goto("/agents/hoodit");
+  await expect(page.getByText("All EVM chains")).toBeVisible();
+  await expect(page.getByText("All Solana chains")).toBeVisible();
+  await expect(page.getByText("Families", { exact: true })).toHaveCount(0);
   await expect(page.getByText("^1 → 1.5.0")).toBeVisible();
   await expect(page.getByText("^2 → no match")).toBeVisible();
 });

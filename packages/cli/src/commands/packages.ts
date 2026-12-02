@@ -1,6 +1,8 @@
 import {
+  packageChainLabel,
   capabilityLines,
   packageCapabilities,
+  matchesPackageChain,
   packageAcceptance,
   unverifiedPackageWarning,
   isAomiError,
@@ -80,7 +82,7 @@ export function keeps(
 ): boolean {
   const needle = filter.search?.trim().toLowerCase();
   return (
-    (!filter.chain || row.chains.includes(filter.chain.toLowerCase())) &&
+    (!filter.chain || matchesPackageChain(row.chains, filter.chain.toLowerCase())) &&
     (!filter.tag || row.tags.includes(filter.tag.toLowerCase())) &&
     (!filter.on || row.enabled) &&
     (!needle ||
@@ -137,7 +139,7 @@ export async function list(
   for (const row of rows) {
     const missing = row.slots.filter((slot) => slot.status === "missing");
     out(
-      `${row.id}  ${packageState(row)}  ${row.verified ? "verified" : "unverified"}  ${row.chains.join("+") || "-"}${missing.length ? `  needs ${missing.map((slot) => slot.name).join(", ")}` : ""}`,
+      `${row.id}  ${packageState(row)}  ${row.verified ? "verified" : "unverified"}  ${row.chains.map(packageChainLabel).join("+") || "-"}${missing.length ? `  needs ${missing.map((slot) => slot.name).join(", ")}` : ""}`,
     );
   }
 }
@@ -157,7 +159,7 @@ export function packageLines(row: AomiPackage): string[] {
     `${row.display_name}  ${row.id}`,
     ...(row.description ? [row.description] : []),
     `${packageState(row)} · ${row.verified ? "verified" : "unverified"} · ${row.live.release === null ? "part of Aomi" : `release ${row.live.release}`}`,
-    `Chains  ${row.chains.join(", ") || "any"}${row.tags.length ? `  Tags  ${row.tags.join(", ")}` : ""}`,
+    `Chains  ${row.chains.map(packageChainLabel).join(", ") || "any"}${row.tags.length ? `  Tags  ${row.tags.join(", ")}` : ""}`,
     "",
     ...notice(row),
     ...(row.running

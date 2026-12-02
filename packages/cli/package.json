@@ -1,6 +1,6 @@
 {
   "name": "@aomi-labs/cli",
-  "version": "2.0.4",
+  "version": "2.0.5",
   "description": "Aomi terminal client",
   "type": "module",
   "bin": {

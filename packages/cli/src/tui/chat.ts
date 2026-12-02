@@ -16,6 +16,7 @@ import {
   type SelectItem,
 } from "@earendil-works/pi-tui";
 import {
+  packageChainLabel,
   CHAIN_NAMES,
   modelLabel,
   TRANSACTION_SAFETY_NAMES,
@@ -812,7 +813,7 @@ export async function runTui(flags: ChatFlags): Promise<void> {
       rows.map((row) => ({
         value: row.id,
         label: plain(row.display_name),
-        description: `${packages.packageState(row)} · ${row.verified ? "verified" : "unverified"} · ${row.chains.join(", ") || "any chain"}`,
+        description: `${packages.packageState(row)} · ${row.verified ? "verified" : "unverified"} · ${row.chains.map(packageChainLabel).join(", ") || "any chain"}`,
       })),
       "",
       (id) => {

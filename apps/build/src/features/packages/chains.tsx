@@ -1,5 +1,9 @@
 import type { FC, SVGProps } from "react";
-import { CHAIN_NAMES } from "@aomi-labs/client";
+import {
+  CHAIN_NAMES,
+  wildcardFamily,
+  packageChainLabel,
+} from "@aomi-labs/client";
 import {
   EthereumIcon,
   SolanaIcon,
@@ -24,22 +28,22 @@ const CHAIN_IDS: Record<string, number> = {
 
 type ChainView = { label: string; Icon?: FC<SVGProps<SVGSVGElement>> };
 
-/**
- * An agent config's chain (a registry chain name, or the family words `evm`
- * and `svm`) as the widget draws it: a whole EVM family shows the Ethereum
- * mark. A name the widget has no chain for stays as written.
- */
+/** Named networks keep their existing mark. Wildcards use the family mark. */
 export function chainView(name: string): ChainView {
-  if (name === "evm") return { label: "EVM", Icon: EthereumIcon };
-  if (name === "svm" || name === "solana")
-    return { label: "Solana", Icon: SolanaIcon };
+  const family = wildcardFamily(name);
+  if (family)
+    return {
+      label: packageChainLabel(name),
+      Icon: family === "evm" ? EthereumIcon : SolanaIcon,
+    };
+  if (name === "solana") return { label: "Solana", Icon: SolanaIcon };
   const id = CHAIN_IDS[name];
   return id
     ? { label: CHAIN_NAMES[id] ?? name, Icon: getChainIcon(id) }
     : { label: name };
 }
 
-/** An agent's chains: icons only in a list cell, icon and name elsewhere. */
+/** Compact rows keep wildcard labels alongside their family icons. */
 export function Chains({
   chains,
   compact = false,
@@ -51,13 +55,13 @@ export function Chains({
     <span
       className={
         compact
-          ? "text-aomi-fg flex min-w-0 items-center gap-1.5 overflow-hidden"
+          ? "text-aomi-fg flex min-w-0 flex-wrap items-center gap-1.5"
           : "inline-flex flex-wrap items-center justify-end gap-x-3 gap-y-1"
       }
     >
       {chains.map((name) => {
         const { label, Icon } = chainView(name);
-        if (compact)
+        if (compact && !wildcardFamily(name))
           return Icon ? (
             <Icon key={name} role="img" aria-label={label} className="size-4" />
           ) : (

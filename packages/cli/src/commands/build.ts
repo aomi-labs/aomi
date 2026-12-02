@@ -9,6 +9,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
+import { packageChainLabel } from "@aomi-labs/client";
 import { buildDescription } from "@aomi-labs/internal/release-format";
 import { parse as parseToml } from "smol-toml";
 import {
@@ -226,6 +227,8 @@ export async function check(
   if (!flags.json) {
     out(reply.release.package);
     printVersion(reply.release);
+    const chains = reply.release.manifest?.package?.chains ?? reply.release.envelope?.onchain?.chains;
+    if (chains?.length) out(`Chains  ${chains.map(packageChainLabel).join(", ")}`);
   }
 }
 

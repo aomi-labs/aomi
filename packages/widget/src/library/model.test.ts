@@ -209,6 +209,21 @@ describe("library model", () => {
     expect(chainItem("newchain").label).toBe("newchain");
   });
 
+  it.each([
+    ["evm:*", "All EVM chains", "katana", "solana"],
+    ["evm", "All EVM chains", "base", "solana"],
+    ["svm:*", "All Solana chains", "solana", "base"],
+    ["svm", "All Solana chains", "solana", "katana"],
+  ])("labels %s and offers its networks", (wildcard, label, included, excluded) => {
+    const row = packageRow({ chains: [wildcard] });
+    expect(chainItem(wildcard)).toMatchObject({ label, icon: expect.anything() });
+    const filter = { view: "all" as const, query: "", tag: null };
+    expect(matches(row, { ...filter, chain: included })).toBe(true);
+    expect(matches(row, { ...filter, chain: excluded })).toBe(false);
+    expect(matches(row, { ...filter, chain: "unknown" })).toBe(false);
+    expect(networkItems([row]).map(item => item.id)).toContain(included);
+  });
+
   it("shortens a release digest", () => {
     expect(shortDigest("sha256:7c21deadbeef9a")).toBe("7c21…9a");
   });

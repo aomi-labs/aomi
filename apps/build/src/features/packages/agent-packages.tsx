@@ -8,10 +8,12 @@ import {
 import { ListPanel } from "@/components/control-plane/list-panel";
 import { UrlLink as Link } from "@/components/url-link";
 
+import { Chains } from "./chains";
 import { shortName, type Publisher } from "./client";
 import { Card, EmptyRow, Mono } from "./ui";
 
 export type AgentPackageRow = PackageSummaryRow & {
+  chains: string[];
   tags: string[];
   removed?: boolean;
   resolution?: AomiAgentPackageResolution;
@@ -47,6 +49,7 @@ export function agentPackageRows(
       icon_url: own?.icon_url ?? listed?.icon_url ?? null,
       verified:
         resolution?.verified ?? own?.verified ?? listed?.verified ?? false,
+      chains: listed?.chains ?? [],
       tags: listed?.tags ?? [],
       required: required.includes(id),
       owned: own !== undefined,
@@ -79,6 +82,7 @@ export function PackageItem({
           ) : null
         }
       />
+      {row.chains.length > 0 && <Chains chains={row.chains} compact />}
       {row.resolution && (
         <span
           className={

@@ -1,5 +1,9 @@
 # @aomi-labs/cli
 
+## 2.0.5
+
+- Show chain family labels in Library and Build and match wildcard packages in Library filters.
+
 ## 2.0.4
 
 - Honor the project publisher for package and agent release commands.

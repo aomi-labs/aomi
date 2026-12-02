@@ -8,7 +8,7 @@ test.use({ baseURL: process.env.PORTAL_URL, ignoreHTTPSErrors: true });
 const scope = {
   hash: "sha256:first",
   sites: ["quotes.example"],
-  chains: ["base"],
+  chains: ["evm:*"],
   transactions: ["evm"],
   signatures: [
     {
@@ -122,6 +122,15 @@ async function openLibrary(page: Page, initialRow: AomiPackage, stale = false) {
   return writes;
 }
 
+test("filters a wildcard package by a named network and shows its family in detail", async ({ page }) => {
+  await openLibrary(page, { ...initial, chains: ["evm:*"] });
+  const networks = page.getByRole("navigation", { name: "Library networks" });
+  await expect(networks.getByRole("button", { name: /All EVM chains/ })).toBeVisible();
+  await networks.getByRole("button", { name: /^Base\s*1$/ }).click();
+  await page.getByRole("button", { name: "Open Hoodit trade details" }).click();
+  await expect(page.getByRole("complementary", { name: "Hoodit trade details" }).getByText("All EVM chains")).toBeVisible();
+});
+
 test("turning on reviews the exact live scope and a stale review needs another confirmation", async ({
   page,
 }) => {
@@ -129,7 +138,7 @@ test("turning on reviews the exact live scope and a stale review needs another c
   await page.getByRole("button", { name: "Turn on Hoodit trade" }).click();
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toContainText("Calls: quotes.example");
-  await expect(dialog).toContainText("Chains: base");
+  await expect(dialog).toContainText("Chains: All EVM chains");
   await expect(dialog).toContainText("Can prepare EVM transactions");
   await expect(dialog).toContainText(
     "evm-typed-data messages (Order · chains: base · contracts: 0xabc)",

@@ -428,6 +428,7 @@ export {
   megaeth,
   robinhood,
 } from "./chains";
+export { PACKAGE_EVM_CHAINS, matchesPackageChain, packageChainLabel, wildcardFamily } from "./package-chains";
 export type { ChainInfo } from "./chains";
 
 // ======================================================================// Wallet Execution (native wallet only — AA executes server-side)

@@ -1,5 +1,9 @@
 # @aomi-labs/client
 
+## 2.0.5
+
+- Share chain vocabulary, wildcard labels and family matching across package consumers.
+
 ## 2.0.4
 
 - Expose release capabilities, listing state, running versions and account consent.

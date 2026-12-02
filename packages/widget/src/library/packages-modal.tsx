@@ -2,6 +2,7 @@
 
 import {
   AomiError,
+  matchesPackageChain,
   packageAcceptance,
   type AomiPackage,
   type AomiPublicPackage,
@@ -326,7 +327,7 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
           items={networkItems(rows)}
           active={chain}
           onPick={(id) => pick(() => setChain(id))}
-          count={(id) => count((row) => row.chains.includes(id))}
+          count={(id) => count((row) => matchesPackageChain(row.chains, id))}
         />
         <FilterNav
           title="Tags"

@@ -1414,6 +1414,18 @@ describe("aomi library", () => {
     });
   });
 
+  it("lists and shows family wildcards, including stored family words", async () => {
+    routes["GET /api/account/packages"] = {
+      packages: [row(3, "lend", { chains: ["evm:*", "svm"] })],
+    };
+    for (const chain of ["katana", "solana", "svm:*"]) {
+      const result = await cli("library", "list", "--chain", chain, "--private-key", KEY);
+      expect(result.stdout).toContain("All EVM chains+All Solana chains");
+    }
+    const result = await cli("library", "show", "3", "--private-key", KEY);
+    expect(result.stdout).toContain("Chains  All EVM chains, All Solana chains");
+  });
+
   it("filters by search, chain, tag and state", async () => {
     const ids = async (...flags: string[]) =>
       (await cli("library", "list", "--private-key", KEY, ...flags)).stdout

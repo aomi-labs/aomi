@@ -1037,11 +1037,12 @@ answer({});
         version: "1.4.0",
         engine: "^1.0",
         provenance: builtWith,
+        manifest: { package: { chains: ["svm:*", "evm", "base"] } },
       },
     };
     write("canned.json", JSON.stringify({ check: checked }));
     expect((await cli("build", "check", "price.tar")).stdout).toContain(
-      `1.4.0 · ${builtLine}`,
+      `1.4.0 · ${builtLine}\nChains  All Solana chains, All EVM chains, base`,
     );
     expect(
       lines((await cli("build", "check", "price.tar", "--json")).stdout),

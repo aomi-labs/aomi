@@ -125,7 +125,7 @@ export type AgentConfig = {
   allowed_origins: string[];
   wallet_rules: {
     default: "ask" | "instant";
-    families: ("evm" | "svm")[];
+    families?: ("evm" | "svm")[];
     agent: boolean;
     others?: boolean;
     create?: boolean;
@@ -175,6 +175,7 @@ export type Package = {
     | (Source & AomiReleaseVersion & {
         release: number;
         digest: string;
+        chains?: string[];
         tools: { name: string; description: string; audience: string }[];
         skills: { id: string; description: string }[];
         envelope: { hash: string; hosts: string[]; transactions: unknown; signatures: unknown };

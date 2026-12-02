@@ -6,7 +6,14 @@ import type {
   AomiPackageSlot,
   AomiPublicPackage,
 } from "@aomi-labs/client";
-import { isPackageCapabilities, isAomiError } from "@aomi-labs/client";
+import {
+  PACKAGE_EVM_CHAINS,
+  matchesPackageChain,
+  packageChainLabel,
+  wildcardFamily,
+  isPackageCapabilities,
+  isAomiError,
+} from "@aomi-labs/client";
 import type { ComponentType } from "react";
 import {
   CubeIcon,
@@ -157,7 +164,8 @@ export function matches(
   },
 ): boolean {
   const needle = filter.query.trim().toLowerCase();
-  if (filter.chain && !row.chains.includes(filter.chain)) return false;
+  if (filter.chain && !matchesPackageChain(row.chains, filter.chain))
+    return false;
   if (filter.tag && !row.tags.includes(filter.tag)) return false;
   if (needle)
     return [
@@ -221,6 +229,13 @@ export function chainItem(name: string): {
   label: string;
   icon?: IconComponent;
 } {
+  const family = wildcardFamily(name);
+  if (family)
+    return {
+      id: family + ":*",
+      label: packageChainLabel(name),
+      icon: family === "evm" ? EthereumIcon : SolanaIcon,
+    };
   const chain = CHAINS[name];
   return { id: name, label: chain?.label ?? name, icon: chain?.icon };
 }
@@ -238,7 +253,14 @@ function ordered(ids: Iterable<string>, order: Record<string, unknown>) {
 /** The network filter: every chain some row works on. */
 export function networkItems(rows: readonly AomiPublicPackage[]): FilterItem[] {
   return ordered(
-    rows.flatMap((row) => row.chains),
+    rows.flatMap((row) =>
+      row.chains.flatMap((name) => {
+        const family = wildcardFamily(name);
+        if (family === "evm") return ["evm:*", ...PACKAGE_EVM_CHAINS.keys()];
+        if (family === "svm") return ["svm:*", "solana"];
+        return [name];
+      }),
+    ),
     CHAINS,
   ).map((name) => {
     const chain = chainItem(name);

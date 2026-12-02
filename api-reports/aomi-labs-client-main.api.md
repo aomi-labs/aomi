@@ -3446,6 +3446,9 @@ export type Logger = {
 // @public (undocumented)
 export const MANUAL_SIGNATURE_ADMISSION_UNAVAILABLE = "Manual EVM execution signatures are unavailable because a fresh safety admission cannot be claimed.";
 
+// @public (undocumented)
+export function matchesPackageChain(chains: readonly string[], selected: string): boolean;
+
 // @public
 export function matchPolicyIds(policies: Pick<AomiWalletPolicies, "rules" | "enforcement">, typed: string): string[];
 
@@ -3726,11 +3729,17 @@ export function oauth(options: AomiDeviceOAuthOptions | AomiBrowserOAuthOptions)
 // @public
 export type OnChainOutcome = "success" | "reverted";
 
+// @public
+export const PACKAGE_EVM_CHAINS: ReadonlyMap<string, number>;
+
 // @public (undocumented)
 export function packageAcceptance(row: AomiPackage): AomiPackageAcceptance | undefined;
 
 // @public
 export function packageCapabilities(row: AomiPackage): Omit<AomiPackageCapabilities, "hash">;
+
+// @public (undocumented)
+export function packageChainLabel(chain: string): string;
 
 // @public
 export function packageMentions(rows: readonly AomiPublicPackage[]): MentionItem[];
@@ -4435,7 +4444,7 @@ export function summarizeSimulation(value: unknown): {
 } | undefined;
 
 // @public (undocumented)
-export const SUPPORTED_CHAIN_IDS: (1 | 10 | 5042 | 5042002 | 31337 | 143 | 10143 | 4663 | 4326 | 137 | 42161 | 8453 | 84532 | 11155111 | 59144 | 59141)[];
+export const SUPPORTED_CHAIN_IDS: (1 | 10 | 5042 | 5042002 | 11155111 | 42161 | 137 | 8453 | 4326 | 4663 | 143 | 10143 | 31337 | 84532 | 59144 | 59141)[];
 
 // @public (undocumented)
 export const SUPPORTED_CHAINS: readonly [{
@@ -5183,6 +5192,9 @@ export function walletUserState(wallets: Wallets): UserState | undefined;
 
 // @public
 export const whitelistOnlyProvider: (policies: Pick<Held, "rules" | "providers">, network: string, provider?: string) => AomiPolicyProvider | undefined;
+
+// @public (undocumented)
+export function wildcardFamily(chain: string): "evm" | "svm" | undefined;
 
 // @public
 export function withBrowserSessionTransition<T>(transition: () => Promise<T>): Promise<T>;
