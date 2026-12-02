@@ -115,15 +115,17 @@ export function ChainsSection({ chains }: { chains: readonly string[] }) {
   );
 }
 
-/** The sites it calls, and whether the publisher holds the secret. */
+/** The sites it calls, where its keys go, and whether the publisher holds the secret. */
 export function SitesSection({
   hosts,
+  keys = [],
   publisherKey = false,
 }: {
   hosts: readonly string[];
+  keys?: readonly string[];
   publisherKey?: boolean;
 }) {
-  if (hosts.length === 0 && !publisherKey) return null;
+  if (hosts.length === 0 && keys.length === 0 && !publisherKey) return null;
   return (
     <Section
       title="Connects to"
@@ -138,6 +140,14 @@ export function SitesSection({
           ))}
         </ul>
       ) : null}
+      {keys.map((line) => (
+        <p
+          key={line}
+          className="type-meta text-aomi-muted [overflow-wrap:anywhere]"
+        >
+          {line}
+        </p>
+      ))}
       {publisherKey ? (
         <p className="type-meta text-aomi-muted">
           The publisher provides the secret.
@@ -167,7 +177,9 @@ export function WalletSection({
             )}
           />
           <span className="flex min-w-0 flex-col">
-            <span className="type-control">{title}</span>
+            <span className="type-control [overflow-wrap:anywhere]">
+              {title}
+            </span>
             <span className="type-meta text-aomi-muted">{detail}</span>
           </span>
         </div>

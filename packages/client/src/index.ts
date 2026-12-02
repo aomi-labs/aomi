@@ -229,11 +229,13 @@ export {
   isPackageCapabilities,
   addedScope,
   capabilityLines,
+  consentConflict,
   consentScope,
+  credentialLine,
   packageAcceptance,
   packageScope,
   preparesTitle,
-  signsTitle,
+  signatureLines,
   unverifiedPackageWarning,
 } from "./package-capabilities";
 export type { PackageScope } from "./package-capabilities";
@@ -316,6 +318,7 @@ export type {
   AomiPublicPackage,
   AomiBuiltWith,
   AomiPackageCapabilities,
+  AomiPackageCredential,
   AomiPackageListing,
   AomiPackageAcceptance,
   AomiReleaseVersion,

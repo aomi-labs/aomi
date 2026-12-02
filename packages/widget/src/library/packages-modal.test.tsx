@@ -8,7 +8,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import type { AomiPackage } from "@aomi-labs/client";
+import type { AomiPackage, AomiPackageCapabilities } from "@aomi-labs/client";
 import { useAomiDisplayCache } from "@aomi-labs/react";
 import { usePackagePickerItems } from "@/composer/capability-composer/catalog";
 import { onCapabilityMentionRequest } from "@/composer/capability-composer/model";
@@ -443,9 +443,11 @@ describe("packages modal", () => {
               kind: "evm-typed-data",
               chains: ["base"],
               contracts: ["0xabc"],
+              domains: [{ chain_id: 8453, verifying_contract: "0xabc" }],
               primary_types: ["Order"],
             },
           ],
+          secrets: [],
         },
       },
     ]);
@@ -455,7 +457,9 @@ describe("packages modal", () => {
     expect(notice.getByText("Robinhood Chain")).toBeTruthy();
     expect(notice.queryByText("Base")).toBeNull();
     expect(notice.getByText("Prepares EVM transactions")).toBeTruthy();
-    expect(notice.getByText("Asks you to sign typed data")).toBeTruthy();
+    expect(
+      notice.getByText("Asks you to sign Order on Base at 0xabc"),
+    ).toBeTruthy();
     expect(notice.getByText("api.gmgn.ai")).toBeTruthy();
     fireEvent.click(notice.getByRole("button", { name: "Cancel" }));
     expect(backend.writes()).toEqual([]);
@@ -519,25 +523,30 @@ describe("packages modal", () => {
     expect(dialog.textContent).not.toMatch(/ no |none|declares/i);
   });
 
+  /** A release of Hoodit trade that adds `added` to the consent to 1.0.0. */
+  const asksForMore = (added: Partial<AomiPackageCapabilities>) => ({
+    ...NOT_VERIFIED,
+    enabled: true,
+    choice: true,
+    reason: "chosen_on" as const,
+    needs_consent: true,
+    live: { ...NOT_VERIFIED.live, release: 4, version: "1.1.0" },
+    running: { release: 3, version: "1.0.0", why: "consented" as const },
+    consent: { release: 3, version: "1.0.0", accepted_at: "2026-12-02" },
+    new_capabilities: {
+      hash: "sha256:more",
+      sites: [],
+      chains: [],
+      transactions: [],
+      signatures: [],
+      secrets: [],
+      ...added,
+    },
+  });
+
   it("asks again with only what the new release adds", async () => {
     installBackend([
-      {
-        ...NOT_VERIFIED,
-        enabled: true,
-        choice: true,
-        reason: "chosen_on",
-        needs_consent: true,
-        live: { ...NOT_VERIFIED.live, release: 4, version: "1.1.0" },
-        running: { release: 3, version: "1.0.0", why: "consented" },
-        consent: { release: 3, version: "1.0.0", accepted_at: "2026-12-02" },
-        new_capabilities: {
-          hash: "sha256:more",
-          sites: ["pro-api.gmgn.ai"],
-          chains: ["arbitrum"],
-          transactions: [],
-          signatures: [],
-        },
-      },
+      asksForMore({ sites: ["pro-api.gmgn.ai"], chains: ["arbitrum"] }),
     ]);
     await renderModal();
     actOn("Hoodit trade", "Asks for more");
@@ -549,6 +558,48 @@ describe("packages modal", () => {
       expect(notice.queryByText(old)).toBeNull();
     expect(notice.getByRole("button", { name: "Keep using 1.0.0" })).toBeTruthy();
     expect(notice.getByRole("button", { name: "Allow 1.1.0" })).toBeTruthy();
+  });
+
+  it.each([
+    [
+      "a key sent to one more site",
+      {
+        secrets: [
+          {
+            name: "GMGN_KEY",
+            owner: "person" as const,
+            use: { header: "x-api-key" },
+            hosts: ["api.gmgn.ai", "pro-api.gmgn.ai"],
+          },
+        ],
+      },
+      "Sends your GMGN_KEY key to api.gmgn.ai, pro-api.gmgn.ai in the x-api-key header",
+    ],
+    [
+      "a typed-data domain",
+      {
+        signatures: [
+          {
+            kind: "evm-typed-data" as const,
+            chains: ["base"],
+            contracts: ["0xdef"],
+            domains: [
+              { chain_id: 8453, verifying_contract: "0xdef", name: "Gmgn", version: "2" },
+            ],
+            primary_types: ["Order"],
+          },
+        ],
+      },
+      "Asks you to sign Order for Gmgn 2 on Base at 0xdef",
+    ],
+  ])("asks again when %s is the only change, and says it whole", async (_, added, line) => {
+    installBackend([asksForMore(added)]);
+    await renderModal();
+    actOn("Hoodit trade", "Asks for more");
+    const notice = within(await screen.findByRole("alertdialog"));
+    expect(notice.getByText(line)).toBeTruthy();
+    for (const old of ["api.gmgn.ai", "Robinhood Chain", "Prepares EVM transactions"])
+      expect(notice.queryByText(old)).toBeNull();
   });
 
   describe("when the account changes", () => {
@@ -1008,6 +1059,21 @@ describe("packages modal", () => {
   it("asks before a not verified package only, and calls optional keys optional", async () => {
     const binance: AomiPackage = {
       ...NOT_VERIFIED,
+      capabilities: {
+        hash: "sha256:binance",
+        sites: ["api.binance.com"],
+        chains: ["robinhood"],
+        transactions: [],
+        signatures: [],
+        secrets: [
+          {
+            name: "BINANCE_API_KEY",
+            owner: "person",
+            use: { header: "x-mbx-apikey" },
+            hosts: ["api.binance.com"],
+          },
+        ],
+      },
       slots: [
         {
           name: "BINANCE_API_KEY",
@@ -1032,9 +1098,10 @@ describe("packages modal", () => {
     actOn("Hoodit trade", "Turn on");
     const notice = await screen.findByRole("alertdialog");
     expect(
-      within(notice).getByText("Add your own secret: BINANCE_API_KEY · optional"),
+      within(notice).getByText(
+        "Sends your BINANCE_API_KEY key to api.binance.com in the x-mbx-apikey header · optional",
+      ),
     ).toBeTruthy();
-    expect(within(notice).queryByText(/Needs your secret/)).toBeNull();
   });
 
   it("shows a refused change in place", async () => {

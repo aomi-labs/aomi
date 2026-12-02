@@ -1535,8 +1535,8 @@ export interface AomiPackage extends AomiPublicPackage {
     available: boolean;
     checked: AomiPackageChecks | null;
     choice: boolean | null;
-    // (undocumented)
     consent?: {
+        id?: number;
         release: number;
         version: string;
         accepted_at: string;
@@ -1578,6 +1578,7 @@ export interface AomiPackage extends AomiPublicPackage {
 
 // @public
 export interface AomiPackageAcceptance {
+    baseline?: number;
     // (undocumented)
     capabilities: string;
     // (undocumented)
@@ -1591,12 +1592,11 @@ export interface AomiPackageCapabilities {
     // (undocumented)
     hash: string;
     // (undocumented)
-    signatures: {
-        kind: AomiPackageSignature["kind"];
+    secrets: AomiPackageCredential[];
+    signatures: (AomiPackageSignature & {
         chains: string[];
         contracts: string[];
-        primary_types: string[];
-    }[];
+    })[];
     // (undocumented)
     sites: string[];
     // (undocumented)
@@ -1620,6 +1620,27 @@ export interface AomiPackageChecks {
     actions: string[];
     contracts: number;
     evaluator?: string;
+}
+
+// @public
+export interface AomiPackageCredential {
+    // (undocumented)
+    hosts: string[];
+    // (undocumented)
+    name: string;
+    // (undocumented)
+    owner: "person" | "builder";
+    // (undocumented)
+    use: {
+        header: string;
+        format?: string | null;
+    } | {
+        query: string;
+    } | {
+        hmac: "utf8" | "base64";
+    } | {
+        reveal: boolean;
+    };
 }
 
 // @public
@@ -1652,10 +1673,11 @@ export interface AomiPackageSecretStatus {
 
 // @public
 export interface AomiPackageSignature {
-    // (undocumented)
     domains: {
-        chain_id: number;
-        verifying_contract: string;
+        chain_id?: number;
+        verifying_contract?: string;
+        name?: string;
+        version?: string;
     }[];
     // (undocumented)
     kind: "evm-typed-data" | "evm-message" | "svm-message";
@@ -2806,6 +2828,9 @@ export type CommitWalletAttemptView = components["schemas"]["CommitWalletAttempt
 export function conciseSkillDescription(description: string): string;
 
 // @public
+export function consentConflict(cause: unknown, packageId: number): AomiPackage | null;
+
+// @public
 export function consentScope(row: AomiPackage): PackageScope;
 
 // @public (undocumented)
@@ -2916,6 +2941,9 @@ export function createSiweAccountAuthAdapter(input: {
 export function createSiwsAccountAuthAdapter(input: {
     getSigner(): Promise<SiwsAccountSessionSigner>;
 }): AccountAuthAdapter;
+
+// @public
+export function credentialLine(input: AomiPackageCredential): string;
 
 // @public (undocumented)
 export type CreditBalance = components["schemas"]["CreditBalance"];
@@ -3739,7 +3767,7 @@ export type OnChainOutcome = "success" | "reverted";
 // @public
 export const PACKAGE_EVM_CHAINS: ReadonlyMap<string, number>;
 
-// @public (undocumented)
+// @public
 export function packageAcceptance(row: AomiPackage): AomiPackageAcceptance | undefined;
 
 // @public
@@ -3754,7 +3782,9 @@ export interface PackageScope {
     // (undocumented)
     prepares: AomiPackageFamily[];
     // (undocumented)
-    signs: AomiPackageSignature["kind"][];
+    secrets: AomiPackageCredential[];
+    // (undocumented)
+    signs: AomiPackageSignature[];
     // (undocumented)
     sites: string[];
 }
@@ -4303,8 +4333,8 @@ export type SignableCommit = components["schemas"]["SignableCommit"];
 // @public
 export function signableTypedData(data: AomiPolicyTypedData, chainId: number): AomiSignableTypedData;
 
-// @public (undocumented)
-export const signsTitle: (kind: AomiPackageSignature["kind"]) => string;
+// @public
+export function signatureLines(signatures: readonly AomiPackageSignature[]): string[];
 
 // @public (undocumented)
 export interface SimContext {

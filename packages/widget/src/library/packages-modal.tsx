@@ -4,6 +4,7 @@ import {
   AomiError,
   asksForMore,
   matchesPackageChain,
+  consentConflict,
   packageAcceptance,
   type AomiPackage,
   type AomiPublicPackage,
@@ -45,7 +46,6 @@ import {
   explainMutationError,
   groupPackages,
   inView,
-  consentConflict,
   matches,
   networkItems,
   personSlots,
@@ -161,7 +161,7 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
         return mine();
       } catch (cause) {
         if (mine()) {
-          const latest = consentConflict(row, cause);
+          const latest = consentConflict(cause, row.package_id);
           if (latest) setNoticeRow(latest);
           else setActionError(explainMutationError(cause, agent));
         }

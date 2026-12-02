@@ -93,7 +93,7 @@ describe("library model", () => {
       walletLines(row).map(({ title, detail }) => [title, detail]);
     expect(lines(NOT_VERIFIED)).toEqual([
       ["Prepares EVM transactions", APPROVAL],
-      ["Asks you to sign typed data", APPROVAL],
+      ["Asks you to sign Order on Base at 0xabc", APPROVAL],
     ]);
     expect(
       lines(
@@ -110,7 +110,7 @@ describe("library model", () => {
       ),
     ).toEqual([
       ["Prepares EVM and Solana transactions", APPROVAL],
-      ["Asks you to sign a message", APPROVAL],
+      ["Asks you to sign a Solana message", APPROVAL],
       [
         "Checked before signing",
         "Aomi’s built-in check covers some of its calls. Other calls may be checked only in part.",

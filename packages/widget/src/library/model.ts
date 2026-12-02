@@ -12,9 +12,8 @@ import {
   packageChainLabel,
   packageScope,
   preparesTitle,
-  signsTitle,
+  signatureLines,
   wildcardFamily,
-  isPackageCapabilities,
   isAomiError,
 } from "@aomi-labs/client";
 import type { ComponentType } from "react";
@@ -359,7 +358,7 @@ export function walletLines(
           },
         ]
       : []),
-    ...[...new Set(scope.signs.map(signsTitle))].map((title) => ({
+    ...signatureLines(scope.signs).map((title) => ({
       kind: "signature" as const,
       icon: PencilSimpleLineIcon,
       title,
@@ -383,38 +382,6 @@ export function walletLines(
 export function shortDigest(digest: string): string {
   const hex = digest.slice(digest.indexOf(":") + 1);
   return hex.length > 8 ? `${hex.slice(0, 4)}…${hex.slice(-2)}` : hex;
-}
-
-/** Another release may have gone live while the dialog was open. Review its scope before retrying. */
-export function consentConflict(
-  row: AomiPackage,
-  cause: unknown,
-): AomiPackage | null {
-  if (
-    !isAomiError(cause, "consent_required") &&
-    !isAomiError(cause, "consent_stale")
-  )
-    return null;
-  const body = (cause as { body?: Record<string, unknown> }).body;
-  if (
-    typeof body?.release !== "number" ||
-    !isPackageCapabilities(body.capabilities)
-  )
-    return null;
-  return {
-    ...row,
-    verified: false,
-    needs_consent: true,
-    live: {
-      ...row.live,
-      release: body.release,
-      version: typeof body.version === "string" ? body.version : undefined,
-    },
-    capabilities: body.capabilities,
-    new_capabilities: isPackageCapabilities(body.new_capabilities)
-      ? body.new_capabilities
-      : null,
-  };
 }
 
 /** The HTTP status an account call failed with; 0 when there is none. */
@@ -446,8 +413,9 @@ export function explainMutationError(cause: unknown, agent: string): string {
   if (isAomiError(cause, "package_delisted"))
     return "Aomi removed this package from the Library.";
   if (
-    isAomiError(cause, "consent_stale") ||
-    isAomiError(cause, "consent_required")
+    ["consent_stale", "consent_required", "stale_review"].some((code) =>
+      isAomiError(cause, code),
+    )
   )
     return "Reopen the Library to review the current release.";
   if (isAomiError(cause, "agent_listed"))

@@ -3,6 +3,7 @@ import {
   addedScope,
   packageChainLabel,
   capabilityLines,
+  consentConflict,
   consentScope,
   packageScope,
   matchesPackageChain,
@@ -229,13 +230,22 @@ async function turnOn(
   const options = { threadId: flags.thread };
   const accept = row.verified ? undefined : packageAcceptance(row);
   const updating = asksForMore(row);
-  const result =
+  const result = await (
     updating && accept
-      ? await aomi.account.packages.consent(row.package_id, accept, options)
-      : await aomi.account.packages.setChoice(row.package_id, true, {
+      ? aomi.account.packages.consent(row.package_id, accept, options)
+      : aomi.account.packages.setChoice(row.package_id, true, {
           ...options,
           accept,
-        });
+        })
+  ).catch((error: unknown) => {
+    // What was accepted is no longer what it would run: show that, accept nothing.
+    const fresh = consentConflict(error, row.package_id);
+    if (!fresh) throw error;
+    for (const line of notice(fresh, consentScope(fresh))) err(line);
+    throw new CliError(
+      `${row.id} changed since you reviewed it. Run again to accept what it may do now.`,
+    );
+  });
   if (flags.json) return json(result);
   out(
     updating

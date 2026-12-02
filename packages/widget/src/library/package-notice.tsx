@@ -2,6 +2,7 @@
 import {
   asksForMore,
   consentScope,
+  credentialLine,
   unverifiedPackageWarning,
   type AomiPackage,
 } from "@aomi-labs/client";
@@ -12,12 +13,12 @@ import {
   SitesSection,
   WalletSection,
 } from "./library-detail-panel";
-import { personSlots } from "./model";
 
 /**
  * Before a not verified package turns on, or when its live release asks for
  * more than the person accepted: what it can do (only what is new on a
- * re-consent), in the detail panel's sections. Cancelling changes nothing.
+ * re-consent), in the detail panel's sections, with where each key goes.
+ * Cancelling changes nothing.
  */
 export function PackageNotice({
   row,
@@ -31,15 +32,13 @@ export function PackageNotice({
   if (!row) return null;
   const updating = asksForMore(row);
   const scope = consentScope(row);
-  const slots = !updating ? personSlots(row) : [];
-  const required = slots.filter((slot) => slot.required).map((s) => s.name);
-  const optional = slots
-    .filter((slot) => !slot.required)
-    .map((slot) => `${slot.name} · optional`);
-  const secrets = [
-    ...(required.length ? [`Needs your secret: ${required.join(", ")}`] : []),
-    ...(optional.length ? [`Add your own secret: ${optional.join(", ")}`] : []),
-  ];
+  const optional = new Set(
+    row.slots.filter((slot) => !slot.required).map((slot) => slot.name),
+  );
+  const keys = scope.secrets.map(
+    (slot) =>
+      `${credentialLine(slot)}${slot.owner === "person" && optional.has(slot.name) ? " · optional" : ""}`,
+  );
   return (
     <ConfirmDialog
       open
@@ -77,12 +76,7 @@ export function PackageNotice({
         </div>
         <ChainsSection chains={scope.chains} />
         <WalletSection row={row} scope={scope} />
-        <SitesSection hosts={scope.sites} />
-        {secrets.map((line) => (
-          <p key={line} className="type-meta text-aomi-muted">
-            {line}
-          </p>
-        ))}
+        <SitesSection hosts={scope.sites} keys={keys} />
       </div>
     </ConfirmDialog>
   );

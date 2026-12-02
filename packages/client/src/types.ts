@@ -369,18 +369,32 @@ export interface AomiPackageCapabilities {
   sites: string[];
   chains: string[];
   transactions: AomiPackageFamily[];
-  signatures: {
-    kind: AomiPackageSignature["kind"];
+  /** Each signature whole; `chains` and `contracts` summarize its domains. */
+  signatures: (AomiPackageSignature & {
     chains: string[];
     contracts: string[];
-    primary_types: string[];
-  }[];
+  })[];
+  secrets: AomiPackageCredential[];
+}
+
+/** Where a credential slot's value goes: each site, and how it reaches the call. */
+export interface AomiPackageCredential {
+  name: string;
+  owner: "person" | "builder";
+  use:
+    | { header: string; format?: string | null }
+    | { query: string }
+    | { hmac: "utf8" | "base64" }
+    | { reveal: boolean };
+  hosts: string[];
 }
 
 /** Identifies exactly what the person reviewed. */
 export interface AomiPackageAcceptance {
   release: number;
   capabilities: string;
+  /** The consent a reviewed delta was added to; the host refuses with `stale_review` if it changed. */
+  baseline?: number;
 }
 
 /** A secret slot of the live release: its owner and whether it holds a value. Never the value. */
@@ -396,7 +410,13 @@ export interface AomiPackageSlot {
 /** A typed-data or message signature the package may ask for. */
 export interface AomiPackageSignature {
   kind: "evm-typed-data" | "evm-message" | "svm-message";
-  domains: { chain_id: number; verifying_contract: string }[];
+  /** Each domain whole; a field left out matches any. */
+  domains: {
+    chain_id?: number;
+    verifying_contract?: string;
+    name?: string;
+    version?: string;
+  }[];
   primary_types: string[];
 }
 
@@ -482,7 +502,13 @@ export interface AomiPackage extends AomiPublicPackage {
       | "needs_consent"
       | "no_match";
   } | null;
-  consent?: { release: number; version: string; accepted_at: string } | null;
+  /** `id` is what a delta confirmation names as its `baseline`. */
+  consent?: {
+    id?: number;
+    release: number;
+    version: string;
+    accepted_at: string;
+  } | null;
   needs_consent?: boolean;
   new_capabilities?: AomiPackageCapabilities | null;
   /** A host package has no release; its digest is the server build's. */

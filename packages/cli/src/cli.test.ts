@@ -1245,6 +1245,34 @@ describe("aomi library", () => {
     prepares: ["evm"],
     ...more,
   });
+  // The host summary lists unserved chains and misses `[onchain]` writes;
+  // the CLI reads the row as the Library panel does.
+  const vaultScope = {
+    hash: "sha256:vault",
+    sites: ["api.acme.dev"],
+    chains: ["solana", "arbitrum"],
+    transactions: [],
+    signatures: [
+      {
+        kind: "evm-typed-data",
+        chains: ["base"],
+        contracts: ["0xabc"],
+        domains: [
+          { chain_id: 8453, verifying_contract: "0xabc", name: "Vault", version: "1" },
+        ],
+        primary_types: ["Order"],
+      },
+      { kind: "svm-message", chains: [], contracts: [], domains: [], primary_types: [] },
+    ],
+    secrets: [
+      {
+        name: "VAULT_KEY",
+        owner: "person",
+        use: { header: "x-api-key" },
+        hosts: ["api.acme.dev"],
+      },
+    ],
+  };
   const packages = [
     row(1, "swap", {
       enabled: true,
@@ -1270,15 +1298,7 @@ describe("aomi library", () => {
       skills: [{ id: "lend", description: "How to lend" }],
     }),
     row(4, "vault", {
-      capabilities: {
-        // The host summary lists unserved chains and misses `[onchain]`
-        // writes; the CLI reads the row as the Library panel does.
-        hash: "sha256:vault",
-        sites: ["api.acme.dev"],
-        chains: ["solana", "arbitrum"],
-        transactions: [],
-        signatures: [],
-      },
+      capabilities: vaultScope,
       display_name: "Vault\u001b[2K",
       chains: ["solana"],
       verified: false,
@@ -1336,6 +1356,9 @@ describe("aomi library", () => {
     expect(code).toBe(1);
     expect(stderr).toContain("Calls: api.acme.dev\nChains: Solana\n");
     expect(stderr).toContain("Prepares EVM and Solana transactions");
+    expect(stderr).toContain(
+      "Asks you to sign Order for Vault 1 on Base at 0xabc\nAsks you to sign a Solana message\nSends your VAULT_KEY key to api.acme.dev in the x-api-key header\n",
+    );
     expect(stderr).not.toMatch(/ no |none|arbitrum/i);
     expect(stderr).toContain(
       "acme/vault is not verified by Aomi. Run again with --yes to accept and turn it on.",
@@ -1380,7 +1403,7 @@ describe("aomi library", () => {
       ...packages[3],
       enabled: true,
       needs_consent: true,
-      consent: { release: 0, version: "1.0.0" },
+      consent: { id: 7, release: 0, version: "1.0.0" },
       running: { release: 0, version: "1.0.0", why: "consented" },
       listing: "delisted",
       new_capabilities: {
@@ -1389,6 +1412,7 @@ describe("aomi library", () => {
         chains: [],
         transactions: [],
         signatures: [],
+        secrets: [],
       },
     };
     routes["GET /api/account/packages"] = { packages: [row] };
@@ -1413,7 +1437,62 @@ describe("aomi library", () => {
     expect(JSON.parse(requests.at(-1)!.body)).toEqual({
       release: 1,
       capabilities: "sha256:vault",
+      baseline: 7,
     });
+  });
+
+  it("shows a slot sent to one more site as the only change", async () => {
+    const slot = vaultScope.secrets[0]!;
+    routes["GET /api/account/packages"] = {
+      packages: [
+        {
+          ...packages[3],
+          enabled: true,
+          needs_consent: true,
+          consent: { id: 7, release: 0, version: "1.0.0" },
+          new_capabilities: {
+            hash: "sha256:diff",
+            sites: [],
+            chains: [],
+            transactions: [],
+            signatures: [],
+            secrets: [{ ...slot, hosts: ["api.acme.dev", "pro.acme.dev"] }],
+          },
+        },
+      ],
+    };
+    const show = await cli("library", "show", "4", "--private-key", KEY);
+    expect(show.stdout).toContain(
+      "New capabilities\n  Sends your VAULT_KEY key to api.acme.dev, pro.acme.dev in the x-api-key header\n",
+    );
+  });
+
+  it("accepts nothing when the release changed under the review, and shows the new one", async () => {
+    const fresh = {
+      ...packages[3],
+      live: { release: 2, digest: "e", version: "1.2.0" },
+      chains: ["solana", "ethereum"],
+      capabilities: { ...vaultScope, hash: "sha256:fresh" },
+    };
+    routes["PUT /api/account/packages/4/choice"] = () =>
+      Response.json(
+        { error: "consent_stale", release: 2, package: fresh },
+        { status: 409 },
+      );
+    const { code, stderr } = await cli(
+      "library",
+      "on",
+      "acme/vault",
+      "--yes",
+      "--private-key",
+      KEY,
+    );
+    expect(code).toBe(1);
+    expect(stderr).toContain("· 1.2.0\nCalls: api.acme.dev\nChains: Solana, Ethereum\n");
+    expect(stderr).toContain(
+      "acme/vault changed since you reviewed it. Run again to accept what it may do now.",
+    );
+    expect(requests.filter((r) => r.key.startsWith("PUT"))).toHaveLength(1);
   });
 
   it("lists and shows family wildcards, including stored family words", async () => {
