@@ -5,8 +5,8 @@
 ```ts
 
 import { anonymousClient } from 'better-auth/client/plugins';
-import * as better_auth_client from 'better-auth/client';
 import { BetterAuthClientPlugin } from 'better-auth/client';
+import { BetterFetchOption } from 'better-auth/client';
 import { BetterFetchResponse } from 'better-auth/client';
 import { createAuthClient } from 'better-auth/react';
 import { oauthDeviceAuthorizationClient } from '@better-auth/oauth-provider/client';
@@ -28,131 +28,7 @@ export type AomiBrowserAuthClient = ReturnType<typeof createAuthClient<{
 }>>;
 
 // @public (undocumented)
-export function aomiSiwsClient(): {
-    readonly id: "aomi-siws";
-    readonly pathMethods: {
-        readonly "/siws/nonce": "POST";
-        readonly "/siws/verify": "POST";
-    };
-    readonly getActions: ($fetch: AuthFetch) => {
-        siws: {
-            nonce: <Options extends {
-                method?: string | undefined;
-                credentials?: RequestCredentials | undefined;
-                cache?: RequestCache | undefined;
-                signal?: (AbortSignal | null) | undefined;
-                mode?: RequestMode | undefined;
-                integrity?: string | undefined;
-                keepalive?: boolean | undefined;
-                priority?: RequestPriority | undefined;
-                redirect?: RequestRedirect | undefined;
-                referrer?: string | undefined;
-                referrerPolicy?: ReferrerPolicy | undefined;
-                window?: null | undefined;
-                onRequest?: (<T extends Record<string, any>>(context: better_auth_client.RequestContext<T>) => Promise<better_auth_client.RequestContext | void> | better_auth_client.RequestContext | void) | undefined;
-                onResponse?: ((context: better_auth_client.ResponseContext) => Promise<Response | void | better_auth_client.ResponseContext> | Response | better_auth_client.ResponseContext | void) | undefined;
-                onSuccess?: ((context: better_auth_client.SuccessContext<SiwsNonceResponse>) => Promise<void> | void) | undefined;
-                onError?: ((context: better_auth_client.ErrorContext) => Promise<void> | void) | undefined;
-                onRetry?: ((response: better_auth_client.ResponseContext) => Promise<void> | void) | undefined;
-                hookOptions?: {
-                    cloneResponse?: boolean;
-                } | undefined;
-                timeout?: number | undefined;
-                customFetchImpl?: better_auth_client.FetchEsque | undefined;
-                plugins?: better_auth_client.BetterFetchPlugin[] | undefined;
-                baseURL?: string | undefined;
-                throw?: boolean | undefined;
-                auth?: ({
-                    type: "Bearer";
-                    token: string | Promise<string | undefined> | (() => string | Promise<string | undefined> | undefined) | undefined;
-                } | {
-                    type: "Basic";
-                    username: string | (() => string | undefined) | undefined;
-                    password: string | (() => string | undefined) | undefined;
-                } | {
-                    type: "Custom";
-                    prefix: string | (() => string | undefined) | undefined;
-                    value: string | (() => string | undefined) | undefined;
-                }) | undefined;
-                headers?: {} | {
-                    [x: string]: string | undefined;
-                    accept?: ("application/json" | (string & {}) | "text/plain" | "application/octet-stream") | undefined;
-                    "content-type"?: ("application/json" | (string & {}) | "application/x-www-form-urlencoded" | "text/plain" | "application/octet-stream" | "multipart/form-data") | undefined;
-                    authorization?: ((string & {}) | `Bearer ${string}` | `Basic ${string}`) | undefined;
-                } | undefined;
-                body?: Partial<SiwsNonceRequest> | undefined;
-                query?: Record<string, unknown> | undefined;
-                params?: undefined;
-                duplex?: "full" | "half" | undefined;
-                jsonParser?: ((text: string) => Promise<any> | any) | undefined;
-                retry?: better_auth_client.RetryOptions | undefined;
-                retryAttempt?: number | undefined;
-                output?: (better_auth_client.StandardSchemaV1 | typeof Blob | typeof File) | undefined;
-                errorSchema?: better_auth_client.StandardSchemaV1 | undefined;
-                disableValidation?: boolean | undefined;
-            } = {}>(request: SiwsNonceRequest & {
-                fetchOptions?: Options | undefined;
-            }, fetchOptions?: Options | undefined) => Promise<BetterFetchResponse<SiwsNonceResponse, SiwsError, Options["throw"] extends true ? true : false>>;
-            verify: <Options extends {
-                method?: string | undefined;
-                credentials?: RequestCredentials | undefined;
-                cache?: RequestCache | undefined;
-                signal?: (AbortSignal | null) | undefined;
-                mode?: RequestMode | undefined;
-                integrity?: string | undefined;
-                keepalive?: boolean | undefined;
-                priority?: RequestPriority | undefined;
-                redirect?: RequestRedirect | undefined;
-                referrer?: string | undefined;
-                referrerPolicy?: ReferrerPolicy | undefined;
-                window?: null | undefined;
-                onRequest?: (<T extends Record<string, any>>(context: better_auth_client.RequestContext<T>) => Promise<better_auth_client.RequestContext | void> | better_auth_client.RequestContext | void) | undefined;
-                onResponse?: ((context: better_auth_client.ResponseContext) => Promise<Response | void | better_auth_client.ResponseContext> | Response | better_auth_client.ResponseContext | void) | undefined;
-                onSuccess?: ((context: better_auth_client.SuccessContext<SiwsVerifyResponse>) => Promise<void> | void) | undefined;
-                onError?: ((context: better_auth_client.ErrorContext) => Promise<void> | void) | undefined;
-                onRetry?: ((response: better_auth_client.ResponseContext) => Promise<void> | void) | undefined;
-                hookOptions?: {
-                    cloneResponse?: boolean;
-                } | undefined;
-                timeout?: number | undefined;
-                customFetchImpl?: better_auth_client.FetchEsque | undefined;
-                plugins?: better_auth_client.BetterFetchPlugin[] | undefined;
-                baseURL?: string | undefined;
-                throw?: boolean | undefined;
-                auth?: ({
-                    type: "Bearer";
-                    token: string | Promise<string | undefined> | (() => string | Promise<string | undefined> | undefined) | undefined;
-                } | {
-                    type: "Basic";
-                    username: string | (() => string | undefined) | undefined;
-                    password: string | (() => string | undefined) | undefined;
-                } | {
-                    type: "Custom";
-                    prefix: string | (() => string | undefined) | undefined;
-                    value: string | (() => string | undefined) | undefined;
-                }) | undefined;
-                headers?: {} | {
-                    [x: string]: string | undefined;
-                    accept?: ("application/json" | (string & {}) | "text/plain" | "application/octet-stream") | undefined;
-                    "content-type"?: ("application/json" | (string & {}) | "application/x-www-form-urlencoded" | "text/plain" | "application/octet-stream" | "multipart/form-data") | undefined;
-                    authorization?: ((string & {}) | `Bearer ${string}` | `Basic ${string}`) | undefined;
-                } | undefined;
-                body?: Partial<SiwsVerifyRequest> | undefined;
-                query?: Record<string, unknown> | undefined;
-                params?: undefined;
-                duplex?: "full" | "half" | undefined;
-                jsonParser?: ((text: string) => Promise<any> | any) | undefined;
-                retry?: better_auth_client.RetryOptions | undefined;
-                retryAttempt?: number | undefined;
-                output?: (better_auth_client.StandardSchemaV1 | typeof Blob | typeof File) | undefined;
-                errorSchema?: better_auth_client.StandardSchemaV1 | undefined;
-                disableValidation?: boolean | undefined;
-            } = {}>(request: SiwsVerifyRequest & {
-                fetchOptions?: Options | undefined;
-            }, fetchOptions?: Options | undefined) => Promise<BetterFetchResponse<SiwsVerifyResponse, SiwsError, Options["throw"] extends true ? true : false>>;
-        };
-    };
-};
+export function aomiSiwsClient(): AomiSiwsClient;
 
 // @public (undocumented)
 export const authClient: AomiBrowserAuthClient;
