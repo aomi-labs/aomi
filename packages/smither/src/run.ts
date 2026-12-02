@@ -2,7 +2,8 @@ import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { Effect } from "effect";
 import type { RunResult, SmithersEvent } from "smithers-orchestrator";
-import type { BuildPlan } from "./plan";
+import { prepareProject } from "./commands";
+import { projectRoot, type BuildPlan } from "./plan";
 import {
   createRunState,
   defaultRunsRoot,
@@ -108,6 +109,7 @@ export async function prepareRun(options: {
   const state = resumable
     ? existing
     : await createRunState(packageName, runsRoot, options.runId);
+  await prepareProject(projectRoot(options.plan.sdkRoot));
   const workflow = await buildPackageWorkflow(api, options.plan, options.deps);
   return {
     api,
@@ -144,7 +146,7 @@ export async function executeRun(
       input: prepared.plan,
       runId: prepared.runId,
       resume: prepared.resume,
-      rootDir: prepared.plan.sdkRoot,
+      rootDir: projectRoot(prepared.plan.sdkRoot),
       maxConcurrency: options.maxConcurrency,
       onProgress: options.onEvent,
       signal: options.signal,

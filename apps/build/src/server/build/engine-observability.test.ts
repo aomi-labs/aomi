@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@aomi-labs/smither", () => ({
   crateFileTree: vi.fn(() => []),
+  projectRoot: (sdk: string) => `${sdk}/smither-project`,
   createAomiSmither: mocks.createAomiSmither,
   decideApproval: vi.fn(),
   defaultSdkRoot: vi.fn(() => "/tmp"),

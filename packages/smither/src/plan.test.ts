@@ -335,7 +335,7 @@ describe("stage 3 — wait-external + cross-repo agents", () => {
     const cwds = specs.map((s) => s.cwd).sort();
     // one claude in the game-engine repo (design), one in the SDK (curate).
     expect(cwds).toContain(path.resolve("/tmp/game-engine"));
-    expect(cwds).toContain("/tmp/sdk");
+    expect(cwds).toContain("/tmp/sdk/smither-project");
     expect(new Set(cwds).size).toBe(2);
   });
 
@@ -350,6 +350,6 @@ describe("stage 3 — wait-external + cross-repo agents", () => {
       ],
     });
     // curate + review both claude in the SDK checkout → a single instance.
-    expect(agentSpecsFor(plan)).toEqual([{ name: "claude", cwd: "/tmp/sdk" }]);
+    expect(agentSpecsFor(plan)).toEqual([{ name: "claude", cwd: "/tmp/sdk/smither-project" }]);
   });
 });

@@ -1,5 +1,6 @@
 import "@tanstack/react-start/server-only";
 
+import { projectRoot } from "@aomi-labs/smither";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
@@ -177,7 +178,7 @@ export async function buildRunDownloadRoute(
     if (!handle) {
       return Response.json({ error: "unknown run" }, { status: 404 });
     }
-    const packagesDir = path.join(handle.plan.sdkRoot, "packages");
+    const packagesDir = path.join(projectRoot(handle.plan.sdkRoot), "packages");
     if (!existsSync(path.join(packagesDir, handle.packageName))) {
       // No local crate (sandbox runs — the crate lives in the sandbox's
       // filesystem): serve the artifact the result phase embedded in the store.
@@ -219,6 +220,8 @@ export async function buildRunDownloadRoute(
       "target",
       "--exclude",
       "Cargo.lock",
+      "--exclude",
+      ".aomi-release.json",
       "-C",
       packagesDir,
       handle.packageName,

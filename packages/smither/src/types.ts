@@ -20,8 +20,13 @@ export type CommandRunner = (
 ) => Promise<CommandResult>;
 
 export type ResolvedBinaries = {
-  aomiBuild: string;
+  openapi: string;
+  buildCore: string;
   sdkRoot: string;
-  source: "runner-image" | "fresh-cargo-build" | "stale-target-fallback" | "path-fallback";
+  source:
+    | "runner-image"
+    | "fresh-cargo-build"
+    | "stale-target-fallback"
+    | "path-fallback";
   warning?: string;
 };

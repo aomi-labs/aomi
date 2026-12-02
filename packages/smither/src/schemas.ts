@@ -9,6 +9,7 @@ import { buildPlanSchema } from "./plan";
 export const smitherSchemas = {
   input: buildPlanSchema,
   binaries: z.object({
+    // Existing SQLite/Postgres runs use this column for the generator path.
     aomiBuild: z.string(),
     sdkRoot: z.string(),
     source: z.string(),

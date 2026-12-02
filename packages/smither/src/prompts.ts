@@ -1,5 +1,5 @@
 import type { AgentRole, BuildPlan } from "./plan";
-import { buildPlanSchema } from "./plan";
+import { buildPlanSchema, projectRoot } from "./plan";
 
 /** Brief and human decisions available to an agent phase. */
 export type PromptContext = {
@@ -29,6 +29,7 @@ export function curatePrompt(plan: BuildPlan, context?: PromptContext): string {
     [
       `Curate ${plan.packageName} into user-centric Aomi tools.`,
       `Keep edits scoped to ${packagePath} and required ext/ files.`,
+      "Use SDK 8 names for authored tools: Outcome::stage for staged actions, .then for a follow-up, the evm Cargo feature, and ToolAudience for tool visibility.",
       `Primary user story: ${plan.userStory}`,
     ].join(" ") + contextLines(context)
   );
@@ -63,7 +64,7 @@ export function researchPrompt(
     [
       `Research how the protocols behind "${plan.packageName}" work, in service of: ${plan.userStory}.`,
       `Use web search, protocol docs, and contract source. Write your findings to`,
-      `packages/${plan.packageName}/research.md in the SDK checkout: core mechanisms, key contract`,
+      `packages/${plan.packageName}/research.md in the generated project: core mechanisms, key contract`,
       `addresses and entry points, risks, and the concrete user actions the Aomi agent`,
       `should support. Findings must be specific enough to build preambles and tools from —`,
       `cite sources inline. Do not edit any other files.`,
@@ -157,7 +158,7 @@ export function intentPrompt(input: {
     .map((turn) => `${turn.role === "user" ? "User" : "Smither"}: ${turn.text}`)
     .join("\n");
   return `You are the intake brain of aomi-smither, a terminal orchestrator that builds Aomi packages
-(Rust packages for the Aomi agent platform) inside the SDK checkout at ${input.sdkRoot}.
+(Rust packages for the Aomi agent platform) in the project at ${projectRoot(input.sdkRoot)}.
 
 You COMPOSE the workflow: a plan is flags plus an optional "phases" array — a
 composition of typed phases the workflow renders directly. The human reviews and
@@ -165,8 +166,8 @@ edits your composition in a preview before anything runs.
 
 Plan fields: ${intentPlanFields().join(", ")}.
 - "source" is "url" when the user has an OpenAPI spec URL (set openApiUrl too),
-  "existing" when packages/<package>/openapi.yaml already exists in the SDK checkout,
-  and "discover" when aomi-build should search public sources for a spec.
+  "existing" when packages/<package>/openapi.yaml already exists in the project,
+  and "discover" when aomi-openapi should search public sources for a spec.
 - "builder" curates tools and repairs validation: "claude", "codex", or "none".
 
 Phase vocabulary (each: unique kebab-case "id"):
@@ -196,7 +197,7 @@ Omit "phases" entirely when the standard pipeline fits (spec exists or a URL is 
 binaries → codegen → curate → validate-loop → result comes built-in from the flags.
 Compose custom phases when the target needs a different shape.
 
-VIABILITY — do this before answering: check whether ${input.sdkRoot}/packages/<package>/openapi.yaml
+VIABILITY — do this before answering: check whether ${projectRoot(input.sdkRoot)}/packages/<package>/openapi.yaml
 exists for your candidate package name, and use your knowledge of the platform's API surface.
 If the platform has NO public HTTP API (e.g. on-chain-only protocols like Morpho — GraphQL
 or contracts only), a spec-based build WILL FAIL at codegen. Do not mark such a plan ready

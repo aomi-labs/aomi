@@ -1,3 +1,4 @@
+import { constants } from "node:fs";
 import { access } from "node:fs/promises";
 import path from "node:path";
 import { execa } from "execa";
@@ -32,7 +33,7 @@ export const defaultRunner: CommandRunner = async (file, args, options) => {
 
   const result = await child;
   return {
-    exitCode: result.exitCode ?? 0,
+    exitCode: result.exitCode ?? 1,
     stdout: result.stdout,
     stderr: result.stderr,
   };
@@ -40,7 +41,7 @@ export const defaultRunner: CommandRunner = async (file, args, options) => {
 
 async function fileExists(file: string): Promise<boolean> {
   try {
-    await access(file);
+    await access(file, constants.X_OK);
     return true;
   } catch {
     return false;
@@ -53,14 +54,12 @@ export function defaultSdkRoot(cwd = process.cwd()): string {
 
 export function targetBinaryPaths(
   sdkRoot: string,
-): Pick<ResolvedBinaries, "aomiBuild"> {
+  fromPath = false,
+): Pick<ResolvedBinaries, "openapi" | "buildCore"> {
+  const dir = fromPath ? "" : path.join(sdkRoot, "target", "release");
   return {
-    aomiBuild: path.join(
-      sdkRoot,
-      "target",
-      "release",
-      `aomi-build${executable}`,
-    ),
+    openapi: path.join(dir, `aomi-openapi${executable}`),
+    buildCore: path.join(dir, `aomi-build-core${executable}`),
   };
 }
 
@@ -225,14 +224,18 @@ export async function resolveAomiBinaries(
   const allowStale = options.allowStale ?? false;
   const resolvedRoot = path.resolve(sdkRoot);
   const bins = targetBinaryPaths(resolvedRoot);
-  const manifest = path.join(resolvedRoot, "sdk", "Cargo.toml");
+  const manifest = path.join(resolvedRoot, "Cargo.toml");
   const cargoArgs = [
     "build",
     "--manifest-path",
     manifest,
-    "--features",
-    "cli",
-    "--bins",
+    "--locked",
+    "-p",
+    "aomi-openapi",
+    "-p",
+    "aomi-build-core",
+    "--target-dir",
+    path.join(resolvedRoot, "target"),
     "--release",
   ];
 
@@ -244,7 +247,10 @@ export async function resolveAomiBinaries(
   // The fallbacks below hand out binaries that may lag the checkout, which
   // breaks the fresh-from-GitHub guarantee — only reachable with allowStale.
   if (allowStale) {
-    if (await fileExists(bins.aomiBuild)) {
+    if (
+      (await fileExists(bins.openapi)) &&
+      (await fileExists(bins.buildCore))
+    ) {
       return {
         ...bins,
         sdkRoot: resolvedRoot,
@@ -254,10 +260,14 @@ export async function resolveAomiBinaries(
       };
     }
 
-    const pathBuild = await runner(`aomi-build${executable}`, ["--help"]);
-    if (pathBuild.exitCode === 0) {
+    const { openapi, buildCore } = targetBinaryPaths(resolvedRoot, true);
+    if (
+      (await runner(openapi, ["--help"])).exitCode === 0 &&
+      (await runner(buildCore, ["--help"])).exitCode === 0
+    ) {
       return {
-        aomiBuild: `aomi-build${executable}`,
+        openapi,
+        buildCore,
         sdkRoot: resolvedRoot,
         source: "path-fallback",
         warning:
@@ -267,7 +277,7 @@ export async function resolveAomiBinaries(
   }
 
   throw new Error(
-    `Could not build aomi-build from the SDK checkout. Install Rust or fix the build${allowStale ? "" : ", or pass --allow-stale-sdk to fall back to existing binaries"}.\n\ncargo stderr:\n${cargo.stderr}`,
+    `Could not build aomi-openapi and aomi-build-core from the SDK checkout. Install Rust or fix the build${allowStale ? "" : ", or pass --allow-stale-sdk to fall back to existing binaries"}.\n\ncargo stderr:\n${cargo.stderr}`,
   );
 }
 
@@ -286,7 +296,8 @@ export async function resolveFreshAomiBinaries(
     if (
       head.exitCode !== 0 ||
       head.stdout.trim() !== imageRevision ||
-      !(await fileExists(bins.aomiBuild))
+      !(await fileExists(bins.openapi)) ||
+      !(await fileExists(bins.buildCore))
     ) {
       throw new Error(
         "Runner SDK checkout and prebuilt binaries do not match the image",

@@ -105,3 +105,8 @@ code of its own.
 
 - [client-runtime/facts/transport-client.md](../../client-runtime/facts/transport-client.md)
 - [development/facts/workspace.md](../../development/facts/workspace.md)
+
+Build's package-generation runner uses the same SDK 8 validators. Smither
+generates the client and tools with `aomi-openapi`, builds the package for
+`wasm32-wasip2`, and passes the compiled component to `aomi-build-core check`
+and `test`. The runner image builds both executables from one locked SDK revision.

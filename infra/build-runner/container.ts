@@ -57,12 +57,10 @@ function processFailure(statePath: string, signal: string | null): string {
 }
 
 async function execute(prompt: string, builder: string) {
-  const existing = await Bun.file(join(sdkRoot, "apps", app, "openapi.yaml")).exists();
-  const plan = { app, sdkRoot, userStory: prompt, builder, autoApprove: true,
-    source: existing ? "existing" : "discover", allowStaleSdk: true };
+  const plan = { packageName: app, sdkRoot, userStory: prompt, builder, autoApprove: true,
+    source: "discover", build: false, allowStaleSdk: true };
   const childEnv = { ...process.env };
   delete childEnv.AOMI_RUN_CAPABILITY;
-  childEnv.AOMI_RUNNER_SDK_REVISION = (await Bun.file("/workspace/sdk-revision").text()).trim();
   const child = Bun.spawn(["bun", "dist/cli.js", "run-plan", "--plan-b64",
     Buffer.from(JSON.stringify(plan)).toString("base64"), "--run-id", runId!, "--state-root", "/tmp/run-state"], {
     env: childEnv, stdout: "inherit", stderr: "inherit",

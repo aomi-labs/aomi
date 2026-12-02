@@ -15,6 +15,7 @@ function fixtureSdkRoot(packageName: string): string {
   mkdirSync(path.join(packageDir, "src", "client"), { recursive: true });
   mkdirSync(path.join(packageDir, "target", "release"), { recursive: true });
   writeFileSync(path.join(packageDir, "Cargo.toml"), "[package]\n");
+  writeFileSync(path.join(packageDir, ".aomi-release.json"), "{}");
   writeFileSync(path.join(packageDir, "Cargo.lock"), "# lock\n");
   writeFileSync(path.join(packageDir, "src", "lib.rs"), "// lib\n");
   writeFileSync(path.join(packageDir, "src", "tool.rs"), "// tool\n");
@@ -68,6 +69,7 @@ describe("packageCrate", () => {
     expect(listing).toContain("my-package/src/tool.rs");
     expect(listing).not.toContain("target/");
     expect(listing).not.toContain("Cargo.lock");
+    expect(listing).not.toContain(".aomi-release.json");
   });
 
   it("degrades to tree-only with a warning when the crate is missing", async () => {

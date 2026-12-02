@@ -207,6 +207,11 @@ export const buildPlanSchema = z.object({
   phases: z.array(phaseSchema).optional(),
 });
 
+/** Keep generated crates in their own Cargo workspace, separate from the SDK tools. */
+export function projectRoot(sdkRoot: string): string {
+  return path.join(sdkRoot, "smither-project");
+}
+
 export type BuildPlan = z.infer<typeof buildPlanSchema>;
 
 /** Stable Smithers node id for an package stage. Resume depends on these never
@@ -379,8 +384,8 @@ export type PlanStage = {
 
 const OP_LABEL: Record<ComputeOp, string> = {
   binaries: "Sync SDK from GitHub, build aomi binaries",
-  codegen: "aomi-build codegen",
-  validate: "Validate (cargo fmt/clippy/test)",
+  codegen: "aomi-openapi codegen",
+  validate: "Validate (build-core check/test)",
   result: "Summarize run",
 };
 
@@ -406,7 +411,7 @@ export function phaseAgent(
 /** Working directory for an agent phase: its cross-repo `repo` (resolved
  *  against the process cwd) when set, else the SDK checkout. */
 export function resolveAgentCwd(plan: BuildPlan, repo?: string): string {
-  return repo ? path.resolve(repo) : plan.sdkRoot;
+  return repo ? path.resolve(repo) : projectRoot(plan.sdkRoot);
 }
 
 /** The distinct (agent, cwd) pairs the workflow will instantiate — one CLI
@@ -435,8 +440,8 @@ function stageLabel(plan: BuildPlan, phase: Phase | InnerPhase): string {
     case "compute":
       if (phase.op === "codegen") {
         return plan.source === "existing"
-          ? "aomi-build gen-client + gen-tool from existing spec"
-          : "aomi-build new-package codegen";
+          ? "aomi-openapi gen-client + gen-tool from existing spec"
+          : "aomi-openapi new codegen";
       }
       return OP_LABEL[phase.op];
     case "agent":
@@ -451,7 +456,7 @@ function stageLabel(plan: BuildPlan, phase: Phase | InnerPhase): string {
       const repairs = phase.body.filter((p) => p.kind === "agent").length;
       return repairs > 0
         ? `Validate, repair (up to ${phase.maxRounds - 1} rounds)`
-        : "Validate (cargo fmt/clippy/test)";
+        : "Validate (build-core check/test)";
     }
     case "parallel":
       return `Parallel — ${phase.branches.length} branches`;
@@ -536,8 +541,8 @@ export function describePlan(plan: BuildPlan): string[] {
     plan.source === "url"
       ? `OpenAPI url: ${plan.openApiUrl ?? "(missing)"}`
       : plan.source === "existing"
-        ? `existing spec: packages/${plan.packageName}/openapi.yaml`
-        : "discover spec via aomi-build";
+        ? `existing spec: smither-project/packages/${plan.packageName}/openapi.yaml`
+        : "discover spec via aomi-openapi";
   const lines = [
     `package: ${plan.packageName}`,
     `sdk: ${plan.sdkRoot}${plan.allowStaleSdk ? " (stale allowed)" : " (synced from GitHub)"}`,

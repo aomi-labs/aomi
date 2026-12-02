@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@aomi-labs/smither", () => ({
+  projectRoot: (sdk: string) => `${sdk}/smither-project`,
   createAomiSmither: mocks.createAomiSmither,
   resolveRunBackend: mocks.resolveRunBackend,
   prepareRun: mocks.prepareRun,

@@ -1,6 +1,6 @@
 /**
  * Live-files sidecar for the build-runner image. Serves the generated crate
- * (packages/<name> under the SDK root) over the sandbox's exposed port so the BFF
+ * (smither-project/packages/<name> under the SDK root) over the sandbox's exposed port so the BFF
  * can show Files/file contents while the run works — the microVM's disk is
  * otherwise invisible to the web tier.
  *
@@ -16,7 +16,7 @@
  *
  * Routes:
  *   GET /healthz                 → 200 "ok"
- *   GET /tree                    → CrateFileNode[] of apps/$AOMI_SIDECAR_APP
+ *   GET /tree                    → CrateFileNode[] of packages/$AOMI_SIDECAR_APP
  *   GET /file?path=<rel>         → raw file body (path-jailed, 256 KB cap)
  */
 
@@ -138,7 +138,7 @@ if ((import.meta as { main?: boolean }).main) {
     runId: process.env.AOMI_SIDECAR_RUN_ID ?? "",
   };
   const port = Number(process.env.AOMI_SIDECAR_PORT) || 8722;
-  const packageDir = path.join(sdkRoot, "packages", packageName);
+  const packageDir = path.join(sdkRoot, "smither-project", "packages", packageName);
 
   const tree = (): Node[] => {
     if (!packageName || !existsSync(packageDir)) return [];

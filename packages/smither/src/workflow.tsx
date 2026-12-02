@@ -4,6 +4,7 @@ import { Fragment, type ReactNode } from "react";
 import type { CreateSmithersApi } from "smithers-orchestrator";
 import {
   WORKFLOW_NAME,
+  projectRoot,
   agentSpecsFor,
   nodeId,
   phaseAgent,
@@ -27,12 +28,12 @@ import {
   type ValidationRow,
 } from "./schemas";
 import { packageCrate } from "./artifacts";
-import { defaultRunner, resolveFreshAomiBinaries } from "./binaries";
 import {
-  newPackageArgs,
-  runAomiBuild,
-  runPackageCargoChecks,
-} from "./commands";
+  defaultRunner,
+  resolveFreshAomiBinaries,
+  targetBinaryPaths,
+} from "./binaries";
+import { generatePackage, validatePackage } from "./commands";
 import { makeWorkAgent, resolveAgentBilling } from "./agents";
 import { rolePrompt, type PromptContext } from "./prompts";
 import type { CommandRunner, ResolvedBinaries } from "./types";
@@ -445,7 +446,7 @@ export async function buildPackageWorkflow(
           return binaries ? (
             <Task
               id={id(phase.id)}
-              label={label ?? "aomi-build codegen"}
+              label={label ?? "aomi-openapi codegen"}
               output={outputs.codegen}
               noRetry
             >
@@ -456,11 +457,17 @@ export async function buildPackageWorkflow(
           return (
             <Task
               id={id(phase.id)}
-              label={label ?? "cargo fmt/clippy/test"}
+              label={label ?? "build-core check/test"}
               output={outputs.validation}
               noRetry
             >
-              {() => validationStep(plan, runner)}
+              {() =>
+                validationStep(
+                  plan,
+                  binaries && toResolvedBinaries(binaries),
+                  runner,
+                )
+              }
             </Task>
           );
         case "result":
@@ -551,7 +558,7 @@ export async function buildPackageWorkflow(
 
 function toResolvedBinaries(row: BinariesRow): ResolvedBinaries {
   return {
-    aomiBuild: row.aomiBuild,
+    ...targetBinaryPaths(row.sdkRoot, row.source === "path-fallback"),
     sdkRoot: row.sdkRoot,
     source: row.source as ResolvedBinaries["source"],
     ...(row.warning ? { warning: row.warning } : {}),
@@ -566,7 +573,7 @@ async function syncBinariesStep(
     allowStale: plan.allowStaleSdk,
   });
   return {
-    aomiBuild: resolved.aomiBuild,
+    aomiBuild: resolved.openapi,
     sdkRoot: resolved.sdkRoot,
     source: resolved.source,
     headSha: resolved.freshness.headSha ?? "",
@@ -580,81 +587,35 @@ async function codegenStep(
   binaries: ResolvedBinaries,
   runner: CommandRunner,
 ): Promise<CodegenRow> {
-  // The composing BFF may not share a filesystem with the executor (sandbox
-  // plans always compose as "discover" because the server can't stat the
-  // image's packages/) — re-derive the source where the filesystem actually is:
-  // an package whose curated sources exist behaves as "existing".
-  const toolPath = path.join(
-    plan.sdkRoot,
-    "packages",
-    plan.packageName,
-    "src",
-    "tool.rs",
-  );
+  // The BFF may compose the plan on a different filesystem from its executor.
+  const root = projectRoot(plan.sdkRoot);
+  const pkg = path.join(root, "packages", plan.packageName);
+  const hasTools = existsSync(path.join(pkg, "src", "tool.rs"));
+  if (hasTools && !plan.force) {
+    return {
+      ok: true,
+      log: `kept existing generated + curated sources (packages/${plan.packageName}/src); pass --force to regenerate`,
+    };
+  }
+  const specDir = plan.shared
+    ? path.join(root, "crates", "clients", plan.packageName)
+    : pkg;
   const source =
-    plan.source !== "existing" && existsSync(toolPath)
+    hasTools ||
+    (plan.source === "discover" &&
+      existsSync(path.join(specDir, "openapi.yaml")))
       ? "existing"
       : plan.source;
-  // Idempotence: a re-run (e.g. a deploy-only pass) must not clobber sources
-  // an agent already curated. gen-* only runs when the package has no sources yet.
-  if (source === "existing" && !plan.force) {
-    if (existsSync(toolPath)) {
-      return {
-        ok: true,
-        log: `kept existing generated + curated sources (packages/${plan.packageName}/src); pass --force to regenerate`,
-      };
-    }
-  }
-  const results =
-    source === "existing"
-      ? [
-          await runAomiBuild(
-            binaries,
-            "gen-client",
-            [
-              plan.packageName,
-              ...(plan.shared ? ["--shared"] : []),
-              ...(plan.force ? ["--force"] : []),
-            ],
-            runner,
-          ),
-          await runAomiBuild(
-            binaries,
-            "gen-tool",
-            [
-              plan.packageName,
-              ...(plan.shared ? ["--shared"] : []),
-              // Always `--all`: the interactive operation picker cannot run
-              // under the workflow runner (no TTY); the curation agent prunes.
-              "--all",
-              ...(plan.force ? ["--force"] : []),
-            ],
-            runner,
-          ),
-        ]
-      : [
-          await runAomiBuild(
-            binaries,
-            "new-package",
-            newPackageArgs({
-              packageName: plan.packageName,
-              source: plan.source,
-              openApiUrl: plan.openApiUrl,
-              shared: plan.shared,
-              includeAllOperations: true,
-              force: plan.force,
-              build: plan.build,
-            }).slice(1),
-            runner,
-          ),
-        ];
+  const results = await generatePackage({ ...plan, source }, binaries, runner);
   const failed = results.find((result) => result.exitCode !== 0);
   if (failed) {
     const output = failed.stderr || failed.stdout;
     const hint = output.includes("Pass --force to overwrite")
       ? "\nHint: aomi-smither --overwrite only resets .smithers run state. Add --force to overwrite existing generated package files, or use --existing to reuse the current spec."
       : "";
-    throw new Error(`aomi-build codegen failed: ${boundedLog(output)}${hint}`);
+    throw new Error(
+      `aomi-openapi codegen failed: ${boundedLog(output)}${hint}`,
+    );
   }
   return {
     ok: true,
@@ -664,11 +625,18 @@ async function codegenStep(
 
 async function validationStep(
   plan: BuildPlan,
+  binaries: ResolvedBinaries | undefined,
   runner: CommandRunner,
 ): Promise<ValidationRow> {
-  const result = await runPackageCargoChecks(
-    plan.sdkRoot,
+  const tools =
+    binaries ??
+    (await resolveFreshAomiBinaries(plan.sdkRoot, runner, {
+      allowStale: plan.allowStaleSdk,
+    }));
+  const result = await validatePackage(
+    projectRoot(plan.sdkRoot),
     plan.packageName,
+    tools.buildCore,
     runner,
   );
   return {
@@ -682,7 +650,7 @@ async function resultStep(
   runner: CommandRunner,
 ): Promise<ResultRow> {
   const artifact = await packageCrate({
-    sdkRoot: plan.sdkRoot,
+    sdkRoot: projectRoot(plan.sdkRoot),
     packageName: plan.packageName,
     runner,
   });

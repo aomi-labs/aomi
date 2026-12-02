@@ -11,6 +11,7 @@ import {
   defaultSdkRoot,
   executeRunUntilSettled,
   finalizePlan,
+  projectRoot,
   prepareRun,
   readRunView,
   requestRunCancel,
@@ -372,11 +373,13 @@ function composePlan(
   // (gen-* keeps curated projects); a fresh package goes through spec discovery.
   const hasSpec = sdkRootOverride
     ? false
-    : existsSync(path.join(root, "packages", packageName, "openapi.yaml"));
+    : existsSync(path.join(projectRoot(root), "packages", packageName, "openapi.yaml"));
   const { plan, issues } = finalizePlan({
     packageName,
     sdkRoot: root,
     source: hasSpec ? "existing" : "discover",
+    // Build the curated Rust sources during validation, where failures can be repaired.
+    build: false,
     userStory,
     builder,
     // No web surface answers gates yet — run unattended by default. The
@@ -607,7 +610,7 @@ export async function readRunFile(
   if (!relPath.startsWith(prefix)) return null;
   // Local disk, path-jailed.
   const packageDir = path.join(
-    handle.plan.sdkRoot,
+    projectRoot(handle.plan.sdkRoot),
     "packages",
     handle.packageName,
   );
@@ -838,7 +841,7 @@ export async function snapshotBuildRun(
     status === "completed";
   let fileTree = codegenDone
     ? crateFileTree(
-        path.join(handle.plan.sdkRoot, "packages", handle.packageName),
+        path.join(projectRoot(handle.plan.sdkRoot), "packages", handle.packageName),
         handle.packageName,
       )
     : [];

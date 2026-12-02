@@ -131,6 +131,8 @@ export async function packageCrate(options: {
       "target",
       "--exclude",
       "Cargo.lock",
+      "--exclude",
+      ".aomi-release.json",
       "-C",
       packagesDir,
       options.packageName,

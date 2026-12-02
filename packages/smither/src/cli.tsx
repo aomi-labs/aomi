@@ -157,10 +157,10 @@ OPTIONS
   --sdk-root <path>           Aomi SDK checkout (default: ../aomi-sdk)
   --state-root <path>         Run state root (default: packages/smither/.smithers/runs)
   --openapi-url <url>         Generate from a known OpenAPI URL
-  --existing                  Use existing packages/<name>/openapi.yaml
+  --existing                  Use smither-project/packages/<name>/openapi.yaml
   --shared                    Generate shared provider under ext/
   --force                     Overwrite generated package files
-  --no-build                  Skip aomi-build's cargo build step
+  --no-build                  Skip aomi-openapi's cargo build step
   --user-story <text>         Primary workflow the package should support
   --builder claude|codex|none Agent that curates tools and repairs validation
   --review                    Second agent reviews the curation (forked session)
@@ -571,7 +571,7 @@ function RunView({
   const consoleRef = useRef<ConsoleHandle | null>(null);
 
   useEffect(() => {
-    // Stream compute-step command output (cargo, aomi-build, git) into the
+    // Stream compute-step command output (cargo, aomi-openapi, build-core, git) into the
     // view. Agent steps run through Smithers' own agent transport, not this
     // runner, so they surface via node events only.
     const streamingRunner: CommandRunner = (file, cmdArgs, options) =>

@@ -1,10 +1,11 @@
 import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   ensureFreshSdkCheckout,
   resolveAomiBinaries,
+  resolveFreshAomiBinaries,
   targetBinaryPaths,
 } from "./binaries";
 import type { CommandRunner } from "./types";
@@ -21,16 +22,18 @@ describe("resolveAomiBinaries", () => {
     const resolved = await resolveAomiBinaries(sdkRoot, runner);
 
     expect(resolved.source).toBe("fresh-cargo-build");
-    expect(resolved.aomiBuild).toBe(targetBinaryPaths(sdkRoot).aomiBuild);
+    expect(resolved.openapi).toBe(targetBinaryPaths(sdkRoot).openapi);
     expect(calls[0]).toContain("cargo build --manifest-path");
-    expect(calls[0]).toContain("--features cli --bins --release");
+    expect(calls[0]).toContain("--locked -p aomi-openapi -p aomi-build-core");
+    expect(resolved.buildCore).toBe(targetBinaryPaths(sdkRoot).buildCore);
   });
 
   it("refuses stale fallbacks unless explicitly allowed", async () => {
     const sdkRoot = await mkdtemp(path.join(os.tmpdir(), "aomi-sdk-"));
     const bins = targetBinaryPaths(sdkRoot);
-    await mkdir(path.dirname(bins.aomiBuild), { recursive: true });
-    await writeFile(bins.aomiBuild, "");
+    await mkdir(path.dirname(bins.openapi), { recursive: true });
+    await writeFile(bins.openapi, "", { mode: 0o755 });
+    await writeFile(bins.buildCore, "", { mode: 0o755 });
     const runner: CommandRunner = async () => ({
       exitCode: 1,
       stdout: "",
@@ -45,8 +48,9 @@ describe("resolveAomiBinaries", () => {
   it("falls back to existing target binaries with a drift warning when allowed", async () => {
     const sdkRoot = await mkdtemp(path.join(os.tmpdir(), "aomi-sdk-"));
     const bins = targetBinaryPaths(sdkRoot);
-    await mkdir(path.dirname(bins.aomiBuild), { recursive: true });
-    await writeFile(bins.aomiBuild, "");
+    await mkdir(path.dirname(bins.openapi), { recursive: true });
+    await writeFile(bins.openapi, "", { mode: 0o755 });
+    await writeFile(bins.buildCore, "", { mode: 0o755 });
 
     const runner: CommandRunner = async () => ({
       exitCode: 1,
@@ -60,6 +64,34 @@ describe("resolveAomiBinaries", () => {
 
     expect(resolved.source).toBe("stale-target-fallback");
     expect(resolved.warning).toContain("may lag the checkout");
+  });
+
+  it("requires both image executables at the baked revision without fetching", async () => {
+    const sdkRoot = await mkdtemp(path.join(os.tmpdir(), "smither-image-"));
+    const bins = targetBinaryPaths(sdkRoot);
+    await mkdir(path.dirname(bins.openapi), { recursive: true });
+    await writeFile(bins.openapi, "", { mode: 0o755 });
+    const runner = vi
+      .fn<CommandRunner>()
+      .mockResolvedValue({ exitCode: 0, stdout: "pinned", stderr: "" });
+    vi.stubEnv("AOMI_SDK_ROOT", sdkRoot);
+    vi.stubEnv("AOMI_RUNNER_SDK_REVISION", "pinned");
+    try {
+      await expect(resolveFreshAomiBinaries(sdkRoot, runner)).rejects.toThrow(
+        "do not match",
+      );
+      await writeFile(bins.buildCore, "", { mode: 0o755 });
+      expect((await resolveFreshAomiBinaries(sdkRoot, runner)).source).toBe(
+        "runner-image",
+      );
+      expect(
+        runner.mock.calls.every(
+          ([cmd, args]) => cmd === "git" && args.join(" ") === "rev-parse HEAD",
+        ),
+      ).toBe(true);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("falls back to PATH binaries after target fallback is unavailable when allowed", async () => {

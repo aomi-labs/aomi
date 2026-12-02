@@ -1,16 +1,11 @@
 # @aomi-labs/smither
 
-Smither composes package generation, tool curation, human questions and
-validation into a resumable terminal workflow. Sources live under
-`packages/<name>/` in the selected SDK checkout.
+Smither generates Rust packages from OpenAPI specs, curates tools and runs the SDK 8 package checks. Preview the plan with `aomi-smither --package <name> --sdk-root <checkout> --dry-run`.
 
-Use `aomi-smither --package <name> --sdk-root <path> --dry-run` to review the
-plan. The `aomi-build new-package` command discovers a spec, generates the
-client and tools, and builds the WASI component. Validation targets the
-package's own Cargo manifest. The output includes the source tree and a crate
-tarball for review.
+Each SDK checkout has a separate Cargo workspace at `smither-project/`. Generated sources and existing specs live at `smither-project/packages/<name>/`. To reuse a package from an earlier checkout, move its package folder there before running `--existing`. For a shared client, move its `crates/clients/<name>/` folder into the same project.
 
-Composed plans support compute and agent steps, clarify and approval gates,
-validation loops, parallel branches and external signals. Publishing and
-promotion use the separate `aomi build publish` and `aomi build promote`
-commands and numbered package releases or agent configs.
+For discovery or a spec URL, Smither runs `aomi-openapi new <name> --all`. For an existing spec, it runs `gen-client` and `gen-tool --all`. The generator emits `world = 1`. The default package-local crate declares SDK 8 dependencies by version so its source archive can be built outside the runner.
+
+Validation builds the current Rust sources for `wasm32-wasip2` and passes that component to `aomi-build-core check` and `aomi-build-core test`. The latter runs any cases in `fixtures/`. Text-only packages go directly to build-core. A successful run returns the source tree and a crate archive.
+
+For unattended generation from a public spec, run with `--builder none` and `--openapi-url <url>`. The runner image executes the same workflow with `aomi-smither run-plan --plan <file>`. Publishing and promotion are separate commands, `aomi build publish` and `aomi build promote`.

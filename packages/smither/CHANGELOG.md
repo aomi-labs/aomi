@@ -1,5 +1,10 @@
 # @aomi-labs/smither
 
+## 0.3.0
+
+- Generate SDK 8 packages with `aomi-openapi` and validate their WASI components and fixture cases with the matching `aomi-build-core`.
+- Generate under `smither-project/packages/<name>/` so downloaded package-local crates can depend on the released SDK by version.
+
 ## 0.2.0
 
 ### Minor Changes
