@@ -1,7 +1,7 @@
 // @vitest-environment node
 
 import { describe, expect, it } from "vitest";
-import { parseBetterAuthSecrets, readAccountAuthEnv } from "./env";
+import { parseBetterAuthRing, readAccountAuthEnv } from "./env";
 
 const DEV_BETTER_AUTH_SECRET =
   "dev-better-auth-secret-change-me-at-least-32-bytes";
@@ -84,34 +84,22 @@ describe("readAccountAuthEnv", () => {
     expect(env.privyAccessTokenVerificationKey).toBe("privy-verification-key");
   });
 
-  it("parses versioned BETTER_AUTH_SECRETS keyrings and rejects malformed entries", () => {
+  it("parses versioned BETTER_AUTH_SECRET rings and keeps oldest as legacy fallback", () => {
     const k1 = "a".repeat(32);
     const k2 = "b".repeat(32);
-    expect(parseBetterAuthSecrets(undefined)).toBeUndefined();
-    expect(parseBetterAuthSecrets("   ")).toBeUndefined();
-    expect(parseBetterAuthSecrets(`2:${k2}, 1:${k1}`)).toEqual([
-      { version: 2, value: k2 },
-      { version: 1, value: k1 },
-    ]);
-
-    expect(() => parseBetterAuthSecrets("no-colon")).toThrow(
-      "BETTER_AUTH_SECRETS",
-    );
-    expect(() => parseBetterAuthSecrets(`0:${k1}`)).toThrow("positive integer");
-    expect(() => parseBetterAuthSecrets(`1:${k1},1:${k2}`)).toThrow(
-      "duplicate",
-    );
-    expect(() => parseBetterAuthSecrets("1:too-short")).toThrow("32");
-    expect(() => parseBetterAuthSecrets(",,")).toThrow("BETTER_AUTH_SECRETS");
-
+    expect(parseBetterAuthRing(k1)).toBeUndefined();
     const env = readAccountAuthEnv({
       BETTER_AUTH_URL: "http://localhost:3001",
       NODE_ENV: "test",
-      BETTER_AUTH_SECRETS: `2:${k2},1:${k1}`,
+      BETTER_AUTH_SECRET: `2:${k2},1:${k1}`,
     });
     expect(env.betterAuthSecrets).toEqual([
       { version: 2, value: k2 },
       { version: 1, value: k1 },
     ]);
+    expect(env.betterAuthSecret).toBe(k1);
+    expect(() => parseBetterAuthRing(`0:${k1}`)).toThrow("positive integer");
+    expect(() => parseBetterAuthRing(`1:${k1},1:${k2}`)).toThrow("duplicate");
+    expect(() => parseBetterAuthRing("1:too-short")).toThrow("32");
   });
 });

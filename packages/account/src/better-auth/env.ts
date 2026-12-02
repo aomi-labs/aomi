@@ -1,16 +1,9 @@
-export interface BetterAuthSecretEntry {
-  version: number;
-  value: string;
-}
-
 export interface AccountAuthEnv {
   betterAuthSecret: string;
-  /** Optional versioned keyring parsed from `BETTER_AUTH_SECRETS`
-   *  (`2:<secret>,1:<secret>`). Better Auth 1.7.1 uses the full ring (plus
-   *  `betterAuthSecret` as legacy fallback) to decrypt stored encrypted
-   *  payloads (OAuth tokens, JWKS private keys); session cookies still sign
-   *  and verify with slot 0 only, so changing slot 0 signs users out once. */
-  betterAuthSecrets?: BetterAuthSecretEntry[];
+  /** Populated when `BETTER_AUTH_SECRET` holds a versioned ring (`2:<new>,1:<old>`).
+   *  Better Auth 1.7.1 uses the ring (plus `betterAuthSecret` = oldest entry as
+   *  legacy fallback) for encrypted DB payloads; cookies use slot 0 only. */
+  betterAuthSecrets?: { version: number; value: string }[];
   betterAuthUrl: string;
   siweDomain: string;
   siweEmailDomain?: string;
@@ -43,14 +36,18 @@ export function readAccountAuthEnv(
   const betterAuthUrl = resolveBetterAuthUrl(env);
   const url = new URL(betterAuthUrl);
   const allowDevDefaults = isAccountAuthLocalRuntime(env);
+  const rawSecret = requiredAuthEnvValue({
+    env,
+    key: "BETTER_AUTH_SECRET",
+    devDefault: DEV_BETTER_AUTH_SECRET,
+    allowDevDefaults,
+  });
+  const betterAuthSecrets = parseBetterAuthRing(rawSecret);
   return {
-    betterAuthSecret: requiredAuthEnvValue({
-      env,
-      key: "BETTER_AUTH_SECRET",
-      devDefault: DEV_BETTER_AUTH_SECRET,
-      allowDevDefaults,
-    }),
-    betterAuthSecrets: parseBetterAuthSecrets(env.BETTER_AUTH_SECRETS),
+    betterAuthSecret: betterAuthSecrets
+      ? betterAuthSecrets[betterAuthSecrets.length - 1].value
+      : rawSecret,
+    betterAuthSecrets,
     betterAuthUrl,
     siweDomain: env.AOMI_AUTH_DOMAIN ?? url.host,
     siweEmailDomain: env.AOMI_AUTH_EMAIL_DOMAIN,
@@ -83,45 +80,25 @@ function nonEmpty(value: string | undefined): string | undefined {
   return trimmed ? trimmed : undefined;
 }
 
-export function parseBetterAuthSecrets(
-  raw: string | undefined,
-): BetterAuthSecretEntry[] | undefined {
-  const trimmed = raw?.trim();
-  if (!trimmed) return undefined;
-  const entries: BetterAuthSecretEntry[] = [];
+/** Parse `BETTER_AUTH_SECRET` as a versioned ring (`2:<new>,1:<old>`) if version-prefixed, else undefined. */
+export function parseBetterAuthRing(
+  raw: string,
+): { version: number; value: string }[] | undefined {
+  if (!/^\d+:/.test(raw)) return undefined;
+  const entries: { version: number; value: string }[] = [];
   const seen = new Set<number>();
-  for (const part of trimmed.split(",")) {
-    const item = part.trim();
-    if (!item) continue;
+  for (const item of raw.split(",").map((s) => s.trim()).filter(Boolean)) {
     const colon = item.indexOf(":");
-    if (colon <= 0) {
-      throw new Error(
-        "BETTER_AUTH_SECRETS entries must have the form `<version>:<secret>`",
-      );
+    const verStr = colon > 0 ? item.slice(0, colon).trim() : "";
+    const value = colon > 0 ? item.slice(colon + 1).trim() : "";
+    if (!/^[1-9]\d*$/.test(verStr)) {
+      throw new Error(`BETTER_AUTH_SECRET version must be a positive integer, got '${verStr}'`);
     }
-    const versionStr = item.slice(0, colon).trim();
-    const value = item.slice(colon + 1).trim();
-    if (!/^[1-9]\d*$/.test(versionStr)) {
-      throw new Error(
-        `BETTER_AUTH_SECRETS version must be a positive integer, got '${versionStr}'`,
-      );
-    }
-    const version = Number(versionStr);
-    if (seen.has(version)) {
-      throw new Error(`duplicate BETTER_AUTH_SECRETS version ${version}`);
-    }
-    if (value.length < 32) {
-      throw new Error(
-        `BETTER_AUTH_SECRETS entry v${version} must be at least 32 characters`,
-      );
-    }
+    const version = Number(verStr);
+    if (seen.has(version)) throw new Error(`duplicate BETTER_AUTH_SECRET version ${version}`);
+    if (value.length < 32) throw new Error(`BETTER_AUTH_SECRET entry v${version} must be at least 32 characters`);
     seen.add(version);
     entries.push({ version, value });
-  }
-  if (entries.length === 0) {
-    throw new Error(
-      "BETTER_AUTH_SECRETS entries must have the form `<version>:<secret>`",
-    );
   }
   return entries;
 }
