@@ -149,6 +149,7 @@ export function createAuth(input: Env) {
     database: currentPool,
     trustedOrigins: env.trustedOrigins,
     secret: env.betterAuthSecret,
+    ...(env.betterAuthSecrets ? { secrets: env.betterAuthSecrets } : {}),
     baseURL: env.betterAuthUrl,
     basePath: "/api/auth",
     disabledPaths: ["/token", "/sign-in/anonymous"],
