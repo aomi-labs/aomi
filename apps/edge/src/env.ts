@@ -46,7 +46,7 @@ export interface EdgeEnv {
   // Account surface (sign-in, OAuth server, account graph) on the portal hosts.
   /** Hyperdrive in front of the environment's Postgres; one pool per request. */
   HYPERDRIVE?: { connectionString: string };
-  /** Better Auth's session and cookie signing secret (secret, pushed by deploy, 32+ characters). */
+  /** Better Auth's session and cookie signing secret (single secret or versioned `2:<new>,1:<old>` ring, 32+ chars each). */
   BETTER_AUTH_SECRET?: string;
   /** The public portal origin Better Auth issues for (cookies, OAuth issuer, SIWE domain). */
   BETTER_AUTH_URL?: string;
