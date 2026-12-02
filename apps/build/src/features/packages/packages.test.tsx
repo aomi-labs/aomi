@@ -72,7 +72,7 @@ it("lists the publisher's agents and packages apart", async () => {
 
   renderWithQueries(<InventoryView only="packages" />);
   expect(
-    await screen.findByRole("link", { name: /trade$/ }),
+    await screen.findByRole("link", { name: /trade.*Unverified/i }),
   ).toHaveAttribute("href", "/packages/trade");
   expect(screen.getByText("No release live")).toBeInTheDocument();
   expect(
@@ -323,6 +323,51 @@ it("offers a republish when the agent it extends has moved on", async () => {
   expect(
     screen.getByText("aomi build publish --promote --agent dottie"),
   ).toBeInTheDocument();
+});
+
+it("lists and unlists a package, then shows an operator removal reason", async () => {
+  const path = "/api/build/packages/trade";
+  const setState = (listing: string) => {
+    routes[`GET ${path}`] = {
+      body: {
+        ...packageFixture,
+        verified: false,
+        package: {
+          ...packageFixture.package,
+          listing,
+          listed: listing === "listed",
+          delisted:
+            listing === "delisted"
+              ? { reason: "Withdrawn release", at: "today" }
+              : null,
+        },
+      },
+    };
+  };
+  setState("unlisted");
+  routes[`PUT ${path}/listing`] = { body: { listed: true } };
+  renderWithQueries(<PackageDetailView name="trade" />);
+  const list = await screen.findByRole("button", { name: "List publicly" });
+  expect(screen.getByText("Unverified")).toBeVisible();
+  setState("listed");
+  fireEvent.click(list);
+  const unlist = await screen.findByRole("button", { name: "Unlist" });
+  expect(fetchMock).toHaveBeenCalledWith(
+    `${path}/listing`,
+    expect.objectContaining({ method: "PUT", body: '{"listed":true}' }),
+  );
+  setState("delisted");
+  routes[`PUT ${path}/listing`] = {
+    status: 409,
+    body: { error: "package_delisted", message: "Withdrawn" },
+  };
+  fireEvent.click(unlist);
+  expect(await screen.findByText("Removed by Aomi")).toBeVisible();
+  expect(screen.getByText("Withdrawn release")).toBeVisible();
+  expect(screen.getByRole("button", { name: "List publicly" })).toBeDisabled();
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "package_delisted: Withdrawn",
+  );
 });
 
 it("names no source when the live release was published without one", async () => {

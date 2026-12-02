@@ -1,5 +1,9 @@
 # @aomi-labs/cli
 
+## 2.0.3
+
+- Review unverified capabilities with --yes and manage public package listings.
+
 ## 2.0.2
 
 - Show package versions and build provenance. Check bundles and promote package versions by name, including with `--keep-live`.

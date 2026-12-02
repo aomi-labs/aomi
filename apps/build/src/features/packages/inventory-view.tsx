@@ -184,7 +184,16 @@ function AgentList({ publisher }: { publisher: Publisher }) {
                       {agent.display_name}
                     </Link>
                   }
-                  hint={<Mono>{agent.id}</Mono>}
+                  hint={
+                    <>
+                      <Mono>{agent.id}</Mono>{" "}
+                      {agent.includes_unverified && (
+                        <StatusPill tone="warning">
+                          Includes unverified packages
+                        </StatusPill>
+                      )}
+                    </>
+                  }
                 >
                   <Cell width={150}>
                     {!detail ? null : detail.channels.length ? (
@@ -331,7 +340,11 @@ function PackageName({ id, verified }: { id: string; verified?: boolean }) {
         {id.slice(0, id.indexOf("/") + 1)}
       </span>
       {shortName(id)}
-      {verified ? <VerifiedCheck /> : null}
+      {verified ? (
+        <VerifiedCheck />
+      ) : (
+        <StatusPill tone="warning">Unverified</StatusPill>
+      )}
     </>
   );
 }
@@ -361,7 +374,11 @@ function OwnedPackageRow({
           <PackageName id={pkg.id} verified={pkg.verified} />
         </Link>
       }
-      hint={detail?.package.description || null}
+      hint={
+        pkg.listing === "delisted"
+          ? "Removed by Aomi"
+          : detail?.package.description || null
+      }
     >
       <Cell width={112}>
         {live ? (
@@ -370,7 +387,7 @@ function OwnedPackageRow({
       </Cell>
       <Cell width={120}>
         {live ? (
-          <span className="truncate type-meta">
+          <span className="type-meta truncate">
             {live.tools.length
               ? `${plural(live.skills.length, "skill")} · ${plural(live.tools.length, "tool")}`
               : plural(live.skills.length, "skill")}

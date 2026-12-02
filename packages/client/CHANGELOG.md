@@ -1,5 +1,9 @@
 # @aomi-labs/client
 
+## 2.0.4
+
+- Expose release capabilities, listing state, running versions and account consent.
+
 ## 2.0.3
 
 - Expose package release versions, build provenance, and agent package resolutions.

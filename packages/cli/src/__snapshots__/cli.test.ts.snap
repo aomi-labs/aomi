@@ -17,6 +17,23 @@ ARGUMENTS
 "
 `;
 
+exports[`help > prints ["build","list"] --help 1`] = `
+"USAGE
+  aomi build list [--json] [--key-file path] <package>
+  aomi build list --help
+
+List a package in the public Library
+
+FLAGS
+     [--json/--no-json]  Print JSON lines
+     [--key-file]        Read the builder key from this file; env AOMI_BUILDER_KEY
+  -h  --help             Print help information and exit
+
+ARGUMENTS
+  package  Package name
+"
+`;
+
 exports[`help > prints ["build","promote"] --help 1`] = `
 "USAGE
   aomi build promote [--json] [--key-file path] [--keep-live] <package-or-kind> <release-or-name> [<release>]
@@ -34,6 +51,27 @@ ARGUMENTS
    package-or-kind  Package name, or explicit kind (package or agent)
    release-or-name  Release number or version, or name after an explicit kind
   [release]         Release number or package version after an explicit kind
+"
+`;
+
+exports[`help > prints ["build","publish"] --help 1`] = `
+"USAGE
+  aomi build publish [--json] [--key-file path] [--build] [--wasm name=path]... [--root dir] [--package name]... [--agent name]... [--list] [--promote]
+  aomi build publish --help
+
+Build and upload packages and agents
+
+FLAGS
+     [--json/--no-json]        Print JSON lines
+     [--key-file]              Read the builder key from this file; env AOMI_BUILDER_KEY
+     [--build/--no-build]      Build each package with cargo (--no-build skips)          [default = true]
+     [--wasm]...               Use this component for a package
+     [--root]                  Folder with the root aomi.toml (default .)
+     [--package]...            Only this package (repeatable)
+     [--agent]...              Only this agent (repeatable)
+     [--list/--no-list]        List each published package in the Library
+     [--promote/--no-promote]  Make each new release live
+  -h  --help                   Print help information and exit
 "
 `;
 
@@ -90,6 +128,23 @@ ARGUMENTS
 "
 `;
 
+exports[`help > prints ["build","unlist"] --help 1`] = `
+"USAGE
+  aomi build unlist [--json] [--key-file path] <package>
+  aomi build unlist --help
+
+Remove a package from the public Library
+
+FLAGS
+     [--json/--no-json]  Print JSON lines
+     [--key-file]        Read the builder key from this file; env AOMI_BUILDER_KEY
+  -h  --help             Print help information and exit
+
+ARGUMENTS
+  package  Package name
+"
+`;
+
 exports[`help > prints ["build","whoami"] --help 1`] = `
 "USAGE
   aomi build whoami [--json] [--key-file path]
@@ -115,7 +170,9 @@ exports[`help > prints ["build"] --help 1`] = `
   aomi build doctor [--json] [--root dir] [--package name]...
   aomi build test [--json] [--build] [--wasm name=path]... [--root dir] [--package name]... [--case stem]...
   aomi build pack [--json] [--build] [--wasm name=path]... [--root dir] [--package name]... [--out dir]
-  aomi build publish [--json] [--key-file path] [--build] [--wasm name=path]... [--root dir] [--package name]... [--agent name]... [--promote]
+  aomi build publish [--json] [--key-file path] [--build] [--wasm name=path]... [--root dir] [--package name]... [--agent name]... [--list] [--promote]
+  aomi build list [--json] [--key-file path] <package>
+  aomi build unlist [--json] [--key-file path] <package>
   aomi build promote [--json] [--key-file path] [--keep-live] <package-or-kind> <release-or-name> [<release>]
   aomi build releases [--json] [--key-file path] <kind> <name>
   aomi build secret set|clear|list ...
@@ -139,6 +196,8 @@ COMMANDS
   test      Build each package and run its fixture cases in the sandbox
   pack      Write each package's checked bundle
   publish   Build and upload packages and agents
+  list      List a package in the public Library
+  unlist    Remove a package from the public Library
   promote   Promote a package version or release, or an agent config
   releases  A package's or agent's releases
   secret    Builder secrets for a package
@@ -325,7 +384,7 @@ COMMANDS
 `;
 
 exports[`help > prints the root help from the route table 1`] = `
-"aomi 2.0.2  the Aomi agent in your terminal
+"aomi 2.0.3  the Aomi agent in your terminal
 
 USAGE
   aomi                    Open the chat

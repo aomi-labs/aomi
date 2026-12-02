@@ -18,6 +18,7 @@ import {
 import type {
   AomiHttpMethod,
   AomiPackage,
+  AomiPackageAcceptance,
   AomiPackageCatalog,
   AomiPackageSecretStatus,
   AomiRequestOptions,
@@ -136,14 +137,34 @@ export class AomiAccountPackages {
   setChoice(
     packageId: number,
     enabled: boolean,
-    options: { threadId?: string; account?: string } = {},
+    options: {
+      threadId?: string;
+      account?: string;
+      accept?: AomiPackageAcceptance;
+    } = {},
   ): Promise<AomiPackage> {
     return this.request(
       `${this.packagePath(packageId)}/choice${packageQuery(options)}`,
       {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ enabled }),
+        body: JSON.stringify({ enabled, accept: options.accept }),
+      },
+    );
+  }
+
+  /** Accept the capabilities of a newer release without changing the on/off choice. */
+  consent(
+    packageId: number,
+    accept: AomiPackageAcceptance,
+    options: { threadId?: string; account?: string } = {},
+  ): Promise<AomiPackage> {
+    return this.request(
+      `${this.packagePath(packageId)}/consent${packageQuery(options)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(accept),
       },
     );
   }

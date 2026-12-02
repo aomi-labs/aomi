@@ -24,7 +24,7 @@ import {
 } from "@/components/control-plane/state-panels";
 
 import { releaseLabel, shortName, type Package } from "./client";
-import { usePackage, useSecret } from "./hooks";
+import { useListing, usePackage, useSecret } from "./hooks";
 import { IconCard } from "./icon-card";
 import { ReleaseHistory } from "./release-history";
 import {
@@ -287,6 +287,7 @@ function SecretsCard({ data, name }: { data: Package; name: string }) {
 
 export function PackageDetailView({ name }: { name: string }) {
   const { data, error, isPending } = usePackage(name);
+  const listing = useListing(name);
   const [tab, setTab] = useState<Tab>("Overview");
   if (isPending) return <LoadingPanel label="Loading package…" />;
   if (error) return <ErrorPanel message={error.message} />;
@@ -302,7 +303,11 @@ export function PackageDetailView({ name }: { name: string }) {
         title={shortName(data.package.id)}
         badges={
           <>
-            {data.verified ? <VerifiedCheck /> : null}
+            {data.verified ? (
+              <VerifiedCheck />
+            ) : (
+              live && <StatusPill tone="warning">Unverified</StatusPill>
+            )}
             {live ? (
               <StatusPill tone="success" dot>
                 Live
@@ -385,19 +390,28 @@ export function PackageDetailView({ name }: { name: string }) {
               <IconCard iconUrl={data.package.icon_url} />
               <section className="flex flex-col gap-2">
                 <SectionHeader as="h2" size="page" title="Access" />
-                <div className="border-aomi-border bg-aomi-raised rounded-card flex flex-col items-start gap-2 border px-3.5 py-3 type-meta">
-                  <StatusPill tone={data.verified ? "accent" : "neutral"}>
-                    {data.verified ? "Verified" : "Not verified"}
-                  </StatusPill>
+                <div className="border-aomi-border bg-aomi-raised rounded-card type-meta flex flex-col items-start gap-2 border px-3.5 py-3">
                   <span>
-                    {data.package.listed
-                      ? "People turn it on in the Library."
-                      : "Private: only you can use it."}
+                    {data.package.listing === "delisted"
+                      ? "Removed by Aomi"
+                      : data.package.listed
+                        ? "Listed in the Library"
+                        : "Unlisted"}
                   </span>
-                  <span>
-                    {data.package.listed ? "Listed in the Library" : "Private"}
-                    <span className="text-aomi-muted"> · from the repo</span>
-                  </span>
+                  {data.package.delisted && (
+                    <span>{data.package.delisted.reason}</span>
+                  )}
+                  <button
+                    type="button"
+                    className={aomiButton({ size: "sm" })}
+                    disabled={
+                      listing.isPending || data.package.listing === "delisted"
+                    }
+                    onClick={() => listing.mutate(!data.package.listed)}
+                  >
+                    {data.package.listed ? "Unlist" : "List publicly"}
+                  </button>
+                  {listing.error && <p role="alert">{listing.error.message}</p>}
                   {data.package.active ? null : (
                     <StatusPill tone="warning">Off</StatusPill>
                   )}

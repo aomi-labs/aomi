@@ -224,6 +224,13 @@ export {
   AomiGuard,
 } from "./sdk/account";
 export type { AomiAccountStatement } from "./sdk/account";
+export {
+  isPackageCapabilities,
+  capabilityLines,
+  packageCapabilities,
+  packageAcceptance,
+  unverifiedPackageWarning,
+} from "./package-capabilities";
 export { AomiError, isAomiError } from "./api-error";
 export {
   COMMIT_REF_ERROR_CODES,
@@ -302,6 +309,9 @@ export type {
   AomiPackage,
   AomiPublicPackage,
   AomiBuiltWith,
+  AomiPackageCapabilities,
+  AomiPackageListing,
+  AomiPackageAcceptance,
   AomiReleaseVersion,
   AomiAgentPackageResolution,
   AomiPackageCatalog,

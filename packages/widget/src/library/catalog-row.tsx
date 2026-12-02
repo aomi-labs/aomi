@@ -13,7 +13,7 @@ import { StatusPill } from "@/ui/aomi/status-pill";
 import { PackageTile } from "@/icons/package-mark";
 import { packageIconUrl } from "@/icons/preview-package-icons";
 import type { ReactNode } from "react";
-import { isAccountRow, packageAction, publisher } from "./model";
+import { asksForMore, isAccountRow, packageAction, publisher } from "./model";
 
 /** What a package row shows: the Library row and Build's agent packages. */
 export type PackageSummaryRow = Pick<
@@ -31,7 +31,9 @@ export function Publisher({ row }: { row: Pick<AomiPublicPackage, "id" | "verifi
           aria-label="Verified"
           className="text-aomi-accent-strong size-3.5"
         />
-      ) : null}
+      ) : (
+        <StatusPill tone="warning">Unverified</StatusPill>
+      )}
     </span>
   );
 }
@@ -188,12 +190,23 @@ export function CatalogRow({
           row={row}
           dimmed={account !== null && !account.enabled}
           badge={
-            account && !account.listed ? (
+            account?.listing === "delisted" ? (
+              <StatusPill tone="warning">Removed by Aomi</StatusPill>
+            ) : account && !account.listed ? (
               <StatusPill tone="accent">Private</StatusPill>
             ) : null
           }
         />
       </button>
+      {account && asksForMore(account) ? (
+        <AomiButton
+          size="sm"
+          disabled={busy}
+          onClick={() => actions.onToggle(account, true)}
+        >
+          Asks for more
+        </AomiButton>
+      ) : null}
       {account ? <RowAction row={account} busy={busy} {...actions} /> : null}
     </article>
   );

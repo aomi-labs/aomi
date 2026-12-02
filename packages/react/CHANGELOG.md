@@ -1,5 +1,9 @@
 # @aomi-labs/react
 
+## 2.0.3
+
+- Export the package capability and consent types used by the Library.
+
 ## 2.0.2
 
 - Export the shared package version, build provenance, and agent package resolution types.

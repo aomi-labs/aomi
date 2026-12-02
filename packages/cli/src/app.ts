@@ -611,7 +611,7 @@ const commands = {
       ),
       on: command(
         "Turn a package on",
-        { ...json, ...conn, ...inThread, yes: yes("Skip the confirmation") },
+        { ...json, ...conn, ...inThread, yes: yes("Accept the capabilities of an unverified package") },
         [packageArg],
         packages.on,
       ),
@@ -629,7 +629,7 @@ const commands = {
       ),
       activate: command(
         "Activate a private package with a code and turn it on",
-        { ...json, ...conn, yes: yes("Skip the confirmation") },
+        { ...json, ...conn, yes: yes("Accept the capabilities of an unverified package") },
         [],
         packages.activate,
       ),
@@ -824,10 +824,23 @@ const commands = {
         root: rootFlag,
         package: many("Only this package (repeatable)", "name"),
         agent: many("Only this agent (repeatable)", "name"),
+        list: yes("List each published package in the Library"),
         promote: yes("Make each new release live"),
       },
       [],
       release.publish,
+    ),
+    list: command(
+      "List a package in the public Library",
+      builder,
+      [arg("Package name", "package")],
+      (flags, name) => release.setListing(flags, name, true),
+    ),
+    unlist: command(
+      "Remove a package from the public Library",
+      builder,
+      [arg("Package name", "package")],
+      (flags, name) => release.setListing(flags, name, false),
     ),
     promote: command(
       "Promote a package version or release, or an agent config",

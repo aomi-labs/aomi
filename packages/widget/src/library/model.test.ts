@@ -1,13 +1,11 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { AomiApiError } from "@aomi-labs/client";
 import {
   chainItem,
   explainMutationError,
   groupPackages,
-  markNoticeSeen,
   matches,
   networkItems,
-  noticeSeen,
   packageAction,
   shortDigest,
   tagItems,
@@ -20,8 +18,6 @@ import {
   VERIFIED,
   packageRow,
 } from "@/test/package-fixtures";
-
-afterEach(() => localStorage.clear());
 
 describe("library model", () => {
   it("names each 409 refusal of a package switch", () => {
@@ -217,24 +213,5 @@ describe("library model", () => {
     expect(shortDigest("sha256:7c21deadbeef9a")).toBe("7c21…9a");
   });
 
-  it("remembers the notice per backend, account, package and envelope hash", () => {
-    const owner = { backendUrl: "https://one.example", account: "a" };
-    expect(noticeSeen(NOT_VERIFIED, owner)).toBe(false);
-    markNoticeSeen(NOT_VERIFIED, owner);
-    expect(noticeSeen(NOT_VERIFIED, owner)).toBe(true);
-    for (const other of [
-      { ...owner, account: "b" },
-      { ...owner, backendUrl: "https://two.example" },
-    ])
-      expect(noticeSeen(NOT_VERIFIED, other)).toBe(false);
-    const unknown = { ...owner, account: undefined };
-    markNoticeSeen(NOT_VERIFIED, unknown);
-    expect(noticeSeen(NOT_VERIFIED, unknown)).toBe(false);
-    const wider = packageRow({
-      ...NOT_VERIFIED,
-      envelope: { ...NOT_VERIFIED.envelope, hash: "sha256:env10" },
-    });
-    expect(noticeSeen(wider, owner)).toBe(false);
-    expect(noticeSeen({ ...NOT_VERIFIED, package_id: 1 }, owner)).toBe(false);
-  });
+
 });

@@ -243,6 +243,51 @@ answer({});
     else delete process.env.AOMI_BUILD_CORE;
   });
 
+  it("lists and unlists through the package listing route", async () => {
+    for (const [command, listed] of [
+      ["list", true],
+      ["unlist", false],
+    ] as const) {
+      answers["PUT /api/build/packages/price/listing"] = Response.json({
+        package: "alice/price",
+        listed,
+        listing: listed ? "listed" : "unlisted",
+      });
+      expect((await cli("build", command, "price")).code).toBe(0);
+      expect(JSON.parse(Buffer.from(sent.at(-1)!.body).toString())).toEqual({
+        listed,
+      });
+    }
+  });
+
+  it("lists the package only after upload with publish --list", async () => {
+    answers["POST /api/build/packages/price/releases"] = Response.json({
+      package: "alice/price",
+      release: release(2),
+      live: 2,
+    });
+    answers["PUT /api/build/packages/price/listing"] = Response.json({
+      package: "alice/price",
+      listed: true,
+      listing: "listed",
+    });
+    const result = await cli(
+      "build",
+      "publish",
+      "--root",
+      root,
+      "--package",
+      "price",
+      "--no-build",
+      "--list",
+    );
+    expect(result.code, result.stderr).toBe(0);
+    expect(sent.map((r) => [r.method, new URL(r.path).pathname])).toEqual([
+      ["POST", "/api/build/packages/price/releases"],
+      ["PUT", "/api/build/packages/price/listing"],
+    ]);
+  });
+
   it("refuses a redirect on the bundle upload instead of following it", async () => {
     answers["POST /api/build/packages/price/releases"] = new Response(null, {
       status: 307,

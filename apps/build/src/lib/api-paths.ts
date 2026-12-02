@@ -32,6 +32,8 @@ export const API_PATHS = {
       `${BUILD_API}/packages/${encodeURIComponent(name)}`,
     packageReleases: (name: string) =>
       `${BUILD_API}/packages/${encodeURIComponent(name)}/releases`,
+    packageListing: (name: string) =>
+      `${BUILD_API}/packages/${encodeURIComponent(name)}/listing`,
     packagePromote: (name: string) =>
       `${BUILD_API}/packages/${encodeURIComponent(name)}/promote`,
     packageSecret: (name: string, slot: string) =>

@@ -120,6 +120,7 @@ function print(kind: ReleaseKind, result: Published): void {
       `${kind} ${result.id}  release ${release.number}  ${release.digest}  live ${result.live ?? "-"}`,
     );
   }
+  if (result.listing) out(`listing: ${result.listing}`);
   for (const warning of result.warnings ?? []) out(`warning: ${warning}`);
 }
 
@@ -129,6 +130,7 @@ type PublishFlags = BuilderFlags &
     package?: string[];
     agent?: string[];
     promote?: boolean;
+    list?: boolean;
   };
 
 type Failure = {
@@ -194,6 +196,13 @@ export async function publish(flags: PublishFlags): Promise<void> {
             `${kind} ${result.id}  live ${live} (was ${result.live ?? "-"})${result.live === null ? "" : `  undo: aomi build promote ${kind} ${name} ${result.live}`}`,
           );
           result.live = live;
+        }
+        if (kind === "package" && flags.list) {
+          phase = "listing";
+          const state = await refused(
+            client.setListing({ name, listed: true }),
+          );
+          result.listing = state.listing;
         }
       } finally {
         if (flags.json) json(result);
@@ -309,6 +318,16 @@ export async function promote(
     `${kind} ${result.id}${result.version ? ` ${result.version}` : ""}  ${label}`,
   );
   if (built?.version) out(buildDescription(built));
+}
+
+export async function setListing(
+  flags: BuilderFlags,
+  name: string,
+  listed: boolean,
+): Promise<void> {
+  const result = await refused(builder(flags).setListing({ name, listed }));
+  if (flags.json) return json(result);
+  out(`${result.package} is ${result.listing}`);
 }
 
 /** `aomi build releases <package|agent> <name>`: newest first. */

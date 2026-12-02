@@ -276,15 +276,27 @@ export function AgentDetailView({ name }: { name: string }) {
         leading={<AgentMark size={48} />}
         title={data.agent.display_name}
         badges={
-          <StatusPill tone={status.tone} dot={status.tone === "success"}>
-            {status.label}
-          </StatusPill>
+          <>
+            {data.agent.includes_unverified && (
+              <StatusPill tone="warning">
+                Includes unverified packages
+              </StatusPill>
+            )}
+            <StatusPill tone={status.tone} dot={status.tone === "success"}>
+              {status.label}
+            </StatusPill>
+          </>
         }
         description={
           live ? (
             <>
               <p>
-                {manifest && <>{plural(ids.length, "package")} · {manifest.packages.length} always on · </>}
+                {manifest && (
+                  <>
+                    {plural(ids.length, "package")} · {manifest.packages.length}{" "}
+                    always on ·{" "}
+                  </>
+                )}
                 {plural(data.channels.length, "channel")} · release{" "}
                 <Mono>{releaseLabel(live)}</Mono> live since{" "}
                 {formatTime(live.created_at)}

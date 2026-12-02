@@ -1,14 +1,14 @@
 "use client";
-import type { AomiPackage } from "@aomi-labs/client";
+import {
+  capabilityLines,
+  packageCapabilities,
+  unverifiedPackageWarning,
+  type AomiPackage,
+} from "@aomi-labs/client";
 import { ConfirmDialog } from "@/ui/aomi/confirm-dialog";
 import { StatusPill } from "@/ui/aomi/status-pill";
-import { personSlots, walletLines } from "./model";
+import { asksForMore, personSlots } from "./model";
 
-/**
- * Shown before a not verified package is first switched on, on this device,
- * for this envelope: what it may reach in plain words (D26). Verified packages
- * start on, so they never get it. Cancelling changes nothing.
- */
 export function PackageNotice({
   row,
   onCancel,
@@ -18,50 +18,63 @@ export function PackageNotice({
   onCancel: () => void;
   onConfirm: (row: AomiPackage) => void;
 }) {
-  const slots = row ? personSlots(row) : [];
+  if (!row) return null;
+  const updating = asksForMore(row);
+  const slots = !updating ? personSlots(row) : [];
   const required = slots.filter((slot) => slot.required).map((s) => s.name);
   const optional = slots
     .filter((slot) => !slot.required)
     .map((slot) => `${slot.name} · optional`);
-  const lines = row
-    ? [
-        ...(row.envelope.hosts.length
-          ? [`Talks to: ${row.envelope.hosts.join(", ")}`]
-          : []),
-        ...walletLines(row)
-          .filter((line) => line.kind !== "guard")
-          .map((line) => line.title),
-        ...(required.length ? [`Needs your secret: ${required.join(", ")}`] : []),
-        ...(optional.length
-          ? [`Add your own secret: ${optional.join(", ")}`]
-          : []),
-      ]
-    : [];
+  const lines = [
+    ...(updating && row.new_capabilities
+      ? capabilityLines(row.new_capabilities, true)
+      : capabilityLines(packageCapabilities(row))),
+    ...(required.length ? [`Needs your secret: ${required.join(", ")}`] : []),
+    ...(optional.length ? [`Add your own secret: ${optional.join(", ")}`] : []),
+  ];
   return (
     <ConfirmDialog
-      open={row !== null}
+      open
       onOpenChange={(open) => {
         if (!open) onCancel();
       }}
-      onConfirm={() => row && onConfirm(row)}
-      title={row ? `Turn on ${row.display_name}?` : ""}
-      description="Aomi has not verified this package."
-      confirmLabel="Turn on"
+      onConfirm={() => onConfirm(row)}
+      title={
+        updating
+          ? `${row.display_name} asks for more`
+          : `Turn on ${row.display_name}?`
+      }
+      description={unverifiedPackageWarning}
+      cancelLabel={
+        updating
+          ? row.running?.version
+            ? `Keep using ${row.running.version}`
+            : "Keep current choice"
+          : "Cancel"
+      }
+      confirmLabel={
+        updating
+          ? `Allow ${row.live.version ?? `release ${row.live.release}`}`
+          : "Turn on"
+      }
     >
-      {row ? (
-        <div className="space-y-2">
-          <StatusPill tone="neutral">Not verified</StatusPill>
-          {lines.length ? (
-            <ul className="type-control space-y-1">
-              {lines.map((line) => (
-                <li key={line} className="[overflow-wrap:anywhere]">
-                  {line}
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
-      ) : null}
+      <div className="space-y-2">
+        <StatusPill tone="warning">Unverified</StatusPill>
+        {row.live.release !== null && (
+          <span className="type-meta text-aomi-muted ml-2">
+            {row.live.version ?? `Release ${row.live.release}`}
+          </span>
+        )}
+        {lines.length ? (
+          <ul className="type-control space-y-1">
+            {lines.map((line) => (
+              <li key={line} className="[overflow-wrap:anywhere]">
+                {line}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
     </ConfirmDialog>
   );
 }

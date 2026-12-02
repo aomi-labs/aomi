@@ -15,6 +15,11 @@ import { Aomi } from '@aomi-labs/client';
 import { AomiAgentPackageResolution } from '@aomi-labs/client';
 import { AomiBuiltWith } from '@aomi-labs/client';
 import { AomiClientOptions } from '@aomi-labs/client';
+import { AomiPackage } from '@aomi-labs/client';
+import { AomiPackageAcceptance } from '@aomi-labs/client';
+import { AomiPackageCapabilities } from '@aomi-labs/client';
+import { AomiPackageCatalog } from '@aomi-labs/client';
+import { AomiPackageListing } from '@aomi-labs/client';
 import { AomiReleaseVersion } from '@aomi-labs/client';
 import { AomiSimulateResponse } from '@aomi-labs/client';
 import { ChainInfo } from '@aomi-labs/client';
@@ -48,6 +53,16 @@ export { AomiBuiltWith }
 export function AomiChatBoundary(input: {
     children: ReactNode;
 }): react_jsx_runtime.JSX.Element;
+
+export { AomiPackage }
+
+export { AomiPackageAcceptance }
+
+export { AomiPackageCapabilities }
+
+export { AomiPackageCatalog }
+
+export { AomiPackageListing }
 
 export { AomiReleaseVersion }
 

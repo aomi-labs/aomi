@@ -6,7 +6,11 @@
  * everything else is JSON. The manager parses and checks every upload; these
  * rows only shape the request and type the answer.
  */
-import type { AomiAgentPackageResolution, AomiReleaseVersion } from "@aomi-labs/client";
+import type {
+  AomiAgentPackageResolution,
+  AomiPackageListing,
+  AomiReleaseVersion,
+} from "@aomi-labs/client";
 import { BackendError, DeployError } from "@aomi-labs/deploy";
 
 import type { ManagerRequest, Raw } from "./endpoints";
@@ -30,8 +34,13 @@ export type PackageRelease = AomiReleaseVersion & {
 
 export type AgentRelease = { number: number; digest: string; created_at: string };
 
+type ListingState = {
+  listing?: AomiPackageListing;
+  delisted?: { at: string; reason: string } | null;
+};
+
 /** A publish answer: the id (`publisher/name`), the release it stored and the live number. */
-export type Published = {
+export type Published = ListingState & {
   id: string;
   release: PackageRelease | AgentRelease;
   live: number | null;
@@ -71,8 +80,14 @@ export type AgentStatus = "active" | "inactive" | "needs_rebuild" | "retired";
 export type Publisher = {
   publisher: string;
   capabilities: string[];
-  agents: { id: string; display_name: string; status: AgentStatus; live_release: number | null }[];
-  packages: {
+  agents: {
+    includes_unverified?: boolean;
+    id: string;
+    display_name: string;
+    status: AgentStatus;
+    live_release: number | null;
+  }[];
+  packages: (ListingState & {
     id: string;
     display_name: string;
     /** The live release's icon route, or null when it sets no `[package] icon`. */
@@ -82,7 +97,7 @@ export type Publisher = {
     verified: boolean;
     listed: boolean;
     active: boolean;
-  }[];
+  })[];
 };
 
 /** Where a live release or config came from; a publish without provenance records neither. */
@@ -124,7 +139,12 @@ export type AgentConfig = {
 export type Channel = { id: string; kind: string; external_bot_id: string; live: boolean };
 
 export type Agent = {
-  agent: { id: string; display_name: string; status: AgentStatus };
+  agent: {
+    includes_unverified?: boolean;
+    id: string;
+    display_name: string;
+    status: AgentStatus;
+  };
   live: (Source & { number: number; digest: string; manifest: AgentConfig; packages?: AomiAgentPackageResolution[] }) | null;
   /** The agent the live config extends: the config it pinned and the one live now. */
   base: { agent: string; pinned: number | null; live: number | null } | null;
@@ -143,7 +163,7 @@ export type SecretSlot = {
 };
 
 export type Package = {
-  package: {
+  package: ListingState & {
     id: string;
     display_name: string;
     description: string;
@@ -284,6 +304,25 @@ export const RELEASE_ENDPOINTS = {
     op: "get_package",
     path: `/api/packages/${named(input.name)}`,
     read: (raw) => ({ package: raw.package, live: raw.live ?? null, verified: raw.verified === true, slots: raw.slots ?? [], calls: raw.calls ?? null }),
+  }),
+
+  setListing: (input: {
+    name: string;
+    listed: boolean;
+  }): ManagerRequest<{
+    package: string;
+    listing: AomiPackageListing;
+    listed: boolean;
+  }> => ({
+    op: "set_package_listing",
+    method: "PUT",
+    path: `/api/packages/${named(input.name)}/listing`,
+    body: { listed: input.listed },
+    read: (raw) => ({
+      package: raw.package,
+      listing: raw.listing,
+      listed: raw.listed,
+    }),
   }),
 
   /** Set a builder slot's value. The value is never read back. */

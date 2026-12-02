@@ -136,6 +136,7 @@ function installBackend(
         const enabled = (body as { enabled: boolean }).enabled;
         return Response.json(
           update(id, {
+            ...(body.accept && { needs_consent: false }),
             choice: enabled,
             enabled,
             reason: enabled ? "chosen_on" : "chosen_off",
@@ -425,13 +426,27 @@ describe("packages modal", () => {
     await waitFor(() => expect(offered()).toBe(""));
   });
 
-  it("shows the notice once per device and again for a wider envelope", async () => {
-    const backend = installBackend([NOT_VERIFIED]);
+  it("uses server consent and asks again for a wider release", async () => {
+    const backend = installBackend([
+      {
+        ...NOT_VERIFIED,
+        needs_consent: true,
+        capabilities: {
+          hash: "sha256:scope",
+          sites: ["api.quotes.test"],
+          chains: ["base"],
+          transactions: ["evm"],
+          signatures: [],
+        },
+      },
+    ]);
     await renderModal();
     actOn("Hoodit trade", "Turn on");
     const notice = await screen.findByRole("alertdialog");
-    expect(within(notice).getByText("Talks to: api.gmgn.ai")).toBeTruthy();
-    expect(within(notice).getByText("Prepares EVM transactions")).toBeTruthy();
+    expect(within(notice).getByText("Calls: api.quotes.test")).toBeTruthy();
+    expect(
+      within(notice).getByText("Can prepare EVM transactions for you to sign"),
+    ).toBeTruthy();
     fireEvent.click(within(notice).getByRole("button", { name: "Cancel" }));
     expect(backend.writes()).toEqual([]);
 
@@ -446,7 +461,10 @@ describe("packages modal", () => {
       {
         method: "PUT",
         path: "/api/account/packages/9010/choice",
-        body: { enabled: true },
+        body: {
+          enabled: true,
+          accept: { release: 3, capabilities: "sha256:scope" },
+        },
       },
     ]);
     const readsAfterOn = backend.reads();
@@ -483,9 +501,8 @@ describe("packages modal", () => {
     await renderModal();
     actOn("Hoodit trade", "Turn on");
     const notice = within(await screen.findByRole("alertdialog"));
-    expect(notice.getByText("Not verified")).toBeTruthy();
-    expect(notice.queryByRole("list")).toBeNull();
-    expect(notice.queryByText(/asks for no|no outside/)).toBeNull();
+    expect(notice.getByText("Unverified")).toBeTruthy();
+    expect(notice.getByText("Calls no outside sites")).toBeTruthy();
   });
 
   describe("when the account changes", () => {

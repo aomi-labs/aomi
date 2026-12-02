@@ -2,6 +2,7 @@
 
 import {
   AomiError,
+  packageAcceptance,
   type AomiPackage,
   type AomiPublicPackage,
 } from "@aomi-labs/client";
@@ -42,10 +43,10 @@ import {
   explainMutationError,
   groupPackages,
   inView,
-  markNoticeSeen,
+  asksForMore,
+  consentConflict,
   matches,
   networkItems,
-  noticeSeen,
   personSlots,
   tagItems,
   type FilterItem,
@@ -112,10 +113,6 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
     () => current.current === accountUserId,
     [accountUserId],
   );
-  const noticeOwner = {
-    backendUrl: cache?.scope.backendUrl ?? transport.baseUrl,
-    account: accountUserId,
-  };
   const desktop = useDesktopLayout();
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -162,7 +159,11 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
         await refetch();
         return mine();
       } catch (cause) {
-        if (mine()) setActionError(explainMutationError(cause, agent));
+        if (mine()) {
+          const latest = consentConflict(row, cause);
+          if (latest) setNoticeRow(latest);
+          else setActionError(explainMutationError(cause, agent));
+        }
         return false;
       } finally {
         if (mine())
@@ -172,19 +173,25 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
     [agent, busy, mine, refetch],
   );
 
-  const setChoice = (row: AomiPackage, enabled: boolean) =>
+  const setChoice = (row: AomiPackage, enabled: boolean, reviewed = false) =>
     void mutate(row, () =>
-      write((as) =>
-        aomi.account.packages.setChoice(row.package_id, enabled, {
+      write((as) => {
+        const accept = reviewed ? packageAcceptance(row) : undefined;
+        if (reviewed && asksForMore(row) && accept)
+          return aomi.account.packages.consent(row.package_id, accept, {
+            threadId,
+            ...as,
+          });
+        return aomi.account.packages.setChoice(row.package_id, enabled, {
           threadId,
           ...as,
-        }),
-      ),
+          accept,
+        });
+      }),
     );
-  /** A not verified package shows its notice before it first turns on. */
   const toggle = (row: AomiPackage, enabled: boolean) => {
     if (!enabled) setAddedId(null);
-    if (enabled && !row.verified && !noticeSeen(row, noticeOwner))
+    if (enabled && !row.verified && row.needs_consent !== false)
       setNoticeRow(row);
     else setChoice(row, enabled);
   };
@@ -479,9 +486,8 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
         row={noticeRow}
         onCancel={() => setNoticeRow(null)}
         onConfirm={(row) => {
-          markNoticeSeen(row, noticeOwner);
           setNoticeRow(null);
-          setChoice(row, true);
+          setChoice(row, true, true);
         }}
       />
     </ModalShell>

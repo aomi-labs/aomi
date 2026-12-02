@@ -43,9 +43,10 @@ code of its own.
   on `/v1/account/packages` after device sign-in and `/api/account/packages` for first-party sessions. `list [--thread <id>]` prints each package as
   `publisher/name`, on or off with the reason, verified, families and missing
   slots. A package is named by `publisher/name` or its numeric id.
-- `on <id>` prints the live envelope's notice (hosts, transaction families,
-  signatures) and asks to confirm unless `--yes`; outside a terminal it needs
-  `--yes`. `off <id>` on an agent-listed package prints the reason and exits 1
+- `on <id>` enables verified packages immediately. For an unverified release it
+  prints the live capabilities and requires `--yes` to accept them. When a
+  running package asks for more, the same command accepts the newer release.
+  `show` includes the running release and the additional capabilities. `off <id>` on an agent-listed package prints the reason and exits 1
   without calling the backend. `reset <id>` clears the choice.
 - `connect <id> <slot>` reads the value from stdin or a hidden prompt, never
   an argument, and never prints it; `disconnect <id> <slot>` clears it.
@@ -53,6 +54,10 @@ code of its own.
 - Device sign-in asks for `account:packages:read` and `account:packages:write`.
 
 ## Releases
+
+`aomi build list <name>` and `unlist <name>` change the public Library listing.
+`build publish --list` lists each successfully published package. Listing and
+verification are independent.
 
 - Every author command is under `aomi build` (`src/commands/build.ts`,
   `release.ts`). Anything about a package or agent runs in `aomi-build-core`

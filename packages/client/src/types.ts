@@ -361,6 +361,28 @@ export type AomiPackageReason =
 /** A chain family a package works on. */
 export type AomiPackageFamily = "evm" | "svm";
 
+export type AomiPackageListing = "unlisted" | "listed" | "delisted";
+
+/** Server-derived scope of a release, including the constraints on each signature. */
+export interface AomiPackageCapabilities {
+  hash: string;
+  sites: string[];
+  chains: string[];
+  transactions: AomiPackageFamily[];
+  signatures: {
+    kind: AomiPackageSignature["kind"];
+    chains: string[];
+    contracts: string[];
+    primary_types: string[];
+  }[];
+}
+
+/** Identifies exactly what the person reviewed. */
+export interface AomiPackageAcceptance {
+  release: number;
+  capabilities: string;
+}
+
 /** A secret slot of the live release: its owner and whether it holds a value. Never the value. */
 export interface AomiPackageSlot {
   name: string;
@@ -402,6 +424,7 @@ export interface AomiPublicPackage {
   chains: string[];
   /** Words from the fixed tag list, e.g. `lending`. */
   tags: string[];
+  capabilities?: AomiPackageCapabilities;
   tool_count: number;
   skills: { id: string; description: string }[];
   /** The live envelope is within the approved one. */
@@ -447,6 +470,21 @@ export interface AomiAgentPackageResolution {
 /** One Library row: a package with a live release and this account's effective state. */
 export interface AomiPackage extends AomiPublicPackage {
   package_id: number;
+  listing?: AomiPackageListing;
+  running?: {
+    release: number | null;
+    version: string | null;
+    why:
+      | "live"
+      | "range"
+      | "last_verified"
+      | "consented"
+      | "needs_consent"
+      | "no_match";
+  } | null;
+  consent?: { release: number; version: string; accepted_at: string } | null;
+  needs_consent?: boolean;
+  new_capabilities?: AomiPackageCapabilities | null;
   /** A host package has no release; its digest is the server build's. */
   live: AomiReleaseVersion & { release: number | null; digest: string };
   listed: boolean;
@@ -473,7 +511,7 @@ export interface AomiPackage extends AomiPublicPackage {
 
 /** `GET /api/account/packages`: the thread's agent and every package row. */
 export interface AomiPackageCatalog {
-  agent: { id: string; display_name: string };
+  agent: { id: string; display_name: string; includes_unverified?: boolean };
   packages: AomiPackage[];
 }
 
@@ -485,6 +523,7 @@ export interface AomiPackageSecretStatus {
 
 /** The one live hosted agent resolved by an agent key. */
 export interface AgentCard {
+  includes_unverified?: boolean;
   agent_id: number;
   agent: string;
   display_name: string;

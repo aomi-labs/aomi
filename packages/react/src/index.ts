@@ -123,5 +123,10 @@ export { displayQueries } from "./query/queries";
 export type {
   AomiAgentPackageResolution,
   AomiBuiltWith,
+  AomiPackage,
+  AomiPackageCatalog,
+  AomiPackageCapabilities,
+  AomiPackageListing,
+  AomiPackageAcceptance,
   AomiReleaseVersion,
 } from "@aomi-labs/client";

@@ -19,6 +19,7 @@ import { packageIconUrl } from "@/icons/preview-package-icons";
 import { Publisher, type PackageActions } from "./catalog-row";
 import { ToolList } from "./tool-list";
 import {
+  asksForMore,
   chainItem,
   isAccountRow,
   needsConnect,
@@ -249,6 +250,18 @@ export function LibraryDetailPanel({
                   {row.display_name}
                 </h2>
                 <Publisher row={row} />
+                {account?.listing === "delisted" && (
+                  <span className="type-meta">Removed by Aomi</span>
+                )}
+                {account && asksForMore(account) && (
+                  <AomiButton
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => onToggle(account, true)}
+                  >
+                    Asks for more
+                  </AomiButton>
+                )}
               </div>
             </div>
             <p className="type-control text-aomi-muted mt-3">
@@ -316,10 +329,7 @@ export function LibraryDetailPanel({
           {row.skills.length > 0 ? (
             <Section title="Instructions" count={row.skills.length}>
               {row.skills.map((skill) => (
-                <div
-                  key={skill.id}
-                  className="flex gap-2.5 py-0.5 type-meta"
-                >
+                <div key={skill.id} className="type-meta flex gap-2.5 py-0.5">
                   <span className="text-aomi-muted flex h-[18px] w-4 shrink-0 items-center justify-center">
                     <FileTextIcon className="size-4" />
                   </span>

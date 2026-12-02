@@ -6,7 +6,7 @@ import type {
   AomiPackageSlot,
   AomiPublicPackage,
 } from "@aomi-labs/client";
-import { createScopedStorage, isAomiError } from "@aomi-labs/client";
+import { isPackageCapabilities, isAomiError } from "@aomi-labs/client";
 import type { ComponentType } from "react";
 import {
   CubeIcon,
@@ -48,14 +48,17 @@ export type LibraryGroup =
   | "other"
   | "connect";
 
-export const NAV_ITEMS: { id: LibraryView; label: string; icon: IconComponent }[] =
-  [
-    { id: "all", label: "All packages", icon: PackageIcon },
-    { id: "on", label: "On", icon: ToggleRightIcon },
-    { id: "verified", label: "Verified", icon: SealCheckIcon },
-    { id: "not_verified", label: "Not verified", icon: CubeIcon },
-    { id: "connect", label: "To connect", icon: KeyIcon },
-  ];
+export const NAV_ITEMS: {
+  id: LibraryView;
+  label: string;
+  icon: IconComponent;
+}[] = [
+  { id: "all", label: "All packages", icon: PackageIcon },
+  { id: "on", label: "On", icon: ToggleRightIcon },
+  { id: "verified", label: "Verified", icon: SealCheckIcon },
+  { id: "not_verified", label: "Not verified", icon: CubeIcon },
+  { id: "connect", label: "To connect", icon: KeyIcon },
+];
 
 export const GROUP_TITLES: Record<LibraryGroup, (agent: string) => string> = {
   agent: (agent) => `Used by ${agent}`,
@@ -363,28 +366,48 @@ export function shortDigest(digest: string): string {
   return hex.length > 8 ? `${hex.slice(0, 4)}…${hex.slice(-2)}` : hex;
 }
 
-/** Who acknowledges a notice: one account of one backend, on this device. */
-export interface NoticeOwner {
-  backendUrl: string;
-  account: string | undefined;
+export function asksForMore(row: AomiPackage) {
+  return (
+    row.enabled &&
+    row.needs_consent &&
+    (row.consent != null || row.reason === "chosen_on")
+  );
 }
 
-/** The one-time notice is acknowledged per owner, package and envelope. */
-function notice(row: AomiPackage, { backendUrl, account }: NoticeOwner) {
-  const key = `package-notice:${row.package_id}:${row.envelope.hash}`;
-  return account
-    ? { key, storage: createScopedStorage({ backendUrl, principal: account }) }
-    : null;
-}
-
-export function noticeSeen(row: AomiPackage, owner: NoticeOwner): boolean {
-  const seen = notice(row, owner);
-  return seen?.storage.get(seen.key) === "1";
-}
-
-export function markNoticeSeen(row: AomiPackage, owner: NoticeOwner): void {
-  const seen = notice(row, owner);
-  seen?.storage.set(seen.key, "1");
+/** Another release may have gone live while the dialog was open. Review its scope before retrying. */
+export function consentConflict(
+  row: AomiPackage,
+  cause: unknown,
+): AomiPackage | null {
+  if (
+    !isAomiError(cause, "consent_required") &&
+    !isAomiError(cause, "consent_stale")
+  )
+    return null;
+  const body = cause.body as
+    | Partial<{
+        release: number;
+        version: string;
+        capabilities: unknown;
+        new_capabilities: unknown;
+      }>
+    | undefined;
+  if (
+    !body ||
+    typeof body.release !== "number" ||
+    !isPackageCapabilities(body.capabilities)
+  )
+    return null;
+  return {
+    ...row,
+    verified: false,
+    needs_consent: true,
+    live: { ...row.live, release: body.release, version: body.version },
+    capabilities: body.capabilities,
+    new_capabilities: isPackageCapabilities(body.new_capabilities)
+      ? body.new_capabilities
+      : null,
+  };
 }
 
 /** The HTTP status an account call failed with; 0 when there is none. */
@@ -413,7 +436,15 @@ export function explainMutationError(cause: unknown, agent: string): string {
   if (isAomiError(cause, "not_listed_by_agent"))
     return `${agent} doesn’t include this package, so it can’t be turned on here.`;
   const status = statusOf(cause);
-  if (status === 409) return `${agent} uses this package, so it stays on.`;
+  if (isAomiError(cause, "package_delisted"))
+    return "Aomi removed this package from the Library.";
+  if (
+    isAomiError(cause, "consent_stale") ||
+    isAomiError(cause, "consent_required")
+  )
+    return "Reopen the Library to review the current release.";
+  if (isAomiError(cause, "agent_listed"))
+    return `${agent} uses this package, so it stays on.`;
   if (status === 401) return "Sign in to change your packages.";
   return "Couldn’t update the package. Please try again.";
 }

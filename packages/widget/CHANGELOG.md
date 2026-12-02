@@ -1,5 +1,9 @@
 # @aomi-labs/widget
 
+## 6.0.2
+
+- Show release verification and let people review initial or expanded capabilities in the Library.
+
 ## 6.0.1
 
 - Show persistent agent refusal notices in embedded chats.

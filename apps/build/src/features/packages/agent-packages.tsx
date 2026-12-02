@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { AomiAgentPackageResolution, AomiPublicPackage } from "@aomi-labs/client";
 import {
   PackageSummary,
+  StatusPill,
   type PackageSummaryRow,
 } from "@aomi-labs/widget/host-composition";
 import { ListPanel } from "@/components/control-plane/list-panel";
@@ -12,6 +13,7 @@ import { Card, EmptyRow, Mono } from "./ui";
 
 export type AgentPackageRow = PackageSummaryRow & {
   tags: string[];
+  removed?: boolean;
   resolution?: AomiAgentPackageResolution;
   /** In the config's `packages`: on in every chat, not a person's choice. */
   required: boolean;
@@ -39,10 +41,12 @@ export function agentPackageRows(
     return {
       id,
       resolution,
+      removed: own?.listing === "delisted",
       display_name: own?.display_name ?? listed?.display_name ?? shortName(id),
       description: listed?.description || id,
       icon_url: own?.icon_url ?? listed?.icon_url ?? null,
-      verified: resolution?.verified ?? own?.verified ?? listed?.verified ?? false,
+      verified:
+        resolution?.verified ?? own?.verified ?? listed?.verified ?? false,
       tags: listed?.tags ?? [],
       required: required.includes(id),
       owned: own !== undefined,
@@ -67,10 +71,26 @@ export function PackageItem({
 }) {
   const body = (
     <>
-      <PackageSummary row={row} />
+      <PackageSummary
+        row={row}
+        badge={
+          row.removed ? (
+            <StatusPill tone="warning">Removed by Aomi</StatusPill>
+          ) : null
+        }
+      />
       {row.resolution && (
-        <span className={row.resolution.release === null ? "type-meta text-aomi-danger" : "type-meta"}>
-          {row.resolution.range} → {row.resolution.release === null ? "no match" : row.resolution.version}
+        <span
+          className={
+            row.resolution.release === null
+              ? "type-meta text-aomi-danger"
+              : "type-meta"
+          }
+        >
+          {row.resolution.range} →{" "}
+          {row.resolution.release === null
+            ? "no match"
+            : row.resolution.version}
         </span>
       )}
       {row.required ? (

@@ -12,6 +12,7 @@ import {
   fetchPublisher,
   fetchReleases,
   promote,
+  setListing,
   setSecret,
   shortName,
   type Publisher,
@@ -138,6 +139,21 @@ export function usePromote(kind: ReleaseKind, name: string) {
           queryKey: kind === "package" ? keys.package(name) : keys.agent(name),
         }),
         queries.invalidateQueries({ queryKey: keys.publisher }),
+      ]),
+  });
+}
+
+export function useListing(name: string) {
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: (listed: boolean) => setListing(name, listed),
+    onSettled: () =>
+      Promise.all([
+        queries.invalidateQueries({ queryKey: keys.package(name) }),
+        queries.invalidateQueries({ queryKey: keys.publisher }),
+        queries.invalidateQueries({
+          queryKey: ["build", "public-package-catalog"],
+        }),
       ]),
   });
 }

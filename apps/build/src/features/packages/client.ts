@@ -44,9 +44,14 @@ async function json<T>(
     return await readJsonResponse<T>(await buildFetch(url, init), `${label} failed`);
   } catch (error) {
     if (!(error instanceof HttpRequestError)) throw error;
-    const body = error.body as { code?: string; message?: string } | null;
+    const body = error.body as {
+      code?: string;
+      error?: string;
+      message?: string;
+    } | null;
     if (!body?.message) throw error;
-    const message = body.code ? `${body.code}: ${body.message}` : body.message;
+    const code = body.code ?? body.error;
+    const message = code ? `${code}: ${body.message}` : body.message;
     throw new HttpRequestError(message, error);
   }
 }
@@ -159,6 +164,13 @@ export async function promote(input: {
     throw error;
   }
 }
+
+export const setListing = (name: string, listed: boolean) =>
+  json<{ listed: boolean }>(
+    paths.packageListing(name),
+    "Listing",
+    send("PUT", { listed }),
+  );
 
 export const setSecret = (name: string, slot: string, value: string) =>
   json<{ slot: string; status: SlotStatus }>(

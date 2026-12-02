@@ -1,4 +1,12 @@
-import { isAomiError, type Aomi, type AomiPackage } from "@aomi-labs/client";
+import {
+  capabilityLines,
+  packageCapabilities,
+  packageAcceptance,
+  unverifiedPackageWarning,
+  isAomiError,
+  type Aomi,
+  type AomiPackage,
+} from "@aomi-labs/client";
 import {
   CliError,
   confirm,
@@ -32,11 +40,18 @@ const REASONS: Record<AomiPackage["reason"], string> = {
   off_by_default: "off by default",
 };
 
-const FAMILIES = { evm: "EVM", svm: "Solana" };
+const asksForMore = (row: AomiPackage) =>
+  row.enabled &&
+  row.needs_consent &&
+  (row.consent != null || row.reason === "chosen_on");
 
-/** `on (the agent lists it)`. */
-export const packageState = (row: AomiPackage) =>
-  `${row.enabled ? "on" : "off"} (${REASONS[row.reason]})`;
+/** State shown in both the Library list and package detail. */
+export function packageState(row: AomiPackage): string {
+  const state = [`${row.enabled ? "on" : "off"} (${REASONS[row.reason]})`];
+  if (asksForMore(row)) state.push(row.running?.version ? `asks for more (runs ${row.running.version})` : "asks for more");
+  if (row.listing === "delisted") state.push("removed by Aomi");
+  return state.join(" · ");
+}
 
 /** What its guards check, never more than they do; none when nothing is. */
 function checkedLine({ checked, verified }: AomiPackage): string | undefined {
@@ -48,24 +63,13 @@ function checkedLine({ checked, verified }: AomiPackage): string | undefined {
 
 /** What the live release may reach, in the words the person approves. */
 export function notice(row: AomiPackage): string[] {
-  const { hosts, signatures } = row.envelope;
   const lines = [
-    `${row.display_name} (${row.id}) may:`,
-    hosts.length ? `  reach ${hosts.join(", ")}` : "  reach no outside hosts",
+    `${row.display_name} (${row.id})${row.live.version ? ` · ${row.live.version}` : ""}`,
+    ...capabilityLines(packageCapabilities(row)),
   ];
-  if (row.prepares.length)
-    lines.push(
-      `  prepare ${row.prepares.map((family) => FAMILIES[family]).join(" and ")} transactions`,
-    );
-  for (const signature of signatures)
-    lines.push(
-      `  ask for ${signature.kind} signatures${signature.primary_types.length ? ` (${signature.primary_types.join(", ")})` : ""}`,
-    );
   const checked = checkedLine(row);
-  if (checked) lines.push(`  ${checked}; other calls are partly covered`);
-  else if (row.prepares.length || signatures.length)
-    lines.push("  no check of its own: what it prepares is partly covered");
-  if (!row.verified) lines.push("Not verified by Aomi.");
+  if (checked) lines.push(`${checked}; other calls are partly covered`);
+  if (!row.verified) lines.push(unverifiedPackageWarning);
   return lines.map(plain);
 }
 
@@ -156,6 +160,14 @@ export function packageLines(row: AomiPackage): string[] {
     `Chains  ${row.chains.join(", ") || "any"}${row.tags.length ? `  Tags  ${row.tags.join(", ")}` : ""}`,
     "",
     ...notice(row),
+    ...(row.running
+      ? [
+          `Running release ${row.running.release ?? "host"} · ${row.running.version ?? row.running.why}`,
+        ]
+      : []),
+    ...(row.new_capabilities
+      ? section("New capabilities", capabilityLines(row.new_capabilities, true))
+      : []),
     ...section("Tools", row.tools.map(named)),
     ...section(
       "Instructions",
@@ -196,16 +208,29 @@ async function turnOn(
   flags: Flags & { yes?: boolean },
   row: AomiPackage,
 ): Promise<void> {
-  if (!flags.yes) {
-    for (const line of notice(row)) out(line);
-    if (!(await confirm(`Turn on ${row.id}?`)))
-      throw new CliError("Not turned on");
+  if (!row.verified) {
+    for (const line of notice(row)) err(line);
+    if (!flags.yes)
+      throw new CliError(
+        `${row.id} is not verified by Aomi. Run again with --yes to accept and turn it on.`,
+      );
   }
-  const result = await aomi.account.packages.setChoice(row.package_id, true, {
-    threadId: flags.thread,
-  });
+  const options = { threadId: flags.thread };
+  const accept = row.verified ? undefined : packageAcceptance(row);
+  const updating = asksForMore(row);
+  const result =
+    updating && accept
+      ? await aomi.account.packages.consent(row.package_id, accept, options)
+      : await aomi.account.packages.setChoice(row.package_id, true, {
+          ...options,
+          accept,
+        });
   if (flags.json) return json(result);
-  out(`${result.id} is on`);
+  out(
+    updating
+      ? `${result.id} now runs ${result.running?.version ?? result.live.version ?? result.live.release}`
+      : `${result.id} is on`,
+  );
 }
 
 export async function on(

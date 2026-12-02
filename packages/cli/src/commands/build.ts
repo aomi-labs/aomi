@@ -49,7 +49,8 @@ export type Phase =
   | "pack"
   | "check"
   | "upload"
-  | "promote";
+  | "promote"
+  | "listing";
 
 /** How packages are built: `--no-build` and `--wasm <name>=<path>`. */
 export type BuildFlags = { build?: boolean; wasm?: string[] };
