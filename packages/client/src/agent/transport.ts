@@ -24,6 +24,7 @@ type RequestResponse = (
 export type AgentAccessErrorCode =
   | "agent_not_found"
   | "agent_inactive"
+  | "origin_not_allowed"
   | "agent_key_required"
   | "agent_key_not_scoped";
 
@@ -50,6 +51,7 @@ export class AgentApiError extends AomiApiError {
   static readonly AGENT_ACCESS_CODES: readonly AgentAccessErrorCode[] = [
     "agent_not_found",
     "agent_inactive",
+    "origin_not_allowed",
     "agent_key_required",
     "agent_key_not_scoped",
   ];

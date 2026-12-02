@@ -133,7 +133,7 @@ export function AomiRuntimeCore({
   const readComposerTextRef = useRef<() => string>(() => "");
   const restoreComposerTextRef = useRef<(text: string) => void>(() => {});
   const notificationContext = useNotification();
-  const rateLimitNotice = useRef<string | undefined>(undefined);
+  const persistentSendNotice = useRef<string | undefined>(undefined);
   const userContext = useUser();
   const {
     getControlState,
@@ -194,9 +194,9 @@ export function AomiRuntimeCore({
         });
     },
     onSendSuccess: (threadId) => {
-      if (rateLimitNotice.current) {
-        notificationContext.dismissNotification(rateLimitNotice.current);
-        rateLimitNotice.current = undefined;
+      if (persistentSendNotice.current) {
+        notificationContext.dismissNotification(persistentSendNotice.current);
+        persistentSendNotice.current = undefined;
       }
       const wasRemote = remoteThreadIdsRef.current.has(threadId);
       remoteThreadIdsRef.current.add(threadId);
@@ -229,12 +229,12 @@ export function AomiRuntimeCore({
         failure.notice.agentKeyTarget = target?.agent
           ? { agent: target.agent }
           : {};
-        failure.notice.duration = Infinity;
       }
-      if (failure.rateLimited && rateLimitNotice.current)
-        notificationContext.dismissNotification(rateLimitNotice.current);
+      const persistent = failure.notice.duration === Infinity;
+      if (persistent && persistentSendNotice.current)
+        notificationContext.dismissNotification(persistentSendNotice.current);
       const noticeId = notificationContext.showNotification(failure.notice);
-      if (failure.rateLimited) rateLimitNotice.current = noticeId;
+      if (persistent) persistentSendNotice.current = noticeId;
     },
   });
 

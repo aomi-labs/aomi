@@ -56,7 +56,9 @@ React chat widget and for first-party host composition.
   start intent. Passing the removed `applicationId` prop displays a configuration
   error before the wallet provider mounts. A thread keeps its agent; `thread_agent_mismatch` shows a
   notice and is never retried with another agent. There is no agent
-  picker and no `routing` prop.
+  picker and no `routing` prop. If the backend refuses the site or the agent,
+  the composer keeps the draft and the widget displays the reason until dismissal
+  or a successful send. Retrying replaces the previous refusal.
 - `AomiFrame.Composer` takes host-owned routing in `controlBarProps.routing`:
   `agents` (slugs a chat may talk to) and an optional `defaultAgent`, which
   counts as listed. A chat talks to its thread's agent when listed (a host

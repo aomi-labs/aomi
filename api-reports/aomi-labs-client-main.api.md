@@ -476,7 +476,7 @@ export type ActionResultFor<Type extends ActionType> = Type extends "sign" ? Ext
 export type ActionType = ActionRequest["type"];
 
 // @public
-export type AgentAccessErrorCode = "agent_not_found" | "agent_inactive" | "agent_key_required" | "agent_key_not_scoped";
+export type AgentAccessErrorCode = "agent_not_found" | "agent_inactive" | "origin_not_allowed" | "agent_key_required" | "agent_key_not_scoped";
 
 // @public (undocumented)
 export class AgentApiError extends AomiApiError {

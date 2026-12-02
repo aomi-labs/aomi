@@ -70,6 +70,7 @@ describe("AgentTransport", () => {
   it.each([
     [404, "agent_not_found"],
     [409, "agent_inactive"],
+    [403, "origin_not_allowed"],
     [401, "agent_key_required"],
     [403, "agent_key_not_scoped"],
   ])(

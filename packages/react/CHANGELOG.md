@@ -1,5 +1,9 @@
 # @aomi-labs/react
 
+## 2.0.1
+
+- Keep agent access refusals visible with the draft and explain when the current site is blocked.
+
 ## 2.0.0
 
 ### Major Changes
