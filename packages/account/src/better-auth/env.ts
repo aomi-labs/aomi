@@ -1,5 +1,14 @@
+export interface BetterAuthSecretEntry {
+  version: number;
+  value: string;
+}
+
 export interface AccountAuthEnv {
   betterAuthSecret: string;
+  /** Optional versioned keyring parsed from `BETTER_AUTH_SECRETS`
+   *  (`2:<secret>,1:<secret>`). When set, Better Auth uses slot 0 for new
+   *  signatures/envelopes and keeps `betterAuthSecret` as legacy fallback. */
+  betterAuthSecrets?: BetterAuthSecretEntry[];
   betterAuthUrl: string;
   siweDomain: string;
   siweEmailDomain?: string;
@@ -39,6 +48,7 @@ export function readAccountAuthEnv(
       devDefault: DEV_BETTER_AUTH_SECRET,
       allowDevDefaults,
     }),
+    betterAuthSecrets: parseBetterAuthSecrets(env.BETTER_AUTH_SECRETS),
     betterAuthUrl,
     siweDomain: env.AOMI_AUTH_DOMAIN ?? url.host,
     siweEmailDomain: env.AOMI_AUTH_EMAIL_DOMAIN,
@@ -69,6 +79,44 @@ export function readAccountAuthEnv(
 function nonEmpty(value: string | undefined): string | undefined {
   const trimmed = value?.trim();
   return trimmed ? trimmed : undefined;
+}
+
+export function parseBetterAuthSecrets(
+  raw: string | undefined,
+): BetterAuthSecretEntry[] | undefined {
+  const trimmed = raw?.trim();
+  if (!trimmed) return undefined;
+  const entries: BetterAuthSecretEntry[] = [];
+  const seen = new Set<number>();
+  for (const part of trimmed.split(",")) {
+    const item = part.trim();
+    if (!item) continue;
+    const colon = item.indexOf(":");
+    if (colon <= 0) {
+      throw new Error(
+        "BETTER_AUTH_SECRETS entries must have the form `<version>:<secret>`",
+      );
+    }
+    const versionStr = item.slice(0, colon).trim();
+    const value = item.slice(colon + 1).trim();
+    if (!/^[1-9]\d*$/.test(versionStr)) {
+      throw new Error(
+        `BETTER_AUTH_SECRETS version must be a positive integer, got '${versionStr}'`,
+      );
+    }
+    const version = Number(versionStr);
+    if (seen.has(version)) {
+      throw new Error(`duplicate BETTER_AUTH_SECRETS version ${version}`);
+    }
+    if (value.length < 32) {
+      throw new Error(
+        `BETTER_AUTH_SECRETS entry v${version} must be at least 32 characters`,
+      );
+    }
+    seen.add(version);
+    entries.push({ version, value });
+  }
+  return entries.length > 0 ? entries : undefined;
 }
 
 export function isAccountAuthLocalRuntime(

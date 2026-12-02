@@ -59,4 +59,26 @@ describe("GitHub CLI sessions", () => {
     expect(second).toEqual(first);
     expect(first?.accessToken).toBe(second?.accessToken);
   });
+
+  it("verifies sessions and PKCE exchanges signed by retired keys in the ring", async () => {
+    const oldSecret = "old-session-secret-that-is-long-enough-1";
+    const newSecret = "new-session-secret-that-is-long-enough-2";
+    const oldSigner = new GitHubSessionSigner(oldSecret);
+    const rotated = new GitHubSessionSigner(`${newSecret},${oldSecret}`);
+    const retiredOnly = new GitHubSessionSigner(newSecret);
+
+    const oldBrowserToken = await oldSigner.issueSession(session);
+    const oldCliCode = await oldSigner.issueCliExchange(session, "c".repeat(43));
+    const newBrowserToken = await rotated.issueSession(session);
+
+    await expect(rotated.readSession(oldBrowserToken)).resolves.toEqual(session);
+    await expect(rotated.readCliExchange(oldCliCode)).resolves.toMatchObject({
+      session,
+      codeChallenge: "c".repeat(43),
+    });
+    await expect(retiredOnly.readSession(newBrowserToken)).resolves.toEqual(
+      session,
+    );
+    await expect(retiredOnly.readSession(oldBrowserToken)).resolves.toBeNull();
+  });
 });

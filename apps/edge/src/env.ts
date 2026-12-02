@@ -48,6 +48,8 @@ export interface EdgeEnv {
   HYPERDRIVE?: { connectionString: string };
   /** Better Auth's session and cookie signing secret (secret, pushed by deploy, 32+ characters). */
   BETTER_AUTH_SECRET?: string;
+  /** Optional versioned Better Auth keyring (`2:<secret>,1:<secret>`); `BETTER_AUTH_SECRET` stays as legacy fallback. */
+  BETTER_AUTH_SECRETS?: string;
   /** The public portal origin Better Auth issues for (cookies, OAuth issuer, SIWE domain). */
   BETTER_AUTH_URL?: string;
   /** Sentry project DSN; unset leaves error reporting off. */
