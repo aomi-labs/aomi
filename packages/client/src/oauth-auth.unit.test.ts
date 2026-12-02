@@ -417,37 +417,40 @@ describe("Better Auth guest bootstrap", () => {
     },
   );
 
-  it("does not refresh an OAuth grant for an Agent access failure", async () => {
-    const upstream = vi
-      .fn()
-      .mockResolvedValue(
-        Response.json(
-          { error: { code: "agent_key_not_scoped", message: "Wrong Agent" } },
-          { status: 403 },
-        ),
-      );
-    const oauth = vi.fn(async (request: AomiOAuthTokenRequest) => ({
-      accessToken: "agent-token",
-      expiresAt: Date.now() + 60_000,
-      resource: request.resource,
-      scopes: request.scopes,
-    }));
-    const authorized = wrapFetchWithPublicApiAuthorization({
-      fetch: upstream as typeof fetch,
-      baseUrl: "https://aomi.chat",
-      oauth,
-    });
+  it.each(["agent_key_not_scoped", "origin_not_allowed"])(
+    "does not refresh an OAuth grant for %s",
+    async (code) => {
+      const upstream = vi
+        .fn()
+        .mockResolvedValue(
+          Response.json(
+            { error: { code, message: "Agent access denied" } },
+            { status: 403 },
+          ),
+        );
+      const oauth = vi.fn(async (request: AomiOAuthTokenRequest) => ({
+        accessToken: "agent-token",
+        expiresAt: Date.now() + 60_000,
+        resource: request.resource,
+        scopes: request.scopes,
+      }));
+      const authorized = wrapFetchWithPublicApiAuthorization({
+        fetch: upstream as typeof fetch,
+        baseUrl: "https://aomi.chat",
+        oauth,
+      });
 
-    expect(
-      (
-        await authorized("https://aomi.chat/v1/agent/chat", {
-          method: "POST",
-        })
-      ).status,
-    ).toBe(403);
-    expect(upstream).toHaveBeenCalledTimes(1);
-    expect(oauth).toHaveBeenCalledTimes(1);
-  });
+      expect(
+        (
+          await authorized("https://aomi.chat/v1/agent/chat", {
+            method: "POST",
+          })
+        ).status,
+      ).toBe(403);
+      expect(upstream).toHaveBeenCalledTimes(1);
+      expect(oauth).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it("finishes an in-flight guest session before a wallet session transition", async () => {
     vi.stubGlobal("location", { origin: "https://aomi.chat" });

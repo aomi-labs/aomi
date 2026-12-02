@@ -1,5 +1,6 @@
 import { test, expect } from "../journey-fixture";
 import type { Request } from "@playwright/test";
+import { WidgetPage } from "../pom/widget";
 
 // Auth, account and agent reads; a guest's first load reads `/v1/account`
 // and `/v1/agent/sessions`, and its catalog only from the public feed.
@@ -79,4 +80,48 @@ test("the Portal's OAuth token route rejects an unregistered origin", async ({
   });
   expect(foreign.status()).toBe(403);
   expect(await foreign.json()).toEqual({ error: "origin_not_allowed" });
+});
+
+test("an agent refusing the site shows its reason and keeps the unsent draft", async ({
+  page,
+}) => {
+  const widget = new WidgetPage(page);
+  await page.route("**/v1/agent/chat", (route) =>
+    route.fulfill({
+      status: 403,
+      json: {
+        error: {
+          code: "origin_not_allowed",
+          message: "This origin may not chat with this agent.",
+        },
+      },
+    }),
+  );
+
+  await page.goto("/");
+  await widget.ready();
+  await page.clock.install();
+  const draft = "Hello from this site";
+  await widget.submit(draft);
+  const notices = page.getByRole("region", { name: "Notifications" });
+  await expect(
+    notices.getByText("Agent unavailable on this site"),
+  ).toBeVisible();
+  await expect(
+    notices.getByText(/add this site to its allowed origins/),
+  ).toBeVisible();
+  await expect(widget.input).toHaveText(draft);
+  await expect(widget.userMessages).toHaveCount(0);
+  await page.clock.fastForward(7_000);
+  await expect(notices).toBeVisible();
+
+  const refused = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/v1/agent/chat") && response.status() === 403,
+  );
+  await widget.send.click();
+  await refused;
+  await expect(widget.input).toHaveText(draft);
+  await notices.getByRole("button", { name: "Close notification" }).click();
+  await expect(notices).toBeHidden();
 });

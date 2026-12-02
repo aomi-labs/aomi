@@ -17,7 +17,12 @@ const AGENT_ACCESS_NOTICES: Record<
   agent_not_found: {
     title: "Agent not found",
     message:
-      "This Agent doesn't exist or is no longer available. Check the Agent name or ID configured for this chat.",
+      "This Agent doesn't exist or is no longer available. Check the publisher/name configured for this chat.",
+  },
+  origin_not_allowed: {
+    title: "Agent unavailable on this site",
+    message:
+      "This agent’s owner needs to add this site to its allowed origins before you can chat here.",
   },
   agent_inactive: {
     title: "Agent not active",
@@ -38,7 +43,6 @@ const AGENT_ACCESS_NOTICES: Record<
 
 export type SendFailure = {
   notice: NotificationData;
-  rateLimited?: boolean;
   /** The chat is gone for this user; stop reopening it on load. */
   forgetThread?: boolean;
 };
@@ -75,7 +79,6 @@ export function describeSendFailure(
           ? `in ${Math.max(1, seconds)} seconds`
           : `in about ${Math.ceil(seconds / 60)} minutes`;
     return {
-      rateLimited: true,
       notice: {
         type: "error",
         title: "Too many requests",
@@ -88,7 +91,6 @@ export function describeSendFailure(
   }
   if (status === 429 && !startUncertain)
     return {
-      rateLimited: true,
       notice: {
         type: "error",
         title: "Too many requests",
@@ -134,6 +136,7 @@ export function describeSendFailure(
       notice: {
         type: "error",
         ...AGENT_ACCESS_NOTICES[apiError.agentAccessCode],
+        duration: Infinity,
       },
     };
   if (apiError?.code === "agent_loading")
@@ -145,7 +148,20 @@ export function describeSendFailure(
           "This Agent is still loading on the server. Send your message again in a few seconds.",
       },
     };
-  // A wrong Agent ID reaches the backend as a generic refusal.
+  // Other agent policy refusals carry the backend's reason (e.g. sign-in required).
+  if (
+    apiError?.code.startsWith("agent_") &&
+    apiError.code !== "agent_request_failed"
+  )
+    return {
+      notice: {
+        type: "error",
+        title: "Agent unavailable",
+        message: apiError.message,
+        duration: Infinity,
+      },
+    };
+  // An older server may return a generic refusal for a named agent.
   if (
     directAgent &&
     apiError &&
@@ -157,7 +173,8 @@ export function describeSendFailure(
         type: "error",
         title: "Agent not available",
         message:
-          "This Agent ID isn't available. Check the agentId configured for this chat.",
+          "Check the publisher/name configured for this chat and whether you have access.",
+        duration: Infinity,
       },
     };
   if (apiError?.code === "session_not_found")

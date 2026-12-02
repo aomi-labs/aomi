@@ -28,6 +28,12 @@ describe("send failure notices", () => {
     expect(failure.forgetThread).toBeFalsy();
   });
   it.each([
+    [
+      403,
+      "origin_not_allowed",
+      "Agent unavailable on this site",
+      /allowed origins/,
+    ],
     [404, "agent_not_found", "Agent not found", /doesn't exist/],
     [409, "agent_inactive", "Agent not active", /isn't active yet/],
     [
@@ -50,6 +56,7 @@ describe("send failure notices", () => {
         type: "error",
         title,
         message: expect.stringMatching(message),
+        duration: Infinity,
       });
       expect(failure.forgetThread).toBeFalsy();
     },
@@ -151,11 +158,20 @@ describe("send failure notices", () => {
     );
   });
 
-  it("names the Agent ID when a Direct chat is refused", () => {
+  it("preserves the server's reason for other agent refusals", () => {
+    expect(
+      describeSendFailure(apiError(403, "agent_signed_in"), false, true).notice,
+    ).toMatchObject({
+      message: "agent_signed_in from server",
+      duration: Infinity,
+    });
+  });
+
+  it("explains a generic refusal for a named agent", () => {
     const refused = apiError(403, "forbidden");
     expect(describeSendFailure(refused, false, true).notice).toMatchObject({
       title: "Agent not available",
-      message: expect.stringMatching(/Agent ID isn't available/),
+      message: expect.stringMatching(/publisher\/name.*access/),
     });
     expect(describeSendFailure(refused, false).notice.title).toBe(
       "Message not sent",

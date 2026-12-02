@@ -1,5 +1,9 @@
 # @aomi-labs/widget
 
+## 6.0.1
+
+- Show persistent agent refusal notices in embedded chats.
+
 ## 6.0.0
 
 ### Major Changes

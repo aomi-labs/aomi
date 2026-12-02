@@ -1,5 +1,9 @@
 # @aomi-labs/client
 
+## 2.0.2
+
+- Identify a disallowed embed origin as an agent access error and skip credential refresh.
+
 ## 2.0.1
 
 ### Major Changes
