@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { Aomi } from "./aomi";
 import { AccountGraphApiError } from "../account/graph";
 import { AomiError, isAomiError } from "../api-error";
+import type { AomiOAuthTokenRequest } from "../authorization";
 import { bearer } from "./auth";
 
 type Call = { method: string; path: string; body: unknown; csrf: boolean };
@@ -128,6 +129,78 @@ describe("aomi.account", () => {
     await expect(aomi.account.packages.setChoice(7, false)).rejects.toSatisfy(
       (error) => error instanceof AccountGraphApiError && error.status === 409,
     );
+  });
+
+  it("uses each public package route's OAuth scope and sends the account grant", async () => {
+    const origin = "https://api.example";
+    const oauth = vi.fn(
+      async ({ resource, scopes }: AomiOAuthTokenRequest) => ({
+        accessToken: "package-grant",
+        resource,
+        scopes,
+        expiresAt: Number.MAX_SAFE_INTEGER,
+      }),
+    );
+    const calls: string[] = [];
+    const fetch = vi.fn<typeof globalThis.fetch>(async (url, init) => {
+      expect(new Headers(init?.headers).get("authorization")).toBe(
+        "Bearer package-grant",
+      );
+      calls.push(`${init?.method} ${String(url).slice(origin.length)}`);
+      return Response.json({});
+    });
+    const { packages } = new Aomi({ baseUrl: origin, oauth, fetch }).account;
+    await packages.list({ threadId: "t 1" });
+    await packages.activate("code");
+    await packages.setChoice(7, true, { account: "a" });
+    await packages.clearChoice(7);
+    await packages.setSecret(7, "KEY", "value");
+    await packages.clearSecret(7, "KEY");
+    await packages.remove(7);
+    expect(calls).toEqual([
+      "GET /v1/account/packages?thread_id=t%201",
+      "POST /v1/account/packages/activate",
+      "PUT /v1/account/packages/7/choice?account=a",
+      "DELETE /v1/account/packages/7/choice",
+      "PUT /v1/account/packages/7/secrets/KEY",
+      "DELETE /v1/account/packages/7/secrets/KEY",
+      "DELETE /v1/account/packages/7",
+    ]);
+    expect(oauth.mock.calls.map(([grant]) => grant.resource)).toEqual(
+      Array(7).fill(origin + "/v1/account"),
+    );
+    expect(oauth.mock.calls.map(([grant]) => grant.scopes)).toEqual([
+      ["account:packages:read"],
+      ["account:packages:write"],
+      ["account:packages:write"],
+      ["account:packages:write"],
+      ["account:credentials:write"],
+      ["account:credentials:write"],
+      ["account:packages:write", "account:credentials:write"],
+    ]);
+  });
+
+  it("keeps a required first-party session on its own package path", async () => {
+    const oauth = vi.fn(async () => null);
+    const getAccountBearer = Object.assign(async () => "session-token", {
+      required: true,
+    });
+    const fetch = vi.fn<typeof globalThis.fetch>(async (url, init) => {
+      expect(String(url)).toBe("https://chat.example/api/account/packages");
+      expect(new Headers(init?.headers).get("authorization")).toBe(
+        "Bearer session-token",
+      );
+      return Response.json({ packages: [] });
+    });
+    const aomi = new Aomi({
+      baseUrl: "https://chat.example",
+      fetch,
+      getAccountBearer,
+      oauth,
+    });
+    await aomi.account.packages.list();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(oauth).not.toHaveBeenCalled();
   });
 
   it("adds a private package with its code, removes it and reports an invalid code", async () => {

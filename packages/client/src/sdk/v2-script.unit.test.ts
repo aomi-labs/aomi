@@ -254,8 +254,8 @@ const routes: Record<string, unknown> = {
     ],
   },
   "GET /v1/account/agent-wallets/aw_1/balances": { networks: [] },
-  "PUT /api/account/packages/7/choice": { package_id: 7, enabled: true },
-  "PUT /api/account/packages/7/secrets/API_KEY": {
+  "PUT /v1/account/packages/7/choice": { package_id: 7, enabled: true },
+  "PUT /v1/account/packages/7/secrets/API_KEY": {
     slot: "API_KEY",
     status: "ready",
   },

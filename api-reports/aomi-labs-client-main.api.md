@@ -625,7 +625,7 @@ export class Aomi {
 
 // @public
 export class AomiAccount extends AccountTransport {
-    constructor(requestResponse: RequestResponse_2);
+    constructor(requestResponse: RequestResponse_2, packagesPath?: "/api/account/packages" | "/v1/account/packages");
     // (undocumented)
     readonly guard: AomiGuard;
     readonly logins: {
@@ -679,7 +679,7 @@ export type AomiAccountConnections = {
 
 // @public
 export class AomiAccountPackages {
-    constructor(request: AccountRequest_2);
+    constructor(request: AccountRequest_2, basePath?: "/api/account/packages" | "/v1/account/packages");
     activate(code: string, options?: {
         account?: string;
     }): Promise<AomiPackage>;

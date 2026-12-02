@@ -183,7 +183,7 @@ await aomi.agent.run("Summarize this market", {
 ```
 
 Signed-in clients read the Library and switch packages on or off for their
-chats. Each row carries the effective state for the thread's agent
+chats. OAuth clients use `/v1/account/packages` with the account grant. First-party sessions use `/api/account/packages`. Each row carries the effective state for the thread's agent
 (`enabled`, `reason`), whether the live release is verified, its capability
 envelope, and its secret slots. A person slot reports `ready` or `missing`;
 saved values are never returned. Packages the agent lists stay on, so turning

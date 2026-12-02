@@ -72,13 +72,26 @@ type AccountRequest = <T>(path: string, init: RequestInit) => Promise<T>;
  * once the request is signed in as any other.
  */
 export class AomiAccountPackages {
-  constructor(private readonly request: AccountRequest) {}
+  constructor(
+    private readonly request: AccountRequest,
+    private readonly basePath:
+      | "/api/account/packages"
+      | "/v1/account/packages" = "/api/account/packages",
+  ) {}
+
+  private packagePath(packageId: number) {
+    return `${this.basePath}/${encodeURIComponent(String(packageId))}`;
+  }
+
+  private secretPath(packageId: number, slot: string) {
+    return `${this.packagePath(packageId)}/secrets/${encodeURIComponent(slot)}`;
+  }
 
   /** The rows for `threadId`'s agent, or for `aomi/main` without a thread. */
   list(
     options: { threadId?: string; signal?: AbortSignal } = {},
   ): Promise<AomiPackageCatalog> {
-    return this.request(`/api/account/packages${packageQuery(options)}`, {
+    return this.request(`${this.basePath}${packageQuery(options)}`, {
       method: "GET",
       signal: options.signal,
     });
@@ -94,14 +107,11 @@ export class AomiAccountPackages {
     code: string,
     options: { account?: string } = {},
   ): Promise<AomiPackage> {
-    return this.request(
-      `/api/account/packages/activate${packageQuery(options)}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code }),
-      },
-    );
+    return this.request(`${this.basePath}/activate${packageQuery(options)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code }),
+    });
   }
 
   /** Take out a package the account added with a code (`removable`): its
@@ -112,9 +122,12 @@ export class AomiAccountPackages {
     packageId: number,
     options: { account?: string } = {},
   ): Promise<{ removed: true }> {
-    return this.request(`${packagePath(packageId)}${packageQuery(options)}`, {
-      method: "DELETE",
-    });
+    return this.request(
+      `${this.packagePath(packageId)}${packageQuery(options)}`,
+      {
+        method: "DELETE",
+      },
+    );
   }
 
   /** Switch a package on or off in `threadId`'s chat, as `list` reads it.
@@ -126,7 +139,7 @@ export class AomiAccountPackages {
     options: { threadId?: string; account?: string } = {},
   ): Promise<AomiPackage> {
     return this.request(
-      `${packagePath(packageId)}/choice${packageQuery(options)}`,
+      `${this.packagePath(packageId)}/choice${packageQuery(options)}`,
       {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -141,7 +154,7 @@ export class AomiAccountPackages {
     options: { threadId?: string; account?: string } = {},
   ): Promise<AomiPackage> {
     return this.request(
-      `${packagePath(packageId)}/choice${packageQuery(options)}`,
+      `${this.packagePath(packageId)}/choice${packageQuery(options)}`,
       {
         method: "DELETE",
       },
@@ -156,7 +169,7 @@ export class AomiAccountPackages {
     options: { account?: string } = {},
   ): Promise<AomiPackageSecretStatus> {
     return this.request(
-      `${secretPath(packageId, slot)}${packageQuery(options)}`,
+      `${this.secretPath(packageId, slot)}${packageQuery(options)}`,
       {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -171,7 +184,7 @@ export class AomiAccountPackages {
     options: { account?: string } = {},
   ): Promise<AomiPackageSecretStatus> {
     return this.request(
-      `${secretPath(packageId, slot)}${packageQuery(options)}`,
+      `${this.secretPath(packageId, slot)}${packageQuery(options)}`,
       { method: "DELETE" },
     );
   }
@@ -187,10 +200,6 @@ const packageQuery = (options: { threadId?: string; account?: string }) => {
   );
   return query.length ? `?${query.join("&")}` : "";
 };
-const packagePath = (packageId: number) =>
-  `/api/account/packages/${encodeURIComponent(String(packageId))}`;
-const secretPath = (packageId: number, slot: string) =>
-  `${packagePath(packageId)}/secrets/${encodeURIComponent(slot)}`;
 
 /** Transaction safety, for the account or one thread. */
 export class AomiGuard {
@@ -243,11 +252,15 @@ export class AomiAccount extends AccountTransport {
     remove(id: string): Promise<unknown>;
   };
 
-  constructor(requestResponse: RequestResponse) {
+  constructor(
+    requestResponse: RequestResponse,
+    packagesPath?: "/api/account/packages" | "/v1/account/packages",
+  ) {
     super(requestResponse);
     this.wallets = new AomiAccountWallets(requestResponse);
-    this.packages = new AomiAccountPackages((path, init) =>
-      this.request(path, init),
+    this.packages = new AomiAccountPackages(
+      (path, init) => this.request(path, init),
+      packagesPath,
     );
     this.guard = new AomiGuard(new TransactionSafetyTransport(requestResponse));
     this.logins = {
