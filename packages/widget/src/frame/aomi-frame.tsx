@@ -14,9 +14,6 @@ import {
   AomiRuntimeProvider,
   AomiChatBoundary,
   useAomiRuntime,
-  useDisplayQuery,
-  useAomiDisplayCache,
-  useAuthEndpoints,
   type DisplayPersistence,
   type RuntimeAccount,
 } from "@aomi-labs/react";
@@ -41,9 +38,8 @@ import {
 } from "@/wallet/use-action-capabilities";
 import { testIds } from "../test-ids";
 import { useRuntimeAccount } from "./runtime-account";
-import { packageCatalogQuery } from "../library/use-package-catalog";
-import { useShellAomi } from "../account/transport";
-import { StatusPill } from "../ui/aomi/status-pill";
+import { useAgentIncludesUnverified } from "../library/use-package-catalog";
+import { UnverifiedAgentMark } from "../library/catalog-row";
 import { CurrentThreadStatus } from "./current-thread-status";
 
 // =============================================================================
@@ -275,28 +271,9 @@ const Header: FC<HeaderProps> = ({
   showSidebarTrigger = true,
   className,
 }) => {
-  const { currentThreadId, getThreadMetadata, isRemoteThread } =
-    useAomiRuntime();
-  const scope = useAomiDisplayCache()?.scope;
-  const accountId =
-    scope?.account?.kind === "user" ? scope.account.id : undefined;
-  const threadId = isRemoteThread?.(currentThreadId)
-    ? currentThreadId
-    : undefined;
-  const catalog = useDisplayQuery({
-    ...packageCatalogQuery(useShellAomi(), accountId, threadId),
-    enabled: Boolean(accountId),
-  });
-  const {
-    state: { agentCards },
-  } = useAuthEndpoints();
+  const { currentThreadId, getThreadMetadata } = useAomiRuntime();
+  const marked = useAgentIncludesUnverified();
   const meta = getThreadMetadata(currentThreadId);
-  const agent = meta?.control?.agent ?? scope?.agentScope;
-  const catalogAgent = catalog.data?.agent;
-  const marked =
-    catalogAgent && (threadId || !agent || agent === catalogAgent.id)
-      ? catalogAgent.includes_unverified
-      : agentCards.find((card) => card.agent === agent)?.includes_unverified;
   const currentTitle =
     meta?.title && meta.title !== "New Chat" ? meta.title : null;
 
@@ -318,9 +295,7 @@ const Header: FC<HeaderProps> = ({
           {currentTitle}
         </span>
       )}
-      {marked && (
-        <StatusPill tone="warning">Includes unverified packages</StatusPill>
-      )}
+      {marked && <UnverifiedAgentMark />}
       <div className="ml-auto flex min-w-0 items-center gap-2.5">
         {withControl && <ControlBar {...controlBarProps} />}
         {children}

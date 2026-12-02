@@ -6,6 +6,7 @@ import {
   PackageTile,
   StatusPill,
   Tag,
+  VerificationMark,
   type StatusTone,
 } from "@aomi-labs/widget/host-composition";
 import {
@@ -38,7 +39,6 @@ import {
   Mono,
   Notice,
   Row,
-  VerifiedCheck,
   formatTime,
   packageKind,
   repoUrl,
@@ -306,11 +306,9 @@ export function PackageDetailView({ name }: { name: string }) {
         title={shortName(data.package.id)}
         badges={
           <>
-            {data.verified ? (
-              <VerifiedCheck />
-            ) : (
-              live && <StatusPill tone="warning">Unverified</StatusPill>
-            )}
+            {data.verified || live ? (
+              <VerificationMark verified={data.verified} />
+            ) : null}
             {live ? (
               <StatusPill tone="success" dot>
                 Live

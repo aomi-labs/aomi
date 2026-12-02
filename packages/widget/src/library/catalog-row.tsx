@@ -1,5 +1,9 @@
 "use client";
-import type { AomiPackage, AomiPublicPackage } from "@aomi-labs/client";
+import {
+  asksForMore,
+  type AomiPackage,
+  type AomiPublicPackage,
+} from "@aomi-labs/client";
 import {
   ChatCircleIcon,
   CircleNotchIcon,
@@ -13,7 +17,7 @@ import { StatusPill } from "@/ui/aomi/status-pill";
 import { PackageTile } from "@/icons/package-mark";
 import { packageIconUrl } from "@/icons/preview-package-icons";
 import type { ReactNode } from "react";
-import { asksForMore, isAccountRow, packageAction, publisher } from "./model";
+import { isAccountRow, packageAction, publisher } from "./model";
 
 /** What a package row shows: the Library row and Build's agent packages. */
 export type PackageSummaryRow = Pick<
@@ -21,21 +25,54 @@ export type PackageSummaryRow = Pick<
   "id" | "display_name" | "description" | "icon_url" | "verified"
 >;
 
-/** "by publisher", with the verified mark for a package Aomi verified. */
+/** Aomi's mark on a package: the verified check, or "Unverified". */
+export function VerificationMark({ verified }: { verified: boolean }) {
+  return verified ? (
+    <SealCheckIcon
+      role="img"
+      aria-label="Verified"
+      className="text-aomi-accent-strong inline size-3.5 shrink-0 align-[-2px]"
+    />
+  ) : (
+    <StatusPill tone="warning">Unverified</StatusPill>
+  );
+}
+
+/** An agent that runs one of its own unverified packages. */
+export const UnverifiedAgentMark = () => (
+  <StatusPill tone="warning">Includes unverified packages</StatusPill>
+);
+
+/** A package Aomi delisted. */
+export const RemovedMark = () => (
+  <StatusPill tone="warning">Removed by Aomi</StatusPill>
+);
+
+/** "by publisher" and Aomi's mark. */
 export function Publisher({ row }: { row: Pick<AomiPublicPackage, "id" | "verified"> }) {
   return (
     <span className="type-meta text-aomi-muted inline-flex shrink-0 items-center gap-1 whitespace-nowrap">
       by {publisher(row)}
-      {row.verified ? (
-        <SealCheckIcon
-          aria-label="Verified"
-          className="text-aomi-accent-strong size-3.5"
-        />
-      ) : (
-        <StatusPill tone="warning">Unverified</StatusPill>
-      )}
+      <VerificationMark verified={row.verified} />
     </span>
   );
+}
+
+/** Reopens the consent review for an enabled package whose live release asks for more. */
+export function AsksForMore({
+  row,
+  busy,
+  onToggle,
+}: {
+  row: AomiPublicPackage;
+  busy: boolean;
+  onToggle: PackageActions["onToggle"];
+}) {
+  return isAccountRow(row) && asksForMore(row) ? (
+    <AomiButton size="sm" disabled={busy} onClick={() => onToggle(row, true)}>
+      Asks for more
+    </AomiButton>
+  ) : null;
 }
 
 /**
@@ -191,22 +228,14 @@ export function CatalogRow({
           dimmed={account !== null && !account.enabled}
           badge={
             account?.listing === "delisted" ? (
-              <StatusPill tone="warning">Removed by Aomi</StatusPill>
+              <RemovedMark />
             ) : account && !account.listed ? (
               <StatusPill tone="accent">Private</StatusPill>
             ) : null
           }
         />
       </button>
-      {account && asksForMore(account) ? (
-        <AomiButton
-          size="sm"
-          disabled={busy}
-          onClick={() => actions.onToggle(account, true)}
-        >
-          Asks for more
-        </AomiButton>
-      ) : null}
+      <AsksForMore row={row} busy={busy} onToggle={actions.onToggle} />
       {account ? <RowAction row={account} busy={busy} {...actions} /> : null}
     </article>
   );

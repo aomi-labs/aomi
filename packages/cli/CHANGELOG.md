@@ -1,20 +1,11 @@
 # @aomi-labs/cli
 
-## 2.0.5
-
-- Show chain family labels in Library and Build and match wildcard packages in Library filters.
-
-## 2.0.4
-
-- Honor the project publisher for package and agent release commands.
-
-## 2.0.3
-
-- Review unverified capabilities with --yes and manage public package listings.
-
 ## 2.0.2
 
-- Show package versions and build provenance. Check bundles and promote package versions by name, including with `--keep-live`.
+- Show package versions and build provenance; `aomi build check`; promote package versions, including with `--keep-live`.
+- Unverified packages need `--yes` to turn on; `aomi build list|unlist` and `publish --list`.
+- Honor the project publisher in release commands.
+- Show chain family labels and match wildcard packages in Library filters.
 
 ## 2.0.1
 

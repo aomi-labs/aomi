@@ -225,6 +225,7 @@ export {
 } from "./sdk/account";
 export type { AomiAccountStatement } from "./sdk/account";
 export {
+  asksForMore,
   isPackageCapabilities,
   capabilityLines,
   packageCapabilities,
@@ -428,7 +429,12 @@ export {
   megaeth,
   robinhood,
 } from "./chains";
-export { PACKAGE_EVM_CHAINS, matchesPackageChain, packageChainLabel, wildcardFamily } from "./package-chains";
+export {
+  PACKAGE_EVM_CHAINS,
+  matchesPackageChain,
+  packageChainLabel,
+  wildcardFamily,
+} from "./package-chains";
 export type { ChainInfo } from "./chains";
 
 // ======================================================================// Wallet Execution (native wallet only — AA executes server-side)

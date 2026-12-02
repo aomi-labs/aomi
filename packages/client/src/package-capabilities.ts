@@ -90,6 +90,15 @@ export function capabilityLines(
   return lines;
 }
 
+/** On, and the live release asks for more than the person accepted: the re-consent case. */
+export function asksForMore(row: AomiPackage): boolean {
+  return Boolean(
+    row.enabled &&
+    row.needs_consent &&
+    (row.consent != null || row.reason === "chosen_on"),
+  );
+}
+
 export function packageAcceptance(
   row: AomiPackage,
 ): AomiPackageAcceptance | undefined {

@@ -1,6 +1,6 @@
 {
   "name": "@aomi-labs/widget",
-  "version": "6.0.3",
+  "version": "6.0.2",
   "description": "Embeddable Aomi chat UI and wallet provider islands.",
   "license": "MIT",
   "repository": {

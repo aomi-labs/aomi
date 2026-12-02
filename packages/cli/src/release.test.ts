@@ -1785,26 +1785,18 @@ describe("builder identity and secret slots", () => {
     });
   });
 
-  it("includes the live version and its matching provenance in whoami", async () => {
+  it("includes the live version in whoami", async () => {
     const pkg = { ...identity.packages[0], live_version: "1.4.0" };
     answers["GET /api/build/publishers/me"] = Response.json({
       ...identity,
       packages: [pkg],
     });
-    answers["GET /api/build/packages/price"] = Response.json({
-      live: {
-        release: 3,
-        version: "1.4.0",
-        engine: "^1.0",
-        built_with: builtWith,
-      },
-    });
     expect((await cli("build", "whoami")).stdout).toContain(
-      `alice/price (live 3, 1.4.0) · ${builtLine}`,
+      "packages   alice/price (live 3, 1.4.0)\n",
     );
     expect(
       lines((await cli("build", "whoami", "--json")).stdout)[0].packages,
-    ).toEqual([{ ...pkg, engine: "^1.0", built_with: builtWith }]);
+    ).toEqual([pkg]);
   });
 
   it("sets a builder secret from stdin, preserving whitespace and stripping one newline", async () => {

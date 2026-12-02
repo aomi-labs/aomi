@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { AomiAgentPackageResolution, AomiPublicPackage } from "@aomi-labs/client";
 import {
   PackageSummary,
-  StatusPill,
+  RemovedMark,
   type PackageSummaryRow,
 } from "@aomi-labs/widget/host-composition";
 import { ListPanel } from "@/components/control-plane/list-panel";
@@ -78,7 +78,7 @@ export function PackageItem({
         row={row}
         badge={
           row.removed ? (
-            <StatusPill tone="warning">Removed by Aomi</StatusPill>
+            <RemovedMark />
           ) : null
         }
       />

@@ -1,30 +1,15 @@
 import type { FC, SVGProps } from "react";
 import {
   CHAIN_NAMES,
-  wildcardFamily,
+  PACKAGE_EVM_CHAINS,
   packageChainLabel,
+  wildcardFamily,
 } from "@aomi-labs/client";
 import {
   EthereumIcon,
   SolanaIcon,
   getChainIcon,
 } from "@aomi-labs/widget/host-composition";
-
-/** The chain ids of the registry's chain names (`registry::agent::CHAINS`) that have one. */
-const CHAIN_IDS: Record<string, number> = {
-  ethereum: 1,
-  sepolia: 11155111,
-  arbitrum: 42161,
-  optimism: 10,
-  polygon: 137,
-  base: 8453,
-  megaeth: 4326,
-  robinhood: 4663,
-  monad: 143,
-  "monad-testnet": 10143,
-  arc: 5042,
-  "arc-testnet": 5042002,
-};
 
 type ChainView = { label: string; Icon?: FC<SVGProps<SVGSVGElement>> };
 
@@ -37,7 +22,7 @@ export function chainView(name: string): ChainView {
       Icon: family === "evm" ? EthereumIcon : SolanaIcon,
     };
   if (name === "solana") return { label: "Solana", Icon: SolanaIcon };
-  const id = CHAIN_IDS[name];
+  const id = PACKAGE_EVM_CHAINS.get(name);
   return id
     ? { label: CHAIN_NAMES[id] ?? name, Icon: getChainIcon(id) }
     : { label: name };

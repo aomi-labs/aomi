@@ -1,4 +1,5 @@
 import {
+  asksForMore,
   packageChainLabel,
   capabilityLines,
   packageCapabilities,
@@ -42,15 +43,15 @@ const REASONS: Record<AomiPackage["reason"], string> = {
   off_by_default: "off by default",
 };
 
-const asksForMore = (row: AomiPackage) =>
-  row.enabled &&
-  row.needs_consent &&
-  (row.consent != null || row.reason === "chosen_on");
-
 /** State shown in both the Library list and package detail. */
 export function packageState(row: AomiPackage): string {
   const state = [`${row.enabled ? "on" : "off"} (${REASONS[row.reason]})`];
-  if (asksForMore(row)) state.push(row.running?.version ? `asks for more (runs ${row.running.version})` : "asks for more");
+  if (asksForMore(row))
+    state.push(
+      row.running?.version
+        ? `asks for more (runs ${row.running.version})`
+        : "asks for more",
+    );
   if (row.listing === "delisted") state.push("removed by Aomi");
   return state.join(" · ");
 }
@@ -71,7 +72,9 @@ export function notice(row: AomiPackage): string[] {
   ];
   const checked = checkedLine(row);
   if (checked) lines.push(`${checked}; other calls are partly covered`);
-  if (!row.verified) lines.push(unverifiedPackageWarning);
+  else if (!row.verified) lines.push(unverifiedPackageWarning);
+  else if (row.prepares.length || row.envelope.signatures.length)
+    lines.push("no check of its own: what it prepares is partly covered");
   return lines.map(plain);
 }
 
@@ -82,7 +85,8 @@ export function keeps(
 ): boolean {
   const needle = filter.search?.trim().toLowerCase();
   return (
-    (!filter.chain || matchesPackageChain(row.chains, filter.chain.toLowerCase())) &&
+    (!filter.chain ||
+      matchesPackageChain(row.chains, filter.chain.toLowerCase())) &&
     (!filter.tag || row.tags.includes(filter.tag.toLowerCase())) &&
     (!filter.on || row.enabled) &&
     (!needle ||

@@ -102,6 +102,9 @@ export { PackageMark, PackageTile } from "./icons/package-mark";
 export { PackagesModal } from "./library/packages-modal";
 export {
   PackageSummary,
+  RemovedMark,
+  UnverifiedAgentMark,
+  VerificationMark,
   type PackageSummaryRow,
 } from "./library/catalog-row";
 export { SearchField } from "./library/navigation";

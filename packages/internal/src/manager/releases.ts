@@ -15,8 +15,6 @@ import { BackendError, DeployError } from "@aomi-labs/deploy";
 
 import type { ManagerRequest, Raw } from "./endpoints";
 
-export type { AomiBuiltWith as BuiltWith } from "@aomi-labs/client";
-
 /** The largest release body the manager accepts. */
 export const RELEASE_MAX_BYTES = 10 * 1024 * 1024;
 
@@ -277,15 +275,14 @@ export type PublishAgentInput = {
 };
 
 export type PromoteReleaseInput = {
+  kind: ReleaseKind;
   name: string;
   /** The live number the caller last read; null before the first promote. */
   expectedLive: number | null;
 } & (
-  | { kind: ReleaseKind; number: number; version?: never; keepLive?: never }
-  | ({ kind: "package"; keepLive?: boolean } & (
-      | { version: string; number?: never }
-      | { number: number; version?: never }
-    ))
+  | { number: number }
+  /** A package version; `keepLive` promotes its major line without moving live. */
+  | { kind: "package"; version: string; keepLive?: boolean }
 );
 
 export const RELEASE_ENDPOINTS = {
@@ -408,11 +405,10 @@ export const RELEASE_ENDPOINTS = {
     method: "POST",
     path: path(input.kind, input.name, "promote"),
     body: {
-      ...(input.version !== undefined
-        ? { version: input.version }
+      ...("version" in input
+        ? { version: input.version, ...(input.keepLive && { keep_live: true }) }
         : { [input.kind === "package" ? "release" : "config"]: input.number }),
       expected_live: input.expectedLive,
-      ...(input.keepLive && { keep_live: true }),
     },
     read: (raw) => ({ id: idOf(input.kind, raw), live: raw.live ?? null, version: raw.version, line: raw.line }),
   }),

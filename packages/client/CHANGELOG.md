@@ -1,16 +1,10 @@
 # @aomi-labs/client
 
-## 2.0.5
-
-- Share chain vocabulary, wildcard labels and family matching across package consumers.
-
-## 2.0.4
-
-- Expose release capabilities, listing state, running versions and account consent.
-
 ## 2.0.3
 
-- Expose package release versions, build provenance, and agent package resolutions.
+- Expose package release versions, build provenance and agent package resolutions.
+- Expose release capabilities, listing state, running versions and account consent (`account.packages.consent`).
+- Share the package chain vocabulary, wildcard labels and family matching.
 
 ## 2.0.2
 

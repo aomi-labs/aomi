@@ -23,7 +23,6 @@ const AOMI_ERROR = Symbol.for("@aomi-labs/client/AomiError");
 /** Every error the SDK raises: `code` says what failed, `hint` what to do. */
 export class AomiError extends Error {
   readonly status?: number;
-  declare readonly body?: unknown;
   constructor(
     readonly code: string,
     message: string = code,

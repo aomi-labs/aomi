@@ -15,7 +15,7 @@ import type { AomiAskMode } from '@aomi-labs/client';
 import type { AomiConnectionKind } from '@aomi-labs/client';
 import type { AomiConnectionWalletsUpdate } from '@aomi-labs/client';
 import { AomiPolicyChange } from '@aomi-labs/client';
-import type { AomiPublicPackage } from '@aomi-labs/client';
+import { AomiPublicPackage } from '@aomi-labs/client';
 import { AomiWalletPolicies } from '@aomi-labs/client';
 import type { ButtonHTMLAttributes } from 'react';
 import type { Chain } from 'viem';
@@ -649,6 +649,9 @@ export function ProductSwitcher(input: {
 }): JSX.Element;
 
 // @public
+export const RemovedMark: () => JSX.Element;
+
+// @public
 export function requestSettingsOpen(tab: SettingsTab): void;
 
 // @public
@@ -879,6 +882,9 @@ export const testIds: {
     readonly paygate: "aomi-paygate";
 };
 
+// @public
+export const UnverifiedAgentMark: () => JSX.Element;
+
 // @public (undocumented)
 export function usd(n: number): string;
 
@@ -958,6 +964,11 @@ export function useSvmWalletBinding(): {
 
 // @public (undocumented)
 export function useWalletPicker(): WalletPickerContextValue;
+
+// @public
+export function VerificationMark(input: {
+    verified: boolean;
+}): JSX.Element;
 
 // @public
 export type WalletAccountMenuOptions = {

@@ -6,7 +6,7 @@ import {
   Aomi,
   AomiError,
   AomiPolicySentError,
-  PACKAGE_EVM_CHAINS as CHAIN_WORDS,
+  PACKAGE_EVM_CHAINS,
   wildcardFamily,
   CLIENT_TYPE_TS_CLI,
   createGuestSessionProvider,
@@ -719,12 +719,11 @@ export function clientIdOf(state = loadState()): string {
   return clientId;
 }
 
-export { CHAIN_WORDS };
-
 export function parseChain(value: string): number | "solana" {
   const word = value.trim().toLowerCase();
   if (word === "solana") return word;
-  const id = CHAIN_WORDS.get(word) ?? (/^\d+$/.test(word) ? Number(word) : NaN);
+  const id =
+    PACKAGE_EVM_CHAINS.get(word) ?? (/^\d+$/.test(word) ? Number(word) : NaN);
   if (!Number.isSafeInteger(id))
     throw usage(
       `Unknown chain ${value}; use a word such as base or an id such as 8453`,
@@ -737,7 +736,8 @@ export function libraryChain(value: string): string {
   if (wildcardFamily(word)) return word;
   const id = parseChain(word);
   return (
-    [...CHAIN_WORDS].find(([, chainId]) => chainId === id)?.[0] ?? String(id)
+    [...PACKAGE_EVM_CHAINS].find(([, chainId]) => chainId === id)?.[0] ??
+    String(id)
   );
 }
 

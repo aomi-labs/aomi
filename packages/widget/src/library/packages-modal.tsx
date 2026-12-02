@@ -2,6 +2,7 @@
 
 import {
   AomiError,
+  asksForMore,
   matchesPackageChain,
   packageAcceptance,
   type AomiPackage,
@@ -44,7 +45,6 @@ import {
   explainMutationError,
   groupPackages,
   inView,
-  asksForMore,
   consentConflict,
   matches,
   networkItems,
@@ -178,7 +178,7 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
     void mutate(row, () =>
       write((as) => {
         const accept = reviewed ? packageAcceptance(row) : undefined;
-        if (reviewed && asksForMore(row) && accept)
+        if (accept && asksForMore(row))
           return aomi.account.packages.consent(row.package_id, accept, {
             threadId,
             ...as,

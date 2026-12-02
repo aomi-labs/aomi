@@ -85,7 +85,7 @@ verification are independent.
 - Publish qualifies package and agent names with the root manifest’s `[project] publisher`, including promotion and listing after upload. Standalone `releases`, `promote`, and `rollback` use the current directory’s project publisher for bare names. Explicit `publisher/name` arguments pass through, and a bare name without a project publisher uses the builder key’s publisher.
 - `build publish`, `releases`, and `test` display package provenance. JSON preserves the recorded bundle format, revision, SDK and interface list when supplied. A release from before versioning is identified by its backfilled version and “published before versioning”.
 - `aomi build promote <name> <release-or-version>` reads the release list first and sends its live number as `expected_live`. Add `--keep-live` to make that version available to matching agents while keeping the current live pointer. The explicit `promote package <name> <target>` and `promote agent <name> <number>` forms also work.
-- `build secret set|clear|list` manages builder secret slots. `build whoami` reports the publisher, key capabilities, packages and agents, with the live version and provenance when the host supplies them.
+- `build secret set|clear|list` manages builder secret slots. `build whoami` reports the publisher, key capabilities, packages and agents, with each package's live version when the host supplies it.
 - They call the Build edge's `/api/build/{packages,agents}/*` (default
   `https://aomi.build`, `AOMI_BUILD_URL`) through `ManagerClient` from
   `@aomi-labs/internal` with a builder API key from `AOMI_BUILDER_KEY` or

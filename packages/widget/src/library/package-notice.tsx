@@ -1,14 +1,20 @@
 "use client";
 import {
+  asksForMore,
   capabilityLines,
   packageCapabilities,
   unverifiedPackageWarning,
   type AomiPackage,
 } from "@aomi-labs/client";
 import { ConfirmDialog } from "@/ui/aomi/confirm-dialog";
-import { StatusPill } from "@/ui/aomi/status-pill";
-import { asksForMore, personSlots } from "./model";
+import { VerificationMark } from "./catalog-row";
+import { personSlots } from "./model";
 
+/**
+ * Before a not verified package turns on, or when its live release asks for
+ * more than the person accepted: what it may do, from the server's summary.
+ * Cancelling changes nothing.
+ */
 export function PackageNotice({
   row,
   onCancel,
@@ -59,7 +65,7 @@ export function PackageNotice({
       }
     >
       <div className="space-y-2">
-        <StatusPill tone="warning">Unverified</StatusPill>
+        <VerificationMark verified={false} />
         {row.live.release !== null && (
           <span className="type-meta text-aomi-muted ml-2">
             {row.live.version ?? `Release ${row.live.release}`}

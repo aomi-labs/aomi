@@ -2,6 +2,7 @@ import {
   DetailRow,
   ListRow,
   StatusPill,
+  UnverifiedAgentMark,
 } from "@aomi-labs/widget/host-composition";
 import { ListPanel } from "@/components/control-plane/list-panel";
 import { useChannelUsernames } from "@/features/operate/channel-names";
@@ -275,9 +276,7 @@ export function AgentDetailView({ name }: { name: string }) {
         badges={
           <>
             {data.agent.includes_unverified && (
-              <StatusPill tone="warning">
-                Includes unverified packages
-              </StatusPill>
+              <UnverifiedAgentMark />
             )}
             <StatusPill tone={status.tone} dot={status.tone === "success"}>
               {status.label}

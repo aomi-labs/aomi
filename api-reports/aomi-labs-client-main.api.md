@@ -1280,8 +1280,6 @@ export type AomiEnsureBoundResult = {
 export class AomiError extends Error {
     constructor(code: string, message?: string, status?: number);
     // (undocumented)
-    readonly body?: unknown;
-    // (undocumented)
     readonly code: string;
     // (undocumented)
     get hint(): string | undefined;
@@ -2331,6 +2329,9 @@ export const arcTestnet: {
     serializers?: viem.ChainSerializers<undefined, viem.TransactionSerializable> | undefined;
     verifyHash?: ((client: viem.Client, parameters: viem.VerifyHashActionParameters) => Promise<viem.VerifyHashActionReturnType>) | undefined;
 };
+
+// @public
+export function asksForMore(row: AomiPackage): boolean;
 
 // @public (undocumented)
 export type AssembledSvmInstruction = Schemas["AssembledSvmInstruction"];

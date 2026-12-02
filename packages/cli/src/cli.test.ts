@@ -1555,6 +1555,19 @@ describe("aomi library", () => {
     expect(stdout).toContain("Its own checks don't count");
   });
 
+  it("says a verified release without checks of its own is partly covered", async () => {
+    const { stdout } = await cli(
+      "library",
+      "show",
+      "acme/swap",
+      "--private-key",
+      KEY,
+    );
+    expect(stdout).toContain(
+      "no check of its own: what it prepares is partly covered",
+    );
+  });
+
   it("takes no code on the command line", async () => {
     expect((await cli("library", "activate", "code")).code).toBe(2);
   });

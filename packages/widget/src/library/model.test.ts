@@ -227,6 +227,4 @@ describe("library model", () => {
   it("shortens a release digest", () => {
     expect(shortDigest("sha256:7c21deadbeef9a")).toBe("7c21…9a");
   });
-
-
 });

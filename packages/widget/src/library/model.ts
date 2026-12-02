@@ -388,14 +388,6 @@ export function shortDigest(digest: string): string {
   return hex.length > 8 ? `${hex.slice(0, 4)}…${hex.slice(-2)}` : hex;
 }
 
-export function asksForMore(row: AomiPackage) {
-  return (
-    row.enabled &&
-    row.needs_consent &&
-    (row.consent != null || row.reason === "chosen_on")
-  );
-}
-
 /** Another release may have gone live while the dialog was open. Review its scope before retrying. */
 export function consentConflict(
   row: AomiPackage,
@@ -406,17 +398,9 @@ export function consentConflict(
     !isAomiError(cause, "consent_stale")
   )
     return null;
-  const body = cause.body as
-    | Partial<{
-        release: number;
-        version: string;
-        capabilities: unknown;
-        new_capabilities: unknown;
-      }>
-    | undefined;
+  const body = (cause as { body?: Record<string, unknown> }).body;
   if (
-    !body ||
-    typeof body.release !== "number" ||
+    typeof body?.release !== "number" ||
     !isPackageCapabilities(body.capabilities)
   )
     return null;
@@ -424,7 +408,11 @@ export function consentConflict(
     ...row,
     verified: false,
     needs_consent: true,
-    live: { ...row.live, release: body.release, version: body.version },
+    live: {
+      ...row.live,
+      release: body.release,
+      version: typeof body.version === "string" ? body.version : undefined,
+    },
     capabilities: body.capabilities,
     new_capabilities: isPackageCapabilities(body.new_capabilities)
       ? body.new_capabilities

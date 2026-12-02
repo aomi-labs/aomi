@@ -16,10 +16,14 @@ import { AomiButton } from "@/ui/aomi/button";
 import { SectionHeader } from "@/ui/aomi/section-header";
 import { PackageTile } from "@/icons/package-mark";
 import { packageIconUrl } from "@/icons/preview-package-icons";
-import { Publisher, type PackageActions } from "./catalog-row";
+import {
+  AsksForMore,
+  Publisher,
+  RemovedMark,
+  type PackageActions,
+} from "./catalog-row";
 import { ToolList } from "./tool-list";
 import {
-  asksForMore,
   chainItem,
   isAccountRow,
   needsConnect,
@@ -250,18 +254,8 @@ export function LibraryDetailPanel({
                   {row.display_name}
                 </h2>
                 <Publisher row={row} />
-                {account?.listing === "delisted" && (
-                  <span className="type-meta">Removed by Aomi</span>
-                )}
-                {account && asksForMore(account) && (
-                  <AomiButton
-                    size="sm"
-                    disabled={busy}
-                    onClick={() => onToggle(account, true)}
-                  >
-                    Asks for more
-                  </AomiButton>
-                )}
+                {account?.listing === "delisted" && <RemovedMark />}
+                <AsksForMore row={row} busy={busy} onToggle={onToggle} />
               </div>
             </div>
             <p className="type-control text-aomi-muted mt-3">

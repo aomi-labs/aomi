@@ -3,6 +3,8 @@ import {
   ListGroup,
   PackageTile,
   StatusPill,
+  UnverifiedAgentMark,
+  VerificationMark,
   type StatusTone,
 } from "@aomi-labs/widget/host-composition";
 import type { ReactNode } from "react";
@@ -38,7 +40,6 @@ import {
   ListHeader,
   Mono,
   Row,
-  VerifiedCheck,
   packageKind,
   plural,
 } from "./ui";
@@ -187,11 +188,7 @@ function AgentList({ publisher }: { publisher: Publisher }) {
                   hint={
                     <>
                       <Mono>{agent.id}</Mono>{" "}
-                      {agent.includes_unverified && (
-                        <StatusPill tone="warning">
-                          Includes unverified packages
-                        </StatusPill>
-                      )}
+                      {agent.includes_unverified && <UnverifiedAgentMark />}
                     </>
                   }
                 >
@@ -332,19 +329,14 @@ const PACKAGE_COLUMNS = [
   { label: "Status", width: 120 },
 ];
 
-/** A package id with its publisher muted, and the verified check. */
-function PackageName({ id, verified }: { id: string; verified?: boolean }) {
+/** A package id with its publisher muted, and Aomi's mark. */
+function PackageName({ id, verified }: { id: string; verified: boolean }) {
   return (
     <>
       <span className="text-aomi-muted font-normal">
         {id.slice(0, id.indexOf("/") + 1)}
       </span>
-      {shortName(id)}
-      {verified ? (
-        <VerifiedCheck />
-      ) : (
-        <StatusPill tone="warning">Unverified</StatusPill>
-      )}
+      {shortName(id)} <VerificationMark verified={verified} />
     </>
   );
 }

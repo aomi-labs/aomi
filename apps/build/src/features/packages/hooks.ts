@@ -22,6 +22,7 @@ import {
 
 export const keys = {
   publisher: ["build", "publisher"] as const,
+  catalog: ["build", "public-package-catalog"] as const,
   agent: (name: string) => ["build", "agent", name] as const,
   package: (name: string) => ["build", "package", name] as const,
   releases: (kind: ReleaseKind, name: string) =>
@@ -34,7 +35,7 @@ export const usePublisher = () =>
 /** Public display metadata only. The agent config determines membership. */
 export const usePackageCatalog = () =>
   useQuery({
-    queryKey: ["build", "public-package-catalog"],
+    queryKey: keys.catalog,
     queryFn: ({ signal }) =>
       new Aomi({ baseUrl: "", guest: false }).raw
         .getPublicCatalog("packages", { signal })
@@ -151,9 +152,7 @@ export function useListing(name: string) {
       Promise.all([
         queries.invalidateQueries({ queryKey: keys.package(name) }),
         queries.invalidateQueries({ queryKey: keys.publisher }),
-        queries.invalidateQueries({
-          queryKey: ["build", "public-package-catalog"],
-        }),
+        queries.invalidateQueries({ queryKey: keys.catalog }),
       ]),
   });
 }
