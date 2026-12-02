@@ -11,6 +11,8 @@
 
 ### Minor Changes
 
+- `aomi build test` runs package fixtures in the local sandbox. Select fixture stems with repeated `--case` flags. Each package’s JSON report includes case and leg results, host checks, and any fixture failure.
+
 - `aomi policy` lists, sets, removes, approves and declines an agent wallet's policies, and `aomi policy deploy` / `undeploy` put one on chain with the local signer. A write left waiting exits 3; `--json` names a sent transaction.
 - `--solana-private-key` signs in with SIWS, `--cluster` picks the Solana cluster, and `whoami` names both local signers.
 - The chat screen signs a commit with the local key in place (`s`) instead of asking you to quit and run `aomi tx sign`.

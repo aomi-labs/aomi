@@ -8,7 +8,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
-import { core } from "../build-core";
+import { core, coreReply, type CoreRefusal } from "../build-core";
 import {
   CliError,
   connect,
@@ -104,17 +104,9 @@ function cargoBuild(dir: string): string {
   return wasm;
 }
 
-/**
- * Builds a package with cargo unless it is text-only (no `src/`), then
- * packs and checks it to `out` with `aomi-build-core`, as the Manager does
- * at publish.
- */
-export function bundle(
-  { dir, name }: { dir: string; name: string },
-  flags: BuildFlags,
-  out: string,
-  at: (phase: Phase) => void = () => {},
-): Packed {
+type PackageEntry = { dir: string; name: string };
+
+function component({ dir, name }: PackageEntry, flags: BuildFlags) {
   const wasm = new Map(
     (flags.wasm ?? []).map((entry) => {
       const sign = entry.indexOf("=");
@@ -122,7 +114,6 @@ export function bundle(
       return [entry.slice(0, sign), resolve(entry.slice(sign + 1))];
     }),
   );
-  at("build");
   const source = existsSync(join(dir, "src"));
   if (source && flags.build === false && !wasm.has(name))
     throw usage(`--no-build needs --wasm ${name}=<path>`);
@@ -134,11 +125,26 @@ export function bundle(
     existsSync(join(dir, "generated/descriptor.json"))
   )
     core(["gen", dir]);
-  const built = wasm.get(name) ?? (source ? cargoBuild(dir) : undefined);
+  return wasm.get(name) ?? (source ? cargoBuild(dir) : undefined);
+}
+
+/**
+ * Builds a package with cargo unless it is text-only (no `src/`), then
+ * packs and checks it to `out` with `aomi-build-core`, as the Manager does
+ * at publish.
+ */
+export function bundle(
+  entry: PackageEntry,
+  flags: BuildFlags,
+  out: string,
+  at: (phase: Phase) => void = () => {},
+): Packed {
+  at("build");
+  const built = component(entry, flags);
   at("pack");
   const packed = core<Packed>([
     "pack",
-    dir,
+    entry.dir,
     ...(built ? ["--wasm", built] : []),
     "--out",
     out,
@@ -154,10 +160,7 @@ type Each = BuildFlags & { root?: string; package?: string[]; json?: boolean };
  * Runs `step` on each selected package of the root, reports each as it
  * finishes, and fails after the rest with every failure.
  */
-function each(
-  flags: Each,
-  step: (entry: { dir: string; name: string }) => object,
-) {
+function each(flags: Each, step: (entry: PackageEntry) => void) {
   const root = resolve(flags.root ?? ".");
   const listed = packagesOf(root, core<Project>(["manifest", root]));
   const failed = flags.package?.length
@@ -168,9 +171,7 @@ function each(
   for (const entry of selected(root, listed, flags.package)) {
     const name = entry.name!;
     try {
-      const result = { package: name, ...step({ dir: entry.dir, name }) };
-      if (flags.json) json(result);
-      else out(Object.values(result).join("  "));
+      step({ dir: entry.dir, name });
     } catch (error) {
       failed.push(`${name}: ${messageOf(error)}`);
     }
@@ -183,31 +184,80 @@ export async function pack(flags: Each & { out?: string }): Promise<void> {
   const dir = resolve(flags.out ?? ".");
   mkdirSync(dir, { recursive: true });
   each(flags, (entry) => {
-    const out = join(dir, `${entry.name}.tar`);
-    return { out, digest: bundle(entry, flags, out).digest };
+    const path = join(dir, `${entry.name}.tar`);
+    const { digest } = bundle(entry, flags, path);
+    if (flags.json) json({ package: entry.name, out: path, digest });
+    else out([entry.name, path, digest].join("  "));
   });
 }
 
-/**
- * `aomi build test`: the build, pack and check publish runs, then each
- * package's own `cargo test` when it has code.
- */
-export async function test(flags: Each): Promise<void> {
-  const bundles = mkdtempSync(join(tmpdir(), "aomi-test-"));
-  try {
-    each(flags, (entry) => {
-      const out = join(bundles, `${entry.name}.tar`);
-      const { digest } = bundle(entry, flags, out);
-      if (existsSync(join(entry.dir, "src")))
-        execFileSync("cargo", ["test"], {
-          cwd: entry.dir,
-          stdio: ["ignore", 2, 2],
-        });
-      return { result: "ok", digest };
-    });
-  } finally {
-    rmSync(bundles, { recursive: true, force: true });
+type FixtureReport = {
+  package: string;
+  digest: string;
+  passed: number;
+  failed: number;
+  cases: {
+    case: string;
+    result: "pass" | "fail";
+    message?: string;
+    legs?: {
+      tx: number;
+      stage: string;
+      result: "pass" | "fail" | "host";
+      rule?: string;
+      notes?: string[];
+    }[];
+  }[];
+  host_checks: { publish: string[]; stage: string[] };
+  error?: CoreRefusal["error"];
+};
+
+function printFixtures(report: FixtureReport) {
+  out(`${report.package}  ${report.passed} passed, ${report.failed} failed`);
+  const counts = { pass: 0, fail: 0, host: 0 };
+  for (const fixture of report.cases) {
+    out(
+      [fixture.result, fixture.case, fixture.message]
+        .filter(Boolean)
+        .join("  "),
+    );
+    for (const leg of fixture.legs ?? []) {
+      counts[leg.result]++;
+      out(
+        [
+          `  tx ${leg.tx}`,
+          leg.stage,
+          leg.result,
+          leg.rule,
+          ...(leg.notes ?? []),
+        ]
+          .filter(Boolean)
+          .join("  "),
+      );
+    }
   }
+  out(`legs  ${counts.pass} pass, ${counts.fail} fail, ${counts.host} host`);
+  out("checked only at publish");
+  for (const check of report.host_checks.publish) out(`  ${check}`);
+  out("checked only when staged");
+  for (const check of report.host_checks.stage) out(`  ${check}`);
+}
+
+/** Run the selected packages' fixture cases on their compiled components. */
+export async function test(flags: Each & { case?: string[] }): Promise<void> {
+  each(flags, (entry) => {
+    const built = component(entry, flags);
+    const reply = coreReply<FixtureReport>([
+      "test",
+      entry.dir,
+      ...(built ? ["--wasm", built] : []),
+      ...(flags.case ?? []).flatMap((stem) => ["--case", stem]),
+    ]);
+    if (flags.json) json(reply);
+    else if ("cases" in reply) printFixtures(reply);
+    if (reply.error)
+      throw new CliError(`${reply.error.code}: ${reply.error.message}`);
+  });
 }
 
 type Finding = { level: string; subject: string; message: string };

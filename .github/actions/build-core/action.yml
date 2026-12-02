@@ -10,7 +10,7 @@ runs:
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       with:
         repository: aomi-labs/aomi-sdk
-        ref: 4d304251d63f3b86cfdfb0faf6ee214d78abb18f
+        ref: 26b813ef6c1b030936830e423d100a9eccb48a6e
         path: output/aomi-sdk
         persist-credentials: false
 
@@ -20,14 +20,12 @@ runs:
       uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         path: output/aomi-sdk/target/release/aomi-build-core
-        key: build-core-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/actions/build-core/action.yml', '.github/actions/build-core/Cargo.lock') }}
+        key: build-core-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/actions/build-core/action.yml') }}
 
     - name: Compile aomi-build-core
       if: steps.binary.outputs.cache-hit != 'true'
       working-directory: output/aomi-sdk
       shell: bash
       run: |
-        # The SDK library workspace excludes Cargo.lock. Ship and test one resolution.
-        cp "$GITHUB_ACTION_PATH/Cargo.lock" Cargo.lock
         rustup toolchain install 1.98.0 --profile minimal
         cargo +1.98.0 build --locked --release -p aomi-build-core

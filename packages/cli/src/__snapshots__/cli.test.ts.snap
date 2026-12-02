@@ -75,7 +75,7 @@ exports[`help > prints ["build"] --help 1`] = `
   aomi build tool add ...
   aomi build gen [--json] [--root dir] [--package name]
   aomi build doctor [--json] [--root dir] [--package name]...
-  aomi build test [--json] [--build] [--wasm name=path]... [--root dir] [--package name]...
+  aomi build test [--json] [--build] [--wasm name=path]... [--root dir] [--package name]... [--case stem]...
   aomi build pack [--json] [--build] [--wasm name=path]... [--root dir] [--package name]... [--out dir]
   aomi build publish [--json] [--key-file path] [--build] [--wasm name=path]... [--root dir] [--package name]... [--agent name]... [--promote]
   aomi build promote [--json] [--key-file path] <kind> <name> <number>
@@ -97,7 +97,7 @@ COMMANDS
   tool      A package's tools
   gen       Write generated/ from the package's [onchain] sections
   doctor    Run publish's checks without building
-  test      Build, pack and check each package, then run its tests
+  test      Build each package and run its fixture cases in the sandbox
   pack      Write each package's checked bundle
   publish   Build and upload packages and agents
   promote   Make a release live

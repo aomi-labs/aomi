@@ -176,12 +176,9 @@ describe("immutable package publication policy", () => {
     }
   });
 
-  it("rejects a superseded build-core source pin or dependency lock", () => {
-    for (const file of ["action.yml", "Cargo.lock"]) {
-      git("reset", "--hard", candidate);
-      commitFile(`.github/actions/build-core/${file}`, "changed");
-      expect(verify().status).toBe(1);
-    }
+  it("rejects a superseded build-core source pin", () => {
+    commitFile(".github/actions/build-core/action.yml", "changed");
+    expect(verify().status).toBe(1);
   });
 
   it("accepts unrelated main changes while requiring successful CI for the exact candidate", () => {

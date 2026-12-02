@@ -62,9 +62,9 @@ jobs:
       - name: Exercise the built CLI and platform package
         env:
           AOMI_BUILD_CORE: ${{ github.workspace }}/output/aomi-sdk/target/release/aomi-build-core
-          AOMI_PACKAGES_DIR: ${{ github.workspace }}/output/aomi-sdk/spec/tests/fixtures
+          AOMI_SDK_DIR: ${{ github.workspace }}/output/aomi-sdk
         run: |
-          pnpm exec vitest run packages/cli/src/release.test.ts --reporter=default --reporter=json --outputFile=output/ci/cli-release-tests.json
+          pnpm exec vitest run --maxWorkers=2 packages/cli/src/release.test.ts --reporter=default --reporter=json --outputFile=output/ci/cli-release-tests.json
           node scripts/check-test-results.mjs output/ci/cli-release-tests.json
 
   packages:

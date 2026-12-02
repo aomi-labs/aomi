@@ -63,11 +63,13 @@ code of its own.
   through the pipeline's `evm_get_contract`/`svm_get_program`), `tool add`,
   `gen`, `doctor`, and `manifest`, which lists the root's packages and agents.
 - PR CI and both native npm platform builds compile the same pinned public
-  `aomi-labs/aomi-sdk` commit with the lockfile in `.github/actions/build-core/`.
+  `aomi-labs/aomi-sdk` commit with its tracked `Cargo.lock` and `--locked`.
 - `aomi build test`, `pack` and `publish` build each package folder with
   `cargo build --release --target wasm32-wasip2` unless it is text-only
   (`--no-build`; `--wasm <name>=<path>` names the component), then pack and
-  check it with the core. `publish` uploads the bundle, then posts each
+  check it with the core. `test` runs `fixtures/<stem>.json` in the sandbox. Repeat
+  `--case <stem>` to select cases. `--json` prints the core’s object for each
+  package, including case results on exit 1. `publish` uploads the bundle, then posts each
   agent's root text and voice file. `--package` and `--agent` select;
   `--promote` promotes each new release with the live number the upload
   answered.

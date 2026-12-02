@@ -29,9 +29,11 @@ import { core } from "./build-core";
 
 /** The real `aomi-build-core` and the official packages, when present. */
 const BUILT_CORE = process.env.AOMI_BUILD_CORE;
+const SDK =
+  process.env.AOMI_SDK_DIR ??
+  resolve(import.meta.dirname, "../../../../aomi-sdk");
 const OFFICIAL =
-  process.env.AOMI_PACKAGES_DIR ??
-  resolve(import.meta.dirname, "../../../../packages/packages");
+  process.env.AOMI_PACKAGES_DIR ?? join(SDK, "spec/tests/fixtures");
 
 const BUILD = "https://build.example";
 const CHAT = "https://chat.example";
@@ -873,18 +875,61 @@ answer({});
     expect(unknown.stderr).toContain("nope is not a package of");
   });
 
-  it("test builds, packs and checks each package, and reports one that cannot build", async () => {
-    const { code, stdout } = await cli(
-      "build",
-      "test",
-      "--root",
-      root,
-      "--json",
-    );
-    expect(code).toBe(0);
-    expect(lines(stdout)).toEqual([
-      { package: "price", result: "ok", digest: "sha256:b" },
+  it("prints failed fixtures, staged legs and host checks before exiting 1", async () => {
+    const report = {
+      package: "price",
+      digest: "sha256:b",
+      passed: 1,
+      failed: 1,
+      cases: [
+        { case: "quote", result: "pass" },
+        {
+          case: "swap",
+          result: "fail",
+          message: "invalid transaction",
+          legs: [
+            { tx: 0, stage: "evm-stage-tx", result: "pass", rule: "router" },
+            {
+              tx: 1,
+              stage: "evm-stage-tx",
+              result: "host",
+              notes: ["check token"],
+            },
+            {
+              tx: 2,
+              stage: "evm-stage-tx",
+              result: "fail",
+              notes: ["wrong spender"],
+            },
+          ],
+        },
+      ],
+      host_checks: { publish: ["deployment rows"], stage: ["token owners"] },
+      error: { code: "fixtures_failed", message: "1 of 2 cases failed: swap" },
+    };
+    write("canned.json", JSON.stringify({ test: report }));
+    const result = await cli("build", "test", "--root", root);
+    expect(result.code).toBe(1);
+    expect(result.stdout.split("\n")).toEqual([
+      "price  1 passed, 1 failed",
+      "pass  quote",
+      "fail  swap  invalid transaction",
+      "  tx 0  evm-stage-tx  pass  router",
+      "  tx 1  evm-stage-tx  host  check token",
+      "  tx 2  evm-stage-tx  fail  wrong spender",
+      "legs  1 pass, 1 fail, 1 host",
+      "checked only at publish",
+      "  deployment rows",
+      "checked only when staged",
+      "  token owners",
+      "",
     ]);
+    expect(result.stderr).toContain(
+      "fixtures_failed: 1 of 2 cases failed: swap",
+    );
+  });
+
+  it("requires a component when skipping a Rust package build", async () => {
     write("packages/price/src/lib.rs", "");
     const built = await cli("build", "test", "--root", root, "--no-build");
     expect(built.code).toBe(1);
@@ -1246,6 +1291,108 @@ describe.runIf(BUILT_CORE)("aomi-build-core", () => {
     expect(again.code).toBe(1);
     expect(again.stderr).toMatch(/^error: project_exists: /);
   });
+
+  it(
+    "runs selected fixtures on the component and preserves the core's JSON on exit 0 and 1",
+    { timeout: 60_000 },
+    async () => {
+      write(
+        "aomi.toml",
+        '[project]\npublisher = "alice"\n[[packages]]\npath = "members/reader"\n[[packages]]\npath = "members/notes"\n',
+      );
+      write(
+        "members/notes/aomi.toml",
+        '[package]\nname = "notes"\ndescription = "Notes"\nworld = 1\n',
+      );
+      cpSync(
+        join(SDK, "sdk/examples/hello-reader"),
+        join(root, "members/reader"),
+        { recursive: true },
+      );
+      const wasm = join(SDK, "sandbox/tests/fixtures/hello_reader.wasm");
+      const args = [
+        "build",
+        "test",
+        "--root",
+        root,
+        "--no-build",
+        "--wasm",
+        `hello-reader=${wasm}`,
+        "--json",
+      ];
+      const selection = [
+        "--package",
+        "hello-reader",
+        "--case",
+        "price",
+        "--case",
+        "no-coins",
+      ];
+      const passed = await cli(...args, ...selection);
+      expect(passed.code, passed.stderr).toBe(0);
+      const reports = lines(passed.stdout);
+      expect(reports).toHaveLength(1);
+      const [report] = reports;
+      expect(report).toMatchObject({
+        package: "hello-reader",
+        digest: expect.stringMatching(/^[a-f0-9]{64}$/),
+        passed: 2,
+        failed: 0,
+        cases: [
+          { case: "no-coins", result: "pass" },
+          { case: "price", result: "pass" },
+        ],
+        host_checks: { publish: expect.any(Array), stage: expect.any(Array) },
+      });
+
+      write(
+        "members/reader/fixtures/no-coins.json",
+        JSON.stringify({
+          tool: "price",
+          args: { coins: [] },
+          expect: { error: "other" },
+        }),
+      );
+      const failed = await cli(...args);
+      expect(failed.code).toBe(1);
+      expect(lines(failed.stdout)).toMatchObject([
+        {
+          package: "hello-reader",
+          passed: 2,
+          failed: 1,
+          cases: [
+            {
+              case: "no-coins",
+              result: "fail",
+              message: expect.stringContaining("other"),
+            },
+            { case: "price", result: "pass" },
+            { case: "upstream-500", result: "pass" },
+          ],
+          error: { code: "fixtures_failed" },
+          host_checks: report.host_checks,
+        },
+        { package: "notes", passed: 0, failed: 0, cases: [] },
+      ]);
+
+      const unknown = await cli(
+        ...args,
+        "--package",
+        "hello-reader",
+        "--case",
+        "missing",
+      );
+      expect(unknown.code).toBe(1);
+      expect(lines(unknown.stdout)).toEqual([
+        {
+          error: {
+            code: "fixture_invalid",
+            message: expect.stringContaining("missing"),
+          },
+        },
+      ]);
+    },
+  );
 
   it.runIf(existsSync(OFFICIAL))(
     "publish refuses what aomi-build-core rejects, before any upload",

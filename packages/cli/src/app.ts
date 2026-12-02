@@ -785,12 +785,13 @@ const commands = {
       build.doctor,
     ),
     test: command(
-      "Build, pack and check each package, then run its tests",
+      "Build each package and run its fixture cases in the sandbox",
       {
         ...json,
         ...building,
         root: rootFlag,
         package: many("Only this package (repeatable)", "name"),
+        case: many("Only this fixture file stem (repeatable)", "stem"),
       },
       [],
       build.test,

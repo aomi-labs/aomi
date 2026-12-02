@@ -98,9 +98,18 @@ Pass secret values on stdin or enter them at a hidden prompt. For `aomi secrets 
 `aomi build init <dir> --publisher <slug>` starts a project; each package's
 `aomi.toml` points at `aomi.schema.json` for editor checks. `new`,
 `onchain add` (from Aomi's registry or `--file`), `tool add` and `gen` write
-the files; `doctor` runs publish's checks without building and `test` builds,
-packs and checks each package. The `package-builder` skill in aomi-sdk walks a
+the files. `doctor` runs publish's checks without building. The `package-builder` skill in aomi-sdk walks a
 coding agent through the loop. Select a package by its manifest name with `--root <dir> --package <name>`. Without a name, `onchain add`, `tool add` and `gen` use the current package. `doctor` checks the project or the packages named by repeated `--package` flags.
+
+`aomi build test` builds each Rust package, packs and checks it, then runs
+its `fixtures/*.json` cases on the component in the local sandbox. To run
+`fixtures/price.json` in the package named `hello-reader`, use
+`aomi build test --package hello-reader --case price`. Repeat `--case` to
+select more stems. The command prints each case and its staged transaction
+legs, followed by the checks that run only at publish or when staged.
+`--json` prints one object per package. A failed case exits 1 after all
+selected packages report, with the case results and `fixtures_failed` in
+the same object.
 
 `aomi build publish` builds packages that have a `src/` directory with
 `cargo build --release --target wasm32-wasip2`. Text-only packages ship their

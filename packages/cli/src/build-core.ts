@@ -1,6 +1,6 @@
-import { execFileSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
-import { CliError, messageOf } from "./context";
+import { CliError } from "./context";
 
 /** The platforms an `aomi-build-core` package ships for. */
 const TARGETS = ["linux-x64", "darwin-arm64"];
@@ -29,26 +29,28 @@ function binary(): string {
   }
 }
 
-/**
- * Runs one command of the Rust binary that knows what a package is, and
- * returns its JSON answer. A refusal throws as `code: message`.
- */
-export function core<T>(args: string[]): T {
-  const executable = binary();
-  let stdout: string;
-  try {
-    stdout = execFileSync(executable, args, {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "inherit"],
-    });
-  } catch (error) {
-    const answer = (error as { stdout?: string }).stdout;
-    const refusal = answer?.startsWith("{")
-      ? (JSON.parse(answer) as { error?: { code: string; message: string } })
-          .error
-      : undefined;
-    if (refusal) throw new CliError(`${refusal.code}: ${refusal.message}`);
-    throw new CliError(`aomi-build-core ${args[0]}: ${messageOf(error)}`);
+export type CoreRefusal = { error: { code: string; message: string } };
+
+/** Read the core's JSON even on exit 1, which can carry fixture results. */
+export function coreReply<T extends object>(args: string[]): T | CoreRefusal {
+  const { status, signal, stdout, error } = spawnSync(binary(), args, {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  if (!error && status === 0) return JSON.parse(stdout) as T;
+  if (!error && status === 1 && stdout.startsWith("{")) {
+    const reply = JSON.parse(stdout);
+    if (reply.error) return reply as CoreRefusal;
   }
-  return JSON.parse(stdout) as T;
+  throw new CliError(
+    `aomi-build-core ${args[0]}: ${error?.message ?? signal ?? `exit ${status}`}`,
+  );
+}
+
+/** Run a core command and surface refusals as CLI errors. */
+export function core<T extends object>(args: string[]): T {
+  const reply = coreReply<T>(args);
+  if ("error" in reply)
+    throw new CliError(`${reply.error.code}: ${reply.error.message}`);
+  return reply;
 }
