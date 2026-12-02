@@ -91,7 +91,7 @@ sign-in, 4 sent but not settled yet.
 | `completion`                      | `eval "$(aomi completion)"`                                                                                                                                                                                                                                                                                                                                              |
 
 Pass secret values on stdin or enter them at a hidden prompt. For `aomi secrets add NAME…`, pipe one line per name. The old `aomi secret` spelling still works. Passing `NAME=value` writes the value to shell history.
-`--chain` takes a chain word such as `base` or its decimal EVM id, `8453`.
+`--chain` accepts chain words such as `solana` and `base`, and decimal EVM ids such as `8453`. For a Solana program lookup, `--chain solana` is optional. Use `--cluster` to select the Solana network.
 
 ## Build and publish packages
 

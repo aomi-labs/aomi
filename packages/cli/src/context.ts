@@ -74,7 +74,7 @@ export type ConnectFlags = {
   solanaPrivateKey?: string;
   cluster?: SvmCluster;
   rpcUrl?: string;
-  chain?: number;
+  chain?: number | "solana";
 };
 
 export const baseUrlOf = (flags: ConnectFlags, state = loadState()) =>
@@ -185,7 +185,15 @@ export async function connect(
   const baseUrl = baseUrlOf(flags, state);
   const key = privateKeyOf(flags);
   const solanaKey = solanaKeyOf(flags);
-  const evmKey = key ?? (state.evmKey as `0x${string}` | undefined);
+  if (flags.chain === "solana" && key)
+    throw usage(
+      "--chain solana cannot be used with an EVM sign-in key; use --solana-private-key",
+    );
+  const evmKey =
+    flags.chain === "solana"
+      ? undefined
+      : (key ?? (state.evmKey as `0x${string}` | undefined));
+  const chainId = typeof flags.chain === "number" ? flags.chain : state.chain;
   const svmKey = solanaKey ?? state.svmKey;
   const cluster = clusterOf(flags, state);
   const rpc: Sending["rpc"] = new Map();
@@ -210,7 +218,7 @@ export async function connect(
   const signer = {
     evm: evmKey
       ? {
-          ...viemSigner(evmClient(flags.chain ?? state.chain ?? 1)),
+          ...viemSigner(evmClient(chainId ?? 1)),
           broadcastTransaction: async (signed: string, id: number) => {
             const client = evmClient(id, rpcOn(`eip155:${id}`));
             // Read before the bytes go out: a failed read sent nothing.
@@ -264,7 +272,7 @@ export async function connect(
   if (key)
     return open({
       auth: wallet(privateKeyToAccount(key), {
-        chainId: flags.chain ?? state.chain,
+        chainId,
       }),
     });
   if (solanaKey && signer.svm) return open({ auth: wallet(signer.svm) });
@@ -638,7 +646,7 @@ export function turnOptions(
     thread?: string;
     agent?: string;
     model?: string;
-    chain?: number;
+    chain?: number | "solana";
     cluster?: SvmCluster;
     /** A new thread's wallet per family (`/wallet` before the first turn). */
     walletPick?: { evm?: string; svm?: string };
@@ -651,7 +659,12 @@ export function turnOptions(
   const userState = UserState.withExt(
     {
       ...(evm
-        ? { evm: { address: evm, ...(chainId ? { chain_id: chainId } : {}) } }
+        ? {
+            evm: {
+              address: evm,
+              ...(typeof chainId === "number" ? { chain_id: chainId } : {}),
+            },
+          }
         : {}),
       ...(svm
         ? {
@@ -732,8 +745,9 @@ export const CHAIN_WORDS = new Map<string, number>([
   ["katana", 747474],
 ]);
 
-export function parseChain(value: string): number {
+export function parseChain(value: string): number | "solana" {
   const word = value.trim().toLowerCase();
+  if (word === "solana") return word;
   const id = CHAIN_WORDS.get(word) ?? (/^\d+$/.test(word) ? Number(word) : NaN);
   if (!Number.isSafeInteger(id))
     throw usage(
@@ -744,7 +758,7 @@ export function parseChain(value: string): number {
 
 export function libraryChain(value: string): string {
   const word = value.trim().toLowerCase();
-  if (["solana", "evm", "svm"].includes(word)) return word;
+  if (["evm", "svm"].includes(word)) return word;
   const id = parseChain(word);
   return (
     [...CHAIN_WORDS].find(([, chainId]) => chainId === id)?.[0] ?? String(id)

@@ -43,7 +43,14 @@ export async function chains(flags: Flags): Promise<void> {
       );
 }
 
-export async function setChain(_flags: Flags, chain: number): Promise<void> {
+export async function setChain(
+  _flags: Flags,
+  chain: number | "solana",
+): Promise<void> {
+  if (chain === "solana")
+    throw usage(
+      "chain set configures the default EVM chain; use --cluster for Solana",
+    );
   if (!(SUPPORTED_CHAIN_IDS as readonly number[]).includes(chain))
     throw usage(`Unsupported chain ${chain}; aomi chain list`);
   updateState({ chain });

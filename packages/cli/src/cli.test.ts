@@ -410,6 +410,49 @@ describe("sign-in", () => {
     );
   });
 
+  it("selects the Solana signer and cluster for chat", async () => {
+    state({
+      thread: "thread-1",
+      evmKey: KEY,
+      svmKey: SOLANA_KEY,
+      chain: 8453,
+      guest: { baseUrl: BASE, token: "guest-token" },
+    });
+    const result = await cli(
+      "chat",
+      "--chain",
+      "solana",
+      "--cluster",
+      "devnet",
+      "hello",
+    );
+    expect(result.code, result.stderr).toBe(3); // The canned turn has a pending commit.
+    const chat = requests.find((r) => r.key === "POST /v1/agent/chat");
+    const { userState } = JSON.parse(chat!.body);
+    expect(userState.svm).toMatchObject({
+      address: SOLANA.publicKey.toBase58(),
+      cluster: "solana:devnet",
+    });
+    expect(userState.evm).toBeUndefined();
+  });
+
+  it("explains an EVM-only chain setting or key", async () => {
+    expect((await cli("chain", "set", "solana")).stderr).toContain(
+      "default EVM chain",
+    );
+    const result = await cli(
+      "chat",
+      "--private-key",
+      KEY,
+      "--chain",
+      "solana",
+      "hello",
+    );
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain("EVM sign-in key");
+    expect(requests).toHaveLength(0);
+  });
+
   it("signs in with SIWE for --private-key and sends that session", async () => {
     const { code, stdout } = await cli("whoami", "--private-key", KEY);
     expect(code).toBe(0);
@@ -628,6 +671,29 @@ describe("aomi pipeline", () => {
       operation,
       arguments: {},
     });
+  });
+
+  it("stages an operation without family metadata on Solana", async () => {
+    routes[`GET ${operation}`] = {
+      name: "stage_quote",
+      href: operation,
+      inputSchema: { type: "object" },
+    };
+    routes["POST /v1/pipeline/svm/build"] = build;
+    const args = [
+      "pipeline",
+      "stage",
+      "stage_quote",
+      "{}",
+      "--chain",
+      "solana",
+      "--package",
+      "acme/feeds",
+    ];
+    const result = await cli(...args);
+    expect(result.code, result.stderr).toBe(0);
+    expect(requests.at(-1)?.key).toBe("POST /v1/pipeline/svm/build");
+    expect((await cli(...args, "--chain-family", "evm")).code).toBe(2);
   });
 
   it("uses the main agent when none is named", async () => {
@@ -918,10 +984,26 @@ describe("aomi tx", () => {
       });
     });
     const sign = (...more: string[]) => {
-      const argv = ["--solana-private-key", SOLANA_KEY, ...yes, ...more];
+      const argv = [
+        "--solana-private-key",
+        SOLANA_KEY,
+        "--chain",
+        "solana",
+        ...yes,
+        ...more,
+      ];
       if (!more.includes("--backend-url")) argv.push("--backend-url", LIVE);
       return cli("tx", "sign", ref, ...argv);
     };
+    it("refuses an EVM commit when the signer selected Solana", async () => {
+      routes[`GET /v1/commits/${ref}`] = waiting;
+      const result = await sign();
+      expect(result.code).toBe(2);
+      expect(result.stderr).toContain(
+        "--chain solana requires a Solana commit",
+      );
+      expect(wrote()).toEqual([]);
+    });
     /** The endpoints it was sent to. */
     const sends = () => {
       const urls: string[] = [];

@@ -330,7 +330,10 @@ export async function runTui(flags: ChatFlags): Promise<void> {
     render(width) {
       const state = loadState();
       // The chain only reaches the agent when a local key signs.
-      const chain = aomi.wallet?.evm && (flags.chain ?? state.chain);
+      const chain =
+        flags.chain === "solana"
+          ? flags.chain
+          : aomi.wallet?.evm && (flags.chain ?? state.chain);
       const wallet = wallets.find(
         (entry) => entry.id === (active.evm ?? active.svm),
       );
@@ -339,7 +342,11 @@ export async function runTui(flags: ChatFlags): Promise<void> {
         aomi.wallet?.evm || aomi.wallet?.svm || !wallet
           ? bar.who
           : `${plain(wallet.label)} (${signsWith(wallet)})`,
-        chain ? (CHAIN_NAMES[chain] ?? `chain ${chain}`) : undefined,
+        chain === "solana"
+          ? "Solana"
+          : chain
+            ? (CHAIN_NAMES[chain] ?? `chain ${chain}`)
+            : undefined,
         flags.agent,
         state.model ? modelLabel(state.model) : "Auto model",
         guard && TRANSACTION_SAFETY_NAMES[guard].label,

@@ -3,11 +3,13 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
+import { parse as parseToml } from "smol-toml";
 import { core, coreReply, type CoreRefusal } from "../build-core";
 import {
   CliError,
@@ -119,10 +121,14 @@ function component({ dir, name }: PackageEntry, flags: BuildFlags) {
     throw usage(`--no-build needs --wasm ${name}=<path>`);
   // `onchain!()` compiles `generated/descriptor.json`: refresh it from
   // `aomi.toml` first, so the build never targets old contracts.
+  const manifest = parseToml(readFileSync(join(dir, "aomi.toml"), "utf8"), {
+    integersAsBigInt: true,
+  });
   if (
-    source &&
-    !wasm.has(name) &&
-    existsSync(join(dir, "generated/descriptor.json"))
+    Object.keys(manifest.onchain ?? {}).length ||
+    (source &&
+      !wasm.has(name) &&
+      existsSync(join(dir, "generated/descriptor.json")))
   )
     core(["gen", dir]);
   return wasm.get(name) ?? (source ? cargoBuild(dir) : undefined);
@@ -368,19 +374,27 @@ type OnchainFlags = ConnectFlags &
 
 /**
  * `aomi build onchain add <label> [address]`: the ABI or IDL from
- * Aomi's registry (`--chain` for an EVM address, none for a Solana
+ * Aomi's registry (`--chain` for an EVM address, optional for a Solana
  * program), or `--file`, written into the package with an
  * `[onchain.<label>]` stub.
  */
 export async function addOnchain(
-  flags: OnchainFlags,
+  { chain, ...flags }: OnchainFlags,
   label: string,
   address?: string,
 ): Promise<void> {
   if (!flags.file === !address)
     throw usage("Pass an address to look up, or --file");
   const evm = address?.startsWith("0x");
-  if (evm && flags.chain === undefined)
+  if (flags.file && chain !== undefined)
+    throw usage(
+      "--chain selects a registry lookup; use --address chain=address with --file",
+    );
+  if (evm && chain === "solana")
+    throw usage("An EVM address needs an EVM chain word or numeric id");
+  if (address && !evm && typeof chain === "number")
+    throw usage("A Solana program id takes --chain solana or no --chain");
+  if (evm && chain === undefined)
     throw usage(
       "--chain <chain> names the EVM chain to look the address up on",
     );
@@ -395,7 +409,10 @@ export async function addOnchain(
   ];
   if (flags.file)
     return show(flags, core([...args, "--file", resolve(flags.file)]));
-  const aomi = await connect(flags);
+  const aomi = await connect({
+    ...flags,
+    chain: typeof chain === "number" ? chain : undefined,
+  });
   const { result } = await aomi.pipeline.invoke<{
     result: unknown;
   }>(
@@ -405,7 +422,7 @@ export async function addOnchain(
     evm
       ? {
           address,
-          chain_id: flags.chain,
+          chain_id: chain,
           mode: "abi",
           auto_resolve_proxy: true,
           function: "",

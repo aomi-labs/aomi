@@ -461,6 +461,10 @@ answer({});
         .concat('[[agents]]\nname = "hoodit"\n')
         .join("\n"),
     );
+    write(
+      "packages/broken/aomi.toml",
+      '[package]\nname = "broken"\ndescription = "Missing skill file"\nworld = 1\nskills = [{ id = "x", path = "skills/x.md", description = "Missing" }]',
+    );
     write("packages/coded/src/lib.rs", "");
     answers["POST /api/build/packages/price/releases"] = Response.json(
       { package: "alice/price", release: release(1), live: null },
@@ -820,40 +824,71 @@ answer({});
     ]);
   });
 
-  it("onchain add looks a Solana program up", async () => {
-    mkdirSync(STATE, { recursive: true });
-    writeFileSync(
-      join(STATE, "cli.json"),
-      JSON.stringify({ guest: { baseUrl: CHAT, token: "guest-token" } }),
-    );
-    process.env.AOMI_BACKEND_URL = CHAT;
-    const operation = "/v1/pipeline/operations/svm_get_program";
-    answers[`GET ${operation}`] = Response.json({
-      name: "svm_get_program",
-      inputSchema: wants({
-        program_id: ["string", "null"],
-        name: ["string", "null"],
-        framework: ["string", "null"],
-        mode: "string",
-        instruction: ["string", "null"],
-        topic: "string",
-      }),
-    });
-    answers[`POST ${operation}`] = Response.json({ result: { programs: [] } });
-    const { code, stderr } = await cli(
-      "build",
-      "onchain",
-      "add",
-      "jup",
+  it.each([
+    ["0xa0b8", "solana", "An EVM address needs an EVM chain"],
+    [
       "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4",
-      "--root",
-      root,
-      "--package",
-      "price",
-    );
-    expect(stderr).toBe("");
-    expect(code).toBe(0);
-  });
+      "base",
+      "A Solana program id takes --chain solana",
+    ],
+  ])(
+    "rejects a lookup on the wrong chain before calling the registry",
+    async (address, chain, message) => {
+      const result = await cli(
+        "build",
+        "onchain",
+        "add",
+        "label",
+        address,
+        "--chain",
+        chain,
+      );
+      expect(result.code).toBe(2);
+      expect(result.stderr).toContain(message);
+      expect(sent).toHaveLength(0);
+    },
+  );
+
+  it.each([{ chain: [] }, { chain: ["--chain", "solana"] }])(
+    "onchain add looks a Solana program up ($chain)",
+    async ({ chain }) => {
+      mkdirSync(STATE, { recursive: true });
+      writeFileSync(
+        join(STATE, "cli.json"),
+        JSON.stringify({ guest: { baseUrl: CHAT, token: "guest-token" } }),
+      );
+      process.env.AOMI_BACKEND_URL = CHAT;
+      const operation = "/v1/pipeline/operations/svm_get_program";
+      answers[`GET ${operation}`] = Response.json({
+        name: "svm_get_program",
+        inputSchema: wants({
+          program_id: ["string", "null"],
+          name: ["string", "null"],
+          framework: ["string", "null"],
+          mode: "string",
+          instruction: ["string", "null"],
+          topic: "string",
+        }),
+      });
+      answers[`POST ${operation}`] = Response.json({
+        result: { programs: [] },
+      });
+      const { code, stderr } = await cli(
+        "build",
+        "onchain",
+        "add",
+        "jup",
+        "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4",
+        ...chain,
+        "--root",
+        root,
+        "--package",
+        "price",
+      );
+      expect(stderr).toBe("");
+      expect(code).toBe(0);
+    },
+  );
 
   it("pack writes each package's checked bundle to --out, and names an unknown package", async () => {
     const out = join(root, "dist");
@@ -952,6 +987,27 @@ answer({});
     expect(stderr).toContain("price: onchain_missing: no [onchain]");
     expect(log().map((call) => call[0])).toEqual(["manifest", "gen"]);
   });
+
+  it.each(["pack", "test"])(
+    "%s generates missing onchain files before compiling Rust",
+    async (command) => {
+      write("packages/price/src/lib.rs", "");
+      write(
+        "packages/price/aomi.toml",
+        '[package]\nname = "price"\n[onchain."price-feed"]\nabi = "missing.json"\n',
+      );
+      write(
+        "canned.json",
+        JSON.stringify({
+          gen: { error: { code: "io", message: "missing.json" } },
+        }),
+      );
+      const result = await cli("build", command, "--root", root);
+      expect(result.code).toBe(1);
+      expect(result.stderr).toContain("price: io: missing.json");
+      expect(log().map((call) => call[0])).toEqual(["manifest", "gen"]);
+    },
+  );
 
   it("doctor prints each finding and fails on an error", async () => {
     const report = (level: string) => ({
@@ -1276,9 +1332,18 @@ describe.runIf(BUILT_CORE)("aomi-build-core", () => {
       ["pack", "--root", project, "--out", join(root, "dist")],
     ];
     for (const step of steps) {
+      const autoGenerate = step[0] === "test" || step[0] === "pack";
+      if (autoGenerate)
+        rmSync(join(package_, "generated"), { recursive: true, force: true });
       const { code, stderr } = await cli("build", ...step);
       expect(stderr, step.join(" ")).toBe("");
       expect(code, step.join(" ")).toBe(0);
+      if (autoGenerate) {
+        expect(existsSync(join(package_, "generated/descriptor.json"))).toBe(
+          true,
+        );
+        expect(existsSync(join(package_, "generated/onchain.ts"))).toBe(true);
+      }
     }
     const toml = readFileSync(join(package_, "aomi.toml"), "utf8");
     expect(toml).toMatch(/^#:schema \.\.\/\.\.\/aomi\.schema\.json\n/);

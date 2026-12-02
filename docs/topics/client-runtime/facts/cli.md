@@ -40,7 +40,7 @@ code of its own.
 ## Packages
 
 - `aomi library` (`src/commands/packages.ts`) drives `aomi.account.packages`
-  on `/api/account/packages`. `list [--thread <id>]` prints each package as
+  on `/v1/account/packages` after device sign-in and `/api/account/packages` for first-party sessions. `list [--thread <id>]` prints each package as
   `publisher/name`, on or off with the reason, verified, families and missing
   slots. A package is named by `publisher/name` or its numeric id.
 - `on <id>` prints the live envelope's notice (hosts, transaction families,
@@ -62,6 +62,8 @@ code of its own.
   `new package|agent`, `onchain add` (the CLI fetches a registry lookup
   through the pipeline's `evm_get_contract`/`svm_get_program`), `tool add`,
   `gen`, `doctor`, and `manifest`, which lists the root's packages and agents.
+- Registry lookups accept an EVM chain word or numeric id for an EVM address and optional `--chain solana` for a Solana program id. The Solana cluster is selected separately.
+- Before a local package build, the CLI generates the descriptor and TypeScript bindings from the manifest’s onchain entries, including on a fresh checkout.
 - PR CI and both native npm platform builds compile the same pinned public
   `aomi-labs/aomi-sdk` commit with its tracked `Cargo.lock` and `--locked`.
 - `aomi build test`, `pack` and `publish` build each package folder with

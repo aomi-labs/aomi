@@ -73,11 +73,13 @@ export async function stage(
   name: string,
   args?: string,
 ): Promise<void> {
+  if (flags.chain === "solana" && flags.chainFamily === "evm")
+    throw usage("--chain solana conflicts with --chain-family evm");
   const aomi = await connect(flags);
   const built = await aomi.pipeline.build(name, await readArgs(args), {
     agent: flags.agent,
     package: flags.package,
-    chainFamily: flags.chainFamily,
+    chainFamily: flags.chain === "solana" ? "svm" : flags.chainFamily,
   });
   if (flags.json) json({ type: "build", ...built.raw.toJSON() });
   else {

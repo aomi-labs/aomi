@@ -221,6 +221,10 @@ export async function signable(
 ): Promise<{ aomi: Aomi; handle: CommitHandle }> {
   const aomi = await connect(flags);
   const handle = await open(aomi, ref);
+  if (flags.chain === "solana" && handle.view.chain_family !== "svm") {
+    handle.close();
+    throw usage("--chain solana requires a Solana commit");
+  }
   const chain = Number(handle.view.chain_ref);
   if (
     handle.view.chain_family !== "evm" ||

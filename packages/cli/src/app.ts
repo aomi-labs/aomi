@@ -82,7 +82,7 @@ const signing = {
   rpcUrl: text("RPC URL that sends what you sign here; kept for its chain", {
     placeholder: "url",
   }),
-  chain: text("Chain: a word (base) or an EVM id (8453)", {
+  chain: text("Chain word (base, solana) or decimal EVM id (8453)", {
     parse: parseChain,
     placeholder: "chain",
   }),
@@ -744,7 +744,7 @@ const commands = {
         {
           ...json,
           ...conn,
-          chain: text("Chain: a word (base) or an EVM id (8453)", {
+          chain: text("Chain word (base, solana) or decimal EVM id (8453)", {
             parse: parseChain,
             placeholder: "chain",
           }),
@@ -930,9 +930,9 @@ const commands = {
       current: command("The chain in use", {}, [], settings.currentChain),
       list: command("Supported chains", json, [], settings.chains),
       set: command(
-        "Use this chain",
+        "Use this default EVM chain",
         {},
-        [{ ...arg("Chain word or EVM id", "chain"), parse: parseChain }],
+        [{ ...arg("EVM chain word or id", "chain"), parse: parseChain }],
         settings.setChain,
       ),
     },
