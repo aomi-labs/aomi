@@ -476,6 +476,9 @@ export type ActionResultFor<Type extends ActionType> = Type extends "sign" ? Ext
 export type ActionType = ActionRequest["type"];
 
 // @public
+export function addedScope(row: AomiPackage): PackageScope | null;
+
+// @public
 export type AgentAccessErrorCode = "agent_not_found" | "agent_inactive" | "origin_not_allowed" | "agent_key_required" | "agent_key_not_scoped";
 
 // @public (undocumented)
@@ -2509,7 +2512,7 @@ export function capabilityHintPayload(selections: readonly CapabilitySelection[]
 export type CapabilityKind = "agent" | "package" | "chain" | "wallet";
 
 // @public
-export function capabilityLines(capabilities: Omit<AomiPackageCapabilities, "hash">, additionsOnly?: boolean): string[];
+export function capabilityLines(scope: PackageScope): string[];
 
 // @public
 export type CapabilitySelection = {
@@ -2801,6 +2804,9 @@ export type CommitWalletAttemptView = components["schemas"]["CommitWalletAttempt
 
 // @public
 export function conciseSkillDescription(description: string): string;
+
+// @public
+export function consentScope(row: AomiPackage): PackageScope;
 
 // @public (undocumented)
 export type ContextCompactedEvent = Schemas$3["ContextCompactedEvent"];
@@ -3737,13 +3743,24 @@ export const PACKAGE_EVM_CHAINS: ReadonlyMap<string, number>;
 export function packageAcceptance(row: AomiPackage): AomiPackageAcceptance | undefined;
 
 // @public
-export function packageCapabilities(row: AomiPackage): Omit<AomiPackageCapabilities, "hash">;
-
-// @public (undocumented)
 export function packageChainLabel(chain: string): string;
 
 // @public
 export function packageMentions(rows: readonly AomiPublicPackage[]): MentionItem[];
+
+// @public
+export interface PackageScope {
+    chains: string[];
+    // (undocumented)
+    prepares: AomiPackageFamily[];
+    // (undocumented)
+    signs: AomiPackageSignature["kind"][];
+    // (undocumented)
+    sites: string[];
+}
+
+// @public
+export function packageScope(row: AomiPackage): PackageScope;
 
 // @public (undocumented)
 export function parseChainId(value: unknown): number | undefined;
@@ -4031,6 +4048,9 @@ export function policyOnChain(policies: Held, id: string, provider?: string): Ao
 // @public (undocumented)
 export function posterFromClient(client: AomiClient): AuthorizationPoster;
 
+// @public (undocumented)
+export const preparesTitle: (families: readonly AomiPackageFamily[]) => string;
+
 // @public
 export function projectCommitLifecycle(view: CommitView, phase?: CommitSubmissionPhase, recovery?: CommitRecoveryRecord, onChain?: OnChainOutcome): CommitPresentation;
 
@@ -4284,6 +4304,9 @@ export type SignableCommit = components["schemas"]["SignableCommit"];
 export function signableTypedData(data: AomiPolicyTypedData, chainId: number): AomiSignableTypedData;
 
 // @public (undocumented)
+export const signsTitle: (kind: AomiPackageSignature["kind"]) => string;
+
+// @public (undocumented)
 export interface SimContext {
     // (undocumented)
     balance_overrides: Array<{
@@ -4445,7 +4468,7 @@ export function summarizeSimulation(value: unknown): {
 } | undefined;
 
 // @public (undocumented)
-export const SUPPORTED_CHAIN_IDS: (1 | 10 | 5042 | 5042002 | 11155111 | 42161 | 137 | 8453 | 4326 | 4663 | 143 | 10143 | 31337 | 84532 | 59144 | 59141)[];
+export const SUPPORTED_CHAIN_IDS: (1 | 10 | 5042 | 5042002 | 143 | 10143 | 4663 | 4326 | 137 | 42161 | 8453 | 84532 | 11155111 | 59144 | 59141 | 31337)[];
 
 // @public (undocumented)
 export const SUPPORTED_CHAINS: readonly [{
