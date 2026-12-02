@@ -84,7 +84,7 @@ export function WidgetShell({
         <div
           role="dialog"
           aria-label="Usage statement"
-          className="bg-aomi-bg absolute inset-0 z-50 overflow-auto"
+          className="bg-aomi-bg z-window absolute inset-0 overflow-auto"
         >
           <StatementView />
         </div>

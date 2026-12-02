@@ -9,6 +9,7 @@ sources_of_truth:
   - packages/cli/src/app.ts
   - packages/cli/src/context.ts
   - packages/cli/src/tui/chat.ts
+  - packages/cli/src/commands/release.ts
 ---
 
 # CLI
@@ -22,8 +23,9 @@ code of its own.
 - `packages/cli/package.json` exposes the `aomi` bin as `./dist/bin.js`.
 - `packages/cli/src/app.ts` is the Stricli route table. Root `--help` prints
   it in groups with aliases; flags are scoped to the commands that use them
-  and internal ones show only under `--help-all`. Old paths (`session`,
-  `wallet`, `app`, `byok`, `account login`, `tx show`) are aliases.
+  and internal ones show only under `--help-all`. Retired commands (`session`,
+  `wallet`, `app`, `byok`, top-level `publish` and the like) are usage errors
+  with no aliases.
 - `aomi` with no command, or root flags such as `-p`, runs `chat`.
 
 ## Sign-in
@@ -34,6 +36,61 @@ code of its own.
 - `--private-key` / `AOMI_PRIVATE_KEY`: the SDK's `wallet()` strategy (SIWE)
   and the EVM signer (`viemSigner`).
 - Otherwise a guest, whose bearer is kept in `~/.aomi/cli.json`.
+
+## Packages
+
+- `aomi library` (`src/commands/packages.ts`) drives `aomi.account.packages`
+  on `/v1/account/packages` after device sign-in and `/api/account/packages` for first-party sessions. `list [--thread <id>]` prints each package as
+  `publisher/name`, on or off with the reason, verified, families and missing
+  slots. A package is named by `publisher/name` or its numeric id.
+- `on <id>` prints the live envelope's notice (hosts, transaction families,
+  signatures) and asks to confirm unless `--yes`; outside a terminal it needs
+  `--yes`. `off <id>` on an agent-listed package prints the reason and exits 1
+  without calling the backend. `reset <id>` clears the choice.
+- `connect <id> <slot>` reads the value from stdin or a hidden prompt, never
+  an argument, and never prints it; `disconnect <id> <slot>` clears it.
+- `library activate` reads an activation code from stdin or a hidden prompt. `library list --agent` and `library show --agent` read the pipeline package directory. `--instructions` prints the package’s skill files.
+- Device sign-in asks for `account:packages:read` and `account:packages:write`.
+
+## Releases
+
+- Every author command is under `aomi build` (`src/commands/build.ts`,
+  `release.ts`). Anything about a package or agent runs in `aomi-build-core`
+  (`AOMI_BUILD_CORE`, or the platform's optional dependency, published for
+  linux-x64 and darwin-arm64 only; another platform gets a clear refusal):
+  `init`,
+  `new package|agent`, `onchain add` (the CLI fetches a registry lookup
+  through the pipeline's `evm_get_contract`/`svm_get_program`), `tool add`,
+  `gen`, `doctor`, and `manifest`, which lists the root's packages and agents.
+- Registry lookups accept an EVM chain word or numeric id for an EVM address and optional `--chain solana` for a Solana program id. The Solana cluster is selected separately.
+- Before a local package build, the CLI generates the descriptor and TypeScript bindings from the manifest’s onchain entries, including on a fresh checkout.
+- PR CI and both native npm platform builds compile the same pinned public
+  `aomi-labs/aomi-sdk` commit with its tracked `Cargo.lock` and `--locked`.
+- `aomi build test`, `pack` and `publish` build each package folder with
+  `cargo build --release --target wasm32-wasip2` unless it is text-only
+  (`--no-build`; `--wasm <name>=<path>` names the component), then pack and
+  check it with the core. `test` runs `fixtures/<stem>.json` in the sandbox. Repeat
+  `--case <stem>` to select cases. `--json` prints the core’s object for each
+  package, including case results on exit 1. `publish` uploads the bundle, then posts each
+  agent's root text and voice file. `--package` and `--agent` select;
+  `--promote` promotes each new release with the live number the upload
+  answered.
+- `aomi build promote <package|agent> <name> <number>` reads the release list first and sends its live number as `expected_live`. Promote an earlier release to roll back.
+- `build secret set|clear|list` manages builder secret slots. `build whoami` reports the publisher, key capabilities, packages and agents.
+- They call the Build edge's `/api/build/{packages,agents}/*` (default
+  `https://aomi.build`, `AOMI_BUILD_URL`) through `ManagerClient` from
+  `@aomi-labs/internal` with a builder API key from `AOMI_BUILDER_KEY` or
+  `--key-file`. A refusal prints `code: message` and exits 1.
+- `.github/workflows/publish-packages.yml` is the reusable workflow a builder
+  repository calls to run `aomi build publish --promote` on its runner. It
+  runs an exact CLI version (`cli-version`) and the caller's
+  `rust-toolchain.toml`, or the pinned `rust-toolchain` input without one.
+  The caller names the GitHub environment holding `AOMI_BUILDER_KEY`
+  (`environment`), the Build to publish to (`build-url`, default `https://aomi.build`; staging uses
+  `https://staging.aomi.build`). The workflow also accepts the legacy
+  `https://build.aomi.dev` and `https://build-staging.aomi.dev` for one release.
+  The caller may pass `AOMI_GIT_READ_TOKEN`, held only by a `cargo fetch` step; the
+  builds after it run offline.
 
 ## Output
 
@@ -50,3 +107,8 @@ code of its own.
 
 - [client-runtime/facts/transport-client.md](../../client-runtime/facts/transport-client.md)
 - [development/facts/workspace.md](../../development/facts/workspace.md)
+
+Build's package-generation runner uses the same SDK 8 validators. Smither
+generates the client and tools with `aomi-openapi`, builds the package for
+`wasm32-wasip2`, and passes the compiled component to `aomi-build-core check`
+and `test`. The runner image builds both executables from one locked SDK revision.

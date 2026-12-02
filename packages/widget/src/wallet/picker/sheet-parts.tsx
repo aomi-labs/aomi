@@ -3,7 +3,7 @@
 import { cn } from "@/lib/cn";
 import type { ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { ChevronRightIcon, Loader2Icon, WalletIcon } from "lucide-react";
+import { CaretRightIcon, CircleNotchIcon, WalletIcon } from "@/icons/ui-icons";
 import { ModalCloseButton } from "@/ui/aomi/modal-shell";
 import { AomiButton } from "@/ui/aomi/button";
 import { ListRow } from "@/ui/aomi/list-group";
@@ -89,13 +89,13 @@ export function ChoiceRow({
       onClick={onClick}
       onPointerEnter={onPointerEnter}
       onFocus={onPointerEnter}
-      className="hover:bg-aomi-hover focus-visible:ring-aomi-ring/50 block w-full text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset disabled:opacity-50"
+      className="hover:bg-aomi-hover focus-visible:ring-aomi-ring block w-full text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset disabled:opacity-50"
     >
       <ListRow
         leading={leading}
         title={title}
         description={description}
-        trailing={<ChevronRightIcon className="text-aomi-muted size-4" />}
+        trailing={<CaretRightIcon className="text-aomi-muted size-4" />}
       />
     </button>
   );
@@ -113,7 +113,7 @@ export function AddressChip({ address }: { address: string }) {
 export function WaitingButton({ children }: { children: ReactNode }) {
   return (
     <AomiButton disabled className="h-10 w-full disabled:opacity-100">
-      <Loader2Icon className="size-4 animate-spin" />
+      <CircleNotchIcon className="size-4 animate-spin" />
       {children}
     </AomiButton>
   );
@@ -123,7 +123,7 @@ export function SheetAlert({ children }: { children: ReactNode }) {
   return (
     <div
       role="alert"
-      className="rounded-control bg-aomi-danger/10 text-aomi-danger type-meta px-3 py-2"
+      className="rounded-control bg-aomi-danger-tint text-aomi-danger type-meta px-3 py-2"
     >
       {children}
     </div>

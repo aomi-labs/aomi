@@ -2,7 +2,7 @@
 
 import { cn } from "@/lib/cn";
 import { useState, type KeyboardEvent } from "react";
-import { CheckIcon, Loader2 } from "lucide-react";
+import { CheckIcon, CircleNotchIcon } from "@/icons/ui-icons";
 import type {
   TransactionSafetyMode,
   TransactionSafetyPolicy,
@@ -141,10 +141,10 @@ export function TransactionSafetySettings() {
                 onClick={() => void choose(level.id)}
                 className={cn(
                   "rounded-control flex w-full items-start gap-3 px-3 py-2.5 text-left outline-none transition-colors",
-                  "focus-visible:ring-aomi-ring/50 focus-visible:ring-2",
+                  "focus-visible:ring-aomi-ring focus-visible:ring-2",
                   // Like the composer menu: the check marks the choice; fill is only
                   // hover/focus, so a hovered row never looks selected.
-                  "hover:bg-aomi-surface-2 focus-visible:bg-aomi-surface-2 disabled:hover:bg-transparent",
+                  "hover:bg-aomi-hover focus-visible:bg-aomi-hover disabled:hover:bg-transparent",
                   !level.canBeDefault &&
                     "cursor-default opacity-50 hover:bg-transparent",
                 )}
@@ -177,7 +177,7 @@ export function TransactionSafetySettings() {
                   className="flex w-5 shrink-0 items-center justify-center self-center"
                 >
                   {selected && draft !== undefined ? (
-                    <Loader2 className="text-aomi-muted size-4 animate-spin" />
+                    <CircleNotchIcon className="text-aomi-muted size-4 animate-spin" />
                   ) : selected ? (
                     <CheckIcon className="text-aomi-accent size-4" />
                   ) : null}

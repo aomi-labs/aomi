@@ -204,7 +204,14 @@ export class Aomi {
     this.wallets = new AomiWallets(this.raw);
     const request = (...args: Parameters<AomiClient["requestResponse"]>) =>
       this.raw.requestResponse(...args);
-    this.account = new AomiAccount(request);
+    const oauthPackages =
+      auth?.kind === "oauth" ||
+      auth?.kind === "bearer" ||
+      (clientOptions.oauth && !clientOptions.getAccountBearer?.required);
+    this.account = new AomiAccount(
+      request,
+      oauthPackages ? "/v1/account/packages" : "/api/account/packages",
+    );
     this.builder = {
       credits: new AccountCreditsTransport(request, "/v1/builder/credits"),
     };

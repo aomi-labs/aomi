@@ -9,18 +9,28 @@ import { extendTailwindMerge } from "tailwind-merge";
 const twMerge = extendTailwindMerge<"aomi-type">({
   extend: {
     theme: {
-      radius: ["shell", "card", "control"],
-      shadow: ["popover", "modal"],
+      radius: ["shell", "card", "control", "chip", "check", "segment", "pill"],
+      shadow: ["lift", "popover", "modal"],
+      ease: ["aomi"],
+      blur: ["aomi"],
     },
     classGroups: {
+      z: [{ z: ["modal", "popover", "toast"] }],
+      duration: [{ duration: ["fast", "base", "slow"] }],
       "aomi-type": [
         {
           type: [
+            "display",
+            "amount",
+            "title-page",
             "title",
-            "row",
+            "section-page",
             "section",
+            "body",
+            "row",
             "control",
             "meta",
+            "label",
             "address",
             "eyebrow",
           ],

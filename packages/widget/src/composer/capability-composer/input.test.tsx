@@ -17,8 +17,8 @@ vi.mock("./provider", () => {
     hintsEnabled: false,
     capabilityPickerRequest: 0,
     consumeCapabilityPickerRequest: () => {},
-    appTagRequest: null,
-    consumeAppTagRequest: () => {},
+    tagRequest: null,
+    consumeTagRequest: () => {},
   };
   return { useCapabilityComposer: () => stable };
 });

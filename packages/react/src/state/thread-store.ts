@@ -1,5 +1,5 @@
 import type { SetStateAction } from "react";
-import { safeEnv, type AgentMode, type ThreadOrigin } from "@aomi-labs/client";
+import { safeEnv, type ThreadOrigin } from "@aomi-labs/client";
 
 import type { ThreadContext } from "../contexts/thread-context";
 import { generateUUID } from "../utils/client-session";
@@ -13,12 +13,10 @@ export type ThreadStatus = "regular" | "archived";
 export type ModelSelectionMode = "auto" | "manual";
 
 export type ThreadControlState = {
-  /** Missing on persisted threads created before Auto became the default. */
-  agentMode?: AgentMode;
   model: string | null;
   modelMode?: ModelSelectionMode;
-  app: string | null;
-  applicationId: number | string | null;
+  /** The agent this thread's turns name; `null` talks to `aomi/main`. */
+  agent: string | null;
   controlDirty: boolean;
 };
 
@@ -42,8 +40,7 @@ export function initThreadControl(): ThreadControlState {
   return {
     model: null,
     modelMode: "auto",
-    app: null,
-    applicationId: null,
+    agent: null,
     controlDirty: false,
   };
 }
@@ -93,12 +90,12 @@ export class ThreadStore {
   /**
    * Titles read as plain text. Old server titles may contain a flattened,
    * truncated model-only envelope, and a title taken from the first message
-   * keeps its @-mention markers ("✦ Aave", "◇ Base"); both go.
+   * keeps its @-mention markers ("▣ defillama", "◇ Base"); both go.
    */
   private static cleanTitle(title: string): string {
     const start = title.indexOf("<AOMI_UI_CAPABILITY_HINTS>");
     const text = (start < 0 ? title : title.slice(0, start).trimEnd())
-      .replace(/[✦▦◇◈]\s*/gu, "")
+      .replace(/[▣✦▦◇◈]\s*/gu, "")
       .trim();
     // A title that was only the envelope keeps a visible label.
     return text || (title ? DEFAULT_THREAD_TITLE : title);

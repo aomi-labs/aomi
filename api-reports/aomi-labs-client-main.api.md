@@ -475,11 +475,14 @@ export type ActionResultFor<Type extends ActionType> = Type extends "sign" ? Ext
 // @public (undocumented)
 export type ActionType = ActionRequest["type"];
 
+// @public
+export type AgentAccessErrorCode = "agent_not_found" | "agent_inactive" | "agent_key_required" | "agent_key_not_scoped";
+
 // @public (undocumented)
 export class AgentApiError extends AomiApiError {
     // (undocumented)
-    static readonly APP_ACCESS_CODES: readonly AgentAppAccessErrorCode[];
-    get appAccessCode(): AgentAppAccessErrorCode | undefined;
+    static readonly AGENT_ACCESS_CODES: readonly AgentAccessErrorCode[];
+    get agentAccessCode(): AgentAccessErrorCode | undefined;
     static guestIdentityChanged(): AgentApiError;
     // (undocumented)
     get isGuestIdentityChanged(): boolean;
@@ -488,10 +491,23 @@ export class AgentApiError extends AomiApiError {
 }
 
 // @public
-export type AgentAppAccessErrorCode = "app_not_found" | "app_inactive" | "app_key_required" | "app_key_not_scoped";
+export interface AgentCard {
+    // (undocumented)
+    agent: string;
+    // (undocumented)
+    agent_id: number;
+    // (undocumented)
+    display_name: string;
+    // (undocumented)
+    metadata: Record<string, unknown>;
+}
 
 // @public (undocumented)
-export type AgentMode = "auto" | "direct";
+export type AgentInfo = {
+    id: string;
+    brandId: string;
+    displayName: string;
+};
 
 // @public
 export class AgentRun extends TypedEventEmitter<AgentRunEventMap> implements PromiseLike<AgentRunResult> {
@@ -547,15 +563,9 @@ export interface AgentRunResult extends SendResult {
 // @public (undocumented)
 export type AgentSession = Schemas$3["Session"];
 
-// @public (undocumented)
+// @public
 export type AgentTarget = {
-    mode?: "auto";
-    app?: never;
-    applicationId?: never;
-} | {
-    mode: "direct";
-    applicationId?: number;
-    app?: string;
+    agent?: string;
 };
 
 // @public (undocumented)
@@ -615,9 +625,7 @@ export class Aomi {
 
 // @public
 export class AomiAccount extends AccountTransport {
-    constructor(requestResponse: RequestResponse_2);
-    // (undocumented)
-    readonly apps: AomiAccountApps;
+    constructor(requestResponse: RequestResponse_2, packagesPath?: "/api/account/packages" | "/v1/account/packages");
     // (undocumented)
     readonly guard: AomiGuard;
     readonly logins: {
@@ -635,6 +643,8 @@ export class AomiAccount extends AccountTransport {
         account: AccountGraphResponse;
     }>;
     // (undocumented)
+    readonly packages: AomiAccountPackages;
+    // (undocumented)
     statement(input?: {
         limit?: number;
         cursor?: string;
@@ -647,36 +657,6 @@ export class AomiAccount extends AccountTransport {
     readonly wallets: AomiAccountWallets;
 }
 
-// @public
-export interface AomiAccountAppMutationResponse {
-    // (undocumented)
-    app: string;
-    // (undocumented)
-    application_id: number;
-    apps: string[];
-    // (undocumented)
-    installed: boolean;
-}
-
-// @public
-export class AomiAccountApps {
-    constructor(request: AccountRequest_2);
-    credentials(app: AppRef): {
-        list: () => Promise<AomiUserAppSecrets>;
-        set: (key: string, value: string) => Promise<AomiUserAppSecrets>;
-        save: (values: Record<string, string>) => Promise<AomiUserAppSecrets>;
-        remove: (key: string) => Promise<AomiDeleteSecretResponse>;
-        clear: () => Promise<AomiClearAppSecretsResponse>;
-    };
-    // (undocumented)
-    install(app: AppRef): Promise<AomiAccountAppMutationResponse>;
-    list(options?: {
-        signal?: AbortSignal;
-    }): Promise<AomiAppDescriptor[]>;
-    // (undocumented)
-    uninstall(app: AppRef): Promise<AomiAccountAppMutationResponse>;
-}
-
 // @public (undocumented)
 export type AomiAccountConnection = {
     key: string;
@@ -684,7 +664,7 @@ export type AomiAccountConnection = {
     name: string;
     detail: string | null;
     telegram: AomiConnectionTelegram | null;
-    application: AomiConnectionApp | null;
+    agent: AomiConnectionAgent | null;
     ask_only: boolean;
     wallets: AomiConnectionWallet[];
     last_used_at: number | null;
@@ -696,6 +676,38 @@ export type AomiAccountConnection = {
 export type AomiAccountConnections = {
     connections: AomiAccountConnection[];
 };
+
+// @public
+export class AomiAccountPackages {
+    constructor(request: AccountRequest_2, basePath?: "/api/account/packages" | "/v1/account/packages");
+    activate(code: string, options?: {
+        account?: string;
+    }): Promise<AomiPackage>;
+    clearChoice(packageId: number, options?: {
+        threadId?: string;
+        account?: string;
+    }): Promise<AomiPackage>;
+    // (undocumented)
+    clearSecret(packageId: number, slot: string, options?: {
+        account?: string;
+    }): Promise<AomiPackageSecretStatus>;
+    list(options?: {
+        threadId?: string;
+        signal?: AbortSignal;
+    }): Promise<AomiPackageCatalog>;
+    remove(packageId: number, options?: {
+        account?: string;
+    }): Promise<{
+        removed: true;
+    }>;
+    setChoice(packageId: number, enabled: boolean, options?: {
+        threadId?: string;
+        account?: string;
+    }): Promise<AomiPackage>;
+    setSecret(packageId: number, slot: string, value: string, options?: {
+        account?: string;
+    }): Promise<AomiPackageSecretStatus>;
+}
 
 // @public (undocumented)
 export interface AomiAccountProfile {
@@ -775,7 +787,7 @@ export type AomiAgentWallet = {
     name: string;
     paused: boolean;
     archived_at: number | null;
-    app: AomiAgentWalletApp | null;
+    agent: AomiAgentWalletAgent | null;
     last_used_at: number | null;
     created_at: number;
     addresses: AomiAgentWalletAddress[];
@@ -791,7 +803,7 @@ export type AomiAgentWalletAddress = {
 };
 
 // @public
-export type AomiAgentWalletApp = {
+export type AomiAgentWalletAgent = {
     id: number;
     name: string;
     label: string;
@@ -871,41 +883,6 @@ export class AomiApiError extends AomiError {
     // (undocumented)
     readonly status: number;
 }
-
-// @public
-export interface AomiAppDescriptor {
-    // (undocumented)
-    applicationId?: number | string | null;
-    // (undocumented)
-    appReleaseTag?: string | null;
-    // (undocumented)
-    artifactReady?: boolean | null;
-    // (undocumented)
-    artifactStatus?: AomiArtifactStatus | null;
-    chainIds?: number[];
-    featureCatalog?: AomiFeatureCategory[];
-    // (undocumented)
-    isActive?: boolean | null;
-    isInstalled?: boolean | null;
-    // (undocumented)
-    isPublic?: boolean | null;
-    // (undocumented)
-    label?: string | null;
-    metadata?: {
-        [key: string]: unknown;
-        fundedModelOnly?: boolean;
-        sponsoredModelIds?: string[];
-    } | null;
-    // (undocumented)
-    name: string;
-    // (undocumented)
-    platform?: string | null;
-    // (undocumented)
-    secrets?: AomiSecretSlot[];
-}
-
-// @public
-export type AomiArtifactStatus = "ready" | "pending" | "fetch_backoff";
 
 // @public
 export type AomiAskMode = "ask_aomi" | "ask_client" | "instant";
@@ -1037,14 +1014,6 @@ export type AomiCardFundingMethod = {
 export type AomiChainKind = "evm" | "svm";
 
 // @public
-export interface AomiClearAppSecretsResponse {
-    // (undocumented)
-    cleared: boolean;
-    // (undocumented)
-    removed: number;
-}
-
-// @public
 export interface AomiClearSecretsResponse {
     // (undocumented)
     cleared: boolean;
@@ -1055,55 +1024,37 @@ export class AomiClient {
     constructor(options: AomiClientOptions);
     // (undocumented)
     readonly account: AccountTransport;
-    addAccountApp(sessionId: string, applicationId: ApplicationId, options?: {
-        apiKey?: string;
-    }): Promise<AomiAccountAppMutationResponse>;
     // (undocumented)
     readonly agent: AgentTransport;
-    clearAppSecrets(sessionId: string, applicationId: ApplicationId): Promise<AomiClearAppSecretsResponse>;
     clearSecrets(sessionId: string, clientId: string): Promise<AomiClearSecretsResponse>;
-    deleteAppSecret(sessionId: string, applicationId: ApplicationId, name: string): Promise<AomiDeleteSecretResponse>;
     deleteSecret(sessionId: string, clientId: string, name: string): Promise<AomiDeleteSecretResponse>;
     fetchAccountProfile(sessionId: string): Promise<AomiAccountProfile | null>;
     getAccount(sessionId: string): Promise<AomiAccountResponse>;
-    getAppCredentialsStatus(sessionId: string, applicationId: ApplicationId): Promise<AomiUserAppSecrets>;
-    getApps(sessionId: string, options?: {
-        signal?: AbortSignal;
-        apiKey?: string;
-        platforms?: AomiPlatformFilter;
-        applicationId?: ApplicationId;
-    }): Promise<AomiAppDescriptor[]>;
     getModels(sessionId: string, options?: {
         signal?: AbortSignal;
         apiKey?: string;
-        applicationId?: ApplicationId;
     }): Promise<string[]>;
-    getPublicCatalog<T = unknown>(kind: "models" | "apps" | "skills", options?: {
+    getPublicCatalog<T = unknown>(kind: "models" | "packages", options?: {
         signal?: AbortSignal;
-        platforms?: AomiPlatformFilter;
     }): Promise<T>;
     guestIdentity(): string | null;
     ingestSecrets(sessionId: string, clientId: string, secrets: Record<string, string>): Promise<AomiIngestSecretsResponse>;
-    listAccountApps(sessionId: string): Promise<AomiAppDescriptor[]>;
-    listAppSecrets(sessionId: string, applicationId: ApplicationId): Promise<AomiUserAppSecrets>;
+    listCatalog(sessionId: string, options?: {
+        signal?: AbortSignal;
+        apiKey?: string;
+    }): Promise<ThreadCatalog>;
     listSecrets(sessionId: string, clientId?: string): Promise<AomiListSecretsResponse>;
     // (undocumented)
     readonly pipeline: PipelineTransport;
     prepareGuestSession(): Promise<void>;
     prepareUserState(sessionId: string, state: UserState): Promise<UserState>;
-    removeAccountApp(sessionId: string, applicationId: ApplicationId): Promise<AomiAccountAppMutationResponse>;
-    removeAppCredential(sessionId: string, applicationId: ApplicationId, name: string): Promise<AomiDeleteSecretResponse>;
-    replaceAppCredential(sessionId: string, applicationId: ApplicationId, name: string, value: string): Promise<AomiUserAppSecrets>;
     request<T = unknown>(method: AomiHttpMethod, path: string, options?: AomiRequestOptions): Promise<T>;
     requestResponse(method: AomiHttpMethod, path: string, options?: AomiRequestOptions): Promise<Response>;
-    resolveAppKey(appKey: string, options?: {
+    resolveAgentKey(agentKey: string, options?: {
         signal?: AbortSignal;
-    }): Promise<AomiAppDescriptor[]>;
-    saveAppSecrets(sessionId: string, applicationId: ApplicationId, secrets: Record<string, string>): Promise<AomiUserAppSecrets>;
-    setAppCredential(sessionId: string, applicationId: ApplicationId, name: string, value: string): Promise<AomiUserAppSecrets>;
+    }): Promise<AgentCard>;
     setModel(sessionId: string, rig: string, options?: {
-        app?: string;
-        applicationId?: ApplicationId;
+        agent?: string;
         apiKey?: string;
         clientId?: string;
     }): Promise<{
@@ -1151,7 +1102,7 @@ export class AomiCommits {
 }
 
 // @public (undocumented)
-export type AomiConnectionApp = {
+export type AomiConnectionAgent = {
     id: number;
     name: string;
     label: string;
@@ -1190,8 +1141,8 @@ export type AomiConnectionWalletsUpdate = {
         id: string;
         ask_mode: AomiAskMode;
     }[];
-    application?: string;
-    new_app_wallet?: {
+    agent?: string;
+    new_agent_wallet?: {
         ask_mode: AomiAskMode;
     };
     ask_only?: boolean;
@@ -1374,7 +1325,6 @@ export interface AomiIngestSecretsResponse {
 
 // @public
 export interface AomiListSecretsResponse {
-    by_app?: Record<string, string[]>;
     names?: string[];
 }
 
@@ -1541,41 +1491,130 @@ export type AomiOptions = (AomiManagedAuthOptions | (AomiConnectionOptions & {
     auth?: never;
 })) & AomiExecutionOptions;
 
+// @public
+export interface AomiPackage extends AomiPublicPackage {
+    agent_listed: boolean;
+    available: boolean;
+    checked: AomiPackageChecks | null;
+    choice: boolean | null;
+    enabled: boolean;
+    // (undocumented)
+    envelope: AomiPackageEnvelope;
+    // (undocumented)
+    listed: boolean;
+    live: {
+        release: number | null;
+        digest: string;
+    };
+    // (undocumented)
+    package_id: number;
+    prepares: AomiPackageFamily[];
+    // (undocumented)
+    reason: AomiPackageReason;
+    removable: boolean;
+    // (undocumented)
+    slots: AomiPackageSlot[];
+    tools: {
+        name: string;
+        description: string;
+    }[];
+}
+
+// @public
+export interface AomiPackageCatalog {
+    // (undocumented)
+    agent: {
+        id: string;
+        display_name: string;
+    };
+    // (undocumented)
+    packages: AomiPackage[];
+}
+
+// @public
+export interface AomiPackageChecks {
+    actions: string[];
+    contracts: number;
+    evaluator?: string;
+}
+
+// @public
+export interface AomiPackageEnvelope {
+    // (undocumented)
+    hash: string | null;
+    // (undocumented)
+    hosts: string[];
+    // (undocumented)
+    signatures: AomiPackageSignature[];
+    transactions: AomiPackageFamily[];
+}
+
+// @public
+export type AomiPackageFamily = "evm" | "svm";
+
+// @public
+export type AomiPackageReason = "agent_listed" | "agent_default" | "chosen_on" | "chosen_off" | "off_by_default";
+
+// @public
+export interface AomiPackageSecretStatus {
+    // (undocumented)
+    slot?: string;
+    // (undocumented)
+    status: "ready" | "missing";
+}
+
+// @public
+export interface AomiPackageSignature {
+    // (undocumented)
+    domains: {
+        chain_id: number;
+        verifying_contract: string;
+    }[];
+    // (undocumented)
+    kind: "evm-typed-data" | "evm-message" | "svm-message";
+    // (undocumented)
+    primary_types: string[];
+}
+
+// @public
+export interface AomiPackageSlot {
+    // (undocumented)
+    description: string;
+    // (undocumented)
+    name: string;
+    owner: "person" | "builder";
+    // (undocumented)
+    required: boolean;
+    // (undocumented)
+    status: "ready" | "missing";
+}
+
 // @public (undocumented)
 export class AomiPipeline {
     constructor(raw: PipelineTransport, client?: AomiClient, capabilities?: CommitCapabilities);
-    // (undocumented)
-    app(name: string): AomiPipelineOperationScope;
-    build(name: string, args: Record<string, unknown>, options?: AomiOperationBuildOptions & {
-        app?: string;
-    }): Promise<Build>;
+    build(name: string, args: Record<string, unknown>, options?: AomiOperationBuildOptions & AomiPipelineScope): Promise<Build>;
     // (undocumented)
     readonly evm: AomiEvmPipeline;
     // (undocumented)
-    invoke<T = unknown>(name: string, args: Record<string, unknown>, options?: PipelineInvokeOptions & {
-        app?: string;
-    }): Promise<T>;
-    operations(options?: {
-        app?: string;
+    invoke<T = unknown>(name: string, args: Record<string, unknown>, options?: PipelineInvokeOptions & AomiPipelineScope): Promise<T>;
+    // (undocumented)
+    operations(options?: AomiPipelineScope): Promise<PipelineDirectory>;
+    packages(options?: {
+        agent?: string;
     }): Promise<PipelineDirectory>;
     // (undocumented)
     readonly raw: PipelineTransport;
     // (undocumented)
-    skill(name: string): AomiPipelineSkillScope;
-    readonly skills: {
-        list(): Promise<PipelineDirectory>;
-    };
+    scope(input?: AomiPipelineScope): AomiPipelineOperationScope;
     // (undocumented)
     readonly svm: AomiSvmPipeline;
 }
 
-// @public (undocumented)
+// @public
 export class AomiPipelineOperationScope {
-    constructor(raw: PipelineOperationTransport, evm: AomiEvmPipeline, svm: AomiSvmPipeline);
+    constructor(raw: PipelineOperationsTransport, evm: AomiEvmPipeline, svm: AomiSvmPipeline);
     // (undocumented)
     build(name: string, args: Record<string, unknown>, options?: AomiOperationBuildOptions): Promise<EvmBuild | SvmBuild>;
-    // (undocumented)
-    directory(): Promise<PipelineDirectory>;
     // (undocumented)
     invoke<T = unknown>(name: string, args: Record<string, unknown>, options?: PipelineInvokeOptions): Promise<T>;
     // (undocumented)
@@ -1583,20 +1622,16 @@ export class AomiPipelineOperationScope {
     // (undocumented)
     operations(): Promise<PipelineDirectory>;
     // (undocumented)
-    readonly raw: PipelineOperationTransport;
+    readonly raw: PipelineOperationsTransport;
 }
 
-// @public (undocumented)
-export class AomiPipelineSkillScope extends AomiPipelineOperationScope {
-    constructor(skillRaw: PipelineSkillTransport, evm: AomiEvmPipeline, svm: AomiSvmPipeline);
+// @public
+export interface AomiPipelineScope {
     // (undocumented)
-    instructions(): Promise<string>;
+    agent?: string;
     // (undocumented)
-    readonly skillRaw: PipelineSkillTransport;
+    package?: string;
 }
-
-// @public (undocumented)
-export type AomiPlatformFilter = string | readonly string[] | null | undefined;
 
 // @public
 export type AomiPolicy = {
@@ -1895,6 +1930,27 @@ export type AomiProviderBinding = {
     };
 };
 
+// @public
+export interface AomiPublicPackage {
+    chains: string[];
+    // (undocumented)
+    description: string;
+    display_name: string;
+    // (undocumented)
+    icon_url: string | null;
+    id: string;
+    // (undocumented)
+    skills: {
+        id: string;
+        description: string;
+    }[];
+    source: "registry" | "host";
+    tags: string[];
+    // (undocumented)
+    tool_count: number;
+    verified: boolean;
+}
+
 // @public (undocumented)
 export interface AomiRequestOptions {
     apiKey?: string;
@@ -1909,17 +1965,6 @@ export interface AomiRequestOptions {
 
 // @public (undocumented)
 export type AomiRequestQueryValue = string | number | boolean | readonly (string | number | boolean)[] | null | undefined;
-
-// @public
-export interface AomiSecretSlot {
-    // (undocumented)
-    description: string;
-    // (undocumented)
-    name: string;
-    // (undocumented)
-    required: boolean;
-    user_own?: boolean;
-}
 
 // @public
 export type AomiSignableTypedData = NonNullable<WalletEip712Payload["typed_data"]>;
@@ -1976,9 +2021,9 @@ export type AomiThreadWallet = {
 
 // @public
 export interface AomiUser {
-    application_ids?: number[];
+    agent_ids?: number[];
     // (undocumented)
-    apps: string[];
+    agents: string[];
     // (undocumented)
     created_at: number;
     // (undocumented)
@@ -2007,31 +2052,6 @@ export interface AomiUserAccount {
     is_primary: boolean;
     // (undocumented)
     provider_managed: boolean;
-}
-
-// @public
-export interface AomiUserAppSecrets {
-    // (undocumented)
-    app: string;
-    // (undocumented)
-    application_id: number;
-    missing_required: string[];
-    ready: boolean;
-    // (undocumented)
-    slots: AomiUserAppSecretSlot[];
-}
-
-// @public
-export interface AomiUserAppSecretSlot {
-    app_provided: boolean;
-    configured: boolean;
-    // (undocumented)
-    description: string;
-    // (undocumented)
-    name: string;
-    // (undocumented)
-    required: boolean;
-    user_own: boolean;
 }
 
 // @public
@@ -2107,77 +2127,6 @@ export function apiErrorFields(body: unknown): ApiErrorFields;
 // @public
 export function apiResource(resource: AomiOAuthResource): AomiOAuthResource;
 
-// @public (undocumented)
-export const APP_CATEGORIES: {
-    default: {
-        id: string;
-        label: string;
-        order: number;
-    };
-    modes: {
-        id: string;
-        label: string;
-        order: number;
-    };
-    cex: {
-        id: string;
-        label: string;
-        order: number;
-    };
-    dex: {
-        id: string;
-        label: string;
-        order: number;
-    };
-    analytics: {
-        id: string;
-        label: string;
-        order: number;
-    };
-    perps: {
-        id: string;
-        label: string;
-        order: number;
-    };
-    social: {
-        id: string;
-        label: string;
-        order: number;
-    };
-    prediction: {
-        id: string;
-        label: string;
-        order: number;
-    };
-    yield: {
-        id: string;
-        label: string;
-        order: number;
-    };
-    gaming: {
-        id: string;
-        label: string;
-        order: number;
-    };
-    wallets: {
-        id: string;
-        label: string;
-        order: number;
-    };
-    custom: {
-        id: string;
-        label: string;
-        order: number;
-    };
-};
-
-// @public (undocumented)
-export type AppCategoryInfo = {
-    id: string;
-    label: string;
-    order: number;
-};
-
 // @public
 export function appendCapabilityHints(text: string, raw: unknown): string;
 
@@ -2186,22 +2135,6 @@ export function appendFeeCallToPayload(payload: WalletTxPayload, fee: AomiSimula
     forceAaPreference?: WalletTxAaPreference;
     strictAa?: boolean;
 }): WalletTxPayload;
-
-// @public
-export function appIdentityKey(descriptor: AomiAppDescriptor): string;
-
-// @public (undocumented)
-export type AppInfo = {
-    id: string;
-    brandId: string;
-    applicationId?: AomiAppDescriptor["applicationId"];
-    displayName: string;
-    abbr: string;
-    category: AppCategoryInfo;
-};
-
-// @public
-export type ApplicationId = number | string | null;
 
 // @public (undocumented)
 export const arc: {
@@ -2459,32 +2392,29 @@ export type CallVerificationField = "request" | "simulation" | "count" | "chainI
 // @public
 export type CallVerificationSubject = Action | ActionRequest | SignableCommit | null | undefined;
 
-// @public
-export function canonicalAppId(appId: string | null | undefined): string;
-
 // @public (undocumented)
 export type CapabilityHint = {
     kind: CapabilityKind;
     id: string;
     label?: string;
-    appName?: string;
+    agentName?: string;
 };
 
 // @public
-export function capabilityHintPayload(selections: readonly CapabilitySelection[], removedApps?: readonly CapabilitySelection[]): {
+export function capabilityHintPayload(selections: readonly CapabilitySelection[], removedAgents?: readonly CapabilitySelection[]): {
     capabilities: CapabilityHint[];
-    removedApps?: CapabilityHint[];
+    removedAgents?: CapabilityHint[];
 } | undefined;
 
 // @public (undocumented)
-export type CapabilityKind = "app" | "skill" | "chain" | "wallet";
+export type CapabilityKind = "agent" | "package" | "chain" | "wallet";
 
 // @public
 export type CapabilitySelection = {
     kind: CapabilityKind;
     id: string;
     label?: string;
-    appName?: string;
+    agentName?: string;
     walletIds?: readonly string[];
 };
 
@@ -2887,9 +2817,6 @@ export type CreditLedger = components["schemas"]["CreditLedger"];
 
 // @public (undocumented)
 export type CreditLedgerEntry = CreditLedger["entries"][number];
-
-// @public (undocumented)
-export const CURATED_APP_IDS: readonly (keyof typeof CURATED_APP_INFO)[];
 
 // @public (undocumented)
 export const DELEGATION_MANAGER = "0xdb9b1e94b5b69df7e401ddbede43491141047db3";
@@ -3331,6 +3258,9 @@ export const hasPolicies: (rules: AomiPolicySet) => boolean;
 export type InterruptIntent = Schemas$3["InterruptIntent"];
 
 // @public
+export function isAgentSlug(value: string): boolean;
+
+// @public
 export function isAomiError(error: unknown, code?: string): error is AomiError;
 
 // @public
@@ -3341,9 +3271,6 @@ export function isMessageCommit(view: CommitView): boolean;
 
 // @public
 export function isMessageReview(review: ActionRequest | undefined): review is MessageCommitReview;
-
-// @public
-export function isOfficialAppDescriptor(app: AomiAppDescriptor): boolean;
 
 // @public (undocumented)
 export const isTerminalCommit: (view: CommitView) => boolean;
@@ -3487,7 +3414,7 @@ export type MentionItem = {
     label: string;
     description?: string;
     searchText: string;
-    appName?: string;
+    agentName?: string;
     walletIds?: readonly string[];
     testnet?: boolean;
     disabled?: boolean;
@@ -3498,7 +3425,7 @@ export type MessageCommitReview = SignCommitReview & {
     executionKind: "evm_message" | "svm_message";
 };
 
-// @public
+// @public (undocumented)
 type MessageEvent_2 = Schemas$3["MessageEvent"];
 export { MessageEvent_2 as MessageEvent }
 
@@ -3672,7 +3599,7 @@ export type NativeWalletSponsorship = {
 };
 
 // @public
-export function normalizeAppDescriptor(item: unknown): AomiAppDescriptor | null;
+export function normalizeAgentCard(value: unknown): AgentCard | null;
 
 // @public (undocumented)
 export type NormalizedSimulatedFee = {
@@ -3695,11 +3622,14 @@ export function oauth(options: AomiDeviceOAuthOptions | AomiBrowserOAuthOptions)
 // @public
 export type OnChainOutcome = "success" | "reverted";
 
+// @public
+export function packageMentions(rows: readonly AomiPublicPackage[]): MentionItem[];
+
 // @public (undocumented)
 export function parseChainId(value: unknown): number | undefined;
 
-// @public (undocumented)
-export function parseSkillCatalog(value: unknown): SkillSummary[];
+// @public
+export function parsePackageCatalog(value: unknown): AomiPublicPackage[];
 
 // @public
 export function parseWalletRef(value: string): string | undefined;
@@ -3745,6 +3675,15 @@ export interface PipelineActionSummary {
     transactionCount?: number;
 }
 
+// @public
+export class PipelineAgentTransport extends PipelineOperationsTransport {
+    constructor(requestResponse: RequestResponse$4, agent?: string);
+    core(): Promise<PipelineDirectory>;
+    // (undocumented)
+    package(id: string): PipelinePackageTransport;
+    packages(): Promise<PipelineDirectory>;
+}
+
 // @public (undocumented)
 export class PipelineApiError extends AomiApiError {
     // (undocumented)
@@ -3758,15 +3697,6 @@ export type PipelineApprovalChange = Schemas["PipelineApprovalChange"];
 export type PipelineApprovalKind = PipelineApprovalChange["kind"];
 
 // @public (undocumented)
-export class PipelineAppsTransport {
-    constructor(requestResponse: RequestResponse$4);
-    // (undocumented)
-    get(app: string): PipelineOperationTransport;
-    // (undocumented)
-    list(): Promise<PipelineDirectory>;
-}
-
-// @public (undocumented)
 export type PipelineAssetStandard = NonNullable<PipelineBalanceChange["standard"]>;
 
 // @public (undocumented)
@@ -3775,15 +3705,12 @@ export type PipelineBalanceChange = Schemas["PipelineBalanceChange"];
 // @public (undocumented)
 export interface PipelineBuildOrigin {
     // (undocumented)
-    app: string;
+    agent: string;
     // (undocumented)
     operations: PipelineOperationInvocation[];
     // (undocumented)
-    skills?: string[];
+    packages?: string[];
 }
-
-// @public @deprecated (undocumented)
-export type PipelineBuildProvenance = PipelineBuildOrigin;
 
 // @public (undocumented)
 export interface PipelineCommitOptions extends PipelineMutationOptions {
@@ -3817,10 +3744,8 @@ export type PipelineDirectoryEntryKind = "directory" | "operation" | "document";
 
 // @public (undocumented)
 export interface PipelineExecutionScope {
-    // (undocumented)
-    app?: string;
-    // (undocumented)
-    skills?: string[];
+    agent?: string;
+    packages?: string[];
     transactionSafetyMode?: TransactionSafetyMode;
 }
 
@@ -3889,14 +3814,16 @@ export interface PipelineOperationInvocation<Arguments extends Record<string, un
     operation: string;
 }
 
-// @public (undocumented)
-export class PipelineOperationTransport {
-    constructor(requestResponse: RequestResponse$4, scope: "apps" | "skills", owner: string);
+// @public
+export class PipelineOperationsTransport {
+    constructor(requestResponse: RequestResponse$4,
+    href: string, agent?: string | undefined, packageId?: string);
     // (undocumented)
-    directory(): Promise<PipelineDirectory>;
+    readonly agent?: string | undefined;
+    // (undocumented)
+    protected at(path: string): string;
     // (undocumented)
     readonly executionScope: PipelineExecutionScope;
-    // (undocumented)
     readonly href: string;
     // (undocumented)
     invoke<T = unknown>(name: string, args: Record<string, unknown>, options?: PipelineInvokeOptions): Promise<T>;
@@ -3904,6 +3831,15 @@ export class PipelineOperationTransport {
     operation(name: string): Promise<PipelineOperationDescriptor>;
     // (undocumented)
     operations(): Promise<PipelineDirectory>;
+    // (undocumented)
+    protected readonly requestResponse: RequestResponse$4;
+}
+
+// @public
+export class PipelinePackageTransport extends PipelineOperationsTransport {
+    constructor(requestResponse: RequestResponse$4, id: string, agent?: string);
+    directory(): Promise<PipelineDirectory>;
+    skill(file: string): Promise<string>;
 }
 
 // @public (undocumented)
@@ -3919,29 +3855,10 @@ export type PipelineSimulation = Schemas["PipelineSimulation"];
 // @public (undocumented)
 export type PipelineSimulationStatus = PipelineSimulation["status"];
 
-// @public (undocumented)
-export class PipelineSkillsTransport {
-    constructor(requestResponse: RequestResponse$4);
-    // (undocumented)
-    get(skill: string): PipelineSkillTransport;
-    // (undocumented)
-    list(): Promise<PipelineDirectory>;
-}
-
-// @public (undocumented)
-export class PipelineSkillTransport extends PipelineOperationTransport {
-    constructor(skillRequestResponse: RequestResponse$4, skill: string);
-    // (undocumented)
-    instructions(): Promise<string>;
-}
-
 // @public
 export class PipelineTransport {
     constructor(requestResponse: RequestResponse$4);
-    // (undocumented)
-    app(name: string): PipelineOperationTransport;
-    // (undocumented)
-    readonly apps: PipelineAppsTransport;
+    agent(agent?: string): PipelineAgentTransport;
     // (undocumented)
     readonly evm: EvmPipelineTransport;
     // (undocumented)
@@ -3950,10 +3867,6 @@ export class PipelineTransport {
     read(path?: string): Promise<PipelineFilesystemResource>;
     // (undocumented)
     root(): Promise<PipelineDirectory>;
-    // (undocumented)
-    skill(name: string): PipelineSkillTransport;
-    // (undocumented)
-    readonly skills: PipelineSkillsTransport;
     // (undocumented)
     readonly svm: SvmPipelineTransport;
 }
@@ -4026,7 +3939,7 @@ export function refreshAomiOAuthGrant(input: {
 export function requiresSignatureAdmission(request: ActionRequest): boolean;
 
 // @public
-export function resolveAppIdentity(app: string | AomiAppDescriptor): AppInfo;
+export function resolveAgentIdentity(value: string | AgentCard): AgentInfo;
 
 // @public (undocumented)
 export type ResolvedAccountLink = {
@@ -4182,9 +4095,7 @@ export type SessionOptions = {
     commits?: CommitCapabilities;
     sessionId?: string;
     target?: AgentTarget;
-    app?: string;
     model?: string | null;
-    applicationId?: number | string | null;
     getUserState?: () => UserState | undefined;
     clientId?: string;
     logger?: {
@@ -4200,9 +4111,7 @@ export type SessionPage = Schemas$3["SessionPage"];
 export type SessionRuntimeOptions = {
     commits?: CommitCapabilities;
     target?: AgentTarget;
-    app?: string;
     model?: string | null;
-    applicationId?: number | string | null;
     clientId?: string;
     getUserState?: () => UserState | undefined;
     actions?: ActionCapabilities;
@@ -4386,18 +4295,6 @@ export function skillLabel(skill: {
 }): string;
 
 // @public (undocumented)
-export type SkillSummary = {
-    id: string;
-    name: string;
-    description: string;
-    tags: string[];
-    featureCatalog: string[];
-    chainIds: number[];
-    injectedTools: string[];
-    estimatedTokens?: number;
-};
-
-// @public (undocumented)
 export type SponsorshipPaymasterServiceContext = Record<string, unknown> & {
     erc20?: never;
     paymasterAddress?: never;
@@ -4412,7 +4309,7 @@ export type StepDecoder<T> = (input: ToolStepInput) => T;
 // @public
 export type StorageScope = {
     backendUrl: string;
-    appId?: string | number | null;
+    agentScope?: string | number | null;
     principal?: string | null;
 };
 
@@ -4812,6 +4709,12 @@ export class Thread {
 }
 
 // @public
+export interface ThreadCatalog {
+    // (undocumented)
+    packages: AomiPackage[];
+}
+
+// @public
 export type ThreadHistory<S = ToolStep> = {
     messages: {
         sender: "user" | "agent";
@@ -4948,9 +4851,6 @@ export class TypedEventEmitter<EventMap extends Record<string, unknown> = Record
     // (undocumented)
     removeAllListeners(): void;
 }
-
-// @public
-export const UNTAGGABLE_APPS: ReadonlySet<string>;
 
 // @public
 export function upsertPolicy(policies: readonly AomiPolicy[], policy: AomiPolicy): AomiPolicy[];

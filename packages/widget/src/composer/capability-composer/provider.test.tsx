@@ -13,11 +13,14 @@ import {
   EditCapabilityComposerProvider,
   useCapabilityComposer,
 } from "./provider";
-import type { PickerItem } from "./model";
-import type { DirectRoutingApp } from "@/controls/routing";
-import { AppIndicator } from "@/controls/app-indicator";
+import { requestCapabilityMention, type PickerItem } from "./model";
+import { AgentIndicator } from "@/controls/agent-indicator";
+import { AppWindowIcon } from "@/icons/ui-icons";
+import { hasIcon } from "@/test/icon-glyph";
 
 const fixture = vi.hoisted(() => ({
+  frame: {} as object,
+  account: "acct-1",
   text: "",
   setText: vi.fn(),
   prepareGuestSession: vi.fn(async () => {}),
@@ -27,14 +30,12 @@ const fixture = vi.hoisted(() => ({
   },
   threadId: "thread-a",
   onSend: () => {},
-  mode: "auto" as "auto" | "direct",
-  defaultMode: "auto" as "auto" | "direct",
-  directApps: [{ app: "default" }] as DirectRoutingApp[],
-  currentApp: { app: "default" } as DirectRoutingApp,
-  appTag: undefined as undefined | { app: string; applicationId?: number },
+  agents: ["aomi/main"] as string[],
+  defaultAgent: undefined as string | undefined,
+  threadAgent: null as string | null,
+  agentTag: undefined as undefined | { agent: string; agentId?: number },
   sent: [] as unknown[],
-  getAuthorizedApps: vi.fn(async () => []),
-  onAgentModeSelect: vi.fn(),
+  getAuthorizedAgents: vi.fn(async () => []),
   onAgentTargetSelect: vi.fn(),
 }));
 vi.mock("@assistant-ui/react", () => ({
@@ -48,15 +49,32 @@ vi.mock("@assistant-ui/react", () => ({
 vi.mock("@aomi-labs/react", () => ({
   useChatView: () => null,
   useAomiDisplayCache: () => ({
+    client: fixture.frame,
+    scope: { account: { kind: "user", id: fixture.account } },
     aomi: { raw: { prepareGuestSession: fixture.prepareGuestSession } },
   }),
   useControl: () => fixture,
   useAuthEndpoints: () => ({
     state: {
-      appDescriptors: [
-        { name: "default", label: "Basic" },
-        { name: "aave", applicationId: 42, metadata: { source: "builtin" } },
-        { name: "research", applicationId: 43, label: "Research App" },
+      agentCards: [
+        {
+          agent_id: 7,
+          agent: "aomi/main",
+          display_name: "Basic",
+          metadata: {},
+        },
+        {
+          agent_id: 42,
+          agent: "aomi/aave",
+          display_name: "Aave",
+          metadata: { source: "builtin" },
+        },
+        {
+          agent_id: 43,
+          agent: "aomi/research",
+          display_name: "Research Agent",
+          metadata: {},
+        },
       ],
     },
   }),
@@ -64,7 +82,7 @@ vi.mock("@aomi-labs/react", () => ({
     currentThreadId: fixture.threadId,
     threadViewKey: fixture.threadId,
     getThreadMetadata: () => ({
-      control: { agentMode: fixture.mode, ...fixture.currentApp },
+      control: { agent: fixture.threadAgent },
     }),
   }),
 }));
@@ -87,7 +105,7 @@ function Composer() {
   const composer = useCapabilityComposer();
   return (
     <>
-      <AppIndicator app={composer.selectedApp ?? undefined} />
+      <AgentIndicator agent={composer.selectedAgent ?? undefined} />
       <button
         onClick={() =>
           composer.addMention({
@@ -106,11 +124,11 @@ function Composer() {
       <button
         onClick={() =>
           composer.addMention({
-            kind: "app",
-            id: "application:2937773",
-            key: "app:cambrian",
+            kind: "agent",
+            id: "agent:2937773",
+            key: "agent:cambrian",
             label: "Cambrian",
-            appName: "cambrian",
+            agentName: "aomi/cambrian",
           })
         }
       >
@@ -119,9 +137,9 @@ function Composer() {
       <button
         onClick={() =>
           composer.addMention({
-            kind: "skill",
-            id: "across",
-            key: "skill:across",
+            kind: "package",
+            id: "aomi/across",
+            key: "package:aomi/across",
             label: "Across",
           })
         }
@@ -154,14 +172,8 @@ function Composer() {
 function Harness() {
   return (
     <CapabilityComposerProvider
-      routing={{
-        targets: [
-          { mode: "auto" },
-          { mode: "direct", apps: fixture.directApps },
-        ],
-        defaultMode: fixture.defaultMode,
-      }}
-      initialAppTag={fixture.appTag}
+      routing={{ agents: fixture.agents, defaultAgent: fixture.defaultAgent }}
+      initialAgentTag={fixture.agentTag}
     >
       <Composer />
       <CapabilityMentionInput
@@ -179,13 +191,11 @@ beforeEach(() => {
   fixture.items = [];
   localStorage.clear();
   fixture.threadId = "thread-a";
-  fixture.mode = "auto";
-  fixture.defaultMode = "auto";
-  fixture.directApps = [{ app: "default" }];
-  fixture.currentApp = { app: "default" };
-  fixture.appTag = undefined;
+  fixture.agents = ["aomi/main"];
+  fixture.defaultAgent = undefined;
+  fixture.threadAgent = null;
+  fixture.agentTag = undefined;
   fixture.sent = [];
-  fixture.onAgentModeSelect.mockClear();
   fixture.onAgentTargetSelect.mockClear();
 });
 afterEach(cleanup);
@@ -227,7 +237,7 @@ describe("capability configuration before send", () => {
       ]);
     },
   );
-  it("removes hints when selection is empty or the host routes Direct", async () => {
+  it("removes hints when selection is empty or the host routes to an agent", async () => {
     const view = render(<Harness />);
     await act(async () => {
       fireEvent.click(screen.getByText("Choose Base"));
@@ -241,7 +251,7 @@ describe("capability configuration before send", () => {
     await act(async () => {
       fireEvent.click(screen.getByText("Choose Base"));
     });
-    fixture.defaultMode = "direct";
+    fixture.defaultAgent = "aomi/main";
     await act(async () => {
       view.rerender(<Harness />);
     });
@@ -252,35 +262,32 @@ describe("capability configuration before send", () => {
 });
 
 describe("host-owned routing", () => {
-  it("returns a chat with a stored Direct mode to the host's Auto default", async () => {
-    fixture.mode = "direct";
+  it("returns a chat whose agent the host does not list to aomi/main", async () => {
+    fixture.threadAgent = "aomi/aave";
     render(<Harness />);
     await act(async () => {});
-    expect(fixture.onAgentModeSelect).toHaveBeenCalledWith("auto", {
-      persist: false,
-    });
+    expect(fixture.onAgentTargetSelect).toHaveBeenCalledWith({});
   });
 
-  it("pins the host's Direct app silently", async () => {
-    fixture.defaultMode = "direct";
+  it("routes a chat to the host's default agent silently", async () => {
+    fixture.defaultAgent = "aomi/main";
     render(<Harness />);
     await act(async () => {});
-    expect(fixture.onAgentTargetSelect).toHaveBeenCalledWith(
-      { mode: "direct", app: "default" },
-      { persist: false },
-    );
+    expect(fixture.onAgentTargetSelect).toHaveBeenCalledWith({
+      agent: "aomi/main",
+    });
   });
 });
 
-describe("turn-scoped app mentions", () => {
-  it("sends an app hint and clears it with the submitted message", async () => {
+describe("turn-scoped agent mentions", () => {
+  it("sends an agent hint and clears it with the submitted message", async () => {
     render(<Harness />);
     await act(async () => {
       fireEvent.click(screen.getByText("Choose Cambrian"));
     });
     expect(fixture.runConfig.custom.aomiCapabilityHints).toMatchObject({
       capabilities: [
-        { kind: "app", id: "application:2937773", appName: "cambrian" },
+        { kind: "agent", id: "agent:2937773", agentName: "aomi/cambrian" },
       ],
     });
     await act(async () => {
@@ -289,7 +296,7 @@ describe("turn-scoped app mentions", () => {
     expect(fixture.sent[0]).toMatchObject({
       custom: {
         aomiCapabilityHints: {
-          capabilities: [{ kind: "app", id: "application:2937773" }],
+          capabilities: [{ kind: "agent", id: "agent:2937773" }],
         },
       },
     });
@@ -297,7 +304,7 @@ describe("turn-scoped app mentions", () => {
     expect(fixture.runConfig.custom.aomiCapabilityHints).toBeUndefined();
     expect(localStorage.length).toBe(0);
   });
-  it("does not restore an app in another conversation or on remount", async () => {
+  it("does not restore an agent in another conversation or on remount", async () => {
     const view = render(<Harness />);
     await act(async () => {
       fireEvent.click(screen.getByText("Choose Cambrian"));
@@ -318,12 +325,12 @@ describe("turn-scoped app mentions", () => {
   });
 });
 
-it("inserts an app inline at the caret and removes it with Backspace", async () => {
+it("inserts an agent inline at the caret and removes it with Backspace", async () => {
   fixture.items = [
     {
-      kind: "app",
-      id: "application:2937773",
-      key: "app:cambrian",
+      kind: "agent",
+      id: "agent:2937773",
+      key: "agent:cambrian",
       label: "Cambrian",
       searchText: "Cambrian",
       Icon: () => <span aria-hidden="true" />,
@@ -342,7 +349,7 @@ it("inserts an app inline at the caret and removes it with Backspace", async () 
   fireEvent.click(screen.getByRole("option", { name: /Cambrian/ }));
 
   const mention = editor.querySelector<HTMLElement>("[data-capability-key]");
-  expect(mention?.dataset.capabilityKind).toBe("app");
+  expect(mention?.dataset.capabilityKind).toBe("agent");
   expect(editor.textContent).toContain("Ask Cambrian to swap");
   expect(editor.firstChild?.textContent).toBe("Ask ");
   expect(fixture.setText).toHaveBeenLastCalledWith("Ask ▦ Cambrian to swap");
@@ -359,12 +366,12 @@ it("inserts an app inline at the caret and removes it with Backspace", async () 
   expect(fixture.runConfig.custom.aomiCapabilityHints).toBeUndefined();
 });
 
-it("inserts a toolbar-picked app at the current caret, not ahead of the draft", async () => {
+it("inserts a toolbar-picked agent at the current caret, not ahead of the draft", async () => {
   fixture.items = [
     {
-      kind: "app",
-      id: "application:2937773",
-      key: "app:cambrian",
+      kind: "agent",
+      id: "agent:2937773",
+      key: "agent:cambrian",
       label: "Cambrian",
       searchText: "Cambrian",
       Icon: () => <span aria-hidden="true" />,
@@ -388,8 +395,8 @@ it("inserts a toolbar-picked app at the current caret, not ahead of the draft", 
   expect(screen.getByTestId("selections")).toHaveTextContent("Cambrian");
 });
 
-it("clears app and skill mentions together after send", async () => {
-  fixture.text = "✦ Across hello";
+it("clears agent and package mentions together after send", async () => {
+  fixture.text = "▣ Across hello";
   const view = render(<Harness />);
   await act(async () => {
     fireEvent.click(screen.getByText("Choose Cambrian"));
@@ -414,9 +421,43 @@ it("mounts the picker outside the composer overflow boundary", async () => {
   });
 
   const listbox = screen.getByRole("listbox", {
-    name: "Apps, skills, chains, and wallets",
+    name: "Search agents, packages, chains and wallets",
   });
   expect(listbox.closest(".overflow-x-hidden")).toBeNull();
+});
+
+it("tags a package from the Packages group and sends its id", async () => {
+  fixture.items = [
+    {
+      kind: "package",
+      id: "aomi/defillama",
+      key: "package:aomi/defillama",
+      label: "DefiLlama",
+      description: "Token prices and TVL",
+      searchText: "aomi/defillama Token prices and TVL",
+      Icon: () => <span aria-hidden="true" />,
+    },
+  ];
+  render(<Harness />);
+  await act(async () => {
+    fireEvent.click(screen.getByText("Open picker"));
+  });
+  const packages = screen.getByRole("region", { name: "Packages" });
+  expect(packages).toHaveTextContent("DefiLlama");
+  expect(screen.queryByRole("region", { name: "Skills" })).toBeNull();
+  const option = screen.getByRole("option", { name: /DefiLlama/ });
+  expect(option).toHaveTextContent("Package");
+  expect(
+    screen.getByText("Type to search agents, packages, chains and wallets"),
+  ).toBeInTheDocument();
+  await act(async () => {
+    fireEvent.click(option);
+  });
+
+  expect(fixture.setText).toHaveBeenLastCalledWith("▣ DefiLlama ");
+  expect(fixture.runConfig.custom.aomiCapabilityHints).toEqual({
+    capabilities: [{ kind: "package", id: "aomi/defillama" }],
+  });
 });
 
 it("tags a wallet from the picker with its w_N id and name", async () => {
@@ -501,20 +542,19 @@ it("shows an edited message's tags as tags and sends only what is left", async (
   });
 });
 
-it("pre-tags a host-requested app once, like a + picker choice", async () => {
+it("pre-tags a host-requested agent once, like a + picker choice", async () => {
   fixture.items = [
     {
-      kind: "app",
-      id: "application:2937773",
-      key: "app:application:2937773",
+      kind: "agent",
+      id: "agent:2937773",
+      key: "agent:agent:2937773",
       label: "Cambrian",
-      appName: "cambrian",
-      applicationId: 2937773,
+      agentName: "aomi/cambrian",
       searchText: "Cambrian",
       Icon: () => <span aria-hidden="true" />,
     },
   ];
-  fixture.appTag = { app: "cambrian" };
+  fixture.agentTag = { agent: "aomi/cambrian" };
   const view = render(<Harness />);
   await act(async () => {});
 
@@ -523,7 +563,7 @@ it("pre-tags a host-requested app once, like a + picker choice", async () => {
   expect(screen.getByTestId("selections")).toHaveTextContent("Cambrian");
   expect(fixture.prepareGuestSession).not.toHaveBeenCalled();
   expect(fixture.runConfig.custom.aomiCapabilityHints).toMatchObject({
-    capabilities: [{ kind: "app", id: "application:2937773" }],
+    capabilities: [{ kind: "agent", id: "agent:2937773" }],
   });
 
   await act(async () => {
@@ -532,59 +572,168 @@ it("pre-tags a host-requested app once, like a + picker choice", async () => {
   expect(editor.querySelectorAll("[data-capability-key]")).toHaveLength(1);
 });
 
-describe("selected app context", () => {
-  it("hides allowed Direct apps under Auto, even with a stored Direct target", () => {
-    fixture.mode = "direct";
-    fixture.currentApp = { applicationId: 42 };
-    fixture.directApps = [{ app: "default" }, { applicationId: 42 }];
+describe("the Library's Use in chat", () => {
+  const aave: PickerItem = {
+    kind: "package",
+    id: "aomi/aave",
+    key: "package:aomi/aave",
+    label: "Aave",
+    searchText: "Aave",
+    Icon: () => <span aria-hidden="true" />,
+  };
+  const editor = () => screen.getByRole("textbox", { name: "Message input" });
+  const tags = () => editor().querySelectorAll("[data-capability-key]");
+  const use = (frame: object | undefined = fixture.frame) =>
+    act(async () =>
+      requestCapabilityMention({ kind: "package", id: aave.id }, frame),
+    );
+
+  it("tags the package after the draft and takes the focus, once", async () => {
+    fixture.text = "Supply 5 USDC on";
+    fixture.items = [aave];
     render(<Harness />);
-    expect(screen.queryByTestId(testIds.composerSelectedApp)).toBeNull();
+    await use();
+    expect(editor().textContent).toBe("Supply 5 USDC on Aave ");
+    expect(editor()).toHaveFocus();
+    expect(fixture.runConfig.custom.aomiCapabilityHints).toMatchObject({
+      capabilities: [{ kind: "package", id: "aomi/aave" }],
+    });
+
+    act(() => editor().blur());
+    await use();
+    expect(tags()).toHaveLength(1);
+    expect(editor()).toHaveFocus();
   });
 
-  it("shows the active Direct app rather than the first allowed app", () => {
-    fixture.mode = "direct";
-    fixture.defaultMode = "direct";
-    fixture.currentApp = { applicationId: 42 };
-    fixture.directApps = [{ app: "default" }, { applicationId: 42 }];
+  it("waits for a package the catalog is still reading", async () => {
+    const view = render(<Harness />);
+    await use();
+    expect(tags()).toHaveLength(0);
+    fixture.items = [aave];
+    await act(async () => view.rerender(<Harness />));
+    expect(tags()).toHaveLength(1);
+  });
+
+  it.each([
+    ["account", () => (fixture.account = "acct-2")],
+    ["chat", () => (fixture.threadId = "thread-b")],
+  ])("drops a waiting request when the %s changes", async (_what, change) => {
+    const before = { ...fixture };
+    const view = render(<Harness />);
+    await use();
+    // Ends for good, also when the first one comes back.
+    change();
+    await act(async () => view.rerender(<Harness />));
+    fixture.account = before.account;
+    fixture.threadId = before.threadId;
+    fixture.items = [aave];
+    await act(async () => view.rerender(<Harness />));
+    expect(tags()).toHaveLength(0);
+    await use();
+    expect(tags()).toHaveLength(1);
+  });
+
+  it("leaves another frame's composer and an open edit box alone", async () => {
+    fixture.items = [aave];
+    render(
+      <CapabilityComposerProvider>
+        <EditCapabilityComposerProvider>
+          <CapabilityMentionInput
+            placeholder="Edit"
+            className=""
+            ariaLabel="Edit message"
+          />
+        </EditCapabilityComposerProvider>
+        <CapabilityMentionInput placeholder="Message" className="" />
+      </CapabilityComposerProvider>,
+    );
+    await use({});
+    expect(tags()).toHaveLength(0);
+    act(() =>
+      requestCapabilityMention({ kind: "package", id: aave.id }, undefined),
+    );
+    expect(tags()).toHaveLength(0);
+    await use();
+    expect(tags()).toHaveLength(1);
+    expect(screen.getByLabelText("Edit message").textContent).toBe("");
+  });
+
+  it("only focuses a chat routed to an agent, which has no tags", async () => {
+    fixture.defaultAgent = "aomi/main";
+    fixture.threadAgent = "aomi/main";
+    fixture.items = [aave];
     render(<Harness />);
-    const indicator = screen.getByLabelText("Selected app: Aave");
-    expect(indicator).toHaveTextContent(/^Aave$/);
-    expect(indicator.querySelector("svg")).not.toHaveClass("lucide-app-window");
+    await use();
+    expect(tags()).toHaveLength(0);
+    expect(editor()).toHaveFocus();
+  });
+});
+
+describe("selected agent context", () => {
+  it("hides listed agents while the chat talks to aomi/main", () => {
+    fixture.agents = ["aomi/main", "aomi/aave"];
+    render(<Harness />);
+    expect(screen.queryByTestId(testIds.composerSelectedAgent)).toBeNull();
     expect(fixture.onAgentTargetSelect).not.toHaveBeenCalled();
   });
 
-  it("updates the configured Direct app and clears it on an Auto transition", () => {
-    fixture.defaultMode = "direct";
-    fixture.directApps = [{ applicationId: 42 }];
-    const view = render(<Harness />);
-    expect(screen.getByLabelText("Selected app: Aave")).toBeVisible();
-    fixture.directApps = [{ applicationId: 43 }];
-    view.rerender(<Harness />);
-    expect(screen.getByLabelText("Selected app: Research App")).toBeVisible();
-    expect(screen.queryByLabelText("Selected app: Aave")).toBeNull();
-    fixture.defaultMode = "auto";
-    view.rerender(<Harness />);
-    expect(screen.queryByTestId(testIds.composerSelectedApp)).toBeNull();
-  });
-
-  it("preserves an explicit Portal tag in Auto and follows host tag changes", () => {
-    fixture.appTag = { app: "aave", applicationId: 42 };
-    const view = render(<Harness />);
-    expect(screen.getByLabelText("Selected app: Aave")).toBeVisible();
-    fixture.appTag = { app: "research", applicationId: 43 };
-    view.rerender(<Harness />);
-    expect(screen.getByLabelText("Selected app: Research App")).toBeVisible();
-    expect(screen.queryByLabelText("Selected app: Aave")).toBeNull();
-    fixture.appTag = undefined;
-    view.rerender(<Harness />);
-    expect(screen.queryByTestId(testIds.composerSelectedApp)).toBeNull();
-  });
-
-  it("gives the explicit host tag precedence over a Direct target", () => {
-    fixture.defaultMode = "direct";
-    fixture.appTag = { app: "research", applicationId: 43 };
+  it("keeps a listed agent the thread picked, with no default", () => {
+    fixture.agents = ["aomi/main", "aomi/aave"];
+    fixture.threadAgent = "aomi/aave";
     render(<Harness />);
-    expect(screen.getByLabelText("Selected app: Research App")).toBeVisible();
-    expect(screen.queryByLabelText("Selected app: Basic")).toBeNull();
+    expect(screen.getByLabelText("Selected agent: Aave")).toBeVisible();
+    expect(fixture.onAgentTargetSelect).not.toHaveBeenCalled();
+  });
+
+  it("shows the thread's listed agent rather than the default", () => {
+    fixture.defaultAgent = "aomi/main";
+    fixture.threadAgent = "aomi/aave";
+    fixture.agents = ["aomi/main", "aomi/aave"];
+    render(<Harness />);
+    const indicator = screen.getByLabelText("Selected agent: Aave");
+    expect(indicator).toHaveTextContent(/^Aave$/);
+    expect(hasIcon(indicator.querySelector("svg"), AppWindowIcon)).toBe(true);
+    expect(fixture.onAgentTargetSelect).not.toHaveBeenCalled();
+  });
+
+  it("follows the host's default agent and clears it when the default goes", () => {
+    fixture.agents = [];
+    fixture.defaultAgent = "aomi/aave";
+    const view = render(<Harness />);
+    expect(screen.getByLabelText("Selected agent: Aave")).toBeVisible();
+    fixture.defaultAgent = "aomi/research";
+    view.rerender(<Harness />);
+    expect(
+      screen.getByLabelText("Selected agent: Research Agent"),
+    ).toBeVisible();
+    expect(screen.queryByLabelText("Selected agent: Aave")).toBeNull();
+    fixture.defaultAgent = undefined;
+    view.rerender(<Harness />);
+    expect(screen.queryByTestId(testIds.composerSelectedAgent)).toBeNull();
+  });
+
+  it("preserves an explicit Portal tag on aomi/main and follows host tag changes", () => {
+    fixture.agentTag = { agent: "aomi/aave" };
+    const view = render(<Harness />);
+    expect(screen.getByLabelText("Selected agent: Aave")).toBeVisible();
+    fixture.agentTag = { agent: "aomi/research" };
+    view.rerender(<Harness />);
+    expect(
+      screen.getByLabelText("Selected agent: Research Agent"),
+    ).toBeVisible();
+    expect(screen.queryByLabelText("Selected agent: Aave")).toBeNull();
+    fixture.agentTag = undefined;
+    view.rerender(<Harness />);
+    expect(screen.queryByTestId(testIds.composerSelectedAgent)).toBeNull();
+  });
+
+  it("gives the explicit host tag precedence over a routed agent", () => {
+    fixture.defaultAgent = "aomi/main";
+    fixture.agentTag = { agent: "aomi/research" };
+    render(<Harness />);
+    expect(
+      screen.getByLabelText("Selected agent: Research Agent"),
+    ).toBeVisible();
+    expect(screen.queryByLabelText("Selected agent: Basic")).toBeNull();
   });
 });

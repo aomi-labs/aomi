@@ -10,7 +10,7 @@ export function ModalBackdrop({
       type="button"
       data-slot="modal-backdrop"
       className={cn(
-        "absolute inset-0 cursor-default bg-black/20 backdrop-blur-[3px]",
+        "absolute inset-0 cursor-default bg-aomi-backdrop backdrop-blur-aomi",
         className,
       )}
       {...props}

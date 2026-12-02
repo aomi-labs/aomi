@@ -1,677 +1,413 @@
 "use client";
+import type { AomiPackage, AomiPublicPackage } from "@aomi-labs/client";
+import { useState, type ReactNode } from "react";
+import {
+  ChatCircleIcon,
+  CheckCircleIcon,
+  CircleNotchIcon,
+  FileTextIcon,
+  KeyIcon,
+  LockIcon,
+  PlusIcon,
+  TrashIcon,
+} from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
-import { useAomi, useShellAomi } from "@/account/transport";
-
-import {
-  createElement,
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from "react";
-import {
-  Check,
-  KeyRound,
-  Loader2,
-  MessageCircle,
-  Network,
-  Sparkles,
-  Trash2,
-  WandSparkles,
-  Wrench,
-} from "lucide-react";
-import { LoadingLine, LoadingPane } from "@/ui/aomi/loading-pane";
-import { getChainIcon } from "@/icons/chain-map";
-import { getSkillIcon } from "@/icons/skills/skill-icons";
 import { AomiButton } from "@/ui/aomi/button";
-import { StatusPill } from "@/ui/aomi/status-pill";
+import { SectionHeader } from "@/ui/aomi/section-header";
+import { PackageTile } from "@/icons/package-mark";
+import { packageIconUrl } from "@/icons/preview-package-icons";
+import { Publisher, type PackageActions } from "./catalog-row";
+import { ToolList } from "./tool-list";
 import {
-  appSecretsReady,
-  useAppSecretsState,
-} from "@/account/app-secrets/use-app-secrets-state";
-import {
-  fetchSkillOperations,
-  skillLabel,
-  type SkillSummary,
-} from "@/composer/capabilities/skill-catalog";
-import { PackageIcon } from "./package-row";
-import {
-  isPackageAvailableOnHost,
-  type CatalogPackage,
-} from "./packages-catalog";
+  chainItem,
+  isAccountRow,
+  needsConnect,
+  packageAction,
+  personSlots,
+  shortDigest,
+  walletLines,
+} from "./model";
 
-export type LibrarySelection =
-  | { kind: "app"; item: CatalogPackage }
-  | { kind: "skill"; item: SkillSummary };
-
-const CHAIN_LABELS: Record<number, string> = {
-  1: "Ethereum",
-  10: "Optimism",
-  137: "Polygon",
-  143: "Monad",
-  8453: "Base",
-  42161: "Arbitrum",
-  5_042_002: "Arc",
-};
-
-export function chainLabel(id: number): string {
-  return CHAIN_LABELS[id] ?? `Chain ${id}`;
-}
-
-/** App or Skill, the same pill in the catalog row and the inspector. */
-export function KindPill({ kind }: { kind: LibrarySelection["kind"] }) {
-  return (
-    <StatusPill tone={kind === "skill" ? "accent" : "neutral"}>
-      {kind === "skill" ? "Skill" : "App"}
-    </StatusPill>
-  );
-}
-
-/** A descriptive chip in the inspector: a network, category or use. */
-function DetailPill({
-  className,
-  children,
-}: {
-  className?: string;
-  children: ReactNode;
-}) {
-  return (
-    <span
-      className={cn(
-        "bg-aomi-surface-2 type-meta inline-flex h-6 items-center gap-1.5 rounded-full px-2.5",
-        className,
-      )}
-    >
-      {children}
-    </span>
-  );
-}
-
-function ChainPills({ chainIds }: { chainIds: number[] }) {
-  return (
-    <div className="flex flex-wrap gap-2">
-      {chainIds.map((chainId) => {
-        const Icon = getChainIcon(chainId);
-        return (
-          <DetailPill key={chainId}>
-            {Icon ? <Icon className="size-3" /> : null}
-            {chainLabel(chainId)}
-          </DetailPill>
-        );
-      })}
-    </div>
-  );
-}
-
-export function SkillIdentity({
-  skillId,
-  size = "row",
-}: {
-  skillId: string;
-  size?: "row" | "detail";
-}) {
-  const Icon = getSkillIcon(skillId) ?? WandSparkles;
-  return (
-    <span
-      className={`border-aomi-overlay-border bg-aomi-surface-2 text-aomi-accent flex shrink-0 items-center justify-center rounded-xl border ${
-        size === "detail" ? "size-12" : "size-9"
-      }`}
-    >
-      {createElement(Icon, {
-        className: size === "detail" ? "size-7" : "size-5",
-      })}
-    </span>
-  );
-}
-
-export function ChainMarks({
-  chainIds,
-  expanded = false,
-}: {
-  chainIds: number[];
-  expanded?: boolean;
-}) {
-  if (chainIds.length === 0) {
-    return (
-      <span className="type-meta text-aomi-muted whitespace-nowrap">
-        Any network
-      </span>
-    );
-  }
-
-  const shown = expanded ? chainIds : chainIds.slice(0, 3);
-  return (
-    <span className="flex min-w-0 items-center">
-      <span className="flex -space-x-1.5">
-        {shown.map((chainId) => {
-          const Icon = getChainIcon(chainId);
-          return (
-            <span
-              key={chainId}
-              title={chainLabel(chainId)}
-              className="border-aomi-raised bg-aomi-surface-2 flex size-5 items-center justify-center rounded-full border"
-            >
-              {Icon ? (
-                <Icon className="size-3" />
-              ) : (
-                <Network className="text-aomi-muted size-2.5" />
-              )}
-            </span>
-          );
-        })}
-      </span>
-      {!expanded && chainIds.length > shown.length ? (
-        <span className="type-meta text-aomi-muted ml-1">
-          +{chainIds.length - shown.length}
-        </span>
-      ) : null}
-    </span>
-  );
-}
-
-function DetailSection({
+function Section({
   title,
+  count,
+  action,
   children,
 }: {
   title: string;
+  count?: number;
+  action?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <section className="border-aomi-border border-t pt-5">
-      <h3 className="type-eyebrow text-aomi-muted">{title}</h3>
-      <div className="mt-2.5">{children}</div>
+    <section className="flex flex-col gap-2.5">
+      <SectionHeader
+        title={title}
+        count={count}
+        action={action}
+        className="px-0"
+      />
+      {children}
     </section>
   );
 }
 
-function AppSecretSetup({
-  app,
-  accountUserId,
-  installed,
-  appBusy,
-  available,
-  onInstall,
+/** Name over description, with an optional trailing status. */
+function Lines({
+  rows,
 }: {
-  app: CatalogPackage;
-  accountUserId?: string;
-  installed: boolean;
-  appBusy: boolean;
-  available: boolean;
-  onInstall: () => Promise<boolean>;
+  rows: { key: string; name: string; description: string; status?: string }[];
 }) {
-  const aomi = useShellAomi();
-  const applicationId = app.applicationId;
-  const scope = `${accountUserId ?? "signed-out"}:${String(applicationId ?? "")}`;
-  const operations = useMemo(() => {
-    const credentials = (id: number | string) =>
-      aomi.account.apps.credentials(Number(id));
-    return {
-      list: (id: number | string) => credentials(id).list(),
-      save: (id: number | string, secrets: Record<string, string>) =>
-        credentials(id).save(secrets),
-      remove: (id: number | string, name: string) =>
-        credentials(id).remove(name),
-    };
-  }, [aomi]);
-  const secretState = useAppSecretsState({
-    scopeKey: scope,
-    applicationId,
-    enabled: Boolean(accountUserId && applicationId != null),
-    declaredSlots: app.secrets,
-    operations,
-  });
-  const {
-    status,
-    slots,
-    drafts,
-    setDraft,
-    hasPending,
-    loading,
-    busyName,
-    error,
-    setError,
-  } = secretState;
-  const declaredNames = useMemo(
-    () => new Set(app.secrets.map((slot) => slot.name)),
-    [app.secrets],
-  );
-  const draftReady = slots.every(
-    (slot) =>
-      !slot.required || slot.configured || Boolean(drafts[slot.name]?.trim()),
-  );
-  const ready = status ? appSecretsReady(status) : false;
-  const busy = appBusy || secretState.busy;
-
-  const activate = async () => {
-    const next = hasPending ? await secretState.save() : status;
-    if (hasPending && !next) return;
-    if (!next || !appSecretsReady(next)) {
-      setError("Add every required credential before activating this app.");
-      return;
-    }
-    await onInstall();
-  };
-
-  if (!loading && slots.length === 0) return null;
-
   return (
-    <DetailSection title="Setup">
-      <div className="space-y-3">
-        <div className="flex items-start gap-2">
-          <KeyRound className="text-aomi-muted mt-0.5 size-3.5 shrink-0" />
-          <div className="min-w-0">
-            <p className="type-meta">
-              Use your own credentials for this app. Saved values are never
-              shown again.
-            </p>
-            {accountUserId ? (
-              <p className="type-meta text-aomi-muted mt-0.5">
-                {loading ? (
-                  <LoadingLine className="w-20" />
-                ) : ready ? (
-                  "Ready to use"
-                ) : (
-                  "Setup required"
-                )}
-              </p>
-            ) : (
-              <p className="type-meta text-aomi-danger mt-0.5">
-                Sign in to save credentials and add this app.
-              </p>
-            )}
-          </div>
-        </div>
-
-        {error ? (
-          <div
-            role="alert"
-            className="bg-aomi-surface-2 text-aomi-danger rounded-control type-meta flex items-center justify-between gap-2 px-2.5 py-2"
-          >
-            <span>{error}</span>
-            {accountUserId && status === null ? (
-              <AomiButton
-                variant="ghost"
-                size="sm"
-                onClick={() => void secretState.retry()}
-                disabled={loading}
-                className="text-aomi-fg -my-1"
-              >
-                Retry
-              </AomiButton>
+    <ul className="border-aomi-border divide-aomi-border divide-y rounded-card border">
+      {rows.map((row) => (
+        <li key={row.key} className="flex gap-3 px-3 py-2.5">
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="type-address [overflow-wrap:anywhere]">
+              {row.name}
+            </span>
+            {row.description ? (
+              <span className="type-meta text-aomi-muted">
+                {row.description}
+              </span>
             ) : null}
-          </div>
-        ) : null}
+          </span>
+          {row.status ? (
+            <span className="type-meta text-aomi-muted shrink-0">
+              {row.status}
+            </span>
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
 
-        {slots.map((slot) => {
-          const obsolete = !declaredNames.has(slot.name);
-          return (
-            <div key={slot.name} className="space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <label
-                  htmlFor={`library-secret-${app.id}-${slot.name}`}
-                  className="type-address min-w-0 truncate font-medium"
-                >
-                  {slot.name}
-                </label>
-                <span className="type-meta text-aomi-muted shrink-0">
-                  {obsolete
-                    ? "No longer used · Saved"
-                    : slot.configured
-                      ? `${slot.required ? "Required" : "Optional"} · Saved`
-                      : slot.required
-                        ? "Required"
-                        : "Optional"}
-                </span>
-              </div>
-              {slot.description ? (
-                <p className="type-meta text-aomi-muted">{slot.description}</p>
-              ) : null}
-              <div className="flex gap-1.5">
-                {!obsolete ? (
-                  <input
-                    id={`library-secret-${app.id}-${slot.name}`}
-                    aria-label={slot.name}
-                    type="password"
-                    autoComplete="new-password"
-                    value={drafts[slot.name] ?? ""}
-                    placeholder={
-                      slot.configured ? "Enter replacement" : "Enter value"
-                    }
-                    disabled={busy || !accountUserId}
-                    onChange={(event) =>
-                      setDraft(slot.name, event.target.value)
-                    }
-                    className="border-aomi-border bg-aomi-bg placeholder:text-aomi-muted rounded-control type-control h-8 min-w-0 flex-1 border px-2.5 outline-none focus:border-current disabled:opacity-50"
-                  />
-                ) : (
-                  <p className="type-meta text-aomi-muted min-w-0 flex-1 py-2">
-                    This saved credential can only be removed.
-                  </p>
-                )}
-                {slot.configured ? (
-                  <AomiButton
-                    variant="danger"
-                    size="icon"
-                    aria-label={`Remove ${slot.name}`}
-                    title={`Remove ${slot.name}`}
-                    disabled={busy}
-                    onClick={() => void secretState.remove(slot.name)}
-                  >
-                    {busyName === slot.name ? (
-                      <Loader2 className="animate-spin" />
-                    ) : (
-                      <Trash2 />
-                    )}
-                  </AomiButton>
-                ) : null}
-              </div>
-            </div>
-          );
-        })}
-
-        {installed ? (
-          <AomiButton
-            variant="primary"
-            onClick={() => void secretState.save()}
-            disabled={busy || !hasPending}
-            className="w-full"
-          >
-            {busyName === "save" ? (
-              <Loader2 className="animate-spin" />
-            ) : (
-              "Save changes"
+function WalletSection({ row }: { row: AomiPackage }) {
+  const lines = walletLines(row);
+  if (lines.length === 0) return null;
+  return (
+    <Section title="Wallet">
+      {lines.map(({ kind, icon: Icon, title, detail }) => (
+        <div key={title} className="flex gap-2.5">
+          <Icon
+            className={cn(
+              "mt-px size-4 shrink-0",
+              kind === "guard" ? "text-aomi-accent-strong" : "text-aomi-muted",
             )}
+          />
+          <span className="flex min-w-0 flex-col">
+            <span className="type-control">{title}</span>
+            <span className="type-meta text-aomi-muted">{detail}</span>
+          </span>
+        </div>
+      ))}
+    </Section>
+  );
+}
+
+/** What it can do, by name; a guest sees only how many. */
+function ToolsSection({ row }: { row: AomiPublicPackage }) {
+  const tools = isAccountRow(row) ? (row.tools ?? []) : [];
+  if (tools.length === 0)
+    return (
+      <SectionHeader title="Tools" count={row.tool_count} className="px-0" />
+    );
+  return (
+    <section className="flex flex-col gap-1">
+      <SectionHeader title="Tools" count={tools.length} className="px-0" />
+      <ToolList tools={tools} packageId={row.id} />
+    </section>
+  );
+}
+
+/** The quiet or lasting choices on the left, the one main action on the right. */
+function ActivationBar({
+  row,
+  busy,
+  onUse,
+  onToggle,
+  onConnect,
+  onRemove,
+  onSignIn,
+}: {
+  row: AomiPublicPackage;
+  busy: boolean;
+  onRemove: (row: AomiPackage) => void;
+  onSignIn: () => void;
+} & PackageActions) {
+  if (!isAccountRow(row))
+    return (
+      <>
+        <span className="text-aomi-muted">Sign in to turn it on</span>
+        <AomiButton variant="primary" className="ml-auto" onClick={onSignIn}>
+          Sign in
+        </AomiButton>
+      </>
+    );
+  const action = packageAction(row);
+  if (action === "unavailable")
+    return <span className="text-aomi-muted">Not in this agent</span>;
+  return (
+    <>
+      {row.removable ? (
+        <AomiButton
+          variant="ghost"
+          className="text-aomi-danger hover:bg-aomi-danger-tint hover:text-aomi-danger -ml-2 px-2"
+          disabled={busy}
+          onClick={() => onRemove(row)}
+        >
+          <TrashIcon /> Remove
+        </AomiButton>
+      ) : null}
+      {row.agent_listed ? (
+        <span className="text-aomi-muted flex items-center gap-1.5">
+          <LockIcon className="size-3.5 shrink-0" /> Always on
+        </span>
+      ) : null}
+      <span className="ml-auto flex items-center gap-1">
+        {busy ? (
+          <CircleNotchIcon
+            aria-label="Saving"
+            className="text-aomi-muted size-4 animate-spin"
+          />
+        ) : action === "connect" ? (
+          <AomiButton variant="primary" onClick={() => onConnect(row)}>
+            <KeyIcon /> Connect
+          </AomiButton>
+        ) : action === "turn_on" ? (
+          <AomiButton variant="primary" onClick={() => onToggle(row, true)}>
+            <PlusIcon /> Turn on
           </AomiButton>
         ) : (
-          <AomiButton
-            variant="primary"
-            onClick={() => void activate()}
-            disabled={
-              busy ||
-              loading ||
-              !available ||
-              !accountUserId ||
-              (!status && !hasPending) ||
-              (!ready && !draftReady)
-            }
-            aria-label={`Add ${app.name}`}
-            className="w-full"
-          >
-            {busy ? (
-              <Loader2 className="animate-spin" />
-            ) : !available ? (
-              "Network not supported"
-            ) : hasPending ? (
-              "Save & add app"
-            ) : ready || slots.every((slot) => !slot.required) ? (
-              "Add app"
-            ) : (
-              "Enter required credentials"
+          <>
+            {row.agent_listed ? null : (
+              <AomiButton variant="ghost" onClick={() => onToggle(row, false)}>
+                Turn off
+              </AomiButton>
             )}
-          </AomiButton>
+            <AomiButton variant="primary" onClick={() => onUse(row)}>
+              <ChatCircleIcon /> Use in chat
+            </AomiButton>
+          </>
         )}
-      </div>
-    </DetailSection>
-  );
-}
-
-function AppDetails({
-  app,
-  installed,
-  installedReady,
-  busy,
-  hostChainIds,
-  accountUserId,
-  onInstall,
-  onUninstall,
-}: {
-  app: CatalogPackage;
-  installed: boolean;
-  installedReady: boolean;
-  busy: boolean;
-  hostChainIds: readonly number[];
-  accountUserId?: string;
-  onInstall: () => Promise<boolean>;
-  onUninstall: () => void;
-}) {
-  const available = isPackageAvailableOnHost(app, hostChainIds);
-  return (
-    <>
-      <div className="px-5 pb-5 pt-1">
-        <PackageIcon app={app} size="detail" />
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          <h2 className="type-title">{app.name}</h2>
-          <KindPill kind="app" />
-          {app.visibility === "personal" ? (
-            <StatusPill tone="accent">Personal</StatusPill>
-          ) : null}
-        </div>
-        <p className="type-control text-aomi-muted mt-2">{app.description}</p>
-      </div>
-
-      <div className="space-y-5 px-5">
-        <DetailSection title="Availability">
-          {app.chainIds.length === 0 ? (
-            <div className="type-control flex items-center gap-2">
-              <Network className="text-aomi-muted size-3.5" />
-              All supported networks
-            </div>
-          ) : (
-            <ChainPills chainIds={app.chainIds} />
-          )}
-        </DetailSection>
-
-        <DetailSection title="Category">
-          <DetailPill>{app.category}</DetailPill>
-        </DetailSection>
-
-        {app.secrets.length > 0 ||
-        (accountUserId && app.applicationId != null) ? (
-          <AppSecretSetup
-            app={app}
-            accountUserId={accountUserId}
-            installed={installed}
-            appBusy={busy}
-            available={available}
-            onInstall={onInstall}
-          />
-        ) : null}
-      </div>
-
-      <div className="mt-auto p-5">
-        {app.pinned ? (
-          <div className="bg-aomi-surface-2 text-aomi-muted rounded-control type-control flex h-8 items-center justify-center gap-1.5 font-medium">
-            <Check className="size-3.5" /> Built in
-          </div>
-        ) : installed ? (
-          <AomiButton
-            variant="danger"
-            onClick={onUninstall}
-            disabled={!installedReady || busy}
-            aria-label={`Remove ${app.name}`}
-            className="w-full"
-          >
-            {busy ? <Loader2 className="animate-spin" /> : "Remove app"}
-          </AomiButton>
-        ) : app.secrets.length > 0 ? null : (
-          <AomiButton
-            variant="primary"
-            onClick={onInstall}
-            disabled={!installedReady || busy || !available}
-            aria-label={
-              available
-                ? `Add ${app.name}`
-                : `${app.name} needs a network this site doesn't support`
-            }
-            className="w-full"
-          >
-            {busy ? (
-              <Loader2 className="animate-spin" />
-            ) : available ? (
-              "Add app"
-            ) : (
-              "Network not supported"
-            )}
-          </AomiButton>
-        )}
-      </div>
-    </>
-  );
-}
-
-function SkillDetails({
-  skill,
-  onTry,
-}: {
-  skill: SkillSummary;
-  onTry: () => void;
-}) {
-  const aomi = useAomi();
-  const [operations, setOperations] = useState<string[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    setOperations(null);
-    setError(null);
-    fetchSkillOperations(aomi, skill.id)
-      .then((value) => {
-        if (active) setOperations(value);
-      })
-      .catch(() => {
-        if (active) setError("Couldn’t load skill details.");
-      });
-    return () => {
-      active = false;
-    };
-  }, [skill.id, aomi]);
-
-  return (
-    <>
-      <div className="px-5 pb-5 pt-1">
-        <SkillIdentity skillId={skill.id} size="detail" />
-        <div className="mt-4 flex items-center gap-2">
-          <h2 className="type-title">{skillLabel(skill)}</h2>
-          <KindPill kind="skill" />
-        </div>
-        <p className="type-control text-aomi-muted mt-2">{skill.description}</p>
-      </div>
-
-      {error ? (
-        <p className="type-control text-aomi-danger px-5">{error}</p>
-      ) : !operations ? (
-        <LoadingPane label="Loading details" />
-      ) : (
-        <div className="space-y-5 px-5">
-          <DetailSection title="Works on">
-            {skill.chainIds.length > 0 ? (
-              <ChainPills chainIds={skill.chainIds} />
-            ) : (
-              <span className="type-control text-aomi-muted">
-                Any supported network
-              </span>
-            )}
-          </DetailSection>
-
-          {skill.tags.length > 0 ? (
-            <DetailSection title="Good for">
-              <div className="flex flex-wrap gap-1.5">
-                {skill.tags.slice(0, 8).map((tag) => (
-                  <DetailPill key={tag} className="capitalize">
-                    {tag.replaceAll("_", " ")}
-                  </DetailPill>
-                ))}
-              </div>
-            </DetailSection>
-          ) : null}
-
-          <DetailSection title="How it works">
-            <div className="type-control space-y-2">
-              <div className="flex items-center gap-2">
-                <Sparkles className="text-aomi-accent size-3.5" />
-                <span>
-                  {skill.injectedTools.length + operations.length} action
-                  {skill.injectedTools.length + operations.length === 1
-                    ? ""
-                    : "s"}{" "}
-                  available
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Wrench className="text-aomi-muted size-3.5" />
-                <span className="text-aomi-muted">Activated when relevant</span>
-              </div>
-            </div>
-          </DetailSection>
-        </div>
-      )}
-
-      <div className="mt-auto p-5">
-        <AomiButton variant="primary" onClick={onTry} className="w-full">
-          <MessageCircle /> Try
-        </AomiButton>
-      </div>
+      </span>
     </>
   );
 }
 
 export function LibraryDetailPanel({
-  selection,
-  loading = false,
-  installed,
-  installedReady,
+  row,
   busy,
-  hostChainIds,
-  accountUserId,
-  onInstall,
-  onUninstall,
-  onTrySkill,
+  added,
+  error,
+  onUse,
+  onToggle,
+  onConnect,
+  onDisconnect,
+  onRemove,
+  onSignIn,
 }: {
-  selection: LibrarySelection | null;
-  /** The library is still loading: keep the panel empty. */
-  loading?: boolean;
-  installed: boolean;
-  installedReady: boolean;
+  /** A guest's public row shows what the package is, nothing tied to an account. */
+  row: AomiPublicPackage;
   busy: boolean;
-  hostChainIds: readonly number[];
-  accountUserId?: string;
-  onInstall: (app: CatalogPackage) => Promise<boolean>;
-  onUninstall: (app: CatalogPackage) => void;
-  onTrySkill: (skill: SkillSummary) => void;
-}) {
+  /** Just added with a code. */
+  added: boolean;
+  error: string | null;
+  onDisconnect: (row: AomiPackage) => void;
+  onRemove: (row: AomiPackage) => void;
+  onSignIn: () => void;
+} & PackageActions) {
+  const account = isAccountRow(row) ? row : null;
+  const keys = account ? personSlots(account) : [];
+  const chains = row.chains.map(chainItem);
+  const hosts = account?.envelope.hosts ?? [];
+  const publisherKey = account?.slots.some((slot) => slot.owner === "builder");
+  const [scrolled, setScrolled] = useState(false);
   return (
     <aside
-      aria-label={
-        selection
-          ? `${selection.kind === "app" ? selection.item.name : skillLabel(selection.item)} details`
-          : "Capability details"
-      }
+      aria-label={`${row.display_name} details`}
       className="bg-aomi-raised border-aomi-border flex min-h-0 flex-1 flex-col md:border-l"
     >
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pt-5">
-        {!selection ? (
-          loading ? null : (
-            <div className="type-control text-aomi-muted flex flex-1 items-center justify-center px-6 text-center">
-              Select an app or skill to see its details.
+      <div
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto"
+        onScroll={(event) => setScrolled(event.currentTarget.scrollTop > 0)}
+      >
+        {/* Once scrolled, content passes under this band, clear of the
+            shell's close button (top 16px, 28px tall). */}
+        <div
+          aria-hidden
+          /* z-10: local stacking, the sticky header above the scrolling rows. */
+          className={`bg-aomi-raised pointer-events-none sticky top-0 z-10 -mb-8 h-[52px] shrink-0 ${scrolled ? "border-aomi-border border-b" : "invisible"}`}
+        />
+        <div className="flex flex-1 flex-col gap-6 px-6 pb-6 pt-1">
+          <header>
+            <div className="flex items-start gap-3 pr-8">
+              <PackageTile iconUrl={packageIconUrl(row)} size="detail" />
+              <div className="flex min-w-0 flex-col gap-0.5 pt-0.5">
+                <h2 className="type-title [overflow-wrap:anywhere]">
+                  {row.display_name}
+                </h2>
+                <Publisher row={row} />
+              </div>
             </div>
-          )
-        ) : selection.kind === "app" ? (
-          <AppDetails
-            app={selection.item}
-            installed={installed}
-            installedReady={installedReady}
-            busy={busy}
-            hostChainIds={hostChainIds}
-            accountUserId={accountUserId}
-            onInstall={() => onInstall(selection.item)}
-            onUninstall={() => onUninstall(selection.item)}
-          />
-        ) : (
-          <SkillDetails
-            skill={selection.item}
-            onTry={() => onTrySkill(selection.item)}
-          />
-        )}
+            <p className="type-control text-aomi-muted mt-3">
+              {row.description}
+            </p>
+          </header>
+
+          {account && keys.length > 0 ? (
+            <Section
+              title="Your secrets"
+              action={
+                <>
+                  {keys.some((slot) => slot.status === "ready") ? (
+                    <AomiButton
+                      variant="ghost"
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => onDisconnect(account)}
+                    >
+                      Remove secrets
+                    </AomiButton>
+                  ) : null}
+                  <AomiButton
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => onConnect(account)}
+                  >
+                    <PlusIcon /> Add secrets
+                  </AomiButton>
+                </>
+              }
+            >
+              <Lines
+                rows={keys.map((slot) => ({
+                  key: slot.name,
+                  name: slot.name,
+                  description: slot.description,
+                  status: slot.status === "ready" ? "Added" : "Not added",
+                }))}
+              />
+            </Section>
+          ) : null}
+
+          {chains.length > 0 ? (
+            <Section
+              title="Chains"
+              count={chains.length > 1 ? chains.length : undefined}
+            >
+              <ul className="flex flex-wrap gap-1.5">
+                {chains.map(({ id, label, icon: Icon }) => (
+                  <li
+                    key={id}
+                    className="bg-aomi-surface-2 type-meta inline-flex h-[26px] items-center gap-1.5 rounded-full px-2.5"
+                  >
+                    {Icon ? <Icon className="size-3.5 shrink-0" /> : null}
+                    {label}
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          ) : null}
+
+          {account ? <WalletSection row={account} /> : null}
+
+          {row.skills.length > 0 ? (
+            <Section title="Instructions" count={row.skills.length}>
+              {row.skills.map((skill) => (
+                <div
+                  key={skill.id}
+                  className="flex gap-2.5 py-0.5 type-meta"
+                >
+                  <span className="text-aomi-muted flex h-[18px] w-4 shrink-0 items-center justify-center">
+                    <FileTextIcon className="size-4" />
+                  </span>
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <span className="first-letter:uppercase">
+                      {skill.id.replace(/[-_]+/g, " ")}
+                    </span>
+                    {/* A package's only skill often repeats the package. */}
+                    {skill.description !== row.description ? (
+                      <span className="type-meta text-aomi-muted">
+                        {skill.description}
+                      </span>
+                    ) : null}
+                  </span>
+                </div>
+              ))}
+            </Section>
+          ) : null}
+
+          {row.tool_count > 0 ? <ToolsSection row={row} /> : null}
+
+          {hosts.length > 0 || publisherKey ? (
+            <Section
+              title="Connects to"
+              count={hosts.length > 1 ? hosts.length : undefined}
+            >
+              {hosts.length > 0 ? (
+                <ul className="text-aomi-muted type-address leading-5">
+                  {hosts.map((host) => (
+                    <li key={host} className="[overflow-wrap:anywhere]">
+                      {host}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {publisherKey ? (
+                <p className="type-meta text-aomi-muted">
+                  The publisher provides the secret.
+                </p>
+              ) : null}
+            </Section>
+          ) : null}
+
+          {account?.live.release != null ? (
+            <p className="type-meta text-aomi-muted mt-auto">
+              Release {account.live.release} ·{" "}
+              <span className="type-address">
+                {shortDigest(account.live.digest)}
+              </span>
+            </p>
+          ) : null}
+        </div>
+        {/* While more is below, the last lines fade into the strip; at the
+            end the fade covers only the padding. */}
+        <div
+          aria-hidden
+          className="from-aomi-raised pointer-events-none sticky bottom-0 -mt-6 h-6 shrink-0 bg-gradient-to-t to-transparent"
+        />
+      </div>
+
+      {error ? (
+        <p
+          role="alert"
+          className="bg-aomi-surface-2 text-aomi-danger rounded-control type-meta mx-6 mb-2 px-3 py-2"
+        >
+          {error}
+        </p>
+      ) : added && account?.enabled ? (
+        <p
+          role="status"
+          className="bg-aomi-success-tint text-aomi-success rounded-control type-meta mx-6 mb-2 flex items-center gap-2 px-3 py-2 font-medium"
+        >
+          <CheckCircleIcon aria-hidden className="size-3.5 shrink-0" />
+          {needsConnect(account)
+            ? "Added. Add your secret to use it."
+            : "Added and on"}
+        </p>
+      ) : null}
+      <div className="border-aomi-border type-control flex min-h-14 shrink-0 items-center gap-2 border-t px-6 py-3">
+        <ActivationBar
+          row={row}
+          busy={busy}
+          onUse={onUse}
+          onToggle={onToggle}
+          onConnect={onConnect}
+          onRemove={onRemove}
+          onSignIn={onSignIn}
+        />
       </div>
     </aside>
   );

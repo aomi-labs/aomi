@@ -33,6 +33,7 @@ export function StandalonePage(props: {
     <WidgetScope>
       <WalletPickerProvider>
         <main className="bg-aomi-bg text-aomi-fg relative h-full w-full">
+          {/* Brand mark: the logo scales with its font size (allowed literal). */}
           <Link
             to="/"
             aria-label="Aomi"

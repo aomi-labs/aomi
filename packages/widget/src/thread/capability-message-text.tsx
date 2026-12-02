@@ -1,25 +1,26 @@
 "use client";
 
 import { useMessage, type TextMessagePartComponent } from "@assistant-ui/react";
-import { AppWindowIcon, Globe2Icon, WandSparklesIcon } from "lucide-react";
+import { AppWindowIcon, GlobeHemisphereWestIcon } from "@/icons/ui-icons";
 import { useMemo, type FC } from "react";
 import { SUPPORTED_CHAINS, getChainInfo, useControl } from "@aomi-labs/react";
 
-import { resolveAppIdentity } from "@/lib/apps/app-identity";
-import { getAppIcon } from "@/icons/app-map";
+import { resolveAgentIdentity } from "@aomi-labs/client";
+import { getAgentIcon } from "@/icons/agent-map";
 import { getChainIcon } from "@/icons/chain-map";
 import { getSkillIcon } from "@/icons/skills/skill-icons";
 import { SolanaIcon } from "@/icons/chain-icons";
-import {
-  skillLabel,
-  useSkillCatalog,
-} from "@/composer/capabilities/skill-catalog";
+import { skillLabel } from "@/composer/capabilities/skill-label";
 import { useOptionalAomiWalletNetworkPreferences } from "@/wallet/network-preferences";
 import { useAomiWalletKit } from "@/wallet/context";
-import { walletPickerItems } from "@/composer/capability-composer/catalog";
+import {
+  packageIcon,
+  usePackagePickerItems,
+  walletPickerItems,
+} from "@/composer/capability-composer/catalog";
 
 type CapabilityHint = {
-  kind: "app" | "skill" | "chain" | "wallet";
+  kind: "agent" | "package" | "chain" | "wallet";
   id: string;
 };
 
@@ -39,8 +40,8 @@ function capabilityHints(value: unknown): CapabilityHint[] {
     if (!item || typeof item !== "object") return false;
     const candidate = item as Record<string, unknown>;
     return (
-      (candidate.kind === "app" ||
-        candidate.kind === "skill" ||
+      (candidate.kind === "agent" ||
+        candidate.kind === "package" ||
         candidate.kind === "chain" ||
         candidate.kind === "wallet") &&
       typeof candidate.id === "string"
@@ -57,18 +58,22 @@ export function splitCapabilityText(
   capabilities: readonly RenderedCapability[],
   selected: readonly CapabilityHint[] = [],
 ): CapabilityTextSegment[] {
-  const missingApps = capabilities.filter(
+  const missingAgents = capabilities.filter(
     (capability) =>
-      capability.kind === "app" &&
+      capability.kind === "agent" &&
       selected.some(
-        (hint) => hint.kind === "app" && hint.id === capability.id,
+        (hint) => hint.kind === "agent" && hint.id === capability.id,
       ) &&
       !text.includes(capability.token),
   );
-  text = [...missingApps.map((app) => app.token), text].join(" ");
-  const byToken = new Map(
-    capabilities.map((capability) => [capability.token, capability]),
-  );
+  text = [...missingAgents.map((agent) => agent.token), text].join(" ");
+  const byToken = new Map<string, RenderedCapability>();
+  for (const capability of capabilities) {
+    byToken.set(capability.token, capability);
+    // Messages saved before skills folded into packages wrote "✦ Name".
+    if (capability.kind === "package")
+      byToken.set(`✦ ${capability.label}`, capability);
+  }
   const tokens = [...byToken.keys()].sort(
     (left, right) => right.length - left.length,
   );
@@ -95,24 +100,18 @@ export const CapabilityMessageText: TextMessagePartComponent = ({ text }) => {
   });
   const hints = useMemo(() => capabilityHints(rawHints), [rawHints]);
   const { state } = useControl();
-  const { skills } = useSkillCatalog();
+  const packageItems = usePackagePickerItems();
   const networkPreferences = useOptionalAomiWalletNetworkPreferences();
   const { wallets } = useAomiWalletKit();
 
   const capabilities = useMemo<RenderedCapability[]>(() => {
     const walletItems = walletPickerItems(wallets);
     const catalogHints: CapabilityHint[] = [
-      ...state.appDescriptors.map((app) => ({
-        kind: "app" as const,
-        id:
-          app.applicationId === null || app.applicationId === undefined
-            ? `name:${app.name}`
-            : `application:${app.applicationId}`,
+      ...state.agentCards.map((agent) => ({
+        kind: "agent" as const,
+        id: `agent:${agent.agent}`,
       })),
-      ...(skills ?? []).map((skill) => ({
-        kind: "skill" as const,
-        id: skill.id,
-      })),
+      ...packageItems.map(({ id }) => ({ kind: "package" as const, id })),
       ...(networkPreferences?.supportedEvmChains ?? SUPPORTED_CHAINS).map(
         (chain) => ({ kind: "chain" as const, id: `eip155:${chain.id}` }),
       ),
@@ -132,39 +131,35 @@ export const CapabilityMessageText: TextMessagePartComponent = ({ text }) => {
       const identity = `${hint.kind}:${hint.id}`;
       if (seen.has(identity)) return [];
       seen.add(identity);
-      if (hint.kind === "app") {
-        const descriptor = hint.id.startsWith("application:")
-          ? state.appDescriptors.find(
-              (app) =>
-                String(app.applicationId) ===
-                hint.id.slice("application:".length),
-            )
-          : state.appDescriptors.find(
-              (app) => app.name === hint.id.replace(/^name:/u, ""),
-            );
-        const appName = descriptor?.name ?? hint.id.replace(/^name:/u, "");
-        const info = resolveAppIdentity(descriptor ?? appName);
+      if (hint.kind === "agent") {
+        const slug = hint.id.replace(/^agent:/u, "");
+        const descriptor = state.agentCards.find(
+          (agent) => agent.agent === slug,
+        );
+        const agentName = descriptor?.agent ?? slug;
+        const info = resolveAgentIdentity(descriptor ?? agentName);
         const label = info.displayName;
         return [
           {
             ...hint,
             label,
             token: `▦ ${label}`,
-            Icon: getAppIcon(info.brandId) ?? AppWindowIcon,
+            Icon: getAgentIcon(info.brandId) ?? AppWindowIcon,
           },
         ];
       }
 
-      if (hint.kind === "skill") {
-        const skill = skills?.find((candidate) => candidate.id === hint.id);
-        if (!skill) return [];
-        const label = skillLabel(skill);
+      if (hint.kind === "package") {
+        // A package no longer in the catalog, or a saved skill mention, is
+        // named from its id.
+        const item = packageItems.find((candidate) => candidate.id === hint.id);
+        const label = item?.label ?? skillLabel({ name: hint.id });
         return [
           {
             ...hint,
             label,
-            token: `✦ ${label}`,
-            Icon: getSkillIcon(skill.id) ?? WandSparklesIcon,
+            token: `▣ ${label}`,
+            Icon: item?.Icon ?? getSkillIcon(hint.id) ?? packageIcon(),
           },
         ];
       }
@@ -193,7 +188,7 @@ export const CapabilityMessageText: TextMessagePartComponent = ({ text }) => {
             ...hint,
             label: chain.name,
             token: `◇ ${chain.name}`,
-            Icon: getChainIcon(chainId) ?? Globe2Icon,
+            Icon: getChainIcon(chainId) ?? GlobeHemisphereWestIcon,
           },
         ];
       }
@@ -212,7 +207,7 @@ export const CapabilityMessageText: TextMessagePartComponent = ({ text }) => {
         },
       ];
     });
-  }, [hints, networkPreferences, skills, state.appDescriptors, wallets]);
+  }, [hints, networkPreferences, packageItems, state.agentCards, wallets]);
   const segments = useMemo(
     () => splitCapabilityText(text, capabilities, hints),
     [capabilities, hints, text],

@@ -4,7 +4,6 @@
 
 ```ts
 
-import { AgentMode } from '@aomi-labs/client';
 import { AomiClientOptions } from '@aomi-labs/client';
 import type { Chain } from 'viem';
 import { ClassValue } from 'clsx';
@@ -17,16 +16,8 @@ import type { Transport } from 'viem';
 
 // @public
 export type AomiRoutingConfig = {
-    targets?: readonly AomiRoutingTarget[];
-    defaultMode?: AgentMode;
-};
-
-// @public (undocumented)
-export type AomiRoutingTarget = {
-    mode: "auto";
-} | {
-    mode: "direct";
-    apps: readonly DirectRoutingApp[];
+    agents?: readonly string[];
+    defaultAgent?: string;
 };
 
 // @public (undocumented)
@@ -52,7 +43,7 @@ export type AomiWidgetFeatures = {
 // @public (undocumented)
 export type AomiWidgetProps = {
     children?: ReactNode;
-    applicationId: string | number;
+    agent?: string;
     baseUrl?: string;
     theme?: AomiWidgetTheme;
     width?: CSSProperties["width"];
@@ -64,8 +55,7 @@ export type AomiWidgetProps = {
     showSidebar?: boolean;
     showHeader?: boolean;
     features?: AomiWidgetFeatures;
-    controlBarProps?: Omit<FrameControlBarProps, "children">;
-    routing?: AomiRoutingConfig;
+    controlBarProps?: Omit<FrameControlBarProps, "children" | "routing">;
     clientOptions?: Omit<AomiClientOptions, "baseUrl" | "getAccountBearer">;
     persistThread?: boolean;
     threadPersistenceKey?: string;
@@ -82,15 +72,6 @@ export type AomiWidgetTheme = "light" | "dark" | "system";
 
 // @public
 export function cn(...inputs: ClassValue[]): string;
-
-// @public (undocumented)
-export type DirectRoutingApp = {
-    app: string;
-    applicationId?: never;
-} | {
-    applicationId: number;
-    app?: string;
-};
 
 // @public
 export function paraAuth(options: ParaAuthOptions): AomiWidgetAuth;

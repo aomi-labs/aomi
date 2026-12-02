@@ -4,30 +4,34 @@
 // assignment, and rotate/remove flows. Key material is write-only — only the
 // stored prefix is ever shown.
 //
-// Styling follows the settings-redesign inventory, mapped onto apps/build's
-// radius scale: rounded-md (12px) cards/tables, rounded-sm (8px) in-card
-// controls, rounded-full pills. 10px uppercase tracked micro-labels, neutral
-// badges for facts and sky-tinted badges for state, mono for key prefixes,
-// and the button ramp (accent commit + accent repair in flow, solid red pill
-// for the destructive commit).
+// Styling uses the shared recipes: rounded-card provider cards, the shared
+// table (`dataTable`), borderless `StatusPill`s for state, `aomiButton` for
+// every action (soft-black commit, quiet danger entry, danger-fill commit).
 
+import type { OperableAgent } from "@aomi-labs/deploy";
 import { cn } from "@aomi-labs/widget";
-import { Check, ChevronDown, KeyRound } from "lucide-react";
+import {
+  aomiButton,
+  dataTable,
+  StatusPill,
+} from "@aomi-labs/widget/controls";
+import { CaretDownIcon, CheckIcon, PlusIcon } from "@aomi-labs/widget/icons";
+import { ListGroup, SectionHeader } from "@aomi-labs/widget/host-composition";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useGitHubSession } from "@/components/control-plane/github-session-context";
 import {
-  GitHubSignInPanel,
   LoadingPanel,
-} from "@/features/deploy/components/deployments/ui/state-panels";
+} from "@/components/control-plane/state-panels";
 import {
   buildQueryKeys,
   buildQueryStaleTime,
   githubAccountKey,
-} from "@/features/deploy/query-keys";
+} from "@/lib/query-keys";
 import { modelKeysFetch } from "@/features/operate/client";
 import { API_PATHS } from "@/lib/api-paths";
 import { readJsonResponse } from "@/lib/request-retry";
+import { PageHeader, pageFrame } from "@/components/control-plane/page";
 
 export const PROVIDERS = ["openai", "anthropic", "openrouter"] as const;
 export type Provider = (typeof PROVIDERS)[number];
@@ -43,8 +47,8 @@ export type ModelKeyUsage = {
   costUsd?: number;
 };
 
-export type ModelKeyAppUsage = {
-  applicationId: number;
+export type ModelKeyAgentUsage = {
+  agentId: number;
   inputTokens: number;
   outputTokens: number;
   costCredits: number;
@@ -58,22 +62,22 @@ export type ModelKey = {
   keyPrefix: string;
   createdAt: number;
   updatedAt: number;
-  applicationIds: number[];
-  grants?: { applicationId: number; keyId: number; modelIds: "*" | string[] }[];
-  /** Wire form from the Build server: all-time funded-turn sums per application. */
-  usageByApplication?: ModelKeyAppUsage[];
-  /** applicationId -> usage, derived from `usageByApplication` on load. */
+  agentIds: number[];
+  grants?: { agentId: number; keyId: number; modelIds: "*" | string[] }[];
+  /** Wire form from the Build server: all-time funded-turn sums per agent. */
+  usageByAgent?: ModelKeyAgentUsage[];
+  /** agentId -> usage, derived from `usageByAgent` on load. */
   usage?: Record<number, ModelKeyUsage>;
 };
 
 const USD_PER_CREDIT = 0.01;
 
 export function withUsage(key: ModelKey): ModelKey {
-  const rows = key.usageByApplication ?? [];
+  const rows = key.usageByAgent ?? [];
   if (rows.length === 0) return key;
   const usage: Record<number, ModelKeyUsage> = {};
   for (const row of rows) {
-    usage[row.applicationId] = {
+    usage[row.agentId] = {
       tokens: row.inputTokens + row.outputTokens,
       costUsd: row.costCredits * USD_PER_CREDIT,
     };
@@ -81,15 +85,9 @@ export function withUsage(key: ModelKey): ModelKey {
   return { ...key, usage };
 }
 
-export type KeySource = {
-  id: number;
-  repositoryLink?: string | null;
-  githubAccount?: string | null;
-  apps?: { id: number; name: string }[];
-};
-
 export type ProvidersPayload = {
-  projects?: KeySource[];
+  /** The agents a key can fund. */
+  agents?: OperableAgent[];
   keys?: ModelKey[];
 };
 
@@ -118,12 +116,12 @@ const costCell = (usd?: number) =>
   usd === undefined ? "—" : `$${usd.toFixed(2)}`;
 
 function sumUsage(
-  options: AppOption[],
+  options: AgentOption[],
   usage: ModelKey["usage"],
 ): { tokens?: number; costUsd?: number } {
   const total: { tokens?: number; costUsd?: number } = {};
   for (const option of options) {
-    const entry = usage?.[option.applicationId];
+    const entry = usage?.[option.agentId];
     if (entry?.tokens !== undefined)
       total.tokens = (total.tokens ?? 0) + entry.tokens;
     if (entry?.costUsd !== undefined)
@@ -132,51 +130,31 @@ function sumUsage(
   return total;
 }
 
-type AppOption = { applicationId: number; name: string; projectLabel: string };
+type AgentOption = { agentId: number; name: string; slug: string };
 
-function appOptions(projects: KeySource[]): AppOption[] {
-  return projects.flatMap((source) =>
-    (source.apps ?? []).map((app) => ({
-      applicationId: app.id,
-      name: app.name,
-      projectLabel:
-        source.repositoryLink || source.githubAccount || `Source ${source.id}`,
-    })),
-  );
+function agentOptions(agents: OperableAgent[]): AgentOption[] {
+  return agents.map((agent) => ({
+    agentId: agent.id,
+    name: agent.label,
+    slug: agent.slug,
+  }));
 }
 
-const COMMIT_BTN =
-  "bg-accent-selected text-accent-selected-foreground hover:opacity-90 inline-flex h-8 items-center justify-center rounded-sm px-3.5 text-[13px] font-medium disabled:cursor-not-allowed disabled:opacity-50";
-const REPAIR_BTN =
-  "border-accent-selected/50 text-accent-selected hover:bg-accent-selected/10 inline-flex h-8 items-center gap-1 rounded-sm border px-3 text-[13px] font-medium disabled:opacity-50";
-const OUTLINE_BTN =
-  "border-border hover:bg-surface-2 text-foreground inline-flex h-7 items-center rounded-sm border px-2.5 text-xs font-medium disabled:opacity-50";
-const GHOST_BTN =
-  "text-dim hover:text-foreground inline-flex h-8 items-center rounded-sm px-2.5 text-[13px]";
-const DANGER_BTN =
-  "bg-destructive text-destructive-foreground hover:opacity-90 inline-flex h-8 items-center rounded-full px-4 text-[13px] font-medium disabled:opacity-50";
+const COMMIT_BTN = aomiButton({ variant: "primary" });
+const REPAIR_BTN = aomiButton({ size: "sm" });
+const OUTLINE_BTN = aomiButton({ size: "sm" });
+const GHOST_BTN = aomiButton({ variant: "ghost" });
+const DANGER_BTN = aomiButton({ variant: "danger-fill" });
 const INPUT =
-  "bg-input text-foreground placeholder:text-dim h-8 rounded-sm border border-border px-2.5 text-[13px]";
-const TH =
-  "px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-[0.07em] text-dim";
-
-const BADGE =
-  "inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.05em] whitespace-nowrap";
+  "bg-aomi-raised text-aomi-fg placeholder:text-aomi-muted h-8 rounded-control border border-aomi-border px-2.5 type-control";
 
 function StatusBadge({ projectCount }: { projectCount: number }) {
   return projectCount > 0 ? (
-    <span
-      className={cn(
-        BADGE,
-        "border-accent-selected/40 bg-accent-selected/10 text-accent-selected",
-      )}
-    >
+    <StatusPill tone="success" dot>
       Active · {projectCount} project{projectCount === 1 ? "" : "s"}
-    </span>
+    </StatusPill>
   ) : (
-    <span className={cn(BADGE, "border-border bg-surface-2 text-dim")}>
-      Unassigned
-    </span>
+    <StatusPill>Unassigned</StatusPill>
   );
 }
 
@@ -185,13 +163,13 @@ function CheckboxGlyph({ checked }: { checked: boolean }) {
     <span
       aria-hidden
       className={cn(
-        "flex size-4 shrink-0 items-center justify-center rounded border transition-colors",
+        "rounded-check flex size-4 shrink-0 items-center justify-center border transition-colors",
         checked
-          ? "bg-accent-selected text-accent-selected-foreground border-transparent"
-          : "border-border-hover bg-transparent",
+          ? "bg-aomi-accent text-aomi-bg border-transparent"
+          : "border-aomi-muted-soft bg-transparent",
       )}
     >
-      {checked ? <Check className="size-3" /> : null}
+      {checked ? <CheckIcon className="size-3" /> : null}
     </span>
   );
 }
@@ -206,7 +184,7 @@ function FundingSummary({
   onRemove,
 }: {
   keyRow: ModelKey;
-  options: AppOption[];
+  options: AgentOption[];
   fundedNames: string[];
   rotateDisabled: boolean;
   onRotate: () => void;
@@ -218,7 +196,7 @@ function FundingSummary({
   const rotated = keyRow.updatedAt > keyRow.createdAt;
 
   return (
-    <section className="border-border bg-surface-2/70 overflow-hidden rounded-md border">
+    <section className="border-aomi-border bg-aomi-surface overflow-hidden rounded-card border">
       <div className="px-3.5 py-3">
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
@@ -227,20 +205,20 @@ function FundingSummary({
                 aria-hidden
                 className={cn(
                   "size-1.5 shrink-0 rounded-full",
-                  projectCount > 0 ? "bg-positive" : "bg-dim",
+                  projectCount > 0 ? "bg-aomi-success" : "bg-aomi-muted",
                 )}
               />
-              <h3 className="text-[13px] font-medium">
+              <h3 className="type-meta font-medium">
                 {projectCount > 0
                   ? `Sponsoring ${projectCount} project${projectCount === 1 ? "" : "s"}`
                   : "Ready to sponsor model usage"}
               </h3>
             </div>
-            <p className="text-dim mt-1 max-w-2xl text-xs leading-relaxed">
+            <p className="text-aomi-muted mt-1 max-w-2xl type-meta leading-relaxed">
               {projectCount > 0 ? (
                 <>
                   Provider spend for{" "}
-                  <span className="text-foreground">
+                  <span className="text-aomi-fg">
                     {fundedNames.join(", ")}
                   </span>{" "}
                   routes through this key, so their users aren&apos;t charged
@@ -259,7 +237,7 @@ function FundingSummary({
               type="button"
               disabled={rotateDisabled}
               onClick={onRotate}
-              className={cn(REPAIR_BTN, "h-7 px-2.5")}
+              className={REPAIR_BTN}
             >
               Rotate
             </button>
@@ -267,7 +245,7 @@ function FundingSummary({
               type="button"
               disabled={removeDisabled}
               onClick={onRemove}
-              className={cn(DANGER_BTN, "h-7 rounded-sm px-2.5")}
+              className={aomiButton({ variant: "danger", size: "sm" })}
             >
               Remove
             </button>
@@ -275,34 +253,34 @@ function FundingSummary({
         </div>
       </div>
 
-      <dl className="border-border grid grid-cols-3 divide-x border-y">
-        <div className="bg-surface-1 px-3 py-2.5">
-          <dt className="text-dim text-[10px] font-semibold uppercase tracking-[0.07em]">
+      <dl className="border-aomi-border grid grid-cols-3 divide-x border-y">
+        <div className="bg-aomi-raised px-3 py-2.5">
+          <dt className="text-aomi-muted type-eyebrow">
             Projects funded
           </dt>
-          <dd className="text-foreground mt-0.5 font-mono text-base font-medium tabular-nums">
+          <dd className="text-aomi-fg type-section mt-0.5 font-mono font-medium tabular-nums">
             {projectCount}
           </dd>
         </div>
-        <div className="bg-surface-1 px-3 py-2.5">
-          <dt className="text-dim text-[10px] font-semibold uppercase tracking-[0.07em]">
+        <div className="bg-aomi-raised px-3 py-2.5">
+          <dt className="text-aomi-muted type-eyebrow">
             Tokens sponsored
           </dt>
-          <dd className="text-foreground mt-0.5 font-mono text-base font-medium tabular-nums">
+          <dd className="text-aomi-fg type-section mt-0.5 font-mono font-medium tabular-nums">
             {tokensCell(total.tokens)}
           </dd>
         </div>
-        <div className="bg-surface-1 px-3 py-2.5">
-          <dt className="text-dim text-[10px] font-semibold uppercase tracking-[0.07em]">
+        <div className="bg-aomi-raised px-3 py-2.5">
+          <dt className="text-aomi-muted type-eyebrow">
             Provider spend
           </dt>
-          <dd className="text-foreground mt-0.5 font-mono text-base font-medium tabular-nums">
+          <dd className="text-aomi-fg type-section mt-0.5 font-mono font-medium tabular-nums">
             {costCell(total.costUsd)}
           </dd>
         </div>
       </dl>
 
-      <div className="text-dim flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2 text-[11px]">
+      <div className="text-aomi-muted flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2 type-label">
         <span className="font-mono">{keyRow.keyPrefix}…</span>
         <span>Added {formatTs(keyRow.createdAt)}</span>
         {rotated ? <span>Rotated {formatTs(keyRow.updatedAt)}</span> : null}
@@ -320,74 +298,104 @@ function ProjectsTable({
   onToggle,
 }: {
   keyRow: ModelKey;
-  options: AppOption[];
+  options: AgentOption[];
   fundedBy: Map<number, ModelKey[]>;
   checked: Set<number>;
-  onToggle: (applicationId: number, isChecked: boolean) => void;
+  onToggle: (agentId: number, isChecked: boolean) => void;
 }) {
   const total = sumUsage(options, keyRow.usage);
   return (
-    <div className="bg-surface-1 overflow-x-auto">
-      <table className="w-full min-w-[640px] table-fixed text-[13px]">
-        <thead className="border-border border-b">
+    <div className={dataTable.frame}>
+      <table className={cn(dataTable.table, "min-w-[640px] table-fixed")}>
+        <thead className={dataTable.head}>
           <tr>
-            <th className={TH}>Project</th>
-            <th className={TH}>Source</th>
-            <th className={TH}>Funded by</th>
-            <th className={cn(TH, "text-right")}>Tokens</th>
-            <th className={cn(TH, "text-right")}>Cost</th>
+            <th className={dataTable.th}>Agent</th>
+            <th className={dataTable.th}>ID</th>
+            <th className={dataTable.th}>Funded by</th>
+            <th className={cn(dataTable.th, "text-right")}>Tokens</th>
+            <th className={cn(dataTable.th, "text-right")}>Cost</th>
           </tr>
         </thead>
-        <tbody className="divide-border divide-y">
+        <tbody className={dataTable.body}>
           {options.map((option) => {
-            const isChecked = checked.has(option.applicationId);
-            const holders = fundedBy.get(option.applicationId) ?? [];
+            const isChecked = checked.has(option.agentId);
+            const holders = fundedBy.get(option.agentId) ?? [];
             return (
               <tr
-                key={option.applicationId}
-                className="hover:bg-surface-2/60 transition-colors"
+                key={option.agentId}
+                className="hover:bg-aomi-hover transition-colors"
               >
-                <td className="px-3 py-2">
+                <td className={dataTable.td}>
                   <label className="flex cursor-pointer items-center gap-2.5">
                     <input
                       type="checkbox"
                       className="sr-only"
                       checked={isChecked}
                       onChange={(event) =>
-                        onToggle(option.applicationId, event.target.checked)
+                        onToggle(option.agentId, event.target.checked)
                       }
                     />
                     <CheckboxGlyph checked={isChecked} />
-                    <span className="text-foreground truncate">
+                    <span className="text-aomi-fg truncate">
                       {option.name}
                     </span>
                   </label>
                 </td>
-                <td className="text-dim truncate px-3 py-2 text-xs">
-                  {option.projectLabel}
+                <td className={cn(dataTable.td, "text-aomi-muted truncate type-meta")}>
+                  {option.slug}
                 </td>
-                <td className="px-3 py-2 text-xs">
-                  <span className="text-dim">{holders.length ? holders.map((key) => key.id === keyRow.id ? "This key" : keyDisplayName(key)).join(", ") : "—"}</span>
+                <td className={cn(dataTable.td, "type-meta")}>
+                  <span className="text-aomi-muted">
+                    {holders.length
+                      ? holders
+                          .map((key) =>
+                            key.id === keyRow.id
+                              ? "This key"
+                              : keyDisplayName(key),
+                          )
+                          .join(", ")
+                      : "—"}
+                  </span>
                 </td>
-                <td className="text-dim whitespace-nowrap px-3 py-2 text-right font-mono text-xs">
-                  {tokensCell(keyRow.usage?.[option.applicationId]?.tokens)}
+                <td
+                  className={cn(
+                    dataTable.td,
+                    "text-aomi-muted whitespace-nowrap text-right type-address",
+                  )}
+                >
+                  {tokensCell(keyRow.usage?.[option.agentId]?.tokens)}
                 </td>
-                <td className="text-dim whitespace-nowrap px-3 py-2 text-right font-mono text-xs">
-                  {costCell(keyRow.usage?.[option.applicationId]?.costUsd)}
+                <td
+                  className={cn(
+                    dataTable.td,
+                    "text-aomi-muted whitespace-nowrap text-right type-address",
+                  )}
+                >
+                  {costCell(keyRow.usage?.[option.agentId]?.costUsd)}
                 </td>
               </tr>
             );
           })}
         </tbody>
-        <tfoot className="border-border bg-surface-1 border-t">
+        <tfoot className="border-aomi-border bg-aomi-surface border-t">
           <tr>
-            <td className="text-foreground px-3 py-2 font-medium">Total</td>
+            <td className={cn(dataTable.td, "text-aomi-fg font-medium")}>Total</td>
             <td />
             <td />
-            <td className="text-foreground px-3 py-2 text-right font-mono text-xs font-medium">
+            <td
+              className={cn(
+                dataTable.td,
+                "text-aomi-fg text-right type-address font-medium",
+              )}
+            >
               {tokensCell(total.tokens)}
             </td>
-            <td className="text-foreground px-3 py-2 text-right font-mono text-xs font-medium">
+            <td
+              className={cn(
+                dataTable.td,
+                "text-aomi-fg text-right type-address font-medium",
+              )}
+            >
               {costCell(total.costUsd)}
             </td>
           </tr>
@@ -407,42 +415,47 @@ function KeyRow({
   busy,
 }: {
   keyRow: ModelKey;
-  options: AppOption[];
+  options: AgentOption[];
   fundedBy: Map<number, ModelKey[]>;
-  onGrants: (key: ModelKey, applicationIds: number[], modelIds: "*" | string[]) => Promise<void>;
+  onGrants: (
+    key: ModelKey,
+    agentIds: number[],
+    modelIds: "*" | string[],
+  ) => Promise<void>;
   onRotate: (key: ModelKey, material: string) => Promise<void>;
   onRemove: (key: ModelKey) => Promise<void>;
   busy: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [checked, setChecked] = useState<Set<number>>(
-    () => new Set(keyRow.applicationIds),
+    () => new Set(keyRow.agentIds),
   );
   const savedModels = keyRow.grants?.[0]?.modelIds ?? "*";
-  const savedCoverage = Array.isArray(savedModels) ? savedModels.join(", ") : savedModels;
+  const savedCoverage = Array.isArray(savedModels)
+    ? savedModels.join(", ")
+    : savedModels;
   const [coverage, setCoverage] = useState(savedCoverage);
   const [flow, setFlow] = useState<"rotate" | "remove" | null>(null);
   const [material, setMaterial] = useState("");
 
   useEffect(() => {
-    setChecked(new Set(keyRow.applicationIds));
+    setChecked(new Set(keyRow.agentIds));
     setCoverage(savedCoverage);
-  }, [keyRow.applicationIds, savedCoverage]);
+  }, [keyRow.agentIds, savedCoverage]);
 
   const dirty =
-    coverage !== savedCoverage || checked.size !== keyRow.applicationIds.length ||
-    keyRow.applicationIds.some((id) => !checked.has(id));
-  const projectCount = keyRow.applicationIds.length;
+    coverage !== savedCoverage ||
+    checked.size !== keyRow.agentIds.length ||
+    keyRow.agentIds.some((id) => !checked.has(id));
+  const projectCount = keyRow.agentIds.length;
   /** Names of the projects this key funds, so the closed row answers
    *  "which ones?" without being expanded. */
   const fundedNames = useMemo(
     () =>
       options
-        .filter((option) =>
-          keyRow.applicationIds.includes(option.applicationId),
-        )
+        .filter((option) => keyRow.agentIds.includes(option.agentId))
         .map((option) => option.name),
-    [options, keyRow.applicationIds],
+    [options, keyRow.agentIds],
   );
 
   return (
@@ -453,29 +466,29 @@ function KeyRow({
           setOpen((v) => !v);
           setFlow(null);
           setMaterial("");
-          setChecked(new Set(keyRow.applicationIds));
+          setChecked(new Set(keyRow.agentIds));
         }}
         aria-expanded={open}
-        className="hover:bg-surface-2/60 flex w-full items-center gap-3 px-4 py-3 text-left transition-colors"
+        className="hover:bg-aomi-hover flex w-full items-center gap-3 px-4 py-3 text-left transition-colors"
       >
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <span className="text-foreground truncate font-mono text-sm font-medium">
+            <span className="text-aomi-fg truncate font-mono type-row font-normal">
               {keyDisplayName(keyRow)}
             </span>
             {/* The prefix is identity, so it sits with the name — but only
                 when a label exists, else it would just repeat the name. */}
             {keyRow.label?.trim() ? (
-              <span className="text-dim shrink-0 font-mono text-xs">
+              <span className="text-aomi-muted shrink-0 type-address">
                 {keyRow.keyPrefix}…
               </span>
             ) : null}
             <StatusBadge projectCount={projectCount} />
           </div>
         </div>
-        <ChevronDown
+        <CaretDownIcon
           className={cn(
-            "text-dim size-4 shrink-0 transition-transform duration-150",
+            "text-aomi-muted size-4 shrink-0 transition-transform duration-fast",
             open && "rotate-180",
           )}
         />
@@ -497,7 +510,7 @@ function KeyRow({
           />
 
           {flow === "rotate" ? (
-            <div className="border-accent-selected/30 bg-accent rounded-sm border p-3">
+            <div className="border-aomi-accent-outline bg-aomi-accent-subtle rounded-control border p-3">
               <div className="flex flex-wrap items-center gap-2">
                 <input
                   type="password"
@@ -530,13 +543,13 @@ function KeyRow({
               </div>
             </div>
           ) : flow === "remove" ? (
-            <div className="border-destructive/30 bg-destructive/5 rounded-sm border p-3">
+            <div className="border-aomi-danger-line bg-aomi-danger-tint rounded-control border p-3">
               <div className="flex flex-wrap items-center gap-3">
-                <p className="text-dim min-w-0 flex-1 text-xs leading-snug">
+                <p className="text-aomi-muted min-w-0 flex-1 type-meta leading-snug">
                   {projectCount > 0 ? (
                     <>
                       This key currently funds{" "}
-                      <span className="text-foreground">
+                      <span className="text-aomi-fg">
                         {projectCount} project
                         {projectCount === 1 ? "" : "s"}
                       </span>
@@ -567,19 +580,28 @@ function KeyRow({
           ) : null}
 
           <div className="pt-2">
-            <label className="block text-sm">Sponsored models
-              <input aria-label="Sponsored models" value={coverage} onChange={(event) => setCoverage(event.target.value)} className="mt-2 w-full rounded border border-border bg-surface-1 p-2" />
-              <span className="mt-1 block text-xs text-dim">Use * for this provider&apos;s models, or comma-separated route IDs such as openai:gpt-6.1-sol.</span>
+            <label className="block type-row font-normal">
+              Sponsored models
+              <input
+                aria-label="Sponsored models"
+                value={coverage}
+                onChange={(event) => setCoverage(event.target.value)}
+                className="border-aomi-border bg-aomi-raised rounded-control mt-2 w-full border p-2"
+              />
+              <span className="text-aomi-muted mt-1 block type-meta">
+                Use * for this provider&apos;s models, or comma-separated route
+                IDs such as openai:gpt-6.1-sol.
+              </span>
             </label>
             <div className="mb-2 mt-4">
-              <h4 className="text-sm font-medium">Add to project</h4>
-              <p className="text-dim mt-1.5 text-xs">
+              <h4 className="type-row">Add to project</h4>
+              <p className="text-aomi-muted mt-1.5 type-meta">
                 Use this key to fund projects when users select models from this
                 provider.
               </p>
             </div>
             {options.length === 0 ? (
-              <p className="text-dim text-xs">
+              <p className="text-aomi-muted type-meta">
                 No deployed projects available for this account.
               </p>
             ) : (
@@ -588,11 +610,11 @@ function KeyRow({
                 options={options}
                 fundedBy={fundedBy}
                 checked={checked}
-                onToggle={(applicationId, isChecked) => {
+                onToggle={(agentId, isChecked) => {
                   setChecked((current) => {
                     const next = new Set(current);
-                    if (isChecked) next.add(applicationId);
-                    else next.delete(applicationId);
+                    if (isChecked) next.add(agentId);
+                    else next.delete(agentId);
                     return next;
                   });
                 }}
@@ -602,7 +624,7 @@ function KeyRow({
               <div className="mt-2.5 flex items-center justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setChecked(new Set(keyRow.applicationIds))}
+                  onClick={() => setChecked(new Set(keyRow.agentIds))}
                   className={GHOST_BTN}
                 >
                   Cancel
@@ -610,7 +632,18 @@ function KeyRow({
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => void onGrants(keyRow, [...checked], coverage.trim() === "*" ? "*" : coverage.split(",").map((id) => id.trim()).filter(Boolean))}
+                  onClick={() =>
+                    void onGrants(
+                      keyRow,
+                      [...checked],
+                      coverage.trim() === "*"
+                        ? "*"
+                        : coverage
+                            .split(",")
+                            .map((id) => id.trim())
+                            .filter(Boolean),
+                    )
+                  }
                   className={COMMIT_BTN}
                 >
                   {busy ? "Saving…" : "Save"}
@@ -636,13 +669,17 @@ function ProviderSection({
 }: {
   provider: Provider;
   keys: ModelKey[];
-  options: AppOption[];
+  options: AgentOption[];
   onCreate: (
     provider: Provider,
     material: string,
     label: string,
   ) => Promise<void>;
-  onGrants: (key: ModelKey, applicationIds: number[], modelIds: "*" | string[]) => Promise<void>;
+  onGrants: (
+    key: ModelKey,
+    agentIds: number[],
+    modelIds: "*" | string[],
+  ) => Promise<void>;
   onRotate: (key: ModelKey, material: string) => Promise<void>;
   onRemove: (key: ModelKey) => Promise<void>;
   busy: boolean;
@@ -653,7 +690,7 @@ function ProviderSection({
   const fundedBy = useMemo(() => {
     const map = new Map<number, ModelKey[]>();
     for (const key of keys) {
-      for (const id of key.applicationIds) map.set(id, [...(map.get(id) ?? []), key]);
+      for (const id of key.agentIds) map.set(id, [...(map.get(id) ?? []), key]);
     }
     return map;
   }, [keys]);
@@ -665,27 +702,26 @@ function ProviderSection({
   };
 
   return (
-    <section className="border-border bg-surface-1 rounded-md border">
-      <div className="flex items-center gap-2.5 px-4 py-3">
-        <h2 className="text-[13px] font-medium">{PROVIDER_LABELS[provider]}</h2>
-        <span className="text-dim text-[11px]">
-          {keys.length === 0
-            ? "No keys"
-            : `${keys.length} key${keys.length === 1 ? "" : "s"}`}
-        </span>
-        <button
-          type="button"
-          onClick={() => (adding ? closeForm() : setAdding(true))}
-          disabled={busy}
-          aria-expanded={adding}
-          className={cn(OUTLINE_BTN, "ml-auto", adding && "bg-surface-2")}
-        >
-          + Add key
-        </button>
-      </div>
-
-      {adding || keys.length > 0 ? (
-        <div className="divide-border border-border divide-y border-t">
+    <section className="flex flex-col gap-2">
+      <SectionHeader
+        as="h2"
+        size="page"
+        title={PROVIDER_LABELS[provider]}
+        count={keys.length || undefined}
+        action={
+          <button
+            type="button"
+            onClick={() => (adding ? closeForm() : setAdding(true))}
+            disabled={busy}
+            aria-expanded={adding}
+            className={cn(OUTLINE_BTN, adding && "bg-aomi-hover")}
+          >
+            <PlusIcon aria-hidden />
+            Add key
+          </button>
+        }
+      />
+      <ListGroup>
           {adding ? (
             <div className="flex flex-wrap items-center gap-2 px-4 py-3">
               <input
@@ -733,8 +769,12 @@ function ProviderSection({
               busy={busy}
             />
           ))}
-        </div>
-      ) : null}
+          {!adding && keys.length === 0 ? (
+            <div className="type-control text-aomi-muted px-4 py-3">
+              No keys yet
+            </div>
+          ) : null}
+      </ListGroup>
     </section>
   );
 }
@@ -765,8 +805,8 @@ export function ProvidersView() {
   const reload = providers.refetch;
 
   const options = useMemo(
-    () => appOptions(payload?.projects ?? []),
-    [payload?.projects],
+    () => agentOptions(payload?.agents ?? []),
+    [payload?.agents],
   );
   const keysByProvider = useMemo(() => {
     const map = new Map<string, ModelKey[]>();
@@ -826,12 +866,12 @@ export function ProvidersView() {
     [run],
   );
   const onGrants = useCallback(
-    (key: ModelKey, applicationIds: number[], modelIds: "*" | string[]) =>
+    (key: ModelKey, agentIds: number[], modelIds: "*" | string[]) =>
       run(() =>
         fetch(API_PATHS.build.operate.modelKeys, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ keyId: key.id, applicationIds, modelIds }),
+          body: JSON.stringify({ keyId: key.id, agentIds, modelIds }),
         }),
       ),
     [run],
@@ -848,50 +888,42 @@ export function ProvidersView() {
 
   if (account.loading) {
     return (
-      <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+      <div className={pageFrame}>
         <LoadingPanel label="Checking GitHub session..." />
-      </div>
-    );
-  }
-  if (!account.signedIn) {
-    return (
-      <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-        <GitHubSignInPanel error={null} />
       </div>
     );
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
-      <header>
-        <div className="flex items-center gap-2">
-          <KeyRound className="text-dim size-5" aria-hidden />
-          <h1 className="font-display text-xl font-normal tracking-tight">
-            Providers
-          </h1>
-        </div>
-        <p className="text-dim mt-1.5 max-w-3xl text-sm leading-5">
-          Your keys fund inference for your apps&apos; users — model cost is
-          waived when a key covers their selected model.
-        </p>
-        <p className="text-dim mt-1 max-w-3xl text-xs leading-5">
-          Keys are encrypted and never shown again. App tool secrets live in
-          each project&apos;s Environment.
-        </p>
-      </header>
+    <div className={pageFrame}>
+      <PageHeader
+        title="Model keys"
+        description={
+          <>
+            <p>
+              Your keys fund inference for your agents&apos; users — model
+              cost is waived when a key covers their selected model.
+            </p>
+            <p className="type-meta">
+              Keys are encrypted and never shown again. Agent tool secrets
+              live in each project&apos;s Environment.
+            </p>
+          </>
+        }
+      />
 
       {formError ? (
-        <div className="border-destructive/30 bg-destructive/5 text-destructive rounded-md border px-3 py-2 text-[13px]">
+        <div className="border-aomi-danger-line bg-aomi-danger-tint text-aomi-danger rounded-card border px-3 py-2 type-meta">
           {formError}
         </div>
       ) : null}
 
       {loading ? (
-        <div className="border-border bg-surface-1 text-dim rounded-md border px-4 py-10 text-center text-[13px]">
+        <div className="border-aomi-border bg-aomi-raised text-aomi-muted rounded-card border px-4 py-10 text-center type-meta">
           Loading
         </div>
       ) : error ? (
-        <div className="border-destructive/30 bg-destructive/5 text-destructive rounded-md border px-4 py-3 text-[13px]">
+        <div className="border-aomi-danger-line bg-aomi-danger-tint text-aomi-danger rounded-card border px-4 py-3 type-meta">
           {error}
         </div>
       ) : (

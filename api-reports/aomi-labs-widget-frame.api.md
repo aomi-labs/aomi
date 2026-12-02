@@ -4,7 +4,6 @@
 
 ```ts
 
-import { AgentMode } from '@aomi-labs/client';
 import { AgentTarget } from '@aomi-labs/client';
 import { AomiClientOptions } from '@aomi-labs/client';
 import { CSSProperties } from 'react';
@@ -61,7 +60,7 @@ export type AomiFrameRootProps = {
     defaultSidebarOpen?: boolean;
     backendUrl?: string;
     apiKeyPersistence?: "memory" | "session";
-    applicationId?: number | string | null;
+    agent?: string | null;
     agentTarget?: AgentTarget;
     clientOptions?: Omit<AomiClientOptions, "baseUrl">;
     accountSessionAvailable?: boolean;

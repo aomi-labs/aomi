@@ -1,177 +1,45 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import {
-  createElement,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { createElement, useMemo, type ReactNode } from "react";
 import { AnimatePresence, m, useReducedMotion } from "motion/react";
-import { Circle, FileSignature, Layers3, PenLine } from "lucide-react";
+import {
+  ArrowUpRightIcon,
+  CircleIcon,
+  PencilSimpleLineIcon,
+  SignatureIcon,
+  StackIcon,
+} from "@/icons/ui-icons";
 import { getChainInfo } from "@aomi-labs/react";
 import { getChainIcon } from "@/icons/chain-map";
 import { SolanaIcon } from "@/icons/chain-icons";
 import { StatusPill } from "@/ui/aomi/status-pill";
-import type { CommitPresentation } from "@aomi-labs/client";
+import {
+  normalizeSolanaCluster,
+  projectCommitLifecycle,
+} from "@aomi-labs/client";
+import { explorerUrl } from "@/thread/explorer-links";
 import type { ActivityTransaction } from "./model";
 import {
   focusRing,
   friendlyTransactionLabel,
+  transactionTitle,
   solanaNetworkName,
   transactionSemantic,
 } from "./presentation";
 
-export function TransactionList({
-  children,
-  newestId,
-  count,
-}: {
-  children: ReactNode;
-  newestId?: string;
-  count: number;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [showAll, setShowAll] = useState(false);
-  const reduceMotion = useReducedMotion();
-  const [edges, setEdges] = useState({ top: false, bottom: false });
-  useEffect(() => {
-    if (ref.current) {
-      ref.current.scrollTop = 0;
-    }
-  }, [newestId]);
-  const update = () => {
-    const el = ref.current;
-    if (!el) return;
-    // Layout height, not scrollHeight: a card still sliding in (translateY)
-    // inflates scrollHeight, and nothing re-measures once it settles.
-    const content =
-      (el.firstElementChild as HTMLElement | null)?.offsetHeight ??
-      el.scrollHeight;
-    setEdges({
-      top: el.scrollTop > 2,
-      bottom: content - el.clientHeight - el.scrollTop > 2,
-    });
-  };
-  useEffect(() => {
-    update();
-    const el = ref.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(update);
-    observer.observe(el);
-    if (el.firstElementChild) observer.observe(el.firstElementChild);
-    return () => observer.disconnect();
-  }, [children]);
-  return (
-    <div>
-      <div className="relative">
-        <m.div
-          ref={ref}
-          initial={false}
-          animate={{
-            height: Math.max(
-              0,
-              (showAll ? count : Math.min(3, count)) * 94 - 10,
-            ),
-          }}
-          transition={{ duration: reduceMotion ? 0 : 0.26, ease: "easeOut" }}
-          onScroll={update}
-          tabIndex={0}
-          role="region"
-          aria-label="Transactions, newest batch first; signing order within each batch"
-          // Outlines paint above the cards; an inset ring would sit under them.
-          className="aui-current-transactions rounded-card focus-visible:outline-aomi-ring/50 overflow-y-auto overscroll-contain outline-none [overflow-anchor:none] focus-visible:outline-2 focus-visible:-outline-offset-2"
-        >
-          <div className="space-y-2.5">
-            <AnimatePresence>{children}</AnimatePresence>
-          </div>
-        </m.div>
-        <div
-          aria-hidden="true"
-          data-scroll-fade="top"
-          className={cn(
-            "from-aomi-raised rounded-t-card pointer-events-none absolute inset-x-0 top-0 h-5 bg-gradient-to-b to-transparent transition-opacity motion-reduce:transition-none",
-            edges.top ? "opacity-100" : "opacity-0",
-          )}
-        />
-        <div
-          aria-hidden="true"
-          data-scroll-fade="bottom"
-          className={cn(
-            "from-aomi-raised rounded-b-card pointer-events-none absolute inset-x-0 bottom-0 h-5 bg-gradient-to-t to-transparent transition-opacity motion-reduce:transition-none",
-            edges.bottom ? "opacity-100" : "opacity-0",
-          )}
-        />
-      </div>
-      {count > 3 && (
-        <button
-          type="button"
-          aria-expanded={showAll}
-          onClick={() => {
-            if (ref.current) ref.current.scrollTop = 0;
-            setShowAll(!showAll);
-          }}
-          className={cn(
-            focusRing,
-            "type-meta text-aomi-muted hover:text-aomi-fg rounded-control mt-2 flex items-center gap-2 px-1.5 py-1 transition-colors motion-reduce:transition-none",
-          )}
-        >
-          <span aria-hidden="true">⋯</span>
-          {showAll
-            ? "Show fewer transactions"
-            : `Show all ${count} transactions`}
-        </button>
-      )}
-    </div>
-  );
-}
-
-export function TransactionCard({
-  transaction: tx,
-  reviewing = false,
-  executing,
-  current,
-  onChain,
-}: {
-  transaction: ActivityTransaction;
-  /** The chain's receipt verdict while Commit Service has not settled. */
-  onChain?: Pick<CommitPresentation, "label" | "onChain">;
-  reviewing?: boolean;
-  executing: boolean;
-  /** Staged in the current turn, including its callback turns. */
-  current: boolean;
-}) {
-  const reduceMotion = useReducedMotion();
-  const label = friendlyTransactionLabel(tx.label, tx.kind);
-  const Icon =
-    tx.kind === "message"
-      ? PenLine
-      : tx.kind === "signature"
-        ? FileSignature
-        : (transactionSemantic(label, tx.kind).Icon ?? Layers3);
-  const Chain = useMemo(
-    () =>
-      tx.family === "svm"
-        ? SolanaIcon
-        : tx.chainId
-          ? (getChainIcon(tx.chainId) ?? Circle)
-          : Circle,
-    [tx.family, tx.chainId],
-  );
-  // Shown only when known: an EVM signature that names no chain has none.
-  const network =
-    tx.family === "svm"
-      ? solanaNetworkName(tx.cluster)
-      : tx.chainId
-        ? (getChainInfo(tx.chainId)?.name ?? `Chain ${tx.chainId}`)
-        : undefined;
+/** Where a transaction stands, shared by its card, its History row and the
+ * panel's To sign / History split. */
+export function transactionProgress(tx: ActivityTransaction) {
   const step = tx.stage === "staged" ? 0 : tx.stage === "committed" ? 2 : 1;
+  // Commit Service's word, not the browser's: signed once it holds the
+  // signature, or has recorded the transaction the wallet sent.
   const commitSigned =
     tx.commit?.state === "awaiting_broadcast" ||
     tx.commit?.state === "submitted" ||
-    tx.commit?.state === "confirmed";
+    tx.commit?.state === "confirmed" ||
+    tx.commit?.wallet_attempt?.state === "reported" ||
+    tx.commit?.wallet_attempt?.state === "observing";
   const result = tx.action?.result;
   const leg =
     result?.status === "submitted"
@@ -195,9 +63,76 @@ export function TransactionCard({
         tx.action?.request.simulation.guards.some(
           (guard) => guard.status === "failed",
         )));
-  const terminal = tx.commit
-    ? ["confirmed", "rejected", "failed", "expired"].includes(tx.commit.state)
-    : tx.action && tx.action.state !== "pending";
+  const terminal = Boolean(
+    tx.commit
+      ? ["confirmed", "rejected", "failed", "expired"].includes(tx.commit.state)
+      : tx.action && tx.action.state !== "pending",
+  );
+  return { step, signed, rejected, failed, terminal };
+}
+
+/** The To sign well: one borderless fill holding a request's transaction
+ * rows (`TransactionCard row`), in signing order. The panel and the sign page
+ * both draw it. */
+export function ToSignWell({ children }: { children: ReactNode }) {
+  return (
+    <div
+      role="region"
+      aria-label="Transactions to sign, in signing order"
+      className="aui-current-transactions bg-aomi-surface rounded-control divide-aomi-border-soft divide-y overflow-hidden"
+    >
+      <AnimatePresence initial={false}>{children}</AnimatePresence>
+    </div>
+  );
+}
+
+/** Still in play: an unfinished commit or pending action, or work staged in
+ * the current turn. Everything else is History. */
+export function isToSign(tx: ActivityTransaction, current: boolean): boolean {
+  const live = current || tx.commit != null || tx.action?.state === "pending";
+  return live && !transactionProgress(tx).terminal;
+}
+
+/** One transaction's row in the `ToSignWell`: its title, chain and the
+ * Stage · Simulate · Commit · Signed bar. The well owns the fill. */
+export function TransactionCard({
+  transaction: tx,
+  reviewing = false,
+  executing,
+  current,
+}: {
+  transaction: ActivityTransaction;
+  reviewing?: boolean;
+  executing: boolean;
+  /** Staged in the current turn, including its callback turns. */
+  current: boolean;
+}) {
+  const reduceMotion = useReducedMotion();
+  const label = friendlyTransactionLabel(tx.label, tx.kind);
+  const { title } = transactionTitle(label);
+  const Icon =
+    tx.kind === "message"
+      ? PencilSimpleLineIcon
+      : tx.kind === "signature"
+        ? SignatureIcon
+        : (transactionSemantic(label, tx.kind).Icon ?? StackIcon);
+  const Chain = useMemo(
+    () =>
+      tx.family === "svm"
+        ? SolanaIcon
+        : tx.chainId
+          ? (getChainIcon(tx.chainId) ?? CircleIcon)
+          : CircleIcon,
+    [tx.family, tx.chainId],
+  );
+  // Shown only when known: an EVM signature that names no chain has none.
+  const network =
+    tx.family === "svm"
+      ? solanaNetworkName(tx.cluster)
+      : tx.chainId
+        ? (getChainInfo(tx.chainId)?.name ?? `Chain ${tx.chainId}`)
+        : undefined;
+  const { step, signed, rejected, failed, terminal } = transactionProgress(tx);
   // An unfinished commit or pending action stays live across turns; staged
   // work that never reached either is live only while its turn is current.
   const active = current || tx.commit != null || tx.action?.state === "pending";
@@ -219,18 +154,24 @@ export function TransactionCard({
   return (
     <m.div
       layout="position"
-      initial={reduceMotion ? false : { opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={reduceMotion ? undefined : { opacity: 0, y: -4 }}
-      transition={{ duration: reduceMotion ? 0 : 0.24, ease: "easeOut" }}
-      className={cn(
-        "group/tx bg-aomi-surface rounded-card flex h-[84px] flex-col justify-center border px-3 py-3 transition-colors duration-200 motion-reduce:transition-none",
-        pendingStyle
-          ? reviewing
-            ? "border-aomi-accent/50 border-dashed"
-            : "border-aomi-muted/40 border-dashed"
-          : "border-aomi-border",
-      )}
+      // A row folds open and shut inside the To sign card, so the card's
+      // height follows instead of jumping when a batch leaves.
+      initial={
+        reduceMotion
+          ? false
+          : { opacity: 0, height: 0, paddingTop: 0, paddingBottom: 0 }
+      }
+      animate={{ opacity: 1, height: 84, paddingTop: 12, paddingBottom: 12 }}
+      exit={
+        reduceMotion
+          ? undefined
+          : { opacity: 0, height: 0, paddingTop: 0, paddingBottom: 0 }
+      }
+      transition={{
+        duration: reduceMotion ? 0 : 0.3,
+        ease: [0.22, 1, 0.36, 1],
+      }}
+      className="group/tx flex flex-col justify-center overflow-hidden bg-transparent px-3 transition-colors duration-base motion-reduce:transition-none"
       data-pending={pendingStyle || undefined}
       aria-description={
         reviewing && pendingStyle
@@ -246,7 +187,7 @@ export function TransactionCard({
             className="type-control min-w-0 flex-1 truncate font-medium"
             title={label}
           >
-            {label}
+            {title}
           </span>
           {network && (
             <StatusPill className="max-w-[128px] font-normal">
@@ -269,17 +210,15 @@ export function TransactionCard({
               key={name}
               title={
                 index === 3
-                  ? onChain
-                    ? onChain.label
-                    : rejected
-                      ? "Signing rejected"
-                      : signed
-                        ? "Signed"
-                        : "Not yet signed"
+                  ? rejected
+                    ? "Signing rejected"
+                    : signed
+                      ? "Signed"
+                      : "Not yet signed"
                   : name
               }
             >
-              <m.div
+              <div
                 data-active-phase={
                   (animating && index === animatedStep) || undefined
                 }
@@ -292,25 +231,16 @@ export function TransactionCard({
                       }
                     : undefined
                 }
-                animate={{
-                  backgroundPosition:
-                    animating && index === animatedStep && !reduceMotion
-                      ? ["0% 0%", "-200% 0%"]
-                      : "0% 0%",
-                }}
-                transition={{
-                  duration: 1.3,
-                  ease: "linear",
-                  repeat:
-                    animating && index === animatedStep && !reduceMotion
-                      ? Infinity
-                      : 0,
-                }}
+                // A CSS loop, not a motion one: it starts the moment the row
+                // mounts, even inside a presence that skips first-render
+                // animations (that froze a freshly staged row).
                 className={cn(
+                  animating &&
+                    index === animatedStep &&
+                    "animate-phase-sweep motion-reduce:animate-none",
                   "h-[3px] rounded-full transition-colors motion-reduce:transition-none",
                   (index === 1 && failed) ||
-                    (index === 3 &&
-                      (rejected || onChain?.onChain === "reverted"))
+                    (index === 3 && rejected)
                     ? "bg-aomi-danger"
                     : index <= step || (index === 3 && signed)
                       ? "bg-aomi-accent"
@@ -319,12 +249,12 @@ export function TransactionCard({
               />
               <span
                 className={cn(
-                  "mt-1.5 block truncate text-[10px] leading-3 transition-colors",
+                  "mt-1.5 block truncate type-label leading-3 transition-colors",
                   animating && index === animatedStep
                     ? "text-aomi-fg font-medium"
                     : index <= step || (index === 3 && signed)
                       ? "text-aomi-muted"
-                      : "text-aomi-muted/60",
+                      : "text-aomi-muted-soft",
                 )}
               >
                 {name}
@@ -334,5 +264,112 @@ export function TransactionCard({
         </div>
       </div>
     </m.div>
+  );
+}
+
+/**
+ * A finished (or never sent) transaction in History: one line with its chain
+ * mark and a status word. A sent one links to the explorer.
+ */
+export function HistoryRow({
+  transaction: tx,
+}: {
+  transaction: ActivityTransaction;
+}) {
+  const label = friendlyTransactionLabel(tx.label, tx.kind);
+  const { title } = transactionTitle(label);
+  const Icon =
+    tx.kind === "message"
+      ? PencilSimpleLineIcon
+      : tx.kind === "signature"
+        ? SignatureIcon
+        : (transactionSemantic(label, tx.kind).Icon ?? StackIcon);
+  const Chain =
+    tx.family === "svm"
+      ? SolanaIcon
+      : tx.chainId
+        ? (getChainIcon(tx.chainId) ?? CircleIcon)
+        : undefined;
+  const network =
+    tx.family === "svm"
+      ? solanaNetworkName(tx.cluster)
+      : tx.chainId
+        ? (getChainInfo(tx.chainId)?.name ?? `Chain ${tx.chainId}`)
+        : undefined;
+  const { signed, rejected, failed } = transactionProgress(tx);
+  const confirmed = tx.commit?.state === "confirmed";
+  const status = rejected
+    ? { word: "Rejected", tone: "muted" as const }
+    : failed
+      ? { word: "Failed", tone: "danger" as const }
+      : confirmed
+        ? { word: "Confirmed", tone: "done" as const }
+        : signed
+          ? { word: "Sent", tone: "done" as const }
+          : { word: "Not sent", tone: "muted" as const };
+  const hash = tx.commit
+    ? projectCommitLifecycle(tx.commit).transactionId
+    : undefined;
+  const chain =
+    tx.family === "svm" ? normalizeSolanaCluster(tx.cluster) : tx.chainId;
+  const href =
+    status.tone === "done" && hash && chain != null
+      ? explorerUrl(chain, "tx", hash)
+      : null;
+  const word = (
+    <span
+      className={cn(
+        "type-meta inline-flex items-center gap-1 whitespace-nowrap transition-colors motion-reduce:transition-none",
+        status.tone === "danger" ? "text-aomi-danger" : "text-aomi-muted",
+        href && "group-hover/row:text-aomi-fg",
+      )}
+    >
+      {status.word}
+      {href ? (
+        <ArrowUpRightIcon
+          className="size-3 transition-transform group-hover/row:-translate-y-px group-hover/row:translate-x-px motion-reduce:transition-none"
+          aria-hidden="true"
+        />
+      ) : null}
+    </span>
+  );
+  const body = (
+    <>
+      <Icon className="text-aomi-muted size-4 shrink-0" />
+      <span
+        className="type-control min-w-0 flex-1 truncate font-medium"
+        title={label}
+      >
+        {title}
+      </span>
+      {/* Chain and status read as one unit at the end of the line. */}
+      <span className="flex shrink-0 items-center gap-1.5">
+        {Chain && network
+          ? createElement(Chain, {
+              className: "size-3 shrink-0",
+              "aria-label": network,
+              role: "img",
+            })
+          : null}
+        {word}
+      </span>
+    </>
+  );
+  const rowClass = "group/row rounded-control flex min-h-9 items-center gap-2";
+  return href ? (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      aria-label={`${title}, ${status.word}. Open in the explorer`}
+      className={cn(focusRing, rowClass)}
+      data-testid="activity-history-row"
+    >
+      {body}
+    </a>
+  ) : (
+    <div className={rowClass} data-testid="activity-history-row">
+      {body}
+    </div>
   );
 }

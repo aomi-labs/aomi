@@ -5,6 +5,8 @@ import { getSettingsSection, settingsSections } from "./settings-data";
 import { SettingsBillingPanel } from "./settings-billing-panel";
 import { SettingsGeneralPanel } from "./settings-general-panel";
 import { SettingsSecretsPanel } from "./settings-secrets-panel";
+import { PageHeader } from "@/components/control-plane/page";
+import { aomiButton } from "@aomi-labs/widget/controls";
 
 export default function SettingsSectionPage({
   params,
@@ -15,21 +17,14 @@ export default function SettingsSectionPage({
   const section = getSettingsSection(slug);
   if (!section) throw notFound();
 
-  const Icon = section.icon;
-
   return (
     <div
       className={`flex flex-col ${slug === "general" ? "max-w-4xl gap-10" : "max-w-3xl gap-6"}`}
     >
-      <div className={slug === "general" ? "space-y-3" : "space-y-2"}>
-        <div className="flex items-center gap-2">
-          <Icon className="text-dim size-5" />
-          <h1 className="font-display text-foreground text-2xl font-normal tracking-tight">
-            {section.title}
-          </h1>
-        </div>
-        <p className="text-subtle max-w-2xl text-sm">{section.description}</p>
-      </div>
+      <PageHeader
+        title={section.title}
+        description={<p className="max-w-2xl">{section.description}</p>}
+      />
 
       {slug === "general" ? (
         <SettingsGeneralPanel />
@@ -38,15 +33,15 @@ export default function SettingsSectionPage({
       ) : slug === "billing" ? (
         <SettingsBillingPanel />
       ) : (
-        <section className="border-border bg-surface-1 rounded-lg border p-4">
-          <div className="text-foreground text-sm font-medium">
+        <section className="border-aomi-border bg-aomi-raised rounded-card border p-4">
+          <div className="text-aomi-fg type-row font-normal">
             {section.status === "soon" ? "Coming soon" : "Current state"}
           </div>
-          <p className="text-dim mt-2 text-[13px]">{section.detail}</p>
+          <p className="text-aomi-muted mt-2 type-meta">{section.detail}</p>
           {section.actionHref ? (
             <Link
               href={section.actionHref}
-              className="bg-primary text-primary-foreground hover:bg-brand-hover mt-4 inline-flex h-8 items-center rounded-md px-3 text-[12px] font-medium transition"
+              className={`${aomiButton({ variant: "primary" })} mt-4`}
             >
               {section.actionLabel}
             </Link>

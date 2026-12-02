@@ -3,13 +3,13 @@
 import { cn } from "@/lib/cn";
 import { useEffect, useReducer, useRef, useState, type ReactNode } from "react";
 import {
-  ChevronLeft,
-  ChevronRight,
-  CircleCheck,
-  Fuel,
-  Plus,
-  ShieldCheck,
-} from "lucide-react";
+  CaretLeftIcon,
+  CaretRightIcon,
+  CheckCircleIcon,
+  GasPumpIcon,
+  PlusIcon,
+  ShieldCheckIcon,
+} from "@/icons/ui-icons";
 import {
   shortAddress,
   type AomiAgentWallet,
@@ -33,7 +33,7 @@ import type { WalletRow } from "@/wallet/composer/wallet-state";
 import { useShellAomi } from "@/account/transport";
 import { BrandMark } from "@/account/account-management/controls";
 import {
-  appName,
+  walletName,
   plural,
   rowTitle,
 } from "@/account/account-management/wallet-model";
@@ -141,7 +141,7 @@ export function AgentWalletWithdraw({
             onClick={back}
             className="text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg -ml-1 flex size-7 shrink-0 items-center justify-center rounded-full transition-colors"
           >
-            <ChevronLeft className="size-4" />
+            <CaretLeftIcon className="size-4" />
           </button>
         ) : undefined
       }
@@ -190,7 +190,7 @@ export function AgentWalletWithdraw({
               />
             )}
             <p className="type-meta text-aomi-muted flex items-start gap-1.5">
-              <ShieldCheck className="mt-px size-3.5 shrink-0" />
+              <ShieldCheckIcon className="mt-px size-3.5 shrink-0" />
               Works even while the wallet is paused or archived.
             </p>
           </div>
@@ -254,7 +254,7 @@ function Networks({
                 <span className="type-meta text-aomi-muted tabular-nums">
                   {usd(network.usd_total)}
                 </span>
-                <ChevronRight className="text-aomi-muted size-4" />
+                <CaretRightIcon className="text-aomi-muted size-4" />
               </>
             }
           />
@@ -369,7 +369,7 @@ function Assets({
       </ListGroup>
       {nativeMax ? (
         <p className="type-meta text-aomi-muted flex items-start gap-1.5">
-          <Fuel className="mt-px size-3.5 shrink-0" />
+          <GasPumpIcon className="mt-px size-3.5 shrink-0" />
           Max keeps enough of the native token for this send’s gas.
         </p>
       ) : null}
@@ -383,7 +383,7 @@ function Assets({
             <ListRow
               title="Add a token by address"
               description="For tokens we don’t list yet"
-              trailing={<Plus className="text-aomi-muted size-4" />}
+              trailing={<PlusIcon className="text-aomi-muted size-4" />}
             />
           </button>
         ) : (
@@ -528,7 +528,7 @@ function Destination({
               key={row.key}
               checked={to === row.address}
               onSelect={() => setTo(row.address)}
-              leading={<BrandMark brand={appName(row)} size={15} box={28} />}
+              leading={<BrandMark brand={walletName(row)} size={15} box={28} />}
               title={rowTitle(row).title}
               description={`${shortAddress(row.address)} · your sign-in wallet`}
             />
@@ -664,9 +664,8 @@ function Sent({
         className="flex flex-col items-center gap-4 px-5 pb-5"
       >
         {confirmed ? (
-          <CircleCheck
+          <CheckCircleIcon
             className="text-aomi-success size-12"
-            strokeWidth={1.5}
           />
         ) : !done ? (
           <WaitingButton>Sending…</WaitingButton>

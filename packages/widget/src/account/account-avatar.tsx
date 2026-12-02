@@ -1,4 +1,4 @@
-import { UserRound } from "lucide-react";
+import { UserIcon } from "@/icons/ui-icons";
 
 export interface AccountAvatarProps {
   seed?: string;
@@ -69,7 +69,7 @@ export function AccountAvatar({
         style={{ width: size, height: size, borderRadius: radius }}
         aria-hidden="true"
       >
-        <UserRound size={size / 2} />
+        <UserIcon size={size / 2} />
       </span>
     );
   }

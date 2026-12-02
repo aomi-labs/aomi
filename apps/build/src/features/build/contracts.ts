@@ -72,7 +72,7 @@ export type BuildSession = {
   /** Engine-mode linkage: the durable run behind this session. Lets a reload
    *  reattach to a live run and keep Download working after settle. */
   runId?: string;
-  app?: string;
+  packageName?: string;
   model: string;
   updatedAt: string;
   runtime: string;
@@ -193,8 +193,7 @@ export const defaultStreamTemplate: BuildStreamEvent[] = [
   },
 ];
 
-/** Mock tree mirrors a real generated crate: apps/<name>/{Cargo.toml,
- *  openapi.yaml, src/{lib.rs, client/, tool.rs}} → plugins/<name>.dylib. */
+/** Mock tree mirrors a generated package crate under packages/<name>. */
 export const generatedFileTree: BuildFileNode[] = [
   {
     path: "aomi-agent",
@@ -234,7 +233,11 @@ export function deriveGeneratedFileTree(prompt: string): BuildFileNode[] {
   if (!isArb) return generatedFileTree;
 
   const venues: BuildFileNode[] = [];
-  if (lower.includes("hyperliquid") || lower.includes("hype") || !lower.includes("binance")) {
+  if (
+    lower.includes("hyperliquid") ||
+    lower.includes("hype") ||
+    !lower.includes("binance")
+  ) {
     venues.push({
       path: "arb-bot/src/client/hyperliquid.rs",
       type: "file",
@@ -279,7 +282,7 @@ export const mockBuildResponse = `Tool layer is ready. Here's what was generated
 
 - \`src/tool.rs\` — Curated agent tools with typed args
 - \`src/client/\` — Typed API client from the spec
-- \`src/lib.rs\` — App manifest and preamble
+- \`src/lib.rs\` — Package manifest and preamble
 - \`test.json\` — Seed scenario for the smoke test
 
 Next: **Compile**, then run a **smoke test**, then ship to Projects.`;
@@ -366,7 +369,7 @@ export const seedBuildSessions: BuildSession[] = [
 - \`src/tool.rs\` — Curated cross-venue tools: quotes, spreads, staged orders
 - \`src/client/hyperliquid.rs\` — Hyperliquid client
 - \`src/client/binance.rs\` — Binance client
-- \`src/lib.rs\` — App manifest and preamble with risk guardrails
+- \`src/lib.rs\` — Package manifest and preamble with risk guardrails
 - \`test.json\` — Seed scenario for the smoke test
 
 All checks passed. Ready to ship toward Projects.`,
@@ -413,7 +416,10 @@ All checks passed. Ready to ship toward Projects.`,
                 path: "arb-bot/src/client",
                 type: "folder",
                 children: [
-                  { path: "arb-bot/src/client/hyperliquid.rs", type: "file" },
+                  {
+                    path: "arb-bot/src/client/hyperliquid.rs",
+                    type: "file",
+                  },
                   { path: "arb-bot/src/client/binance.rs", type: "file" },
                   { path: "arb-bot/src/client/mod.rs", type: "file" },
                 ],

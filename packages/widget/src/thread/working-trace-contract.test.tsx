@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 
 import { interpretToolStep } from "@/thread/attribution";
 import { ToolChipView, ToolStepRow } from "./working-trace-rows";
+import { ReceiptIcon } from "@/icons/ui-icons";
+import { hasIcon } from "@/test/icon-glyph";
 
 const labels = (step: ReturnType<typeof interpretToolStep>) =>
   step.chips.map((chip) => chip.label);
@@ -29,7 +31,7 @@ describe("working trace contract", () => {
       );
       expect(step.outcome).toBe("unknown");
       expect(container.querySelector("svg.text-aomi-success")).toBeNull();
-      expect(container.querySelector("svg.lucide-receipt-text")).not.toBeNull();
+      expect(hasIcon(container, ReceiptIcon)).toBe(true);
     },
   );
 
@@ -80,7 +82,7 @@ describe("working trace contract", () => {
     ["brave_search", "Search web"],
     ["web_search", "Search web"],
     ["web_fetch", "Read page"],
-    ["activate_skills", "Activate skill"],
+    ["activate_package", "Activate package"],
     ["evm_get_contract", "Get contract details"],
     ["evm_call", "Call contract"],
     ["list_transactions", "List transactions"],

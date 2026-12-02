@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronRight, Pencil, QrCode } from "lucide-react";
+import { CaretRightIcon, PencilSimpleIcon, QrCodeIcon } from "@/icons/ui-icons";
 import { shortAddress } from "@aomi-labs/client";
 import { AomiSheet } from "@/ui/aomi/aomi-sheet";
 import { ListGroup } from "@/ui/aomi/list-group";
@@ -64,7 +64,7 @@ export function SignInWalletManage({
             onClick={() => setReceive(addresses[0]!.family)}
             className="hover:bg-aomi-hover flex min-h-14 w-full items-center gap-3 px-3.5 text-left transition-colors"
           >
-            <QrCode className="text-aomi-muted size-4 shrink-0" />
+            <QrCodeIcon className="text-aomi-muted size-4 shrink-0" />
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="type-row">Receive</span>
               <span className="type-address text-aomi-muted truncate">
@@ -73,14 +73,14 @@ export function SignInWalletManage({
                   .join(" · ")}
               </span>
             </span>
-            <ChevronRight className="text-aomi-muted size-4 shrink-0" />
+            <CaretRightIcon className="text-aomi-muted size-4 shrink-0" />
           </button>
         </ListGroup>
         <ConnectionAskModes brand={wallet.brand} onClose={onClose} />
         {linked && onRename ? (
           <ListGroup>
             <ActionRow
-              icon={Pencil}
+              icon={PencilSimpleIcon}
               label="Rename"
               step
               onClick={() =>

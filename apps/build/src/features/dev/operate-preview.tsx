@@ -1,29 +1,31 @@
 // TEMPORARY visual harness for the Operate pages. All four tabs render the
 // REAL OperateView components; window.fetch is stubbed to serve ./fixtures
 // (goal-digger: SVM, playground-example: SVM+EVM, geckoterminal: EVM) in the
-// exact Build API wire shape. Only the app drill-down remains a design mock.
+// exact Build API wire shape. Only the agent drill-down remains a design mock.
 
 import { Suspense, useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { GitHubSessionProvider } from "@/components/control-plane/github-session-context";
-import { NavigationTab } from "@aomi-labs/widget/controls";
-import { OperateView, operateSections, type ViewKind } from "@/features/operate/operate-view";
-import { UsageRows } from "@/features/operate/usage-rows";
-import { AppDetailView } from "@/features/operate/app-detail-view";
+import { OperateView, type ViewKind } from "@/features/operate/operate-view";
+import { AgentHealthView } from "@/features/operate/agent-health-view";
 import {
   ALL_LOGS,
   ALL_TRANSACTIONS,
-  APP_NAMES,
-  appFixture,
+  AGENT_NAMES,
+  agentFixture,
   type LogRecord,
   type TxRecord,
 } from "@/features/operate/fixtures";
 import {
-  exampleAppCards,
+  exampleAgentCards,
   exampleStatement,
 } from "@/features/operate/fixtures/wire";
 
-const SOURCE = { id: 141779906, repositoryLink: "aomi-labs/apps", apps: [] };
+const SOURCE = {
+  id: 141779906,
+  repositoryLink: "aomi-labs/agents",
+  agents: [],
+};
 const SOMM_RECIPIENT = "0x5D907BEa404e6F821d467314a9cA07663CF64c9B";
 const SOMM_RECEIPT =
   "0x55e510bb72adb05979adc8afad8c70fa7ca3d0c2cb5dca9432bf82e46ff1df74";
@@ -43,8 +45,8 @@ const SOMM_PAYMENTS = {
   },
   resources: [
     {
-      application: "somm-agent",
-      applicationId: 2_936_606,
+      agent: "somm-agent",
+      agentId: 2_936_606,
       tool: "get_idle_assets",
       flatCredits: 100,
       flatUsd: 1,
@@ -69,8 +71,8 @@ const SOMM_PAYMENTS = {
       id: `settle:${SOMM_RECEIPT}`,
       kind: "settlement_confirmed",
       occurredAt: 1_785_119_866,
-      application: "somm-agent",
-      applicationId: 2_936_606,
+      agent: "somm-agent",
+      agentId: 2_936_606,
       tools: [],
       credits: 100,
       usd: 1,
@@ -87,8 +89,8 @@ const SOMM_PAYMENTS = {
       id: "usage:somm-proof-fee",
       kind: "fee_accrued",
       occurredAt: 1_785_117_576,
-      application: "somm-agent",
-      applicationId: 2_936_606,
+      agent: "somm-agent",
+      agentId: 2_936_606,
       tools: ["get_idle_assets"],
       credits: 100,
       usd: 1,
@@ -110,8 +112,8 @@ function txWire(tx: TxRecord) {
   return {
     id: tx.id,
     externalTxId: tx.externalTxId,
-    application: tx.app,
-    applicationId: appFixture(tx.app)?.meta.applicationId ?? null,
+    agent: tx.agent,
+    agentId: agentFixture(tx.agent)?.meta.agentId ?? null,
     status: tx.status,
     txHash: tx.hash ?? null,
     chainId: tx.family === "svm" ? 0 : (CHAIN_IDS[tx.chain] ?? 1),
@@ -153,9 +155,9 @@ function logWire(log: LogRecord, index: number) {
   return {
     occurredAt: log.ts,
     eventType: log.eventType ?? "tool_invocation",
-    id: `${log.app}-${log.ts}-${index}`,
-    application: log.app,
-    applicationId: appFixture(log.app)?.meta.applicationId ?? null,
+    id: `${log.agent}-${log.ts}-${index}`,
+    agent: log.agent,
+    agentId: agentFixture(log.agent)?.meta.agentId ?? null,
     summary: log.summary,
     details: {},
     kind: log.kind,
@@ -172,7 +174,7 @@ function logWire(log: LogRecord, index: number) {
 
 const OBSERVABILITY = {
   projects: [SOURCE],
-  scope: "owned_applications",
+  scope: "owned_agents",
   monitoring: {
     provider: "grafana_prometheus",
     status: "ok",
@@ -181,18 +183,18 @@ const OBSERVABILITY = {
   dashboardLinks: [
     {
       label: "Open dashboard",
-      url: "https://grafana.example.com/d/app",
-      scope: "owned_applications",
+      url: "https://grafana.example.com/d/agent",
+      scope: "owned_agents",
     },
   ],
-  platformMetrics: [{ label: "Request latency", value: 184, unit: "ms", scope: "Platform" }],
-  apps: [
+  platformMetrics: [],
+  agents: [
     {
-      applicationId: 2_936_606,
-      application: "somm-agent",
+      agentId: 2_936_606,
+      agent: "somm-agent",
       active: true,
       loaded: true,
-      releaseTag: "apps-somm-agent-proof",
+      releaseTag: "agents-somm-agent-proof",
       sdkVersion: "3.0.3",
       status: "healthy",
       pricing: {
@@ -228,7 +230,7 @@ const OBSERVABILITY = {
       },
       source: SOURCE,
     },
-    ...exampleAppCards(SOURCE),
+    ...exampleAgentCards(SOURCE),
   ],
   payments: SOMM_PAYMENTS,
 };
@@ -240,8 +242,8 @@ const TRANSACTIONS = {
       id: `partner-payout:${SOMM_RECEIPT}`,
       kind: "partner_payout",
       externalTxId: SOMM_RECEIPT,
-      application: "somm-agent",
-      applicationId: 2_936_606,
+      agent: "somm-agent",
+      agentId: 2_936_606,
       status: "confirmed",
       txHash: SOMM_RECEIPT,
       chainId: 84532,
@@ -294,8 +296,8 @@ const LOGS = {
       occurredAt: 1_785_119_866,
       eventType: "usage",
       id: `settle:${SOMM_RECEIPT}`,
-      application: "somm-agent",
-      applicationId: 2_936_606,
+      agent: "somm-agent",
+      agentId: 2_936_606,
       summary: "Partner settlement confirmed · 100 credits",
       details: {
         source: "partner_settlement",
@@ -318,8 +320,8 @@ const LOGS = {
       occurredAt: 1_785_117_576,
       eventType: "usage",
       id: "usage:somm-proof-fee",
-      application: "somm-agent",
-      applicationId: 2_936_606,
+      agent: "somm-agent",
+      agentId: 2_936_606,
       summary: "Partner fee accrued · 100 credits",
       details: {
         source: "partner_fee",
@@ -329,7 +331,7 @@ const LOGS = {
         billing: {
           items: [
             {
-              app: "somm-agent",
+              agent: "somm-agent",
               tool: "get_idle_assets",
               kind: "tool_call",
               credits: 100,
@@ -354,37 +356,6 @@ const LOGS = {
   nextCursor: null,
 };
 
-const USAGE = {
-  projects: [SOURCE],
-  range: { fromDate: "2026-07-01", toDate: "2026-07-15", maxDays: 31 },
-  daily: [],
-  breakdown: [
-    {
-      provider: "anthropic",
-      model: "claude-opus-4-8",
-      paymentMethod: "quota",
-      inputTokens: 1_100_000,
-      outputTokens: 152_000,
-      creditsUsed: 9.1204,
-      events: 152,
-      source: SOURCE,
-    },
-    {
-      provider: "anthropic",
-      model: "claude-haiku-4-5",
-      paymentMethod: "quota",
-      inputTokens: 206_000,
-      outputTokens: 30_300,
-      creditsUsed: 1.6233,
-      events: 88,
-      source: SOURCE,
-    },
-  ],
-  statement: {
-    ...exampleStatement(SOURCE),
-    payments: SOMM_PAYMENTS,
-  },
-};
 
 const SESSION = {
   signedIn: true,
@@ -410,12 +381,11 @@ function stubFetch() {
     if (url.includes("/api/build/operate/transactions"))
       return Response.json(TRANSACTIONS);
     if (url.includes("/api/build/operate/logs")) return Response.json(LOGS);
-    if (url.includes("/api/build/operate/usage")) return Response.json(USAGE);
     return real(input, init);
   };
 }
 
-const KINDS: ViewKind[] = ["observability", "transactions", "usage", "logs"];
+const KINDS: ViewKind[] = ["observability", "transactions", "logs"];
 
 export default function DevOperatePreview() {
   const [ready] = useState(() => {
@@ -423,35 +393,35 @@ export default function DevOperatePreview() {
     return true;
   });
   const router = useRouter();
-  const [kind, setKind] = useState<ViewKind>("usage");
-  const [detailApp, setDetailApp] = useState<string | null>(null);
+  const [kind, setKind] = useState<ViewKind>("observability");
+  const [detailAgent, setDetailAgent] = useState<string | null>(null);
   if (!ready) return null;
 
-  const detail = detailApp ? appFixture(detailApp) : undefined;
+  const detail = detailAgent ? agentFixture(detailAgent) : undefined;
   if (detail) {
     return (
-      <AppDetailView
-        app={detail}
+      <AgentHealthView
+        agent={detail}
         example
-        dashboardHref="https://grafana.example.com/d/app"
-        onBack={() => setDetailApp(null)}
+        dashboardHref="https://grafana.example.com/d/agent"
+        onBack={() => setDetailAgent(null)}
         onOpenTrace={(tool) => {
           // Deep link through real URL params — the same links the product uses.
           router.navigate({
-            href: `/dev/operate-preview?app=${encodeURIComponent(detail.meta.name)}&tool=${encodeURIComponent(tool)}`,
+            href: `/dev/operate-preview?agent=${encodeURIComponent(detail.meta.name)}&tool=${encodeURIComponent(tool)}`,
             resetScroll: false,
             replace: true,
           });
-          setDetailApp(null);
+          setDetailAgent(null);
           setKind("logs");
         }}
         onOpenTx={(txId) => {
           router.navigate({
-            href: `/dev/operate-preview?app=${encodeURIComponent(detail.meta.name)}&tx=${encodeURIComponent(txId)}`,
+            href: `/dev/operate-preview?agent=${encodeURIComponent(detail.meta.name)}&tx=${encodeURIComponent(txId)}`,
             resetScroll: false,
             replace: true,
           });
-          setDetailApp(null);
+          setDetailAgent(null);
           setKind("transactions");
         }}
       />
@@ -460,43 +430,39 @@ export default function DevOperatePreview() {
 
   return (
     <GitHubSessionProvider>
-      <div role="group" aria-label="Operate section" className="border-border mx-auto flex max-w-7xl gap-1 overflow-x-auto border-b px-4 py-2 sm:px-6 lg:px-8">
-        {KINDS.map(k => {
-          const { icon: Icon, title } = operateSections[k];
-          return (
-            <NavigationTab key={k} active={k === kind} onClick={() => setKind(k)}>
-              <Icon size={16} aria-hidden="true" />{title}
-            </NavigationTab>
-          );
-        })}
+      <div className="border-aomi-border mx-auto flex w-full max-w-7xl gap-2 border-b px-4 pt-4 sm:px-6 lg:px-8">
+        {KINDS.map((k) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => setKind(k)}
+            className={`rounded-t-control px-3 py-1.5 type-control capitalize ${
+              k === kind
+                ? "bg-aomi-raised text-aomi-fg border-aomi-border border border-b-0"
+                : "text-aomi-muted"
+            }`}
+          >
+            {k}
+          </button>
+        ))}
       </div>
-      {/* Harness-only: clicking any app card opens its drill-down mock. */}
+      {/* Harness-only: clicking any agent card opens its drill-down mock. */}
       <div
         onClickCapture={(event) => {
           if (kind !== "observability") return;
           const card = (event.target as HTMLElement).closest(
-            "a[aria-label], div.rounded-build-panel.border",
+            "div.rounded-control.border",
           );
-          const name = APP_NAMES.find((appName) =>
-            card?.textContent?.includes(appName),
+          const name = AGENT_NAMES.find((agentName) =>
+            card?.textContent?.includes(agentName),
           );
-          if (name) {
-            event.preventDefault();
-            event.stopPropagation();
-            setDetailApp(name);
-          }
+          if (name) setDetailAgent(name);
         }}
       >
         <Suspense fallback={null}>
           <OperateView key={kind} kind={kind} />
         </Suspense>
       </div>
-      {kind === "usage" && (
-        <section className="operate-surface mx-auto max-w-7xl px-4 pb-8 sm:px-6 lg:px-8">
-          <h2 className="build-section-title mb-4">Daily usage</h2>
-          <UsageRows payload={{ daily: [{ periodUtcDay: "2026-07-15", application: "goal-digger", inputTokens: 6500, outputTokens: 850, creditsUsed: 0.12 }], breakdown: USAGE.breakdown }} />
-        </section>
-      )}
     </GitHubSessionProvider>
   );
 }

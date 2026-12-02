@@ -1,18 +1,26 @@
 "use client";
 
+import { useState } from "react";
+
 import { cn } from "@/lib/cn";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { QuestionIcon } from "@/icons/ui-icons";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui/tooltip";
 
 /**
- * The heading above a `ListGroup` or card: title 13/600, then an optional
+ * The heading above a `ListGroup` or card: the title, then an optional
  * count, a short muted detail and a help tooltip for anything longer;
  * `action` sits at the far end.
+ *
+ * `size` follows the type rule in themes/default.css: `panel` (the default,
+ * `type-section` 15) inside Chat panels, modals, sheets and the activity
+ * panel; `page` (`type-section-page` 18) over a section of a full page
+ * (Build pages, the Settings page).
  */
 export function SectionHeader({
   title,
+  size = "panel",
   as: Heading = "h3",
   id,
   count,
@@ -22,6 +30,7 @@ export function SectionHeader({
   className,
 }: {
   title: string;
+  size?: "panel" | "page";
   as?: "h2" | "h3";
   id?: string;
   /** Tabular tally shown after the title, e.g. the number of rows. */
@@ -41,7 +50,13 @@ export function SectionHeader({
       )}
     >
       <div className="flex min-w-0 items-center gap-2">
-        <Heading id={id} className="type-section max-w-full shrink-0 truncate">
+        <Heading
+          id={id}
+          className={cn(
+            size === "page" ? "type-section-page" : "type-section",
+            "max-w-full shrink-0 truncate",
+          )}
+        >
           {title}
         </Heading>
         {count !== undefined && count !== null ? (
@@ -70,22 +85,20 @@ export function HelpHint({ label, text }: { label: string; text: string }) {
         <button
           type="button"
           aria-label={`About ${label}`}
-          className="aomi-icon-trigger size-8"
+          className="text-aomi-muted hover:text-aomi-fg flex size-5 shrink-0 items-center justify-center rounded-full transition-colors"
           onClick={(event) => {
             // Radix normally closes tooltips on activation. Help also opens on tap.
             event.preventDefault();
             setOpen(true);
           }}
         >
-          <QuestionIcon size={17} />
+          <QuestionIcon size={16} />
         </button>
       </TooltipTrigger>
       <TooltipContent
         side="top"
-        align="start"
         sideOffset={6}
-        collisionPadding={8}
-        className="z-[90] max-w-[min(16rem,calc(100vw-1rem))] rounded-xl text-pretty"
+        className="z-popover max-w-64 text-pretty"
       >
         {text}
       </TooltipContent>

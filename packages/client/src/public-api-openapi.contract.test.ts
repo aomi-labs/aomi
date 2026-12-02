@@ -4,7 +4,16 @@ import publicApi from "../../../apps/portal/openapi/aomi-agent-v1.json";
 
 describe("public Agent, Pipeline, and Account OpenAPI snapshot", () => {
   it("freezes the Rust route manifest and excludes deleted chat controllers", () => {
-    expect(publicApi["x-aomi-route-manifest"]).toHaveLength(114);
+    expect(publicApi["x-aomi-route-manifest"]).toHaveLength(112);
+    // An agent's operations and packages; the retired app and skill routes are gone.
+    expect(
+      publicApi["x-aomi-route-manifest"].filter((route: string) =>
+        /\/v1\/pipeline\/(apps|skills)\b/u.test(route),
+      ),
+    ).toEqual([]);
+    expect(publicApi["x-aomi-route-manifest"]).toContain(
+      "POST /v1/pipeline/packages/{package}/operations/{operation}",
+    );
     // The two-purchase Task API (product-mono #1356): prepare, then status
     // and result by quote.
     for (const route of [
@@ -38,9 +47,9 @@ describe("public Agent, Pipeline, and Account OpenAPI snapshot", () => {
       name: "Payment-Signature",
       schema: { type: "string" },
     });
-    // The agent MCP locked to one app.
-    expect(publicApi.paths["/v1/apps/{app}/mcp"].post.operationId).toBe(
-      "appMcp",
+    // The agent MCP locked to one agent.
+    expect(publicApi.paths["/v1/agents/{agent}/mcp"].post.operationId).toBe(
+      "agentMcp",
     );
     const methods = new Set(["get", "post", "put", "patch", "delete"]);
     const routes = Object.entries(publicApi.paths).flatMap(
@@ -54,16 +63,16 @@ describe("public Agent, Pipeline, and Account OpenAPI snapshot", () => {
     );
     expect(
       publicApi["x-aomi-route-manifest"].filter((route) =>
-        route.includes("/v1/account/apps"),
+        /\/v1\/account\/packages/.test(route),
       ),
     ).toEqual([
-      "DELETE /v1/account/apps/{applicationId}",
-      "DELETE /v1/account/apps/{applicationId}/secrets",
-      "DELETE /v1/account/apps/{applicationId}/secrets/{name}",
-      "GET /v1/account/apps",
-      "GET /v1/account/apps/{applicationId}/secrets",
-      "POST /v1/account/apps/{applicationId}",
-      "POST /v1/account/apps/{applicationId}/secrets",
+      "DELETE /v1/account/packages/{packageId}",
+      "DELETE /v1/account/packages/{packageId}/choice",
+      "DELETE /v1/account/packages/{packageId}/secrets/{slot}",
+      "GET /v1/account/packages",
+      "POST /v1/account/packages/activate",
+      "PUT /v1/account/packages/{packageId}/choice",
+      "PUT /v1/account/packages/{packageId}/secrets/{slot}",
     ]);
     expect(
       publicApi["x-aomi-route-manifest"].filter((route) =>

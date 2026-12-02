@@ -1,5 +1,5 @@
 import type { FC } from "react";
-import { Wallet } from "lucide-react";
+import { WalletIcon } from "@/icons/ui-icons";
 import { AGENT_WALLET } from "@/account/account-management/wallet-model";
 import { AomiMark } from "@/ui/aomi-mark";
 import { WalletMark, resolveWalletBrandKey } from "@/wallet/wallet-brands";
@@ -11,11 +11,11 @@ const icons = new Map<string, PickerIcon>();
 /**
  * A wallet app's own logo in the text color, like the other picker icons, so
  * a tagged wallet takes the tag's color: the agent wallet is the Aomi mark and
- * an unknown app is the generic wallet. One component per app, so rows keep
+ * an unknown agent is the generic wallet. One component per agent, so rows keep
  * their identity.
  */
-export function walletPickerIcon(app: string): PickerIcon {
-  const brand = app === AGENT_WALLET ? "agent" : resolveWalletBrandKey(app);
+export function walletPickerIcon(agent: string): PickerIcon {
+  const brand = agent === AGENT_WALLET ? "agent" : resolveWalletBrandKey(agent);
   const key = brand ?? "wallet";
   let Icon = icons.get(key);
   if (!Icon) {
@@ -29,7 +29,7 @@ export function walletPickerIcon(app: string): PickerIcon {
           style={{ color: "inherit" }}
         />
       ) : (
-        <Wallet aria-hidden className={className} />
+        <WalletIcon aria-hidden className={className} />
       );
     };
     icons.set(key, Icon);

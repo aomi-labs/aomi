@@ -4,6 +4,8 @@ import { BaseIcon, SolanaIcon } from "@/icons/chain-icons";
 import type { ActivityTransaction } from "./model";
 import { TransactionCard } from "./transactions";
 import { balanceChangeNetwork } from "./presentation";
+import { CircleIcon } from "@/icons/ui-icons";
+import { hasIcon } from "@/test/icon-glyph";
 
 function renderTransaction(overrides: Partial<ActivityTransaction>) {
   return render(
@@ -62,7 +64,7 @@ describe("transaction network chip", () => {
 
     const chip = screen.getByTitle("Chain 999999").parentElement;
     expect(chip).toHaveTextContent("Chain 999999");
-    expect(chip?.querySelector("svg circle")).not.toBeNull();
+    expect(hasIcon(chip, CircleIcon)).toBe(true);
   });
 
   it("shows the same phases and chip layout for a Solana signature", () => {
@@ -75,7 +77,7 @@ describe("transaction network chip", () => {
     expect(screen.getByTitle("Solana")).toBeInTheDocument();
   });
 
-  it("keeps the last phase labelled Signed and puts the receipt in its title", () => {
+  it("keeps the last phase labelled Signed, from Commit Service's state", () => {
     render(
       <TransactionCard
         transaction={{
@@ -87,14 +89,23 @@ describe("transaction network chip", () => {
           raw: {},
           stage: "committed",
         }}
-        onChain={{ label: "Confirmed on chain", onChain: "success" }}
         executing={false}
         current={false}
       />,
     );
     const card = screen.getByTestId("activity-transaction");
     expect(card).toHaveTextContent("Signed");
-    expect(card).not.toHaveTextContent("Confirmed on chain");
-    expect(screen.getByTitle("Confirmed on chain")).toBeInTheDocument();
+    expect(screen.getByTitle("Not yet signed")).toBeInTheDocument();
+  });
+});
+
+describe("transaction card title", () => {
+  it("two_line_label_shows_only_the_title_and_keeps_details_on_hover", () => {
+    const label =
+      "Aave supply\npool.supply(asset: usdc, amount: 1000000, onBehalfOf: wallet, referralCode: 0); integers in base units";
+    renderTransaction({ family: "evm", chainId: 8453, label, kind: "call" });
+    const heading = screen.getByTitle(/^Aave supply/);
+    expect(heading.title).toBe(label);
+    expect(heading).toHaveTextContent(/^Aave supply$/);
   });
 });

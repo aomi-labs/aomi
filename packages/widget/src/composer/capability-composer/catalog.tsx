@@ -1,31 +1,39 @@
 "use client";
-import { useMemo } from "react";
-import { AppWindowIcon, Globe2Icon, WandSparklesIcon } from "lucide-react";
+import { useEffect, useMemo, useRef, type FC } from "react";
+import { AppWindowIcon, GlobeHemisphereWestIcon } from "@/icons/ui-icons";
 import {
   isTestnetChain,
+  packageMentions,
   shortAddress,
-  UNTAGGABLE_APPS,
+  type AomiPublicPackage,
 } from "@aomi-labs/client";
-import { SUPPORTED_CHAINS, getChainInfo, useControl } from "@aomi-labs/react";
 import {
-  appName,
+  SUPPORTED_CHAINS,
+  useControl,
+  useDisplayQuery,
+  useOptionalAomiRuntime,
+} from "@aomi-labs/react";
+import { useAccountOverview } from "@/account/account-overview";
+import {
+  packageCatalogQuery,
+  publicPackageQuery,
+} from "@/library/use-package-catalog";
+import { useAomi, useShellAomi } from "@/account/transport";
+import {
+  walletName,
   familyTag,
   walletGroups,
 } from "@/account/account-management/wallet-model";
-import { resolveAppIdentity } from "@/lib/apps/app-identity";
+import { resolveAgentIdentity } from "@aomi-labs/client";
 import { evmNetworkDescription } from "@/controls/network-metadata";
-import { getAppIcon } from "@/icons/app-map";
+import { getAgentIcon } from "@/icons/agent-map";
+import { PackageMark } from "@/icons/package-mark";
 import { getChainIcon } from "@/icons/chain-map";
-import { getSkillIcon } from "@/icons/skills/skill-icons";
+import { packageIconUrl } from "@/icons/preview-package-icons";
 import { SolanaIcon } from "@/icons/chain-icons";
 import { useOptionalAomiWalletNetworkPreferences } from "@/wallet/network-preferences";
 import { useAomiWalletKit } from "@/wallet/context";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
-import {
-  conciseSkillDescription,
-  skillLabel,
-  useSkillCatalog,
-} from "@/composer/capabilities/skill-catalog";
 import { useCapabilityComposer } from "./provider";
 import { walletPickerIcon } from "./wallet-icon";
 import type { PickerItem } from "./model";
@@ -45,7 +53,7 @@ export function walletPickerItems(rows: readonly WalletRow[]): PickerItem[] {
   return groups.map(({ title, rows: own }) => {
     const walletIds = own.map((row) => `w_${row.linkedWalletId}`);
     const [first] = own;
-    const app = appName(first!);
+    const agent = walletName(first!);
     return {
       key: `wallet:${walletIds[0]}`,
       kind: "wallet" as const,
@@ -55,16 +63,102 @@ export function walletPickerItems(rows: readonly WalletRow[]): PickerItem[] {
       description:
         own.length > 1
           ? own.map((row) => shortAddress(row.address)).join(" · ")
-          : `${shortAddress(first!.address)} · ${first!.kind === "agent" ? app : familyTag(first!.family)}`,
-      // Not the family or app words: "solana" should find the chain first.
+          : `${shortAddress(first!.address)} · ${first!.kind === "agent" ? agent : familyTag(first!.family)}`,
+      // Not the family or agent words: "solana" should find the chain first.
       searchText: `${title} ${own.map((row) => row.address).join(" ")}`,
-      Icon: walletPickerIcon(app),
+      Icon: walletPickerIcon(agent),
     };
   });
 }
 
+/**
+ * One icon component per `icon_url`, kept for the page's life: a refetched
+ * catalog then hands back the same component, so a tag already on screen keeps
+ * its mark instead of remounting and repainting it.
+ */
+const packageIcons = new Map<string, FC<{ className?: string }>>();
+
+export function packageIcon(
+  iconUrl?: string | null,
+): FC<{ className?: string }> {
+  const key = iconUrl ?? "";
+  let Icon = packageIcons.get(key);
+  if (!Icon) {
+    Icon = function PackageRowIcon({ className }) {
+      return <PackageMark iconUrl={iconUrl} className={className} />;
+    };
+    packageIcons.set(key, Icon);
+  }
+  return Icon;
+}
+
+/** Package rows (`packageMentions`) for the picker, with their icons. */
+export function packagePickerItems(
+  rows: readonly AomiPublicPackage[],
+): PickerItem[] {
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  return packageMentions(rows).map(({ id, label, description, searchText }) => {
+    const row = byId.get(id)!;
+    return {
+      key: `package:${id}`,
+      kind: "package",
+      id,
+      label,
+      description,
+      fullDescription: row.description,
+      searchText,
+      Icon: packageIcon(packageIconUrl(row)),
+    };
+  });
+}
+
+/**
+ * The packages "@" offers. Signed in: the account's packages that are on in
+ * this chat (the Library's read; the runtime loads only those). A guest: the
+ * public catalog, nothing tied to an account.
+ */
+export function usePackagePickerItems(): PickerItem[] {
+  const accountUserId = useAccountOverview()?.user.user_id;
+  const shell = useShellAomi();
+  const aomi = useAomi();
+  const runtime = useOptionalAomiRuntime();
+  // A chat the server has not stored yet reads `aomi/main`'s rows, as the Library does.
+  const threadId =
+    runtime && runtime.isRemoteThread?.(runtime.currentThreadId)
+      ? runtime.currentThreadId
+      : undefined;
+  const account = useDisplayQuery({
+    ...packageCatalogQuery(shell, accountUserId, threadId),
+    enabled: accountUserId != null,
+  });
+  const publicRows = useDisplayQuery({
+    ...publicPackageQuery(aomi),
+    enabled: accountUserId == null,
+  });
+  const rows = useMemo(
+    () =>
+      accountUserId != null
+        ? account.data?.packages.filter((row) => row.enabled)
+        : publicRows.data,
+    [accountUserId, account.data, publicRows.data],
+  );
+  // Sending a new chat's first message gives it a server id, so the account
+  // read re-keys and reloads. Until it lands, keep this account's last rows:
+  // otherwise the sent message loses its tag and mark for a moment.
+  const last = useRef<{ account?: string; rows: AomiPublicPackage[] }>(
+    undefined,
+  );
+  useEffect(() => {
+    if (rows) last.current = { account: accountUserId, rows };
+  }, [accountUserId, rows]);
+  const kept = last.current;
+  const shown =
+    rows ?? (kept?.account === accountUserId ? kept?.rows : undefined);
+  return useMemo(() => packagePickerItems(shown ?? []), [shown]);
+}
+
 export function useCapabilityCatalog(): PickerItem[] {
-  const { enabledAppIds, allowAppMentions } = useCapabilityComposer();
+  const { allowAgentMentions } = useCapabilityComposer();
   const { state, getCurrentThreadControl } = useControl();
   const control = getCurrentThreadControl();
   const model =
@@ -72,70 +166,39 @@ export function useCapabilityCatalog(): PickerItem[] {
       ? resolveAutoModel(state.availableModels)
       : control.model;
   const networkPreferences = useOptionalAomiWalletNetworkPreferences();
-  const { skills } = useSkillCatalog();
+  const packageItems = usePackagePickerItems();
   const { wallets } = useAomiWalletKit();
-  const enabled = useMemo(
-    () => (enabledAppIds ? new Set(["default", ...enabledAppIds]) : null),
-    [enabledAppIds],
-  );
   const items = useMemo<PickerItem[]>(() => {
-    const skillItems: PickerItem[] = (skills ?? []).map((skill) => ({
-      key: `skill:${skill.id}`,
-      kind: "skill",
-      id: skill.id,
-      label: skillLabel(skill),
-      description: conciseSkillDescription(skill.description),
-      fullDescription: skill.description,
-      chainIds: skill.chainIds,
-      searchText: `${skill.name} ${skill.description} ${skill.tags.join(" ")} ${skill.chainIds
-        .map((chainId) => getChainInfo(chainId)?.name ?? chainId)
-        .join(" ")}`,
-      Icon: getSkillIcon(skill.id) ?? WandSparklesIcon,
-    }));
-    const appItems: PickerItem[] = allowAppMentions
-      ? state.appDescriptors
-          .filter(
-            (app) =>
-              !UNTAGGABLE_APPS.has(app.name) &&
-              (!enabled ||
-                enabled.has(app.name) ||
-                (app.isPublic === false && app.isInstalled === true)),
-          )
-          .map((app) => {
-            const info = resolveAppIdentity(app);
-            const metadata = app.metadata;
-            const known =
-              typeof metadata?.fundedModelOnly === "boolean" &&
-              Array.isArray(metadata.sponsoredModelIds);
-            const disabled =
-              !known ||
-              (metadata.fundedModelOnly === true &&
-                (!model || !metadata.sponsoredModelIds?.includes(model)));
-            const chainSearch = (app.chainIds ?? [])
-              .map((chainId) => getChainInfo(chainId)?.name ?? chainId)
-              .join(" ");
-            const sourceId =
-              app.applicationId !== null && app.applicationId !== undefined
-                ? `application:${app.applicationId}`
-                : `name:${app.name}`;
-            return {
-              key: `app:${sourceId}`,
-              kind: "app" as const,
-              id: sourceId,
-              label: info.displayName,
-              description: !known
-                ? "Checking model availability…"
-                : disabled
-                  ? "Choose a sponsored model"
-                  : info.category.label,
-              disabled,
-              chainIds: app.chainIds,
-              applicationId: app.applicationId,
-              appName: app.name,
-              searchText: `${app.name} ${app.label ?? ""} ${info.displayName} ${info.category.label} ${chainSearch}`,
-              Icon: getAppIcon(info.brandId) ?? AppWindowIcon,
-            };
-          })
+    const agentItems: PickerItem[] = allowAgentMentions
+      ? state.agentCards.map((agent) => {
+          const info = resolveAgentIdentity(agent);
+          const metadata = agent.metadata;
+          const known =
+            typeof metadata?.fundedModelOnly === "boolean" &&
+            Array.isArray(metadata.sponsoredModelIds);
+          const disabled =
+            !known ||
+            (metadata.fundedModelOnly === true &&
+              (!model ||
+                !(metadata.sponsoredModelIds as string[]).includes(model)));
+          const chainSearch = "";
+          const sourceId = `agent:${agent.agent}`;
+          return {
+            key: `agent:${sourceId}`,
+            kind: "agent" as const,
+            id: sourceId,
+            label: info.displayName,
+            description: !known
+              ? "Checking model availability…"
+              : disabled
+                ? "Choose a sponsored model"
+                : agent.agent,
+            disabled,
+            agentName: agent.agent,
+            searchText: `${agent.agent} ${agent.display_name ?? ""} ${info.displayName} ${chainSearch}`,
+            Icon: getAgentIcon(info.brandId) ?? AppWindowIcon,
+          };
+        })
       : [];
     const evmChains =
       networkPreferences?.supportedEvmChains ?? SUPPORTED_CHAINS;
@@ -149,7 +212,7 @@ export function useCapabilityCatalog(): PickerItem[] {
         chainTarget: { family: "evm" as const, chainId: chain.id },
         searchText: `${chain.name} evm ${chain.id}`,
         testnet: isTestnetChain(chain),
-        Icon: getChainIcon(chain.id) ?? Globe2Icon,
+        Icon: getChainIcon(chain.id) ?? GlobeHemisphereWestIcon,
       })),
       ...(networkPreferences?.supportedSolanaNetworks ?? []).map((network) => ({
         key: `chain:solana:${network.id}`,
@@ -167,17 +230,16 @@ export function useCapabilityCatalog(): PickerItem[] {
       })),
     ];
     return [
-      ...appItems,
-      ...skillItems,
+      ...agentItems,
+      ...packageItems,
       ...chainItems,
       ...walletPickerItems(wallets),
     ];
   }, [
-    allowAppMentions,
-    enabled,
+    allowAgentMentions,
     networkPreferences,
-    skills,
-    state.appDescriptors,
+    packageItems,
+    state.agentCards,
     model,
     wallets,
   ]);

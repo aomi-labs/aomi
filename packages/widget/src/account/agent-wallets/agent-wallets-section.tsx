@@ -2,7 +2,7 @@
 
 import { cn } from "@/lib/cn";
 import { lazy, Suspense, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { CaretDownIcon } from "@/icons/ui-icons";
 import type { AomiAgentWallet } from "@aomi-labs/client";
 import { useDisplayQuery } from "@aomi-labs/react";
 import { AomiButton } from "@/ui/aomi/button";
@@ -171,7 +171,7 @@ export function AgentWalletsSection({
               type="button"
               disabled={pending !== null}
               onClick={resumeAll}
-              className="type-meta text-aomi-accent-strong hover:text-aomi-fg rounded-[6px] px-1.5 py-1 font-medium outline-none transition-colors focus-visible:ring-2 disabled:opacity-50"
+              className="type-meta text-aomi-accent-strong hover:text-aomi-fg rounded-chip px-1.5 py-1 font-medium outline-none transition-colors focus-visible:ring-2 disabled:opacity-50"
             >
               {busy === "agent:all" ? "Resuming…" : "Resume all"}
             </button>
@@ -205,14 +205,14 @@ export function AgentWalletsSection({
             type="button"
             aria-expanded={archivedOpen}
             onClick={() => setArchivedOpen((open) => !open)}
-            className="border-aomi-border bg-aomi-surface-2/60 hover:bg-aomi-hover flex w-full items-baseline gap-2 border-t px-3.5 py-1.5 text-left outline-none"
+            className="border-aomi-border bg-aomi-surface hover:bg-aomi-hover flex w-full items-baseline gap-2 border-t px-3.5 py-1.5 text-left outline-none"
           >
             <span className="type-meta text-aomi-fg font-medium">Archived</span>
             <span className="type-meta text-aomi-muted truncate">
               {plural(archived.length, "wallet")} · hidden from chats and
               connections
             </span>
-            <ChevronDown
+            <CaretDownIcon
               className={cn(
                 "text-aomi-muted ml-auto size-3.5 self-center transition-transform",
                 archivedOpen && "rotate-180",

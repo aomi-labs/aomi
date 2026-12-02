@@ -46,7 +46,10 @@ describe("publishPackageIfNeeded", () => {
       }),
     ).resolves.toBe("published");
 
-    expect(publishImpl).toHaveBeenCalledWith(packageDirectory);
+    expect(publishImpl).toHaveBeenCalledWith(
+      packageDirectory,
+      packageManifest.name,
+    );
   });
 
   it("fails closed on registry errors instead of guessing that a version is missing", async () => {
@@ -87,30 +90,39 @@ describe("publishPackageIfNeeded", () => {
 
   // Exercise the default transport; never invoke a real package publisher.
   it.each([
-    ["", ["publish", "--access", "public", "--no-git-checks"]],
-    [
-      " next ",
-      ["publish", "--access", "public", "--no-git-checks", "--tag", "next"],
-    ],
-  ])("publishes through pnpm with dist-tag %j", async (tag, args) => {
-    vi.stubEnv("NPM_DIST_TAG", tag);
-    vi.mocked(spawn).mockImplementation(() => {
-      const child = new EventEmitter();
-      queueMicrotask(() => child.emit("exit", 0, null));
-      return child;
-    });
+    ["client", "", "next"],
+    ["react", "", "next"],
+    ["widget", "", "next"],
+    ["cli", "latest", "next"],
+    ["build-core-linux-x64", "", "next"],
+    ["build-core-darwin-arm64", "", "next"],
+    ["deploy", "", undefined],
+    ["account", " preview ", "preview"],
+  ])(
+    "publishes %s with the expected dist-tag",
+    async (name, tag, expectedTag) => {
+      const directory = path.resolve("packages", name);
+      vi.stubEnv("NPM_DIST_TAG", tag);
+      vi.mocked(spawn).mockImplementation(() => {
+        const child = new EventEmitter();
+        queueMicrotask(() => child.emit("exit", 0, null));
+        return child;
+      });
 
-    await expect(
-      publishPackageIfNeeded(packageDirectory, {
-        fetchImpl: vi.fn(async () => new Response(null, { status: 404 })),
-      }),
-    ).resolves.toBe("published");
+      await expect(
+        publishPackageIfNeeded(directory, {
+          fetchImpl: vi.fn(async () => new Response(null, { status: 404 })),
+        }),
+      ).resolves.toBe("published");
 
-    expect(spawn).toHaveBeenCalledExactlyOnceWith("pnpm", args, {
-      cwd: packageDirectory,
-      stdio: "inherit",
-    });
-  });
+      const args = ["publish", "--access", "public", "--no-git-checks"];
+      if (expectedTag) args.push("--tag", expectedTag);
+      expect(spawn).toHaveBeenCalledExactlyOnceWith("pnpm", args, {
+        cwd: directory,
+        stdio: "inherit",
+      });
+    },
+  );
 
   it("rejects a failed default publisher when the version remains absent", async () => {
     vi.mocked(spawn).mockImplementation(() => {

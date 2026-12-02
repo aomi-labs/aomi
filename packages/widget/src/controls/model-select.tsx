@@ -195,7 +195,7 @@ export const ModelSelect: FC<ModelSelectProps> = ({
                   </span>
                   <div className="flex flex-col">
                     <span className="font-medium">{AUTO_MODEL_LABEL}</span>
-                    <span className="text-aomi-muted text-[11px] leading-4">
+                    <span className="text-aomi-muted type-label">
                       {AUTO_MODEL_DESCRIPTION}
                     </span>
                   </div>
@@ -226,7 +226,7 @@ export const ModelSelect: FC<ModelSelectProps> = ({
                           {VendorIcon ? (
                             <VendorIcon className="size-4" />
                           ) : (
-                            <span className="text-[11px] font-medium">
+                            <span className="type-label">
                               {group.vendor.abbr}
                             </span>
                           )}

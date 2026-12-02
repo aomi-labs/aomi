@@ -5,29 +5,32 @@ import { commitEvent, commitHint } from "./chat";
 
 type Flags = ConnectFlags & {
   json?: boolean;
-  app?: string;
-  skill?: string;
+  agent?: string;
+  package?: string;
   filter?: string;
 };
 
-function printDirectory(flags: Flags, directory: PipelineDirectory) {
+export function printDirectory(
+  flags: { json?: boolean; filter?: string },
+  directory: PipelineDirectory,
+) {
   const entries = directory.entries.filter(
     (entry) => !flags.filter || entry.name.includes(flags.filter),
   );
-  if (flags.json) return entries.forEach(json);
+  if (flags.json) return entries.forEach((entry) => json(entry));
   for (const entry of entries)
     out(`${entry.name}${entry.description ? `  ${entry.description}` : ""}`);
 }
 
+/** The agent's operations (none is the main agent), or one package's of them. */
 function scope(aomi: Awaited<ReturnType<typeof connect>>, flags: Flags) {
-  if (flags.app && flags.skill) throw usage("Choose --app or --skill");
-  return flags.skill
-    ? aomi.pipeline.skill(flags.skill)
-    : aomi.pipeline.app(flags.app ?? "default");
+  return aomi.pipeline.scope({ agent: flags.agent, package: flags.package });
 }
 
 /** A JSON object, a file, @file, or - for stdin. */
-export async function readArgs(input?: string): Promise<Record<string, unknown>> {
+export async function readArgs(
+  input?: string,
+): Promise<Record<string, unknown>> {
   if (!input) return {};
   const text =
     input === "-"
@@ -51,27 +54,6 @@ export async function operation(flags: Flags, name: string): Promise<void> {
   json(await scope(aomi, flags).operation(name));
 }
 
-export async function apps(flags: Flags): Promise<void> {
-  const aomi = await connect(flags);
-  printDirectory(flags, await aomi.pipeline.raw.apps.list());
-}
-
-export async function skills(flags: Flags): Promise<void> {
-  const aomi = await connect(flags);
-  printDirectory(flags, await aomi.pipeline.skills.list());
-}
-
-export async function skill(
-  flags: Flags & { instructions?: boolean },
-  name: string,
-): Promise<void> {
-  const aomi = await connect(flags);
-  const selected = aomi.pipeline.skill(name);
-  if (flags.instructions)
-    return void process.stdout.write(await selected.instructions());
-  printDirectory(flags, await selected.directory());
-}
-
 export async function invoke(
   flags: Flags & { idempotencyKey?: string },
   name: string,
@@ -86,15 +68,18 @@ export async function invoke(
 }
 
 /** Stage and simulate; with --commit, also make the commit to sign. */
-export async function build(
+export async function stage(
   flags: Flags & { commit?: boolean; chainFamily?: "evm" | "svm" },
   name: string,
   args?: string,
 ): Promise<void> {
+  if (flags.chain === "solana" && flags.chainFamily === "evm")
+    throw usage("--chain solana conflicts with --chain-family evm");
   const aomi = await connect(flags);
   const built = await aomi.pipeline.build(name, await readArgs(args), {
-    app: flags.app,
-    chainFamily: flags.chainFamily,
+    agent: flags.agent,
+    package: flags.package,
+    chainFamily: flags.chain === "solana" ? "svm" : flags.chainFamily,
   });
   if (flags.json) json({ type: "build", ...built.raw.toJSON() });
   else {

@@ -26,10 +26,10 @@ export type AccountProfile = {
   verified_email?: string | null;
   tier?: string;
   created_at?: number;
-  /** The account's installed apps (`users.applications`). */
-  apps?: string[];
-  /** Exact installed hosted application rows. */
-  application_ids?: number[];
+  /** The account's installed agents (`users.agents`). */
+  agents?: string[];
+  /** Exact installed hosted agent rows. */
+  agent_ids?: number[];
 };
 
 /**
@@ -101,8 +101,6 @@ export function useAccountOverviewStore() {
   const { cache, query, userId } = useProfileQuery();
   return useMemo(() => {
     const key = cache?.key("profile");
-    const read = () =>
-      key ? cache?.client.getQueryData<AccountOverview>(key) : undefined;
     const write = (data: AccountOverview) => {
       if (key && userId && data.user.user_id === userId)
         cache?.client.setQueryData(key, data);
@@ -113,22 +111,6 @@ export function useAccountOverviewStore() {
         if (!key || !userId) return;
         if (data) write(data);
         else void cache?.client.resetQueries({ queryKey: key, exact: true });
-      },
-      updateAccountApps: (
-        accountUserId: string,
-        apps: string[],
-        applicationIds?: number[],
-      ) => {
-        const current = read();
-        if (current?.user.user_id !== accountUserId) return;
-        write({
-          ...current,
-          user: {
-            ...current.user,
-            apps,
-            application_ids: applicationIds ?? current.user.application_ids,
-          },
-        });
       },
       loadOnce: (): Promise<void> =>
         cache && query.enabled

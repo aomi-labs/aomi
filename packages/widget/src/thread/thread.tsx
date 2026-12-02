@@ -3,25 +3,25 @@
 import { cn } from "@/lib/cn";
 import {
   ArrowDownIcon,
+  ArrowsClockwiseIcon,
+  ArrowsLeftRightIcon,
   ArrowUpIcon,
-  BoxIcon,
-  CableIcon,
+  BankIcon,
   CheckIcon,
+  CircleNotchIcon,
   CoinsIcon,
   CopyIcon,
+  CubeIcon,
   ImageIcon,
-  LandmarkIcon,
-  LoaderCircleIcon,
-  PencilIcon,
+  MagnifyingGlassIcon,
+  PaperPlaneTiltIcon,
+  PencilSimpleIcon,
+  PlugsIcon,
   PlusIcon,
-  RefreshCwIcon,
-  SearchIcon,
-  SendIcon,
   ShieldCheckIcon,
-  Square,
-  ArrowLeftRightIcon,
-  TrendingUpIcon,
-} from "lucide-react";
+  SquareIcon,
+  TrendUpIcon,
+} from "@/icons/ui-icons";
 
 import {
   ActionBarPrimitive,
@@ -31,8 +31,8 @@ import {
   ThreadPrimitive,
 } from "@assistant-ui/react";
 
-import type { FC, FormEvent } from "react";
-import { memo, useEffect, useRef, useState } from "react";
+import type { ComponentProps, FC, FormEvent } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { LazyMotion, MotionConfig, domMax } from "motion/react";
 import * as m from "motion/react-m";
 
@@ -41,7 +41,7 @@ import { AomiButton } from "@/ui/aomi/button";
 import { Skeleton } from "@/ui/skeleton";
 import { MarkdownText } from "./markdown-text";
 import { ToolFallback } from "./tool-fallback";
-import { AssistantTurnParts } from "./working-trace";
+import { AssistantTurnParts } from "./assistant-turn-parts";
 import { isWorkLimitPause } from "./notice-codes";
 import { TooltipIconButton } from "./tooltip-icon-button";
 
@@ -50,13 +50,12 @@ import {
   useThreadContext,
   useThreadTaskRuns,
 } from "@aomi-labs/react";
-import { AppIndicator } from "@/controls/app-indicator";
+import { AgentIndicator } from "@/controls/agent-indicator";
 import { useComposerControl } from "@/frame/aomi-frame";
 import { AomiMark } from "@/ui/aomi-mark";
 import { AssistantMessageRow } from "./assistant-message-row";
 import { ActivitySidebar } from "@/sidebar/activity/activity-sidebar";
 import { ModelSelect } from "@/controls/model-select";
-import { AppSecretsDialog } from "@/account/app-secrets/app-secrets-dialog";
 import {
   SafetySelect,
   ThreadSafetyProvider,
@@ -105,15 +104,17 @@ const ThreadBody = memo(function ThreadBody({
   isReviewingAction: boolean;
 }) {
   const loading = useThread((thread) => thread.isLoading);
-  const { restoring, autoScroll, viewportProps } = useChatScroll(loading);
+  const { restoring, viewportProps } = useChatScroll(
+    loading,
+    isReviewingAction,
+  );
   const composerControl = useComposerControl();
   const controlBarProps = composerControl.controlBarProps ?? {};
 
   return (
     <CapabilityComposerProvider
-      enabledAppIds={controlBarProps.enabledAppIds}
       routing={controlBarProps.routing}
-      initialAppTag={controlBarProps.initialAppTag}
+      initialAgentTag={controlBarProps.initialAgentTag}
     >
       <ThreadSafetyProvider
         enabled={composerControl.enabled && !controlBarProps.hideSafety}
@@ -128,39 +129,19 @@ const ThreadBody = memo(function ThreadBody({
                   ["--thread-max-width" as string]: "45rem",
                 }}
               >
-                <PaymentRequiredGate />
+                <ThreadGate />
                 <div className="@[900px]:flex-row relative flex min-h-0 flex-1 flex-col overflow-hidden">
                   <div className="aui-chat-column @[900px]:ml-auto @[900px]:max-w-[var(--activity-chat-max-width,100%)] flex min-h-0 min-w-0 max-w-full flex-1 flex-col">
                     <ThreadPrimitive.Viewport
                       {...viewportProps}
-                      autoScroll={!isReviewingAction && autoScroll}
                       data-testid={testIds.messageList}
                       className="aui-thread-viewport relative flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden px-4 pt-2 md:px-6"
                     >
-                      <ThreadPrimitive.If empty>
-                        <ThreadWelcome />
-                      </ThreadPrimitive.If>
-
-                      <ThreadPrimitive.Messages
-                        components={{
-                          UserMessage,
-                          EditComposer,
-                          AssistantMessage,
-                        }}
-                      />
-
-                      <ThreadPrimitive.If empty={false}>
-                        <div className="aui-thread-viewport-spacer min-h-36 grow" />
-                      </ThreadPrimitive.If>
+                      <Transcript />
                     </ThreadPrimitive.Viewport>
-
-                    {/* The empty state carries its own hero composer (mock layout); the
-              docked composer appears once a conversation exists. */}
-                    <ThreadPrimitive.If empty={false}>
-                      <Composer />
-                    </ThreadPrimitive.If>
+                    <DockedComposer />
                   </div>
-                  {hasRuntime && <ActivitySidebar />}
+                  {hasRuntime && <ThreadActivity />}
                 </div>
               </ThreadPrimitive.Root>
             </MotionConfig>
@@ -171,12 +152,44 @@ const ThreadBody = memo(function ThreadBody({
   );
 });
 
+// ThreadBody re-renders when the message count or composer control changes.
+// These parts read their own state, so they skip those renders.
+const ThreadGate = memo(PaymentRequiredGate);
+const ThreadActivity = memo(ActivitySidebar);
+
+const Transcript = memo(function Transcript() {
+  return (
+    <>
+      <ThreadPrimitive.If empty>
+        <ThreadWelcome />
+      </ThreadPrimitive.If>
+
+      <ThreadPrimitive.Messages components={MESSAGE_COMPONENTS} />
+
+      <ThreadPrimitive.If empty={false}>
+        <div className="aui-thread-viewport-spacer min-h-36 grow" />
+      </ThreadPrimitive.If>
+    </>
+  );
+});
+
+// The empty state carries its own hero composer (mock layout); the docked
+// composer appears once a conversation exists.
+const DockedComposer = memo(function DockedComposer() {
+  return (
+    <ThreadPrimitive.If empty={false}>
+      <Composer />
+    </ThreadPrimitive.If>
+  );
+});
+
 const ThreadScrollToBottom: FC = () => {
   return (
-    <ThreadPrimitive.ScrollToBottom asChild>
+    <ThreadPrimitive.ScrollToBottom asChild behavior="smooth">
       <TooltipIconButton
         tooltip="Scroll to bottom"
         variant="outline"
+        /* z-10: local stacking, the button above the messages. */
         className="aui-thread-scroll-to-bottom dark:bg-background dark:hover:bg-accent absolute -top-12 z-10 self-center rounded-full p-4 disabled:invisible"
       >
         <ArrowDownIcon />
@@ -206,7 +219,7 @@ const ThreadWelcome: FC = () => {
         className="aui-thread-welcome-message flex flex-col items-center gap-4"
       >
         <AomiMark size={52} className="text-aomi-fg" />
-        <h1 className="aui-thread-welcome-title text-aomi-fg text-center text-[30px] font-normal tracking-[-0.02em]">
+        <h1 className="aui-thread-welcome-title text-aomi-fg type-display text-center">
           {welcomeTitle}
         </h1>
       </m.div>
@@ -229,7 +242,7 @@ const ThreadLoadError: FC<{ onRetry?: () => void }> = ({ onRetry }) => (
     <div
       role="alert"
       data-testid={testIds.threadLoadError}
-      className="aui-assistant-notice aui-thread-load-error bg-aomi-surface text-aomi-fg border-aomi-border w-full max-w-sm rounded-2xl border px-4 py-3 text-sm"
+      className="aui-assistant-notice aui-thread-load-error bg-aomi-surface text-aomi-fg border-aomi-border w-full max-w-sm rounded-card border px-4 py-3 type-row font-normal"
     >
       <div className="aui-assistant-notice-title mb-1 font-medium">
         Couldn&apos;t load this conversation
@@ -262,12 +275,12 @@ const ThreadSuggestions: FC = () => {
         {
           label: "Swap 0.5 ETH to USDC",
           action: "Swap 0.5 ETH to USDC at the best rate",
-          icon: ArrowLeftRightIcon,
+          icon: ArrowsLeftRightIcon,
         },
         {
           label: "Bridge USDC to Base",
           action: "Bridge 100 USDC from Ethereum to Base",
-          icon: CableIcon,
+          icon: PlugsIcon,
         },
         {
           label: "Check my portfolio",
@@ -277,12 +290,12 @@ const ThreadSuggestions: FC = () => {
         {
           label: "Deploy an ERC-20 token",
           action: "Deploy an ERC-20 token",
-          icon: BoxIcon,
+          icon: CubeIcon,
         },
         {
           label: "Find the best ETH yield",
           action: "Find the highest available yield for staking ETH",
-          icon: TrendingUpIcon,
+          icon: TrendUpIcon,
         },
       ],
     },
@@ -292,12 +305,12 @@ const ThreadSuggestions: FC = () => {
         {
           label: "Send 0.01 ETH",
           action: "Help me send 0.01 ETH to another wallet",
-          icon: SendIcon,
+          icon: PaperPlaneTiltIcon,
         },
         {
           label: "Supply USDC to Aave",
           action: "Supply 100 USDC to Aave on the best supported network",
-          icon: LandmarkIcon,
+          icon: BankIcon,
         },
         {
           label: "Review token approvals",
@@ -312,7 +325,7 @@ const ThreadSuggestions: FC = () => {
         {
           label: "Track a transaction",
           action: "Help me look up an on-chain transaction by hash",
-          icon: SearchIcon,
+          icon: MagnifyingGlassIcon,
         },
       ],
     },
@@ -370,10 +383,10 @@ const ThreadSuggestions: FC = () => {
                     <button
                       type="button"
                       tabIndex={rowIndex === 1 || duplicate ? -1 : undefined}
-                      className="aui-thread-welcome-suggestion border-aomi-border bg-aomi-surface text-aomi-fg hover:border-aomi-muted/40 flex items-center gap-2 whitespace-nowrap rounded-full border px-3.5 py-[9px] text-[13px] transition-colors"
+                      className="aui-thread-welcome-suggestion text-aomi-muted hover:bg-aomi-surface-2 hover:text-aomi-fg flex items-center gap-2 whitespace-nowrap rounded-full border border-transparent px-3.5 py-[9px] type-control transition-colors"
                       aria-label={suggestedAction.action}
                     >
-                      <suggestedAction.icon className="text-aomi-accent size-[15px] shrink-0" />
+                      <suggestedAction.icon className="text-aomi-accent size-4 shrink-0" />
                       {suggestedAction.label}
                     </button>
                   </ThreadPrimitive.Suggestion>
@@ -416,11 +429,11 @@ const ComposerBox: FC<{ placeholder: string }> = ({ placeholder }) => {
     <ComposerPrimitive.Root
       onSubmit={submit}
       data-testid={testIds.composer}
-      className="aui-composer-root border-aomi-border bg-aomi-surface relative flex w-full flex-col rounded-2xl border pt-3 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_4px_14px_rgba(0,0,0,0.04)] transition-shadow duration-[180ms] focus-within:shadow-[0_1px_2px_rgba(0,0,0,0.05),0_8px_24px_rgba(0,0,0,0.07)]"
+      className="aui-composer-root border-aomi-border bg-aomi-surface rounded-shell relative flex w-full flex-col border pt-3 shadow-lift transition-shadow duration-base ease-aomi focus-within:shadow-popover"
     >
-      <CapabilityMentionInput
+      <ComposerInput
         placeholder={placeholder}
-        className="aui-composer-input text-aomi-fg placeholder:text-aomi-muted max-h-32 w-full resize-none overflow-x-hidden whitespace-pre-wrap break-words bg-transparent px-4 pb-2 pt-1.5 text-[13px] outline-none"
+        className="aui-composer-input text-aomi-fg placeholder:text-aomi-muted max-h-32 w-full resize-none overflow-x-hidden whitespace-pre-wrap break-words bg-transparent px-4 pb-2 pt-1.5 type-control outline-none"
       />
       <ComposerAction />
       <ComposerSafetyStatus />
@@ -428,13 +441,45 @@ const ComposerBox: FC<{ placeholder: string }> = ({ placeholder }) => {
   );
 };
 
+// The send button follows text, running and safety state on every turn; the
+// controls beside it read their own state, so those renders skip them.
+const ComposerControls = memo(function ComposerControls({
+  hideNetwork,
+  hideModel,
+  hideSafety,
+  hideWallet,
+  hideApiKey,
+  agent,
+}: {
+  hideNetwork: boolean;
+  hideModel: boolean;
+  hideSafety: boolean;
+  hideWallet: boolean;
+  hideApiKey: boolean;
+  agent?: ComponentProps<typeof AgentIndicator>["agent"];
+}) {
+  return (
+    <div className="aui-composer-action-scroll ml-1 flex min-w-0 flex-1 items-center gap-0 overflow-x-auto md:ml-2">
+      {!hideNetwork && <NetworkSelect />}
+      <CapabilityPickerButton />
+      {!hideModel && <ModelSelect />}
+      {!hideSafety && <SafetySelect />}
+      <AgentIndicator agent={agent} />
+      {!hideWallet && <ConnectButton />}
+      {!hideApiKey && <ApiKeyInput />}
+    </div>
+  );
+});
+
+const ComposerInput = memo(CapabilityMentionInput);
+
 /** Pending save of a held safety level, or why the first send was blocked. */
 const ComposerSafetyStatus: FC = () => {
   const safety = useThreadSafety();
   if (!safety || safety.started) return null;
   if (safety.pending && safety.busy)
     return (
-      <p role="status" className="text-aomi-muted px-4 pb-3 text-[12px]">
+      <p role="status" className="text-aomi-muted px-4 pb-3 type-meta">
         Setting this chat&apos;s safety level…
       </p>
     );
@@ -442,7 +487,7 @@ const ComposerSafetyStatus: FC = () => {
     return (
       <p
         role="alert"
-        className="text-aomi-danger break-words px-4 pb-3 text-[12px]"
+        className="text-aomi-danger break-words px-4 pb-3 type-meta"
       >
         {safety.error}
       </p>
@@ -460,17 +505,21 @@ const Composer: FC = () => {
 };
 
 const CapabilityPickerButton: FC = () => {
-  const { hintsEnabled, openCapabilityPicker } = useCapabilityComposer();
+  const { hintsEnabled, openCapabilityPicker, allowAgentMentions } =
+    useCapabilityComposer();
   if (!hintsEnabled) return null;
+  const label = allowAgentMentions
+    ? "Add an agent, package, chain or wallet"
+    : "Add a package, chain or wallet";
 
   return (
     <button
       type="button"
-      aria-label="Add app, skill, or chain"
-      title="Add app, skill, or chain"
+      aria-label={label}
+      title={label}
       onMouseDown={(event) => event.preventDefault()}
       onClick={openCapabilityPicker}
-      className="text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg flex size-8 shrink-0 items-center justify-center rounded-lg transition-colors"
+      className="text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg flex size-8 shrink-0 items-center justify-center rounded-control transition-colors"
     >
       <PlusIcon className="size-4" />
     </button>
@@ -486,8 +535,7 @@ const ComposerAction: FC = () => {
   const hideApiKey = controlBarProps.hideApiKey ?? false;
   const hideWallet = controlBarProps.hideWallet ?? true;
   const hideNetwork = controlBarProps.hideNetwork ?? false;
-  const hideAppSecrets = controlBarProps.hideAppSecrets ?? false;
-  const { hostError, selectedApp } = useCapabilityComposer();
+  const { hostError, selectedAgent } = useCapabilityComposer();
   const safety = useThreadSafety();
   const committingSafety = Boolean(safety?.pending && safety.busy);
   const running = useThread((thread) => thread.isRunning);
@@ -503,18 +551,14 @@ const ComposerAction: FC = () => {
     <div className="aui-composer-action-wrapper relative mx-1 mb-3 mt-2 flex min-h-[38px] items-center gap-1">
       {/* Inline controls — horizontally scrollable on mobile */}
       {composerControl.enabled && (
-        <div className="aui-composer-action-scroll ml-1 flex min-w-0 flex-1 items-center gap-0 overflow-x-auto md:ml-2">
-          {!hideNetwork && <NetworkSelect />}
-          <CapabilityPickerButton />
-          {!hideModel && <ModelSelect />}
-          {!hideSafety && <SafetySelect />}
-          <AppIndicator app={selectedApp ?? undefined} />
-          {/* Renders only when the directly targeted app asks the signed-in
-              user for app credentials. */}
-          {!hideAppSecrets && <AppSecretsDialog />}
-          {!hideWallet && <ConnectButton />}
-          {!hideApiKey && <ApiKeyInput />}
-        </div>
+        <ComposerControls
+          hideNetwork={hideNetwork}
+          hideModel={hideModel}
+          hideSafety={hideSafety}
+          hideWallet={hideWallet}
+          hideApiKey={hideApiKey}
+          agent={selectedAgent ?? undefined}
+        />
       )}
 
       {/* Spacer — only when no inline controls */}
@@ -528,8 +572,11 @@ const ComposerAction: FC = () => {
               variant="default"
               size="icon"
               data-testid={testIds.send}
-              className="aui-composer-send mr-2 size-8 shrink-0 p-1 md:mr-2.5"
+              className="aui-composer-send mr-2 size-8 shrink-0 bg-aomi-action-primary text-aomi-action-ink hover:bg-aomi-action-primary-hover duration-fast rounded-full p-1 transition-colors md:mr-2.5"
               aria-label="Send message"
+              // Focus stays in the input. Send swaps this button for Stop, and
+              // removing the focused element restyles the page inside the click.
+              onMouseDown={(event) => event.preventDefault()}
               disabled={
                 Boolean(hostError) ||
                 committingSafety ||
@@ -549,7 +596,7 @@ const ComposerAction: FC = () => {
               variant="default"
               size="icon"
               data-testid={testIds.stop}
-              className="aui-composer-cancel mr-2 size-8 shrink-0 md:mr-2.5"
+              className="aui-composer-cancel bg-aomi-action-primary text-aomi-action-ink hover:bg-aomi-action-primary-hover mr-2 size-8 shrink-0 rounded-full transition-colors md:mr-2.5"
               aria-label={
                 aomiRuntime?.isStopping
                   ? "Stopping generation"
@@ -567,9 +614,9 @@ const ComposerAction: FC = () => {
               }
             >
               {aomiRuntime?.isStopping ? (
-                <LoaderCircleIcon className="size-4 animate-spin motion-reduce:animate-none" />
+                <CircleNotchIcon className="size-4 animate-spin motion-reduce:animate-none" />
               ) : (
-                <Square className="aui-composer-cancel-icon fill-aomi-bg size-3" />
+                <SquareIcon weight="fill" className="aui-composer-cancel-icon size-3" />
               )}
             </Button>
           </ComposerPrimitive.Cancel>
@@ -582,34 +629,30 @@ const ComposerAction: FC = () => {
 const MessageError: FC = () => {
   return (
     <MessagePrimitive.Error>
-      <ErrorPrimitive.Root className="aui-message-error-root border-destructive bg-destructive/10 text-destructive dark:bg-destructive/5 mt-2 rounded-md border p-3 text-sm dark:text-red-200">
+      <ErrorPrimitive.Root className="aui-message-error-root border-destructive bg-destructive/10 text-destructive dark:bg-destructive/5 mt-2 rounded-control border p-3 type-row font-normal dark:text-red-200">
         <ErrorPrimitive.Message className="aui-message-error-message line-clamp-2" />
       </ErrorPrimitive.Root>
     </MessagePrimitive.Error>
   );
 };
 
-const AssistantLoadingDot: FC = () => {
-  return (
-    <div
-      role="status"
-      aria-label="Waiting for response"
-      className="aui-assistant-loading-dot-wrapper flex min-h-6 items-center px-1"
-    >
-      <span className="aui-assistant-loading-dot bg-aomi-fg block size-2.5 animate-pulse rounded-full" />
-    </div>
-  );
-};
-
 const AssistantMessage: FC = () => {
   const taskRuns = useThreadTaskRuns();
-  const hasLiveTaskRun = Object.values(taskRuns).some(
-    (run) => run.status === "running",
-  );
-  // The dot covers only the send itself, until the backend accepts the turn;
-  // the working trace's Thinking takes over from there.
+  // One "Working" row from the send on; its clock starts once the backend
+  // accepts the turn.
   const runtime = useOptionalAomiRuntime();
-  const isSending = Boolean(runtime?.isSubmitting || runtime?.isStartUncertain);
+  // Only an empty, running last message can show a send in flight. Others
+  // get constant props, so a send does not re-render the transcript.
+  const awaiting = useMessage(
+    (state) =>
+      state.isLast &&
+      state.content.length === 0 &&
+      state.status?.type === "running",
+  );
+  const hasLiveTaskRun =
+    awaiting && Object.values(taskRuns).some((run) => run.status === "running");
+  const isSending =
+    awaiting && Boolean(runtime?.isSubmitting || runtime?.isStartUncertain);
   return (
     <AssistantMessageBody
       hasLiveTaskRun={hasLiveTaskRun}
@@ -636,22 +679,29 @@ const AssistantMessageBody = memo(function AssistantMessageBody({
       }
     | undefined;
   // Notices are runtime records, not model turns: a payment gate, or a turn
-  // the app failed to answer. They share one card treatment; only the accent
+  // the agent failed to answer. They share one card treatment; only the accent
   // and the default title differ.
   const noticeKind = notice?.aomiNoticeKind;
   const isNotice = noticeKind === "payment_required" || noticeKind === "error";
   // The work limit pauses a turn; it did not fail.
   const isPausedNotice = isNotice && isWorkLimitPause(notice?.aomiNoticeCode);
   const isErrorNotice = noticeKind === "error" && !isPausedNotice;
-  const showLoadingDot =
+  const isBeingSent =
     isEmpty && isRunning && isLast && isSending && !hasLiveTaskRun;
   const showFinishedEmptyMessage = isEmpty && !isRunning;
+  // The same element skips the trace and markdown when this body re-renders
+  // for its own flags (the last-message one flips on every send); the parts
+  // read their own message and runtime state.
+  const turnParts = useMemo(
+    () => <AssistantTurnParts sending={isBeingSent} />,
+    [isBeingSent],
+  );
 
   return (
     <MessagePrimitive.Root asChild>
       <div
         className={cn(
-          "aui-assistant-message-root animate-in fade-in slide-in-from-bottom-1 relative mx-auto w-full max-w-[var(--thread-max-width)] duration-150 ease-out",
+          "aui-assistant-message-root animate-in fade-in relative mx-auto w-full max-w-[var(--thread-max-width)] duration-slow ease-aomi",
           showFinishedEmptyMessage ? "-mt-3 py-0" : "py-4",
         )}
         data-role="assistant"
@@ -663,7 +713,7 @@ const AssistantMessageBody = memo(function AssistantMessageBody({
               <div
                 data-testid={testIds.notice}
                 className={cn(
-                  "aui-assistant-notice bg-aomi-surface text-aomi-fg rounded-2xl border px-4 py-3 text-sm",
+                  "aui-assistant-notice bg-aomi-surface text-aomi-fg rounded-card border px-4 py-3 type-row font-normal",
                   isErrorNotice
                     ? "aui-assistant-notice-error border-destructive/40"
                     : isPausedNotice
@@ -694,17 +744,20 @@ const AssistantMessageBody = memo(function AssistantMessageBody({
             )}
 
             {!showFinishedEmptyMessage && !isNotice && (
-              <div className="aui-assistant-message-content text-aomi-fg break-words text-[15px] leading-[23px]">
-                {showLoadingDot ? (
-                  <AssistantLoadingDot />
-                ) : (
-                  <AssistantTurnParts />
+              <div className="aui-assistant-message-content text-aomi-fg break-words type-body">
+                {isBeingSent && (
+                  <span
+                    role="status"
+                    aria-label="Waiting for response"
+                    className="sr-only"
+                  />
                 )}
+                {turnParts}
                 <MessageError />
               </div>
             )}
 
-            {!showLoadingDot && (
+            {!isBeingSent && (
               <div
                 className={cn(
                   "aui-assistant-message-footer flex",
@@ -757,14 +810,13 @@ function useTouchActions() {
 }
 
 const AssistantActionBar: FC = () => {
-  const createdAt = useMessage((state) => state.createdAt);
   const touchActions = useTouchActions();
   return (
     <ActionBarPrimitive.Root
       hideWhenRunning
       autohide={touchActions ? "never" : "not-last"}
       autohideFloat="single-branch"
-      className="aui-assistant-action-bar-root text-aomi-muted data-floating:absolute data-floating:rounded-xl data-floating:border data-floating:bg-aomi-raised data-floating:p-1 flex items-center gap-3.5 pt-0.5"
+      className="aui-assistant-action-bar-root animate-in fade-in text-aomi-muted data-floating:absolute data-floating:rounded-control data-floating:border data-floating:bg-aomi-raised data-floating:p-1 -ml-1 flex items-center gap-3.5 pt-0.5 duration-slow motion-reduce:animate-none"
     >
       <ActionBarPrimitive.Copy asChild>
         <Button
@@ -774,10 +826,10 @@ const AssistantActionBar: FC = () => {
           aria-label="Copy"
         >
           <MessagePrimitive.If copied>
-            <CheckIcon className="size-[15px]" />
+            <CheckIcon className="size-4" />
           </MessagePrimitive.If>
           <MessagePrimitive.If copied={false}>
-            <CopyIcon className="size-[15px]" />
+            <CopyIcon className="size-4" />
           </MessagePrimitive.If>
         </Button>
       </ActionBarPrimitive.Copy>
@@ -789,16 +841,28 @@ const AssistantActionBar: FC = () => {
           aria-label="Rerun"
           data-testid={testIds.rerun}
         >
-          <RefreshCwIcon className="size-[15px]" />
+          <ArrowsClockwiseIcon className="size-4" />
         </Button>
       </ActionBarPrimitive.Reload>
-      <time className="text-xs" dateTime={createdAt.toISOString()}>
-        {createdAt.toLocaleTimeString(undefined, {
-          hour: "numeric",
-          minute: "2-digit",
-        })}
-      </time>
+      <MessageTime />
     </ActionBarPrimitive.Root>
+  );
+};
+
+const MessageTime: FC = () => {
+  const at = useMessage((state) => state.createdAt)?.getTime();
+  if (!at) return null;
+  return (
+    <time
+      dateTime={new Date(at).toISOString()}
+      className="type-meta tabular-nums"
+      suppressHydrationWarning
+    >
+      {new Date(at).toLocaleTimeString([], {
+        hour: "numeric",
+        minute: "2-digit",
+      })}
+    </time>
   );
 };
 
@@ -816,12 +880,12 @@ const UserMessage: FC = () => {
   return (
     <MessagePrimitive.Root asChild>
       <div
-        className="aui-user-message-root animate-in fade-in slide-in-from-bottom-1 mx-auto grid w-full max-w-[var(--thread-max-width)] auto-rows-auto grid-cols-[minmax(28px,1fr)_minmax(0,auto)] gap-y-2 px-2 py-4 duration-150 ease-out first:mt-3 last:mb-5 md:grid-cols-[minmax(72px,1fr)_minmax(0,auto)] [&:where(>*)]:col-start-2"
+        className="aui-user-message-root animate-in fade-in slide-in-from-bottom-1 mx-auto grid w-full max-w-[var(--thread-max-width)] auto-rows-auto grid-cols-[minmax(28px,1fr)_minmax(0,auto)] gap-y-2 px-2 py-4 duration-fast ease-aomi first:mt-3 last:mb-5 md:grid-cols-[minmax(72px,1fr)_minmax(0,auto)] [&:where(>*)]:col-start-2"
         data-role="user"
         data-testid={testIds.userMessage}
       >
         <div className="aui-user-message-content-wrapper relative col-start-2 min-w-0 max-w-[32rem] justify-self-end">
-          <div className="aui-user-message-content bg-aomi-surface-2 text-aomi-fg rounded-2xl rounded-br-md px-[15px] py-[11px] text-[15px] leading-[22px] [overflow-wrap:anywhere]">
+          <div className="aui-user-message-content bg-aomi-surface-2 text-aomi-fg rounded-card rounded-br-sm px-[15px] py-[11px] type-body [overflow-wrap:anywhere]">
             {isEmpty ? (
               <Skeleton className="aui-user-message-content-skeleton h-4 w-28 rounded-full" />
             ) : (
@@ -840,7 +904,7 @@ const UserMessage: FC = () => {
         {sendFailure && (
           <p
             role="alert"
-            className="aui-user-message-error text-destructive col-start-2 max-w-[32rem] justify-self-end text-xs"
+            className="aui-user-message-error text-destructive col-start-2 max-w-[32rem] justify-self-end type-meta"
           >
             Message wasn&apos;t sent. {sendFailure}
           </p>
@@ -862,11 +926,11 @@ const UserActionBar: FC = () => {
         <Button
           variant="ghost"
           size="icon"
-          className="aui-button-icon aui-user-action-edit text-aomi-muted hover:text-aomi-fg size-7 rounded-lg p-0 transition-colors hover:bg-transparent"
+          className="aui-button-icon aui-user-action-edit text-aomi-muted hover:text-aomi-fg size-7 rounded-control p-0 transition-colors hover:bg-transparent"
           aria-label="Edit"
           data-testid={testIds.editMessage}
         >
-          <PencilIcon className="size-3.5" />
+          <PencilSimpleIcon className="size-3.5" />
         </Button>
       </ActionBarPrimitive.Edit>
     </ActionBarPrimitive.Root>
@@ -877,12 +941,12 @@ const EditComposer: FC = () => {
   return (
     <div className="aui-edit-composer-wrapper mx-auto flex w-full max-w-[var(--thread-max-width)] flex-col gap-4 px-2 first:mt-4">
       <EditCapabilityComposerProvider>
-        <ComposerPrimitive.Root className="aui-edit-composer-root border-aomi-border bg-aomi-surface-2 max-w-7/8 ml-auto flex w-full flex-col rounded-2xl border pt-3">
+        <ComposerPrimitive.Root className="aui-edit-composer-root border-aomi-border bg-aomi-surface-2 max-w-7/8 ml-auto flex w-full flex-col rounded-card border pt-3">
           <CapabilityMentionInput
             placeholder=""
             ariaLabel="Edit message"
             testId={testIds.editComposerInput}
-            className="aui-edit-composer-input text-aomi-fg placeholder:text-aomi-muted min-h-[60px] w-full resize-none whitespace-pre-wrap break-words bg-transparent px-4 pb-2 pt-1.5 text-[13px] outline-none"
+            className="aui-edit-composer-input text-aomi-fg placeholder:text-aomi-muted min-h-[60px] w-full resize-none whitespace-pre-wrap break-words bg-transparent px-4 pb-2 pt-1.5 type-control outline-none"
             autoFocus
           />
 
@@ -891,7 +955,7 @@ const EditComposer: FC = () => {
               <Button
                 variant="ghost"
                 size="sm"
-                className="text-aomi-muted hover:text-aomi-fg rounded-full text-[13px] hover:bg-transparent"
+                className="text-aomi-muted hover:text-aomi-fg rounded-full type-control hover:bg-transparent"
                 aria-label="Cancel edit"
               >
                 Cancel
@@ -900,7 +964,7 @@ const EditComposer: FC = () => {
             <ComposerPrimitive.Send asChild>
               <Button
                 size="sm"
-                className="text-[13px]"
+                className="bg-aomi-fg text-aomi-bg hover:bg-aomi-fg rounded-full type-control transition-opacity hover:opacity-90"
                 aria-label="Save and resend"
               >
                 Save and resend
@@ -912,3 +976,6 @@ const EditComposer: FC = () => {
     </div>
   );
 };
+
+// After the message components: module constants evaluate in order.
+const MESSAGE_COMPONENTS = { UserMessage, EditComposer, AssistantMessage };

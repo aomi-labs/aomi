@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { Aomi } from "./aomi";
 import { AccountGraphApiError } from "../account/graph";
 import { AomiError, isAomiError } from "../api-error";
+import type { AomiOAuthTokenRequest } from "../authorization";
 import { bearer } from "./auth";
 
 type Call = { method: string; path: string; body: unknown; csrf: boolean };
@@ -29,11 +30,6 @@ function backend(routes: Record<string, (body: unknown) => Response>) {
     aomi: new Aomi({ baseUrl: "https://chat.example", guest: false, fetch }),
   };
 }
-
-const apps = [
-  { name: "polymarket", application_id: 7, is_installed: false },
-  { name: "lifi", application_id: 9, is_installed: true },
-];
 
 describe("aomi.account", () => {
   it("reads the profile and the wallets, and an agent wallet's balances", async () => {
@@ -81,34 +77,183 @@ describe("aomi.account", () => {
     );
   });
 
-  it("installs an app by name and sets its credential", async () => {
+  it("reads, switches and connects packages on the contract paths", async () => {
+    const row = { package_id: 9003, id: "aomi/jupiter", enabled: true };
     const { aomi, calls } = backend({
-      "GET /v1/account/apps": () => Response.json(apps),
-      "POST /v1/account/apps/7": () =>
-        Response.json({
-          application_id: 7,
-          app: "polymarket",
-          installed: true,
-          apps: ["lifi", "polymarket"],
-        }),
-      "POST /v1/account/apps/7/secrets": () => Response.json({ slots: [] }),
+      "GET /api/account/packages": () =>
+        Response.json({ agent: { id: "aomi/main" }, packages: [row] }),
+      "PUT /api/account/packages/9003/choice": () => Response.json(row),
+      "DELETE /api/account/packages/9003/choice": () => Response.json(row),
+      "PUT /api/account/packages/9003/secrets/JUP_KEY": () =>
+        Response.json({ slot: "JUP_KEY", status: "ready" }),
+      "DELETE /api/account/packages/9003/secrets/JUP_KEY": () =>
+        Response.json({ status: "missing" }),
+      "PUT /api/account/packages/7/choice": () =>
+        Response.json({ error: "agent_listed" }, { status: 409 }),
     });
 
+    const catalog = await aomi.account.packages.list({ threadId: "t 1" });
+    expect(catalog.packages).toEqual([row]);
+    await aomi.account.packages.setChoice(9003, false, { threadId: "t 1" });
+    await aomi.account.packages.clearChoice(9003, { threadId: "t 1" });
     await expect(
-      aomi.account.apps.install("polymarket"),
-    ).resolves.toMatchObject({ installed: true });
-    await aomi.account.apps.credentials("polymarket").set("API_KEY", "k");
-    expect(calls.filter((call) => call.method === "POST")).toEqual([
-      expect.objectContaining({ path: "/v1/account/apps/7", csrf: true }),
-      expect.objectContaining({
-        path: "/v1/account/apps/7/secrets",
-        body: { secrets: { API_KEY: "k" } },
-        csrf: true,
-      }),
+      aomi.account.packages.setSecret(9003, "JUP_KEY", "v"),
+    ).resolves.toEqual({ slot: "JUP_KEY", status: "ready" });
+    await expect(
+      aomi.account.packages.clearSecret(9003, "JUP_KEY"),
+    ).resolves.toEqual({ status: "missing" });
+    expect(
+      calls.map(({ method, path, body, csrf }) => [method, path, body, csrf]),
+    ).toEqual([
+      ["GET", "/api/account/packages?thread_id=t%201", undefined, false],
+      [
+        "PUT",
+        "/api/account/packages/9003/choice?thread_id=t%201",
+        { enabled: false },
+        true,
+      ],
+      [
+        "DELETE",
+        "/api/account/packages/9003/choice?thread_id=t%201",
+        undefined,
+        true,
+      ],
+      [
+        "PUT",
+        "/api/account/packages/9003/secrets/JUP_KEY",
+        { value: "v" },
+        true,
+      ],
+      ["DELETE", "/api/account/packages/9003/secrets/JUP_KEY", undefined, true],
     ]);
-    await expect(aomi.account.apps.install("nope")).rejects.toSatisfy((error) =>
-      isAomiError(error, "app_not_found"),
+    await expect(aomi.account.packages.setChoice(7, false)).rejects.toSatisfy(
+      (error) => error instanceof AccountGraphApiError && error.status === 409,
     );
+  });
+
+  it("uses each public package route's OAuth scope and sends the account grant", async () => {
+    const origin = "https://api.example";
+    const oauth = vi.fn(
+      async ({ resource, scopes }: AomiOAuthTokenRequest) => ({
+        accessToken: "package-grant",
+        resource,
+        scopes,
+        expiresAt: Number.MAX_SAFE_INTEGER,
+      }),
+    );
+    const calls: string[] = [];
+    const fetch = vi.fn<typeof globalThis.fetch>(async (url, init) => {
+      expect(new Headers(init?.headers).get("authorization")).toBe(
+        "Bearer package-grant",
+      );
+      calls.push(`${init?.method} ${String(url).slice(origin.length)}`);
+      return Response.json({});
+    });
+    const { packages } = new Aomi({ baseUrl: origin, oauth, fetch }).account;
+    await packages.list({ threadId: "t 1" });
+    await packages.activate("code");
+    await packages.setChoice(7, true, { account: "a" });
+    await packages.clearChoice(7);
+    await packages.setSecret(7, "KEY", "value");
+    await packages.clearSecret(7, "KEY");
+    await packages.remove(7);
+    expect(calls).toEqual([
+      "GET /v1/account/packages?thread_id=t%201",
+      "POST /v1/account/packages/activate",
+      "PUT /v1/account/packages/7/choice?account=a",
+      "DELETE /v1/account/packages/7/choice",
+      "PUT /v1/account/packages/7/secrets/KEY",
+      "DELETE /v1/account/packages/7/secrets/KEY",
+      "DELETE /v1/account/packages/7",
+    ]);
+    expect(oauth.mock.calls.map(([grant]) => grant.resource)).toEqual(
+      Array(7).fill(origin + "/v1/account"),
+    );
+    expect(oauth.mock.calls.map(([grant]) => grant.scopes)).toEqual([
+      ["account:packages:read"],
+      ["account:packages:write"],
+      ["account:packages:write"],
+      ["account:packages:write"],
+      ["account:credentials:write"],
+      ["account:credentials:write"],
+      ["account:packages:write", "account:credentials:write"],
+    ]);
+  });
+
+  it("keeps a required first-party session on its own package path", async () => {
+    const oauth = vi.fn(async () => null);
+    const getAccountBearer = Object.assign(async () => "session-token", {
+      required: true,
+    });
+    const fetch = vi.fn<typeof globalThis.fetch>(async (url, init) => {
+      expect(String(url)).toBe("https://chat.example/api/account/packages");
+      expect(new Headers(init?.headers).get("authorization")).toBe(
+        "Bearer session-token",
+      );
+      return Response.json({ packages: [] });
+    });
+    const aomi = new Aomi({
+      baseUrl: "https://chat.example",
+      fetch,
+      getAccountBearer,
+      oauth,
+    });
+    await aomi.account.packages.list();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(oauth).not.toHaveBeenCalled();
+  });
+
+  it("adds a private package with its code, removes it and reports an invalid code", async () => {
+    const row = { package_id: 9100, id: "acme/private", enabled: true };
+    const { aomi, calls } = backend({
+      "POST /api/account/packages/activate": (body) =>
+        (body as { code: string }).code === "good"
+          ? Response.json(row)
+          : Response.json({ error: "code_invalid" }, { status: 404 }),
+      "DELETE /api/account/packages/9100": () =>
+        Response.json({ removed: true }),
+    });
+    await expect(aomi.account.packages.activate("good")).resolves.toEqual(row);
+    await expect(aomi.account.packages.activate("bad")).rejects.toSatisfy(
+      (error) => error instanceof AccountGraphApiError && error.status === 404,
+    );
+    await expect(aomi.account.packages.remove(9100)).resolves.toEqual({
+      removed: true,
+    });
+    expect(calls.map(({ method, path, csrf }) => [method, path, csrf])).toEqual(
+      [
+        ["POST", "/api/account/packages/activate", true],
+        ["POST", "/api/account/packages/activate", true],
+        ["DELETE", "/api/account/packages/9100", true],
+      ],
+    );
+  });
+
+  it("names the account a package write is for", async () => {
+    const { aomi, calls } = backend({
+      "POST /api/account/packages/activate": () => Response.json({}),
+      "DELETE /api/account/packages/7": () => Response.json({}),
+      "PUT /api/account/packages/7/choice": () => Response.json({}),
+      "DELETE /api/account/packages/7/choice": () => Response.json({}),
+      "PUT /api/account/packages/7/secrets/KEY": () => Response.json({}),
+      "DELETE /api/account/packages/7/secrets/KEY": () => Response.json({}),
+    });
+    const { packages } = aomi.account;
+    const as = { account: "acct 1" };
+    await packages.activate("good", as);
+    await packages.setChoice(7, true, { threadId: "t 1", ...as });
+    await packages.clearChoice(7, as);
+    await packages.setSecret(7, "KEY", "v", as);
+    await packages.clearSecret(7, "KEY", as);
+    await packages.remove(7, as);
+    expect(calls.map(({ path }) => path)).toEqual([
+      "/api/account/packages/activate?account=acct%201",
+      "/api/account/packages/7/choice?thread_id=t%201&account=acct%201",
+      "/api/account/packages/7/choice?account=acct%201",
+      "/api/account/packages/7/secrets/KEY?account=acct%201",
+      "/api/account/packages/7/secrets/KEY?account=acct%201",
+      "/api/account/packages/7?account=acct%201",
+    ]);
   });
 
   it("sets the guard at the current revision", async () => {

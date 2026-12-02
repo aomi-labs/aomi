@@ -1,5 +1,35 @@
 # @aomi-labs/client
 
+## 2.0.1
+
+### Major Changes
+
+Upgrade together with the backend that serves `ask_mode` and the `/policy` routes; older clients and backends refuse each other's shapes.
+
+- Chat targets take `{ agent: "publisher/name" }` in place of a numeric `applicationId`. For an agent-specific MCP connection, replace `/v1/apps/{app}/mcp` with `/v1/agents/{agent}/mcp` and encode the full agent name as one path segment (for example `/v1/agents/acme%2Fassistant/mcp`).
+- The production host is `https://aomi.chat` and is the default. `chat.aomi.dev` only redirects, and sessions and OAuth tokens it issued no longer verify: upgrade, or pass `baseUrl: "https://aomi.chat"`.
+- An agent wallet's lane is its ask mode: the wire field `lane` is `ask_mode` and `AomiLane` is `AomiAskMode`, with the values `ask_aomi`, `ask_client` and `instant` (were `portal` / `here`). `TransactionSafetyMode` is `strict`, `balanced` or `yolo` (was `guarded_only` / `unrestricted`). The old spellings are neither read nor sent.
+- `aomi.account.rules` is `aomi.account.policy`, with no alias: `AomiRule*` / `AomiRules*` types are `AomiPolicy*` (`AomiWalletRules` is `AomiWalletPolicies`, `AomiRuleChange` is `AomiPolicyChange`, `AccountRulesTransport` is `AccountPolicyTransport`), `RULES_ERROR_CODES` is `POLICY_ERROR_CODES`, `hasRules` is `hasPolicies` and `ruleKey` is `policyKey`. Wire field names and error codes still say `rules`.
+- A wallet's policies are `{ mode, rules, linked_only }` (`whitelist` or `blacklist`); an amount is a total that never resets, with `active_from` / `active_until`. `usage`, `window_ends_at` and `AomiRuleUsage` are removed. Enforcement has one entry per policy and provider, with `next` naming the wallet action `prepare` will ask for; `prepareEnforcement` / `confirmEnforcement` take the policy's `rule` key, and `confirmEnforcement` takes a `signature` for a `typed_data` action.
+- `aomi.account.policies` (`AccountPoliciesTransport`) and the Swig-only types `AomiOnchainPolicyProviderCtx`, `AomiBindOnchainPolicy` and `AomiPreparedOnchainPolicy` are removed.
+- `aomi.account.packages` writes take `account`, the id of the account the write is for; the server refuses another with `account_changed`.
+- `CapabilityKind` drops `skill` (read back as a package), and `ToolChip.attribution` is `"agent"` (was `"app" | "skill"`).
+- `TaskStartedEvent` and `TaskPhaseEvent` name their agent in `agent` (was `app`), as its `publisher/name` (`aomi/main` for main, where the backend sent `default`).
+- Trace icons say agent: the unbranded agent glyph `app` is `agent-card` and an agent's logo key `app:<brand>` is `agent:<brand>`.
+- The old app brand table is removed: `AGENT_CATEGORIES`, `CURATED_AGENT_IDS`, `canonicalAgentId`, `AgentCategoryInfo`, `agentIdentityKey` and `UNTAGGABLE_AGENTS` go, and `AgentInfo` is `{ id, brandId, displayName }`. `resolveAgentIdentity` names an agent by its card's display name, else by its slug's name.
+- Solana builds commit like EVM ones: `build.commit()` and `pipeline.svm.commit()` return Commit Service commits, followed with `pipeline.svm.commits(result)`, under `/v1/pipeline/svm/commits/:id`. Commit results are a union tagged by `family`. The `execute_svm` wallet capability is removed.
+
+### Minor Changes
+
+- `wallet(signer)` signs in with SIWS for a Solana signer. `solanaSigner(key, { cluster })` takes a `cluster`, broadcasts on the commit's own cluster and signs v1 transactions (`canSignV1Transaction`). `SvmCluster` replaces `SiwsChainId`, which stays as a deprecated alias for this release.
+- `aomi.account.policy.enforce` runs the owner's deploy flow and answers `{ policies, settled, transaction? }`; a step that fails after sending throws `AomiPolicySentError` with the `transaction`. `revise`, `policyOnChain`, `expectedPolicyAction`, `matchPolicyIds` and the policy draft helpers are exported.
+- `CommitHandle.members` lists each batch member as its own handle, and `CommitHandle.groupView` is the batch as its card shows it.
+- A commit view carries `account_change` when an agent wallet's operation points its own account at new code (EIP-7702).
+
+### Patch Changes
+
+- A rate-limited send ends without leaving a pending turn. Guest sign-in errors on staging name `https://staging.aomi.chat`.
+
 ## 1.1.3
 
 ### Patch Changes
@@ -26,9 +56,9 @@
 
 ### Patch Changes
 
-- Only a `payment_required` 402 opens the out-of-funds modal. A `builder_debt` 402 says the App is temporarily unavailable until its builder adds funds, and other 402 codes show "App unavailable". A rate-limited guest sign-in (429) throws `GuestSignInError` with `retryAfterSeconds`, ends the pending send instead of leaving the thinking indicator running, and shows "Too many requests" with the wait. The Coinbase Wallet and Base Account connectors pass `preference.telemetry: false`, so the SDKs no longer load Coinbase's analytics script from cca-lite.coinbase.com.
+- Only a `payment_required` 402 opens the out-of-funds modal. A `builder_debt` 402 says the Agent is temporarily unavailable until its builder adds funds, and other 402 codes show "Agent unavailable". A rate-limited guest sign-in (429) throws `GuestSignInError` with `retryAfterSeconds`, ends the pending send instead of leaving the thinking indicator running, and shows "Too many requests" with the wait. The Coinbase Wallet and Base Account connectors pass `preference.telemetry: false`, so the SDKs no longer load Coinbase's analytics script from cca-lite.coinbase.com.
 - Expose explicit live and Stripe sandbox credit funding, show the Base Sepolia payment option, and warn that test payments add spendable credits to the current account balance.
-- A send that never started now ends at once. A 503 `app_loading` and a failed guest session check no longer leave the thinking indicator and Stop running. The composer gets the message back and a notice says what happened. A failed guest session check is a `GuestSignInError`. The new notices read "App starting" and "App not available" for a 403 or 404 on a Direct App. In a Direct-only widget the composer keeps a failed message's text: its editor no longer clears the restored draft when it remounts. A finished working trace with a failed step shows a warning and the failed count in its header.
+- A send that never started now ends at once. A 503 `agent_loading` and a failed guest session check no longer leave the thinking indicator and Stop running. The composer gets the message back and a notice says what happened. A failed guest session check is a `GuestSignInError`. The new notices read "Agent starting" and "Agent not available" for a 403 or 404 on a Direct Agent. In a Direct-only widget the composer keeps a failed message's text: its editor no longer clears the restored draft when it remounts. A finished working trace with a failed step shows a warning and the failed count in its header.
 
 ## 1.0.2
 
@@ -48,7 +78,7 @@
 
 - 665e1dc: Cut over to owner-scoped funding events and one Card / USDC checkout for account and builder credits. Remove top-up and purchase APIs, end-user BYOK options and funding headers. Consumers must upgrade with the backend; no compatibility adapters are provided.
 
-  Builder grants specify canonical model coverage. App metadata carries fundedModelOnly and sponsoredModelIds inline. Hosting charges debit builder credits, separately from personal Chat credits.
+  Builder grants specify canonical model coverage. Agent metadata carries fundedModelOnly and sponsoredModelIds inline. Hosting charges debit builder credits, separately from personal Chat credits.
 
   Use the generated CreditBalance and CreditLedger contracts. credits.get() returns only the balance; load history with credits.ledger(). Remove AomiCreditPosition/AomiCreditActivity and export CreditBalance, CreditLedger and CreditLedgerEntry. The shared checkout component is CreditCheckoutDialog.
 
@@ -58,7 +88,7 @@
 
 - e7d4c1e: Agent wallets and approvals.
   - `client.account.wallets`: `listWallets()` (every wallet the account owns; an agent key carries `agent_wallet_id` and `maker_app`, a browser one `browser_app`), `agentWallets()` (`{pause_all, wallets}`), `createAgentWallet`, `updateAgentWallet` (rename, pause, archive), `agentWalletBalances`, `withdrawAgentWallet`, `pauseAll(paused)` (`PUT /v1/account/pause-all`) and `setThreadWallet(threadId, id)`. Failures are `AomiWalletError`; wallet ids are `w_<id>` (`walletRef`, `parseWalletRef`).
-  - `client.account.connections`: list, label (`setConnectionSettings(key, {label?})`), lanes (`setConnectionWallets(key, {wallets: [{id, lane}], application?, new_app_wallet?: {lane}, ask_only?})`) and disconnect. Every connection sees every wallet; an `AomiLane` says who finishes its trade from an agent wallet: `portal` (you approve on Aomi), `here` (it approves its own) or `instant`. `ask_only` caps every lane at `portal`. `listWallets()` entries carry the caller's `lane`.
+  - `client.account.connections`: list, label (`setConnectionSettings(key, {label?})`), lanes (`setConnectionWallets(key, {wallets: [{id, lane}], agent?, new_app_wallet?: {lane}, ask_only?})`) and disconnect. Every connection sees every wallet; an `AomiLane` says who finishes its trade from an agent wallet: `portal` (you approve on Aomi), `here` (it approves its own) or `instant`. `ask_only` caps every lane at `portal`. `listWallets()` entries carry the caller's `lane`.
   - `client.account.link`: preview, confirm and cancel a one-time link code for a platform account (`previewLink("telegram", code)`; `LinkError`, `isLinkCode`).
   - `aomi.commits.get(ref)` opens a commit without a thread (`CommitHandle`: `view`, `review`, `refresh()`, `sign()`, `approve()`, `reject()`). It loads every member of the commit's batch; `batch` lists them and `settled` says when the whole operation is over. Writes name the reviewed version and digest (`CommitStaleError`); `CommitNotFoundError`, `CommitApprovalForbiddenError`, `CommitExpiredError`, `CommitNotAwaitingApprovalError`.
   - `CommitView` gains the `awaiting_approval` state and `approval`; `CommitRefView` gains `can_approve` and `sign_url`.
@@ -72,9 +102,9 @@
   - `aomi.agent.thread(id?)` → `Thread.send(text)` → `Turn`: await it for `{ state, reply, commits }` (a failed turn rejects with `turn_failed`), iterate `turn.steps({ decode? })`, `turn.interrupt()`. `thread.rename()`, `aomi.agent.threads.list()`; `aomi.agent.run()` answers `reply`.
   - One `Commit` (`CommitHandle`) for EVM and Solana transactions and messages: `kind`, `state`, `signUrl`, `sign()` and `approve()` (at the version you were handed or reviewed), `refresh()`, `settled()` (waits; rejects with `CommitSettleError`; the snapshot is `settlement`).
   - `aomi.pipeline.build(op, args)`, `operations()`, `invoke()` use the default app unless `{ app }` is given, pick EVM or Solana from the operation and fill `topic`; for EVM, `build.commit()` answers a Commit. `aomi.pipeline.skills.list()`.
-  - `aomi.account`: `me()`, `wallets.list/balance`, `apps.install/uninstall` and `apps.credentials(name).set/save/clear` (by name or application id), `guard.get/set` (with `revision`), `statement()`, `logins`, `merge()` (offers and Retry-After are on the error), `keys` (the BYOK and secrets vault, `/v1/account/keys`), `policies` (on-chain Swig policies), `switchTo(ticket)`, SIWE/SIWS nonce and verify, Solana wallet links, `exchangeProviderCredential(c, { newSession })` and `grantDeviceLink()` (a Privy or Para credential for the CLI's one-time device-link code). `aomi.builder.credits`.
+  - `aomi.account`: `me()`, `wallets.list/balance`, `apps.install/uninstall` and `apps.credentials(name).set/save/clear` (by name or agent id), `guard.get/set` (with `revision`), `statement()`, `logins`, `merge()` (offers and Retry-After are on the error), `keys` (the BYOK and secrets vault, `/v1/account/keys`), `policies` (on-chain Swig policies), `switchTo(ticket)`, SIWE/SIWS nonce and verify, Solana wallet links, `exchangeProviderCredential(c, { newSession })` and `grantDeviceLink()` (a Privy or Para credential for the CLI's one-time device-link code). `aomi.builder.credits`.
   - `AomiError` (`code`, `hint`, `status`) and `isAomiError(e, code?)`. `AccountGraphApiError` messages are the server's message or code.
-  - `AomiClient`'s secret methods use `/v1/account/keys`; `AomiClient.resolveAppKey(key)` and `addAccountApp(…, { apiKey })`. An `x402` client is kept when there is no signer.
+  - `AomiClient`'s secret methods use `/v1/account/keys`; `AomiClient.resolveAgentKey(key)` and `addAccountAgent(…, { apiKey })`. An `x402` client is kept when there is no signer.
   - Subpaths: `@aomi-labs/client/viem` (`viemSigner`), `@aomi-labs/client/solana` (`solanaSigner`; Solana libraries are now optional peers), `@aomi-labs/client/node` (`fileGrants`), and `@aomi-labs/client/trace`, the React-free trace decoder: `decode(step)` turns a tool call into a title, chips, status and icon key; `traceFromEvents(events)` groups one turn into notes, steps, delegated agents, context steps and folded `read_tool_output` reads. Icons are string keys (`"swap"`, `"simulate"`, `chain:8453`), so each renderer picks its own glyphs. The root entry does not import it.
 
 - 391ac57: Allow browser OAuth sessions to retain non-exportable DPoP keys in IndexedDB and restore without interactive authorization. Export the shared account menu, avatar, checkout and widget scope for host composition; support menus below a header control.
@@ -120,7 +150,7 @@
 ## 0.7.5
 
 - Normalize backend-owned Library `feature_catalog` and registration metadata
-  while keeping same-name hosted apps distinct by application ID.
+  while keeping same-name hosted apps distinct by agent ID.
 
 ## 0.7.4
 

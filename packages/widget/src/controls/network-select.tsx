@@ -24,6 +24,8 @@ import { evmNetworkDescription } from "./network-metadata";
 export type NetworkSelectProps = {
   className?: string;
   chains?: readonly Chain[];
+  /** Loose glyphs in a row instead of overlapping chips (the chat header). */
+  flat?: boolean;
 };
 
 type GlyphIcon = FC<SVGProps<SVGSVGElement>>;
@@ -33,7 +35,7 @@ type Network = {
   name: string;
   description: string;
   Icon?: GlyphIcon;
-  /** Two-letter mark when no brand icon exists. */
+  /** One-letter mark when no brand icon exists. */
   fallback: string;
   isTestnet: boolean;
 };
@@ -54,6 +56,7 @@ const isTouch = (event: PointerEvent) =>
 export const NetworkSelect: FC<NetworkSelectProps> = ({
   className,
   chains,
+  flat = false,
 }) => {
   const adapter = useAomiWalletKit();
   const [open, setOpen] = useState(false);
@@ -74,7 +77,8 @@ export const NetworkSelect: FC<NetworkSelectProps> = ({
         name: chain.name.replace(/ (Mainnet|One)$/, ""),
         description: evmNetworkDescription(chain),
         Icon: getChainIcon(chain.id),
-        fallback: (chain.nativeCurrency?.symbol ?? chain.name).slice(0, 2),
+        // One letter: two do not fit the 16–18 px circle at the label size.
+        fallback: (chain.nativeCurrency?.symbol ?? chain.name).slice(0, 1),
         isTestnet: chain.testnet === true,
       })),
       ...solanaNetworks.map((network) => ({
@@ -82,7 +86,7 @@ export const NetworkSelect: FC<NetworkSelectProps> = ({
         name: network.label,
         description: "L1 · SOL",
         Icon: SolanaIcon,
-        fallback: "SO",
+        fallback: "S",
         isTestnet: network.cluster !== "solana:mainnet",
       })),
     ],
@@ -144,7 +148,10 @@ export const NetworkSelect: FC<NetworkSelectProps> = ({
             className,
           )}
         >
-          <span className="flex items-center" aria-hidden="true">
+          <span
+            className={cn("flex items-center", flat && "gap-0.5")}
+            aria-hidden="true"
+          >
             {stack.map((network, index) => (
               <span
                 key={network.key}
@@ -152,9 +159,15 @@ export const NetworkSelect: FC<NetworkSelectProps> = ({
                 style={{
                   zIndex: STACK_SIZE - index,
                   // Keep closed geometry stable before hydration/CSS settles.
-                  marginLeft: index > 0 ? (open ? 1 : -3) : undefined,
+                  marginLeft:
+                    !flat && index > 0 ? (open ? 1 : -3) : undefined,
                 }}
-                className="border border-aomi-border bg-white text-black relative flex size-[18px] items-center justify-center rounded-full text-[7px] font-semibold uppercase transition-[margin] duration-300 ease-out motion-reduce:transition-none"
+                className={cn(
+                  "text-aomi-muted relative flex h-[18px] items-center justify-center rounded-full type-label font-semibold uppercase",
+                  flat
+                    ? "w-4"
+                    : "bg-aomi-surface-2 ring-aomi-raised w-[18px] ring-2 transition-[margin] duration-slow ease-aomi motion-reduce:transition-none",
+                )}
               >
                 {network.Icon ? (
                   <network.Icon className="size-3" />
@@ -182,11 +195,11 @@ export const NetworkSelect: FC<NetworkSelectProps> = ({
         className="w-[280px] overflow-hidden p-0"
       >
         <div className="px-4 pb-3 pt-4">
-          <p className="text-aomi-fg flex items-center gap-1.5 text-[13px] font-medium">
+          <p className="text-aomi-fg flex items-center gap-1.5 type-meta font-medium">
             <SparkleIcon className="text-aomi-accent size-3.5" />
             Every network, no switching
           </p>
-          <p className="text-aomi-muted mt-1 text-[11.5px] leading-[1.45]">
+          <p className="text-aomi-muted mt-1 type-label">
             Just say where. Aomi runs each step on the right chain and bridges
             between them when it needs to.
           </p>
@@ -200,23 +213,23 @@ export const NetworkSelect: FC<NetworkSelectProps> = ({
               key={network.key}
               title={`${network.name} · ${network.description}`}
               style={{ animationDelay: `${Math.min(index, 12) * 22}ms` }}
-              className="group/network border-aomi-border hover:border-aomi-fg/20 hover:bg-aomi-hover animate-in fade-in-0 zoom-in-95 fill-mode-both flex items-center gap-1.5 rounded-full border py-0.5 pl-1 pr-2.5 transition-colors duration-300 motion-reduce:animate-none motion-reduce:transition-none"
+              className="group/network border-aomi-border hover:border-aomi-muted-soft hover:bg-aomi-hover animate-in fade-in-0 zoom-in-95 fill-mode-both flex items-center gap-1.5 rounded-full border py-0.5 pl-1 pr-2.5 transition-colors duration-slow motion-reduce:animate-none motion-reduce:transition-none"
             >
-              <span className="text-aomi-muted flex size-5 shrink-0 items-center justify-center text-[8px] font-semibold uppercase transition-transform duration-200 ease-out group-hover/network:rotate-[-8deg] group-hover/network:scale-110 motion-reduce:transition-none">
+              <span className="text-aomi-muted type-label flex size-5 shrink-0 items-center justify-center font-semibold uppercase transition-transform duration-base ease-aomi group-hover/network:rotate-[-8deg] group-hover/network:scale-110 motion-reduce:transition-none">
                 {network.Icon ? (
                   <network.Icon className="size-4" />
                 ) : (
                   network.fallback
                 )}
               </span>
-              <span className="text-aomi-fg whitespace-nowrap text-[11.5px]">
+              <span className="text-aomi-fg whitespace-nowrap type-label">
                 {network.name}
               </span>
             </li>
           ))}
         </ul>
         {testnetCount > 0 && mainnets.length > 0 && (
-          <p className="border-aomi-border text-aomi-muted border-t px-4 py-2 text-[11px]">
+          <p className="border-aomi-border text-aomi-muted border-t px-4 py-2 type-label">
             Plus {testnetCount} {testnetCount === 1 ? "testnet" : "testnets"}{" "}
             for trying things out.
           </p>

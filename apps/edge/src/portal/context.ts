@@ -61,8 +61,11 @@ export function portalContext(
   };
 }
 
-/** The policy of one protected resource this portal origin hosts (an app-locked MCP path included). */
-export function policyFor(resource: string, ctx: Pick<PortalContext, "resources">): ResourcePolicy {
+/** The policy of one protected resource this portal origin hosts (an agent-locked MCP path included). */
+export function policyFor(
+  resource: string,
+  ctx: Pick<PortalContext, "resources">,
+): ResourcePolicy {
   const policy = resourcePolicy(ctx.resources, MCP_DPOP_REQUIRED, resource);
   if (!policy) throw new Error(`unknown protected resource ${resource}`);
   return policy;

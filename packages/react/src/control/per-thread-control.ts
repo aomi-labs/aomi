@@ -1,27 +1,22 @@
 // =============================================================================
-// usePerThreadControl — per-thread model & app selection
+// usePerThreadControl — per-thread model & agent selection
 // =============================================================================
 //
-// Each chat thread carries its own "control" metadata (model, modelMode, app,
+// Each chat thread carries its own "control" metadata (model, modelMode, agent,
 // controlDirty). This hook owns:
 //   - Reading / writing that per-thread metadata.
 //   - The auto-effect that fills in a missing model from stored preference
 //     OR re-aligns "auto" threads to the latest available default.
-//   - The two user-facing setters (onModelSelect, onAppSelect).
+//   - The user-facing setters (onModelSelect, onAgentSelect, onAgentTargetSelect).
 //   - The pending-control state carried by the next Agent start.
 //
-// State that isn't per-thread (apiKey, available models, authorized apps)
+// State that isn't per-thread (apiKey, available models, authorized agents)
 // is read via refs — this hook depends on but doesn't own them.
 
 import { createScopedStorage, type ScopedStorage } from "@aomi-labs/client";
 import { useCallback, useEffect } from "react";
 import type { MutableRefObject } from "react";
-import type {
-  AgentMode,
-  AgentTarget,
-  AomiAppDescriptor,
-  ApplicationId,
-} from "@aomi-labs/client";
+import type { AgentTarget } from "@aomi-labs/client";
 import {
   initThreadControl,
   type ThreadControlState,
@@ -40,26 +35,15 @@ type StoredModelPreference = {
   model: string | null;
 };
 
-type AppSelectionOptions = {
-  applicationId?: ApplicationId;
-};
-
-type DirectAgentTarget = Extract<AgentTarget, { mode: "direct" }>;
-type AgentModeSelectionOptions = { persist?: boolean };
-
-function readStoredAgentMode(storage: ScopedStorage): AgentMode {
+/**
+ * Older sessions saved an Auto/Direct mode here. It never named an agent, so
+ * it is read once and dropped: a new thread talks to `aomi/main` unless the
+ * host routes it to an agent.
+ */
+function dropStoredAgentMode(storage: ScopedStorage): void {
   try {
-    return storage.migrate("agentMode", AGENT_MODE_STORAGE_KEY) === "direct"
-      ? "direct"
-      : "auto";
-  } catch {
-    return "auto";
-  }
-}
-
-function writeStoredAgentMode(storage: ScopedStorage, mode: AgentMode): void {
-  try {
-    storage.set("agentMode", mode);
+    storage.migrate("agentMode", AGENT_MODE_STORAGE_KEY);
+    storage.remove("agentMode");
   } catch {
     // localStorage not available
   }
@@ -120,99 +104,18 @@ function getFallbackModel(
   return defaultModel ?? resolveAutoModel(models);
 }
 
-function normalizeApplicationId(value: unknown): ApplicationId {
-  if (typeof value === "number")
-    return Number.isSafeInteger(value) ? value : null;
-  if (typeof value === "string") {
-    const trimmed = value.trim();
-    return trimmed ? trimmed : null;
-  }
-  return null;
-}
-
-function sameApplicationId(left: unknown, right: unknown): boolean {
-  return (
-    normalizeApplicationId(left)?.toString() ===
-    normalizeApplicationId(right)?.toString()
-  );
-}
-
-function findAuthorizedDescriptor(
-  app: string,
-  applicationId: ApplicationId,
-  descriptors: AomiAppDescriptor[],
-): AomiAppDescriptor | null {
-  const scopedId = normalizeApplicationId(applicationId);
-  if (scopedId !== null) {
-    return (
-      descriptors.find(
-        (descriptor) =>
-          descriptor.name === app &&
-          sameApplicationId(descriptor.applicationId, scopedId),
-      ) ?? null
-    );
-  }
-  return (
-    descriptors.find(
-      (descriptor) =>
-        descriptor.name === app &&
-        normalizeApplicationId(descriptor.applicationId) === null,
-    ) ?? null
-  );
-}
-
-function resolveAuthorizedApp(
-  app: string | null | undefined,
-  applicationId: ApplicationId,
-  authorizedApps: string[],
-  appDescriptors: AomiAppDescriptor[],
-  defaultApp: string | null,
-): AomiAppDescriptor | null {
-  if (app) {
-    const scopedId = normalizeApplicationId(applicationId);
-    const exact = findAuthorizedDescriptor(app, applicationId, appDescriptors);
-    if (exact) return exact;
-    const nameRequiresApplicationId = appDescriptors.some(
-      (descriptor) =>
-        descriptor.name === app &&
-        normalizeApplicationId(descriptor.applicationId) !== null,
-    );
-    if (
-      scopedId === null &&
-      !nameRequiresApplicationId &&
-      authorizedApps.includes(app)
-    ) {
-      return { name: app, applicationId: null };
-    }
-  }
-  if (!defaultApp) return null;
-  return (
-    findAuthorizedDescriptor(defaultApp, null, appDescriptors) ?? {
-      name: defaultApp,
-    }
-  );
-}
-
 export type PerThreadControlActions = {
   getCurrentThreadControl: () => ThreadControlState;
-  getCurrentThreadAgentMode: () => AgentMode;
   getCurrentThreadTarget: () => AgentTarget;
-  getCurrentThreadApp: () => string;
-  getCurrentThreadApplicationId: () => ApplicationId;
+  getCurrentThreadAgent: () => string;
   getPreferredThreadControl: () => ThreadControlState;
   onModelSelect: (
     model: string,
     options?: { mode?: ModelSelectionMode },
   ) => Promise<void>;
-  onAppSelect: (app: string, options?: AppSelectionOptions) => void;
-  onAgentTargetSelect: (
-    target: DirectAgentTarget,
-    options?: AgentModeSelectionOptions,
-  ) => void;
-  onAgentModeSelect: (
-    mode: AgentMode,
-    options?: AgentModeSelectionOptions,
-  ) => void;
+  onAgentSelect: (agent: string) => void;
+  /** Name `target.agent` on this thread's turns; `{}` talks to `aomi/main`. */
+  onAgentTargetSelect: (target: AgentTarget) => void;
   markControlSynced: () => void;
 };
 
@@ -231,9 +134,6 @@ type UsePerThreadControlOptions = {
   /** Refs for the same data, used by callbacks that fire outside render. */
   availableModelsRef: MutableRefObject<string[]>;
   defaultModelRef: MutableRefObject<string | null>;
-  authorizedAppsRef: MutableRefObject<string[]>;
-  appDescriptorsRef: MutableRefObject<AomiAppDescriptor[]>;
-  defaultAppRef: MutableRefObject<string | null>;
   /** Current thread id (reactive — used to retrigger the auto-model effect). */
   sessionId: string;
 };
@@ -249,9 +149,6 @@ export function usePerThreadControlImpl({
   defaultModel,
   availableModelsRef,
   defaultModelRef,
-  authorizedAppsRef,
-  appDescriptorsRef,
-  defaultAppRef,
   sessionId,
 }: UsePerThreadControlOptions): PerThreadControlActions {
   const getCurrentThreadControl = useCallback((): ThreadControlState => {
@@ -268,86 +165,37 @@ export function usePerThreadControlImpl({
     );
     return {
       ...initThreadControl(),
-      agentMode: readStoredAgentMode(storage),
       model: selection.model,
       modelMode: selection.mode,
       controlDirty: selection.model !== null,
     };
   }, [storage]);
 
-  const getCurrentThreadApp = useCallback((): string => {
-    const currentControl =
-      getThreadMetadataRef.current(sessionIdRef.current)?.control ??
-      initThreadControl();
-    return (
-      resolveAuthorizedApp(
-        currentControl.app,
-        currentControl.applicationId,
-        authorizedAppsRef.current,
-        appDescriptorsRef.current,
-        defaultAppRef.current,
-      )?.name ?? "default"
-    );
-  }, [storage]);
-
-  const getCurrentThreadAgentMode = useCallback((): AgentMode => {
-    const control = getCurrentThreadControl();
-    return (
-      control.agentMode ??
-      (control.app || control.applicationId !== null ? "direct" : "auto")
-    );
-  }, [getCurrentThreadControl]);
-
-  const getCurrentThreadApplicationId = useCallback((): ApplicationId => {
-    const currentControl =
-      getThreadMetadataRef.current(sessionIdRef.current)?.control ??
-      initThreadControl();
-    return (
-      resolveAuthorizedApp(
-        currentControl.app,
-        currentControl.applicationId,
-        authorizedAppsRef.current,
-        appDescriptorsRef.current,
-        defaultAppRef.current,
-      )?.applicationId ?? null
-    );
-  }, [storage]);
+  const getCurrentThreadAgent = useCallback(
+    (): string => getCurrentThreadControl().agent ?? "aomi/main",
+    [getCurrentThreadControl],
+  );
 
   const getCurrentThreadTarget = useCallback((): AgentTarget => {
-    if (getCurrentThreadAgentMode() === "auto") return { mode: "auto" };
-    const currentControl = getCurrentThreadControl();
-    const applicationId = normalizeApplicationId(currentControl.applicationId);
-    if (applicationId !== null) {
-      const parsed = Number(applicationId);
-      if (Number.isSafeInteger(parsed) && parsed > 0) {
-        return {
-          mode: "direct",
-          applicationId: parsed,
-          ...(currentControl.app ? { app: currentControl.app } : {}),
-        };
-      }
-    }
-    return { mode: "direct", app: getCurrentThreadApp() };
-  }, [getCurrentThreadAgentMode, getCurrentThreadControl, getCurrentThreadApp]);
+    const agent = getCurrentThreadControl().agent;
+    return agent ? { agent } : {};
+  }, [getCurrentThreadControl]);
 
   const onAgentTargetSelect = useCallback(
-    (target: DirectAgentTarget, options?: AgentModeSelectionOptions) => {
+    (target: AgentTarget) => {
       const threadId = sessionIdRef.current;
-      const currentControl =
-        getThreadMetadataRef.current(threadId)?.control ?? initThreadControl();
       updateThreadMetadataRef.current(threadId, {
         control: {
-          ...currentControl,
-          agentMode: "direct",
-          app: target.app ?? null,
-          applicationId: normalizeApplicationId(target.applicationId),
+          ...getCurrentThreadControl(),
+          agent: target.agent ?? null,
           controlDirty: true,
         },
       });
-      if (options?.persist !== false) writeStoredAgentMode(storage, "direct");
     },
-    [storage],
+    [getCurrentThreadControl],
   );
+
+  useEffect(() => dropStoredAgentMode(storage), [storage]);
 
   const onModelSelect = useCallback(
     async (model: string, options?: { mode?: ModelSelectionMode }) => {
@@ -378,58 +226,11 @@ export function usePerThreadControlImpl({
     [storage],
   );
 
-  const onAppSelect = useCallback(
-    (app: string, options?: AppSelectionOptions) => {
-      const threadId = sessionIdRef.current;
-      const currentControl =
-        getThreadMetadataRef.current(threadId)?.control ?? initThreadControl();
-      const descriptor = resolveAuthorizedApp(
-        app,
-        options?.applicationId ?? null,
-        authorizedAppsRef.current,
-        appDescriptorsRef.current,
-        null,
-      );
-      const hasAuthData =
-        authorizedAppsRef.current.length > 0 ||
-        appDescriptorsRef.current.length > 0;
-      if (hasAuthData && !descriptor) {
-        console.warn("[per-thread-control] Cannot select unauthorized app", {
-          app,
-        });
-        return;
-      }
-      updateThreadMetadataRef.current(threadId, {
-        control: {
-          ...currentControl,
-          agentMode: "direct",
-          app: descriptor?.name ?? app,
-          applicationId: normalizeApplicationId(
-            options?.applicationId ?? descriptor?.applicationId ?? null,
-          ),
-          controlDirty: true,
-        },
-      });
-      writeStoredAgentMode(storage, "direct");
+  const onAgentSelect = useCallback(
+    (agent: string) => {
+      onAgentTargetSelect({ agent });
     },
-    [storage],
-  );
-
-  const onAgentModeSelect = useCallback(
-    (agentMode: AgentMode, options?: AgentModeSelectionOptions) => {
-      const threadId = sessionIdRef.current;
-      const currentControl =
-        getThreadMetadataRef.current(threadId)?.control ?? initThreadControl();
-      updateThreadMetadataRef.current(threadId, {
-        control: {
-          ...currentControl,
-          agentMode,
-          controlDirty: true,
-        },
-      });
-      if (options?.persist !== false) writeStoredAgentMode(storage, agentMode);
-    },
-    [storage],
+    [onAgentTargetSelect],
   );
 
   const markControlSynced = useCallback(() => {
@@ -467,22 +268,13 @@ export function usePerThreadControlImpl({
         model: preferredModel,
       });
     }
-    const storedAgentMode = readStoredAgentMode(storage);
-    let nextControl: ThreadControlState | null =
-      !currentControl.agentMode && storedAgentMode === "direct"
-        ? {
-            ...currentControl,
-            agentMode: storedAgentMode,
-            controlDirty: true,
-          }
-        : null;
-    const baseControl = nextControl ?? currentControl;
+    let nextControl: ThreadControlState | null = null;
 
     if (currentControl.model === null) {
       const preferred = getPreferredThreadControl();
       if (preferred.model) {
         nextControl = {
-          ...baseControl,
+          ...currentControl,
           model: preferred.model,
           modelMode: preferred.modelMode,
           controlDirty: true,
@@ -495,7 +287,7 @@ export function usePerThreadControlImpl({
         const autoModel = getFallbackModel(availableModels, defaultModel);
         if (autoModel && currentControl.model !== autoModel) {
           nextControl = {
-            ...baseControl,
+            ...currentControl,
             model: autoModel,
             modelMode: "auto",
             controlDirty: true,
@@ -510,7 +302,7 @@ export function usePerThreadControlImpl({
           catalogModel ?? getFallbackModel(availableModels, defaultModel);
         if (model && model !== currentControl.model) {
           nextControl = {
-            ...baseControl,
+            ...currentControl,
             model,
             modelMode: catalogModel ? "manual" : "auto",
             controlDirty: true,
@@ -531,15 +323,12 @@ export function usePerThreadControlImpl({
 
   return {
     getCurrentThreadControl,
-    getCurrentThreadAgentMode,
     getCurrentThreadTarget,
-    getCurrentThreadApp,
-    getCurrentThreadApplicationId,
+    getCurrentThreadAgent,
     getPreferredThreadControl,
     onModelSelect,
-    onAppSelect,
+    onAgentSelect,
     onAgentTargetSelect,
-    onAgentModeSelect,
     markControlSynced,
   };
 }

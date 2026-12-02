@@ -39,8 +39,6 @@ export interface GitHubCliLoginRequest {
 
 export type GitHubOAuthContinuation =
   | { kind: "browser" }
-  | { kind: "template"; platform: string }
-  | { kind: "claim"; projectId: number }
   | ({ kind: "cli" } & GitHubCliLoginRequest);
 
 export interface GitHubOAuthRequest {
@@ -53,8 +51,6 @@ export interface GitHubCliExchange {
   session: GitHubSession;
   codeChallenge: string;
 }
-
-export const PLATFORM_PATTERN = /^[A-Za-z0-9][A-Za-z0-9.-]{0,99}$/;
 
 /** The HS256 secret and a clock: the only state the session module needs. */
 export class GitHubSessionSigner {
@@ -263,19 +259,6 @@ function continuationFrom(value: unknown): GitHubOAuthContinuation | null {
   if (!value || typeof value !== "object") return null;
   const candidate = value as Record<string, unknown>;
   if (candidate.kind === "browser") return { kind: "browser" };
-  if (
-    candidate.kind === "template" &&
-    typeof candidate.platform === "string" &&
-    PLATFORM_PATTERN.test(candidate.platform)
-  )
-    return { kind: "template", platform: candidate.platform };
-  if (
-    candidate.kind === "claim" &&
-    typeof candidate.projectId === "number" &&
-    Number.isSafeInteger(candidate.projectId) &&
-    candidate.projectId > 0
-  )
-    return { kind: "claim", projectId: candidate.projectId };
   if (
     candidate.kind !== "cli" ||
     typeof candidate.redirectUri !== "string" ||

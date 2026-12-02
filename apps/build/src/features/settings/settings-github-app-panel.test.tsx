@@ -2,15 +2,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { GitHubAppInstallationsResult } from "@aomi-labs/deploy";
 
-vi.mock("@/features/deploy/hooks/use-github-app", () => ({
+vi.mock("./use-github-app", () => ({
   useGitHubAppInstallations: vi.fn(),
 }));
-vi.mock("@/features/deploy/client", () => ({
-  githubAppInstallUrl: vi.fn(),
-  githubSigninUrl: "/api/auth/github",
+vi.mock("@/lib/launch-client", () => ({
+  launch: {
+    githubAppInstallUrl: vi.fn(),
+    githubSigninUrl: "/api/auth/github",
+  },
 }));
 
-import { useGitHubAppInstallations } from "@/features/deploy/hooks/use-github-app";
+import { useGitHubAppInstallations } from "./use-github-app";
 import { SettingsGitHubAppPanel } from "./settings-github-app-panel";
 
 const useGitHubAppMock = vi.mocked(useGitHubAppInstallations);
@@ -51,7 +53,7 @@ describe("SettingsGitHubAppPanel", () => {
 
     expect(useGitHubAppMock).toHaveBeenCalledWith();
     expect(screen.getByText("builder/repo-x")).toBeTruthy();
-    expect(screen.queryByText("aomi-labs/community-apps")).toBeNull();
+    expect(screen.queryByText("aomi-labs/community-agents")).toBeNull();
     expect(screen.getByText("Access OK")).toBeTruthy();
     expect(screen.getByRole("link", { name: /Manage/ })).toHaveAttribute(
       "href",

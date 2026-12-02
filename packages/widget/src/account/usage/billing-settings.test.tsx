@@ -14,12 +14,12 @@ const STATEMENT = {
     {
       usage_event_id: "usage-1",
       execution_id: "operation-1",
-      application_id: null,
+      agent_id: null,
       provider: "anthropic",
       model: "claude-sonnet-5",
       input_tokens: 2_000,
       output_tokens: 400,
-      funding: { kind: "platform", application_id: null },
+      funding: { kind: "platform", agent_id: null },
       gross: 800_000,
       included: 800_000,
       credits: 0,
@@ -104,7 +104,7 @@ describe("billing settings", () => {
     await act(async () => {
       render(<BillingSettings />);
     });
-    fireEvent.click(screen.getByRole("button", { name: "Usage" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Usage" }));
 
     expect(await screen.findByText("Spend breakdown")).toBeTruthy();
     expect(screen.getAllByText("$0.80").length).toBeGreaterThanOrEqual(2);
@@ -124,7 +124,7 @@ describe("billing settings", () => {
     await act(async () => {
       render(<BillingSettings />);
     });
-    fireEvent.click(screen.getByRole("button", { name: "Usage" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Usage" }));
 
     expect(
       await screen.findByText(

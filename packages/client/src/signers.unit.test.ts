@@ -1,5 +1,7 @@
 // @vitest-environment node
 import { mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -329,6 +331,27 @@ describe("solanaSigner", () => {
       signer.broadcastTransaction!("AA==", "localnet"),
     ).rejects.toThrow(/Unknown Solana cluster/);
     vi.restoreAllMocks();
+  });
+
+  it("broadcasts once when the RPC answers 429: web3.js would send the same bytes again", async () => {
+    let hits = 0;
+    const rpc = createServer((_, response) => {
+      hits += 1;
+      response.writeHead(429).end("Too Many Requests");
+    });
+    await new Promise<void>((done) => rpc.listen(0, "127.0.0.1", done));
+    try {
+      const { port } = rpc.address() as AddressInfo;
+      const signer = solanaSigner(Keypair.generate(), {
+        rpcUrls: { "solana:devnet": `http://127.0.0.1:${port}` },
+      });
+      await expect(
+        signer.broadcastTransaction!("AA==", "devnet"),
+      ).rejects.toThrow(/429/);
+      expect(hits).toBe(1);
+    } finally {
+      rpc.close();
+    }
   });
 });
 

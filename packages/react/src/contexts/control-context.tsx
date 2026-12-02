@@ -1,10 +1,9 @@
 "use client";
 
-import { usePrivateApps } from "../control/private-apps";
 import { createScopedStorage } from "@aomi-labs/client";
 
 // Assembles the focused control hooks in ../control/ into useControl().
-// Change behaviour in the hook that owns it (api-key, secrets, app-secrets,
+// Change behaviour in the hook that owns it (api-key, secrets, agent-secrets,
 // auth-endpoints, per-thread-control).
 
 import {
@@ -16,11 +15,7 @@ import {
   useRef,
   type ReactNode,
 } from "react";
-import type {
-  Aomi,
-  AomiPlatformFilter,
-  ApplicationId,
-} from "@aomi-labs/client";
+import type { Aomi } from "@aomi-labs/client";
 import type { ThreadControlState, ThreadMetadata } from "../state/thread-store";
 import type { RuntimeAccount } from "../query/display-cache";
 import {
@@ -40,14 +35,9 @@ import {
   type AuthEndpointsActions,
 } from "../control/auth-endpoints";
 import {
-  useAppSecretsImpl,
-  type AppSecretsActions,
-} from "../control/app-secrets";
-import {
   usePerThreadControlImpl,
   type PerThreadControlActions,
 } from "../control/per-thread-control";
-
 
 // =============================================================================
 // Public types
@@ -61,7 +51,6 @@ export type ControlState = ApiKeyState &
 
 export type ControlContextApi = ApiKeyActions &
   SecretsActions &
-  AppSecretsActions &
   AuthEndpointsActions &
   PerThreadControlActions & {
     state: ControlState;
@@ -97,18 +86,6 @@ export function useApiKey(): {
   };
 }
 
-export function useAppSecrets(): { actions: AppSecretsActions } {
-  const ctx = useControl();
-  return {
-    actions: {
-      listAppSecrets: ctx.listAppSecrets,
-      saveAppSecrets: ctx.saveAppSecrets,
-      deleteAppSecret: ctx.deleteAppSecret,
-      clearAppSecrets: ctx.clearAppSecrets,
-    },
-  };
-}
-
 export function useAuthEndpoints(): {
   state: AuthEndpointsState;
   actions: AuthEndpointsActions;
@@ -118,14 +95,14 @@ export function useAuthEndpoints(): {
     state: {
       availableModels: ctx.state.availableModels,
       defaultModel: ctx.state.defaultModel,
-      authorizedApps: ctx.state.authorizedApps,
-      appDescriptors: ctx.state.appDescriptors,
-      defaultApp: ctx.state.defaultApp,
+      authorizedAgents: ctx.state.authorizedAgents,
+      agentCards: ctx.state.agentCards,
+      defaultAgent: ctx.state.defaultAgent,
       modelsLoading: ctx.state.modelsLoading,
     },
     actions: {
       getAvailableModels: ctx.getAvailableModels,
-      getAuthorizedApps: ctx.getAuthorizedApps,
+      getAuthorizedAgents: ctx.getAuthorizedAgents,
     },
   };
 }
@@ -137,15 +114,12 @@ export function usePerThreadControl(): {
   return {
     actions: {
       getCurrentThreadControl: ctx.getCurrentThreadControl,
-      getCurrentThreadAgentMode: ctx.getCurrentThreadAgentMode,
       getCurrentThreadTarget: ctx.getCurrentThreadTarget,
-      getCurrentThreadApp: ctx.getCurrentThreadApp,
-      getCurrentThreadApplicationId: ctx.getCurrentThreadApplicationId,
+      getCurrentThreadAgent: ctx.getCurrentThreadAgent,
       getPreferredThreadControl: ctx.getPreferredThreadControl,
       onModelSelect: ctx.onModelSelect,
-      onAppSelect: ctx.onAppSelect,
+      onAgentSelect: ctx.onAgentSelect,
       onAgentTargetSelect: ctx.onAgentTargetSelect,
-      onAgentModeSelect: ctx.onAgentModeSelect,
       markControlSynced: ctx.markControlSynced,
     },
   };
@@ -164,8 +138,7 @@ export type ControlContextProviderProps = {
     threadId: string,
     partial: Partial<ThreadMetadata>,
   ) => void;
-  appPlatforms?: AomiPlatformFilter;
-  applicationId?: ApplicationId;
+  agent?: string | null;
   apiKeyPersistence?: "memory" | "session";
   backendUrl?: string;
   accountSessionAvailable?: boolean;
@@ -179,8 +152,7 @@ export function ControlContextProvider({
   sessionId,
   getThreadMetadata,
   updateThreadMetadata,
-  appPlatforms,
-  applicationId,
+  agent,
   apiKeyPersistence,
   backendUrl = "",
   accountSessionAvailable = false,
@@ -203,8 +175,8 @@ export function ControlContextProvider({
   updateThreadMetadataRef.current = updateThreadMetadata;
 
   const storageScope = useMemo(
-    () => ({ backendUrl: backendUrl, appId: applicationId }),
-    [backendUrl, applicationId],
+    () => ({ backendUrl, agentScope: agent }),
+    [backendUrl, agent],
   );
   const storage = useMemo(
     () => createScopedStorage(storageScope),
@@ -219,7 +191,6 @@ export function ControlContextProvider({
     clientIdRef.current = getOrCreateClientId(storage);
     clientIdScopeRef.current = storage.key("clientId");
   }
-  const privateApps = usePrivateApps(apiKeyPersistence);
   const apiKey = useApiKeyImpl(storageScope, apiKeyPersistence);
   const apiKeyRef = useRef(apiKey.state.apiKey);
   apiKeyRef.current = apiKey.state.apiKey;
@@ -237,8 +208,6 @@ export function ControlContextProvider({
     getControlSessionId: getCurrentControlSessionId,
   });
 
-  const appSecrets = useAppSecretsImpl({ aomiRef });
-
   const authEndpoints = useAuthEndpointsImpl({
     aomiRef,
     apiKeyRef,
@@ -246,27 +215,13 @@ export function ControlContextProvider({
     apiKey: apiKey.state.apiKey,
     credentialRevision: apiKey.revision,
     accountSessionAvailable,
-    appPlatforms,
-    applicationId,
+    agent,
   });
 
-  const appDescriptors = useMemo(
-    () => [
-      ...authEndpoints.state.appDescriptors.filter(
-        (app) =>
-          !privateApps.apps.some(
-            (saved) =>
-              app.applicationId != null &&
-              String(saved.applicationId) === String(app.applicationId),
-          ),
-      ),
-      ...privateApps.apps,
-    ],
-    [authEndpoints.state.appDescriptors, privateApps.apps],
-  );
-  const authorizedApps = useMemo(
-    () => [...new Set(appDescriptors.map((app) => app.name))],
-    [appDescriptors],
+  const { agentCards } = authEndpoints.state;
+  const authorizedAgents = useMemo(
+    () => [...new Set(agentCards.map((agent) => agent.agent))],
+    [agentCards],
   );
 
   // Refs for the auth-endpoint state so per-thread-control callbacks can read
@@ -275,12 +230,12 @@ export function ControlContextProvider({
   availableModelsRef.current = authEndpoints.state.availableModels;
   const defaultModelRef = useRef(authEndpoints.state.defaultModel);
   defaultModelRef.current = authEndpoints.state.defaultModel;
-  const authorizedAppsRef = useRef(authorizedApps);
-  authorizedAppsRef.current = authorizedApps;
-  const appDescriptorsRef = useRef(appDescriptors);
-  appDescriptorsRef.current = appDescriptors;
-  const defaultAppRef = useRef(authEndpoints.state.defaultApp);
-  defaultAppRef.current = authEndpoints.state.defaultApp;
+  const authorizedAgentsRef = useRef(authorizedAgents);
+  authorizedAgentsRef.current = authorizedAgents;
+  const agentCardsRef = useRef(agentCards);
+  agentCardsRef.current = agentCards;
+  const defaultAgentRef = useRef(authEndpoints.state.defaultAgent);
+  defaultAgentRef.current = authEndpoints.state.defaultAgent;
 
   const perThread = usePerThreadControlImpl({
     storage,
@@ -291,9 +246,6 @@ export function ControlContextProvider({
     defaultModel: authEndpoints.state.defaultModel,
     availableModelsRef,
     defaultModelRef,
-    authorizedAppsRef,
-    appDescriptorsRef,
-    defaultAppRef,
     sessionId,
   });
 
@@ -305,9 +257,9 @@ export function ControlContextProvider({
     clientId: clientIdRef.current,
     availableModels: authEndpoints.state.availableModels,
     defaultModel: authEndpoints.state.defaultModel,
-    authorizedApps,
-    appDescriptors,
-    defaultApp: authEndpoints.state.defaultApp,
+    authorizedAgents,
+    agentCards,
+    defaultAgent: authEndpoints.state.defaultAgent,
     modelsLoading: authEndpoints.state.modelsLoading,
   };
 
@@ -324,7 +276,6 @@ export function ControlContextProvider({
     getControlState,
     ...apiKey.actions,
     ...secrets,
-    ...appSecrets.actions,
     ...authEndpoints.actions,
     ...perThread,
   };

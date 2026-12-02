@@ -1,5 +1,21 @@
 # @aomi-labs/account
 
+## 0.8.0
+
+### Minor Changes
+
+Ships with the backend that serves the `/policy` routes.
+
+- Agent-specific MCP resources move from `/v1/apps/{app}/mcp` to `/v1/agents/{agent}/mcp` (for example `/v1/agents/acme%2Fassistant/mcp`). Use `agentMcpName` and `agentMcpResource` in place of `appMcpName` and `appMcpResource`. The resource kind for the shared agent gateway is now `agentGatewayMcp`, and the per-agent kind is `agentMcp`.
+- The route policy serves the agent-wallet policy paths under `/policy` (operation `account.policy`), adds `POST /v1/account/agent-wallets/:id/policy/propose` for an `agent:write` grant, and no longer admits `/rules`, `/rules/catalog`, `/rule-changes` or `/v1/account/policies/*`.
+- Policy changes need an owner session (`OWNER_SESSION`); approving one without a wallet signature needs a sign-in from the last 10 minutes (403 `login_stale`), also for a session sent as a bearer.
+- A GitHub OAuth continuation is `browser` or `cli`: the `template` and `claim` kinds and `PLATFORM_PATTERN` are removed.
+- A Solana commit continues under `/v1/pipeline/svm/commits/:id`, and `POST /v1/commits/:ref/renew` renews its blockhash.
+
+### Patch Changes
+
+- `bearerOf` reads the `Bearer` scheme case-insensitively.
+
 ## 0.7.1
 
 ### Patch Changes
@@ -31,7 +47,7 @@
 
   The standalone @aomi-labs/account/backend-url subpath is removed.
 
-- e7d4c1e: Agent wallets: agent keys map to `kind: "agent"` and can't be removed or count as login factors; deactivating an account pauses all its agent wallets. Connections list each connection's lane on its agent wallets (`portal`, `here`, `instant`; a wallet left out has the client's default) and `askOnly`, and name the bot that linked Telegram; deactivating puts every lane back on `portal`. An account merge waits while the other account has a trade in flight or a Telegram link is running. `custody:delegate` is no longer granted, and the Telegram Mini App sign-in helpers are removed. The shared policy (`@aomi-labs/account/policy`) adds the `/v1` resource (one CLI and SDK sign-in accepted on the three REST APIs) and app-locked MCP resources (`/v1/apps/<app>/mcp`, with `resourcePolicy`, `appMcpName`, `appMcpResource` and `acceptsApiToken`), and drops the `custody` and `managed_signing` capabilities.
+- e7d4c1e: Agent wallets: agent keys map to `kind: "agent"` and can't be removed or count as login factors; deactivating an account pauses all its agent wallets. Connections list each connection's lane on its agent wallets (`portal`, `here`, `instant`; a wallet left out has the client's default) and `askOnly`, and name the bot that linked Telegram; deactivating puts every lane back on `portal`. An account merge waits while the other account has a trade in flight or a Telegram link is running. `custody:delegate` is no longer granted, and the Telegram Mini App sign-in helpers are removed. The shared policy (`@aomi-labs/account/policy`) adds the `/v1` resource (one CLI and SDK sign-in accepted on the three REST APIs) and app-locked MCP resources (`/v1/agents/<app>/mcp`, with `resourcePolicy`, `agentMcpName`, `agentMcpResource` and `acceptsApiToken`), and drops the `custody` and `managed_signing` capabilities.
 - Clean cutover of the TypeScript reform. Remove legacy widget exports, subpaths,
   auth props and the SDK wallet option; use signer and curated widget entries.
   Remove CLI command aliases and old state migration. Keep saved OAuth device

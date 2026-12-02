@@ -1,7 +1,10 @@
 import { test, expect } from "../journey-fixture";
 import type { Request } from "@playwright/test";
 
-const privatePath = /^\/api\/(?:auth|account|thread)\//;
+// Auth, account and agent reads; a guest's first load reads `/v1/account`
+// and `/v1/agent/sessions`, and its catalog only from the public feed.
+const privatePath =
+  /^\/(?:api\/(?:auth|account|thread)\/|v1\/(?:account|agent)(?:\/|$))/;
 
 test("agent and account traffic go to the Portal origin", async ({
   widget,

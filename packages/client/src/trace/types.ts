@@ -4,8 +4,8 @@
  */
 export type TraceGlyph =
   | "agent"
+  | "agent-card"
   | "allowance"
-  | "app"
   | "approve"
   | "archive"
   | "block"
@@ -27,6 +27,7 @@ export type TraceGlyph =
   | "list"
   | "network"
   | "outgoing"
+  | "package"
   | "page"
   | "pending"
   | "percent"
@@ -51,11 +52,11 @@ export type TraceGlyph =
   | "wallet"
   | "warning";
 
-/** A glyph, or a logo key: a chain id, an app brand or a skill id. */
+/** A glyph, or a logo key: a chain id, an agent brand or a skill id. */
 export type TraceIcon =
   | TraceGlyph
   | `chain:${number}`
-  | `app:${string}`
+  | `agent:${string}`
   | `skill:${string}`;
 
 export type ToolConfidence = "high" | "medium" | "fallback";
@@ -63,13 +64,12 @@ export type ToolConfidence = "high" | "medium" | "fallback";
 export type ToolChip = {
   key?: string;
   label: string;
-  /** App and skill names, rendered with a graphical separator. */
-  labelParts?: readonly [string, string];
   /** Stable identity for attribution badges with potentially identical labels. */
   id?: string;
   title?: string;
-  skillId?: string;
-  attribution?: "app" | "skill";
+  /** The activated package this chip stands for. */
+  packageId?: string;
+  attribution?: "agent";
   icon?: TraceIcon;
   essential?: boolean;
 };
@@ -122,7 +122,7 @@ export type FactKind =
   | "requirement"
   | "route"
   | "selector"
-  | "skill"
+  | "package"
   | "sourceHost"
   | "threshold"
   | "status"

@@ -61,7 +61,7 @@
     "check:agent-api": "node scripts/check-agent-api-contract.mjs",
     "test:openapi:live": "node scripts/test-live-backend-openapi.mjs",
     "update:backend-openapi": "node scripts/update-backend-openapi.mjs",
-    "check": "pnpm run lint && pnpm run typecheck && pnpm exec vitest run && pnpm run test:widget",
+    "check": "pnpm run lint && pnpm run check:design-tokens && pnpm run typecheck && pnpm exec vitest run && pnpm run test:widget",
     "check:apps": "pnpm run lint:apps && pnpm run typecheck:apps && pnpm run test:portal && pnpm run build:apps",
     "prettier": "prettier --check .",
     "prettier:fix": "prettier --write .",
@@ -72,6 +72,7 @@
     "test:contracts": "node scripts/check-consumer-compatibility.mjs",
     "check:published-cli": "node scripts/check-published-cli.mjs",
     "check:frontend-boundaries": "node scripts/check-frontend-boundaries.mjs",
+    "check:design-tokens": "node scripts/check-design-tokens.mjs --stale",
     "test:journeys": "playwright test --config=playwright.journeys.config.ts tests/e2e/journeys",
     "test:browser:contracts": "node scripts/test-browser-contracts.mjs",
     "test:browser:consumers": "node scripts/test-packed-consumers.mjs",
@@ -90,7 +91,16 @@
     "plugins": [
       "prettier-plugin-tailwindcss"
     ],
-    "tailwindStylesheet": "app/globals.css"
+    "tailwindStylesheet": "app/globals.css",
+    "overrides": [
+      {
+        "files": "api-reports/*.api.md",
+        "options": {
+          "embeddedLanguageFormatting": "off",
+          "endOfLine": "crlf"
+        }
+      }
+    ]
   },
   "devDependencies": {
     "@ai-sdk/openai": "^2.0.46",

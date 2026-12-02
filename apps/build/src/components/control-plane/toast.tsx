@@ -61,7 +61,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={value}>
       {children}
       <div
-        className="pointer-events-none fixed bottom-4 right-4 z-[60] flex w-[min(100vw-2rem,22rem)] flex-col gap-2"
+        className="pointer-events-none z-toast fixed bottom-4 right-4 flex w-[min(100vw-2rem,22rem)] flex-col gap-2"
         aria-live="polite"
       >
         {items.map((item) => (
@@ -69,18 +69,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             key={item.id}
             role="status"
             className={cn(
-              "pointer-events-auto rounded-md border px-3 py-2 text-sm shadow-lg",
+              "pointer-events-auto rounded-control border px-3 py-2 type-row font-normal shadow-popover",
               item.tone === "success" &&
-                "border-emerald-500/30 bg-emerald-500/10 text-emerald-700",
+                "border-aomi-success-line bg-aomi-success-tint text-aomi-success",
               item.tone === "error" &&
-                "border-destructive/30 bg-destructive/10 text-destructive",
+                "border-aomi-danger-line bg-aomi-danger-tint text-aomi-danger",
               item.tone === "info" &&
-                "border-border bg-surface-2 text-foreground",
+                "border-aomi-border bg-aomi-surface-2 text-aomi-fg",
             )}
           >
             <div className="font-medium">{item.title}</div>
             {item.description ? (
-              <div className="mt-0.5 text-xs opacity-80">{item.description}</div>
+              <div className="mt-0.5 type-meta opacity-80">{item.description}</div>
             ) : null}
           </div>
         ))}

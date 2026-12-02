@@ -2,7 +2,12 @@
 
 import { cn } from "@/lib/cn";
 import { useState } from "react";
-import { Bot, Check, CircleAlert, LoaderCircle } from "lucide-react";
+import {
+  CheckIcon,
+  CircleNotchIcon,
+  RobotIcon,
+  WarningCircleIcon,
+} from "@/icons/ui-icons";
 import { type TaskRunState } from "@aomi-labs/react";
 import { TextMessagePartProvider } from "@assistant-ui/react";
 import { MarkdownText } from "@/thread/markdown-text";
@@ -17,7 +22,7 @@ export function SubagentRow({
 }) {
   const [open, setOpen] = useState(false);
   const hasMessage = Boolean(agent.message?.trim());
-  const label = agent.label || agent.app || "Subagent";
+  const label = agent.label || agent.agent || "Subagent";
   const status =
     agent.status === "completed"
       ? "Completed"
@@ -42,14 +47,14 @@ export function SubagentRow({
           hasMessage ? "cursor-pointer" : "cursor-default",
         )}
       >
-        <Bot
+        <RobotIcon
           aria-hidden="true"
           className={cn(
             "size-4 shrink-0",
             index % 2 ? "text-pink-500" : "text-aomi-accent",
           )}
         />
-        <span className="min-w-0 flex-1 truncate text-[13px]" title={label}>
+        <span className="min-w-0 flex-1 truncate type-meta" title={label}>
           {label}
         </span>
         <SubagentStatus status={agent.status} label={status} />
@@ -61,12 +66,12 @@ export function SubagentRow({
           inert={!open}
           data-subagent-content={agent.agentId}
           className={cn(
-            "grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none",
+            "grid transition-[grid-template-rows,opacity] duration-base ease-aomi motion-reduce:transition-none",
             open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
           )}
         >
           <div className="relative min-h-0 overflow-hidden">
-            <div className="text-aomi-muted overflow-hidden break-words pl-[26px] pt-2 text-[12px] leading-5 [&_.aui-md>*:first-child]:mt-0 [&_.aui-md>*:last-child]:mb-0 [&_.aui-md]:text-[12px] [&_.aui-md]:leading-5">
+            <div className="text-aomi-muted overflow-hidden break-words pl-[26px] pt-2 type-meta leading-5 [&_.aui-md>*:first-child]:mt-0 [&_.aui-md>*:last-child]:mb-0 [&_.aui-md]:type-meta [&_.aui-md]:leading-5">
               <TextMessagePartProvider text={agent.message!} isRunning={false}>
                 <MarkdownText />
               </TextMessagePartProvider>
@@ -102,14 +107,14 @@ function SubagentStatus({
       )}
     >
       {status === "completed" ? (
-        <Check aria-hidden="true" className="size-4" strokeWidth={2.2} />
+        <CheckIcon aria-hidden="true" className="size-4" />
       ) : status === "running" ? (
-        <LoaderCircle
+        <CircleNotchIcon
           aria-hidden="true"
           className="size-4 animate-spin motion-reduce:animate-none"
         />
       ) : (
-        <CircleAlert aria-hidden="true" className="size-4" />
+        <WarningCircleIcon aria-hidden="true" className="size-4" />
       )}
     </span>
   );

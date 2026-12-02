@@ -1,6 +1,6 @@
 {
   "name": "@aomi-labs/cli",
-  "version": "1.1.0",
+  "version": "2.0.1",
   "description": "Aomi terminal client",
   "type": "module",
   "bin": {
@@ -21,6 +21,7 @@
     "@solana/web3.js": "^1.98.4",
     "@stricli/core": "^1.3.0",
     "bs58": "^6.0.0",
+    "smol-toml": "^1.9.1",
     "tweetnacl": "^1.0.3",
     "viem": "^2.47.11"
   },
@@ -28,5 +29,9 @@
     "@aomi-labs/internal": "workspace:*",
     "tsup": "^8.5.1",
     "typescript": "^5"
+  },
+  "optionalDependencies": {
+    "@aomi-labs/build-core-darwin-arm64": "workspace:2.0.1",
+    "@aomi-labs/build-core-linux-x64": "workspace:2.0.1"
   }
 }

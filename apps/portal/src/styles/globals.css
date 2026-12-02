@@ -93,8 +93,8 @@
     background: var(--background);
   }
 
-  /* WebKit (Chrome, Safari, Edge): fully-custom scrollbar with a transparent
-     track so there's no channel — just the thumb. We deliberately do NOT set
+  /* Scrollbars stay invisible (lists that need one, like the command list,
+     opt in). WebKit (Chrome, Safari, Edge): a transparent track and thumb. We deliberately do NOT set
      `scrollbar-color` here: in Chrome that switches on the native themed track
      (the ugly channel) and overrides these rules. */
   ::-webkit-scrollbar {
@@ -116,27 +116,12 @@
     border-radius: 999px;
   }
 
-  *:hover::-webkit-scrollbar-thumb,
-  *:focus-within::-webkit-scrollbar-thumb {
-    background: hsl(var(--muted-foreground) / 0.18);
-  }
-
-  *:hover::-webkit-scrollbar-thumb:hover,
-  *:focus-within::-webkit-scrollbar-thumb:hover {
-    background: hsl(var(--muted-foreground) / 0.3);
-  }
-
   /* Firefox has no ::-webkit-scrollbar support, so it gets the standard
      properties instead. Scoped to Firefox so Chrome keeps the custom track. */
   @supports (-moz-appearance: none) {
     * {
       scrollbar-width: thin;
       scrollbar-color: transparent transparent;
-    }
-
-    *:hover,
-    *:focus-within {
-      scrollbar-color: hsl(var(--muted-foreground) / 0.18) transparent;
     }
   }
 }

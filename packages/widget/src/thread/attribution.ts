@@ -1,88 +1,78 @@
-import type { AomiAppDescriptor } from "@aomi-labs/client";
+import type { AgentCard } from "@aomi-labs/client";
 import {
   decode,
   type InterpretedToolStep,
   type ToolChip,
   type ToolStepInput,
 } from "@aomi-labs/client/trace";
-import { resolveAppIdentity } from "@/lib/apps/app-identity";
+import { resolveAgentIdentity } from "@aomi-labs/client";
 import { skillLabel } from "@/composer/capabilities/skill-label";
-import type { SkillSummary } from "@/composer/capabilities/skill-catalog";
+import type { PickerItem } from "@/composer/capability-composer/model";
 
 export type TraceAttribution = {
-  apps?: readonly AomiAppDescriptor[];
-  skills?: readonly Pick<SkillSummary, "id" | "name" | "injectedTools">[];
+  agents?: readonly AgentCard[];
+  /** Hosted packages with the icon the composer and the Library show. */
+  packages?: readonly Pick<PickerItem, "id" | "label" | "Icon">[];
 };
 
-function appChip(name: string, catalog?: TraceAttribution): ToolChip {
-  const matches = catalog?.apps?.filter((app) => app.name === name) ?? [];
+function agentChip(name: string, catalog?: TraceAttribution): ToolChip {
+  const matches =
+    catalog?.agents?.filter((agent) => agent.agent === name) ?? [];
   // Duplicate hosted names do not identify a particular publisher.
-  const identity = resolveAppIdentity(
+  const identity = resolveAgentIdentity(
     matches.length === 1 ? matches[0]! : name,
   );
   return {
-    id: `app:${name}`,
-    attribution: "app",
+    id: `agent:${name}`,
+    attribution: "agent",
     label: identity.displayName,
-    title: `App: ${identity.displayName}`,
-    icon: matches.length === 1 ? `app:${identity.brandId}` : "app",
+    title: `Agent: ${identity.displayName}`,
+    icon:
+      matches.length === 1 && identity.brandId
+        ? `agent:${identity.brandId}`
+        : "agent-card",
   };
 }
 
-export function skillChip(id: string, catalog?: TraceAttribution): ToolChip {
-  const skill = catalog?.skills?.find((skill) => skill.id === id);
-  const label = skillLabel({ name: skill?.name || id });
-  const namespace = id.includes("/") ? id.split("/")[0] : undefined;
-  const app = namespace ? appChip(namespace, catalog) : undefined;
+/** An activated package by its catalog name. `detail` (the skills it
+ * brought) goes on hover. */
+export function packageChip(
+  id: string,
+  catalog?: TraceAttribution,
+  detail?: string,
+): ToolChip {
+  const label =
+    catalog?.packages?.find((item) => item.id === id)?.label ??
+    skillLabel({ name: id.split("/").at(-1) ?? id });
   return {
-    id: `skill:${id}`,
-    skillId: id,
-    label: app ? `${app.label} / ${label}` : label,
-    ...(app ? { labelParts: [app.label, label] as const } : {}),
-    title: app ? `${app.title} / Skill: ${label}` : `Skill: ${label}`,
-    icon: app?.icon ?? `skill:${id}`,
+    id: `package:${id}`,
+    packageId: id,
+    label,
+    title: detail ? `${label} · ${detail}` : `Package: ${label}`,
+    icon: id.includes("/") ? "package" : `skill:${id}`,
   };
 }
 
-/** Attribute only declared ownership; an activated skill does not own every
+/** Attribute only declared ownership; an activated package does not own every
  * generic tool called after it (for example get_chain_context or stage_tx). */
 export function attributeToolStep(
   step: InterpretedToolStep,
   rawLabel: string,
   catalog?: TraceAttribution,
 ): InterpretedToolStep {
-  const candidates =
-    catalog?.skills?.filter((skill) =>
-      skill.injectedTools.includes(rawLabel),
+  const agents =
+    catalog?.agents?.filter(
+      (agent) =>
+        Array.isArray(agent.metadata?.tool_names) &&
+        agent.metadata.tool_names.includes(rawLabel),
     ) ?? [];
-  const owners = candidates.length === 1 ? candidates : [];
-  const skillChips = owners.map((skill) => ({
-    ...skillChip(skill.id, catalog),
-    attribution: "skill" as const,
-  }));
-  const ownedApps = new Set(
-    owners.flatMap((skill) =>
-      skill.id.includes("/") ? [skill.id.split("/")[0]!] : [],
-    ),
-  );
-  const apps =
-    catalog?.apps?.filter(
-      (app) =>
-        Array.isArray(app.metadata?.tool_names) &&
-        app.metadata.tool_names.includes(rawLabel),
-    ) ?? [];
-  // Exact declarations only. A prefix, selected app, or prior activation
+  // Exact declarations only. A prefix, selected agent, or prior activation
   // cannot establish who supplied a tool. Ambiguous bare names stay untagged.
-  const appChips =
-    apps.length === 1 && !ownedApps.has(apps[0]!.name)
-      ? [appChip(apps[0]!.name, catalog)]
-      : [];
   const chips = [
     ...step.chips.map((chip) =>
-      chip.skillId ? skillChip(chip.skillId, catalog) : chip,
+      chip.packageId ? packageChip(chip.packageId, catalog, chip.title) : chip,
     ),
-    ...appChips,
-    ...skillChips,
+    ...(agents.length === 1 ? [agentChip(agents[0]!.agent, catalog)] : []),
   ];
   const seen = new Set<string>();
   return {
@@ -96,7 +86,7 @@ export function attributeToolStep(
   };
 }
 
-/** A decoded step with the apps and skills that declare its tool. */
+/** A decoded step with the agent that declares its tool. */
 export const interpretToolStep = (
   input: ToolStepInput & { attribution?: TraceAttribution },
 ): InterpretedToolStep =>

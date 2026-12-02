@@ -63,27 +63,16 @@ const SAVED_FIELDS: Partial<
     Array.isArray(value) && value.every((model) => typeof model === "string")
       ? value
       : undefined,
-  "app-catalog": (value) =>
+  "agent-catalog": (value) =>
     pickRows(value, [
       "name",
       "label",
       "description",
-      "applicationId",
+      "agentId",
       "chainIds",
       "isPublic",
       "featureCatalog",
       "platform",
-    ]),
-  skills: (value) =>
-    pickRows(value, [
-      "id",
-      "name",
-      "description",
-      "tags",
-      "featureCatalog",
-      "chainIds",
-      "injectedTools",
-      "estimatedTokens",
     ]),
   threads: (value) =>
     Array.isArray(value)
@@ -170,7 +159,7 @@ export function restoreDisplayData(
     if ((client.getQueryState(key)?.dataUpdatedAt ?? 0) >= query.updatedAt)
       continue;
     // A saved profile is a partial projection. The first live read must
-    // fetch the full profile before settings or installed-app views derive it.
+    // fetch the full profile before settings or installed-agent views derive it.
     client.setQueryData(key, data, {
       updatedAt: resource === "profile" ? 0 : query.updatedAt,
     });
@@ -292,7 +281,7 @@ export function persistDisplayCache(
 ): () => void {
   if (persistence === "none" || !store) return () => {};
   const storageKey = (slot: string) =>
-    JSON.stringify([SCHEMA, scope.backendUrl, scope.appId, slot]);
+    JSON.stringify([SCHEMA, scope.backendUrl, scope.agentScope, slot]);
   const stopPublic = syncSavedCopy(
     store,
     client,

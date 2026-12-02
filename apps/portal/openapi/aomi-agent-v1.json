@@ -6,22 +6,21 @@
     "description": "Intent enters the runtime; one ordered stream of concrete Events leaves it. Actions are durable Events whose nested ActionRequest requires a client response."
   },
   "x-aomi-route-manifest": [
-    "DELETE /v1/account/apps/{applicationId}",
-    "DELETE /v1/account/apps/{applicationId}/secrets",
-    "DELETE /v1/account/apps/{applicationId}/secrets/{name}",
+    "DELETE /v1/account/packages/{packageId}",
+    "DELETE /v1/account/packages/{packageId}/choice",
+    "DELETE /v1/account/packages/{packageId}/secrets/{slot}",
     "DELETE /v1/agent/sessions/{sessionId}",
     "GET /.well-known/api-catalog",
     "GET /.well-known/jwks.json",
     "GET /health",
     "GET /openapi.json",
     "GET /ready",
-    "GET /v1/account/apps",
-    "GET /v1/account/apps/{applicationId}/secrets",
     "GET /v1/account/credits",
     "GET /v1/account/credits/funding-events/current",
     "GET /v1/account/credits/funding-events/{id}",
     "GET /v1/account/credits/ledger",
     "GET /v1/account/credits/methods",
+    "GET /v1/account/packages",
     "GET /v1/account/statement",
     "GET /v1/account/transaction-safety",
     "GET /v1/account/transaction-safety/threads/{threadId}",
@@ -37,10 +36,6 @@
     "GET /v1/builder/credits/methods",
     "GET /v1/commits/{ref}",
     "GET /v1/pipeline",
-    "GET /v1/pipeline/apps",
-    "GET /v1/pipeline/apps/{app}",
-    "GET /v1/pipeline/apps/{app}/operations",
-    "GET /v1/pipeline/apps/{app}/operations/{operation}",
     "GET /v1/pipeline/core",
     "GET /v1/pipeline/evm",
     "GET /v1/pipeline/evm/account",
@@ -53,11 +48,13 @@
     "GET /v1/pipeline/evm/simulate",
     "GET /v1/pipeline/evm/stage",
     "GET /v1/pipeline/evm/token-holdings",
-    "GET /v1/pipeline/skills",
-    "GET /v1/pipeline/skills/{skill}",
-    "GET /v1/pipeline/skills/{skill}/SKILL.md",
-    "GET /v1/pipeline/skills/{skill}/operations",
-    "GET /v1/pipeline/skills/{skill}/operations/{operation}",
+    "GET /v1/pipeline/operations",
+    "GET /v1/pipeline/operations/{operation}",
+    "GET /v1/pipeline/packages",
+    "GET /v1/pipeline/packages/{package}",
+    "GET /v1/pipeline/packages/{package}/operations",
+    "GET /v1/pipeline/packages/{package}/operations/{operation}",
+    "GET /v1/pipeline/packages/{package}/skills/{file}",
     "GET /v1/pipeline/svm",
     "GET /v1/pipeline/svm/account",
     "GET /v1/pipeline/svm/build",
@@ -69,16 +66,15 @@
     "GET /v1/pipeline/svm/stage",
     "GET /v1/pipeline/svm/token-holdings",
     "PATCH /v1/agent/sessions/{sessionId}",
-    "POST /v1/account/apps/{applicationId}",
-    "POST /v1/account/apps/{applicationId}/secrets",
     "POST /v1/account/credits/funding-events",
     "POST /v1/account/credits/funding-events/{id}/cancel",
+    "POST /v1/account/packages/activate",
     "POST /v1/agent/chat",
     "POST /v1/agent/chat/{sessionId}/actions/{actionId}/result",
     "POST /v1/agent/chat/{sessionId}/interrupt",
     "POST /v1/agent/chat/{sessionId}/steer",
     "POST /v1/agent/mcp",
-    "POST /v1/apps/{app}/mcp",
+    "POST /v1/agents/{agent}/mcp",
     "POST /v1/builder/credits/funding-events",
     "POST /v1/builder/credits/funding-events/{id}/cancel",
     "POST /v1/commits/{ref}/approve",
@@ -89,7 +85,6 @@
     "POST /v1/commits/{ref}/renew",
     "POST /v1/commits/{ref}/sign",
     "POST /v1/payment/webhooks/stripe",
-    "POST /v1/pipeline/apps/{app}/operations/{operation}",
     "POST /v1/pipeline/evm/account",
     "POST /v1/pipeline/evm/build",
     "POST /v1/pipeline/evm/commit",
@@ -103,7 +98,8 @@
     "POST /v1/pipeline/evm/stage",
     "POST /v1/pipeline/evm/token-holdings",
     "POST /v1/pipeline/mcp",
-    "POST /v1/pipeline/skills/{skill}/operations/{operation}",
+    "POST /v1/pipeline/operations/{operation}",
+    "POST /v1/pipeline/packages/{package}/operations/{operation}",
     "POST /v1/pipeline/svm/account",
     "POST /v1/pipeline/svm/build",
     "POST /v1/pipeline/svm/commit",
@@ -118,6 +114,8 @@
     "POST /v1/task/build",
     "POST /v1/task/{quoteId}/result",
     "POST /v1/task/{quoteId}/status",
+    "PUT /v1/account/packages/{packageId}/choice",
+    "PUT /v1/account/packages/{packageId}/secrets/{slot}",
     "PUT /v1/account/transaction-safety",
     "PUT /v1/account/transaction-safety/threads/{threadId}"
   ],
@@ -461,7 +459,7 @@
     },
     "/v1/agent/mcp": {
       "post": {
-        "operationId": "agentMcp",
+        "operationId": "agentGatewayMcp",
         "description": "Dual-era stateless MCP endpoint supporting modern 2026-07-28 requests and legacy initialize clients.",
         "requestBody": {
           "required": true,
@@ -502,18 +500,19 @@
         ]
       }
     },
-    "/v1/apps/{app}/mcp": {
+    "/v1/agents/{agent}/mcp": {
       "post": {
-        "operationId": "appMcp",
-        "description": "Agent MCP locked to one app: every aomi_chat turn runs in that app, without Auto execution, and a different application argument is a 400. An unknown app is 404 app_not_found. The OAuth resource is this exact URL on the portal origin.",
+        "operationId": "agentMcp",
+        "description": "Agent MCP locked to one agent: every aomi_chat turn runs in that agent, without Auto execution, and a different agent argument is a 400. An unknown agent is 404 agent_not_found. The OAuth resource is this exact URL on the portal origin.",
         "parameters": [
           {
-            "name": "app",
+            "name": "agent",
             "in": "path",
             "required": true,
+            "description": "Agent slug publisher/name; percent-encode the slash as part of this path segment.",
             "schema": {
               "type": "string",
-              "pattern": "^[a-z0-9][a-z0-9-_]{0,62}$"
+              "minLength": 3
             }
           }
         ],
@@ -749,6 +748,12 @@
     "/v1/pipeline/core": {
       "get": {
         "operationId": "browsePipelineCore",
+        "description": "The agent's core operations: its tools of no package.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PipelineAgent"
+          }
+        ],
         "responses": {
           "200": {
             "$ref": "#/components/responses/PipelineDirectory"
@@ -818,73 +823,12 @@
         ]
       }
     },
-    "/v1/pipeline/apps": {
+    "/v1/pipeline/operations": {
       "get": {
-        "operationId": "browsePipelineApps",
+        "operationId": "browsePipelineOperations",
         "parameters": [
           {
-            "$ref": "#/components/parameters/CatalogCursor"
-          },
-          {
-            "$ref": "#/components/parameters/AppPageLimit"
-          }
-        ],
-        "responses": {
-          "200": {
-            "$ref": "#/components/responses/PipelineDirectory"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["pipeline:catalog"]
-          }
-        ]
-      }
-    },
-    "/v1/pipeline/apps/{app}": {
-      "get": {
-        "operationId": "browsePipelineApp",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/PipelineApp"
-          }
-        ],
-        "responses": {
-          "200": {
-            "$ref": "#/components/responses/PipelineDirectory"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["pipeline:catalog"]
-          }
-        ]
-      }
-    },
-    "/v1/pipeline/apps/{app}/operations": {
-      "get": {
-        "operationId": "browsePipelineAppOperations",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/PipelineApp"
+            "$ref": "#/components/parameters/PipelineAgent"
           },
           {
             "$ref": "#/components/parameters/CatalogCursor"
@@ -914,15 +858,18 @@
         ]
       }
     },
-    "/v1/pipeline/apps/{app}/operations/{operation}": {
+    "/v1/pipeline/operations/{operation}": {
       "get": {
-        "operationId": "describePipelineAppOperation",
+        "operationId": "describePipelineOperation",
         "parameters": [
           {
-            "$ref": "#/components/parameters/PipelineApp"
+            "$ref": "#/components/parameters/PipelineOperation"
           },
           {
-            "$ref": "#/components/parameters/PipelineOperation"
+            "$ref": "#/components/parameters/PipelineAgent"
+          },
+          {
+            "$ref": "#/components/parameters/PipelineOperationPackage"
           }
         ],
         "responses": {
@@ -946,31 +893,16 @@
         ]
       },
       "post": {
-        "operationId": "invokePipelineAppOperation",
+        "operationId": "invokePipelineOperation",
         "parameters": [
-          {
-            "$ref": "#/components/parameters/PipelineApp"
-          },
           {
             "$ref": "#/components/parameters/PipelineOperation"
           },
           {
-            "name": "application_id",
-            "in": "query",
-            "description": "Numeric registered application identity, required for hosted apps; used for admission funding and source-bound backend resolution.",
-            "schema": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1
-            }
+            "$ref": "#/components/parameters/PipelineAgent"
           },
           {
-            "name": "platform",
-            "in": "query",
-            "description": "Optional platform hint; must match the registered application.",
-            "schema": {
-              "type": "string"
-            }
+            "$ref": "#/components/parameters/PipelineOperationPackage"
           }
         ],
         "requestBody": {
@@ -997,10 +929,125 @@
         ]
       }
     },
-    "/v1/pipeline/skills": {
+    "/v1/pipeline/packages": {
       "get": {
-        "operationId": "browsePipelineSkills",
+        "operationId": "browsePipelinePackages",
         "parameters": [
+          {
+            "$ref": "#/components/parameters/PipelineAgent"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/PipelineDirectory"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "aomiOAuth": ["pipeline:catalog"]
+          }
+        ]
+      }
+    },
+    "/v1/pipeline/packages/{package}": {
+      "get": {
+        "operationId": "browsePipelinePackage",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PipelinePackage"
+          },
+          {
+            "$ref": "#/components/parameters/PipelineAgent"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/PipelineDirectory"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "aomiOAuth": ["pipeline:catalog"]
+          }
+        ]
+      }
+    },
+    "/v1/pipeline/packages/{package}/skills/{file}": {
+      "get": {
+        "operationId": "readPipelinePackageSkill",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PipelinePackage"
+          },
+          {
+            "name": "file",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "$ref": "#/components/parameters/PipelineAgent"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The package's skill file, as released",
+            "content": {
+              "text/markdown": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "aomiOAuth": ["pipeline:catalog"]
+          }
+        ]
+      }
+    },
+    "/v1/pipeline/packages/{package}/operations": {
+      "get": {
+        "operationId": "browsePipelinePackageOperations",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PipelinePackage"
+          },
+          {
+            "$ref": "#/components/parameters/PipelineAgent"
+          },
           {
             "$ref": "#/components/parameters/CatalogCursor"
           },
@@ -1029,109 +1076,18 @@
         ]
       }
     },
-    "/v1/pipeline/skills/{skill}": {
+    "/v1/pipeline/packages/{package}/operations/{operation}": {
       "get": {
-        "operationId": "browsePipelineSkill",
+        "operationId": "describePipelinePackageOperation",
         "parameters": [
           {
-            "$ref": "#/components/parameters/PipelineSkill"
-          }
-        ],
-        "responses": {
-          "200": {
-            "$ref": "#/components/responses/PipelineDirectory"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["pipeline:catalog"]
-          }
-        ]
-      }
-    },
-    "/v1/pipeline/skills/{skill}/SKILL.md": {
-      "get": {
-        "operationId": "readPipelineSkill",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/PipelineSkill"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Authoritative skill Markdown",
-            "content": {
-              "text/markdown": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["pipeline:catalog"]
-          }
-        ]
-      }
-    },
-    "/v1/pipeline/skills/{skill}/operations": {
-      "get": {
-        "operationId": "browsePipelineSkillOperations",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/PipelineSkill"
-          }
-        ],
-        "responses": {
-          "200": {
-            "$ref": "#/components/responses/PipelineDirectory"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["pipeline:catalog"]
-          }
-        ]
-      }
-    },
-    "/v1/pipeline/skills/{skill}/operations/{operation}": {
-      "get": {
-        "operationId": "describePipelineSkillOperation",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/PipelineSkill"
+            "$ref": "#/components/parameters/PipelinePackage"
           },
           {
             "$ref": "#/components/parameters/PipelineOperation"
+          },
+          {
+            "$ref": "#/components/parameters/PipelineAgent"
           }
         ],
         "responses": {
@@ -1155,13 +1111,16 @@
         ]
       },
       "post": {
-        "operationId": "invokePipelineSkillOperation",
+        "operationId": "invokePipelinePackageOperation",
         "parameters": [
           {
-            "$ref": "#/components/parameters/PipelineSkill"
+            "$ref": "#/components/parameters/PipelinePackage"
           },
           {
             "$ref": "#/components/parameters/PipelineOperation"
+          },
+          {
+            "$ref": "#/components/parameters/PipelineAgent"
           }
         ],
         "requestBody": {
@@ -1169,7 +1128,7 @@
         },
         "responses": {
           "200": {
-            "description": "Skill-scoped request-local operation result"
+            "description": "Request-local authoritative operation result"
           },
           "401": {
             "$ref": "#/components/responses/Error"
@@ -1762,7 +1721,11 @@
       "post": {
         "operationId": "buildevmPipeline",
         "description": "The complete portable Build moves by value. EVM commit revalidates and re-simulates, then publishes an owner-bound durable cohort without invoking a wallet. Continue through the returned thread and Commit Service references. SVM commit does the same through the agent's Solana commit: exact-byte simulation, sized compute budget, a safety assessment of those bytes under the Build's transactionSafetyMode, then Commit Service commits.",
-        "parameters": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PipelineAgent"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -1827,7 +1790,11 @@
       "post": {
         "operationId": "stageevmPipeline",
         "description": "The complete portable Build moves by value. EVM commit revalidates and re-simulates, then publishes an owner-bound durable cohort without invoking a wallet. Continue through the returned thread and Commit Service references. SVM commit does the same through the agent's Solana commit: exact-byte simulation, sized compute budget, a safety assessment of those bytes under the Build's transactionSafetyMode, then Commit Service commits.",
-        "parameters": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PipelineAgent"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -1892,7 +1859,11 @@
       "post": {
         "operationId": "simulateevmPipeline",
         "description": "The complete portable Build moves by value. EVM commit revalidates and re-simulates, then publishes an owner-bound durable cohort without invoking a wallet. Continue through the returned thread and Commit Service references. SVM commit does the same through the agent's Solana commit: exact-byte simulation, sized compute budget, a safety assessment of those bytes under the Build's transactionSafetyMode, then Commit Service commits.",
-        "parameters": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PipelineAgent"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -1960,6 +1931,9 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/PipelineAgent"
           }
         ],
         "requestBody": {
@@ -2026,7 +2000,11 @@
       "post": {
         "operationId": "buildsvmPipeline",
         "description": "The complete portable Build moves by value. EVM commit revalidates and re-simulates, then publishes an owner-bound durable cohort without invoking a wallet. Continue through the returned thread and Commit Service references. SVM commit does the same through the agent's Solana commit: exact-byte simulation, sized compute budget, a safety assessment of those bytes under the Build's transactionSafetyMode, then Commit Service commits.",
-        "parameters": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PipelineAgent"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -2091,7 +2069,11 @@
       "post": {
         "operationId": "stagesvmPipeline",
         "description": "The complete portable Build moves by value. EVM commit revalidates and re-simulates, then publishes an owner-bound durable cohort without invoking a wallet. Continue through the returned thread and Commit Service references. SVM commit does the same through the agent's Solana commit: exact-byte simulation, sized compute budget, a safety assessment of those bytes under the Build's transactionSafetyMode, then Commit Service commits.",
-        "parameters": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PipelineAgent"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -2156,7 +2138,11 @@
       "post": {
         "operationId": "simulatesvmPipeline",
         "description": "The complete portable Build moves by value. EVM commit revalidates and re-simulates, then publishes an owner-bound durable cohort without invoking a wallet. Continue through the returned thread and Commit Service references. SVM commit does the same through the agent's Solana commit: exact-byte simulation, sized compute budget, a safety assessment of those bytes under the Build's transactionSafetyMode, then Commit Service commits.",
-        "parameters": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PipelineAgent"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -2224,6 +2210,9 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/PipelineAgent"
           }
         ],
         "requestBody": {
@@ -3244,22 +3233,29 @@
         }
       }
     },
-    "/v1/account/apps": {
+    "/v1/account/packages": {
       "get": {
-        "operationId": "listAccountApps",
-        "description": "List available apps and exact installed state",
-        "parameters": [],
+        "operationId": "listAccountPackages",
+        "description": "Every package the chat can run, with its effective state and why",
+        "parameters": [
+          {
+            "name": "thread_id",
+            "in": "query",
+            "required": false,
+            "description": "Read as this owned thread's agent; aomi/main without it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
-            "description": "List available apps and exact installed state",
+            "description": "Every package the chat can run, with its effective state and why",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "additionalProperties": true
-                  }
+                  "type": "object",
+                  "additionalProperties": true
                 }
               }
             }
@@ -3276,161 +3272,29 @@
         },
         "security": [
           {
-            "aomiOAuth": ["account:apps:read"]
+            "aomiOAuth": ["account:packages:read"]
           }
         ]
       }
     },
-    "/v1/account/apps/{applicationId}": {
+    "/v1/account/packages/activate": {
       "post": {
-        "operationId": "installAccountApp",
-        "description": "Install an app after checking required user credentials",
+        "operationId": "activateAccountPackage",
+        "description": "Activate a private package with its code; the package row",
         "parameters": [
           {
-            "name": "applicationId",
-            "in": "path",
-            "required": true,
+            "name": "thread_id",
+            "in": "query",
+            "required": false,
+            "description": "Read as this owned thread's agent; aomi/main without it.",
             "schema": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1
+              "type": "string"
             }
           }
         ],
         "responses": {
           "200": {
-            "description": "Install an app after checking required user credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["account:apps:write"]
-          }
-        ]
-      },
-      "delete": {
-        "operationId": "uninstallAccountApp",
-        "description": "Remove an app installation",
-        "parameters": [
-          {
-            "name": "applicationId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Remove an app installation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["account:apps:write"]
-          }
-        ]
-      }
-    },
-    "/v1/account/apps/{applicationId}/secrets": {
-      "get": {
-        "operationId": "listAccountAppSecrets",
-        "description": "Read credential declarations and presence, never values",
-        "parameters": [
-          {
-            "name": "applicationId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Read credential declarations and presence, never values",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["account:credentials:read"]
-          }
-        ]
-      },
-      "post": {
-        "operationId": "saveAccountAppSecrets",
-        "description": "Save the authenticated account's declared credentials",
-        "parameters": [
-          {
-            "name": "applicationId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Save the authenticated account's declared credentials",
+            "description": "Activate a private package with its code; the package row",
             "content": {
               "application/json": {
                 "schema": {
@@ -3457,16 +3321,11 @@
               "schema": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["secrets"],
+                "required": ["code"],
                 "properties": {
-                  "secrets": {
-                    "type": "object",
-                    "minProperties": 1,
-                    "maxProperties": 64,
-                    "additionalProperties": {
-                      "type": "string",
-                      "writeOnly": true
-                    }
+                  "code": {
+                    "type": "string",
+                    "writeOnly": true
                   }
                 }
               }
@@ -3475,16 +3334,18 @@
         },
         "security": [
           {
-            "aomiOAuth": ["account:credentials:write"]
+            "aomiOAuth": ["account:packages:write"]
           }
         ]
-      },
+      }
+    },
+    "/v1/account/packages/{packageId}": {
       "delete": {
-        "operationId": "clearAccountAppSecrets",
-        "description": "Remove all credentials for this account and app",
+        "operationId": "removeAccountPackage",
+        "description": "Take out a package the account added with a code: its access and keys end and it is off",
         "parameters": [
           {
-            "name": "applicationId",
+            "name": "packageId",
             "in": "path",
             "required": true,
             "schema": {
@@ -3496,7 +3357,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Remove all credentials for this account and app",
+            "description": "Take out a package the account added with a code: its access and keys end and it is off",
             "content": {
               "application/json": {
                 "schema": {
@@ -3518,18 +3379,18 @@
         },
         "security": [
           {
-            "aomiOAuth": ["account:credentials:write"]
+            "aomiOAuth": ["account:packages:write", "account:credentials:write"]
           }
         ]
       }
     },
-    "/v1/account/apps/{applicationId}/secrets/{name}": {
-      "delete": {
-        "operationId": "deleteAccountAppSecret",
-        "description": "Remove one credential for this account and app",
+    "/v1/account/packages/{packageId}/choice": {
+      "put": {
+        "operationId": "chooseAccountPackage",
+        "description": "Switch a package on or off for the account; the updated row",
         "parameters": [
           {
-            "name": "applicationId",
+            "name": "packageId",
             "in": "path",
             "required": true,
             "schema": {
@@ -3539,7 +3400,130 @@
             }
           },
           {
-            "name": "name",
+            "name": "thread_id",
+            "in": "query",
+            "required": false,
+            "description": "Read as this owned thread's agent; aomi/main without it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Switch a package on or off for the account; the updated row",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["enabled"],
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "aomiOAuth": ["account:packages:write"]
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "clearAccountPackageChoice",
+        "description": "Remove the account's choice; the row back at its default",
+        "parameters": [
+          {
+            "name": "packageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "thread_id",
+            "in": "query",
+            "required": false,
+            "description": "Read as this owned thread's agent; aomi/main without it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Remove the account's choice; the row back at its default",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "aomiOAuth": ["account:packages:write"]
+          }
+        ]
+      }
+    },
+    "/v1/account/packages/{packageId}/secrets/{slot}": {
+      "put": {
+        "operationId": "setAccountPackageSecret",
+        "description": "Store the account's value for a person slot, never returned",
+        "parameters": [
+          {
+            "name": "packageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "slot",
             "in": "path",
             "required": true,
             "schema": {
@@ -3551,7 +3535,78 @@
         ],
         "responses": {
           "200": {
-            "description": "Remove one credential for this account and app",
+            "description": "Store the account's value for a person slot, never returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["value"],
+                "properties": {
+                  "value": {
+                    "type": "string",
+                    "writeOnly": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "aomiOAuth": ["account:credentials:write"]
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "deleteAccountPackageSecret",
+        "description": "Remove the account's value for a slot",
+        "parameters": [
+          {
+            "name": "packageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "slot",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Remove the account's value for a slot",
             "content": {
               "application/json": {
                 "schema": {
@@ -4326,509 +4381,36 @@
         ]
       }
     },
-    "/v1/account/credits": {
-      "get": {
-        "operationId": "accountBalance",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CreditBalance"
-                }
-              }
-            },
-            "description": "Owned credit state",
-            "headers": {
-              "Payment-Response": {
-                "description": "Base64 x402 settlement receipt for confirmed wallet funding",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "402": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Wallet authorization required",
-            "headers": {
-              "Payment-Required": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "security": [
-          {
-            "paymentOAuth": ["account:credits:read"]
-          }
-        ]
-      }
-    },
-    "/v1/account/credits/funding-events": {
-      "post": {
-        "operationId": "accountBeginFunding",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/IdempotencyKey"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "additionalProperties": false,
-                "properties": {
-                  "amount_microusd": {
-                    "maximum": 1000000000,
-                    "minimum": 1000000,
-                    "multipleOf": 10000,
-                    "type": "integer"
-                  },
-                  "chain": {
-                    "type": "string"
-                  },
-                  "method": {
-                    "enum": ["card", "wallet"]
-                  }
-                },
-                "required": ["amount_microusd", "method"],
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FundingResult"
-                }
-              }
-            },
-            "description": "Owned credit state",
-            "headers": {
-              "Payment-Response": {
-                "description": "Base64 x402 settlement receipt for confirmed wallet funding",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "402": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Wallet authorization required",
-            "headers": {
-              "Payment-Required": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "security": [
-          {
-            "paymentOAuth": ["account:credits:fund"]
-          }
-        ]
-      }
-    },
-    "/v1/account/credits/funding-events/current": {
-      "get": {
-        "operationId": "accountCurrentFunding",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FundingResult"
-                }
-              }
-            },
-            "description": "Owned credit state",
-            "headers": {
-              "Payment-Response": {
-                "description": "Base64 x402 settlement receipt for confirmed wallet funding",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "402": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Wallet authorization required",
-            "headers": {
-              "Payment-Required": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "security": [
-          {
-            "paymentOAuth": ["account:credits:read"]
-          }
-        ]
-      }
-    },
-    "/v1/account/credits/funding-events/{id}": {
-      "get": {
-        "operationId": "accountFunding",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FundingResult"
-                }
-              }
-            },
-            "description": "Owned credit state",
-            "headers": {
-              "Payment-Response": {
-                "description": "Base64 x402 settlement receipt for confirmed wallet funding",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "402": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Wallet authorization required",
-            "headers": {
-              "Payment-Required": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "security": [
-          {
-            "paymentOAuth": ["account:credits:read"]
-          }
-        ]
-      }
-    },
-    "/v1/account/credits/funding-events/{id}/cancel": {
-      "post": {
-        "operationId": "accountCancelFunding",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FundingResult"
-                }
-              }
-            },
-            "description": "Owned credit state",
-            "headers": {
-              "Payment-Response": {
-                "description": "Base64 x402 settlement receipt for confirmed wallet funding",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "402": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Wallet authorization required",
-            "headers": {
-              "Payment-Required": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "security": [
-          {
-            "paymentOAuth": ["account:credits:fund"]
-          }
-        ]
-      }
-    },
-    "/v1/account/credits/ledger": {
-      "get": {
-        "operationId": "accountLedger",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "limit",
-            "schema": {
-              "maximum": 100,
-              "minimum": 1,
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "before_id",
-            "schema": {
-              "minimum": 1,
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CreditLedger"
-                }
-              }
-            },
-            "description": "Owned credit state",
-            "headers": {
-              "Payment-Response": {
-                "description": "Base64 x402 settlement receipt for confirmed wallet funding",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "402": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Wallet authorization required",
-            "headers": {
-              "Payment-Required": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "security": [
-          {
-            "paymentOAuth": ["account:credits:read"]
-          }
-        ]
-      }
-    },
-    "/v1/account/credits/methods": {
-      "get": {
-        "operationId": "accountMethods",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "card": {
-                      "additionalProperties": true,
-                      "type": ["object", "null"]
-                    },
-                    "wallet": {
-                      "additionalProperties": true,
-                      "type": "object"
-                    }
-                  },
-                  "required": ["card", "wallet"],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Owned credit state",
-            "headers": {
-              "Payment-Response": {
-                "description": "Base64 x402 settlement receipt for confirmed wallet funding",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "402": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Wallet authorization required",
-            "headers": {
-              "Payment-Required": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "security": [
-          {
-            "paymentOAuth": ["account:credits:read"]
-          }
-        ]
-      }
-    },
     "/v1/account/statement": {
       "get": {
         "operationId": "getAccountStatement",
         "parameters": [
           {
-            "in": "query",
             "name": "limit",
+            "in": "query",
             "schema": {
-              "maximum": 100,
+              "type": "integer",
               "minimum": 1,
-              "type": "integer"
+              "maximum": 100
             }
           },
           {
-            "in": "query",
             "name": "cursor",
+            "in": "query",
             "schema": {
               "type": "string"
             }
           },
           {
-            "in": "query",
             "name": "from",
+            "in": "query",
             "schema": {
               "type": "integer"
             }
           },
           {
-            "in": "query",
             "name": "to",
+            "in": "query",
             "schema": {
               "type": "integer"
             }
@@ -4855,11 +4437,12 @@
         ]
       }
     },
-    "/v1/builder/credits": {
+    "/v1/account/credits": {
       "get": {
-        "operationId": "builderBalance",
+        "operationId": "accountBalance",
         "responses": {
           "200": {
+            "description": "Owned credit state",
             "content": {
               "application/json": {
                 "schema": {
@@ -4867,100 +4450,12 @@
                 }
               }
             },
-            "description": "Owned credit state",
             "headers": {
               "Payment-Response": {
-                "description": "Base64 x402 settlement receipt for confirmed wallet funding",
                 "schema": {
                   "type": "string"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "402": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Wallet authorization required",
-            "headers": {
-              "Payment-Required": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "security": [
-          {
-            "paymentOAuth": ["builder:credits:read"]
-          }
-        ]
-      }
-    },
-    "/v1/builder/credits/funding-events": {
-      "post": {
-        "operationId": "builderBeginFunding",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/IdempotencyKey"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "additionalProperties": false,
-                "properties": {
-                  "amount_microusd": {
-                    "maximum": 1000000000,
-                    "minimum": 1000000,
-                    "multipleOf": 10000,
-                    "type": "integer"
-                  },
-                  "chain": {
-                    "type": "string"
-                  },
-                  "method": {
-                    "enum": ["card", "wallet"]
-                  }
                 },
-                "required": ["amount_microusd", "method"],
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FundingResult"
-                }
-              }
-            },
-            "description": "Owned credit state",
-            "headers": {
-              "Payment-Response": {
-                "description": "Base64 x402 settlement receipt for confirmed wallet funding",
-                "schema": {
-                  "type": "string"
-                }
+                "description": "Base64 x402 settlement receipt for confirmed wallet funding"
               }
             }
           },
@@ -4968,18 +4463,18 @@
             "$ref": "#/components/responses/Error"
           },
           "402": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
             "description": "Wallet authorization required",
             "headers": {
               "Payment-Required": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }
@@ -4993,30 +4488,45 @@
         },
         "security": [
           {
-            "paymentOAuth": ["builder:credits:fund"]
+            "paymentOAuth": ["account:credits:read"]
           }
         ]
       }
     },
-    "/v1/builder/credits/funding-events/current": {
+    "/v1/account/credits/methods": {
       "get": {
-        "operationId": "builderCurrentFunding",
+        "operationId": "accountMethods",
         "responses": {
           "200": {
+            "description": "Owned credit state",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FundingResult"
+                  "type": "object",
+                  "required": ["card", "test_card", "wallet"],
+                  "properties": {
+                    "card": {
+                      "type": ["object", "null"],
+                      "additionalProperties": true
+                    },
+                    "test_card": {
+                      "type": ["object", "null"],
+                      "additionalProperties": true
+                    },
+                    "wallet": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  }
                 }
               }
             },
-            "description": "Owned credit state",
             "headers": {
               "Payment-Response": {
-                "description": "Base64 x402 settlement receipt for confirmed wallet funding",
                 "schema": {
                   "type": "string"
-                }
+                },
+                "description": "Base64 x402 settlement receipt for confirmed wallet funding"
               }
             }
           },
@@ -5024,18 +4534,18 @@
             "$ref": "#/components/responses/Error"
           },
           "402": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
             "description": "Wallet authorization required",
             "headers": {
               "Payment-Required": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }
@@ -5049,167 +4559,17 @@
         },
         "security": [
           {
-            "paymentOAuth": ["builder:credits:read"]
+            "paymentOAuth": ["account:credits:read"]
           }
         ]
       }
     },
-    "/v1/builder/credits/funding-events/{id}": {
+    "/v1/account/credits/ledger": {
       "get": {
-        "operationId": "builderFunding",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
+        "operationId": "accountLedger",
         "responses": {
           "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FundingResult"
-                }
-              }
-            },
             "description": "Owned credit state",
-            "headers": {
-              "Payment-Response": {
-                "description": "Base64 x402 settlement receipt for confirmed wallet funding",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "402": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Wallet authorization required",
-            "headers": {
-              "Payment-Required": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "security": [
-          {
-            "paymentOAuth": ["builder:credits:read"]
-          }
-        ]
-      }
-    },
-    "/v1/builder/credits/funding-events/{id}/cancel": {
-      "post": {
-        "operationId": "builderCancelFunding",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FundingResult"
-                }
-              }
-            },
-            "description": "Owned credit state",
-            "headers": {
-              "Payment-Response": {
-                "description": "Base64 x402 settlement receipt for confirmed wallet funding",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "402": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Wallet authorization required",
-            "headers": {
-              "Payment-Required": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "security": [
-          {
-            "paymentOAuth": ["builder:credits:fund"]
-          }
-        ]
-      }
-    },
-    "/v1/builder/credits/ledger": {
-      "get": {
-        "operationId": "builderLedger",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "limit",
-            "schema": {
-              "maximum": 100,
-              "minimum": 1,
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "before_id",
-            "schema": {
-              "minimum": 1,
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
             "content": {
               "application/json": {
                 "schema": {
@@ -5217,13 +4577,12 @@
                 }
               }
             },
-            "description": "Owned credit state",
             "headers": {
               "Payment-Response": {
-                "description": "Base64 x402 settlement receipt for confirmed wallet funding",
                 "schema": {
                   "type": "string"
-                }
+                },
+                "description": "Base64 x402 settlement receipt for confirmed wallet funding"
               }
             }
           },
@@ -5231,18 +4590,372 @@
             "$ref": "#/components/responses/Error"
           },
           "402": {
+            "description": "Wallet authorization required",
+            "headers": {
+              "Payment-Required": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "before_id",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "security": [
+          {
+            "paymentOAuth": ["account:credits:read"]
+          }
+        ]
+      }
+    },
+    "/v1/account/credits/funding-events": {
+      "post": {
+        "operationId": "accountBeginFunding",
+        "responses": {
+          "200": {
+            "description": "Owned credit state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FundingResult"
+                }
+              }
             },
+            "headers": {
+              "Payment-Response": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Base64 x402 settlement receipt for confirmed wallet funding"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "402": {
             "description": "Wallet authorization required",
             "headers": {
               "Payment-Required": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["amount_microusd", "method"],
+                "properties": {
+                  "amount_microusd": {
+                    "type": "integer",
+                    "minimum": 1000000,
+                    "maximum": 1000000000,
+                    "multipleOf": 10000
+                  },
+                  "method": {
+                    "enum": ["card", "wallet"]
+                  },
+                  "chain": {
+                    "type": "string"
+                  },
+                  "environment": {
+                    "enum": ["test", "production"],
+                    "description": "Selects the Stripe account environment for card funding. Omit to use the deployment default; wallets select their environment by network."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "paymentOAuth": ["account:credits:fund"]
+          }
+        ]
+      }
+    },
+    "/v1/account/credits/funding-events/current": {
+      "get": {
+        "operationId": "accountCurrentFunding",
+        "responses": {
+          "200": {
+            "description": "Owned credit state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FundingResult"
+                }
+              }
+            },
+            "headers": {
+              "Payment-Response": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Base64 x402 settlement receipt for confirmed wallet funding"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "402": {
+            "description": "Wallet authorization required",
+            "headers": {
+              "Payment-Required": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "paymentOAuth": ["account:credits:read"]
+          }
+        ]
+      }
+    },
+    "/v1/account/credits/funding-events/{id}": {
+      "get": {
+        "operationId": "accountFunding",
+        "responses": {
+          "200": {
+            "description": "Owned credit state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FundingResult"
+                }
+              }
+            },
+            "headers": {
+              "Payment-Response": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Base64 x402 settlement receipt for confirmed wallet funding"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "402": {
+            "description": "Wallet authorization required",
+            "headers": {
+              "Payment-Required": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "paymentOAuth": ["account:credits:read"]
+          }
+        ]
+      }
+    },
+    "/v1/account/credits/funding-events/{id}/cancel": {
+      "post": {
+        "operationId": "accountCancelFunding",
+        "responses": {
+          "200": {
+            "description": "Owned credit state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FundingResult"
+                }
+              }
+            },
+            "headers": {
+              "Payment-Response": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Base64 x402 settlement receipt for confirmed wallet funding"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "402": {
+            "description": "Wallet authorization required",
+            "headers": {
+              "Payment-Required": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "paymentOAuth": ["account:credits:fund"]
+          }
+        ]
+      }
+    },
+    "/v1/builder/credits": {
+      "get": {
+        "operationId": "builderBalance",
+        "responses": {
+          "200": {
+            "description": "Owned credit state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditBalance"
+                }
+              }
+            },
+            "headers": {
+              "Payment-Response": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Base64 x402 settlement receipt for confirmed wallet funding"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "402": {
+            "description": "Wallet authorization required",
+            "headers": {
+              "Payment-Required": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }
@@ -5266,31 +4979,35 @@
         "operationId": "builderMethods",
         "responses": {
           "200": {
+            "description": "Owned credit state",
             "content": {
               "application/json": {
                 "schema": {
+                  "type": "object",
+                  "required": ["card", "test_card", "wallet"],
                   "properties": {
                     "card": {
-                      "additionalProperties": true,
-                      "type": ["object", "null"]
+                      "type": ["object", "null"],
+                      "additionalProperties": true
+                    },
+                    "test_card": {
+                      "type": ["object", "null"],
+                      "additionalProperties": true
                     },
                     "wallet": {
-                      "additionalProperties": true,
-                      "type": "object"
+                      "type": "object",
+                      "additionalProperties": true
                     }
-                  },
-                  "required": ["card", "wallet"],
-                  "type": "object"
+                  }
                 }
               }
             },
-            "description": "Owned credit state",
             "headers": {
               "Payment-Response": {
-                "description": "Base64 x402 settlement receipt for confirmed wallet funding",
                 "schema": {
                   "type": "string"
-                }
+                },
+                "description": "Base64 x402 settlement receipt for confirmed wallet funding"
               }
             }
           },
@@ -5298,18 +5015,18 @@
             "$ref": "#/components/responses/Error"
           },
           "402": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
             "description": "Wallet authorization required",
             "headers": {
               "Payment-Required": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }
@@ -5328,9 +5045,364 @@
         ]
       }
     },
+    "/v1/builder/credits/ledger": {
+      "get": {
+        "operationId": "builderLedger",
+        "responses": {
+          "200": {
+            "description": "Owned credit state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditLedger"
+                }
+              }
+            },
+            "headers": {
+              "Payment-Response": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Base64 x402 settlement receipt for confirmed wallet funding"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "402": {
+            "description": "Wallet authorization required",
+            "headers": {
+              "Payment-Required": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "before_id",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "security": [
+          {
+            "paymentOAuth": ["builder:credits:read"]
+          }
+        ]
+      }
+    },
+    "/v1/builder/credits/funding-events": {
+      "post": {
+        "operationId": "builderBeginFunding",
+        "responses": {
+          "200": {
+            "description": "Owned credit state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FundingResult"
+                }
+              }
+            },
+            "headers": {
+              "Payment-Response": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Base64 x402 settlement receipt for confirmed wallet funding"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "402": {
+            "description": "Wallet authorization required",
+            "headers": {
+              "Payment-Required": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["amount_microusd", "method"],
+                "properties": {
+                  "amount_microusd": {
+                    "type": "integer",
+                    "minimum": 1000000,
+                    "maximum": 1000000000,
+                    "multipleOf": 10000
+                  },
+                  "method": {
+                    "enum": ["card", "wallet"]
+                  },
+                  "chain": {
+                    "type": "string"
+                  },
+                  "environment": {
+                    "enum": ["test", "production"],
+                    "description": "Selects the Stripe account environment for card funding. Omit to use the deployment default; wallets select their environment by network."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "paymentOAuth": ["builder:credits:fund"]
+          }
+        ]
+      }
+    },
+    "/v1/builder/credits/funding-events/current": {
+      "get": {
+        "operationId": "builderCurrentFunding",
+        "responses": {
+          "200": {
+            "description": "Owned credit state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FundingResult"
+                }
+              }
+            },
+            "headers": {
+              "Payment-Response": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Base64 x402 settlement receipt for confirmed wallet funding"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "402": {
+            "description": "Wallet authorization required",
+            "headers": {
+              "Payment-Required": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "paymentOAuth": ["builder:credits:read"]
+          }
+        ]
+      }
+    },
+    "/v1/builder/credits/funding-events/{id}": {
+      "get": {
+        "operationId": "builderFunding",
+        "responses": {
+          "200": {
+            "description": "Owned credit state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FundingResult"
+                }
+              }
+            },
+            "headers": {
+              "Payment-Response": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Base64 x402 settlement receipt for confirmed wallet funding"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "402": {
+            "description": "Wallet authorization required",
+            "headers": {
+              "Payment-Required": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "paymentOAuth": ["builder:credits:read"]
+          }
+        ]
+      }
+    },
+    "/v1/builder/credits/funding-events/{id}/cancel": {
+      "post": {
+        "operationId": "builderCancelFunding",
+        "responses": {
+          "200": {
+            "description": "Owned credit state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FundingResult"
+                }
+              }
+            },
+            "headers": {
+              "Payment-Response": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Base64 x402 settlement receipt for confirmed wallet funding"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "402": {
+            "description": "Wallet authorization required",
+            "headers": {
+              "Payment-Required": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "paymentOAuth": ["builder:credits:fund"]
+          }
+        ]
+      }
+    },
     "/v1/payment/webhooks/stripe": {
       "post": {
         "operationId": "stripeWebhook",
+        "security": [],
         "responses": {
           "200": {
             "description": "Verified notification persisted"
@@ -5338,8 +5410,7 @@
           "400": {
             "description": "Invalid signed notification"
           }
-        },
-        "security": []
+        }
       }
     }
   },
@@ -5363,16 +5434,6 @@
           "pattern": "^act_[A-Za-z0-9_-]+$"
         }
       },
-      "PipelineApp": {
-        "name": "app",
-        "in": "path",
-        "required": true,
-        "schema": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 160
-        }
-      },
       "IdempotencyKey": {
         "name": "Idempotency-Key",
         "in": "header",
@@ -5393,14 +5454,35 @@
           "maxLength": 160
         }
       },
-      "PipelineSkill": {
-        "name": "skill",
+      "PipelinePackage": {
+        "name": "package",
         "in": "path",
         "required": true,
+        "description": "Package id `publisher/name`, encoded as one segment (`publisher%2Fname`).",
         "schema": {
           "type": "string",
-          "minLength": 1,
+          "minLength": 3,
           "maxLength": 160
+        }
+      },
+      "PipelineAgent": {
+        "name": "agent",
+        "in": "query",
+        "required": false,
+        "description": "The agent this read or operation is for, `publisher/name`; omitted is `aomi/main`. Discovery and execution use the same capability view of it.",
+        "schema": {
+          "type": "string",
+          "pattern": "^[^/]+/[^/]+$"
+        }
+      },
+      "PipelineOperationPackage": {
+        "name": "package",
+        "in": "query",
+        "required": false,
+        "description": "The one package a core operation may use the labels of, `publisher/name`; omitted, the labels its arguments name choose.",
+        "schema": {
+          "type": "string",
+          "pattern": "^[^/]+/[^/]+$"
         }
       },
       "CatalogCursor": {
@@ -5409,17 +5491,6 @@
         "required": false,
         "schema": {
           "type": "string"
-        }
-      },
-      "AppPageLimit": {
-        "name": "limit",
-        "in": "query",
-        "required": false,
-        "schema": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 20,
-          "default": 20
         }
       },
       "CatalogPageLimit": {
@@ -5504,16 +5575,10 @@
             "maxLength": 512,
             "description": "User message_key to replace with message. Replace the conversation from that message and run the new text as a normal turn; mutually exclusive with regenerate."
           },
-          "applicationId": {
-            "type": ["integer", "null"]
-          },
-          "app": {
-            "type": ["string", "null"]
-          },
-          "mode": {
+          "agent": {
             "type": ["string", "null"],
-            "enum": ["auto", "direct", null],
-            "description": "Execution policy. Omit for Auto unless app or applicationId selects a Direct target."
+            "pattern": "^[^/ ]+/[^/ ]+$",
+            "description": "The agent a new session runs as, publisher/name. A session keeps its agent: naming another is refused with thread_agent_mismatch. Unknown is 404 agent_not_found. A browser Origin other than Aomi's portal that the agent's allowed_origins does not list is 403 origin_not_allowed."
           },
           "model": {
             "type": ["string", "null"]
@@ -5534,6 +5599,14 @@
           "cursor": {
             "type": ["string", "null"],
             "description": "The caller's current event cursor. When supplied, the start page carries only events after it instead of the whole history; an expired cursor falls back to the full page rather than failing the accepted turn."
+          },
+          "packages": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[^/ ]+/[^/ ]+$"
+            },
+            "description": "Packages (publisher/name) active from this turn's first pass. Each must be on for the caller in the session's agent, else 422 package_not_on."
           },
           "wallet": {
             "type": ["string", "null"],
@@ -5680,7 +5753,7 @@
           "broadcaster": {
             "type": "string",
             "enum": ["wallet", "hosted", "venue"],
-            "description": "Selected submitter. Auto selects hosted before assembly; an explicit wallet selection is invalid for Auto. App policy still bounds this choice."
+            "description": "Selected submitter. Auto selects hosted before assembly; an explicit wallet selection is invalid for Auto. Agent policy still bounds this choice."
           }
         }
       },
@@ -5709,7 +5782,7 @@
           "broadcaster": {
             "type": "string",
             "enum": ["wallet", "hosted", "venue"],
-            "description": "Selected submitter. Auto selects hosted before assembly; an explicit wallet selection is invalid for Auto. App policy still bounds this choice."
+            "description": "Selected submitter. Auto selects hosted before assembly; an explicit wallet selection is invalid for Auto. Agent policy still bounds this choice."
           }
         }
       },
@@ -6085,7 +6158,7 @@
           "broadcaster": {
             "type": "string",
             "enum": ["wallet", "hosted", "venue"],
-            "description": "Selected submitter. Auto selects hosted before assembly; an explicit wallet selection is invalid for Auto. App policy still bounds this choice."
+            "description": "Selected submitter. Auto selects hosted before assembly; an explicit wallet selection is invalid for Auto. Agent policy still bounds this choice."
           },
           "state": {
             "type": "string",
@@ -6795,7 +6868,7 @@
               "call_id",
               "agent_id",
               "label",
-              "app",
+              "agent",
               "resumed"
             ],
             "properties": {
@@ -6811,7 +6884,7 @@
               "label": {
                 "type": ["string", "null"]
               },
-              "app": {
+              "agent": {
                 "type": "string"
               },
               "resumed": {
@@ -6832,7 +6905,7 @@
               "type",
               "call_id",
               "agent_id",
-              "app",
+              "agent",
               "phase",
               "elapsed_ms",
               "observed_at_ms"
@@ -6847,7 +6920,7 @@
               "agent_id": {
                 "type": "string"
               },
-              "app": {
+              "agent": {
                 "type": "string"
               },
               "phase": {
@@ -8011,6 +8084,7 @@
           "chain_name",
           "holder",
           "source",
+          "coverage",
           "complete",
           "items",
           "total_matching",
@@ -8047,11 +8121,16 @@
           },
           "source": {
             "type": "string",
-            "enum": ["alchemy_portfolio"]
+            "enum": ["alchemy_portfolio", "rpc"]
+          },
+          "coverage": {
+            "type": "string",
+            "enum": ["indexed", "known_tokens_only"],
+            "description": "known_tokens_only: the chain has no indexer; only the native balance and the tokens known there were read."
           },
           "complete": {
             "type": "boolean",
-            "description": "True when all indexer pages were traversed; incomplete traversal returns an error. Does not imply price coverage or a stable snapshot."
+            "description": "True when all indexer pages were traversed; always false for known_tokens_only. Does not imply price coverage or a stable snapshot."
           },
           "total_matching": {
             "type": "integer"
@@ -8590,13 +8669,13 @@
           },
           "origin": {
             "type": "object",
-            "description": "App, skills, and Catalog operations that assembled the actions.",
-            "required": ["app", "operations"],
+            "description": "The agent, activated packages and operations that assembled the actions. A Build whose origin names no agent was staged before Builds named one: simulate and commit refuse it with 422 restage.",
+            "required": ["agent", "operations"],
             "properties": {
-              "app": {
+              "agent": {
                 "type": "string"
               },
-              "skills": {
+              "packages": {
                 "type": "array",
                 "items": {
                   "type": "string"
@@ -8621,7 +8700,7 @@
           },
           "attestation": {
             "type": "string",
-            "description": "Server authentication of the Build owner, app scope, status, and simulation guard evidence. Older attestation versions require a new stage and simulation."
+            "description": "Server authentication of the Build owner, agent, status, and simulation guard evidence. Older attestation versions require a new stage and simulation."
           },
           "transactionSafetyMode": {
             "$ref": "#/components/schemas/TransactionSafetyMode",
@@ -9696,7 +9775,7 @@
           "review",
           "wallet_attempt",
           "origin",
-          "origin_app",
+          "origin_agent_id",
           "initiator",
           "notify",
           "sign_url",
@@ -9730,7 +9809,7 @@
           "broadcaster": {
             "type": "string",
             "enum": ["wallet", "hosted", "venue"],
-            "description": "Selected submitter. Auto selects hosted before assembly; an explicit wallet selection is invalid for Auto. App policy still bounds this choice."
+            "description": "Selected submitter. Auto selects hosted before assembly; an explicit wallet selection is invalid for Auto. Agent policy still bounds this choice."
           },
           "state": {
             "type": "string",
@@ -9747,6 +9826,9 @@
           },
           "approval": {
             "$ref": "#/components/schemas/CommitApprovalView"
+          },
+          "account_change": {
+            "$ref": "#/components/schemas/AccountChange"
           },
           "supported_transports": {
             "type": "array",
@@ -9883,9 +9965,9 @@
             ],
             "description": "Where the commit's thread was started."
           },
-          "origin_app": {
+          "origin_agent_id": {
             "type": ["integer", "null"],
-            "description": "Application id the thread runs inside, if any."
+            "description": "Agent id the thread runs inside, if any."
           },
           "initiator": {
             "type": "string",
@@ -9989,7 +10071,7 @@
           "provider",
           "created_at",
           "agent_wallet_id",
-          "maker_app"
+          "maker_agent"
         ],
         "properties": {
           "id": {
@@ -10029,165 +10111,19 @@
             "type": ["string", "null"],
             "description": "The agent wallet this key belongs to; its EVM and SVM keys share it."
           },
-          "maker_app": {
+          "maker_agent": {
             "type": ["string", "null"],
-            "description": "The app that made the agent wallet."
+            "description": "The agent that made the agent wallet."
           },
           "ask_mode": {
             "type": "string",
             "enum": ["ask_aomi", "ask_client", "instant"],
-            "description": "An agent wallet's ask mode for the caller's connection: ask_aomi (the user approves its trades on Aomi), ask_client (the caller approves its own trades), instant (they sign at once)."
+            "description": "An agent wallet's ask mode for the caller's connection: ask_aomi (the user approves its trades on Aomi), ask_client (the caller approves its own trades), instant (they sign at once). Before the rename these were portal, here and instant."
           }
         }
       },
-      "CreditBalance": {
-        "properties": {
-          "available_microusd": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "balance_microusd": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "debt_microusd": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "included": {
-            "properties": {
-              "limit_microusd": {
-                "format": "int64",
-                "type": "integer"
-              },
-              "remaining_microusd": {
-                "format": "int64",
-                "type": "integer"
-              },
-              "used_microusd": {
-                "format": "int64",
-                "type": "integer"
-              }
-            },
-            "required": [
-              "limit_microusd",
-              "used_microusd",
-              "remaining_microusd"
-            ],
-            "type": "object"
-          },
-          "period_utc_month": {
-            "type": "string"
-          },
-          "reserved_microusd": {
-            "format": "int64",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "balance_microusd",
-          "reserved_microusd",
-          "available_microusd",
-          "debt_microusd",
-          "period_utc_month",
-          "included"
-        ],
-        "type": "object"
-      },
-      "CreditLedger": {
-        "properties": {
-          "entries": {
-            "items": {
-              "properties": {
-                "amount_microusd": {
-                  "format": "int64",
-                  "type": "integer"
-                },
-                "application_id": {
-                  "type": ["integer", "null"]
-                },
-                "created_at": {
-                  "format": "int64",
-                  "type": "integer"
-                },
-                "entry_kind": {
-                  "type": "string"
-                },
-                "external_payment_reference": {
-                  "type": ["string", "null"]
-                },
-                "id": {
-                  "format": "int64",
-                  "type": "integer"
-                },
-                "metadata": {
-                  "additionalProperties": true,
-                  "type": "object"
-                },
-                "payment_method": {
-                  "type": ["string", "null"]
-                },
-                "payment_provider": {
-                  "type": ["string", "null"]
-                }
-              },
-              "required": ["id", "amount_microusd", "entry_kind", "created_at"],
-              "type": "object"
-            },
-            "type": "array"
-          },
-          "next_before_id": {
-            "type": ["integer", "null"]
-          }
-        },
-        "required": ["entries", "next_before_id"],
-        "type": "object"
-      },
       "FundingEvent": {
-        "properties": {
-          "amount_microusd": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "created_at": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "environment": {
-            "enum": ["test", "production"],
-            "type": "string"
-          },
-          "error_code": {
-            "type": ["string", "null"]
-          },
-          "id": {
-            "type": "string"
-          },
-          "idempotency_key": {
-            "type": "string"
-          },
-          "method": {
-            "enum": ["card", "wallet"],
-            "type": "string"
-          },
-          "provider_reference": {
-            "type": ["string", "null"]
-          },
-          "status": {
-            "enum": [
-              "awaiting_action",
-              "processing",
-              "credited",
-              "failed",
-              "canceled"
-            ],
-            "type": "string"
-          },
-          "terms": {
-            "additionalProperties": true,
-            "type": "object"
-          }
-        },
+        "type": "object",
         "required": [
           "id",
           "idempotency_key",
@@ -10200,43 +10136,189 @@
           "error_code",
           "created_at"
         ],
-        "type": "object"
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "idempotency_key": {
+            "type": "string"
+          },
+          "amount_microusd": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "method": {
+            "type": "string",
+            "enum": ["card", "wallet"]
+          },
+          "environment": {
+            "type": "string",
+            "enum": ["test", "production"]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "awaiting_action",
+              "processing",
+              "credited",
+              "failed",
+              "canceled"
+            ]
+          },
+          "terms": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "provider_reference": {
+            "type": ["string", "null"]
+          },
+          "error_code": {
+            "type": ["string", "null"]
+          },
+          "created_at": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
       },
       "FundingResult": {
+        "type": "object",
+        "required": ["funding_event", "action"],
         "properties": {
+          "funding_event": {
+            "$ref": "#/components/schemas/FundingEvent"
+          },
           "action": {
             "oneOf": [
               {
+                "type": "object",
+                "required": ["kind", "client_secret"],
                 "properties": {
-                  "client_secret": {
-                    "description": "Ephemeral confirmation secret; never log",
-                    "type": "string"
-                  },
                   "kind": {
                     "const": "confirm_card"
+                  },
+                  "client_secret": {
+                    "type": "string",
+                    "description": "Ephemeral confirmation secret; never log"
                   }
-                },
-                "required": ["kind", "client_secret"],
-                "type": "object"
+                }
               },
               {
+                "type": "object",
+                "required": ["kind"],
                 "properties": {
                   "kind": {
-                    "enum": ["wait", "done"],
-                    "type": "string"
+                    "type": "string",
+                    "enum": ["wait", "done"]
                   }
-                },
-                "required": ["kind"],
-                "type": "object"
+                }
               }
             ]
-          },
-          "funding_event": {
-            "$ref": "#/components/schemas/FundingEvent"
           }
-        },
-        "required": ["funding_event", "action"],
-        "type": "object"
+        }
+      },
+      "CreditBalance": {
+        "type": "object",
+        "required": [
+          "balance_microusd",
+          "reserved_microusd",
+          "available_microusd",
+          "debt_microusd",
+          "period_utc_month",
+          "included"
+        ],
+        "properties": {
+          "balance_microusd": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reserved_microusd": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "available_microusd": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "debt_microusd": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "period_utc_month": {
+            "type": "string"
+          },
+          "included": {
+            "type": "object",
+            "required": [
+              "limit_microusd",
+              "used_microusd",
+              "remaining_microusd"
+            ],
+            "properties": {
+              "limit_microusd": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "used_microusd": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "remaining_microusd": {
+                "type": "integer",
+                "format": "int64"
+              }
+            }
+          }
+        }
+      },
+      "CreditLedger": {
+        "type": "object",
+        "required": ["entries", "next_before_id"],
+        "properties": {
+          "next_before_id": {
+            "type": ["integer", "null"]
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "amount_microusd", "entry_kind", "created_at"],
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "amount_microusd": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "entry_kind": {
+                  "type": "string"
+                },
+                "created_at": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "agent_id": {
+                  "type": ["integer", "null"]
+                },
+                "payment_method": {
+                  "type": ["string", "null"]
+                },
+                "payment_provider": {
+                  "type": ["string", "null"]
+                },
+                "external_payment_reference": {
+                  "type": ["string", "null"]
+                },
+                "metadata": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -10251,14 +10333,13 @@
               "agent:read": "Read owned Agent turns and sessions",
               "agent:write": "Start, continue, interrupt, update, or delete Agent sessions",
               "agent:actions:resolve": "Resolve a durable Agent Action",
-              "pipeline:catalog": "Browse public Pipeline apps, skills, and operations",
+              "pipeline:catalog": "Browse an agent's Pipeline packages and operations",
               "pipeline:execute": "Attempt Pipeline execution subject to Gate F policy",
               "account:transaction-safety:read": "Read owned transaction safety preferences",
               "account:transaction-safety:write": "Update owned transaction safety preferences",
-              "account:apps:read": "Read available applications and installed state",
-              "account:apps:write": "Install and remove applications",
-              "account:credentials:read": "Read credential declarations and presence without values",
-              "account:credentials:write": "Save and remove owned application credentials",
+              "account:packages:read": "Read the package Library: each package's state and slot status, never values",
+              "account:packages:write": "Switch packages on or off, and add and remove private packages",
+              "account:credentials:write": "Save and remove the account's own package keys",
               "mcp:agent": "Use the Agent MCP protected resource",
               "mcp:pipeline": "Use the Pipeline MCP protected resource",
               "payments:submit": "Attach a client-held payment signature"
@@ -10269,27 +10350,27 @@
         "x-aomi-resources": {
           "agent": "https://aomi.chat/v1/agent",
           "pipeline": "https://aomi.chat/v1/pipeline",
-          "agentMcp": "https://aomi.chat/v1/agent/mcp",
-          "appMcp": "https://aomi.chat/v1/apps/{app}/mcp",
+          "agentGatewayMcp": "https://aomi.chat/v1/agent/mcp",
+          "agentMcp": "https://aomi.chat/v1/agents/{agent}/mcp",
           "pipelineMcp": "https://aomi.chat/v1/pipeline/mcp",
           "account": "https://aomi.chat/v1/account"
         }
       },
       "paymentOAuth": {
+        "type": "oauth2",
         "flows": {
           "authorizationCode": {
             "authorizationUrl": "https://aomi.chat/api/auth/oauth2/authorize",
+            "tokenUrl": "https://aomi.chat/api/auth/oauth2/token",
             "scopes": {
-              "account:credits:fund": "Fund personal credits",
               "account:credits:read": "Read personal credits",
-              "account:usage:read": "Read priced account usage",
+              "account:credits:fund": "Fund personal credits",
+              "builder:credits:read": "Read builder credits",
               "builder:credits:fund": "Fund builder credits",
-              "builder:credits:read": "Read builder credits"
-            },
-            "tokenUrl": "https://aomi.chat/api/auth/oauth2/token"
+              "account:usage:read": "Read priced account usage"
+            }
           }
-        },
-        "type": "oauth2"
+        }
       }
     }
   }

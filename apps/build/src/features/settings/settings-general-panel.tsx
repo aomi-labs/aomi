@@ -9,10 +9,10 @@ export function SettingsGeneralPanel() {
     <div className="space-y-10">
       <section className="space-y-6">
         <div className="space-y-3">
-          <h2 className="font-display text-foreground text-lg font-normal tracking-tight">
+          <h2 className="type-section-page text-aomi-fg">
             Deployment platform
           </h2>
-          <p className="text-subtle max-w-2xl text-sm leading-6">
+          <p className="text-aomi-muted max-w-2xl type-row font-normal leading-6">
             Enter the platform name provided by your partner. Build checks for
             an exact match without exposing a directory of supported platforms.
           </p>
@@ -22,7 +22,7 @@ export function SettingsGeneralPanel() {
             fallback={
               <div
                 aria-hidden
-                className="border-border h-9 w-full rounded-md border"
+                className="border-aomi-border h-9 w-full rounded-control border"
               />
             }
           >

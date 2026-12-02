@@ -43,14 +43,12 @@ const frameScope = vi.hoisted(() => ({
 const backendUrlState = vi.hoisted(() => ({
   current: "https://api.example.test",
 }));
-const requestedAppState = vi.hoisted(() => ({
+const requestedAgentState = vi.hoisted(() => ({
   current: {
-    app: null,
-    applicationId: null,
+    agent: null,
     locked: false,
   } as {
-    app: string | null;
-    applicationId: string | null;
+    agent: string | null;
     locked: boolean;
   },
 }));
@@ -72,9 +70,6 @@ const runtimeState = vi.hoisted(() => ({
 const settingsOpenRequest = vi.hoisted(() => ({
   current: undefined as undefined | ((tab: string) => void),
 }));
-const accountOverviewState = vi.hoisted(() => ({
-  current: null as null | { user: { user_id: string; apps?: string[] } },
-}));
 
 vi.mock("@aomi-labs/react", () => ({
   useAomiRuntime: () => ({
@@ -93,7 +88,7 @@ vi.mock("@aomi-labs/widget/frame", async () => {
     AomiFrame: {
       Root: ({
         accountSessionAvailable,
-        applicationId,
+        agent,
         agentTarget,
         children,
         showSidebar,
@@ -101,7 +96,7 @@ vi.mock("@aomi-labs/widget/frame", async () => {
         displayPersistence,
       }: {
         accountSessionAvailable: boolean;
-        applicationId?: string | null;
+        agent?: string | null;
         agentTarget?: unknown;
         children?: React.ReactNode;
         showSidebar?: boolean;
@@ -115,7 +110,7 @@ vi.mock("@aomi-labs/widget/frame", async () => {
           <Scope.Provider value={true}>
             <div
               data-account-session-available={String(accountSessionAvailable)}
-              data-application-id={applicationId ?? ""}
+              data-agent={agent ?? ""}
               data-agent-target={agentTarget ? JSON.stringify(agentTarget) : ""}
               data-instance={instance}
               data-display-persistence={displayPersistence ?? ""}
@@ -137,16 +132,16 @@ vi.mock("@aomi-labs/widget/frame", async () => {
       }: {
         controlBarProps?: {
           routing?: unknown;
-          initialAppTag?: unknown;
-          enabledAppIds?: readonly string[];
+          initialAgentTag?: unknown;
         };
         sendDisabled?: boolean;
       }) => (
         <div
           data-send-disabled={String(Boolean(sendDisabled))}
           data-routing={JSON.stringify(controlBarProps?.routing)}
-          data-app-tag={JSON.stringify(controlBarProps?.initialAppTag ?? null)}
-          data-enabled-apps={JSON.stringify(controlBarProps?.enabledAppIds)}
+          data-agent-tag={JSON.stringify(
+            controlBarProps?.initialAgentTag ?? null,
+          )}
           data-testid="composer"
         />
       ),
@@ -156,7 +151,7 @@ vi.mock("@aomi-labs/widget/frame", async () => {
 
 vi.mock("@/lib/portal-client-options", () => ({
   usePortalClientOptions: () => ({}),
-  useRequestedAppConfig: () => requestedAppState.current,
+  useRequestedAgentConfig: () => requestedAgentState.current,
 }));
 
 vi.mock("@aomi-labs/widget/host-composition", async () => {
@@ -173,16 +168,28 @@ vi.mock("@aomi-labs/widget/host-composition", async () => {
     },
     HeaderControls: ({
       onOpenSettings,
+      onOpenPackages,
       showSettings,
+      showLibrary = true,
     }: {
       onOpenSettings: () => void;
+      onOpenPackages: () => void;
       showSettings: boolean;
-    }) =>
-      showSettings ? (
-        <button type="button" onClick={onOpenSettings}>
-          Open settings
-        </button>
-      ) : null,
+      showLibrary?: boolean;
+    }) => (
+      <>
+        {showLibrary ? (
+          <button type="button" onClick={onOpenPackages}>
+            Open capability library
+          </button>
+        ) : null}
+        {showSettings ? (
+          <button type="button" onClick={onOpenSettings}>
+            Open settings
+          </button>
+        ) : null}
+      </>
+    ),
     PackagesModal: () => <div data-testid="packages-modal" />,
     SettingsModal: ({
       initialTab,
@@ -197,13 +204,6 @@ vi.mock("@aomi-labs/widget/host-composition", async () => {
         data-topup={String(initialTopUp)}
       />
     ),
-    useAccountOverview: () => {
-      if (!React.useContext(frameScope.context!))
-        throw new Error(
-          "Portal account display reads require the frame runtime",
-        );
-      return accountOverviewState.current;
-    },
     usePortalWalletAccountMenu: () => undefined,
     // Mirrors the widget: a user, a confirmed guest, nobody, or not known yet.
     useRuntimeAccount: () => {
@@ -247,12 +247,10 @@ describe("PortalAomiFrame account bootstrap", () => {
       accountStatus: "loading",
       accountUser: undefined,
     };
-    requestedAppState.current = {
-      app: null,
-      applicationId: null,
+    requestedAgentState.current = {
+      agent: null,
       locked: false,
     };
-    accountOverviewState.current = null;
     settingsOpenRequest.current = undefined;
     window.history.replaceState({}, "", "/");
     runtimeState.current.currentThreadId = "initial";
@@ -273,19 +271,25 @@ describe("PortalAomiFrame account bootstrap", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("reads installed apps from the frame's account display cache", () => {
+  it("shows the Library to everyone and Settings to a signed-in account", () => {
+    walletKitState.current = { accountStatus: "ready" };
+    const view = render(<PortalAomiFrame />);
+    expect(
+      screen.queryByRole("button", { name: "Open settings" }),
+    ).not.toBeInTheDocument();
+    act(() => {
+      screen.getByRole("button", { name: "Open capability library" }).click();
+    });
+    expect(screen.getByTestId("packages-modal")).toBeInTheDocument();
     walletKitState.current = {
       accountStatus: "ready",
       accountUser: { id: "acct-a" },
     };
-    accountOverviewState.current = {
-      user: { user_id: "acct-a", apps: ["default", "uniswap"] },
-    };
-    render(<PortalAomiFrame />);
-    expect(screen.getByTestId("composer")).toHaveAttribute(
-      "data-enabled-apps",
-      '["default","uniswap"]',
-    );
+    view.rerender(<PortalAomiFrame />);
+    expect(screen.getByRole("button", { name: "Open settings" })).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Open capability library" }),
+    ).toBeVisible();
   });
 
   it("waits for a booting wallet kit with no account status before validating a saved URL", async () => {
@@ -487,42 +491,35 @@ describe("PortalAomiFrame account bootstrap", () => {
     );
   });
 
-  it("runs Auto only, with no Direct targets, even with installed apps", () => {
+  it("talks to aomi/main, with no routed agent", () => {
     walletKitState.current = {
       accountStatus: "ready",
       accountUser: { id: "acct-a" },
-    };
-    accountOverviewState.current = {
-      user: { user_id: "acct-a", apps: ["default", "credential-demo"] },
     };
 
     render(<PortalAomiFrame />);
 
     expect(JSON.parse(screen.getByTestId("composer").dataset.routing!)).toEqual(
-      { targets: [{ mode: "auto" }] },
+      {},
     );
   });
 
-  it("pre-tags an unlocked ?app= link instead of routing it Direct", () => {
+  it("pre-tags an unlocked ?agent= link instead of routing to it", () => {
     walletKitState.current = {
       accountStatus: "ready",
       accountUser: { id: "acct-a" },
     };
-    requestedAppState.current = {
-      app: "credential-demo",
-      applicationId: "16",
+    requestedAgentState.current = {
+      agent: "aomi/credential-demo",
       locked: false,
     };
 
     render(<PortalAomiFrame />);
 
     const composer = screen.getByTestId("composer");
-    expect(JSON.parse(composer.dataset.routing!)).toEqual({
-      targets: [{ mode: "auto" }],
-    });
-    expect(JSON.parse(composer.dataset.appTag!)).toEqual({
-      app: "credential-demo",
-      applicationId: 16,
+    expect(JSON.parse(composer.dataset.routing!)).toEqual({});
+    expect(JSON.parse(composer.dataset.agentTag!)).toEqual({
+      agent: "aomi/credential-demo",
     });
     expect(screen.getByTestId("aomi-frame")).toHaveAttribute(
       "data-agent-target",
@@ -627,7 +624,7 @@ describe("PortalAomiFrame account bootstrap", () => {
   });
 
   it("opens a credit top-up handoff and retains it through sign-in", () => {
-    window.history.replaceState({}, "", "/?topup=credits&app=demo");
+    window.history.replaceState({}, "", "/?topup=credits&agent=demo");
     const view = render(<PortalAomiFrame />);
     expect(screen.getByTestId("settings-modal")).toHaveAttribute(
       "data-tab",
@@ -637,7 +634,7 @@ describe("PortalAomiFrame account bootstrap", () => {
       "data-topup",
       "true",
     );
-    expect(window.location.search).toBe("?app=demo");
+    expect(window.location.search).toBe("?agent=demo");
     walletKitState.current = {
       accountStatus: "ready",
       accountUser: { id: "acct-a" },
@@ -765,7 +762,7 @@ describe("PortalAomiFrame account bootstrap", () => {
     runtimeState.current.threadMetadata = new Map([
       ["owned-chat", { title: "Hello", status: "regular" }],
     ]);
-    window.history.replaceState({}, "", "/?thread=owned-chat&app=search");
+    window.history.replaceState({}, "", "/?thread=owned-chat&agent=search");
     const view = render(<PortalAomiFrame />);
     runtimeState.current.showNotification.mockClear();
     runtimeState.current.selectThread.mockClear();
@@ -776,28 +773,27 @@ describe("PortalAomiFrame account bootstrap", () => {
     runtimeState.current.threadMetadata = new Map();
     await act(async () => view.rerender(<PortalAomiFrame />));
 
-    expect(window.location.search).toBe("?app=search");
+    expect(window.location.search).toBe("?agent=search");
     expect(runtimeState.current.showNotification).not.toHaveBeenCalled();
     expect(runtimeState.current.selectThread).not.toHaveBeenCalled();
     expect(runtimeState.current.createThread).not.toHaveBeenCalled();
   });
 
-  it("isolates a locked project chat to its application", () => {
+  it("isolates a locked project chat to its agent", () => {
     walletKitState.current = {
       accountStatus: "ready",
       accountUser: { id: "acct-a" },
     };
-    requestedAppState.current = {
-      app: "goal-digger",
-      applicationId: "2936682",
+    requestedAgentState.current = {
+      agent: "aomi/goal-digger",
       locked: true,
     };
 
     render(<PortalAomiFrame />);
 
     expect(screen.getByTestId("aomi-frame")).toHaveAttribute(
-      "data-application-id",
-      "2936682",
+      "data-agent",
+      "aomi/goal-digger",
     );
     expect(screen.getByTestId("aomi-frame")).toHaveAttribute(
       "data-show-sidebar",
@@ -805,24 +801,12 @@ describe("PortalAomiFrame account bootstrap", () => {
     );
     expect(screen.getByTestId("aomi-frame")).toHaveAttribute(
       "data-agent-target",
-      JSON.stringify({
-        mode: "direct",
-        app: "goal-digger",
-        applicationId: 2936682,
-      }),
+      JSON.stringify({ agent: "aomi/goal-digger" }),
     );
     expect(JSON.parse(screen.getByTestId("composer").dataset.routing!)).toEqual(
-      {
-        targets: [
-          {
-            mode: "direct",
-            apps: [{ app: "goal-digger", applicationId: 2936682 }],
-          },
-        ],
-        defaultMode: "direct",
-      },
+      { defaultAgent: "aomi/goal-digger" },
     );
-    expect(JSON.parse(screen.getByTestId("composer").dataset.appTag!)).toBe(
+    expect(JSON.parse(screen.getByTestId("composer").dataset.agentTag!)).toBe(
       null,
     );
   });
@@ -958,12 +942,12 @@ describe("ThreadUrlBootstrap", () => {
   });
 
   it("clears the saved URL on real New chat and restores messages through browser back and forward", async () => {
-    window.history.replaceState({}, "", "/?app=default&thread=saved");
+    window.history.replaceState({}, "", "/?agent=default&thread=saved");
     const push = vi.spyOn(window.history, "pushState");
     render(<RuntimeUrlHarness />);
     expect(screen.getByText("saved-message")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "New chat" }));
-    await waitFor(() => expect(window.location.search).toBe("?app=default"));
+    await waitFor(() => expect(window.location.search).toBe("?agent=default"));
     expect(screen.queryByText("saved-message")).not.toBeInTheDocument();
 
     await act(async () => {
@@ -972,7 +956,7 @@ describe("ThreadUrlBootstrap", () => {
     await waitFor(() =>
       expect(screen.getByText("saved-message")).toBeVisible(),
     );
-    expect(window.location.search).toBe("?app=default&thread=saved");
+    expect(window.location.search).toBe("?agent=default&thread=saved");
 
     await act(async () => {
       window.history.forward();
@@ -980,7 +964,7 @@ describe("ThreadUrlBootstrap", () => {
     await waitFor(() =>
       expect(screen.queryByText("saved-message")).not.toBeInTheDocument(),
     );
-    expect(window.location.search).toBe("?app=default");
+    expect(window.location.search).toBe("?agent=default");
     expect(push).toHaveBeenCalledTimes(1);
     push.mockRestore();
   });
@@ -1049,7 +1033,7 @@ describe("ThreadUrlBootstrap", () => {
   });
 
   it("does not replace browser navigation when a router render precedes popstate", async () => {
-    window.history.replaceState({}, "", "/?app=hoodit&thread=saved");
+    window.history.replaceState({}, "", "/?agent=hoodit&thread=saved");
     runtimeState.current = {
       ...runtimeState.current,
       currentThreadId: "saved",
@@ -1060,12 +1044,12 @@ describe("ThreadUrlBootstrap", () => {
     };
     const view = render(<ThreadUrlBootstrap />);
     const push = vi.spyOn(window.history, "pushState");
-    window.history.replaceState({}, "", "/?app=hoodit");
+    window.history.replaceState({}, "", "/?agent=hoodit");
     runtimeState.current.threadMetadata = new Map(
       runtimeState.current.threadMetadata,
     );
     view.rerender(<ThreadUrlBootstrap />);
-    expect(window.location.search).toBe("?app=hoodit");
+    expect(window.location.search).toBe("?agent=hoodit");
     expect(runtimeState.current.createThread).toHaveBeenCalledOnce();
     expect(push).not.toHaveBeenCalled();
     push.mockRestore();
@@ -1074,7 +1058,7 @@ describe("ThreadUrlBootstrap", () => {
   it.each(["missing", "archived"])(
     "settles an unavailable %s URL on a new chat",
     async (kind) => {
-      window.history.replaceState({}, "", "/?app=default&thread=unavailable");
+      window.history.replaceState({}, "", "/?agent=default&thread=unavailable");
       if (kind === "archived")
         runtimeState.current.threadMetadata = new Map([
           ["unavailable", { status: "archived", title: "Old chat" }],
@@ -1083,7 +1067,7 @@ describe("ThreadUrlBootstrap", () => {
       expect(runtimeState.current.selectThread).not.toHaveBeenCalled();
       expect(runtimeState.current.createThread).toHaveBeenCalledOnce();
       expect(runtimeState.current.showNotification).toHaveBeenCalledOnce();
-      expect(window.location.search).toBe("?app=default");
+      expect(window.location.search).toBe("?agent=default");
     },
   );
 

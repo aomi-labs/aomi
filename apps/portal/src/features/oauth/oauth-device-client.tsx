@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, CircleCheck } from "lucide-react";
+import { CheckCircleIcon, CheckIcon } from "@aomi-labs/widget/icons";
 import { useSearchParams } from "@/lib/navigation";
 import {
   AomiButton,
@@ -35,7 +35,7 @@ type Step =
 const RESOURCES: Record<string, string> = {
   "/v1": "your Aomi account",
   "/v1/agent": "Aomi chat on your account",
-  "/v1/pipeline": "Aomi apps and tools on your account",
+  "/v1/pipeline": "Aomi packages and tools on your account",
   "/v1/account": "your account settings",
 };
 
@@ -212,7 +212,7 @@ export function DeviceSheet() {
           </div>
           <p
             data-device-code
-            className="border-aomi-border rounded-card w-full border border-dashed p-3.5 text-center font-mono text-[22px] font-semibold leading-none tracking-[0.14em]"
+            className="border-aomi-border rounded-card w-full border border-dashed p-3.5 text-center type-title-page font-mono tracking-widest"
           >
             {state.code}
           </p>
@@ -225,7 +225,7 @@ export function DeviceSheet() {
           >
             {scopeLines(state.scopes).map((line) => (
               <li key={line} className="flex items-start gap-2">
-                <Check className="text-aomi-success mt-0.5 size-4 shrink-0" />
+                <CheckIcon className="text-aomi-success mt-0.5 size-4 shrink-0" />
                 {line}
               </li>
             ))}
@@ -281,7 +281,7 @@ export function DeviceSheet() {
             value={draft}
             aria-label="Code from your terminal"
             onChange={(event) => setDraft(event.target.value)}
-            className="border-aomi-border bg-aomi-bg rounded-control h-10 w-full border px-3 text-center font-mono uppercase tracking-[0.14em] outline-none"
+            className="border-aomi-border bg-aomi-bg rounded-control h-10 w-full border px-3 type-control text-center font-mono uppercase tracking-widest outline-none"
           />
           <AomiButton
             type="submit"
@@ -319,9 +319,8 @@ export function DeviceSheet() {
       />
       {state.step === "connected" ? (
         <div className="flex flex-col items-center gap-4 px-5 pb-5">
-          <CircleCheck
+          <CheckCircleIcon
             className="text-aomi-success size-12"
-            strokeWidth={1.5}
           />
           {state.note ? <SheetAlert>{state.note}</SheetAlert> : null}
         </div>

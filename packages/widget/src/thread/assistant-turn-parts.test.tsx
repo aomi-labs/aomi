@@ -97,17 +97,12 @@ vi.mock("./markdown-text", async () => {
   return { MarkdownText: () => <span>{useMessagePartText().text}</span> };
 });
 
-vi.mock(
-  "./working-trace-rows",
-  async (importOriginal) => ({
-    ...(await importOriginal<
-      typeof import("./working-trace-rows")
-    >()),
-    prefersReducedMotion: () => true,
-  }),
-);
+vi.mock("./working-trace-rows", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./working-trace-rows")>()),
+  prefersReducedMotion: () => true,
+}));
 
-import { AssistantTurnParts } from "./working-trace";
+import { AssistantTurnParts } from "./assistant-turn-parts";
 
 afterEach(cleanup);
 beforeEach(() => {
@@ -234,7 +229,11 @@ describe("AssistantTurnParts lifecycle", () => {
 
     state.turnState = "complete";
     view.rerender(<AssistantTurnParts />);
-    expect(view.container.querySelector(".aui-working-trace")).toBeNull();
+    // The Working row closes in place rather than unmounting.
+    const trace = view.container.querySelector(".aui-working-trace");
+    expect(trace).toHaveAttribute("aria-hidden", "true");
+    expect(trace).toHaveAttribute("inert");
+    expect(trace).not.toContainElement(view.getByText(state.answerText));
     expect(
       view.container.querySelector(".aui-working-answer"),
     ).toHaveTextContent(state.answerText);
@@ -322,7 +321,7 @@ describe("AssistantTurnParts lifecycle", () => {
     expect(trace).not.toContainElement(view.getByText(state.answerText));
   });
 
-  it("keeps completed tool work green", () => {
+  it("settles completed tool work as Worked, without a failure", () => {
     const view = render(<AssistantTurnParts />);
 
     act(() => {
@@ -332,7 +331,7 @@ describe("AssistantTurnParts lifecycle", () => {
     view.rerender(<AssistantTurnParts />);
 
     expect(view.getByRole("button", { name: /Worked/ })).toBeTruthy();
-    expect(view.container.querySelector(".text-aomi-success")).toBeTruthy();
+    expect(view.container.querySelector(".text-aomi-danger")).toBeNull();
     expect(view.queryByText(/failed before it could finish/i)).toBeNull();
   });
 

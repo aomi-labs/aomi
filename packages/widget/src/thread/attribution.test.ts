@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AppWindowIcon, PuzzleIcon } from "lucide-react";
-import { getAppIcon } from "@/icons/app-map";
+import { AppWindowIcon, PackageIcon, PuzzlePieceIcon } from "@/icons/ui-icons";
 import { getSkillIcon } from "@/icons/skills/skill-icons";
 import type { ToolChip } from "@aomi-labs/client/trace";
 import { interpretToolStep, type TraceAttribution } from "./attribution";
@@ -14,162 +13,85 @@ const drawn = (chip: ToolChip | undefined) =>
   chip?.icon ? { ...chip, icon: traceIcon(chip.icon) } : chip;
 
 const attribution: TraceAttribution = {
-  apps: [
-    { name: "hoodit", metadata: { tool_names: ["hoodit_search_tokens"] } },
-    { name: "hyperliquid", metadata: { tool_names: ["hyperliquid_orders"] } },
-  ],
-  skills: [
+  agents: [
     {
-      id: "lifi_swap",
-      name: "lifi_swap",
-      injectedTools: ["lifi_get_quote", "lifi_prepare_swap_tx"],
+      agent_id: 7,
+      agent: "aomi/hoodit",
+      display_name: "Hoodit",
+      metadata: { tool_names: ["hoodit_search_tokens"] },
     },
     {
-      id: "defillama",
-      name: "defillama",
-      injectedTools: [
-        "defillama_prices",
-        "defillama_find_yields",
-        "defillama_find_protocols",
-      ],
-    },
-    {
-      id: "hoodit/markets",
-      name: "hoodit/markets",
-      injectedTools: ["hoodit_search_tokens"],
+      agent_id: 7,
+      agent: "aomi/hyperliquid",
+      display_name: "Hyperliquid",
+      metadata: { tool_names: ["hyperliquid_orders"] },
     },
   ],
 };
 
 describe("trace attribution", () => {
-  it("shows app artwork and readable skill names without changing the raw identifier", () => {
+  it("shows one readable chip per package without changing the raw identifier", () => {
     const result = {
       activated: [
-        "hoodit/markets",
-        "hyperliquid/portfolio",
-        "hoodit/coin-scanner",
+        "aomi/hoodit/markets",
+        "aomi/hyperliquid/portfolio",
+        "aomi/hoodit/coin-scanner",
       ],
     };
     const step = interpretToolStep({
-      toolName: "activate_skills",
+      toolName: "activate_package",
       result,
       attribution,
     });
-    expect(step.chips.map((chip) => chip.label)).toEqual([
-      "Hoodit / Markets",
-      "Hyperliquid / Portfolio",
-      "Hoodit / Coin Scanner",
-    ]);
-    expect(drawn(step.chips[0])?.icon).toBe(getAppIcon("hoodit"));
-    expect(drawn(step.chips[1])?.icon).toBe(getAppIcon("hyperliquid"));
-    expect(result.activated[0]).toBe("hoodit/markets");
-  });
-
-  it("attributes pending, completed and failed injected calls", () => {
-    for (const result of [
-      undefined,
-      { quote_id: "q" },
-      { error: "Quote unavailable" },
-    ]) {
-      const step = interpretToolStep({
-        toolName: "lifi_get_quote",
-        result,
-        attribution,
-      });
-      expect(
-        drawn(step.chips.find((chip) => chip.attribution === "skill")),
-      ).toMatchObject({
-        label: "LI.FI",
-        icon: getSkillIcon("lifi_swap"),
-        title: "Skill: LI.FI",
-      });
-      expect(step.failed).toBe(Boolean(result && "error" in result));
-    }
-  });
-
-  it("keeps quote facts ahead of the skill badge", () => {
-    const step = interpretToolStep({
-      toolName: "lifi_get_quote",
-      result: {
-        quote_id: "quote-1",
-        chain_id: 8453,
-        from_token: { symbol: "USDC" },
-        to_token: { symbol: "ETH" },
-        from_amount: { display: "10 USDC" },
-        estimate: { to_amount_display: "0.002 ETH" },
+    expect(step.title).toBe("Activate package");
+    expect(
+      step.chips.map(({ id, packageId, label, title }) => ({
+        id,
+        packageId,
+        label,
+        title,
+      })),
+    ).toEqual([
+      {
+        id: "package:aomi/hoodit",
+        packageId: "aomi/hoodit",
+        label: "Hoodit",
+        title: "Hoodit · Skills: markets, coin-scanner",
       },
-      attribution,
-    });
-    expect(step.title).toBe("Quote LI.FI swap");
-    expect(step.chips.map((chip) => chip.label)).toEqual([
-      "Base",
-      "USDC -> ETH",
-      "10 USDC",
-      "0.002 ETH",
-      "LI.FI",
-    ]);
-  });
-
-  it("appends the DefiLlama skill badge after research facts", () => {
-    const step = interpretToolStep({
-      toolName: "defillama_prices",
-      argsText: JSON.stringify({ topic: "Price ETH", tokens: ["ETH"] }),
-      result: {
-        source: "defillama",
-        prices: [{ query: "ETH", symbol: "ETH", price_usd: 2689.4 }],
-        unresolved: [],
+      {
+        id: "package:aomi/hyperliquid",
+        packageId: "aomi/hyperliquid",
+        label: "Hyperliquid",
+        title: "Hyperliquid · Skills: portfolio",
       },
-      attribution,
-    });
-    expect(step.chips.map((chip) => chip.label)).toEqual([
-      "ETH $2,689",
-      "DefiLlama",
     ]);
-    expect(drawn(step.chips.at(-1))).toMatchObject({
-      attribution: "skill",
-      icon: getSkillIcon("defillama"),
-      title: "Skill: DefiLlama",
-    });
+    expect(drawn(step.chips[0])?.icon).toBe(PackageIcon);
+    expect(result.activated[0]).toBe("aomi/hoodit/markets");
   });
 
-  it("shows a single combined app/skill badge for an owned tool", () => {
-    const step = interpretToolStep({
-      toolName: "hoodit_search_tokens",
-      attribution,
-    });
-    expect(step.chips.map((chip) => chip.label)).toEqual(["Hoodit / Markets"]);
-  });
-
-  it("uses app metadata when a skill owner is not available", () => {
+  it("attributes a tool to the agent that declares it", () => {
     const step = interpretToolStep({
       toolName: "hyperliquid_orders",
       attribution,
     });
     expect(drawn(step.chips[0])).toMatchObject({
       label: "Hyperliquid",
-      icon: getAppIcon("hyperliquid"),
+      icon: AppWindowIcon,
     });
   });
 
-  it("attributes arbitrary app and skill names using declarations, regardless of tool spelling", () => {
+  it("attributes arbitrary agent names using declarations, regardless of tool spelling", () => {
     for (const name of ["atlas", "weather-service", "community_42"]) {
       const catalog: TraceAttribution = {
-        apps: [
+        agents: [
           {
-            name,
-            label: "Custom App",
-            applicationId: 42,
+            agent_id: 42,
+            agent: `publisher/${name}`,
+            display_name: "Custom Agent",
             metadata: {
-              registered_via: "activate_apps",
+              registered_via: "official_source",
               tool_names: ["fetch_record"],
             },
-          },
-        ],
-        skills: [
-          {
-            id: `${name}/research`,
-            name: "Research",
-            injectedTools: ["read_data"],
           },
         ],
       };
@@ -179,16 +101,9 @@ describe("trace attribution", () => {
             .chips[0],
         ),
       ).toMatchObject({
-        id: `app:${name}`,
-        label: "Custom App",
+        id: `agent:publisher/${name}`,
+        label: "Custom Agent",
         icon: AppWindowIcon,
-      });
-      expect(
-        interpretToolStep({ toolName: "read_data", attribution: catalog })
-          .chips[0],
-      ).toMatchObject({
-        skillId: `${name}/research`,
-        label: "Custom App / Research",
       });
       expect(
         interpretToolStep({ toolName: `${name}_unknown`, attribution: catalog })
@@ -197,11 +112,12 @@ describe("trace attribution", () => {
     }
   });
 
-  it("does not infer app ownership from prefixes, even for registered hosted apps", () => {
-    const apps = ["hoodit", "hyperliquid", "atlas"].map((name) => ({
-      name,
-      applicationId: 42,
-      metadata: { registered_via: "activate_apps" },
+  it("does not infer agent ownership from prefixes, even for registered hosted agents", () => {
+    const agents = ["hoodit", "hyperliquid", "atlas"].map((name) => ({
+      agent_id: 42,
+      agent: `publisher/${name}`,
+      display_name: name,
+      metadata: {},
     }));
     for (const toolName of [
       "hoodit_get_portfolio",
@@ -210,44 +126,32 @@ describe("trace attribution", () => {
       "atlas/lookup",
     ]) {
       expect(
-        interpretToolStep({ toolName, attribution: { apps } }).chips,
+        interpretToolStep({ toolName, attribution: { agents } }).chips,
       ).toEqual([]);
     }
   });
 
-  it("uses the declared owner even when a tool is named after another app", () => {
+  it("uses the declared owner even when a tool is named after another agent", () => {
     const step = interpretToolStep({
       toolName: "hoodit_get_portfolio",
       attribution: {
-        apps: [
-          { name: "hoodit" },
+        agents: [
           {
-            name: "analytics",
+            agent_id: 7,
+            agent: "aomi/hoodit",
+            display_name: "Hoodit",
+            metadata: {},
+          },
+          {
+            agent_id: 7,
+            agent: "aomi/analytics",
+            display_name: "Analytics",
             metadata: { tool_names: ["hoodit_get_portfolio"] },
           },
         ],
       },
     });
     expect(step.chips[0].label).toBe("Analytics");
-  });
-
-  it("does not infer skill ownership from protocol-specific tool results", () => {
-    for (const toolName of [
-      "lifi_get_quote",
-      "jupiter_prepare_swap",
-      "Swap ETH to USDC",
-    ]) {
-      const step = interpretToolStep({
-        toolName,
-        result: {
-          quote_id: "q",
-          tool: "lifi",
-          chain_id: 8453,
-          tx: { to: "0x123", data: "0x", value: "0" },
-        },
-      });
-      expect(step.chips.some((chip) => chip.skillId)).toBe(false);
-    }
   });
 
   it("does not attribute generic calls or guesses from names/previous activations", () => {
@@ -265,7 +169,7 @@ describe("trace attribution", () => {
       expect(
         step.chips.some(
           (chip) =>
-            chip.id?.startsWith("skill:") || chip.id?.startsWith("app:"),
+            chip.id?.startsWith("skill:") || chip.id?.startsWith("agent:"),
         ),
       ).toBe(false);
     }
@@ -273,153 +177,182 @@ describe("trace attribution", () => {
 
   it("retains attribution in serialized child-agent results and routed envelopes", () => {
     const step = interpretToolStep({
-      toolName: "activate_skills",
+      toolName: "activate_package",
       result: JSON.stringify({
         __aomi_tool_return: true,
-        __aomi_tool_value: { activated: ["hoodit/markets"] },
+        __aomi_tool_value: { activated: ["aomi/hoodit/markets"] },
       }),
       attribution,
     });
-    expect(step.chips[0].label).toBe("Hoodit / Markets");
+    expect(step.chips[0]).toMatchObject({
+      packageId: "aomi/hoodit",
+      label: "Hoodit",
+    });
   });
 
-  it("shows requested skills while pending and only accepted skills after completion", () => {
+  it("shows requested packages while pending and only accepted packages after completion", () => {
     const input = {
-      toolName: "activate_skills",
-      argsText: JSON.stringify({ skill_ids: ["hoodit/markets", "lifi_swap"] }),
+      toolName: "activate_package",
+      argsText: JSON.stringify({
+        ids: ["aomi/hoodit/markets", "lifi_swap"],
+      }),
       attribution,
     };
-    expect(interpretToolStep(input).chips).toHaveLength(2);
+    expect(
+      interpretToolStep(input).chips.map((chip) => chip.packageId),
+    ).toEqual(["aomi/hoodit", "lifi_swap"]);
     expect(
       interpretToolStep({
         ...input,
         result: {
           activated: ["lifi_swap"],
-          rejected: [["hoodit/markets", "unavailable"]],
+          rejected: [["aomi/hoodit/markets", "unavailable"]],
         },
       }).chips.map((chip) => chip.label),
     ).toEqual(["LI.FI"]);
   });
 
-  it("keeps same-named skills from different apps distinct", () => {
+  it("keeps same-named skills from different packages distinct", () => {
     const step = interpretToolStep({
-      toolName: "activate_skills",
-      result: { activated: ["hoodit/portfolio", "hyperliquid/portfolio"] },
+      toolName: "activate_package",
+      result: {
+        activated: ["aomi/hoodit/portfolio", "aomi/hyperliquid/portfolio"],
+      },
       attribution,
     });
     expect(step.chips).toHaveLength(2);
     expect(new Set(step.chips.map((chip) => chip.id)).size).toBe(2);
   });
 
-  it("uses a generic app icon for unknown and community publisher identities", () => {
+  it("uses the generic package icon for unknown and community publishers", () => {
     const step = interpretToolStep({
-      toolName: "activate_skills",
-      result: { activated: ["unknown/portfolio", "hyperliquid/trading"] },
+      toolName: "activate_package",
+      result: {
+        activated: ["unknown/portfolio", "publisher/hyperliquid/trading"],
+      },
       attribution: {
-        apps: [
+        agents: [
           {
-            name: "hyperliquid",
-            applicationId: 77,
-            label: "Community Exchange",
-            metadata: { registered_via: "activate_apps" },
+            agent_id: 77,
+            agent: "publisher/hyperliquid",
+            display_name: "Community Exchange",
+            metadata: { registered_via: "official_source" },
           },
         ],
       },
     });
     expect(drawn(step.chips[0])).toMatchObject({
-      label: "Unknown / Portfolio",
-      icon: AppWindowIcon,
+      packageId: "unknown/portfolio",
+      label: "Portfolio",
+      icon: PackageIcon,
     });
     expect(drawn(step.chips[1])).toMatchObject({
-      label: "Community Exchange / Trading",
-      icon: AppWindowIcon,
+      packageId: "publisher/hyperliquid",
+      label: "Hyperliquid",
+      icon: PackageIcon,
     });
   });
 
-  it("does not borrow official artwork for an unverified skill namespace", () => {
+  it("names an activated package as the packages feed does", () => {
     const step = interpretToolStep({
-      toolName: "activate_skills",
-      result: { activated: ["hyperliquid/portfolio"] },
-      attribution: { skills: [] },
+      toolName: "activate_package",
+      result: { activated: ["acme/feeds/prices"] },
+      attribution: {
+        packages: [
+          { id: "acme/feeds", label: "Price Feeds", Icon: PackageIcon },
+        ],
+      },
+    });
+    expect(step.chips[0]).toMatchObject({
+      packageId: "acme/feeds",
+      label: "Price Feeds",
+      title: "Price Feeds · Skills: prices",
+    });
+  });
+
+  it("does not borrow official artwork for a package outside the catalog", () => {
+    const step = interpretToolStep({
+      toolName: "activate_package",
+      result: { activated: ["aomi/hyperliquid/portfolio"] },
+      attribution: {},
     });
     expect(drawn(step.chips[0])).toMatchObject({
-      label: "Hyperliquid / Portfolio",
-      icon: AppWindowIcon,
+      label: "Hyperliquid",
+      icon: PackageIcon,
     });
   });
 
-  it("does not guess when multiple apps or skills declare the same bare tool", () => {
+  it("does not guess when multiple agents declare the same bare tool", () => {
     const step = interpretToolStep({
       toolName: "lookup",
       attribution: {
-        apps: ["one", "two"].map((name) => ({
-          name,
+        agents: ["one", "two"].map((name) => ({
+          agent_id: 1,
+          agent: `publisher/${name}`,
+          display_name: name,
           metadata: { tool_names: ["lookup"] },
-        })),
-        skills: ["one/read", "two/read"].map((id) => ({
-          id,
-          name: id,
-          injectedTools: ["lookup"],
         })),
       },
     });
     expect(step.chips).toEqual([]);
   });
 
-  it("recognizes skill activation", () => {
+  it("recognizes package activation", () => {
     const step = interpretToolStep({
-      toolName: "activate_skills",
+      toolName: "activate_package",
       result: {
-        activated: ["aerodrome"],
+        activated: ["krexa"],
         rejected: [["common_erc20", "token_budget_trim"]],
         applied_scope: "current_serve_cycle",
       },
     });
 
-    expect(step.title).toBe("Activate skill");
-    expect(labelsFor(step.chips)).toEqual(["Aerodrome"]);
-    expect(drawn(step.chips[0])?.icon).toBe(getSkillIcon("aerodrome"));
-    expect(drawn(step.chips[0])?.icon).not.toBe(PuzzleIcon);
+    expect(step.title).toBe("Activate package");
+    expect(labelsFor(step.chips)).toEqual(["Krexa"]);
+    expect(step.chips[0].title).toBe("Package: Krexa");
+    expect(drawn(step.chips[0])?.icon).toBe(getSkillIcon("krexa"));
+    expect(drawn(step.chips[0])?.icon).not.toBe(PuzzlePieceIcon);
     expect(step.chips[0].icon).not.toBe(step.icon);
     expect(step.failed).toBe(false);
   });
 
-  it("uses the display name for LI.FI skill activation", () => {
+  it("uses the display name for LI.FI package activation", () => {
     const step = interpretToolStep({
-      toolName: "activate_skills",
+      toolName: "activate_package",
       result: {
         activated: ["common_erc20", "lifi_swap"],
         applied_scope: "current_serve_cycle",
       },
     });
 
-    expect(step.title).toBe("Activate skill");
+    expect(step.title).toBe("Activate package");
     expect(labelsFor(step.chips)).toEqual(["ERC20", "LI.FI"]);
     expect(drawn(step.chips[0])?.icon).toBe(getSkillIcon("common_erc20"));
-    expect(drawn(step.chips[1])?.icon).toBe(getSkillIcon("lifi_swap"));
+    // LI.FI is a package now: it draws its own icon, never a TS mark.
+    expect(drawn(step.chips[1])?.icon).toBe(PuzzlePieceIcon);
   });
 
-  it("shows active skills on a check without an empty placeholder badge", () => {
+  it("shows active packages on a check without an empty placeholder badge", () => {
     const step = interpretToolStep({
-      toolName: "activate_skills",
+      toolName: "activate_package",
       result: {
         activated: [],
         rejected: [],
         applied_scope: "thread",
-        active_skill_ids: ["aave", "common_erc20", "lifi_swap"],
+        active: ["aave", "common_erc20", "lifi_swap"],
       },
     });
 
-    expect(step.title).toBe("Check active skills");
+    expect(step.title).toBe("Check active packages");
     expect(labelsFor(step.chips)).toEqual(["Aave", "ERC20", "LI.FI"]);
-    expect(drawn(step.chips[0])?.icon).toBe(getSkillIcon("aave"));
+    expect(drawn(step.chips[1])?.icon).toBe(getSkillIcon("common_erc20"));
     expect(step.failed).toBe(false);
 
-    const noActiveSkills = interpretToolStep({
-      toolName: "activate_skills",
-      result: { activated: [], active_skill_ids: [] },
+    const noActivePackages = interpretToolStep({
+      toolName: "activate_package",
+      result: { activated: [], active: [] },
     });
-    expect(noActiveSkills.title).toBe("Check active skills");
-    expect(noActiveSkills.chips).toEqual([]);
+    expect(noActivePackages.title).toBe("Check active packages");
+    expect(noActivePackages.chips).toEqual([]);
   });
 });

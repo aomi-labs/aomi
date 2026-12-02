@@ -85,8 +85,8 @@ test("signed-in chat, account, settings, and usage surfaces match visual contrac
   await settleVisuals(page);
   await expect(settings).toHaveScreenshot("billing-settings.png", screenshot());
   await settings
-    .getByRole("group", { name: "Billing view" })
-    .getByRole("button", { name: "Usage", exact: true })
+    .getByRole("radiogroup", { name: "Billing view" })
+    .getByRole("radio", { name: "Usage", exact: true })
     .click();
   await expect(
     settings.getByRole("link", { name: /Full statement/ }),
@@ -161,7 +161,10 @@ test("wallet handoff failure, rejection, replay, and reload preserve one durable
       return page.getByTestId(testIds.txReview).count();
     })
     .toBe(0);
-  const rejected = page.locator('[aria-label$="signing: rejected"]');
+  // A rejected Action is finished: one History line that says so.
+  const rejected = page
+    .getByTestId("activity-history-row")
+    .filter({ hasText: "Rejected" });
   await expect(rejected).toHaveCount(1);
   await settleVisuals(page);
   await expect(sidebar).toHaveScreenshot(
@@ -216,10 +219,10 @@ test("wallet handoff failure, rejection, replay, and reload preserve one durable
   await page.reload({ waitUntil: "domcontentloaded" });
   await openActionThread(page);
   await expect(page.getByTestId(testIds.txReview)).toHaveCount(0);
-  await expect(page.locator('[aria-label$="signing: rejected"]')).toHaveCount(
-    1,
-  );
-  await expect(page.getByTestId("activity-transaction")).toHaveCount(1);
+  // A finished Action leaves To sign for one History line.
+  await expect(rejected).toHaveCount(1);
+  await expect(page.getByTestId("activity-transaction")).toHaveCount(0);
+  await expect(page.getByTestId("activity-history-row")).toHaveCount(1);
 });
 
 test("controlled delayed child activity follows inner layout growth without moving the outer reader", async ({
@@ -279,7 +282,7 @@ test("controlled delayed child activity follows inner layout growth without movi
       call_id: callId,
       agent_id: agentId,
       label: "Controlled child",
-      app: "default",
+      agent: "aomi/main",
       resumed: false,
     }),
     event("turn_state_changed", { state: "processing" }),
@@ -306,7 +309,7 @@ test("controlled delayed child activity follows inner layout growth without movi
     event("task_completed", {
       call_id: callId,
       agent_id: agentId,
-      app: "default",
+      agent: "aomi/main",
       status: "completed",
       message: "Child finished",
       staged_count: 0,
@@ -391,9 +394,16 @@ test("controlled delayed child activity follows inner layout growth without movi
   ).toHaveCount(0);
   gates[0]!.release();
   await expect(trace).toContainText("Get chain context");
-  await expect(trace.locator(".aui-working-trace-header")).toContainText(
-    "3 steps",
-  );
+  // While the turn runs, the header shows Working and its time; the step
+  // count sits on the burst line (the agent row and its child step).
+  const header = trace.locator(".aui-working-trace-header");
+  await expect(header.getByLabel("Working time")).toBeVisible();
+  await expect(header).not.toContainText("steps");
+  const burst = trace
+    .locator(".aui-trace-burst")
+    .last()
+    .locator('[data-flip="count"]');
+  await expect(burst).toHaveText("2 steps");
 
   const viewport = page.locator(".aui-thread-viewport");
   await expect
@@ -421,23 +431,13 @@ test("controlled delayed child activity follows inner layout growth without movi
       element.textContent = `Controlled progress stays visible while the child works. ${"Growing streamed paragraph with wrapped lines. ".repeat(100)} Last streamed line is visible.`;
     });
   await expect(trace).toContainText("Last streamed line is visible.");
-  await expect(trace.locator(".aui-working-trace-header")).toContainText(
-    "3 steps",
-  );
-  const inner = trace.locator(".aui-working-trace-viewport");
-  await expect
-    .poll(() =>
-      inner.evaluate((element) => element.scrollHeight - element.clientHeight),
-    )
-    .toBeGreaterThan(100);
-  await expect
-    .poll(() =>
-      inner.evaluate(
-        (element) =>
-          element.scrollHeight - element.clientHeight - element.scrollTop,
-      ),
-    )
-    .toBeLessThan(3);
+  await expect(burst).toHaveText("2 steps");
+  // Since 3aa160d5a the trace has no inner scrolling viewport: the note grows
+  // in place and only a burst of more than five steps scrolls in its own
+  // window, which two child steps do not reach.
+  await expect(
+    trace.locator('.aui-working-trace-scroll[role="group"]'),
+  ).toHaveCount(0);
   expect(
     Math.abs(
       (await viewport.evaluate((element) => element.scrollTop)) - before,
@@ -446,9 +446,8 @@ test("controlled delayed child activity follows inner layout growth without movi
 
   gates[1]!.release();
   await expect(trace).toContainText("Estimate fee");
-  await expect(trace.locator(".aui-working-trace-header")).toContainText(
-    "4 steps",
-  );
+  await expect(burst).toHaveText("3 steps");
+  await expect(header).not.toContainText("steps");
   await expect(trace).toContainText("Controlled progress stays visible");
   const after = await viewport.evaluate((element) => element.scrollTop);
   expect(Math.abs(after - before)).toBeLessThan(4);
@@ -656,7 +655,10 @@ test("unfinished callback transactions animate beside a completed sibling throug
   });
   const card = (label: string) =>
     page
-      .locator('[data-testid="activity-transaction"]')
+      // Waiting work sits in To sign, finished work as a History line.
+      .locator(
+        '[data-testid="activity-transaction"], [data-testid="activity-history-row"]',
+      )
       .filter({ has: page.locator(`[title="${label}"]`) });
   const active = (label: string) =>
     card(label).locator('[data-active-phase="true"]');

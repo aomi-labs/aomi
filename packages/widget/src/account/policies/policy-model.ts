@@ -11,6 +11,7 @@ import {
   type AomiPolicyEnforcement,
   type AomiPolicyProvider,
   type AomiWalletPolicies,
+  type AomiPublicPackage,
 } from "@aomi-labs/client";
 import {
   assetChain,
@@ -20,6 +21,7 @@ import {
   toLabel,
 } from "@/account/policies/policy-format";
 import { explorerUrl, type IdentifierKind } from "@/thread/explorer-links";
+import { packageIconUrl } from "@/icons/preview-package-icons";
 
 /** "Policy" on screen, "rule" on the wire. One row may span chains, each with its own total. */
 export type PolicyChain = {
@@ -124,7 +126,13 @@ export type PolicyTokenChain = {
 
 export type PolicyCatalog = {
   tokens: readonly { symbol: string; chains: readonly PolicyTokenChain[] }[];
-  apps: readonly { id: string; label: string; chains: readonly string[] }[];
+  apps: readonly {
+    id: string;
+    label: string;
+    chains: readonly string[];
+    /** Its package's icon, as the Library shows it; none draws the cube. */
+    iconUrl?: string | null;
+  }[];
 };
 
 /** Who can hold a new policy on a network; absent means Aomi only. */
@@ -496,7 +504,20 @@ export const activePolicyCount = (
   now = Date.now(),
 ) => policyRows(rules, null, now).filter((policy) => !policy.ended).length;
 
-export function policyCatalog(catalog: AomiPolicyCatalog): PolicyCatalog {
+/** The package an app is named for: `jupiter_lend` is `aomi/jupiter-lend`,
+ * else any publisher's `…/jupiter-lend`. */
+function appPackage(id: string, packages: readonly AomiPublicPackage[]) {
+  const name = id.replaceAll("_", "-");
+  return (
+    packages.find((row) => row.id === `aomi/${name}`) ??
+    packages.find((row) => row.id.endsWith(`/${name}`))
+  );
+}
+
+export function policyCatalog(
+  catalog: AomiPolicyCatalog,
+  packages: readonly AomiPublicPackage[] = [],
+): PolicyCatalog {
   const tokens = new Map<string, PolicyTokenChain[]>();
   for (const token of catalog.tokens) {
     const network = assetNetwork(token.asset);
@@ -518,7 +539,10 @@ export function policyCatalog(catalog: AomiPolicyCatalog): PolicyCatalog {
   }
   return {
     tokens: [...tokens].map(([symbol, chains]) => ({ symbol, chains })),
-    apps: catalog.apps,
+    apps: catalog.apps.map((app) => {
+      const row = appPackage(app.id, packages);
+      return { ...app, iconUrl: row ? packageIconUrl(row) : null };
+    }),
   };
 }
 

@@ -1,17 +1,19 @@
 "use client";
 
-import { StatusPill } from "@/ui/aomi/status-pill";
 import type { ReactNode } from "react";
 import type {
-  AppModelRow,
-  AppOutcomeItem,
-  AppToolItem,
-  AppUsageEntry,
+  AgentModelRow,
+  AgentOutcomeItem,
+  AgentToolItem,
+  AgentUsageEntry,
   MonthlyStatement,
   UsagePeriod,
 } from "./types";
-import { ExternalLink, LoaderCircle } from "lucide-react";
+import { ArrowSquareOutIcon, CircleNotchIcon } from "@/icons/ui-icons";
 import { SectionHeader } from "@/ui/aomi/section-header";
+import { Tag } from "@/ui/aomi/status-pill";
+import { dataTable } from "@/ui/aomi/data-table";
+import { cn } from "@/lib/cn";
 import { shortAddress } from "@aomi-labs/client";
 
 /* ---------------------------------------------------------------------- */
@@ -84,14 +86,14 @@ export function monthShortLabel(period: UsagePeriod): string {
   return `${MONTHS[m - 1]} ${y}`;
 }
 
-/** `byApp[].app` uses id-style keys for some apps ("default") and
- * name-style for others ("foo app") — match against either. */
-export function findAppEntry(
+/** `byAgent[].agent` uses id-style keys for some agents ("default") and
+ * name-style for others ("foo agent") — match against either. */
+export function findAgentEntry(
   month: MonthlyStatement,
   key: string,
-): AppUsageEntry | undefined {
+): AgentUsageEntry | undefined {
   const norm = key.trim().toLowerCase();
-  return month.apps.find(
+  return month.agents.find(
     (a) =>
       a.id === key ||
       a.id.toLowerCase() === norm ||
@@ -100,107 +102,98 @@ export function findAppEntry(
 }
 
 /* ---------------------------------------------------------------------- */
-/* By-app matrix (frameless)                                               */
+/* By-agent matrix (frameless)                                               */
 /* ---------------------------------------------------------------------- */
 
 const MATRIX_COLS = "grid-cols-[1fr_96px_96px_96px_96px]";
 
 export function MatrixTable({
   month,
-  appId,
-  framed = false,
+  agentScope,
 }: {
   month: MonthlyStatement;
-  /** When set (and not "all"), show only that app's row and hide the total. */
-  appId?: string;
-  /** Render as a self-contained bordered table (the statement page). */
-  framed?: boolean;
+  /** When set (and not "all"), show only that agent's row and hide the total. */
+  agentScope?: string;
 }) {
-  const showTotal = !appId || appId === "all";
-  const rows = month.byApp.filter(
-    (r) => showTotal || findAppEntry(month, r.app)?.id === appId,
+  const showTotal = !agentScope || agentScope === "all";
+  const rows = month.byAgent.filter(
+    (r) => showTotal || findAgentEntry(month, r.agent)?.id === agentScope,
   );
 
-  // Framed: the table *is* the card — the header and total fills are clipped by
-  // the rounded border, so the corners resolve instead of floating in a padded box.
-  const pad = framed ? "px-4" : "";
-
+  // The table is the card: the shared frame, grey header, hairline rows.
   return (
-    <div
-      className={
-        framed ? "border-aomi-border overflow-hidden rounded-xl border" : ""
-      }
-    >
-      <div className="overflow-x-auto">
-        <div className="min-w-[540px]">
-          <div
-            className={`grid ${MATRIX_COLS} border-aomi-border text-aomi-muted items-center gap-2 border-b text-[12px] font-medium ${pad} ${
-              framed ? "bg-aomi-surface py-2.5" : "pb-2"
-            }`}
-          >
-            <span>App</span>
-            <span className="text-right">Model</span>
-            <span className="text-right">Tool use</span>
-            <span className="text-right">Outcome</span>
-            <span className="text-right">Total</span>
-          </div>
+    <div className={dataTable.frame}>
+      <div className="min-w-[540px]">
+        <div
+          className={cn(
+            "grid h-9 items-center gap-2 px-4",
+            MATRIX_COLS,
+            dataTable.head,
+          )}
+        >
+          <span>Agent</span>
+          <span className="text-right">Model</span>
+          <span className="text-right">Tool use</span>
+          <span className="text-right">Outcome</span>
+          <span className="text-right">Total</span>
+        </div>
 
-          <div className="divide-aomi-border flex flex-col divide-y">
-            {rows.map((row) => {
-              const entry = findAppEntry(month, row.app);
-              const txns = entry?.outcome?.txns ?? 0;
-              return (
-                <div
-                  key={row.app}
-                  className={`grid ${MATRIX_COLS} items-center gap-2 py-3 ${pad} ${
-                    framed ? "hover:bg-aomi-surface/70 transition-colors" : ""
-                  }`}
-                >
-                  <span className="truncate text-[13px]">{row.app}</span>
-                  <MatrixCell
-                    value={row.modelUsd}
-                    tooltip={entry ? `${entry.model.turns} turns` : undefined}
-                    chip={entry?.settings.appByok ? "app key" : undefined}
-                  />
-                  <MatrixCell
-                    value={row.toolUsd}
-                    tooltip={
-                      entry?.tool ? `${entry.tool.calls} calls` : undefined
-                    }
-                  />
-                  <MatrixCell
-                    value={row.outcomeUsd}
-                    tooltip={
-                      entry?.outcome
-                        ? `${txns} transaction${txns === 1 ? "" : "s"} · ${entry.outcome.items[0]?.bps ?? 0} bps`
-                        : undefined
-                    }
-                  />
-                  <span className="text-right text-[13px] font-semibold tabular-nums">
-                    {usd(row.totalUsd)}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-
+        <div className={dataTable.body}>
+          {rows.map((row) => {
+            const entry = findAgentEntry(month, row.agent);
+            const txns = entry?.outcome?.txns ?? 0;
+            return (
+              <div
+                key={row.agent}
+                className={cn(
+                  "aomi-row-padding grid items-center gap-2",
+                  MATRIX_COLS,
+                )}
+              >
+                <span className="truncate type-meta">{row.agent}</span>
+                <MatrixCell
+                  value={row.modelUsd}
+                  tooltip={entry ? `${entry.model.turns} turns` : undefined}
+                  chip={entry?.settings.agentByok ? "agent key" : undefined}
+                />
+                <MatrixCell
+                  value={row.toolUsd}
+                  tooltip={
+                    entry?.tool ? `${entry.tool.calls} calls` : undefined
+                  }
+                />
+                <MatrixCell
+                  value={row.outcomeUsd}
+                  tooltip={
+                    entry?.outcome
+                      ? `${txns} transaction${txns === 1 ? "" : "s"} · ${entry.outcome.items[0]?.bps ?? 0} bps`
+                      : undefined
+                  }
+                />
+                <span className="text-right type-meta font-semibold tabular-nums">
+                  {usd(row.totalUsd)}
+                </span>
+              </div>
+            );
+          })}
           {showTotal && (
             <div
-              className={`grid ${MATRIX_COLS} border-aomi-border items-center gap-2 border-t py-3 ${pad} ${
-                framed ? "bg-aomi-surface" : ""
-              }`}
+              className={cn(
+                "aomi-row-padding bg-aomi-surface grid items-center gap-2",
+                MATRIX_COLS,
+              )}
             >
-              <span className="text-[13px] font-semibold">Total</span>
-              <span className="text-right text-[13px] font-semibold tabular-nums">
+              <span className="type-meta font-semibold">Total</span>
+              <span className="text-right type-meta font-semibold tabular-nums">
                 {usd(month.columnTotals.modelUsd)}
               </span>
-              <span className="text-right text-[13px] font-semibold tabular-nums">
+              <span className="text-right type-meta font-semibold tabular-nums">
                 {usd(month.columnTotals.toolUsd)}
               </span>
-              <span className="text-right text-[13px] font-semibold tabular-nums">
+              <span className="text-right type-meta font-semibold tabular-nums">
                 {usd(month.columnTotals.outcomeUsd)}
               </span>
-              <span className="text-right text-[13px] font-semibold tabular-nums">
+              <span className="text-right type-meta font-semibold tabular-nums">
                 {usd(month.columnTotals.totalUsd)}
               </span>
             </div>
@@ -221,20 +214,18 @@ function MatrixCell({
   chip?: string;
 }) {
   if (value === null) {
-    return <span className="text-aomi-muted text-right text-[13px]">—</span>;
+    return <span className="text-aomi-muted text-right type-meta">—</span>;
   }
   return (
     <div className="group relative flex justify-end">
-      <span className="flex items-center gap-1.5 text-right text-[13px] tabular-nums">
+      <span className="flex items-center gap-1.5 text-right type-meta tabular-nums">
         {usd(value)}
         {chip && (
-          <span className="border-aomi-border bg-aomi-surface-2 text-aomi-muted whitespace-nowrap rounded-full border px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wide">
-            {chip}
-          </span>
+          <Tag>{chip}</Tag>
         )}
       </span>
       {tooltip && (
-        <span className="border-aomi-overlay-border bg-aomi-surface-2 text-aomi-fg pointer-events-none absolute bottom-full right-0 z-20 mb-1.5 hidden whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-[11px] group-hover:block">
+        <span className="border-aomi-border bg-aomi-surface-2 text-aomi-fg z-popover pointer-events-none absolute bottom-full right-0 mb-1.5 hidden whitespace-nowrap rounded-control border px-2.5 py-1.5 type-label group-hover:block">
           {tooltip}
         </span>
       )}
@@ -262,49 +253,47 @@ export function StatementSection({
   children: ReactNode;
 }) {
   return (
-    <div className="border-aomi-border bg-aomi-bg/40 overflow-hidden rounded-xl border">
+    <div className={dataTable.frame}>
       <div className="border-aomi-border flex items-center justify-between border-b px-4 py-3">
         <div className="flex flex-col gap-0.5">
-          <span className="text-[13px] font-semibold">{title}</span>
-          <span className="text-aomi-muted text-[11px]">{subtitle}</span>
+          <span className="type-meta font-semibold">{title}</span>
+          <span className="text-aomi-muted type-label">{subtitle}</span>
         </div>
-        <span className="text-[13px] font-semibold tabular-nums">{total}</span>
+        <span className="type-meta font-semibold tabular-nums">{total}</span>
       </div>
       {children}
     </div>
   );
 }
 
-export function AppGroup({
-  app,
+export function AgentGroup({
+  agent,
   showModels = true,
   showTools = true,
 }: {
-  app: AppUsageEntry;
+  agent: AgentUsageEntry;
   showModels?: boolean;
   showTools?: boolean;
 }) {
   return (
     <div className="flex flex-col">
-      <div className="bg-aomi-surface-2/40 flex items-center gap-2 px-4 py-2">
-        <span className="text-[13px] font-semibold">{app.name}</span>
-        <SettingsChip app={app} />
+      <div className="bg-aomi-surface flex items-center gap-2 px-4 py-2">
+        <span className="type-meta font-semibold">{agent.name}</span>
+        <SettingsChip agent={agent} />
       </div>
       <div className="divide-aomi-border flex flex-col divide-y">
         {showModels &&
-          app.model.byModel.map((row) => (
+          agent.model.byModel.map((row) => (
             <ModelRow
               key={`${row.provider ?? "unknown"}:${row.model}:${row.paymentMethod ?? "fixture"}`}
-              app={app}
+              agent={agent}
               row={row}
             />
           ))}
-        {showTools && app.tool && (
+        {showTools && agent.tool && (
           <>
-            <div className="bg-aomi-surface-2/20 text-aomi-muted px-4 py-1.5 text-[12px] font-medium">
-              Tool calls
-            </div>
-            {app.tool.items.map((item) => (
+            <div className={dataTable.group}>Tool calls</div>
+            {agent.tool.items.map((item) => (
               <ToolRow key={item.tool} item={item} />
             ))}
           </>
@@ -314,20 +303,22 @@ export function AppGroup({
   );
 }
 
-export function SettingsChip({ app }: { app: AppUsageEntry }) {
-  if (app.native) return <Chip>native · base</Chip>;
+export function SettingsChip({ agent }: { agent: AgentUsageEntry }) {
+  if (agent.builtin) return <Chip>builtin · base</Chip>;
   const paymentMethods = new Set(
-    app.model.byModel
+    agent.model.byModel
       .map((row) => row.paymentMethod)
       .filter((method): method is string => Boolean(method)),
   );
   if ([...paymentMethods].some(isOwnKeyFunding) && paymentMethods.size > 1) {
     return <Chip>mixed billing</Chip>;
   }
-  if (app.settings.appByok) return <Chip>app key · model free</Chip>;
-  return <Chip accent>{`managed · +${app.settings.managedMarkupPct}%`}</Chip>;
+  if (agent.settings.agentByok) return <Chip>agent key · model free</Chip>;
+  return <Chip accent>{`managed · +${agent.settings.managedMarkupPct}%`}</Chip>;
 }
 
+/** A billing label beside an agent or model: a borderless `Tag`; `accent`
+ * marks the managed markup. */
 export function Chip({
   children,
   accent,
@@ -336,57 +327,59 @@ export function Chip({
   accent?: boolean;
 }) {
   return (
-    <StatusPill tone={accent ? "accent" : "neutral"} className="uppercase tracking-wide">
+    <Tag
+      className={accent ? "bg-aomi-accent-tint text-aomi-accent" : undefined}
+    >
       {children}
-    </StatusPill>
+    </Tag>
   );
 }
 
 export function ModelRow({
-  app,
+  agent,
   row,
 }: {
-  app: AppUsageEntry;
-  row: AppModelRow;
+  agent: AgentUsageEntry;
+  row: AgentModelRow;
 }) {
   const isByok = row.paymentMethod
     ? isOwnKeyFunding(row.paymentMethod)
-    : app.settings.appByok;
+    : agent.settings.agentByok;
   const hasMarkup = !isByok && row.baseUsd !== row.chargedUsd;
 
   return (
     <>
       <div className={`grid ${MODEL_COLS} items-center gap-2 px-4 py-2.5`}>
-        <span className="text-[13px]">{modelName(row.model)}</span>
-        <span className="text-aomi-muted font-mono text-[11px]">
+        <span className="type-meta">{modelName(row.model)}</span>
+        <span className="text-aomi-muted type-address">
           in {formatTokens(row.inputTokens)} · out{" "}
           {formatTokens(row.outputTokens)}
         </span>
-        <span className="text-aomi-muted text-right text-[13px] tabular-nums">
+        <span className="text-aomi-muted text-right type-meta tabular-nums">
           {row.turns}
         </span>
         <span
-          className={`text-right text-[13px] tabular-nums ${isByok ? "text-aomi-muted" : ""}`}
+          className={`text-right type-meta tabular-nums ${isByok ? "text-aomi-muted" : ""}`}
         >
           {usd(row.baseUsd)}
         </span>
         <span className="flex items-center justify-end gap-1.5">
           {isByok ? (
-            <span className="text-aomi-success text-[13px]">free</span>
+            <span className="text-aomi-success type-meta">free</span>
           ) : (
             <>
-              <span className="text-[13px] font-medium tabular-nums">
+              <span className="type-meta font-medium tabular-nums">
                 {usd(row.chargedUsd)}
               </span>
               {hasMarkup && (
-                <Chip accent>{`+${app.settings.managedMarkupPct}%`}</Chip>
+                <Chip accent>{`+${agent.settings.managedMarkupPct}%`}</Chip>
               )}
             </>
           )}
         </span>
       </div>
       {isByok && row.note && (
-        <div className="text-aomi-muted -mt-1.5 px-4 pb-2 text-[11px]">
+        <div className="text-aomi-muted -mt-1.5 px-4 pb-2 type-label">
           {row.note}
         </div>
       )}
@@ -398,17 +391,17 @@ function isOwnKeyFunding(funding: string): boolean {
   return funding === "user_key" || funding === "builder_key";
 }
 
-export function ToolRow({ item }: { item: AppToolItem }) {
+export function ToolRow({ item }: { item: AgentToolItem }) {
   return (
     <div className="grid grid-cols-[1fr_80px_80px_90px] items-center gap-2 px-4 py-2.5">
-      <span className="font-mono text-[13px]">{item.tool}</span>
-      <span className="text-aomi-muted text-right text-[13px]">
+      <span className="font-mono type-meta">{item.tool}</span>
+      <span className="text-aomi-muted text-right type-meta">
         {item.calls} calls
       </span>
-      <span className="text-aomi-muted text-right text-[13px]">
+      <span className="text-aomi-muted text-right type-meta">
         {item.unitCredits} cr
       </span>
-      <span className="text-right text-[13px] tabular-nums">
+      <span className="text-right type-meta tabular-nums">
         {usd(item.usd)}
       </span>
     </div>
@@ -418,51 +411,53 @@ export function ToolRow({ item }: { item: AppToolItem }) {
 export function OutcomeTable({
   pairs,
 }: {
-  pairs: { app: AppUsageEntry; item: AppOutcomeItem }[];
+  pairs: { agent: AgentUsageEntry; item: AgentOutcomeItem }[];
 }) {
   return (
     <div className="overflow-x-auto">
       <div className="divide-aomi-border min-w-[760px] divide-y">
         <div
-          className={`grid ${OUTCOME_COLS} border-aomi-border bg-aomi-surface-2/30 text-aomi-muted gap-2 border-b px-4 py-2 text-[12px] font-medium`}
+          className={cn(
+            "grid h-9 items-center gap-2 px-4",
+            OUTCOME_COLS,
+            dataTable.head,
+          )}
         >
           <span>Date</span>
-          <span>App · action</span>
+          <span>Agent · action</span>
           <span className="text-right">Flow</span>
           <span className="text-right">Rate</span>
           <span className="text-right">Fee</span>
           <span className="text-right">Chain</span>
           <span className="text-right">Tx</span>
         </div>
-        {pairs.map(({ app, item }, i) => (
+        {pairs.map(({ agent, item }, i) => (
           <div
-            key={`${app.id}-${i}`}
+            key={`${agent.id}-${i}`}
             className={`grid ${OUTCOME_COLS} items-center gap-2 px-4 py-2.5`}
           >
-            <span className="text-aomi-muted text-[13px]">
+            <span className="text-aomi-muted type-meta">
               {formatShortDate(item.date)}
             </span>
-            <span className="truncate text-[13px]">
-              {app.name} · {item.action}
+            <span className="truncate type-meta">
+              {agent.name} · {item.action}
             </span>
-            <span className="text-right text-[13px] tabular-nums">
+            <span className="text-right type-meta tabular-nums">
               {item.flow}
             </span>
-            <span className="text-aomi-muted text-right text-[13px]">
+            <span className="text-aomi-muted text-right type-meta">
               {item.bps} bps
             </span>
-            <span className="text-right text-[13px] tabular-nums">
+            <span className="text-right type-meta tabular-nums">
               {item.feeToken}
-              <span className="text-aomi-muted block text-[11px]">
+              <span className="text-aomi-muted block type-label">
                 {usd(item.usd)}
               </span>
             </span>
-            <span className="border-aomi-border bg-aomi-surface-2 text-aomi-muted justify-self-end rounded-lg border px-1.5 py-0.5 text-[10px] font-medium">
-              {item.chain}
-            </span>
-            <span className="text-aomi-accent flex items-center justify-end gap-1 font-mono text-[11px]">
+            <Tag className="justify-self-end">{item.chain}</Tag>
+            <span className="text-aomi-accent flex items-center justify-end gap-1 type-address">
               {shortAddress(item.tx)}
-              <ExternalLink size={11} />
+              <ArrowSquareOutIcon size={11} />
             </span>
           </div>
         ))}
@@ -490,24 +485,24 @@ export function StatTile({
   muted?: boolean;
 }) {
   return (
-    <div className="border-aomi-border bg-aomi-raised flex min-w-0 flex-col gap-1 rounded-xl border px-3 py-3 sm:px-4 sm:py-3.5">
-      <span className="text-aomi-muted truncate text-[12px]">{label}</span>
+    <div className="border-aomi-border bg-aomi-raised flex min-w-0 flex-col gap-1 rounded-card border px-3 py-3 sm:px-4 sm:py-3.5">
+      <span className="text-aomi-muted truncate type-meta">{label}</span>
       <span
-        className={`truncate font-semibold tabular-nums tracking-[-0.01em] ${
-          primary ? "text-lg sm:text-xl" : "text-base sm:text-lg"
-        } ${muted ? "text-aomi-muted/70" : ""}`}
+        className={`truncate tabular-nums ${
+          primary ? "type-title" : "type-section-page"
+        } ${muted ? "text-aomi-muted-soft" : ""}`}
       >
         {value}
       </span>
       {detail && (
-        <span className="text-aomi-muted truncate text-[12px]">{detail}</span>
+        <span className="text-aomi-muted truncate type-meta">{detail}</span>
       )}
     </div>
   );
 }
 
 export const USAGE_MATRIX_HINT =
-  "Hover a cell for counts. — means not billed. $0 with an app key means the app uses its own key.";
+  "Hover a cell for counts. — means not billed. $0 with an agent key means the agent uses its own key.";
 
 const SPEND_BREAKDOWN_HINT =
   "Compute is models plus tool calls, billed against your allowance. On-chain fees settle separately, in-token, on your transactions.";
@@ -537,16 +532,16 @@ export function PeriodTotalHero({
   return (
     <div className="border-aomi-border flex items-end justify-between gap-4 border-b pb-4">
       <div className="flex min-w-0 flex-col gap-1">
-        <span className="text-aomi-muted text-[12px]">{periodCaption}</span>
-        <span className="text-lg font-semibold leading-none tracking-[-0.01em]">
+        <span className="text-aomi-muted type-meta">{periodCaption}</span>
+        <span className="type-section-page">
           {periodLabel}
         </span>
       </div>
       <div className="shrink-0 text-right">
-        <span className="text-2xl font-semibold tabular-nums leading-none tracking-[-0.02em]">
+        <span className="type-title tabular-nums">
           {usd(totalUsd)}
         </span>
-        <span className="text-aomi-muted mt-1 block text-[11px]">
+        <span className="text-aomi-muted mt-1 block type-label">
           Total spend this period
         </span>
       </div>
@@ -555,11 +550,11 @@ export function PeriodTotalHero({
 }
 
 function monthActivityStats(month: MonthlyStatement) {
-  const turns = month.apps.reduce((s, a) => s + a.model.turns, 0);
-  const toolCalls = month.apps.reduce((s, a) => s + (a.tool?.calls ?? 0), 0);
-  const txns = month.apps.reduce((s, a) => s + (a.outcome?.txns ?? 0), 0);
-  const hasToolData = month.apps.some((a) => a.tool !== null);
-  const hasOutcomeData = month.apps.some((a) => a.outcome !== null);
+  const turns = month.agents.reduce((s, a) => s + a.model.turns, 0);
+  const toolCalls = month.agents.reduce((s, a) => s + (a.tool?.calls ?? 0), 0);
+  const txns = month.agents.reduce((s, a) => s + (a.outcome?.txns ?? 0), 0);
+  const hasToolData = month.agents.some((a) => a.tool !== null);
+  const hasOutcomeData = month.agents.some((a) => a.outcome !== null);
   const { payment, summary } = month;
   const over = payment.creditBankAppliedUsd > 0;
   const hasAllowance = payment.allowanceCredits.included > 0;
@@ -613,7 +608,7 @@ export function SpendBreakdownSection({ month }: { month: MonthlyStatement }) {
         }
         hint={
           summary.managedMarkupUsd > 0
-            ? `${SPEND_BREAKDOWN_HINT} Compute includes ${usd(summary.managedMarkupUsd)} managed markup on third-party apps.`
+            ? `${SPEND_BREAKDOWN_HINT} Compute includes ${usd(summary.managedMarkupUsd)} managed markup on third-party agents.`
             : SPEND_BREAKDOWN_HINT
         }
       />
@@ -684,10 +679,10 @@ export function AllowanceSettlementSection({
       {showAllowance && allowanceStatus === "ready" && hasAllowance ? (
         <>
           <div className="border-aomi-border flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3 sm:px-5">
-            <span className="text-aomi-fg text-[13px] font-medium">
+            <span className="text-aomi-fg type-meta font-medium">
               Monthly allowance
             </span>
-            <span className="text-aomi-muted text-[12px] tabular-nums">
+            <span className="text-aomi-muted type-meta tabular-nums">
               <span className="text-aomi-fg font-medium">
                 {usd(
                   Math.max(
@@ -703,7 +698,7 @@ export function AllowanceSettlementSection({
           </div>
           <div className="flex flex-col gap-2.5 px-4 py-3.5 sm:px-5">
             <Meter pct={creditsPct} over={over} />
-            <span className="text-aomi-muted text-[12px] leading-snug">
+            <span className="text-aomi-muted type-meta leading-snug">
               Paid via {payment.settledVia}.{" "}
               {over
                 ? `${usd(payment.creditBankAppliedUsd)} applied from your added balance beyond your ${usd(
@@ -743,7 +738,7 @@ function AllowanceSettlementFrame({ children }: { children: ReactNode }) {
         title="Allowance & settlement"
         detail="How usage is paid"
       />
-      <div className="border-aomi-border bg-aomi-raised overflow-hidden rounded-xl border">
+      <div className="border-aomi-border bg-aomi-raised overflow-hidden rounded-card border">
         {children}
       </div>
     </section>
@@ -763,12 +758,12 @@ function AllowanceRow({
 }) {
   return (
     <div className="border-aomi-border flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3 sm:px-5">
-      <span className="text-aomi-fg text-[13px] font-medium">
+      <span className="text-aomi-fg type-meta font-medium">
         Monthly allowance
       </span>
-      <span className="text-aomi-muted text-[12px]">
+      <span className="text-aomi-muted type-meta">
         {status === "loading" || status === "idle" ? (
-          <LoaderCircle
+          <CircleNotchIcon
             aria-label="Loading"
             className="inline size-3.5 animate-spin motion-reduce:animate-none"
           />

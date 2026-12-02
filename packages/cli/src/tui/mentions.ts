@@ -8,63 +8,58 @@ import {
   appendCapabilityHints,
   capabilityHintPayload,
   CHAIN_NAMES,
-  conciseSkillDescription,
   isTestnetChain,
   mentionGroups,
-  parseSkillCatalog,
-  resolveAppIdentity,
+  packageMentions,
+  parsePackageCatalog,
+  resolveAgentIdentity,
   shortAddress,
-  skillLabel,
   SUPPORTED_CHAIN_IDS,
+  type AgentCard,
   type Aomi,
   type AomiAccountWallet,
-  UNTAGGABLE_APPS,
+  type AomiPublicPackage,
   type MentionItem,
 } from "@aomi-labs/client";
+import { plain } from "../trace";
 
 /** Everything "@" can tag, as the composer's picker lists it. */
 export async function mentionCatalog(
   aomi: Aomi,
   thread: string,
+  agents: readonly AgentCard[] = [],
 ): Promise<MentionItem[]> {
-  const [apps, skills, wallets] = await Promise.all([
-    aomi.raw.getApps(thread).catch(() => []),
-    aomi.raw
-      .getPublicCatalog("skills")
-      .then(parseSkillCatalog)
-      .catch(() => []),
+  const [packages, wallets] = await Promise.all([
+    // Signed in: the thread's packages that are on (`aomi/main`'s before the
+    // thread is stored). A guest: the public catalog.
+    aomi.auth.mode === "guest"
+      ? aomi.raw
+          .getPublicCatalog("packages")
+          .then(parsePackageCatalog)
+          .catch(() => [] as AomiPublicPackage[])
+      : aomi.account.packages
+          .list({ threadId: thread })
+          .catch(() => aomi.account.packages.list())
+          .then((catalog) => catalog.packages.filter((row) => row.enabled))
+          .catch(() => [] as AomiPublicPackage[]),
     aomi.auth.mode === "guest"
       ? []
       : aomi.account.wallets.list().catch(() => [] as AomiAccountWallet[]),
   ]);
   const chainName = (id: number) => CHAIN_NAMES[id] ?? String(id);
-  return [
-    ...apps
-      .filter((app) => !UNTAGGABLE_APPS.has(app.name))
-      .map((app): MentionItem => {
-        const { displayName: label, category } = resolveAppIdentity(app);
-        const id =
-          app.applicationId !== null && app.applicationId !== undefined
-            ? `application:${app.applicationId}`
-            : `name:${app.name}`;
-        return {
-          kind: "app",
-          id,
-          label,
-          appName: app.name,
-          description: category.label,
-          searchText: `${app.name} ${label} ${category.label} ${(app.chainIds ?? []).map(chainName).join(" ")}`,
-        };
-      }),
-    ...skills.map(
-      (skill): MentionItem => ({
-        kind: "skill",
-        id: skill.id,
-        label: skillLabel(skill),
-        description: conciseSkillDescription(skill.description),
-        searchText: `${skill.name} ${skill.description} ${skill.tags.join(" ")} ${skill.chainIds.map(chainName).join(" ")}`,
-      }),
-    ),
+  const items: MentionItem[] = [
+    ...agents.map((card): MentionItem => {
+      const { displayName } = resolveAgentIdentity(card);
+      return {
+        kind: "agent",
+        id: `agent:${card.agent}`,
+        label: displayName,
+        description: card.agent,
+        agentName: card.agent,
+        searchText: `${card.agent} ${card.display_name}`,
+      };
+    }),
+    ...packageMentions(packages),
     ...SUPPORTED_CHAIN_IDS.map(
       (id): MentionItem => ({
         kind: "chain",
@@ -84,6 +79,12 @@ export async function mentionCatalog(
     },
     ...walletItems(wallets),
   ];
+  // Drawn, and typed into the editor, beside a pending decision.
+  return items.map((item) => ({
+    ...item,
+    label: plain(item.label),
+    ...(item.description && { description: plain(item.description) }),
+  }));
 }
 
 /** The account's wallets, one entry per wallet: an agent wallet's EVM and SVM keys are one. */

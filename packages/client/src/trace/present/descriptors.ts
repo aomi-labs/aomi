@@ -253,17 +253,23 @@ const descriptorById: Record<string, Descriptor> = {
       { kind: "status" },
     ],
   },
-  "skill.activate": {
+  "package.activate": {
     title: "fixed",
-    fixedTitle: "Activate skill",
-    icon: SHAPE_ICONS.skillActivation,
-    chipPlan: [{ kind: "skill", repeat: true }],
+    fixedTitle: "Activate package",
+    icon: SHAPE_ICONS.packageActivation,
+    chipPlan: [{ kind: "package", repeat: true }],
   },
-  "skill.check": {
+  "tool.search": {
     title: "fixed",
-    fixedTitle: "Check active skills",
-    icon: SHAPE_ICONS.skillActivation,
-    chipPlan: [{ kind: "skill", repeat: true }],
+    fixedTitle: "Searching for a tool",
+    icon: SHAPE_ICONS.search,
+    chipPlan: [{ kind: "query" }, { kind: "function", repeat: true }],
+  },
+  "package.check": {
+    title: "fixed",
+    fixedTitle: "Check active packages",
+    icon: SHAPE_ICONS.packageActivation,
+    chipPlan: [{ kind: "package", repeat: true }],
   },
   "tool.sleep": {
     title: "fixed",

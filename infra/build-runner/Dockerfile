@@ -2,11 +2,11 @@
 #
 # One sandbox per build run boots from this image and executes
 #   bun packages/smither/dist/cli.js run-plan --plan-b64 … --run-id …
-# writing all run state to the shared Postgres (SMITHER_DATABASE_URL).
+# writing run state to SQLite (Container) or shared Postgres (Vercel Sandbox).
 #
 # Everything slow is baked here so runs start in seconds: Rust toolchain,
 # Bun + Node, the claude CLI, a pinned aomi-sdk checkout with prebuilt
-# aomi-build/aomi-run release binaries and warm cargo caches, and the built
+# aomi-openapi and aomi-build-core release binaries and warm cargo caches, and the built
 # @aomi-labs/smither package with its node_modules.
 #
 # Build (see README.md for the VCR push flow):
@@ -23,8 +23,8 @@
 # requirement, so use Debian slim for smaller layers and apt tooling.
 FROM debian:bookworm-slim AS build-runner-runtime
 
-# aomi-sdk's workspace pins rust-version 1.91; validate runs fmt+clippy.
-ARG RUST_VERSION=1.92.0
+# Match the Rust version required by the pinned SDK workspace.
+ARG RUST_VERSION=1.98.0
 ARG NODE_VERSION=24
 ARG BUN_VERSION=1.3.5
 
@@ -45,13 +45,10 @@ RUN NODE_TAR=$(curl -fsSL "https://nodejs.org/dist/latest-v${NODE_VERSION}.x/" \
     && npm install -g pnpm@10.28.0 @anthropic-ai/claude-code @openai/codex \
     && curl -fsSL https://bun.sh/install | BUN_INSTALL=/usr/local bash -s "bun-v${BUN_VERSION}"
 
-# Rust toolchain.
-# minimal profile + the two components validate actually runs — a bare
-# minimal toolchain sent the repair agent on a 3-round quest installing
-# rustfmt and clippy by hand until the loop capped.
+# Rust toolchain for the WASI component build and package curation.
 RUN curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs \
       | sh -s -- -y --default-toolchain "${RUST_VERSION}" --profile minimal \
-           --component rustfmt --component clippy
+           --component rustfmt --component clippy --target wasm32-wasip2
 ENV PATH="/root/.cargo/bin:${PATH}"
 
 WORKDIR /workspace
@@ -59,24 +56,26 @@ WORKDIR /workspace
 # Pinned aomi-sdk checkout with prebuilt release binaries + warm caches.
 # The gh_token secret is only needed while the repos are private.
 # VCR rejects compressed layers over 500 MB, so the full target dir can't
-# ship: keep only the two release binaries (at their expected
-# target/release paths) plus the crate download cache, and drop the rest
+# ship: keep both executables under target/release plus the crate download
+# cache, and drop the rest
 # of the build artifacts inside this same RUN so the layer stays small.
-# In-sandbox app compiles start colder for it — revisit if validate gets
+# In-sandbox package compiles start colder for it — revisit if validate gets
 # slow enough to matter.
-ARG AOMI_SDK_REF=main
+ARG AOMI_SDK_REF=6a5c4a266ac11063b3d24e39405cf42fdbac5597
+ENV AOMI_RUNNER_SDK_REVISION=${AOMI_SDK_REF}
 RUN --mount=type=secret,id=gh_token \
     GH_TOKEN=$(cat /run/secrets/gh_token 2>/dev/null || true); \
     git clone "https://${GH_TOKEN:+${GH_TOKEN}@}github.com/aomi-labs/aomi-sdk.git" aomi-sdk \
     && git -C aomi-sdk remote set-url origin https://github.com/aomi-labs/aomi-sdk.git \
-    && git -C aomi-sdk checkout "${AOMI_SDK_REF}" \
-    && cargo build --release --manifest-path aomi-sdk/Cargo.toml \
-         -p aomi-sdk --features cli,dev-runtime --bin aomi-build --bin aomi-run \
+    && git -C aomi-sdk checkout --detach "${AOMI_SDK_REF}" \
+    && test "$(git -C aomi-sdk rev-parse HEAD)" = "${AOMI_SDK_REF}" \
+    && cargo build --locked --release --jobs 6 --manifest-path aomi-sdk/Cargo.toml \
+         -p aomi-openapi -p aomi-build-core \
     && mkdir -p /tmp/bin-keep \
-    && cp aomi-sdk/target/release/aomi-build aomi-sdk/target/release/aomi-run /tmp/bin-keep/ \
+    && cp aomi-sdk/target/release/aomi-openapi aomi-sdk/target/release/aomi-build-core /tmp/bin-keep/ \
     && rm -rf aomi-sdk/target /root/.cargo/registry/src /root/.cargo/git \
     && mkdir -p aomi-sdk/target/release \
-    && mv /tmp/bin-keep/aomi-build /tmp/bin-keep/aomi-run aomi-sdk/target/release/ \
+    && mv /tmp/bin-keep/* aomi-sdk/target/release/ \
     && rmdir /tmp/bin-keep
 
 # The aomi repo for @aomi-labs/smither (run-plan lives in its dist).
@@ -107,14 +106,13 @@ RUN --mount=type=secret,id=gh_token \
 RUN claude --version && codex --version && cargo clippy --version && cargo fmt --version
 RUN bun /workspace/aomi/packages/smither/dist/cli.js --help >/dev/null \
     && grep -q "run-plan" /workspace/aomi/packages/smither/dist/cli.js \
-    && test -x /workspace/aomi-sdk/target/release/aomi-build \
-    && test -x /workspace/aomi-sdk/target/release/aomi-run
+    && /workspace/aomi-sdk/target/release/aomi-openapi --version \
+    && /workspace/aomi-sdk/target/release/aomi-build-core --version
 
-# Live-files sidecar: serves apps/<app> on the exposed sandbox port so the
+# Live-files sidecar: serves packages/<name> on the exposed sandbox port so the
 # BFF can show Files/file contents mid-run (dispatch launches it detached).
 COPY sidecar.ts /workspace/sidecar.ts
 COPY container.ts /workspace/container.ts
 
 ENV AOMI_SDK_ROOT=/workspace/aomi-sdk
-RUN git -C /workspace/aomi-sdk rev-parse HEAD > /workspace/sdk-revision
 WORKDIR /workspace/aomi/packages/smither

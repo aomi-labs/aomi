@@ -13,39 +13,42 @@ import {
   type ReactNode,
   type SetStateAction,
 } from "react";
-import { useControl, useThreadContext, useChatView } from "@aomi-labs/react";
+import {
+  useAomiDisplayCache,
+  useChatView,
+  useControl,
+  useThreadContext,
+} from "@aomi-labs/react";
+import { capabilityHintPayload } from "@aomi-labs/client";
 import {
   normalizeAomiRouting,
-  sameDirectRoutingApp,
-  toAgentTarget,
+  routedAgent,
   type AomiRoutingConfig,
-  type DirectRoutingApp,
 } from "@/controls/routing";
-import { buildCapabilityHintPayload } from "@/thread/capability-hint-payload";
-import type {
-  AppTagRequest,
-  CapabilityMention,
-  ExecutionPolicy,
+import {
+  onCapabilityMentionRequest,
+  type AgentTagRequest,
+  type CapabilityMention,
+  type CapabilityMentionRequest,
 } from "./model";
 
 type CapabilityComposerContextValue = {
   mentions: CapabilityMention[];
-  policy: ExecutionPolicy;
-  /** Explicit host tag or active Direct target; an Auto allowlist is not selection. */
-  selectedApp: DirectRoutingApp | AppTagRequest | null;
+  /** Explicit host tag, else the routed agent; a listed agent is not selection. */
+  selectedAgent: AgentTagRequest | null;
+  /** Tags are hints for `aomi/main`, so they are offered only while the chat talks to it. */
   hintsEnabled: boolean;
   hostError: string | null;
   capabilityPickerRequest: number;
-  /** Host app tag waiting for the input to insert it as a mention. */
-  appTagRequest: AppTagRequest | null;
-  consumeAppTagRequest: () => void;
+  /** A host agent tag or the Library's "Use in chat", waiting for the input. */
+  tagRequest: CapabilityMentionRequest | null;
+  consumeTagRequest: () => void;
   openCapabilityPicker: () => void;
   consumeCapabilityPickerRequest: () => void;
   addMention: (mention: CapabilityMention) => void;
   retainMentions: (keys: ReadonlySet<string>) => void;
   prepareSubmit: (event: FormEvent<HTMLFormElement>) => void;
-  enabledAppIds?: readonly string[];
-  allowAppMentions: boolean;
+  allowAgentMentions: boolean;
 };
 
 const CapabilityComposerContext =
@@ -63,16 +66,14 @@ export function useCapabilityComposer(): CapabilityComposerContextValue {
 
 export function CapabilityComposerProvider({
   children,
-  enabledAppIds,
   routing,
-  initialAppTag,
+  initialAgentTag,
 }: {
   children: ReactNode;
-  enabledAppIds?: readonly string[];
   routing?: AomiRoutingConfig;
-  initialAppTag?: AppTagRequest;
+  initialAgentTag?: AgentTagRequest;
 }) {
-  const { onAgentModeSelect, onAgentTargetSelect } = useControl();
+  const { onAgentTargetSelect } = useControl();
   const threadContext = useThreadContext();
   const view = useChatView();
   const composerRuntime = useComposerRuntime();
@@ -86,34 +87,13 @@ export function CapabilityComposerProvider({
   const currentControl = threadContext.getThreadMetadata(
     threadContext.currentThreadId,
   )?.control;
-  const storedMode =
-    currentControl?.agentMode ??
-    (currentControl?.app || currentControl?.applicationId != null
-      ? "direct"
-      : undefined);
-  // Routing is host-owned: a mode stored by an earlier mode picker (or the
-  // device-wide preference) must not strand a chat outside the host default.
-  const policy: ExecutionPolicy = normalizedRouting.defaultMode;
-  const currentDirectApp: DirectRoutingApp | null =
-    currentControl?.applicationId != null &&
-    Number.isSafeInteger(Number(currentControl.applicationId))
-      ? {
-          applicationId: Number(currentControl.applicationId),
-          ...(currentControl.app ? { app: currentControl.app } : {}),
-        }
-      : currentControl?.app
-        ? { app: currentControl.app }
-        : null;
-  const selectedDirectApp =
-    (currentDirectApp
-      ? normalizedRouting.directApps.find((candidate) =>
-          sameDirectRoutingApp(candidate, currentDirectApp),
-        )
-      : undefined) ??
-    normalizedRouting.directApps[0] ??
-    null;
-  const selectedApp =
-    initialAppTag ?? (policy === "direct" ? selectedDirectApp : null);
+  const threadAgent = currentControl?.agent ?? null;
+  const agent = routedAgent(normalizedRouting, threadAgent);
+  const selectedAgent = useMemo(
+    () => initialAgentTag ?? (agent ? { agent } : null),
+    [agent, initialAgentTag],
+  );
+  const hintsEnabled = agent === null;
   const [mentions, setMentions] = useState<CapabilityMention[]>(
     () =>
       (view?.store.get(view.threadId)?.mentions ?? []) as CapabilityMention[],
@@ -123,69 +103,59 @@ export function CapabilityComposerProvider({
     () =>
       composerRuntime.unstable_on("send", () => {
         // The runtime has already captured this turn's runConfig.
-        setMentions([]);
+        setMentions(clearMentions);
       }),
     [composerRuntime],
   );
   const [capabilityPickerRequest, setCapabilityPickerRequest] = useState(0);
 
-  const previousPolicy = useRef(policy);
+  const previousHints = useRef(hintsEnabled);
   const previousThread = useRef(threadContext.currentThreadId);
   useEffect(() => {
     if (
-      previousPolicy.current !== policy ||
+      previousHints.current !== hintsEnabled ||
       (!view && previousThread.current !== threadContext.currentThreadId)
     )
-      setMentions([]);
+      setMentions(clearMentions);
     previousThread.current = threadContext.currentThreadId;
-    previousPolicy.current = policy;
-  }, [policy, view, threadContext.currentThreadId]);
+    previousHints.current = hintsEnabled;
+  }, [hintsEnabled, view, threadContext.currentThreadId]);
   useEffect(() => {
     view?.store.patch(view.threadId, { mentions });
   }, [view, mentions]);
 
-  // Offer the host's app tag once, after the mount-time mention reset above.
-  const [appTagRequest, setAppTagRequest] = useState<AppTagRequest | null>(
-    null,
+  // Offer the host's agent tag once, after the mount-time mention reset above.
+  const [tagRequest, setTagRequest] = useState<
+    (CapabilityMentionRequest & { scope?: string }) | null
+  >(null);
+  const agentTagKey = initialAgentTag ? initialAgentTag.agent : "";
+  const offeredAgentTag = useRef("");
+  useEffect(() => {
+    if (!initialAgentTag || offeredAgentTag.current === agentTagKey) return;
+    offeredAgentTag.current = agentTagKey;
+    setTagRequest({ kind: "agent", id: initialAgentTag.agent });
+  }, [agentTagKey, initialAgentTag]);
+  // The Library's request is for this account's chat as it is now: one still
+  // waiting for the catalog ends when either changes.
+  const cache = useAomiDisplayCache();
+  const frame = cache?.client;
+  const scope = `${cache?.scope.account?.id ?? ""}:${threadContext.currentThreadId}`;
+  if (tagRequest?.scope !== undefined && tagRequest.scope !== scope)
+    setTagRequest(null);
+  useEffect(
+    () =>
+      frame &&
+      onCapabilityMentionRequest(frame, (request) =>
+        setTagRequest({ ...request, scope }),
+      ),
+    [frame, scope],
   );
-  const appTagKey = initialAppTag
-    ? `${initialAppTag.app}:${initialAppTag.applicationId ?? ""}`
-    : "";
-  const offeredAppTag = useRef("");
-  useEffect(() => {
-    if (!initialAppTag || offeredAppTag.current === appTagKey) return;
-    offeredAppTag.current = appTagKey;
-    setAppTagRequest(initialAppTag);
-  }, [appTagKey, initialAppTag]);
-  const consumeAppTagRequest = useCallback(() => setAppTagRequest(null), []);
+  const consumeTagRequest = useCallback(() => setTagRequest(null), []);
 
   useEffect(() => {
-    if (normalizedRouting.error) return;
-    if (policy === "auto") {
-      if (storedMode && storedMode !== "auto") {
-        onAgentModeSelect("auto", { persist: false });
-      }
-      return;
-    }
-    if (
-      selectedDirectApp &&
-      (storedMode !== "direct" ||
-        !currentDirectApp ||
-        !sameDirectRoutingApp(selectedDirectApp, currentDirectApp))
-    ) {
-      onAgentTargetSelect(toAgentTarget(selectedDirectApp), { persist: false });
-    }
-  }, [
-    currentDirectApp,
-    normalizedRouting,
-    onAgentModeSelect,
-    onAgentTargetSelect,
-    policy,
-    selectedDirectApp,
-    storedMode,
-  ]);
-
-  const hintsEnabled = policy === "auto";
+    if (normalizedRouting.error || agent === threadAgent) return;
+    onAgentTargetSelect(agent ? { agent } : {});
+  }, [agent, normalizedRouting.error, onAgentTargetSelect, threadAgent]);
 
   const openCapabilityPicker = useCallback(() => {
     if (!hintsEnabled) return;
@@ -199,7 +169,7 @@ export function CapabilityComposerProvider({
     setMentions,
     hintsEnabled,
   );
-  useHintRunConfig(policy, mentions);
+  useHintRunConfig(hintsEnabled, mentions);
 
   const prepareSubmit = useCallback(
     (event: FormEvent<HTMLFormElement>) => {
@@ -211,36 +181,32 @@ export function CapabilityComposerProvider({
   const value = useMemo<CapabilityComposerContextValue>(
     () => ({
       mentions,
-      policy,
-      selectedApp,
+      selectedAgent,
       hintsEnabled,
       hostError: normalizedRouting.error,
       capabilityPickerRequest,
-      appTagRequest,
-      consumeAppTagRequest,
+      tagRequest,
+      consumeTagRequest,
       openCapabilityPicker,
       consumeCapabilityPickerRequest,
       addMention,
       retainMentions,
       prepareSubmit,
-      enabledAppIds,
-      allowAppMentions: hintsEnabled,
+      allowAgentMentions: hintsEnabled,
     }),
     [
       addMention,
-      appTagRequest,
       capabilityPickerRequest,
-      consumeAppTagRequest,
       consumeCapabilityPickerRequest,
-      enabledAppIds,
+      consumeTagRequest,
       hintsEnabled,
       mentions,
       normalizedRouting.error,
       openCapabilityPicker,
-      policy,
       prepareSubmit,
       retainMentions,
-      selectedApp,
+      selectedAgent,
+      tagRequest,
     ],
   );
 
@@ -268,18 +234,26 @@ function useMentionEdits(
   );
   const retainMentions = useCallback(
     (keys: ReadonlySet<string>) =>
-      setMentions((current) => current.filter((item) => keys.has(item.key))),
+      setMentions((current) =>
+        current.every((item) => keys.has(item.key))
+          ? current
+          : current.filter((item) => keys.has(item.key)),
+      ),
     [setMentions],
   );
   return { addMention, retainMentions };
 }
+
+// The same empty list keeps the composer context unchanged across sends.
+const clearMentions = (current: CapabilityMention[]) =>
+  current.length === 0 ? current : [];
 
 /**
  * Puts the mentions' model hints on the composer's next send. An edit always
  * states its own (even none), so a tag removed while editing stays removed.
  */
 function useHintRunConfig(
-  policy: ExecutionPolicy,
+  hintsEnabled: boolean,
   mentions: readonly CapabilityMention[],
   edit = false,
 ) {
@@ -287,20 +261,21 @@ function useHintRunConfig(
   useEffect(() => {
     const current = composerRuntime.getState().runConfig;
     const custom = { ...(current.custom ?? {}) };
-    const payload =
-      buildCapabilityHintPayload(policy, mentions) ??
-      (edit && policy === "auto" ? { capabilities: [] } : undefined);
+    const payload = hintsEnabled
+      ? (capabilityHintPayload(mentions) ??
+        (edit ? { capabilities: [] } : undefined))
+      : undefined;
     if (payload) custom.aomiCapabilityHints = payload;
     else delete custom.aomiCapabilityHints;
     composerRuntime.setRunConfig({ ...current, custom });
-  }, [composerRuntime, edit, policy, mentions]);
+  }, [composerRuntime, edit, hintsEnabled, mentions]);
 }
 
 const noop = () => {};
 
 /**
  * An edit box's own mentions under the thread composer's routing. The thread
- * composer's picker and app-tag requests stay with the thread composer.
+ * composer's picker and tag requests stay with the thread composer.
  */
 export function EditCapabilityComposerProvider({
   children,
@@ -313,7 +288,7 @@ export function EditCapabilityComposerProvider({
     setMentions,
     thread.hintsEnabled,
   );
-  useHintRunConfig(thread.policy, mentions, true);
+  useHintRunConfig(thread.hintsEnabled, mentions, true);
   const value = useMemo<CapabilityComposerContextValue>(
     () => ({
       ...thread,
@@ -321,8 +296,8 @@ export function EditCapabilityComposerProvider({
       addMention,
       retainMentions,
       capabilityPickerRequest: 0,
-      appTagRequest: null,
-      consumeAppTagRequest: noop,
+      tagRequest: null,
+      consumeTagRequest: noop,
       openCapabilityPicker: noop,
       consumeCapabilityPickerRequest: noop,
     }),

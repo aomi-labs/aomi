@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { fileURLToPath } from "node:url";
+import { expect, test, type Locator } from "@playwright/test";
 import {
   expectVerifiedAppRecord,
   portalAccount,
@@ -15,6 +16,19 @@ import { installBrowserWallet } from "./hosted-wallet-fixture";
 
 const portalOrigin = requiredOrigin("BROWSER_CONTRACT_PORTAL_URL");
 const keys = fixtureKeys;
+
+/** The element painted at the dialog card's centre belongs to that card. */
+const isOnTop = (dialog: Locator) =>
+  dialog.evaluate((node) => {
+    // AomiSheet's dialog fills the viewport; its card is the last child.
+    const card = (node.lastElementChild as HTMLElement | null) ?? node;
+    const box = card.getBoundingClientRect();
+    const hit = document.elementFromPoint(
+      box.left + box.width / 2,
+      box.top + box.height / 2,
+    );
+    return Boolean(hit && card.contains(hit));
+  });
 
 test.beforeEach(async () => resetContractState());
 test.beforeEach(async ({}, testInfo) => testInfo.setTimeout(90_000));
@@ -91,6 +105,36 @@ for (const family of ["evm", "svm"] as const) {
         if (open === 0) firstOpenRequests = settingsRequests.length;
         else expect(settingsRequests).toHaveLength(firstOpenRequests);
       }
+
+      // A popup opened from inside Settings lands above it, and Escape
+      // closes only that popup.
+      await page
+        .getByRole("button", { name: "Open settings", exact: true })
+        .click();
+      const settings = page.getByRole("dialog", {
+        name: "Settings",
+        exact: true,
+      });
+      await settings
+        .getByRole("button", { name: "Account", exact: true })
+        .click();
+      await settings
+        .getByRole("button", { name: "Add a wallet", exact: true })
+        .first()
+        .click();
+      const picker = page.getByRole("dialog", {
+        name: "Add a wallet",
+        exact: true,
+      });
+      await expect(picker).toBeVisible();
+      await expect.poll(() => isOnTop(picker)).toBe(true);
+      await page.keyboard.press("Escape");
+      await expect(picker).toBeHidden();
+      await expect(settings).toBeVisible();
+      await settings
+        .getByRole("button", { name: "Close settings", exact: true })
+        .click();
+      await expect(settings).toBeHidden();
     }
 
     await page.reload({ waitUntil: "domcontentloaded" });
@@ -209,7 +253,7 @@ test("a sign link is login-only and returns to its review after sign-in", async 
     privateKeys: [keys.evm[0]!],
   });
   const owner = (await portalAccount(page)).user!.id!;
-  await seedCommit(ref, owner, {
+  const seeded = {
     version: 1,
     commit_id: ref,
     thread_id: "cli-thread",
@@ -270,12 +314,13 @@ test("a sign link is login-only and returns to its review after sign-in", async 
       legs: [],
     },
     origin: "cli",
-    origin_app: null,
+    origin_agent_id: null,
     initiator: "cli",
     notify: "cli",
     sign_url: `${portalOrigin}/sign/${ref}`,
     created_at: Math.floor(Date.now() / 1000) - 120,
-  });
+  };
+  await seedCommit(ref, owner, seeded);
   await signOutThroughUi(page);
   await page.close();
 
@@ -325,6 +370,49 @@ test("a sign link is login-only and returns to its review after sign-in", async 
   );
   expect(read?.principal?.sub).toBe(owner);
   expect(read?.headers["x-thread-id"]).toBeUndefined();
+  // The side panel's review: its To sign well, no explorer link.
+  await expect(
+    request.getByRole("region", {
+      name: "Transactions to sign, in signing order",
+    }),
+  ).toBeVisible();
+  await expect(request.getByRole("link", { name: /explorer/i })).toHaveCount(0);
+  await expect(signedOut).toHaveScreenshot(
+    "sign-page-review.png",
+    screenshot(),
+  );
+
+  // Sent: Commit Service holds the wallet's transaction but has not
+  // confirmed it. One "sent" screen, the step bar signed, nothing to press.
+  const sentRef = "cmt_contract_sent";
+  await seedCommit(sentRef, owner, {
+    ...seeded,
+    commit_id: sentRef,
+    version: 2,
+    wallet_attempt: {
+      attempt_id: "attempt-contract",
+      transport: "browser_send",
+      state: "observing",
+      transaction_id: `0x${"cd".repeat(32)}`,
+      failure_code: null,
+    },
+    sign_url: `${portalOrigin}/sign/${sentRef}`,
+  });
+  await signedOut.goto(`${portalOrigin}/sign/${sentRef}`);
+  await expect(
+    signedOut.getByRole("heading", { name: "Transaction sent" }),
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(signedOut.getByRole("status")).toHaveText(
+    "Sent, waiting for confirmation",
+  );
+  await expect(signedOut.getByLabel(/signing: signed/)).toBeVisible();
+  await expect(signedOut.getByRole("button", { name: "Reject" })).toHaveCount(
+    0,
+  );
+  await expect(signedOut.getByRole("link", { name: /explorer/i })).toHaveCount(
+    0,
+  );
+  await expect(signedOut).toHaveScreenshot("sign-page-sent.png", screenshot());
 });
 
 test("a portal session approves a parked agent-wallet commit on its sign page", async ({
@@ -390,7 +478,7 @@ test("a portal session approves a parked agent-wallet commit on its sign page", 
       legs: [],
     },
     origin: "mcp",
-    origin_app: null,
+    origin_agent_id: null,
     initiator: "oauth:contract",
     notify: "oauth:contract",
     sign_url: `${portalOrigin}/sign/${ref}`,
@@ -425,3 +513,13 @@ test("a portal session approves a parked agent-wallet commit on its sign page", 
   await expect.poll(async () => (await approve())?.principal?.sub).toBe(owner);
   expect((await approve())?.principal?.auth_source).toBe("session");
 });
+
+function screenshot() {
+  return {
+    animations: "disabled" as const,
+    caret: "hide" as const,
+    scale: "css" as const,
+    maxDiffPixelRatio: 0.002,
+    stylePath: fileURLToPath(new URL("./visual-stable.css", import.meta.url)),
+  };
+}

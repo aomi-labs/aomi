@@ -438,8 +438,9 @@ describe("WalletReview", () => {
       "The wallet used a different nonce from the prepared transaction.",
     );
     expect(screen.getByRole("alert")).not.toHaveTextContent("0xtransaction");
+    // Every action is held (the details toggle only shows facts).
     for (const button of within(
-      screen.getByTestId(testIds.txReview),
+      screen.getByTestId(testIds.txReview).querySelector("footer")!,
     ).getAllByRole("button"))
       expect(button).toBeDisabled();
     await mismatchController.execute(mismatched.commit_id);
@@ -508,6 +509,74 @@ describe("WalletReview", () => {
     );
     expect(execute).not.toHaveBeenCalled();
     expect(walletSend).not.toHaveBeenCalled();
+    controller.close();
+  });
+
+  it("follows Commit Service, not the wallet's receipt, once a transaction is out", () => {
+    const signer = "0x1111111111111111111111111111111111111111";
+    const commit: CommitView = {
+      version: 3,
+      commit_id: "sent-commit",
+      thread_id: "thread-1",
+      stage_id: "evm:1",
+      chain_family: "evm",
+      chain_ref: "8453",
+      signer,
+      broadcaster: "wallet",
+      state: "needs_signature",
+      transaction_id: null,
+      failure_code: null,
+      batch: null,
+      review: {
+        version: 1,
+        revision: 1,
+        digest: "review-1",
+        request: {
+          type: "execute_evm",
+          transactions: [
+            {
+              chain_id: 8453,
+              from: signer,
+              to: "0x2222222222222222222222222222222222222222",
+              data: "0x",
+              label: "Send ETH",
+              kind: "transfer",
+            },
+          ],
+          simulation: simulation(),
+        },
+        legs: [],
+      },
+      wallet_attempt: {
+        attempt_id: "attempt-1",
+        transport: "browser_send",
+        state: "observing",
+        transaction_id: `0x${"cd".repeat(32)}`,
+        failure_code: null,
+      },
+      action: null,
+    };
+    const controller = new CommitController(
+      { request: vi.fn(async () => commit) } as never,
+      commit.thread_id,
+      { walletSend: vi.fn(), walletSendPreflight: vi.fn() },
+    );
+    controller.ingest(commit);
+    controller.ingestReview(commit.commit_id, commit.review!.request);
+    // The browser wallet saw a receipt on its own network.
+    vi.spyOn(controller, "onChainOutcome").mockReturnValue("success");
+    runtime.commitController = controller;
+    runtime.commits = [commit];
+    render(<ActivitySidebar />);
+
+    expect(
+      screen.getByRole("button", { name: "Sent, waiting for confirmation" }),
+    ).toBeDisabled();
+    expect(screen.queryByText(/Confirmed on chain/)).toBeNull();
+    expect(screen.queryByTitle(/Confirmed on chain/)).toBeNull();
+    // The row agrees: signed, still in To sign, not a confirmed History line.
+    expect(screen.getByLabelText(/signing: signed/)).toBeInTheDocument();
+    expect(screen.queryByTestId("activity-history-row")).toBeNull();
     controller.close();
   });
 
@@ -828,9 +897,10 @@ describe("WalletReview", () => {
     expect(
       screen.getAllByTestId("activity-transaction")[0],
     ).not.toHaveTextContent("lifi_q_abc123");
+    // Five words: the card shows four and keeps the full label on hover.
     expect(
-      screen.getAllByText("Swap 0.00758 USDC to ETH")[0],
-    ).toBeInTheDocument();
+      screen.getAllByTitle("Swap 0.00758 USDC to ETH")[0],
+    ).toHaveTextContent("Swap 0.00758 USDC to…");
   });
 
   it("shows exact, unlimited, and revoked token permissions explicitly", () => {
@@ -1153,7 +1223,7 @@ describe("ordered batch submission", () => {
     controller(execute);
     const { rerender } = render(<WalletReview />);
     expect(
-      screen.getByText("Your wallet asks for 2 signatures, in order."),
+      screen.getByText("2 signatures, in order", { exact: false }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Submit all" })).toBeNull();
     fireEvent.click(
@@ -1207,7 +1277,7 @@ describe("ordered batch submission", () => {
       screen.getByRole("button", { name: "Send 2 transactions · 1 of 2" }),
     ).toBeEnabled();
     expect(
-      screen.getByText("Your wallet asks for 2 signatures, in order."),
+      screen.getByText("2 signatures, in order", { exact: false }),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Submit all" }));
     await waitFor(() => expect(execute).toHaveBeenCalledWith("commit-1"));
@@ -1335,6 +1405,58 @@ describe("ordered batch submission", () => {
     rerender(<WalletReview />);
     expect(execute).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    ["on Aomi", true, "/sign/cmt_older"],
+    ["in an embed", false, "https://aomi.example/sign/cmt_older"],
+  ])(
+    "links the earlier review a signature waits for, until the next try (%s)",
+    async (_where, authority, href) => {
+      const execute = vi
+        .fn()
+        .mockRejectedValueOnce(
+          new Error(
+            'HTTP 409: Conflict\n{"code":"commit_older_review_first","message":"…","older_commit_ref":"cmt_older"}',
+          ),
+        )
+        .mockRejectedValueOnce(new Error("User rejected"));
+      controller(execute);
+      (runtime.commitController as unknown as Record<string, unknown>).refView =
+        vi.fn(async (ref: string) => ({
+          sign_url: `https://aomi.example/sign/${ref}`,
+        }));
+      render(
+        <ApprovalAuthorityContext.Provider value={authority}>
+          <WalletReview />
+        </ApprovalAuthorityContext.Provider>,
+      );
+      const send = () =>
+        fireEvent.click(
+          screen.getByRole("button", { name: "Send 2 transactions" }),
+        );
+      send();
+      const link = await screen.findByRole("link", {
+        name: "Open the earlier review",
+      });
+      expect(link).toHaveAttribute("href", href);
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "An earlier review is still waiting. Sign or reject it first.",
+      );
+      expect(runtime.showNotification).not.toHaveBeenCalled();
+      expect(execute).toHaveBeenCalledTimes(1);
+
+      await waitFor(() =>
+        expect(
+          screen.getByRole("button", { name: "Send 2 transactions" }),
+        ).toBeEnabled(),
+      );
+      send();
+      await waitFor(() =>
+        expect(runtime.showNotification).toHaveBeenCalledOnce(),
+      );
+      expect(screen.queryByRole("link")).toBeNull();
+    },
+  );
 
   it("stops after the wallet rejects a commit", async () => {
     const execute = vi.fn((id: string) =>

@@ -29,9 +29,9 @@ const renderControlContext = (
 ) => {
   const ref = React.createRef<HarnessHandle>();
   const raw = {
-    getApps: vi.fn(async () => [{ name: "default" }]),
+    getAgents: vi.fn(async () => [{ name: "default" }]),
     getModels: vi.fn(async () => []),
-    getPublicCatalog: vi.fn(async () => ({ models: [], apps: [] })),
+    getPublicCatalog: vi.fn(async () => ({ models: [], agents: [] })),
     setModel: vi.fn(async () => ({})),
     ...clientOverrides,
   };
@@ -45,7 +45,7 @@ const renderControlContext = (
         remove: vi.fn(async () => true),
         clear: vi.fn(async () => undefined),
       },
-      apps: { credentials: vi.fn(() => ({})) },
+      agents: { credentials: vi.fn(() => ({})) },
       ...accountOverrides,
     },
   };
@@ -199,34 +199,6 @@ describe("ControlContextProvider", () => {
     });
   });
 
-
-  it("routes per-user app secrets through the account's app credentials", async () => {
-    const emptySlots = { application_id: 42, app: "okx", slots: [] };
-    const credentials = {
-      list: vi.fn(async () => emptySlots),
-      save: vi.fn(async () => emptySlots),
-      remove: vi.fn(async () => ({ deleted: true })),
-      clear: vi.fn(async () => undefined),
-    };
-    const credentialsFor = vi.fn(() => credentials);
-    const { getControl } = renderControlContext({}, undefined, {
-      apps: { credentials: credentialsFor },
-    });
-
-    await act(async () => {
-      await getControl().listAppSecrets(42);
-      await getControl().saveAppSecrets(42, { OKX_API_KEY: "key" });
-      expect(await getControl().deleteAppSecret(42, "OKX_API_KEY")).toBe(true);
-      await getControl().clearAppSecrets(42);
-    });
-
-    expect(credentialsFor).toHaveBeenCalledWith(42);
-    expect(credentials.list).toHaveBeenCalledOnce();
-    expect(credentials.save).toHaveBeenCalledWith({ OKX_API_KEY: "key" });
-    expect(credentials.remove).toHaveBeenCalledWith("OKX_API_KEY");
-    expect(credentials.clear).toHaveBeenCalledOnce();
-  });
-
   it("remembers a manually selected model for fresh threads", async () => {
     const threadMetadata = createThreadMetadata();
     const setModel = vi.fn(async () => ({}));
@@ -251,10 +223,9 @@ describe("ControlContextProvider", () => {
     expect(selectedControl).toMatchObject({
       model: "gpt-5",
       modelMode: "manual",
-      app: null,
+      agent: null,
       controlDirty: true,
     });
-    expect(selectedControl?.agentMode).not.toBe("direct");
     expect(
       JSON.parse(
         createScopedStorage({ backendUrl: "" }).get("modelSelection")!,
@@ -337,7 +308,9 @@ describe("ControlContextProvider", () => {
       modelMode: "manual",
     });
     expect(
-      JSON.parse(createScopedStorage({ backendUrl: "" }).get("modelSelection")!),
+      JSON.parse(
+        createScopedStorage({ backendUrl: "" }).get("modelSelection")!,
+      ),
     ).toEqual({ mode: "manual", model: preferred });
   });
 
@@ -485,12 +458,12 @@ describe("ControlContextProvider", () => {
     });
   });
 
-  it("keeps model selection dirty when the app changes before send", async () => {
+  it("keeps model selection dirty when the agent changes before send", async () => {
     const threadMetadata = createThreadMetadata();
     const setModel = vi.fn(async () => ({}));
     const { getControl } = renderControlContext(
       {
-        getApps: vi.fn(async () => [{ name: "default" }, { name: "docs" }]),
+        getAgents: vi.fn(async () => [{ name: "default" }, { name: "docs" }]),
         getModels: vi.fn(async () => ["gpt-4o-mini", "gpt-5"]),
         setModel,
       },
@@ -498,7 +471,6 @@ describe("ControlContextProvider", () => {
     );
 
     await waitFor(() => {
-      expect(getControl().state.authorizedApps).toContain("docs");
       expect(getControl().state.availableModels).toContain("gpt-5");
     });
 
@@ -511,46 +483,44 @@ describe("ControlContextProvider", () => {
     expect(setModel).not.toHaveBeenCalled();
 
     await act(async () => {
-      getControl().onAppSelect("docs");
+      getControl().onAgentSelect("docs");
     });
 
     expect(threadMetadata.get("session-1")?.control).toMatchObject({
       model: "gpt-5",
-      agentMode: "direct",
-      app: "docs",
+      agent: "docs",
       controlDirty: true,
     });
   });
 
-  it("defaults fresh threads to Auto and preserves an id-only Direct target", () => {
+  it("defaults fresh threads to aomi/main and names a picked agent", () => {
     const threadMetadata = createThreadMetadata();
     const { getControl } = renderControlContext({}, threadMetadata);
 
-    expect(getControl().getCurrentThreadTarget()).toEqual({ mode: "auto" });
+    expect(getControl().getCurrentThreadTarget()).toEqual({});
 
     act(() => {
-      getControl().onAgentTargetSelect({
-        mode: "direct",
-        applicationId: 2936682,
-      });
+      getControl().onAgentTargetSelect({ agent: "publisher/agent" });
     });
-    expect(createScopedStorage({ backendUrl: "" }).get("agentMode")).toBe(
-      "direct",
-    );
     expect(getControl().getCurrentThreadTarget()).toEqual({
-      mode: "direct",
-      applicationId: 2936682,
+      agent: "publisher/agent",
     });
 
     act(() => {
-      getControl().onAgentModeSelect("auto");
+      getControl().onAgentTargetSelect({});
     });
-    expect(createScopedStorage({ backendUrl: "" }).get("agentMode")).toBe(
-      "auto",
-    );
-    expect(getControl().getPreferredThreadControl()).toMatchObject({
-      agentMode: "auto",
-    });
-    expect(getControl().getCurrentThreadTarget()).toEqual({ mode: "auto" });
+    expect(threadMetadata.get("session-1")?.control.agent).toBeNull();
+    expect(getControl().getCurrentThreadTarget()).toEqual({});
+  });
+
+  it("drops a mode saved by an older session without naming an agent", () => {
+    localStorage.setItem("aomi_agent_mode", "direct");
+    const threadMetadata = createThreadMetadata();
+    const { getControl } = renderControlContext({}, threadMetadata);
+
+    expect(localStorage.getItem("aomi_agent_mode")).toBeNull();
+    expect(createScopedStorage({ backendUrl: "" }).get("agentMode")).toBeNull();
+    expect(getControl().getPreferredThreadControl().agent).toBeNull();
+    expect(getControl().getCurrentThreadTarget()).toEqual({});
   });
 });

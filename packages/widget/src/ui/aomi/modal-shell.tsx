@@ -2,19 +2,18 @@
 
 import { cn } from "@/lib/cn";
 import { useEffect, useRef, type ComponentType, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { XIcon } from "@/icons/ui-icons";
 
 import { ModalBackdrop } from "@/ui/modal-backdrop";
-import { NavigationTab } from "@/ui/aomi/navigation-tab";
 import { LoadingLine } from "./loading-pane";
 
 type IconComponent = ComponentType<{ className?: string }>;
 
 /**
  * The full-frame directory modal shared by Library and Settings: backdrop,
- * shell (radius, border, shadow, fixed 1000×620 geometry), the round close
- * button, and a sidebar | content grid. `inspector` adds Library's fixed
- * 300px third column. Children are the grid cells — usually a
+ * shell (radius, border, shadow, fixed 1000×620 geometry, or 1120×700 when
+ * `wide`), the round close button, and a sidebar | content grid. `inspector`
+ * adds Library's fixed 380px third column. Children are the grid cells — usually a
  * `ModalSidebar` followed by the content column.
  *
  * Below md the shell is a full-screen page: no radius, border or margin, and
@@ -26,6 +25,7 @@ export function ModalShell({
   dismissLabel,
   closeLabel,
   onClose,
+  wide = false,
   inspector = false,
   children,
 }: {
@@ -36,14 +36,15 @@ export function ModalShell({
   /** Accessible name of the close button, e.g. "Close settings". */
   closeLabel: string;
   onClose: () => void;
+  /** Library's larger frame, which leaves room for its detail panel. */
+  wide?: boolean;
   inspector?: boolean;
   children: ReactNode;
 }) {
   return (
-    <div
-      className="absolute inset-0 flex items-center justify-center"
-      style={{ zIndex: 60 }}
-    >
+    // The window layer: dialogs, sheets and menus opened from inside take the
+    // higher modal and popover layers, so they land above it and its backdrop.
+    <div className="z-window absolute inset-0 flex items-center justify-center">
       <ModalBackdrop aria-label={dismissLabel} onClick={onClose} />
       <div
         role="dialog"
@@ -51,21 +52,25 @@ export function ModalShell({
         aria-labelledby={labelledBy}
         className={cn(
           "border-aomi-border bg-aomi-raised text-aomi-fg relative h-full w-full overflow-hidden",
-          "max-md:animate-in max-md:fade-in-0 max-md:slide-in-from-bottom-3 motion-reduce:animate-none max-md:pb-[var(--aomi-safe-bottom,0px)] max-md:pt-[var(--aomi-safe-top,0px)] max-md:duration-200",
-          "md:rounded-shell md:shadow-modal md:h-[620px] md:max-h-[92%] md:w-[1000px] md:max-w-[96%] md:border",
+          "max-md:animate-in max-md:fade-in-0 max-md:slide-in-from-bottom-3 motion-reduce:animate-none max-md:pb-[var(--aomi-safe-bottom,0px)] max-md:pt-[var(--aomi-safe-top,0px)] max-md:duration-base",
+          "md:rounded-shell md:shadow-modal md:max-h-[92%] md:max-w-[96%] md:border",
+          wide ? "md:h-[700px] md:w-[1120px]" : "md:h-[620px] md:w-[1000px]",
         )}
       >
         <ModalCloseButton
           label={closeLabel}
           onClick={onClose}
-          className="absolute right-3 top-[calc(var(--aomi-safe-top,0px)+0.625rem)] z-20 max-md:size-10 md:right-4 md:top-4 max-md:[&>svg]:size-5"
+          /* z-20: local stacking, the close button above the modal's columns. */
+          className="absolute right-3 top-[calc(var(--aomi-safe-top,0px)+0.625rem)] z-20 max-md:size-10 md:right-4 md:top-[23px] max-md:[&>svg]:size-5"
         />
         <div
           className={cn(
             "grid h-full min-h-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] md:grid-rows-1",
             inspector
-              ? "md:grid-cols-[185px_minmax(0,1fr)_300px]"
-              : "md:grid-cols-[185px_minmax(0,1fr)]",
+              ? "md:grid-cols-[200px_minmax(0,1fr)_380px]"
+              : wide
+                ? "md:grid-cols-[200px_minmax(0,1fr)]"
+                : "md:grid-cols-[185px_minmax(0,1fr)]",
           )}
         >
           {children}
@@ -95,7 +100,7 @@ export function ModalCloseButton({
         className,
       )}
     >
-      <X className="size-3.5" />
+      <XIcon className="size-3.5" />
     </button>
   );
 }
@@ -120,13 +125,13 @@ export function ModalSidebar({
   return (
     <aside
       className={cn(
-        "border-aomi-border bg-aomi-bg/40 min-h-0 min-w-0 border-b px-0 pb-2.5 pt-1.5 md:overflow-y-auto md:border-b-0 md:border-r md:p-3",
+        "border-aomi-border bg-aomi-surface min-h-0 min-w-0 border-b px-0 pb-2.5 pt-1.5 md:overflow-y-auto md:border-b-0 md:border-r md:p-3",
         className,
       )}
     >
       <div className="flex items-center gap-2 px-4 py-3 pr-14 md:px-2.5 md:pr-2.5">
         <Icon className="text-aomi-accent size-4 shrink-0" />
-        <h1 id={titleId} className="type-title flex-1">
+        <h1 id={titleId} className="type-title max-md:type-section-page flex-1">
           {title}
         </h1>
       </div>
@@ -153,7 +158,7 @@ export function ModalNav({
     <nav
       aria-label={label}
       className={cn(
-        "aomi-modal-nav flex gap-1 overflow-x-auto px-4 md:block md:space-y-1 md:px-0",
+        "aomi-modal-nav flex gap-1.5 overflow-x-auto px-4 md:block md:space-y-1 md:px-0",
         className,
       )}
     >
@@ -188,22 +193,31 @@ export function ModalNavItem({
     nav.scrollLeft += offset - (nav.clientWidth - item.offsetWidth) / 2;
   }, [active]);
   return (
-    <NavigationTab
+    <button
       ref={ref}
-      active={active}
+      type="button"
       onClick={onClick}
-      className="h-9 md:h-[34px] md:w-full md:gap-2.5 md:px-2.5"
+      aria-pressed={active}
+      className={cn(
+        "aomi-nav-row rounded-control type-control flex h-[34px] w-auto shrink-0 items-center gap-2.5 px-2.5 transition-colors md:w-full",
+        // Phone tabs are pills tall enough to hit with a thumb.
+        "max-md:h-9 max-md:gap-2 max-md:rounded-full max-md:px-3.5 max-md:type-row",
+        // The nav scrolls, so an offset outline would be clipped: draw the
+        // keyboard ring inside the item instead, and none after a click.
+        "focus-visible:ring-aomi-ring outline-none focus-visible:ring-2 focus-visible:ring-inset",
+        active
+          ? "text-aomi-fg font-medium"
+          : "text-aomi-muted hover:text-aomi-fg max-md:bg-aomi-surface",
+      )}
     >
       <Icon className="size-4 shrink-0" />
-      <span className="min-w-0 flex-1 whitespace-nowrap text-left">
-        {label}
-      </span>
+      <span className="min-w-0 flex-1 truncate text-left">{label}</span>
       {count === "loading" ? (
         <LoadingLine className="w-4" />
       ) : count !== undefined ? (
-        <span className="type-meta tabular-nums">{count}</span>
+        <span className="type-meta font-normal tabular-nums">{count}</span>
       ) : null}
-    </NavigationTab>
+    </button>
   );
 }
 
@@ -228,7 +242,7 @@ export function ModalHeader({
   return (
     <header
       className={cn(
-        "flex shrink-0 items-center gap-3 px-4 pb-2 pt-4 md:px-6 md:pt-6 md:pb-3 md:pr-14",
+        "flex shrink-0 items-center gap-3 px-4 pb-2 pt-4 md:items-start md:px-6 md:pb-3.5 md:pr-14 md:pt-6",
         className,
       )}
     >

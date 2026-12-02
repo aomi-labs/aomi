@@ -11,6 +11,7 @@ import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / ".github" / "workflows"
+ACTIONS = ROOT / ".github" / "actions"
 FORBIDDEN_WRITE = {"packages", "deployments", "id-token"}
 FULL_SHA = re.compile(r"[0-9a-f]{40}")
 
@@ -42,7 +43,7 @@ def environment_name(job: dict) -> str | None:
 
 def main() -> int:
     failures: list[str] = []
-    for path in sorted(WORKFLOWS.glob("*.y*ml")):
+    for path in sorted([*WORKFLOWS.glob("*.y*ml"), *ACTIONS.rglob("action.y*ml")]):
         text = path.read_text()
         document = yaml.safe_load(text) or {}
         if {"pull_request", "pull_request_target"} & event_names(document):

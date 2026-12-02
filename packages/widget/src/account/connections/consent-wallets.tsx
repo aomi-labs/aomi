@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Check, Lock } from "lucide-react";
+import { CheckIcon, LockIcon } from "@/icons/ui-icons";
 import type {
   AccountTransport,
   AomiConnectionWalletsUpdate,
@@ -9,7 +9,7 @@ import type {
 } from "@aomi-labs/client";
 import { titleCase } from "@/account/account-management/controls";
 import { AGENT_WALLET } from "@/account/account-management/wallet-model";
-import { AppLabel } from "@/account/account-management/labels";
+import { AgentLabel } from "@/account/account-management/labels";
 import { WalletView, type WalletViewRow } from "./wallet-view";
 import { knownAskModes, askModesOf, useWalletRows } from "./use-wallet-rows";
 
@@ -35,8 +35,8 @@ export type ConsentWalletsProps = {
   name: string;
   /** The ask mode on wallets the server has none for yet (default: Ask on Aomi). */
   startAskMode?: AomiAskMode;
-  /** The app an app-locked client is for (its MCP path names it). */
-  app?: string;
+  /** The agent an agent-locked client is for (its MCP path names it). */
+  agent?: string;
   /** The link asked for `mode=ask`: every trade waits for approval. */
   askOnly?: boolean;
   onChange: (state: ConsentWalletsState) => void;
@@ -46,7 +46,7 @@ export type ConsentWalletsProps = {
  * The wallet view on a sign-in page (consent, the terminal, a Telegram link):
  * every wallet of the account with the ask mode this connection will have on
  * each agent wallet, pre-filled from what the server says it has, so signing
- * in again keeps it. An app-locked client also gets the app's wallet, made on
+ * in again keeps it. An agent-locked client also gets the agent's wallet, made on
  * approval.
  */
 export function ConsentWallets({
@@ -54,7 +54,7 @@ export function ConsentWallets({
   connectionKey,
   name,
   startAskMode = "ask_aomi",
-  app,
+  agent,
   askOnly = false,
   onChange,
 }: ConsentWalletsProps) {
@@ -70,12 +70,12 @@ export function ConsentWallets({
     () => (agents ? askModesOf(agents, connectionKey, start) : null),
     [agents, connectionKey, start],
   );
-  const appWallet = app
+  const agentWallet = agent
     ? agents?.find(
-        (wallet) => wallet.app?.name === app && wallet.archived_at === null,
+        (wallet) => wallet.agent?.name === agent && wallet.archived_at === null,
       )
     : undefined;
-  const pending = app && agents && !appWallet ? `app:${app}` : null;
+  const pending = agent && agents && !agentWallet ? `agent:${agent}` : null;
   // Only what the user changed; the rest follows the server.
   const [picked, setPicked] = useState<Record<string, AomiAskMode>>({});
   const askModes = useMemo(
@@ -95,7 +95,7 @@ export function ConsentWallets({
       ask_mode: askModes[wallet.id] ?? "ask_aomi",
     }));
     const changed = wallets.some((entry) => entry.ask_mode !== known[entry.id]);
-    if (!changed && !app && !askOnly) return { ready: true, update: null };
+    if (!changed && !agent && !askOnly) return { ready: true, update: null };
     return {
       ready: true,
       instant: wallets
@@ -106,12 +106,12 @@ export function ConsentWallets({
         .map(({ id }) => id),
       update: {
         wallets,
-        ...(app
+        ...(agent
           ? {
-              application: app,
+              agent,
               ...(pending
                 ? {
-                    new_app_wallet: {
+                    new_agent_wallet: {
                       ask_mode: askModes[pending] ?? "ask_aomi",
                     },
                   }
@@ -121,11 +121,11 @@ export function ConsentWallets({
         ...(askOnly ? { ask_only: true } : {}),
       },
     };
-  }, [agents, app, askOnly, failed, known, askModes, pending]);
+  }, [agents, agent, askOnly, failed, known, askModes, pending]);
   useEffect(() => onChange(state), [onChange, state]);
 
   if (!rows) return null;
-  const label = app ? titleCase(app) : null;
+  const label = agent ? titleCase(agent) : null;
   const shown: WalletViewRow[] = pending
     ? [
         {
@@ -137,7 +137,7 @@ export function ConsentWallets({
           pending: (
             <>
               Created on approval ·{" "}
-              <AppLabel app={{ name: app!, label: label! }} />
+              <AgentLabel agent={{ name: agent!, label: label! }} />
             </>
           ),
         },
@@ -158,13 +158,13 @@ export function ConsentWallets({
       />
       {askOnly ? (
         <p className="type-meta text-aomi-muted flex items-start gap-1.5">
-          <Lock className="mt-px size-3.5 shrink-0" />
+          <LockIcon className="mt-px size-3.5 shrink-0" />
           This link asks you to approve every trade on Aomi. You can change that
           later in Settings → Connections.
         </p>
       ) : (
         <p className="type-meta text-aomi-muted flex items-start gap-1.5">
-          <Check className="mt-px size-3.5 shrink-0" />
+          <CheckIcon className="mt-px size-3.5 shrink-0" />
           Seeing a wallet never spends from it. Trades from sign-in wallets are
           signed in that wallet.
         </p>

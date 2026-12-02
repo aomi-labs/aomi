@@ -1,8 +1,12 @@
 // @vitest-environment node
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Keypair } from "@solana/web3.js";
+import { Readable } from "node:stream";
+import { Connection, Keypair } from "@solana/web3.js";
+import { SystemProgram, Transaction } from "@solana/web3.js";
 import bs58 from "bs58";
+import { encodeFunctionData, erc20Abi, keccak256 } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const dir = vi.hoisted(() => {
@@ -11,35 +15,45 @@ const dir = vi.hoisted(() => {
   return path;
 });
 
-// The local Solana key never reaches a node here: what it is asked to sign
-// and to broadcast is only recorded.
+// With `fake` on (the policy deploy tests), the local Solana key never
+// reaches a node: what it is asked to sign and to broadcast is only recorded.
 const chain = vi.hoisted(() => {
   const asked = { signed: [] as unknown[], sent: [] as unknown[][] };
-  return {
+  const fake = {
     ...asked,
+    fake: false,
+    /** What signing answers: a signed transaction, set below. */
+    signedTransaction: "",
     sign: async (input: unknown) => {
       asked.signed.push(input);
-      return { signedTransaction: "c2lnbmVk" };
+      return { signedTransaction: fake.signedTransaction };
     },
     broadcast: async (...call: unknown[]) => {
       asked.sent.push(call);
       return "5igSent";
     },
   };
+  return fake;
 });
 vi.mock("@aomi-labs/client/solana", async (original) => {
   const real = await original<typeof import("@aomi-labs/client/solana")>();
   return {
     ...real,
-    solanaSigner: (...args: Parameters<typeof real.solanaSigner>) => ({
-      ...real.solanaSigner(...args),
-      signTransaction: chain.sign,
-      broadcastTransaction: chain.broadcast,
-    }),
+    solanaSigner: (...args: Parameters<typeof real.solanaSigner>) => {
+      const signer = real.solanaSigner(...args);
+      return chain.fake
+        ? {
+            ...signer,
+            signTransaction: chain.sign,
+            broadcastTransaction: chain.broadcast,
+          }
+        : signer;
+    },
   };
 });
 
 import { main, rootHelp } from "./app";
+import { signsWith } from "./commands/wallets";
 
 const BASE = "https://chat.example";
 const at = Date.parse("2026-10-28T00:00:00Z");
@@ -47,6 +61,22 @@ const KEY =
   "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d";
 const SOLANA = Keypair.fromSeed(new Uint8Array(32).fill(7));
 const SOLANA_KEY = bs58.encode(SOLANA.secretKey);
+{
+  // The fake signer's answer is a real signed transaction: the CLI reads its
+  // signature before broadcasting it.
+  const signed = new Transaction({
+    feePayer: SOLANA.publicKey,
+    recentBlockhash: SOLANA.publicKey.toBase58(),
+  }).add(
+    SystemProgram.transfer({
+      fromPubkey: SOLANA.publicKey,
+      toPubkey: SOLANA.publicKey,
+      lamports: 1,
+    }),
+  );
+  signed.sign(SOLANA);
+  chain.signedTransaction = signed.serialize().toString("base64");
+}
 
 const view = (id: string, state: string) => ({
   version: 1,
@@ -110,7 +140,12 @@ const turn = {
   commits: [view("7f3c", "awaiting_approval")],
 };
 
-let requests: { key: string; auth: string | null; body: string }[] = [];
+let requests: {
+  key: string;
+  url: string;
+  auth: string | null;
+  body: string;
+}[] = [];
 const routes: Record<string, unknown> = {
   "POST /v1/agent/chat": turn,
   "GET /v1/commits/7f3c": {
@@ -179,16 +214,21 @@ beforeEach(() => {
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const request = new Request(input, init);
-      const key = `${request.method} ${new URL(request.url).pathname}`;
+      const key = `${request.method} ${new URL(request.url).pathname.replace(/^\/stack/, "")}`;
       requests.push({
         key,
+        url: request.url,
         auth: request.headers.get("authorization"),
         body: await request.text(),
       });
-      const held = routes[key];
-      // A route may answer from the request, or with its own response.
+      // A list answers in order, its last entry from then on.
+      const listed = routes[key];
       const answer =
-        typeof held === "function" ? held(requests.at(-1)!.body) : held;
+        typeof listed === "function"
+          ? listed(requests.at(-1)!.body)
+          : Array.isArray(listed) && listed.length > 1
+            ? listed.shift()
+            : listed;
       if (answer instanceof Response) return answer;
       if (key === "POST /api/auth/siwe/verify")
         return Response.json(answer, {
@@ -196,7 +236,7 @@ beforeEach(() => {
         });
       return answer === undefined
         ? Response.json({ error: `unexpected ${key}` }, { status: 500 })
-        : Response.json(answer);
+        : Response.json(Array.isArray(answer) ? answer[0] : answer);
     }),
   );
 });
@@ -215,11 +255,33 @@ describe("help", () => {
     [["tx", "approve"]],
     [["wallets"]],
     [["policy"]],
-    [["pipeline", "build"]],
+    [["pipeline", "stage"]],
+    [["build"]],
+    [["build", "secret", "set"]],
+    [["build", "secret", "clear"]],
+    [["build", "secret", "list"]],
+    [["build", "whoami"]],
   ])("prints %j --help", async (route) => {
     const { code, stdout } = await cli(...route, "--help");
     expect(code).toBe(0);
     expect(stdout).toMatchSnapshot();
+  });
+
+  it.each([
+    [[]],
+    [["pipeline"]],
+    [["pipeline", "ops"]],
+    [["library", "show"]],
+    [["library"]],
+    [["build"]],
+    [["build", "publish"]],
+    [["build", "rollback"]],
+  ])("%j --help names no retired word", async (route) => {
+    const { code, stdout } = await cli(...route, "--help");
+    expect(code).toBe(0);
+    expect(stdout).not.toMatch(
+      /\b(?:toolsets?|plugins?|namespaces?|apps?|skills?)\b/i,
+    );
   });
 
   it("shows hidden flags under --help-all only", async () => {
@@ -229,16 +291,32 @@ describe("help", () => {
 });
 
 describe("command validation", () => {
-  it.each(["session", "wallet", "app", "byok"])(
-    "rejects retired command %s",
-    async (name) => {
-      expect((await cli(name)).code).toBe(2);
-    },
-  );
+  it.each([
+    "session",
+    "wallet",
+    "app",
+    "byok",
+    "packages",
+    "publish",
+    "promote",
+    "rollback",
+    "releases",
+    "codes",
+  ])("rejects retired command %s", async (name) => {
+    expect((await cli(name)).code).toBe(2);
+  });
 
-  it("is a usage error to mistype a command or pass a non-decimal chain", async () => {
+  it("names pipeline stage, not pipeline build", async () => {
+    expect((await cli("pipeline", "build", "op")).code).toBe(2);
+  });
+
+  it("has no pipeline agents directory", async () => {
+    expect((await cli("pipeline", "agents")).code).toBe(2);
+  });
+
+  it("is a usage error to mistype a command or pass an unknown chain", async () => {
     expect((await cli("thraeds")).code).toBe(2);
-    expect((await cli("chat", "--chain", "base", "hi")).code).toBe(2);
+    expect((await cli("chat", "--chain", "zzbase", "hi")).code).toBe(2);
     expect((await cli("chat", "--chain", "8453abc", "hi")).code).toBe(2);
     expect((await cli("whoami", "--cluster", "localnet")).code).toBe(2);
   });
@@ -332,6 +410,49 @@ describe("sign-in", () => {
     );
   });
 
+  it("selects the Solana signer and cluster for chat", async () => {
+    state({
+      thread: "thread-1",
+      evmKey: KEY,
+      svmKey: SOLANA_KEY,
+      chain: 8453,
+      guest: { baseUrl: BASE, token: "guest-token" },
+    });
+    const result = await cli(
+      "chat",
+      "--chain",
+      "solana",
+      "--cluster",
+      "devnet",
+      "hello",
+    );
+    expect(result.code, result.stderr).toBe(3); // The canned turn has a pending commit.
+    const chat = requests.find((r) => r.key === "POST /v1/agent/chat");
+    const { userState } = JSON.parse(chat!.body);
+    expect(userState.svm).toMatchObject({
+      address: SOLANA.publicKey.toBase58(),
+      cluster: "solana:devnet",
+    });
+    expect(userState.evm).toBeUndefined();
+  });
+
+  it("explains an EVM-only chain setting or key", async () => {
+    expect((await cli("chain", "set", "solana")).stderr).toContain(
+      "default EVM chain",
+    );
+    const result = await cli(
+      "chat",
+      "--private-key",
+      KEY,
+      "--chain",
+      "solana",
+      "hello",
+    );
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain("EVM sign-in key");
+    expect(requests).toHaveLength(0);
+  });
+
   it("signs in with SIWE for --private-key and sends that session", async () => {
     const { code, stdout } = await cli("whoami", "--private-key", KEY);
     expect(code).toBe(0);
@@ -408,6 +529,1013 @@ describe("sign-in", () => {
     expect(requests.find((r) => r.key === "GET /v1/agent/sessions")?.auth).toBe(
       "Bearer device-token",
     );
+  });
+});
+
+describe("aomi pipeline", () => {
+  const AGENT = "agent=acme%2Fprices";
+  const operation = "/v1/pipeline/packages/acme%2Ffeeds/operations/stage_quote";
+  const build = {
+    version: 2,
+    status: "simulated",
+    actions: [],
+    origin: { agent: "acme/prices", packages: ["acme/feeds"], operations: [] },
+    simulation: {
+      status: "passed",
+      balanceChanges: [],
+      approvals: [],
+      warnings: [],
+      fees: [],
+      guards: [],
+      gas: null,
+      logs: [],
+    },
+    expiresAt: at,
+    digest: "sha256:quote",
+    attestation: "a",
+  };
+
+  beforeEach(() => {
+    state({ guest: { baseUrl: BASE, token: "guest-token" } });
+    routes[`GET ${operation}`] = {
+      kind: "operation",
+      name: "stage_quote",
+      method: "POST",
+      href: `${operation}?${AGENT}`,
+      chainFamily: "evm",
+      inputSchema: { type: "object" },
+    };
+    routes["GET /v1/pipeline/packages/acme%2Ffeeds/operations"] = {
+      kind: "directory",
+      path: "/v1/pipeline/packages/acme%2Ffeeds/operations",
+      entries: [{ name: "stage_quote", kind: "operation", href: "" }],
+    };
+    routes["POST /v1/pipeline/evm/build"] = build;
+  });
+  afterEach(() => {
+    for (const key of Object.keys(routes))
+      if (key.includes("/v1/pipeline")) delete routes[key];
+  });
+
+  it("reads an agent's package directories through the Library commands", async () => {
+    const path = "/v1/pipeline/packages";
+    const selected = path + "/acme%2Ffeeds";
+    const item = {
+      name: "acme/feeds",
+      description: "Price data",
+      kind: "directory",
+      href: selected,
+    };
+    routes["GET " + path] = {
+      kind: "directory",
+      path,
+      entries: [item, { ...item, name: "acme/other", description: "Other" }],
+    };
+    routes["GET " + selected] = {
+      kind: "directory",
+      path: selected,
+      entries: [
+        { name: "guide", kind: "document", href: selected + "/skills/guide" },
+      ],
+    };
+    const result = await cli(
+      "library",
+      "list",
+      "--agent",
+      "acme/prices",
+      "--search",
+      "PRICE",
+      "--json",
+    );
+    expect(result.code).toBe(0);
+    expect(JSON.parse(result.stdout)).toEqual(item);
+    expect(requests.at(-1)?.url).toBe(BASE + path + "?" + AGENT);
+    expect(
+      (await cli("library", "show", "acme/feeds", "--agent", "acme/prices"))
+        .stdout,
+    ).toBe("guide\n");
+    expect(requests.at(-1)?.url).toBe(BASE + selected + "?" + AGENT);
+    routes["GET " + selected + "/skills/guide"] = new Response("# Guide\n");
+    expect(
+      (
+        await cli(
+          "library",
+          "show",
+          "acme/feeds",
+          "--agent",
+          "acme/prices",
+          "--instructions",
+        )
+      ).stdout,
+    ).toBe("# Guide\n");
+    expect(requests.at(-1)?.url).toBe(
+      BASE + selected + "/skills/guide?" + AGENT,
+    );
+  });
+  it("lists one package's operations for the named agent", async () => {
+    const { code, stdout } = await cli(
+      "pipeline",
+      "ops",
+      "--agent",
+      "acme/prices",
+      "--package",
+      "acme/feeds",
+    );
+    expect(code).toBe(0);
+    expect(stdout).toBe("stage_quote\n");
+    expect(requests.at(-1)?.url).toBe(
+      `${BASE}/v1/pipeline/packages/acme%2Ffeeds/operations?${AGENT}`,
+    );
+  });
+
+  it("stages the described operation as the named agent", async () => {
+    const { code, stdout } = await cli(
+      "pipeline",
+      "stage",
+      "stage_quote",
+      "{}",
+      "--agent",
+      "acme/prices",
+      "--package",
+      "acme/feeds",
+    );
+    expect(code).toBe(0);
+    expect(stdout).toContain("Build sha256:quote  evm");
+    const pipeline = requests.filter((r) => r.key.includes("/v1/pipeline"));
+    expect(pipeline.map((r) => r.url)).toEqual([
+      `${BASE}${operation}?${AGENT}`,
+      `${BASE}/v1/pipeline/evm/build?${AGENT}`,
+    ]);
+    expect(JSON.parse(pipeline[1]!.body)).toEqual({
+      packages: ["acme/feeds"],
+      operation,
+      arguments: {},
+    });
+  });
+
+  it("stages an operation without family metadata on Solana", async () => {
+    routes[`GET ${operation}`] = {
+      name: "stage_quote",
+      href: operation,
+      inputSchema: { type: "object" },
+    };
+    routes["POST /v1/pipeline/svm/build"] = build;
+    const args = [
+      "pipeline",
+      "stage",
+      "stage_quote",
+      "{}",
+      "--chain",
+      "solana",
+      "--package",
+      "acme/feeds",
+    ];
+    const result = await cli(...args);
+    expect(result.code, result.stderr).toBe(0);
+    expect(requests.at(-1)?.key).toBe("POST /v1/pipeline/svm/build");
+    expect((await cli(...args, "--chain-family", "evm")).code).toBe(2);
+  });
+
+  it("uses the main agent when none is named", async () => {
+    routes["GET /v1/pipeline/operations"] = {
+      kind: "directory",
+      path: "/v1/pipeline/operations",
+      entries: [],
+    };
+    expect((await cli("pipeline", "ops")).code).toBe(0);
+    expect(requests.at(-1)?.url).toBe(`${BASE}/v1/pipeline/operations`);
+  });
+});
+
+describe("aomi tx", () => {
+  const ref = "9a1b";
+  const ME = privateKeyToAccount(KEY).address;
+  const SPENDER = "0x00000000000000000000000000000000000000bb";
+  const USDC = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
+  const LIVE = "https://aomi.chat";
+  const data = encodeFunctionData({
+    abi: erc20Abi,
+    functionName: "approve",
+    args: [SPENDER, 2n ** 256n - 1n],
+  });
+  const leg = (calldata: string) => ({
+    chain_id: 8453,
+    from: ME,
+    to: USDC,
+    data: calldata,
+    label: "Deposit\npool.deposit(amount: 2000000)",
+    kind: "call",
+  });
+  const waiting = {
+    ...view(ref, "needs_signature"),
+    signer: ME,
+    broadcaster: "wallet",
+    sign_url: `${BASE}/sign/${ref}`,
+    origin: "cli",
+    origin_agent_id: null,
+    initiator: "turn",
+    review: {
+      digest: "sha256:review",
+      request: {
+        type: "execute_evm",
+        transactions: [leg(data)],
+        simulation: {
+          status: "passed",
+          balanceChanges: [],
+          approvals: [
+            {
+              account: ME,
+              spender: SPENDER,
+              asset: USDC,
+              kind: "allowance",
+              standard: "erc20",
+              unlimited: true,
+              symbol: "USDC",
+              decimals: 6,
+            },
+          ],
+          fees: [],
+          warnings: [],
+          guards: [],
+          gas: { units: "50000" },
+          logs: [],
+        },
+      },
+    },
+    action: {
+      kind: "sign",
+      payload: {
+        kind: "evm_transaction",
+        chain_id: 8453,
+        nonce: 1,
+        signer: ME,
+        transaction: {
+          to: USDC,
+          data,
+          value: "0",
+          gas_limit: 50000,
+          max_fee_per_gas: "1",
+          max_priority_fee_per_gas: "1",
+        },
+      },
+    },
+  };
+  const solana = new Transaction({
+    feePayer: SOLANA.publicKey,
+    blockhash: SOLANA.publicKey.toBase58(),
+    lastValidBlockHeight: 1,
+  }).add(
+    SystemProgram.transfer({
+      fromPubkey: SOLANA.publicKey,
+      toPubkey: SOLANA.publicKey,
+      lamports: 5,
+    }),
+  );
+  const [ix] = solana.instructions;
+  const svm = {
+    ...waiting,
+    chain_family: "svm",
+    chain_ref: "mainnet-beta",
+    signer: SOLANA.publicKey.toBase58(),
+    review: {
+      digest: "d",
+      request: {
+        type: "execute_svm",
+        transactions: [
+          {
+            payer: SOLANA.publicKey.toBase58(),
+            cluster: "mainnet-beta",
+            version: "legacy",
+            description: "Send",
+            kind: "transfer",
+            instructions: [
+              {
+                payer: SOLANA.publicKey.toBase58(),
+                cluster: "mainnet-beta",
+                program_id: ix!.programId.toBase58(),
+                accounts: ix!.keys.map((key) => ({
+                  pubkey: key.pubkey.toBase58(),
+                  is_signer: key.isSigner,
+                  is_writable: key.isWritable,
+                })),
+                data_base64: ix!.data.toString("base64"),
+                description: "Send",
+                kind: "transfer",
+              },
+            ],
+          },
+        ],
+        simulation: {
+          ...waiting.review.request.simulation,
+          approvals: [],
+          fees: [{ asset: "native", amount: "5000" }],
+        },
+      },
+    },
+    action: {
+      kind: "sign",
+      payload: {
+        kind: "svm_transaction",
+        signer: SOLANA.publicKey.toBase58(),
+        transaction_base64: solana
+          .serialize({ requireAllSignatures: false })
+          .toString("base64"),
+      },
+    },
+  };
+  /** Aomi sends it, so only Solana's fee is known before. */
+  const parked = {
+    ...svm,
+    state: "awaiting_approval",
+    broadcaster: "hosted",
+    action: null,
+  };
+  const yes = ["--yes", "--version", "1"];
+  const tx = (verb: string, ...more: string[]) =>
+    cli("tx", verb, ref, "--private-key", KEY, ...more);
+  const live = (...more: string[]) =>
+    tx("sign", ...yes, "--backend-url", LIVE, ...more);
+  const wrote = () =>
+    requests.filter((r) => r.key.startsWith(`POST /v1/commits/${ref}/`));
+  /** The RPC at "/": its chain, then what it does with signed bytes. */
+  const rpc =
+    (chain: string, send: () => object = () => ({ result: null })) =>
+    (body: string) =>
+      body.includes("eth_chainId")
+        ? { jsonrpc: "2.0", id: 1, result: chain }
+        : { jsonrpc: "2.0", id: 1, ...send() };
+  /** A signature's answer: what was signed, to send. */
+  const signed = (body: string) => {
+    const [payload] = JSON.parse(body).payloads;
+    return {
+      ...waiting,
+      version: 2,
+      state: "awaiting_broadcast",
+      action: {
+        kind: "broadcast",
+        signed_transaction: payload,
+        transaction_id: keccak256(payload),
+      },
+    };
+  };
+  const confirmed = {
+    ...waiting,
+    version: 3,
+    state: "confirmed",
+    action: null,
+    transaction_id: "0xhash",
+  };
+  beforeEach(() => {
+    routes[`GET /v1/commits/${ref}`] = waiting;
+    routes["POST /"] = rpc("0x2105");
+  });
+  afterEach(() => {
+    delete routes["POST /"];
+    delete routes["POST /s3cret"];
+    for (const key of Object.keys(routes))
+      if (key.includes(`/v1/commits/${ref}`)) delete routes[key];
+  });
+
+  it.each([
+    BASE,
+    "http://aomi.chat",
+    "https://aomi.chat:8443",
+    "https://aomi.chat/stack",
+  ])("sends nothing for %s, which is not production", async (backend) => {
+    const { code, stderr } = await tx(
+      "sign",
+      ...yes,
+      ...["--backend-url", backend, "--rpc-url", "https://rpc.example/"],
+    );
+    expect(code).toBe(3);
+    expect(stderr).toContain("This Aomi is not production");
+    expect(wrote()).toEqual([]);
+    expect(() => readFileSync(join(dir, "cli.json"), "utf8")).toThrow();
+  });
+
+  it("refuses an RPC on another chain before signing, and keeps none", async () => {
+    routes["POST /"] = rpc("0x1");
+    const { code, stderr } = await live("--rpc-url", "https://rpc.example/");
+    expect(code).toBe(1);
+    expect(stderr).toContain(
+      "The RPC is on eip155:1, the commit on eip155:8453",
+    );
+    expect(wrote()).toEqual([]);
+    expect(() => readFileSync(join(dir, "cli.json"), "utf8")).toThrow();
+  });
+
+  it("sends on the RPC it checked, whatever the config becomes", async () => {
+    routes[`POST /v1/commits/${ref}/sign`] = (body: string) => {
+      routes[`GET /v1/commits/${ref}`] = confirmed;
+      state({
+        baseUrl: BASE,
+        rpc: { [LIVE]: { "eip155:8453": "https://other.example/" } },
+      });
+      return signed(body);
+    };
+    const hash = () => {
+      const sent = wrote()[0]!;
+      return { result: keccak256(JSON.parse(sent.body).payloads[0]) };
+    };
+    routes["POST /"] = rpc("0x2105", hash);
+    routes[`POST /v1/commits/${ref}/broadcast`] = confirmed;
+    const { code, stdout } = await live("--rpc-url", "https://rpc.example/");
+    expect(code).toBe(0);
+    expect(stdout).toContain("Confirmed");
+    const sent = requests.filter((r) => r.body.includes("eth_sendRaw"));
+    expect(sent.map((r) => r.url)).toEqual(["https://rpc.example/"]);
+    expect(requests.some((r) => r.url.includes("other.example"))).toBe(false);
+  });
+
+  it("prints neither the RPC's key nor signed bytes when a send fails", async () => {
+    routes[`POST /v1/commits/${ref}/sign`] = signed;
+    routes["POST /s3cret"] = rpc("0x2105", () => ({
+      error: {
+        code: -32000,
+        message: `nonce too low for 0x${"ab".repeat(80)} at https://rpc.example/s3cret`,
+      },
+    }));
+    const { code, stdout, stderr } = await live(
+      "--rpc-url",
+      "https://rpc.example/s3cret",
+    );
+    expect(code).toBe(1);
+    // "nonce too low" can mean it is in already: the hash is named instead.
+    const payload = JSON.parse(wrote()[0]!.body).payloads[0];
+    expect(stderr).toContain(
+      `Broadcast outcome unknown: InvalidInputRpcError -32000 › RpcRequestError -32000. Look up ${keccak256(payload)} before retrying`,
+    );
+    expect(stdout + stderr).not.toMatch(/s3cret|(ab){40}|0x02f8/);
+  });
+
+  describe("a Solana transaction", () => {
+    beforeEach(() => {
+      routes[`GET /v1/commits/${ref}`] = svm;
+      routes[`POST /v1/commits/${ref}/renew`] = svm;
+      routes[`POST /v1/commits/${ref}/sign`] = (body: string) => ({
+        ...svm,
+        version: 2,
+        state: "awaiting_broadcast",
+        action: {
+          kind: "broadcast",
+          signed_transaction: JSON.parse(body).payloads[0],
+          transaction_id: "sig",
+        },
+      });
+    });
+    const sign = (...more: string[]) => {
+      const argv = [
+        "--solana-private-key",
+        SOLANA_KEY,
+        "--chain",
+        "solana",
+        ...yes,
+        ...more,
+      ];
+      if (!more.includes("--backend-url")) argv.push("--backend-url", LIVE);
+      return cli("tx", "sign", ref, ...argv);
+    };
+    it("refuses an EVM commit when the signer selected Solana", async () => {
+      routes[`GET /v1/commits/${ref}`] = waiting;
+      const result = await sign();
+      expect(result.code).toBe(2);
+      expect(result.stderr).toContain(
+        "--chain solana requires a Solana commit",
+      );
+      expect(wrote()).toEqual([]);
+    });
+    /** The endpoints it was sent to. */
+    const sends = () => {
+      const urls: string[] = [];
+      vi.spyOn(Connection.prototype, "sendRawTransaction").mockImplementation(
+        async function (this: Connection) {
+          urls.push(this.rpcEndpoint);
+          return "sig";
+        },
+      );
+      return urls;
+    };
+
+    it("is not signed for a backend that is not production", async () => {
+      routes["POST /"] = { result: { value: true } };
+      const urls = sends();
+      const { code, stderr } = await sign(
+        ...["--backend-url", BASE, "--rpc-url", "https://rpc.example/"],
+      );
+      expect(code).toBe(3);
+      expect(stderr).toContain("This Aomi is not production");
+      expect(wrote()).toEqual([]);
+      expect(urls).toEqual([]);
+      expect(() => readFileSync(join(dir, "cli.json"), "utf8")).toThrow();
+    });
+
+    it("is sent only where its block is known", async () => {
+      routes["POST /"] = { result: { value: false } };
+      const urls = sends();
+      const other = await sign("--rpc-url", "https://rpc.example/");
+      expect(other.code).toBe(1);
+      expect(other.stderr).toContain("doesn't know the block");
+      expect(urls).toEqual([]);
+      const calls = requests.filter((r) => r.key === "POST /");
+      expect(calls.map((r) => JSON.parse(r.body).method)).toEqual([
+        "isBlockhashValid",
+      ]);
+      expect(JSON.parse(calls[0]!.body).params[0]).toBe(solana.recentBlockhash);
+    });
+
+    it.each([
+      ["passed", ""],
+      ["passed", "  "],
+      ["saved", "  "],
+    ])("is not signed with a blank RPC %s: %j", async (how, blank) => {
+      const urls = sends();
+      const saved = { rpc: { [LIVE]: { "solana:mainnet": blank } } };
+      if (how === "saved") state(saved);
+      const { code, stderr } = await sign(
+        ...(how === "passed" ? ["--rpc-url", blank] : []),
+      );
+      expect(urls).toEqual([]);
+      expect(wrote()).toEqual([]);
+      expect(stderr).toContain("The RPC URL for solana:mainnet is blank");
+      expect(code).toBe(2);
+      if (how !== "saved")
+        expect(() => readFileSync(join(dir, "cli.json"), "utf8")).toThrow();
+    });
+
+    it("is sent on the RPC that was checked, whatever the config becomes", async () => {
+      const urls = sends();
+      routes["POST /"] = () => {
+        state({ rpc: { [LIVE]: { "solana:mainnet": "" } } });
+        return { result: { value: true } };
+      };
+      const done = { ...svm, version: 3, state: "confirmed", action: null };
+      routes[`POST /v1/commits/${ref}/broadcast`] = () =>
+        (routes[`GET /v1/commits/${ref}`] = done);
+      await sign("--rpc-url", " https://rpc.example/ ");
+      const checked = requests.filter((r) => r.key === "POST /");
+      expect(checked.map((r) => r.url)).toEqual(["https://rpc.example/"]);
+      expect(urls).toEqual(["https://rpc.example/"]);
+    });
+  });
+
+  it("reviews the decoded call, what it allows and the guard line", async () => {
+    const { code, stdout } = await tx("review");
+    expect(code).toBe(0);
+    expect(stdout).toContain("1. Deposit\n");
+    expect(stdout).not.toContain("pool.deposit");
+    expect(stdout).toContain(`approve(spender: ${SPENDER}, amountOrId: 1157`);
+    expect(stdout).toContain(
+      `! allow ${SPENDER} to spend unlimited USDC (${USDC})`,
+    );
+    expect(stdout).toContain("Guard coverage not reported");
+    expect(JSON.parse((await tx("review", "--json")).stdout)).toMatchObject({
+      version: 1,
+      whole: true,
+    });
+  });
+
+  it("shows what it signs, and signs nothing without a yes", async () => {
+    const { code, stderr } = await tx("sign");
+    expect(code).toBe(2);
+    expect(stderr).toContain("1. Deposit");
+    expect(stderr).toContain("Pass --yes outside a terminal");
+    expect(wrote()).toEqual([]);
+  });
+
+  it.each([
+    ["sign", waiting],
+    ["approve", parked],
+    ["reject", parked],
+  ])("%s --yes needs the version a script reviewed", async (verb, commit) => {
+    routes[`GET /v1/commits/${ref}`] = commit;
+    const unnamed = await tx(verb, "--yes");
+    expect(unnamed.code).toBe(2);
+    expect(unnamed.stderr).toContain("--yes needs --version <n>");
+    const older = await tx(verb, "--yes", "--version", "7");
+    expect(older.code).toBe(1);
+    expect(older.stderr).toContain("It is at version 1 now");
+    expect(wrote()).toEqual([]);
+  });
+
+  it.each([
+    ["sign", waiting],
+    ["approve", parked],
+    ["reject", parked],
+  ])("%s only shows a commit it can't show whole", async (verb, commit) => {
+    const { review } = commit;
+    const opaque = { ...review.request, transactions: [leg("0x12345678")] };
+    for (const request of [opaque, null]) {
+      routes[`GET /v1/commits/${ref}`] = {
+        ...commit,
+        review: request && { ...review, request },
+      };
+      const { code, stderr } = await tx(verb, ...yes);
+      expect(code).toBe(3);
+      expect(stderr).toContain(`Review this on the sign page: ${BASE}/sign/`);
+      expect(stderr).not.toContain('"kind"');
+    }
+    expect(wrote()).toEqual([]);
+  });
+
+  it.each([
+    ["sign", waiting],
+    ["approve", parked],
+    ["reject", parked],
+  ])(
+    "%s decides nothing that changed after it was shown",
+    async (verb, commit) => {
+      // Signing opens it again with the EVM key on the commit's chain.
+      const shown = verb === "sign" ? [commit, commit] : [commit];
+      routes[`GET /v1/commits/${ref}`] = [...shown, { ...commit, version: 2 }];
+      const { code, stderr } = await (verb === "sign"
+        ? live("--rpc-url", "https://rpc.example/")
+        : tx(verb, ...yes));
+      expect(code).toBe(1);
+      expect(stderr).toContain("It changed; review it again");
+      expect(wrote()).toEqual([]);
+    },
+  );
+
+  it.each(["approve", "reject"])(
+    "%s leaves an EVM commit without a fee limit to its page",
+    async (verb) => {
+      const evm = { ...waiting, state: "awaiting_approval", action: null };
+      routes[`GET /v1/commits/${ref}`] = evm;
+      const { code, stderr } = await tx(verb, ...yes);
+      expect(code).toBe(3);
+      expect(stderr).toContain("Fee limit not reported, gas ~50000 units");
+      expect(stderr).toContain(`Review this on the sign page: ${BASE}/sign/`);
+      expect(wrote()).toEqual([]);
+    },
+  );
+
+  it("rejects the version it showed", async () => {
+    routes[`GET /v1/commits/${ref}`] = { ...parked, version: 4 };
+    routes[`POST /v1/commits/${ref}/reject`] = {
+      ...parked,
+      version: 5,
+      state: "rejected",
+    };
+    const { code } = await tx("reject", "--yes", "--version", "4");
+    expect(code).toBe(0);
+    expect(wrote().map((r) => JSON.parse(r.body))).toEqual([{ version: 4 }]);
+  });
+
+  it.each([
+    [
+      { code: "commit_older_review_first", older_commit_ref: "0ld" },
+      "An earlier review is still waiting. Sign or reject it first: aomi tx review 0ld",
+    ],
+    [
+      { code: "commit_restage_needed" },
+      "An earlier review was rejected, so this one is out of order. Ask again to prepare it fresh.",
+    ],
+  ])("says why a nonce is out of order: %j", async (body, says) => {
+    routes[`POST /v1/commits/${ref}/sign`] = () =>
+      Response.json(body, { status: 409 });
+    const { code, stderr } = await live();
+    expect(code).toBe(1);
+    expect(stderr).toContain(`error: ${says}\n`);
+  });
+});
+
+it("names a wallet signed in by message, not its protocol", () => {
+  expect(
+    signsWith({ kind: "connected", label: "w", provider: "siwe" } as never),
+  ).toBe("you sign in your wallet");
+  expect(
+    signsWith({ kind: "connected", label: "w", provider: "para" } as never),
+  ).toBe("you sign in Para");
+});
+
+describe("aomi library", () => {
+  const row = (id: number, name: string, more: object = {}) => ({
+    package_id: id,
+    id: `acme/${name}`,
+    display_name: name,
+    description: "",
+    icon_url: null,
+    chains: ["ethereum", "base"],
+    tags: ["lending"],
+    tool_count: 1,
+    skills: [],
+    live: { release: 1, digest: "d" },
+    verified: true,
+    listed: true,
+    agent_listed: false,
+    removable: false,
+    available: true,
+    choice: null,
+    enabled: false,
+    reason: "off_by_default",
+    envelope: {
+      hash: "h",
+      hosts: ["api.acme.dev"],
+      transactions: [],
+      signatures: [],
+    },
+    slots: [],
+    tools: [],
+    checked: null,
+    prepares: ["evm"],
+    ...more,
+  });
+  const packages = [
+    row(1, "swap", {
+      enabled: true,
+      reason: "agent_default",
+      slots: [
+        {
+          name: "API_KEY",
+          owner: "person",
+          description: "",
+          required: true,
+          status: "missing",
+        },
+      ],
+    }),
+    row(2, "core", {
+      enabled: true,
+      agent_listed: true,
+      reason: "agent_listed",
+    }),
+    row(3, "lend", {
+      checked: { actions: ["borrow", "supply"], contracts: 2 },
+      tools: [{ name: "get_rates", description: "Rates now" }],
+      skills: [{ id: "lend", description: "How to lend" }],
+    }),
+    row(4, "vault", {
+      display_name: "Vault\u001b[2K",
+      chains: ["solana"],
+      verified: false,
+      listed: false,
+      removable: true,
+      prepares: ["evm", "svm"],
+    }),
+  ];
+
+  beforeEach(() => {
+    routes["GET /api/account/packages"] = {
+      agent: { id: "aomi/main", display_name: "Aomi" },
+      packages,
+    };
+    routes["PUT /api/account/packages/3/choice"] = {
+      ...packages[2],
+      enabled: true,
+    };
+    routes["PUT /api/account/packages/4/choice"] = {
+      ...packages[3],
+      enabled: true,
+    };
+    routes["POST /api/account/packages/activate"] = packages[3];
+    routes["DELETE /api/account/packages/4"] = { removed: true };
+    routes["PUT /api/account/packages/1/secrets/API_KEY"] = {
+      slot: "API_KEY",
+      status: "ready",
+    };
+  });
+  afterEach(() => {
+    for (const key of Object.keys(routes))
+      if (key.includes("/api/account/packages")) delete routes[key];
+  });
+
+  it("lists each package with its state and reason", async () => {
+    const { code, stdout } = await cli("library", "--private-key", KEY);
+    expect(code).toBe(0);
+    expect(stdout.split("\n")).toEqual([
+      "acme/swap  on (on by default)  verified  ethereum+base  needs API_KEY",
+      "acme/core  on (the agent lists it)  verified  ethereum+base",
+      "acme/lend  off (off by default)  verified  ethereum+base",
+      "acme/vault  off (off by default)  unverified  solana",
+      "",
+    ]);
+  });
+
+  it("shows the notice and turns nothing on without --yes", async () => {
+    const { code, stdout, stderr } = await cli(
+      "library",
+      "on",
+      "acme/lend",
+      "--private-key",
+      KEY,
+    );
+    expect(code).toBe(2);
+    expect(stdout).toContain("reach api.acme.dev");
+    // A text-only package has no transactions of its own, and still prepares.
+    expect(stdout).toContain("prepare EVM transactions\n");
+    expect(stdout).toContain(
+      "checked: borrow, supply on 2 contracts; other calls are partly covered",
+    );
+    expect(stderr).toContain("--yes");
+    expect(requests.some((r) => r.key.startsWith("PUT"))).toBe(false);
+  });
+
+  it("turns a package on with --yes", async () => {
+    const { code, stdout } = await cli(
+      "library",
+      "on",
+      "acme/lend",
+      "--yes",
+      "--private-key",
+      KEY,
+    );
+    expect(code).toBe(0);
+    expect(stdout).toBe("acme/lend is on\n");
+    const sent = requests.find((r) => r.key.startsWith("PUT"));
+    expect(sent?.body).toBe('{"enabled":true}');
+  });
+
+  it("filters by search, chain, tag and state", async () => {
+    const ids = async (...flags: string[]) =>
+      (await cli("library", "list", "--private-key", KEY, ...flags)).stdout
+        .trim()
+        .split("\n")
+        .map((line) => line.split("  ")[0]);
+    expect(await ids("--search", "VAULT")).toEqual(["acme/vault"]);
+    expect(await ids("--chain", "8453")).toEqual(await ids("--chain", "base"));
+    expect(await ids("--chain", "solana")).toEqual(["acme/vault"]);
+    expect(await ids("--on", "--tag", "lending")).toEqual([
+      "acme/swap",
+      "acme/core",
+    ]);
+    expect(await ids("--tag", "dex")).toEqual([""]);
+  });
+
+  it("shows one package, with nothing its name could do to the terminal", async () => {
+    const lend = await cli(
+      "library",
+      "show",
+      "acme/lend",
+      "--private-key",
+      KEY,
+    );
+    expect(lend.code).toBe(0);
+    expect(lend.stdout).toContain(
+      "off (off by default) · verified · release 1",
+    );
+    expect(lend.stdout).toContain("Tools\n  get_rates  Rates now");
+    expect(lend.stdout).toContain("Instructions\n  lend  How to lend");
+    const vault = await cli("library", "show", "4", "--private-key", KEY);
+    expect(vault.stdout).toContain("EVM and Solana transactions");
+    expect(vault.stdout).toContain("no check of its own");
+    expect(vault.stdout).toContain("Not verified by Aomi.");
+    expect(vault.stdout).not.toContain("\u001b");
+  });
+
+  it("switches a package in the named thread", async () => {
+    const thread = ["--thread", "t 1", "--private-key", KEY];
+    await cli("library", "on", "acme/lend", "--yes", ...thread);
+    const sent = requests.filter((r) => r.key.includes("/packages"));
+    expect(sent.map((r) => new URL(r.url).search)).toEqual([
+      "?thread_id=t%201",
+      "?thread_id=t%201",
+    ]);
+  });
+
+  /** Run with `text` on stdin. */
+  const typed = async (text: string, ...argv: string[]) => {
+    const stdin = Object.getOwnPropertyDescriptor(process, "stdin");
+    Object.defineProperty(process, "stdin", {
+      value: Readable.from([text]),
+      configurable: true,
+    });
+    try {
+      return await cli(...argv, "--private-key", KEY);
+    } finally {
+      Object.defineProperty(process, "stdin", stdin!);
+    }
+  };
+
+  it("lists model keys separately from session secrets across both command spellings", async () => {
+    const path = "GET /v1/account/keys";
+    routes[path] = { names: ["BYOK:anthropic", "TOKEN"] };
+    try {
+      expect((await typed("", "model-keys", "list", "--json")).stdout).toBe('"anthropic"\n');
+      expect((await typed("", "secrets", "list", "--json")).stdout).toBe('"TOKEN"\n');
+      expect((await typed("", "secret", "list")).stdout).toBe("TOKEN\n");
+    } finally {
+      delete routes[path];
+    }
+  });
+
+  it("reads a line per session secret and warns once for values in argv", async () => {
+    const path = "POST /v1/account/keys";
+    routes[path] = { handles: { ONE: "$SECRET:ONE", TWO: "$SECRET:TWO" } };
+    try {
+      const current = await typed(
+        "first value\r\nsecond value\n",
+        "secrets",
+        "add",
+        "ONE",
+        "TWO",
+      );
+      expect(current.code).toBe(0);
+      expect(current.stderr).toBe("");
+      expect(JSON.parse(requests.at(-1)!.body).secrets).toEqual({
+        ONE: "first value",
+        TWO: "second value",
+      });
+      const old = await typed(
+        "second value\n",
+        "secret",
+        "add",
+        "ONE=old value",
+        "TWO",
+      );
+      expect(old.code).toBe(0);
+      expect(old.stderr).toBe(
+        "values in argv end up in shell history; pipe them on stdin\n",
+      );
+      expect(old.stdout).not.toContain("old value");
+      expect(JSON.parse(requests.at(-1)!.body).secrets).toEqual({
+        ONE: "old value",
+        TWO: "second value",
+      });
+      expect(
+        (await typed("only one\n", "secrets", "add", "ONE", "TWO")).code,
+      ).toBe(2);
+    } finally {
+      delete routes[path];
+    }
+  });
+
+  it("claims no check for an unverified release", async () => {
+    routes["GET /api/account/packages"] = {
+      packages: [{ ...packages[2], verified: false }],
+    };
+    const { stdout } = await cli(
+      "library",
+      "show",
+      "acme/lend",
+      "--private-key",
+      KEY,
+    );
+    expect(stdout).not.toContain("checked");
+    expect(stdout).toContain("no check of its own");
+  });
+
+  it("takes no code on the command line", async () => {
+    expect((await cli("library", "activate", "code")).code).toBe(2);
+  });
+
+  it("adds an unverified package off until its notice is accepted", async () => {
+    const asked = await typed(" code \n", "library", "activate");
+    expect(asked.code).toBe(2);
+    expect(asked.stderr).toContain("acme/vault is added, but off");
+    expect(asked.stdout).toContain("Not verified by Aomi.");
+    expect(requests.some((r) => r.key.startsWith("PUT"))).toBe(false);
+    expect(requests.find((r) => r.key.endsWith("activate"))?.body).toBe(
+      '{"code":"code"}',
+    );
+    const yes = await typed("c", "library", "activate", "--yes");
+    expect(yes.code).toBe(0);
+    expect(yes.stdout).toBe("acme/vault is on\n");
+  });
+
+  it("adds a verified package on, without asking", async () => {
+    routes["POST /api/account/packages/activate"] = packages[0];
+    const { code, stdout } = await typed("code", "library", "activate");
+    expect(code).toBe(0);
+    expect(stdout).toBe("acme/swap is added and on\n");
+    expect(requests.some((r) => r.key.startsWith("PUT"))).toBe(false);
+  });
+
+  it("removes only a package added with a code, once confirmed", async () => {
+    const remove = (...args: string[]) =>
+      cli("library", "remove", ...args, "--private-key", KEY);
+    expect((await remove("acme/vault")).code).toBe(2);
+    expect((await remove("acme/lend", "--yes")).stderr).toContain(
+      "was not added with a code",
+    );
+    expect(requests.some((r) => r.key.startsWith("DELETE"))).toBe(false);
+    expect((await remove("acme/vault", "--yes")).stdout).toBe(
+      "acme/vault is removed\n",
+    );
+  });
+
+  it("refuses off for an agent-listed package and exits non-zero", async () => {
+    const { code, stderr } = await cli(
+      "library",
+      "off",
+      "acme/core",
+      "--private-key",
+      KEY,
+    );
+    expect(code).toBe(1);
+    expect(stderr).toContain("the agent lists it");
+    expect(requests.some((r) => r.key.startsWith("PUT"))).toBe(false);
+  });
+
+  it("connects a slot from stdin and never prints the value", async () => {
+    const { code, stdout, stderr } = await typed(
+      "s3cret-value\n",
+      ...["library", "connect", "acme/swap", "API_KEY"],
+    );
+    expect(code).toBe(0);
+    expect(stdout).toBe("API_KEY connected\n");
+    expect(stdout + stderr).not.toContain("s3cret-value");
+    const sent = requests.find((r) => r.key.startsWith("PUT"));
+    expect(sent?.body).toBe('{"value":"s3cret-value"}');
   });
 });
 
@@ -521,7 +1649,7 @@ describe("aomi policy", () => {
       name: "Trading wallet",
       paused: false,
       archived_at,
-      app: null,
+      agent: null,
       last_used_at: null,
       created_at: 1,
       addresses: [],
@@ -836,8 +1964,16 @@ describe("aomi policy", () => {
       ...swig(rule, state, state !== "on", "transaction"),
       signer: { family: "svm", address: OWNER },
     });
+    // A local key sends only for a production Aomi.
     const run = (...argv: string[]) =>
-      cli("policy", ...argv, "--solana-private-key", SOLANA_KEY);
+      cli(
+        "policy",
+        ...argv,
+        "--solana-private-key",
+        SOLANA_KEY,
+        "--backend-url",
+        "https://aomi.chat",
+      );
     const sent = (step: keyof typeof steps) =>
       requests
         .filter((request) => request.key === steps[step])
@@ -851,6 +1987,7 @@ describe("aomi policy", () => {
       },
     };
     beforeEach(() => {
+      chain.fake = true;
       chain.signed.length = 0;
       chain.sent.length = 0;
       routes[owns] = {
@@ -869,7 +2006,23 @@ describe("aomi policy", () => {
       routes[steps.confirm] = { rules: body };
     });
     afterEach(() => {
+      chain.fake = false;
       for (const key of [...Object.values(steps), owns]) delete routes[key];
+    });
+
+    it("sends nothing for an Aomi that is not production", async () => {
+      const { code, stderr } = await cli(
+        "policy",
+        "deploy",
+        SOL_ID,
+        "--yes",
+        "--solana-private-key",
+        SOLANA_KEY,
+      );
+      expect(code).toBe(3);
+      expect(stderr).toContain("This Aomi is not production");
+      expect(chain.signed).toEqual([]);
+      expect(chain.sent).toEqual([]);
     });
 
     it("deploys with the local signer: the checks, the three steps, then where it stands", async () => {
@@ -897,7 +2050,7 @@ describe("aomi policy", () => {
       expect(chain.signed).toEqual([
         { transactionBase64: "dW5zaWduZWQ=", cluster: "solana:mainnet" },
       ]);
-      expect(chain.sent).toEqual([["c2lnbmVk", "solana:mainnet"]]);
+      expect(chain.sent).toEqual([[chain.signedTransaction, "solana:mainnet"]]);
     });
 
     it("asks before signing, and signs nothing without an answer", async () => {
@@ -954,7 +2107,7 @@ describe("aomi policy", () => {
         ["deploy", SOL_ID],
         { wallets: [] },
         3,
-        `The local signer ${OWNER} is not one of this account's wallets, so it cannot own this policy. Sign in with it (--solana-private-key without --private-key) or link it to this account at ${BASE}. Nothing was signed`,
+        `The local signer ${OWNER} is not one of this account's wallets, so it cannot own this policy. Sign in with it (--solana-private-key without --private-key) or link it to this account at https://aomi.chat. Nothing was signed`,
       ],
       [
         "a policy Aomi no longer holds",

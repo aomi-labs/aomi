@@ -1,6 +1,11 @@
 import { cn } from "@/lib/cn";
 import { useState } from "react";
-import { Check, ChevronDown, ChevronRight, Plus } from "lucide-react";
+import {
+  CaretDownIcon,
+  CaretRightIcon,
+  CheckIcon,
+  PlusIcon,
+} from "@/icons/ui-icons";
 import { shortAddress } from "@aomi-labs/client";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
@@ -9,7 +14,7 @@ import { PendingMark } from "@/ui/aomi/status-pill";
 import { BrandMark } from "./controls";
 import { FamilyTag } from "./family-tag";
 import {
-  appName,
+  walletName,
   familySlots,
   familyTag,
   pendingHint,
@@ -81,7 +86,7 @@ function EmptySlot({
           default wallet
         </span>
         <span className="type-control text-aomi-muted flex items-center gap-1.5 truncate">
-          {onAddWallet ? <Plus className="size-3.5 shrink-0" /> : null}
+          {onAddWallet ? <PlusIcon className="size-3.5 shrink-0" /> : null}
           {onAddWallet ? `Add ${tag} wallet` : `No ${tag} wallet`}
         </span>
       </span>
@@ -141,7 +146,7 @@ function FamilySlot({
           </span>
           <span className="flex min-w-0 items-center gap-1.5 opacity-60">
             <BrandMark
-              brand={appName(current)}
+              brand={walletName(current)}
               dot={ready(current) ? "on" : "off"}
               size={13}
               box={16}
@@ -167,7 +172,7 @@ function FamilySlot({
             className="type-meta text-aomi-muted pointer-fine:inline-flex from-aomi-hover pointer-events-none absolute inset-y-0 right-0 hidden items-center gap-0.5 whitespace-nowrap bg-gradient-to-l from-70% to-transparent pl-10 pr-3.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
           >
             {hint}
-            <ChevronRight className="size-3" />
+            <CaretRightIcon className="size-3" />
           </span>
         )}
       </button>
@@ -184,7 +189,7 @@ function FamilySlot({
   ];
   const option = (row: WalletRow) => {
     const hint = pendingHint(row);
-    const { title, app } = rowTitle(row);
+    const { title, brand } = rowTitle(row);
     return (
       <button
         key={row.key}
@@ -195,10 +200,10 @@ function FamilySlot({
           setOpen(false);
           if (!row.active) onActivate?.(row);
         }}
-        className="aomi-wallet-choice group flex w-full items-center gap-2.5 px-2 py-1.5 text-left"
+        className="hover:bg-aomi-hover focus:bg-aomi-hover group flex w-full items-center rounded-control gap-2.5 px-2 py-1.5 text-left outline-none"
       >
         <BrandMark
-          brand={appName(row)}
+          brand={walletName(row)}
           dot={ready(row) ? "on" : "off"}
           size={15}
           box={28}
@@ -206,8 +211,8 @@ function FamilySlot({
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="type-control flex min-w-0 items-baseline gap-1.5">
             <span className="truncate">{title}</span>
-            {app ? (
-              <span className="type-meta text-aomi-muted">{app}</span>
+            {brand ? (
+              <span className="type-meta text-aomi-muted">{brand}</span>
             ) : null}
           </span>
           <span className="type-address text-aomi-muted truncate">
@@ -218,13 +223,13 @@ function FamilySlot({
           </span>
         </span>
         {row.active ? (
-          <Check className="text-aomi-accent-strong size-4 shrink-0" />
+          <CheckIcon className="text-aomi-success size-4 shrink-0" />
         ) : row.activating ? (
           <PendingMark className="mx-px" />
         ) : hint ? (
           <span
             data-hint
-            className="type-meta text-aomi-muted hidden shrink-0 pointer-fine:inline"
+            className="type-meta text-aomi-muted pointer-fine:inline hidden shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
           >
             {hint}
           </span>
@@ -239,7 +244,7 @@ function FamilySlot({
           type="button"
           aria-label={`${tag} default wallet: ${rowTitle(current).title}`}
           disabled={disabled}
-          className="aomi-wallet-choice flex min-w-0 items-center gap-2 px-3.5 py-2.5 text-left"
+          className="hover:bg-aomi-hover focus-visible:bg-aomi-hover flex min-w-0 items-center gap-2 px-3.5 py-2.5 text-left outline-none transition-colors"
         >
           <span className="flex min-w-0 flex-1 flex-col gap-1">
             <span className="type-meta text-aomi-muted flex items-center gap-1.5">
@@ -252,7 +257,7 @@ function FamilySlot({
                 !current.active && !current.connected && "opacity-60",
               )}
             >
-              <BrandMark brand={appName(current)} size={13} box={16} />
+              <BrandMark brand={walletName(current)} size={13} box={16} />
               <span className="type-control truncate font-medium">
                 {rowTitle(current).title}
                 <span className="text-aomi-muted font-normal">
@@ -265,7 +270,7 @@ function FamilySlot({
               </span>
             </span>
           </span>
-          <ChevronDown className="text-aomi-muted size-4 shrink-0" />
+          <CaretDownIcon className="text-aomi-muted size-4 shrink-0" />
         </button>
       </PopoverTrigger>
       <PopoverContent
@@ -273,7 +278,7 @@ function FamilySlot({
         aria-label={`${tag} wallets`}
         align="start"
         sideOffset={4}
-        className="z-[90] w-[min(20rem,calc(100vw-2rem))]"
+        className="aomi-menu-panel z-popover w-[min(20rem,calc(100vw-2rem))] p-1"
       >
         {/* About three and a half rows, then the model picker's thin scrollbar; Add a
             wallet stays pinned below. */}
@@ -299,10 +304,10 @@ function FamilySlot({
                 setOpen(false);
                 onAddWallet();
               }}
-              className="aomi-menu-row type-control flex w-full items-center gap-2.5 px-2 py-1.5 text-left outline-none"
+              className="hover:bg-aomi-hover focus:bg-aomi-hover type-control flex w-full items-center rounded-control gap-2.5 px-2 py-1.5 text-left outline-none"
             >
               <span className="flex size-7 shrink-0 items-center justify-center">
-                <Plus className="text-aomi-muted size-4" />
+                <PlusIcon className="text-aomi-muted size-4" />
               </span>
               Add a wallet
             </button>

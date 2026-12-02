@@ -1,5 +1,4 @@
-import { AomiButton } from "@aomi-labs/widget/host-composition";
-import { Loader2 } from "lucide-react";
+import { CircleNotchIcon } from "@aomi-labs/widget/icons";
 import { useSearchParams } from "@/lib/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -190,20 +189,20 @@ export function OAuthBootstrapClient() {
   return (
     <main className="bg-background text-foreground flex min-h-screen items-center justify-center p-6">
       <section className="w-full max-w-md">
-        <h1 className="text-2xl font-semibold tracking-tight">
+        <h1 className="type-title-page">
           {mismatch
             ? "Which account would you like to use?"
             : "Continue to Aomi"}
         </h1>
         {relay ? (
           <>
-            <p className="text-muted-foreground mt-3 text-sm">
+            <p className="text-muted-foreground mt-3 type-row font-normal">
               Continue from {partnerOrigin}. You will review access before
               returning to the app. Accounts, credits and campaign history stay
               separate.
             </p>
             {preview && (
-              <div className="mt-5 space-y-3 text-sm">
+              <div className="mt-5 space-y-3 type-row font-normal">
                 <p>
                   App account: <strong>{preview.widget.name}</strong>{" "}
                   <span className="text-muted-foreground">
@@ -220,50 +219,49 @@ export function OAuthBootstrapClient() {
                 )}
               </div>
             )}
-            <AomiButton
-              variant="primary"
-              className="mt-6 h-11 w-full"
+            <button
+              className="bg-foreground text-background mt-6 flex h-11 w-full items-center justify-center gap-2 rounded-control px-4 type-control font-medium disabled:opacity-60"
               disabled={pending || !preview}
               onClick={() => void confirm("widget")}
               type="button"
             >
-              {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              {pending ? <CircleNotchIcon className="h-4 w-4 animate-spin" /> : null}
               {preview
                 ? `Use ${preview.widget.name} on Aomi`
                 : "Checking accounts…"}
-            </AomiButton>
+            </button>
             {mismatch && (
               <>
-                <AomiButton
+                <button
                   type="button"
                   disabled={pending}
                   onClick={() => void confirm("portal")}
-                  className="mt-3 h-11 w-full"
+                  className="border-border mt-3 flex h-11 w-full items-center justify-center rounded-control border px-4 type-control font-medium disabled:opacity-60"
                 >
                   Continue as {preview.portal!.name}
-                </AomiButton>
-                <p className="text-muted-foreground mt-3 text-sm">
+                </button>
+                <p className="text-muted-foreground mt-3 type-row font-normal">
                   This authorizes the app to use your portal account. Existing
                   campaigns remain with their original account.
                 </p>
               </>
             )}
-            <AomiButton
+            <button
               type="button"
               disabled={pending}
               onClick={() => window.close()}
-              className="mt-3 h-11 w-full text-sm disabled:opacity-60"
+              className="mt-3 h-11 w-full type-control disabled:opacity-60"
             >
               Cancel
-            </AomiButton>
+            </button>
           </>
         ) : (
-          <p className="text-muted-foreground mt-3 text-sm">
+          <p className="text-muted-foreground mt-3 type-row font-normal">
             {status ?? "Waiting for the widget to complete the secure handoff…"}
           </p>
         )}
         {relay && status ? (
-          <p className="text-muted-foreground mt-4 text-sm">{status}</p>
+          <p className="text-muted-foreground mt-4 type-row font-normal">{status}</p>
         ) : null}
       </section>
     </main>

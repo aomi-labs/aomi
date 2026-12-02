@@ -8,13 +8,17 @@ import {
   AomiPolicySentError,
   CLIENT_TYPE_TS_CLI,
   createGuestSessionProvider,
+  isMessageCommit,
   normalizeSolanaCluster,
   oauth,
   UserState,
   wallet,
+  type AgentCard,
   type AomiAuthStrategy,
+  type AomiWalletStrategy,
   type AomiPolicySigner,
   type AgentTarget,
+  type CommitRefView,
   type SvmCluster,
 } from "@aomi-labs/client";
 import { viemSigner } from "@aomi-labs/client/viem";
@@ -22,16 +26,19 @@ import {
   createPublicClient,
   createWalletClient,
   http,
+  keccak256,
   type Chain,
   type Hex,
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
+import bs58 from "bs58";
 import * as chains from "viem/chains";
 import { grants, loadState, updateState, type CliState } from "./state";
+import { plain, plainText } from "./trace";
 
 export const DEFAULT_BASE_URL = "https://aomi.chat";
 
-/** Exit codes: 0 ok, 1 error, 2 usage, 3 needs approval or sign-in. */
+/** Exit codes: 0 ok, 1 error, 2 usage, 3 needs approval or sign-in, 4 pending. */
 export class CliError extends Error {
   constructor(
     message: string,
@@ -40,6 +47,22 @@ export class CliError extends Error {
     super(message);
   }
 }
+
+/** One typed line; `otherwise` is the usage error without a terminal. */
+async function ask(text: string, otherwise: string): Promise<string> {
+  if (!process.stdin.isTTY) throw usage(otherwise);
+  const rl = createInterface({ input: process.stdin, output: process.stderr });
+  try {
+    return (await rl.question(text)).trim();
+  } finally {
+    rl.close();
+  }
+}
+
+export const confirm = async (question: string): Promise<boolean> =>
+  /^y(es)?$/i.test(
+    await ask(`${question} [y/N] `, "Pass --yes outside a terminal"),
+  );
 
 export const usage = (message: string) => new CliError(message, 2);
 
@@ -51,7 +74,7 @@ export type ConnectFlags = {
   solanaPrivateKey?: string;
   cluster?: SvmCluster;
   rpcUrl?: string;
-  chain?: number;
+  chain?: number | "solana";
 };
 
 export const baseUrlOf = (flags: ConnectFlags, state = loadState()) =>
@@ -70,8 +93,8 @@ const SCOPES = [
   "pipeline:catalog",
   "pipeline:execute",
   "payments:submit",
-  "account:apps:read",
-  "account:apps:write",
+  "account:packages:read",
+  "account:packages:write",
   "account:credentials:read",
   "account:credentials:write",
   "account:transaction-safety:read",
@@ -162,51 +185,104 @@ export async function connect(
   const baseUrl = baseUrlOf(flags, state);
   const key = privateKeyOf(flags);
   const solanaKey = solanaKeyOf(flags);
-  const evmKey = key ?? (state.evmKey as `0x${string}` | undefined);
+  if (flags.chain === "solana" && key)
+    throw usage(
+      "--chain solana cannot be used with an EVM sign-in key; use --solana-private-key",
+    );
+  const evmKey =
+    flags.chain === "solana"
+      ? undefined
+      : (key ?? (state.evmKey as `0x${string}` | undefined));
+  const chainId = typeof flags.chain === "number" ? flags.chain : state.chain;
   const svmKey = solanaKey ?? state.svmKey;
   const cluster = clusterOf(flags, state);
+  const rpc: Sending["rpc"] = new Map();
+  const rpcOn = (chain: string) => {
+    if (!rpc.has(chain)) throw new CliError(`No RPC checked for ${chain}`);
+    return rpc.get(chain);
+  };
+  // Each signs for any chain and sends on that chain's own RPC.
+  const evmClient = (id: number, rpcUrl?: string) =>
+    createWalletClient({
+      account: privateKeyToAccount(evmKey!),
+      chain: chainOf(id),
+      transport: http(rpcUrl),
+    });
+  // Loaded only when used: @solana/web3.js is heavy and warns on import.
+  const solana = svmKey ? await import("@aomi-labs/client/solana") : undefined;
+  const svmOn = (id: SvmCluster, rpcUrl?: string) =>
+    solana!.solanaSigner(svmKey!, {
+      cluster: id,
+      rpcUrls: rpcUrl === undefined ? undefined : { [id]: rpcUrl },
+    });
   const signer = {
     evm: evmKey
-      ? viemSigner(
-          createWalletClient({
-            account: privateKeyToAccount(evmKey),
-            chain: chainOf(flags.chain ?? state.chain ?? 1),
-            transport: http(flags.rpcUrl),
-          }),
-        )
+      ? {
+          ...viemSigner(evmClient(chainId ?? 1)),
+          broadcastTransaction: async (signed: string, id: number) => {
+            const client = evmClient(id, rpcOn(`eip155:${id}`));
+            // Read before the bytes go out: a failed read sent nothing.
+            const on = await unsent(() => client.getChainId());
+            if (on !== id)
+              throw new CliError(
+                `Not sent: the RPC sends on chain ${on}, the commit is on ${id}`,
+              );
+            const serializedTransaction = signed as Hex;
+            return sent(
+              () => client.sendRawTransaction({ serializedTransaction }),
+              keccak256(serializedTransaction),
+            );
+          },
+        }
       : undefined,
-    // Loaded only when used: @solana/web3.js is heavy and warns on import.
-    // `--rpc-url` serves the chosen cluster; other clusters use public RPCs.
     svm: svmKey
-      ? (await import("@aomi-labs/client/solana")).solanaSigner(svmKey, {
-          cluster,
-          rpcUrls: flags.rpcUrl ? { [cluster]: flags.rpcUrl } : undefined,
-        })
+      ? {
+          ...svmOn(cluster),
+          broadcastTransaction: async (signed: string, name: string) => {
+            const chain = parseCluster(name);
+            const url = rpcOn(chain);
+            const { signature, blockhash } = await unsent(() =>
+              solanaSigned(signed),
+            );
+            if (url !== undefined)
+              await unsent(() => knowsBlock(url, blockhash, chain));
+            return sent(
+              () => svmOn(chain, url).broadcastTransaction!(signed, name),
+              signature,
+            );
+          },
+        }
       : undefined,
   };
-  const common = {
-    baseUrl,
-    apiKey: flags.apiKey ?? process.env.AOMI_API_KEY,
-    ...(signer.evm || signer.svm ? { signer } : {}),
-  };
-  const made = (options: ConstructorParameters<typeof Aomi>[0]) => {
-    const aomi = new Aomi(options);
+  const open = (
+    as:
+      | { auth: AomiAuthStrategy | AomiWalletStrategy }
+      | { guest: ReturnType<typeof persistedGuest> },
+  ) => {
+    const aomi = new Aomi({
+      baseUrl,
+      apiKey: flags.apiKey ?? process.env.AOMI_API_KEY,
+      ...(signer.evm || signer.svm ? { signer } : {}),
+      ...as,
+    });
+    sending.set(aomi, { baseUrl, rpc });
     if (evmKey) EVM_KEYS.set(aomi, evmKey);
     return aomi;
   };
   if (key)
-    return made({
-      ...common,
+    return open({
       auth: wallet(privateKeyToAccount(key), {
-        chainId: flags.chain ?? state.chain,
+        chainId,
       }),
     });
-  if (solanaKey && signer.svm)
-    return made({ ...common, auth: wallet(signer.svm) });
+  if (solanaKey && signer.svm) return open({ auth: wallet(signer.svm) });
   if (await signedIn(baseUrl))
-    return made({ ...common, auth: await deviceAuth(baseUrl, onCode) });
-  return made({ ...common, guest: persistedGuest(baseUrl, state) });
+    return open({ auth: await deviceAuth(baseUrl, onCode) });
+  return open({ guest: persistedGuest(baseUrl, state) });
 }
+
+/** Where the owner deploys a policy without this machine's key. */
+const POLICY_PAGE = "Settings › Policies on Aomi";
 
 /**
  * The local keys as the wallet that puts a policy on chain: the EVM key signs
@@ -235,18 +311,34 @@ export function policySigner(
     ...(key
       ? {
           sendEvmTransaction: async ({ chainId, to, data, value }) => {
-            const on = {
-              chain: chainOf(chainId),
-              transport: http(flags.rpcUrl),
-            };
-            const hash = await createWalletClient({
+            // A local key sends a policy only to production, on a checked
+            // RPC, and its errors never name that RPC: the same rules as a
+            // commit.
+            const url = await rpcChecked(
+              aomi,
+              flags,
+              `eip155:${chainId}`,
+              POLICY_PAGE,
+            );
+            const on = { chain: chainOf(chainId), transport: http(url) };
+            const client = createWalletClient({
               account: privateKeyToAccount(key),
               ...on,
-            }).sendTransaction({
-              to: to as Hex,
-              data: data as Hex,
-              value: BigInt(value),
             });
+            // Nothing leaves this machine until the signed bytes go out.
+            const serializedTransaction = await unsent(async () =>
+              client.signTransaction(
+                await client.prepareTransactionRequest({
+                  to: to as Hex,
+                  data: data as Hex,
+                  value: BigInt(value),
+                }),
+              ),
+            );
+            const hash = await sent(
+              () => client.sendRawTransaction({ serializedTransaction }),
+              keccak256(serializedTransaction),
+            );
             // It is sent: with no receipt in time, the hash still goes back
             // and Aomi's read of the chain says whether it landed.
             const receipt = await createPublicClient(on)
@@ -264,6 +356,9 @@ export function policySigner(
     ...(signTransaction && broadcastTransaction
       ? {
           sendSolanaTransaction: async ({ unsignedBase64, cluster }) => {
+            // Production and a checked RPC, as for a commit; the broadcast
+            // below is the signer's, which already hides the RPC in errors.
+            await rpcChecked(aomi, flags, parseCluster(cluster), POLICY_PAGE);
             const signed = await signTransaction({
               transactionBase64: unsignedBase64,
               cluster,
@@ -277,6 +372,239 @@ export function policySigner(
         }
       : {}),
   };
+}
+
+/** A connection's backend, and the RPC `rpcReady` passed per chain
+ * (undefined is the public one): the only one it sends on. */
+type Sending = { baseUrl: string; rpc: Map<string, string | undefined> };
+const sending = new WeakMap<Aomi, Sending>();
+
+/** Where public RPCs reach the chains the commits are on; elsewhere (a local
+ * stack) they reach the real chain, which a signed copy would then be sent to. */
+const PRODUCTION = new Set(["https://aomi.chat/", "https://api.aomi.dev/"]);
+
+const chainKey = (family: string, ref: string) =>
+  family === "svm" ? parseCluster(ref) : `eip155:${ref}`;
+
+async function rpcCall(url: string, method: string, params: unknown[]) {
+  const answer = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+  })
+    .then((response) => response.json() as Promise<{ result?: unknown }>)
+    // Its URL may hold a key, so no error names it.
+    .catch(() => undefined);
+  if (!answer?.result) throw new CliError("The RPC doesn't answer");
+  return answer.result;
+}
+
+/**
+ * A signed Solana transaction's first signature (its id) and blockhash, read
+ * in its own format: v1 (SIMD-0385) by its 0x81 prefix, since web3.js 1.x
+ * cannot decode it, else v0 or legacy.
+ */
+async function solanaSigned(
+  signed: string,
+): Promise<{ signature: string; blockhash: string }> {
+  const bytes = Buffer.from(signed, "base64");
+  if (bytes[0] === 0x81) {
+    // The message (0x81, a 3-byte header with the signer count first, a
+    // 4-byte config mask, the blockhash, …), then one signature per signer.
+    const first = bytes.length - (bytes[1] ?? 0) * 64;
+    return {
+      signature: bs58.encode(bytes.subarray(first, first + 64)),
+      blockhash: bs58.encode(bytes.subarray(8, 40)),
+    };
+  }
+  const { VersionedTransaction } = await import("@solana/web3.js");
+  const { signatures, message } = VersionedTransaction.deserialize(bytes);
+  return {
+    signature: bs58.encode(signatures[0]!),
+    blockhash: message.recentBlockhash,
+  };
+}
+
+/** A Solana RPC is on the commit's chain, and no copy of it, when it knows
+ * the block Aomi put in the transaction. */
+async function knowsBlock(url: string, blockhash: string, chain: string) {
+  const known = await rpcCall(url, "isBlockhashValid", [
+    blockhash,
+    { commitment: "processed" },
+  ]);
+  if (!(known as { value?: boolean }).value)
+    throw new CliError(
+      `Not sent: the RPC doesn't know the block Aomi built this on, so it isn't Aomi's ${chain}`,
+    );
+}
+
+/** Error classes a failed send can name: viem's, web3.js's and the runtime's. */
+const KNOWN_ERRORS = new Set([
+  "AbortError",
+  "ChainDisconnectedError",
+  "ChainMismatchError",
+  "ExecutionRevertedError",
+  "FeeCapTooHighError",
+  "FeeCapTooLowError",
+  "HttpRequestError",
+  "InsufficientFundsError",
+  "InternalRpcError",
+  "IntrinsicGasTooHighError",
+  "IntrinsicGasTooLowError",
+  "InvalidInputRpcError",
+  "InvalidParamsRpcError",
+  "InvalidRequestRpcError",
+  "JsonRpcVersionUnsupportedError",
+  "LimitExceededRpcError",
+  "MethodNotFoundRpcError",
+  "MethodNotSupportedRpcError",
+  "NonceMaxValueError",
+  "NonceTooHighError",
+  "NonceTooLowError",
+  "ParseRpcError",
+  "ProviderDisconnectedError",
+  "RangeError",
+  "ResourceNotFoundRpcError",
+  "ResourceUnavailableRpcError",
+  "RpcRequestError",
+  "SendTransactionError",
+  "SolanaJSONRPCError",
+  "SyntaxError",
+  "TimeoutError",
+  "TipAboveFeeCapError",
+  "TransactionExecutionError",
+  "TransactionExpiredBlockheightExceededError",
+  "TransactionExpiredTimeoutError",
+  "TransactionRejectedRpcError",
+  "TransactionTypeNotSupportedError",
+  "TypeError",
+  "UnauthorizedProviderError",
+  "UnknownNodeError",
+  "UnknownRpcError",
+  "UnsupportedProviderMethodError",
+  "UserRejectedRequestError",
+  "WebSocketRequestError",
+]);
+
+/** A JSON-RPC error code (the reserved range or EIP-1193's), or an HTTP status. */
+const knownCode = (value: unknown) =>
+  Number.isInteger(value) &&
+  (((value as number) >= -32768 && (value as number) <= -32000) ||
+    [4001, 4100, 4200, 4900, 4901].includes(value as number) ||
+    ((value as number) >= 100 && (value as number) <= 599));
+
+/**
+ * What failed, as each error class in the cause chain and its numeric code,
+ * both from a fixed list: an answer, an HTTP error body or a gateway's own
+ * error fields can echo the RPC's URL, and with it a key.
+ */
+function described(error: unknown): string {
+  const parts: string[] = [];
+  for (let cause = error; cause instanceof Error; cause = cause.cause) {
+    const { code, status } = cause as { code?: unknown; status?: unknown };
+    const id = [code, status].find(knownCode);
+    const name = cause.name === "Error" ? cause.constructor.name : cause.name;
+    const label = KNOWN_ERRORS.has(name) ? name : "Error";
+    const part = id === undefined ? label : `${label} ${String(id)}`;
+    if (parts.at(-1) !== part) parts.push(part);
+  }
+  return parts.join(" › ") || "an unknown error";
+}
+
+/** A step before anything is broadcast: when it fails, nothing was sent. */
+async function unsent<T>(step: () => Promise<T>): Promise<T> {
+  try {
+    return await step();
+  } catch (error) {
+    if (error instanceof CliError) throw error;
+    throw new CliError(`Not sent: ${described(error)}`);
+  }
+}
+
+/**
+ * A broadcast of the transaction `id` (an EVM hash, a Solana signature).
+ * Once the signed bytes reach the transport, every failure leaves the outcome
+ * unknown: behind a proxy any answer can follow another node taking them.
+ */
+async function sent<T>(send: () => Promise<T>, id: string): Promise<T> {
+  try {
+    return await send();
+  } catch (error) {
+    if (error instanceof CliError) throw error;
+    throw new CliError(
+      `Broadcast outcome unknown: ${described(error)}. Look up ${id} before retrying`,
+    );
+  }
+}
+
+/**
+ * Before a local key signs what this machine then sends: the RPC that sends
+ * it. Signed bytes it cannot send would hold the nonce.
+ */
+export async function rpcReady(
+  aomi: Aomi,
+  flags: ConnectFlags,
+  view: CommitRefView,
+): Promise<void> {
+  if (view.broadcaster !== "wallet" || isMessageCommit(view)) return;
+  await rpcChecked(
+    aomi,
+    flags,
+    chainKey(view.chain_family, view.chain_ref),
+    view.sign_url ?? "its sign page",
+  );
+}
+
+/**
+ * The RPC this machine sends on for `chain` (undefined is the public one),
+ * checked and kept: only a production Aomi, and an EVM RPC on that chain.
+ * `elsewhere` is where a person can sign instead.
+ */
+async function rpcChecked(
+  aomi: Aomi,
+  flags: ConnectFlags,
+  chain: string,
+  elsewhere: string,
+): Promise<string | undefined> {
+  const { baseUrl, rpc } = sending.get(aomi)!;
+  const url = (flags.rpcUrl ?? loadState().rpc?.[baseUrl]?.[chain])?.trim();
+  // A copy has its chain's id and its blocks: nothing tells the copy's RPC
+  // from the real chain's.
+  if (!PRODUCTION.has(new URL(baseUrl).href))
+    throw new CliError(
+      `This Aomi is not production, so a key here sends nothing for ${chain}: use ${elsewhere}`,
+      3,
+    );
+  // Only none at all means the public RPC, where production sends.
+  if (url === "") throw usage(`The RPC URL for ${chain} is blank`);
+  if (url && chain.startsWith("eip155:")) {
+    const is = `eip155:${Number(await rpcCall(url, "eth_chainId", []))}`;
+    if (is !== chain)
+      throw new CliError(`The RPC is on ${is}, the commit on ${chain}`);
+  }
+  rpc.set(chain, url);
+  if (url)
+    updateState((state) => ({
+      rpc: {
+        ...state.rpc,
+        [baseUrl]: { ...state.rpc?.[baseUrl], [chain]: url },
+      },
+    }));
+  return url;
+}
+
+/** The agents you can name, as the Portal has them: the one your agent key opens. */
+export async function agentsOf(
+  flags: ConnectFlags,
+  aomi: Aomi,
+): Promise<AgentCard[]> {
+  const key = flags.apiKey ?? process.env.AOMI_API_KEY;
+  return key
+    ? aomi.raw.resolveAgentKey(key).then(
+        (card) => [card],
+        () => [],
+      )
+    : [];
 }
 
 /** The guest bearer outlives the process, so its threads stay reachable. */
@@ -310,29 +638,33 @@ function chainOf(id: number): Chain {
   );
 }
 
-/** What a turn runs with: the thread, `--app` (else Auto), model and wallet. */
+/** What a turn runs with: the thread, `--agent` (else Auto), model and wallet. */
 export function turnOptions(
   aomi: Aomi,
   state: CliState,
   overrides: {
     thread?: string;
-    app?: string;
+    agent?: string;
     model?: string;
-    chain?: number;
+    chain?: number | "solana";
     cluster?: SvmCluster;
     /** A new thread's wallet per family (`/wallet` before the first turn). */
     walletPick?: { evm?: string; svm?: string };
   } = {},
 ) {
-  const app = overrides.app;
-  const target: AgentTarget = app ? { mode: "direct", app } : { mode: "auto" };
+  const target: AgentTarget = { agent: overrides.agent };
   const evm = aomi.wallet?.evm?.address;
   const svm = aomi.wallet?.svm?.address;
   const chainId = overrides.chain ?? state.chain;
   const userState = UserState.withExt(
     {
       ...(evm
-        ? { evm: { address: evm, ...(chainId ? { chain_id: chainId } : {}) } }
+        ? {
+            evm: {
+              address: evm,
+              ...(typeof chainId === "number" ? { chain_id: chainId } : {}),
+            },
+          }
         : {}),
       ...(svm
         ? {
@@ -385,13 +717,52 @@ export function clientIdOf(state = loadState()): string {
   return clientId;
 }
 
-/** Decimal chain ids only: `base` or `8453abc` are usage errors. */
-export function parseChain(value: string): number {
-  if (!/^\d+$/.test(value.trim()))
+/** EVM chain words from the package vocabulary. */
+export const CHAIN_WORDS = new Map<string, number>([
+  ["ethereum", 1],
+  ["sepolia", 11155111],
+  ["arbitrum", 42161],
+  ["optimism", 10],
+  ["polygon", 137],
+  ["base", 8453],
+  ["megaeth", 4326],
+  ["robinhood", 4663],
+  ["robinhood-testnet", 46630],
+  ["monad", 143],
+  ["monad-testnet", 10143],
+  ["arc", 5042],
+  ["arc-testnet", 5042002],
+  ["unifi-testnet", 2092151908],
+  ["bsc", 56],
+  ["gnosis", 100],
+  ["unichain", 130],
+  ["zksync-era", 324],
+  ["worldchain", 480],
+  ["stable", 988],
+  ["hyperevm", 999],
+  ["tempo", 4217],
+  ["avalanche", 43114],
+  ["katana", 747474],
+]);
+
+export function parseChain(value: string): number | "solana" {
+  const word = value.trim().toLowerCase();
+  if (word === "solana") return word;
+  const id = CHAIN_WORDS.get(word) ?? (/^\d+$/.test(word) ? Number(word) : NaN);
+  if (!Number.isSafeInteger(id))
     throw usage(
-      `Invalid chain ID "${value}". Use a decimal chain ID, such as 8453.`,
+      `Unknown chain ${value}; use a word such as base or an id such as 8453`,
     );
-  return Number(value.trim());
+  return id;
+}
+
+export function libraryChain(value: string): string {
+  const word = value.trim().toLowerCase();
+  if (["evm", "svm"].includes(word)) return word;
+  const id = parseChain(word);
+  return (
+    [...CHAIN_WORDS].find(([, chainId]) => chainId === id)?.[0] ?? String(id)
+  );
 }
 
 export function openUrl(url: string): void {
@@ -406,9 +777,11 @@ export function openUrl(url: string): void {
     .unref();
 }
 
-export const out = (line = ""): void => void process.stdout.write(`${line}\n`);
+export const out = (line = ""): void =>
+  void process.stdout.write(`${plainText(line)}\n`);
 export const err = (line = ""): void => void process.stderr.write(`${line}\n`);
-export const json = (value: unknown): void => out(JSON.stringify(value));
+export const json = (value: unknown, indent?: number): void =>
+  void process.stdout.write(`${JSON.stringify(value, null, indent)}\n`);
 
 /** Rows as aligned columns; the first row is the header. */
 export function table(rows: string[][]): string[] {
@@ -423,26 +796,22 @@ export function table(rows: string[][]): string[] {
   );
 }
 
-/** Ask on stderr; outside a terminal the command needs `--yes`. */
-export async function confirm(question: string): Promise<boolean> {
-  if (!process.stdin.isTTY) throw usage("Pass --yes outside a terminal");
-  const rl = createInterface({ input: process.stdin, output: process.stderr });
-  try {
-    return /^y(es)?$/i.test((await rl.question(`${question} [y/N] `)).trim());
-  } finally {
-    rl.close();
-  }
-}
-
 /** One line: the error, the server's reason, and what to do. */
 export function messageOf(error: unknown): string {
-  if (!(error instanceof Error)) return String(error);
-  const { details, hint } = error as {
-    details?: { error?: { message?: string } };
+  if (!(error instanceof Error)) return plainText(String(error));
+  const { code, details, hint } = error as {
+    code?: string;
+    details?: { error?: { message?: string }; older_commit_ref?: string };
     hint?: string;
   };
+  if (code === "commit_older_review_first")
+    return plain(
+      `An earlier review is still waiting. Sign or reject it first: aomi tx review ${details?.older_commit_ref ?? "<ref>"}`,
+    );
+  if (code === "commit_restage_needed")
+    return "An earlier review was rejected, so this one is out of order. Ask again to prepare it fresh.";
   const reason = details?.error?.message;
-  return [error.message, reason, hint].filter(Boolean).join(": ");
+  return plainText([error.message, reason, hint].filter(Boolean).join(": "));
 }
 
 /** An Aomi failure with the exit code it means here. */

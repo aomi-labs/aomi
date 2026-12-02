@@ -1,140 +1,95 @@
-import { mkdir, writeFile } from "node:fs/promises";
-import { mkdtemp } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import {
-  newAppArgs,
-  pluginLibraryFileName,
-  resolveActivationCredential,
-  runAomiBuild,
-  runAppCargoChecks,
-} from "./commands";
-import type { CommandRunner, ResolvedBinaries } from "./types";
+import { openapiCommands, validatePackage } from "./commands";
+import { buildPlanSchema } from "./plan";
+import type { CommandRunner } from "./types";
 
-describe("commands", () => {
-  it("constructs new-app args", () => {
+describe("SDK 8 commands", () => {
+  const plan = buildPlanSchema.parse({ packageName: "demo", sdkRoot: "/sdk" });
+
+  it("uses the unattended new and existing-spec generators", () => {
     expect(
-      newAppArgs({
-        app: "demo",
+      openapiCommands({
+        ...plan,
         source: "url",
-        openApiUrl: "https://example.com/openapi.json",
-        shared: true,
-        includeAllOperations: true,
-        force: true,
+        openApiUrl: "https://example.com/spec",
         build: false,
       }),
     ).toEqual([
-      "new-app",
-      "demo",
-      "--from-url",
-      "https://example.com/openapi.json",
-      "--shared",
-      "--all",
-      "--force",
-      "--no-build",
+      [
+        "new",
+        "demo",
+        "--all",
+        "--from-url",
+        "https://example.com/spec",
+        "--no-build",
+      ],
     ]);
-  });
-
-  it("always exposes all operations (no TTY for the interactive picker)", () => {
     expect(
-      newAppArgs({
-        app: "demo",
-        source: "url",
-        openApiUrl: "https://example.com/openapi.json",
-        shared: false,
-        includeAllOperations: false,
-        force: false,
-        build: true,
+      openapiCommands({
+        ...plan,
+        source: "existing",
+        shared: true,
+        force: true,
       }),
-    ).toContain("--all");
-  });
-
-  it("runs aomi-build from the selected SDK root", async () => {
-    const calls: unknown[] = [];
-    const runner: CommandRunner = async (file, args, options) => {
-      calls.push({ file, args, options });
-      return { exitCode: 0, stdout: "", stderr: "" };
-    };
-    const binaries: ResolvedBinaries = {
-      aomiBuild: "/sdk/target/release/aomi-build",
-      aomiRun: "/sdk/target/release/aomi-run",
-      sdkRoot: "/sdk",
-      source: "fresh-cargo-build",
-    };
-
-    await runAomiBuild(binaries, "status", ["--path", "/sdk"], runner);
-
-    expect(calls).toEqual([
-      {
-        file: "/sdk/target/release/aomi-build",
-        args: ["status", "--path", "/sdk"],
-        options: { cwd: "/sdk" },
-      },
+    ).toEqual([
+      ["gen-client", "demo", "--shared", "--force"],
+      ["gen-tool", "demo", "--all", "--shared", "--force"],
     ]);
   });
 
-  it("scopes cargo checks to the generated app package", async () => {
+  it("passes the package's compiled component to both build-core commands", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "smither-validation-"));
+    const dir = path.join(root, "packages", "demo");
+    await mkdir(dir, { recursive: true });
+    const manifest = path.join(dir, "Cargo.toml");
+    await writeFile(manifest, "");
     const calls: string[][] = [];
     const runner: CommandRunner = async (file, args) => {
       calls.push([file, ...args]);
-      return { exitCode: 0, stdout: "", stderr: "" };
+      const stdout = ["/other/Cargo.toml", manifest]
+        .map((m, i) =>
+          JSON.stringify({
+            reason: "compiler-artifact",
+            manifest_path: m,
+            filenames: [`/out/${i}.wasm`],
+          }),
+        )
+        .join("\n");
+      return { exitCode: 0, stdout, stderr: "" };
     };
-
-    await runAppCargoChecks("/sdk", "demo", runner);
-
-    expect(calls[1]).toEqual([
-      "cargo",
-      "clippy",
-      "--manifest-path",
-      "/sdk/apps/demo/Cargo.toml",
-      "--lib",
-      "--",
-      "-Dwarnings",
-    ]);
-    expect(calls[2]).toEqual([
-      "cargo",
-      "test",
-      "--manifest-path",
-      "/sdk/apps/demo/Cargo.toml",
-      "--no-run",
-    ]);
+    await validatePackage(root, "demo", "/tools/core", runner);
+    expect(calls[0]).toContain("wasm32-wasip2");
+    expect(calls.slice(1)).toEqual(
+      ["check", "test"].map((cmd) => [
+        "/tools/core",
+        cmd,
+        dir,
+        "--wasm",
+        "/out/1.wasm",
+      ]),
+    );
   });
 
-  it("resolves deploy activation credentials with SDK precedence", async () => {
-    const configRoot = await mkdtemp(path.join(os.tmpdir(), "aomi-config-"));
-    const configPath = path.join(configRoot, "aomi", "config.toml");
-    await mkdir(path.dirname(configPath), { recursive: true });
-    await writeFile(configPath, 'activation_token = "saved-token"\n');
-
-    await expect(resolveActivationCredential({ env: {}, configPath })).resolves.toEqual({
-      source: "config",
-      token: "saved-token",
-    });
-    await expect(
-      resolveActivationCredential({
-        env: { AOMI_APP_ACTIVATION_TOKEN: "env-token" },
-        configPath,
-      }),
-    ).resolves.toEqual({ source: "env", token: "env-token" });
-    await expect(
-      resolveActivationCredential({
-        activationToken: "flag-token",
-        env: { AOMI_APP_ACTIVATION_TOKEN: "env-token" },
-        configPath,
-      }),
-    ).resolves.toEqual({ source: "flag", token: "flag-token" });
-    await expect(
-      resolveActivationCredential({
-        env: { AOMI_DEPLOY_TOKEN: "wrong-token" },
-        configPath: path.join(configRoot, "missing.toml"),
-      }),
-    ).resolves.toBeNull();
-  });
-
-  it("matches aomi-build compile plugin names", () => {
-    expect(pluginLibraryFileName("my-app", "darwin")).toBe("my_app.dylib");
-    expect(pluginLibraryFileName("my-app", "linux")).toBe("my_app.so");
-    expect(pluginLibraryFileName("my-app", "win32")).toBe("my_app.dll");
+  it("returns a failed check before running fixtures", async () => {
+    const calls: string[][] = [];
+    const failure = {
+      stdout: '{"error":{"code":"manifest_invalid"}}',
+      stderr: "",
+      exitCode: 1,
+    };
+    const result = await validatePackage(
+      "/project",
+      "text-only",
+      "core",
+      async (file, args) => {
+        calls.push([file, ...args]);
+        return failure;
+      },
+    );
+    expect(result).toBe(failure);
+    expect(calls).toEqual([["core", "check", "/project/packages/text-only"]]);
   });
 });

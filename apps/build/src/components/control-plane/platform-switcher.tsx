@@ -1,18 +1,17 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter, useLocation } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { Layers3, LoaderCircle } from "lucide-react";
+import { CircleNotchIcon, StackIcon } from "@aomi-labs/widget/icons";
 
 import { useGitHubSession } from "@/components/control-plane/github-session-context";
 import { HelpBadge } from "@/components/help-badge";
-import {
-  deploymentProjects,
-  LaunchRequestError,
-} from "@/features/deploy/client";
-import { buildQueryKeys, githubAccountKey } from "@/features/deploy/query-keys";
-import { writePlatform } from "@/features/deploy/platform";
-import { usePlatform } from "@/features/deploy/use-platform";
+import { LaunchRequestError } from "@aomi-labs/deploy/launch";
+import { launch } from "@/lib/launch-client";
+import { buildQueryKeys, githubAccountKey } from "@/lib/query-keys";
+import { writePlatform } from "./platform";
+import { usePlatform } from "./use-platform";
 import { DEFAULT_DEPLOY_PLATFORM } from "@/lib/deploy-platform";
+import { aomiButton } from "@aomi-labs/widget/controls";
 
 export function PlatformSwitcher({
   currentPlatform,
@@ -57,7 +56,7 @@ export function PlatformSwitcher({
     setChecking(true);
     setError(null);
     try {
-      const result = await deploymentProjects(platform);
+      const result = await launch.deployments.projects({ platform });
       const accountKey = githubAccountKey(account.githubLogin);
       if (accountKey) {
         queryClient.setQueryData(
@@ -74,7 +73,7 @@ export function PlatformSwitcher({
       }
       writePlatform(platform);
       router.navigate({
-        href: `/projects?platform=${encodeURIComponent(platform)}`,
+        href: `/packages?platform=${encodeURIComponent(platform)}`,
       });
     } catch (cause) {
       setError(
@@ -94,21 +93,21 @@ export function PlatformSwitcher({
     setError(null);
     writePlatform(DEFAULT_DEPLOY_PLATFORM);
     router.navigate({
-      href: `/projects?platform=${encodeURIComponent(DEFAULT_DEPLOY_PLATFORM)}`,
+      href: `/packages?platform=${encodeURIComponent(DEFAULT_DEPLOY_PLATFORM)}`,
     });
   }
 
   return (
     <div className="w-full">
       <form onSubmit={submit} className="flex items-center gap-3">
-        <div className="border-border bg-background focus-within:ring-ring flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-full border px-4 focus-within:ring-1">
+        <div className="border-aomi-border bg-aomi-bg focus-within:ring-aomi-ring flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-full border px-4 focus-within:ring-1">
           {checking ? (
-            <LoaderCircle
-              className="text-dim size-3.5 shrink-0 animate-spin"
+            <CircleNotchIcon
+              className="text-aomi-muted size-3.5 shrink-0 animate-spin"
               aria-hidden
             />
           ) : (
-            <Layers3 className="text-dim size-3.5 shrink-0" aria-hidden />
+            <StackIcon className="text-aomi-muted size-3.5 shrink-0" aria-hidden />
           )}
           <input
             value={value}
@@ -126,13 +125,13 @@ export function PlatformSwitcher({
             spellCheck={false}
             placeholder="Platform name"
             style={{ outline: "none" }}
-            className="text-foreground placeholder:text-dim min-w-0 flex-1 bg-transparent text-[13px] disabled:cursor-wait"
+            className="text-aomi-fg placeholder:text-aomi-muted min-w-0 flex-1 bg-transparent type-control disabled:cursor-wait"
           />
         </div>
         <button
           type="submit"
           disabled={!value.trim() || checking || account.loading}
-          className="bg-primary text-primary-foreground hover:bg-brand-hover inline-flex h-9 shrink-0 items-center justify-center rounded-full px-4 text-[13px] font-medium transition disabled:cursor-not-allowed disabled:opacity-50"
+          className={aomiButton({ variant: "primary" })}
         >
           {checking ? "Checking…" : "Switch"}
         </button>
@@ -141,14 +140,14 @@ export function PlatformSwitcher({
         <p
           id="platform-switch-error"
           role="alert"
-          className="text-negative mt-2 text-xs"
+          className="text-aomi-danger mt-2 type-meta"
         >
           {error}
         </p>
       ) : null}
-      <div className="border-border mt-8 flex items-center justify-between gap-4 border-t pt-6">
+      <div className="border-aomi-border mt-8 flex items-center justify-between gap-4 border-t pt-6">
         <div className="flex min-w-0 items-center gap-1">
-          <p className="text-foreground text-[13px] font-medium">Community</p>
+          <p className="text-aomi-fg type-meta font-medium">Community</p>
           <HelpBadge label="What is Community?">
             Community is Aomi&apos;s default platform for projects that are not
             scoped to a partner deployment.
@@ -158,7 +157,7 @@ export function PlatformSwitcher({
           type="button"
           onClick={useCommunity}
           disabled={checking}
-          className="border-border hover:bg-accent-hover text-foreground inline-flex h-9 shrink-0 items-center rounded-full border px-4 text-[13px] transition disabled:cursor-not-allowed disabled:opacity-50"
+          className="border-aomi-border hover:bg-aomi-hover text-aomi-fg inline-flex h-9 shrink-0 items-center rounded-full border px-4 type-control transition disabled:cursor-not-allowed disabled:opacity-50"
         >
           Use Community
         </button>

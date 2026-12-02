@@ -8,7 +8,7 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import { useGitHubSession } from "./github-session-context";
 import { prefetchControlPlaneRoute } from "./prefetch-control-plane-route";
-import { githubAccountKey } from "@/features/deploy/query-keys";
+import { githubAccountKey } from "@/lib/query-keys";
 
 type ControlPlaneLinkProps = Omit<UrlLinkProps, "preload"> & {
   warmOnIntent?: boolean;

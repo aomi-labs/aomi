@@ -2,13 +2,13 @@
 
 import type { ReactNode } from "react";
 import {
-  Archive,
-  ArchiveRestore,
-  Pause,
-  Pencil,
-  Play,
-  SlidersHorizontal,
-} from "lucide-react";
+  ArchiveIcon,
+  BoxArrowUpIcon,
+  PauseIcon,
+  PencilSimpleIcon,
+  PlayIcon,
+  SlidersHorizontalIcon,
+} from "@/icons/ui-icons";
 import type { AomiAgentWallet } from "@aomi-labs/client";
 import { useRenameDialog } from "@/ui/aomi/rename-dialog";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
@@ -43,22 +43,22 @@ function agentWalletItems(
   const items: MenuItem[] = [
     {
       label: "Manage",
-      icon: SlidersHorizontal,
+      icon: SlidersHorizontalIcon,
       onSelect: () => actions.onManage(wallet),
     },
   ];
   if (!archived)
     items.push(
-      { label: "Rename", icon: Pencil, onSelect: rename },
+      { label: "Rename", icon: PencilSimpleIcon, onSelect: rename },
       wallet.paused
         ? {
             label: "Resume",
-            icon: Play,
+            icon: PlayIcon,
             onSelect: () => actions.onPause(wallet, false),
           }
         : {
             label: "Pause",
-            icon: Pause,
+            icon: PauseIcon,
             onSelect: () => actions.onPause(wallet, true),
           },
     );
@@ -66,12 +66,12 @@ function agentWalletItems(
     archived
       ? {
           label: "Restore",
-          icon: ArchiveRestore,
+          icon: BoxArrowUpIcon,
           onSelect: () => actions.onArchive(wallet, false),
         }
       : {
           label: "Archive",
-          icon: Archive,
+          icon: ArchiveIcon,
           danger: true,
           onSelect: () => actions.onArchive(wallet, true),
         },
@@ -90,7 +90,7 @@ export function useRenameWallet(onRename: AgentWalletActions["onRename"]): {
       rename({
         title: "Rename agent wallet",
         description:
-          "Only you see this name. Apps and chats show it when they ask to use the wallet.",
+          "Only you see this name. Agents and chats show it when they ask to use the wallet.",
         value: wallet.name,
         onSave: (name) => onRename(wallet, name),
       }),
@@ -101,7 +101,7 @@ export function useRenameWallet(onRename: AgentWalletActions["onRename"]): {
 /**
  * One agent wallet. With two addresses it is a parent row (name, "used by",
  * Paused, ⋯) that expands to its EVM and SVM rows, open while one is Active;
- * with one address (an app chose one family) it is that address row.
+ * with one address (an agent chose one family) it is that address row.
  */
 export function AgentWalletRow({
   wallet,

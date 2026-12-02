@@ -8,6 +8,7 @@ sources_of_truth:
   - packages/widget/src/wallet/context.tsx
   - packages/widget/src/wallet/composer/wallet-state.ts
   - packages/widget/src/account/use-account-acl.ts
+  - packages/client/src/account/agent-wallets.ts
   - packages/client/src/user-state/index.ts
   - packages/client/src/session/index.ts
 ---
@@ -63,6 +64,9 @@ connection-management UI should project `wallets`.
 Auto-approve (`client_auto`) is caller-side behavior. It is not server Auto and
 does not create delegation or enable an agent wallet.
 
+The agent-wallet list includes the maker as `agent` with its ID, name, and
+label. Wallets without a maker have `agent: null`.
+
 Changing a signing mode opens an Aomi confirmation dialog with the exact wallet,
 current/proposed mode, and permission consequences. **Review change** fetches
 the unsigned backend challenge and displays its full EIP-712 JSON (EVM) or
@@ -102,8 +106,8 @@ Missing Auto capability blocks execution there; it never falls back to Manual.
 An uncertain start retries the same complete intent and idempotency key.
 
 `userState.evm.broadcaster` and `userState.svm.broadcaster` are optional values
-`wallet | hosted | venue`, not authorization. Backend app policy bounds them.
-Assembly freezes explicit selections and app defaults. Otherwise commit defaults
+`wallet | hosted | venue`, not authorization. Backend agent policy bounds them.
+Assembly freezes explicit selections and agent defaults. Otherwise commit defaults
 to Hosted for Auto or Wallet for Manual; it rejects Auto × Wallet and
 unsupported adapters without changing authorizer, submitter, or payer.
 
@@ -119,7 +123,7 @@ unsupported adapters without changing authorizer, submitter, or payer.
 | Venue × AA              | Unsupported adapter               | Unsupported adapter                   | Unsupported adapter       | Unsupported adapter       |
 
 SVM sealing is not AA. Supported no-AA adapters additionally allow Manual Hosted
-(supported app-bound instructions) and Manual/Auto Venue (with the venue adapter).
+(supported agent-bound instructions) and Manual/Auto Venue (with the venue adapter).
 Clients preserve explicit Hosted/Venue selections under Manual. Signed bytes return
 through the existing Action lifecycle, not Wallet submission.
 

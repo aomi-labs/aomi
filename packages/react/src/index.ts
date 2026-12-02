@@ -90,12 +90,11 @@ export {
 } from "./contexts/notification-context";
 
 // =============================================================================
-// Control Context (model/app/api-key state)
+// Control Context (model/agent/api-key state)
 // =============================================================================
 export {
   useControl,
   useApiKey,
-  useAppSecrets,
   useAuthEndpoints,
   usePerThreadControl,
   ControlContextProvider,
@@ -120,5 +119,3 @@ export type {
 } from "./query/display-cache";
 export type { DisplayPersistence } from "./query/display-persistence";
 export { displayQueries } from "./query/queries";
-
-export { usePrivateApps } from "./control/private-apps";

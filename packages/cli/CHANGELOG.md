@@ -1,5 +1,27 @@
 # @aomi-labs/cli
 
+## 2.0.1
+
+### Major Changes
+
+- Every author command is under `aomi build`: `init`, `new package|agent`, `onchain add`, `tool add`, `gen`, `doctor`, `test`, `pack`, `publish`, `promote`, `releases`, `codes`, `secret` and `whoami`, using a builder API key. The top-level `publish`, `promote`, `rollback`, `releases`, `codes` and `deploy` (with `deploy status` and `deploy activate`) are removed, with no aliases.
+- Use `library activate` for activation codes, `library list --agent` and `library show` for an agent’s packages, `model-keys` for model provider keys, and `secrets` for session secrets. The shipped `secret` spelling remains hidden. Build authoring commands select packages by name. Chain flags accept words or decimal EVM IDs.
+- `aomi packages` is `aomi library` and `aomi pipeline build` is `aomi pipeline stage`. `aomi pipeline` takes `--agent` and `--package` (was `--app` and `--skill`).
+- The default host is `https://aomi.chat`; sessions from `chat.aomi.dev` no longer verify, so sign in again.
+
+### Minor Changes
+
+- `aomi build test` runs package fixtures in the local sandbox. Select fixture stems with repeated `--case` flags. Each package’s JSON report includes case and leg results, host checks, and any fixture failure.
+
+- `aomi policy` lists, sets, removes, approves and declines an agent wallet's policies, and `aomi policy deploy` / `undeploy` put one on chain with the local signer. A write left waiting exits 3; `--json` names a sent transaction.
+- `--solana-private-key` signs in with SIWS, `--cluster` picks the Solana cluster, and `whoami` names both local signers.
+- The chat screen signs a commit with the local key in place (`s`) instead of asking you to quit and run `aomi tx sign`.
+
+### Patch Changes
+
+- `aomi tx sign` signs an EVM commit on its own chain when `--chain` is not given. A local Solana key reports that it signs v1 transactions.
+- A failed send never prints the RPC URL. Only a send the RPC refused says "Not sent"; a broadcast whose answer was lost says its outcome is unknown, so check the account before retrying.
+
 ## 1.1.0
 
 ### Minor Changes
@@ -27,7 +49,7 @@
 
 - 665e1dc: Cut over to owner-scoped funding events and one Card / USDC checkout for account and builder credits. Remove top-up and purchase APIs, end-user BYOK options and funding headers. Consumers must upgrade with the backend; no compatibility adapters are provided.
 
-  Builder grants specify canonical model coverage. App metadata carries fundedModelOnly and sponsoredModelIds inline. Hosting charges debit builder credits, separately from personal Chat credits.
+  Builder grants specify canonical model coverage. Agent metadata carries fundedModelOnly and sponsoredModelIds inline. Hosting charges debit builder credits, separately from personal Chat credits.
 
   Use the generated CreditBalance and CreditLedger contracts. credits.get() returns only the balance; load history with credits.ledger(). Remove AomiCreditPosition/AomiCreditActivity and export CreditBalance, CreditLedger and CreditLedgerEntry. The shared checkout component is CreditCheckoutDialog.
 

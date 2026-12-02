@@ -70,6 +70,13 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           NPM_CONFIG_PROVENANCE: "true"
         run: |
+          # A CLI that runs aomi-build-core needs its platform binaries out
+          # first, and only the tag workflow builds them.
+          if [[ -f packages/cli/package.json ]] &&
+            node -e 'const m = require("./packages/cli/package.json"); process.exit(Object.keys({ ...m.dependencies, ...m.optionalDependencies }).some((name) => name.startsWith("@aomi-labs/build-core-")) ? 0 : 1)'; then
+            echo "This candidate's CLI ships aomi-build-core: publish it with a packages-v* tag (publish-npm-tag.yml)" >&2
+            exit 1
+          fi
           node scripts/publish-package-if-needed.mjs packages/client
           # Account depends on ServiceIdentity. Older frozen candidates can
           # predate either package's public release, so inspect their manifests.

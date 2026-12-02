@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   appendCapabilityHints,
+  capabilityHintPayload,
   extractCapabilityHints,
+  mentionGroups,
+  packageMentions,
+  parsePackageCatalog,
   stripCapabilityHints,
   skillLabel,
 } from "./mentions";
@@ -17,84 +21,91 @@ describe("Solana skill labels", () => {
   });
 });
 
-describe("selected app delegation", () => {
-  it("keeps a branded app's registered name in the task target", () => {
+describe("selected agent delegation", () => {
+  it("keeps a branded agent's registered name in the task target", () => {
     const message = appendCapabilityHints(
       "▦ Circle StableFX simulate a quote",
       {
         capabilities: [
           {
-            kind: "app",
-            id: "application:2937605",
+            kind: "agent",
+            id: "agent:publisher/agent-2937605",
             label: "Circle StableFX",
-            appName: "stablefx",
+            agentName: "stablefx",
           },
         ],
       },
     );
     expect(message).toContain(
-      'Selected app task target: {"app":"stablefx","application_id":2937605}',
+      'Selected agent task target: {"agent":"publisher/agent-2937605"}',
     );
     expect(message).toContain(
-      "Display labels must not be used as task app names",
+      "Display labels must not be used as task agent names",
     );
   });
 
   it.each([
-    ["application:123", '{"application_id":123}'],
-    ["name:cambrian", '{"app":"cambrian"}'],
+    ["agent:publisher/agent-123", '{"agent":"publisher/agent-123"}'],
+    ["agent:aomi/cambrian", '{"agent":"aomi/cambrian"}'],
   ])("gives Auto a concrete task target for %s", (id, target) => {
     const message = appendCapabilityHints("▦ Cambrian list ur tools", {
-      capabilities: [{ kind: "app", id }],
+      capabilities: [{ kind: "agent", id }],
     });
     expect(message).toContain(`task target: ${target}`);
     expect(message).toContain("including requests to list its tools");
     expect(message).toContain(
-      "Do not infer app availability from your own tool list",
+      "Do not infer agent availability from your own tool list",
     );
   });
 
-  it("does not turn malformed application selectors into task targets", () => {
+  it("does not turn malformed agent selectors into task targets", () => {
     for (const id of [
-      "application:0",
-      "application:-1",
-      "application:abc",
-      "application:1e2",
-      "application:0x10",
-      "application:9007199254740992",
+      "agent:no-slash",
+      "agent:publisher/",
+      "agent:/name",
+      "agent:publisher/name/extra",
+      "agent:publisher/UPPER",
     ]) {
       expect(
         appendCapabilityHints("hello", {
-          capabilities: [{ kind: "app", id }],
+          capabilities: [{ kind: "agent", id }],
         }),
       ).not.toContain("task target:");
     }
   });
 });
 
-describe("app selection and removal guidance", () => {
+describe("agent selection and removal guidance", () => {
   it("includes removal guidance even when no chips remain", () => {
     const message = appendCapabilityHints("continue", {
       capabilities: [],
-      removedApps: [
-        { kind: "app", id: "application:2937773", label: "Cambrian" },
+      removedAgents: [
+        {
+          kind: "agent",
+          id: "agent:publisher/agent-2937773",
+          label: "Cambrian",
+        },
       ],
     });
     expect(message).toContain(
-      "User removed app selection: Cambrian (application:2937773)",
+      "User removed agent selection: Cambrian (agent:publisher/agent-2937773)",
     );
     expect(message).toContain("only to this turn");
-    expect(message).not.toContain("Selected app task target");
+    expect(message).not.toContain("Selected agent task target");
   });
   it("prioritizes reselection and keeps irrelevant work optional", () => {
-    const app = { kind: "app", id: "application:2937773", label: "Cambrian" };
+    const agent = {
+      kind: "agent",
+      id: "agent:publisher/agent-2937773",
+      label: "Cambrian",
+    };
     const message = appendCapabilityHints("search USDC", {
-      capabilities: [app],
-      removedApps: [app],
+      capabilities: [agent],
+      removedAgents: [agent],
     });
-    expect(message).toContain("User selected app: Cambrian");
-    expect(message).toContain("Use this app for relevant work");
-    expect(message).not.toContain("User removed app selection");
+    expect(message).toContain("User selected agent: Cambrian");
+    expect(message).toContain("Use this agent for relevant work");
+    expect(message).not.toContain("User removed agent selection");
     expect(message).toContain(
       "offer alternatives without silently substituting",
     );
@@ -133,5 +144,134 @@ describe("tagged wallets", () => {
       { kind: "wallet", id: "w_12" },
       { kind: "wallet", id: "w_3" },
     ]);
+  });
+});
+
+describe("tagged packages", () => {
+  const message = appendCapabilityHints("▣ DefiLlama price of ETH", {
+    capabilities: [{ kind: "package", id: "aomi/defillama" }],
+  });
+
+  it("names the package ids on the line the runtime loads them from", () => {
+    expect(message).toContain("Preferred package ids: aomi/defillama.");
+    expect(message).toContain(
+      "The user mentioned @aomi/defillama (aomi/defillama); activate it if it fits the request.",
+    );
+    expect(message).not.toContain("tools are loaded");
+    expect(extractCapabilityHints(message)).toEqual([
+      { kind: "package", id: "aomi/defillama" },
+    ]);
+    expect(stripCapabilityHints(message)).toBe("▣ DefiLlama price of ETH");
+  });
+
+  it("reads a saved skill mention as a package", () => {
+    const saved = [
+      "✦ Aave supply 5 USDC",
+      "",
+      "<AOMI_UI_CAPABILITY_HINTS>",
+      "These are capability preferences selected by the user in the Aomi UI.",
+      "Preferred skill ids: aave.",
+      "Use compatible preferred skills where they help solve the request.",
+      "</AOMI_UI_CAPABILITY_HINTS>",
+    ].join("\n");
+    expect(extractCapabilityHints(saved)).toEqual([
+      { kind: "package", id: "aave" },
+    ]);
+    expect(
+      appendCapabilityHints("✦ Aave supply 5 USDC", {
+        capabilities: [{ kind: "skill", id: "aave" }],
+      }),
+    ).toContain("Preferred package ids: aave.");
+  });
+});
+
+describe("packageMentions", () => {
+  const [row] = parsePackageCatalog({
+    packages: [
+      {
+        id: "aomi/defillama",
+        display_name: "DefiLlama",
+        description:
+          "Token prices and TVL from DefiLlama. Use it for market data.",
+        icon_url: "/api/packages/aomi%2Fdefillama/icon",
+        chains: ["ethereum", 1, "base"],
+        tags: ["data"],
+        tool_count: 5,
+        skills: [{ id: "llama-yields", description: "Find pool yields" }],
+        verified: true,
+        source: "registry",
+        enabled: true,
+      },
+      { display_name: "No id" },
+    ],
+  });
+
+  it("reads only the public fields of the public catalog", () => {
+    expect(row).toEqual({
+      id: "aomi/defillama",
+      display_name: "DefiLlama",
+      description:
+        "Token prices and TVL from DefiLlama. Use it for market data.",
+      icon_url: "/api/packages/aomi%2Fdefillama/icon",
+      chains: ["ethereum", "base"],
+      tags: ["data"],
+      tool_count: 5,
+      skills: [{ id: "llama-yields", description: "Find pool yields" }],
+      verified: true,
+      source: "registry",
+    });
+  });
+
+  it("lists each package once, searchable by skill", () => {
+    const items = packageMentions([row!, row!]);
+    expect(items.map(({ kind, id, label }) => [kind, id, label])).toEqual([
+      ["package", "aomi/defillama", "DefiLlama"],
+    ]);
+    expect(items[0]!.description).toBe("Token prices and TVL from DefiLlama");
+    expect(mentionGroups(items, "pool yields")).toHaveLength(1);
+  });
+});
+
+describe("capabilityHintPayload", () => {
+  it("keeps selections as hints", () => {
+    const selections = [
+      { kind: "agent" as const, id: "agent:aomi/uniswap" },
+      { kind: "chain" as const, id: "eip155:8453" },
+    ];
+    expect(capabilityHintPayload(selections)).toEqual({
+      capabilities: selections,
+    });
+  });
+
+  it("keeps a tagged wallet's name beside its w_N id", () => {
+    expect(
+      capabilityHintPayload([
+        { kind: "wallet", id: "w_12", label: "Trading" },
+        { kind: "chain", id: "eip155:8453", label: "Base" },
+      ]),
+    ).toEqual({
+      capabilities: [
+        { kind: "wallet", id: "w_12", label: "Trading" },
+        { kind: "chain", id: "eip155:8453" },
+      ],
+    });
+  });
+
+  it("gives a grouped wallet's every address id as a hint", () => {
+    expect(
+      capabilityHintPayload([
+        {
+          kind: "wallet",
+          id: "w_3",
+          walletIds: ["w_3", "w_4"],
+          label: "Privy",
+        },
+      ]),
+    ).toEqual({
+      capabilities: [
+        { kind: "wallet", id: "w_3", label: "Privy" },
+        { kind: "wallet", id: "w_4", label: "Privy" },
+      ],
+    });
   });
 });

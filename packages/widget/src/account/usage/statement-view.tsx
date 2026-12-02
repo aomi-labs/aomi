@@ -5,13 +5,11 @@ import Link from "@/ui/link";
 import type { MonthlyStatement } from "./types";
 import { useAccountOverview } from "@/account/account-overview";
 import { useUsageStatement } from "./use-usage-statement";
-import { ArrowLeft } from "lucide-react";
-import { PillDropdown } from "@/ui/aomi/pill-dropdown";
-import { Segmented } from "@/ui/aomi/segmented";
+import { ArrowLeftIcon, FunnelSimpleIcon } from "@/icons/ui-icons";
 import { LoadingPane } from "@/ui/aomi/loading-pane";
 import {
   AllowanceSettlementSection,
-  AppGroup,
+  AgentGroup,
   MatrixTable,
   MODEL_COLS,
   OutcomeTable,
@@ -22,9 +20,13 @@ import {
   usd,
 } from "./usage-shared";
 import { shortAddress } from "@aomi-labs/client";
-import { NavigationTab } from "@/ui/aomi/navigation-tab";
+import { PillDropdown } from "@/ui/aomi/pill-dropdown";
+import { Segmented } from "@/ui/aomi/segmented";
+import { EmptyState } from "@/ui/aomi/empty-state";
+import { listGroupClass } from "@/ui/aomi/list-group";
+import { dataTable } from "@/ui/aomi/data-table";
 
-type View = "byApp" | "itemized";
+type View = "byAgent" | "itemized";
 type Subject = "all" | "model" | "tool" | "onchain";
 
 /** `"2026-07"` → `"Jul 2026"` for the month picker. */
@@ -61,15 +63,15 @@ const SUBJECTS: { id: Subject; label: string }[] = [
 export function StatementView() {
   const overview = useAccountOverview();
   const statement = useUsageStatement();
-  const [view, setView] = useState<View>("byApp");
-  const [appFilter, setAppFilter] = useState<string>("all");
+  const [view, setView] = useState<View>("byAgent");
+  const [agentFilter, setAgentFilter] = useState<string>("all");
   const [subject, setSubject] = useState<Subject>("all");
 
   const month = statement.month;
 
   const selectMonth = (key: string) => {
     statement.selectMonth(key);
-    setAppFilter("all");
+    setAgentFilter("all");
     setSubject("all");
   };
 
@@ -88,12 +90,12 @@ export function StatementView() {
           <div className="mx-auto flex max-w-4xl flex-col gap-6 px-6 py-8">
             <Link
               href="/"
-              className="text-aomi-muted hover:text-aomi-fg flex w-fit items-center gap-1.5 text-[13px] transition-colors"
+              className="text-aomi-muted hover:text-aomi-fg flex w-fit items-center gap-1.5 type-meta transition-colors"
             >
-              <ArrowLeft size={14} />
+              <ArrowLeftIcon size={14} />
               Back to chat
             </Link>
-            <p className="text-aomi-danger text-[13px]">
+            <p className="text-aomi-danger type-meta">
               {statement.error ?? "Couldn't load the statement."}{" "}
               <button
                 onClick={statement.retry}
@@ -120,16 +122,16 @@ export function StatementView() {
           <header className="flex flex-col gap-5">
             <Link
               href="/"
-              className="text-aomi-muted hover:text-aomi-fg flex w-fit items-center gap-1.5 text-[13px] transition-colors"
+              className="text-aomi-muted hover:text-aomi-fg flex w-fit items-center gap-1.5 type-meta transition-colors"
             >
-              <ArrowLeft size={14} />
+              <ArrowLeftIcon size={14} />
               Back to chat
             </Link>
             <div className="flex flex-col gap-1">
-              <h1 className="text-xl font-semibold tracking-tight">
+              <h1 className="type-title-page">
                 Usage statement
               </h1>
-              <span className="text-aomi-muted text-[13px]">
+              <span className="text-aomi-muted type-meta">
                 {identityLine}
                 {identityKey && (
                   <>
@@ -144,6 +146,7 @@ export function StatementView() {
 
             <StatementPeriodHero totalUsd={summary.totalUsd}>
               <PillDropdown
+                label="Statement period"
                 value={statement.selectedKey}
                 options={statement.monthKeys.map((key) => ({
                   id: key,
@@ -167,60 +170,57 @@ export function StatementView() {
           <section className="flex flex-col gap-3">
             <SectionHeading
               title="Statement detail"
-              detail={view === "byApp" ? "Pivot by app" : "Line-by-line audit"}
+              detail={
+                view === "byAgent" ? "Pivot by agent" : "Line-by-line audit"
+              }
             />
 
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <Segmented<View>
-                label="Statement detail"
+              <Segmented
+                label="Statement view"
                 value={view}
                 onChange={setView}
                 options={[
-                  { value: "byApp", label: "By app" },
+                  { value: "byAgent", label: "By agent" },
                   { value: "itemized", label: "Itemized" },
                 ]}
               />
 
               <PillDropdown
-                value={appFilter}
+                label="Filter by agent"
+                align="end"
+                value={agentFilter}
                 options={[
-                  { id: "all", label: "All apps" },
-                  ...month.apps.map((app) => ({ id: app.id, label: app.name })),
+                  { id: "all", label: "All agents" },
+                  ...month.agents.map((agent) => ({
+                    id: agent.id,
+                    label: agent.name,
+                  })),
                 ]}
-                onChange={setAppFilter}
+                onChange={setAgentFilter}
               />
             </div>
 
             {view === "itemized" && (
-              <div role="group" aria-label="Statement subject" className="flex flex-wrap items-center gap-1">
-                <span className="text-aomi-muted mr-1 text-[11px] uppercase tracking-wide">
-                  Subject
-                </span>
-                {SUBJECTS.map((s) => (
-                  <NavigationTab
-                    key={s.id}
-                    active={subject === s.id}
-                    onClick={() => setSubject(s.id)}
-                  >
-                    {s.label}
-                  </NavigationTab>
-                ))}
-              </div>
+              <Segmented
+                label="Subject"
+                size="sm"
+                className="self-start"
+                value={subject}
+                onChange={setSubject}
+                options={SUBJECTS.map((s) => ({ value: s.id, label: s.label }))}
+              />
             )}
 
-            {view === "byApp" ? (
+            {view === "byAgent" ? (
               <div className="flex flex-col gap-2.5">
-                <SectionHeading title="By app" hint={USAGE_MATRIX_HINT} />
-                <div className="border-aomi-border bg-aomi-bg/40 overflow-hidden rounded-xl border px-4 py-2 sm:px-5">
-                  <div className="py-2">
-                    <MatrixTable month={month} appId={appFilter} />
-                  </div>
-                </div>
+                <SectionHeading title="By agent" hint={USAGE_MATRIX_HINT} />
+                <MatrixTable month={month} agentScope={agentFilter} />
               </div>
             ) : (
               <ItemizedContent
                 month={month}
-                appFilter={appFilter}
+                agentFilter={agentFilter}
                 subject={subject}
               />
             )}
@@ -241,14 +241,14 @@ function StatementPeriodHero({
   return (
     <div className="border-aomi-border flex items-end justify-between gap-4 border-b pb-4">
       <div className="flex min-w-0 flex-col gap-2">
-        <span className="text-aomi-muted text-[12px]">Statement period</span>
+        <span className="text-aomi-muted type-meta">Statement period</span>
         {children}
       </div>
       <div className="shrink-0 text-right">
-        <span className="font-mono text-2xl font-semibold tabular-nums leading-none">
+        <span className="type-title-page font-mono tabular-nums">
           {usd(totalUsd)}
         </span>
-        <span className="text-aomi-muted mt-1 block text-[11px]">
+        <span className="text-aomi-muted mt-1 block type-label">
           Total spend
         </span>
       </div>
@@ -258,11 +258,11 @@ function StatementPeriodHero({
 
 function ItemizedContent({
   month,
-  appFilter,
+  agentFilter,
   subject,
 }: {
   month: MonthlyStatement;
-  appFilter: string;
+  agentFilter: string;
   subject: Subject;
 }) {
   const { summary, period } = month;
@@ -270,18 +270,18 @@ function ItemizedContent({
   const showModels = subject === "all" || subject === "model";
   const showTools = subject === "all" || subject === "tool";
   const showOnchain = subject === "all" || subject === "onchain";
-  const filtersActive = appFilter !== "all" || subject !== "all";
+  const filtersActive = agentFilter !== "all" || subject !== "all";
 
-  const visibleApps = month.apps.filter(
-    (a) => appFilter === "all" || a.id === appFilter,
+  const visibleAgents = month.agents.filter(
+    (a) => agentFilter === "all" || a.id === agentFilter,
   );
 
-  const computeApps = visibleApps.filter(
+  const computeAgents = visibleAgents.filter(
     (a) =>
       (showModels && a.model.byModel.length > 0) ||
       (showTools && a.tool !== null),
   );
-  const sectionATotal = visibleApps.reduce(
+  const sectionATotal = visibleAgents.reduce(
     (s, a) =>
       s +
       (showModels ? a.model.chargedUsd : 0) +
@@ -290,37 +290,41 @@ function ItemizedContent({
   );
 
   const outcomePairs = showOnchain
-    ? visibleApps.flatMap((a) =>
-        (a.outcome?.items ?? []).map((item) => ({ app: a, item })),
+    ? visibleAgents.flatMap((a) =>
+        (a.outcome?.items ?? []).map((item) => ({ agent: a, item })),
       )
     : [];
   const sectionBTotal = showOnchain
-    ? visibleApps.reduce((s, a) => s + (a.outcome?.chargedUsd ?? 0), 0)
+    ? visibleAgents.reduce((s, a) => s + (a.outcome?.chargedUsd ?? 0), 0)
     : 0;
 
-  const showSectionA = (showModels || showTools) && computeApps.length > 0;
+  const showSectionA = (showModels || showTools) && computeAgents.length > 0;
   const showSectionB = showOnchain && outcomePairs.length > 0;
 
   if (!showSectionA && !showSectionB) {
     return (
-      <div className="border-aomi-border bg-aomi-bg/40 text-aomi-muted rounded-xl border px-4 py-10 text-center text-[13px]">
-        No items match these filters.
+      <div className={listGroupClass}>
+        <EmptyState
+          icon={<FunnelSimpleIcon />}
+          title="Nothing matches"
+          description="No items match these filters. Try another agent or subject."
+        />
       </div>
     );
   }
 
-  const aomiTotal = month.apps.reduce(
+  const aomiTotal = month.agents.reduce(
     (s, a) =>
       s +
-      (a.native
+      (a.builtin
         ? a.model.chargedUsd
-        : a.settings.appByok
+        : a.settings.agentByok
           ? 0
           : a.model.baseUsd),
     0,
   );
-  const appRecipients = month.apps
-    .filter((a) => !a.native)
+  const agentRecipients = month.agents
+    .filter((a) => !a.builtin)
     .map((a) => ({
       name: a.name,
       amount: (a.tool?.chargedUsd ?? 0) + (a.outcome?.chargedUsd ?? 0),
@@ -332,12 +336,12 @@ function ItemizedContent({
       {showSectionA && (
         <StatementSection
           title="Compute · off-chain"
-          subtitle="AI models + app tool calls, in credits"
+          subtitle="AI models + agent tool calls, in credits"
           total={usd(sectionATotal)}
         >
           {showModels && (
             <div
-              className={`grid ${MODEL_COLS} border-aomi-border bg-aomi-surface-2/30 text-aomi-muted gap-2 border-b px-4 py-2 text-[12px] font-medium`}
+              className={`grid ${MODEL_COLS} ${dataTable.head} border-aomi-border h-9 items-center gap-2 border-b px-4`}
             >
               <span>Model</span>
               <span>Detail</span>
@@ -347,10 +351,10 @@ function ItemizedContent({
             </div>
           )}
           <div className="divide-aomi-border flex flex-col divide-y">
-            {computeApps.map((app) => (
-              <AppGroup
-                key={app.id}
-                app={app}
+            {computeAgents.map((agent) => (
+              <AgentGroup
+                key={agent.id}
+                agent={agent}
                 showModels={showModels}
                 showTools={showTools}
               />
@@ -369,11 +373,11 @@ function ItemizedContent({
         </StatementSection>
       )}
 
-      <div className="border-aomi-border bg-aomi-bg/40 flex items-center justify-between rounded-xl border px-4 py-3.5">
-        <span className="text-sm font-semibold">
+      <div className={`${listGroupClass} flex items-center justify-between px-4 py-3.5`}>
+        <span className="type-row font-semibold">
           {filtersActive ? "Filtered total" : `Total · ${period.periodLabel}`}
         </span>
-        <span className="font-mono text-base font-semibold tabular-nums">
+        <span className="type-section font-mono tabular-nums">
           {usd(
             filtersActive ? sectionATotal + sectionBTotal : summary.totalUsd,
           )}
@@ -381,19 +385,19 @@ function ItemizedContent({
       </div>
 
       {!filtersActive && (
-        <div className="border-aomi-border bg-aomi-bg/40 flex flex-col gap-2.5 rounded-xl border p-4">
-          <span className="text-[13px] font-semibold">
+        <div className={`${listGroupClass} flex flex-col gap-2.5 p-4`}>
+          <span className="type-meta font-semibold">
             Where your money went
           </span>
-          <div className="flex flex-col gap-2 text-[13px]">
+          <div className="flex flex-col gap-2 type-meta">
             <div className="flex items-center justify-between">
-              <span>Aomi · model compute on managed/native</span>
+              <span>Aomi · model compute on managed/builtin</span>
               <span className="font-mono tabular-nums">{usd(aomiTotal)}</span>
             </div>
             <div className="flex flex-col gap-1">
-              <span>The apps · tool + outcome fees</span>
+              <span>The agents · tool + outcome fees</span>
               <div className="border-aomi-border flex flex-col gap-1 border-l pl-3">
-                {appRecipients.map((a) => (
+                {agentRecipients.map((a) => (
                   <div
                     key={a.name}
                     className="text-aomi-muted flex items-center justify-between"
@@ -411,8 +415,8 @@ function ItemizedContent({
               <span>None (would show for BYOK)</span>
             </div>
           </div>
-          <span className="text-aomi-muted text-[11px]">
-            These tool and outcome fees also appear on the apps&apos; own
+          <span className="text-aomi-muted type-label">
+            These tool and outcome fees also appear on the agents&apos; own
             builder statements as Aomi&apos;s take.
           </span>
         </div>

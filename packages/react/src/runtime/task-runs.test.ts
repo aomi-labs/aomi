@@ -20,7 +20,7 @@ describe("selectTaskRuns", () => {
         call_id: "call-1",
         agent_id: "agent-1",
         label: "Trader",
-        app: "swap",
+        agent: "acme/swap",
         resumed: false,
       },
       {
@@ -28,7 +28,7 @@ describe("selectTaskRuns", () => {
         type: "task_phase",
         call_id: "call-1",
         agent_id: "agent-1",
-        app: "swap",
+        agent: "acme/swap",
         phase: "executing",
         elapsed_ms: 10,
         observed_at_ms: 20,
@@ -59,7 +59,7 @@ describe("selectTaskRuns", () => {
 
     expect(selectTaskRuns(events)["agent-1"]).toMatchObject({
       label: "Trader",
-      app: "swap",
+      agent: "acme/swap",
       phase: "executing",
       elapsedMs: 10,
       status: "completed",
@@ -74,6 +74,31 @@ describe("selectTaskRuns", () => {
     });
   });
 
+  it("reads replayed production events that name the agent app", () => {
+    const started = (
+      sequence: number,
+      agent_id: string,
+      app: string,
+    ): Event =>
+      ({
+        ...meta(sequence, "task_started"),
+        type: "task_started",
+        call_id: `call-${sequence}`,
+        agent_id,
+        label: null,
+        app,
+        resumed: false,
+      }) as unknown as Event;
+    const runs = selectTaskRuns([
+      started(1, "main-child", "default"),
+      started(2, "lend-child", "lend"),
+      started(3, "named-child", "acme/lend"),
+    ]);
+    expect(runs["main-child"]?.agent).toBe("aomi/main");
+    expect(runs["lend-child"]?.agent).toBe("lend");
+    expect(runs["named-child"]?.agent).toBe("acme/lend");
+  });
+
   it("normalizes epoch-second timestamps so startedAt is comparable to Date.now()", () => {
     // The wire sends occurred_at in epoch seconds. Stored raw, the trace
     // header renders `Date.now() - startedAt` as ~56 years of elapsed time.
@@ -86,7 +111,7 @@ describe("selectTaskRuns", () => {
         call_id: "call-1",
         agent_id: "agent-1",
         label: "Trader",
-        app: "swap",
+        agent: "acme/swap",
         resumed: false,
       },
     ];
@@ -103,7 +128,7 @@ describe("selectTaskRuns", () => {
       call_id,
       agent_id: "agent-1",
       label: "Trader",
-      app: "swap",
+      agent: "acme/swap",
       resumed: sequence > 1,
     });
     const completed = (sequence: number, call_id: string): Event => ({
@@ -151,7 +176,7 @@ describe("selectTaskRuns", () => {
         call_id: "old",
         agent_id: "old-child",
         label: "Old",
-        app: "default",
+        agent: "aomi/main",
         resumed: false,
       },
       {
@@ -168,7 +193,7 @@ describe("selectTaskRuns", () => {
         turn_id: "turn-2",
         agent_id: "new-child",
         label: "New",
-        app: "default",
+        agent: "aomi/main",
         resumed: false,
       },
     ];
@@ -194,7 +219,7 @@ describe("selectTaskRuns", () => {
         call_id: "old",
         agent_id: "old-child",
         label: "Old",
-        app: "default",
+        agent: "aomi/main",
         resumed: false,
       },
       {
@@ -223,7 +248,7 @@ describe("selectTaskRuns", () => {
         turn_id: "turn-2",
         agent_id: "new-child",
         label: "New",
-        app: "default",
+        agent: "aomi/main",
         resumed: false,
       },
     ];

@@ -28,6 +28,7 @@ export function solanaSigner(
 ): SvmWallet {
   const keypair = typeof key === "string" ? parseKeypair(key) : key;
   // A commit names its cluster as the server does (`mainnet-beta`, `devnet`).
+  // Only broadcasts use it: web3.js would send the same bytes again on 429.
   const connection = (name: string) => {
     const cluster = normalizeSolanaCluster(name);
     if (!cluster)
@@ -42,6 +43,7 @@ export function solanaSigner(
             ? "mainnet-beta"
             : (cluster.slice(7) as Cluster),
         ),
+      { disableRetryOnRateLimit: true },
     );
   };
   return {

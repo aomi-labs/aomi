@@ -31,7 +31,7 @@ export const BUILD_TEMPLATES: BuildTemplate[] = [
     description: "Auto-responding command bot with deployment and alert hooks.",
     category: "social",
     prompt:
-      "Build a Telegram bot that answers portfolio questions and alerts on fills. Give /start a concise greeting that identifies the active app and tells users to use /app to switch between the bot's attached apps.",
+      "Build a Telegram bot that answers portfolio questions and alerts on fills. Give /start a concise greeting that identifies the channel's agent.",
   },
   {
     id: "tpl_openapi_agent",
@@ -39,7 +39,7 @@ export const BUILD_TEMPLATES: BuildTemplate[] = [
     description: "Wrap REST APIs as agent-callable tools from OpenAPI specs.",
     category: "infra",
     prompt:
-      "Scaffold an Aomi app from OpenAPI specs for Hyperliquid and Binance.",
+      "Scaffold an Aomi package from OpenAPI specs for Hyperliquid and Binance.",
   },
   {
     id: "tpl_mcp_server",

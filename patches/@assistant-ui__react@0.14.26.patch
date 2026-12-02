@@ -30,3 +30,33 @@ index 8dd2185..ef43131 100644
  	useLayoutEffect(() => {
  		if (!scrollToBottomOnInitialize) return;
  		if (!hasMessages) {
+diff --git a/dist/utils/hooks/useOnResizeContent.js b/dist/utils/hooks/useOnResizeContent.js
+index 54b9d0c..f8f1cac 100644
+--- a/dist/utils/hooks/useOnResizeContent.js
++++ b/dist/utils/hooks/useOnResizeContent.js
+@@ -11,8 +11,16 @@ const useOnResizeContent = (callback) => {
+ 			const resizeObserver = new ResizeObserver(() => {
+ 				callbackRef();
+ 			});
++			// Content changes measure in the next frame, once per frame. Reading
++			// scrollHeight in the observer forced a layout inside the task that
++			// committed the new rows, making one long task out of render + layout.
++			let frame = null;
+ 			const mutationObserver = new MutationObserver((mutations) => {
+-				if (mutations.some(_temp)) callbackRef();
++				if (frame !== null || !mutations.some(_temp)) return;
++				frame = requestAnimationFrame(() => {
++					frame = null;
++					callbackRef();
++				});
+ 			});
+ 			resizeObserver.observe(el);
+ 			mutationObserver.observe(el, {
+@@ -22,6 +30,7 @@ const useOnResizeContent = (callback) => {
+ 				characterData: true
+ 			});
+ 			return () => {
++				if (frame !== null) cancelAnimationFrame(frame);
+ 				resizeObserver.disconnect();
+ 				mutationObserver.disconnect();
+ 			};

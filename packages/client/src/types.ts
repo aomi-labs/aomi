@@ -31,7 +31,7 @@ export type AomiClientOptions = {
   baseUrl: string;
   /** Optional fetch implementation for payment-aware browser transports and tests. */
   fetch?: typeof fetch;
-  /** App key sent as `Aomi-App-Key`. Only private Apps need one; the App owner issues it. */
+  /** Agent key sent as `Aomi-Agent-Key`. Only private Agents need one; the Agent owner issues it. */
   apiKey?: string;
   /** Optional x402 signer used by the bounded payment retry transport. */
   x402?: x402Client | x402HTTPClient;
@@ -76,11 +76,6 @@ export type AomiRequestQueryValue =
   | null
   | undefined;
 
-export type AomiPlatformFilter = string | readonly string[] | null | undefined;
-
-/** Stable id of a hosted app; null/empty means "not app-scoped". */
-export type ApplicationId = number | string | null;
-
 export type AomiHttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 export interface AomiRequestOptions {
@@ -88,7 +83,7 @@ export interface AomiRequestOptions {
   signal?: AbortSignal;
   /** Thread id for thread-scoped routes. Kept as sessionId for SDK compatibility. */
   sessionId?: string;
-  /** App key for app-key checked routes; defaults to the client's apiKey. */
+  /** Agent key for agent-key checked routes; defaults to the client's apiKey. */
   apiKey?: string;
   /** Query params appended to the request URL. */
   query?: Record<string, AomiRequestQueryValue>;
@@ -186,9 +181,9 @@ export type AomiAccountResponse = AomiAccountProfile;
 export interface AomiUser {
   user_id: string;
   username: string | null;
-  apps: string[];
-  /** Exact hosted application rows installed by this account. */
-  application_ids?: number[];
+  agents: string[];
+  /** Exact hosted agent rows installed by this account. */
+  agent_ids?: number[];
   tier: "anon" | "free" | "pro";
   verified_email: string | null;
   status: string;
@@ -347,113 +342,134 @@ export interface AomiDeleteSecretResponse {
 
 /**
  * GET /v1/account/keys
- * Per-app slot names currently filled for the session's client. The
+ * Client slot names currently filled for the session's client. The
  * backend never returns raw values; only the names.
  */
 export interface AomiListSecretsResponse {
   /** Client-scoped handle names (`BYOK:*`, `PAYMENT:*`). */
   names?: string[];
-  /**
-   * Retired. Per-user app-scoped secrets no longer exist — an application's
-   * Environment belongs to its Builder. A backend that predates that change
-   * still answers with this shape, and the one that follows it sends an empty
-   * object for a release so pre-deploy browser tabs do not throw, so keep
-   * reading it until every deployed backend is past the cutover.
-   */
-  by_app?: Record<string, string[]>;
 }
 
-/**
- * One declared slot of an app together with the signed-in user's own
- * configuration state. Values never come back from the backend.
- *
- * `GET|POST /api/account/apps/:application_id/secrets`
- */
-export interface AomiUserAppSecretSlot {
+/** Why a package is on or off for the next turn (`GET /api/account/packages`). */
+export type AomiPackageReason =
+  | "agent_listed"
+  | "agent_default"
+  | "chosen_on"
+  | "chosen_off"
+  | "off_by_default";
+
+/** A chain family a package works on. */
+export type AomiPackageFamily = "evm" | "svm";
+
+/** A secret slot of the live release: its owner and whether it holds a value. Never the value. */
+export interface AomiPackageSlot {
   name: string;
+  /** `person`: each account adds its own; `builder`: the publisher sets it. */
+  owner: "person" | "builder";
   description: string;
   required: boolean;
-  /** This slot accepts a value owned by the signed-in user. */
-  user_own: boolean;
-  /** The current account stored its own value for this slot. */
-  configured: boolean;
-  /**
-   * Retained in the response contract; always false for user-owned slots.
-   * A user-owned credential never falls back to a Builder credential.
-   */
-  app_provided: boolean;
+  status: "ready" | "missing";
 }
 
-/** The per-user key set for one application. */
-export interface AomiUserAppSecrets {
-  application_id: number;
-  app: string;
-  slots: AomiUserAppSecretSlot[];
-  /** Every required user-owned slot currently has a saved value. */
-  ready: boolean;
-  /** Required slot names that still need a value. Values are never returned. */
-  missing_required: string[];
+/** A typed-data or message signature the package may ask for. */
+export interface AomiPackageSignature {
+  kind: "evm-typed-data" | "evm-message" | "svm-message";
+  domains: { chain_id: number; verifying_contract: string }[];
+  primary_types: string[];
 }
 
-/** POST|DELETE /api/account/apps/:application_id */
-export interface AomiAccountAppMutationResponse {
-  application_id: number;
-  app: string;
-  installed: boolean;
-  /** Legacy runtime-name projection after the atomic mutation. */
-  apps: string[];
-}
-
-/** DELETE /api/account/apps/:application_id/secrets */
-export interface AomiClearAppSecretsResponse {
-  cleared: boolean;
-  removed: number;
+/** What the live release may reach; `hash` identifies it (`null` for a host package). */
+export interface AomiPackageEnvelope {
+  hash: string | null;
+  hosts: string[];
+  /** Families its own code may ask transactions on; `prepares` has all of them. */
+  transactions: AomiPackageFamily[];
+  signatures: AomiPackageSignature[];
 }
 
 /**
- * One per-app secret slot declared by a plugin manifest. Surfaced via
- * `AomiAppDescriptor.secrets` so the frontend can render input rows and
- * gate app load on `required` slots being filled.
+ * A listed package as anyone may read it (`/api/public/catalog/packages`):
+ * nothing tied to an account.
  */
-export interface AomiSecretSlot {
-  name: string;
+export interface AomiPublicPackage {
+  /** `publisher/name`. */
+  id: string;
+  /** The manifest's `display_name`, else the package name. */
+  display_name: string;
   description: string;
-  required: boolean;
-  /** Whether each signed-in user supplies their own value. Missing means false. */
-  user_own?: boolean;
+  icon_url: string | null;
+  /** Declared chains this backend serves, as chain names (`base`, `solana`); empty for a chain-neutral package. */
+  chains: string[];
+  /** Words from the fixed tag list, e.g. `lending`. */
+  tags: string[];
+  tool_count: number;
+  skills: { id: string; description: string }[];
+  /** The live envelope is within the approved one. */
+  verified: boolean;
+  /** `registry` for a published bundle, `host` for a package the server declares, which has no release. */
+  source: "registry" | "host";
 }
 
-/** Hosted application artifact availability reported by the backend catalog. */
-export type AomiArtifactStatus = "ready" | "pending" | "fetch_backoff";
+/** What the live release's guards check on a transaction. */
+export interface AomiPackageChecks {
+  /** The checked calls, as words (`supply`, `set user e mode`), sorted; empty when none is named. */
+  actions: string[];
+  /** How many contracts and programs they are on, over every chain. */
+  contracts: number;
+  /** The builtin evaluators that check it too, e.g. `svm/jupiter` or `evm/lido, evm/uniswap`. */
+  evaluator?: string;
+}
 
-/**
- * GET /api/thread/apps
- * One entry per app the user can use. `secrets` is empty for apps that
- * declare no slots.
- */
-export interface AomiAppDescriptor {
-  name: string;
-  /** Backend-owned Library taxonomy. Empty means the "More" fallback. */
-  featureCatalog?: AomiFeatureCategory[];
-  /** Backend-controlled registration metadata used to identify official apps. */
-  metadata?: {
-    [key: string]: unknown;
-    fundedModelOnly?: boolean;
-    sponsoredModelIds?: string[];
-  } | null;
-  applicationId?: number | string | null;
-  platform?: string | null;
-  label?: string | null;
-  appReleaseTag?: string | null;
-  isActive?: boolean | null;
-  isPublic?: boolean | null;
-  /** Exact installed state for this application row. */
-  isInstalled?: boolean | null;
-  artifactReady?: boolean | null;
-  artifactStatus?: AomiArtifactStatus | null;
-  secrets?: AomiSecretSlot[];
-  /** Exact EVM chain IDs declared by the official app release. */
-  chainIds?: number[];
+/** One Library row: a package with a live release and this account's effective state. */
+export interface AomiPackage extends AomiPublicPackage {
+  package_id: number;
+  /** A host package has no release; its digest is the server build's. */
+  live: { release: number | null; digest: string };
+  listed: boolean;
+  /** The agent lists it: always on, the switch is disabled. */
+  agent_listed: boolean;
+  /** The account added it with a code: `account.packages.remove` takes it out. */
+  removable: boolean;
+  /** False for a host package this agent doesn't list: it can't be turned on (409 `not_listed_by_agent`). */
+  available: boolean;
+  /** The person's explicit choice; `null` means none. */
+  choice: boolean | null;
+  /** Effective state used by the runtime at the next turn. */
+  enabled: boolean;
+  reason: AomiPackageReason;
+  envelope: AomiPackageEnvelope;
+  slots: AomiPackageSlot[];
+  /** The live release's tools. */
+  tools: { name: string; description: string }[];
+  /** `null`: no guard of its own, or not verified. Calls outside these are not refused, only less covered. */
+  checked: AomiPackageChecks | null;
+  /** Families it declares transactions, calls or approvals on. Empty with `skills`, it may still have the agent stage one. */
+  prepares: AomiPackageFamily[];
+}
+
+/** `GET /api/account/packages`: the thread's agent and every package row. */
+export interface AomiPackageCatalog {
+  agent: { id: string; display_name: string };
+  packages: AomiPackage[];
+}
+
+/** `PUT|DELETE /api/account/packages/:package_id/secrets/:slot` */
+export interface AomiPackageSecretStatus {
+  slot?: string;
+  status: "ready" | "missing";
+}
+
+/** The one live hosted agent resolved by an agent key. */
+export interface AgentCard {
+  agent_id: number;
+  agent: string;
+  display_name: string;
+  metadata: Record<string, unknown>;
+}
+
+/** `GET /api/thread/catalog`: the thread's Library rows, with this account's effective state. */
+export interface ThreadCatalog {
+  packages: AomiPackage[];
 }
 
 export type AomiFeatureCategory =

@@ -22,15 +22,14 @@ export { AomiApiError, apiErrorFields } from "./api-error";
 export type { ApiErrorFields } from "./api-error";
 export { AomiCreditApiError } from "./account/credits";
 export { AgentApiError, AgentTransport } from "./agent/transport";
-export type { AgentAppAccessErrorCode } from "./agent/transport";
+export type { AgentAccessErrorCode } from "./agent/transport";
 export { projectConversationEvents } from "./session/conversation";
 export {
   EvmPipelineTransport,
   PipelineApiError,
-  PipelineAppsTransport,
-  PipelineOperationTransport,
-  PipelineSkillTransport,
-  PipelineSkillsTransport,
+  PipelineAgentTransport,
+  PipelineOperationsTransport,
+  PipelinePackageTransport,
   PipelineTransport,
   SvmPipelineTransport,
 } from "./pipeline/transport";
@@ -56,7 +55,6 @@ export type {
   PipelineBalanceChange,
   PipelineCommitOptions,
   PipelineBuildOrigin,
-  PipelineBuildProvenance,
   PipelineExecutionScope,
   PipelineDirectory,
   PipelineDirectoryEntry,
@@ -91,7 +89,6 @@ export type {
 } from "./pipeline/types";
 export type {
   Action,
-  AgentMode,
   AgentTarget,
   ActionRequest,
   ActionResult,
@@ -222,7 +219,7 @@ export type {
 } from "./sdk/thread";
 export {
   AomiAccount,
-  AomiAccountApps,
+  AomiAccountPackages,
   AomiAccountWallets,
   AomiGuard,
 } from "./sdk/account";
@@ -251,10 +248,12 @@ export {
   AomiEvmPipeline,
   AomiPipeline,
   AomiPipelineOperationScope,
-  AomiPipelineSkillScope,
   AomiSvmPipeline,
 } from "./sdk/pipeline";
-export type { AomiOperationBuildOptions } from "./sdk/pipeline";
+export type {
+  AomiOperationBuildOptions,
+  AomiPipelineScope,
+} from "./sdk/pipeline";
 export { buildSiwsMessage } from "./siws";
 export type { SiwsIntent } from "./siws";
 export {
@@ -274,11 +273,9 @@ export type {
 // ======================================================================// Types
 // ======================================================================
 export type {
-  AomiAppDescriptor,
+  AgentCard,
+  ThreadCatalog,
   AomiFeatureCategory,
-  AomiArtifactStatus,
-  AomiPlatformFilter,
-  ApplicationId,
   AomiRequestOptions,
   AomiRequestQueryValue,
   AomiClientOptions,
@@ -302,14 +299,19 @@ export type {
   AomiWalletFamily,
   AomiClearSecretsResponse,
   AomiAccountResponse,
-  AomiClearAppSecretsResponse,
-  AomiUserAppSecretSlot,
-  AomiUserAppSecrets,
-  AomiAccountAppMutationResponse,
+  AomiPackage,
+  AomiPublicPackage,
+  AomiPackageCatalog,
+  AomiPackageChecks,
+  AomiPackageEnvelope,
+  AomiPackageFamily,
+  AomiPackageReason,
+  AomiPackageSecretStatus,
+  AomiPackageSignature,
+  AomiPackageSlot,
   AomiDeleteSecretResponse,
   AomiIngestSecretsResponse,
   AomiListSecretsResponse,
-  AomiSecretSlot,
   AomiSimulateFee,
   AomiSimulateResponse,
   SimulationCall,
@@ -333,19 +335,8 @@ export {
   type AccountSessionProvider,
   type AccountSessionSigner,
 } from "./widget-session";
-export {
-  normalizeAppDescriptor,
-  appIdentityKey,
-  isOfficialAppDescriptor,
-} from "./app-descriptor";
-export {
-  APP_CATEGORIES,
-  CURATED_APP_IDS,
-  canonicalAppId,
-  resolveAppIdentity,
-  type AppCategoryInfo,
-  type AppInfo,
-} from "./app-identity";
+export { normalizeAgentCard, isAgentSlug } from "./agent-card";
+export { resolveAgentIdentity, type AgentInfo } from "./agent-identity";
 export { safeEnv } from "./internal/env";
 export type { AomiClientType } from "./user-state";
 
@@ -501,7 +492,7 @@ export type {
 export type {
   AomiAgentWallet,
   AomiAgentWalletAddress,
-  AomiAgentWalletApp,
+  AomiAgentWalletAgent,
   AomiAgentWalletAsset,
   AomiAgentWalletBalances,
   AomiAgentWalletConnection,
@@ -570,7 +561,7 @@ export { AomiWallets } from "./sdk/wallets";
 export type {
   AomiAccountConnection,
   AomiAccountConnections,
-  AomiConnectionApp,
+  AomiConnectionAgent,
   AomiConnectionTelegram,
   AomiConnectionKind,
   AomiConnectionSettings,

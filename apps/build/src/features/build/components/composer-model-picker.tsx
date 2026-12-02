@@ -1,5 +1,5 @@
 import { cn } from "@aomi-labs/widget";
-import { Check, ChevronDown } from "lucide-react";
+import { CaretDownIcon, CheckIcon } from "@aomi-labs/widget/icons";
 import { useEffect, useId, useRef, useState } from "react";
 
 
@@ -75,10 +75,10 @@ export function ComposerModelPicker({
         )}
         title="Model for Create (Preview)"
       >
-        <span className="font-medium text-foreground">{current.label}</span>
-        <ChevronDown
+        <span className="font-medium text-aomi-fg">{current.label}</span>
+        <CaretDownIcon
           className={cn(
-            "size-3.5 opacity-60 transition-transform duration-150",
+            "size-3.5 opacity-60 transition-transform duration-fast",
             open && "rotate-180",
           )}
         />
@@ -89,11 +89,11 @@ export function ComposerModelPicker({
           id={menuId}
           role="listbox"
           aria-label="Models"
-          className="border-border bg-popover text-popover-foreground absolute bottom-full left-0 z-50 mb-2 w-[220px] overflow-hidden rounded-xl border shadow-lg"
+          className="border-aomi-border bg-aomi-raised text-aomi-fg z-popover absolute bottom-full left-0 mb-2 w-[220px] overflow-hidden rounded-card border shadow-popover"
         >
-          <div className="border-border/60 border-b px-3 py-2">
-            <p className="text-foreground text-[12px] font-medium">Model</p>
-            <p className="text-dim text-[11px] leading-snug">
+          <div className="border-aomi-border-soft border-b px-3 py-2">
+            <p className="text-aomi-fg type-meta font-medium">Model</p>
+            <p className="text-aomi-muted type-label leading-snug">
               Preview — remote models not connected yet
             </p>
           </div>
@@ -111,16 +111,16 @@ export function ComposerModelPicker({
                       setOpen(false);
                     }}
                     className={cn(
-                      "flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors duration-150",
+                      "flex w-full items-center gap-2 rounded-card px-2.5 py-2 text-left type-meta transition-colors duration-fast",
                       option.available
-                        ? "text-foreground hover:bg-accent-hover"
-                        : "text-dim cursor-not-allowed opacity-70",
+                        ? "text-aomi-fg hover:bg-aomi-hover"
+                        : "text-aomi-muted cursor-not-allowed opacity-70",
                       selected && "menu-item--selected",
                     )}
                   >
                     <span className="flex size-4 shrink-0 items-center justify-center">
                       {selected ? (
-                        <Check className="text-foreground size-3.5" />
+                        <CheckIcon className="text-aomi-fg size-3.5" />
                       ) : null}
                     </span>
                     <span className="min-w-0 flex-1 truncate font-medium">
@@ -128,8 +128,8 @@ export function ComposerModelPicker({
                     </span>
                     <span
                       className={cn(
-                        "shrink-0 text-[11px]",
-                        option.available ? "text-dim" : "text-hint",
+                        "shrink-0 type-label",
+                        option.available ? "text-aomi-muted" : "text-aomi-muted",
                       )}
                     >
                       {option.hint}

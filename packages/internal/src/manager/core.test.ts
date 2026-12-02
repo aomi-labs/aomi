@@ -5,273 +5,11 @@ import { ManagerClient } from "./client";
 import { BrowserEnvironmentError, DeployError } from "@aomi-labs/deploy";
 
 function client() {
-  return new ManagerClient({ url: "https://staging-api.example.com/", bearer: "act-token" });
+  return new ManagerClient({
+    url: "https://staging-api.example.com/",
+    bearer: "act-token",
+  });
 }
-
-describe("manager deploy/preflight", () => {
-  let fetchMock: ReturnType<typeof vi.fn>;
-
-  beforeEach(() => {
-    // Canonical manager wire shape: successful deploys explicitly confirm
-    // the application-level result as well as returning the deployment.
-    fetchMock = vi.fn(async () =>
-      Response.json({
-        ok: true,
-        deployment: {
-          id: "dep_123_abc1234",
-          status: "preflight",
-          source: {
-            installation_id: 123,
-            repository_id: 987,
-            repository_link: "https://github.com/alice/demo.git",
-            ref: "abc1234def5678",
-            commit_hash: "abc1234def5678",
-            applications: ["aomi.toml"],
-          },
-          platform: {
-            platform: "community",
-            repository: "aomi-labs/community-apps",
-            deploy_branch: "main",
-            platform_branch: "alice/demo/123/abc1234def56",
-            commit_hash: null,
-            pr_number: null,
-            pr_url: null,
-            ci_status: null,
-            ci_url: null,
-            apps: [
-              {
-                name: "demo",
-                path: "apps/123/demo",
-                aomi_toml_path: "aomi.toml",
-                release_tag: "apps-123-demo-abc1234def56",
-                target: "x86_64-unknown-linux-gnu",
-                files: [
-                  {
-                    path: "apps/123/demo/aomi.toml",
-                    sha256: "00aa",
-                    bytes: 512,
-                  },
-                ],
-              },
-            ],
-          },
-        },
-      }),
-    );
-    vi.stubGlobal("fetch", fetchMock);
-  });
-
-  afterEach(() => vi.unstubAllGlobals());
-
-  it("POSTs a preflight request and maps the deployment.json response to camelCase", async () => {
-    const result = await client().preflight({
-      projectId: 42,
-      sourceRef: "ABC1234DEF5678",
-      actor: "alice",
-    });
-
-    expect(fetchMock).toHaveBeenCalledOnce();
-    const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe("https://staging-api.example.com/api/projects/42/deploy");
-    expect((init as RequestInit).headers).toMatchObject({
-      Authorization: "Bearer act-token",
-      "Content-Type": "application/json",
-    });
-    expect(JSON.parse((init as RequestInit).body as string)).toEqual({
-      source_ref: "abc1234def5678",
-      preflight: true,
-    });
-
-    expect(result.deployment.source.installationId).toBe(123);
-    expect(result.deployment.source.ref).toBe("abc1234def5678");
-    expect(result.deployment.platform.apps[0]).toMatchObject({
-      aomiTomlPath: "aomi.toml",
-      releaseTag: "apps-123-demo-abc1234def56",
-      target: "x86_64-unknown-linux-gnu",
-      files: [{ path: "apps/123/demo/aomi.toml", sha256: "00aa", bytes: 512 }],
-    });
-  });
-
-  it("POSTs an apply deploy request without the preflight flag", async () => {
-    const result = await client().deploy({
-      projectId: 42,
-      sourceRef: "abc1234def5678",
-    });
-
-    expect(result.deployment.id).toBe("dep_123_abc1234");
-    const [, init] = fetchMock.mock.calls[0];
-    expect(JSON.parse((init as RequestInit).body as string)).toEqual({
-      source_ref: "abc1234def5678",
-    });
-  });
-
-  it("still rejects an explicit ok:false deploy envelope", async () => {
-    fetchMock.mockResolvedValueOnce(
-      Response.json({ ok: false, deployment: { id: "dep_123_abc1234" } }),
-    );
-    await expect(
-      client().deploy({
-        projectId: 42,
-        sourceRef: "abc1234def5678",
-      }),
-    ).rejects.toThrow(/rejected by backend/);
-  });
-
-  it("rejects invalid deploy input before calling the backend", async () => {
-    await expect(
-      client().deploy({
-        projectId: 0,
-        sourceRef: "abc1234",
-      }),
-    ).rejects.toBeInstanceOf(DeployError);
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it("rejects branch-like source refs before calling the backend", async () => {
-    await expect(
-      client().deploy({
-        projectId: 42,
-        sourceRef: "main",
-      }),
-    ).rejects.toThrow(/git commit SHA/);
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-});
-
-describe("manager release activation", () => {
-  let fetchMock: ReturnType<typeof vi.fn>;
-
-  beforeEach(() => {
-    fetchMock = vi.fn(async () =>
-      Response.json({
-        ok: true,
-        activation: {
-          status: "activated",
-          platform: "community",
-          target: {
-            kind: "release_tags",
-            value: ["apps-123-demo-abc1234def56"],
-            platform_repo: "aomi-labs/community-apps",
-            platform_branch: "publish",
-            promoted: [
-              {
-                name: "demo",
-                release_tag: "apps-123-demo-abc1234def56",
-                platform_branch: "alice/demo/123/abc1234def56",
-                activated_commit_hash: "ff00aa",
-                live_commit_hash: "ff00bb",
-                ci_status: "passed",
-                ci_url:
-                  "https://github.com/aomi-labs/community-apps/actions/runs/1",
-                release_assets: [
-                  "aomi-plugins-apps-123-demo-abc1234def56-x86_64-unknown-linux-gnu.tar.gz",
-                  "manifest.json",
-                  "aomi-release.json",
-                ],
-              },
-            ],
-          },
-          apps: [
-            {
-              name: "demo",
-              path: "apps/123/demo",
-              release_tag: "apps-123-demo-abc1234def56",
-              is_active: true,
-              loaded: true,
-              activation_pr: {
-                html_url: "https://github.com/aomi-labs/community-apps/pull/10",
-              },
-              activation_pr_close_error: null,
-            },
-          ],
-        },
-      }),
-    );
-    vi.stubGlobal("fetch", fetchMock);
-  });
-
-  afterEach(() => vi.unstubAllGlobals());
-
-  it("POSTs an owned project's release tags and maps promotions", async () => {
-    const result = await client().activateUserProjectReleases({
-      githubUserId: "42",
-      projectId: 7,
-      releaseTags: ["apps-123-demo-abc1234def56"],
-      apps: ["demo"],
-      actor: "alice",
-    });
-
-    const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe(
-      "https://staging-api.example.com/api/integrations/github-app/user/projects/7/releases/activate?github_user_id=42",
-    );
-    expect(JSON.parse((init as RequestInit).body as string)).toEqual({
-      release_tags: ["apps-123-demo-abc1234def56"],
-      apps: ["demo"],
-      actor: "alice",
-    });
-    expect(result.activation.target.promoted[0]).toMatchObject({
-      name: "demo",
-      releaseTag: "apps-123-demo-abc1234def56",
-      platformBranch: "alice/demo/123/abc1234def56",
-      platformCommitHash: "ff00aa",
-      liveCommitHash: "ff00bb",
-      ciStatus: "passed",
-      releaseAssets: [
-        "aomi-plugins-apps-123-demo-abc1234def56-x86_64-unknown-linux-gnu.tar.gz",
-        "manifest.json",
-        "aomi-release.json",
-      ],
-    });
-    expect(result.activation.apps[0]).toMatchObject({
-      activationPr: {
-        html_url: "https://github.com/aomi-labs/community-apps/pull/10",
-      },
-      activationPrCloseError: null,
-    });
-  });
-
-  it("promotes a deployment through the activation door and reads its release tags", async () => {
-    const result = await client().promote({
-      platform: "community",
-      deploymentId: "dep_123_abc1234",
-      apps: ["demo"],
-      actor: "aomi-smither",
-    });
-
-    const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe("https://staging-api.example.com/api/platforms/community/apps/activate");
-    expect(JSON.parse((init as RequestInit).body as string)).toEqual({
-      target: { kind: "deployment", value: "dep_123_abc1234" },
-      apps: ["demo"],
-      actor: "aomi-smither",
-    });
-    expect(result).toMatchObject({
-      ok: true,
-      promote: { deploymentId: "dep_123_abc1234", releaseTags: ["apps-123-demo-abc1234def56"], status: "promoted" },
-    });
-  });
-
-  it("throws BackendError on non-2xx responses", async () => {
-    fetchMock.mockResolvedValueOnce(
-      new Response("ci not passed", { status: 409 }),
-    );
-    await expect(
-      client().promote({ platform: "community", deploymentId: "dep_123_abc1234" }),
-    ).rejects.toMatchObject({
-      name: "BackendError",
-      status: 409,
-      body: "ci not passed",
-    });
-  });
-
-  it("throws BackendError when the manager cannot be reached", async () => {
-    fetchMock.mockRejectedValueOnce(new TypeError("fetch failed"));
-    await expect(
-      client().promote({ platform: "community", deploymentId: "dep_123_abc1234" }),
-    ).rejects.toMatchObject({ name: "BackendError", status: 0, message: "promote request failed" });
-  });
-});
 
 describe("manager operate observability", () => {
   let fetchMock: ReturnType<typeof vi.fn>;
@@ -279,27 +17,22 @@ describe("manager operate observability", () => {
   beforeEach(() => {
     fetchMock = vi.fn(async () =>
       Response.json({
-        source: {
-          id: 42,
-          installation_id: 123,
-          repository_id: 987,
-          repository_link: "https://github.com/alice/demo.git",
-          github_account: "alice",
-        },
-        platform: "community",
-        scope: "owned_applications",
+        scope: "owned_agents",
+        projects: [],
         monitoring: {
           provider: "grafana_prometheus",
           status: "ok",
           window_seconds: 300,
         },
-        apps: [
+        agents: [
           {
-            application_id: 77,
-            application: "demo",
+            agent_id: 77,
+            agent: "demo",
+            slug: "alice/demo",
+            project_id: null,
             active: true,
             loaded: true,
-            release_tag: "apps-123-demo-abc1234def56",
+            release_tag: "agents-123-demo-abc1234def56",
             sdk_version: "3.0.2",
             status: "healthy",
             pricing: {
@@ -337,8 +70,8 @@ describe("manager operate observability", () => {
         dashboard_links: [
           {
             label: "Operate dashboard",
-            url: "https://grafana.example.com/d/app",
-            scope: "owned_applications",
+            url: "https://grafana.example.com/d/agent",
+            scope: "owned_agents",
           },
         ],
         platform_metrics: [
@@ -350,14 +83,6 @@ describe("manager operate observability", () => {
             description: "Shared DB pressure.",
           },
         ],
-        payments: {
-          available: true,
-          scope: "recipient_bucket",
-          summary: {},
-          resources: [],
-          buckets: [],
-          events: [],
-        },
       }),
     );
     vi.stubGlobal("fetch", fetchMock);
@@ -365,23 +90,28 @@ describe("manager operate observability", () => {
 
   afterEach(() => vi.unstubAllGlobals());
 
-  it("maps snake_case Grafana metrics into app observability fields", async () => {
-    const result = await client().getUserProjectObservability({
+  it("maps snake_case Grafana metrics into agent observability fields", async () => {
+    const result = await client().getUserObservability({
       githubUserId: "4738254",
-      platform: "community",
-      projectId: 42,
+      agentId: 77,
     });
 
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(fetchMock.mock.calls[0][0]).toBe(
-      "https://staging-api.example.com/api/integrations/github-app/user/projects/42/observability?github_user_id=4738254",
+      "https://staging-api.example.com/api/integrations/github-app/user/observability?github_user_id=4738254&agent_id=77",
     );
+    expect(result.projects).toEqual([]);
+    expect(result.agents[0]).toMatchObject({
+      agentId: 77,
+      slug: "alice/demo",
+      projectId: null,
+    });
     expect(result.monitoring).toEqual({
       provider: "grafana_prometheus",
       status: "ok",
       windowSeconds: 300,
     });
-    expect(result.apps[0].metrics).toEqual({
+    expect(result.agents[0].metrics).toEqual({
       provider: "grafana_prometheus",
       windowSeconds: 300,
       available: true,
@@ -400,9 +130,8 @@ describe("manager operate observability", () => {
       toolErrorRate: null,
       txErrorRate: null,
       coldStartMs: null,
-      dylibBytes: null,
     });
-    expect(result.apps[0].pricing).toMatchObject({
+    expect(result.agents[0].pricing).toMatchObject({
       loadedAt: 1_785_118_000,
       config: {
         resources: {
@@ -422,50 +151,46 @@ describe("manager operate observability", () => {
     });
   });
 
-  it("reads a source-filtered account snapshot without a payment ledger", async () => {
+  it("narrows the account read to one project", async () => {
     fetchMock.mockResolvedValueOnce(
       Response.json({
-        results: [
-          {
-            source: { id: 42, installation_id: 123 },
-            platform: "community",
-            scope: "owned_applications",
-            apps: [],
-            dashboard_links: [],
-            platform_metrics: [],
-          },
+        scope: "owned_agents",
+        projects: [
+          { project: { id: 42, installation_id: 123 }, platform: "community" },
         ],
+        agents: [],
+        dashboard_links: [],
+        platform_metrics: [],
       }),
     );
 
     const result = await client().getUserObservability({
       githubUserId: "4738254",
-      platform: "community",
       projectId: 42,
     });
 
     expect(fetchMock.mock.calls[0][0]).toBe(
       "https://staging-api.example.com/api/integrations/github-app/user/observability?github_user_id=4738254&project_id=42",
     );
-    expect(result[0]).not.toHaveProperty("payments");
+    expect(result.projects[0]).toMatchObject({
+      project: { id: 42 },
+      platform: "community",
+    });
+    expect(result).not.toHaveProperty("payments");
   });
 
   it("maps the separate account payment ledger", async () => {
     fetchMock.mockResolvedValueOnce(
       Response.json({
-        results: [
-          {
-            source: { id: 42, installation_id: 123 },
-            payments: {
-              available: true,
-              scope: "recipient_bucket",
-              summary: { priced_calls: 1 },
-              resources: [],
-              buckets: [],
-              events: [],
-            },
-          },
-        ],
+        scope: "owned_agents",
+        payments: {
+          available: true,
+          scope: "recipient_bucket",
+          summary: { priced_calls: 1 },
+          resources: [],
+          buckets: [],
+          events: [],
+        },
       }),
     );
 
@@ -477,7 +202,7 @@ describe("manager operate observability", () => {
     expect(fetchMock.mock.calls[0][0]).toBe(
       "https://staging-api.example.com/api/integrations/github-app/user/payments?github_user_id=4738254&project_id=42",
     );
-    expect(result[0].payments.summary.pricedCalls).toBe(1);
+    expect(result.summary.pricedCalls).toBe(1);
   });
 
   it("maps the 24h trend contract when the manager emits it", async () => {
@@ -490,10 +215,10 @@ describe("manager operate observability", () => {
             status: "ok",
             window_seconds: 900,
           },
-          apps: [
+          agents: [
             {
-              application_id: 77,
-              application: "demo",
+              agent_id: 77,
+              agent: "demo",
               active: true,
               loaded: true,
               status: "healthy",
@@ -511,7 +236,6 @@ describe("manager operate observability", () => {
                 tool_error_rate: 0.12,
                 tx_error_rate: 0,
                 cold_start_ms: 1250,
-                dylib_bytes: 4718592,
               },
             },
           ],
@@ -519,12 +243,10 @@ describe("manager operate observability", () => {
       ),
     );
 
-    const result = await client().getUserProjectObservability({
+    const result = await client().getUserObservability({
       githubUserId: "4738254",
-      platform: "community",
-      projectId: 42,
     });
-    expect(result.apps[0].metrics).toMatchObject({
+    expect(result.agents[0].metrics).toMatchObject({
       trendWindowSeconds: 86400,
       chats24h: 47,
       toolCalls24h: 130,
@@ -535,7 +257,6 @@ describe("manager operate observability", () => {
       toolErrorRate: 0.12,
       txErrorRate: 0,
       coldStartMs: 1250,
-      dylibBytes: 4718592,
     });
   });
 });
@@ -546,23 +267,19 @@ describe("manager operate logs", () => {
   it("normalizes safe builder model-key attribution on usage events", async () => {
     const fetchMock = vi.fn(async () =>
       Response.json({
-        source: {
-          id: 42,
-          repository_link: "https://github.com/alice/demo",
-        },
-        platform: "community",
+        projects: [],
         logs: [
           {
             occurred_at: 1_784_500_000,
             event_type: "usage",
             id: "usage-1",
-            application: "goal-digger",
-            application_id: 77,
+            agent: "goal-digger",
+            agent_id: 77,
             summary: "Usage openai/gpt-5-nano",
             details: {
               provider: "openai",
               model: "gpt-5-nano",
-              payment_method: "app_key",
+              payment_method: "agent_key",
               model_key: {
                 id: 7,
                 label: "test-1",
@@ -570,6 +287,8 @@ describe("manager operate logs", () => {
               },
             },
             kind: "event",
+            project_id: null,
+            platform: null,
           },
         ],
         next_cursor: null,
@@ -577,13 +296,17 @@ describe("manager operate logs", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
 
-    const result = await client().listUserProjectLogs({
+    const result = await client().listUserLogs({
       githubUserId: "4738254",
-      platform: "community",
-      projectId: 42,
+      agentId: 77,
+      limit: 4,
     });
 
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "https://staging-api.example.com/api/integrations/github-app/user/logs?github_user_id=4738254&agent_id=77&limit=4",
+    );
     expect(result.logs[0]).toMatchObject({
+      projectId: null,
       eventType: "usage",
       summary: "Usage openai/gpt-5-nano",
       modelKey: {
@@ -595,10 +318,10 @@ describe("manager operate logs", () => {
   });
 });
 
-describe("manager Builder application", () => {
+describe("manager Builder agent", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("loads a canonical Application from the Builder surface", async () => {
+  it("loads a canonical Agent from the Builder surface", async () => {
     const fetchMock = vi.fn(async () =>
       Response.json({
         project: {
@@ -612,7 +335,7 @@ describe("manager Builder application", () => {
           updated_at: 11,
         },
         platform: "community",
-        application: {
+        agent: {
           id: 77,
           name: "demo",
           project_id: 42,
@@ -622,31 +345,32 @@ describe("manager Builder application", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
 
-    const result = await client().getBuilderApplication({
+    const result = await client().getBuilderAgent({
       githubUserId: "4738254",
-      applicationId: 77,
+      agentId: 77,
     });
 
     expect(fetchMock.mock.calls[0][0]).toBe(
-      "https://staging-api.example.com/api/integrations/github-app/builder/applications/77?github_user_id=4738254",
+      "https://staging-api.example.com/api/integrations/github-app/builder/agents/77?github_user_id=4738254",
     );
     expect(result).toMatchObject({
       project: { id: 42 },
       platform: "community",
-      application: { id: 77, name: "demo", projectId: 42 },
+      agent: { id: 77, name: "demo", projectId: 42 },
     });
   });
 
-  it("reads and normalizes the owned app detail aggregate", async () => {
+  it("reads and normalizes the owned agent detail aggregate", async () => {
     const fetchMock = vi.fn(async () =>
       Response.json({
-        source: { id: 42, repository_link: "https://github.com/alice/demo" },
-        platform: "community",
+        project: null,
+        platform: null,
         window_seconds: 86400,
-        app: {
-          application_id: 77,
+        agent: {
+          agent_id: 77,
           name: "demo",
-          release_tag: "apps-42-demo-abc1234",
+          slug: "alice/demo",
+          release_tag: "agents-42-demo-abc1234",
           sdk_version: "3.0.3",
           active: true,
           loaded: true,
@@ -681,7 +405,6 @@ describe("manager Builder application", () => {
         ],
         lifecycle: {
           cold_start_ms: 1250,
-          dylib_bytes: 4718592,
           loads_24h: 2,
           evictions_24h: 1,
         },
@@ -695,18 +418,25 @@ describe("manager Builder application", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
 
-    const result = await client().getBuilderApplicationDetail({
+    const result = await client().getBuilderAgentDetail({
       githubUserId: "4738254",
-      applicationId: 77,
+      agentId: 77,
       window: "7d",
     });
 
     expect(fetchMock.mock.calls[0][0]).toBe(
-      "https://staging-api.example.com/api/integrations/github-app/builder/applications/77/detail?github_user_id=4738254&window=7d",
+      "https://staging-api.example.com/api/integrations/github-app/builder/agents/77/detail?github_user_id=4738254&window=7d",
     );
     expect(result).toMatchObject({
+      project: null,
+      platform: null,
       windowSeconds: 86400,
-      app: { applicationId: 77, name: "demo", status: "healthy" },
+      agent: {
+        agentId: 77,
+        name: "demo",
+        slug: "alice/demo",
+        status: "healthy",
+      },
       funnel: { chats24h: 12, txConfirmed24h: 2 },
       activeUsers24h: 5,
       credits: { credits24h: 8.5, creditsPerTurn24h: 0.71 },
@@ -731,128 +461,14 @@ describe("manager Builder application", () => {
   });
 });
 
-describe("manager source SDK upgrade", () => {
-  afterEach(() => vi.unstubAllGlobals());
-
-  it("POSTs the owned source request and normalizes the upgrade PR", async () => {
-    const fetchMock = vi.fn(async () =>
-      Response.json({
-        status: "pull_request",
-        required_sdk_version: "3.0.3",
-        source_ref: "abc1234",
-        branch: "aomi/sdk-3.0.3",
-        files: ["Cargo.toml"],
-        pull_request: {
-          number: 7,
-          url: "https://github.com/alice/demo/pull/7",
-          created: true,
-        },
-      }),
-    );
-    vi.stubGlobal("fetch", fetchMock);
-
-    const result = await client().upgradeUserProjectSdk({
-      githubUserId: "4738254",
-      platform: "community",
-      projectId: 42,
-    });
-
-    expect(fetchMock.mock.calls[0][0]).toBe(
-      "https://staging-api.example.com/api/integrations/github-app/user/projects/42/sdk-upgrade?github_user_id=4738254",
-    );
-    expect(result).toEqual({
-      status: "pull_request",
-      requiredSdkVersion: "3.0.3",
-      sourceRef: "abc1234",
-      branch: "aomi/sdk-3.0.3",
-      files: ["Cargo.toml"],
-      pullRequest: {
-        number: 7,
-        url: "https://github.com/alice/demo/pull/7",
-        created: true,
-      },
-    });
-  });
-
-  it("GETs the cheap upgrade-status poll and normalizes a merged PR", async () => {
-    const fetchMock = vi.fn(async () =>
-      Response.json({
-        status: "merged",
-        required_sdk_version: "3.0.3",
-        branch: "aomi/sdk-3.0.3",
-        pull_request: {
-          number: 7,
-          url: "https://github.com/alice/demo/pull/7",
-          state: "closed",
-          merged: true,
-        },
-      }),
-    );
-    vi.stubGlobal("fetch", fetchMock);
-
-    const result = await client().sdkUpgradeStatus({
-      githubUserId: "4738254",
-      platform: "community",
-      projectId: 42,
-    });
-
-    expect(fetchMock.mock.calls[0][0]).toBe(
-      "https://staging-api.example.com/api/integrations/github-app/user/projects/42/sdk-upgrade-status?github_user_id=4738254",
-    );
-    expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: "GET" });
-    expect(result).toEqual({
-      status: "merged",
-      requiredSdkVersion: "3.0.3",
-      branch: "aomi/sdk-3.0.3",
-      pullRequest: {
-        number: 7,
-        url: "https://github.com/alice/demo/pull/7",
-        state: "closed",
-        merged: true,
-      },
-    });
-  });
-
-  it("normalizes a null pull_request to status none", async () => {
-    const fetchMock = vi.fn(async () =>
-      Response.json({
-        status: "none",
-        required_sdk_version: "3.0.3",
-        branch: "aomi/sdk-3.0.3",
-        pull_request: null,
-      }),
-    );
-    vi.stubGlobal("fetch", fetchMock);
-
-    const result = await client().sdkUpgradeStatus({
-      githubUserId: "4738254",
-      platform: "community",
-      projectId: 42,
-    });
-
-    expect(result).toEqual({
-      status: "none",
-      requiredSdkVersion: "3.0.3",
-      branch: "aomi/sdk-3.0.3",
-      pullRequest: null,
-    });
-  });
-});
-
 describe("manager operate statement", () => {
   let fetchMock: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     fetchMock = vi.fn(async () =>
       Response.json({
-        source: {
-          id: 42,
-          installation_id: 123,
-          repository_id: 987,
-          repository_link: "https://github.com/alice/demo.git",
-          github_account: "alice",
-        },
-        platform: "community",
+        scope: "owned_agents",
+        projects: [],
         range: { from_date: "2026-07-01", to_date: "2026-07-15" },
         available: true,
         summary: {
@@ -864,8 +480,8 @@ describe("manager operate statement", () => {
         revenue: [
           {
             subject: "tool_invocation",
-            application: "alpha",
-            application_id: 7,
+            agent: "alpha",
+            agent_id: 7,
             events: 4,
             gross: 8.0,
             platform_fee: 0.8,
@@ -875,8 +491,8 @@ describe("manager operate statement", () => {
         charges: [
           {
             item: "hosting",
-            application: "beta",
-            application_id: 9,
+            agent: "beta",
+            agent_id: 9,
             events: 1,
             amount: 10.0,
           },
@@ -884,7 +500,7 @@ describe("manager operate statement", () => {
         entries: [
           {
             day: "2026-07-02",
-            application: "alpha",
+            agent: "alpha",
             subject: "model",
             events: 3,
             gross: 3.3,
@@ -907,8 +523,8 @@ describe("manager operate statement", () => {
           },
           resources: [
             {
-              application: "somm-agent",
-              application_id: 2936606,
+              agent: "somm-agent",
+              agent_id: 2936606,
               tool: "get_idle_assets",
               flat_credits: 100,
               flat_usd: 1,
@@ -932,8 +548,8 @@ describe("manager operate statement", () => {
               id: "settle:proof",
               kind: "settlement_confirmed",
               occurred_at: 1_785_119_866,
-              application: "somm-agent",
-              application_id: 2936606,
+              agent: "somm-agent",
+              agent_id: 2936606,
               tools: [],
               credits: 100,
               usd: 1,
@@ -955,17 +571,15 @@ describe("manager operate statement", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("maps the statement wire (subjects, entries, USD floats) to camelCase", async () => {
-    const result = await client().getUserProjectStatement({
+    const result = await client().getUserStatements({
       githubUserId: "4738254",
-      platform: "community",
-      projectId: 42,
       fromDate: "2026-07-01",
       toDate: "2026-07-15",
     });
 
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(fetchMock.mock.calls[0][0]).toBe(
-      "https://staging-api.example.com/api/integrations/github-app/user/projects/42/statement?github_user_id=4738254&from_date=2026-07-01&to_date=2026-07-15",
+      "https://staging-api.example.com/api/integrations/github-app/user/statement?github_user_id=4738254&from_date=2026-07-01&to_date=2026-07-15",
     );
     expect(result.range).toEqual({
       fromDate: "2026-07-01",
@@ -981,8 +595,8 @@ describe("manager operate statement", () => {
     expect(result.revenue).toEqual([
       {
         subject: "tool_invocation",
-        application: "alpha",
-        applicationId: 7,
+        agent: "alpha",
+        agentId: 7,
         events: 4,
         gross: 8.0,
         platformFee: 0.8,
@@ -992,8 +606,8 @@ describe("manager operate statement", () => {
     expect(result.charges).toEqual([
       {
         item: "hosting",
-        application: "beta",
-        applicationId: 9,
+        agent: "beta",
+        agentId: 9,
         events: 1,
         amount: 10.0,
       },
@@ -1001,7 +615,7 @@ describe("manager operate statement", () => {
     expect(result.entries).toEqual([
       {
         day: "2026-07-02",
-        application: "alpha",
+        agent: "alpha",
         subject: "model",
         events: 3,
         gross: 3.3,
@@ -1020,8 +634,8 @@ describe("manager operate statement", () => {
       settlements: 1,
     });
     expect(result.payments.resources[0]).toMatchObject({
-      application: "somm-agent",
-      applicationId: 2936606,
+      agent: "somm-agent",
+      agentId: 2936606,
       tool: "get_idle_assets",
       flatCredits: 100,
       observedCalls: 1,
@@ -1034,16 +648,11 @@ describe("manager operate statement", () => {
     });
   });
 
-  it("degrades to an unavailable zeroed statement when the table is missing", async () => {
+  it("reads an unavailable ledger as an unavailable zeroed statement", async () => {
     fetchMock.mockResolvedValueOnce(
       Response.json({
-        source: {
-          id: 42,
-          installation_id: 123,
-          repository_id: 987,
-          repository_link: "x",
-        },
-        platform: "community",
+        scope: "owned_agents",
+        projects: [],
         range: { from_date: "2026-07-01", to_date: "2026-07-15" },
         available: false,
         summary: {
@@ -1058,14 +667,71 @@ describe("manager operate statement", () => {
       }),
     );
 
-    const result = await client().getUserProjectStatement({
+    const result = await client().getUserStatements({
       githubUserId: "4738254",
-      platform: "community",
-      projectId: 42,
     });
     expect(result.available).toBe(false);
     expect(result.summary.net).toBe(0);
     expect(result.revenue).toEqual([]);
+  });
+});
+
+describe("manager operate usage", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("reads one account result with project-less daily rows", async () => {
+    const fetchMock = vi.fn(async () =>
+      Response.json({
+        scope: "owned_agents",
+        projects: [],
+        range: { from_date: "2026-07-01", to_date: "2026-07-15", max_days: 90 },
+        daily: [
+          {
+            period_utc_day: "2026-07-02",
+            agent: "demo",
+            agent_id: 77,
+            project_id: null,
+            input_tokens: 10,
+            output_tokens: 5,
+            credits_used: 2,
+          },
+        ],
+        breakdown: [
+          {
+            provider: "openai",
+            model: "gpt-5-nano",
+            payment_method: "credits",
+            input_tokens: 10,
+            output_tokens: 5,
+            credits_used: 2,
+            events: 1,
+          },
+        ],
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await client().getUserUsage({
+      githubUserId: "4738254",
+      agentId: 77,
+    });
+
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "https://staging-api.example.com/api/integrations/github-app/user/usage?github_user_id=4738254&agent_id=77",
+    );
+    expect(result.daily[0]).toEqual({
+      periodUtcDay: "2026-07-02",
+      agent: "demo",
+      agentId: 77,
+      projectId: null,
+      inputTokens: 10,
+      outputTokens: 5,
+      creditsUsed: 2,
+    });
+    expect(result.breakdown[0]).toMatchObject({
+      model: "gpt-5-nano",
+      events: 1,
+    });
   });
 });
 
@@ -1083,13 +749,9 @@ describe("manager projects", () => {
               installation_id: 1,
               repository_link: "alice/demo",
               platform_name: "community",
-              apps: [],
+              agents: [],
               sdk_version: null,
               sdk_versions: ["3.0.3", "3.0.4"],
-              ffi_version: 1,
-              ffi_versions: [1],
-              required_ffi_version: 1,
-              ffi_unrecorded: false,
             },
           ],
         }),
@@ -1099,113 +761,6 @@ describe("manager projects", () => {
     const [source] = await client().listUserProjects({ githubUserId: "42" });
     expect(source.sdkVersion).toBeNull();
     expect(source.sdkVersions).toEqual(["3.0.3", "3.0.4"]);
-    expect(source).toMatchObject({
-      ffiVersion: 1,
-      ffiVersions: [1],
-      requiredFfiVersion: 1,
-      ffiUnrecorded: false,
-      ffiIncompatible: false,
-      ffiUnverifiedSdkVersions: [],
-    });
-  });
-
-  it("tells an unloadable live SDK apart from a missing FFI record", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () =>
-        Response.json({
-          projects: [
-            {
-              id: 43,
-              installation_id: 1,
-              repository_link: "alice/legacy",
-              platform_name: "community",
-              apps: [],
-              sdk_version: "4.0.0",
-              sdk_versions: ["4.0.0"],
-              ffi_version: null,
-              ffi_versions: [],
-              required_ffi_version: 1,
-              ffi_unrecorded: true,
-              ffi_incompatible: true,
-              ffi_unverified_sdk_versions: ["4.0.0", 7, ""],
-            },
-            {
-              id: 44,
-              installation_id: 1,
-              repository_link: "alice/older-manager",
-              platform_name: "community",
-              apps: [],
-              sdk_version: "4.0.0",
-              sdk_versions: ["4.0.0"],
-              required_ffi_version: 1,
-              ffi_unrecorded: true,
-            },
-          ],
-        }),
-      ),
-    );
-
-    const [legacy, olderManager] = await client().listUserProjects({
-      githubUserId: "42",
-    });
-    expect(legacy).toMatchObject({
-      ffiUnrecorded: true,
-      ffiIncompatible: true,
-      ffiUnverifiedSdkVersions: ["4.0.0"],
-    });
-    // A Manager that predates the field never claims incompatibility.
-    expect(olderManager).toMatchObject({
-      ffiUnrecorded: true,
-      ffiIncompatible: false,
-      ffiUnverifiedSdkVersions: [],
-    });
-  });
-
-  it("maps Manager's DB-backed required-secret declarations", async () => {
-    const fetchMock = vi.fn(async () =>
-      Response.json({
-        by_app: {
-          demo: {
-            application_id: 77,
-            slots: [
-              {
-                name: "DEMO_KEY",
-                description: "Credential",
-                required: true,
-                user_own: true,
-              },
-            ],
-          },
-        },
-      }),
-    );
-    vi.stubGlobal("fetch", fetchMock);
-
-    const result = await client().getUserProjectRequiredSecrets({
-      githubUserId: "42",
-      platform: "community",
-      projectId: 7,
-    });
-
-    expect(fetchMock.mock.calls[0][0]).toBe(
-      "https://staging-api.example.com/api/integrations/github-app/user/projects/7/required-secrets?github_user_id=42",
-    );
-    expect(result).toEqual({
-      byApp: {
-        demo: {
-          applicationId: 77,
-          slots: [
-            {
-              name: "DEMO_KEY",
-              description: "Credential",
-              required: true,
-              user_own: true,
-            },
-          ],
-        },
-      },
-    });
   });
 });
 

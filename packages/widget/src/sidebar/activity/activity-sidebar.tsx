@@ -22,12 +22,13 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { ChevronDown, X } from "lucide-react";
+import { CaretDownIcon, CircleNotchIcon, XIcon } from "@/icons/ui-icons";
 import { useAomiRuntime } from "@aomi-labs/react";
 import { projectCommitLifecycle, reviewEligibility } from "@aomi-labs/client";
 import { useTraceAttribution } from "@/thread/trace-attribution";
-import { skillChip } from "@/thread/attribution";
+import { packageChip } from "@/thread/attribution";
 import { ToolChipView } from "@/thread/tool-chip";
+import { traceIcon } from "@/thread/trace-icons";
 import { SectionHeader } from "@/ui/aomi/section-header";
 import {
   selectActivity,
@@ -44,7 +45,13 @@ import {
 } from "./policy-changes";
 import { focusRing } from "./presentation";
 import { SubagentRow } from "./subagent-row";
-import { TransactionCard, TransactionList } from "./transactions";
+import {
+  HistoryRow,
+  ToSignWell,
+  TransactionCard,
+  isToSign,
+  transactionProgress,
+} from "./transactions";
 import { WalletReview } from "./wallet-review";
 import { PHONE_QUERY, useActivityPanel } from "./activity-panel-context";
 
@@ -64,6 +71,7 @@ function ActivitySidebarContent() {
     pendingActions,
     actionAttempts,
     commits = [],
+    retainedEvents,
     commitController,
     currentThreadId,
     getThreadMetadata,
@@ -78,7 +86,6 @@ function ActivitySidebarContent() {
     setOpen: setPanelOpen,
     setWorthShowing,
   } = useActivityPanel();
-  const [open, setOpen] = useState(true);
   const [compact, setCompact] = useState(false);
   const [sheet, setSheet] = useState(false);
   const anchorRef = useRef<HTMLSpanElement>(null);
@@ -107,9 +114,16 @@ function ActivitySidebarContent() {
     query.addEventListener("change", update);
     return () => query.removeEventListener("change", update);
   }, []);
+  // A sent transaction from a turn an Edit or Rerun removed keeps its
+  // steps here (not in the chat), so History still names it.
   const activity = useMemo(
-    () => selectActivity(events, pendingActions, commits),
-    [events, pendingActions, commits],
+    () =>
+      selectActivity(
+        retainedEvents?.length ? [...retainedEvents, ...events] : events,
+        pendingActions,
+        commits,
+      ),
+    [retainedEvents, events, pendingActions, commits],
   );
   // Work staged since the latest user message, callbacks included, is current.
   const turnStart = useMemo(
@@ -142,7 +156,6 @@ function ActivitySidebarContent() {
       (pending.request.type === "sign" ||
         reviewEligibility(pending.request)?.state === "eligible")),
   );
-  const expanded = signing || open;
   const transactionRows = [
     ...new Map(
       [...activity.transactions, ...activity.history].map((tx) => [tx.id, tx]),
@@ -180,17 +193,6 @@ function ActivitySidebarContent() {
     }
     return (b.sequence ?? 0) - (a.sequence ?? 0);
   });
-  const onChainPresentation = (tx: ActivityTransaction) => {
-    const lifecycle = tx.commit
-      ? projectCommitLifecycle(
-          tx.commit,
-          undefined,
-          undefined,
-          commitController?.onChainOutcome?.(tx.commit.commit_id),
-        )
-      : undefined;
-    return lifecycle?.onChain ? lifecycle : undefined;
-  };
   // An atomic group moves together: a member shares its leader's progress.
   const progress = (tx: ActivityTransaction): ActivityTransaction => {
     const commit = tx.commit && commitController?.groupView?.(tx.commit);
@@ -200,7 +202,6 @@ function ActivitySidebarContent() {
     <TransactionCard
       key={tx.id}
       transaction={tx}
-      onChain={onChainPresentation(tx)}
       reviewing={Boolean(
         pending
           ? tx.action?.id === pending.id
@@ -231,7 +232,7 @@ function ActivitySidebarContent() {
   );
   const hasActivity = Boolean(
     activity.agents.length ||
-    activity.skills.length ||
+    activity.packages.length ||
     activity.transactions.length ||
     activity.history.length ||
     pendingActions.length ||
@@ -262,15 +263,32 @@ function ActivitySidebarContent() {
     if (sheet && reviewKey) setPanelOpen(true);
   }, [sheet, reviewKey, setPanelOpen]);
   const showRail = hasActivity && panelOpen;
-  const hasTransactions = Boolean(transactions.length > 0 || waiting);
+  // Still in play (the current request, or a commit not yet settled) goes in
+  // To sign; everything else is History, newest first.
+  const isCurrent = (tx: ActivityTransaction) =>
+    (tx.sequence ?? -Infinity) > turnStart;
+  // A batch (one commit batch or one wallet request) moves as one: it stays
+  // in To sign until every part of it is finished.
+  const liveBatches = new Set(
+    transactions
+      .filter((tx) => isToSign(tx, isCurrent(tx)))
+      .map((tx) => batchKey(tx) ?? tx.id),
+  );
+  const toSign = transactions.filter((tx) =>
+    liveBatches.has(batchKey(tx) ?? tx.id),
+  );
+  const history = transactions.filter((tx) => !toSign.includes(tx));
+  const hasToSign = Boolean(toSign.length || waiting);
+  // A new wallet request reopens a folded To sign.
+  const [signOpen, setSignOpen] = useState(true);
+  useEffect(() => {
+    if (reviewKey) setSignOpen(true);
+  }, [reviewKey]);
   const transactionContent = (
     <>
-      <TransactionList
-        newestId={transactions[0]?.id}
-        count={transactions.length}
-      >
-        {transactions.map((tx) => card(progress(tx)))}
-      </TransactionList>
+      {toSign.length > 0 && (
+        <ToSignWell>{toSign.map((tx) => card(progress(tx)))}</ToSignWell>
+      )}
       <WalletReview />
       {scheduled.length ? (
         <Suspense fallback={null}>
@@ -279,18 +297,54 @@ function ActivitySidebarContent() {
       ) : null}
     </>
   );
+  const runningAgents = activity.agents.filter(
+    (agent) => agent.status === "running",
+  ).length;
+  const failedHistory = history.filter((tx) => {
+    const state = transactionProgress(tx);
+    return !state.rejected && state.failed;
+  }).length;
   const groups = (
     <>
-      {activity.agents.length > 0 && (
-        <Group title="Subagents" count={activity.agents.length}>
-          {activity.agents.map((agent, index) => (
-            <SubagentRow key={agent.agentId} agent={agent} index={index} />
-          ))}
+      {activity.packages.length > 0 && (
+        <Group
+          title="Packages"
+          count={activity.packages.length}
+          summary={<PackageLogos ids={activity.packages} />}
+        >
+          <ActivePackages ids={activity.packages} />
         </Group>
       )}
-      {activity.skills.length > 0 && (
-        <Group title="Skills" count={activity.skills.length}>
-          <InvokedSkills ids={activity.skills} />
+      {activity.agents.length > 0 && (
+        <Group
+          title="Subagents"
+          count={activity.agents.length}
+          summary={
+            runningAgents > 0 ? (
+              <span className="inline-flex items-center gap-1.5">
+                <CircleNotchIcon
+                  className="size-3.5 animate-spin motion-reduce:animate-none"
+                  aria-hidden="true"
+                />
+                {runningAgents} working
+              </span>
+            ) : undefined
+          }
+        >
+          <ShowSome
+            noun="subagents"
+            limit={2}
+            items={[...activity.agents]
+              .map((agent, index) => ({ agent, index }))
+              .sort(
+                (a, b) =>
+                  Number(b.agent.status === "running") -
+                  Number(a.agent.status === "running"),
+              )
+              .map(({ agent, index }) => (
+                <SubagentRow key={agent.agentId} agent={agent} index={index} />
+              ))}
+          />
         </Group>
       )}
       {policy.changes.length > 0 && (
@@ -325,47 +379,83 @@ function ActivitySidebarContent() {
           </div>
         </Group>
       )}
-      {hasTransactions && (
-        <section className="py-4" aria-label="Transactions">
-          <GroupHeader
-            title="Transactions"
-            count={transactions.length}
-            open={expanded}
-            // A pending signature keeps the list open.
-            onToggle={signing ? undefined : () => setOpen(!open)}
-            className="mb-3"
-          />
-          <AnimatePresence initial={false}>
-            {expanded && (
+      <SectionPresence show={hasToSign} id="to-sign">
+        <Group
+          title="To sign"
+          count={toSign.length || undefined}
+          open={signOpen}
+          onOpenChange={setSignOpen}
+          summary={
+            waiting ? (
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  aria-hidden="true"
+                  className="bg-aomi-warning size-1.5 rounded-full"
+                />
+                waiting for you
+              </span>
+            ) : undefined
+          }
+        >
+          {transactionContent}
+        </Group>
+      </SectionPresence>
+      <SectionPresence show={history.length > 0} id="history">
+        <Group
+          title="History"
+          count={history.length}
+          summary={failedHistory ? `${failedHistory} failed` : undefined}
+        >
+          <ShowSome
+            noun="transactions"
+            limit={3}
+            items={history.map((tx) => (
               <m.div
-                key="transaction-content"
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: "auto", opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
+                key={tx.id}
+                layout="position"
+                initial={reduceMotion ? false : { opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                exit={reduceMotion ? undefined : { opacity: 0, height: 0 }}
                 transition={{
-                  duration: reduceMotion ? 0 : 0.22,
-                  ease: "easeOut",
+                  duration: reduceMotion ? 0 : 0.28,
+                  ease: [0.22, 1, 0.36, 1],
+                  // Arrive just after the card leaves To sign.
+                  delay: reduceMotion ? 0 : 0.12,
                 }}
                 className="overflow-hidden"
               >
-                {transactionContent}
+                <HistoryRow transaction={tx} />
               </m.div>
-            )}
-          </AnimatePresence>
-        </section>
-      )}
+            ))}
+          />
+        </Group>
+      </SectionPresence>
     </>
   );
   useLayoutEffect(() => {
     const parent = anchorRef.current?.parentElement;
     if (!parent) return;
     layoutParent.current = parent;
-    if (showRail && !compact && !sheet)
-      parent.style.setProperty(
-        "--activity-chat-max-width",
-        "calc(100% - (100cqw - 960px))",
-      );
-    else parent.style.removeProperty("--activity-chat-max-width");
+    if (compact || sheet) {
+      parent.style.removeProperty("--activity-chat-max-width");
+      return;
+    }
+    // Make room only as wide as the rail is now: 0 when it is about to slide
+    // open (onUpdate then widens the room with it), full when it mounted
+    // open. Jumping straight to full jerks the chat for a frame on open; a
+    // closing rail keeps shrinking the room through onUpdate.
+    const rail = railRef.current;
+    if (!showRail && !rail) {
+      parent.style.removeProperty("--activity-chat-max-width");
+      return;
+    }
+    const progress = rail
+      ? Math.max(0, Math.min(1, rail.getBoundingClientRect().width / 352))
+      : 0;
+    parent.style.setProperty(
+      "--activity-chat-max-width",
+      `calc(100% - (100cqw - 960px) * ${progress})`,
+    );
   }, [showRail, compact, sheet]);
   if (sheet) {
     return (
@@ -424,6 +514,7 @@ function ActivitySidebarContent() {
             }}
             className={cn(
               "aui-activity-sidebar max-h-full max-w-full shrink-0 overflow-y-auto overflow-x-hidden",
+              // z-30: local stacking, the compact panel above the thread.
               compact ? "absolute right-0 top-0 z-30" : "relative top-0 block",
             )}
           >
@@ -470,6 +561,7 @@ function ActivitySheet({
     <LazyMotion features={domMax}>
       <m.div
         ref={frameRef}
+        /* z-30: local stacking, the panel above the thread it overlays. */
         className="absolute inset-0 z-30"
         data-testid="activity-sheet"
       >
@@ -480,7 +572,7 @@ function ActivitySheet({
           exit={{ opacity: 0 }}
           transition={transition}
           onClick={onClose}
-          className="absolute inset-0 bg-black/40"
+          className="absolute inset-0 bg-aomi-backdrop backdrop-blur-aomi"
         />
         <m.aside
           role="dialog"
@@ -525,7 +617,7 @@ function ActivitySheet({
                   "bg-aomi-surface-2 text-aomi-muted hover:text-aomi-fg flex size-8 items-center justify-center rounded-full transition-colors",
                 )}
               >
-                <X className="size-4" />
+                <XIcon className="size-4" />
               </button>
             </div>
           </div>
@@ -645,36 +737,54 @@ function useOccludedBottom(ref: RefObject<HTMLElement | null>) {
   return occluded;
 }
 
+/**
+ * A panel section that folds to one line. Closed, `summary` stands in for
+ * the content on the right of the title (logos, "2 working", a dot).
+ */
 function Group({
   title,
   count,
+  summary,
+  defaultOpen = true,
+  open: controlledOpen,
+  onOpenChange,
   children,
 }: {
   title: string;
-  count: number;
+  count?: number;
+  summary?: ReactNode;
+  defaultOpen?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(true);
+  const [ownOpen, setOwnOpen] = useState(defaultOpen);
+  const open = controlledOpen ?? ownOpen;
+  const toggle = () => {
+    if (onOpenChange) onOpenChange(!open);
+    else setOwnOpen(!open);
+  };
 
   return (
-    <section className="py-4" aria-label={title}>
+    <section className="py-3.5" aria-label={title}>
       <GroupHeader
         title={title}
         count={count}
         open={open}
-        onToggle={() => setOpen((current) => !current)}
+        summary={open ? undefined : summary}
+        onToggle={toggle}
       />
       <div
         aria-hidden={!open}
         inert={!open}
         data-activity-group-content={title}
         className={cn(
-          "grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none",
+          "grid transition-[grid-template-rows,opacity] duration-base ease-aomi motion-reduce:transition-none",
           open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
         )}
       >
         <div className="relative min-h-0 overflow-hidden">
-          <div className="pt-3">{children}</div>
+          <div className="pt-2.5">{children}</div>
         </div>
       </div>
     </section>
@@ -689,12 +799,14 @@ function GroupHeader({
   title,
   count,
   open,
+  summary,
   onToggle,
   className,
 }: {
   title: string;
-  count: number;
+  count?: number;
   open: boolean;
+  summary?: ReactNode;
   onToggle?: () => void;
   className?: string;
 }) {
@@ -705,38 +817,140 @@ function GroupHeader({
       id={headingId}
       title={title}
       count={count}
-      className={cn("relative", className)}
+      className={cn("group/header relative", className)}
       action={
         onToggle ? (
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-labelledby={headingId}
-            onClick={onToggle}
-            className={cn(
-              focusRing,
-              "text-aomi-muted hover:text-aomi-fg rounded-control flex size-7 items-center justify-center transition-colors after:absolute after:inset-0 after:content-['']",
-            )}
-          >
-            <ChevronDown
+          <>
+            {summary ? (
+              <span className="type-meta text-aomi-muted group-hover/header:text-aomi-fg flex min-w-0 items-center transition-colors">
+                {summary}
+              </span>
+            ) : null}
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-labelledby={headingId}
+              onClick={onToggle}
               className={cn(
-                "size-3.5 transition-transform duration-200 ease-out motion-reduce:transition-none",
-                open && "rotate-180",
+                focusRing,
+                "text-aomi-muted group-hover/header:text-aomi-fg rounded-control flex size-7 items-center justify-center transition-colors after:absolute after:inset-0 after:content-['']",
               )}
-            />
-          </button>
+            >
+              <CaretDownIcon
+                className={cn(
+                  "size-3.5 transition-transform duration-base ease-aomi motion-reduce:transition-none",
+                  open && "rotate-180",
+                )}
+              />
+            </button>
+          </>
         ) : undefined
       }
     />
   );
 }
 
-function InvokedSkills({ ids }: { ids: string[] }) {
+/** A section that slides open when it first has something and shut when it
+ * empties, instead of popping in and out of the panel. */
+function SectionPresence({
+  show,
+  id,
+  children,
+}: {
+  show: boolean;
+  id: string;
+  children: ReactNode;
+}) {
+  const reduceMotion = useReducedMotion();
+  return (
+    <AnimatePresence initial={false}>
+      {show && (
+        <m.div
+          key={id}
+          initial={reduceMotion ? false : { height: 0, opacity: 0 }}
+          animate={{ height: "auto", opacity: 1 }}
+          exit={reduceMotion ? undefined : { height: 0, opacity: 0 }}
+          transition={{
+            duration: reduceMotion ? 0 : 0.3,
+            ease: [0.22, 1, 0.36, 1],
+          }}
+          className="overflow-hidden"
+        >
+          {children}
+        </m.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+/** The first `limit` rows, then "Show all N" to open the rest. */
+function ShowSome({
+  items,
+  limit,
+  noun,
+}: {
+  items: ReactNode[];
+  limit: number;
+  noun: string;
+}) {
+  const [all, setAll] = useState(false);
+  const more = items.length > limit;
+  return (
+    <div className="flex flex-col">
+      <AnimatePresence initial={false}>
+        {all || !more ? items : items.slice(0, limit)}
+      </AnimatePresence>
+      {more ? (
+        <button
+          type="button"
+          aria-expanded={all}
+          onClick={() => setAll(!all)}
+          className={cn(
+            focusRing,
+            "type-meta text-aomi-muted hover:text-aomi-fg rounded-control mt-1 flex w-fit items-center gap-2 py-1 transition-colors motion-reduce:transition-none",
+          )}
+        >
+          <span aria-hidden="true">⋯</span>
+          {all ? `Show fewer ${noun}` : `Show all ${items.length} ${noun}`}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/** Folded Packages: each package's mark, as many as fit, then "+N". */
+function PackageLogos({ ids }: { ids: string[] }) {
+  const attribution = useTraceAttribution();
+  const max = 7;
+  return (
+    <span className="flex items-center gap-1.5">
+      {ids.slice(0, max).map((id) => {
+        const chip = packageChip(id, attribution);
+        const Glyph =
+          attribution.packages?.find((item) => item.id === id)?.Icon ??
+          traceIcon(chip.icon ?? "package");
+        return (
+          <Glyph
+            key={id}
+            className="size-3.5 shrink-0"
+            aria-label={chip.label}
+            role="img"
+          />
+        );
+      })}
+      {ids.length > max ? (
+        <span className="tabular-nums">+{ids.length - max}</span>
+      ) : null}
+    </span>
+  );
+}
+
+function ActivePackages({ ids }: { ids: string[] }) {
   const attribution = useTraceAttribution();
   return (
     <div className="flex flex-wrap gap-2">
       {ids.map((id) => (
-        <ToolChipView key={id} chip={skillChip(id, attribution)} />
+        <ToolChipView key={id} chip={packageChip(id, attribution)} />
       ))}
     </div>
   );

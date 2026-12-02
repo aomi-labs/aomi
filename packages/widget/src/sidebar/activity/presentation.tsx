@@ -1,14 +1,33 @@
 import type { FC, SVGProps } from "react";
-import type { ActionRequest } from "@aomi-labs/client";
+import type { ActionRequest, CommitView } from "@aomi-labs/client";
 import {
+  AomiApiError,
   isAomiError,
   normalizeSolanaCluster,
   shortAddress,
 } from "@aomi-labs/client";
-import { FileSignature, Layers3 } from "lucide-react";
+import { SignatureIcon, StackIcon } from "@/icons/ui-icons";
 import { STAGED_ACTION_ICON_REGISTRY } from "@aomi-labs/client/trace";
 import { traceIcon } from "@/thread/trace-icons";
 import { getDefaultSvmNetworkLabel } from "@/wallet/catalog/svm-networks";
+
+/** What the panel and the sign page say once a transaction is out, until
+ * Commit Service confirms it. */
+export const SENT_LABEL = "Sent, waiting for confirmation";
+
+/**
+ * Commit Service holds the transaction the wallet sent: it is submitted, or
+ * the wallet attempt is reported or being observed. The browser wallet's own
+ * receipt never counts: the wallet may sit on another network than the one
+ * Commit Service watches, and the UI follows Commit Service.
+ */
+export function commitSent(view: CommitView): boolean {
+  return (
+    view.state === "submitted" ||
+    view.wallet_attempt?.state === "reported" ||
+    view.wallet_attempt?.state === "observing"
+  );
+}
 
 export type Simulation = Extract<
   ActionRequest,
@@ -30,7 +49,7 @@ const STALE_FAILED_SIMULATION_WARNING = "simulation did not pass";
  * overflow, so an offset outline would be cut off: draw it inside the control
  * instead, and none after a pointer click. */
 export const focusRing =
-  "outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-aomi-ring/50";
+  "outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-aomi-ring";
 
 export type TransactionView = {
   label: string;
@@ -50,7 +69,7 @@ export function transactionSemantic(
   const icon = STAGED_ACTION_ICON_REGISTRY.find(([pattern]) =>
     pattern.test(text),
   )?.[1];
-  const Icon = icon ? traceIcon(icon) : Layers3;
+  const Icon = icon ? traceIcon(icon) : StackIcon;
   return {
     kind: /approv|allowance|permit/.test(text) ? "approval" : "action",
     Icon,
@@ -92,7 +111,7 @@ export function friendlyTransactionLabel(label: string, kind?: string): string {
     .replace(/^approve\s+li\.fi\s+swap\s+spender\s+for\s+exact\s+/i, "Approve ")
     .replace(/^li\.fi\s+same-chain\s+swap\s+quote\s+\S+\s*:\s*/i, "Swap ")
     .replace(/^li\.fi\s+same-chain\s+swap\s+/i, "Swap ")
-    .replace(/\s+/g, " ")
+    .replace(/[^\S\n]+/g, " ")
     .trim();
 
   if (normalizedKind.includes("approve") && !/^approve\b/i.test(clean)) {
@@ -103,6 +122,26 @@ export function friendlyTransactionLabel(label: string, kind?: string): string {
     return `Swap ${clean}`;
   }
   return clean;
+}
+
+/**
+ * A card's title and details: a label is `<short title>\n<details>`. An older
+ * one-line label has no details, so its title keeps at most four words, and a
+ * decoded call, e.g. `pool.supply(asset: 0x8335…, amount: 1000000)`, keeps its
+ * function: `pool.supply(…)`. The card puts the full label on hover.
+ */
+export function transactionTitle(label: string): {
+  title: string;
+  details?: string;
+} {
+  const [title, ...details] = label.split(/\s*\n\s*/u);
+  if (details.length) return { title, details: details.join(" ") };
+  const call = /^[\w$.-]+\((?!\))/u.exec(label);
+  if (call) return { title: `${call[0]}…)` };
+  const words = label.split(/\s+/u);
+  return {
+    title: words.length > 4 ? `${words.slice(0, 4).join(" ")}…` : label,
+  };
 }
 
 export function assetChangePresentation(
@@ -259,7 +298,7 @@ export function formatFeeSummary(fees: Simulation["fees"]): string {
   return `${formatAssetAmount(first.amount, decimals)} ${symbol}${suffix}`;
 }
 
-/** Commit Service ran the signed bytes and refused them before sending. */
+/** Commit Service refused the signature: nothing was sent. */
 const REFUSED_SIGNED: Record<string, string> = {
   commit_signed_out_of_compute:
     "The wallet's added safety checks ran out of compute, so nothing was sent. Try again.",
@@ -267,7 +306,28 @@ const REFUSED_SIGNED: Record<string, string> = {
     "This transaction would fail now, so nothing was sent. Ask for a fresh quote.",
   commit_envelope_mismatch:
     "The wallet changed the transaction beyond what it may, so nothing was sent.",
+  commit_older_review_first:
+    "An earlier review is still waiting. Sign or reject it first.",
+  commit_restage_needed:
+    "An earlier review was rejected, so this one is out of order. Ask again to prepare it fresh.",
 };
+
+/** What a commit that ended with `code` says, when Commit Service refused it. */
+export function refusedSigned(code: string | null | undefined) {
+  return code && Object.hasOwn(REFUSED_SIGNED, code)
+    ? REFUSED_SIGNED[code]
+    : undefined;
+}
+
+/** The earlier review a refused signature waits for. Ref routes keep it in
+ * the error's details, thread routes in the response body. */
+export function olderReviewRef(error: unknown): string | undefined {
+  if (!(error instanceof Error)) return undefined;
+  const details = error instanceof AomiApiError ? error.details : undefined;
+  return /"older_commit_ref":\s*"([^"]+)"/.exec(
+    `${error.message} ${JSON.stringify(details ?? null)}`,
+  )?.[1];
+}
 
 /** A failed send or signature as one readable line: a transaction the
  * network refused in its preflight check keeps its reason, not its logs. */
@@ -275,11 +335,12 @@ export function reviewErrorTitle(error: unknown): string {
   const message =
     error instanceof Error ? error.message : "Action response failed";
   // Ref routes type the code; thread routes leave it in the response body.
-  const code =
-    isAomiError(error) && Object.hasOwn(REFUSED_SIGNED, error.code)
-      ? error.code
-      : Object.keys(REFUSED_SIGNED).find((key) => message.includes(key));
-  if (code) return REFUSED_SIGNED[code]!;
+  const refusal =
+    refusedSigned(isAomiError(error) ? error.code : undefined) ??
+    refusedSigned(
+      Object.keys(REFUSED_SIGNED).find((key) => message.includes(key)),
+    );
+  if (refusal) return refusal;
   const refused =
     /Transaction simulation failed: (?:Error processing Instruction \d+: )?([^.\n]+)/.exec(
       message,

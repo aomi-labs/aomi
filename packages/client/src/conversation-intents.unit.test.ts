@@ -110,7 +110,7 @@ async function setup(initialState: "complete" | "interrupted" = "complete") {
   );
   const session = new Session(client, {
     sessionId,
-    target: { mode: "direct", app: "original-app" },
+    target: { agent: "publisher/original" },
     model: "original-model",
     clientId: "original-client",
   });
@@ -119,6 +119,18 @@ async function setup(initialState: "complete" | "interrupted" = "complete") {
 }
 
 describe("ClientSession durable conversation intents", () => {
+  it("starts a turn for the configured agent", async () => {
+    const { session, start } = await setup();
+    start.mockResolvedValue(acceptedBranch("edit"));
+    session.syncRuntimeOptions({
+      target: { agent: " acme/assistant " },
+    });
+    await session.sendAsync(revisedText, { edit: "original-request" });
+    expect(start.mock.calls[0]![0]).toMatchObject({
+      agent: "acme/assistant",
+    });
+  });
+
   it("forwards edit to the selected durable user message and projects the acknowledged replacement", async () => {
     const { session, start } = await setup();
     start.mockResolvedValue(acceptedBranch("edit"));
@@ -223,7 +235,7 @@ describe("ClientSession durable conversation intents", () => {
       session.sendAsync(revisedText, { edit: "original-request" }),
     ).rejects.toThrow("Response unavailable");
     session.syncRuntimeOptions({
-      target: { mode: "auto" },
+      target: {},
       model: "different-model",
       clientId: "different-client",
     });
@@ -233,8 +245,7 @@ describe("ClientSession durable conversation intents", () => {
     expect(start.mock.calls[1]![0]).toMatchObject({
       edit: "original-request",
       message: revisedText,
-      mode: "direct",
-      app: "original-app",
+      agent: "publisher/original",
       model: "original-model",
       clientId: "original-client",
     });

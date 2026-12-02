@@ -294,7 +294,7 @@ export function SettingsModal({
         titleId="settings-title"
         icon={GearSixIcon}
       >
-        <ModalNav label="Settings sections" className="mt-2 md:mt-3">
+        <ModalNav label="Settings sections" className="mt-2 md:mt-[17px]">
           {NAV.filter((item) => !accountOnly || item.id === "account").map(
             ({ id, label, Icon }) => (
               <ModalNavItem

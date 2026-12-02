@@ -1,4 +1,4 @@
-import { act, fireEvent, render } from "@testing-library/react";
+import { act, fireEvent, render, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ToolCallMessagePart } from "@assistant-ui/react";
 
@@ -6,6 +6,8 @@ import type { Event } from "@aomi-labs/client";
 import type { TaskRunState } from "@aomi-labs/react";
 import { ChatViewContext } from "../../../react/src/state/use-chat-view";
 import { createChatViewStore } from "../../../react/src/state/chat-view-store";
+import { ClockIcon } from "@/icons/ui-icons";
+import { hasIcon } from "@/test/icon-glyph";
 
 vi.mock("./markdown-text", async () => {
   const { useMessagePartText } = await vi.importActual<
@@ -32,31 +34,60 @@ import { ToolStepRow } from "./working-trace-rows";
 const resizeCallbacks = new Map<Element, ResizeObserverCallback>();
 beforeEach(() => {
   resizeCallbacks.clear();
-  vi.stubGlobal("ResizeObserver", class {
-    private targets = new Set<Element>();
-    constructor(private callback: ResizeObserverCallback) {}
-    observe(target: Element) {
-      this.targets.add(target);
-      resizeCallbacks.set(target, this.callback);
-    }
-    disconnect() {
-      for (const target of this.targets) resizeCallbacks.delete(target);
-    }
-  });
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      private targets = new Set<Element>();
+      constructor(private callback: ResizeObserverCallback) {}
+      observe(target: Element) {
+        this.targets.add(target);
+        resizeCallbacks.set(target, this.callback);
+      }
+      disconnect() {
+        for (const target of this.targets) resizeCallbacks.delete(target);
+      }
+    },
+  );
 });
 afterEach(() => vi.unstubAllGlobals());
 
-function publishBodyLayout(body: HTMLElement, height: number) {
-  act(() => resizeCallbacks.get(body)?.([
-    { target: body, borderBoxSize: [{ blockSize: height, inlineSize: 320 }] } as unknown as ResizeObserverEntry,
-  ], {} as ResizeObserver));
+/** The browser reports that the step list changed size. */
+function publishLayout(body: Element) {
+  act(() =>
+    resizeCallbacks.get(body)?.(
+      [{ target: body } as ResizeObserverEntry],
+      {} as ResizeObserver,
+    ),
+  );
 }
+
+const note = (text: string, key = "note") => ({
+  kind: "note" as const,
+  key,
+  text,
+});
+
+const tool = (
+  id: string,
+  toolName: string,
+  result: unknown = { ok: true },
+): ToolCallMessagePart => ({
+  type: "tool-call",
+  toolCallId: id,
+  toolName,
+  args: {},
+  argsText: "{}",
+  ...(result === undefined ? {} : { result }),
+});
+
+/** The folding body that belongs to a trace header or burst line. */
+const fold = (toggle: HTMLElement) => toggle.nextElementSibling as HTMLElement;
 
 const run = (steps: TaskRunState["steps"]): TaskRunState => ({
   agentId: "task-agent:9f2c1a2b3c4d",
   callId: "call-1",
+  agent: "aomi/main",
   label: "swap-worker",
-  app: "default",
   status: "running",
   startedAt: Date.now(),
   steps,
@@ -67,30 +98,35 @@ describe("WorkingTrace", () => {
     vi.useFakeTimers();
     try {
       const startedAtMs = Date.now() - 5_000;
+      const items = buildTraceItems([tool("tool-0", "get_chain_context")], []);
       const view = render(
         <WorkingTrace
           running
-          items={[{ kind: "note", key: "note", text: "Checking the request" }]}
+          items={items}
           revealed={1}
           startedAtMs={startedAtMs}
         />,
       );
+      expect(view.getByText("Working")).toBeInTheDocument();
       expect(view.getByLabelText("Working time")).toHaveTextContent("5s");
-      expect(view.getByText("1 step")).toBeInTheDocument();
+      // No step count while the work runs.
+      expect(view.queryByText(/\d+ steps?$/)).toBeNull();
       act(() => vi.advanceTimersByTime(2_000));
       expect(view.getByLabelText("Working time")).toHaveTextContent("7s");
       view.rerender(
         <WorkingTrace
           running={false}
-          items={[]}
-          revealed={0}
+          items={items}
+          revealed={1}
           startedAtMs={startedAtMs}
         />,
       );
+      act(() => vi.advanceTimersByTime(2_000));
       expect(view.queryByLabelText("Working time")).toBeNull();
       expect(
         view.getByRole("button", { name: /Worked for 7s/ }),
       ).toBeInTheDocument();
+      expect(view.getByText("1 step")).toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }
@@ -193,14 +229,14 @@ describe("WorkingTrace", () => {
           outcome: "waiting",
           chips: [
             {
-              id: "app:hoodit",
-              attribution: "app",
+              id: "agent:hoodit",
+              attribution: "agent",
               label: "Hoodit",
-              icon: "app",
+              icon: "agent",
             },
             {
               id: "skill:portfolio",
-              attribution: "skill",
+              attribution: "agent",
               label: "Portfolio",
               icon: "skill:portfolio",
             },
@@ -230,7 +266,7 @@ describe("WorkingTrace", () => {
     expect(queryByText("hidden")).not.toBeInTheDocument();
     expect(queryByText("iconless")).not.toBeInTheDocument();
     expect(queryByText(/more/)).not.toBeInTheDocument();
-    expect(container.querySelector("svg.lucide-clock")).toBeInTheDocument();
+    expect(hasIcon(container, ClockIcon)).toBe(true);
     expect(
       Array.from(
         container.querySelector(".aui-working-step-chips")!.children,
@@ -345,12 +381,23 @@ describe("WorkingTrace", () => {
     expect(getByText("21,000 gas").parentElement).not.toHaveClass("animate-in");
   });
 
-  it("announces Thinking before trace steps arrive", () => {
-    const { getByRole } = render(<MinimalWorkingTrace />);
-
-    expect(getByRole("status", { name: "Aomi is thinking" })).toHaveTextContent(
-      /^Thinking$/,
-    );
+  it("shows Working and its timer before the first step arrives", () => {
+    vi.useFakeTimers();
+    try {
+      const { getByRole, getByLabelText, queryByRole } = render(
+        <MinimalWorkingTrace startedAtMs={Date.now() - 3_000} />,
+      );
+      const status = getByRole("status", { name: "Aomi is working" });
+      expect(status).toHaveTextContent(/^Working/);
+      expect(getByLabelText("Working time")).toHaveTextContent("3s");
+      act(() => vi.advanceTimersByTime(1_000));
+      expect(getByLabelText("Working time")).toHaveTextContent("4s");
+      // Nothing to fold yet, so the header is not a toggle.
+      expect(queryByRole("button", { name: /Working/ })).toBeDisabled();
+      expect(status).not.toHaveTextContent(/step/);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("shows completed duration as whole seconds", () => {
@@ -424,69 +471,97 @@ describe("WorkingTrace", () => {
   });
 
   it("uses Working without exposing the internal execution mode", () => {
-    const { container } = render(
+    const { container, getByText } = render(
       <WorkingTrace running items={[]} revealed={0} />,
     );
 
-    expect(container).toHaveTextContent("Working");
+    expect(getByText("Working")).toBeInTheDocument();
     expect(container).not.toHaveTextContent(/orchestrat/i);
     expect(container).not.toHaveTextContent("0 steps");
   });
 
   it("keeps the trace body mounted while animating it open and closed", () => {
-    const { container, getByRole } = render(
-      <WorkingTrace running items={[]} revealed={0} />,
+    const { getByRole, getByText } = render(
+      <WorkingTrace
+        running
+        items={[note("Checking the request")]}
+        revealed={1}
+      />,
     );
     const toggle = getByRole("button", { name: /Working/ });
-    const body = container.querySelector<HTMLElement>(
-      ".aui-working-trace > div",
-    )!;
+    const body = fold(toggle);
+    const text = getByText("Checking the request");
 
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(body).toHaveAttribute("aria-hidden", "false");
     expect(body).toHaveClass("grid-rows-[1fr]", "opacity-100");
-    expect(body).not.toHaveClass("hidden");
 
     fireEvent.click(toggle);
 
     expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(body).toHaveClass("grid-rows-[0fr]", "opacity-0");
-    expect(body).not.toHaveClass("hidden");
     expect(body).toHaveAttribute("aria-hidden", "true");
+    expect(body).toHaveClass("grid-rows-[0fr]", "opacity-0");
+    expect(body).toContainElement(text);
 
     fireEvent.click(toggle);
 
     expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(body).toHaveAttribute("aria-hidden", "false");
     expect(body).toHaveClass("grid-rows-[1fr]", "opacity-100");
+    expect(body).toContainElement(text);
+  });
+
+  it("stays Working-open while it waits for a signature", () => {
+    const { container, queryByText, rerender } = render(
+      <WorkingTrace running waiting items={[]} revealed={0} />,
+    );
+    expect(queryByText("Waiting for your signature")).not.toBeNull();
+    expect(queryByText(/Worked/)).toBeNull();
+    expect(
+      container.querySelector("[aria-label='Working time']"),
+    ).not.toBeNull();
+    rerender(<WorkingTrace running items={[]} revealed={0} />);
+    expect(queryByText("Waiting for your signature")).toBeNull();
+    expect(queryByText("Working")).not.toBeNull();
   });
 
   it("stays open until final-answer playback is ready", () => {
     vi.useFakeTimers();
     try {
+      const items = [note("Checking the request")];
       const { getByRole, rerender } = render(
-        <WorkingTrace running items={[]} revealed={0} collapseReady={false} />,
+        <WorkingTrace
+          running
+          items={items}
+          revealed={1}
+          collapseReady={false}
+        />,
       );
 
       rerender(
         <WorkingTrace
           running={false}
-          items={[]}
-          revealed={0}
+          items={items}
+          revealed={1}
           collapseReady={false}
         />,
       );
       act(() => vi.advanceTimersByTime(1_000));
-      expect(getByRole("button", { name: /Worked/ })).toHaveAttribute(
-        "aria-expanded",
-        "true",
-      );
+      const header = getByRole("button", { name: /Worked/ });
+      expect(header).toHaveAttribute("aria-expanded", "true");
+      expect(fold(header)).toHaveAttribute("aria-hidden", "false");
 
       rerender(
-        <WorkingTrace running={false} items={[]} revealed={0} collapseReady />,
+        <WorkingTrace
+          running={false}
+          items={items}
+          revealed={1}
+          collapseReady
+        />,
       );
-      act(() => vi.advanceTimersByTime(500));
-      expect(getByRole("button", { name: /Worked/ })).toHaveAttribute(
-        "aria-expanded",
-        "false",
-      );
+      act(() => vi.advanceTimersByTime(1_000));
+      expect(header).toHaveAttribute("aria-expanded", "false");
+      expect(fold(header)).toHaveAttribute("aria-hidden", "true");
     } finally {
       vi.useRealTimers();
     }
@@ -499,264 +574,28 @@ describe("WorkingTrace", () => {
       const context = { threadId: "chat-a", store };
       const completedTrace = (
         <ChatViewContext.Provider value={context}>
-          <WorkingTrace running={false} items={[]} revealed={0} collapseReady />
+          <WorkingTrace
+            running={false}
+            items={[note("Checked the request")]}
+            revealed={1}
+            collapseReady
+          />
         </ChatViewContext.Provider>
       );
       const first = render(completedTrace);
-      fireEvent.click(first.getByRole("button", { name: /Worked/ }));
-      expect(first.getByRole("button", { name: /Worked/ })).toHaveAttribute(
-        "aria-expanded",
-        "true",
-      );
+      const header = first.getByRole("button", { name: /Worked/ });
+      expect(header).toHaveAttribute("aria-expanded", "false");
+      fireEvent.click(header);
+      expect(header).toHaveAttribute("aria-expanded", "true");
       first.unmount();
       const revisited = render(completedTrace);
       act(() => vi.advanceTimersByTime(1_000));
-      expect(revisited.getByRole("button", { name: /Worked/ })).toHaveAttribute(
-        "aria-expanded",
-        "true",
-      );
+      const reopened = revisited.getByRole("button", { name: /Worked/ });
+      expect(reopened).toHaveAttribute("aria-expanded", "true");
+      expect(fold(reopened)).toHaveAttribute("aria-hidden", "false");
     } finally {
       vi.useRealTimers();
     }
-  });
-
-  it("follows nested subagent steps while the trace is pinned to latest", () => {
-    const item = (state: TaskRunState) => ({
-      kind: "agent" as const,
-      agentId: state.agentId,
-      run: state,
-      order: 0,
-      key: state.agentId,
-    });
-    const initialRun = run([]);
-    const { container, rerender } = render(
-      <WorkingTrace running items={[item(initialRun)]} revealed={1} />,
-    );
-    const viewport = container.querySelector<HTMLElement>(
-      ".aui-working-trace-viewport",
-    )!;
-    const body = container.querySelector<HTMLElement>(
-      ".aui-working-trace-body",
-    )!;
-    const setScrollTop = vi.fn();
-    Object.defineProperties(viewport, {
-      scrollHeight: { configurable: true, get: () => 640 },
-      scrollTop: { configurable: true, get: () => 0, set: setScrollTop },
-    });
-    Object.defineProperty(body, "offsetHeight", {
-      configurable: true,
-      get: () => 640,
-    });
-
-    const updatedRun = run([
-      {
-        kind: "tool_call",
-        toolName: "get_chain_context",
-        args: null,
-        resultPreview: "",
-        childSeq: 1,
-      },
-    ]);
-    rerender(<WorkingTrace running items={[item(updatedRun)]} revealed={1} />);
-    publishBodyLayout(body, 640);
-
-    expect(setScrollTop).toHaveBeenCalledWith(640);
-    expect(viewport).toHaveAttribute("tabindex", "0");
-    expect(container).toHaveTextContent("Show all 2 steps");
-  });
-
-  it("keeps the live inner window at the latest child step", () => {
-    const item = (state: TaskRunState) => ({
-      kind: "agent" as const,
-      agentId: state.agentId,
-      run: state,
-      order: 0,
-      key: state.agentId,
-    });
-    const { container, rerender } = render(
-      <WorkingTrace running items={[item(run([]))]} revealed={1} />,
-    );
-    const viewport = container.querySelector<HTMLElement>(
-      ".aui-working-trace-viewport",
-    )!;
-    const body = container.querySelector<HTMLElement>(
-      ".aui-working-trace-body",
-    )!;
-    const setScrollTop = vi.fn();
-    let scrollTop = 80;
-    Object.defineProperties(viewport, {
-      scrollHeight: { configurable: true, get: () => 640 },
-      clientHeight: { configurable: true, get: () => 200 },
-      scrollTop: {
-        configurable: true,
-        get: () => scrollTop,
-        set: (value: number) => {
-          scrollTop = value;
-          setScrollTop(value);
-        },
-      },
-    });
-    fireEvent.scroll(viewport);
-    rerender(
-      <WorkingTrace
-        running
-        items={[
-          item(
-            run([
-              {
-                kind: "tool_call",
-                toolName: "get_chain_context",
-                args: null,
-                resultPreview: "",
-                childSeq: 1,
-              },
-            ]),
-          ),
-        ]}
-        revealed={1}
-      />,
-    );
-    publishBodyLayout(body, 640);
-    expect(setScrollTop).toHaveBeenCalledWith(640);
-    expect(viewport.scrollTop).toBe(640);
-    expect(container).toHaveTextContent("2 steps");
-    expect(container).toHaveTextContent("Get chain context");
-
-    rerender(
-      <WorkingTrace
-        running
-        items={[
-          item(
-            run([
-              {
-                kind: "tool_call",
-                toolName: "get_chain_context",
-                args: null,
-                resultPreview: "Chain context resolved",
-                childSeq: 1,
-              },
-            ]),
-          ),
-        ]}
-        revealed={1}
-      />,
-    );
-    publishBodyLayout(body, 640);
-    expect(setScrollTop).toHaveBeenCalledWith(640);
-    expect(viewport.scrollTop).toBe(640);
-  });
-
-  it("uses natural observed layout for overflow and following without forcing a height read on each update", () => {
-    const note = (text: string) => [
-      { kind: "note" as const, key: "note", text },
-      { kind: "note" as const, key: "next", text: "Next detail" },
-    ];
-    const view = render(<WorkingTrace running items={note("Working")} revealed={1} />);
-    const viewport = view.container.querySelector<HTMLElement>(".aui-working-trace-viewport")!;
-    const body = view.container.querySelector<HTMLElement>(".aui-working-trace-body")!;
-    const heightRead = vi.fn(() => 640);
-    const scrollHeightRead = vi.fn(() => 640);
-    const writes = vi.fn();
-    let top = 0;
-    Object.defineProperties(body, { offsetHeight: { configurable: true, get: heightRead } });
-    Object.defineProperties(viewport, {
-      scrollHeight: { configurable: true, get: scrollHeightRead },
-      clientHeight: { configurable: true, get: () => 260 },
-      scrollTop: { configurable: true, get: () => top, set: (value: number) => { top = value; writes(value); } },
-    });
-    view.rerender(<WorkingTrace running items={note("More live detail")} revealed={2} />);
-    expect(heightRead).not.toHaveBeenCalled();
-    expect(scrollHeightRead).not.toHaveBeenCalled();
-    publishBodyLayout(body, 640);
-    expect(heightRead).not.toHaveBeenCalled();
-    expect(writes).toHaveBeenLastCalledWith(640);
-    expect(viewport).toHaveAttribute("tabindex", "0");
-    expect(view.container).toHaveTextContent("Show all 2 steps");
-
-    view.rerender(<WorkingTrace running={false} items={note("Finished")} revealed={2} />);
-    top = 100;
-    fireEvent.scroll(viewport);
-    writes.mockClear();
-    publishBodyLayout(body, 700);
-    expect(writes).not.toHaveBeenCalled();
-    expect(viewport.scrollTop).toBe(100);
-    fireEvent.click(view.getByRole("button", { name: /Worked/ }));
-    fireEvent.click(view.getByRole("button", { name: /Worked/ }));
-    publishBodyLayout(body, 700);
-    expect(writes).toHaveBeenLastCalledWith(640);
-    expect(heightRead).not.toHaveBeenCalled();
-
-    vi.stubGlobal("matchMedia", () => ({ matches: true }));
-    fireEvent.click(view.getByRole("button", { name: "Show all 2 steps" }));
-    expect(viewport.style.maxHeight).toBe("");
-    writes.mockClear();
-    publishBodyLayout(body, 800);
-    expect(writes).not.toHaveBeenCalled();
-    fireEvent.click(view.getByRole("button", { name: "Collapse to recent steps" }));
-    publishBodyLayout(body, 800);
-    expect(viewport.style.maxHeight).toBe("260px");
-    expect(writes).toHaveBeenLastCalledWith(640);
-    expect(heightRead).not.toHaveBeenCalled();
-  });
-
-  it("leaves a trace within the overflow tolerance uncapped", () => {
-    // The 1-wei staging run settles 9px taller than the window: a cap there
-    // has no Show all or fades, yet scrolls the first row into the divider.
-    const items = [
-      { kind: "note" as const, key: "a", text: "Prepared the transfer" },
-      { kind: "note" as const, key: "b", text: "Waiting for approval" },
-    ];
-    const view = render(
-      <WorkingTrace running={false} items={items} revealed={2} />,
-    );
-    const viewport = view.container.querySelector<HTMLElement>(
-      ".aui-working-trace-viewport",
-    )!;
-    const body = view.container.querySelector<HTMLElement>(
-      ".aui-working-trace-body",
-    )!;
-    fireEvent.click(view.getByRole("button", { name: /Worked/ }));
-
-    publishBodyLayout(body, 269);
-    expect(viewport.style.maxHeight).toBe("");
-    expect(view.container).not.toHaveTextContent("Show all");
-
-    publishBodyLayout(body, 300);
-    expect(viewport.style.maxHeight).toBe("260px");
-    expect(view.container).toHaveTextContent("Show all 2 steps");
-  });
-
-  it("pins the window to its newest step once the cap lands", () => {
-    // The final note can be the last growth after the run finished: the
-    // follow must scroll the capped window, not the uncapped one before it.
-    const items = [
-      { kind: "note" as const, key: "a", text: "Prepared the transfer" },
-      { kind: "note" as const, key: "b", text: "Waiting for approval" },
-    ];
-    const view = render(
-      <WorkingTrace running={false} items={items} revealed={2} />,
-    );
-    const viewport = view.container.querySelector<HTMLElement>(
-      ".aui-working-trace-viewport",
-    )!;
-    const body = view.container.querySelector<HTMLElement>(
-      ".aui-working-trace-body",
-    )!;
-    fireEvent.click(view.getByRole("button", { name: /Worked/ }));
-    const cappedScrolls: string[] = [];
-    Object.defineProperties(viewport, {
-      scrollHeight: { configurable: true, get: () => 300 },
-      scrollTop: {
-        configurable: true,
-        get: () => 0,
-        set: () => cappedScrolls.push(viewport.style.maxHeight),
-      },
-    });
-
-    publishBodyLayout(body, 300);
-
-    expect(viewport.style.maxHeight).toBe("260px");
-    expect(cappedScrolls).toContain("260px");
   });
 
   it("names each batched child from its own work order", () => {
@@ -798,41 +637,352 @@ describe("WorkingTrace", () => {
 });
 
 it("keeps ownership badges visible in the mother and delegated trace", () => {
+  // A row hides a badge its own label already names, so the tool's title must
+  // not mention its owner.
   const attribution = {
-    skills: [
-      { id: "lifi_swap", name: "lifi_swap", injectedTools: ["lifi_get_quote"] },
+    agents: [
+      {
+        agent_id: 7,
+        agent: "acme/lifi",
+        display_name: "LI.FI",
+        metadata: { tool_names: ["get_route"] },
+      },
     ],
   };
   const child = run([
     {
       kind: "tool_call",
-      toolName: "lifi_get_quote",
+      toolName: "get_route",
       args: {},
       resultPreview: JSON.stringify({ error: "Unavailable" }),
       childSeq: 1,
     },
   ]);
-  const tool: ToolCallMessagePart = {
-    type: "tool-call",
-    toolCallId: "quote",
-    toolName: "lifi_get_quote",
-    args: {},
-    argsText: "{}",
-    result: { error: "Unavailable" },
-  };
-  const { getAllByText } = render(
+  const { container, getAllByText } = render(
     <TraceAttributionContext.Provider value={attribution}>
       <WorkingTrace
         running
-        items={buildTraceItems([tool], [child])}
+        items={buildTraceItems(
+          [tool("route", "get_route", { error: "Unavailable" })],
+          [child],
+        )}
         revealed={2}
       />
     </TraceAttributionContext.Provider>,
   );
-  expect(getAllByText("LI.FI")).toHaveLength(2);
+  fireEvent.click(
+    container.querySelector<HTMLButtonElement>(".aui-trace-burst > button")!,
+  );
+  const badges = getAllByText("LI.FI");
+  expect(badges).toHaveLength(2);
+  for (const badge of badges)
+    expect(badge.closest("[aria-hidden='true']")).toBeNull();
+});
+
+describe("step window", () => {
+  // jsdom has no layout. Each row is `rowPx` tall (an agent row grows with its
+  // child steps), and the window scrolls within its max-height.
+  let rowPx = 28;
+  let rowReads = 0;
+  const tops = new WeakMap<Element, number>();
+  const scrollWrites: { top: number; maxHeight: string }[] = [];
+  const frameQueue = new Map<number, FrameRequestCallback>();
+  let nextFrame = 0;
+  const saved = new Map<string, PropertyDescriptor | undefined>();
+
+  const rowHeight = (row: Element) => {
+    rowReads += 1;
+    return (
+      rowPx * (1 + row.querySelectorAll(".aui-working-agent-rail > *").length)
+    );
+  };
+  const isWindow = (el: Element) =>
+    el.classList.contains("aui-working-trace-scroll");
+  const contentHeight = (el: Element) =>
+    [...(el.firstElementChild?.children ?? [])].reduce(
+      (sum, row) =>
+        sum +
+        rowPx *
+          (1 + row.querySelectorAll(".aui-working-agent-rail > *").length),
+      8,
+    );
+
+  beforeEach(() => {
+    rowPx = 28;
+    rowReads = 0;
+    scrollWrites.length = 0;
+    frameQueue.clear();
+    for (const property of ["scrollHeight", "clientHeight", "scrollTop"])
+      saved.set(
+        property,
+        Object.getOwnPropertyDescriptor(HTMLElement.prototype, property),
+      );
+    Object.defineProperties(HTMLElement.prototype, {
+      scrollHeight: {
+        configurable: true,
+        get(this: HTMLElement) {
+          if (this.classList.contains("aui-trace-row")) return rowHeight(this);
+          return isWindow(this) ? contentHeight(this) : 0;
+        },
+      },
+      clientHeight: {
+        configurable: true,
+        get(this: HTMLElement) {
+          if (!isWindow(this)) return 0;
+          const cap = Number.parseFloat(this.style.maxHeight);
+          const content = contentHeight(this);
+          return Number.isNaN(cap) ? content : Math.min(cap, content);
+        },
+      },
+      scrollTop: {
+        configurable: true,
+        get(this: HTMLElement) {
+          return tops.get(this) ?? 0;
+        },
+        set(this: HTMLElement, value: number) {
+          if (!isWindow(this)) return;
+          const top = Math.max(
+            0,
+            Math.min(value, contentHeight(this) - this.clientHeight),
+          );
+          tops.set(this, top);
+          scrollWrites.push({ top, maxHeight: this.style.maxHeight });
+        },
+      },
+    });
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+      frameQueue.set(++nextFrame, callback);
+      return nextFrame;
+    });
+    vi.stubGlobal("cancelAnimationFrame", (id: number) => {
+      frameQueue.delete(id);
+    });
+  });
+  afterEach(() => {
+    for (const [property, descriptor] of saved) {
+      if (descriptor)
+        Object.defineProperty(HTMLElement.prototype, property, descriptor);
+      else Reflect.deleteProperty(HTMLElement.prototype, property);
+    }
+  });
+
+  /** Run animation frames until the window settles. */
+  const frames = () =>
+    act(() => {
+      for (let round = 0; round < 50 && frameQueue.size > 0; round++) {
+        const due = [...frameQueue.values()];
+        frameQueue.clear();
+        for (const callback of due) callback(performance.now());
+      }
+    });
+
+  const tools = (count: number, { pendingLast = false } = {}) =>
+    Array.from({ length: count }, (_, index) =>
+      tool(
+        `tool-${index}`,
+        "get_chain_context",
+        pendingLast && index === count - 1 ? undefined : { ok: true },
+      ),
+    );
+
+  /** Render a trace with one burst and open that burst's line. */
+  const openBurst = (trace: React.ReactElement) => {
+    const view = render(trace);
+    const line = view.container.querySelector<HTMLButtonElement>(
+      ".aui-trace-burst > button",
+    )!;
+    fireEvent.click(line);
+    expect(line).toHaveAttribute("aria-expanded", "true");
+    const viewport = view.container.querySelector<HTMLElement>(
+      ".aui-working-trace-scroll",
+    )!;
+    return { ...view, line, viewport, body: viewport.firstElementChild! };
+  };
+  const bottom = (viewport: HTMLElement) =>
+    viewport.scrollHeight - viewport.clientHeight;
+
+  it("follows nested subagent steps while the trace is pinned to latest", () => {
+    // Tall rows, so the window reaches its 320 px cap and a growing agent row
+    // scrolls the window instead of widening it.
+    rowPx = 60;
+    const delegated = (steps: TaskRunState["steps"]) =>
+      buildTraceItems(tools(5), [run(steps)]);
+    const { viewport, body, container, rerender } = openBurst(
+      <WorkingTrace running items={delegated([])} revealed={6} />,
+    );
+    frames();
+    const before = viewport.scrollTop;
+    expect(before).toBe(bottom(viewport));
+
+    rerender(
+      <WorkingTrace
+        running
+        items={delegated([
+          {
+            kind: "tool_call",
+            toolName: "get_chain_context",
+            args: null,
+            resultPreview: "",
+            childSeq: 1,
+          },
+        ])}
+        revealed={6}
+      />,
+    );
+    publishLayout(body);
+    frames();
+
+    expect(viewport.scrollTop).toBeGreaterThan(before);
+    expect(viewport.scrollTop).toBe(bottom(viewport));
+    expect(viewport).toHaveAttribute("tabindex", "0");
+    expect(container).toHaveTextContent("Show all 6 steps");
+  });
+
+  it("keeps the live inner window at the latest child step", () => {
+    const { viewport, body, container, rerender } = openBurst(
+      <WorkingTrace
+        running
+        items={buildTraceItems(tools(6), [])}
+        revealed={6}
+      />,
+    );
+    frames();
+    expect(viewport.scrollTop).toBe(bottom(viewport));
+    // Our own scrolling is not the reader taking over.
+    fireEvent.scroll(viewport);
+
+    const newest = (result?: unknown) =>
+      buildTraceItems(
+        [...tools(6), tool("tool-6", "get_block_number", result)],
+        [],
+      );
+    rerender(<WorkingTrace running items={newest()} revealed={7} />);
+    frames();
+    expect(viewport.scrollTop).toBe(bottom(viewport));
+    expect(viewport.lastElementChild?.lastElementChild).toHaveTextContent(
+      /block number/i,
+    );
+
+    rerender(
+      <WorkingTrace running items={newest({ block: 1 })} revealed={7} />,
+    );
+    rowPx = 32;
+    publishLayout(body);
+    frames();
+    expect(viewport.scrollTop).toBe(bottom(viewport));
+    expect(container).toHaveTextContent("Show all 7 steps");
+  });
+
+  it("uses natural observed layout for overflow and following without forcing a height read on each update", () => {
+    const live = (count: number, pendingLast: boolean) =>
+      buildTraceItems(tools(count, { pendingLast }), []);
+    const { viewport, body, container, line, rerender } = openBurst(
+      <WorkingTrace running items={live(6, true)} revealed={6} />,
+    );
+    frames();
+    expect(viewport.scrollTop).toBe(bottom(viewport));
+
+    // A result landing re-renders the row; heights wait for the observer.
+    rowReads = 0;
+    rerender(<WorkingTrace running items={live(6, false)} revealed={6} />);
+    expect(rowReads).toBe(0);
+    rowPx = 36;
+    publishLayout(body);
+    expect(rowReads).toBeGreaterThan(0);
+    frames();
+    expect(viewport.scrollTop).toBe(bottom(viewport));
+
+    // The reader scrolls up: new steps no longer move the window.
+    viewport.scrollTop = 0;
+    fireEvent.wheel(viewport);
+    frames();
+    rerender(<WorkingTrace running items={live(7, true)} revealed={7} />);
+    publishLayout(body);
+    frames();
+    expect(viewport.scrollTop).toBe(0);
+
+    // A finished list stays where the reader left it, and reopens at its first step.
+    rerender(
+      <WorkingTrace running={false} items={live(7, false)} revealed={7} />,
+    );
+    viewport.scrollTop = 40;
+    publishLayout(body);
+    frames();
+    expect(viewport.scrollTop).toBe(40);
+    fireEvent.click(line);
+    fireEvent.click(line);
+    expect(viewport.scrollTop).toBe(0);
+
+    const cap = viewport.style.maxHeight;
+    expect(cap).toMatch(/px$/);
+    fireEvent.click(
+      container.querySelector<HTMLButtonElement>(".aui-working-trace-more")!,
+    );
+    expect(container).toHaveTextContent("Show fewer");
+    expect(viewport.style.maxHeight).toBe("");
+    fireEvent.click(
+      container.querySelector<HTMLButtonElement>(".aui-working-trace-more")!,
+    );
+    expect(container).toHaveTextContent("Show all 7 steps");
+    expect(viewport.style.maxHeight).toBe(cap);
+  });
+
+  it("leaves a trace within the overflow tolerance uncapped", () => {
+    // Six rows that are only slightly taller than five rows' window: a cap
+    // there would show a Show all and fades for a few pixels of scrolling.
+    rowPx = 20;
+    const { viewport, body, container } = openBurst(
+      <WorkingTrace
+        running={false}
+        items={buildTraceItems(tools(6), [])}
+        revealed={6}
+      />,
+    );
+    publishLayout(body);
+    expect(viewport.style.maxHeight).toBe("");
+    expect(viewport).not.toHaveAttribute("tabindex");
+    expect(container).not.toHaveTextContent("Show all");
+
+    rowPx = 28;
+    publishLayout(body);
+    expect(viewport.style.maxHeight).toBe(`${5 * 28 + 14}px`);
+    expect(container).toHaveTextContent("Show all 6 steps");
+  });
+
+  it("pins the window to its newest step once the cap lands", () => {
+    // The cap can arrive after the rows: the follow must scroll the capped
+    // window, not the uncapped one before it.
+    rowPx = 20;
+    const { viewport, body } = openBurst(
+      <WorkingTrace
+        running
+        items={buildTraceItems(tools(6), [])}
+        revealed={6}
+      />,
+    );
+    frames();
+    expect(viewport.style.maxHeight).toBe("");
+    scrollWrites.length = 0;
+
+    rowPx = 28;
+    publishLayout(body);
+    frames();
+
+    const cap = `${5 * 28 + 14}px`;
+    expect(viewport.style.maxHeight).toBe(cap);
+    expect(scrollWrites).toContainEqual({
+      top: bottom(viewport),
+      maxHeight: cap,
+    });
+    expect(viewport.scrollTop).toBe(bottom(viewport));
+    expect(viewport.scrollTop).toBeGreaterThan(0);
+  });
 });
 
 describe("context steps", () => {
+  // The burst line repeats a single step's label; read the step row itself.
+  const stepRow = (container: HTMLElement) =>
+    container.querySelector<HTMLElement>(".aui-working-step")!;
   const compacted = {
     type: "tool-call" as const,
     argsText: "{}",
@@ -864,19 +1014,33 @@ describe("context steps", () => {
       ...compacted,
       args: { kind: "compacting", tokensBefore: 151_000 },
     } satisfies ToolCallMessagePart;
-    const { getByText } = render(
+    const view = render(
       <WorkingTrace
         running
         items={buildTraceItems([compacting], [])}
         revealed={1}
       />,
     );
-    expect(getByText("Summarizing earlier conversation")).toBeTruthy();
-    expect(getByText("151k tokens")).toBeTruthy();
+    const row = within(stepRow(view.container));
+    expect(row.getByText("Summarizing earlier conversation")).toBeTruthy();
+    expect(row.getByText("151k tokens")).toBeTruthy();
+    view.rerender(
+      <WorkingTrace
+        running
+        items={buildTraceItems([compacted], [])}
+        revealed={1}
+      />,
+    );
+    const settled = within(stepRow(view.container));
+    expect(settled.getByText("Summarized earlier conversation")).toBeTruthy();
+    expect(settled.getByText("151k to 38k tokens")).toBeTruthy();
+    expect(view.container.querySelectorAll(".aui-working-step")).toHaveLength(
+      1,
+    );
   });
 
   it("read as plain steps with their sizes", () => {
-    const { getByText, queryByText } = render(
+    const { container, queryByText } = render(
       <WorkingTrace
         running={false}
         outcome="complete"
@@ -885,8 +1049,9 @@ describe("context steps", () => {
       />,
     );
     expect(queryByText("Trimmed evm_commit_txs output")).toBeNull();
-    expect(getByText("Summarized earlier conversation")).toBeTruthy();
-    expect(getByText("151k to 38k tokens")).toBeTruthy();
+    const row = within(stepRow(container));
+    expect(row.getByText("Summarized earlier conversation")).toBeTruthy();
+    expect(row.getByText("151k to 38k tokens")).toBeTruthy();
   });
 });
 

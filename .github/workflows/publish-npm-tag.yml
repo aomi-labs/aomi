@@ -13,7 +13,32 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  build-core:
+    strategy:
+      matrix:
+        include:
+          - target: linux-x64
+            runner: ubuntu-24.04
+          - target: darwin-arm64
+            runner: macos-15
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify the native package target
+        env:
+          PACKAGE_TARGET: ${{ matrix.target }}
+        run: test "$(node -p 'process.platform + "-" + process.arch')" = "$PACKAGE_TARGET"
+      - uses: ./.github/actions/build-core
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: build-core-${{ matrix.target }}
+          path: output/aomi-sdk/target/release/aomi-build-core
+          if-no-files-found: error
+
   publish:
+    needs: build-core
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -32,6 +57,16 @@ jobs:
           package-manager-cache: false
           registry-url: https://registry.npmjs.org
       - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16 # v4.1.8
+        with:
+          pattern: build-core-*
+          path: ${{ runner.temp }}/build-core
+      - name: Put each aomi-build-core in its platform package
+        run: |
+          for target in linux-x64 darwin-arm64; do
+            install -D -m 755 "$RUNNER_TEMP/build-core/build-core-$target/aomi-build-core" \
+              "packages/build-core-$target/bin/aomi-build-core"
+          done
       - run: pnpm run build:packages
       - run: pnpm run check:package-api
       - name: Publish only the tested package versions

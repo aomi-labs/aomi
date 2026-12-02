@@ -4,7 +4,16 @@ import { CHAIN_NAMES, caipChainId } from "@aomi-labs/internal/operate-format";
 
 export function secondsLabel(value: unknown) {
   const n = Number(value ?? 0);
-  return n > 0 ? new Date(n * 1000).toLocaleString() : "";
+  return n > 0
+    ? new Date(n * 1000).toLocaleString("en-GB", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      })
+    : "";
 }
 
 export function clockLabel(value: unknown) {
@@ -94,7 +103,7 @@ const SUBJECT_LABELS: Record<string, string> = {
   tool_invocation: "Tool invocations",
   outcome: "Outcome fees",
   model: "Model usage",
-  hosting: "App hosting",
+  hosting: "Agent hosting",
 };
 
 export function subjectLabel(subject: unknown): string {
@@ -124,14 +133,6 @@ export function statementPeriodLabel(
   if (!range?.fromDate && !range?.toDate) return "";
   return `${day(range?.fromDate)} – ${day(range?.toDate)}`;
 }
-
-export function bytesLabel(value: unknown): string | null {
-  const n = Number(value);
-  if (!Number.isFinite(n) || n <= 0) return null;
-  const mb = n / (1024 * 1024);
-  return mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.round(n / 1024)} KB`;
-}
-
 
 /** Backend-provided chain_name wins; otherwise map known ids, SVM → Solana. */
 export function chainLabel(row: {
