@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, normalize, resolve } from "node:path";
 import {
@@ -12,6 +12,7 @@ import {
   buildDescription,
   packageVersion,
 } from "@aomi-labs/internal/release-format";
+import { parse as parseToml } from "smol-toml";
 import { readSecret } from "./packages";
 import { core } from "../build-core";
 import { CliError, json, messageOf, out, table, usage } from "../context";
@@ -91,6 +92,24 @@ function kindOf(value: string): ReleaseKind {
   if (value !== "package" && value !== "agent")
     throw usage(`Expected package or agent, not ${value}`);
   return value;
+}
+
+function releaseName(name: string, publisher?: string): string {
+  return publisher && !name.includes("/") ? `${publisher}/${name}` : name;
+}
+
+function commandReleaseName(name: string): string {
+  const manifest = resolve("aomi.toml");
+  if (name.includes("/") || !existsSync(manifest)) return name;
+  const { project } = parseToml(readFileSync(manifest, "utf8"));
+  const publisher =
+    project && typeof project === "object" && "publisher" in project
+      ? project.publisher
+      : undefined;
+  return releaseName(
+    name,
+    typeof publisher === "string" ? publisher : undefined,
+  );
 }
 
 function numberOf(value: string): number {
@@ -176,31 +195,32 @@ export async function publish(flags: PublishFlags): Promise<void> {
   const release = async (
     kind: ReleaseKind,
     name: string,
-    upload: (at: (phase: Phase) => void) => Promise<Published>,
+    upload: (id: string, at: (phase: Phase) => void) => Promise<Published>,
   ) => {
     let phase: Phase = "upload";
     try {
-      const result = await upload((next) => (phase = next));
+      const id = releaseName(name, project.publisher);
+      const result = await upload(id, (next) => (phase = next));
       phase = "promote";
       try {
         if (flags.promote && result.live !== result.release.number) {
           const { live } = await refused(
             client.promoteRelease({
               kind,
-              name,
+              name: id,
               number: result.release.number,
               expectedLive: result.live,
             }),
           );
           moved.push(
-            `${kind} ${result.id}  live ${live} (was ${result.live ?? "-"})${result.live === null ? "" : `  undo: aomi build promote ${kind} ${name} ${result.live}`}`,
+            `${kind} ${result.id}  live ${live} (was ${result.live ?? "-"})${result.live === null ? "" : `  undo: aomi build promote ${kind} ${id} ${result.live}`}`,
           );
           result.live = live;
         }
         if (kind === "package" && flags.list) {
           phase = "listing";
           const state = await refused(
-            client.setListing({ name, listed: true }),
+            client.setListing({ name: id, listed: true }),
           );
           result.listing = state.listing;
         }
@@ -215,13 +235,13 @@ export async function publish(flags: PublishFlags): Promise<void> {
   const bundles = mkdtempSync(join(tmpdir(), "aomi-bundles-"));
   try {
     for (const { name, dir } of packages) {
-      await release("package", name!, async (at) => {
+      await release("package", name!, async (id, at) => {
         const file = join(bundles, `${name}.tar`);
         bundle({ dir, name: name! }, flags, file, at);
         at("upload");
         return refused(
           client.publishPackage({
-            name: name!,
+            name: id,
             bundle: readFileSync(file),
             sourceRepo: process.env.GITHUB_REPOSITORY,
             sourceCommit: process.env.GITHUB_SHA,
@@ -232,7 +252,7 @@ export async function publish(flags: PublishFlags): Promise<void> {
 
     for (const agent of agents) {
       if (!everything && !flags.agent?.includes(agent.name)) continue;
-      await release("agent", agent.name, async () => {
+      await release("agent", agent.name, async (id) => {
         const files = agent.voice
           ? {
               [agent.voice]: readFileSync(
@@ -242,7 +262,7 @@ export async function publish(flags: PublishFlags): Promise<void> {
             }
           : {};
         return refused(
-          client.publishAgent({ name: agent.name, root: rootText, files }),
+          client.publishAgent({ name: id, root: rootText, files }),
         );
       });
     }
@@ -272,7 +292,9 @@ export async function promote(
   explicitTarget?: string,
 ): Promise<void> {
   const kind = explicitTarget === undefined ? "package" : kindOf(kindOrName);
-  const name = explicitTarget === undefined ? kindOrName : nameOrTarget;
+  const name = commandReleaseName(
+    explicitTarget === undefined ? kindOrName : nameOrTarget,
+  );
   const target = explicitTarget ?? nameOrTarget;
   if (kind === "agent" && flags.keepLive)
     throw usage("--keep-live applies only to packages");
@@ -337,7 +359,10 @@ export async function releases(
   name: string,
 ): Promise<void> {
   const list = await refused(
-    builder(flags).listReleases({ kind: kindOf(kind), name }),
+    builder(flags).listReleases({
+      kind: kindOf(kind),
+      name: commandReleaseName(name),
+    }),
   );
   if (flags.json) return json(list);
   for (const release of list.releases) {

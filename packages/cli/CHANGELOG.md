@@ -1,5 +1,9 @@
 # @aomi-labs/cli
 
+## 2.0.4
+
+- Honor the project publisher for package and agent release commands.
+
 ## 2.0.3
 
 - Review unverified capabilities with --yes and manage public package listings.

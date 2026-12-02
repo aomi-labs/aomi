@@ -216,7 +216,7 @@ if (args[0] === "manifest") {
   );
   const agents = [...text.matchAll(/^\[\[agents\]\]\nname = "(.+)"(?:\nvoice = "(.+)")?/gm)];
   answer({
-    publisher: "alice",
+    publisher: text.match(/^publisher = "(.+)"$/m)?.[1],
     packages,
     agents: agents.map(([, name, voice]) => ({ name, voice: voice ?? null })),
   });
@@ -261,12 +261,12 @@ answer({});
   });
 
   it("lists the package only after upload with publish --list", async () => {
-    answers["POST /api/build/packages/price/releases"] = Response.json({
+    answers["POST /api/build/packages/alice%2Fprice/releases"] = Response.json({
       package: "alice/price",
       release: release(2),
       live: 2,
     });
-    answers["PUT /api/build/packages/price/listing"] = Response.json({
+    answers["PUT /api/build/packages/alice%2Fprice/listing"] = Response.json({
       package: "alice/price",
       listed: true,
       listing: "listed",
@@ -283,17 +283,20 @@ answer({});
     );
     expect(result.code, result.stderr).toBe(0);
     expect(sent.map((r) => [r.method, new URL(r.path).pathname])).toEqual([
-      ["POST", "/api/build/packages/price/releases"],
-      ["PUT", "/api/build/packages/price/listing"],
+      ["POST", "/api/build/packages/alice%2Fprice/releases"],
+      ["PUT", "/api/build/packages/alice%2Fprice/listing"],
     ]);
   });
 
   it("refuses a redirect on the bundle upload instead of following it", async () => {
-    answers["POST /api/build/packages/price/releases"] = new Response(null, {
-      status: 307,
-      headers: { location: "https://elsewhere.example/upload" },
-    });
-    answers["POST /api/build/agents/hoodit/releases"] = Response.json(
+    answers["POST /api/build/packages/alice%2Fprice/releases"] = new Response(
+      null,
+      {
+        status: 307,
+        headers: { location: "https://elsewhere.example/upload" },
+      },
+    );
+    answers["POST /api/build/agents/alice%2Fhoodit/releases"] = Response.json(
       {
         agent: "alice/hoodit",
         release: { number: 1, digest: "sha256:c", created_at: "now" },
@@ -316,7 +319,7 @@ answer({});
     );
     const [upload, ...rest] = sent;
     expect(upload).toMatchObject({
-      path: `${BUILD}/api/build/packages/price/releases`,
+      path: `${BUILD}/api/build/packages/alice%2Fprice/releases`,
       redirect: "manual",
     });
     // The agent's JSON publish is untouched.
@@ -327,11 +330,11 @@ answer({});
   });
 
   it("packs and checks with aomi-build-core, uploads that bundle, then publishes the agent with its voice", async () => {
-    answers["POST /api/build/packages/price/releases"] = Response.json(
+    answers["POST /api/build/packages/alice%2Fprice/releases"] = Response.json(
       { package: "alice/price", release: release(3), live: 2, verified: false },
       { status: 201 },
     );
-    answers["POST /api/build/agents/hoodit/releases"] = Response.json(
+    answers["POST /api/build/agents/alice%2Fhoodit/releases"] = Response.json(
       {
         agent: "alice/hoodit",
         release: { number: 1, digest: "sha256:c", created_at: "now" },
@@ -354,7 +357,7 @@ answer({});
     const [upload, agent] = sent;
     expect(upload).toMatchObject({
       method: "POST",
-      path: `${BUILD}/api/build/packages/price/releases`,
+      path: `${BUILD}/api/build/packages/alice%2Fprice/releases`,
       auth: `Bearer ${KEY}`,
       type: "application/x-tar",
     });
@@ -377,7 +380,9 @@ answer({});
       ["check", bundle],
     ]);
     expect(existsSync(bundle)).toBe(false);
-    expect(agent!.path).toBe(`${BUILD}/api/build/agents/hoodit/releases`);
+    expect(agent!.path).toBe(
+      `${BUILD}/api/build/agents/alice%2Fhoodit/releases`,
+    );
     expect(JSON.parse(new TextDecoder().decode(agent!.body))).toEqual({
       root: expect.stringContaining('name = "hoodit"'),
       files: { "agents/hoodit.md": "Be brief." },
@@ -405,7 +410,7 @@ answer({});
       const server = createServer(async (req, res) => {
         if (
           req.method !== "POST" ||
-          req.url !== "/api/build/packages/price/releases"
+          req.url !== "/api/build/packages/alice%2Fprice/releases"
         ) {
           res.writeHead(404).end();
           return;
@@ -461,7 +466,7 @@ answer({});
   );
 
   it("text_only_package_publishes_without_wasm", async () => {
-    answers["POST /api/build/packages/price/releases"] = Response.json(
+    answers["POST /api/build/packages/alice%2Fprice/releases"] = Response.json(
       {
         package: "alice/price",
         release: release(1),
@@ -646,7 +651,7 @@ answer({});
   });
 
   it("prints a refusal's code and exits non-zero", async () => {
-    answers["POST /api/build/packages/price/releases"] = Response.json(
+    answers["POST /api/build/packages/alice%2Fprice/releases"] = Response.json(
       { code: "manifest_invalid", message: "contract must be 1" },
       { status: 422 },
     );
@@ -667,11 +672,11 @@ answer({});
   });
 
   it("reports an upload whose promotion is refused, and the promotion as failed", async () => {
-    answers["POST /api/build/packages/price/releases"] = Response.json(
+    answers["POST /api/build/packages/alice%2Fprice/releases"] = Response.json(
       { package: "alice/price", release: release(3), live: 2, verified: false },
       { status: 201 },
     );
-    answers["POST /api/build/packages/price/promote"] = Response.json(
+    answers["POST /api/build/packages/alice%2Fprice/promote"] = Response.json(
       { code: "live_changed", message: "live is 4, not 2" },
       { status: 409 },
     );
@@ -736,10 +741,11 @@ answer({});
       );
       write("packages/nodesc/aomi.toml", manifest("nodesc", ""));
       write("packages/nodesc/skills/quote.md", "# Quote");
-      answers["POST /api/build/packages/price/releases"] = Response.json(
-        { package: "alice/price", release: release(1), live: null },
-        { status: 201 },
-      );
+      answers["POST /api/build/packages/alice%2Fprice/releases"] =
+        Response.json(
+          { package: "alice/price", release: release(1), live: null },
+          { status: 201 },
+        );
       const { code, stdout } = await cli(
         "build",
         "publish",
@@ -763,21 +769,21 @@ answer({});
         }),
       ]);
       expect(sent.map((request) => request.path)).toEqual([
-        `${BUILD}/api/build/packages/price/releases`,
+        `${BUILD}/api/build/packages/alice%2Fprice/releases`,
       ]);
     },
   );
 
   it("partial_publish_reports_moved_pointers", async () => {
-    answers["POST /api/build/packages/price/releases"] = Response.json(
+    answers["POST /api/build/packages/alice%2Fprice/releases"] = Response.json(
       { package: "alice/price", release: release(3), live: 2, verified: false },
       { status: 201 },
     );
-    answers["POST /api/build/packages/price/promote"] = Response.json({
+    answers["POST /api/build/packages/alice%2Fprice/promote"] = Response.json({
       package: "alice/price",
       live: 3,
     });
-    answers["POST /api/build/agents/hoodit/releases"] = Response.json(
+    answers["POST /api/build/agents/alice%2Fhoodit/releases"] = Response.json(
       { code: "agent_invalid", message: "agent hoodit: unknown tool" },
       { status: 422 },
     );
@@ -796,7 +802,7 @@ answer({});
       [
         "error: hoodit: agent_invalid: agent hoodit: unknown tool",
         "These pointers moved before the failure:",
-        "  package alice/price  live 3 (was 2)  undo: aomi build promote package price 2",
+        "  package alice/price  live 3 (was 2)  undo: aomi build promote package alice/price 2",
         "",
       ].join("\n"),
     );
@@ -977,6 +983,7 @@ answer({});
   });
 
   it.each([
+    [409, "name_taken", "publisher belongs to another builder"],
     [
       409,
       "version_exists",
@@ -990,10 +997,8 @@ answer({});
   ])(
     "prints the exact %s %s publish refusal",
     async (status, code, message) => {
-      answers["POST /api/build/packages/price/releases"] = Response.json(
-        { code, message },
-        { status },
-      );
+      answers["POST /api/build/packages/alice%2Fprice/releases"] =
+        Response.json({ code, message }, { status });
       const result = await cli(
         "build",
         "publish",
@@ -1012,7 +1017,7 @@ answer({});
   it("surfaces the host's range warning when publishing an agent", async () => {
     const warning =
       "alice/price has no versioned release yet; the agent follows its live release until you publish it again";
-    answers["POST /api/build/agents/hoodit/releases"] = Response.json({
+    answers["POST /api/build/agents/alice%2Fhoodit/releases"] = Response.json({
       agent: "alice/hoodit",
       release: { number: 1, digest: "sha256:a" },
       live: null,
@@ -1281,6 +1286,27 @@ describe("aomi build rollback", () => {
     expect(stderr).not.toBe("");
     expect(sent).toHaveLength(0);
   });
+
+  it.each(["hoodit", "alice/hoodit"])(
+    "resolves %s for release history and promotion inside a project",
+    async (name) => {
+      write("aomi.toml", '[project]\npublisher = "alice"\n');
+      const path = "/api/build/agents/alice%2Fhoodit";
+      answers[`GET ${path}/releases`] = Response.json({
+        agent: "alice/hoodit",
+        live: null,
+        releases: [],
+      });
+      answers[`POST ${path}/promote`] = Response.json({
+        agent: "alice/hoodit",
+        live: 1,
+      });
+      vi.spyOn(process, "cwd").mockReturnValue(root);
+      expect((await cli("build", "releases", "agent", name)).code).toBe(0);
+      vi.spyOn(process, "cwd").mockReturnValue(root);
+      expect((await cli("build", "promote", "agent", name, "1")).code).toBe(0);
+    },
+  );
 
   it("promotes the named release and sends the live it read", async () => {
     answers["GET /api/build/packages/price/releases"] = Response.json({

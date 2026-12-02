@@ -81,6 +81,7 @@ verification are independent.
   `--promote` promotes each new release with the live number the upload
   answered.
 - `aomi build check [folder-or-bundle]` shows the package version, build-core and SDK versions, and engine requirement. With a version-aware build-core, `init` and `new package` scaffold version `0.1.0` and engine `^1.0`.
+- Publish qualifies package and agent names with the root manifest’s `[project] publisher`, including promotion and listing after upload. Standalone `releases`, `promote`, and `rollback` use the current directory’s project publisher for bare names. Explicit `publisher/name` arguments pass through, and a bare name without a project publisher uses the builder key’s publisher.
 - `build publish`, `releases`, and `test` display package provenance. JSON preserves the recorded bundle format, revision, SDK and interface list when supplied. A release from before versioning is identified by its backfilled version and “published before versioning”.
 - `aomi build promote <name> <release-or-version>` reads the release list first and sends its live number as `expected_live`. Add `--keep-live` to make that version available to matching agents while keeping the current live pointer. The explicit `promote package <name> <target>` and `promote agent <name> <number>` forms also work.
 - `build secret set|clear|list` manages builder secret slots. `build whoami` reports the publisher, key capabilities, packages and agents, with the live version and provenance when the host supplies them.
