@@ -1271,10 +1271,12 @@ describe("aomi library", () => {
     }),
     row(4, "vault", {
       capabilities: {
+        // The host summary lists unserved chains and misses `[onchain]`
+        // writes; the CLI reads the row as the Library panel does.
         hash: "sha256:vault",
-        sites: ["quotes.example"],
-        chains: ["solana"],
-        transactions: ["evm", "svm"],
+        sites: ["api.acme.dev"],
+        chains: ["solana", "arbitrum"],
+        transactions: [],
         signatures: [],
       },
       display_name: "Vault\u001b[2K",
@@ -1315,10 +1317,10 @@ describe("aomi library", () => {
     const { code, stdout } = await cli("library", "--private-key", KEY);
     expect(code).toBe(0);
     expect(stdout.split("\n")).toEqual([
-      "acme/swap  on (on by default)  verified  ethereum+base  needs API_KEY",
-      "acme/core  on (the agent lists it)  verified  ethereum+base",
-      "acme/lend  off (off by default)  verified  ethereum+base",
-      "acme/vault  off (off by default)  unverified  solana",
+      "acme/swap  on (on by default)  verified  Ethereum+Base  needs API_KEY",
+      "acme/core  on (the agent lists it)  verified  Ethereum+Base",
+      "acme/lend  off (off by default)  verified  Ethereum+Base",
+      "acme/vault  off (off by default)  unverified  Solana",
       "",
     ]);
   });
@@ -1332,9 +1334,9 @@ describe("aomi library", () => {
       KEY,
     );
     expect(code).toBe(1);
-    expect(stderr).toContain("Calls: quotes.example");
-    expect(stderr).toContain("Chains: solana");
-    expect(stderr).toContain("Can prepare Solana transactions for you to sign");
+    expect(stderr).toContain("Calls: api.acme.dev\nChains: Solana\n");
+    expect(stderr).toContain("Prepares EVM and Solana transactions");
+    expect(stderr).not.toMatch(/ no |none|arbitrum/i);
     expect(stderr).toContain(
       "acme/vault is not verified by Aomi. Run again with --yes to accept and turn it on.",
     );
@@ -1457,7 +1459,7 @@ describe("aomi library", () => {
     expect(lend.stdout).toContain("Tools\n  get_rates  Rates now");
     expect(lend.stdout).toContain("Instructions\n  lend  How to lend");
     const vault = await cli("library", "show", "4", "--private-key", KEY);
-    expect(vault.stdout).toContain("Can prepare Solana transactions");
+    expect(vault.stdout).toContain("Prepares EVM and Solana transactions");
     expect(vault.stdout).toContain("Its own checks don't count");
     expect(vault.stdout).toContain("Not verified by Aomi.");
     expect(vault.stdout).not.toContain("\u001b");

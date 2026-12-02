@@ -1,19 +1,23 @@
 "use client";
 import {
   asksForMore,
-  capabilityLines,
-  packageCapabilities,
+  consentScope,
   unverifiedPackageWarning,
   type AomiPackage,
 } from "@aomi-labs/client";
 import { ConfirmDialog } from "@/ui/aomi/confirm-dialog";
 import { VerificationMark } from "./catalog-row";
+import {
+  ChainsSection,
+  SitesSection,
+  WalletSection,
+} from "./library-detail-panel";
 import { personSlots } from "./model";
 
 /**
  * Before a not verified package turns on, or when its live release asks for
- * more than the person accepted: what it may do, from the server's summary.
- * Cancelling changes nothing.
+ * more than the person accepted: what it can do (only what is new on a
+ * re-consent), in the detail panel's sections. Cancelling changes nothing.
  */
 export function PackageNotice({
   row,
@@ -26,15 +30,13 @@ export function PackageNotice({
 }) {
   if (!row) return null;
   const updating = asksForMore(row);
+  const scope = consentScope(row);
   const slots = !updating ? personSlots(row) : [];
   const required = slots.filter((slot) => slot.required).map((s) => s.name);
   const optional = slots
     .filter((slot) => !slot.required)
     .map((slot) => `${slot.name} · optional`);
-  const lines = [
-    ...(updating && row.new_capabilities
-      ? capabilityLines(row.new_capabilities, true)
-      : capabilityLines(packageCapabilities(row))),
+  const secrets = [
     ...(required.length ? [`Needs your secret: ${required.join(", ")}`] : []),
     ...(optional.length ? [`Add your own secret: ${optional.join(", ")}`] : []),
   ];
@@ -64,22 +66,23 @@ export function PackageNotice({
           : "Turn on"
       }
     >
-      <div className="space-y-2">
-        <VerificationMark verified={false} />
-        {row.live.release !== null && (
-          <span className="type-meta text-aomi-muted ml-2">
-            {row.live.version ?? `Release ${row.live.release}`}
-          </span>
-        )}
-        {lines.length ? (
-          <ul className="type-control space-y-1">
-            {lines.map((line) => (
-              <li key={line} className="[overflow-wrap:anywhere]">
-                {line}
-              </li>
-            ))}
-          </ul>
-        ) : null}
+      <div className="flex flex-col gap-5">
+        <div className="flex items-center gap-2">
+          <VerificationMark verified={false} />
+          {row.live.release !== null && (
+            <span className="type-meta text-aomi-muted">
+              {row.live.version ?? `Release ${row.live.release}`}
+            </span>
+          )}
+        </div>
+        <ChainsSection chains={scope.chains} />
+        <WalletSection row={row} scope={scope} />
+        <SitesSection hosts={scope.sites} />
+        {secrets.map((line) => (
+          <p key={line} className="type-meta text-aomi-muted">
+            {line}
+          </p>
+        ))}
       </div>
     </ConfirmDialog>
   );

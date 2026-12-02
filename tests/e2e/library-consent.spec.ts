@@ -122,10 +122,11 @@ async function openLibrary(page: Page, initialRow: AomiPackage, stale = false) {
   return writes;
 }
 
-test("filters a wildcard package by a named network and shows its family in detail", async ({ page }) => {
-  await openLibrary(page, { ...initial, chains: ["evm:*"] });
+test("filters by served networks only and shows a wildcard's family in detail", async ({ page }) => {
+  // The host keeps only served chains in `chains`: Base and the EVM wildcard.
+  await openLibrary(page, { ...initial, chains: ["base", "evm:*"] });
   const networks = page.getByRole("navigation", { name: "Library networks" });
-  await expect(networks.getByRole("button", { name: /All EVM chains/ })).toBeVisible();
+  await expect(networks.getByRole("button")).toHaveText([/^Base\s*1$/]);
   await networks.getByRole("button", { name: /^Base\s*1$/ }).click();
   await page.getByRole("button", { name: "Open Hoodit trade details" }).click();
   await expect(page.getByRole("complementary", { name: "Hoodit trade details" }).getByText("All EVM chains")).toBeVisible();
@@ -137,13 +138,12 @@ test("turning on reviews the exact live scope and a stale review needs another c
   const writes = await openLibrary(page, initial, true);
   await page.getByRole("button", { name: "Turn on Hoodit trade" }).click();
   const dialog = page.getByRole("alertdialog");
-  await expect(dialog).toContainText("Calls: quotes.example");
-  await expect(dialog).toContainText("Chains: All EVM chains");
-  await expect(dialog).toContainText("Can prepare EVM transactions");
-  await expect(dialog).toContainText(
-    "evm-typed-data messages (Order · chains: base · contracts: 0xabc)",
-  );
+  await expect(dialog).toContainText("quotes.example");
+  await expect(dialog).toContainText("Robinhood Chain");
+  await expect(dialog).toContainText("Prepares EVM transactions");
+  await expect(dialog).toContainText("Asks you to sign typed data");
   await expect(dialog).toContainText("only partly covered");
+  await expect(dialog).not.toContainText(/ no |none|declares/i);
   await dialog.getByRole("button", { name: "Cancel" }).click();
   expect(writes).toEqual([]);
   await page.getByRole("button", { name: "Turn on Hoodit trade" }).click();
@@ -181,9 +181,9 @@ test("keeping the pinned release makes no write and allowing the new release sen
     .getByRole("button", { name: "Asks for more" });
   await review.click();
   const dialog = page.getByRole("alertdialog");
-  await expect(dialog).toContainText("Calls: prices.example");
+  await expect(dialog).toContainText("prices.example");
   await expect(dialog).not.toContainText("quotes.example");
-  await expect(dialog).not.toContainText("evm-typed-data");
+  await expect(dialog).not.toContainText("typed data");
   await dialog.getByRole("button", { name: "Keep using 1.0.0" }).click();
   expect(writes).toEqual([]);
   await review.click();

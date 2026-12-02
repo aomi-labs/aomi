@@ -1,3 +1,5 @@
+import { CHAIN_NAMES } from "./chains";
+
 /** EVM chain words from the package vocabulary. */
 export const PACKAGE_EVM_CHAINS: ReadonlyMap<string, number> = new Map<
   string,
@@ -34,15 +36,21 @@ export function wildcardFamily(chain: string): "evm" | "svm" | undefined {
   if (chain === "svm" || chain === "svm:*") return "svm";
 }
 
+/** A chain word as people read it: `base` → Base, `unifi-testnet` → Unifi Testnet, `evm:*` → All EVM chains. */
 export function packageChainLabel(chain: string): string {
   switch (wildcardFamily(chain)) {
     case "evm":
       return "All EVM chains";
     case "svm":
       return "All Solana chains";
-    default:
-      return chain;
   }
+  if (chain === "solana") return "Solana";
+  const id = PACKAGE_EVM_CHAINS.get(chain);
+  if (id && CHAIN_NAMES[id]) return CHAIN_NAMES[id];
+  return chain
+    .split("-")
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
 }
 
 export function matchesPackageChain(

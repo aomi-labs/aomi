@@ -3,6 +3,8 @@ import type {
   AomiPackage,
   AomiPackageAcceptance,
   AomiPackageCapabilities,
+  AomiPackageFamily,
+  AomiPackageSignature,
 } from "./types";
 
 const words = (value: unknown): value is string[] =>
@@ -32,62 +34,72 @@ export function isPackageCapabilities(
   );
 }
 
-/** Older hosts only describe scope in the envelope. Its hash cannot authorize a new-host release. */
-export function packageCapabilities(
-  row: AomiPackage,
-): Omit<AomiPackageCapabilities, "hash"> {
-  return (
-    row.capabilities ?? {
-      sites: row.envelope.hosts,
-      chains: row.chains,
-      transactions: row.prepares,
-      signatures: row.envelope.signatures.map((signature) => ({
-        kind: signature.kind,
-        primary_types: signature.primary_types,
-        chains: signature.domains.map((domain) => String(domain.chain_id)),
-        contracts: signature.domains.map((domain) => domain.verifying_contract),
-      })),
-    }
-  );
+/** What a package can do, as the Library shows it: never what it cannot. */
+export interface PackageScope {
+  sites: string[];
+  /** Only chains this host serves, as the row names them. */
+  chains: string[];
+  prepares: AomiPackageFamily[];
+  signs: AomiPackageSignature["kind"][];
 }
 
-/** A growth notice describes only additions. Empty lists in a full summary describe the whole release. */
-export function capabilityLines(
-  capabilities: Omit<AomiPackageCapabilities, "hash">,
-  additionsOnly = false,
-): string[] {
-  const { sites, chains, transactions, signatures } = capabilities;
-  const lines: string[] = [];
-  if (sites.length) lines.push(`Calls: ${sites.join(", ")}`);
-  else if (!additionsOnly) lines.push("Calls no outside sites");
-  if (chains.length)
-    lines.push(`Chains: ${chains.map(packageChainLabel).join(", ")}`);
-  else if (!additionsOnly) lines.push("Chains: none declared");
-  for (const family of transactions)
-    lines.push(
-      `Can prepare ${family === "evm" ? "EVM" : "Solana"} transactions for you to sign`,
-    );
-  if (!transactions.length && !additionsOnly)
-    lines.push("Declares no transaction preparation");
-  if (!signatures.length && !additionsOnly)
-    lines.push("Declares no signature requests");
-  for (const signature of signatures) {
-    const scope = [
-      signature.primary_types.length
-        ? signature.primary_types.join(", ")
-        : null,
-      signature.chains.length
-        ? `chains: ${signature.chains.map(packageChainLabel).join(", ")}`
-        : "any chain",
-      signature.contracts.length
-        ? `contracts: ${signature.contracts.join(", ")}`
-        : "any contract",
-    ].filter(Boolean);
-    lines.push(
-      `Can ask you to sign ${signature.kind} messages (${scope.join(" · ")})`,
-    );
-  }
-  return lines;
+/** The live release's scope. Sites and signatures come from the host summary
+ * (a `consent_stale` reply refreshes only that), chains from the row (served
+ * ones only), and transactions also from `prepares`, which the detail panel
+ * reads: the summary's `transactions` misses `[onchain]` writes. */
+export function packageScope(row: AomiPackage): PackageScope {
+  const summary = row.capabilities;
+  return {
+    sites: summary?.sites ?? row.envelope.hosts,
+    chains: row.chains,
+    prepares: [...new Set([...row.prepares, ...(summary?.transactions ?? [])])],
+    signs: [
+      ...new Set(
+        (summary?.signatures ?? row.envelope.signatures).map((s) => s.kind),
+      ),
+    ],
+  };
+}
+
+/** Only what the live release adds to what the person accepted, on served chains. */
+export function addedScope(row: AomiPackage): PackageScope | null {
+  const added = row.new_capabilities;
+  if (!added) return null;
+  return {
+    sites: added.sites,
+    chains: added.chains.filter((chain) => row.chains.includes(chain)),
+    prepares: added.transactions,
+    signs: [...new Set(added.signatures.map((s) => s.kind))],
+  };
+}
+
+/** What turning it on asks about: only what is new on a re-consent, else all it can do. */
+export function consentScope(row: AomiPackage): PackageScope {
+  return (asksForMore(row) && addedScope(row)) || packageScope(row);
+}
+
+const FAMILY_WORDS: Record<AomiPackageFamily, string> = {
+  evm: "EVM",
+  svm: "Solana",
+};
+
+export const preparesTitle = (families: readonly AomiPackageFamily[]) =>
+  `Prepares ${families.map((family) => FAMILY_WORDS[family]).join(" and ")} transactions`;
+
+export const signsTitle = (kind: AomiPackageSignature["kind"]) =>
+  `Asks you to sign ${kind.endsWith("-message") ? "a message" : "typed data"}`;
+
+/** `scope` in lines of text: only what it can do, nothing when it can do nothing. */
+export function capabilityLines(scope: PackageScope): string[] {
+  const { sites, chains, prepares, signs } = scope;
+  return [
+    ...(sites.length ? [`Calls: ${sites.join(", ")}`] : []),
+    ...(chains.length
+      ? [`Chains: ${chains.map(packageChainLabel).join(", ")}`]
+      : []),
+    ...(prepares.length ? [preparesTitle(prepares)] : []),
+    ...new Set(signs.map(signsTitle)),
+  ];
 }
 
 /** On, and the live release asks for more than the person accepted: the re-consent case. */

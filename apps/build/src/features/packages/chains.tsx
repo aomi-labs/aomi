@@ -1,6 +1,5 @@
 import type { FC, SVGProps } from "react";
 import {
-  CHAIN_NAMES,
   PACKAGE_EVM_CHAINS,
   packageChainLabel,
   wildcardFamily,
@@ -16,16 +15,12 @@ type ChainView = { label: string; Icon?: FC<SVGProps<SVGSVGElement>> };
 /** Named networks keep their existing mark. Wildcards use the family mark. */
 export function chainView(name: string): ChainView {
   const family = wildcardFamily(name);
+  const label = packageChainLabel(name);
   if (family)
-    return {
-      label: packageChainLabel(name),
-      Icon: family === "evm" ? EthereumIcon : SolanaIcon,
-    };
-  if (name === "solana") return { label: "Solana", Icon: SolanaIcon };
+    return { label, Icon: family === "evm" ? EthereumIcon : SolanaIcon };
+  if (name === "solana") return { label, Icon: SolanaIcon };
   const id = PACKAGE_EVM_CHAINS.get(name);
-  return id
-    ? { label: CHAIN_NAMES[id] ?? name, Icon: getChainIcon(id) }
-    : { label: name };
+  return { label, Icon: id ? getChainIcon(id) : undefined };
 }
 
 /** Compact rows keep wildcard labels alongside their family icons. */

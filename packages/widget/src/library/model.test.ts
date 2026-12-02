@@ -206,7 +206,7 @@ describe("library model", () => {
       id: "unifi-testnet",
       label: "Unifi Testnet",
     });
-    expect(chainItem("newchain").label).toBe("newchain");
+    expect(chainItem("zksync-era").label).toBe("Zksync Era");
   });
 
   it.each([
@@ -221,7 +221,25 @@ describe("library model", () => {
     expect(matches(row, { ...filter, chain: included })).toBe(true);
     expect(matches(row, { ...filter, chain: excluded })).toBe(false);
     expect(matches(row, { ...filter, chain: "unknown" })).toBe(false);
-    expect(networkItems([row]).map(item => item.id)).toContain(included);
+    // A wildcard adds no filter row: it counts under the served chains.
+    expect(networkItems([row]).map((item) => item.id)).toEqual(
+      included === "solana" ? ["solana"] : [],
+    );
+  });
+
+  it("filters by the chains the host serves only, with their names", () => {
+    // The host keeps only served chains in `chains`: here Base and Solana.
+    const rows = [
+      packageRow({ chains: ["base"] }),
+      packageRow({ chains: ["evm:*", "svm:*"] }),
+    ];
+    expect(networkItems(rows).map((item) => item.label)).toEqual([
+      "Base",
+      "Solana",
+    ]);
+    const filter = { view: "all" as const, query: "", tag: null };
+    expect(rows.filter((row) => matches(row, { ...filter, chain: "base" })))
+      .toHaveLength(2);
   });
 
   it("shortens a release digest", () => {

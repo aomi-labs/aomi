@@ -431,23 +431,33 @@ describe("packages modal", () => {
       {
         ...NOT_VERIFIED,
         needs_consent: true,
+        // The host summary lists an unserved chain and misses `[onchain]`
+        // writes; the notice reads the row, as the detail panel does.
         capabilities: {
           hash: "sha256:scope",
-          sites: ["api.quotes.test"],
-          chains: ["base"],
-          transactions: ["evm"],
-          signatures: [],
+          sites: ["api.gmgn.ai"],
+          chains: ["robinhood", "base"],
+          transactions: [],
+          signatures: [
+            {
+              kind: "evm-typed-data",
+              chains: ["base"],
+              contracts: ["0xabc"],
+              primary_types: ["Order"],
+            },
+          ],
         },
       },
     ]);
     await renderModal();
     actOn("Hoodit trade", "Turn on");
-    const notice = await screen.findByRole("alertdialog");
-    expect(within(notice).getByText("Calls: api.quotes.test")).toBeTruthy();
-    expect(
-      within(notice).getByText("Can prepare EVM transactions for you to sign"),
-    ).toBeTruthy();
-    fireEvent.click(within(notice).getByRole("button", { name: "Cancel" }));
+    const notice = within(await screen.findByRole("alertdialog"));
+    expect(notice.getByText("Robinhood Chain")).toBeTruthy();
+    expect(notice.queryByText("Base")).toBeNull();
+    expect(notice.getByText("Prepares EVM transactions")).toBeTruthy();
+    expect(notice.getByText("Asks you to sign typed data")).toBeTruthy();
+    expect(notice.getByText("api.gmgn.ai")).toBeTruthy();
+    fireEvent.click(notice.getByRole("button", { name: "Cancel" }));
     expect(backend.writes()).toEqual([]);
 
     actOn("Hoodit trade", "Turn on");
@@ -490,7 +500,7 @@ describe("packages modal", () => {
     expect(await screen.findByRole("alertdialog")).toBeTruthy();
   });
 
-  it("asks about a package that declares nothing without promising anything", async () => {
+  it("says only what a package can do, never what it cannot", async () => {
     installBackend([
       {
         ...NOT_VERIFIED,
@@ -500,9 +510,45 @@ describe("packages modal", () => {
     ]);
     await renderModal();
     actOn("Hoodit trade", "Turn on");
-    const notice = within(await screen.findByRole("alertdialog"));
+    const dialog = await screen.findByRole("alertdialog");
+    const notice = within(dialog);
     expect(notice.getByText("Unverified")).toBeTruthy();
-    expect(notice.getByText("Calls no outside sites")).toBeTruthy();
+    expect(notice.getByText("Robinhood Chain")).toBeTruthy();
+    expect(notice.queryByText("Wallet")).toBeNull();
+    expect(notice.queryByText("Connects to")).toBeNull();
+    expect(dialog.textContent).not.toMatch(/ no |none|declares/i);
+  });
+
+  it("asks again with only what the new release adds", async () => {
+    installBackend([
+      {
+        ...NOT_VERIFIED,
+        enabled: true,
+        choice: true,
+        reason: "chosen_on",
+        needs_consent: true,
+        live: { ...NOT_VERIFIED.live, release: 4, version: "1.1.0" },
+        running: { release: 3, version: "1.0.0", why: "consented" },
+        consent: { release: 3, version: "1.0.0", accepted_at: "2026-12-02" },
+        new_capabilities: {
+          hash: "sha256:more",
+          sites: ["pro-api.gmgn.ai"],
+          chains: ["arbitrum"],
+          transactions: [],
+          signatures: [],
+        },
+      },
+    ]);
+    await renderModal();
+    actOn("Hoodit trade", "Asks for more");
+    const notice = within(await screen.findByRole("alertdialog"));
+    expect(notice.getByText("Hoodit trade asks for more")).toBeTruthy();
+    expect(notice.getByText("pro-api.gmgn.ai")).toBeTruthy();
+    // Not new: its chain, site and wallet use. Unserved: arbitrum.
+    for (const old of ["api.gmgn.ai", "Robinhood Chain", "Arbitrum", "Wallet"])
+      expect(notice.queryByText(old)).toBeNull();
+    expect(notice.getByRole("button", { name: "Keep using 1.0.0" })).toBeTruthy();
+    expect(notice.getByRole("button", { name: "Allow 1.1.0" })).toBeTruthy();
   });
 
   describe("when the account changes", () => {

@@ -227,11 +227,16 @@ export type { AomiAccountStatement } from "./sdk/account";
 export {
   asksForMore,
   isPackageCapabilities,
+  addedScope,
   capabilityLines,
-  packageCapabilities,
+  consentScope,
   packageAcceptance,
+  packageScope,
+  preparesTitle,
+  signsTitle,
   unverifiedPackageWarning,
 } from "./package-capabilities";
+export type { PackageScope } from "./package-capabilities";
 export { AomiError, isAomiError } from "./api-error";
 export {
   COMMIT_REF_ERROR_CODES,

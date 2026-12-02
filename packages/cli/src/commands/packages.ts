@@ -1,14 +1,17 @@
 import {
   asksForMore,
+  addedScope,
   packageChainLabel,
   capabilityLines,
-  packageCapabilities,
+  consentScope,
+  packageScope,
   matchesPackageChain,
   packageAcceptance,
   unverifiedPackageWarning,
   isAomiError,
   type Aomi,
   type AomiPackage,
+  type PackageScope,
 } from "@aomi-labs/client";
 import {
   CliError,
@@ -65,10 +68,13 @@ function checkedLine({ checked, verified }: AomiPackage): string | undefined {
 }
 
 /** What the live release may reach, in the words the person approves. */
-export function notice(row: AomiPackage): string[] {
+export function notice(
+  row: AomiPackage,
+  scope: PackageScope = packageScope(row),
+): string[] {
   const lines = [
     `${row.display_name} (${row.id})${row.live.version ? ` · ${row.live.version}` : ""}`,
-    ...capabilityLines(packageCapabilities(row)),
+    ...capabilityLines(scope),
   ];
   const checked = checkedLine(row);
   if (checked) lines.push(`${checked}; other calls are partly covered`);
@@ -159,6 +165,7 @@ export function packageLines(row: AomiPackage): string[] {
     name: string;
     description: string;
   }) => `${name}${description ? `  ${description}` : ""}`;
+  const added = addedScope(row);
   return [
     `${row.display_name}  ${row.id}`,
     ...(row.description ? [row.description] : []),
@@ -171,9 +178,7 @@ export function packageLines(row: AomiPackage): string[] {
           `Running release ${row.running.release ?? "host"} · ${row.running.version ?? row.running.why}`,
         ]
       : []),
-    ...(row.new_capabilities
-      ? section("New capabilities", capabilityLines(row.new_capabilities, true))
-      : []),
+    ...(added ? section("New capabilities", capabilityLines(added)) : []),
     ...section("Tools", row.tools.map(named)),
     ...section(
       "Instructions",
@@ -215,7 +220,7 @@ async function turnOn(
   row: AomiPackage,
 ): Promise<void> {
   if (!row.verified) {
-    for (const line of notice(row)) err(line);
+    for (const line of notice(row, consentScope(row))) err(line);
     if (!flags.yes)
       throw new CliError(
         `${row.id} is not verified by Aomi. Run again with --yes to accept and turn it on.`,

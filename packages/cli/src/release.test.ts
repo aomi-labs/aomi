@@ -1042,7 +1042,7 @@ answer({});
     };
     write("canned.json", JSON.stringify({ check: checked }));
     expect((await cli("build", "check", "price.tar")).stdout).toContain(
-      `1.4.0 · ${builtLine}\nChains  All Solana chains, All EVM chains, base`,
+      `1.4.0 · ${builtLine}\nChains  All Solana chains, All EVM chains, Base`,
     );
     expect(
       lines((await cli("build", "check", "price.tar", "--json")).stdout),

@@ -5,11 +5,14 @@ import type {
   AomiPackageFamily,
   AomiPackageSlot,
   AomiPublicPackage,
+  PackageScope,
 } from "@aomi-labs/client";
 import {
-  PACKAGE_EVM_CHAINS,
   matchesPackageChain,
   packageChainLabel,
+  packageScope,
+  preparesTitle,
+  signsTitle,
   wildcardFamily,
   isPackageCapabilities,
   isAomiError,
@@ -17,6 +20,7 @@ import {
 import type { ComponentType } from "react";
 import {
   CubeIcon,
+  GlobeIcon,
   KeyIcon,
   PackageIcon,
   PaperPlaneTiltIcon,
@@ -188,23 +192,22 @@ export interface FilterItem {
   icon: IconComponent;
 }
 
-/** The chain names the backend resolves, in the order the Library lists them. */
-const CHAINS: Record<string, { label: string; icon?: IconComponent }> = {
-  ethereum: { label: "Ethereum", icon: EthereumIcon },
-  base: { label: "Base", icon: BaseIcon },
-  arbitrum: { label: "Arbitrum", icon: ArbitrumIcon },
-  optimism: { label: "Optimism", icon: OptimismIcon },
-  polygon: { label: "Polygon", icon: PolygonIcon },
-  megaeth: { label: "MegaETH", icon: MegaETHIcon },
-  robinhood: { label: "Robinhood Chain", icon: RobinhoodIcon },
-  monad: { label: "Monad", icon: MonadIcon },
-  arc: { label: "Arc", icon: ArcIcon },
-  solana: { label: "Solana", icon: SolanaIcon },
-  sepolia: { label: "Sepolia", icon: SepoliaIcon },
-  "robinhood-testnet": { label: "Robinhood Testnet", icon: RobinhoodIcon },
-  "monad-testnet": { label: "Monad Testnet", icon: MonadIcon },
-  "arc-testnet": { label: "Arc Testnet", icon: ArcIcon },
-  "unifi-testnet": { label: "Unifi Testnet" },
+/** Chain marks, in the order the Library lists chains. */
+const CHAINS: Record<string, IconComponent> = {
+  ethereum: EthereumIcon,
+  base: BaseIcon,
+  arbitrum: ArbitrumIcon,
+  optimism: OptimismIcon,
+  polygon: PolygonIcon,
+  megaeth: MegaETHIcon,
+  robinhood: RobinhoodIcon,
+  monad: MonadIcon,
+  arc: ArcIcon,
+  solana: SolanaIcon,
+  sepolia: SepoliaIcon,
+  "robinhood-testnet": RobinhoodIcon,
+  "monad-testnet": MonadIcon,
+  "arc-testnet": ArcIcon,
 };
 
 const TAGS: Record<string, string> = {
@@ -223,7 +226,7 @@ const TAGS: Record<string, string> = {
   wallet: "Wallet",
 };
 
-/** A chain name as the Library shows it; a name it does not know is shown as sent. */
+/** A chain name as the Library shows it, with its mark when it has one. */
 export function chainItem(name: string): {
   id: string;
   label: string;
@@ -236,8 +239,7 @@ export function chainItem(name: string): {
       label: packageChainLabel(name),
       icon: family === "evm" ? EthereumIcon : SolanaIcon,
     };
-  const chain = CHAINS[name];
-  return { id: name, label: chain?.label ?? name, icon: chain?.icon };
+  return { id: name, label: packageChainLabel(name), icon: CHAINS[name] };
 }
 
 /** `ids` known to `order` first, in its order, then the rest by name. */
@@ -250,21 +252,22 @@ function ordered(ids: Iterable<string>, order: Record<string, unknown>) {
   );
 }
 
-/** The network filter: every chain some row works on. */
+/** The network filter: the chains this host serves, as the rows name them
+ * (the host keeps only served ones). A wildcard row adds no row of its own:
+ * it counts under each served chain of its family. */
 export function networkItems(rows: readonly AomiPublicPackage[]): FilterItem[] {
   return ordered(
     rows.flatMap((row) =>
       row.chains.flatMap((name) => {
         const family = wildcardFamily(name);
-        if (family === "evm") return ["evm:*", ...PACKAGE_EVM_CHAINS.keys()];
-        if (family === "svm") return ["svm:*", "solana"];
-        return [name];
+        // Solana is the only chain of its family.
+        return family === "svm" ? ["solana"] : family ? [] : [name];
       }),
     ),
     CHAINS,
   ).map((name) => {
     const chain = chainItem(name);
-    return { ...chain, icon: chain.icon ?? PackageIcon };
+    return { ...chain, icon: chain.icon ?? GlobeIcon };
   });
 }
 
@@ -275,11 +278,6 @@ export function tagItems(rows: readonly AomiPublicPackage[]): FilterItem[] {
     TAGS,
   ).map((id) => ({ id, label: TAGS[id] ?? id, icon: tagIcon(id) ?? TagIcon }));
 }
-
-const FAMILY_WORDS: Record<AomiPackageFamily, string> = {
-  evm: "EVM",
-  svm: "Solana",
-};
 
 /** The most calls one sentence names. */
 const NAMED_CALLS = 6;
@@ -343,29 +341,28 @@ export interface WalletLine {
 const APPROVAL =
   "You approve each one. Agent wallets on Instant follow their rules.";
 
-/** What the package says it asks of a wallet. Empty is no promise: its
- * instructions can still have the agent prepare something. */
-export function walletLines(row: AomiPackage): WalletLine[] {
-  const signs = new Set(
-    row.envelope.signatures.map((signature) =>
-      signature.kind.endsWith("-message") ? "a message" : "typed data",
-    ),
-  );
+/** What the package says it asks of a wallet; `scope` narrows it (a
+ * re-consent shows only what is new). Empty is no promise: its instructions
+ * can still have the agent prepare something. */
+export function walletLines(
+  row: AomiPackage,
+  scope: PackageScope = packageScope(row),
+): WalletLine[] {
   return [
-    ...(row.prepares.length
+    ...(scope.prepares.length
       ? [
           {
             kind: "transactions" as const,
             icon: PaperPlaneTiltIcon,
-            title: `Prepares ${row.prepares.map((family) => FAMILY_WORDS[family]).join(" and ")} transactions`,
+            title: preparesTitle(scope.prepares),
             detail: APPROVAL,
           },
         ]
       : []),
-    ...[...signs].map((what) => ({
+    ...[...new Set(scope.signs.map(signsTitle))].map((title) => ({
       kind: "signature" as const,
       icon: PencilSimpleLineIcon,
-      title: `Asks you to sign ${what}`,
+      title,
       detail: APPROVAL,
     })),
     // A package that is not verified checks nothing by its own declaration.
