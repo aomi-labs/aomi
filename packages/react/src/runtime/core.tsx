@@ -47,6 +47,7 @@ import {
   conversationPendingActions,
   logicalTurnRunning,
   projectAssistantMessages,
+  createMessageSharer,
   projectRuntimeMessages,
 } from "./message-projection";
 import { messageActions } from "./message-actions";
@@ -430,21 +431,27 @@ export function AomiRuntimeCore({
     [canLoadThreads, ensureInitialState],
   );
 
+  // Unchanged messages keep their identity, so finished turns skip
+  // re-rendering. Each chat gets a fresh sharer.
+  const shareMessages = useMemo(createMessageSharer, [currentThreadId]);
   // The server's user event can trail the start response by a poll or two.
   // Echo it immediately with the same ordinal id the server's own event will
   // get, so the previous reply stays complete and no phantom branch appears.
   const messages = useMemo(
     () =>
-      projectRuntimeMessages(
-        snapshot.events,
-        snapshot.pendingUserMessage,
-        snapshot.liveMessages,
-        snapshot.stoppedTurnId,
-        snapshot.terminalTurns,
-        snapshot.pendingReplacesMessageKey,
-        snapshot.pendingSteers,
+      shareMessages(
+        projectRuntimeMessages(
+          snapshot.events,
+          snapshot.pendingUserMessage,
+          snapshot.liveMessages,
+          snapshot.stoppedTurnId,
+          snapshot.terminalTurns,
+          snapshot.pendingReplacesMessageKey,
+          snapshot.pendingSteers,
+        ),
       ),
     [
+      shareMessages,
       snapshot.events,
       snapshot.pendingUserMessage,
       snapshot.liveMessages,
@@ -730,33 +737,36 @@ export function AomiRuntimeCore({
     deferMessages: isStreamingTextOnly(snapshot),
     onBoundaryMount,
   };
+  // The chat context wraps the boundary rather than sitting inside it: the
+  // boundary's children then keep their identity across runtime updates, so
+  // assistant-ui does not rebuild its provider tree on every snapshot.
   return (
     <AomiRuntimeApiProvider value={aomiRuntimeApi}>
-      <AssistantRuntimeBoundary
-        key={
-          boundaryRendered || currentThreadId === firstThreadId
-            ? "shell"
-            : currentThreadId
-        }
-        adapter={
-          boundaryRendered
-            ? {
-                ...assistantAdapter,
-                messages: NO_MESSAGES,
-                isRunning: false,
-                isLoading: false,
-              }
-            : assistantAdapter
-        }
-        restoreComposerText={
-          boundaryRendered ? undefined : restoreComposerTextRef
-        }
-        readComposerText={boundaryRendered ? undefined : readComposerTextRef}
-      >
-        <ChatBoundaryContext.Provider value={chat}>
+      <ChatBoundaryContext.Provider value={chat}>
+        <AssistantRuntimeBoundary
+          key={
+            boundaryRendered || currentThreadId === firstThreadId
+              ? "shell"
+              : currentThreadId
+          }
+          adapter={
+            boundaryRendered
+              ? {
+                  ...assistantAdapter,
+                  messages: NO_MESSAGES,
+                  isRunning: false,
+                  isLoading: false,
+                }
+              : assistantAdapter
+          }
+          restoreComposerText={
+            boundaryRendered ? undefined : restoreComposerTextRef
+          }
+          readComposerText={boundaryRendered ? undefined : readComposerTextRef}
+        >
           {children}
-        </ChatBoundaryContext.Provider>
-      </AssistantRuntimeBoundary>
+        </AssistantRuntimeBoundary>
+      </ChatBoundaryContext.Provider>
     </AomiRuntimeApiProvider>
   );
 }

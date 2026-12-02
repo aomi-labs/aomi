@@ -31,8 +31,8 @@ import {
   ThreadPrimitive,
 } from "@assistant-ui/react";
 
-import type { FC, FormEvent } from "react";
-import { memo, useEffect, useRef, useState } from "react";
+import type { ComponentProps, FC, FormEvent } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { LazyMotion, MotionConfig, domMax } from "motion/react";
 import * as m from "motion/react-m";
 
@@ -129,7 +129,7 @@ const ThreadBody = memo(function ThreadBody({
                   ["--thread-max-width" as string]: "45rem",
                 }}
               >
-                <PaymentRequiredGate />
+                <ThreadGate />
                 <div className="@[900px]:flex-row relative flex min-h-0 flex-1 flex-col overflow-hidden">
                   <div className="aui-chat-column @[900px]:ml-auto @[900px]:max-w-[var(--activity-chat-max-width,100%)] flex min-h-0 min-w-0 max-w-full flex-1 flex-col">
                     <ThreadPrimitive.Viewport
@@ -137,30 +137,11 @@ const ThreadBody = memo(function ThreadBody({
                       data-testid={testIds.messageList}
                       className="aui-thread-viewport relative flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden px-4 pt-2 md:px-6"
                     >
-                      <ThreadPrimitive.If empty>
-                        <ThreadWelcome />
-                      </ThreadPrimitive.If>
-
-                      <ThreadPrimitive.Messages
-                        components={{
-                          UserMessage,
-                          EditComposer,
-                          AssistantMessage,
-                        }}
-                      />
-
-                      <ThreadPrimitive.If empty={false}>
-                        <div className="aui-thread-viewport-spacer min-h-36 grow" />
-                      </ThreadPrimitive.If>
+                      <Transcript />
                     </ThreadPrimitive.Viewport>
-
-                    {/* The empty state carries its own hero composer (mock layout); the
-              docked composer appears once a conversation exists. */}
-                    <ThreadPrimitive.If empty={false}>
-                      <Composer />
-                    </ThreadPrimitive.If>
+                    <DockedComposer />
                   </div>
-                  {hasRuntime && <ActivitySidebar />}
+                  {hasRuntime && <ThreadActivity />}
                 </div>
               </ThreadPrimitive.Root>
             </MotionConfig>
@@ -168,6 +149,37 @@ const ThreadBody = memo(function ThreadBody({
         </TraceAttributionProvider>
       </ThreadSafetyProvider>
     </CapabilityComposerProvider>
+  );
+});
+
+// ThreadBody re-renders when the message count or composer control changes.
+// These parts read their own state, so they skip those renders.
+const ThreadGate = memo(PaymentRequiredGate);
+const ThreadActivity = memo(ActivitySidebar);
+
+const Transcript = memo(function Transcript() {
+  return (
+    <>
+      <ThreadPrimitive.If empty>
+        <ThreadWelcome />
+      </ThreadPrimitive.If>
+
+      <ThreadPrimitive.Messages components={MESSAGE_COMPONENTS} />
+
+      <ThreadPrimitive.If empty={false}>
+        <div className="aui-thread-viewport-spacer min-h-36 grow" />
+      </ThreadPrimitive.If>
+    </>
+  );
+});
+
+// The empty state carries its own hero composer (mock layout); the docked
+// composer appears once a conversation exists.
+const DockedComposer = memo(function DockedComposer() {
+  return (
+    <ThreadPrimitive.If empty={false}>
+      <Composer />
+    </ThreadPrimitive.If>
   );
 });
 
@@ -419,7 +431,7 @@ const ComposerBox: FC<{ placeholder: string }> = ({ placeholder }) => {
       data-testid={testIds.composer}
       className="aui-composer-root border-aomi-border bg-aomi-surface rounded-shell relative flex w-full flex-col border pt-3 shadow-lift transition-shadow duration-base ease-aomi focus-within:shadow-popover"
     >
-      <CapabilityMentionInput
+      <ComposerInput
         placeholder={placeholder}
         className="aui-composer-input text-aomi-fg placeholder:text-aomi-muted max-h-32 w-full resize-none overflow-x-hidden whitespace-pre-wrap break-words bg-transparent px-4 pb-2 pt-1.5 type-control outline-none"
       />
@@ -428,6 +440,38 @@ const ComposerBox: FC<{ placeholder: string }> = ({ placeholder }) => {
     </ComposerPrimitive.Root>
   );
 };
+
+// The send button follows text, running and safety state on every turn; the
+// controls beside it read their own state, so those renders skip them.
+const ComposerControls = memo(function ComposerControls({
+  hideNetwork,
+  hideModel,
+  hideSafety,
+  hideWallet,
+  hideApiKey,
+  agent,
+}: {
+  hideNetwork: boolean;
+  hideModel: boolean;
+  hideSafety: boolean;
+  hideWallet: boolean;
+  hideApiKey: boolean;
+  agent?: ComponentProps<typeof AgentIndicator>["agent"];
+}) {
+  return (
+    <div className="aui-composer-action-scroll ml-1 flex min-w-0 flex-1 items-center gap-0 overflow-x-auto md:ml-2">
+      {!hideNetwork && <NetworkSelect />}
+      <CapabilityPickerButton />
+      {!hideModel && <ModelSelect />}
+      {!hideSafety && <SafetySelect />}
+      <AgentIndicator agent={agent} />
+      {!hideWallet && <ConnectButton />}
+      {!hideApiKey && <ApiKeyInput />}
+    </div>
+  );
+});
+
+const ComposerInput = memo(CapabilityMentionInput);
 
 /** Pending save of a held safety level, or why the first send was blocked. */
 const ComposerSafetyStatus: FC = () => {
@@ -507,15 +551,14 @@ const ComposerAction: FC = () => {
     <div className="aui-composer-action-wrapper relative mx-1 mb-3 mt-2 flex min-h-[38px] items-center gap-1">
       {/* Inline controls — horizontally scrollable on mobile */}
       {composerControl.enabled && (
-        <div className="aui-composer-action-scroll ml-1 flex min-w-0 flex-1 items-center gap-0 overflow-x-auto md:ml-2">
-          {!hideNetwork && <NetworkSelect />}
-          <CapabilityPickerButton />
-          {!hideModel && <ModelSelect />}
-          {!hideSafety && <SafetySelect />}
-          <AgentIndicator agent={selectedAgent ?? undefined} />
-          {!hideWallet && <ConnectButton />}
-          {!hideApiKey && <ApiKeyInput />}
-        </div>
+        <ComposerControls
+          hideNetwork={hideNetwork}
+          hideModel={hideModel}
+          hideSafety={hideSafety}
+          hideWallet={hideWallet}
+          hideApiKey={hideApiKey}
+          agent={selectedAgent ?? undefined}
+        />
       )}
 
       {/* Spacer — only when no inline controls */}
@@ -531,6 +574,9 @@ const ComposerAction: FC = () => {
               data-testid={testIds.send}
               className="aui-composer-send mr-2 size-8 shrink-0 bg-aomi-action-primary text-aomi-action-ink hover:bg-aomi-action-primary-hover duration-fast rounded-full p-1 transition-colors md:mr-2.5"
               aria-label="Send message"
+              // Focus stays in the input. Send swaps this button for Stop, and
+              // removing the focused element restyles the page inside the click.
+              onMouseDown={(event) => event.preventDefault()}
               disabled={
                 Boolean(hostError) ||
                 committingSafety ||
@@ -592,13 +638,21 @@ const MessageError: FC = () => {
 
 const AssistantMessage: FC = () => {
   const taskRuns = useThreadTaskRuns();
-  const hasLiveTaskRun = Object.values(taskRuns).some(
-    (run) => run.status === "running",
-  );
   // One "Working" row from the send on; its clock starts once the backend
   // accepts the turn.
   const runtime = useOptionalAomiRuntime();
-  const isSending = Boolean(runtime?.isSubmitting || runtime?.isStartUncertain);
+  // Only an empty, running last message can show a send in flight. Others
+  // get constant props, so a send does not re-render the transcript.
+  const awaiting = useMessage(
+    (state) =>
+      state.isLast &&
+      state.content.length === 0 &&
+      state.status?.type === "running",
+  );
+  const hasLiveTaskRun =
+    awaiting && Object.values(taskRuns).some((run) => run.status === "running");
+  const isSending =
+    awaiting && Boolean(runtime?.isSubmitting || runtime?.isStartUncertain);
   return (
     <AssistantMessageBody
       hasLiveTaskRun={hasLiveTaskRun}
@@ -635,6 +689,13 @@ const AssistantMessageBody = memo(function AssistantMessageBody({
   const isBeingSent =
     isEmpty && isRunning && isLast && isSending && !hasLiveTaskRun;
   const showFinishedEmptyMessage = isEmpty && !isRunning;
+  // The same element skips the trace and markdown when this body re-renders
+  // for its own flags (the last-message one flips on every send); the parts
+  // read their own message and runtime state.
+  const turnParts = useMemo(
+    () => <AssistantTurnParts sending={isBeingSent} />,
+    [isBeingSent],
+  );
 
   return (
     <MessagePrimitive.Root asChild>
@@ -691,7 +752,7 @@ const AssistantMessageBody = memo(function AssistantMessageBody({
                     className="sr-only"
                   />
                 )}
-                <AssistantTurnParts sending={isBeingSent} />
+                {turnParts}
                 <MessageError />
               </div>
             )}
@@ -915,3 +976,6 @@ const EditComposer: FC = () => {
     </div>
   );
 };
+
+// After the message components: module constants evaluate in order.
+const MESSAGE_COMPONENTS = { UserMessage, EditComposer, AssistantMessage };

@@ -8,6 +8,7 @@ import {
   type FC,
   createContext,
   useContext,
+  useMemo,
 } from "react";
 import {
   AomiRuntimeProvider,
@@ -22,6 +23,7 @@ import { WidgetScope } from "../ui/widget-scope";
 import { WalletPickerProvider } from "@/wallet/picker/wallet-picker-context";
 import { WalletPicker } from "@/wallet/picker/wallet-picker";
 import { Thread } from "@/thread/thread";
+import { useShallowStable } from "@/lib/use-shallow-stable";
 import { ThreadListSidebar } from "@/sidebar/thread-list-sidebar";
 import type { SidebarProduct } from "@/sidebar/product-switcher";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/ui/sidebar";
@@ -298,6 +300,14 @@ const Header: FC<HeaderProps> = ({
   );
 };
 
+// One element for every render: a host re-render (each runtime update) then
+// leaves the chat boundary and assistant-ui's provider tree untouched.
+const CHAT = (
+  <AomiChatBoundary>
+    <Thread />
+  </AomiChatBoundary>
+);
+
 /**
  * Composer component - renders the thread with optional inline controls
  * When withControl={true}, controls appear inline in the composer input area
@@ -311,20 +321,23 @@ const Composer: FC<ComposerProps> = ({
   opening = false,
   className,
 }) => {
+  const stableControlBarProps = useShallowStable(controlBarProps);
+  // Every thread part reads this context: a new value per host render would
+  // re-render the whole transcript on each runtime update.
+  const control = useMemo(
+    () => ({
+      enabled: withControl,
+      controlBarProps: stableControlBarProps,
+      welcomeTitle,
+      sendDisabled,
+      opening,
+    }),
+    [withControl, stableControlBarProps, welcomeTitle, sendDisabled, opening],
+  );
   return (
-    <ComposerControlContext.Provider
-      value={{
-        enabled: withControl,
-        controlBarProps,
-        welcomeTitle,
-        sendDisabled,
-        opening,
-      }}
-    >
+    <ComposerControlContext.Provider value={control}>
       <div className={cn("flex flex-1 flex-col overflow-hidden", className)}>
-        <AomiChatBoundary>
-          <Thread />
-        </AomiChatBoundary>
+        {CHAT}
         {children}
       </div>
     </ComposerControlContext.Provider>

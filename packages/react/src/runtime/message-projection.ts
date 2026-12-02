@@ -639,6 +639,49 @@ export function projectAssistantMessages(
 }
 
 /**
+ * Keeps the previous object of every message whose projection did not change.
+ * Each snapshot rebuilds every message, and assistant-ui caches conversion by
+ * object identity, so without this every finished turn re-renders on every
+ * runtime update. Pass a fresh sharer per chat.
+ */
+export function createMessageSharer() {
+  let previous: readonly ThreadMessageLike[] = [];
+  return (next: ThreadMessageLike[]): ThreadMessageLike[] => {
+    const byId = new Map(previous.map((message) => [message.id, message]));
+    const shared = next.map((message, index) => {
+      const before =
+        message.id === undefined ? previous[index] : byId.get(message.id);
+      return before !== undefined && sameValue(before, message)
+        ? before
+        : message;
+    });
+    previous = shared;
+    return shared;
+  };
+}
+
+/** Structural equality for projected messages: plain data and dates. */
+function sameValue(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== "object" || typeof b !== "object" || !a || !b) return false;
+  if (a instanceof Date || b instanceof Date)
+    return (
+      a instanceof Date && b instanceof Date && a.getTime() === b.getTime()
+    );
+  if (Object.getPrototypeOf(a) !== Object.getPrototypeOf(b)) return false;
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) return false;
+  return keys.every(
+    (key) =>
+      Object.hasOwn(b, key) &&
+      sameValue(
+        (a as Record<string, unknown>)[key],
+        (b as Record<string, unknown>)[key],
+      ),
+  );
+}
+
+/**
  * Project the external-store snapshot, including the user message that has
  * been submitted but has not reached the event ledger yet.
  *

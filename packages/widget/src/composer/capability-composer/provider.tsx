@@ -89,7 +89,10 @@ export function CapabilityComposerProvider({
   )?.control;
   const threadAgent = currentControl?.agent ?? null;
   const agent = routedAgent(normalizedRouting, threadAgent);
-  const selectedAgent = initialAgentTag ?? (agent ? { agent } : null);
+  const selectedAgent = useMemo(
+    () => initialAgentTag ?? (agent ? { agent } : null),
+    [agent, initialAgentTag],
+  );
   const hintsEnabled = agent === null;
   const [mentions, setMentions] = useState<CapabilityMention[]>(
     () =>
@@ -100,7 +103,7 @@ export function CapabilityComposerProvider({
     () =>
       composerRuntime.unstable_on("send", () => {
         // The runtime has already captured this turn's runConfig.
-        setMentions([]);
+        setMentions(clearMentions);
       }),
     [composerRuntime],
   );
@@ -113,7 +116,7 @@ export function CapabilityComposerProvider({
       previousHints.current !== hintsEnabled ||
       (!view && previousThread.current !== threadContext.currentThreadId)
     )
-      setMentions([]);
+      setMentions(clearMentions);
     previousThread.current = threadContext.currentThreadId;
     previousHints.current = hintsEnabled;
   }, [hintsEnabled, view, threadContext.currentThreadId]);
@@ -231,11 +234,19 @@ function useMentionEdits(
   );
   const retainMentions = useCallback(
     (keys: ReadonlySet<string>) =>
-      setMentions((current) => current.filter((item) => keys.has(item.key))),
+      setMentions((current) =>
+        current.every((item) => keys.has(item.key))
+          ? current
+          : current.filter((item) => keys.has(item.key)),
+      ),
     [setMentions],
   );
   return { addMention, retainMentions };
 }
+
+// The same empty list keeps the composer context unchanged across sends.
+const clearMentions = (current: CapabilityMention[]) =>
+  current.length === 0 ? current : [];
 
 /**
  * Puts the mentions' model hints on the composer's next send. An edit always
