@@ -48,7 +48,7 @@ jobs:
 
   cli-release:
     name: CLI release tests · public build-core
-    runs-on: ${{ vars.DAYTONA_RUNNERS == 'on' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.run_attempt == '1' && 'daytona-16vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
+    runs-on: ${{ true && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.run_attempt == '1' && 'daytona-16vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -75,7 +75,7 @@ jobs:
     name: Packages · lint, types, tests, builds
     needs: changes
     if: needs.changes.outputs.packages == 'true'
-    runs-on: ${{ vars.DAYTONA_RUNNERS == 'on' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.run_attempt == '1' && 'daytona-16vcpu-ubuntu-2404' || 'ubuntu-latest' }}
+    runs-on: ${{ true && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.run_attempt == '1' && 'daytona-16vcpu-ubuntu-2404' || 'ubuntu-latest' }}
     services:
       auth-postgres:
         image: postgres:16-alpine
@@ -142,7 +142,7 @@ jobs:
     name: Consumer compatibility · packed SDK and widget
     needs: changes
     if: needs.changes.outputs.consumer_compat == 'true'
-    runs-on: ${{ vars.DAYTONA_RUNNERS == 'on' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.run_attempt == '1' && 'daytona-16vcpu-ubuntu-2404' || 'ubuntu-latest' }}
+    runs-on: ${{ true && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.run_attempt == '1' && 'daytona-16vcpu-ubuntu-2404' || 'ubuntu-latest' }}
     timeout-minutes: 30
     steps:
       - name: Checkout candidate and trusted baseline history
@@ -179,7 +179,7 @@ jobs:
     name: Apps · affected surfaces
     needs: changes
     if: needs.changes.outputs.apps == 'true'
-    runs-on: ${{ vars.DAYTONA_RUNNERS == 'on' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.run_attempt == '1' && 'daytona-16vcpu-ubuntu-2404' || 'ubuntu-latest' }}
+    runs-on: ${{ true && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.run_attempt == '1' && 'daytona-16vcpu-ubuntu-2404' || 'ubuntu-latest' }}
     services:
       auth-postgres:
         image: postgres:16-alpine
@@ -275,7 +275,7 @@ jobs:
     name: Production Browser Contracts · auth and packaged widget
     needs: changes
     if: needs.changes.outputs.browser_contracts == 'true'
-    runs-on: ${{ vars.DAYTONA_RUNNERS == 'on' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.run_attempt == '1' && 'daytona-16vcpu-ubuntu-2404' || 'ubuntu-latest' }}
+    runs-on: ${{ true && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.run_attempt == '1' && 'daytona-16vcpu-ubuntu-2404' || 'ubuntu-latest' }}
     timeout-minutes: 40
     services:
       auth-postgres:
@@ -338,7 +338,7 @@ jobs:
     name: Packed Consumers · journeys and performance gate
     needs: changes
     if: needs.changes.outputs.browser_contracts == 'true'
-    runs-on: ${{ vars.DAYTONA_RUNNERS == 'on' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.run_attempt == '1' && 'daytona-16vcpu-ubuntu-2404' || 'ubuntu-latest' }}
+    runs-on: ${{ true && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.run_attempt == '1' && 'daytona-16vcpu-ubuntu-2404' || 'ubuntu-latest' }}
     timeout-minutes: 40
     services:
       auth-postgres:

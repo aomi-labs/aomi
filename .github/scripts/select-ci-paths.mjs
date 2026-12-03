@@ -357,3 +357,4 @@ if (
   if (process.env.GITHUB_OUTPUT) writeOutputs(selection, paths);
   else console.log(JSON.stringify({ paths, selection }, null, 2));
 }
+// [trial] select every check

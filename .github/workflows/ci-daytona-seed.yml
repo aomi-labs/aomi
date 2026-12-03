@@ -10,7 +10,7 @@ name: CI / Daytona Seed
 # no runner: dispatch a new run instead.
 on:
   push:
-    branches: [main]
+    branches: [main, claude/daytona-runners-trial]
     paths:
       - "pnpm-lock.yaml"
       - "**/package.json"
@@ -30,7 +30,6 @@ concurrency:
 jobs:
   seed:
     name: Seed
-    if: vars.DAYTONA_RUNNERS == 'on'
     runs-on: daytona-16vcpu-ubuntu-2404-seed
     # The provisioner's App token lasts an hour, and it must seal the result.
     timeout-minutes: 45
