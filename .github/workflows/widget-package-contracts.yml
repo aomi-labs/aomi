@@ -2,9 +2,6 @@ name: Widget package contracts
 
 on:
   workflow_call:
-    secrets:
-      AOMI_DOCS_READ_TOKEN:
-        required: false
     inputs:
       daytona:
         description: Use Daytona as in ci-heavy.yml, which calls this
@@ -45,8 +42,8 @@ jobs:
           # Update this pin alongside future coordinated docs/package contract changes.
           ref: ${{ vars.AOMI_WIDGET_DOCS_REF || '00c493ba8f989504b7eb3b2ee1f099d702aecc68' }}
           path: output/canonical-widget-docs
+          # aomi-labs/docs is public: no token is needed.
           persist-credentials: false
-          token: ${{ secrets.AOMI_DOCS_READ_TOKEN || github.token }}
       - run: pnpm exec playwright install --with-deps chromium
       - name: Fresh Vite, Next.js and optional wallet consumers
         env:

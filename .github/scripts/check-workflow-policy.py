@@ -66,6 +66,10 @@ def main() -> int:
             match = re.search(r"\buses:\s*([^\s#]+)", line)
             if not match or match.group(1).startswith("./"):
                 continue
+            # This repository's own main-pinned checks: the Daytona runner
+            # group admits them by their refs/heads/main workflow ref.
+            if match.group(1) == "aomi-labs/aomi/.github/workflows/ci-heavy.yml@main":
+                continue
             ref = match.group(1).rsplit("@", 1)[-1]
             if not FULL_SHA.fullmatch(ref):
                 failures.append(

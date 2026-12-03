@@ -71,6 +71,7 @@ function classifyPath(selection, path) {
 
   if (
     path === ".github/workflows/ci.yml" ||
+    path === ".github/workflows/ci-heavy.yml" ||
     path === ".github/workflows/widget-package-contracts.yml"
   ) {
     select(selection, "workflow_policy", "consumer_compat");
