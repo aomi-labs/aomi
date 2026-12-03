@@ -5,7 +5,7 @@ import styles from "./package-sdk-marketing.module.css";
 type ProjectFile = {
   path: string;
   label: string;
-  language: "rust" | "toml";
+  language: "rust" | "toml" | "json";
   purpose: string;
   source: readonly string[];
 };
@@ -15,52 +15,41 @@ const projectFiles: readonly ProjectFile[] = [
     path: "src/lib.rs",
     label: "lib.rs",
     language: "rust",
-    purpose: "Register the package and its tools.",
+    purpose: "Register the package's tools in the WebAssembly component.",
     source: [
-      "mod tool;",
-      "use tool::{ReadMarket, QuoteOrder};",
+      "mod tools;",
+      "mod types;",
+      "use tools::{QuoteOrder, ReadMarket};",
       "",
       "aomi_sdk::package!(ReadMarket, QuoteOrder);",
     ],
   },
   {
-    path: "src/client.rs",
-    label: "client.rs",
-    language: "rust",
-    purpose: "Keep the integrator-owned market API behind one typed client.",
-    source: [
-      "pub struct PolymarketClient {",
-      "    base_url: Url,",
-      "    http: Client,",
-      "}",
-      "",
-      "impl PolymarketClient {",
-      "    pub async fn market(&self, id: &str) -> Result<Market> {",
-      '        self.get(format!("/markets/{id}")).await',
-      "    }",
-      "",
-      "    pub async fn orderbook(&self, token: &str) -> Result<Book> {",
-      '        self.get(format!("/orderbook?token={token}")).await',
-      "    }",
-      "}",
-    ],
-  },
-  {
-    path: "src/tool.rs",
-    label: "tool.rs",
+    path: "src/tools.rs",
+    label: "tools.rs",
     language: "rust",
     purpose: "Expose intent-shaped tools instead of every upstream endpoint.",
     source: [
-      "#[aomi_tool]",
-      "async fn read_market(args: MarketArgs, ctx: Ctx) {",
-      "    let market = ctx.client().market(&args.market_id).await?;",
-      "    Ok(MarketView::from(market))",
-      "}",
+      "use aomi_sdk::{http, Ctx, Outcome, Result, Tool};",
+      "use serde_json::json;",
+      "use crate::types::{Book, OrderArgs};",
       "",
-      "#[aomi_tool]",
-      "async fn quote_order(args: OrderArgs, ctx: Ctx) {",
-      "    let book = ctx.client().orderbook(&args.token_id).await?;",
-      "    Ok(book.quote_bounded(args.limit, args.max_loss))",
+      "pub struct QuoteOrder;",
+      "",
+      "impl Tool for QuoteOrder {",
+      '    const NAME: &\'static str = "quote_order";',
+      '    const DESCRIPTION: &\'static str = "Quote a bounded order.";',
+      "    type Args = OrderArgs;",
+      "",
+      "    async fn run(args: OrderArgs, _ctx: &Ctx) -> Result<Outcome> {",
+      '        let book: Book = http::get("https://clob.polymarket.com/book")',
+      '            .query(&[("token_id", &args.token_id)])',
+      "            .send()",
+      "            .await?",
+      "            .json()?;",
+      "        let quote = book.quote_bounded(args.limit, args.max_loss);",
+      "        Ok(Outcome::data(json!(quote)))",
+      "    }",
       "}",
     ],
   },
@@ -68,39 +57,83 @@ const projectFiles: readonly ProjectFile[] = [
     path: "src/types.rs",
     label: "types.rs",
     language: "rust",
-    purpose: "Normalize market data and order constraints into stable JSON.",
+    purpose: "Typed arguments become the tool's JSON schema for the model.",
     source: [
-      "#[derive(JsonSchema, Deserialize)]",
+      "#[derive(Deserialize, schemars::JsonSchema)]",
       "pub struct OrderArgs {",
-      "    pub market_id: String,",
-      "    pub outcome: Outcome,",
+      "    /// Outcome token to buy.",
+      "    pub token_id: String,",
+      "    /// Highest price per share.",
       "    pub limit: Decimal,",
-      "    pub max_loss: UsdAmount,",
+      "    /// Most the person may lose, in USD.",
+      "    pub max_loss: Decimal,",
       "}",
       "",
       "#[derive(Serialize)]",
       "pub struct OrderQuote {",
       "    pub shares: Decimal,",
-      "    pub action: ActionSpec,",
+      "    pub average_price: Decimal,",
       "}",
+    ],
+  },
+  {
+    path: "fixtures/quote-order.json",
+    label: "quote-order.json",
+    language: "json",
+    purpose:
+      "A recorded case: aomi build test replays it against the built component.",
+    source: [
+      "{",
+      '  "tool": "quote_order",',
+      '  "args": { "token_id": "7132", "limit": "0.42", "max_loss": "50" },',
+      '  "exchanges": [{',
+      '    "request": { "method": "GET", "host": "clob.polymarket.com",',
+      '                 "path": "/book", "query": { "token_id": "7132" } },',
+      '    "reply": { "status": 200, "body": { "asks": [["0.41", "200"]] } }',
+      "  }],",
+      '  "expect": { "data": { "shares": "121.95", "average_price": "0.41" } }',
+      "}",
+    ],
+  },
+  {
+    path: "aomi.toml",
+    label: "aomi.toml",
+    language: "toml",
+    purpose:
+      "Declare what the package may do: Aomi only lets it call these hosts.",
+    source: [
+      "[package]",
+      'name = "polymarket-trader"',
+      'description = "Read Polymarket markets and quote bounded orders."',
+      "world = 1",
+      "",
+      "[network]",
+      'hosts = ["gamma-api.polymarket.com", "clob.polymarket.com"]',
     ],
   },
   {
     path: "Cargo.toml",
     label: "Cargo.toml",
     language: "toml",
-    purpose: "Compile the package as a cdylib against the pinned public SDK.",
+    purpose:
+      "Build for wasm32-wasip2 against aomi-sdk 8, pinned by git revision.",
     source: [
       "[package]",
       'name = "polymarket-trader"',
       'version = "0.1.0"',
+      'edition = "2024"',
       "",
       "[lib]",
       'crate-type = ["cdylib"]',
       "",
       "[dependencies]",
-      'aomi-sdk = "=3.0.3"',
       'serde = { version = "1", features = ["derive"] }',
+      'serde_json = "1"',
+      'schemars = "1"',
+      "",
+      "[dependencies.aomi-sdk]",
+      'git = "https://github.com/aomi-labs/aomi-sdk"',
+      'rev = "6bbd16f855dca1c257696fed220833951246138d"',
     ],
   },
 ] as const;
@@ -125,9 +158,7 @@ export function PackageFileExplorer() {
   const [selectedPath, setSelectedPath] = useState("src/lib.rs");
   const selected =
     projectFiles.find((file) => file.path === selectedPath) ?? projectFiles[0];
-  const sourceFiles = projectFiles.filter((file) =>
-    file.path.startsWith("src/"),
-  );
+  const folders = ["src", "fixtures"] as const;
   const rootFiles = projectFiles.filter((file) => !file.path.includes("/"));
 
   return (
@@ -145,31 +176,35 @@ export function PackageFileExplorer() {
             <strong>polymarket-trader</strong>
           </span>
 
-          <div className={styles.fileFolder}>
-            <span>
-              <ChevronDown aria-hidden />
-              <Folder aria-hidden />
-              <strong>src</strong>
-            </span>
-            <div>
-              {sourceFiles.map((file) => (
-                <button
-                  key={file.path}
-                  type="button"
-                  className={
-                    selected.path === file.path
-                      ? styles.fileSelected
-                      : undefined
-                  }
-                  onClick={() => setSelectedPath(file.path)}
-                  aria-pressed={selected.path === file.path}
-                >
-                  <FileCode2 aria-hidden />
-                  {file.label}
-                </button>
-              ))}
+          {folders.map((folder) => (
+            <div key={folder} className={styles.fileFolder}>
+              <span>
+                <ChevronDown aria-hidden />
+                <Folder aria-hidden />
+                <strong>{folder}</strong>
+              </span>
+              <div>
+                {projectFiles
+                  .filter((file) => file.path.startsWith(`${folder}/`))
+                  .map((file) => (
+                    <button
+                      key={file.path}
+                      type="button"
+                      className={
+                        selected.path === file.path
+                          ? styles.fileSelected
+                          : undefined
+                      }
+                      onClick={() => setSelectedPath(file.path)}
+                      aria-pressed={selected.path === file.path}
+                    >
+                      <FileCode2 aria-hidden />
+                      {file.label}
+                    </button>
+                  ))}
+              </div>
             </div>
-          </div>
+          ))}
 
           <div className={styles.fileRootFiles}>
             {rootFiles.map((file) => (

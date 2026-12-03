@@ -29,7 +29,7 @@ const agents = [
     "1.0%",
     "0.0%",
     "1,180 ms",
-    "SDK 3.0.3 · 3 priced tools · cold start 720 ms · 2.1 MB",
+    "SDK 8.0.0 · 3 priced tools · cold start 720 ms · 2.1 MB",
   ],
   [
     "polymarket-trader",
@@ -41,7 +41,7 @@ const agents = [
     "2.3%",
     "3.2%",
     "1,960 ms",
-    "SDK 3.0.3 · 3 tools · cold start 860 ms · 1.9 MB",
+    "SDK 8.0.0 · 3 tools · cold start 860 ms · 1.9 MB",
   ],
   [
     "hyperliquid-arb-bot",
@@ -53,7 +53,7 @@ const agents = [
     "1.5%",
     "1.5%",
     "780 ms",
-    "SDK 3.0.3 · 4 tools · cold start 640 ms · 2.3 MB",
+    "SDK 8.0.0 · 4 tools · cold start 640 ms · 2.3 MB",
   ],
   [
     "world-market-telegram",
@@ -65,7 +65,7 @@ const agents = [
     "2.0%",
     "2.2%",
     "1,420 ms",
-    "SDK 3.0.3 · 3 tools · cold start 910 ms · 2.0 MB",
+    "SDK 8.0.0 · 3 tools · cold start 910 ms · 2.0 MB",
   ],
 ] as const;
 
@@ -176,9 +176,9 @@ const logs = [
   ],
   [
     "19:30",
-    "deployment",
+    "release",
     "",
-    "Activated release …2026.08.23-markets",
+    "Promoted release …2026.08.23-markets",
     "polymarket-trader",
     "ok",
   ],
