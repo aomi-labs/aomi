@@ -15,3 +15,5 @@ connect sheet offers one MCP URL.
 `@aomi-labs/account/policy` exports `MCP_TOOL_SCOPES` (the scope each unified
 MCP tool needs) and `retiredMcpResources`; a dynamically registered client
 bound to a retired MCP is rebound to the unified MCP on the same host.
+`parseBetterAuthRing` takes an optional secret name for its error messages, so
+other versioned key rings (the Edge's `EDGE_BUILD_HANDLE_SECRET`) reuse it.

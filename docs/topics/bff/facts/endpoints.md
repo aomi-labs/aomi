@@ -54,7 +54,12 @@ Where the Worker binds the `MCP_BUILDS` R2 bucket and the
 `EDGE_BUILD_HANDLE_SECRET` secret (rc and production; both or neither), a
 signed Build in an MCP tool result is stored at `working/<handle>` and the
 client receives the handle `b_<hmac>`: an HMAC-SHA256 of the caller's account
-and the Build digest. A tool call whose `build` argument is a handle gets the
+and the Build digest. `EDGE_BUILD_HANDLE_SECRET` is a versioned key ring in the
+`BETTER_AUTH_SECRET` format, `2:<new>,1:<old>` (a bare value is one key), each
+key at least 32 characters. New handles are signed with the newest key; a
+handle carries no key id, so it is looked up under every listed key. To rotate,
+prepend the new key and drop the old one after a day, when `working/` has
+expired. A tool call whose `build` argument is a handle gets the
 stored Build back before api-server sees it; a handle of another account, an
 unknown or malformed one answers `build_not_found`, and an expired Build
 `build_expired`, as tool errors. The bucket expires `working/` after a day;

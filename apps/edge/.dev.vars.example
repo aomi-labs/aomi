@@ -27,6 +27,9 @@ BUILD_GITHUB_CLIENT_ID=Iv23lilgvJz13pJekLSZ
 BUILD_GITHUB_TOKEN=
 # One Aomi MCP Build handles: set together with an MCP_BUILDS R2 binding (rc and
 # production bind one at deploy). Unset, /v1/mcp returns signed Builds as they are.
+# One key (32+ characters) or a versioned ring like BETTER_AUTH_SECRET,
+# `2:<new>,1:<old>`: the newest signs new handles, every listed key verifies.
+# Drop the old key a day after rotating, once working/ Builds have expired.
 EDGE_BUILD_HANDLE_SECRET=
 # Account surface: Better Auth on the local database (the Hyperdrive binding's
 # local connection string, CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE).

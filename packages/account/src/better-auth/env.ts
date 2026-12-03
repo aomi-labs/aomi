@@ -80,9 +80,14 @@ function nonEmpty(value: string | undefined): string | undefined {
   return trimmed ? trimmed : undefined;
 }
 
-/** Parse `BETTER_AUTH_SECRET` as a versioned ring (`2:<new>,1:<old>`) if version-prefixed, else undefined. */
+/**
+ * Parse `BETTER_AUTH_SECRET` as a versioned ring (`2:<new>,1:<old>`) if
+ * version-prefixed, else undefined. Other secrets that rotate the same way
+ * (`EDGE_BUILD_HANDLE_SECRET`) pass their own name for the error messages.
+ */
 export function parseBetterAuthRing(
   raw: string,
+  name = "BETTER_AUTH_SECRET",
 ): { version: number; value: string }[] | undefined {
   if (!/^\d+:/.test(raw)) return undefined;
   const entries: { version: number; value: string }[] = [];
@@ -92,11 +97,11 @@ export function parseBetterAuthRing(
     const verStr = colon > 0 ? item.slice(0, colon).trim() : "";
     const value = colon > 0 ? item.slice(colon + 1).trim() : "";
     if (!/^[1-9]\d*$/.test(verStr)) {
-      throw new Error(`BETTER_AUTH_SECRET version must be a positive integer, got '${verStr}'`);
+      throw new Error(`${name} version must be a positive integer, got '${verStr}'`);
     }
     const version = Number(verStr);
-    if (seen.has(version)) throw new Error(`duplicate BETTER_AUTH_SECRET version ${version}`);
-    if (value.length < 32) throw new Error(`BETTER_AUTH_SECRET entry v${version} must be at least 32 characters`);
+    if (seen.has(version)) throw new Error(`duplicate ${name} version ${version}`);
+    if (value.length < 32) throw new Error(`${name} entry v${version} must be at least 32 characters`);
     seen.add(version);
     entries.push({ version, value });
   }

@@ -1152,6 +1152,50 @@ describe("portal surface: MCP Build handles", () => {
     expect(seen).toHaveLength(0);
   });
 
+  it("signs with the newest key of a versioned ring and still hydrates handles of an older listed key", async () => {
+    const NEXT = "test-only-build-handle-secret-next-0123456789";
+    const ring = (secret: string) => ({ ...handles, EDGE_BUILD_HANDLE_SECRET: secret });
+    // A bare secret and the same key as `1:` sign the same handle.
+    const old = (await run("user")).structuredContent.build;
+    runReturns(buildOf("d-1"));
+    const versioned = (await (await call("user", "aomi_run", { program: "noop" }, ring(`1:${SECRET}`))).json()) as {
+      result: { structuredContent: { build: string } };
+    };
+    expect(versioned.result.structuredContent.build).toBe(old);
+    // After rotation, a new handle comes from the newest key, wherever it is listed.
+    const rotated = ring(`2:${NEXT},1:${SECRET}`);
+    runReturns(buildOf("d-1"));
+    const fresh = (await (await call("user", "aomi_run", { program: "noop" }, rotated)).json()) as {
+      result: { structuredContent: { build: string } };
+    };
+    expect(fresh.result.structuredContent.build).not.toBe(old);
+    runReturns(buildOf("d-1"));
+    const reordered = (await (await call("user", "aomi_run", { program: "noop" }, ring(`1:${SECRET},2:${NEXT}`))).json()) as {
+      result: { structuredContent: { build: string } };
+    };
+    expect(reordered.result.structuredContent.build).toBe(fresh.result.structuredContent.build);
+    // Both the old and the new handle hydrate under the ring.
+    mcpReply = (message) => ({ jsonrpc: "2.0", id: message.id, result: { structuredContent: { ok: true }, isError: false } });
+    for (const handle of [old, fresh.result.structuredContent.build]) {
+      seen = [];
+      expect((await call("user", "aomi_commit", { build: handle }, rotated)).status).toBe(200);
+      expect(JSON.parse(seen[0]!.body)).toMatchObject({ params: { arguments: { build: buildOf("d-1") } } });
+    }
+    // Once the old key is dropped from the ring, its handles are unknown.
+    seen = [];
+    expect(await (await call("user", "aomi_commit", { build: old }, ring(`2:${NEXT}`))).json()).toMatchObject({
+      result: { isError: true, structuredContent: { code: "build_not_found" } },
+    });
+    expect(seen).toHaveLength(0);
+  });
+
+  it("refuses a malformed key ring as a configuration error", async () => {
+    for (const secret of [`1:short`, `0:${SECRET}`, `1:${SECRET},1:${SECRET}x`]) {
+      expect((await call("user", "aomi_run", { program: "noop" }, { ...handles, EDGE_BUILD_HANDLE_SECRET: secret })).status).toBe(500);
+    }
+    expect(objects.size).toBe(0);
+  });
+
   it("passes signed Builds through when the Worker has no bucket, and fails loud on half a configuration", async () => {
     runReturns(buildOf("d-1"));
     const plain = (await (await call("user", "aomi_run", { program: "noop" }, {})).json()) as {

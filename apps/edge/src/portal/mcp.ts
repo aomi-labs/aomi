@@ -9,8 +9,12 @@
  * passes the handle gets the stored Build back before api-server sees it.
  * The HMAC covers the caller's account and the Build digest, keyed with
  * `EDGE_BUILD_HANDLE_SECRET`, so a handle is useless to any other account.
+ * That secret is a versioned key ring like `BETTER_AUTH_SECRET`
+ * (`2:<new>,1:<old>`, or one bare key): new handles are signed with the
+ * newest key, and a handle, which names no key, verifies under any listed one.
  * The bucket expires `working/` after a day; `frozen/` is not the edge's.
  */
+import { parseBetterAuthRing } from "@aomi-labs/account/better-auth/env";
 import { MCP_TOOL_SCOPES } from "@aomi-labs/account/policy";
 
 import type { EdgeEnv, McpBuildStore } from "../env";
@@ -111,7 +115,8 @@ type Hydrated = { ok: true; request: Request } | { ok: false; response: Response
 export class BuildHandles {
   private constructor(
     private readonly bucket: McpBuildStore,
-    private readonly key: Promise<CryptoKey>,
+    /** Newest first: index 0 signs, every key verifies. */
+    private readonly keys: Promise<CryptoKey[]>,
     private readonly now: () => number,
   ) {}
 
@@ -124,27 +129,39 @@ export class BuildHandles {
     const secret = env.EDGE_BUILD_HANDLE_SECRET;
     if (!env.MCP_BUILDS && !secret) return null;
     if (!env.MCP_BUILDS || !secret) throw new Error("MCP_BUILDS and EDGE_BUILD_HANDLE_SECRET are configured together");
-    if (secret.length < MIN_SECRET_LENGTH)
+    const ring = parseBetterAuthRing(secret, "EDGE_BUILD_HANDLE_SECRET");
+    if (!ring && secret.length < MIN_SECRET_LENGTH)
       throw new Error(`EDGE_BUILD_HANDLE_SECRET must be at least ${MIN_SECRET_LENGTH} characters`);
-    const key = crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, [
-      "sign",
-      "verify",
-    ]);
-    return new BuildHandles(env.MCP_BUILDS, key, now);
+    const secrets = ring ? [...ring].sort((a, b) => b.version - a.version).map((entry) => entry.value) : [secret];
+    const keys = Promise.all(
+      secrets.map((value) =>
+        crypto.subtle.importKey("raw", new TextEncoder().encode(value), { name: "HMAC", hash: "SHA-256" }, false, [
+          "sign",
+          "verify",
+        ]),
+      ),
+    );
+    return new BuildHandles(env.MCP_BUILDS, keys, now);
   }
 
   private static payload(accountId: string, digest: string): Uint8Array<ArrayBuffer> {
     return new TextEncoder().encode(`${HANDLE_CONTEXT}\n${accountId}\n${digest}`);
   }
 
-  /** The handle of one Build for one account. */
+  /** The handle of one Build for one account, under the newest key. */
   async sign(accountId: string, digest: string): Promise<string> {
-    return `b_${base64url(await crypto.subtle.sign("HMAC", await this.key, BuildHandles.payload(accountId, digest)))}`;
+    const [newest] = await this.keys;
+    return `b_${base64url(await crypto.subtle.sign("HMAC", newest, BuildHandles.payload(accountId, digest)))}`;
   }
 
-  /** Whether a handle is this account's, for this digest (constant time). */
+  /** Whether a handle is this account's, for this digest, under any listed key (each check constant time). */
   private async verify(handle: string, accountId: string, digest: string): Promise<boolean> {
-    return crypto.subtle.verify("HMAC", await this.key, fromBase64url(handle.slice(2)), BuildHandles.payload(accountId, digest));
+    const signature = fromBase64url(handle.slice(2));
+    const payload = BuildHandles.payload(accountId, digest);
+    for (const key of await this.keys) {
+      if (await crypto.subtle.verify("HMAC", key, signature, payload)) return true;
+    }
+    return false;
   }
 
   /** The request with a `b_` handle in `arguments.build` replaced by the stored Build, or the tool error. */
