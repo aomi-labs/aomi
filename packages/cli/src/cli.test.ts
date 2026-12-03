@@ -104,7 +104,13 @@ const event = (sequence: number, body: object) => ({
   ...body,
 });
 
-const tool = (sequence: number, name: string, args: object, result: object) =>
+const tool = (
+  sequence: number,
+  name: string,
+  args: object,
+  result: object,
+  display?: object,
+) =>
   event(sequence, {
     type: "message",
     sender: "agent",
@@ -113,7 +119,27 @@ const tool = (sequence: number, name: string, args: object, result: object) =>
     tool_call_id: `call-${sequence}`,
     tool_arguments: args,
     tool_result: [name, JSON.stringify(result)],
+    ...(display && { display }),
   });
+
+const BASE_CHIP = {
+  kind: "chain",
+  chain: "eip155:8453",
+  label: "Base",
+  icon: "chain:eip155:8453",
+};
+
+/** The host's display for a step: its title and chips. */
+const display = (icon: string, done: string, chips: object[]) => ({
+  icon,
+  title: { running: done, done, source: "host" },
+  phrase: {
+    verb: done.split(" ")[0],
+    noun: done.split(" ").slice(1).join(" "),
+  },
+  tier: 1,
+  chips,
+});
 
 /** A turn that staged, simulated and parked a transfer for approval. */
 const turn = {
@@ -127,9 +153,33 @@ const turn = {
       "evm_stage_tx",
       { chain_id: 8453, kind: "native_transfer" },
       { pending_tx_id: 1, chain_id: 8453, current_lifecycle: "queued" },
+      display("glyph:send", "Send ETH", [
+        BASE_CHIP,
+        {
+          kind: "status",
+          status: "staged",
+          label: "Staged",
+          icon: "glyph:success",
+        },
+      ]),
     ),
+    // No display: the step shows its tool name.
     tool(2, "evm_simulate", { tx_ids: [1] }, { success: true }),
-    tool(3, "evm_commit_txs", { tx_ids: [1] }, { status: "pending_approval" }),
+    tool(
+      3,
+      "evm_commit_txs",
+      { tx_ids: [1] },
+      { status: "pending_approval" },
+      display("glyph:send", "Asked for approval", [
+        BASE_CHIP,
+        {
+          kind: "status",
+          status: "awaiting_approval",
+          label: "Awaiting approval",
+          icon: "glyph:pending",
+        },
+      ]),
+    ),
     event(4, {
       type: "message",
       sender: "agent",
@@ -348,9 +398,9 @@ describe("aomi -p", () => {
     expect(code).toBe(3);
     expect(stdout).toBe("Transfer is ready.\n");
     expect(stderr).toMatchInlineSnapshot(`
-      "✓ Stage transaction     Base · 1 tx · Native transfer · Staged
-      ✓ Simulate transaction  Base · 1 tx
-      ◐ Commit transactions   Base · 1 tx · Awaiting approval
+      "✓ Send ETH              Base · Staged
+      ✓ evm_simulate
+      ◐ Asked for approval    Base · Awaiting approval
 
 
       Waiting for you  aomi tx approve 7f3c
@@ -371,24 +421,24 @@ describe("aomi -p", () => {
     ).toMatchInlineSnapshot(`
       [
         {
-          "chips": "Base · 1 tx · Native transfer · Staged",
-          "icon": "send",
+          "chips": "Base · Staged",
+          "icon": "glyph:send",
           "status": "success",
-          "title": "Stage transaction",
+          "title": "Send ETH",
           "type": "step",
         },
         {
-          "chips": "Base · 1 tx",
-          "icon": "simulate",
+          "chips": "",
+          "icon": "glyph:tool",
           "status": "success",
-          "title": "Simulate transaction",
+          "title": "evm_simulate",
           "type": "step",
         },
         {
-          "chips": "Base · 1 tx · Awaiting approval",
-          "icon": "send",
+          "chips": "Base · Awaiting approval",
+          "icon": "glyph:send",
           "status": "waiting",
-          "title": "Commit transactions",
+          "title": "Asked for approval",
           "type": "step",
         },
         {
@@ -1270,11 +1320,22 @@ describe("aomi library", () => {
         chains: ["base"],
         contracts: ["0xabc"],
         domains: [
-          { chain_id: 8453, verifying_contract: "0xabc", name: "Vault", version: "1" },
+          {
+            chain_id: 8453,
+            verifying_contract: "0xabc",
+            name: "Vault",
+            version: "1",
+          },
         ],
         primary_types: ["Order"],
       },
-      { kind: "svm-message", chains: [], contracts: [], domains: [], primary_types: [] },
+      {
+        kind: "svm-message",
+        chains: [],
+        contracts: [],
+        domains: [],
+        primary_types: [],
+      },
     ],
     secrets: [
       {
@@ -1439,7 +1500,12 @@ describe("aomi library", () => {
   it("shows a package Aomi removed", async () => {
     routes["GET /api/account/packages"] = {
       packages: [
-        { ...packages[3], enabled: true, reason: "chosen_on", listing: "delisted" },
+        {
+          ...packages[3],
+          enabled: true,
+          reason: "chosen_on",
+          listing: "delisted",
+        },
       ],
     };
     const show = await cli("library", "show", "4", "--private-key", KEY);
@@ -1514,11 +1580,20 @@ describe("aomi library", () => {
       packages: [row(3, "lend", { chains: ["evm:*", "svm"] })],
     };
     for (const chain of ["katana", "solana", "svm:*"]) {
-      const result = await cli("library", "list", "--chain", chain, "--private-key", KEY);
+      const result = await cli(
+        "library",
+        "list",
+        "--chain",
+        chain,
+        "--private-key",
+        KEY,
+      );
       expect(result.stdout).toContain("All EVM chains+All Solana chains");
     }
     const result = await cli("library", "show", "3", "--private-key", KEY);
-    expect(result.stdout).toContain("Chains  All EVM chains, All Solana chains");
+    expect(result.stdout).toContain(
+      "Chains  All EVM chains, All Solana chains",
+    );
   });
 
   it("filters by search, chain, tag and state", async () => {
@@ -1586,8 +1661,12 @@ describe("aomi library", () => {
     const path = "GET /v1/account/keys";
     routes[path] = { names: ["BYOK:anthropic", "TOKEN"] };
     try {
-      expect((await typed("", "model-keys", "list", "--json")).stdout).toBe('"anthropic"\n');
-      expect((await typed("", "secrets", "list", "--json")).stdout).toBe('"TOKEN"\n');
+      expect((await typed("", "model-keys", "list", "--json")).stdout).toBe(
+        '"anthropic"\n',
+      );
+      expect((await typed("", "secrets", "list", "--json")).stdout).toBe(
+        '"TOKEN"\n',
+      );
       expect((await typed("", "secret", "list")).stdout).toBe("TOKEN\n");
     } finally {
       delete routes[path];

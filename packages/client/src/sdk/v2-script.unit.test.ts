@@ -2,8 +2,8 @@
 /**
  * The plan's "whole v2 SDK in one script", run against a mocked backend.
  * Differences from the plan text, each because the backend has no such thing:
- * a test `baseUrl` and `fetch`; a decoded step has `outcome` and chip
- * objects, so the log line reads `step.outcome` and chip labels;
+ * a test `baseUrl` and `fetch`; a step carries the host's `display`, so the
+ * log line reads its title and chip labels;
  * `w.label` (wallets have no name); no `account.keys.set` (BYOK is /api
  * only); and a guard mode instead of `maxPerTx` (the guard has modes, no
  * spending limit).
@@ -22,7 +22,6 @@ import { fileGrants } from "../node";
 import { viemSigner } from "../viem";
 import type { AomiOAuthGrant, AomiOAuthGrantManager } from "../authorization";
 import type { CommitView } from "../commits";
-import { decode } from "../trace";
 import { createAomiDeviceGrantManager } from "../oauth";
 
 vi.mock("../oauth", () => ({ createAomiDeviceGrantManager: vi.fn() }));
@@ -371,8 +370,13 @@ describe("the whole v2 SDK in one script", () => {
     // 2 · Agent: a thread, a turn, its commits
     const thread = aomi.agent.thread();
     const turn = thread.send("Swap 0.1 ETH to USDC on Base");
-    for await (const step of turn.steps({ decode })) {
-      log(step.outcome, step.title, step.chips.map((c) => c.label).join(" · "));
+    for await (const step of turn.steps()) {
+      const chips = step.display?.chips ?? [];
+      log(
+        step.name,
+        step.display?.title.done ?? step.name,
+        chips.map((c) => c.label).join(" · "),
+      );
     }
     expect(log.mock.calls[1]?.[1]).toEqual(expect.any(String));
     const { reply, commits } = await turn;

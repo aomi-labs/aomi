@@ -321,4 +321,69 @@ describe("traceFromEvents", () => {
       tool: { toolCallId: "call-a", result: { balance: "1" } },
     });
   });
+
+  it("carries the host's display, kept when a re-delivery has none", () => {
+    const base = { turn_id: "turn-1", occurred_at: 1 };
+    const display = {
+      icon: "token:usdc",
+      title: {
+        running: "Checking USDC balance",
+        done: "Checked USDC balance",
+        source: "host",
+      },
+      phrase: { verb: "Checked", noun: "USDC balance" },
+      tier: 3,
+      chips: [
+        {
+          kind: "chain",
+          chain: "eip155:8453",
+          label: "Base",
+          icon: "chain:eip155:8453",
+        },
+      ],
+    };
+    const events = [
+      {
+        ...base,
+        type: "tool_update",
+        id: "u1",
+        event_id: "e1",
+        sequence: 1,
+        call_id: "call-a",
+        tool_name: "evm_get_token_balance",
+        display,
+      },
+      {
+        ...base,
+        type: "message",
+        sender: "agent",
+        event_id: "e2",
+        sequence: 2,
+        content: "",
+        tool_call_id: "call-a",
+        tool_name: "evm_get_token_balance",
+        tool_result: ["evm_get_token_balance", '{"balance":"1"}'],
+      },
+      {
+        ...base,
+        type: "message",
+        sender: "agent",
+        event_id: "e3",
+        sequence: 3,
+        content: "",
+        tool_call_id: "call-b",
+        tool_name: "evm_get_token_balance",
+        tool_result: ["evm_get_token_balance", '{"balance":"2"}'],
+        display,
+      },
+    ] as unknown as Event[];
+
+    const tools = traceFromEvents(events).map((item) =>
+      item.kind === "tool" ? item.tool : undefined,
+    );
+    expect(tools).toEqual([
+      expect.objectContaining({ toolCallId: "call-a", display }),
+      expect.objectContaining({ toolCallId: "call-b", display }),
+    ]);
+  });
 });
