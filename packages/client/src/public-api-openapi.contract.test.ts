@@ -5,7 +5,7 @@ import publicApi from "../../../apps/portal/openapi/aomi-agent-v1.json";
 
 describe("public Agent, Pipeline, and Account OpenAPI snapshot", () => {
   it("freezes the Rust route manifest and excludes deleted chat controllers", () => {
-    expect(publicApi["x-aomi-route-manifest"]).toHaveLength(108);
+    expect(publicApi["x-aomi-route-manifest"]).toHaveLength(114);
     // An agent's operations and packages; the retired app and skill routes are gone.
     expect(
       publicApi["x-aomi-route-manifest"].filter((route: string) =>
@@ -21,6 +21,14 @@ describe("public Agent, Pipeline, and Account OpenAPI snapshot", () => {
         route.includes("/v1/task/"),
       ),
     ).toEqual([]);
+    for (const route of [
+      "POST /v1/run",
+      "GET /v1/builds/{id}",
+      "POST /v1/builds/{id}/retrieve",
+      "POST /v1/builds/{id}/commit",
+      "GET /v1/catalog",
+    ])
+      expect(publicApi["x-aomi-route-manifest"]).toContain(route);
     expect(publicApi["x-aomi-route-manifest"]).toContain(
       "GET /v1/builder/credits",
     );
@@ -38,9 +46,9 @@ describe("public Agent, Pipeline, and Account OpenAPI snapshot", () => {
       "TaskAuthorization",
     );
     // The unified MCP locked to one agent (`/v1/mcp/{publisher}/{name}`).
-    expect(
-      publicApi.paths["/v1/mcp/{publisher}/{name}"].post.operationId,
-    ).toBe("agentMcp");
+    expect(publicApi.paths["/v1/mcp/{publisher}/{name}"].post.operationId).toBe(
+      "agentMcp",
+    );
     // api-server's `tool_access` and the edge gate share the 8-tool table.
     expect(publicApi["x-aomi-mcp-tool-scopes"]).toEqual(MCP_TOOL_SCOPES);
     expect(Object.keys(MCP_TOOL_SCOPES)).toHaveLength(8);
@@ -142,9 +150,6 @@ describe("public Agent, Pipeline, and Account OpenAPI snapshot", () => {
             : "PipelineSvmCommitResult"
         ].properties.family,
       ).toMatchObject({ const: family });
-    expect(publicApi.components.schemas.TaskSummary.required).toContain(
-      "transactionSafety",
-    );
   });
 
   it("defines one concrete Event stream with Action as an Event", () => {
