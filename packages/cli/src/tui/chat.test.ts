@@ -573,6 +573,31 @@ describe("packages and agents", () => {
     await close();
   });
 
+  it("re-adding a code for a package switched off writes nothing until Turn on", async () => {
+    // The host keeps the person's off choice on a repeat code; only an
+    // explicit Turn on may write an enable, even for a row asking no consent.
+    const off = { ...vault, needs_consent: false, verified: true };
+    const { store, slash, choose, drawn, close } = await open();
+    store.activate.mockResolvedValue(off);
+    slash("/library activate s3cret");
+    await vi.waitFor(() =>
+      expect(drawn()).toContain("acme/vault is added, but off"),
+    );
+    expect(screen.list!.items[0]!.label).toBe("Cancel");
+    expect(store.setChoice).not.toHaveBeenCalled();
+    await choose("no");
+    expect(store.setChoice).not.toHaveBeenCalled();
+    slash("/library activate s3cret");
+    await vi.waitFor(() => expect(store.activate).toHaveBeenCalledTimes(2));
+    await choose("yes");
+    await vi.waitFor(() => expect(drawn()).toContain("acme/vault is on"));
+    expect(drawn()).not.toContain("acme/vault may:");
+    expect(store.setChoice.mock.calls).toEqual([
+      [9, true, { threadId: undefined }],
+    ]);
+    await close();
+  });
+
   it("pins an agent and goes back to Auto", async () => {
     const { flags, slash, choose, drawn, close } = await open();
     slash("/agent");

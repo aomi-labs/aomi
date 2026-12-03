@@ -133,8 +133,8 @@ describe("capabilityLines", () => {
         ],
       }),
     ).toEqual([
-      "Asks you to sign OrderComponents for Seaport on Base at 0xabc (version 1.6)",
-      "Asks you to sign OrderComponents for Seaport on Ethereum (any version)",
+      'Asks you to sign "OrderComponents" for "Seaport" on Base at "0xabc" (version "1.6")',
+      'Asks you to sign "OrderComponents" for "Seaport" on Ethereum (any version)',
     ]);
   });
 
@@ -171,13 +171,13 @@ describe("signatureLines", () => {
         ],
       });
     expect(signs("1")).toEqual([
-      "Asks you to sign Permit for any name on Base at 0xabc (version 1)",
+      'Asks you to sign "Permit" for any name on Base at "0xabc" (version "1")',
     ]);
     expect(signs("2")).toEqual([
-      "Asks you to sign Permit for any name on Base at 0xabc (version 2)",
+      'Asks you to sign "Permit" for any name on Base at "0xabc" (version "2")',
     ]);
     expect(signs()).toEqual([
-      "Asks you to sign Permit for any name on Base at 0xabc (any version)",
+      'Asks you to sign "Permit" for any name on Base at "0xabc" (any version)',
     ]);
   });
 
@@ -193,17 +193,17 @@ describe("signatureLines", () => {
         },
       ]);
     expect(signs("", 8453)).toEqual([
-      "Asks you to sign Permit for any name on Base at 0xabc (empty version)",
+      'Asks you to sign "Permit" for any name on Base at "0xabc" (empty version)',
     ]);
     expect(signs(undefined, 8453)).toEqual([
-      "Asks you to sign Permit for any name on Base at 0xabc (any version)",
+      'Asks you to sign "Permit" for any name on Base at "0xabc" (any version)',
     ]);
     // Without a chain the host matches the domain exactly: no version field.
     expect(signs()).toEqual([
-      "Asks you to sign Permit with no name at 0xabc (no version)",
+      'Asks you to sign "Permit" with no name at "0xabc" (no version)',
     ]);
     expect(signs("")).toEqual([
-      "Asks you to sign Permit with no name at 0xabc (empty version)",
+      'Asks you to sign "Permit" with no name at "0xabc" (empty version)',
     ]);
   });
   it("says an empty name binds exactly, and an omitted one binds per domain", () => {
@@ -220,18 +220,50 @@ describe("signatureLines", () => {
         },
       ]);
     expect(signs("", 8453)).toEqual([
-      "Asks you to sign Permit for an empty name on Base at 0xabc (version 1)",
+      'Asks you to sign "Permit" for an empty name on Base at "0xabc" (version "1")',
     ]);
     expect(signs(undefined, 8453)).toEqual([
-      "Asks you to sign Permit for any name on Base at 0xabc (version 1)",
+      'Asks you to sign "Permit" for any name on Base at "0xabc" (version "1")',
     ]);
     // Without a chain the host matches the domain exactly: no name field.
     expect(signs()).toEqual([
-      "Asks you to sign Permit with no name at 0xabc (version 1)",
+      'Asks you to sign "Permit" with no name at "0xabc" (version "1")',
     ]);
     expect(signs("")).toEqual([
-      "Asks you to sign Permit for an empty name at 0xabc (version 1)",
+      'Asks you to sign "Permit" for an empty name at "0xabc" (version "1")',
     ]);
+  });
+  it("quotes every literal, so none reads as an omitted or empty one", () => {
+    const line = (
+      domain: Record<string, unknown>,
+      primary_types = ["Permit"],
+    ) =>
+      signatureLines([
+        {
+          kind: "evm-typed-data",
+          chains: [],
+          contracts: [],
+          domains: [domain],
+          primary_types,
+        },
+      ])[0];
+    const base = { chain_id: 8453, verifying_contract: "0xabc", version: "1" };
+    expect(line({ ...base, name: "any name" })).toBe(
+      'Asks you to sign "Permit" for "any name" on Base at "0xabc" (version "1")',
+    );
+    expect(line({ ...base, name: "any name" })).not.toBe(line(base));
+    expect(line({ ...base, name: "an empty name" })).not.toBe(
+      line({ ...base, name: "" }),
+    );
+    expect(line({ verifying_contract: "0xabc", name: "no name" })).not.toBe(
+      line({ verifying_contract: "0xabc" }),
+    );
+    expect(line({ ...base, version: "" })).not.toBe(
+      line({ ...base, version: "empty" }),
+    );
+    // A quote inside a literal is escaped, so it can't close the quotes.
+    expect(line({ ...base, name: 'A" or "B' })).toContain('for "A\\" or \\"B"');
+    expect(line(base, ["typed data"])).not.toBe(line(base, []));
   });
 });
 

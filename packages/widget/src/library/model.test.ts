@@ -94,7 +94,7 @@ describe("library model", () => {
     expect(lines(NOT_VERIFIED)).toEqual([
       ["Prepares EVM transactions", APPROVAL],
       [
-        "Asks you to sign Order for any name on Base at 0xabc (any version)",
+        'Asks you to sign "Order" for any name on Base at "0xabc" (any version)',
         APPROVAL,
       ],
     ]);

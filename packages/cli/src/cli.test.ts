@@ -1359,7 +1359,7 @@ describe("aomi library", () => {
     expect(stderr).toContain("Calls: api.acme.dev\nChains: Solana\n");
     expect(stderr).toContain("Prepares EVM and Solana transactions");
     expect(stderr).toContain(
-      "Asks you to sign Order for Vault on Base at 0xabc (version 1)\nAsks you to sign a Solana message\nSends your VAULT_KEY key to api.acme.dev in the x-api-key header\n",
+      'Asks you to sign "Order" for "Vault" on Base at "0xabc" (version "1")\nAsks you to sign a Solana message\nSends your VAULT_KEY key to api.acme.dev in the x-api-key header\n',
     );
     expect(stderr).not.toMatch(/ no |none|arbitrum/i);
     expect(stderr).toContain(

@@ -160,6 +160,9 @@ const FAMILY_WORDS: Record<AomiPackageFamily, string> = {
 export const preparesTitle = (families: readonly AomiPackageFamily[]) =>
   `Prepares ${families.map((family) => FAMILY_WORDS[family]).join(" and ")} transactions`;
 
+/** A literal from the package, quoted and escaped so it can't close its quotes. */
+const quote = (value: string) => JSON.stringify(value);
+
 const MESSAGES = {
   "evm-message": "an EVM message",
   "svm-message": "a Solana message",
@@ -169,7 +172,9 @@ const MESSAGES = {
  * whom, on which chain and contract, and which version, each as far as the
  * domain binds it. As the host matches it: a chain-bound domain takes any
  * name or version it leaves out, any other domain only one without it; an
- * empty name or version matches only an empty one. */
+ * empty name or version matches only an empty one. Every literal the
+ * domain carries is shown quoted, so none can read as a fixed phrase: a
+ * domain named "any name" never shows as one that omits its name. */
 export function signatureLines(
   signatures: readonly AomiPackageSignature[],
 ): string[] {
@@ -178,7 +183,7 @@ export function signatureLines(
       signatures.flatMap(({ kind, domains, primary_types }) => {
         const what =
           kind === "evm-typed-data"
-            ? primary_types.join(" or ") || "typed data"
+            ? primary_types.map(quote).join(" or ") || "typed data"
             : MESSAGES[kind];
         const title = `Asks you to sign ${what}`;
         if (!domains.length) return [title];
@@ -186,7 +191,7 @@ export function signatureLines(
           [
             title,
             name
-              ? `for ${name}`
+              ? `for ${quote(name)}`
               : name === ""
                 ? "for an empty name"
                 : chain_id != null
@@ -194,9 +199,9 @@ export function signatureLines(
                   : "with no name",
             chain_id != null &&
               `on ${CHAIN_NAMES[chain_id] ?? `chain ${chain_id}`}`,
-            verifying_contract && `at ${verifying_contract}`,
+            verifying_contract && `at ${quote(verifying_contract)}`,
             version
-              ? `(version ${version})`
+              ? `(version ${quote(version)})`
               : version === ""
                 ? "(empty version)"
                 : chain_id != null
