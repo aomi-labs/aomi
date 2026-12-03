@@ -16,6 +16,7 @@ import {
 import {
   arbitrum,
   base,
+  baseSepolia,
   linea,
   lineaSepolia,
   mainnet,
@@ -58,6 +59,7 @@ const defaultNetworks = [
   arbitrum,
   optimism,
   base,
+  baseSepolia,
   polygon,
   sepolia,
   linea,

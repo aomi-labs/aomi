@@ -9,6 +9,7 @@ sources_of_truth:
   - apps/build/package.json
   - apps/edge/package.json
   - apps/landing/package.json
+  - apps/landing/src/features/build-review/build-review-api.ts
   - apps/portal/package.json
 ---
 
@@ -26,6 +27,10 @@ The app surfaces in `apps/` are the main product and validation targets for pack
 Build lists each live agent’s required packages first, followed by its optional defaults in published order. The pinned config supplies membership, and the publisher inventory and public catalog supply package names and logos. The agent page lists them as Library rows (the widget's shared `PackageSummary`) in a searchable list that scrolls in place, with an All / Always on / Optional filter.
 
 Build has two shared layouts. Every list that can grow sits in `ListPanel` (`apps/build/src/components/control-plane/list-panel.tsx`): a search, an optional filter, and rows in a scroll area of fixed maximum height, so a page does not grow with its row count. Label and value rows (Chains, Wallet rules, Reach, Voice) use the widget's `DetailRow`, the row of Chat's Settings, with the value at the row end. A section's longer explanation sits behind its header's (?) as in Chat.
+
+## Build review page
+
+Landing serves `aomi.dev/b/<bld_id>#<cap>` (`apps/landing/src/features/build-review`). The cap is a bearer for one Build. It stays in the URL fragment, which browsers never send to a server; the page reads it in the browser only, sends it only as `Authorization: Bearer` to the API at `NEXT_PUBLIC_BACKEND_URL`, and never logs it. Analytics does not load on `/b/*`. The page reads `GET /v1/builds/{id}` and long-polls with `wait_ms` while the Build is `ready` or `purchased`. It shows the chain, every transaction's summary, effects and fees, the USDC price, the policy verdict, the expiry and the state. Pay and sign connects the person's own wallet through Landing's wallet kit, then calls `POST /v1/builds/{id}/retrieve {digest}`. On a 402 x402 challenge, the connected EVM wallet signs the USDC authorization, and the page refuses any amount above the price it shows. The request is then retried with `PAYMENT-SIGNATURE`. The page then sends each unsigned transaction in order: EVM `{to, value, data}` through the wallet kit, waiting for each receipt, and Solana `{transaction}` (base64) through the Solana wallet. The hashes it sent are kept per Build and digest in local storage, so a retry never sends a transaction twice. A free or already paid Build skips the payment. Errors show the API's `{code, reason, fix}`.
 
 ## Common Workflows
 
