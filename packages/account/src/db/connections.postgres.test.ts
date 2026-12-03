@@ -94,36 +94,36 @@ describe.skipIf(!enabled)("account connections", () => {
     );
     await pool.query(
       `insert into ba_oauth_resources (id, identifier, name, created_at, updated_at)
-       values ('r1', $1, 'Agent MCP', now(), now())`,
-      [`${origin}/v1/agent/mcp`],
+       values ('r1', $1, 'Aomi MCP', now(), now())`,
+      [`${origin}/v1/mcp`],
     );
     await pool.query(
       `insert into ba_oauth_client_resources (id, client_id, resource_id, created_at)
        values ('cr1', 'claude', $1, now())`,
-      [`${origin}/v1/agent/mcp`],
+      [`${origin}/v1/mcp`],
     );
-    // claude: bound to the retired Agent MCP. codex: its consent names the
-    // retired Pipeline MCP. Both still list as the one Aomi MCP.
+    // claude: bound to Aomi MCP. codex: its consent names Aomi MCP.
+    // Both list as the one Aomi MCP.
     await pool.query(
       `insert into ba_oauth_consents (id, client_id, user_id, scopes, resources, created_at, updated_at)
-       values ('c1', 'claude', 'ba-1', '["mcp:agent"]', null, to_timestamp(1760400000), now()),
+       values ('c1', 'claude', 'ba-1', '["mcp"]', null, to_timestamp(1760400000), now()),
               ('c2', 'partner', 'ba-2', '["agent:read"]', null, to_timestamp(1760400100), now()),
-              ('c3', 'codex', 'ba-1', '["mcp:pipeline"]', $1, to_timestamp(1760400300), now()),
-              ('c4', 'claude', 'ba-3', '["mcp:agent"]', null, to_timestamp(1760400000), now())`,
-      [JSON.stringify([`${origin}/v1/pipeline/mcp`])],
+              ('c3', 'codex', 'ba-1', '["mcp"]', $1, to_timestamp(1760400300), now()),
+              ('c4', 'claude', 'ba-3', '["mcp"]', null, to_timestamp(1760400000), now())`,
+      [JSON.stringify([`${origin}/v1/mcp`])],
     );
     // The CLI's device grant leaves a refresh token and no consent; an
     // expired or revoked one is not a connection.
     await pool.query(
       `insert into ba_oauth_refresh_tokens (id, token, client_id, user_id, scopes, expires_at, created_at, revoked)
        values ('t1', 't1', 'cli', 'ba-2', '["agent:read"]', now() + interval '1 day', to_timestamp(1760400200), null),
-              ('t2', 't2', 'claude', 'ba-1', '["mcp:agent"]', now() + interval '1 day', to_timestamp(1760400400), null),
+              ('t2', 't2', 'claude', 'ba-1', '["mcp"]', now() + interval '1 day', to_timestamp(1760400400), null),
               ('t3', 't3', 'partner', 'ba-3', '["agent:read"]', now() - interval '1 day', to_timestamp(1760400000), null),
               ('t4', 't4', 'partner', 'ba-3', '["agent:read"]', now() + interval '1 day', to_timestamp(1760400000), now())`,
     );
     await pool.query(
       `insert into ba_oauth_access_tokens (id, token, client_id, user_id, refresh_id, scopes, expires_at, created_at)
-       values ('a1', 'a1', 'claude', 'ba-1', null, '["mcp:agent"]', now() + interval '5 minutes', now())`,
+       values ('a1', 'a1', 'claude', 'ba-1', null, '["mcp"]', now() + interval '5 minutes', now())`,
     );
     await pool.query(
       `insert into channels

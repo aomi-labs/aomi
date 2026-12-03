@@ -73,7 +73,6 @@
     "POST /v1/agent/chat/{sessionId}/actions/{actionId}/result",
     "POST /v1/agent/chat/{sessionId}/interrupt",
     "POST /v1/agent/chat/{sessionId}/steer",
-    "POST /v1/agents/{agent}/mcp",
     "POST /v1/builder/credits/funding-events",
     "POST /v1/builder/credits/funding-events/{id}/cancel",
     "POST /v1/commits/{ref}/approve",
@@ -84,6 +83,7 @@
     "POST /v1/commits/{ref}/renew",
     "POST /v1/commits/{ref}/sign",
     "POST /v1/mcp",
+    "POST /v1/mcp/{publisher}/{name}",
     "POST /v1/payment/webhooks/stripe",
     "POST /v1/pipeline/evm/account",
     "POST /v1/pipeline/evm/build",
@@ -458,8 +458,8 @@
     },
     "/v1/mcp": {
       "post": {
-        "operationId": "agentGatewayMcp",
-        "description": "The one Aomi MCP: a dual-era stateless MCP endpoint supporting modern 2026-07-28 requests and legacy initialize clients. Discovery (initialize, ping, tools/list, server/discover, notifications, and the aomi_search and aomi_describe tools) needs no token. Every other tool call needs an exact-resource token with mcp plus the tool's scope: aomi:read for aomi_run, aomi_list, aomi_wait, aomi_read and aomi_policy; aomi:write for aomi_chat, aomi_stop, aomi_approve, aomi_policy_change and aomi_commit. A token without the tool's scope gets 403 insufficient_scope. The retired /v1/agent/mcp and /v1/pipeline/mcp answer 404.",
+        "operationId": "mcp",
+        "description": "Unified stateless streamable-HTTP MCP endpoint exposing the 12 Aomi tools. Protocol discovery and public catalog tools are open; execution and account tools require OAuth.",
         "requestBody": {
           "required": true,
           "content": {
@@ -485,6 +485,9 @@
           "401": {
             "$ref": "#/components/responses/Error"
           },
+          "402": {
+            "description": "Payment challenge with transport metadata"
+          },
           "403": {
             "$ref": "#/components/responses/Error"
           },
@@ -493,70 +496,8 @@
           }
         },
         "security": [
-          {},
           {
             "aomiOAuth": ["mcp"]
-          },
-          {
-            "aomiOAuth": ["mcp", "aomi:read"]
-          },
-          {
-            "aomiOAuth": ["mcp", "aomi:write"]
-          }
-        ]
-      }
-    },
-    "/v1/agents/{agent}/mcp": {
-      "post": {
-        "operationId": "agentMcp",
-        "description": "Agent MCP locked to one agent: every aomi_chat turn runs in that agent, without Auto execution, and a different agent argument is a 400. An unknown agent is 404 agent_not_found. The OAuth resource is this exact URL on the portal origin.",
-        "parameters": [
-          {
-            "name": "agent",
-            "in": "path",
-            "required": true,
-            "description": "Agent slug publisher/name; percent-encode the slash as part of this path segment.",
-            "schema": {
-              "type": "string",
-              "minLength": 3
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {}
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "MCP JSON-RPC response",
-            "headers": {
-              "mcp-protocol-version": {
-                "schema": {
-                  "enum": ["2026-07-28", "2025-06-18"]
-                }
-              }
-            }
-          },
-          "202": {
-            "description": "Notification accepted"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["mcp:agent"]
           }
         ]
       }
@@ -5371,6 +5312,74 @@
             "description": "Invalid signed notification"
           }
         }
+      }
+    },
+    "/v1/mcp/{publisher}/{name}": {
+      "post": {
+        "operationId": "agentMcp",
+        "description": "The unified MCP locked to one agent: every aomi_chat turn and aomi_run execution runs in that agent, and a different agent argument is a 400. An unknown agent is 404 agent_not_found. The OAuth resource is this agent's canonical MCP URL.",
+        "parameters": [
+          {
+            "name": "publisher",
+            "in": "path",
+            "required": true,
+            "description": "Agent publisher slug.",
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "description": "Agent name slug.",
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "MCP JSON-RPC response",
+            "headers": {
+              "mcp-protocol-version": {
+                "schema": {
+                  "enum": ["2026-07-28", "2025-06-18"]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Notification accepted"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "402": {
+            "description": "Payment challenge with transport metadata"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "aomiOAuth": ["mcp"]
+          }
+        ]
       }
     }
   },
@@ -10303,7 +10312,6 @@
               "mcp": "Use the one Aomi MCP protected resource",
               "aomi:read": "Call the one Aomi MCP's read tools: run, list, wait, read and policy",
               "aomi:write": "Call the one Aomi MCP's write tools: chat, stop, approve, policy change and commit",
-              "mcp:agent": "Use an agent-locked MCP protected resource",
               "payments:submit": "Attach a client-held payment signature"
             }
           }
@@ -10313,8 +10321,8 @@
           "agent": "https://aomi.chat/v1/agent",
           "pipeline": "https://aomi.chat/v1/pipeline",
           "agentGatewayMcp": "https://aomi.chat/v1/mcp",
-          "agentMcp": "https://aomi.chat/v1/agents/{agent}/mcp",
-          "account": "https://aomi.chat/v1/account"
+          "account": "https://aomi.chat/v1/account",
+          "agentMcp": "https://aomi.chat/v1/mcp/{publisher}/{name}"
         }
       },
       "paymentOAuth": {
@@ -10334,5 +10342,19 @@
         }
       }
     }
+  },
+  "x-aomi-mcp-tool-scopes": {
+    "aomi_search": null,
+    "aomi_describe": null,
+    "aomi_run": "aomi:read",
+    "aomi_chat": "aomi:write",
+    "aomi_wait": "aomi:read",
+    "aomi_read": "aomi:read",
+    "aomi_list": "aomi:read",
+    "aomi_stop": "aomi:write",
+    "aomi_commit": "aomi:write",
+    "aomi_approve": "aomi:write",
+    "aomi_policy": "aomi:read",
+    "aomi_policy_change": "aomi:write"
   }
 }

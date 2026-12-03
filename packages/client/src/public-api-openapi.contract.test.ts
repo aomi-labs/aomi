@@ -1,3 +1,4 @@
+import { MCP_TOOL_SCOPES } from "@aomi-labs/account/policy";
 import { describe, expect, it } from "vitest";
 
 import publicApi from "../../../apps/portal/openapi/aomi-agent-v1.json";
@@ -47,10 +48,11 @@ describe("public Agent, Pipeline, and Account OpenAPI snapshot", () => {
       name: "Payment-Signature",
       schema: { type: "string" },
     });
-    // The agent MCP locked to one agent.
-    expect(publicApi.paths["/v1/agents/{agent}/mcp"].post.operationId).toBe(
-      "agentMcp",
-    );
+    // The unified MCP locked to one agent (`/v1/mcp/{publisher}/{name}`).
+    expect(
+      publicApi.paths["/v1/mcp/{publisher}/{name}"].post.operationId,
+    ).toBe("agentMcp");
+    expect(publicApi["x-aomi-mcp-tool-scopes"]).toEqual(MCP_TOOL_SCOPES);
     const methods = new Set(["get", "post", "put", "patch", "delete"]);
     const routes = Object.entries(publicApi.paths).flatMap(
       ([path, operations]) =>
@@ -96,8 +98,8 @@ describe("public Agent, Pipeline, and Account OpenAPI snapshot", () => {
       expect(publicApi.paths).not.toHaveProperty(removed);
     }
     // One Aomi MCP; the retired agent and pipeline MCP paths are gone.
-    expect(publicApi.paths["/v1/mcp"].post.operationId).toBe("agentGatewayMcp");
-    for (const retired of ["/v1/agent/mcp", "/v1/pipeline/mcp"]) {
+    expect(publicApi.paths["/v1/mcp"].post.operationId).toBe("mcp");
+    for (const retired of ["/v1/agent/mcp", "/v1/pipeline/mcp", "/v1/agents/{agent}/mcp"]) {
       expect(publicApi.paths).not.toHaveProperty(retired);
     }
   });

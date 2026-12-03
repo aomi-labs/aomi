@@ -83,20 +83,21 @@ describe("OAuthConsentClient", () => {
   });
 
   it("reads the agent an agent-locked resource names", () => {
-    expect(consentAgent("https://aomi.chat/v1/agents/aomi%2Fworld/mcp")).toBe(
+    expect(consentAgent("https://mcp.aomi.dev/aomi/world")).toBe("aomi/world");
+    expect(consentAgent("https://aomi.chat/v1/mcp/aomi/world")).toBe(
       "aomi/world",
     );
+    expect(consentAgent("https://mcp.aomi.dev/")).toBeUndefined();
+    expect(consentAgent("https://aomi.chat/v1/mcp")).toBeUndefined();
     expect(consentAgent("https://aomi.chat/v1/agent/mcp")).toBeUndefined();
-    expect(
-      consentAgent("https://aomi.chat/v1/agents/World/mcp"),
-    ).toBeUndefined();
+    expect(consentAgent("https://mcp.aomi.dev/aomi/World")).toBeUndefined();
     expect(consentAgent(null)).toBeUndefined();
   });
 
   it("locks an agent's client to its wallet on an Ask-only link, then writes the pairs after the grant", async () => {
     mocks.search = SEARCH.replace(
       "%2Fv1%2Fagent%2Fmcp",
-      "%2Fv1%2Fagents%2Faomi%252Fworld%2Fmcp",
+      "%2Fv1%2Fmcp%2Faomi%2Fworld",
     ).concat("&mode=ask");
     const writes: { url: string; body: unknown }[] = [];
     vi.stubGlobal(
@@ -194,7 +195,7 @@ describe("OAuthConsentClient", () => {
   it("never shows success when the wallet settings fail to save, and retries the same write", async () => {
     mocks.search = SEARCH.replace(
       "%2Fv1%2Fagent%2Fmcp",
-      "%2Fv1%2Fagents%2Faomi%252Fworld%2Fmcp",
+      "%2Fv1%2Fmcp%2Faomi%2Fworld",
     );
     let puts = 0;
     vi.stubGlobal(

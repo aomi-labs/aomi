@@ -26,7 +26,10 @@ describe("Aomi OAuth resource policy", () => {
     expect(resources.authorizationServerIssuer).toBe(
       "https://portal.example/api/auth",
     );
-    expect(resources.agentGatewayMcp).toBe("https://portal.example/v1/mcp");
+    expect(resources.mcp).toBe("https://portal.example/v1/mcp");
+    expect(
+      aomiOAuthResources({ ...env, AGENT_MCP_HOST: "mcp.aomi.dev" }).mcp,
+    ).toBe("https://mcp.aomi.dev/");
   });
 
   it("rejects cross-resource, OIDC-mixed, duplicate, and unknown scopes", () => {
@@ -93,13 +96,13 @@ describe("Aomi OAuth resource policy", () => {
 
   it("centralizes the MCP DPoP rollout switch", () => {
     const mcp = (dpop: boolean) =>
-      resourcePolicies(aomiOAuthResources(env), dpop).filter((policy) =>
-        policy.kind.endsWith("Mcp"),
+      resourcePolicies(aomiOAuthResources(env), dpop).filter(
+        (policy) => policy.kind === "mcp",
       );
     expect(mcp(true).every((p) => p.dpopBoundAccessTokensRequired)).toBe(true);
     expect(
       aomiOAuthResourcePolicies(env)
-        .filter((policy) => policy.kind.endsWith("Mcp"))
+        .filter((policy) => policy.kind === "mcp")
         .every((p) => p.dpopBoundAccessTokensRequired === MCP_DPOP_REQUIRED),
     ).toBe(true);
   });
@@ -113,27 +116,24 @@ describe("Aomi OAuth resource policy", () => {
   it("registers MCP clients with a scope set one resource can satisfy", () => {
     const resources = aomiOAuthResources(env);
     const result = validateAomiResourceScopes(
-      resources.agentGatewayMcp,
+      resources.mcp,
       [...MCP_CLIENT_REGISTRATION_SCOPES],
       env,
     );
     expect(result.ok).toBe(true);
   });
 
-  // Both `codex mcp add aomi-agent` and `codex mcp add aomi-pipeline` must be
-  // able to log in. A client builds its scope request from the authorization
-  // server's `scopes_supported`, which spans every resource this server hosts,
-  // so what makes that possible is narrowing the request to the resource it
-  // names — not anything decided at registration.
-  it("narrows one over-broad request into a valid grant for either resource", () => {
+  // A client builds its scope request from the authorization server's
+  // `scopes_supported`, which spans every resource this server hosts, so what
+  // makes login possible is narrowing the request to the resource it names —
+  // not anything decided at registration.
+  it("narrows one over-broad request into a valid grant for MCP", () => {
     const resources = aomiOAuthResources(env);
     // The full advertised set, which is what a client actually asks for.
     const requested = [...AOMI_SCOPES];
-    for (const resource of [resources.agentGatewayMcp, agentMcpResource("aomi/world", env)]) {
-      const narrowed = narrowScopesForAomiResource(resource, requested, env);
-      expect(narrowed.length).toBeGreaterThan(0);
-      expect(validateAomiResourceScopes(resource, narrowed, env).ok).toBe(true);
-    }
+    const narrowed = narrowScopesForAomiResource(resources.mcp, requested, env);
+    expect(narrowed.length).toBeGreaterThan(0);
+    expect(validateAomiResourceScopes(resources.mcp, narrowed, env).ok).toBe(true);
   });
 
   // Clients do request the OIDC scopes — Codex sends `openid` — and the
@@ -144,11 +144,9 @@ describe("Aomi OAuth resource policy", () => {
     const resources = aomiOAuthResources(env);
     for (const identity of ["openid", "profile", "email"]) {
       expect([...AOMI_SCOPES]).toContain(identity);
-      for (const resource of [resources.agentGatewayMcp, agentMcpResource("aomi/world", env)]) {
-        expect(
-          narrowScopesForAomiResource(resource, [...AOMI_SCOPES], env),
-        ).not.toContain(identity);
-      }
+      expect(
+        narrowScopesForAomiResource(resources.mcp, [...AOMI_SCOPES], env),
+      ).not.toContain(identity);
     }
   });
 
@@ -156,13 +154,13 @@ describe("Aomi OAuth resource policy", () => {
     const resources = aomiOAuthResources(env);
     expect(
       narrowScopesForAomiResource(
-        resources.agentGatewayMcp,
+        resources.mcp,
         ["pipeline:execute"],
         env,
       ),
     ).toEqual([]);
     expect(
-      narrowScopesForAomiResource(resources.agentGatewayMcp, [], env),
+      narrowScopesForAomiResource(resources.mcp, [], env),
     ).toEqual([]);
   });
 
@@ -204,7 +202,7 @@ describe("Aomi OAuth resource policy", () => {
   it("refuses the union of every scope against one MCP resource", () => {
     const resources = aomiOAuthResources(env);
     const result = validateAomiResourceScopes(
-      resources.agentGatewayMcp,
+      resources.mcp,
       [...AOMI_SCOPES],
       env,
     );
@@ -229,25 +227,38 @@ describe("Aomi OAuth resource policy", () => {
     ).toEqual([]);
   });
 
-  it("accepts an agent-locked MCP resource with the agent MCP's scopes", () => {
-    const resources = aomiOAuthResources(env);
-    const world = agentMcpResource("aomi/world", env);
-    expect(world).toBe("https://portal.example/v1/agents/aomi%2Fworld/mcp");
-    expect(agentMcpName(world, env)).toBe("aomi/world");
-    const policy = aomiOAuthResourcePolicy(world, env);
-    expect(policy).toMatchObject({ kind: "agentMcp", identifier: world });
-    expect(policy?.grantableScopes).toEqual(
-      ["agent:read", "agent:write", "agent:actions:resolve", "mcp:agent", "payments:submit", "offline_access"],
-    );
+  it("accepts an agent-locked MCP resource on both the MCP host and the portal fallback with unified MCP scopes", () => {
+    const local = agentMcpResource("aomi/world", env);
+    expect(local).toBe("https://portal.example/v1/mcp/aomi/world");
+    expect(agentMcpName(local, env)).toBe("aomi/world");
+    const policy = aomiOAuthResourcePolicy(local, env);
+    expect(policy).toMatchObject({ kind: "agentMcp", identifier: local });
+    expect(policy?.grantableScopes).toEqual([
+      "mcp",
+      "aomi:read",
+      "aomi:write",
+      "offline_access",
+    ]);
     expect(
-      validateAomiResourceScopes(world, ["mcp:agent", "agent:write"], env),
+      validateAomiResourceScopes(local, ["mcp", "aomi:write"], env),
     ).toMatchObject({ ok: true });
+
+    const hostedEnv = { ...env, AGENT_MCP_HOST: "mcp.aomi.dev" };
+    const hosted = agentMcpResource("aomi/world", hostedEnv);
+    expect(hosted).toBe("https://mcp.aomi.dev/aomi/world");
+    expect(agentMcpName(hosted, hostedEnv)).toBe("aomi/world");
+    expect(aomiOAuthResourcePolicy(hosted, hostedEnv)).toMatchObject({
+      kind: "agentMcp",
+      identifier: hosted,
+    });
+    expect(aomiOAuthResourcePolicy(local, hostedEnv)).toBeNull();
+
     for (const resource of [
-      "https://portal.example/v1/agents/World/mcp",
-      "https://portal.example/v1/agents/aomi%2F-x/mcp",
-      "https://portal.example/v1/agents/a/b/mcp",
-      "https://other.example/v1/agents/aomi%2Fworld/mcp",
-      "https://portal.example/v1/agents/aomi%2Fworld/mcp/extra",
+      "https://portal.example/v1/mcp/World",
+      "https://portal.example/v1/mcp/aomi/-x",
+      "https://portal.example/v1/mcp/a/b/c",
+      "https://other.example/v1/mcp/aomi/world",
+      "https://portal.example/v1/agents/aomi%2Fworld/mcp",
     ]) {
       expect(agentMcpName(resource, env)).toBeUndefined();
       expect(aomiOAuthResourcePolicy(resource, env)).toBeNull();

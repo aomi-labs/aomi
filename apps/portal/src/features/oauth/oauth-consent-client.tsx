@@ -72,26 +72,25 @@ const GUEST_SCOPES = new Set([
   "agent:read",
   "agent:write",
   "pipeline:catalog",
-  "mcp:agent",
   "mcp",
   "aomi:read",
   "aomi:write",
   "offline_access",
 ]);
 
-/** The canonical agent named by an agent MCP resource. */
+const AGENT_SLUG = /^[a-z0-9][a-z0-9_-]{0,62}\/[a-z0-9][a-z0-9_-]{0,62}$/;
+
+/** The canonical agent named by an agent MCP resource (`/<publisher>/<name>` or `/v1/mcp/<publisher>/<name>`). */
 export function consentAgent(resource: string | null): string | undefined {
   if (!resource) return undefined;
   try {
-    const encoded = /^\/v1\/agents\/([^/]+)\/mcp$/.exec(
-      new URL(resource).pathname,
-    )?.[1];
-    if (!encoded) return undefined;
-    const agent = decodeURIComponent(encoded);
-    return /^[a-z0-9][a-z0-9_-]{0,62}\/[a-z0-9][a-z0-9_-]{0,62}$/.test(agent) &&
-      encodeURIComponent(agent) === encoded
-      ? agent
-      : undefined;
+    const pathname = new URL(resource).pathname;
+    const candidate = pathname.startsWith("/v1/mcp/")
+      ? pathname.slice("/v1/mcp/".length)
+      : pathname.startsWith("/v1/")
+        ? undefined
+        : pathname.slice(1);
+    return candidate && AGENT_SLUG.test(candidate) ? candidate : undefined;
   } catch {
     return undefined;
   }

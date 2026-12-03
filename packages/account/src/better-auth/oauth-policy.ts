@@ -1,8 +1,8 @@
 import {
   acceptsApiToken,
-  MCP_SCOPES,
   agentMcpName as agentMcpNameOn,
   agentMcpResource as agentMcpResourceOn,
+  MCP_SCOPES,
   MCP_DPOP_REQUIRED,
   OFFLINE_ACCESS_SCOPE,
   resourcePolicies,
@@ -32,7 +32,6 @@ export const AOMI_SCOPES = [
   "agent:actions:resolve",
   "pipeline:catalog",
   "pipeline:execute",
-  "mcp:agent",
   "payments:submit",
   "account:credits:read",
   "account:credits:fund",
@@ -79,7 +78,7 @@ export function aomiOAuthResourcePolicies(
   return resourcePolicies(aomiOAuthResources(env), MCP_DPOP_REQUIRED);
 }
 
-/** The fixed resources, and every agent-locked MCP path (`/v1/agents/<agent>/mcp`). */
+/** The policy for a known OAuth resource, or null. */
 export function aomiOAuthResourcePolicy(
   resource: string,
   env: Record<string, string | undefined> = process.env,
@@ -99,7 +98,7 @@ export function acceptsAomiApiToken(
   return policy !== null && acceptsApiToken(policy);
 }
 
-/** The MCP resource locked to one agent: the agent MCP with that agent forced. */
+/** The MCP resource locked to one agent: `<mcpBase>/<publisher>/<name>`. */
 export function agentMcpResource(
   name: string,
   env: Record<string, string | undefined> = process.env,

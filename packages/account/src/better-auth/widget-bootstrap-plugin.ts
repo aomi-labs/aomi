@@ -256,7 +256,8 @@ async function validateHandoff(body: z.infer<typeof handoffSchema>) {
     !client.redirectUris.includes(ticket.redirectUri) ||
     !client.resources.includes(ticket.resource) ||
     !resourcePolicy ||
-    resourcePolicy.kind === "agentGatewayMcp" ||
+    resourcePolicy.kind === "mcp" ||
+    resourcePolicy.kind === "agentMcp" ||
     ticket.scopes.some(
       (scope) =>
         !client.scopes.includes(scope) ||

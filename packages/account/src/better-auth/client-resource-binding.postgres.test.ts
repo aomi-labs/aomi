@@ -11,7 +11,7 @@ const describePostgres = isLoopbackPostgres(baseDatabaseUrl)
   ? describe
   : describe.skip;
 const agent = "https://portal.example/v1/mcp";
-const pipeline = "https://portal.example/v1/agents/aomi%2Fworld/mcp";
+const other = "https://portal.example/v1/agent";
 const originalDatabaseUrl = process.env.DATABASE_URL;
 
 describePostgres("PostgreSQL OAuth client resource binding", () => {
@@ -74,7 +74,7 @@ describePostgres("PostgreSQL OAuth client resource binding", () => {
 
     const results = await Promise.all([
       bind({ clientId, resource: agent, db: pool }),
-      bind({ clientId, resource: pipeline, db: pool }),
+      bind({ clientId, resource: other, db: pool }),
     ]);
     expect(results.sort()).toEqual(["bound", "resource_conflict"].sort());
     const links = await pool.query<{ resource_id: string }>(
@@ -82,29 +82,7 @@ describePostgres("PostgreSQL OAuth client resource binding", () => {
       [clientId],
     );
     expect(links.rows).toHaveLength(1);
-    expect([agent, pipeline]).toContain(links.rows[0]?.resource_id);
-  });
-  it("replaces a retired MCP link with the unified MCP in one transaction", async () => {
-    const { aomiOAuthResources } = await import("./oauth-policy");
-    const resources = aomiOAuthResources();
-    const retired = `${resources.portalOrigin}/v1/pipeline/mcp`;
-    const clientId = `claude-${randomUUID()}`;
-    await pool.query(
-      `insert into ba_oauth_clients(id,client_id,token_endpoint_auth_method,grant_types)
-       values($1,$2,'none','["authorization_code","refresh_token"]')`,
-      [randomUUID(), clientId],
-    );
-    await pool.query(
-      `insert into ba_oauth_client_resources(id,client_id,resource_id) values($1,$2,$3)`,
-      [randomUUID(), clientId, retired],
-    );
-    await expect(bind({ clientId, resource: resources.agentGatewayMcp, db: pool })).resolves.toBe("bound");
-    await expect(bind({ clientId, resource: resources.agentGatewayMcp, db: pool })).resolves.toBe("already_bound");
-    const links = await pool.query<{ resource_id: string }>(
-      "select resource_id from ba_oauth_client_resources where client_id=$1",
-      [clientId],
-    );
-    expect(links.rows.map((row) => row.resource_id)).toEqual([resources.agentGatewayMcp]);
+    expect([agent, other]).toContain(links.rows[0]?.resource_id);
   });
   it("honors managed resource registrations without creating new bindings", async () => {
     const clientId = `fuzzer-${randomUUID()}`;
@@ -116,7 +94,7 @@ describePostgres("PostgreSQL OAuth client resource binding", () => {
     await expect(bind({ clientId, resource: agent, db: pool })).resolves.toBe(
       "resource_conflict",
     );
-    for (const resource of [agent, pipeline]) {
+    for (const resource of [agent, other]) {
       await pool.query(
         `insert into ba_oauth_client_resources(id,client_id,resource_id) values($1,$2,$3)`,
         [randomUUID(), clientId, resource],
@@ -124,7 +102,7 @@ describePostgres("PostgreSQL OAuth client resource binding", () => {
     }
     expect(
       await Promise.all(
-        [agent, pipeline].map((resource) =>
+        [agent, other].map((resource) =>
           bind({ clientId, resource, db: pool }),
         ),
       ),

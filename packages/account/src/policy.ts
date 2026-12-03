@@ -42,7 +42,6 @@ export const AGENT_SCOPES = [
   "agent:read",
   "agent:write",
   "agent:actions:resolve",
-  "mcp:agent",
   "payments:submit",
 ] as const;
 export const PIPELINE_SCOPES = [
@@ -62,16 +61,14 @@ export const ACCOUNT_SCOPES = [
   "account:credentials:write",
   "payments:submit",
 ] as const;
-export const AGENT_REST_SCOPES = AGENT_SCOPES.filter(
-  (scope) => scope !== "mcp:agent",
-);
+export const AGENT_REST_SCOPES = AGENT_SCOPES;
 export const PIPELINE_REST_SCOPES = PIPELINE_SCOPES;
 
 export type ResourceKind =
   | "apiRest"
   | "agentRest"
   | "pipelineRest"
-  | "agentGatewayMcp"
+  | "mcp"
   | "agentMcp"
   | "accountRest";
 
@@ -99,8 +96,8 @@ export type ResourcePolicy = {
 export type Resources = {
   portalOrigin: string;
   authorizationServerIssuer: string;
-  agentGatewayMcp: string;
-  dedicatedAgentGatewayMcp?: string;
+  /** The one Aomi MCP: `https://${mcpHost}/` when configured, else `${portalOrigin}/v1/mcp`. */
+  mcp: string;
   agentRest: string;
   pipelineRest: string;
   accountRest: string;
@@ -111,25 +108,13 @@ export type Resources = {
 export function resourcesFor(portalOrigin: string, mcpHost?: string): Resources {
   return {
     portalOrigin,
-    ...(mcpHost && { dedicatedAgentGatewayMcp: `https://${mcpHost}/` }),
     authorizationServerIssuer: `${portalOrigin}${AOMI_OAUTH_BASE_PATH}`,
-    agentGatewayMcp: `${portalOrigin}/v1/mcp`,
+    mcp: mcpHost ? `https://${mcpHost}/` : `${portalOrigin}/v1/mcp`,
     agentRest: `${portalOrigin}/v1/agent`,
     pipelineRest: `${portalOrigin}/v1/pipeline`,
     accountRest: `${portalOrigin}/v1/account`,
     apiRest: `${portalOrigin}/v1`,
   };
-}
-
-/**
- * MCP resources retired by the one Aomi MCP. Grants and client bindings made
- * for them still name them; a client bound to one may move to the unified
- * MCP on the same host, and nothing serves them.
- */
-export function retiredMcpResources(resources: Resources): string[] {
-  const retired = [`${resources.portalOrigin}/v1/agent/mcp`, `${resources.portalOrigin}/v1/pipeline/mcp`];
-  if (resources.dedicatedAgentGatewayMcp) retired.push(`${resources.dedicatedAgentGatewayMcp}pipeline`);
-  return retired;
 }
 
 /**
@@ -197,69 +182,59 @@ export function resourcePolicies(
       dpopBoundAccessTokensRequired: false,
     },
     {
-      kind: "agentGatewayMcp",
-      identifier: resources.agentGatewayMcp,
+      kind: "mcp",
+      identifier: resources.mcp,
       allowedScopes: MCP_SCOPES,
       guestScopes: [...MCP_SCOPES, OFFLINE_ACCESS_SCOPE],
       dpopBoundAccessTokensRequired: dpopRequired,
     },
   ];
-  if (resources.dedicatedAgentGatewayMcp) {
-    base.push({ ...base.find((policy) => policy.kind === "agentGatewayMcp")!, identifier: resources.dedicatedAgentGatewayMcp });
-  }
   return base.map((policy) => ({
     ...policy,
     grantableScopes: [...policy.allowedScopes, OFFLINE_ACCESS_SCOPE],
   }));
 }
 
-/** An agent's name as it appears in its MCP path, `/v1/agents/<name>/mcp`. */
+/** An agent's name (`<publisher>/<name>`), used in its MCP path. */
 const AGENT_NAME = /^[a-z0-9][a-z0-9_-]{0,62}\/[a-z0-9][a-z0-9_-]{0,62}$/;
 
-/** The MCP resource locked to one agent: the agent MCP with that agent forced. */
+/** The MCP resource locked to one agent: `<mcpBase>/<publisher>/<name>`. */
 export function agentMcpResource(
-  resources: Pick<Resources, "portalOrigin">,
+  resources: Pick<Resources, "mcp">,
   name: string,
 ): string {
-  return `${resources.portalOrigin}/v1/agents/${encodeURIComponent(name)}/mcp`;
+  return `${resources.mcp.replace(/\/$/, "")}/${name}`;
 }
 
 /** The agent an agent-locked MCP resource names; undefined for any other resource. */
 export function agentMcpName(
-  resources: Pick<Resources, "portalOrigin">,
+  resources: Pick<Resources, "mcp">,
   resource: string,
 ): string | undefined {
-  const prefix = `${resources.portalOrigin}/v1/agents/`;
-  if (!resource.startsWith(prefix) || !resource.endsWith("/mcp"))
-    return undefined;
-  const encoded = resource.slice(prefix.length, -"/mcp".length);
-  try {
-    const name = decodeURIComponent(encoded);
-    return AGENT_NAME.test(name) && encodeURIComponent(name) === encoded
-      ? name
-      : undefined;
-  } catch {
-    return undefined;
-  }
+  const prefix = `${resources.mcp.replace(/\/$/, "")}/`;
+  if (!resource.startsWith(prefix)) return undefined;
+  const name = resource.slice(prefix.length);
+  return AGENT_NAME.test(name) ? name : undefined;
 }
 
-/**
- * The policy of one resource: a fixed one, or an agent-locked MCP resource,
- * which carries the agent MCP's scopes. Null for anything else.
- */
+/** The policy of one resource (fixed, or an agent-locked MCP resource), or null. */
 export function resourcePolicy(
   resources: Resources,
   dpopRequired: boolean,
   resource: string,
 ): ResourcePolicy | null {
-  const policies = resourcePolicies(resources, dpopRequired);
-  const fixed = policies.find((policy) => policy.identifier === resource);
+  const fixed = resourcePolicies(resources, dpopRequired).find(
+    (policy) => policy.identifier === resource,
+  );
   if (fixed) return fixed;
   return agentMcpName(resources, resource)
-    ? { kind: "agentMcp", identifier: resource, dpopBoundAccessTokensRequired: dpopRequired,
-        allowedScopes: AGENT_SCOPES,
-        grantableScopes: [...AGENT_SCOPES, OFFLINE_ACCESS_SCOPE],
-        guestScopes: ["mcp:agent", "agent:read", "agent:write", OFFLINE_ACCESS_SCOPE],
+    ? {
+        kind: "agentMcp",
+        identifier: resource,
+        allowedScopes: MCP_SCOPES,
+        grantableScopes: [...MCP_SCOPES, OFFLINE_ACCESS_SCOPE],
+        guestScopes: [...MCP_SCOPES, OFFLINE_ACCESS_SCOPE],
+        dpopBoundAccessTokensRequired: dpopRequired,
       }
     : null;
 }
@@ -352,7 +327,6 @@ const SCOPE_CAPABILITY: Record<string, Capability> = {
   "account:credentials:read": "settings",
   "account:credentials:write": "settings",
   "mcp": "mcp",
-  "mcp:agent": "mcp",
 };
 
 export function capabilitiesOf(
@@ -451,12 +425,11 @@ export function authorize(
 // ── The route table ──────────────────────────────────────────────────────
 
 export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
-/** `agentMcp`: the agent MCP locked to the agent the path names (`/v1/agents/<agent>/mcp`). */
 export type ResourceKey =
   | "agentRest"
   | "pipelineRest"
   | "accountRest"
-  | "agentGatewayMcp"
+  | "mcp"
   | "agentMcp";
 
 /**
@@ -576,7 +549,7 @@ const keys = renamed("/v1/account/keys", "/api/secrets");
 
 const ID = "[0-9a-f-]+";
 const REF = "[A-Za-z0-9_-]+";
-const AGENT = /^\/v1\/agent(?!\/mcp$)(\/.*)?$/;
+const AGENT = /^\/v1\/agent(\/.*)?$/;
 const FUNDING = "\\/v1\\/account\\/credits\\/funding-events";
 /**
  * The account's wallets, its agent wallets (create, rename, pause, archive,
@@ -604,25 +577,20 @@ export const ROUTES: readonly Route[] = [
     path: /^\/v1\/mcp$/,
     operation: "aomi.mcp",
     to: "mcp",
-    on: "agentGatewayMcp",
+    on: "mcp",
     methods: { POST: "mcp" },
     challengeScopes: [...MCP_SCOPES, OFFLINE_ACCESS_SCOPE],
   },
   {
-    // The agent MCP locked to one agent; the token must be for exactly this
-    // path, and api-server resolves the agent (404 agent_not_found).
-    path: /^\/v1\/agents\/[^/]+\/mcp$/,
+    // The unified MCP locked to one agent (`/<publisher>/<name>` on the MCP host,
+    // or `/v1/mcp/<publisher>/<name>` without an MCP host).
+    path: /^\/v1\/mcp\/[^/]+\/[^/]+$/,
     operation: "agent.mcp",
     to: "mcp",
     on: "agentMcp",
     paid: true,
-    methods: { POST: "mcp:agent" },
-    challengeScopes: [
-      "mcp:agent",
-      "agent:read",
-      "agent:write",
-      "offline_access",
-    ],
+    methods: { POST: "mcp" },
+    challengeScopes: [...MCP_SCOPES, OFFLINE_ACCESS_SCOPE],
   },
   {
     path: AGENT,
@@ -663,7 +631,7 @@ export const ROUTES: readonly Route[] = [
     methods: { GET: "pipeline:execute", POST: "pipeline:execute" },
   },
   {
-    path: /^\/v1\/pipeline(?!\/mcp$)(\/.*)?$/,
+    path: /^\/v1\/pipeline(\/.*)?$/,
     operation: "pipeline.request",
     to: "agent",
     on: "pipelineRest",

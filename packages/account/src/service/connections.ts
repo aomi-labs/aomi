@@ -1,5 +1,4 @@
 import { aomiOAuthResources, agentMcpName } from "../better-auth/oauth-policy";
-import { retiredMcpResources } from "../policy";
 import {
   deleteOAuthConnection,
   deleteTelegramConnectionSettings,
@@ -73,11 +72,8 @@ export async function listAccountConnections(
   userId: AomiUserId,
 ): Promise<AccountConnections> {
   const resources = aomiOAuthResources();
-  // Consents granted before the one Aomi MCP name the retired agent and
-  // pipeline MCPs; they are still MCP clients the user connected.
-  const legacy = retiredMcpResources(resources);
-  const isMcp = (resource: string) => resource === resources.agentGatewayMcp ||
-    resource === resources.dedicatedAgentGatewayMcp || legacy.includes(resource) || Boolean(agentMcpName(resource));
+  const isMcp = (resource: string) =>
+    resource === resources.mcp || Boolean(agentMcpName(resource));
   const [oauth, telegram, settings] = await Promise.all([
     listOAuthConnections(userId),
     findTelegramConnection(userId),

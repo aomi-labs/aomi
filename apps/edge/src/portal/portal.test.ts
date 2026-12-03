@@ -2131,13 +2131,13 @@ describe("portal surface: the /v1 sign-in and agent-locked MCP", () => {
     ).toBe(403);
   });
 
-  it("forwards an agent MCP grant for exactly its own path with every scope it holds", async () => {
+  it("forwards an agent-locked MCP grant for /v1/mcp/<publisher>/<name> with unified MCP scopes", async () => {
     const token = await oauthToken({
       sub: "user",
-      scope: "mcp:agent agent:read",
-      aud: `${PORTAL}/v1/agents/aomi%2Fhoodit/mcp`,
+      scope: "mcp aomi:read",
+      aud: `${PORTAL}/v1/mcp/aomi/hoodit`,
     });
-    const response = await portal("/v1/agents/aomi%2Fhoodit/mcp", {
+    const response = await portal("/v1/mcp/aomi/hoodit", {
       method: "POST",
       headers: {
         authorization: `Bearer ${token}`,
@@ -2146,10 +2146,10 @@ describe("portal surface: the /v1 sign-in and agent-locked MCP", () => {
       body: '{"jsonrpc":"2.0","method":"tools/list","id":1}',
     });
     expect(response.status).toBe(200);
-    expect(seen[0].url).toBe(`${AGENT}/v1/agents/aomi%2Fhoodit/mcp`);
+    expect(seen[0].url).toBe(`${AGENT}/v1/mcp/aomi/hoodit`);
     expect((await upstreamBearer(seen[0])).payload).toMatchObject({
-      scope: "mcp:agent agent:read",
-      resource: `${PORTAL}/v1/agents/aomi%2Fhoodit/mcp`,
+      scope: "mcp aomi:read",
+      resource: `${PORTAL}/v1/mcp/aomi/hoodit`,
       auth_source: "oauth",
     });
   });
@@ -2157,30 +2157,30 @@ describe("portal surface: the /v1 sign-in and agent-locked MCP", () => {
   it("locks agent MCP to its own path: another resource's token and bad names fail", async () => {
     for (const aud of [
       `${PORTAL}/v1/mcp`,
-      `${PORTAL}/v1/agents/aomi%2Fother/mcp`,
+      `${PORTAL}/v1/mcp/aomi/other`,
       `${PORTAL}/v1`,
     ]) {
       const token = await oauthToken({
         sub: "user",
-        scope: "mcp:agent agent:read",
+        scope: "mcp aomi:read",
         aud,
       });
-      const response = await portal("/v1/agents/aomi%2Fhoodit/mcp", {
+      const response = await portal("/v1/mcp/aomi/hoodit", {
         method: "POST",
         headers: { authorization: `Bearer ${token}` },
         body: "{}",
       });
       expect(response.status).toBe(401);
     }
-    const anonymous = await portal("/v1/agents/aomi%2Fhoodit/mcp", {
+    const anonymous = await portal("/v1/mcp/aomi/hoodit", {
       method: "POST",
       body: "{}",
     });
     expect(anonymous.status).toBe(401);
     expect(anonymous.headers.get("www-authenticate")).toBe(
-      `Bearer error="invalid_token", resource_metadata="${PORTAL}/.well-known/oauth-protected-resource/v1/agents/aomi%2Fhoodit/mcp", scope="mcp:agent agent:read agent:write offline_access"`,
+      `Bearer error="invalid_token", resource_metadata="${PORTAL}/.well-known/oauth-protected-resource/v1/mcp/aomi/hoodit", scope="mcp aomi:read aomi:write offline_access"`,
     );
-    const badName = await portal("/v1/agents/Bad.Agent/mcp", {
+    const badName = await portal("/v1/mcp/Bad.Agent/hoodit", {
       method: "POST",
       body: "{}",
     });
@@ -2362,7 +2362,7 @@ describe("dedicated agent MCP host", () => {
     };
     expect((await post(resource, origin + (path === "/" ? "/pipeline" : "/"))).status).toBe(401);
     expect((await post(resource, legacy)).status).toBe(401);
-    expect((await post(legacy, resource)).status).toBe(401);
+    expect((await post(legacy, resource)).status).toBe(404);
     expect((await post(resource, resource)).status).toBe(200);
     expect(seen[0].url).toBe(AGENT + backendPath);
     expect((await upstreamBearer(seen[0])).payload).toMatchObject({ resource: legacy, scope });
@@ -2384,5 +2384,33 @@ describe("dedicated agent MCP host", () => {
     expect(seen).toHaveLength(0);
     expect((await post("aomi_wait")).status).toBe(200);
     expect(seen).toHaveLength(1);
+  });
+
+  it("serves agent-locked MCP at /<publisher>/<name> on the MCP host and forwards to /v1/mcp/<publisher>/<name>", async () => {
+    const agentUrl = `${origin}/aomi/hoodit`;
+    const metadataUrl = `${origin}/.well-known/oauth-protected-resource/aomi/hoodit`;
+    expect(await (await call(metadataUrl)).json()).toMatchObject({
+      resource: agentUrl,
+      authorization_servers: [ISSUER],
+    });
+    const token = await oauthToken({ sub: "user", scope: "mcp aomi:read", aud: agentUrl });
+    const ok = await call(agentUrl, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "aomi_wait", arguments: {} } }),
+    });
+    expect(ok.status).toBe(200);
+    expect(seen[0].url).toBe(`${AGENT}/v1/mcp/aomi/hoodit`);
+    expect((await upstreamBearer(seen[0])).payload).toMatchObject({
+      resource: `${PORTAL}/v1/mcp/aomi/hoodit`,
+      scope: "mcp aomi:read",
+    });
+    const denied = await call(agentUrl, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "aomi_chat", arguments: {} } }),
+    });
+    expect(denied.status).toBe(403);
+    expect((await call(`${PORTAL}/v1/mcp/aomi/hoodit`, { method: "POST", body: "{}" })).status).toBe(404);
   });
 });

@@ -348,7 +348,7 @@ export function scopesOn(
   return heldScopes(principal, policyFor(resource, ctx));
 }
 
-/** The OAuth resource a row checks scopes on: fixed, or the agent MCP its path names (null: no such agent). */
+/** The OAuth resource a row checks scopes on: fixed, or the agent MCP its path names (null: bad agent name). */
 export function resourceOf(
   row: Route,
   request: Request,

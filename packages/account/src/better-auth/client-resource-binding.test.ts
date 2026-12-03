@@ -73,11 +73,11 @@ class BindingDatabase implements ClientResourceBindingDatabase {
 }
 
 const agent = "https://portal.example/v1/mcp";
-const pipeline = "https://portal.example/v1/agents/aomi%2Fworld/mcp";
+const other = "https://portal.example/v1/agent";
 
 describe("public OAuth client resource binding", () => {
   it.each(["none", "private_key_jwt"])(
-    "links a %s CIMD identity to both known MCP resources idempotently",
+    "links a %s CIMD identity to the MCP resource idempotently",
     async (authMethod) => {
       const db = new BindingDatabase();
       db.clients.set("metadata", {
@@ -86,7 +86,7 @@ describe("public OAuth client resource binding", () => {
         discoveryId: "cimd",
       });
       const resources = aomiOAuthResources();
-      for (const resource of [resources.agentGatewayMcp, `${resources.portalOrigin}/v1/agents/aomi%2Fworld/mcp`]) {
+      for (const resource of [resources.mcp, `${resources.mcp}/aomi/world`]) {
         await expect(
           bindAomiPublicClientResource({ clientId: "metadata", resource, db }),
         ).resolves.toBe("bound");
@@ -109,8 +109,8 @@ describe("public OAuth client resource binding", () => {
         }),
       ).resolves.toBe("resource_conflict");
       expect([...db.resources.get("metadata")!]).toEqual([
-        resources.agentGatewayMcp,
-        `${resources.portalOrigin}/v1/agents/aomi%2Fworld/mcp`,
+        resources.mcp,
+        `${resources.mcp}/aomi/world`,
       ]);
     },
   );
@@ -176,7 +176,7 @@ describe("public OAuth client resource binding", () => {
     await expect(
       bindAomiPublicClientResource({
         clientId: "codex",
-        resource: pipeline,
+        resource: other,
         db,
       }),
     ).resolves.toBe("resource_conflict");
@@ -221,8 +221,8 @@ describe("public OAuth client resource binding", () => {
       grants: ["authorization_code", "refresh_token"],
       clientClass: "partner_widget",
     });
-    db.resources.set("fuzzer", new Set([agent, pipeline]));
-    for (const resource of [agent, pipeline]) {
+    db.resources.set("fuzzer", new Set([agent, other]));
+    for (const resource of [agent, other]) {
       await expect(
         bindAomiPublicClientResource({ clientId: "fuzzer", resource, db }),
       ).resolves.toBe("already_bound");
@@ -234,7 +234,7 @@ describe("public OAuth client resource binding", () => {
         db,
       }),
     ).resolves.toBe("resource_conflict");
-    expect([...db.resources.get("fuzzer")!]).toEqual([agent, pipeline]);
+    expect([...db.resources.get("fuzzer")!]).toEqual([agent, other]);
     db.resources.delete("fuzzer");
     await expect(
       bindAomiPublicClientResource({ clientId: "fuzzer", resource: agent, db }),
@@ -243,11 +243,11 @@ describe("public OAuth client resource binding", () => {
   });
 
   it("lets a managed widget registered for a REST API use the /v1 sign-in", async () => {
-    const { agentRest, agentGatewayMcp, apiRest } = aomiOAuthResources();
+    const { agentRest, mcp, apiRest } = aomiOAuthResources();
     const db = new BindingDatabase();
     for (const [id, registered] of [
       ["rest", agentRest],
-      ["mcp", agentGatewayMcp],
+      ["mcp", mcp],
     ] as const) {
       db.clients.set(id, {
         authMethod: "none",
@@ -271,7 +271,7 @@ describe("public OAuth client resource binding", () => {
       authMethod: "none",
       grants: ["authorization_code", "refresh_token"],
     });
-    db.resources.set("dynamic", new Set([agent, pipeline]));
+    db.resources.set("dynamic", new Set([agent, other]));
     await expect(
       bindAomiPublicClientResource({
         clientId: "dynamic",
@@ -279,33 +279,5 @@ describe("public OAuth client resource binding", () => {
         db,
       }),
     ).resolves.toBe("resource_conflict");
-  });
-
-  it("moves a client bound to a retired MCP to the unified MCP on the same host", async () => {
-    const resources = aomiOAuthResources();
-    for (const retired of [`${resources.portalOrigin}/v1/agent/mcp`, `${resources.portalOrigin}/v1/pipeline/mcp`]) {
-      const db = new BindingDatabase();
-      db.clients.set("claude", { authMethod: "none", grants: ["authorization_code", "refresh_token"] });
-      db.resources.set("claude", new Set([retired]));
-      await expect(
-        bindAomiPublicClientResource({ clientId: "claude", resource: resources.agentGatewayMcp, db }),
-      ).resolves.toBe("bound");
-      expect([...db.resources.get("claude")!]).toEqual([resources.agentGatewayMcp]);
-      expect(db.statements.at(-1)).toBe("commit");
-    }
-  });
-
-  it("never moves a retired MCP binding to another resource or host", async () => {
-    const resources = aomiOAuthResources();
-    const retired = `${resources.portalOrigin}/v1/agent/mcp`;
-    for (const resource of [pipeline, resources.agentRest, "https://other.example/v1/mcp"]) {
-      const db = new BindingDatabase();
-      db.clients.set("claude", { authMethod: "none", grants: ["authorization_code", "refresh_token"] });
-      db.resources.set("claude", new Set([retired]));
-      await expect(
-        bindAomiPublicClientResource({ clientId: "claude", resource, db }),
-      ).resolves.toBe("resource_conflict");
-      expect([...db.resources.get("claude")!]).toEqual([retired]);
-    }
   });
 });

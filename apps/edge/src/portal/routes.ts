@@ -8,6 +8,7 @@
  * through to the portal's pages.
  */
 import {
+  agentMcpName,
   FRESH_LOGIN_SECONDS,
   ROUTES,
   type Method,
@@ -187,8 +188,10 @@ async function toScopedApi(
   ctx: PortalContext,
 ): Promise<Response> {
   const { pathname, search } = new URL(request.url);
-  const upstreamResource = resource === ctx.resources.dedicatedAgentGatewayMcp ? ctx.resources.agentGatewayMcp : resource;
-  const upstreamPath = upstreamResource === resource ? pathname : new URL(upstreamResource).pathname;
+  const locked = agentMcpName(ctx.resources, resource);
+  const isMcp = Boolean(locked) || resource === ctx.resources.mcp;
+  const upstreamPath = locked ? `/v1/mcp/${locked}` : isMcp ? "/v1/mcp" : pathname;
+  const upstreamResource = isMcp ? `${ctx.resources.portalOrigin}${upstreamPath}` : resource;
   const oauth = principal.kind === "oauth" ? principal : null;
   const bearer = await mint(ctx, request, {
     role: "user",
@@ -251,15 +254,16 @@ async function serve(
   ctx: PortalContext,
 ): Promise<Response> {
   if (need === "public") return toBackend(row, request, { kind: "none" }, ctx);
-  // The one Aomi MCP: discovery needs no token, and each tool its own scope.
-  const unified = row.operation === "aomi.mcp";
-  const call = unified ? await readMcpCall(request) : null;
-  if (unified && !request.headers.has("authorization") && isOpenCall(call)) {
+  // The one Aomi MCP (and its per-agent paths): discovery on `/` needs no token,
+  // and every tool on both general and per-agent MCP checks its own scope.
+  const isMcp = row.to === "mcp";
+  const call = isMcp ? await readMcpCall(request) : null;
+  if (row.operation === "aomi.mcp" && !request.headers.has("authorization") && isOpenCall(call)) {
     return proxy(request, target(serviceOrigin(ctx, "agent"), "/v1/mcp", ""), {
       fetchImpl: ctx.fetchImpl, headers: AGENT_API_HEADERS,
     });
   }
-  if (unified && "resource" in need) need = { ...need, scopes: [...new Set([...need.scopes, ...callScopes(call)])] };
+  if (isMcp && "resource" in need) need = { ...need, scopes: [...new Set([...need.scopes, ...callScopes(call)])] };
   const started = Date.now();
   const principal = await resolvePrincipal(request, need, ctx);
   if (row.to === "mcp" && principal.kind !== "oauth")
@@ -301,10 +305,11 @@ async function serve(
       { headers: { "cache-control": "no-store" } },
     );
   } else {
-    // MCP: Rust maps each tools/call to its business scope, so the bearer
-    // carries every scope of the grant; the edge never reads the body.
+    // MCP: Edge checks the tool's OAuth scope and swaps Build handles in the
+    // JSON-RPC body, then forwards the grant's scopes so api-server can enforce
+    // the same table and translate to backend scopes.
     const minted = row.to === "mcp" ? scopesOn(principal, resource!, ctx) : scopes;
-    const handles = unified && call?.method === "tools/call" ? BuildHandles.from(ctx.env, ctx.now) : null;
+    const handles = isMcp && call?.method === "tools/call" ? BuildHandles.from(ctx.env, ctx.now) : null;
     const hydrated = handles && call ? await handles.hydrate(request, call, principal.accountId) : { ok: true as const, request };
     response = hydrated.ok
       ? await toScopedApi(hydrated.request, principal, minted, resource!, row.to === "payment" ? "payment" : "agent", ctx)
@@ -425,11 +430,20 @@ async function catalog(
 export async function handlePortalRequest(request: Request, ctx: PortalContext): Promise<Response> {
   const { host, pathname } = new URL(request.url);
   if (host === ctx.env.AGENT_MCP_HOST) {
-    if (pathname === "/.well-known/oauth-protected-resource") return oauthDiscovery(request, ctx);
-    if (pathname === "/") return served(ROUTES.filter((row) => row.on === "agentGatewayMcp"), request, ctx, ctx.resources.dedicatedAgentGatewayMcp);
+    if (
+      pathname === "/.well-known/oauth-protected-resource" ||
+      pathname.startsWith("/.well-known/oauth-protected-resource/")
+    )
+      return oauthDiscovery(request, ctx);
+    if (pathname === "/")
+      return served(ROUTES.filter((row) => row.on === "mcp"), request, ctx, ctx.resources.mcp);
+    const agentResource = `https://${ctx.env.AGENT_MCP_HOST}${pathname}`;
+    if (agentMcpName(ctx.resources, agentResource))
+      return served(ROUTES.filter((row) => row.on === "agentMcp"), request, ctx, agentResource);
     return new Response(null, { status: 404 });
   }
-  if (pathname === "/v1/agent/mcp" || pathname === "/v1/pipeline/mcp") return new Response(null, { status: 404 });
+  if (ctx.env.AGENT_MCP_HOST && (pathname === "/v1/mcp" || pathname.startsWith("/v1/mcp/")))
+    return new Response(null, { status: 404 });
   const account = await handleAuthRequest(request, ctx);
   if (account) return account;
   if (pathname === "/.well-known/api-catalog") return discovery(request, ctx);

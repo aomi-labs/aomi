@@ -104,14 +104,14 @@ describe("OAuth request policy", () => {
       ),
     );
     for (const scope of [
-      "agent:read mcp:agent",
+      "agent:read mcp",
       "openid profile email",
       "agent:read openid",
     ])
       await expectReject(enforceAomiOAuthRequestPolicy(device(scope)));
     await expectReject(
       enforceAomiOAuthRequestPolicy(
-        device("mcp:agent", "https://portal.example/v1/mcp"),
+        device("mcp", "https://portal.example/v1/mcp"),
       ),
     );
   });
@@ -151,11 +151,11 @@ describe("OAuth request policy", () => {
       enforceAomiOAuthRequestPolicy(
         new Request(
           `https://portal.example/api/auth/oauth2/authorize?${new URLSearchParams(
-            { resource, scope: resource.endsWith("/v1/mcp") ? "mcp aomi:write" : "mcp:agent agent:write", client_id: "codex" },
+            { resource, scope: "mcp aomi:write", client_id: "codex" },
           )}`,
         ),
       );
-    const world = "https://portal.example/v1/agents/aomi%2Fworld/mcp";
+    const world = "https://portal.example/v1/mcp/aomi/world";
     mocks.registerAgentMcpResource.mockResolvedValueOnce(true);
     await expectContinue(authorize(world));
     expect(mocks.registerAgentMcpResource).toHaveBeenCalledWith(world);
@@ -169,15 +169,11 @@ describe("OAuth request policy", () => {
     });
     mocks.registerAgentMcpResource.mockResolvedValueOnce(true);
     mocks.bindClientResource.mockResolvedValueOnce("resource_conflict");
-    await expectReject(
-      authorize("https://portal.example/v1/agents/aomi%2Fother/mcp"),
-    );
+    await expectReject(authorize("https://portal.example/v1/mcp/aomi/other"));
     mocks.registerAgentMcpResource.mockResolvedValueOnce(false);
-    await expectReject(
-      authorize("https://portal.example/v1/agents/aomi%2Fgone/mcp"),
-    );
+    await expectReject(authorize("https://portal.example/v1/mcp/aomi/gone"));
     mocks.registerAgentMcpResource.mockClear();
-    await expectReject(authorize("https://portal.example/v1/agents/World/mcp"));
+    await expectReject(authorize("https://portal.example/v1/mcp/aomi/World"));
     await expectContinue(authorize("https://portal.example/v1/mcp"));
     expect(mocks.registerAgentMcpResource).not.toHaveBeenCalled();
   });
@@ -194,7 +190,7 @@ describe("OAuth request policy", () => {
     );
   });
 
-  it("limits unauthenticated DCR to an exact MCP resource", async () => {
+  it("limits unauthenticated DCR to the MCP resource", async () => {
     const register = (resource: string) =>
       enforceAomiOAuthRequestPolicy(
         new Request("https://portal.example/api/auth/oauth2/register", {
@@ -204,7 +200,7 @@ describe("OAuth request policy", () => {
             token_endpoint_auth_method: "none",
             grant_types: ["authorization_code", "refresh_token"],
             resources: [resource],
-            scope: resource.endsWith("/v1/mcp") ? "mcp aomi:read" : "agent:read mcp:agent",
+            scope: "mcp aomi:read",
           }),
         }),
       );
@@ -213,18 +209,18 @@ describe("OAuth request policy", () => {
       register(`https://portal.example/${["agent", "mcp"].join("/")}`),
     );
     await expectReject(register("https://portal.example/v1/agent"));
+    await expectReject(
+      register("https://portal.example/v1/agents/aomi%2Fworld/mcp"),
+    );
 
     // An active agent's MCP is registered, then accepted; an unknown one is not.
-    const world = "https://portal.example/v1/agents/aomi%2Fworld/mcp";
+    const world = "https://portal.example/v1/mcp/aomi/world";
     mocks.registerAgentMcpResource.mockResolvedValueOnce(true);
-    // The resource is bound at first authorize, so registration forwards none.
     const registered = await expectContinue(register(world));
     expect(mocks.registerAgentMcpResource).toHaveBeenLastCalledWith(world);
     await expect(registered.json()).resolves.not.toHaveProperty("resources");
     mocks.registerAgentMcpResource.mockResolvedValueOnce(false);
-    await expectReject(
-      register("https://portal.example/v1/agents/aomi%2Fgone/mcp"),
-    );
+    await expectReject(register("https://portal.example/v1/mcp/aomi/gone"));
   });
 
   it("accepts RFC 7591 registration that declares no resource", async () => {
