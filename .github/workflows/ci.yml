@@ -26,6 +26,7 @@ jobs:
       consumer_compat: ${{ steps.select.outputs.consumer_compat }}
       workflow_policy: ${{ steps.select.outputs.workflow_policy }}
       preview: ${{ steps.select.outputs.preview }}
+      pinned_workflows: ${{ steps.pinned.outputs.changed }}
     steps:
       - name: Checkout comparison history
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -42,362 +43,50 @@ jobs:
           CI_FORCE_FULL: ${{ (github.ref == 'refs/heads/prod' || github.base_ref == 'prod') && '1' || '0' }}
         run: node .github/scripts/select-ci-paths.mjs
 
-  cli-release:
-    name: CLI release tests · public build-core
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/build-core
-        with:
-          cache: "true"
-      - run: corepack enable
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @aomi-labs/cli build
-      - name: Exercise the built CLI and platform package
+      # A PR that changes the main-pinned check workflows runs its own copy.
+      - name: Detect changes to the main-pinned check workflows
+        id: pinned
+        if: github.event_name == 'pull_request'
         env:
-          AOMI_BUILD_CORE: ${{ github.workspace }}/output/aomi-sdk/target/release/aomi-build-core
-          AOMI_SDK_DIR: ${{ github.workspace }}/output/aomi-sdk
+          CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          pnpm exec vitest run --maxWorkers=2 packages/cli/src/release.test.ts --reporter=default --reporter=json --outputFile=output/ci/cli-release-tests.json
-          node scripts/check-test-results.mjs output/ci/cli-release-tests.json
-
-  packages:
-    name: Packages · lint, types, tests, builds
-    needs: changes
-    if: needs.changes.outputs.packages == 'true'
-    runs-on: ubuntu-latest
-    services:
-      auth-postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_DB: aomi_auth_loopback_test_ci
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_USER: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d aomi_auth_loopback_test_ci"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    env:
-      AOMI_AUTH_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/aomi_auth_loopback_test_ci
-      AOMI_TEST_DATABASE_DISPOSABLE: "1"
-      AOMI_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/aomi_auth_loopback_test_ci
-    steps:
-      - name: Checkout exact source
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Enable corepack
-        run: corepack enable
-
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Enforce frontend dependency boundaries
-        run: pnpm run check:frontend-boundaries
-
-      - name: Enforce design tokens (Chat and Build)
-        run: pnpm run check:design-tokens
-
-      - name: Lint and typecheck workspace
-        run: pnpm run lint && pnpm run typecheck && pnpm run check:route-scopes
-
-      - name: Build every publishable package
-        run: pnpm run build:packages
-
-      - name: Verify shared account package tarball
-        run: pnpm --filter @aomi-labs/account pack --pack-destination /tmp/aomi-account-pack
-
-      - name: Run workspace tests and committed OpenAPI contract
-        run: |
-          pnpm exec vitest run --exclude packages/cli/src/release.test.ts --reporter=default --reporter=json --outputFile=output/ci/workspace-tests.json
-          node scripts/check-test-results.mjs output/ci/workspace-tests.json
-
-      # Full widget suite, including the dist boundary checks that need the
-      # build:packages output above. Locally, `pnpm check` runs the same suite
-      # minus src/package-boundary.test.ts (pnpm run test:widget).
-      - name: Run widget library tests
-        run: |
-          pnpm --filter @aomi-labs/widget test --reporter=default --reporter=json --outputFile=../../output/ci/widget-tests.json
-          node scripts/check-test-results.mjs output/ci/widget-tests.json
-
-  consumer-compat:
-    name: Consumer compatibility · packed SDK and widget
-    needs: changes
-    if: needs.changes.outputs.consumer_compat == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - name: Checkout candidate and trusted baseline history
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Enable corepack
-        run: corepack enable
-
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Verify trusted-baseline isolation
-        run: node --test tests/contracts/*.test.mjs
-
-      - name: Check protected consumers against candidate packages
-        run: pnpm run test:contracts
-
-  widget-contracts:
-    name: Widget package contracts · API, fresh installs, docs
-    needs: changes
-    if: needs.changes.outputs.consumer_compat == 'true'
-    uses: ./.github/workflows/widget-package-contracts.yml
-    secrets:
-      AOMI_DOCS_READ_TOKEN: ${{ secrets.AOMI_DOCS_READ_TOKEN }}
-
-  apps:
-    name: Apps · affected surfaces
-    needs: changes
-    if: needs.changes.outputs.apps == 'true'
-    runs-on: ubuntu-latest
-    services:
-      auth-postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_DB: aomi_auth_loopback_test_ci
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_USER: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d aomi_auth_loopback_test_ci"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    env:
-      AOMI_AUTH_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/aomi_auth_loopback_test_ci
-      AOMI_TEST_DATABASE_DISPOSABLE: "1"
-      AOMI_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/aomi_auth_loopback_test_ci
-    steps:
-      - name: Checkout exact source
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Enable corepack
-        run: corepack enable
-
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Build package prerequisites
-        run: pnpm run build:packages
-
-      - name: Check affected apps
-        env:
-          CHECK_PORTAL: ${{ needs.changes.outputs.portal }}
-          CHECK_BUILD: ${{ needs.changes.outputs.build }}
-          CHECK_LANDING: ${{ needs.changes.outputs.landing }}
-        run: |
-          set -euo pipefail
-          if [ "$CHECK_PORTAL" = true ]; then
-            pnpm run lint:portal
-            pnpm run typecheck:portal
-            pnpm --filter portal exec vitest run --reporter=default --reporter=json --outputFile=../../output/ci/portal-tests.json
-            node scripts/check-test-results.mjs output/ci/portal-tests.json
-          fi
-          if [ "$CHECK_BUILD" = true ]; then
-            pnpm run lint:aomi-build
-            pnpm run typecheck:aomi-build
-            pnpm --filter aomi-build test --reporter=default --reporter=json --outputFile=output/ci/build-tests.json
-            node scripts/check-test-results.mjs output/ci/build-tests.json
-          fi
-          if [ "$CHECK_LANDING" = true ]; then
-            pnpm run lint:landing
-            pnpm run typecheck:landing
-            pnpm run test:landing
+          if git diff --quiet "$CI_BASE_SHA...$CI_HEAD_SHA" -- \
+            .github/workflows/ci-heavy.yml .github/workflows/widget-package-contracts.yml; then
+            echo changed=false >> "$GITHUB_OUTPUT"
+          else
+            echo changed=true >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Build affected apps
-        env:
-          CHECK_PORTAL: ${{ needs.changes.outputs.portal }}
-          CHECK_BUILD: ${{ needs.changes.outputs.build }}
-          CHECK_LANDING: ${{ needs.changes.outputs.landing }}
-          BETTER_AUTH_SECRET: ci-build-only-secret-at-least-32-bytes-long
-          BETTER_AUTH_URL: http://localhost:3000
-          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/aomi_auth_loopback_test_ci
-          NEXT_PUBLIC_PROJECT_ID: 000000000000000000000000000000000000000000
-          NEXT_PUBLIC_PARA_API_KEY: ci-fixture-not-a-secret
-          NEXT_PUBLIC_PARA_ENVIRONMENT: BETA
-          BACKEND_URL: ${{ github.ref == 'refs/heads/prod' && 'https://api.aomi.dev' || 'https://api-staging.aomi.dev' }}
-          AOMI_AGENT_API_URL: ${{ github.ref == 'refs/heads/prod' && 'https://agent-tunnel.aomi.dev' || 'https://agent-staging-tunnel.aomi.dev' }}
-        run: |
-          set -euo pipefail
-          if [ "$CHECK_PORTAL" = true ]; then
-            pnpm run build:portal
-            AOMI_DEPLOY_TARGET=cloudflare pnpm --filter portal build:app
-          fi
-          # Start apps build for Vercel (deployed) and Cloudflare Workers.
-          if [ "$CHECK_BUILD" = true ]; then
-            pnpm run build:aomi-build
-            AOMI_DEPLOY_TARGET=cloudflare pnpm --filter aomi-build build:app
-          fi
-          if [ "$CHECK_LANDING" = true ]; then
-            pnpm run build:landing
-            AOMI_DEPLOY_TARGET=cloudflare pnpm --filter landing build:app
-          fi
-
-  browser-contracts:
-    name: Production Browser Contracts · auth and packaged widget
+  checks:
+    name: Checks
     needs: changes
-    if: needs.changes.outputs.browser_contracts == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    services:
-      auth-postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_DB: aomi_auth_loopback_test_ci
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_USER: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d aomi_auth_loopback_test_ci"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    env:
-      # Consumer sources come from the owner-reviewed Git pin in tests/contracts.
-      AOMI_TEST_DATABASE_DISPOSABLE: "1"
-      AOMI_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/aomi_auth_loopback_test_ci
-    steps:
-      - name: Checkout candidate and trusted baseline history
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          fetch-depth: 0
-          persist-credentials: false
+    # Same-repository and fork PRs alike; ci-heavy.yml picks the runner.
+    if: github.event_name == 'pull_request' && needs.changes.outputs.pinned_workflows != 'true'
+    uses: aomi-labs/aomi/.github/workflows/ci-heavy.yml@main # zizmor: ignore[unpinned-uses] the Daytona runner group admits this file at refs/heads/main only
+    with:
+      daytona: true
+      packages: ${{ needs.changes.outputs.packages == 'true' }}
+      apps: ${{ needs.changes.outputs.apps == 'true' }}
+      portal: ${{ needs.changes.outputs.portal == 'true' }}
+      build: ${{ needs.changes.outputs.build == 'true' }}
+      landing: ${{ needs.changes.outputs.landing == 'true' }}
+      browser_contracts: ${{ needs.changes.outputs.browser_contracts == 'true' }}
+      consumer_compat: ${{ needs.changes.outputs.consumer_compat == 'true' }}
 
-      - name: Enable corepack
-        run: corepack enable
-
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - name: Use npm11 for strict packed-consumer peer resolution
-        run: npm install --global npm@11
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Install matching Chromium
-        run: pnpm exec playwright install chromium
-
-      - name: Run against the production Portal and packed consumers
-        run: pnpm run test:browser:contracts
-
-      - name: Upload sanitized diagnostics
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: browser-contracts-${{ github.sha }}
-          path: |
-            output/playwright/browser-contracts/
-            output/playwright/test-results/
-          if-no-files-found: error
-          retention-days: 14
-
-  packed-consumers:
-    name: Packed Consumers · journeys and performance gate
+  checks-local:
+    name: Checks
     needs: changes
-    if: needs.changes.outputs.browser_contracts == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    services:
-      auth-postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_DB: aomi_auth_loopback_test_ci
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_USER: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d aomi_auth_loopback_test_ci"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    env:
-      # Consumer sources come from the owner-reviewed Git pin in tests/contracts.
-      AOMI_TEST_DATABASE_DISPOSABLE: "1"
-      AOMI_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/aomi_auth_loopback_test_ci
-    steps:
-      - name: Checkout candidate and trusted baseline history
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Enable corepack
-        run: corepack enable
-
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - name: Use npm11 for strict packed-consumer peer resolution
-        run: npm install --global npm@11
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Install matching Chromium
-        run: pnpm exec playwright install chromium
-
-      - name: Typecheck browser suites
-        run: pnpm exec tsc --project tsconfig.journeys.json --noEmit
-
-      - name: Run against the production Portal and packed consumers
-        run: pnpm run test:browser:consumers
-
-      - name: Upload sanitized diagnostics
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: packed-consumers-${{ github.sha }}
-          path: |
-            output/playwright/packed-consumers/
-            output/playwright/journeys/
-            output/playwright/journeys.json
-          if-no-files-found: error
-          retention-days: 14
+    if: github.event_name != 'pull_request' || needs.changes.outputs.pinned_workflows == 'true'
+    uses: ./.github/workflows/ci-heavy.yml
+    with:
+      packages: ${{ needs.changes.outputs.packages == 'true' }}
+      apps: ${{ needs.changes.outputs.apps == 'true' }}
+      portal: ${{ needs.changes.outputs.portal == 'true' }}
+      build: ${{ needs.changes.outputs.build == 'true' }}
+      landing: ${{ needs.changes.outputs.landing == 'true' }}
+      browser_contracts: ${{ needs.changes.outputs.browser_contracts == 'true' }}
+      consumer_compat: ${{ needs.changes.outputs.consumer_compat == 'true' }}
 
   promotion-policy:
     name: Production Promotion Policy
@@ -492,7 +181,7 @@ jobs:
   live-production-contract:
     name: Production Backend Contract
     if: github.event_name == 'push' && github.ref == 'refs/heads/prod'
-    needs: [packages, apps]
+    needs: checks-local
     runs-on: ubuntu-latest
     steps:
       - name: Checkout production source
@@ -548,13 +237,8 @@ jobs:
     needs:
       [
         changes,
-        cli-release,
-        packages,
-        apps,
-        browser-contracts,
-        packed-consumers,
-        consumer-compat,
-        widget-contracts,
+        checks,
+        checks-local,
         promotion-policy,
         hotfix-divergence,
         live-production-contract,
@@ -564,19 +248,9 @@ jobs:
     steps:
       - name: Aggregate required checks
         env:
-          CLI_RELEASE_RESULT: ${{ needs.cli-release.result }}
           CHANGES_RESULT: ${{ needs.changes.result }}
-          PACKAGES_SELECTED: ${{ needs.changes.outputs.packages }}
-          PACKAGES_RESULT: ${{ needs.packages.result }}
-          APPS_SELECTED: ${{ needs.changes.outputs.apps }}
-          APPS_RESULT: ${{ needs.apps.result }}
-          BROWSER_SELECTED: ${{ needs.changes.outputs.browser_contracts }}
-          BROWSER_RESULT: ${{ needs.browser-contracts.result }}
-          PACKED_RESULT: ${{ needs.packed-consumers.result }}
-          CONSUMER_SELECTED: ${{ needs.changes.outputs.consumer_compat }}
-          CONSUMER_RESULT: ${{ needs.consumer-compat.result }}
-          WIDGET_CONTRACT_SELECTED: ${{ needs.changes.outputs.consumer_compat }}
-          WIDGET_CONTRACT_RESULT: ${{ needs.widget-contracts.result }}
+          CHECKS_RESULT: ${{ needs.checks.result }}
+          CHECKS_LOCAL_RESULT: ${{ needs.checks-local.result }}
           WORKFLOW_SELECTED: ${{ needs.changes.outputs.workflow_policy }}
           WORKFLOW_RESULT: ${{ needs.workflow-policy.result }}
           PROMOTION_RESULT: ${{ needs.promotion-policy.result }}
@@ -597,13 +271,12 @@ jobs:
           }
 
           test "$CHANGES_RESULT" = success
-          test "$CLI_RELEASE_RESULT" = success
-          require_selected "$PACKAGES_SELECTED" "$PACKAGES_RESULT" packages
-          require_selected "$APPS_SELECTED" "$APPS_RESULT" apps
-          require_selected "$BROWSER_SELECTED" "$BROWSER_RESULT" browser-contracts
-          require_selected "$BROWSER_SELECTED" "$PACKED_RESULT" packed-consumers
-          require_selected "$CONSUMER_SELECTED" "$CONSUMER_RESULT" consumer-compat
-          require_selected "$WIDGET_CONTRACT_SELECTED" "$WIDGET_CONTRACT_RESULT" widget-contracts
+          # Exactly one copy of ci-heavy.yml runs, and its own aggregate
+          # fails when a selected check is missing.
+          case "$CHECKS_RESULT/$CHECKS_LOCAL_RESULT" in
+            success/skipped|skipped/success) ;;
+            *) echo "checks ended as $CHECKS_RESULT and checks-local as $CHECKS_LOCAL_RESULT" >&2; exit 1 ;;
+          esac
           require_selected "$WORKFLOW_SELECTED" "$WORKFLOW_RESULT" workflow-policy
           case "$PROMOTION_RESULT" in success|skipped) ;; *) exit 1 ;; esac
           case "$HOTFIX_RESULT" in success|skipped) ;; *) exit 1 ;; esac
