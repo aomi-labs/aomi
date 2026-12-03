@@ -1,0 +1,15 @@
+name: Fork probe reusable
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  label:
+    name: label from a fork reusable workflow
+    runs-on: daytona-16vcpu-ubuntu-2404
+    timeout-minutes: 5
+    steps:
+      - run: echo "fork reusable job got runner $RUNNER_NAME" && hostname

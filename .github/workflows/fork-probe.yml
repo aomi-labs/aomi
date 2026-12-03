@@ -1,0 +1,26 @@
+name: Fork probe
+
+# Isolation probe from a fork: every job below asks for a Daytona runner.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  direct-label:
+    name: A direct Daytona label
+    runs-on: daytona-16vcpu-ubuntu-2404
+    timeout-minutes: 5
+    steps:
+      - run: echo "fork job got runner $RUNNER_NAME" && hostname
+
+  fork-reusable:
+    name: B fork reusable workflow
+    uses: ./.github/workflows/fork-probe-reusable.yml
+
+  pinned-main:
+    name: C pinned ci-heavy at main
+    uses: aomi-labs/aomi/.github/workflows/ci-heavy.yml@main
+    with:
+      daytona: true
