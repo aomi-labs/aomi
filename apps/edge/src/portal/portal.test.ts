@@ -871,6 +871,25 @@ describe("portal surface: OAuth tokens", () => {
 
 describe("portal surface: MCP", () => {
   it.each([
+    ["/v1/agent/mcp", "/v1/agent", "agent:read agent:write"],
+    ["/v1/pipeline/mcp", "/v1/pipeline", "pipeline:catalog pipeline:execute"],
+  ])("answers the retired %s with a plain 404 before any auth", async (path, rest, scope) => {
+    // Not an OAuth challenge for the REST resource whose catch-all it falls under.
+    const token = await oauthToken({ sub: "user", scope, aud: `${PORTAL}${rest}` });
+    for (const method of ["GET", "POST"])
+      for (const authorization of [undefined, `Bearer ${token}`]) {
+        const response = await portal(path, {
+          method,
+          headers: authorization ? { authorization } : {},
+          ...(method === "POST" ? { body: "{}" } : {}),
+        });
+        expect(response.status).toBe(404);
+        expect(response.headers.get("www-authenticate")).toBeNull();
+      }
+    expect(seen).toHaveLength(0);
+  });
+
+  it.each([
     ["server/discover", undefined],
     ["tools/list", undefined],
     ["tools/call", "aomi_chat"],
