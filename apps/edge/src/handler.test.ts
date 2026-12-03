@@ -974,7 +974,7 @@ function apiServer(log: Request[] = []): FetchLike {
 describe("Task venue adapters", () => {
   const url = "https://api-staging.aomi.dev/v1/task/build";
 
-  it("never forwards a venue's Authorization, cookie or router headers on Task routes", async () => {
+  it("forwards the account bearer and Idempotency-Key only on the Task build, never cookies or router headers", async () => {
     const log: Request[] = [];
     const response = await handleRequest(
       new Request(url, {
@@ -992,9 +992,9 @@ describe("Task venue adapters", () => {
       env,
       apiServer(log),
     );
-    expect(response.status).toBe(202);
+    expect(response.status).toBe(401);
     const [upstream] = log;
-    expect(upstream.headers.get("authorization")).toBeNull();
+    expect(upstream.headers.get("authorization")).toBe("Bearer venue-token");
     expect(upstream.headers.get("cookie")).toBeNull();
     expect(upstream.headers.get("x-venue-trace")).toBeNull();
     expect(upstream.headers.get("payment-signature")).toBe("proof");

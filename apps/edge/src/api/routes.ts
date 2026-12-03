@@ -143,19 +143,26 @@ const TASK_JOB_PATH =
   /^\/v1\/task\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/(status|result)$/i;
 
 /**
- * Task routes are public and wallet-paid: a venue's own Authorization, cookies
- * and router headers are the venue's business, never the API Server's (which
- * answers 401 to any bearer).
+ * Task job routes (status, result) are capability-addressed by their retrieval
+ * token: a caller's Authorization, cookies and router headers never reach the
+ * API Server.
  */
-const TASK_HEADERS: HeaderPolicy = {
-  request: new Set([
-    "accept",
-    "content-type",
-    "content-length",
-    "payment-signature",
-    "user-agent",
-    "x-request-id",
-  ]),
+const TASK_REQUEST_HEADERS = [
+  "accept",
+  "content-type",
+  "content-length",
+  "payment-signature",
+  "user-agent",
+  "x-request-id",
+];
+const TASK_HEADERS: HeaderPolicy = { request: new Set(TASK_REQUEST_HEADERS) };
+
+/**
+ * Preparing a Task needs an account bearer, and a retry with the same
+ * Idempotency-Key returns the same job. Cookies and router headers still stay here.
+ */
+const TASK_BUILD_HEADERS: HeaderPolicy = {
+  request: new Set([...TASK_REQUEST_HEADERS, "authorization", "idempotency-key"]),
 };
 
 /** Agent REST carries its own bearer; cookies and router headers never reach the API Server. */
@@ -264,7 +271,7 @@ export function resolveRoute(
       return one("jwks", cfg.apiServer, pathname, search);
     if (isTaskPath(pathname))
       return one("task", cfg.apiServer, pathname, search, {
-        headers: TASK_HEADERS,
+        headers: pathname === TASK_BUILD_PATH ? TASK_BUILD_HEADERS : TASK_HEADERS,
       });
   }
   if (BOT_MINI_APP_PATH.test(pathname))

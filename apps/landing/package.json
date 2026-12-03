@@ -38,6 +38,7 @@
     "@getpara/react-core": "2.19.0",
     "@getpara/react-sdk": "2.19.0",
     "@mdx-js/react": "^3.1.1",
+    "@phosphor-icons/react": "2.1.10",
     "@privy-io/react-auth": "^2.0.0",
     "@privy-io/wagmi": "^1.0.0",
     "@radix-ui/react-avatar": "^1.1.10",

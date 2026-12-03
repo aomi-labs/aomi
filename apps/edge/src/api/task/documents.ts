@@ -179,7 +179,11 @@ export function taskOpenapi(terms: TaskTerms, canonical: Ordered): Ordered {
 
   const example = exampleRequest(exampleChain(terms));
   const json = paths.at("/v1/task/build").at("post").at("requestBody").at("content").at("application/json");
-  const properties = json.at("schema").at("properties");
+  // The API Server names the build body as a component (`$ref` TaskIntent); older contracts inline it.
+  const schema = json.at("schema");
+  const ref = schema.get("$ref");
+  const body = typeof ref === "string" ? components.at("schemas").at(ref.split("/").pop()!) : schema;
+  const properties = body.at("properties");
   properties.at("chainId").set("enum", chains(terms));
   // Importers otherwise turn the first allowed chain into a misleading sample.
   properties.at("intent").set("example", example.intent);
