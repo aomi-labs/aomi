@@ -17,7 +17,7 @@ const portal = "https://portal.example";
 const resource = `${portal}/v1/agent` as const;
 // Agent, Pipeline and Account share one `/v1` sign-in; MCP keeps its own.
 const apiResource = `${portal}/v1` as const;
-const mcpResource = `${portal}/v1/agent/mcp` as const;
+const mcpResource = `${portal}/v1/mcp` as const;
 afterEach(() => {
   vi.unstubAllGlobals();
   savedSessions.clear();

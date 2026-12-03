@@ -99,7 +99,7 @@ describe("wrapFetchWithAccountBearer", () => {
       getBearer,
     );
 
-    await wrapped("https://aomi.chat/v1/pipeline/mcp", {
+    await wrapped("https://aomi.chat/v1/pipeline/packages", {
       method: "POST",
     });
 

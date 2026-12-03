@@ -25,8 +25,8 @@ uses `/api/public/catalog/{models,packages}`.
 
 The public MCP resources are the one Aomi MCP at `/v1/mcp` and a hosted
 agent's MCP at `/<publisher>/<name>` on the MCP host (`/v1/mcp/<publisher>/<name>`
-on a deployment without one); the retired `/v1/agent/mcp`, `/v1/pipeline/mcp`
-and `/v1/agents/<agent>/mcp` answer 404. Each MCP transport
+on a deployment without one); the retired `/v1/agents/<agent>/mcp`
+answers 404. Each MCP transport
 requires its own exact OAuth resource grant.
 
 Each environment also has an MCP host (`AGENT_MCP_HOST`: `mcp.aomi.dev`,

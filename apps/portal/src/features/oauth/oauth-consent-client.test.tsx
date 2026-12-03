@@ -89,7 +89,6 @@ describe("OAuthConsentClient", () => {
     );
     expect(consentAgent("https://mcp.aomi.dev/")).toBeUndefined();
     expect(consentAgent("https://aomi.chat/v1/mcp")).toBeUndefined();
-    expect(consentAgent("https://aomi.chat/v1/agent/mcp")).toBeUndefined();
     expect(consentAgent("https://mcp.aomi.dev/aomi/World")).toBeUndefined();
     expect(consentAgent(null)).toBeUndefined();
   });

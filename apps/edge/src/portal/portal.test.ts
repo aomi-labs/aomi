@@ -2348,7 +2348,7 @@ describe("dedicated agent MCP host", () => {
     expect(denied.status).toBe(401);
     expect(denied.headers.get("www-authenticate")).toContain(`resource_metadata="${metadata}"`);
     expect(await (await call(metadata)).json()).toMatchObject({ resource, authorization_servers: [ISSUER] });
-    for (const path of ["/api/auth", "/pipeline", "/.well-known/oauth-protected-resource/pipeline", "/v1/agent/mcp", "/.well-known/oauth-authorization-server"]) {
+    for (const path of ["/api/auth", "/.well-known/oauth-authorization-server"]) {
       expect((await call(origin + path)).status).toBe(404);
     }
   });
@@ -2360,7 +2360,6 @@ describe("dedicated agent MCP host", () => {
       const token = await oauthToken({ sub: "user", scope, aud });
       return call(url, { method: "POST", headers: { authorization: `Bearer ${token}` }, body: "{}" });
     };
-    expect((await post(resource, origin + (path === "/" ? "/pipeline" : "/"))).status).toBe(401);
     expect((await post(resource, legacy)).status).toBe(401);
     expect((await post(legacy, resource)).status).toBe(404);
     expect((await post(resource, resource)).status).toBe(200);

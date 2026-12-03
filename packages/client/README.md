@@ -89,8 +89,7 @@ The public MCP resource is `https://mcp.aomi.dev/` (scopes `mcp`,
 `https://mcp.aomi.dev/<publisher>/<name>` with the same scopes. A deployment
 without an MCP host serves them at `https://<portal>/v1/mcp` and
 `https://<portal>/v1/mcp/<publisher>/<name>`.
-The retired `/v1/agent/mcp`, `/v1/pipeline/mcp`, `/v1/agents/<agent>/mcp`, `/api/mcp` and `/api/mcp/direct`
-paths are not aliases. Discovery (`initialize`, `tools/list`, `aomi_search`,
+The retired `/v1/agents/<agent>/mcp`, `/api/mcp` and `/api/mcp/direct` paths are not aliases. Discovery (`initialize`, `tools/list`, `aomi_search`,
 `aomi_describe`) needs no token; every other tool uses Better Auth OAuth with
 PKCE and an exact resource audience, and a token without the tool's scope gets
 an `insufficient_scope` challenge naming it.

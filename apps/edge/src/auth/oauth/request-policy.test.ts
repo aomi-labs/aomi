@@ -473,8 +473,6 @@ describe("OAuth request policy", () => {
         "mcp", "aomi:read", "aomi:write", "offline_access",
       ].sort(),
     );
-
-    await expectReject(authorizeWith("https://portal.example/v1/pipeline/mcp", CODEX_SCOPES));
   });
 
   it("binds a resource-less public client on first authorize and rejects widening", async () => {

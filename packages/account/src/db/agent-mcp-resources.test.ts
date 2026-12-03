@@ -55,7 +55,7 @@ async function fixture(run: (schema: string) => Promise<void>) {
       .map(
         (table) => `
       create table ba_oauth_${table} (id text primary key, token text, resources jsonb);
-      insert into ba_oauth_${table} values ('grant', 'opaque-fixture', '["https://portal.test/v1/apps/world/mcp","https://portal.test/v1/agent/mcp"]'), ('empty', '', '[]'), ('null', '', null);`,
+      insert into ba_oauth_${table} values ('grant', 'opaque-fixture', '["https://portal.test/v1/apps/world/mcp","https://portal.test/v1/mcp"]'), ('empty', '', '[]'), ('null', '', null);`,
       )
       .join("")}
   `);
@@ -81,7 +81,7 @@ describe.skipIf(!enabled)("hosted MCP resource migration", () => {
       expect(rows).toContain("0\n1\nCanonical MCP\n");
       expect(rows.match(/opaque-fixture:/g)).toHaveLength(4);
       expect(rows).toContain(
-        '"https://portal.test/v1/agents/aomi%2Fworld/mcp", "https://portal.test/v1/agent/mcp"',
+        '"https://portal.test/v1/agents/aomi%2Fworld/mcp", "https://portal.test/v1/mcp"',
       );
     });
   });

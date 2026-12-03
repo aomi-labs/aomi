@@ -97,9 +97,9 @@ describe("public Agent, Pipeline, and Account OpenAPI snapshot", () => {
     )) {
       expect(publicApi.paths).not.toHaveProperty(removed);
     }
-    // One Aomi MCP; the retired agent and pipeline MCP paths are gone.
+    // One Aomi MCP; the retired per-agent MCP path is gone.
     expect(publicApi.paths["/v1/mcp"].post.operationId).toBe("mcp");
-    for (const retired of ["/v1/agent/mcp", "/v1/pipeline/mcp", "/v1/agents/{agent}/mcp"]) {
+    for (const retired of ["/v1/agents/{agent}/mcp"]) {
       expect(publicApi.paths).not.toHaveProperty(retired);
     }
   });
