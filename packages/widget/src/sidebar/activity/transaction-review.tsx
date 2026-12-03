@@ -26,14 +26,21 @@ import {
   focusRing,
 } from "./presentation";
 
-/** The panel's one decision: 40 px high, with every button's corner. */
-const reviewButtonClass = cn(focusRing, "rounded-control h-10");
+/** The panel's one decision: at least 40 px high, with every button's corner.
+ * A long label ("Sent, waiting for confirmation") wraps inside the button in
+ * a narrow panel instead of pushing it past the card's edge. */
+const reviewButtonClass = cn(
+  focusRing,
+  "rounded-control h-auto min-h-10 min-w-0 whitespace-normal py-2 text-center",
+);
+/** A button label that wraps in balanced lines when the panel is narrow. */
+const reviewLabelClass = "min-w-0 text-balance break-words";
 // One half of the "<action> · n of m | Submit all" split button. No size
 // variant: the shared container owns the radius, so the halves stay square.
 const splitSegment = cn(
   aomiButton({ variant: "primary", size: null }),
   focusRing,
-  "type-control h-10 rounded-none px-3",
+  "type-control h-auto min-h-10 shrink whitespace-normal rounded-none px-3 py-2 text-center",
 );
 
 /** The signer isn't the active wallet: the primary action gets it ready first. */
@@ -193,7 +200,7 @@ export function TransactionReview({
       data-testid={testIds.txReview}
       data-action-id={review.id}
       aria-label="Wallet impact"
-      className="text-aomi-fg animate-in fade-in-0 slide-in-from-top-2 mt-3 min-w-0 duration-slow motion-reduce:animate-none"
+      className="text-aomi-fg animate-in fade-in-0 slide-in-from-top-2 duration-slow mt-3 min-w-0 motion-reduce:animate-none"
     >
       {warnings.length > 0 && (
         <div className="border-aomi-warning-line bg-aomi-warning-tint text-aomi-warning rounded-card type-meta mb-3 border p-3">
@@ -315,7 +322,7 @@ export function TransactionReview({
             ? "mt-3"
             : split
               ? "mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-2"
-              : "mt-3 grid grid-cols-[1fr_1.7fr] gap-2"
+              : "mt-3 grid grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)] gap-2"
         }
       >
         <AomiButton
@@ -345,7 +352,7 @@ export function TransactionReview({
                 disabled={approveDisabled}
                 className={`${splitSegment} min-w-0 flex-1`}
               >
-                <span className="truncate">{label}</span>
+                <span className={reviewLabelClass}>{label}</span>
               </button>
               <span
                 className="bg-aomi-muted my-2 w-px shrink-0"
@@ -370,7 +377,7 @@ export function TransactionReview({
                 reviewButtonClass,
               )}
             >
-              <span className="truncate">
+              <span className={reviewLabelClass}>
                 {approveLabel ?? "Approve on Aomi"}
               </span>
               <ArrowSquareOutIcon />
@@ -383,7 +390,9 @@ export function TransactionReview({
               disabled={busy || approveDisabled}
             >
               <WalletIcon />
-              <span className="truncate">{busy ? busyLabel : label}</span>
+              <span className={reviewLabelClass}>
+                {busy ? busyLabel : label}
+              </span>
             </AomiButton>
           ))}
       </footer>
@@ -439,7 +448,7 @@ function ReviewFacts({
   return (
     <div className="type-meta flex min-w-0 flex-col gap-2">
       {signers.length > 0 || signatures > 1 ? (
-        <p className="flex min-w-0 items-center gap-1.5">
+        <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
           <WalletIcon className="text-aomi-muted size-3.5 shrink-0" />
           {signers.map((signer, index) => (
             <span
@@ -453,7 +462,7 @@ function ReviewFacts({
             </span>
           ))}
           {signatures > 1 ? (
-            <span className="text-aomi-muted shrink-0 whitespace-nowrap">
+            <span className="text-aomi-muted whitespace-nowrap">
               {signers.length ? "· " : ""}
               {signatures} signatures, in order
             </span>
@@ -467,7 +476,7 @@ function ReviewFacts({
         onClick={() => setOpen(!open)}
         className={cn(
           focusRing,
-          "rounded-control group/facts -mx-1 flex w-fit max-w-full items-center gap-1.5 px-1 text-left",
+          "rounded-control group/facts -mx-1 flex w-fit max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 px-1 text-left",
         )}
       >
         {check ? (
@@ -514,7 +523,7 @@ function ReviewFacts({
         <CaretDownIcon
           aria-hidden="true"
           className={cn(
-            "text-aomi-muted group-hover/facts:text-aomi-fg size-3 shrink-0 transition-transform duration-base motion-reduce:transition-none",
+            "text-aomi-muted group-hover/facts:text-aomi-fg duration-base size-3 shrink-0 transition-transform motion-reduce:transition-none",
             open && "rotate-180",
           )}
         />

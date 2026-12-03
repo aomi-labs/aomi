@@ -158,3 +158,49 @@ describe("TransactionReview labels", () => {
     expect(screen.queryByText(/Limited coverage/)).toBeNull();
   });
 });
+
+// jsdom has no layout, so this pins the classes that keep the card inside a
+// narrow panel (checked in a browser at 352 and 300 px rails, FX-U).
+describe("TransactionReview in a narrow panel", () => {
+  afterEach(cleanup);
+
+  it("wraps long labels and meta lines instead of overflowing", () => {
+    show(transactions(3), {
+      approving: true,
+      pendingLabel: "Sent, waiting for confirmation",
+      prompts: 3,
+    });
+    const footer = screen
+      .getByRole("button", { name: "Reject" })
+      .closest("footer")!;
+    // Tracks may shrink below their content; a plain 1fr would not.
+    expect(footer.className).toContain(
+      "grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)]",
+    );
+    const sent = screen.getByRole("button", {
+      name: "Sent, waiting for confirmation",
+    });
+    expect(sent.className).toMatch(/\bmin-w-0\b/);
+    expect(sent.className).toMatch(/\bwhitespace-normal\b/);
+    expect(sent.className).toMatch(/\bmin-h-10\b/);
+    expect(sent.className).not.toMatch(/(^|\s)h-10(\s|$)/);
+    expect(sent.querySelector(".truncate")).toBeNull();
+    // The signer line and the checks line wrap as whole phrases.
+    const signer = screen.getByText(/3 signatures, in order/).parentElement!;
+    expect(signer.className).toMatch(/\bflex-wrap\b/);
+    const checks = screen.getByRole("button", { name: /Simulation passed/ });
+    expect(checks.className).toMatch(/\bflex-wrap\b/);
+  });
+
+  it("lets both halves of the split button shrink", () => {
+    show(transactions(2), {
+      onApproveAll: vi.fn(),
+      batchProgress: { current: 1, total: 3 },
+    });
+    const all = screen.getByRole("button", { name: "Submit all" });
+    expect(all.className).toMatch(/(^|\s)shrink(\s|$)/);
+    expect(all.className).not.toMatch(/(^|\s)shrink-0(\s|$)/);
+    const send = screen.getByRole("button", { name: /1 of 3/ });
+    expect(send.className).toMatch(/\bmin-w-0\b/);
+  });
+});
