@@ -236,11 +236,12 @@ describe("Aomi OAuth resource policy", () => {
     expect(policy?.grantableScopes).toEqual([
       "mcp",
       "aomi:read",
-      "aomi:write",
+      "aomi:act",
+      "aomi:execute",
       "offline_access",
     ]);
     expect(
-      validateAomiResourceScopes(local, ["mcp", "aomi:write"], env),
+      validateAomiResourceScopes(local, ["mcp", "aomi:act"], env),
     ).toMatchObject({ ok: true });
 
     const hostedEnv = { ...env, AGENT_MCP_HOST: "mcp.aomi.dev" };

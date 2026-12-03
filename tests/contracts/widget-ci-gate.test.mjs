@@ -7,6 +7,10 @@ const ci = readFileSync(
   new URL("../../.github/workflows/ci.yml", import.meta.url),
   "utf8",
 );
+const heavy = readFileSync(
+  new URL("../../.github/workflows/ci-heavy.yml", import.meta.url),
+  "utf8",
+);
 const contracts = readFileSync(
   new URL(
     "../../.github/workflows/widget-package-contracts.yml",
@@ -15,8 +19,8 @@ const contracts = readFileSync(
   "utf8",
 );
 
-function job(name) {
-  const block = ci.match(
+function job(name, workflow = heavy) {
+  const block = workflow.match(
     new RegExp(`^  ${name}:\\n([\\s\\S]*?)(?=^  [\\w-]+:|$(?![\\s\\S]))`, "m"),
   );
   assert.ok(block, `Missing required job ${name}`);
@@ -27,8 +31,8 @@ test("main CI calls the full widget guard without duplicate automatic runs", () 
   const guard = job("widget-contracts");
   // The guard installs and builds on its own, so it must not wait for (or be
   // skipped by) the Packages job.
-  assert.match(guard, /needs: changes\n/);
-  assert.match(guard, /if: needs\.changes\.outputs\.consumer_compat == 'true'/);
+  assert.doesNotMatch(guard, /needs:/);
+  assert.match(guard, /if: inputs\.consumer_compat\n/);
   assert.match(
     guard,
     /uses: \.\/\.github\/workflows\/widget-package-contracts\.yml/,
@@ -53,12 +57,23 @@ test("fresh widget contracts reuse the build validated by the API check", () => 
   );
 });
 
-test("Frontend CI Passed fails closed when selected widget coverage is missing", () => {
-  const aggregate = job("all-checks");
+test("ci.yml runs exactly one copy of the checks, pinned to main for PRs", () => {
+  assert.match(
+    job("checks", ci),
+    /uses: aomi-labs\/aomi\/\.github\/workflows\/ci-heavy\.yml@main /,
+  );
+  assert.match(job("checks-local", ci), /uses: \.\/\.github\/workflows\/ci-heavy\.yml\n/);
+  assert.doesNotMatch(job("checks-local", ci), /daytona: true/);
+  const aggregate = job("all-checks", ci);
+  assert.match(aggregate, /success\/skipped\|skipped\/success\)/);
+});
+
+test("Selected checks passed fails closed when selected widget coverage is missing", () => {
+  const aggregate = job("passed");
   assert.match(aggregate, /\bwidget-contracts,/);
   assert.match(
     aggregate,
-    /WIDGET_CONTRACT_SELECTED: \$\{\{ needs\.changes\.outputs\.consumer_compat \}\}/,
+    /WIDGET_CONTRACT_SELECTED: \$\{\{ inputs\.consumer_compat \}\}/,
   );
   assert.match(
     aggregate,
@@ -72,11 +87,6 @@ test("Frontend CI Passed fails closed when selected widget coverage is missing",
     .join("\n");
   const env = {
     PATH: process.env.PATH,
-    CHANGES_RESULT: "success",
-    PROMOTION_RESULT: "skipped",
-    HOTFIX_RESULT: "skipped",
-    PRODUCTION_CONTRACT_RESULT: "skipped",
-    REQUIRE_PRODUCTION_CONTRACT: "false",
     PACKED_RESULT: "skipped",
   };
   for (const prefix of [

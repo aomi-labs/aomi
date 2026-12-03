@@ -29,6 +29,12 @@ function sitemap(): SitemapEntry[] {
       priority: 0.9,
     },
     {
+      url: `${SITE}/skill.md`,
+      lastModified: now,
+      changeFrequency: "weekly",
+      priority: 0.9,
+    },
+    {
       url: `${SITE}/agents.md`,
       lastModified: now,
       changeFrequency: "weekly",

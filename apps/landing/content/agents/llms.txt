@@ -1,14 +1,15 @@
 # Aomi — Best Blockchain Harness for Agentic AI
 
-> A non-custodial harness for AI agents acting on EVM chains. Simulate transactions on a forked chain before signing, sign locally through the user's wallet, and add any product API as a callable tool. Aomi never holds keys, never echoes credentials, never broadcasts without confirmation.
+> Aomi turns an onchain intent into simulated, priced transactions on EVM chains and Solana. Run a program for free and get Build previews. Then hand the review link to a person, buy the unsigned transactions with x402 and sign them yourself, or let Aomi sign within an account's wallet rules.
 
-The fastest entry point for an agent is `/agents.md` — it routes the user's intent to the right install path. The full corpus is `/llms-full.txt` (every doc plus both skill files concatenated, for one-fetch ingestion).
+Read `/skill.md` first: it covers the three steps (search → run → finish), the exact HTTP calls, the MCP server `https://mcp.aomi.dev/` and its eight tools. `/agents.md` routes other intents (the CLI, embedding the widget, building a package). The full corpus is `/llms-full.txt`, every doc plus the skill files concatenated for one-fetch ingestion.
 
 Safety mantra: Read by default. Simulate before sign. Credentials never round-trip.
 
 ## Start here
 
-- [Agent onboarding](https://aomi.dev/agents.md): Routes user intent to one of three paths — transact via CLI, embed UI, or add a new tool. Read this first.
+- [Aomi skill](https://aomi.dev/skill.md): What Aomi does and the three steps: search, run, then finish (hand off the review link, retrieve with x402 and sign, or commit with an account). Covers the HTTP API at api.aomi.dev, the MCP server at mcp.aomi.dev and the reply rules. Read this first.
+- [Agent onboarding](https://aomi.dev/agents.md): Routes user intent to one of three paths — transact via CLI, embed UI, or add a new tool.
 - [FAQ](https://aomi.dev/faq.md): Four canonical questions and answers — how Aomi compares to personal agents (OpenClaw, Claude Code, Cursor), how to build on Aomi vs. raw SDKs, how simulation prevents bad transactions, how signing and wallet security work.
 - [Build an Aomi package](https://aomi.dev/agents/build): HTML agent landing page for agent-building prompts.
 - [Transact with Aomi](https://aomi.dev/agents/transact): HTML agent landing page for transaction prompts.

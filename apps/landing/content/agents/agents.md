@@ -6,13 +6,17 @@ source: https://aomi.dev/agents.md
 
 # Aomi for Agents
 
-Aomi is the blockchain harness for agentic AI. Three guarantees define the harness:
+Aomi is the blockchain harness for agentic AI, on EVM chains and Solana.
 
-- **Read by default.** Chat, prices, balances, and simulations require no signing key.
-- **Simulate before sign.** Every transaction is dry-run on a forked chain before it can be signed.
-- **Credentials never round-trip.** Private keys stay on the user's machine; the agent never sees them.
+**Start with [skill.md](https://aomi.dev/skill.md).** It covers the three steps every agent uses: search the catalog, run a program for free to get Build previews, then finish. You finish by handing the review link to a person, by buying the unsigned transactions with x402 and signing them yourself, or by committing with an account so Aomi's custody wallet signs within its rules. It gives the exact HTTP calls (`https://api.aomi.dev`), the MCP server (`https://mcp.aomi.dev/`) and its eight tools.
 
-This page routes you to one of three install paths based on the user's intent.
+Three guarantees define the harness:
+
+- **Read by default.** Searching, running and simulating need no signing key.
+- **Simulate before sign.** Every Build is simulated before its transactions can leave Aomi.
+- **Credentials never round-trip.** Your keys stay with you; Aomi signs only for an account that grants `aomi:execute`, and only within its wallet rules.
+
+For other intents, this page routes you to one of three install paths.
 
 > **TL;DR:** pick one of the three paths below based on what the user asked for. Each path has a one-line install and a primary entry point. Read the path you need, not everything.
 
@@ -116,9 +120,11 @@ npx skills add aomi-labs/skills
 
 **Account abstraction.** Signing defaults to AA via a zero-config Alchemy proxy. Falls through to user-side BYOK if Alchemy or Pimlico keys are configured. `--eoa` skips AA entirely. Read https://aomi.dev/docs/trade/execution.md.
 
-**Non-custodial.** Aomi never holds private keys. The agent constructs transactions; the user's wallet signs them locally through wagmi-compatible connectors (or via the AA flow on supported chains).
+**Signing.** You choose who signs. Retrieve a Build's unsigned transactions and sign them with your own wallet (locally, through wagmi-compatible connectors, or via the AA flow on supported chains). Or commit with an account, and Aomi's custody wallet signs within that wallet's rules.
 
 ## Full corpus
+
+The agent skill (search → run → finish): https://aomi.dev/skill.md
 
 For one-fetch ingestion of every Aomi doc plus both skill files: https://aomi.dev/llms-full.txt
 

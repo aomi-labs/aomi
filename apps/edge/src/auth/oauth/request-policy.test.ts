@@ -151,7 +151,7 @@ describe("OAuth request policy", () => {
       enforceAomiOAuthRequestPolicy(
         new Request(
           `https://portal.example/api/auth/oauth2/authorize?${new URLSearchParams(
-            { resource, scope: "mcp aomi:write", client_id: "codex" },
+            { resource, scope: "mcp aomi:act", client_id: "codex" },
           )}`,
         ),
       );
@@ -453,7 +453,7 @@ describe("OAuth request policy", () => {
   const CODEX_SCOPES =
     "agent:read agent:write agent:actions:resolve mcp:agent payments:submit " +
     "custody:delegate pipeline:catalog pipeline:execute mcp:pipeline openid " +
-    "profile email offline_access mcp aomi:read aomi:write";
+    "profile email offline_access mcp aomi:read aomi:act aomi:execute";
 
   const authorizeWith = (resource: string, scope: string) =>
     enforceAomiOAuthRequestPolicy(
@@ -470,7 +470,7 @@ describe("OAuth request policy", () => {
     );
     expect(scopeOf(agent).sort()).toEqual(
       [
-        "mcp", "aomi:read", "aomi:write", "offline_access",
+        "mcp", "aomi:read", "aomi:act", "aomi:execute", "offline_access",
       ].sort(),
     );
   });
@@ -495,7 +495,7 @@ describe("OAuth request policy", () => {
 
   it("never lets a narrowed grant cross resources or carry identity scopes", async () => {
     const request = await expectContinue(authorizeWith("https://portal.example/v1/mcp", CODEX_SCOPES));
-    expect(scopeOf(request).sort()).toEqual(["aomi:read", "aomi:write", "mcp", "offline_access"]);
+    expect(scopeOf(request).sort()).toEqual(["aomi:act", "aomi:execute", "aomi:read", "mcp", "offline_access"]);
   });
 
   it("rejects when nothing requested is usable for the resource", async () => {

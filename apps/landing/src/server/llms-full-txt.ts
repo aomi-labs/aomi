@@ -24,11 +24,14 @@ export async function GET() {
   parts.push(
     `# Aomi — full agent corpus\n\n` +
       `Generated from https://aomi.dev. ` +
-      `This file concatenates the agent onboarding page ` +
+      `This file concatenates the agent skill, the onboarding page ` +
       `and the canonical aomi-labs/skills SKILL.md files for one-fetch ingestion. ` +
       `The full documentation corpus lives at https://aomi.dev/docs/llms-full.txt.\n\n` +
       `Safety mantra: Read by default. Simulate before sign. Credentials never round-trip.\n`,
   );
+
+  parts.push(section("AGENT SKILL — /skill.md"));
+  parts.push(readAgentFile("skill.md"));
 
   parts.push(section("AGENT ONBOARDING — /agents.md"));
   parts.push(readAgentFile("agents.md"));

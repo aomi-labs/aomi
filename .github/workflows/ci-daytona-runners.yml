@@ -1,0 +1,68 @@
+name: CI / Daytona Runners
+
+# Boots one ephemeral Daytona sandbox per queued job labelled
+# daytona-16vcpu-ubuntu-2404 and registers a one-job GitHub runner in it.
+# .github/daytona/provision.py is a copy of aomi-labs/product-mono's
+# ci/daytona/provision.py (its README.md describes the design); update both
+# together. aomi has no seed: its jobs boot the base image.
+#
+# Fork isolation: runners join the organization runner group
+# DAYTONA_RUNNER_GROUP, which admits only aomi's ci-heavy.yml and
+# widget-package-contracts.yml at refs/heads/main. ci-heavy.yml picks Daytona
+# from GitHub's event context only for a same-repository PR, so no fork PR job
+# can take one of these runners, whatever label it asks for. The provisioner
+# refuses fork runs and refuses a public repository without the group.
+#
+# workflow_run runs this file from main with main's secrets; it never checks
+# out or executes the triggering run's code. GitHub fires it for a run's first
+# attempt only, so reruns use GitHub's runners. The frontend App and Daytona
+# project are separate from product-mono's: they reach no backend seed,
+# private source or repository administration.
+on:
+  workflow_run: # zizmor: ignore[dangerous-triggers] reads job metadata only; no code from the triggering run is checked out or run
+    workflows: ["CI"]
+    types: [requested]
+
+permissions: {}
+
+concurrency:
+  group: daytona-runners-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}
+  cancel-in-progress: false
+
+jobs:
+  provision:
+    name: Provision
+    # The same switch selects the Daytona label in ci-heavy.yml.
+    if: vars.DAYTONA_RUNNERS == 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: daytona-runners
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/daytona
+
+      - name: Mint the runner App token
+        id: app
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          client-id: ${{ vars.DAYTONA_RUNNER_APP_CLIENT_ID }}
+          private-key: ${{ secrets.DAYTONA_RUNNER_APP_PRIVATE_KEY }}
+          permission-actions: read
+          permission-organization-self-hosted-runners: write
+
+      - name: Provision runners
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          DAYTONA_API_KEY: ${{ secrets.DAYTONA_API_KEY }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          RUNNER_GROUP: ${{ vars.DAYTONA_RUNNER_GROUP }}
+        run: |
+          python3 -m pip install --quiet --disable-pip-version-check --break-system-packages \
+            --requirement .github/daytona/requirements.txt
+          python3 .github/daytona/provision.py --run-id "$RUN_ID" --attempt "$ATTEMPT" \
+            ${RUNNER_GROUP:+--runner-group "$RUNNER_GROUP"}

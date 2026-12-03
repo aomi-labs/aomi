@@ -5,7 +5,7 @@ import publicApi from "../../../apps/portal/openapi/aomi-agent-v1.json";
 
 describe("public Agent, Pipeline, and Account OpenAPI snapshot", () => {
   it("freezes the Rust route manifest and excludes deleted chat controllers", () => {
-    expect(publicApi["x-aomi-route-manifest"]).toHaveLength(111);
+    expect(publicApi["x-aomi-route-manifest"]).toHaveLength(114);
     // An agent's operations and packages; the retired app and skill routes are gone.
     expect(
       publicApi["x-aomi-route-manifest"].filter((route: string) =>
@@ -15,12 +15,18 @@ describe("public Agent, Pipeline, and Account OpenAPI snapshot", () => {
     expect(publicApi["x-aomi-route-manifest"]).toContain(
       "POST /v1/pipeline/packages/{package}/operations/{operation}",
     );
-    // The two-purchase Task API (product-mono #1356): prepare, then status
-    // and result by quote.
+    // The Task API is gone: Builds are run, retrieved and committed instead.
+    expect(
+      publicApi["x-aomi-route-manifest"].filter((route: string) =>
+        route.includes("/v1/task/"),
+      ),
+    ).toEqual([]);
     for (const route of [
-      "POST /v1/task/build",
-      "POST /v1/task/{quoteId}/status",
-      "POST /v1/task/{quoteId}/result",
+      "POST /v1/run",
+      "GET /v1/builds/{id}",
+      "POST /v1/builds/{id}/retrieve",
+      "POST /v1/builds/{id}/commit",
+      "GET /v1/catalog",
     ])
       expect(publicApi["x-aomi-route-manifest"]).toContain(route);
     expect(publicApi["x-aomi-route-manifest"]).toContain(
@@ -29,10 +35,6 @@ describe("public Agent, Pipeline, and Account OpenAPI snapshot", () => {
     expect(publicApi["x-aomi-route-manifest"]).toContain(
       "POST /v1/account/credits/funding-events",
     );
-    expect(publicApi.paths["/v1/task/build"].post).toMatchObject({
-      operationId: "prepareTask",
-      security: [],
-    });
     expect(
       publicApi.components.securitySchemes.aomiOAuth.flows.authorizationCode
         .scopes,
@@ -43,16 +45,17 @@ describe("public Agent, Pipeline, and Account OpenAPI snapshot", () => {
     expect(publicApi.components.schemas).not.toHaveProperty(
       "TaskAuthorization",
     );
-    expect(publicApi.paths["/v1/task/build"].post.parameters).toContainEqual({
-      in: "header",
-      name: "Payment-Signature",
-      schema: { type: "string" },
-    });
     // The unified MCP locked to one agent (`/v1/mcp/{publisher}/{name}`).
-    expect(
-      publicApi.paths["/v1/mcp/{publisher}/{name}"].post.operationId,
-    ).toBe("agentMcp");
+    expect(publicApi.paths["/v1/mcp/{publisher}/{name}"].post.operationId).toBe(
+      "agentMcp",
+    );
+    // api-server's `tool_access` and the edge gate share the 8-tool table.
     expect(publicApi["x-aomi-mcp-tool-scopes"]).toEqual(MCP_TOOL_SCOPES);
+    expect(Object.keys(MCP_TOOL_SCOPES)).toHaveLength(8);
+    expect(
+      publicApi.components.securitySchemes.aomiOAuth.flows.authorizationCode
+        .scopes,
+    ).not.toHaveProperty("aomi:write");
     const methods = new Set(["get", "post", "put", "patch", "delete"]);
     const routes = Object.entries(publicApi.paths).flatMap(
       ([path, operations]) =>
@@ -147,9 +150,6 @@ describe("public Agent, Pipeline, and Account OpenAPI snapshot", () => {
             : "PipelineSvmCommitResult"
         ].properties.family,
       ).toMatchObject({ const: family });
-    expect(publicApi.components.schemas.TaskSummary.required).toContain(
-      "transactionSafety",
-    );
   });
 
   it("defines one concrete Event stream with Action as an Event", () => {

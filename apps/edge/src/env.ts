@@ -9,12 +9,6 @@ export interface EdgeCache {
   delete(key: string): Promise<void>;
 }
 
-/** The subset of the R2 binding the MCP Build handle exchange uses. */
-export interface McpBuildStore {
-  get(key: string): Promise<{ json<T = unknown>(): Promise<T> } | null>;
-  put(key: string, value: string, options?: { httpMetadata?: { contentType?: string } }): Promise<unknown>;
-}
-
 /** The subset of a Durable Object namespace the RC replay store uses. */
 export interface ReplayStore {
   idFromName(name: string): unknown;
@@ -40,9 +34,7 @@ export interface EdgeEnv {
   /** Manager cutover switch: set to move the control-plane routes off the backend pool. */
   MANAGER_ORIGIN?: string;
   CORS_ALLOWED_HOST_PATTERNS?: string;
-  /** Exact browser origins allowed to read Task challenges without credentials. */
-  TASK_CORS_PUBLIC_ORIGINS?: string;
-  /** KV namespace for the Task discovery challenge and other short-lived caches. */
+  /** KV namespace for short-lived caches. */
   EDGE_CACHE?: EdgeCache;
   /** Which committed topology the edge mints as; unset is the dev topology. */
   EDGE_TOPOLOGY?: EdgeTopologyName;
@@ -127,6 +119,4 @@ export interface EdgeEnv {
   BUILD_GITHUB_TOKEN?: string;
 
   // One Aomi MCP: Build handles (see portal/mcp.ts).
-  /** Private R2 bucket of MCP Builds (`EDGE_MCP_BUILD_BUCKET`, bound by scripts/deploy.mjs on rc and production). */
-  MCP_BUILDS?: McpBuildStore;
 }
