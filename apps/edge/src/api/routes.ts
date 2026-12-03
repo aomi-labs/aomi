@@ -14,7 +14,6 @@ export type RouteName =
   | "health"
   | "builds"
   | "x402-discovery"
-  | "jwks"
   | "payment"
   | "agent";
 
@@ -90,12 +89,6 @@ export const CORS: Record<RouteName, CorsPolicy> = {
   "x402-discovery": {
     origin: "any",
     methods: ["GET", "HEAD"],
-    headers: ["Content-Type"],
-    maxAge: 1728000,
-  },
-  jwks: {
-    origin: "any",
-    methods: ["GET"],
     headers: ["Content-Type"],
     maxAge: 1728000,
   },
@@ -261,8 +254,6 @@ export function resolveRoute(
         document: "x402",
         methods: ["GET", "HEAD", "OPTIONS"],
       });
-    if (pathname === "/.well-known/jwks.json")
-      return one("jwks", cfg.apiServer, pathname, search);
     const mirror = MIRROR_ROUTES.find(([path]) => path.test(pathname));
     if (mirror)
       return one("builds", cfg.apiServer, pathname, search, {

@@ -123,14 +123,12 @@ describe("route resolution", () => {
         API_SERVER_ORIGIN: "",
       }),
     ).toBeNull();
-    const jwks = resolveRoute(
-      new URL("https://api.aomi.dev/.well-known/jwks.json"),
-      productionEnv,
-    );
-    expect(jwks?.targets[0].toString()).toBe(
-      "https://agent-2.aomi.dev/.well-known/jwks.json",
-    );
-    expect(jwks?.name).toBe("jwks");
+    expect(
+      resolveRoute(
+        new URL("https://api.aomi.dev/.well-known/jwks.json"),
+        productionEnv,
+      ),
+    ).toBeNull();
     expect(
       resolveRoute(
         new URL("https://api.aomi.dev/.well-known/other.json"),
@@ -291,22 +289,6 @@ describe("CORS", () => {
       async () => new Response("{}", { status: 200 }),
     );
     expect(webhook.headers.get("Access-Control-Allow-Origin")).toBeNull();
-  });
-
-  it("JWKS is readable cross-origin without credentials", async () => {
-    const response = await handleRequest(
-      new Request("https://api.aomi.dev/.well-known/jwks.json", {
-        headers: { Origin: "https://external-client.example" },
-      }),
-      productionEnv,
-      async () => new Response(JSON.stringify({ keys: [] }), { status: 200 }),
-    );
-    expect(response.status).toBe(200);
-    expect(response.headers.get("Access-Control-Allow-Origin")).toBe("*");
-    expect(response.headers.get("Access-Control-Allow-Methods")).toBe(
-      "GET, OPTIONS",
-    );
-    expect(response.headers.get("Access-Control-Allow-Credentials")).toBeNull();
   });
 });
 
