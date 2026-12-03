@@ -127,15 +127,16 @@ export type PackageReview =
 /** What turning it on asks about: only what is new on a re-consent, named
  * against the consent it adds to, else all it can do. It shows only the
  * validated scope, so what is shown is what the hash covers. A release the host
- * calls unreadable, or anything shown that does not read whole (or a delta
- * without its consent), can't be confirmed. */
+ * does not explicitly call readable (a missing flag counts as unreadable), or
+ * anything shown that does not read whole (or a delta without its consent),
+ * can't be confirmed. */
 export function packageReview(row: AomiPackage): PackageReview {
   const { capabilities, new_capabilities: added, consent } = row;
   const release = row.live?.release;
   const delta = asksForMore(row) && added != null;
   const baseline = consent?.id;
   if (
-    row.readable === false ||
+    row.readable !== true ||
     release == null ||
     !isPackageCapabilities(capabilities) ||
     (delta && !(isPackageCapabilities(added) && Number.isSafeInteger(baseline)))
@@ -167,8 +168,8 @@ const MESSAGES = {
 /** One line per domain a signature may be asked for: what is signed, for
  * whom, on which chain and contract, and which version, each as far as the
  * domain binds it. As the host matches it: a chain-bound domain takes any
- * version when it leaves it out, any other domain only one without a version;
- * an empty version matches only an empty one. */
+ * name or version it leaves out, any other domain only one without it; an
+ * empty name or version matches only an empty one. */
 export function signatureLines(
   signatures: readonly AomiPackageSignature[],
 ): string[] {
@@ -184,7 +185,13 @@ export function signatureLines(
         return domains.map(({ name, version, chain_id, verifying_contract }) =>
           [
             title,
-            name && `for ${name}`,
+            name
+              ? `for ${name}`
+              : name === ""
+                ? "for an empty name"
+                : chain_id != null
+                  ? "for any name"
+                  : "with no name",
             chain_id != null &&
               `on ${CHAIN_NAMES[chain_id] ?? `chain ${chain_id}`}`,
             verifying_contract && `at ${verifying_contract}`,

@@ -450,6 +450,7 @@ describe("packages and agents", () => {
     enabled: false,
     removable: true,
     prepares: [],
+    readable: true,
     live: { release: 3 },
     capabilities: {
       hash: "sha256:vault",
@@ -528,22 +529,30 @@ describe("packages and agents", () => {
     await close();
   });
 
-  it("accepts nothing for an agent default that runs a release asking no consent", async () => {
+  it("turns on an agent default that runs a release asking no consent, with no live notice", async () => {
+    // Live 1.1 reaches a site and asks for consent; the agent runs its own
+    // release, so turning on shows and asks nothing, as the widget and CLI do.
     const { store, slash, choose, drawn, close } = await open({
       ...vault,
       reason: "off_by_default",
       needs_consent: false,
-      live: { release: null },
+      live: { release: 4, version: "1.1.0" },
+      capabilities: { ...vault.capabilities, sites: ["api.vault.dev"] },
     });
     slash("/library vault");
     await choose("acme/vault");
     await choose("Turn on");
-    expect(drawn()).not.toContain("can't be accepted");
-    await choose("yes");
     await vi.waitFor(() => expect(drawn()).toContain("acme/vault is on"));
-    expect(store.setChoice).toHaveBeenCalledWith(9, true, {
-      accept: undefined,
-    });
+    expect(drawn()).not.toContain("1.1.0");
+    expect(drawn()).not.toContain("api.vault.dev");
+    expect(drawn()).not.toContain("can't be accepted");
+    expect(screen.list?.items.map((item) => item.value)).not.toContain("yes");
+    expect(store.setChoice).toHaveBeenCalledTimes(1);
+    expect(store.setChoice.mock.calls[0]).toEqual([
+      9,
+      true,
+      { threadId: undefined },
+    ]);
     await close();
   });
 

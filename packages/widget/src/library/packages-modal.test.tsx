@@ -462,7 +462,7 @@ describe("packages modal", () => {
     expect(notice.getByText("Base")).toBeTruthy();
     expect(notice.queryByText("Prepares EVM transactions")).toBeNull();
     expect(
-      notice.getByText("Asks you to sign Order on Base at 0xabc (any version)"),
+      notice.getByText("Asks you to sign Order for any name on Base at 0xabc (any version)"),
     ).toBeTruthy();
     expect(notice.getByText("api.gmgn.ai")).toBeTruthy();
     fireEvent.click(notice.getByRole("button", { name: "Cancel" }));

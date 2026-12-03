@@ -1226,6 +1226,7 @@ describe("aomi library", () => {
     skills: [],
     live: { release: 1, digest: "d" },
     verified: true,
+    readable: true,
     listed: true,
     agent_listed: false,
     removable: false,

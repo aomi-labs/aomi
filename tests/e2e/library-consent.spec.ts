@@ -178,7 +178,7 @@ test("turning on reviews the exact live scope and a stale review needs another c
   await expect(dialog).toContainText("quotes.example");
   await expect(dialog).toContainText("Robinhood Chain");
   await expect(dialog).toContainText("Prepares EVM transactions");
-  await expect(dialog).toContainText("Asks you to sign Order on Base at 0xabc");
+  await expect(dialog).toContainText("Asks you to sign Order for any name on Base at 0xabc");
   await expect(dialog).toContainText(
     "Sends your QUOTES_KEY key to quotes.example in the x-api-key header",
   );
@@ -240,7 +240,7 @@ test("keeping the pinned release makes no write and allowing the new release sen
   await review.click();
   await dialog.getByRole("button", { name: "Allow 1.1.0" }).click();
   await expect(dialog).toContainText("quotes.example");
-  await expect(dialog).toContainText("Asks you to sign Order on Base at 0xabc");
+  await expect(dialog).toContainText("Asks you to sign Order for any name on Base at 0xabc");
   await dialog.getByRole("button", { name: "Allow 1.1.0" }).click();
   await expect(review).toHaveCount(0);
   const consent = {

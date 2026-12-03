@@ -32,6 +32,7 @@ const row = (more: Partial<AomiPackage> = {}): AomiPackage =>
     enabled: true,
     reason: "chosen_on",
     needs_consent: true,
+    readable: true,
     live: { release: 4, digest: "d", version: "1.1.0" },
     capabilities: { ...none, hash: "sha256:live" },
     consent: { id: 17, release: 3, version: "1.0.0", accepted_at: "today" },
@@ -148,7 +149,7 @@ describe("capabilityLines", () => {
         ],
       }),
     ).toEqual([
-      "Asks you to sign an EVM message on Base (any version)",
+      "Asks you to sign an EVM message for any name on Base (any version)",
       "Asks you to sign a Solana message",
       "Asks you to sign typed data",
     ]);
@@ -170,13 +171,13 @@ describe("signatureLines", () => {
         ],
       });
     expect(signs("1")).toEqual([
-      "Asks you to sign Permit on Base at 0xabc (version 1)",
+      "Asks you to sign Permit for any name on Base at 0xabc (version 1)",
     ]);
     expect(signs("2")).toEqual([
-      "Asks you to sign Permit on Base at 0xabc (version 2)",
+      "Asks you to sign Permit for any name on Base at 0xabc (version 2)",
     ]);
     expect(signs()).toEqual([
-      "Asks you to sign Permit on Base at 0xabc (any version)",
+      "Asks you to sign Permit for any name on Base at 0xabc (any version)",
     ]);
   });
 
@@ -192,15 +193,44 @@ describe("signatureLines", () => {
         },
       ]);
     expect(signs("", 8453)).toEqual([
-      "Asks you to sign Permit on Base at 0xabc (empty version)",
+      "Asks you to sign Permit for any name on Base at 0xabc (empty version)",
     ]);
     expect(signs(undefined, 8453)).toEqual([
-      "Asks you to sign Permit on Base at 0xabc (any version)",
+      "Asks you to sign Permit for any name on Base at 0xabc (any version)",
     ]);
     // Without a chain the host matches the domain exactly: no version field.
-    expect(signs()).toEqual(["Asks you to sign Permit at 0xabc (no version)"]);
+    expect(signs()).toEqual([
+      "Asks you to sign Permit with no name at 0xabc (no version)",
+    ]);
     expect(signs("")).toEqual([
-      "Asks you to sign Permit at 0xabc (empty version)",
+      "Asks you to sign Permit with no name at 0xabc (empty version)",
+    ]);
+  });
+  it("says an empty name binds exactly, and an omitted one binds per domain", () => {
+    const signs = (name?: string, chain_id?: number) =>
+      signatureLines([
+        {
+          kind: "evm-typed-data",
+          chains: [],
+          contracts: ["0xabc"],
+          domains: [
+            { chain_id, verifying_contract: "0xabc", name, version: "1" },
+          ],
+          primary_types: ["Permit"],
+        },
+      ]);
+    expect(signs("", 8453)).toEqual([
+      "Asks you to sign Permit for an empty name on Base at 0xabc (version 1)",
+    ]);
+    expect(signs(undefined, 8453)).toEqual([
+      "Asks you to sign Permit for any name on Base at 0xabc (version 1)",
+    ]);
+    // Without a chain the host matches the domain exactly: no name field.
+    expect(signs()).toEqual([
+      "Asks you to sign Permit with no name at 0xabc (version 1)",
+    ]);
+    expect(signs("")).toEqual([
+      "Asks you to sign Permit for an empty name at 0xabc (version 1)",
     ]);
   });
 });
@@ -223,6 +253,9 @@ describe("packageReview", () => {
     const slot = { name: "K", owner: "person", hosts: ["a.dev"] };
     for (const shown of [
       row({ readable: false }),
+      // Only an explicit `readable: true` reads: a GET row, mutation result or
+      // fresh 409 row without the flag can't be confirmed.
+      row({ readable: undefined }),
       row({ capabilities: partial }),
       row({
         capabilities: { ...none, secrets: [{ ...slot, use: {} }] } as never,
@@ -307,6 +340,7 @@ describe("consentConflict", () => {
     for (const [code, fresh] of [
       ["consent_stale", partial],
       ["consent_stale", row({ readable: false })],
+      ["consent_stale", row({ readable: undefined })],
       ["capabilities_unreadable", row()],
     ] as const)
       expect(
