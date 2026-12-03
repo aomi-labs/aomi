@@ -30,7 +30,8 @@ export type PackageRelease = AomiReleaseVersion & {
   created_at: string;
 };
 
-export type AgentRelease = { number: number; digest: string; created_at: string };
+/** `digest` is null for a config migrated in without a file (the cut's config #1). */
+export type AgentRelease = { number: number; digest: string | null; created_at: string };
 
 type ListingState = {
   listing?: AomiPackageListing;
@@ -143,7 +144,8 @@ export type Agent = {
     display_name: string;
     status: AgentStatus;
   };
-  live: (Source & { number: number; digest: string; manifest: AgentConfig; packages?: AomiAgentPackageResolution[] }) | null;
+  /** `digest` is null for a config migrated in without a file. */
+  live: (Source & { number: number; digest: string | null; manifest: AgentConfig; packages?: AomiAgentPackageResolution[] }) | null;
   /** The agent the live config extends: the config it pinned and the one live now. */
   base: { agent: string; pinned: number | null; live: number | null } | null;
   channels: Channel[];

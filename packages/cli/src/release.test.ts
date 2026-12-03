@@ -1409,6 +1409,17 @@ describe("aomi build rollback", () => {
     );
   });
 
+  it("lists a migrated agent config, which has no digest, as migrated", async () => {
+    answers["GET /api/build/agents/hoodit/releases"] = Response.json({
+      agent: "alice/hoodit",
+      live: 1,
+      releases: [{ number: 1, digest: null, created_at: "2026-11-11T14:02:00Z" }],
+    });
+    const { code, stdout } = await cli("build", "releases", "agent", "hoodit");
+    expect(code).toBe(0);
+    expect(stdout).toBe("   1  migrated  2026-11-11T14:02:00Z  live\n");
+  });
+
   it("names the moved pointer when the live release changed", async () => {
     answers["GET /api/build/agents/hoodit/releases"] = Response.json({
       agent: "alice/hoodit",

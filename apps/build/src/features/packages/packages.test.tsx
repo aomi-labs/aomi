@@ -306,6 +306,34 @@ it("tells the builder an agent carried over from an earlier deployment needs a r
   expect(within(releases).getByText("37be02")).toBeInTheDocument();
 });
 
+it("shows a migrated agent config, which has no digest, as #1 · migrated", async () => {
+  // The cut migrated every app in as agent config #1 without a file digest.
+  const migrated = { number: 1, digest: null, created_at: "2026-11-11T14:02:00Z" };
+  routes["GET /api/build/agents/hoodit"] = {
+    body: { ...agentFixture, live: { ...agentFixture.live!, ...migrated } },
+  };
+  routes["GET /api/build/agents/hoodit/releases"] = {
+    body: { agent: "arixoneth/hoodit", live: 1, releases: [migrated] },
+  };
+  const detail = renderWithQueries(<AgentDetailView name="hoodit" />);
+  expect(await screen.findByText("#1 · migrated")).toBeInTheDocument();
+  const releases = await screen.findByRole("list", { name: "Releases" });
+  expect(within(releases).getByText("Release #1")).toBeInTheDocument();
+  expect(within(releases).getByText("migrated")).toBeInTheDocument();
+  detail.unmount();
+
+  routes["GET /api/build/packages/token-notes/releases"] = { body: { live: null, releases: [] } };
+  routes["GET /api/build/agents/dottie"] = { body: { ...needsRebuildAgentFixture, live: null } };
+  renderWithQueries(<ReleasesView />);
+  const list = await screen.findByRole("list", { name: "Releases" });
+  expect(within(list).getByText("release #1 · migrated")).toBeInTheDocument();
+  fireEvent.change(screen.getByRole("textbox", { name: "Search by version, number or digest" }), {
+    target: { value: "37be" },
+  });
+  expect(screen.getByText("release #3 · 37be02")).toBeInTheDocument();
+  expect(screen.queryByText("release #1 · migrated")).not.toBeInTheDocument();
+});
+
 it("offers a republish when the agent it extends has moved on", async () => {
   routes["GET /api/build/agents/dottie"] = {
     body: {

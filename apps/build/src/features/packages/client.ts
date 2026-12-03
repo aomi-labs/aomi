@@ -83,14 +83,15 @@ export function agentsUsingPackage(agents: (Agent | undefined)[], id: string): s
   });
 }
 
-/** `#14 · a3f9c1`: a release number and the first six hex digits of its digest. */
-/** A release digest's first six hex digits. */
-export const digestLabel = (digest: string) =>
-  digest.replace(/^sha256:/, "").slice(0, 6);
+/** A release digest's first six hex digits; "migrated" for an agent config
+ * migrated in without a file, which has none. */
+export const digestLabel = (digest: string | null) =>
+  digest === null ? "migrated" : digest.replace(/^sha256:/, "").slice(0, 6);
 
+/** `#14 · a3f9c1`: a release number and the first six hex digits of its digest. */
 export function releaseLabel(release: {
   number: number;
-  digest: string;
+  digest: string | null;
 }): string {
   return `#${release.number} · ${digestLabel(release.digest)}`;
 }

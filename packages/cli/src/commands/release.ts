@@ -134,7 +134,7 @@ function print(kind: ReleaseKind, result: Published): void {
     out(buildDescription(release));
   } else {
     out(
-      `${kind} ${result.id}  release ${release.number}  ${release.digest}  live ${result.live ?? "-"}`,
+      `${kind} ${result.id}  release ${release.number}  ${release.digest ?? "migrated"}  live ${result.live ?? "-"}`,
     );
   }
   if (result.listing) out(`listing: ${result.listing}`);
@@ -374,7 +374,7 @@ export async function releases(
         `${packageVersion(release, release.number)} · ${buildDescription(release)}`,
       );
     out(
-      `${String(release.number).padStart(4)}  ${release.digest}  ${release.created_at}${release.number === list.live ? "  live" : ""}`,
+      `${String(release.number).padStart(4)}  ${release.digest ?? "migrated"}  ${release.created_at}${release.number === list.live ? "  live" : ""}`,
     );
   }
 }
