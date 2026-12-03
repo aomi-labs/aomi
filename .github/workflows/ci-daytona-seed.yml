@@ -1,0 +1,63 @@
+name: CI / Daytona Seed
+
+# Refreshes aomi's Daytona seed with main: the pnpm store and node_modules,
+# the built packages, Playwright's Chromium and the native CLI core, on a fork
+# of the previous seed (or cold from the base image). When this succeeds,
+# CI / Daytona Runners seals the sandbox as the seed that Daytona job
+# sandboxes fork (product-mono's ci/daytona/README.md). It uses no secret, so
+# a seed holds only what this public repository builds. Nothing here gates
+# main. The concurrency group makes this the seed's only writer. A rerun gets
+# no runner: dispatch a new run instead.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "pnpm-lock.yaml"
+      - "**/package.json"
+      - ".github/actions/**"
+      - ".github/workflows/ci-daytona-seed.yml"
+  schedule:
+    - cron: "41 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-daytona-seed
+  cancel-in-progress: true
+
+jobs:
+  seed:
+    name: Seed
+    if: vars.DAYTONA_RUNNERS == 'on'
+    runs-on: daytona-16vcpu-ubuntu-2404-seed
+    # The provisioner's App token lasts an hour, and it must seal the result.
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      # The steps the Daytona jobs in ci.yml share, so their caches match.
+      - uses: ./.github/actions/build-core
+        with:
+          cache: "true"
+
+      - name: Enable corepack
+        run: corepack enable
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build every publishable package
+        run: pnpm run build:packages
+
+      - name: Install matching Chromium
+        run: pnpm exec playwright install chromium

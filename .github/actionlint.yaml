@@ -1,0 +1,5 @@
+self-hosted-runner:
+  # Daytona runners (ci-daytona-runners.yml); product-mono's ci/daytona/README.md.
+  labels:
+    - daytona-16vcpu-ubuntu-2404
+    - daytona-16vcpu-ubuntu-2404-seed
