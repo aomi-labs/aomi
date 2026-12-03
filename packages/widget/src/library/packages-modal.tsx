@@ -5,8 +5,8 @@ import {
   asksForMore,
   matchesPackageChain,
   consentConflict,
-  packageAcceptance,
   type AomiPackage,
+  type AomiPackageAcceptance,
   type AomiPublicPackage,
 } from "@aomi-labs/client";
 import { useAomiDisplayCache, useOptionalAomiRuntime } from "@aomi-labs/react";
@@ -174,10 +174,14 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
     [agent, busy, mine, refetch],
   );
 
-  const setChoice = (row: AomiPackage, enabled: boolean, reviewed = false) =>
+  /** `accept`: exactly what the notice for `row` showed. */
+  const setChoice = (
+    row: AomiPackage,
+    enabled: boolean,
+    accept?: AomiPackageAcceptance,
+  ) =>
     void mutate(row, () =>
       write((as) => {
-        const accept = reviewed ? packageAcceptance(row) : undefined;
         if (accept && asksForMore(row))
           return aomi.account.packages.consent(row.package_id, accept, {
             threadId,
@@ -486,9 +490,9 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
       <PackageNotice
         row={noticeRow}
         onCancel={() => setNoticeRow(null)}
-        onConfirm={(row) => {
+        onConfirm={(row, accept) => {
           setNoticeRow(null);
-          setChoice(row, true, true);
+          setChoice(row, true, accept);
         }}
       />
     </ModalShell>

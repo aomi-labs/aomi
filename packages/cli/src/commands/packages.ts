@@ -4,14 +4,14 @@ import {
   packageChainLabel,
   capabilityLines,
   consentConflict,
-  consentScope,
+  packageReview,
   packageScope,
   matchesPackageChain,
-  packageAcceptance,
   unverifiedPackageWarning,
   isAomiError,
   type Aomi,
   type AomiPackage,
+  type AomiPackageAcceptance,
   type PackageScope,
 } from "@aomi-labs/client";
 import {
@@ -155,6 +155,22 @@ export async function list(
   }
 }
 
+const IDLE: Partial<
+  Record<NonNullable<AomiPackage["running"]>["why"], string>
+> = {
+  needs_consent: "Runs nothing until you accept what it may do",
+  no_match: "Runs nothing: no release matches the agent's range",
+};
+
+/** Which release runs for this agent; nothing for a package that is part of Aomi. */
+function runningLine({ running, live }: AomiPackage): string[] {
+  if (!running || live.release === null) return [];
+  if (running.release === null) return [IDLE[running.why] ?? "Runs no release"];
+  return [
+    `Running release ${running.release} · ${running.version ?? running.why}`,
+  ];
+}
+
 /** One package: what it is, may do and checks, and what is in its release. */
 export function packageLines(row: AomiPackage): string[] {
   const section = (title: string, lines: string[]) =>
@@ -174,11 +190,7 @@ export function packageLines(row: AomiPackage): string[] {
     `Chains  ${row.chains.map(packageChainLabel).join(", ") || "any"}${row.tags.length ? `  Tags  ${row.tags.join(", ")}` : ""}`,
     "",
     ...notice(row),
-    ...(row.running
-      ? [
-          `Running release ${row.running.release ?? "host"} · ${row.running.version ?? row.running.why}`,
-        ]
-      : []),
+    ...runningLine(row),
     ...(added ? section("New capabilities", capabilityLines(added)) : []),
     ...section("Tools", row.tools.map(named)),
     ...section(
@@ -214,48 +226,68 @@ export async function show(
   packageLines(row).forEach((line) => out(line));
 }
 
-/** Turn `row` on once the person accepts what it may do. */
+/** What a printed review accepts, as `--yes` takes it back: release, scope hash and baseline. */
+const receipt = ({
+  release,
+  capabilities,
+  baseline,
+}: AomiPackageAcceptance) =>
+  [release, capabilities, baseline].filter((part) => part != null).join(",");
+
+/** Turn `row` on once the person accepts what it may do: after the review is
+ * printed, in this process or by `--yes` naming that review's receipt. Any
+ * other release or scope prints its own review and asks again. */
 async function turnOn(
   aomi: Aomi,
-  flags: Flags & { yes?: boolean },
+  flags: Flags & { yes?: string },
   row: AomiPackage,
 ): Promise<void> {
-  if (!row.verified) {
-    for (const line of notice(row, consentScope(row))) err(line);
-    if (!flags.yes)
-      throw new CliError(
-        `${row.id} is not verified by Aomi. Run again with --yes to accept and turn it on.`,
-      );
-  }
   const options = { threadId: flags.thread };
-  const accept = row.verified ? undefined : packageAcceptance(row);
-  const updating = asksForMore(row);
-  const result = await (
-    updating && accept
-      ? aomi.account.packages.consent(row.package_id, accept, options)
-      : aomi.account.packages.setChoice(row.package_id, true, {
-          ...options,
-          accept,
-        })
-  ).catch((error: unknown) => {
-    // What was accepted is no longer what it would run: show that, accept nothing.
-    const fresh = consentConflict(error, row.package_id);
-    if (!fresh) throw error;
-    for (const line of notice(fresh, consentScope(fresh))) err(line);
-    throw new CliError(
-      `${row.id} changed since you reviewed it. Run again to accept what it may do now.`,
-    );
-  });
-  if (flags.json) return json(result);
-  out(
-    updating
-      ? `${result.id} now runs ${result.running?.version ?? result.live.version ?? result.live.release}`
-      : `${result.id} is on`,
-  );
+  for (let accepted = flags.yes; ; accepted = undefined) {
+    let accept: AomiPackageAcceptance | undefined;
+    if (!row.verified) {
+      const review = packageReview(row);
+      if (review.unreadable)
+        throw new CliError(`${row.id}: ${review.unreadable}`);
+      for (const line of notice(row, review.scope)) err(line);
+      const printed = receipt(review.accept);
+      if (accepted !== printed) {
+        if (accepted) err(`${row.id} changed since the review you accepted.`);
+        if (!process.stdin.isTTY)
+          throw new CliError(
+            `${row.id} is not verified by Aomi. To accept what is printed above and turn it on, run again with --yes ${printed}`,
+          );
+        if (!(await confirm(`Accept and turn on ${row.id}?`)))
+          throw new CliError("Nothing changed");
+      }
+      accept = review.accept;
+    }
+    const updating = asksForMore(row);
+    try {
+      const result = await (updating && accept
+        ? aomi.account.packages.consent(row.package_id, accept, options)
+        : aomi.account.packages.setChoice(row.package_id, true, {
+            ...options,
+            accept,
+          }));
+      if (flags.json) return json(result);
+      return out(
+        updating
+          ? `${result.id} now runs ${result.running?.version ?? result.live.version ?? result.live.release}`
+          : `${result.id} is on`,
+      );
+    } catch (error: unknown) {
+      // What was accepted is no longer what it would run: review the fresh row.
+      const fresh = consentConflict(error, row.package_id);
+      if (!fresh) throw error;
+      err(`${row.id} changed since you reviewed it.`);
+      row = fresh;
+    }
+  }
 }
 
 export async function on(
-  flags: Flags & { yes?: boolean },
+  flags: Flags & { yes?: string },
   ref: string,
 ): Promise<void> {
   const aomi = await connect(flags);
@@ -263,9 +295,7 @@ export async function on(
 }
 
 /** Add a private package with its code. An unverified one asks before it turns on. */
-export async function activate(
-  flags: Flags & { yes?: boolean },
-): Promise<void> {
+export async function activate(flags: Flags & { yes?: string }): Promise<void> {
   const code = (await readSecret("Code: ")).trim();
   const aomi = await connect(flags);
   const row = await aomi.account.packages

@@ -17,6 +17,7 @@ import {
 } from "@earendil-works/pi-tui";
 import {
   packageChainLabel,
+  packageReview,
   CHAIN_NAMES,
   modelLabel,
   TRANSACTION_SAFETY_NAMES,
@@ -791,11 +792,17 @@ export async function runTui(flags: ChatFlags): Promise<void> {
         "no",
         (answer) => void (answer === "yes" && change(done, act)),
       );
-    // Turning on shows what the package may do first, as everywhere.
+    // Turning on shows what the package may do first, as everywhere, and
+    // accepts exactly that.
     const turnOn = (row: AomiPackage) => {
-      note(packages.notice(row).join("\n"));
+      const review = row.verified ? undefined : packageReview(row);
+      if (review?.unreadable) return note(`${row.id}: ${review.unreadable}`);
+      note(packages.notice(row, review?.scope).join("\n"));
       ask(`Turn on ${row.id}`, `${row.id} is on`, () =>
-        store.setChoice(row.package_id, true, own),
+        store.setChoice(row.package_id, true, {
+          ...own,
+          accept: review?.accept,
+        }),
       );
     };
     const [verb, code] = arg.split(/\s+/);

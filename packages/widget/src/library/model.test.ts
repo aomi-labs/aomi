@@ -93,7 +93,7 @@ describe("library model", () => {
       walletLines(row).map(({ title, detail }) => [title, detail]);
     expect(lines(NOT_VERIFIED)).toEqual([
       ["Prepares EVM transactions", APPROVAL],
-      ["Asks you to sign Order on Base at 0xabc", APPROVAL],
+      ["Asks you to sign Order on Base at 0xabc (any version)", APPROVAL],
     ]);
     expect(
       lines(

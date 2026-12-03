@@ -2059,6 +2059,7 @@ export interface AomiPublicPackage {
     tags: string[];
     // (undocumented)
     tool_count: number;
+    unreadable?: boolean;
     verified: boolean;
 }
 
@@ -2830,9 +2831,6 @@ export function conciseSkillDescription(description: string): string;
 // @public
 export function consentConflict(cause: unknown, packageId: number): AomiPackage | null;
 
-// @public
-export function consentScope(row: AomiPackage): PackageScope;
-
 // @public (undocumented)
 export type ContextCompactedEvent = Schemas$3["ContextCompactedEvent"];
 
@@ -3408,7 +3406,7 @@ export function isMessageCommit(view: CommitView): boolean;
 // @public
 export function isMessageReview(review: ActionRequest | undefined): review is MessageCommitReview;
 
-// @public (undocumented)
+// @public
 export function isPackageCapabilities(value: unknown): value is AomiPackageCapabilities;
 
 // @public (undocumented)
@@ -3768,13 +3766,24 @@ export type OnChainOutcome = "success" | "reverted";
 export const PACKAGE_EVM_CHAINS: ReadonlyMap<string, number>;
 
 // @public
-export function packageAcceptance(row: AomiPackage): AomiPackageAcceptance | undefined;
-
-// @public
 export function packageChainLabel(chain: string): string;
 
 // @public
 export function packageMentions(rows: readonly AomiPublicPackage[]): MentionItem[];
+
+// @public
+export type PackageReview = {
+    scope: PackageScope;
+    accept: AomiPackageAcceptance;
+    unreadable?: never;
+} | {
+    unreadable: string;
+    scope?: never;
+    accept?: never;
+};
+
+// @public
+export function packageReview(row: AomiPackage): PackageReview;
 
 // @public
 export interface PackageScope {
@@ -5024,6 +5033,9 @@ export class TypedEventEmitter<EventMap extends Record<string, unknown> = Record
     // (undocumented)
     removeAllListeners(): void;
 }
+
+// @public
+export const unreadableScope = "Can't read everything this release may do, so it can't be accepted.";
 
 // @public (undocumented)
 export const unverifiedPackageWarning = "Not verified by Aomi. Its own checks don't count until Aomi verifies it, so what it prepares is only partly covered.";

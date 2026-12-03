@@ -230,15 +230,15 @@ export {
   addedScope,
   capabilityLines,
   consentConflict,
-  consentScope,
   credentialLine,
-  packageAcceptance,
+  packageReview,
   packageScope,
   preparesTitle,
   signatureLines,
+  unreadableScope,
   unverifiedPackageWarning,
 } from "./package-capabilities";
-export type { PackageScope } from "./package-capabilities";
+export type { PackageReview, PackageScope } from "./package-capabilities";
 export { AomiError, isAomiError } from "./api-error";
 export {
   COMMIT_REF_ERROR_CODES,

@@ -1,10 +1,11 @@
 "use client";
 import {
   asksForMore,
-  consentScope,
   credentialLine,
+  packageReview,
   unverifiedPackageWarning,
   type AomiPackage,
+  type AomiPackageAcceptance,
 } from "@aomi-labs/client";
 import { ConfirmDialog } from "@/ui/aomi/confirm-dialog";
 import { VerificationMark } from "./catalog-row";
@@ -18,7 +19,8 @@ import {
  * Before a not verified package turns on, or when its live release asks for
  * more than the person accepted: what it can do (only what is new on a
  * re-consent), in the detail panel's sections, with where each key goes.
- * Cancelling changes nothing.
+ * What doesn't read whole can't be confirmed, and it says so. Cancelling
+ * changes nothing.
  */
 export function PackageNotice({
   row,
@@ -27,15 +29,15 @@ export function PackageNotice({
 }: {
   row: AomiPackage | null;
   onCancel: () => void;
-  onConfirm: (row: AomiPackage) => void;
+  onConfirm: (row: AomiPackage, accept: AomiPackageAcceptance) => void;
 }) {
   if (!row) return null;
   const updating = asksForMore(row);
-  const scope = consentScope(row);
+  const { scope, accept, unreadable } = packageReview(row);
   const optional = new Set(
     row.slots.filter((slot) => !slot.required).map((slot) => slot.name),
   );
-  const keys = scope.secrets.map(
+  const keys = scope?.secrets.map(
     (slot) =>
       `${credentialLine(slot)}${slot.owner === "person" && optional.has(slot.name) ? " · optional" : ""}`,
   );
@@ -45,13 +47,14 @@ export function PackageNotice({
       onOpenChange={(open) => {
         if (!open) onCancel();
       }}
-      onConfirm={() => onConfirm(row)}
+      onConfirm={() => accept && onConfirm(row, accept)}
+      confirmDisabled={!accept}
       title={
         updating
           ? `${row.display_name} asks for more`
           : `Turn on ${row.display_name}?`
       }
-      description={unverifiedPackageWarning}
+      description={unreadable ?? unverifiedPackageWarning}
       cancelLabel={
         updating
           ? row.running?.version
@@ -74,9 +77,13 @@ export function PackageNotice({
             </span>
           )}
         </div>
-        <ChainsSection chains={scope.chains} />
-        <WalletSection row={row} scope={scope} />
-        <SitesSection hosts={scope.sites} keys={keys} />
+        {scope && (
+          <>
+            <ChainsSection chains={scope.chains} />
+            <WalletSection row={row} scope={scope} />
+            <SitesSection hosts={scope.sites} keys={keys} />
+          </>
+        )}
       </div>
     </ConfirmDialog>
   );

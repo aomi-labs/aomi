@@ -8,7 +8,11 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import type { AomiPackage, AomiPackageCapabilities } from "@aomi-labs/client";
+import {
+  unreadableScope,
+  type AomiPackage,
+  type AomiPackageCapabilities,
+} from "@aomi-labs/client";
 import { useAomiDisplayCache } from "@aomi-labs/react";
 import { usePackagePickerItems } from "@/composer/capability-composer/catalog";
 import { onCapabilityMentionRequest } from "@/composer/capability-composer/model";
@@ -458,7 +462,7 @@ describe("packages modal", () => {
     expect(notice.queryByText("Base")).toBeNull();
     expect(notice.getByText("Prepares EVM transactions")).toBeTruthy();
     expect(
-      notice.getByText("Asks you to sign Order on Base at 0xabc"),
+      notice.getByText("Asks you to sign Order on Base at 0xabc (any version)"),
     ).toBeTruthy();
     expect(notice.getByText("api.gmgn.ai")).toBeTruthy();
     fireEvent.click(notice.getByRole("button", { name: "Cancel" }));
@@ -510,6 +514,12 @@ describe("packages modal", () => {
         ...NOT_VERIFIED,
         prepares: [],
         envelope: { ...NOT_VERIFIED.envelope, hosts: [], signatures: [] },
+        capabilities: {
+          ...NOT_VERIFIED.capabilities!,
+          sites: [],
+          transactions: [],
+          signatures: [],
+        },
       },
     ]);
     await renderModal();
@@ -532,7 +542,12 @@ describe("packages modal", () => {
     needs_consent: true,
     live: { ...NOT_VERIFIED.live, release: 4, version: "1.1.0" },
     running: { release: 3, version: "1.0.0", why: "consented" as const },
-    consent: { release: 3, version: "1.0.0", accepted_at: "2026-12-02" },
+    consent: {
+      id: 11,
+      release: 3,
+      version: "1.0.0",
+      accepted_at: "2026-12-02",
+    },
     new_capabilities: {
       hash: "sha256:more",
       sites: [],
@@ -590,7 +605,7 @@ describe("packages modal", () => {
           },
         ],
       },
-      "Asks you to sign Order for Gmgn 2 on Base at 0xdef",
+      "Asks you to sign Order for Gmgn on Base at 0xdef (version 2)",
     ],
   ])("asks again when %s is the only change, and says it whole", async (_, added, line) => {
     installBackend([asksForMore(added)]);
@@ -600,6 +615,70 @@ describe("packages modal", () => {
     expect(notice.getByText(line)).toBeTruthy();
     for (const old of ["api.gmgn.ai", "Robinhood Chain", "Prepares EVM transactions"])
       expect(notice.queryByText(old)).toBeNull();
+  });
+
+  describe("what does not read whole can't be confirmed, and says why", () => {
+    const unreadable = async (confirm: string) => {
+      const notice = within(await screen.findByRole("alertdialog"));
+      expect(notice.getByText(unreadableScope)).toBeTruthy();
+      expect(notice.getByRole("button", { name: confirm })).toBeDisabled();
+      fireEvent.click(notice.getByRole("button", { name: /Cancel|Keep/ }));
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    };
+
+    it("from the list and from an added package", async () => {
+      const partial = {
+        ...NOT_VERIFIED,
+        capabilities: { ...NOT_VERIFIED.capabilities, secrets: undefined },
+      } as unknown as AomiPackage;
+      const backend = installBackend([partial], {
+        ...PRIVATE,
+        unreadable: true,
+      });
+      await renderModal();
+      actOn("Hoodit trade", "Turn on");
+      await unreadable("Turn on");
+      addWithCode("good-code");
+      await unreadable("Turn on");
+      expect(backend.writes().map((call) => call.path)).toEqual([
+        "/api/account/packages/activate",
+      ]);
+    });
+
+    it("from a delta without the consent it adds to", async () => {
+      const backend = installBackend([
+        { ...asksForMore({ sites: ["pro-api.gmgn.ai"] }), consent: null },
+      ]);
+      await renderModal();
+      actOn("Hoodit trade", "Asks for more");
+      await unreadable("Allow 1.1.0");
+      expect(backend.writes()).toEqual([]);
+    });
+
+    it("from the fresh row of a refusal", async () => {
+      installBackend([NOT_VERIFIED]);
+      const answer = vi.mocked(fetch).getMockImplementation()!;
+      vi.mocked(fetch).mockImplementation(async (input, init) =>
+        init?.method === "PUT"
+          ? Response.json(
+              { error: "capabilities_unreadable", package: NOT_VERIFIED },
+              { status: 409 },
+            )
+          : answer(input, init),
+      );
+      await renderModal();
+      actOn("Hoodit trade", "Turn on");
+      fireEvent.click(
+        within(await screen.findByRole("alertdialog")).getByRole("button", {
+          name: "Turn on",
+        }),
+      );
+      await unreadable("Turn on");
+      const puts = vi
+        .mocked(fetch)
+        .mock.calls.filter(([, init]) => init?.method === "PUT");
+      expect(puts).toHaveLength(1);
+    });
   });
 
   describe("when the account changes", () => {

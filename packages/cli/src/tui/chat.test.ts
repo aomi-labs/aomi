@@ -449,6 +449,16 @@ describe("packages and agents", () => {
     available: true,
     enabled: false,
     removable: true,
+    prepares: [],
+    live: { release: 3 },
+    capabilities: {
+      hash: "sha256:vault",
+      sites: [],
+      chains: [],
+      transactions: [],
+      signatures: [],
+      secrets: [],
+    },
   };
 
   async function open() {
@@ -512,7 +522,9 @@ describe("packages and agents", () => {
     expect(store.setChoice).not.toHaveBeenCalled();
     await choose("yes");
     await vi.waitFor(() => expect(drawn()).toContain("acme/vault is on"));
-    expect(store.setChoice).toHaveBeenCalledWith(9, true, {});
+    expect(store.setChoice).toHaveBeenCalledWith(9, true, {
+      accept: { release: 3, capabilities: "sha256:vault" },
+    });
     await close();
   });
 

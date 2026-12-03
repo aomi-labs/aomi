@@ -42,12 +42,20 @@ function binary(): string {
 
 export type CoreRefusal = { error: { code: string; message: string } };
 
+/** The first `aomi-build-core` (npm 2.0.1, before package versions) reads
+ * `[package] world` and refuses a manifest with `version`/`engine` so. */
+const BEFORE_VERSIONS = "missing field `world`";
+
 /** Read the core's JSON even on exit 1, which can carry fixture results. */
 export function coreReply<T extends object>(args: string[]): T | CoreRefusal {
   const { status, signal, stdout, error } = spawnSync(binary(), args, {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "inherit"],
   });
+  if (stdout?.includes(BEFORE_VERSIONS))
+    throw new CliError(
+      `This manifest needs aomi-build-core 2.0.2 or later (package versions and engine): ${process.env.AOMI_BUILD_CORE ? "AOMI_BUILD_CORE points at an older one" : "update the CLI"}`,
+    );
   if (!error && status === 0) return JSON.parse(stdout) as T;
   if (!error && status === 1 && stdout.startsWith("{")) {
     const reply = JSON.parse(stdout);

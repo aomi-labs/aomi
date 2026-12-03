@@ -10,29 +10,59 @@ import type {
   AomiPackageSignature,
 } from "./types";
 
+const text = (value: unknown): value is string => typeof value === "string";
 const words = (value: unknown): value is string[] =>
-  Array.isArray(value) && value.every((item) => typeof item === "string");
+  Array.isArray(value) && value.every(text);
+const record = (value: unknown): value is Record<string, unknown> =>
+  Boolean(value) && typeof value === "object";
+const maybe = (value: unknown, test: (value: unknown) => boolean) =>
+  value == null || test(value);
 
+const isCredential = (slot: unknown): slot is AomiPackageCredential => {
+  if (!record(slot) || !record(slot.use)) return false;
+  const { header, format, query, hmac, reveal } = slot.use;
+  return (
+    text(slot.name) &&
+    (slot.owner === "person" || slot.owner === "builder") &&
+    words(slot.hosts) &&
+    ((text(header) && maybe(format, text)) ||
+      text(query) ||
+      hmac === "utf8" ||
+      hmac === "base64" ||
+      typeof reveal === "boolean")
+  );
+};
+
+const isDomain = (domain: unknown) =>
+  record(domain) &&
+  maybe(domain.chain_id, Number.isSafeInteger) &&
+  maybe(domain.verifying_contract, text) &&
+  maybe(domain.name, text) &&
+  maybe(domain.version, text);
+
+/** Every field the Library shows, whole: a payload missing any reads as unreadable. */
 export function isPackageCapabilities(
   value: unknown,
 ): value is AomiPackageCapabilities {
-  if (!value || typeof value !== "object") return false;
-  const scope = value as Partial<AomiPackageCapabilities>;
   return (
-    typeof scope.hash === "string" &&
-    scope.hash.length > 0 &&
-    words(scope.sites) &&
-    words(scope.chains) &&
-    Array.isArray(scope.transactions) &&
-    scope.transactions.every((f) => f === "evm" || f === "svm") &&
-    Array.isArray(scope.secrets) &&
-    scope.secrets.every((slot) => slot && words(slot.hosts)) &&
-    Array.isArray(scope.signatures) &&
-    scope.signatures.every(
+    record(value) &&
+    text(value.hash) &&
+    value.hash.length > 0 &&
+    words(value.sites) &&
+    words(value.chains) &&
+    Array.isArray(value.transactions) &&
+    value.transactions.every((f) => f === "evm" || f === "svm") &&
+    Array.isArray(value.secrets) &&
+    value.secrets.every(isCredential) &&
+    Array.isArray(value.signatures) &&
+    value.signatures.every(
       (s) =>
-        s &&
-        ["evm-typed-data", "evm-message", "svm-message"].includes(s.kind) &&
+        record(s) &&
+        ["evm-typed-data", "evm-message", "svm-message"].includes(
+          s.kind as string,
+        ) &&
         Array.isArray(s.domains) &&
+        s.domains.every(isDomain) &&
         words(s.chains) &&
         words(s.contracts) &&
         words(s.primary_types),
@@ -77,9 +107,38 @@ export function addedScope(row: AomiPackage): PackageScope | null {
   };
 }
 
-/** What turning it on asks about: only what is new on a re-consent, else all it can do. */
-export function consentScope(row: AomiPackage): PackageScope {
-  return (asksForMore(row) && addedScope(row)) || packageScope(row);
+/** Why a review that does not read whole can't be confirmed. */
+export const unreadableScope =
+  "Can't read everything this release may do, so it can't be accepted.";
+
+/** What confirming `row` shows and accepts, or why it can't be confirmed. */
+export type PackageReview =
+  | { scope: PackageScope; accept: AomiPackageAcceptance; unreadable?: never }
+  | { unreadable: string; scope?: never; accept?: never };
+
+/** What turning it on asks about: only what is new on a re-consent, named
+ * against the consent it adds to, else all it can do. Anything shown that does
+ * not read whole (or a delta without its consent) can't be confirmed. */
+export function packageReview(row: AomiPackage): PackageReview {
+  const { capabilities, new_capabilities: added, consent } = row;
+  const release = row.live?.release;
+  const delta = asksForMore(row) && added != null;
+  const baseline = consent?.id;
+  if (
+    row.unreadable ||
+    release == null ||
+    !isPackageCapabilities(capabilities) ||
+    (delta && !(isPackageCapabilities(added) && Number.isSafeInteger(baseline)))
+  )
+    return { unreadable: unreadableScope };
+  return {
+    scope: (delta && addedScope(row)) || packageScope(row),
+    accept: {
+      release,
+      capabilities: capabilities.hash,
+      ...(delta && { baseline }),
+    },
+  };
 }
 
 const FAMILY_WORDS: Record<AomiPackageFamily, string> = {
@@ -96,7 +155,8 @@ const MESSAGES = {
 } as const;
 
 /** One line per domain a signature may be asked for: what is signed, for
- * whom, on which chain and at which contract, as far as the domain binds them. */
+ * whom, on which chain and contract, and which version, each as far as the
+ * domain binds it (a field it leaves out matches any). */
 export function signatureLines(
   signatures: readonly AomiPackageSignature[],
 ): string[] {
@@ -112,10 +172,11 @@ export function signatureLines(
         return domains.map(({ name, version, chain_id, verifying_contract }) =>
           [
             title,
-            name && `for ${version ? `${name} ${version}` : name}`,
+            name && `for ${name}`,
             chain_id != null &&
               `on ${CHAIN_NAMES[chain_id] ?? `chain ${chain_id}`}`,
             verifying_contract && `at ${verifying_contract}`,
+            version ? `(version ${version})` : "(any version)",
           ]
             .filter(Boolean)
             .join(" "),
@@ -125,7 +186,8 @@ export function signatureLines(
   ];
 }
 
-/** Where a credential goes and how: "Sends your API_KEY key to api.example in the x-api-key header". */
+/** What a credential slot lets the package do with the key, and where it goes:
+ * "Sends your API_KEY key to api.example in the x-api-key header". */
 export function credentialLine({
   name,
   owner,
@@ -134,14 +196,20 @@ export function credentialLine({
 }: AomiPackageCredential): string {
   const key = `${owner === "person" ? "your" : "the publisher's"} ${name} key`;
   const to = hosts.join(", ");
-  if ("header" in use)
-    return `Sends ${key} to ${to} in the ${use.header} header`;
+  if ("header" in use) {
+    const { header, format } = use;
+    if (!format) return `Sends ${key} to ${to} in the ${header} header`;
+    // The SDK puts the key in place of each `{}`; without one it sends none.
+    return format.includes("{}")
+      ? `Sends ${key} to ${to} in the ${header} header as "${format.replaceAll("{}", `<${name}>`)}"`
+      : `Sets the ${header} header to "${format}" on calls to ${to}, without ${key}`;
+  }
   if ("query" in use)
     return `Sends ${key} to ${to} in the ${use.query} query parameter`;
-  if ("hmac" in use) return `Signs requests to ${to} with ${key}`;
-  return hosts.length
-    ? `Reads ${key} and may send it to ${to}`
-    : `Reads ${key}`;
+  // Neither is held to the slot's sites: the package gets a MAC or the key itself.
+  if ("hmac" in use)
+    return `Lets the package sign any bytes with ${key} (HMAC, ${use.hmac} key), with no check on where they go`;
+  return `Gives the package ${key}, to send to any site it calls`;
 }
 
 /** `scope` in lines of text: only what it can do, nothing when it can do nothing. */
@@ -167,39 +235,26 @@ export function asksForMore(row: AomiPackage): boolean {
   );
 }
 
-/** What the dialog for `row` showed, to confirm: the release, its scope's hash
- * and, when it showed only additions, the consent they add to. */
-export function packageAcceptance(
-  row: AomiPackage,
-): AomiPackageAcceptance | undefined {
-  if (row.live.release == null || !row.capabilities?.hash) return undefined;
-  const baseline =
-    asksForMore(row) && row.new_capabilities ? row.consent?.id : undefined;
-  return {
-    release: row.live.release,
-    capabilities: row.capabilities.hash,
-    ...(baseline !== undefined && { baseline }),
-  };
-}
+const CONSENT_REFUSALS = [
+  "consent_required",
+  "consent_stale",
+  "stale_review",
+  "capabilities_unreadable",
+];
 
-/** The fresh row a consent refusal carries (`consent_required`,
- * `consent_stale`, `stale_review`): review it alone, never mixed with the row
- * that was shown. `null` for any other error or a reply without one. */
+/** The fresh row a consent refusal carries: review it alone, never mixed with
+ * the row that was shown (`capabilities_unreadable` marks it unreadable).
+ * `null` for any other error or a reply without one. */
 export function consentConflict(
   cause: unknown,
   packageId: number,
 ): AomiPackage | null {
-  if (
-    !["consent_required", "consent_stale", "stale_review"].some((code) =>
-      isAomiError(cause, code),
-    )
-  )
-    return null;
+  const code = CONSENT_REFUSALS.find((code) => isAomiError(cause, code));
   const row = (cause as { body?: { package?: AomiPackage } }).body?.package;
-  return row?.package_id === packageId &&
-    isPackageCapabilities(row.capabilities)
-    ? row
-    : null;
+  if (!code || !record(row) || row.package_id !== packageId) return null;
+  return code === "capabilities_unreadable"
+    ? { ...row, unreadable: true }
+    : row;
 }
 
 export const unverifiedPackageWarning =

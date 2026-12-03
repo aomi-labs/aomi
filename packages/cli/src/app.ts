@@ -52,6 +52,10 @@ const int = (brief: string): Flag =>
   text(brief, { parse: Number, placeholder: "n" });
 
 const json = { json: yes("Print JSON lines") };
+/** An unverified package's review, accepted outside a terminal by the receipt it printed. */
+const accepts = text("Accept the review a previous run printed (its receipt)", {
+  placeholder: "receipt",
+});
 const cluster = text("Solana cluster: mainnet, devnet or testnet", {
   parse: parseCluster,
   placeholder: "name",
@@ -611,7 +615,7 @@ const commands = {
       ),
       on: command(
         "Turn a package on",
-        { ...json, ...conn, ...inThread, yes: yes("Accept the capabilities of an unverified package") },
+        { ...json, ...conn, ...inThread, yes: accepts },
         [packageArg],
         packages.on,
       ),
@@ -629,7 +633,7 @@ const commands = {
       ),
       activate: command(
         "Activate a private package with a code and turn it on",
-        { ...json, ...conn, yes: yes("Accept the capabilities of an unverified package") },
+        { ...json, ...conn, yes: accepts },
         [],
         packages.activate,
       ),
