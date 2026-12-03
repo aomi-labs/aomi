@@ -72,14 +72,14 @@ export function agentsUsingPackage(agents: (Agent | undefined)[], id: string): s
 
 /** `#14 · a3f9c1`: a release number and the first six hex digits of its digest. */
 /** A release digest's first six hex digits. */
-export const digestLabel = (digest: string) =>
-  digest.replace(/^sha256:/, "").slice(0, 6);
+export const digestLabel = (digest: string | null | undefined) =>
+  digest ? digest.replace(/^sha256:/, "").slice(0, 6) : "—";
 
 export function releaseLabel(release: {
   number: number;
-  digest: string;
+  digest: string | null | undefined;
 }): string {
-  return `#${release.number} · ${digestLabel(release.digest)}`;
+  return release.digest ? `#${release.number} · ${digestLabel(release.digest)}` : `#${release.number}`;
 }
 
 export const fetchPublisher = () =>
