@@ -110,7 +110,8 @@ remain supported for REST sign-in.
 
 ### Hosted agent MCP resources
 
-Hosted resources use `/v1/agents/publisher%2Fname/mcp`. The account package
+Hosted resources use `https://<AGENT_MCP_HOST>/<publisher>/<name>` (else
+`<portal>/v1/mcp/<publisher>/<name>`). The account package still
 exports `@aomi-labs/account/agent-mcp-resources.sql` as a one-shot database
 migration. It resolves each former bare name to one canonical agent slug,
 rewrites resource and client links plus consent, access-token, refresh-token

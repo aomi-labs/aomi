@@ -40,7 +40,6 @@ const SCOPE_LINES: Record<string, string[]> = {
   "aomi:write": [CHAT, TRADE],
   "agent:read": [CHAT],
   "agent:write": [CHAT, TRADE],
-  "mcp:agent": [CHAT, TRADE],
   "agent:actions:resolve": [TRADE],
   "pipeline:execute": [TRADE],
   "pipeline:catalog": ["Browse Aomi packages and tools"],

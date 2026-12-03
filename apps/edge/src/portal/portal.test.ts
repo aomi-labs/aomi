@@ -2413,4 +2413,21 @@ describe("dedicated agent MCP host", () => {
     expect(denied.status).toBe(403);
     expect((await call(`${PORTAL}/v1/mcp/aomi/hoodit`, { method: "POST", body: "{}" })).status).toBe(404);
   });
+
+  it("forwards a paid per-agent call on the MCP scopes alone, like the root", async () => {
+    // payments:submit is not grantable on an MCP resource; api-server adds it
+    // downstream once it admits the payment, on the root and per-agent alike.
+    const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "aomi_chat", arguments: {} } });
+    for (const url of [resource, `${origin}/aomi/hoodit`]) {
+      const token = await oauthToken({ sub: "user", scope: "mcp aomi:read aomi:write", aud: url });
+      const response = await call(url, {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json", "payment-signature": "sig" },
+        body,
+      });
+      expect(response.status).toBe(200);
+      expect(seen.at(-1)!.headers["payment-signature"]).toBe("sig");
+    }
+    expect(seen).toHaveLength(2);
+  });
 });

@@ -24,17 +24,19 @@ account-specific package cards. `GET /api/agents/resolve` uses the explicit
 uses `/api/public/catalog/{models,packages}`.
 
 The public MCP resources are the one Aomi MCP at `/v1/mcp` and a hosted
-agent's MCP at `/v1/agents/<publisher%2Fname>/mcp`; the retired
-`/v1/agent/mcp` and `/v1/pipeline/mcp` answer 404. Each MCP transport
+agent's MCP at `/<publisher>/<name>` on the MCP host (`/v1/mcp/<publisher>/<name>`
+on a deployment without one); the retired `/v1/agent/mcp`, `/v1/pipeline/mcp`
+and `/v1/agents/<agent>/mcp` answer 404. Each MCP transport
 requires its own exact OAuth resource grant.
 
 Each environment also has an MCP host (`AGENT_MCP_HOST`: `mcp.aomi.dev`,
 `mcp-staging.aomi.dev`, `mcp-rc.aomi.dev`). It serves the one Aomi MCP at `/`
-with its protected-resource document and answers 404 on every other path,
-`/pipeline` included. Its resource is a separate audience: a token for
-`https://mcp.aomi.dev/` is refused at `/v1/mcp` and the reverse. The Edge
-forwards an accepted request to api-server's `/v1/mcp` with the portal
-resource, so the backend sees no difference. Sign-in, consent and token
+and each agent's MCP at `/<publisher>/<name>`, each with its protected-resource
+document, and answers 404 on every other path, `/pipeline` included. While the
+host is set, the portal's `/v1/mcp` paths answer 404. Each resource is its own
+audience. The Edge forwards an accepted request to api-server's `/v1/mcp` or
+`/v1/mcp/<publisher>/<name>` with the matching portal resource, so the backend
+sees no difference. Sign-in, consent and token
 refresh stay on the portal host.
 
 On the one Aomi MCP (`apps/edge/src/portal/mcp.ts`), `initialize`, `ping`,

@@ -588,7 +588,8 @@ export const ROUTES: readonly Route[] = [
     operation: "agent.mcp",
     to: "mcp",
     on: "agentMcp",
-    paid: true,
+    // Not `paid`: like the root, payments:submit is not grantable on an MCP
+    // resource; api-server adds it downstream once it admits the payment.
     methods: { POST: "mcp" },
     challengeScopes: [...MCP_SCOPES, OFFLINE_ACCESS_SCOPE],
   },
