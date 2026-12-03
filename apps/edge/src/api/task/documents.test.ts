@@ -19,7 +19,7 @@ import x402Mainnet from "./fixtures/well-known-x402.mainnet.json?raw";
 import x402Testnet from "./fixtures/well-known-x402.testnet.json?raw";
 import { terms } from "./test-terms";
 import { agentManifest, buildMetadata, taskOpenapi, wellKnownX402 } from "./documents";
-import { type Ordered, parseOrdered, stringifyOrdered } from "./json";
+import { Ordered, parseOrdered, stringifyOrdered } from "./json";
 
 const cases = [
   { name: "testnet only", terms: terms(false), agent: agentTestnet, metadata: metadataTestnet, x402: x402Testnet, openapi: openapiTestnet },
@@ -47,6 +47,19 @@ describe("Task discovery documents match the backend byte for byte", () => {
     const properties = build.at("post").at("requestBody").at("content").at("application/json").at("schema").at("properties");
     for (const field of ["intent", "chainId", "sender"]) properties.at(field).delete("example");
     expect(stringifyOrdered(taskOpenapi(terms(true), plain))).toBe(openapiMainnet);
+  });
+
+  it("projects a build body the API Server names as the TaskIntent component", () => {
+    const named = canonical();
+    const json = named.at("paths").at("/v1/task/build").at("post").at("requestBody").at("content").at("application/json");
+    named.at("components").at("schemas").set("TaskIntent", json.at("schema"));
+    json.set("schema", new Ordered([["$ref", "#/components/schemas/TaskIntent"]]));
+    const projected = taskOpenapi(terms(true), named);
+    const intent = projected.at("components").at("schemas").at("TaskIntent").at("properties");
+    expect(intent.at("chainId").get("enum")).toEqual([5042002, 5042]);
+    expect(intent.at("chainId").get("example")).toBeDefined();
+    expect(intent.at("intent").get("example")).toBeDefined();
+    expect(projected.at("paths").at("/v1/task/build").at("post").at("requestBody").at("content").at("application/json").get("example")).toBeDefined();
   });
 
   it("drops non-Task paths and components", () => {
