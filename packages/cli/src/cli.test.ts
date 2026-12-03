@@ -1363,18 +1363,17 @@ describe("aomi library", () => {
     );
     expect(stderr).not.toMatch(/ no |none|arbitrum/i);
     expect(stderr).toContain(
-      "acme/vault is not verified by Aomi. To accept what is printed above and turn it on, run again with --yes 1,sha256:vault",
+      "acme/vault is not verified by Aomi. To accept what is printed above and turn it on, run again with --yes",
     );
     expect(requests.some((r) => r.key.startsWith("PUT"))).toBe(false);
   });
 
-  it("sends the reviewed live release and hash with --yes and its receipt", async () => {
+  it("accepts the printed warning with --yes", async () => {
     const { code } = await cli(
       "library",
       "on",
       "acme/vault",
       "--yes",
-      "1,sha256:vault",
       "--private-key",
       KEY,
     );
@@ -1383,7 +1382,7 @@ describe("aomi library", () => {
       JSON.parse(requests.find((r) => r.key.startsWith("PUT"))!.body),
     ).toEqual({
       enabled: true,
-      accept: { release: 1, capabilities: "sha256:vault" },
+      accept: true,
     });
   });
 
@@ -1427,48 +1426,14 @@ describe("aomi library", () => {
     );
   });
 
-  it("shows a pinned release and accepts its update without changing the choice", async () => {
-    const row = {
-      ...packages[3],
-      enabled: true,
-      needs_consent: true,
-      consent: { id: 7, release: 0, version: "1.0.0" },
-      running: { release: 0, version: "1.0.0", why: "consented" },
-      listing: "delisted",
-      new_capabilities: {
-        hash: "sha256:diff",
-        sites: ["extra.example"],
-        chains: [],
-        transactions: [],
-        signatures: [],
-        secrets: [],
-      },
-    };
-    routes["GET /api/account/packages"] = { packages: [row] };
-    routes["POST /api/account/packages/4/consent"] = {
-      ...row,
-      running: { version: "1.1.0" },
+  it("shows a package Aomi removed", async () => {
+    routes["GET /api/account/packages"] = {
+      packages: [
+        { ...packages[3], enabled: true, reason: "chosen_on", listing: "delisted" },
+      ],
     };
     const show = await cli("library", "show", "4", "--private-key", KEY);
-    expect(show.stdout).toContain(
-      "asks for more (runs 1.0.0) · removed by Aomi",
-    );
-    expect(show.stdout).toContain("New capabilities\n  Calls: extra.example");
-    const result = await cli(
-      "library",
-      "on",
-      "4",
-      "--yes",
-      "1,sha256:vault,7",
-      "--private-key",
-      KEY,
-    );
-    expect(result.stdout).toContain("now runs 1.1.0");
-    expect(JSON.parse(requests.at(-1)!.body)).toEqual({
-      release: 1,
-      capabilities: "sha256:vault",
-      baseline: 7,
-    });
+    expect(show.stdout).toContain("on (you turned it on) · removed by Aomi");
   });
 
   it("says nothing runs while a release waits for consent", async () => {
@@ -1485,101 +1450,6 @@ describe("aomi library", () => {
       "\nRuns nothing until you accept what it may do\n",
     );
     expect(stdout).not.toContain("host");
-  });
-
-  it("shows a slot sent to one more site as the only change", async () => {
-    const slot = vaultScope.secrets[0]!;
-    routes["GET /api/account/packages"] = {
-      packages: [
-        {
-          ...packages[3],
-          enabled: true,
-          needs_consent: true,
-          consent: { id: 7, release: 0, version: "1.0.0" },
-          new_capabilities: {
-            hash: "sha256:diff",
-            sites: [],
-            chains: [],
-            transactions: [],
-            signatures: [],
-            secrets: [{ ...slot, hosts: ["api.acme.dev", "pro.acme.dev"] }],
-          },
-        },
-      ],
-    };
-    const show = await cli("library", "show", "4", "--private-key", KEY);
-    expect(show.stdout).toContain(
-      "New capabilities\n  Sends your VAULT_KEY key to api.acme.dev, pro.acme.dev in the x-api-key header\n",
-    );
-  });
-
-  it("accepts nothing when the release changed under the review, and shows the new one", async () => {
-    const fresh = {
-      ...packages[3],
-      live: { release: 2, digest: "e", version: "1.2.0" },
-      capabilities: {
-        ...vaultScope,
-        chains: ["solana", "ethereum"],
-        hash: "sha256:fresh",
-      },
-    };
-    routes["PUT /api/account/packages/4/choice"] = () =>
-      Response.json(
-        { error: "consent_stale", release: 2, package: fresh },
-        { status: 409 },
-      );
-    const { code, stderr } = await cli(
-      "library",
-      "on",
-      "acme/vault",
-      "--yes",
-      "1,sha256:vault",
-      "--private-key",
-      KEY,
-    );
-    expect(code).toBe(1);
-    expect(stderr).toContain(
-      "acme/vault changed since you reviewed it.\nVault [2K (acme/vault) · 1.2.0\nCalls: api.acme.dev\nChains: Solana, Ethereum\n",
-    );
-    expect(stderr).toContain("run again with --yes 2,sha256:fresh");
-    expect(requests.filter((r) => r.key.startsWith("PUT"))).toHaveLength(1);
-  });
-
-  it("accepts only the release a previous run printed, after a promotion between runs", async () => {
-    const on = (...yes: string[]) =>
-      cli("library", "on", "acme/vault", ...yes, "--private-key", KEY);
-    const printed = await on();
-    expect(printed.stderr).toContain("--yes 1,sha256:vault");
-    routes["GET /api/account/packages"] = {
-      packages: [
-        {
-          ...packages[3],
-          live: { release: 2, digest: "e", version: "1.2.0" },
-          capabilities: {
-            ...vaultScope,
-            sites: ["api.acme.dev", "x.dev"],
-            hash: "sha256:r2",
-          },
-        },
-      ],
-    };
-    const stale = await on("--yes", "1,sha256:vault");
-    expect(stale.code).toBe(1);
-    expect(stale.stderr).toContain(
-      "acme/vault changed since the review you accepted.",
-    );
-    expect(stale.stderr).toContain(
-      "(acme/vault) · 1.2.0\nCalls: api.acme.dev, x.dev\n",
-    );
-    expect(stale.stderr).toContain("run again with --yes 2,sha256:r2");
-    expect(requests.some((r) => r.key.startsWith("PUT"))).toBe(false);
-    expect((await on("--yes", "2,sha256:r2")).code).toBe(0);
-    expect(
-      JSON.parse(requests.find((r) => r.key.startsWith("PUT"))!.body).accept,
-    ).toEqual({
-      release: 2,
-      capabilities: "sha256:r2",
-    });
   });
 
   it("asks in the same run in a terminal, and accepts what it printed", async () => {
@@ -1603,50 +1473,30 @@ describe("aomi library", () => {
     }
     expect(
       JSON.parse(requests.find((r) => r.key.startsWith("PUT"))!.body).accept,
-    ).toEqual({
-      release: 1,
-      capabilities: "sha256:vault",
-    });
+    ).toBe(true);
   });
 
-  it("refuses what does not read whole: a partial row, an unreceipted delta or an unreadable fresh row", async () => {
-    const on = () =>
-      cli(
+  it("refuses what does not read whole", async () => {
+    const { secrets: _, ...partial } = vaultScope;
+    for (const shown of [
+      { ...packages[3], capabilities: partial },
+      { ...packages[3], readable: undefined },
+    ]) {
+      routes["GET /api/account/packages"] = { packages: [shown] };
+      const { code, stderr } = await cli(
         "library",
         "on",
         "acme/vault",
         "--yes",
-        "1,sha256:vault",
         "--private-key",
         KEY,
       );
-    const refuses = async (...shown: object[]) => {
-      routes["GET /api/account/packages"] = { packages: shown };
-      const { code, stderr } = await on();
       expect(code).toBe(1);
       expect(stderr).toContain(
         "acme/vault: Can't read everything this release may do, so it can't be accepted.",
       );
-    };
-    const { secrets: _, ...partial } = vaultScope;
-    await refuses({ ...packages[3], capabilities: partial });
-    await refuses({
-      ...packages[3],
-      enabled: true,
-      needs_consent: true,
-      consent: { release: 0, version: "1.0.0" },
-      new_capabilities: { ...vaultScope, hash: "sha256:diff" },
-    });
-    routes["GET /api/account/packages"] = { packages };
-    routes["PUT /api/account/packages/4/choice"] = () =>
-      Response.json(
-        { error: "capabilities_unreadable", package: packages[3] },
-        { status: 409 },
-      );
-    const { code, stderr } = await on();
-    expect(code).toBe(1);
-    expect(stderr).toContain("so it can't be accepted");
-    expect(requests.filter((r) => r.key.startsWith("PUT"))).toHaveLength(1);
+    }
+    expect(requests.some((r) => r.key.startsWith("PUT"))).toBe(false);
   });
 
   it("lists and shows family wildcards, including stored family words", async () => {
@@ -1816,13 +1666,7 @@ describe("aomi library", () => {
     expect(requests.find((r) => r.key.endsWith("activate"))?.body).toBe(
       '{"code":"code"}',
     );
-    const yes = await typed(
-      "c",
-      "library",
-      "activate",
-      "--yes",
-      "1,sha256:vault",
-    );
+    const yes = await typed("c", "library", "activate", "--yes");
     expect(yes.code).toBe(0);
     expect(yes.stdout).toBe("acme/vault is on\n");
   });

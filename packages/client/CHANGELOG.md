@@ -3,7 +3,7 @@
 ## 2.0.3
 
 - Expose package release versions, build provenance and agent package resolutions.
-- Expose release capabilities, listing state, running versions and account consent (`account.packages.consent`).
+- Expose release capabilities, listing state, running versions and account consent.
 - Share the package chain vocabulary, wildcard labels and family matching.
 
 ## 2.0.2

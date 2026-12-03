@@ -21,7 +21,6 @@ import { SectionHeader } from "@/ui/aomi/section-header";
 import { PackageTile } from "@/icons/package-mark";
 import { packageIconUrl } from "@/icons/preview-package-icons";
 import {
-  AsksForMore,
   Publisher,
   RemovedMark,
   type PackageActions,
@@ -330,7 +329,6 @@ export function LibraryDetailPanel({
                 </h2>
                 <Publisher row={row} />
                 {account?.listing === "delisted" && <RemovedMark />}
-                <AsksForMore row={row} busy={busy} onToggle={onToggle} />
               </div>
             </div>
             <p className="type-control text-aomi-muted mt-3">

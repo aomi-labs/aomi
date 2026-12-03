@@ -52,10 +52,8 @@ const int = (brief: string): Flag =>
   text(brief, { parse: Number, placeholder: "n" });
 
 const json = { json: yes("Print JSON lines") };
-/** An unverified package's review, accepted outside a terminal by the receipt it printed. */
-const accepts = text("Accept the review a previous run printed (its receipt)", {
-  placeholder: "receipt",
-});
+/** Turning on an unverified package without the question. */
+const accepts = yes("Accept what an unverified package may do without asking");
 const cluster = text("Solana cluster: mainnet, devnet or testnet", {
   parse: parseCluster,
   placeholder: "name",

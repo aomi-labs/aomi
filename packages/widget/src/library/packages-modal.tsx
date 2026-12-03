@@ -3,11 +3,9 @@
 import {
   AomiError,
   asksConsent,
-  asksForMore,
+  isAomiError,
   matchesPackageChain,
-  consentConflict,
   type AomiPackage,
-  type AomiPackageAcceptance,
   type AomiPublicPackage,
 } from "@aomi-labs/client";
 import { useAomiDisplayCache, useOptionalAomiRuntime } from "@aomi-labs/react";
@@ -162,9 +160,9 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
         return mine();
       } catch (cause) {
         if (mine()) {
-          const latest = consentConflict(cause, row);
-          if (latest) setNoticeRow(latest);
-          else setActionError(explainMutationError(cause, agent));
+          setActionError(explainMutationError(cause, agent));
+          // The next Turn on shows the warning the host asks for.
+          if (isAomiError(cause, "consent_required")) void refetch();
         }
         return false;
       } finally {
@@ -175,25 +173,16 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
     [agent, busy, mine, refetch],
   );
 
-  /** `accept`: exactly what the notice for `row` showed. */
-  const setChoice = (
-    row: AomiPackage,
-    enabled: boolean,
-    accept?: AomiPackageAcceptance,
-  ) =>
+  /** `accept`: the person accepted the notice for `row`. */
+  const setChoice = (row: AomiPackage, enabled: boolean, accept?: boolean) =>
     void mutate(row, () =>
-      write((as) => {
-        if (accept && asksForMore(row))
-          return aomi.account.packages.consent(row.package_id, accept, {
-            threadId,
-            ...as,
-          });
-        return aomi.account.packages.setChoice(row.package_id, enabled, {
+      write((as) =>
+        aomi.account.packages.setChoice(row.package_id, enabled, {
           threadId,
           ...as,
           accept,
-        });
-      }),
+        }),
+      ),
     );
   const toggle = (row: AomiPackage, enabled: boolean) => {
     if (!enabled) setAddedId(null);
@@ -490,9 +479,9 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
       <PackageNotice
         row={noticeRow}
         onCancel={() => setNoticeRow(null)}
-        onConfirm={(row, accept) => {
+        onConfirm={(row) => {
           setNoticeRow(null);
-          setChoice(row, true, accept);
+          setChoice(row, true, true);
         }}
       />
     </ModalShell>

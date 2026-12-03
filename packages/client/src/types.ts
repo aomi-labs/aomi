@@ -389,14 +389,6 @@ export interface AomiPackageCredential {
   hosts: string[];
 }
 
-/** Identifies exactly what the person reviewed. */
-export interface AomiPackageAcceptance {
-  release: number;
-  capabilities: string;
-  /** The consent a reviewed delta was added to; the host refuses with `stale_review` if it changed. */
-  baseline?: number;
-}
-
 /** A secret slot of the live release: its owner and whether it holds a value. Never the value. */
 export interface AomiPackageSlot {
   name: string;
@@ -505,15 +497,10 @@ export interface AomiPackage extends AomiPublicPackage {
       | "needs_consent"
       | "no_match";
   } | null;
-  /** `id` is what a delta confirmation names as its `baseline`. */
-  consent?: {
-    id?: number;
-    release: number;
-    version: string;
-    accepted_at: string;
-  } | null;
+  /** Set once this person accepted the package's warning; it stays accepted across releases. */
+  consent?: { accepted_at: string } | null;
+  /** Not verified, not accepted by this person, and not run by the agent: turning it on asks first. */
   needs_consent?: boolean;
-  new_capabilities?: AomiPackageCapabilities | null;
   /** A host package has no release; its digest is the server build's. */
   live: AomiReleaseVersion & { release: number | null; digest: string };
   listed: boolean;

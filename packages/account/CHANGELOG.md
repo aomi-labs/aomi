@@ -1,9 +1,5 @@
 # @aomi-labs/account
 
-## 0.8.1
-
-- Authorize account package re-consent with the package write scope.
-
 ## 0.8.0
 
 ### Minor Changes

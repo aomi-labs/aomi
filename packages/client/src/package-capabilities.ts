@@ -1,9 +1,7 @@
-import { isAomiError } from "./api-error";
 import { CHAIN_NAMES } from "./chains";
 import { packageChainLabel } from "./package-chains";
 import type {
   AomiPackage,
-  AomiPackageAcceptance,
   AomiPackageCapabilities,
   AomiPackageCredential,
   AomiPackageFamily,
@@ -94,62 +92,33 @@ export function packageScope(row: AomiPackage): PackageScope {
   };
 }
 
-/** What a capabilities payload names, on `chains` only. */
-const scopeOf = (
-  capabilities: AomiPackageCapabilities,
-  chains = capabilities.chains,
-): PackageScope => ({
+/** What a capabilities payload names. */
+const scopeOf = (capabilities: AomiPackageCapabilities): PackageScope => ({
   sites: capabilities.sites,
-  chains: capabilities.chains.filter((chain) => chains.includes(chain)),
+  chains: capabilities.chains,
   prepares: capabilities.transactions,
   signs: capabilities.signatures,
   secrets: capabilities.secrets,
 });
 
-/** Only what the live release adds to what the person accepted, on the
- * chains its hashed capabilities name; `null` unless both read whole. */
-export function addedScope(row: AomiPackage): PackageScope | null {
-  const { capabilities, new_capabilities: added } = row;
-  return isPackageCapabilities(added) && isPackageCapabilities(capabilities)
-    ? scopeOf(added, capabilities.chains)
-    : null;
-}
-
 /** Why a review that does not read whole can't be confirmed. */
 export const unreadableScope =
   "Can't read everything this release may do, so it can't be accepted.";
 
-/** What confirming `row` shows and accepts, or why it can't be confirmed. */
+/** What turning `row` on shows, or why it can't be confirmed. */
 export type PackageReview =
-  | { scope: PackageScope; accept: AomiPackageAcceptance; unreadable?: never }
-  | { unreadable: string; scope?: never; accept?: never };
+  | { scope: PackageScope; unreadable?: never }
+  | { unreadable: string; scope?: never };
 
-/** What turning it on asks about: only what is new on a re-consent, named
- * against the consent it adds to, else all it can do. It shows only the
- * validated scope, so what is shown is what the hash covers. A release the host
- * does not explicitly call readable (a missing flag counts as unreadable), or
- * anything shown that does not read whole (or a delta without its consent),
- * can't be confirmed. */
+/** What turning it on shows: all it can do, only from the validated
+ * capabilities. A release the host does not explicitly call readable (a
+ * missing flag counts as unreadable), or one that does not read whole, can't
+ * be confirmed. */
 export function packageReview(row: AomiPackage): PackageReview {
-  const { capabilities, new_capabilities: added, consent } = row;
-  const release = row.live?.release;
-  const delta = asksForMore(row) && added != null;
-  const baseline = consent?.id;
-  if (
-    row.readable !== true ||
-    release == null ||
-    !isPackageCapabilities(capabilities) ||
-    (delta && !(isPackageCapabilities(added) && Number.isSafeInteger(baseline)))
-  )
+  const { capabilities } = row;
+  if (row.readable !== true || !isPackageCapabilities(capabilities))
     return { unreadable: unreadableScope };
-  return {
-    scope: (delta && addedScope(row)) || scopeOf(capabilities),
-    accept: {
-      release,
-      capabilities: capabilities.hash,
-      ...(delta && { baseline }),
-    },
-  };
+  return { scope: scopeOf(capabilities) };
 }
 
 const FAMILY_WORDS: Record<AomiPackageFamily, string> = {
@@ -257,52 +226,9 @@ export function capabilityLines(scope: PackageScope): string[] {
 }
 
 /** Turning it on asks the person first: not verified, and the host doesn't
- * say it needs no consent (an agent default runs the agent's release, which
- * asks nothing even when live would). */
+ * say it needs no consent (accepted before, or run by the agent). */
 export const asksConsent = (row: AomiPackage): boolean =>
   !row.verified && row.needs_consent !== false;
-
-/** On, and the live release asks for more than the person accepted: the re-consent case. */
-export function asksForMore(row: AomiPackage): boolean {
-  return Boolean(
-    row.enabled &&
-    row.needs_consent &&
-    (row.consent != null || row.reason === "chosen_on"),
-  );
-}
-
-const CONSENT_REFUSALS = [
-  "consent_required",
-  "consent_stale",
-  "stale_review",
-  "capabilities_unreadable",
-];
-
-/** Every field a review of the row reads besides its scope. */
-const isReviewRow = (row: Record<string, unknown>) =>
-  text(row.id) &&
-  text(row.display_name) &&
-  record(row.live) &&
-  Array.isArray(row.slots) &&
-  row.slots.every(record);
-
-/** The fresh row a consent refusal for `shown` carries: review it alone, never
- * mixed with the row that was shown (`capabilities_unreadable` marks it
- * unreadable). A fresh row too partial to show reviews as `shown`, unreadable,
- * so nothing can be confirmed. `null` for any other error or a reply without one. */
-export function consentConflict(
-  cause: unknown,
-  shown: AomiPackage,
-): AomiPackage | null {
-  const code = CONSENT_REFUSALS.find((code) => isAomiError(cause, code));
-  const row = (cause as { body?: { package?: unknown } }).body?.package;
-  if (!code || !record(row) || row.package_id !== shown.package_id) return null;
-  if (!isReviewRow(row)) return { ...shown, readable: false };
-  const fresh = row as unknown as AomiPackage;
-  return code === "capabilities_unreadable"
-    ? { ...fresh, readable: false }
-    : fresh;
-}
 
 export const unverifiedPackageWarning =
   "Not verified by Aomi. Its own checks don't count until Aomi verifies it, so what it prepares is only partly covered.";

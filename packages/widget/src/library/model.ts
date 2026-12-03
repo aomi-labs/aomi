@@ -353,9 +353,8 @@ export interface WalletLine {
 const APPROVAL =
   "You approve each one. Agent wallets on Instant follow their rules.";
 
-/** What the package says it asks of a wallet; `scope` narrows it (a
- * re-consent shows only what is new). Empty is no promise: its instructions
- * can still have the agent prepare something. */
+/** What the package says it asks of a wallet, as `scope` shows it. Empty is
+ * no promise: its instructions can still have the agent prepare something. */
 export function walletLines(
   row: AomiPackage,
   scope: PackageScope = packageScope(row),
@@ -425,12 +424,10 @@ export function explainMutationError(cause: unknown, agent: string): string {
   const status = statusOf(cause);
   if (isAomiError(cause, "package_delisted"))
     return "Aomi removed this package from the Library.";
-  if (
-    ["consent_stale", "consent_required", "stale_review"].some((code) =>
-      isAomiError(cause, code),
-    )
-  )
-    return "Reopen the Library to review the current release.";
+  if (isAomiError(cause, "consent_required"))
+    return "Review what it may do, then turn it on again.";
+  if (isAomiError(cause, "capabilities_unreadable"))
+    return "Can't read everything this release may do, so it can't be turned on.";
   if (isAomiError(cause, "agent_listed"))
     return `${agent} uses this package, so it stays on.`;
   if (status === 401) return "Sign in to change your packages.";

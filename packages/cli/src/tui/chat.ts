@@ -811,7 +811,7 @@ export async function runTui(flags: ChatFlags): Promise<void> {
       ask(`Turn on ${row.id}`, done, () =>
         store.setChoice(row.package_id, true, {
           ...own,
-          accept: review.accept,
+          accept: true,
         }),
       );
     };

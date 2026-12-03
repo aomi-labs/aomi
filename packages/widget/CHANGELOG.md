@@ -2,7 +2,7 @@
 
 ## 6.0.2
 
-- Show release verification and let people review initial or expanded capabilities in the Library.
+- Show release verification and what an unverified package can do before it turns on in the Library.
 - Show family-wide package support and include those packages in each matching network filter.
 
 ## 6.0.1

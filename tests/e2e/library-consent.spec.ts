@@ -36,30 +36,9 @@ const initial: AomiPackage = {
   capabilities: scope,
   needs_consent: true,
 };
-const additions = {
-  hash: "sha256:diff",
-  sites: ["prices.example"],
-  transactions: [],
-  chains: [],
-  signatures: [],
-  secrets: [],
-};
-const nextScope = {
-  ...scope,
-  hash: "sha256:next",
-  sites: [...scope.sites, ...additions.sites],
-};
-const newer = { ...initial.live, release: 4, version: "1.1.0" };
 const account = "library-test-account";
 
-/** The first write is refused with `error`, carrying `row` as the fresh row. */
-type Refusal = { error: string; row: AomiPackage };
-
-async function openLibrary(
-  page: Page,
-  initialRow: AomiPackage,
-  refusal?: Refusal,
-) {
+async function openLibrary(page: Page, initialRow: AomiPackage) {
   let row = initialRow;
   const writes: { method: string; path: string; body: unknown }[] = [];
   await page.addInitScript(() =>
@@ -90,35 +69,18 @@ async function openLibrary(
           packages: [row],
         },
       });
-    if (/\/(choice|consent)$/.test(path)) {
+    if (path.endsWith("/choice")) {
       writes.push({
         method: request.method(),
         path,
         body: request.postDataJSON(),
       });
       expect(new URL(request.url()).searchParams.get("account")).toBe(account);
-      if (refusal) {
-        row = refusal.row;
-        const { error } = refusal;
-        refusal = undefined;
-        return route.fulfill({
-          status: 409,
-          json: {
-            error,
-            release: row.live.release,
-            version: row.live.version,
-            capabilities: row.capabilities,
-            new_capabilities: row.new_capabilities,
-            package: row,
-          },
-        });
-      }
       row = {
         ...row,
         enabled: true,
         reason: "chosen_on",
         needs_consent: false,
-        new_capabilities: null,
         running: {
           release: row.live.release,
           version: row.live.version!,
@@ -152,33 +114,19 @@ test("filters by served networks only and shows a wildcard's family in detail", 
   await expect(page.getByRole("complementary", { name: "Hoodit trade details" }).getByText("All EVM chains")).toBeVisible();
 });
 
-test("turning on reviews the exact live scope and a stale review needs another confirmation", async ({
+test("turning on reviews what it can do once, and it stays on", async ({
   page,
 }) => {
-  // The release that went live meanwhile: a newly served chain, a new site,
-  // its key sent to it too, and no transactions any more.
-  const fresh: AomiPackage = {
-    ...initial,
-    live: newer,
-    chains: ["robinhood", "ethereum"],
-    prepares: [],
-    capabilities: {
-      ...nextScope,
-      chains: ["robinhood", "ethereum"],
-      transactions: [],
-      secrets: [{ ...scope.secrets[0]!, hosts: nextScope.sites }],
-    },
-  };
-  const writes = await openLibrary(page, initial, {
-    error: "consent_stale",
-    row: fresh,
-  });
+  const writes = await openLibrary(page, initial);
   await page.getByRole("button", { name: "Turn on Hoodit trade" }).click();
   const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toContainText("1.0.0");
   await expect(dialog).toContainText("quotes.example");
   await expect(dialog).toContainText("Robinhood Chain");
   await expect(dialog).toContainText("Prepares EVM transactions");
-  await expect(dialog).toContainText("Asks you to sign Order for any name on Base at 0xabc");
+  await expect(dialog).toContainText(
+    'Asks you to sign "Order" for any name on Base at "0xabc"',
+  );
   await expect(dialog).toContainText(
     "Sends your QUOTES_KEY key to quotes.example in the x-api-key header",
   );
@@ -188,67 +136,14 @@ test("turning on reviews the exact live scope and a stale review needs another c
   expect(writes).toEqual([]);
   await page.getByRole("button", { name: "Turn on Hoodit trade" }).click();
   await dialog.getByRole("button", { name: "Turn on" }).click();
-  // Reopened from the fresh row alone: nothing of the row shown before.
-  await expect(dialog).toContainText("1.1.0");
-  await expect(dialog).toContainText("Ethereum");
-  await expect(dialog).toContainText(
-    "Sends your QUOTES_KEY key to quotes.example, prices.example in the x-api-key header",
-  );
-  await expect(dialog).not.toContainText("Prepares EVM transactions");
-  expect(writes).toHaveLength(1);
-  await dialog.getByRole("button", { name: "Turn on" }).click();
   await expect(
     page.getByRole("button", { name: "Use in chat: Hoodit trade" }),
   ).toBeVisible();
-  expect(writes).toEqual(
-    [scope, nextScope].map((s, i) => ({
+  expect(writes).toEqual([
+    {
       method: "PUT",
       path: "/api/account/packages/9010/choice",
-      body: { enabled: true, accept: { release: 3 + i, capabilities: s.hash } },
-    })),
-  );
-});
-
-test("keeping the pinned release makes no write and allowing the new release sends only consent", async ({
-  page,
-}) => {
-  const pinned: AomiPackage = {
-    ...initial,
-    enabled: true,
-    reason: "chosen_on",
-    live: newer,
-    capabilities: nextScope,
-    new_capabilities: additions,
-    consent: { id: 11, release: 3, version: "1.0.0", accepted_at: "today" },
-    running: { release: 3, version: "1.0.0", why: "consented" },
-  };
-  // Another tab removed the consent meanwhile: everything is new again.
-  const writes = await openLibrary(page, pinned, {
-    error: "stale_review",
-    row: { ...pinned, consent: null, new_capabilities: null },
-  });
-  const review = page
-    .getByRole("article")
-    .getByRole("button", { name: "Asks for more" });
-  await review.click();
-  const dialog = page.getByRole("alertdialog");
-  await expect(dialog).toContainText("prices.example");
-  await expect(dialog).not.toContainText("quotes.example");
-  await expect(dialog).not.toContainText("Order");
-  await dialog.getByRole("button", { name: "Keep using 1.0.0" }).click();
-  expect(writes).toEqual([]);
-  await review.click();
-  await dialog.getByRole("button", { name: "Allow 1.1.0" }).click();
-  await expect(dialog).toContainText("quotes.example");
-  await expect(dialog).toContainText("Asks you to sign Order for any name on Base at 0xabc");
-  await dialog.getByRole("button", { name: "Allow 1.1.0" }).click();
-  await expect(review).toHaveCount(0);
-  const consent = {
-    method: "POST",
-    path: "/api/account/packages/9010/consent",
-  };
-  expect(writes).toEqual([
-    { ...consent, body: { release: 4, capabilities: nextScope.hash, baseline: 11 } },
-    { ...consent, body: { release: 4, capabilities: nextScope.hash } },
+      body: { enabled: true, accept: true },
+    },
   ]);
 });

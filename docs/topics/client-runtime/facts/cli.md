@@ -45,9 +45,8 @@ code of its own.
   slots. A package is named by `publisher/name` or its numeric id.
 - Family wildcards display as “All EVM chains” or “All Solana chains”. A named chain filter includes packages that support its whole family. JSON retains the chain strings supplied by the host.
 - `on <id>` enables verified packages immediately. For an unverified release it
-  prints the live capabilities and requires `--yes` to accept them. When a
-  running package asks for more, the same command accepts the newer release.
-  `show` includes the running release and the additional capabilities. `off <id>` on an agent-listed package prints the reason and exits 1
+  prints the live capabilities and asks, or takes `--yes`, before turning it on.
+  `show` includes the running release. `off <id>` on an agent-listed package prints the reason and exits 1
   without calling the backend. `reset <id>` clears the choice.
 - `connect <id> <slot>` reads the value from stdin or a hidden prompt, never
   an argument, and never prints it; `disconnect <id> <slot>` clears it.

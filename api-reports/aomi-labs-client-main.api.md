@@ -476,9 +476,6 @@ export type ActionResultFor<Type extends ActionType> = Type extends "sign" ? Ext
 export type ActionType = ActionRequest["type"];
 
 // @public
-export function addedScope(row: AomiPackage): PackageScope | null;
-
-// @public
 export type AgentAccessErrorCode = "agent_not_found" | "agent_inactive" | "origin_not_allowed" | "agent_key_required" | "agent_key_not_scoped";
 
 // @public (undocumented)
@@ -696,10 +693,6 @@ export class AomiAccountPackages {
     clearSecret(packageId: number, slot: string, options?: {
         account?: string;
     }): Promise<AomiPackageSecretStatus>;
-    consent(packageId: number, accept: AomiPackageAcceptance, options?: {
-        threadId?: string;
-        account?: string;
-    }): Promise<AomiPackage>;
     list(options?: {
         threadId?: string;
         signal?: AbortSignal;
@@ -712,7 +705,7 @@ export class AomiAccountPackages {
     setChoice(packageId: number, enabled: boolean, options?: {
         threadId?: string;
         account?: string;
-        accept?: AomiPackageAcceptance;
+        accept?: boolean;
     }): Promise<AomiPackage>;
     setSecret(packageId: number, slot: string, value: string, options?: {
         account?: string;
@@ -1536,9 +1529,6 @@ export interface AomiPackage extends AomiPublicPackage {
     checked: AomiPackageChecks | null;
     choice: boolean | null;
     consent?: {
-        id?: number;
-        release: number;
-        version: string;
         accepted_at: string;
     } | null;
     enabled: boolean;
@@ -1552,10 +1542,7 @@ export interface AomiPackage extends AomiPublicPackage {
         release: number | null;
         digest: string;
     };
-    // (undocumented)
     needs_consent?: boolean;
-    // (undocumented)
-    new_capabilities?: AomiPackageCapabilities | null;
     // (undocumented)
     package_id: number;
     prepares: AomiPackageFamily[];
@@ -1574,15 +1561,6 @@ export interface AomiPackage extends AomiPublicPackage {
         name: string;
         description: string;
     }[];
-}
-
-// @public
-export interface AomiPackageAcceptance {
-    baseline?: number;
-    // (undocumented)
-    capabilities: string;
-    // (undocumented)
-    release: number;
 }
 
 // @public
@@ -2359,9 +2337,6 @@ export const arcTestnet: {
 // @public
 export const asksConsent: (row: AomiPackage) => boolean;
 
-// @public
-export function asksForMore(row: AomiPackage): boolean;
-
 // @public (undocumented)
 export type AssembledSvmInstruction = Schemas["AssembledSvmInstruction"];
 
@@ -2830,9 +2805,6 @@ export type CommitWalletAttemptView = components["schemas"]["CommitWalletAttempt
 
 // @public
 export function conciseSkillDescription(description: string): string;
-
-// @public
-export function consentConflict(cause: unknown, shown: AomiPackage): AomiPackage | null;
 
 // @public (undocumented)
 export type ContextCompactedEvent = Schemas$3["ContextCompactedEvent"];
@@ -3783,12 +3755,10 @@ export function packageMentions(rows: readonly AomiPublicPackage[]): MentionItem
 // @public
 export type PackageReview = {
     scope: PackageScope;
-    accept: AomiPackageAcceptance;
     unreadable?: never;
 } | {
     unreadable: string;
     scope?: never;
-    accept?: never;
 };
 
 // @public

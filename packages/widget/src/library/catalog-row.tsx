@@ -1,9 +1,5 @@
 "use client";
-import {
-  asksForMore,
-  type AomiPackage,
-  type AomiPublicPackage,
-} from "@aomi-labs/client";
+import type { AomiPackage, AomiPublicPackage } from "@aomi-labs/client";
 import {
   ChatCircleIcon,
   CircleNotchIcon,
@@ -56,23 +52,6 @@ export function Publisher({ row }: { row: Pick<AomiPublicPackage, "id" | "verifi
       <VerificationMark verified={row.verified} />
     </span>
   );
-}
-
-/** Reopens the consent review for an enabled package whose live release asks for more. */
-export function AsksForMore({
-  row,
-  busy,
-  onToggle,
-}: {
-  row: AomiPublicPackage;
-  busy: boolean;
-  onToggle: PackageActions["onToggle"];
-}) {
-  return isAccountRow(row) && asksForMore(row) ? (
-    <AomiButton size="sm" disabled={busy} onClick={() => onToggle(row, true)}>
-      Asks for more
-    </AomiButton>
-  ) : null;
 }
 
 /**
@@ -235,7 +214,6 @@ export function CatalogRow({
           }
         />
       </button>
-      <AsksForMore row={row} busy={busy} onToggle={actions.onToggle} />
       {account ? <RowAction row={account} busy={busy} {...actions} /> : null}
     </article>
   );

@@ -153,11 +153,6 @@ describe("aomi.account", () => {
     await packages.list({ threadId: "t 1" });
     await packages.activate("code");
     await packages.setChoice(7, true, { account: "a" });
-    await packages.consent(
-      7,
-      { release: 4, capabilities: "sha256:4" },
-      { account: "a", threadId: "t 1" },
-    );
     await packages.clearChoice(7);
     await packages.setSecret(7, "KEY", "value");
     await packages.clearSecret(7, "KEY");
@@ -166,18 +161,16 @@ describe("aomi.account", () => {
       "GET /v1/account/packages?thread_id=t%201",
       "POST /v1/account/packages/activate",
       "PUT /v1/account/packages/7/choice?account=a",
-      "POST /v1/account/packages/7/consent?thread_id=t%201&account=a",
       "DELETE /v1/account/packages/7/choice",
       "PUT /v1/account/packages/7/secrets/KEY",
       "DELETE /v1/account/packages/7/secrets/KEY",
       "DELETE /v1/account/packages/7",
     ]);
     expect(oauth.mock.calls.map(([grant]) => grant.resource)).toEqual(
-      Array(8).fill(origin + "/v1/account"),
+      Array(7).fill(origin + "/v1/account"),
     );
     expect(oauth.mock.calls.map(([grant]) => grant.scopes)).toEqual([
       ["account:packages:read"],
-      ["account:packages:write"],
       ["account:packages:write"],
       ["account:packages:write"],
       ["account:packages:write"],

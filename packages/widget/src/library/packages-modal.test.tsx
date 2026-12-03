@@ -11,7 +11,6 @@ import {
 import {
   unreadableScope,
   type AomiPackage,
-  type AomiPackageCapabilities,
 } from "@aomi-labs/client";
 import { useAomiDisplayCache } from "@aomi-labs/react";
 import { usePackagePickerItems } from "@/composer/capability-composer/catalog";
@@ -430,7 +429,7 @@ describe("packages modal", () => {
     await waitFor(() => expect(offered()).toBe(""));
   });
 
-  it("uses server consent and asks again for a wider release", async () => {
+  it("uses server consent and asks no more once accepted", async () => {
     const backend = installBackend([
       {
         ...NOT_VERIFIED,
@@ -481,7 +480,7 @@ describe("packages modal", () => {
         path: "/api/account/packages/9010/choice",
         body: {
           enabled: true,
-          accept: { release: 3, capabilities: "sha256:scope" },
+          accept: true,
         },
       },
     ]);
@@ -494,18 +493,6 @@ describe("packages modal", () => {
     actOn("Hoodit trade", "Turn on");
     expect(screen.queryByRole("alertdialog")).toBeNull();
     await footerAction("Hoodit trade", "Turn off");
-
-    // A release with a wider envelope asks again.
-    cleanup();
-    backend.setRows([
-      {
-        ...NOT_VERIFIED,
-        envelope: { ...NOT_VERIFIED.envelope, hash: "sha256:wider" },
-      },
-    ]);
-    await renderModal();
-    actOn("Hoodit trade", "Turn on");
-    expect(await screen.findByRole("alertdialog")).toBeTruthy();
   });
 
   it("says only what a package can do, never what it cannot", async () => {
@@ -533,96 +520,12 @@ describe("packages modal", () => {
     expect(dialog.textContent).not.toMatch(/ no |none|declares/i);
   });
 
-  /** A release of Hoodit trade that adds `added` to the consent to 1.0.0. */
-  const asksForMore = (added: Partial<AomiPackageCapabilities>) => ({
-    ...NOT_VERIFIED,
-    enabled: true,
-    choice: true,
-    reason: "chosen_on" as const,
-    needs_consent: true,
-    live: { ...NOT_VERIFIED.live, release: 4, version: "1.1.0" },
-    running: { release: 3, version: "1.0.0", why: "consented" as const },
-    consent: {
-      id: 11,
-      release: 3,
-      version: "1.0.0",
-      accepted_at: "2026-12-02",
-    },
-    new_capabilities: {
-      hash: "sha256:more",
-      sites: [],
-      chains: [],
-      transactions: [],
-      signatures: [],
-      secrets: [],
-      ...added,
-    },
-  });
-
-  it("asks again with only what the new release adds", async () => {
-    installBackend([
-      asksForMore({ sites: ["pro-api.gmgn.ai"], chains: ["arbitrum"] }),
-    ]);
-    await renderModal();
-    actOn("Hoodit trade", "Asks for more");
-    const notice = within(await screen.findByRole("alertdialog"));
-    expect(notice.getByText("Hoodit trade asks for more")).toBeTruthy();
-    expect(notice.getByText("pro-api.gmgn.ai")).toBeTruthy();
-    // Not new: its chain, site and wallet use. Unserved: arbitrum.
-    for (const old of ["api.gmgn.ai", "Robinhood Chain", "Arbitrum", "Wallet"])
-      expect(notice.queryByText(old)).toBeNull();
-    expect(notice.getByRole("button", { name: "Keep using 1.0.0" })).toBeTruthy();
-    expect(notice.getByRole("button", { name: "Allow 1.1.0" })).toBeTruthy();
-  });
-
-  it.each([
-    [
-      "a key sent to one more site",
-      {
-        secrets: [
-          {
-            name: "GMGN_KEY",
-            owner: "person" as const,
-            use: { header: "x-api-key" },
-            hosts: ["api.gmgn.ai", "pro-api.gmgn.ai"],
-          },
-        ],
-      },
-      "Sends your GMGN_KEY key to api.gmgn.ai, pro-api.gmgn.ai in the x-api-key header",
-    ],
-    [
-      "a typed-data domain",
-      {
-        signatures: [
-          {
-            kind: "evm-typed-data" as const,
-            chains: ["base"],
-            contracts: ["0xdef"],
-            domains: [
-              { chain_id: 8453, verifying_contract: "0xdef", name: "Gmgn", version: "2" },
-            ],
-            primary_types: ["Order"],
-          },
-        ],
-      },
-      'Asks you to sign "Order" for "Gmgn" on Base at "0xdef" (version "2")',
-    ],
-  ])("asks again when %s is the only change, and says it whole", async (_, added, line) => {
-    installBackend([asksForMore(added)]);
-    await renderModal();
-    actOn("Hoodit trade", "Asks for more");
-    const notice = within(await screen.findByRole("alertdialog"));
-    expect(notice.getByText(line)).toBeTruthy();
-    for (const old of ["api.gmgn.ai", "Robinhood Chain", "Prepares EVM transactions"])
-      expect(notice.queryByText(old)).toBeNull();
-  });
-
   describe("what does not read whole can't be confirmed, and says why", () => {
     const unreadable = async (confirm: string) => {
       const notice = within(await screen.findByRole("alertdialog"));
       expect(notice.getByText(unreadableScope)).toBeTruthy();
       expect(notice.getByRole("button", { name: confirm })).toBeDisabled();
-      fireEvent.click(notice.getByRole("button", { name: /Cancel|Keep/ }));
+      fireEvent.click(notice.getByRole("button", { name: "Cancel" }));
       await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     };
 
@@ -644,43 +547,26 @@ describe("packages modal", () => {
         "/api/account/packages/activate",
       ]);
     });
+  });
 
-    it("from a delta without the consent it adds to", async () => {
-      const backend = installBackend([
-        { ...asksForMore({ sites: ["pro-api.gmgn.ai"] }), consent: null },
-      ]);
-      await renderModal();
-      actOn("Hoodit trade", "Asks for more");
-      await unreadable("Allow 1.1.0");
-      expect(backend.writes()).toEqual([]);
-    });
-
-    it.each([
-      ["capabilities_unreadable", NOT_VERIFIED],
-      ["consent_stale", { ...NOT_VERIFIED, readable: false }],
-      // A partial fresh row: nothing of it is read, and nothing crashes.
-      ["stale_review", { package_id: NOT_VERIFIED.package_id }],
-    ])("from the fresh row of a %s refusal", async (error, fresh) => {
-      installBackend([NOT_VERIFIED]);
-      const answer = vi.mocked(fetch).getMockImplementation()!;
-      vi.mocked(fetch).mockImplementation(async (input, init) =>
-        init?.method === "PUT"
-          ? Response.json({ error, package: fresh }, { status: 409 })
-          : answer(input, init),
-      );
-      await renderModal();
-      actOn("Hoodit trade", "Turn on");
-      fireEvent.click(
-        within(await screen.findByRole("alertdialog")).getByRole("button", {
-          name: "Turn on",
-        }),
-      );
-      await unreadable("Turn on");
-      const puts = vi
-        .mocked(fetch)
-        .mock.calls.filter(([, init]) => init?.method === "PUT");
-      expect(puts).toHaveLength(1);
-    });
+  it("reads the rows again when the host asks for the warning first", async () => {
+    const backend = installBackend([{ ...NOT_VERIFIED, needs_consent: false }]);
+    const answer = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (input, init) =>
+      init?.method === "PUT"
+        ? Response.json({ error: "consent_required" }, { status: 409 })
+        : answer(input, init),
+    );
+    await renderModal();
+    const reads = backend.reads();
+    backend.setRows([NOT_VERIFIED]);
+    actOn("Hoodit trade", "Turn on");
+    expect(
+      await screen.findByText("Review what it may do, then turn it on again."),
+    ).toBeTruthy();
+    await waitFor(() => expect(backend.reads()).toBeGreaterThan(reads));
+    actOn("Hoodit trade", "Turn on");
+    expect(await screen.findByRole("alertdialog")).toBeTruthy();
   });
 
   describe("when the account changes", () => {

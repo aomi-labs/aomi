@@ -226,11 +226,8 @@ export {
 export type { AomiAccountStatement } from "./sdk/account";
 export {
   asksConsent,
-  asksForMore,
   isPackageCapabilities,
-  addedScope,
   capabilityLines,
-  consentConflict,
   credentialLine,
   packageReview,
   packageScope,
@@ -321,7 +318,6 @@ export type {
   AomiPackageCapabilities,
   AomiPackageCredential,
   AomiPackageListing,
-  AomiPackageAcceptance,
   AomiReleaseVersion,
   AomiAgentPackageResolution,
   AomiPackageCatalog,

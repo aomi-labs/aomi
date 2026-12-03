@@ -524,7 +524,7 @@ describe("packages and agents", () => {
     await choose("yes");
     await vi.waitFor(() => expect(drawn()).toContain("acme/vault is on"));
     expect(store.setChoice).toHaveBeenCalledWith(9, true, {
-      accept: { release: 3, capabilities: "sha256:vault" },
+      accept: true,
     });
     await close();
   });

@@ -1,11 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { AccountGraphApiError } from "./account/graph";
-import { AomiError } from "./api-error";
 import {
-  addedScope,
   asksConsent,
   capabilityLines,
-  consentConflict,
   packageReview,
   signatureLines,
   unreadableScope,
@@ -29,25 +25,24 @@ const row = (more: Partial<AomiPackage> = {}): AomiPackage =>
     slots: [],
     chains: ["base"],
     prepares: [],
-    enabled: true,
-    reason: "chosen_on",
+    enabled: false,
+    reason: "off_by_default",
     needs_consent: true,
     readable: true,
     live: { release: 4, digest: "d", version: "1.1.0" },
     capabilities: { ...none, hash: "sha256:live" },
-    consent: { id: 17, release: 3, version: "1.0.0", accepted_at: "today" },
     envelope: { hash: "e", hosts: [], transactions: [], signatures: [] },
     ...more,
   }) as AomiPackage;
 
-/** What the re-consent prompt says when the release adds only `added`. */
-const additions = (added: Partial<AomiPackageCapabilities>) =>
+/** What the turn-on review says of a release that can do only `can`. */
+const additions = (can: Partial<AomiPackageCapabilities>) =>
   capabilityLines(
-    addedScope(row({ new_capabilities: { ...none, ...added } }))!,
+    packageReview(row({ capabilities: { ...none, ...can } })).scope!,
   );
 
 describe("capabilityLines", () => {
-  it("names each site a slot goes to and how, when a slot is the only change", () => {
+  it("names each site a slot goes to and how, when a slot is all it has", () => {
     expect(
       additions({
         secrets: [
@@ -81,7 +76,7 @@ describe("capabilityLines", () => {
     ]);
   });
 
-  it("tells a format-only change apart: a header template that carries the key sends it", () => {
+  it("tells header formats apart: a header template that carries the key sends it", () => {
     const header = (use: { header: string; format?: string | null }) =>
       additions({
         secrets: [{ name: "K", owner: "person", use, hosts: ["a.dev"] }],
@@ -111,7 +106,7 @@ describe("capabilityLines", () => {
     expect(hmac("utf8")).not.toEqual(hmac("base64"));
   });
 
-  it("names the primary type, domain, chain and contract when a typed-data domain is the only change", () => {
+  it("names the primary type, domain, chain and contract of a typed-data domain", () => {
     expect(
       additions({
         signatures: [
@@ -268,36 +263,17 @@ describe("signatureLines", () => {
 });
 
 describe("packageReview", () => {
-  it("names the consent a reviewed delta adds to, and none for a full review", () => {
-    expect(packageReview(row({ new_capabilities: none })).accept).toEqual({
-      release: 4,
-      capabilities: "sha256:live",
-      baseline: 17,
-    });
-    expect(packageReview(row({ new_capabilities: null })).accept).toEqual({
-      release: 4,
-      capabilities: "sha256:live",
-    });
-  });
-
   it("can't be confirmed when what it shows does not read whole", () => {
     const partial = { ...none, secrets: undefined } as never;
     const slot = { name: "K", owner: "person", hosts: ["a.dev"] };
     for (const shown of [
       row({ readable: false }),
-      // Only an explicit `readable: true` reads: a GET row, mutation result or
-      // fresh 409 row without the flag can't be confirmed.
+      // Only an explicit `readable: true` reads: a row without the flag can't be confirmed.
       row({ readable: undefined }),
       row({ capabilities: partial }),
       row({
         capabilities: { ...none, secrets: [{ ...slot, use: {} }] } as never,
       }),
-      row({ new_capabilities: partial }),
-      row({
-        new_capabilities: none,
-        consent: { ...row().consent!, id: undefined },
-      }),
-      row({ live: { release: null, digest: "d" } }),
     ])
       expect(packageReview(shown)).toEqual({ unreadable: unreadableScope });
   });
@@ -305,90 +281,17 @@ describe("packageReview", () => {
   it("shows only the validated scope the hash covers, never the row's own lists", () => {
     const capabilities = { ...none, hash: "sha256:live", chains: ["base"] };
     const full = packageReview(
-      row({
-        chains: [],
-        prepares: ["svm"],
-        new_capabilities: null,
-        capabilities,
-      }),
+      row({ chains: [], prepares: ["svm"], capabilities }),
     );
     expect(full.scope).toMatchObject({ chains: ["base"], prepares: [] });
-    // A delta names only chains the hashed capabilities do.
-    const delta = packageReview(
-      row({
-        chains: [],
-        capabilities: { ...capabilities, chains: ["base", "solana:devnet"] },
-        new_capabilities: { ...none, chains: ["solana:devnet", "arbitrum"] },
-      }),
-    );
-    expect(delta.scope?.chains).toEqual(["solana:devnet"]);
   });
 });
 
 describe("asksConsent", () => {
   it("asks only for an unverified row the host says needs consent", () => {
     expect(asksConsent(row())).toBe(true);
-    // An agent default running the agent's older release asks nothing.
+    // Accepted before, or run by the agent: the host says it needs none.
     expect(asksConsent(row({ needs_consent: false }))).toBe(false);
     expect(asksConsent(row({ verified: true }))).toBe(false);
-  });
-});
-
-describe("consentConflict", () => {
-  const refusal = (code: string, body: unknown) =>
-    new AccountGraphApiError(409, { error: code, ...(body as object) }, "");
-
-  it("reviews only the fresh row a refusal carries", () => {
-    const fresh = row({
-      chains: ["base", "ethereum"],
-      live: { release: 5, digest: "f" },
-    });
-    for (const code of ["consent_required", "consent_stale", "stale_review"])
-      expect(consentConflict(refusal(code, { package: fresh }), row())).toBe(
-        fresh,
-      );
-  });
-
-  it("reopens nothing without a fresh row of the same package", () => {
-    expect(
-      consentConflict(
-        refusal("consent_stale", { capabilities: none, release: 5 }),
-        row(),
-      ),
-    ).toBeNull();
-    expect(
-      consentConflict(
-        refusal("consent_stale", { package: row() }),
-        row({ package_id: 8 }),
-      ),
-    ).toBeNull();
-    expect(consentConflict(new AomiError("agent_listed"), row())).toBeNull();
-  });
-
-  it("reopens an unreadable fresh row only to say it can't be accepted", () => {
-    const partial = row({
-      capabilities: { ...none, secrets: undefined } as never,
-    });
-    for (const [code, fresh] of [
-      ["consent_stale", partial],
-      ["consent_stale", row({ readable: false })],
-      ["consent_stale", row({ readable: undefined })],
-      ["capabilities_unreadable", row()],
-    ] as const)
-      expect(
-        packageReview(
-          consentConflict(refusal(code, { package: fresh }), row())!,
-        ),
-      ).toEqual({ unreadable: unreadableScope });
-  });
-
-  it("reviews a fresh row too partial to show as the shown one, unreadable", () => {
-    const shown = row();
-    const fresh = consentConflict(
-      refusal("stale_review", { package: { package_id: 7 } }),
-      shown,
-    )!;
-    expect(fresh).toMatchObject({ id: shown.id, slots: [], readable: false });
-    expect(packageReview(fresh)).toEqual({ unreadable: unreadableScope });
   });
 });
