@@ -12,6 +12,10 @@ concurrency:
   group: frontend-ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# The heavy PR jobs run on a Daytona fork of main's seed (product-mono's
+# ci/daytona/README.md) for a same-repository PR's first attempt while
+# DAYTONA_RUNNERS is on. Pushes, forks and reruns (which get no Daytona
+# runner) stay on GitHub's runners.
 jobs:
   changes:
     name: Select affected CI paths
@@ -44,7 +48,7 @@ jobs:
 
   cli-release:
     name: CLI release tests · public build-core
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.DAYTONA_RUNNERS == 'on' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.run_attempt == '1' && 'daytona-16vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -71,7 +75,7 @@ jobs:
     name: Packages · lint, types, tests, builds
     needs: changes
     if: needs.changes.outputs.packages == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.DAYTONA_RUNNERS == 'on' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.run_attempt == '1' && 'daytona-16vcpu-ubuntu-2404' || 'ubuntu-latest' }}
     services:
       auth-postgres:
         image: postgres:16-alpine
@@ -138,7 +142,7 @@ jobs:
     name: Consumer compatibility · packed SDK and widget
     needs: changes
     if: needs.changes.outputs.consumer_compat == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.DAYTONA_RUNNERS == 'on' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.run_attempt == '1' && 'daytona-16vcpu-ubuntu-2404' || 'ubuntu-latest' }}
     timeout-minutes: 30
     steps:
       - name: Checkout candidate and trusted baseline history
@@ -170,14 +174,12 @@ jobs:
     needs: changes
     if: needs.changes.outputs.consumer_compat == 'true'
     uses: ./.github/workflows/widget-package-contracts.yml
-    secrets:
-      AOMI_DOCS_READ_TOKEN: ${{ secrets.AOMI_DOCS_READ_TOKEN }}
 
   apps:
     name: Apps · affected surfaces
     needs: changes
     if: needs.changes.outputs.apps == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.DAYTONA_RUNNERS == 'on' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.run_attempt == '1' && 'daytona-16vcpu-ubuntu-2404' || 'ubuntu-latest' }}
     services:
       auth-postgres:
         image: postgres:16-alpine
@@ -273,7 +275,7 @@ jobs:
     name: Production Browser Contracts · auth and packaged widget
     needs: changes
     if: needs.changes.outputs.browser_contracts == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.DAYTONA_RUNNERS == 'on' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.run_attempt == '1' && 'daytona-16vcpu-ubuntu-2404' || 'ubuntu-latest' }}
     timeout-minutes: 40
     services:
       auth-postgres:
@@ -336,7 +338,7 @@ jobs:
     name: Packed Consumers · journeys and performance gate
     needs: changes
     if: needs.changes.outputs.browser_contracts == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.DAYTONA_RUNNERS == 'on' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.run_attempt == '1' && 'daytona-16vcpu-ubuntu-2404' || 'ubuntu-latest' }}
     timeout-minutes: 40
     services:
       auth-postgres:

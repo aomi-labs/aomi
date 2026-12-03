@@ -2,9 +2,6 @@ name: Widget package contracts
 
 on:
   workflow_call:
-    secrets:
-      AOMI_DOCS_READ_TOKEN:
-        required: false
   workflow_dispatch:
 
 permissions:
@@ -12,7 +9,8 @@ permissions:
 
 jobs:
   contracts:
-    runs-on: ubuntu-latest
+    # Daytona as in ci.yml, which calls this.
+    runs-on: ${{ vars.DAYTONA_RUNNERS == 'on' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.run_attempt == '1' && 'daytona-16vcpu-ubuntu-2404' || 'ubuntu-latest' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -38,8 +36,8 @@ jobs:
           # Update this pin alongside future coordinated docs/package contract changes.
           ref: ${{ vars.AOMI_WIDGET_DOCS_REF || '00c493ba8f989504b7eb3b2ee1f099d702aecc68' }}
           path: output/canonical-widget-docs
+          # aomi-labs/docs is public: no token is needed.
           persist-credentials: false
-          token: ${{ secrets.AOMI_DOCS_READ_TOKEN || github.token }}
       - run: pnpm exec playwright install --with-deps chromium
       - name: Fresh Vite, Next.js and optional wallet consumers
         env:
