@@ -1,4 +1,5 @@
-import { useEffect, useState, type FC, type SVGProps } from "react";
+import { useEffect, useState } from "react";
+import type { FC, SVGProps } from "react";
 import { PackageIcon } from "@/icons/ui-icons";
 
 import { cn } from "@/lib/cn";

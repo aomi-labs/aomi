@@ -1,5 +1,7 @@
 import type { Display, DisplayChip } from "@aomi-labs/client";
-import type { TraceToolPart } from "@aomi-labs/client/trace";
+import type { DisplayToolPart } from "@/thread/trace-burst";
+
+type Part = DisplayToolPart | { type: "text"; text: string };
 
 /**
  * Host-shaped `display` objects for tests: the playground's six scenarios
@@ -597,13 +599,11 @@ export const SCENARIOS: Scenario[] = [
 ];
 
 /** A scenario's turn as transcript parts, every step finished. */
-export function scenarioParts(
-  scenario: Scenario,
-): (TraceToolPart | { type: "text"; text: string })[] {
+export function scenarioParts(scenario: Scenario): Part[] {
   let n = 0;
-  return scenario.parts.flatMap((part) =>
+  return scenario.parts.flatMap<Part>((part) =>
     "note" in part
-      ? [{ type: "text" as const, text: part.note }]
+      ? [{ type: "text", text: part.note }]
       : part.steps.map((display) => {
           n += 1;
           return {

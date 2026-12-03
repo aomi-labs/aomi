@@ -580,6 +580,7 @@ export function OutcomeTable(input: {
 export function PackageMark(input: {
     iconUrl?: string | null;
     className?: string;
+    fallback?: FC<SVGProps<SVGSVGElement>>;
 }): JSX.Element;
 
 // @public (undocumented)

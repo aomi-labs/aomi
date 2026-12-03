@@ -22,7 +22,7 @@ import {
   STAGED,
   status,
   wallet,
-} from "./trace-fixtures";
+} from "@/test/trace-fixtures";
 
 const steps = (displays: Display[], done = true) =>
   displays.map((display, index) => ({
