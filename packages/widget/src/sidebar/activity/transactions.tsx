@@ -27,14 +27,10 @@ import {
   projectCommitLifecycle,
 } from "@aomi-labs/client";
 import { explorerUrl } from "@/thread/explorer-links";
+import { useTraceAttribution } from "@/thread/trace-attribution";
+import { traceIcon } from "@/thread/trace-icons";
 import type { ActivityTransaction } from "./model";
-import {
-  focusRing,
-  friendlyTransactionLabel,
-  transactionTitle,
-  solanaNetworkName,
-  transactionSemantic,
-} from "./presentation";
+import { focusRing, solanaNetworkName } from "./presentation";
 
 /** Where a transaction stands, shared by its card, its History row and the
  * panel's To sign / History split. */
@@ -77,6 +73,26 @@ export function transactionProgress(tx: ActivityTransaction) {
       : tx.action && tx.action.state !== "pending",
   );
   return { step, signed, rejected, failed, terminal };
+}
+
+/**
+ * A card's heading and icon, as the host shows them: the commit's display,
+ * else the staged label's first line and the staging step's icon. The full
+ * label (with its details) shows on hover.
+ */
+function useCardFace(tx: ActivityTransaction) {
+  const { packages } = useTraceAttribution();
+  const icon = tx.commit?.display?.icon ?? tx.display?.icon;
+  const Icon = icon
+    ? traceIcon(icon, packages)
+    : tx.kind === "message"
+      ? PencilSimpleLineIcon
+      : tx.kind === "signature"
+        ? SignatureIcon
+        : StackIcon;
+  const title =
+    tx.commit?.display?.title.done ?? tx.label.split("\n")[0]!.trim();
+  return { title, label: tx.label, Icon };
 }
 
 /** A To sign row's height (`TransactionCard` animates to it). */
@@ -217,14 +233,7 @@ export function TransactionCard({
   current: boolean;
 }) {
   const reduceMotion = useReducedMotion();
-  const label = friendlyTransactionLabel(tx.label, tx.kind);
-  const { title } = transactionTitle(label);
-  const Icon =
-    tx.kind === "message"
-      ? PencilSimpleLineIcon
-      : tx.kind === "signature"
-        ? SignatureIcon
-        : (transactionSemantic(label, tx.kind).Icon ?? StackIcon);
+  const { title, label, Icon } = useCardFace(tx);
   const Chain = useMemo(
     () =>
       tx.family === "svm"
@@ -280,7 +289,7 @@ export function TransactionCard({
         duration: reduceMotion ? 0 : 0.3,
         ease: [0.22, 1, 0.36, 1],
       }}
-      className="group/tx flex flex-col justify-center overflow-hidden bg-transparent px-3 transition-colors duration-base motion-reduce:transition-none"
+      className="group/tx duration-base flex flex-col justify-center overflow-hidden bg-transparent px-3 transition-colors motion-reduce:transition-none"
       data-pending={pendingStyle || undefined}
       aria-description={
         reviewing && pendingStyle
@@ -348,8 +357,7 @@ export function TransactionCard({
                     index === animatedStep &&
                     "animate-phase-sweep motion-reduce:animate-none",
                   "h-[3px] rounded-full transition-colors motion-reduce:transition-none",
-                  (index === 1 && failed) ||
-                    (index === 3 && rejected)
+                  (index === 1 && failed) || (index === 3 && rejected)
                     ? "bg-aomi-danger"
                     : index <= step || (index === 3 && signed)
                       ? "bg-aomi-accent"
@@ -358,7 +366,7 @@ export function TransactionCard({
               />
               <span
                 className={cn(
-                  "mt-1.5 block truncate type-label leading-3 transition-colors",
+                  "type-label mt-1.5 block truncate leading-3 transition-colors",
                   animating && index === animatedStep
                     ? "text-aomi-fg font-medium"
                     : index <= step || (index === 3 && signed)
@@ -385,14 +393,7 @@ export function HistoryRow({
 }: {
   transaction: ActivityTransaction;
 }) {
-  const label = friendlyTransactionLabel(tx.label, tx.kind);
-  const { title } = transactionTitle(label);
-  const Icon =
-    tx.kind === "message"
-      ? PencilSimpleLineIcon
-      : tx.kind === "signature"
-        ? SignatureIcon
-        : (transactionSemantic(label, tx.kind).Icon ?? StackIcon);
+  const { title, label, Icon } = useCardFace(tx);
   const Chain =
     tx.family === "svm"
       ? SolanaIcon

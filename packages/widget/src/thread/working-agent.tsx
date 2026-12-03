@@ -16,8 +16,7 @@ import {
   type TaskRunStatus,
   type TaskRunStep,
 } from "@aomi-labs/react";
-import { useTraceAttribution } from "./trace-attribution";
-import { interpretToolStep } from "./attribution";
+import { stepView } from "./trace-display";
 import {
   prefersReducedMotion,
   ToolStepRow,
@@ -268,13 +267,7 @@ const argsTextOf = (step: Extract<TaskRunStep, { kind: "tool_call" }>) =>
   step.args !== undefined ? JSON.stringify(step.args, null, 2) : undefined;
 
 const titleOf = (step: TaskRunStep): string =>
-  step.kind === "note"
-    ? step.text
-    : interpretToolStep({
-        toolName: step.toolName,
-        argsText: argsTextOf(step),
-        result: step.resultPreview,
-      }).title;
+  step.kind === "note" ? step.text : step.toolName;
 
 const formatCounter = (steps: number, seconds: number | null): string =>
   [
@@ -322,7 +315,6 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
   active,
   animate,
 }) => {
-  const attribution = useTraceAttribution();
   const args = readArgs(tool, agentId, run);
   const result = asRecord(tool?.result);
 
@@ -427,12 +419,12 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
             <XIcon className="text-aomi-danger size-3.5" />
           )}
         </span>
-        <span className="aui-working-agent-label text-aomi-fg shrink-0 type-meta font-medium">
+        <span className="aui-working-agent-label text-aomi-fg type-meta shrink-0 font-medium">
           {label}
         </span>
         <span
           className={cn(
-            "aui-working-agent-summary flex min-w-0 flex-1 items-center gap-1.5 type-meta",
+            "aui-working-agent-summary type-meta flex min-w-0 flex-1 items-center gap-1.5",
             summaryShimmers
               ? "aui-working-shimmer font-medium"
               : "text-aomi-muted",
@@ -446,7 +438,7 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
           )}
           <span className="truncate">{summary}</span>
         </span>
-        <span className="aui-working-agent-count text-aomi-muted shrink-0 type-label tabular-nums">
+        <span className="aui-working-agent-count text-aomi-muted type-label shrink-0 tabular-nums">
           {formatCounter(stepCount, seconds)}
         </span>
         <CaretRightIcon
@@ -466,7 +458,7 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
           stretch the trace's scroll height, which then follows into blank. */}
       <div
         className={cn(
-          "grid transition-[grid-template-rows,opacity] duration-slow ease-aomi motion-reduce:transition-none",
+          "duration-slow ease-aomi grid transition-[grid-template-rows,opacity] motion-reduce:transition-none",
           open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
         )}
       >
@@ -491,22 +483,14 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
               return (
                 <ToolStepRow
                   key={stepKey(step, i)}
-                  interpretation={interpretToolStep({
-                    attribution,
-                    toolName: step.toolName,
-                    argsText,
-                    result: step.resultPreview,
-                    relatedResults: steps
-                      .slice(0, i)
-                      .flatMap((previous) =>
-                        previous.kind === "tool_call"
-                          ? [previous.resultPreview]
-                          : [],
-                      ),
-                  })}
+                  view={stepView(
+                    step.toolName,
+                    undefined,
+                    !newest || !live,
+                    step.resultPreview,
+                  )}
                   argsText={argsText}
                   detailText={step.resultPreview}
-                  done={!newest || !live}
                   active={childActive}
                   animate={childAnimate}
                 />

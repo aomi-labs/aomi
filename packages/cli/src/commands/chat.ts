@@ -1,5 +1,4 @@
 import type { CommitHandle } from "@aomi-labs/client";
-import { decode } from "@aomi-labs/client/trace";
 import {
   CliError,
   connect,
@@ -12,7 +11,15 @@ import {
   type ConnectFlags,
 } from "../context";
 import { loadState, updateState } from "../state";
-import { chipsOf, paint, plain, statusOf, stepLine } from "../trace";
+import {
+  chipsOf,
+  iconOf,
+  paint,
+  plain,
+  statusOf,
+  stepLine,
+  titleOf,
+} from "../trace";
 
 export type ChatFlags = ConnectFlags & {
   prompt?: string;
@@ -46,14 +53,14 @@ export async function ask(flags: ChatFlags, text: string): Promise<void> {
   const color = Boolean(process.stderr.isTTY);
   let steps = 0;
   try {
-    for await (const step of turn.steps({ decode })) {
+    for await (const step of turn.steps()) {
       steps += 1;
       if (flags.json)
         json({
           type: "step",
           status: statusOf(step),
-          icon: step.icon,
-          title: step.title,
+          icon: iconOf(step),
+          title: titleOf(step),
           chips: chipsOf(step),
         });
       else err(stepLine(step, color));

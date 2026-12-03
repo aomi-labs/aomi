@@ -94,6 +94,8 @@ export type {
   ActionResult,
   ContextCompactedEvent,
   ContextCompactingEvent,
+  Display,
+  DisplayChip,
   ErrorEvent,
   Event,
   EventPage,
@@ -210,7 +212,6 @@ export {
 export type { CommitKind, CommitSettlement, CommitSigner } from "./sdk/commits";
 export { Thread, Turn } from "./sdk/thread";
 export type {
-  StepDecoder,
   ThreadSummary,
   ToolStep,
   TurnResult,

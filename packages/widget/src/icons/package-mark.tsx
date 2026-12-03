@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FC, type SVGProps } from "react";
 import { PackageIcon } from "@/icons/ui-icons";
 
 import { cn } from "@/lib/cn";
@@ -26,7 +26,8 @@ function useIcon(iconUrl?: string | null): string | null {
 
 /**
  * A package's icon: the SVG its bundle ships (`icon_url`), drawn as a CSS mask
- * in `currentColor`, else the generic package glyph. The one way the UI draws
+ * in `currentColor`, else the generic package glyph (or `fallback`). Token
+ * logos draw the same way. The one way the UI draws
  * a package; the release check holds the SVG to a square shape in
  * `currentColor`, so only its silhouette matters here. It has no colour of its
  * own: the surface around it decides, as the curated marks did (accent in the
@@ -35,14 +36,16 @@ function useIcon(iconUrl?: string | null): string | null {
 export function PackageMark({
   iconUrl,
   className,
+  fallback: Fallback = PackageIcon,
 }: {
   iconUrl?: string | null;
   className?: string;
+  fallback?: FC<SVGProps<SVGSVGElement>>;
 }) {
   const url = useIcon(iconUrl);
   if (!url) {
     return (
-      <PackageIcon aria-hidden="true" className={cn("shrink-0", className)} />
+      <Fallback aria-hidden="true" className={cn("shrink-0", className)} />
     );
   }
   return (
