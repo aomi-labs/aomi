@@ -104,7 +104,9 @@ verification are independent.
 
 - One-shot: the reply on stdout, the trace on stderr (one line per step: the
   host's `display` title and chip labels, a status glyph; a step without
-  display shows its tool name), `--json` NDJSON.
+  display shows its tool name and `·`, or `✗` when its result is an error),
+  `--json` NDJSON (`step` lines carry `tool`, `status`
+  success/waiting/failed/unknown, `icon`, `title`, `chips`).
 - Exit codes: 0 ok, 1 error, 2 usage, 3 approval, signature or sign-in needed.
 - The chat screen is pi-tui (`src/tui/chat.ts`): turns, folded steps, a
   commit box (a approve or s sign with the local key, r, o, d), slash

@@ -1,18 +1,51 @@
 ---
-"@aomi-labs/client": patch
-"@aomi-labs/cli": patch
-"@aomi-labs/widget": patch
+"@aomi-labs/client": major
+"@aomi-labs/cli": minor
+"@aomi-labs/widget": minor
 ---
 
 The trace shows the host's `display`. Tool parts (`TraceToolPart.display`) and
 `ToolStep.display` carry it, and `Display` / `DisplayChip` are exported.
-`@aomi-labs/client/trace` keeps turn assembly only: `decode`,
-`interpretContextStep` (now `contextDisplay`), `interpretReadOutput`,
-`unwrapToolStep`, `messageChainId`, `packageOf`, `STAGED_ACTION_ICON_REGISTRY`
-and the `InterpretedToolStep` / `ToolChip` / `TraceIcon` types are gone, and
-`Turn.steps()` / `Thread.history()` take no decoder. The CLI prints each step's
-host title and chips (`--json`: `icon` is the host's icon key). The widget
-renders display as given: titles, typed chips with monochrome token logos,
-burst lines joined from phrases, a Result chip on the folded line and group
-rows inside the dropdown; sidebar cards take their icon and heading from
-`CommitView.display`. `PackageMark` takes a `fallback` icon.
+
+**Breaking (client).** The client no longer decodes tool steps:
+
+- The `decode` option of `Turn.steps()` and `Thread.history()` (both
+  overloads), the `decode` export and the `StepDecoder` type are removed. `ThreadHistory` and
+  `ThreadHistoryTurn` lose their generic parameter: `steps` is `ToolStep[]`.
+  A JavaScript caller that still passes a decoder gets raw steps.
+- `@aomi-labs/client/trace` keeps turn assembly only: `interpretContextStep`
+  (now `contextDisplay`), `interpretReadOutput`, `unwrapToolStep`,
+  `messageChainId`, `packageOf`, `STAGED_ACTION_ICON_REGISTRY`, the
+  `InterpretedToolStep` / `ToolChip` / `TraceIcon` types and a read item's
+  `sourceTool` are gone.
+- New: `TraceToolPart.running` (a `tool_update` is a running call, not an
+  answer), `isFinished(part)` and `isFailedResult(result)`.
+
+Migration: read `step.display` instead of a decoded step.
+
+```ts
+// before
+for await (const step of turn.steps({ decode })) show(step.title, step.chips);
+// after
+for await (const step of turn.steps())
+  show(step.display?.title.done ?? step.name, step.display?.chips ?? []);
+```
+
+If you need your own wording, map `ToolStep` (`name`, `args`, `result`) in
+your code. `display` is absent only for events from hosts older than the
+display contract: show the tool name and do not assume success.
+
+Release decision: a deliberate major for `@aomi-labs/client` (callers of 2.0.x
+that decode steps migrate as above). Per
+`docs/topics/development/facts/frontend-invariants.md`, the code owner approves
+this breaking release on the release PR before it ships.
+
+The CLI prints each step's host title and chips (`--json`: `icon` is the
+host's icon key, `tool` the exact tool name; a step without display and no
+error is `status: "unknown"`, one whose result is an error `"failed"`). The
+widget renders display as given: titles, typed chips with monochrome token
+logos and multiplicity (`5 USDC ×2`), burst lines joined from phrases (three
+names, then `+N`), a Result chip on the folded line that only adds exact
+amounts of one asset, and group rows of successful reads inside the dropdown;
+sidebar cards take their icon and heading from the source each card stands for.
+`PackageMark` takes a `fallback` icon.
