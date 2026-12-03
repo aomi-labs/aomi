@@ -139,7 +139,7 @@ function installBackend(
         const enabled = (body as { enabled: boolean }).enabled;
         return Response.json(
           update(id, {
-            ...(body.accept && { needs_consent: false }),
+            ...(body.accept && { needs_consent: false, running: undefined }),
             choice: enabled,
             enabled,
             reason: enabled ? "chosen_on" : "chosen_off",
@@ -549,7 +549,79 @@ describe("packages modal", () => {
     });
   });
 
-  it("reads the rows again when the host asks for the warning first", async () => {
+  it("offers Turn on, not Use in chat, for a package on but not yet accepted", async () => {
+    const backend = installBackend([
+      {
+        ...NOT_VERIFIED,
+        choice: true,
+        enabled: true,
+        reason: "chosen_on",
+        needs_consent: true,
+        running: { release: null, version: null, why: "needs_consent" },
+      },
+    ]);
+    await renderModal();
+    expect(
+      rowOf("Hoodit trade").getByRole("button", { name: "Turn on Hoodit trade" }),
+    ).toBeTruthy();
+    expect(
+      rowOf("Hoodit trade").queryByRole("button", {
+        name: "Use in chat: Hoodit trade",
+      }),
+    ).toBeNull();
+    actOn("Hoodit trade", "Turn on");
+    fireEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: "Turn on",
+      }),
+    );
+    await footerAction("Hoodit trade", "Use in chat");
+    expect(backend.writes()).toEqual([
+      {
+        method: "PUT",
+        path: "/api/account/packages/9010/choice",
+        body: { enabled: true, accept: true },
+      },
+    ]);
+  });
+
+  it("opens the warning from the row a consent refusal sends", async () => {
+    const backend = installBackend([{ ...NOT_VERIFIED, needs_consent: false }]);
+    const answer = vi.mocked(fetch).getMockImplementation()!;
+    let refused = false;
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      if (init?.method === "PUT" && !refused) {
+        refused = true;
+        return Response.json(
+          {
+            error: "consent_required",
+            message: "review what it may do and accept to turn it on",
+            package: { ...NOT_VERIFIED, needs_consent: true },
+          },
+          { status: 409 },
+        );
+      }
+      return answer(input, init);
+    });
+    await renderModal();
+    const reads = backend.reads();
+    actOn("Hoodit trade", "Turn on");
+    const notice = within(await screen.findByRole("alertdialog"));
+    expect(notice.getByText("api.gmgn.ai")).toBeTruthy();
+    expect(
+      screen.queryByText("Review what it may do, then turn it on again."),
+    ).toBeNull();
+    expect(backend.reads()).toBe(reads);
+    fireEvent.click(notice.getByRole("button", { name: "Turn on" }));
+    await footerAction("Hoodit trade", "Turn off");
+    // The refused PUT never reached the fake backend; the accepted one did.
+    expect(refused).toBe(true);
+    expect(backend.writes().map((call) => call.body)).toEqual([
+      { enabled: true, accept: true },
+    ]);
+  });
+
+  it("reads the rows again when a consent refusal sends no row", async () => {
     const backend = installBackend([{ ...NOT_VERIFIED, needs_consent: false }]);
     const answer = vi.mocked(fetch).getMockImplementation()!;
     vi.mocked(fetch).mockImplementation(async (input, init) =>

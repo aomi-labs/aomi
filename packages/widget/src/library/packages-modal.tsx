@@ -41,6 +41,7 @@ import {
   GUEST_VIEWS,
   GROUP_TITLES,
   NAV_ITEMS,
+  consentRequiredRow,
   explainActivateError,
   explainMutationError,
   groupPackages,
@@ -160,9 +161,14 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
         return mine();
       } catch (cause) {
         if (mine()) {
-          setActionError(explainMutationError(cause, agent));
-          // The next Turn on shows the warning the host asks for.
-          if (isAomiError(cause, "consent_required")) void refetch();
+          // The host asks for the warning first: open it from the row it sent.
+          const fresh = consentRequiredRow(cause);
+          if (fresh) setNoticeRow(fresh);
+          else {
+            setActionError(explainMutationError(cause, agent));
+            // Without a row, the next Turn on shows the warning after a read.
+            if (isAomiError(cause, "consent_required")) void refetch();
+          }
         }
         return false;
       } finally {

@@ -16,6 +16,7 @@ import {
   preparesTitle,
   signatureLines,
   wildcardFamily,
+  asksConsent,
   isAomiError,
 } from "@aomi-labs/client";
 import type { ComponentType } from "react";
@@ -141,7 +142,11 @@ export type PackageAction = "use" | "turn_on" | "connect" | "unavailable";
 export function packageAction(row: AomiPackage): PackageAction {
   if (!row.available && !row.agent_listed) return "unavailable";
   if (needsConnect(row)) return "connect";
-  return row.enabled ? "use" : "turn_on";
+  // On but waiting for the person to accept the warning: it runs nothing yet,
+  // so the row offers Turn on, which opens the warning.
+  return row.enabled && row.running?.why !== "needs_consent"
+    ? "use"
+    : "turn_on";
 }
 
 export function inView(row: AomiPublicPackage, view: LibraryView): boolean {
@@ -415,6 +420,27 @@ export function loadFailure(cause: unknown): LoadFailure {
 export const ACCOUNT_CHANGED = "account_changed";
 const ACCOUNT_CHANGED_COPY =
   "You’re signed in to another account now, so nothing more was changed. Reload the page.";
+
+/**
+ * The fresh row a `consent_required` refusal carries, when it asks for the
+ * warning: the Library opens the warning from it rather than asking again.
+ */
+export function consentRequiredRow(cause: unknown): AomiPackage | null {
+  if (!isAomiError(cause, "consent_required")) return null;
+  const body = (cause as { body?: unknown }).body;
+  const row =
+    body && typeof body === "object"
+      ? (body as { package?: unknown }).package
+      : undefined;
+  return isPackageRow(row) && asksConsent(row) ? row : null;
+}
+
+const isPackageRow = (value: unknown): value is AomiPackage =>
+  !!value &&
+  typeof value === "object" &&
+  typeof (value as AomiPackage).package_id === "number" &&
+  typeof (value as AomiPackage).id === "string" &&
+  Array.isArray((value as AomiPackage).slots);
 
 /** A mutation error in words, with the agent's refusals named. */
 export function explainMutationError(cause: unknown, agent: string): string {

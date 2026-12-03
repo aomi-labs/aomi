@@ -493,7 +493,6 @@ export interface AomiPackage extends AomiPublicPackage {
       | "live"
       | "range"
       | "last_verified"
-      | "consented"
       | "needs_consent"
       | "no_match";
   } | null;

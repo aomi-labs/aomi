@@ -38,8 +38,14 @@ const initial: AomiPackage = {
 };
 const account = "library-test-account";
 
-async function openLibrary(page: Page, initialRow: AomiPackage) {
+/** `refuseOnce`: the first write answers 409 `consent_required` with the fresh row. */
+async function openLibrary(
+  page: Page,
+  initialRow: AomiPackage,
+  { refuseOnce = false } = {},
+) {
   let row = initialRow;
+  let refuse = refuseOnce;
   const writes: { method: string; path: string; body: unknown }[] = [];
   await page.addInitScript(() =>
     localStorage.setItem("aomi-cookie-consent", "declined"),
@@ -76,6 +82,17 @@ async function openLibrary(page: Page, initialRow: AomiPackage) {
         body: request.postDataJSON(),
       });
       expect(new URL(request.url()).searchParams.get("account")).toBe(account);
+      if (refuse) {
+        refuse = false;
+        return route.fulfill({
+          status: 409,
+          json: {
+            error: "consent_required",
+            message: "review what it may do and accept to turn it on",
+            package: { ...row, needs_consent: true },
+          },
+        });
+      }
       row = {
         ...row,
         enabled: true,
@@ -145,5 +162,52 @@ test("turning on reviews what it can do once, and it stays on", async ({
       path: "/api/account/packages/9010/choice",
       body: { enabled: true, accept: true },
     },
+  ]);
+});
+
+test("a package on but not yet accepted offers Turn on, which reviews it first", async ({
+  page,
+}) => {
+  const writes = await openLibrary(page, {
+    ...initial,
+    choice: true,
+    enabled: true,
+    reason: "chosen_on",
+    running: { release: null, version: null, why: "needs_consent" },
+  });
+  await expect(
+    page.getByRole("button", { name: "Use in chat: Hoodit trade" }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "Turn on Hoodit trade" }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Turn on" })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Use in chat: Hoodit trade" }),
+  ).toBeVisible();
+  expect(writes.map((write) => write.body)).toEqual([
+    { enabled: true, accept: true },
+  ]);
+});
+
+test("a consent refusal opens the review from the row it sends", async ({
+  page,
+}) => {
+  const writes = await openLibrary(
+    page,
+    { ...initial, needs_consent: false },
+    { refuseOnce: true },
+  );
+  await page.getByRole("button", { name: "Turn on Hoodit trade" }).click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toContainText("quotes.example");
+  await dialog.getByRole("button", { name: "Turn on" }).click();
+  await expect(
+    page.getByRole("button", { name: "Use in chat: Hoodit trade" }),
+  ).toBeVisible();
+  expect(writes.map((write) => write.body)).toEqual([
+    { enabled: true },
+    { enabled: true, accept: true },
   ]);
 });

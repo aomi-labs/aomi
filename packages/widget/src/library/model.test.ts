@@ -194,8 +194,23 @@ describe("library model", () => {
         NEEDS_KEY,
         packageRow({ enabled: false, slots: missing }),
         packageRow({ available: false, enabled: false }),
+        // On, but waiting for the person to accept the warning.
+        packageRow({
+          verified: false,
+          choice: true,
+          needs_consent: true,
+          running: { release: null, version: null, why: "needs_consent" },
+        }),
       ].map(packageAction),
-    ).toEqual(["use", "use", "turn_on", "connect", "connect", "unavailable"]);
+    ).toEqual([
+      "use",
+      "use",
+      "turn_on",
+      "connect",
+      "connect",
+      "unavailable",
+      "turn_on",
+    ]);
   });
 
   it("names the chains the backend resolved, guessing nothing", () => {

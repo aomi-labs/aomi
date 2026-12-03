@@ -1553,7 +1553,7 @@ export interface AomiPackage extends AomiPublicPackage {
     running?: {
         release: number | null;
         version: string | null;
-        why: "live" | "range" | "last_verified" | "consented" | "needs_consent" | "no_match";
+        why: "live" | "range" | "last_verified" | "needs_consent" | "no_match";
     } | null;
     // (undocumented)
     slots: AomiPackageSlot[];
