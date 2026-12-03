@@ -569,9 +569,7 @@ describe("WalletReview", () => {
     runtime.commits = [commit];
     render(<ActivitySidebar />);
 
-    expect(
-      screen.getByRole("button", { name: "Sent, waiting for confirmation" }),
-    ).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Sending…" })).toBeDisabled();
     expect(screen.queryByText(/Confirmed on chain/)).toBeNull();
     expect(screen.queryByTitle(/Confirmed on chain/)).toBeNull();
     // The row agrees: signed, still in To sign, not a confirmed History line.
@@ -1225,7 +1223,7 @@ describe("ordered batch submission", () => {
     expect(
       screen.getByText("2 signatures, in order", { exact: false }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Submit all" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Send all" })).toBeNull();
     fireEvent.click(
       screen.getByRole("button", { name: "Send 2 transactions" }),
     );
@@ -1273,13 +1271,11 @@ describe("ordered batch submission", () => {
     controller(execute);
     const { rerender } = render(<WalletReview />);
     // The queue counts groups, not transactions.
-    expect(
-      screen.getByRole("button", { name: "Send 2 transactions · 1 of 2" }),
-    ).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Send 1 of 2" })).toBeEnabled();
     expect(
       screen.getByText("2 signatures, in order", { exact: false }),
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Submit all" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send all" }));
     await waitFor(() => expect(execute).toHaveBeenCalledWith("commit-1"));
 
     // The other chain's group must not cut in while leg 2 waits.
@@ -1344,9 +1340,7 @@ describe("ordered batch submission", () => {
     const execute = echo();
     controller(execute, { transport: "send_calls", prompts: 1, atomic: true });
     const { rerender } = render(<WalletReview />);
-    fireEvent.click(
-      screen.getByRole("button", { name: "Send 2 transactions · 1 of 2" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Send 1 of 2" }));
     await waitFor(() => expect(execute).toHaveBeenCalledWith("commit-a"));
 
     runtime.commits = [
@@ -1359,7 +1353,7 @@ describe("ordered batch submission", () => {
       screen.getByRole("button", { name: "Send 2 transactions" }),
     ).toBeEnabled();
     expect(
-      screen.queryByRole("button", { name: "Submit all" }),
+      screen.queryByRole("button", { name: "Send all" }),
     ).not.toBeInTheDocument();
     fireEvent.click(
       screen.getByRole("button", { name: "Send 2 transactions" }),
@@ -1560,9 +1554,7 @@ describe("ordered batch submission", () => {
     ];
     rerender(<WalletReview />);
     await waitFor(() =>
-      expect(
-        screen.getByRole("button", { name: "Send 2 transactions · 1 of 2" }),
-      ).toBeEnabled(),
+      expect(screen.getByRole("button", { name: "Send 1 of 2" })).toBeEnabled(),
     );
 
     runtime.commits = [

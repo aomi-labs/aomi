@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ActionRequest } from "@aomi-labs/client";
 import { TransactionReview } from "./transaction-review";
@@ -62,9 +68,7 @@ describe("TransactionReview labels", () => {
 
   it("says the wallet asks several times only when it really does", () => {
     show(transactions(2), { prompts: 2 });
-    expect(
-      screen.getByText("· 2 signatures, in order", { exact: false }),
-    ).toBeInTheDocument();
+    expect(screen.getByTitle("2 signatures, in order")).toBeInTheDocument();
     cleanup();
     show(transactions(2), { prompts: 1 });
     expect(screen.queryByText(/signatures, in order/)).toBeNull();
@@ -76,10 +80,8 @@ describe("TransactionReview labels", () => {
       batchProgress: { current: 1, total: 2 },
     };
     const { rerender } = show(transactions(2), queued);
-    expect(
-      screen.getByRole("button", { name: "Send 2 transactions · 1 of 2" }),
-    ).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Submit all" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Send 1 of 2" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Send all" })).toBeEnabled();
 
     rerender(
       <TransactionReview
@@ -91,7 +93,7 @@ describe("TransactionReview labels", () => {
       />,
     );
     expect(screen.getByRole("button", { name: "Sending…" })).toBeDisabled();
-    expect(screen.queryByRole("button", { name: "Submit all" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Send all" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Working/ })).toBeNull();
   });
 
@@ -159,48 +161,74 @@ describe("TransactionReview labels", () => {
   });
 });
 
-// jsdom has no layout, so this pins the classes that keep the card inside a
-// narrow panel (checked in a browser at 352 and 300 px rails, FX-U).
-describe("TransactionReview in a narrow panel", () => {
+// jsdom has no layout, so this pins what keeps every label on one line
+// (checked in a browser at 352 to 270 px rails, FX-U): the short forms a
+// narrow card switches to, nowrap 40 px buttons, and ellipsis as last resort.
+describe("TransactionReview labels stay on one line", () => {
   afterEach(cleanup);
 
-  it("wraps long labels and meta lines instead of overflowing", () => {
-    show(transactions(3), {
-      approving: true,
-      pendingLabel: "Sent, waiting for confirmation",
-      prompts: 3,
-    });
-    const footer = screen
-      .getByRole("button", { name: "Reject" })
-      .closest("footer")!;
-    // Tracks may shrink below their content; a plain 1fr would not.
-    expect(footer.className).toContain(
-      "grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)]",
+  it("has a short form for each label and never lets a button wrap", () => {
+    const { container } = show(transactions(3), { prompts: 3 });
+    const send = screen.getByRole("button", { name: "Send 3 transactions" });
+    expect(send).toHaveTextContent("Send 3 transactionsSend 3");
+    expect(send.className).toMatch(/(^|\s)h-10(\s|$)/);
+    expect(send.className).toMatch(/\bwhitespace-nowrap\b/);
+    expect(send.className).not.toMatch(/\bwhitespace-normal\b/);
+    expect(
+      container.querySelector("[data-testid] footer")?.className,
+    ).toContain("grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)]");
+    // The review is the container the short forms answer to.
+    expect(screen.getByTestId("aomi-tx-review").className).toContain(
+      "@container/review",
     );
-    const sent = screen.getByRole("button", {
-      name: "Sent, waiting for confirmation",
-    });
-    expect(sent.className).toMatch(/\bmin-w-0\b/);
-    expect(sent.className).toMatch(/\bwhitespace-normal\b/);
-    expect(sent.className).toMatch(/\bmin-h-10\b/);
-    expect(sent.className).not.toMatch(/(^|\s)h-10(\s|$)/);
-    expect(sent.querySelector(".truncate")).toBeNull();
-    // The signer line and the checks line wrap as whole phrases.
-    const signer = screen.getByText(/3 signatures, in order/).parentElement!;
-    expect(signer.className).toMatch(/\bflex-wrap\b/);
-    const checks = screen.getByRole("button", { name: /Simulation passed/ });
-    expect(checks.className).toMatch(/\bflex-wrap\b/);
+    const short = within(send).getByText("Send 3");
+    expect(short).toHaveAttribute("aria-hidden", "true");
+    expect(short.className).toContain("@max-[17.5rem]/review:inline");
+    // The meta line: addresses shorten, then truncate; the count stays.
+    const signer = screen.getByLabelText(`Signing wallet ${SIGNER}`);
+    expect(signer).toHaveTextContent("0x111111…111111");
+    expect(signer.parentElement!.className).toMatch(/\bwhitespace-nowrap\b/);
+    expect(signer.parentElement!.className).not.toMatch(/\bflex-wrap\b/);
+    expect(screen.getByTitle("3 signatures, in order")).toHaveTextContent(
+      "3 signatures",
+    );
   });
 
-  it("lets both halves of the split button shrink", () => {
+  it("says Sending… while a send is out, whatever the caller calls it", () => {
+    show(transactions(1), { approving: true });
+    expect(screen.getByRole("button", { name: "Sending…" })).toBeDisabled();
+  });
+
+  it("splits into Send 1 of 3 | Send all, short form 1 of 3", () => {
     show(transactions(2), {
       onApproveAll: vi.fn(),
       batchProgress: { current: 1, total: 3 },
     });
-    const all = screen.getByRole("button", { name: "Submit all" });
-    expect(all.className).toMatch(/(^|\s)shrink(\s|$)/);
-    expect(all.className).not.toMatch(/(^|\s)shrink-0(\s|$)/);
-    const send = screen.getByRole("button", { name: /1 of 3/ });
-    expect(send.className).toMatch(/\bmin-w-0\b/);
+    const one = screen.getByRole("button", { name: "Send 1 of 3" });
+    expect(within(one).getByText("1 of 3")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: "Send all" })).toBeEnabled();
+  });
+
+  it("names the checks in full and shows the short form when narrow", () => {
+    show(transactions(1));
+    const checks = screen.getByRole("button", {
+      name: "Simulation passed · No guard coverage",
+    });
+    expect(checks).toHaveAttribute(
+      "title",
+      "Simulation passed · No guard coverage",
+    );
+    expect(checks.className).toMatch(/\bwhitespace-nowrap\b/);
+    expect(within(checks).getByText("Passed")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+    expect(within(checks).getByText("No guard")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
   });
 });
