@@ -88,6 +88,9 @@ IFS= read -r token || token=
 # Ubuntu's git first: the sandbox agent's /usr/local/bin/git has no submodule
 # command, which actions/checkout runs.
 export PATH="$HOME/.cargo/bin:/opt/node/bin:/usr/bin:/bin:/usr/local/bin"
+# GitHub's runners' pnpm store path: an Actions cache entry matches only the
+# paths it was saved with, so this shares main's pnpm cache with PR jobs.
+export npm_config_store_dir=/home/runner/.local/share/pnpm/store
 ./run.sh --jitconfig "$jit"
 status=$?
 if [ -n "$token" ]; then
@@ -105,6 +108,7 @@ exit "$status"
 # a tenth of the disk. A seed's growth is bounded by SEED_GENERATIONS and
 # SEED_DISK_PERCENT instead, and job sandboxes are discarded.
 DOCKER_PREFLIGHT = """set -eu
+install -d -o ci-runner -g ci-runner /home/runner
 chgrp docker /var/run/docker.sock
 chmod 0660 /var/run/docker.sock
 runuser -u ci-runner -- docker version --format '{{.Server.APIVersion}}'
