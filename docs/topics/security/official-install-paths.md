@@ -29,7 +29,6 @@ npx skills add aomi-labs/skills
 
 ## Hosted MCP
 
-- Agent: `https://mcp.aomi.dev/`
-- Pipeline: `https://mcp.aomi.dev/pipeline`
+- Aomi MCP: `https://mcp.aomi.dev/`
 
-Copy these URLs exactly when you configure your MCP client.
+Copy this URL exactly when you configure your MCP client.

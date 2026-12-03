@@ -13,7 +13,7 @@ const clientId = "managed-client";
 const agentResource = "https://portal.example/v1/agent" as const;
 const pipelineResource = "https://portal.example/v1/pipeline" as const;
 const apiResource = "https://portal.example/v1" as const;
-const agentMcpResource = "https://portal.example/v1/agent/mcp" as const;
+const agentMcpResource = "https://portal.example/v1/mcp" as const;
 
 function grant(
   resource: typeof apiResource | typeof agentMcpResource,

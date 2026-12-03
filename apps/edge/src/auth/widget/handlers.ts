@@ -223,8 +223,8 @@ export async function issueOAuthBootstrap({
   const policy = aomiOAuthResourcePolicy(input.resource);
   if (
     !policy ||
-    policy.kind === "agentGatewayMcp" ||
-    policy.kind === "pipelineMcp" ||
+    policy.kind === "mcp" ||
+    policy.kind === "agentMcp" ||
     !client.resources.includes(policy.identifier)
   )
     throw new WidgetAuthError("invalid_oauth_resource", 400);

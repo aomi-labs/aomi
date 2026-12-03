@@ -35,13 +35,14 @@ const TRADE = "Propose trades. Each one waits for you.";
 
 /** What each scope lets the client do, in plain words; unknown scopes show as-is. */
 const SCOPE_LINES: Record<string, string[]> = {
+  mcp: [],
+  "aomi:read": ["Read your chats, wallets and policies"],
+  "aomi:write": [CHAT, TRADE],
   "agent:read": [CHAT],
   "agent:write": [CHAT, TRADE],
-  "mcp:agent": [CHAT, TRADE],
   "agent:actions:resolve": [TRADE],
   "pipeline:execute": [TRADE],
   "pipeline:catalog": ["Browse Aomi packages and tools"],
-  "mcp:pipeline": ["Browse Aomi packages and tools"],
   "payments:submit": ["Pay for its own requests"],
   "account:packages:read": ["See your packages and their state"],
   "account:packages:write": ["Turn packages on or off and add private ones"],
@@ -70,24 +71,25 @@ const GUEST_SCOPES = new Set([
   "agent:read",
   "agent:write",
   "pipeline:catalog",
-  "mcp:agent",
-  "mcp:pipeline",
+  "mcp",
+  "aomi:read",
+  "aomi:write",
   "offline_access",
 ]);
 
-/** The canonical agent named by an agent MCP resource. */
+const AGENT_SLUG = /^[a-z0-9][a-z0-9_-]{0,62}\/[a-z0-9][a-z0-9_-]{0,62}$/;
+
+/** The canonical agent named by an agent MCP resource (`/<publisher>/<name>` or `/v1/mcp/<publisher>/<name>`). */
 export function consentAgent(resource: string | null): string | undefined {
   if (!resource) return undefined;
   try {
-    const encoded = /^\/v1\/agents\/([^/]+)\/mcp$/.exec(
-      new URL(resource).pathname,
-    )?.[1];
-    if (!encoded) return undefined;
-    const agent = decodeURIComponent(encoded);
-    return /^[a-z0-9][a-z0-9_-]{0,62}\/[a-z0-9][a-z0-9_-]{0,62}$/.test(agent) &&
-      encodeURIComponent(agent) === encoded
-      ? agent
-      : undefined;
+    const pathname = new URL(resource).pathname;
+    const candidate = pathname.startsWith("/v1/mcp/")
+      ? pathname.slice("/v1/mcp/".length)
+      : pathname.startsWith("/v1/")
+        ? undefined
+        : pathname.slice(1);
+    return candidate && AGENT_SLUG.test(candidate) ? candidate : undefined;
   } catch {
     return undefined;
   }

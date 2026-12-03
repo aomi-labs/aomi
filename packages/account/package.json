@@ -20,8 +20,7 @@
     "./csrf": "./src/csrf.ts",
     "./rate-limit": "./src/rate-limit.ts",
     "./rate-limits.sql": "./src/db/rate-limits.sql",
-    "./build-session": "./src/build-session.ts",
-    "./agent-mcp-resources.sql": "./src/db/migrations/20261117160000_agent_mcp_resources.sql"
+    "./build-session": "./src/build-session.ts"
   },
   "scripts": {
     "type-check": "tsc --noEmit"

@@ -1390,7 +1390,7 @@ export type AomiOAuthGrantStore = {
 };
 
 // @public (undocumented)
-export type AomiOAuthResource = `${string}/v1` | `${string}/v1/agent` | `${string}/v1/pipeline` | `${string}/v1/account` | `${string}/v1/agent/mcp` | `${string}/v1/pipeline/mcp`;
+export type AomiOAuthResource = `${string}/v1` | `${string}/v1/agent` | `${string}/v1/pipeline` | `${string}/v1/account` | `${string}/v1/mcp` | `${string}/v1/mcp/${string}/${string}`;
 
 // @public (undocumented)
 export type AomiOAuthStrategy = {

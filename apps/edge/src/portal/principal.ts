@@ -201,12 +201,7 @@ async function oauthRequestPrincipal(
     });
   } catch (error) {
     if (error instanceof JwksUnavailableError) throw authUnavailable(error);
-    throw new PrincipalError(
-      401,
-      "invalid_token",
-      requiredScopes,
-      bearerChallenge(resource),
-    );
+    throw new PrincipalError(401, "invalid_token", requiredScopes);
   }
   const granted = grantedScopes(claims, resource, ctx);
   if (requiredScopes.some((scope) => !granted.includes(scope)))
@@ -246,22 +241,7 @@ async function oauthRequestPrincipal(
   return principal;
 }
 
-function bearerChallenge(
-  resource: string,
-  scopes: readonly string[] = [],
-): Headers {
-  const scope = scopes.length
-    ? `, scope="${[...new Set(scopes)].join(" ")}"`
-    : "";
-  return new Headers({
-    "www-authenticate": `Bearer resource_metadata="${protectedResourceMetadataUrl(resource)}"${scope}`,
-  });
-}
-
-function dpopChallenge(
-  error: DpopError,
-  requiredScopes: readonly string[],
-): PrincipalError {
+function dpopChallenge(error: DpopError, requiredScopes: readonly string[]): PrincipalError {
   return new PrincipalError(
     401,
     "invalid_token",
@@ -368,7 +348,7 @@ export function scopesOn(
   return heldScopes(principal, policyFor(resource, ctx));
 }
 
-/** The OAuth resource a row checks scopes on: fixed, or the agent MCP its path names (null: no such agent). */
+/** The OAuth resource a row checks scopes on: fixed, or the agent MCP its path names (null: bad agent name). */
 export function resourceOf(
   row: Route,
   request: Request,
