@@ -476,7 +476,7 @@ function ReviewFacts({
         onClick={() => setOpen(!open)}
         className={cn(
           focusRing,
-          "rounded-control group/facts -mx-1 flex w-fit max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 px-1 text-left",
+          "rounded-control group/facts -mx-1 flex w-fit max-w-[calc(100%_+_0.5rem)] flex-wrap items-center gap-x-1.5 gap-y-0.5 px-1 text-left",
         )}
       >
         {check ? (
@@ -503,30 +503,35 @@ function ReviewFacts({
             ·
           </span>
         ) : null}
-        {shownGuard === "limited" ? (
-          <span className="text-aomi-warning inline-flex items-center gap-1.5 whitespace-nowrap">
-            {check ? null : <ShieldWarningIcon className="size-3.5 shrink-0" />}
-            Limited coverage
-          </span>
-        ) : shownGuard === "full" ? (
-          <span className="text-aomi-success whitespace-nowrap">
-            Full coverage
-          </span>
-        ) : shownGuard === "none" ? (
-          <span className="text-aomi-muted whitespace-nowrap">
-            No guard coverage
-          </span>
-        ) : null}
-        {!check && !shownGuard ? (
-          <span className="text-aomi-muted">Details</span>
-        ) : null}
-        <CaretDownIcon
-          aria-hidden="true"
-          className={cn(
-            "text-aomi-muted group-hover/facts:text-aomi-fg duration-base size-3 shrink-0 transition-transform motion-reduce:transition-none",
-            open && "rotate-180",
-          )}
-        />
+        {/* The caret stays on the last label's line when the row wraps. */}
+        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+          {shownGuard === "limited" ? (
+            <span className="text-aomi-warning inline-flex items-center gap-1.5 whitespace-nowrap">
+              {check ? null : (
+                <ShieldWarningIcon className="size-3.5 shrink-0" />
+              )}
+              Limited coverage
+            </span>
+          ) : shownGuard === "full" ? (
+            <span className="text-aomi-success whitespace-nowrap">
+              Full coverage
+            </span>
+          ) : shownGuard === "none" ? (
+            <span className="text-aomi-muted whitespace-nowrap">
+              No guard coverage
+            </span>
+          ) : null}
+          {!check && !shownGuard ? (
+            <span className="text-aomi-muted">Details</span>
+          ) : null}
+          <CaretDownIcon
+            aria-hidden="true"
+            className={cn(
+              "text-aomi-muted group-hover/facts:text-aomi-fg duration-base size-3 shrink-0 transition-transform motion-reduce:transition-none",
+              open && "rotate-180",
+            )}
+          />
+        </span>
       </button>
       <div
         id={detailsId}
