@@ -891,10 +891,9 @@ describe("WalletReview", () => {
     const cards = screen.getAllByTestId("activity-transaction");
     expect(cards[0]).toHaveTextContent("Approve USDC for swap");
     expect(cards[0]).not.toHaveTextContent("Spender LI.FI Diamond");
-    expect(within(cards[0]!).getByText("Approve USDC for swap")).toHaveAttribute(
-      "title",
-      "Approve USDC for swap\nSpender LI.FI Diamond",
-    );
+    expect(
+      within(cards[0]!).getByText("Approve USDC for swap"),
+    ).toHaveAttribute("title", "Approve USDC for swap\nSpender LI.FI Diamond");
     expect(cards[1]).toHaveTextContent("Swap USDC to ETH");
   });
 

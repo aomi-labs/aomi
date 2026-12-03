@@ -21,7 +21,9 @@ export type ActivityTransaction = {
   family: "evm" | "svm";
   label: string;
   kind: string;
-  /** The staging step's display, for its icon until a commit has its own. */
+  /** The heading and icon key of what this card stands for (`faceOf`). */
+  face?: { title: string; icon?: string };
+  /** The staging step's display, when that step staged only this card. */
   display?: Display;
   chainId?: number;
   cluster?: string;
@@ -371,6 +373,8 @@ export function selectActivity(
       : Array.isArray(result.instructions)
         ? [instructionBundle(result.instructions)]
         : [record(result.tx) ?? record(result.ix) ?? result];
+    // A step's display speaks for its record only when it staged one.
+    const own = stagedRecords.length === 1 ? display : undefined;
     for (const raw of stagedRecords) {
       const tx = record(raw);
       if (!tx) continue;
@@ -387,7 +391,7 @@ export function selectActivity(
           family: txFamily,
           label: string(tx.label) ?? string(tx.description) ?? "",
           kind: string(tx.kind) ?? "transaction",
-          display,
+          display: own,
           chainId: number(tx.chain_id),
           cluster: string(tx.cluster),
           raw: tx,
@@ -586,6 +590,15 @@ export function selectActivity(
       ...requestCard(leg || review, leg ? 0 : (commit.batch?.index ?? 0)),
     });
   }
+  const claims = new Map<string, number>();
+  for (const tx of transactions)
+    if (tx.commit)
+      claims.set(
+        tx.commit.commit_id,
+        (claims.get(tx.commit.commit_id) ?? 0) + 1,
+      );
+  for (const tx of transactions)
+    tx.face = faceOf(tx, claims.get(tx.commit?.commit_id ?? "") === 1);
   return {
     turnId,
     agents: Object.values(selectTaskRuns(ordered)),
@@ -596,6 +609,24 @@ export function selectActivity(
     transactions: transactions.filter(
       (tx) => tx.turnId === turnId || tx.action?.state === "pending",
     ),
+  };
+}
+
+/**
+ * A card's heading and icon, from one source: the commit's display when the
+ * card is the commit's only row; else the card's own label (a leg of a shared
+ * commit keeps its own); else the display of the step that staged just it.
+ */
+export function faceOf(
+  tx: ActivityTransaction,
+  ownsCommit: boolean,
+): NonNullable<ActivityTransaction["face"]> {
+  const commit = ownsCommit ? tx.commit?.display : undefined;
+  if (commit) return { title: commit.title.done, icon: commit.icon };
+  const label = tx.label.split("\n")[0]!.trim();
+  return {
+    title: label || tx.display?.title.done || "",
+    icon: tx.display?.icon,
   };
 }
 

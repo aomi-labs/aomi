@@ -1,9 +1,6 @@
 import { AomiApiError } from "@aomi-labs/client";
 import { describe, expect, it } from "vitest";
-import {
-  olderReviewRef,
-  reviewErrorTitle,
-} from "./presentation";
+import { olderReviewRef, reviewErrorTitle } from "./presentation";
 
 describe("reviewErrorTitle", () => {
   it("keeps the network's reason for a refused send, not its logs", () => {
