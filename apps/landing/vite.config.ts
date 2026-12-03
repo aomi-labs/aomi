@@ -149,6 +149,8 @@ export default defineConfig(async ({ mode }) => {
           "/terms",
           "/examples/polymarket",
           "/playground/configurator",
+          "/skill.md",
+          "/skill",
           "/agents.md",
           "/agents/build.md",
           "/agents/transact.md",

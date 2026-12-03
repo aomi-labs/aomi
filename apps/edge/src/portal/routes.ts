@@ -29,7 +29,7 @@ import { PUBLIC_CATALOG, servePublicCatalog } from "./catalog";
 import { PACKAGE_ICON, packageIcon } from "../kernel/package-icon";
 import type { PortalContext } from "./context";
 import { portalError } from "./errors";
-import { BuildHandles, callScopes, isOpenCall, readMcpCall } from "./mcp";
+import { callScopes, passesWithoutToken, readMcpCall } from "./mcp";
 import {
   AGENT_API_HEADERS,
   BACKEND_API_HEADERS,
@@ -254,11 +254,12 @@ async function serve(
   ctx: PortalContext,
 ): Promise<Response> {
   if (need === "public") return toBackend(row, request, { kind: "none" }, ctx);
-  // The one Aomi MCP (and its per-agent paths): discovery on `/` needs no token,
-  // and every tool on both general and per-agent MCP checks its own scope.
+  // The one Aomi MCP (and its per-agent paths): discovery, the public tools and
+  // the cap tools on `/` need no token; every tool called with a token, on both
+  // general and per-agent MCP, checks its own scope on the ladder.
   const isMcp = row.to === "mcp";
   const call = isMcp ? await readMcpCall(request) : null;
-  if (row.operation === "aomi.mcp" && !request.headers.has("authorization") && isOpenCall(call)) {
+  if (row.operation === "aomi.mcp" && !request.headers.has("authorization") && passesWithoutToken(call)) {
     return proxy(request, target(serviceOrigin(ctx, "agent"), "/v1/mcp", ""), {
       fetchImpl: ctx.fetchImpl, headers: AGENT_API_HEADERS,
     });
@@ -305,16 +306,11 @@ async function serve(
       { headers: { "cache-control": "no-store" } },
     );
   } else {
-    // MCP: Edge checks the tool's OAuth scope and swaps Build handles in the
-    // JSON-RPC body, then forwards the grant's scopes so api-server can enforce
-    // the same table and translate to backend scopes.
+    // MCP: Edge checks the tool's OAuth scope, then forwards the grant's scopes
+    // (with the ladder's lower rungs) so api-server can enforce the same table
+    // and translate to backend scopes.
     const minted = row.to === "mcp" ? scopesOn(principal, resource!, ctx) : scopes;
-    const handles = isMcp && call?.method === "tools/call" ? BuildHandles.from(ctx.env, ctx.now) : null;
-    const hydrated = handles && call ? await handles.hydrate(request, call, principal.accountId) : { ok: true as const, request };
-    response = hydrated.ok
-      ? await toScopedApi(hydrated.request, principal, minted, resource!, row.to === "payment" ? "payment" : "agent", ctx)
-      : hydrated.response;
-    if (handles && hydrated.ok) response = await handles.compact(response, principal.accountId);
+    response = await toScopedApi(request, principal, minted, resource!, row.to === "payment" ? "payment" : "agent", ctx);
   }
   response = new Response(response.body, response);
   response.headers.append(

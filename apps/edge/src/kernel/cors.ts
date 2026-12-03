@@ -5,11 +5,10 @@ import type { Config } from "./config";
  * - `any`: everyone, without credentials (public documents, discovery);
  * - `echo`: any https (or local) site, without credentials (the open widget:
  *   only an explicit widget session or OAuth token authorizes a call);
- * - `allowlist`: CORS_ALLOWED_HOST_PATTERNS, with credentials;
- * - `task`: the allowlist, plus TASK_CORS_PUBLIC_ORIGINS without credentials.
+ * - `allowlist`: CORS_ALLOWED_HOST_PATTERNS, with credentials.
  */
 export type CorsPolicy = {
-  origin: "any" | "echo" | "allowlist" | "task";
+  origin: "any" | "echo" | "allowlist";
   methods: readonly string[];
   headers?: readonly string[];
   expose?: readonly string[];
@@ -114,10 +113,6 @@ function grant(
       // With no usable origin there is nothing to echo, but the caller must
       // still be able to read why it was refused; nothing here carries credentials.
       return { origin: observedOrigin(request) ?? "*", credentials: false };
-    case "task":
-      if (origin && cfg.cors.taskPublicOrigins.includes(origin))
-        return { origin, credentials: false };
-    // falls through: everyone else gets the allowlist.
     case "allowlist":
       return origin && isAllowedCorsOrigin(origin, cfg)
         ? { origin, credentials: true }

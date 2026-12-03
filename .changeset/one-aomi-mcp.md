@@ -6,8 +6,8 @@
 ---
 
 One Aomi MCP: OAuth names a single MCP resource, `https://<AGENT_MCP_HOST>/`
-(or `<portal>/v1/mcp` without an MCP host), with the `mcp`, `aomi:read` and
-`aomi:write` scopes. An agent-locked MCP is `<that base>/<publisher>/<name>`
+(or `<portal>/v1/mcp` without an MCP host), with the `mcp`, `aomi:read`, `aomi:act`
+and `aomi:execute` scopes. An agent-locked MCP is `<that base>/<publisher>/<name>`
 with the same scopes; `mcp:agent` is gone. `Resources.mcp` and the `mcp`
 resource kind replace `agentGatewayMcp` and `dedicatedAgentGatewayMcp`, and the
 `pipelineMcp` kind and resources are gone. `AomiOAuthResource` drops its

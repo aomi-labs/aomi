@@ -41,7 +41,8 @@ describe("registerAgentMcpResource", () => {
     expect(JSON.parse(values[3])).toEqual([
       "mcp",
       "aomi:read",
-      "aomi:write",
+      "aomi:act",
+      "aomi:execute",
       "offline_access",
     ]);
   });

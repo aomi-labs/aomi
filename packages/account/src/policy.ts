@@ -14,30 +14,48 @@ export const AOMI_PRINCIPAL_CLASS_CLAIM =
 export const AOMI_OAUTH_BASE_PATH = "/api/auth" as const;
 export const OFFLINE_ACCESS_SCOPE = "offline_access" as const;
 
-export const MCP_SCOPES = ["mcp", "aomi:read", "aomi:write"] as const;
-export type McpToolScope = "aomi:read" | "aomi:write";
+/**
+ * The one Aomi MCP's scopes. `mcp` is the transport marker every MCP route
+ * requires; the three `aomi:` rungs gate tools. The rungs form a ladder
+ * (`aomi:read` ⊂ `aomi:act` ⊂ `aomi:execute`): a grant holding a higher rung
+ * holds every lower one, see `withScopeLadder`.
+ */
+export const MCP_SCOPES = ["mcp", "aomi:read", "aomi:act", "aomi:execute"] as const;
+export type McpToolScope = "aomi:read" | "aomi:act" | "aomi:execute";
+
+/** The MCP scope ladder, lowest rung first. */
+export const MCP_SCOPE_LADDER: readonly McpToolScope[] = ["aomi:read", "aomi:act", "aomi:execute"];
+
+/** Granted scopes with every lower MCP rung of a held rung added. */
+export function withScopeLadder(scopes: readonly string[]): readonly string[] {
+  const top = Math.max(...MCP_SCOPE_LADDER.map((rung, index) => (scopes.includes(rung) ? index : -1)));
+  if (top <= 0) return scopes;
+  return [...new Set([...scopes, ...MCP_SCOPE_LADDER.slice(0, top)])];
+}
 
 /**
- * The scope each tool of the one Aomi MCP needs on top of `mcp`; `null` is
- * discovery, served without a token. It mirrors api-server's `tool_access`,
- * which checks the same table again: the Edge answers first, with a
- * challenge a client can step up from. A tool missing here is unknown and
- * only needs `mcp`; api-server names it in its own error.
+ * The one scope each of the eight Aomi MCP tools needs on top of `mcp`.
+ * `null` is public, served without a token. Without a token the edge also
+ * passes `aomi_read` and `aomi_retrieve` through: their `cap` argument is
+ * the credential, and api-server checks it. It mirrors api-server's
+ * `tool_access` (exported as openapi `x-aomi-mcp-tool-scopes`), which checks
+ * the same table again: the edge answers first, with a challenge a client can
+ * step up from. A tool missing here is unknown and only needs `mcp`;
+ * api-server names it in its own error.
  */
 export const MCP_TOOL_SCOPES: Readonly<Record<string, McpToolScope | null>> = {
   aomi_search: null,
-  aomi_describe: null,
-  aomi_run: "aomi:read",
-  aomi_list: "aomi:read",
-  aomi_wait: "aomi:read",
+  aomi_run: null,
   aomi_read: "aomi:read",
-  aomi_policy: "aomi:read",
-  aomi_chat: "aomi:write",
-  aomi_stop: "aomi:write",
-  aomi_approve: "aomi:write",
-  aomi_policy_change: "aomi:write",
-  aomi_commit: "aomi:write",
+  aomi_wallet: "aomi:read",
+  aomi_wallet_set: "aomi:act",
+  aomi_chat: "aomi:act",
+  aomi_retrieve: "aomi:act",
+  aomi_commit: "aomi:execute",
 };
+
+/** Tools a caller without a token may call with a Build `cap` argument instead. */
+export const MCP_CAP_TOOLS: ReadonlySet<string> = new Set(["aomi_read", "aomi_retrieve"]);
 export const AGENT_SCOPES = [
   "agent:read",
   "agent:write",
@@ -352,7 +370,7 @@ export function scopesOn(
   principal: Exclude<PolicyPrincipal, { kind: "none" }>,
   policy: ResourcePolicy,
 ): readonly string[] {
-  if (principal.kind === "oauth") return principal.scopes;
+  if (principal.kind === "oauth") return withScopeLadder(principal.scopes);
   const granted = capabilitiesOf(principal.kind, principal.guest);
   return policy.allowedScopes.filter((scope) => {
     const capability = capabilityOfScope(scope);

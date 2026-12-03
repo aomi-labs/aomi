@@ -1,8 +1,7 @@
 /**
  * The api surface (api.aomi.dev): the public host for venues, the CLI and MCP.
  * A pure router over the backend pool, the API Server, the manager and the
- * payment service, plus the Task venue adapter (`./task`), which answers
- * venue discovery itself.
+ * payment service. It serves `/.well-known/x402` itself (`./x402`).
  */
 import type { EdgeEnv } from "../env";
 import { config } from "../kernel/config";
@@ -11,9 +10,8 @@ import { EdgeError, errorResponse } from "../kernel/errors";
 import { routingKeyFor } from "../kernel/pool";
 import { proxy, target, type FetchLike, type WaitLike } from "../kernel/proxy";
 import { exchangeRcToken, RC_TOKEN_PATH, rcOidcConfig } from "./rc-oidc";
-import { CORS, resolveRoute, TASK_BUILD_PATH, type Route } from "./routes";
-import { adaptTaskBuild, taskDocument } from "./task";
-import { listOnBazaar } from "./task/bazaar";
+import { CORS, resolveRoute, type Route } from "./routes";
+import { x402Document } from "./x402";
 
 /**
  * Hosted-agent placement: keep only the targets that hold the agent's active
@@ -72,19 +70,12 @@ export async function handleApiRequest(
   const route = resolveRoute(url, env, routingKeyFor(request, url));
   if (!route) return new Response("Not found", { status: 404 });
 
-  // GET on the Task build is discovery; POST is the payable operation. A
-  // preflight follows the method it asks about.
+  // A preflight is checked against the method it asks about.
   const method =
     request.method === "OPTIONS"
       ? request.headers.get("access-control-request-method")?.toUpperCase()
       : request.method;
-  const taskBuild = route.name === "task" && url.pathname === TASK_BUILD_PATH;
-  const policy =
-    CORS[
-      taskBuild && (method === "GET" || method === "HEAD")
-        ? "task-discovery"
-        : route.name
-    ];
+  const policy = CORS[route.name];
   const cfg = config(env);
 
   if (route.methods && method && !route.methods.includes(method))
@@ -101,34 +92,9 @@ export async function handleApiRequest(
 
   let response: Response;
   try {
-    if (route.document) {
-      return withCors(
-        policy,
-        request,
-        await taskDocument(
-          route.document,
-          request,
-          route.targets[0],
-          env,
-          fetchImpl,
-        ),
-        cfg,
-      );
-    }
-    let outbound = request;
-    if (taskBuild) {
-      const adapted = await adaptTaskBuild(
-        request,
-        route.targets[0],
-        env,
-        fetchImpl,
-      );
-      if ("respond" in adapted)
-        return withCors(policy, request, adapted.respond, cfg);
-      outbound = adapted.forward;
-    }
+    if (route.document) return withCors(policy, request, x402Document(request), cfg);
     response = await proxy(
-      outbound,
+      request,
       await placed(route, env, fetchImpl, waitImpl),
       {
         fetchImpl,
@@ -136,7 +102,6 @@ export async function handleApiRequest(
         forwarded: true,
       },
     );
-    if (taskBuild) response = await listOnBazaar(response);
   } catch (error) {
     response = errorResponse(error, {
       surface: "api",
