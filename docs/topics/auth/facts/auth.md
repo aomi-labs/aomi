@@ -22,8 +22,9 @@ provider-token sign-in/linking, anonymous users, OAuth Provider 1.7, and
 canonical Aomi account resolution.
 
 One Better Auth issuer serves Agent REST, Pipeline REST, Account REST, the one
-Aomi MCP (`/v1/mcp`, scopes `mcp`, `aomi:read`, `aomi:write`) and agent-locked
-MCPs. It uses the official OAuth Provider, MCP, CIMD, JWT/JWKS, Anonymous,
+Aomi MCP (`/v1/mcp`, scopes `mcp`, `aomi:read`, `aomi:act`, `aomi:execute`)
+and agent-locked MCPs. The `aomi:` scopes are a ladder: a grant holding a
+higher rung holds every lower one (`withScopeLadder`). It uses the official OAuth Provider, MCP, CIMD, JWT/JWKS, Anonymous,
 Bearer, and device-authorization components. The exact resources and scope
 vocabulary live in `policy.ts` and `better-auth/oauth-policy.ts`. A
 dynamically registered client bound to the retired Agent or Pipeline MCP is

@@ -17,6 +17,7 @@ import {
   type Requirement,
   type Resources,
   type Route,
+  withScopeLadder,
 } from "@aomi-labs/account/policy";
 import {
   hasWidgetSessionBearer,
@@ -262,16 +263,21 @@ function audiences(resource: string, ctx: PortalContext): string[] {
     : [resource];
 }
 
-/** A token's scopes on this resource: a `/v1` token carries every REST scope, and a route only gets its own. */
+/**
+ * A token's scopes on this resource: a `/v1` token carries every REST scope,
+ * and a route only gets its own. An MCP rung brings every lower rung with it.
+ */
 function grantedScopes(
   claims: JWTPayload,
   resource: string,
   ctx: PortalContext,
 ): string[] {
-  const granted = String(claims.scope ?? "")
-    .split(/\s+/)
-    .filter(Boolean);
-  if (claims.aud === resource) return granted;
+  const granted = withScopeLadder(
+    String(claims.scope ?? "")
+      .split(/\s+/)
+      .filter(Boolean),
+  );
+  if (claims.aud === resource) return [...granted];
   const grantable = policyFor(resource, ctx).grantableScopes;
   return granted.filter((scope) => grantable.includes(scope));
 }

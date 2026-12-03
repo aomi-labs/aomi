@@ -87,9 +87,9 @@ const surfaceMatrix = [
     sub: "mcp.aomi.dev",
     api: "Agent chat and pipeline tools",
     runs: "Aomi server",
-    state: "Chat sessions or stateless builds",
-    signing: "Hand-off → portal or CLI",
-    trace: ["aomi_search", "aomi_describe", "aomi_run", "aomi_commit"],
+    state: "Chat sessions or stored Builds",
+    signing: "Review link, x402 retrieve or custody commit",
+    trace: ["aomi_search", "aomi_run", "aomi_retrieve", "aomi_commit"],
   },
   {
     id: "cli",

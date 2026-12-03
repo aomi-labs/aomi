@@ -1,24 +1,14 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import type { EdgeCache, EdgeEnv } from "./env";
+import type { EdgeEnv } from "./env";
 import { handleRequest } from "./handler";
 import { isAllowedCorsOrigin } from "./kernel/cors";
 import { config, portalHostRedirects } from "./kernel/config";
 import { rankOrigins, resolvePool, routingKeyFor } from "./kernel/pool";
 import { resolveRoute } from "./api/routes";
 import type { FetchLike } from "./kernel/proxy";
-import { resetCanonicalCache } from "./api/task";
-import { resetDiscoveryCache } from "./api/task/challenge";
-import agentTestnet from "./api/task/fixtures/agent.testnet.json?raw";
-import metadataTestnet from "./api/task/fixtures/build-metadata.testnet.json?raw";
-import canonicalOpenapi from "./api/task/fixtures/canonical-openapi.json?raw";
-import openapiTestnet from "./api/task/fixtures/openapi.testnet.json?raw";
-import preparationTestnet from "./api/task/fixtures/challenge.preparation.testnet.b64?raw";
-import x402Testnet from "./api/task/fixtures/well-known-x402.testnet.json?raw";
-import { sortedJson } from "./api/task/json";
-import { resetTermsCache } from "./api/task/terms";
-import { terms as taskTerms } from "./api/task/test-terms";
+import { wellKnownX402 } from "./api/x402";
 
 const env: EdgeEnv = {
   BACKEND_ORIGINS: "https://backend-staging-tunnel.aomi.dev",
@@ -38,20 +28,6 @@ const unexpected: FetchLike = async () => new Response("unexpected");
 const never: FetchLike = () => {
   throw new Error("must not forward");
 };
-
-beforeEach(() => {
-  resetDiscoveryCache();
-  resetTermsCache();
-  resetCanonicalCache();
-});
-
-/** Payment's public Task terms, as the staging Payment service publishes them. */
-function paymentTerms(request: Request): Response | null {
-  return new URL(request.url).href ===
-    "https://payment-staging.aomi.dev/v1/payment/task/terms"
-    ? Response.json(taskTerms(false))
-    : null;
-}
 
 describe("route resolution", () => {
   it("redirects an exact legacy portal host before pages, auth or API dispatch", async () => {
@@ -125,25 +101,24 @@ describe("route resolution", () => {
 
   it("exposes only the admitted API Server routes", () => {
     const route = resolveRoute(
-      new URL("https://api-staging.aomi.dev/v1/task/build?trace=one"),
+      new URL("https://api-staging.aomi.dev/v1/run?trace=one"),
       env,
     );
     expect(route?.targets[0].toString()).toBe(
-      "https://agent-staging-2.aomi.dev/v1/task/build?trace=one",
+      "https://agent-staging-2.aomi.dev/v1/run?trace=one",
     );
-    expect(route?.name).toBe("task");
+    expect(route?.name).toBe("builds");
     expect(route?.targets.slice(1)).toEqual([]);
-    expect(
-      resolveRoute(new URL("https://api-staging.aomi.dev/v1/task/other"), env),
-    ).toBeNull();
+    for (const path of ["/v1/task/build", "/v1/task/openapi.json", "/openapi.json", "/.well-known/agent.json", "/v1/runs"])
+      expect(resolveRoute(new URL(`https://api-staging.aomi.dev${path}`), env), path).toBeNull();
     expect(
       resolveRoute(
-        new URL("https://api.aomi.dev/v1/task/build"),
+        new URL("https://api.aomi.dev/v1/catalog?q=swap"),
         productionEnv,
       )?.targets[0].toString(),
-    ).toBe("https://agent-2.aomi.dev/v1/task/build");
+    ).toBe("https://agent-2.aomi.dev/v1/catalog?q=swap");
     expect(
-      resolveRoute(new URL("https://api.aomi.dev/v1/task/build"), {
+      resolveRoute(new URL("https://api.aomi.dev/v1/run"), {
         ...productionEnv,
         API_SERVER_ORIGIN: "",
       }),
@@ -186,29 +161,26 @@ describe("route resolution", () => {
     expect(route?.name).toBe("api");
   });
 
-  it("admits only UUID Task job resources", () => {
-    const jobEnv = { API_SERVER_ORIGIN: "https://api-server.example" };
-    const id = "00000000-0000-0000-0000-000000000001";
-    for (const operation of ["status", "result"]) {
-      expect(
-        resolveRoute(
-          new URL(`https://api.example/v1/task/${id}/${operation}`),
-          jobEnv,
-        ),
-      ).not.toBeNull();
-      expect(
-        resolveRoute(
-          new URL(`https://api.example/v1/task/not-a-uuid/${operation}`),
-          jobEnv,
-        ),
-      ).toBeNull();
-    }
-    expect(
-      resolveRoute(
-        new URL(`https://api.example/v1/task/${id}/execute`),
-        jobEnv,
-      ),
-    ).toBeNull();
+  it("admits exactly the One Aomi HTTP mirror, with each path's methods", () => {
+    const mirrorEnv = { API_SERVER_ORIGIN: "https://api-server.example" };
+    const id = "bld_00000000000000000000000000000001";
+    const methods = (path: string) =>
+      resolveRoute(new URL(`https://api.example${path}`), mirrorEnv)?.methods;
+    expect(methods("/v1/catalog")).toEqual(["GET", "HEAD", "OPTIONS"]);
+    expect(methods("/v1/catalog/dsl")).toEqual(["GET", "HEAD", "OPTIONS"]);
+    expect(methods("/v1/catalog/aomi/jupiter")).toEqual(["GET", "HEAD", "OPTIONS"]);
+    expect(methods("/v1/run")).toEqual(["POST", "OPTIONS"]);
+    expect(methods(`/v1/builds/${id}`)).toEqual(["GET", "HEAD", "OPTIONS"]);
+    expect(methods(`/v1/builds/${id}/retrieve`)).toEqual(["POST", "OPTIONS"]);
+    expect(methods(`/v1/builds/${id}/commit`)).toEqual(["POST", "OPTIONS"]);
+    for (const path of [
+      "/v1/catalog/aomi/jupiter/swap/extra",
+      "/v1/builds/not-a-build",
+      "/v1/builds/bld_ABC",
+      `/v1/builds/${id}/execute`,
+      "/v1/builds",
+    ])
+      expect(methods(path), path).toBeUndefined();
   });
 });
 
@@ -258,26 +230,24 @@ describe("CORS", () => {
     );
   });
 
-  it("Task preflight permits the separate Gateway payment signature", async () => {
+  it("lets any site preflight the HTTP mirror with Authorization and the payment signature, without credentials", async () => {
     const response = await handleRequest(
-      new Request("https://api-staging.aomi.dev/v1/task/build", {
+      new Request("https://api-staging.aomi.dev/v1/builds/bld_00000000000000000000000000000001/retrieve", {
         method: "OPTIONS",
         headers: {
-          Origin: "https://builder.staging.aomi.dev",
+          Origin: "https://anyone.example",
           "Access-Control-Request-Method": "POST",
-          "Access-Control-Request-Headers": "content-type,payment-signature",
+          "Access-Control-Request-Headers": "authorization,content-type,payment-signature",
         },
       }),
       env,
       unexpected,
     );
     expect(response.status).toBe(204);
-    expect(response.headers.get("Access-Control-Allow-Headers")).toMatch(
-      /Payment-Signature/,
-    );
-    expect(response.headers.get("Access-Control-Allow-Headers")).not.toMatch(
-      /Authorization/,
-    );
+    expect(response.headers.get("Access-Control-Allow-Origin")).toBe("*");
+    expect(response.headers.get("Access-Control-Allow-Credentials")).toBeNull();
+    expect(response.headers.get("Access-Control-Allow-Headers")).toMatch(/Authorization/);
+    expect(response.headers.get("Access-Control-Allow-Headers")).toMatch(/Payment-Signature/);
   });
 
   it("a bot's Mini App can ask for its user's wallet from any site, without credentials", async () => {
@@ -807,571 +777,116 @@ describe("manager cutover routing", () => {
   });
 });
 
-describe("Task discovery documents", () => {
-  const documents: Record<string, string> = {
-    "/.well-known/agent.json": agentTestnet,
-    "/.well-known/x402": x402Testnet,
-    "/v1/task/openapi.json": openapiTestnet,
-    // Domain crawlers get the Task contract, never the API Server's full schema.
-    "/openapi.json": openapiTestnet,
-  };
-  // Payment's terms and the API Server's canonical contract are the only inputs.
-  const upstream =
-    (log: string[] = []): FetchLike =>
-    async (request) => {
-      log.push(request.url);
-      return (
-        paymentTerms(request) ??
-        (request.url === "https://agent-staging-2.aomi.dev/openapi.json"
-          ? new Response(canonicalOpenapi, {
-              headers: { "Content-Type": "application/json" },
-            })
-          : new Response("not a document input", { status: 404 }))
-      );
-    };
-
-  it("serves each document from the edge, byte for byte, with read-only public CORS", async () => {
-    for (const [path, expected] of Object.entries(documents)) {
-      const url = new URL(`https://api-staging.aomi.dev${path}?source=crawler`);
-      expect(resolveRoute(url, env)?.document).toBeDefined();
-      expect(
-        resolveRoute(url, { ...productionEnv, API_SERVER_ORIGIN: "" }),
-      ).toBeNull();
-      const preflight = await handleRequest(
-        new Request(url, {
-          method: "OPTIONS",
-          headers: { Origin: "https://directory.example" },
+describe("x402 discovery", () => {
+  it("lists the Build retrieve route as the one paid resource, with read-only public CORS", async () => {
+    for (const method of ["GET", "HEAD"]) {
+      const response = await handleRequest(
+        new Request("https://api-staging.aomi.dev/.well-known/x402", {
+          method,
+          headers: { Origin: "https://x402scan.example" },
         }),
-        env,
-        unexpected,
-      );
-      expect(preflight.status).toBe(204);
-      expect(preflight.headers.get("Access-Control-Allow-Origin")).toBe("*");
-      expect(preflight.headers.get("Access-Control-Allow-Methods")).toBe(
-        "GET, HEAD, OPTIONS",
-      );
-      expect(
-        preflight.headers.get("Access-Control-Allow-Credentials"),
-      ).toBeNull();
-      const document = await handleRequest(new Request(url), env, upstream());
-      expect(document.status).toBe(200);
-      expect(document.headers.get("Content-Type")).toBe("application/json");
-      expect(document.headers.get("Access-Control-Allow-Origin")).toBe("*");
-      expect(await document.text(), path).toBe(expected);
-      const head = await handleRequest(
-        new Request(url, { method: "HEAD" }),
-        env,
-        upstream(),
-      );
-      expect(head.status).toBe(200);
-      expect(await head.text()).toBe("");
-      const post = await handleRequest(
-        new Request(url, { method: "POST" }),
         env,
         never,
       );
-      expect(post.status).toBe(405);
+      expect(response.status).toBe(200);
+      expect(response.headers.get("Access-Control-Allow-Origin")).toBe("*");
+      if (method === "HEAD") {
+        expect(await response.text()).toBe("");
+        continue;
+      }
+      const body = await response.json();
+      expect(body).toEqual(wellKnownX402("https://api-staging.aomi.dev"));
+      expect(Object.keys(body.paths)).toEqual(["/v1/builds/{id}/retrieve"]);
+      expect(body).toMatchObject({
+        x402Version: 2,
+        paths: {
+          "/v1/builds/{id}/retrieve": {
+            methods: ["POST"],
+            resource: "https://api-staging.aomi.dev/v1/builds/{id}/retrieve",
+            payment: { paymentProtocol: "x402 v2", asset: "USDC", pricing: "outcome" },
+          },
+        },
+        docs: "https://aomi.dev/skill.md",
+      });
     }
-    for (const path of [
-      "/.well-known/api-catalog",
-      "/.well-known/keys",
-      "/v1/payment/task/terms",
-      "/openapi.json/extra",
-      "/openapi.yaml",
-    ]) {
-      expect(
-        resolveRoute(new URL(`https://api-staging.aomi.dev${path}`), env),
-      ).toBeNull();
-    }
-  });
-
-  it("reads terms and the canonical contract once, then serves from cache", async () => {
-    const log: string[] = [];
-    for (let i = 0; i < 3; i += 1) {
-      const response = await handleRequest(
-        new Request("https://api-staging.aomi.dev/v1/task/openapi.json"),
-        env,
-        upstream(log),
-      );
-      expect(await response.text()).toBe(openapiTestnet);
-    }
-    expect(log).toEqual([
-      "https://payment-staging.aomi.dev/v1/payment/task/terms",
-      "https://agent-staging-2.aomi.dev/openapi.json",
-    ]);
-  });
-
-  it("fails closed when Payment cannot publish terms", async () => {
-    const response = await handleRequest(
-      new Request("https://api-staging.aomi.dev/.well-known/x402", {
-        headers: { Origin: "https://directory.example" },
-      }),
+    const post = await handleRequest(
+      new Request("https://api-staging.aomi.dev/.well-known/x402", { method: "POST" }),
       env,
-      async () => new Response("down", { status: 503 }),
+      never,
     );
-    expect(response.status).toBe(503);
-    expect(response.headers.get("Access-Control-Allow-Origin")).toBe("*");
+    expect(post.status).toBe(405);
   });
 });
 
-// The API Server's real behaviour, as the venue adapters see it: a valid POST
-// without a signature is a body-bound 402. GET is the edge's business.
-const EXAMPLE = {
-  intent:
-    "Simulate a no-op on Arc Testnet. Do not sign or broadcast any transaction.",
-  chainId: 5042002,
-  sender: "0x000000000000000000000000000000000000dEaD",
-};
-const CHALLENGE_BODY = {
-  status: "payment_required",
-  stage: "preparation",
-  amountMicrousd: "10000",
-  refundPolicy: "paid_attempt",
-  paymentRequired: "eyJ4NDAyVmVyc2lvbiI6Mn0=",
-};
+describe("One Aomi HTTP mirror", () => {
+  const build = "https://api-staging.aomi.dev/v1/builds/bld_00000000000000000000000000000001";
 
-// Bodies the fake upstream read, by request: the handler is allowed to hand
-// the upstream a one-shot stream, so tests read bodies here, not by clone.
-const bodyOf = new WeakMap<Request, string>();
-
-function apiServer(log: Request[] = []): FetchLike {
-  return async (request) => {
-    const terms = paymentTerms(request);
-    if (terms) return terms;
-    log.push(request);
-    if (request.method !== "GET" && request.method !== "HEAD") {
-      bodyOf.set(request, await request.text());
-    }
-    const url = new URL(request.url);
-    if (url.pathname !== "/v1/task/build")
-      return new Response("nope", { status: 404 });
-    if (request.method === "GET")
-      return new Response("the API Server no longer serves GET", {
-        status: 405,
-      });
-    if (request.headers.get("authorization"))
-      return new Response("{}", { status: 401 });
-    if (
-      request.headers.get("content-type")?.split(";")[0] !== "application/json"
-    ) {
-      return new Response("{}", { status: 415 });
-    }
-    const text = bodyOf.get(request) ?? "";
-    if (!text) return new Response("{}", { status: 422 });
-    if (request.headers.get("payment-signature")) {
-      return Response.json(
-        { quoteId: "job", status: "queued" },
-        { status: 202 },
-      );
-    }
-    return Response.json(CHALLENGE_BODY, {
-      status: 402,
-      headers: { "Payment-Required": CHALLENGE_BODY.paymentRequired },
-    });
-  };
-}
-
-describe("Task venue adapters", () => {
-  const url = "https://api-staging.aomi.dev/v1/task/build";
-
-  it("never forwards a venue's Authorization, cookie or router headers on Task routes", async () => {
+  it("passes a cap bearer and the payment signature through untouched, and never cookies or router headers", async () => {
     const log: Request[] = [];
     const response = await handleRequest(
-      new Request(url, {
+      new Request(`${build}/retrieve`, {
         method: "POST",
         headers: {
-          Authorization: "Bearer venue-token",
+          Authorization: "Bearer cap_not-a-jwt.at-all",
           Cookie: "session=abc",
           "X-Venue-Trace": "t",
           "Content-Type": "application/json",
           "Payment-Signature": "proof",
           "CF-Connecting-IP": "203.0.113.10",
         },
-        body: JSON.stringify(EXAMPLE),
+        body: JSON.stringify({ digest: "d".repeat(64) }),
       }),
-      env,
-      apiServer(log),
-    );
-    expect(response.status).toBe(202);
-    const [upstream] = log;
-    expect(upstream.headers.get("authorization")).toBeNull();
-    expect(upstream.headers.get("cookie")).toBeNull();
-    expect(upstream.headers.get("x-venue-trace")).toBeNull();
-    expect(upstream.headers.get("payment-signature")).toBe("proof");
-    expect(upstream.headers.get("content-type")).toBe("application/json");
-    expect(upstream.headers.get("x-real-ip")).toBe("203.0.113.10");
-
-    const jobLog: Request[] = [];
-    await handleRequest(
-      new Request(
-        "https://api-staging.aomi.dev/v1/task/00000000-0000-0000-0000-000000000001/status",
-        {
-          method: "POST",
-          headers: {
-            Authorization: "Bearer venue-token",
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ retrievalToken: "t" }),
-        },
-      ),
       env,
       async (request) => {
-        jobLog.push(request);
-        return Response.json({ status: "queued" });
+        log.push(request);
+        return Response.json({ txs: [], receipt: {} }, { headers: { "Payment-Response": "receipt" } });
       },
-    );
-    expect(jobLog[0].headers.get("authorization")).toBeNull();
-  });
-
-  it("answers GET and HEAD with the cached body-bound 402, probing the upstream once", async () => {
-    const log: Request[] = [];
-    const first = await handleRequest(
-      new Request(url, {
-        headers: { Origin: "https://external-client.example" },
-      }),
-      env,
-      apiServer(log),
-    );
-    expect(first.status).toBe(402);
-    expect(first.headers.get("Payment-Required")).toBe(
-      CHALLENGE_BODY.paymentRequired,
-    );
-    expect(first.headers.get("Access-Control-Allow-Origin")).toBe("*");
-    expect(first.headers.get("Access-Control-Expose-Headers")).toBe(
-      "Payment-Required",
-    );
-    expect(first.headers.get("Access-Control-Allow-Credentials")).toBeNull();
-    // The edge's own build metadata, then the upstream 402 body over it.
-    expect(await first.text()).toBe(
-      JSON.stringify({ ...JSON.parse(metadataTestnet), ...CHALLENGE_BODY }),
-    );
-    expect(log.map((request) => request.method)).toEqual(["POST"]);
-    expect(JSON.parse(bodyOf.get(log[0]) ?? "")).toEqual(EXAMPLE);
-
-    const head = await handleRequest(
-      new Request(url, { method: "HEAD" }),
-      env,
-      apiServer(log),
-    );
-    expect(head.status).toBe(402);
-    expect(head.headers.get("Payment-Required")).toBe(
-      CHALLENGE_BODY.paymentRequired,
-    );
-    expect(await head.text()).toBe("");
-    const second = await handleRequest(new Request(url), env, apiServer(log));
-    expect(second.status).toBe(402);
-    expect(log.length, "cache hit: no second probe").toBe(1);
-  });
-
-  it("answers an empty POST with the cached 402 instead of the upstream 422", async () => {
-    const log: Request[] = [];
-    const response = await handleRequest(
-      new Request(url, {
-        method: "POST",
-        headers: { Origin: "https://builder.staging.aomi.dev" },
-      }),
-      env,
-      apiServer(log),
-    );
-    expect(response.status).toBe(402);
-    expect(response.headers.get("Payment-Required")).toBe(
-      CHALLENGE_BODY.paymentRequired,
-    );
-    expect(response.headers.get("Access-Control-Allow-Origin")).toBe(
-      "https://builder.staging.aomi.dev",
-    );
-    expect(response.headers.get("Access-Control-Expose-Headers")).toBe(
-      "Payment-Required, Payment-Response",
-    );
-    // Only the probe reached the upstream; the empty venue POST never did.
-    expect(log.map((request) => request.method)).toEqual(["POST"]);
-    expect(bodyOf.get(log[0])).toBe(JSON.stringify(EXAMPLE));
-  });
-
-  it("lists a preparation 402 on Bazaar in the header and the body's copy", async () => {
-    // Payment once it no longer lists itself: the same challenge minus `bazaar`.
-    const decoded = JSON.parse(atob(preparationTestnet)) as {
-      extensions: Record<string, unknown>;
-    };
-    delete decoded.extensions.bazaar;
-    const unlisted = btoa(sortedJson(decoded));
-    const body = { ...CHALLENGE_BODY, paymentRequired: unlisted };
-    const upstream: FetchLike = async (request) =>
-      paymentTerms(request) ??
-      Response.json(body, {
-        status: 402,
-        headers: { "Payment-Required": unlisted },
-      });
-    const paid = await handleRequest(
-      new Request(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(EXAMPLE),
-      }),
-      env,
-      upstream,
-    );
-    expect(paid.status).toBe(402);
-    expect(paid.headers.get("Payment-Required")).toBe(preparationTestnet);
-    expect(await paid.text()).toBe(
-      JSON.stringify({
-        ...CHALLENGE_BODY,
-        paymentRequired: preparationTestnet,
-      }),
-    );
-
-    const probe = await handleRequest(new Request(url), env, upstream);
-    expect(probe.headers.get("Payment-Required")).toBe(preparationTestnet);
-    expect(
-      ((await probe.json()) as Record<string, unknown>).paymentRequired,
-    ).toBe(preparationTestnet);
-  });
-
-  it("answers an unlabelled empty POST with the API Server's 422 when no challenge can be had", async () => {
-    const failing: FetchLike = async (request) =>
-      paymentTerms(request) ?? new Response("{}", { status: 500 });
-    const response = await handleRequest(
-      new Request(url, { method: "POST" }),
-      env,
-      failing,
-    );
-    expect(response.status).toBe(422);
-    expect(response.headers.get("Cache-Control")).toBe("no-store");
-    expect(await response.text()).toBe(
-      '{"error":{"code":"invalid_request","message":"request body is required"}}',
-    );
-    const log: Request[] = [];
-    const labelled = await handleRequest(
-      new Request(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-      }),
-      env,
-      async (request) =>
-        paymentTerms(request) ??
-        (log.push(request), new Response("{}", { status: 500 })),
-    );
-    expect(
-      labelled.status,
-      "a labelled empty POST is the upstream's to answer",
-    ).toBe(500);
-    expect(log.at(-1)?.method).toBe("POST");
-  });
-
-  it("relabels a text/plain JSON body as application/json with the same bytes", async () => {
-    const log: Request[] = [];
-    const bytes = JSON.stringify(EXAMPLE, null, 2);
-    const response = await handleRequest(
-      new Request(url, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain" },
-        body: bytes,
-      }),
-      env,
-      apiServer(log),
-    );
-    expect(response.status).toBe(402);
-    expect(log).toHaveLength(1);
-    expect(log[0].headers.get("content-type")).toBe("application/json");
-    expect(bodyOf.get(log[0])).toBe(bytes);
-  });
-
-  it("leaves a body that is not JSON for the upstream's own 415", async () => {
-    const log: Request[] = [];
-    const response = await handleRequest(
-      new Request(url, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain" },
-        body: "hello",
-      }),
-      env,
-      apiServer(log),
-    );
-    expect(response.status).toBe(415);
-    expect(log[0].headers.get("content-type")).toBe("text/plain");
-  });
-
-  it("answers with the edge's metadata, byte for byte, when the upstream yields no challenge", async () => {
-    const failing: FetchLike = async (request) =>
-      paymentTerms(request) ?? new Response("{}", { status: 500 });
-    const response = await handleRequest(
-      new Request(url, {
-        headers: { Origin: "https://external-client.example" },
-      }),
-      env,
-      failing,
     );
     expect(response.status).toBe(200);
-    expect(response.headers.get("Payment-Required")).toBeNull();
-    expect(response.headers.get("Access-Control-Allow-Origin")).toBe("*");
-    expect(await response.text()).toBe(metadataTestnet);
-    const head = await handleRequest(
-      new Request(url, { method: "HEAD" }),
-      env,
-      failing,
-    );
-    expect(head.status).toBe(200);
-    expect(await head.text()).toBe("");
+    expect(response.headers.get("Payment-Response")).toBe("receipt");
+    const [upstream] = log;
+    expect(upstream.url).toBe("https://agent-staging-2.aomi.dev/v1/builds/bld_00000000000000000000000000000001/retrieve");
+    expect(upstream.headers.get("authorization")).toBe("Bearer cap_not-a-jwt.at-all");
+    expect(upstream.headers.get("payment-signature")).toBe("proof");
+    expect(upstream.headers.get("cookie")).toBeNull();
+    expect(upstream.headers.get("x-venue-trace")).toBeNull();
+    expect(upstream.headers.get("x-real-ip")).toBe("203.0.113.10");
   });
 
-  it("stores the challenge in KV with the quote's margin and reads it back", async () => {
-    const store = new Map<string, string>();
-    const puts: Array<{ key: string; ttl?: number }> = [];
-    const cache: EdgeCache = {
-      get: async (key) => store.get(key) ?? null,
-      put: async (key, value, options) => {
-        store.set(key, value);
-        puts.push({ key, ttl: options?.expirationTtl });
-      },
-    };
-    const log: Request[] = [];
-    await handleRequest(
-      new Request(url),
-      { ...env, EDGE_CACHE: cache },
-      apiServer(log),
-    );
-    expect(puts).toEqual([
-      { key: "task:terms:v1:payment-staging.aomi.dev", ttl: 60 },
-      { key: "task:discovery:v1:agent-staging-2.aomi.dev", ttl: 240 },
-    ]);
-    const warm = await handleRequest(
-      new Request(url),
-      { ...env, EDGE_CACHE: cache },
-      never,
-    );
-    expect(warm.status).toBe(402);
-    expect(warm.headers.get("Payment-Required")).toBe(
-      CHALLENGE_BODY.paymentRequired,
-    );
-  });
-
-  it("keeps paid POST origin-restricted while GET discovery is public", async () => {
-    const origin = "https://external-client.example";
-    const getPreflight = await handleRequest(
-      new Request(url, {
-        method: "OPTIONS",
-        headers: { Origin: origin, "Access-Control-Request-Method": "GET" },
-      }),
-      env,
-      unexpected,
-    );
-    expect(getPreflight.headers.get("Access-Control-Allow-Origin")).toBe("*");
-    expect(getPreflight.headers.get("Access-Control-Allow-Methods")).toBe(
-      "GET, HEAD, OPTIONS",
-    );
-    const postPreflight = await handleRequest(
-      new Request(url, {
-        method: "OPTIONS",
-        headers: { Origin: origin, "Access-Control-Request-Method": "POST" },
-      }),
-      env,
-      unexpected,
-    );
-    expect(postPreflight.headers.get("Access-Control-Allow-Origin")).toBeNull();
-    const paid = await handleRequest(
-      new Request(url, {
-        method: "POST",
-        headers: { Origin: origin, "Content-Type": "application/json" },
-        body: JSON.stringify(EXAMPLE),
-      }),
-      env,
-      apiServer(),
-    );
-    expect(paid.status).toBe(402);
-    expect(paid.headers.get("Access-Control-Allow-Origin")).toBeNull();
-  });
-
-  it("exposes payment challenge and receipt to admitted browser origins", async () => {
+  it("hands back the 402 challenge and the receipt to any browser origin", async () => {
     for (const status of [402, 200]) {
       const response = await handleRequest(
-        new Request(url, {
+        new Request(`${build}/retrieve`, {
           method: "POST",
-          headers: {
-            Origin: "https://builder.staging.aomi.dev",
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(EXAMPLE),
+          headers: { Origin: "https://aomi.dev", "Content-Type": "application/json" },
+          body: "{}",
         }),
         env,
         async () =>
           new Response("{}", {
             status,
-            headers: {
-              "Payment-Required": "challenge",
-              "Payment-Response": "receipt",
-            },
+            headers: { "Payment-Required": "challenge", "Payment-Response": "receipt" },
           }),
       );
       expect(response.status).toBe(status);
-      expect(response.headers.get("Access-Control-Expose-Headers")).toBe(
-        "Payment-Required, Payment-Response",
-      );
+      expect(response.headers.get("Access-Control-Allow-Origin")).toBe("*");
+      expect(response.headers.get("Access-Control-Expose-Headers")).toMatch(/Payment-Required/);
+      expect(response.headers.get("Access-Control-Expose-Headers")).toMatch(/Payment-Response/);
       expect(response.headers.get("Payment-Required")).toBe("challenge");
       expect(response.headers.get("Payment-Response")).toBe("receipt");
     }
   });
 
-  it("lets StableOps inspect a staging 402 without credentialed API access", async () => {
-    const stagingEnv = {
-      ...env,
-      TASK_CORS_PUBLIC_ORIGINS: "https://stableops.dev",
-    };
-    const headers = {
-      Origin: "https://stableops.dev",
-      "Access-Control-Request-Method": "POST",
-      "Access-Control-Request-Headers": "content-type,payment-signature",
-    };
-    const preflight = await handleRequest(
-      new Request(url, { method: "OPTIONS", headers }),
-      stagingEnv,
-      unexpected,
-    );
-    expect(preflight.headers.get("Access-Control-Allow-Origin")).toBe(
-      headers.Origin,
-    );
-    expect(
-      preflight.headers.get("Access-Control-Allow-Credentials"),
-    ).toBeNull();
-    const challenge = await handleRequest(
-      new Request(url, {
-        method: "POST",
-        headers: { Origin: headers.Origin, "Content-Type": "application/json" },
-        body: JSON.stringify(EXAMPLE),
-      }),
-      stagingEnv,
-      async () =>
-        new Response("{}", {
-          status: 402,
-          headers: {
-            "Payment-Required": "challenge",
-            "Access-Control-Allow-Credentials": "true",
-          },
-        }),
-    );
-    expect(challenge.headers.get("Access-Control-Allow-Origin")).toBe(
-      headers.Origin,
-    );
-    expect(
-      challenge.headers.get("Access-Control-Allow-Credentials"),
-    ).toBeNull();
-    const otherApi = await handleRequest(
-      new Request("https://api-staging.aomi.dev/api/chat", {
-        method: "OPTIONS",
-        headers,
-      }),
-      stagingEnv,
-      unexpected,
-    );
-    expect(otherApi.headers.get("Access-Control-Allow-Origin")).toBeNull();
-    const lookalike = await handleRequest(
-      new Request(url, {
-        method: "OPTIONS",
-        headers: { ...headers, Origin: "https://stableops.dev.evil.example" },
-      }),
-      stagingEnv,
-      unexpected,
-    );
-    expect(lookalike.headers.get("Access-Control-Allow-Origin")).toBeNull();
+  it("rejects a method a path does not admit before forwarding", async () => {
+    for (const [url, method] of [
+      [build, "POST"],
+      [`${build}/commit`, "GET"],
+      ["https://api-staging.aomi.dev/v1/run", "GET"],
+      ["https://api-staging.aomi.dev/v1/catalog", "POST"],
+    ] as const) {
+      const response = await handleRequest(new Request(url, { method }), env, never);
+      expect(response.status, `${method} ${url}`).toBe(405);
+    }
   });
 });
 

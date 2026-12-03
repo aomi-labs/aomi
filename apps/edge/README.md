@@ -15,14 +15,16 @@ venue-specific URL.
 - `src/api/*` and `src/kernel/*`: the routing core ported from product-mono: route allowlist,
   CORS profiles, rendezvous hashing over `BACKEND_ORIGINS`, tunnel failover,
   the hosted-agent availability probe and the manager cutover switch.
-- `src/api/task-body.ts` and `src/api/discovery.ts`: the Task API venue adapters.
-  - A venue's `Authorization`, cookies and router headers never reach the API
-    Server (`TASK_UPSTREAM_HEADERS`).
-  - `GET`, `HEAD` and an empty `POST` on `/v1/task/build` answer the API
-    Server's own body-bound 402 for its example request, cached within its
-    validity window (`EDGE_CACHE` KV, in-isolate fallback).
-  - A `text/plain` body that is JSON is relabelled `application/json`; the
-    bytes are untouched so a `Payment-Signature` retry stays bound to them.
+- `src/api/routes.ts`: the One Aomi HTTP mirror on the API Server
+  (`/v1/catalog*`, `/v1/run`, `/v1/builds/bld_…` and its `retrieve` and
+  `commit`), each path with its own methods. The edge checks no credential
+  there: the caller's `Authorization` (an account token or `Bearer cap_…`)
+  and `Payment-Signature` pass through untouched, cookies and router headers
+  never do, and `Payment-Required` and `Payment-Response` come back. Any
+  origin may call it without credentials.
+- `src/api/x402.ts`: `/.well-known/x402`, which lists
+  `POST /v1/builds/{id}/retrieve` as the one paid resource (x402 v2, USDC,
+  outcome-priced) and points at `https://aomi.dev/skill.md`.
 - `src/identity.ts`: the edge as an `AomiService` over
   `@aomi-labs/service-identity`; every bearer the proxies send is minted here.
 - `src/portal/*`: the portal surface. On a `PORTAL_HOSTS` host the edge is
@@ -141,12 +143,6 @@ Each hosted-agent availability probe has a 1.5-second deadline. A timed-out
 origin is unavailable for that attempt, so healthy pool members can serve
 the request; configured warm-up retries retain their existing limit.
 
-Discovery-cache follow-up: coalesce concurrent misses per origin within an
-isolate, test that a burst creates one quote and that failure releases the
-pending entry. Cache hits already reuse quotes, but concurrent misses and
-different isolates can currently create extra quote rows. This is an
-efficiency follow-up, not a payment execution path.
-
 ## Deploying
 
 `wrangler.jsonc` is one configuration for every environment: staging, rc and
@@ -160,8 +156,7 @@ this repository:
   `PORTAL_UPSTREAM_ORIGIN`, `BUILD_UPSTREAM_ORIGIN`, `LANDING_UPSTREAM_ORIGIN`
   and `MANAGER_ORIGIN`;
 - the hosts and policies `PORTAL_HOSTS`, `BUILD_HOSTS`, `LANDING_HOSTS`,
-  `CORS_ALLOWED_HOST_PATTERNS`, `TASK_CORS_PUBLIC_ORIGINS` and
-  `BUILD_DEFAULT_PLATFORM`;
+  `CORS_ALLOWED_HOST_PATTERNS` and `BUILD_DEFAULT_PLATFORM`;
 - `BUILD_GITHUB_CLIENT_ID`, the environment's one-shot GitHub App client id,
   required wherever `BUILD_HOSTS` is set;
 - the optional auth settings `PORTAL_TRUSTED_ORIGINS`,
