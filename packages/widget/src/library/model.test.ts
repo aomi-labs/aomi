@@ -93,7 +93,10 @@ describe("library model", () => {
       walletLines(row).map(({ title, detail }) => [title, detail]);
     expect(lines(NOT_VERIFIED)).toEqual([
       ["Prepares EVM transactions", APPROVAL],
-      ["Asks you to sign Order for any name on Base at 0xabc (any version)", APPROVAL],
+      [
+        "Asks you to sign Order for any name on Base at 0xabc (any version)",
+        APPROVAL,
+      ],
     ]);
     expect(
       lines(
@@ -214,18 +217,24 @@ describe("library model", () => {
     ["evm", "All EVM chains", "base", "solana"],
     ["svm:*", "All Solana chains", "solana", "base"],
     ["svm", "All Solana chains", "solana", "katana"],
-  ])("labels %s and offers its networks", (wildcard, label, included, excluded) => {
-    const row = packageRow({ chains: [wildcard] });
-    expect(chainItem(wildcard)).toMatchObject({ label, icon: expect.anything() });
-    const filter = { view: "all" as const, query: "", tag: null };
-    expect(matches(row, { ...filter, chain: included })).toBe(true);
-    expect(matches(row, { ...filter, chain: excluded })).toBe(false);
-    expect(matches(row, { ...filter, chain: "unknown" })).toBe(false);
-    // A wildcard adds no filter row: it counts under the served chains.
-    expect(networkItems([row]).map((item) => item.id)).toEqual(
-      included === "solana" ? ["solana"] : [],
-    );
-  });
+  ])(
+    "labels %s and offers its networks",
+    (wildcard, label, included, excluded) => {
+      const row = packageRow({ chains: [wildcard] });
+      expect(chainItem(wildcard)).toMatchObject({
+        label,
+        icon: expect.anything(),
+      });
+      const filter = { view: "all" as const, query: "", tag: null };
+      expect(matches(row, { ...filter, chain: included })).toBe(true);
+      expect(matches(row, { ...filter, chain: excluded })).toBe(false);
+      expect(matches(row, { ...filter, chain: "unknown" })).toBe(false);
+      // A wildcard adds no filter row: it counts under the served chains.
+      expect(networkItems([row]).map((item) => item.id)).toEqual(
+        included === "solana" ? ["solana:mainnet"] : [],
+      );
+    },
+  );
 
   it("filters by the chains the host serves only, with their names", () => {
     // The host keeps only served chains in `chains`: here Base and Solana.
@@ -238,8 +247,45 @@ describe("library model", () => {
       "Solana",
     ]);
     const filter = { view: "all" as const, query: "", tag: null };
-    expect(rows.filter((row) => matches(row, { ...filter, chain: "base" })))
-      .toHaveLength(2);
+    expect(
+      rows.filter((row) => matches(row, { ...filter, chain: "base" })),
+    ).toHaveLength(2);
+  });
+
+  it("shows the host's exact Solana networks by name and mark, and filters by them", () => {
+    const rows = [
+      packageRow({ chains: ["solana:mainnet"] }),
+      packageRow({ chains: ["solana:devnet", "base"] }),
+      packageRow({ chains: ["svm:*"] }),
+      // An older row naming mainnet the bare way is the same network.
+      packageRow({ chains: ["solana"] }),
+    ];
+    expect(chainItem("solana:mainnet")).toMatchObject({
+      id: "solana:mainnet",
+      label: "Solana",
+      icon: chainItem("svm:*").icon,
+    });
+    expect(chainItem("solana:devnet")).toMatchObject({
+      label: "Solana Devnet",
+      icon: chainItem("svm:*").icon,
+    });
+    expect(networkItems(rows).map(({ id, label }) => [id, label])).toEqual([
+      ["base", "Base"],
+      ["solana:mainnet", "Solana"],
+      ["solana:devnet", "Solana Devnet"],
+    ]);
+    // The Solana mark, not the globe kept for unknown networks.
+    const solana = chainItem("svm:*").icon;
+    expect(networkItems(rows).map((item) => item.icon)).toEqual([
+      chainItem("base").icon,
+      solana,
+      solana,
+    ]);
+    const filter = { view: "all" as const, query: "", tag: null };
+    const on = (chain: string) =>
+      rows.filter((row) => matches(row, { ...filter, chain })).length;
+    expect(on("solana:mainnet")).toBe(3);
+    expect(on("solana:devnet")).toBe(2);
   });
 
   it("shortens a release digest", () => {

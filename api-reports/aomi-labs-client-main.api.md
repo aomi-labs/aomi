@@ -3482,7 +3482,7 @@ export type Logger = {
 // @public (undocumented)
 export const MANUAL_SIGNATURE_ADMISSION_UNAVAILABLE = "Manual EVM execution signatures are unavailable because a fresh safety admission cannot be claimed.";
 
-// @public (undocumented)
+// @public
 export function matchesPackageChain(chains: readonly string[], selected: string): boolean;
 
 // @public
@@ -3767,6 +3767,12 @@ export type OnChainOutcome = "success" | "reverted";
 
 // @public
 export const PACKAGE_EVM_CHAINS: ReadonlyMap<string, number>;
+
+// @public
+export function packageChainFamily(chain: string): "evm" | "svm" | undefined;
+
+// @public
+export function packageChainKey(chain: string): string;
 
 // @public
 export function packageChainLabel(chain: string): string;

@@ -733,7 +733,7 @@ export function parseChain(value: string): number | "solana" {
 
 export function libraryChain(value: string): string {
   const word = value.trim().toLowerCase();
-  if (wildcardFamily(word)) return word;
+  if (wildcardFamily(word) || word.startsWith("solana:")) return word;
   const id = parseChain(word);
   return (
     [...PACKAGE_EVM_CHAINS].find(([, chainId]) => chainId === id)?.[0] ??

@@ -441,6 +441,8 @@ export {
 export {
   PACKAGE_EVM_CHAINS,
   matchesPackageChain,
+  packageChainFamily,
+  packageChainKey,
   packageChainLabel,
   wildcardFamily,
 } from "./package-chains";

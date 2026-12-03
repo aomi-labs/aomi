@@ -9,6 +9,8 @@ import type {
 } from "@aomi-labs/client";
 import {
   matchesPackageChain,
+  packageChainFamily,
+  packageChainKey,
   packageChainLabel,
   packageScope,
   preparesTitle,
@@ -202,7 +204,7 @@ const CHAINS: Record<string, IconComponent> = {
   robinhood: RobinhoodIcon,
   monad: MonadIcon,
   arc: ArcIcon,
-  solana: SolanaIcon,
+  "solana:mainnet": SolanaIcon,
   sepolia: SepoliaIcon,
   "robinhood-testnet": RobinhoodIcon,
   "monad-testnet": MonadIcon,
@@ -238,7 +240,16 @@ export function chainItem(name: string): {
       label: packageChainLabel(name),
       icon: family === "evm" ? EthereumIcon : SolanaIcon,
     };
-  return { id: name, label: packageChainLabel(name), icon: CHAINS[name] };
+  // One item per network: `solana` and `solana:mainnet` are one; every
+  // Solana cluster has the Solana mark.
+  const id = packageChainKey(name);
+  return {
+    id,
+    label: packageChainLabel(name),
+    icon:
+      CHAINS[id] ??
+      (packageChainFamily(name) === "svm" ? SolanaIcon : undefined),
+  };
 }
 
 /** `ids` known to `order` first, in its order, then the rest by name. */
@@ -255,19 +266,21 @@ function ordered(ids: Iterable<string>, order: Record<string, unknown>) {
  * (the host keeps only served ones). A wildcard row adds no row of its own:
  * it counts under each served chain of its family. */
 export function networkItems(rows: readonly AomiPublicPackage[]): FilterItem[] {
-  return ordered(
-    rows.flatMap((row) =>
-      row.chains.flatMap((name) => {
-        const family = wildcardFamily(name);
-        // Solana is the only chain of its family.
-        return family === "svm" ? ["solana"] : family ? [] : [name];
-      }),
-    ),
-    CHAINS,
-  ).map((name) => {
-    const chain = chainItem(name);
-    return { ...chain, icon: chain.icon ?? GlobeIcon };
-  });
+  const named = rows.flatMap((row) =>
+    row.chains.filter((name) => !wildcardFamily(name)).map(packageChainKey),
+  );
+  // A Solana wildcard alone still offers Solana (mainnet) to filter by.
+  const solana =
+    !named.some((name) => packageChainFamily(name) === "svm") &&
+    rows.some((row) =>
+      row.chains.some((name) => wildcardFamily(name) === "svm"),
+    );
+  return ordered(solana ? [...named, "solana:mainnet"] : named, CHAINS).map(
+    (name) => {
+      const chain = chainItem(name);
+      return { ...chain, icon: chain.icon ?? GlobeIcon };
+    },
+  );
 }
 
 /** The tag filter: every tag some row carries. */

@@ -36,7 +36,40 @@ export function wildcardFamily(chain: string): "evm" | "svm" | undefined {
   if (chain === "svm" || chain === "svm:*") return "svm";
 }
 
-/** A chain word as people read it: `base` → Base, `unifi-testnet` → Unifi Testnet, `evm:*` → All EVM chains. */
+/** The Solana cluster a chain word names: the host's exact networks
+ * `solana:<cluster>`, and the older bare `solana` for mainnet. */
+export function solanaCluster(chain: string): string | undefined {
+  if (chain === "solana") return "mainnet";
+  if (chain.startsWith("solana:") && chain.length > 7) return chain.slice(7);
+}
+
+/** One spelling per network, so `solana` and `solana:mainnet` are the same one. */
+export function packageChainKey(chain: string): string {
+  const cluster = solanaCluster(chain);
+  return cluster ? `solana:${cluster}` : chain;
+}
+
+/** The family of a chain word or wildcard; `undefined` for an unknown word. */
+export function packageChainFamily(chain: string): "evm" | "svm" | undefined {
+  return (
+    wildcardFamily(chain) ??
+    (solanaCluster(chain)
+      ? "svm"
+      : PACKAGE_EVM_CHAINS.has(chain)
+        ? "evm"
+        : undefined)
+  );
+}
+
+const titleCase = (word: string) =>
+  word
+    .split("-")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+
+/** A chain word as people read it: `base` → Base, `unifi-testnet` → Unifi
+ * Testnet, `solana:mainnet` → Solana, `solana:devnet` → Solana Devnet,
+ * `evm:*` → All EVM chains. */
 export function packageChainLabel(chain: string): string {
   switch (wildcardFamily(chain)) {
     case "evm":
@@ -44,29 +77,25 @@ export function packageChainLabel(chain: string): string {
     case "svm":
       return "All Solana chains";
   }
-  if (chain === "solana") return "Solana";
+  const cluster = solanaCluster(chain);
+  if (cluster)
+    return cluster === "mainnet" ? "Solana" : `Solana ${titleCase(cluster)}`;
   const id = PACKAGE_EVM_CHAINS.get(chain);
   if (id && CHAIN_NAMES[id]) return CHAIN_NAMES[id];
-  return chain
-    .split("-")
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(" ");
+  return titleCase(chain);
 }
 
+/** Whether a row serving `chains` runs on `selected`: the same network (any
+ * spelling), or a wildcard of its family. */
 export function matchesPackageChain(
   chains: readonly string[],
   selected: string,
 ): boolean {
-  const family =
-    wildcardFamily(selected) ??
-    (selected === "solana"
-      ? "svm"
-      : PACKAGE_EVM_CHAINS.has(selected)
-        ? "evm"
-        : undefined);
+  const family = packageChainFamily(selected);
+  const key = packageChainKey(selected);
   return chains.some(
     (chain) =>
-      chain === selected ||
+      packageChainKey(chain) === key ||
       (family !== undefined && wildcardFamily(chain) === family),
   );
 }

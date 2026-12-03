@@ -1,6 +1,7 @@
 import type { FC, SVGProps } from "react";
 import {
   PACKAGE_EVM_CHAINS,
+  packageChainFamily,
   packageChainLabel,
   wildcardFamily,
 } from "@aomi-labs/client";
@@ -18,7 +19,8 @@ export function chainView(name: string): ChainView {
   const label = packageChainLabel(name);
   if (family)
     return { label, Icon: family === "evm" ? EthereumIcon : SolanaIcon };
-  if (name === "solana") return { label, Icon: SolanaIcon };
+  // Every Solana cluster (`solana:mainnet`, `solana:devnet`, …) has its mark.
+  if (packageChainFamily(name) === "svm") return { label, Icon: SolanaIcon };
   const id = PACKAGE_EVM_CHAINS.get(name);
   return { label, Icon: id ? getChainIcon(id) : undefined };
 }
