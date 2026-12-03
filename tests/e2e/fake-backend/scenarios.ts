@@ -26,6 +26,34 @@ export const rerunReplyText = (message: string) =>
   `Fake rerun reply: ${message}`;
 export const fakeTxFrom = "0x00000000000000000000000000000000000a0a0a";
 
+/** How the host shows the `[tool]` turn's balance read. */
+export const balanceDisplay = {
+  icon: "token:eth",
+  title: {
+    running: "Checking ETH balance",
+    done: "Checked ETH balance",
+    source: "host" as const,
+  },
+  phrase: { verb: "Checked", noun: "ETH balance" },
+  tier: 3,
+  chips: [
+    {
+      kind: "chain" as const,
+      chain: "eip155:8453",
+      label: "Base",
+      icon: "chain:eip155:8453",
+    },
+    {
+      kind: "amount" as const,
+      chain: "eip155:8453",
+      amount: "1.5",
+      label: "1.5 ETH",
+      icon: "token:eth",
+      vouched: true,
+    },
+  ],
+};
+
 /** Events after the user message for one turn. `undefined` terminal = held open. */
 export function turnBody(
   scenario: ScenarioName,
@@ -50,6 +78,7 @@ export function turnBody(
             call_id: `call-${turn}`,
             tool_name: "get_balance",
             result: { status: "working" },
+            display: balanceDisplay,
           },
           {
             type: "tool_complete",
@@ -57,6 +86,7 @@ export function turnBody(
             call_id: `call-${turn}`,
             tool_name: "get_balance",
             result: { balance: "1.5", symbol: "ETH" },
+            display: balanceDisplay,
           },
           {
             type: "message",

@@ -5,93 +5,81 @@ status: authoritative
 area: apps
 review_after_days: 30
 sources_of_truth:
-  - packages/client/src/trace/pipeline.ts
-  - packages/client/src/trace/protocols/protocol-matchers.ts
-  - packages/client/src/trace/identity.ts
-  - packages/client/src/trace/present/descriptors.ts
-  - packages/widget/src/thread/trace-icons.ts
+  - packages/client/src/trace/items.ts
+  - packages/widget/src/thread/trace-display.ts
+  - packages/widget/src/thread/trace-icons.tsx
+  - packages/widget/src/thread/trace-burst.tsx
   - packages/widget/src/thread/working-trace-rows.tsx
-  - packages/widget/src/thread/working-trace-contract.test.tsx
+  - packages/widget/src/sidebar/activity/transactions.tsx
 ---
 
 # Working Trace Presentation Contract
 
-The shared widget presents tool calls in one chronological trace. Tool identity
-selects an interpreter. The interpreter reads execution facts from the tool's
-own arguments and result; the presenter owns the visible title, icon, chip order,
-and state marker. Portal and embedded widgets consume the same implementation.
+The shared widget presents tool calls in one chronological trace. Every word,
+icon and chip comes from the host: each `tool_update`, `tool_complete` and
+inline tool message carries `display` (OpenAPI `Display`), and so does every
+`CommitView`. The widget draws it as given and invents no wording. Portal and
+embedded widgets consume the same implementation.
 
-## Transaction lifecycle
+## Rows
 
-EVM and Solana stage, simulate, and commit rows share the slot order:
+A step's row is `display.icon`, then `display.title.running` while the call runs
+and `display.title.done` after, on one line cut with an ellipsis, then at most
+three of `display.chips` in the host's order. `title.by` shows on hover. A
+`quiet` step (context: activated package, chain context, saved output) is
+greyed. A failed step (`result.kind = problem` or a `failed` status chip)
+ends with a red X; a step awaiting a signature or approval ends with a clock.
 
-1. Execution network, when the operation reports one.
-2. Count or progress, using the correct unit (`tx`, `instruction`, or confirmed fraction).
-3. One optional action or resource metric.
-4. Current state.
+An event without `display` is a plain row: its tool name and how it ended.
+Child-agent steps arrive without display and render this way.
 
-The network, count, and state survive chip overflow. Missing facts leave their
-slot empty. A simulation's internal steps are not transaction count. EVM
-simulation uses `resolved_ids` (or the requested transaction ids before a
-result); Solana instruction staging counts `ix_ids`, while simulation and
-commit of an assembled instruction bundle count one transaction. Gas and
-compute units are separate metrics.
+Icon keys resolve to monochrome marks in the text colour: `glyph:<name>`
+(Phosphor), `chain:<caip2>`, `wallet:<brand>`, `package:<id>` (the Library's
+icon, else `/api/packages/<id>/icon`) and `token:<id>` (`/api/tokens/<id>/icon`
+as a mask, the default coin until it loads or when there is none). A token the
+host does not vouch for (`address` chip, unvouched `amount`) shows a warning
+glyph, never a logo. Labels never wrap.
 
-`Staged`, `Passed`, `Awaiting approval`, `Awaiting signature`, `Submitted`,
-`Confirmed`, `Incomplete`, and failure/cancellation states describe distinct
-moments. A completed tool call may still have a waiting transaction; its row
-marker remains pending. Commit rows use the returned Commit Service views for
-state, network, transaction count, and partial confirmation progress.
+## Bursts
 
-![Shared trace with staged approval and supply on Base](../assets/working-trace-light.png)
+Steps between two pieces of the agent's prose form a burst. A burst of one step
+is just its row. A longer burst folds to one line: a lead icon, a sentence, at
+most one Result chip, and the step count.
 
-The pictured commit is still running; it has a transaction count but no
-completed-state marker.
+- The sentence joins the steps' `phrase` (verb, noun, owner) from the highest
+  `tier` present (0 sign, 1 stage/simulate/package write, 2 package read,
+  3 host read; `quiet` and `absorb` steps never join). One clause of the next
+  tier joins when it is about the same owner. Same verb and noun for several
+  owners: "Prepared Morpho, Aave and Spark withdrawals" (three names, then
+  "Prepared 4 withdrawals"); different nouns: "Prepared Aave withdrawal and
+  USDT swap", then "N transactions" for writes or "+N" for reads. Two verbs at
+  most, no comma before "and", at most 56 characters before names turn into
+  counts. Verbs are muted.
+- The lead icon is the first lead step's icon.
+- The Result chip shows on the folded line only: a problem first, then money
+  that moves (amounts of one token summed), then what reads found.
+- While the burst runs, the line is the running step's title.
 
-Facts without a meaningful icon do not produce chips. Account details use the account tool's own
-network, address, and native balance/currency, including Arc's native USDC;
-they never inherit a previous tool's network.
+## Groups
 
-![Arc account and Aave trace without decorative dots](../assets/working-trace-arc-light.png)
+Three or more steps of one burst sharing `group.key` (never failed ones) fold
+into one row at the first one's place, titled `group.done` (`running` while
+any runs) with `{n}` counted. Its chips are the chains (a count from three),
+the sum of one vouched token and how many found nothing. Opening the row lists
+the members, the ones that found something first. The line counts members as
+steps.
 
-## Names and protocol context
+## Sidebar cards
 
-Declared core tool names resolve to stable action titles while active, after
-success, and after errors. For example, `evm_stage_tx`, `svm_stage_ix`, and the
-legacy `Evm stage` label show **Stage transaction**. Simulation, commit, web
-search, skill activation, contract details, and contract calls follow the same
-rule. Supported ERC-20 calls retain precise action titles such as **Read token
-decimals**.
-
-Protocol preparation has an explicit tool registration and result validation.
-Aave preparation shows its operation, amount, network, approval requirement,
-and prepared state; market and standalone token labels do not displace the
-amount. LI.FI swap preparation keeps source and destination token and amount
-details. A protocol payload never changes the structure or title of a core
-transaction lifecycle row. Tool ownership attribution is independent of
-presentation and must come from exact catalog declarations. Matching a
-registered presentation also requires the full declared tool name; a
-namespaced skill tool cannot borrow a core tool's presentation by suffix.
-
-Unknown tools, including tools injected by a skill, show a readable tool title
-and expandable details without inferred chain, token, amount, protocol, or
-action chips. Real errors still show a failed state. Adding rich presentation
-requires registering the tool identity and validating its result shape.
-
-## Interpreter layout
-
-`families/evm`, `families/svm`, and `families/general` own the corresponding
-core tools. `protocols` holds one adapter per integration, with its exact tool
-names, result validation, and semantic facts. `pipeline.ts` only asks the core
-and protocol registries for a matcher; it contains no protocol rules. To add a
-protocol such as Curve, add `protocols/curve.ts` and register its adapter in
-`protocols/protocol-matchers.ts`. A protocol adapter must return neutral
-fallback when its result is invalid.
+To-sign and History cards keep their layout. A committed card takes its icon
+and heading from `CommitView.display`; a staged one takes the staged label's
+first line and the staging step's icon. The full label shows on hover.
 
 ## Verification
 
-`working-trace-contract.test.tsx` covers names, unknown tools, EVM and Solana
-count units, incomplete simulations, commit progress, pending row markers,
-and overflow. `packages/client/src/trace/decode.test.ts` covers supported tool
-payloads.
-`tests/e2e/journeys/tx-review-sign.spec.ts` verifies review, rejection and replay on the Portal and embedded widget using the shared agent ledger. Real wallet authorization and signing remain in `visual-signing-contracts.spec.ts`. The image above is a historical illustration.
+`trace-display.test.ts` covers joining, the Result chip, grouping and plain
+rows. `trace-scenarios.test.tsx` renders six EVM and Solana scenarios from
+host-shaped fixtures (`src/test/trace-fixtures.ts`): lines, Result chips,
+one-step bursts, group members, counterparty contract chips and no-wrap.
+`tests/e2e/journeys/tool-turn-trace.spec.ts` and `tx-review-sign.spec.ts`
+cover the trace and review on the Portal and embedded widget.
