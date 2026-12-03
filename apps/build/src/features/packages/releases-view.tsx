@@ -152,7 +152,7 @@ export function ReleasesView() {
       (!needle ||
         ("size" in entry.release && packageVersion(entry.release, entry.release.number).toLowerCase().includes(needle)) ||
         String(entry.release.number) === needle ||
-        entry.release.digest?.replace(/^sha256:/, "").startsWith(needle)),
+        (entry.release.digest ?? "").replace(/^sha256:/, "").startsWith(needle)),
   );
   const shown = ofOwner.filter(
     (entry) => !status || entry.live === (status === "current"),

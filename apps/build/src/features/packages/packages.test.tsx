@@ -13,6 +13,7 @@ import {
   publisherFixture,
 } from "./fixtures";
 import { InventoryView } from "./inventory-view";
+import { OverviewView } from "./overview-view";
 import { PackageDetailView } from "./package-detail-view";
 import { ReleasesView } from "./releases-view";
 import { callsLabel } from "./usage-view";
@@ -306,7 +307,7 @@ it("tells the builder an agent carried over from an earlier deployment needs a r
   expect(within(releases).getByText("37be02")).toBeInTheDocument();
 });
 
-it("shows a migrated agent config, which has no digest, as #1 · migrated", async () => {
+it("shows a migrated agent config, which has no digest, as #1", async () => {
   // The cut migrated every app in as agent config #1 without a file digest.
   const migrated = { number: 1, digest: null, created_at: "2026-11-11T14:02:00Z" };
   routes["GET /api/build/agents/hoodit"] = {
@@ -316,22 +317,22 @@ it("shows a migrated agent config, which has no digest, as #1 · migrated", asyn
     body: { agent: "arixoneth/hoodit", live: 1, releases: [migrated] },
   };
   const detail = renderWithQueries(<AgentDetailView name="hoodit" />);
-  expect(await screen.findByText("#1 · migrated")).toBeInTheDocument();
+  expect(await screen.findByText("#1")).toBeInTheDocument();
   const releases = await screen.findByRole("list", { name: "Releases" });
   expect(within(releases).getByText("Release #1")).toBeInTheDocument();
-  expect(within(releases).getByText("migrated")).toBeInTheDocument();
+  expect(within(releases).getByText("—")).toBeInTheDocument();
   detail.unmount();
 
   routes["GET /api/build/packages/token-notes/releases"] = { body: { live: null, releases: [] } };
   routes["GET /api/build/agents/dottie"] = { body: { ...needsRebuildAgentFixture, live: null } };
   renderWithQueries(<ReleasesView />);
   const list = await screen.findByRole("list", { name: "Releases" });
-  expect(within(list).getByText("release #1 · migrated")).toBeInTheDocument();
+  expect(within(list).getByText("release #1")).toBeInTheDocument();
   fireEvent.change(screen.getByRole("textbox", { name: "Search by version, number or digest" }), {
     target: { value: "37be" },
   });
   expect(screen.getByText("release #3 · 37be02")).toBeInTheDocument();
-  expect(screen.queryByText("release #1 · migrated")).not.toBeInTheDocument();
+  expect(screen.queryByText("release #1")).not.toBeInTheDocument();
 });
 
 it("offers a republish when the agent it extends has moved on", async () => {
@@ -537,4 +538,14 @@ it("shows a package's call counts, unavailable before counting started", () => {
   expect(callsLabel({ ...calls, coverage_from: "2026-10-01" }, today).note).toBeNull();
   expect(callsLabel({ ...calls, coverage_from: null }, today).count).toBe("Unavailable");
   expect(callsLabel(null, today).count).toBe("Unavailable");
+});
+
+it("handles releases whose digest is null without crashing", async () => {
+  const first = packageReleasesFixture.releases[0];
+  routes["GET /api/build/packages/trade/releases"] = {
+    body: { live: first.number, releases: [{ ...first, digest: null }] },
+  };
+  renderWithQueries(<OverviewView />);
+  expect(await screen.findByText(`trade #${first.number}`)).toBeInTheDocument();
+  expect(screen.getByText("—")).toBeInTheDocument();
 });
