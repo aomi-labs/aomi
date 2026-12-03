@@ -15,7 +15,7 @@ import type { AomiAskMode } from '@aomi-labs/client';
 import type { AomiConnectionKind } from '@aomi-labs/client';
 import type { AomiConnectionWalletsUpdate } from '@aomi-labs/client';
 import { AomiPolicyChange } from '@aomi-labs/client';
-import { AomiPublicPackage } from '@aomi-labs/client';
+import type { AomiPublicPackage } from '@aomi-labs/client';
 import { AomiWalletPolicies } from '@aomi-labs/client';
 import type { ButtonHTMLAttributes } from 'react';
 import type { Chain } from 'viem';
