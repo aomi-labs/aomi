@@ -210,11 +210,10 @@ describe("rc identity gating", () => {
     expect(rcOidcConfig({ ...env, RC_OIDC_WORKFLOWS: undefined })).toBeNull();
   });
 
-  it("routes agent REST only on rc and never MCP", () => {
+  it("routes agent REST only on rc", () => {
     const route = (e: EdgeEnv, host: string, path: string) => resolveRoute(new URL(`https://${host}${path}`), e);
     expect(route(env, "api-rc.aomi.dev", "/v1/agent/chat")?.name).toBe("agent");
     expect(route(env, "api-rc.aomi.dev", "/v1/agent/chat/abc/stream")?.name).toBe("agent");
-    expect(route(env, "api-rc.aomi.dev", "/v1/agent/mcp")).toBeNull();
     const production = { ...env, EDGE_TOPOLOGY: "production" as const };
     expect(route(production, "api.aomi.dev", "/v1/agent/chat")).toBeNull();
   });

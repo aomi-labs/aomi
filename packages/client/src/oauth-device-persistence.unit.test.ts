@@ -63,7 +63,7 @@ describe("persisted device client identity", () => {
   it.each([
     { issuer: "https://other.example/api/auth" },
     { subject: "another-user" },
-    { resource: `${origin}/v1/agent/mcp` as const },
+    { resource: `${origin}/v1/mcp` as const },
     { tokenType: "DPoP" as const },
   ])("does not reuse a different grant context: %j", async (different) => {
     const fetch = transport();

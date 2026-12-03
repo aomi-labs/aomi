@@ -268,23 +268,14 @@ async function enforceAomiRegistration(
   if (authorizationCodeClient) {
     // RFC 7591 does not define a resource field and real MCP clients omit it;
     // their one exact resource is enforced on authorize/token. If a client
-    // declares one, it must be exactly one MCP surface: the agent or pipeline
-    // MCP, or an active agent's MCP (registered here, before Better Auth binds
-    // the client to it). Better Auth's registration allowlist is static, so
-    // an agent's resource is dropped here and bound at first authorize, like a
-    // client that declared none.
+    // declares one, it must be the one Aomi MCP or an active agent's MCP.
+    // Better Auth's registration allowlist is static, so an agent's resource is
+    // dropped here and bound at first authorize, like a client that declared none.
     const declared = requestedResources[0];
     const agentMcp = declared !== undefined && Boolean(agentMcpName(declared));
     if (
       requestedResources.length > 1 ||
-      (declared !== undefined &&
-        !agentMcp &&
-        ![
-          resources.agentGatewayMcp,
-          resources.dedicatedAgentGatewayMcp,
-          resources.pipelineMcp,
-          resources.dedicatedPipelineMcp,
-        ].includes(declared)) ||
+      (declared !== undefined && !agentMcp && declared !== resources.mcp) ||
       (agentMcp && !(await registerAgentMcpResource(declared!)))
     ) {
       return oauthError(

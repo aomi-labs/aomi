@@ -30,7 +30,7 @@ export type AccountConnection = {
   /** The user's label, else the registered name, else `@bot`. */
   name: string;
   /**
-   * `Telegram @user` for a bot; `Agent MCP` or `Pipeline MCP` for an AI
+   * `Telegram @user` for a bot; `Aomi MCP` for an AI
    * client (which MCP it signed in to); null otherwise.
    */
   detail: string | null;
@@ -72,9 +72,8 @@ export async function listAccountConnections(
   userId: AomiUserId,
 ): Promise<AccountConnections> {
   const resources = aomiOAuthResources();
-  const mcp = new Set<string>([resources.agentGatewayMcp, resources.pipelineMcp]);
-  if (resources.dedicatedPipelineMcp) mcp.add(resources.dedicatedPipelineMcp);
-  if (resources.dedicatedAgentGatewayMcp) mcp.add(resources.dedicatedAgentGatewayMcp);
+  const isMcp = (resource: string) =>
+    resource === resources.mcp || Boolean(agentMcpName(resource));
   const [oauth, telegram, settings] = await Promise.all([
     listOAuthConnections(userId),
     findTelegramConnection(userId),
@@ -109,9 +108,7 @@ export async function listAccountConnections(
     ...oauth.map((client) =>
       connection(
         `oauth:${client.clientId}`,
-        client.resources.some(
-          (resource) => mcp.has(resource) || agentMcpName(resource),
-        )
+        client.resources.some(isMcp)
           ? "ai"
           : isCliClient(client.name)
             ? "cli"
@@ -121,16 +118,7 @@ export async function listAccountConnections(
               CLI_CLIENT_NAME
           : (client.name ?? client.clientId),
         {
-          detail: client.resources.some((id) => id === resources.pipelineMcp || id === resources.dedicatedPipelineMcp)
-            ? "Pipeline MCP"
-            : client.resources.some(
-                  (resource) =>
-                    resource === resources.agentGatewayMcp ||
-                    resource === resources.dedicatedAgentGatewayMcp ||
-                    agentMcpName(resource),
-                )
-              ? "Agent MCP"
-              : null,
+          detail: client.resources.some(isMcp) ? "Aomi MCP" : null,
           telegram: null,
           connected_at: client.connectedAt,
           removable: true,

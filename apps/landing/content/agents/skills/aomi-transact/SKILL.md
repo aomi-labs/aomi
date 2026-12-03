@@ -129,20 +129,19 @@ retired host, run `aomi config set-backend https://aomi.chat` and update any
 `AOMI_BACKEND_URL` or `--backend-url` override. Existing Chat MCP connections continue to work. When switching URLs,
 authorize the new resource.
 
-For hosted tools, connect Agent and Pipeline separately with OAuth:
+For hosted tools, connect the one Aomi MCP with OAuth:
 
 ```sh
-codex mcp add aomi-agent --url https://mcp.aomi.dev/
-codex mcp add aomi-pipeline --url https://mcp.aomi.dev/pipeline
+codex mcp add aomi --url https://mcp.aomi.dev/
 ```
 
-Codex derives the resource from each URL; omit `--oauth-resource` to avoid a
+Codex derives the resource from the URL; omit `--oauth-resource` to avoid a
 second resource parameter. If the authorization page reports a CIMD metadata
 fetch error, retry that server's login with `--oauth-client-registration dcr`.
-Use a fresh client session to discover both tool sets, then perform a read-only
+Use a fresh client session to discover the tools, then perform a read-only
 session-list or catalog call. Enabled configuration alone is not a successful smoke.
 
-Each grant must have the exact connected resource URL as its audience. Agent,
-Pipeline, REST and guest credentials are not interchangeable. OAuth grants tool
+Each grant must have the exact connected resource URL as its audience. MCP,
+REST and guest credentials are not interchangeable. OAuth grants tool
 access; wallet execution still follows the approved Commit and designated signer.
 A browser GET can return 404 because these resources accept POST and OPTIONS.

@@ -21,10 +21,13 @@ sources_of_truth:
 provider-token sign-in/linking, anonymous users, OAuth Provider 1.7, and
 canonical Aomi account resolution.
 
-One Better Auth issuer serves Agent REST, Pipeline REST, Agent MCP, and
-Pipeline MCP. It uses the official OAuth Provider, MCP, CIMD, JWT/JWKS,
-Anonymous, Bearer, and device-authorization components. The four exact
-resources and scope vocabulary live in `better-auth/oauth-policy.ts`; custom
+One Better Auth issuer serves Agent REST, Pipeline REST, Account REST, the one
+Aomi MCP (`/v1/mcp`, scopes `mcp`, `aomi:read`, `aomi:write`) and agent-locked
+MCPs. It uses the official OAuth Provider, MCP, CIMD, JWT/JWKS, Anonymous,
+Bearer, and device-authorization components. The exact resources and scope
+vocabulary live in `policy.ts` and `better-auth/oauth-policy.ts`. A
+dynamically registered client bound to the retired Agent or Pipeline MCP is
+rebound to the unified MCP on the same host at its next authorize; custom
 Aomi token, refresh, registration, PKCE, or revocation implementations are not
 part of this architecture.
 
@@ -107,10 +110,6 @@ remain supported for REST sign-in.
 
 ### Hosted agent MCP resources
 
-Hosted resources use `/v1/agents/publisher%2Fname/mcp`. The account package
-exports `@aomi-labs/account/agent-mcp-resources.sql` as a one-shot database
-migration. It resolves each former bare name to one canonical agent slug,
-rewrites resource and client links plus consent, access-token, refresh-token
-and device-code resource arrays, and preserves opaque credential values.
-Missing or ambiguous agent names abort the transaction. Runtime code
-reads only the canonical resource URI.
+Hosted resources use `https://<AGENT_MCP_HOST>/<publisher>/<name>` (else
+`<portal>/v1/mcp/<publisher>/<name>`). Runtime code reads only the canonical
+resource URI; resources and grants for retired paths are not migrated.

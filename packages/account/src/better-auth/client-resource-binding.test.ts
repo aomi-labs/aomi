@@ -42,6 +42,11 @@ class BindingDatabase implements ClientResourceBindingDatabase {
               : ([] as Row[]),
           };
         }
+        if (text.includes("delete from ba_oauth_client_resources")) {
+          const links = this.resources.get(clientId);
+          for (const resource of values[1] as string[]) links?.delete(resource);
+          return { rows: [] as Row[] };
+        }
         if (text.includes("from ba_oauth_client_resources")) {
           return {
             rows: [...(this.resources.get(clientId) ?? [])].map(
@@ -67,12 +72,12 @@ class BindingDatabase implements ClientResourceBindingDatabase {
   }
 }
 
-const agent = "https://portal.example/v1/agent/mcp";
-const pipeline = "https://portal.example/v1/pipeline/mcp";
+const agent = "https://portal.example/v1/mcp";
+const other = "https://portal.example/v1/agent";
 
 describe("public OAuth client resource binding", () => {
   it.each(["none", "private_key_jwt"])(
-    "links a %s CIMD identity to both known MCP resources idempotently",
+    "links a %s CIMD identity to the MCP resource idempotently",
     async (authMethod) => {
       const db = new BindingDatabase();
       db.clients.set("metadata", {
@@ -81,10 +86,7 @@ describe("public OAuth client resource binding", () => {
         discoveryId: "cimd",
       });
       const resources = aomiOAuthResources();
-      for (const resource of [
-        resources.agentGatewayMcp,
-        resources.pipelineMcp,
-      ]) {
+      for (const resource of [resources.mcp, `${resources.mcp}/aomi/world`]) {
         await expect(
           bindAomiPublicClientResource({ clientId: "metadata", resource, db }),
         ).resolves.toBe("bound");
@@ -102,13 +104,13 @@ describe("public OAuth client resource binding", () => {
       await expect(
         bindAomiPublicClientResource({
           clientId: "metadata",
-          resource: "https://foreign.example/v1/agent/mcp",
+          resource: "https://foreign.example/v1/mcp",
           db,
         }),
       ).resolves.toBe("resource_conflict");
       expect([...db.resources.get("metadata")!]).toEqual([
-        resources.agentGatewayMcp,
-        resources.pipelineMcp,
+        resources.mcp,
+        `${resources.mcp}/aomi/world`,
       ]);
     },
   );
@@ -174,7 +176,7 @@ describe("public OAuth client resource binding", () => {
     await expect(
       bindAomiPublicClientResource({
         clientId: "codex",
-        resource: pipeline,
+        resource: other,
         db,
       }),
     ).resolves.toBe("resource_conflict");
@@ -219,8 +221,8 @@ describe("public OAuth client resource binding", () => {
       grants: ["authorization_code", "refresh_token"],
       clientClass: "partner_widget",
     });
-    db.resources.set("fuzzer", new Set([agent, pipeline]));
-    for (const resource of [agent, pipeline]) {
+    db.resources.set("fuzzer", new Set([agent, other]));
+    for (const resource of [agent, other]) {
       await expect(
         bindAomiPublicClientResource({ clientId: "fuzzer", resource, db }),
       ).resolves.toBe("already_bound");
@@ -232,7 +234,7 @@ describe("public OAuth client resource binding", () => {
         db,
       }),
     ).resolves.toBe("resource_conflict");
-    expect([...db.resources.get("fuzzer")!]).toEqual([agent, pipeline]);
+    expect([...db.resources.get("fuzzer")!]).toEqual([agent, other]);
     db.resources.delete("fuzzer");
     await expect(
       bindAomiPublicClientResource({ clientId: "fuzzer", resource: agent, db }),
@@ -241,11 +243,11 @@ describe("public OAuth client resource binding", () => {
   });
 
   it("lets a managed widget registered for a REST API use the /v1 sign-in", async () => {
-    const { agentRest, agentGatewayMcp, apiRest } = aomiOAuthResources();
+    const { agentRest, mcp, apiRest } = aomiOAuthResources();
     const db = new BindingDatabase();
     for (const [id, registered] of [
       ["rest", agentRest],
-      ["mcp", agentGatewayMcp],
+      ["mcp", mcp],
     ] as const) {
       db.clients.set(id, {
         authMethod: "none",
@@ -269,7 +271,7 @@ describe("public OAuth client resource binding", () => {
       authMethod: "none",
       grants: ["authorization_code", "refresh_token"],
     });
-    db.resources.set("dynamic", new Set([agent, pipeline]));
+    db.resources.set("dynamic", new Set([agent, other]));
     await expect(
       bindAomiPublicClientResource({
         clientId: "dynamic",

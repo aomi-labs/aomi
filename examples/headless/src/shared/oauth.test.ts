@@ -25,7 +25,7 @@ describe("headless OAuth configuration", () => {
   it.each([
     "https://other.example/v1/agent",
     "https://aomi.chat/v1/agent/",
-    "https://aomi.chat/v1/agent/mcp",
+    "https://aomi.chat/v1/mcp",
     "https://aomi.chat/v1/agent?extra=1",
     "https://user:pass@aomi.chat/v1/agent",
   ])("rejects non-canonical resource %s", (resource) => {
