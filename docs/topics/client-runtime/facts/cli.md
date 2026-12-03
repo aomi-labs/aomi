@@ -102,8 +102,9 @@ verification are independent.
 
 ## Output
 
-- One-shot: the reply on stdout, the trace on stderr (one line per step from
-  `@aomi-labs/client/trace` `decode`, status glyphs), `--json` NDJSON.
+- One-shot: the reply on stdout, the trace on stderr (one line per step: the
+  host's `display` title and chip labels, a status glyph; a step without
+  display shows its tool name), `--json` NDJSON.
 - Exit codes: 0 ok, 1 error, 2 usage, 3 approval, signature or sign-in needed.
 - The chat screen is pi-tui (`src/tui/chat.ts`): turns, folded steps, a
   commit box (a approve or s sign with the local key, r, o, d), slash
