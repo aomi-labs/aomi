@@ -1048,7 +1048,6 @@ describe("portal surface: per-tool scopes on the one Aomi MCP", () => {
 });
 
 describe("portal surface: MCP Build handles", () => {
-  const SECRET = "test-only-build-handle-secret-0123456789";
   const buildOf = (digest: string, expiresAt = Math.floor(Date.now() / 1000) + 600) => ({
     family: "evm",
     build: { status: "simulated", digest, expiresAt, actions: [{ id: 1 }], attestation: "sig" },
@@ -1063,7 +1062,7 @@ describe("portal surface: MCP Build handles", () => {
       objects.set(key, value);
     },
   };
-  const handles = { MCP_BUILDS: bucket, EDGE_BUILD_HANDLE_SECRET: SECRET } satisfies Partial<EdgeEnv>;
+  const handles = { MCP_BUILDS: bucket } satisfies Partial<EdgeEnv>;
   const call = async (sub: string, name: string, args: Record<string, unknown>, extra: Partial<EdgeEnv> = handles) =>
     portal("/v1/mcp", {
       method: "POST",
@@ -1101,10 +1100,12 @@ describe("portal surface: MCP Build handles", () => {
     expect(handle).toMatch(/^b_[A-Za-z0-9_-]{43}$/);
     expect(JSON.parse(result.content[0]!.text)).toEqual(result.structuredContent);
     expect([...objects.keys()]).toEqual([`working/${handle}`]);
-    expect(JSON.parse(objects.get(`working/${handle}`)!)).toMatchObject({ digest: "d-1", build: buildOf("d-1") });
-    // The same Build for the same account is the same handle.
-    expect((await run("user")).structuredContent.build).toBe(handle);
-    expect((await run("other")).structuredContent.build).not.toBe(handle);
+    expect(JSON.parse(objects.get(`working/${handle}`)!)).toMatchObject({ account: "acct-user", digest: "d-1", build: buildOf("d-1") });
+    // A handle is a random id: running the same Build again issues another one, and both resolve.
+    const again = (await run("user")).structuredContent.build;
+    expect(again).toMatch(/^b_[A-Za-z0-9_-]{43}$/);
+    expect(again).not.toBe(handle);
+    expect(objects.size).toBe(2);
   });
 
   it("hydrates the caller's own handle into the signed Build before api-server", async () => {
@@ -1135,6 +1136,20 @@ describe("portal surface: MCP Build handles", () => {
     expect(seen).toHaveLength(0);
   });
 
+  it("refuses a stored object that is malformed or whose Build no longer matches its digest", async () => {
+    const handle = (await run("user")).structuredContent.build;
+    const key = `working/${handle}`;
+    const stored = JSON.parse(objects.get(key)!);
+    for (const broken of ["not json", JSON.stringify({ ...stored, account: undefined }), JSON.stringify({ ...stored, build: { family: "evm" } })]) {
+      objects.set(key, broken);
+      seen = [];
+      expect(await (await call("user", "aomi_commit", { build: handle })).json()).toMatchObject({
+        result: { isError: true, structuredContent: { code: "build_not_found" } },
+      });
+      expect(seen).toHaveLength(0);
+    }
+  });
+
   it("refuses a tampered stored Build and an expired one", async () => {
     const handle = (await run("user")).structuredContent.build;
     const key = `working/${handle}`;
@@ -1152,59 +1167,12 @@ describe("portal surface: MCP Build handles", () => {
     expect(seen).toHaveLength(0);
   });
 
-  it("signs with the newest key of a versioned ring and still hydrates handles of an older listed key", async () => {
-    const NEXT = "test-only-build-handle-secret-next-0123456789";
-    const ring = (secret: string) => ({ ...handles, EDGE_BUILD_HANDLE_SECRET: secret });
-    // A bare secret and the same key as `1:` sign the same handle.
-    const old = (await run("user")).structuredContent.build;
-    runReturns(buildOf("d-1"));
-    const versioned = (await (await call("user", "aomi_run", { program: "noop" }, ring(`1:${SECRET}`))).json()) as {
-      result: { structuredContent: { build: string } };
-    };
-    expect(versioned.result.structuredContent.build).toBe(old);
-    // After rotation, a new handle comes from the newest key, wherever it is listed.
-    const rotated = ring(`2:${NEXT},1:${SECRET}`);
-    runReturns(buildOf("d-1"));
-    const fresh = (await (await call("user", "aomi_run", { program: "noop" }, rotated)).json()) as {
-      result: { structuredContent: { build: string } };
-    };
-    expect(fresh.result.structuredContent.build).not.toBe(old);
-    runReturns(buildOf("d-1"));
-    const reordered = (await (await call("user", "aomi_run", { program: "noop" }, ring(`1:${SECRET},2:${NEXT}`))).json()) as {
-      result: { structuredContent: { build: string } };
-    };
-    expect(reordered.result.structuredContent.build).toBe(fresh.result.structuredContent.build);
-    // Both the old and the new handle hydrate under the ring.
-    mcpReply = (message) => ({ jsonrpc: "2.0", id: message.id, result: { structuredContent: { ok: true }, isError: false } });
-    for (const handle of [old, fresh.result.structuredContent.build]) {
-      seen = [];
-      expect((await call("user", "aomi_commit", { build: handle }, rotated)).status).toBe(200);
-      expect(JSON.parse(seen[0]!.body)).toMatchObject({ params: { arguments: { build: buildOf("d-1") } } });
-    }
-    // Once the old key is dropped from the ring, its handles are unknown.
-    seen = [];
-    expect(await (await call("user", "aomi_commit", { build: old }, ring(`2:${NEXT}`))).json()).toMatchObject({
-      result: { isError: true, structuredContent: { code: "build_not_found" } },
-    });
-    expect(seen).toHaveLength(0);
-  });
-
-  it("refuses a malformed key ring as a configuration error", async () => {
-    for (const secret of [`1:short`, `0:${SECRET}`, `1:${SECRET},1:${SECRET}x`]) {
-      expect((await call("user", "aomi_run", { program: "noop" }, { ...handles, EDGE_BUILD_HANDLE_SECRET: secret })).status).toBe(500);
-    }
-    expect(objects.size).toBe(0);
-  });
-
-  it("passes signed Builds through when the Worker has no bucket, and fails loud on half a configuration", async () => {
+  it("passes signed Builds through when the Worker has no bucket", async () => {
     runReturns(buildOf("d-1"));
     const plain = (await (await call("user", "aomi_run", { program: "noop" }, {})).json()) as {
       result: { structuredContent: { build: unknown } };
     };
     expect(plain.result.structuredContent.build).toEqual(buildOf("d-1"));
-    expect((await call("user", "aomi_run", { program: "noop" }, { MCP_BUILDS: bucket })).status).toBe(500);
-    expect((await call("user", "aomi_run", { program: "noop" }, { EDGE_BUILD_HANDLE_SECRET: SECRET })).status).toBe(500);
-    expect((await call("user", "aomi_run", { program: "noop" }, { ...handles, EDGE_BUILD_HANDLE_SECRET: "short" })).status).toBe(500);
     expect(objects.size).toBe(0);
   });
 });

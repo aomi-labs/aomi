@@ -101,8 +101,5 @@ describe("readAccountAuthEnv", () => {
     expect(() => parseBetterAuthRing(`0:${k1}`)).toThrow("positive integer");
     expect(() => parseBetterAuthRing(`1:${k1},1:${k2}`)).toThrow("duplicate");
     expect(() => parseBetterAuthRing("1:too-short")).toThrow("32");
-    expect(() =>
-      parseBetterAuthRing("1:too-short", "EDGE_BUILD_HANDLE_SECRET"),
-    ).toThrow("EDGE_BUILD_HANDLE_SECRET entry v1 must be at least 32");
   });
 });

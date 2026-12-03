@@ -4,7 +4,7 @@ import publicApi from "../../../apps/portal/openapi/aomi-agent-v1.json";
 
 describe("public Agent, Pipeline, and Account OpenAPI snapshot", () => {
   it("freezes the Rust route manifest and excludes deleted chat controllers", () => {
-    expect(publicApi["x-aomi-route-manifest"]).toHaveLength(112);
+    expect(publicApi["x-aomi-route-manifest"]).toHaveLength(111);
     // An agent's operations and packages; the retired app and skill routes are gone.
     expect(
       publicApi["x-aomi-route-manifest"].filter((route: string) =>
@@ -89,16 +89,17 @@ describe("public Agent, Pipeline, and Account OpenAPI snapshot", () => {
       "POST /v1/agent/chat/{sessionId}/actions/{actionId}/result",
       "POST /v1/agent/chat/{sessionId}/interrupt",
       "POST /v1/agent/chat/{sessionId}/steer",
-      "POST /v1/agent/mcp",
     ]);
     for (const removed of ["chat", "state", "interrupt"].map(
       (route) => `/api/thread/${route}`,
     )) {
       expect(publicApi.paths).not.toHaveProperty(removed);
     }
-    expect(publicApi.paths["/v1/pipeline/mcp"].post.operationId).toBe(
-      "pipelineMcp",
-    );
+    // One Aomi MCP; the retired agent and pipeline MCP paths are gone.
+    expect(publicApi.paths["/v1/mcp"].post.operationId).toBe("agentGatewayMcp");
+    for (const retired of ["/v1/agent/mcp", "/v1/pipeline/mcp"]) {
+      expect(publicApi.paths).not.toHaveProperty(retired);
+    }
   });
 
   it("binds public durable Pipeline continuations to execution scope and canonical reviews", () => {

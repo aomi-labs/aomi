@@ -5,16 +5,13 @@
  *
  * `aomi_run` returns a signed Build (`{ family, build }`). The edge stores it
  * in the `MCP_BUILDS` bucket under `working/<handle>` and hands the client
- * the handle `b_<hmac>` instead; a later `aomi_run` or `aomi_commit` that
+ * the handle `b_<id>` instead; a later `aomi_run` or `aomi_commit` that
  * passes the handle gets the stored Build back before api-server sees it.
- * The HMAC covers the caller's account and the Build digest, keyed with
- * `EDGE_BUILD_HANDLE_SECRET`, so a handle is useless to any other account.
- * That secret is a versioned key ring like `BETTER_AUTH_SECRET`
- * (`2:<new>,1:<old>`, or one bare key): new handles are signed with the
- * newest key, and a handle, which names no key, verifies under any listed one.
+ * A handle is a random id, not a signature: the stored object names the
+ * account it was issued to and the Build digest, so a handle is useless to
+ * any other account.
  * The bucket expires `working/` after a day; `frozen/` is not the edge's.
  */
-import { parseBetterAuthRing } from "@aomi-labs/account/better-auth/env";
 import { MCP_TOOL_SCOPES } from "@aomi-labs/account/policy";
 
 import type { EdgeEnv, McpBuildStore } from "../env";
@@ -82,10 +79,8 @@ export function toolError(id: unknown, code: string, reason: string, fix: string
 
 const HANDLE = /^b_[A-Za-z0-9_-]{43}$/;
 const WORKING = "working/";
-const HANDLE_CONTEXT = "aomi-mcp-build:v1";
-const MIN_SECRET_LENGTH = 32;
 
-type StoredBuild = { digest: string; expires_at: number; build: Record<string, unknown> };
+type StoredBuild = { account: string; digest: string; expires_at: number; build: Record<string, unknown> };
 
 /** A signed Build as api-server returns it: `{ family, build: { digest, expiresAt, ... } }` (camelCase, like the Rust `Build`). */
 function signedBuild(value: unknown): { digest: string; expiresAt: number; build: Record<string, unknown> } | null {
@@ -102,66 +97,23 @@ function base64url(bytes: ArrayBuffer): string {
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-function fromBase64url(text: string): Uint8Array<ArrayBuffer> {
-  const binary = atob(text.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (text.length % 4)) % 4));
-  const bytes = new Uint8Array(binary.length);
-  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
-  return bytes;
-}
-
 type Hydrated = { ok: true; request: Request } | { ok: false; response: Response };
 
-/** Signs, stores and resolves Build handles for one Worker. */
+/** Issues, stores and resolves Build handles for one Worker. */
 export class BuildHandles {
   private constructor(
     private readonly bucket: McpBuildStore,
-    /** Newest first: index 0 signs, every key verifies. */
-    private readonly keys: Promise<CryptoKey[]>,
     private readonly now: () => number,
   ) {}
 
-  /**
-   * The exchange, when this Worker has both the bucket and the secret; null
-   * when it has neither (api-server then hands out signed Builds as they are).
-   * Half a configuration is a deploy error.
-   */
+  /** The exchange, when this Worker binds the bucket; null without it (api-server then hands out signed Builds as they are). */
   static from(env: EdgeEnv, now: () => number): BuildHandles | null {
-    const secret = env.EDGE_BUILD_HANDLE_SECRET;
-    if (!env.MCP_BUILDS && !secret) return null;
-    if (!env.MCP_BUILDS || !secret) throw new Error("MCP_BUILDS and EDGE_BUILD_HANDLE_SECRET are configured together");
-    const ring = parseBetterAuthRing(secret, "EDGE_BUILD_HANDLE_SECRET");
-    if (!ring && secret.length < MIN_SECRET_LENGTH)
-      throw new Error(`EDGE_BUILD_HANDLE_SECRET must be at least ${MIN_SECRET_LENGTH} characters`);
-    const secrets = ring ? [...ring].sort((a, b) => b.version - a.version).map((entry) => entry.value) : [secret];
-    const keys = Promise.all(
-      secrets.map((value) =>
-        crypto.subtle.importKey("raw", new TextEncoder().encode(value), { name: "HMAC", hash: "SHA-256" }, false, [
-          "sign",
-          "verify",
-        ]),
-      ),
-    );
-    return new BuildHandles(env.MCP_BUILDS, keys, now);
+    return env.MCP_BUILDS ? new BuildHandles(env.MCP_BUILDS, now) : null;
   }
 
-  private static payload(accountId: string, digest: string): Uint8Array<ArrayBuffer> {
-    return new TextEncoder().encode(`${HANDLE_CONTEXT}\n${accountId}\n${digest}`);
-  }
-
-  /** The handle of one Build for one account, under the newest key. */
-  async sign(accountId: string, digest: string): Promise<string> {
-    const [newest] = await this.keys;
-    return `b_${base64url(await crypto.subtle.sign("HMAC", newest, BuildHandles.payload(accountId, digest)))}`;
-  }
-
-  /** Whether a handle is this account's, for this digest, under any listed key (each check constant time). */
-  private async verify(handle: string, accountId: string, digest: string): Promise<boolean> {
-    const signature = fromBase64url(handle.slice(2));
-    const payload = BuildHandles.payload(accountId, digest);
-    for (const key of await this.keys) {
-      if (await crypto.subtle.verify("HMAC", key, signature, payload)) return true;
-    }
-    return false;
+  /** A fresh handle: 32 random bytes, so it cannot be guessed. */
+  private static issue(): string {
+    return `b_${base64url(crypto.getRandomValues(new Uint8Array(32)).buffer)}`;
   }
 
   /** The request with a `b_` handle in `arguments.build` replaced by the stored Build, or the tool error. */
@@ -182,8 +134,7 @@ export class BuildHandles {
     if (!object) return missing;
     const stored = (await object.json().catch(() => null)) as StoredBuild | null;
     const build = signedBuild(stored?.build);
-    if (!stored || !build || build.digest !== stored.digest || !(await this.verify(handle, accountId, stored.digest)))
-      return missing;
+    if (!stored || stored.account !== accountId || !build || build.digest !== stored.digest) return missing;
     if (build.expiresAt <= Math.floor(this.now() / 1000))
       return {
         ok: false,
@@ -211,8 +162,8 @@ export class BuildHandles {
     const structured = result && isRecord(result.structuredContent) ? result.structuredContent : null;
     const build = signedBuild(structured?.build);
     if (!body || !result || !structured || !build) return response;
-    const handle = await this.sign(accountId, build.digest);
-    const stored: StoredBuild = { digest: build.digest, expires_at: build.expiresAt, build: build.build };
+    const handle = BuildHandles.issue();
+    const stored: StoredBuild = { account: accountId, digest: build.digest, expires_at: build.expiresAt, build: build.build };
     await this.bucket.put(`${WORKING}${handle}`, JSON.stringify(stored), {
       httpMetadata: { contentType: "application/json" },
     });

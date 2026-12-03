@@ -73,7 +73,6 @@
     "POST /v1/agent/chat/{sessionId}/actions/{actionId}/result",
     "POST /v1/agent/chat/{sessionId}/interrupt",
     "POST /v1/agent/chat/{sessionId}/steer",
-    "POST /v1/agent/mcp",
     "POST /v1/agents/{agent}/mcp",
     "POST /v1/builder/credits/funding-events",
     "POST /v1/builder/credits/funding-events/{id}/cancel",
@@ -84,6 +83,7 @@
     "POST /v1/commits/{ref}/reject",
     "POST /v1/commits/{ref}/renew",
     "POST /v1/commits/{ref}/sign",
+    "POST /v1/mcp",
     "POST /v1/payment/webhooks/stripe",
     "POST /v1/pipeline/evm/account",
     "POST /v1/pipeline/evm/build",
@@ -97,7 +97,6 @@
     "POST /v1/pipeline/evm/simulate",
     "POST /v1/pipeline/evm/stage",
     "POST /v1/pipeline/evm/token-holdings",
-    "POST /v1/pipeline/mcp",
     "POST /v1/pipeline/operations/{operation}",
     "POST /v1/pipeline/packages/{package}/operations/{operation}",
     "POST /v1/pipeline/svm/account",
@@ -457,10 +456,10 @@
         ]
       }
     },
-    "/v1/agent/mcp": {
+    "/v1/mcp": {
       "post": {
         "operationId": "agentGatewayMcp",
-        "description": "Dual-era stateless MCP endpoint supporting modern 2026-07-28 requests and legacy initialize clients.",
+        "description": "The one Aomi MCP: a dual-era stateless MCP endpoint supporting modern 2026-07-28 requests and legacy initialize clients. Discovery (initialize, ping, tools/list, server/discover, notifications, and the aomi_search and aomi_describe tools) needs no token. Every other tool call needs an exact-resource token with mcp plus the tool's scope: aomi:read for aomi_run, aomi_list, aomi_wait, aomi_read and aomi_policy; aomi:write for aomi_chat, aomi_stop, aomi_approve, aomi_policy_change and aomi_commit. A token without the tool's scope gets 403 insufficient_scope. The retired /v1/agent/mcp and /v1/pipeline/mcp answer 404.",
         "requestBody": {
           "required": true,
           "content": {
@@ -494,8 +493,15 @@
           }
         },
         "security": [
+          {},
           {
-            "aomiOAuth": ["mcp:agent"]
+            "aomiOAuth": ["mcp"]
+          },
+          {
+            "aomiOAuth": ["mcp", "aomi:read"]
+          },
+          {
+            "aomiOAuth": ["mcp", "aomi:write"]
           }
         ]
       }
@@ -1143,52 +1149,6 @@
         "security": [
           {
             "aomiOAuth": ["pipeline:execute"]
-          }
-        ]
-      }
-    },
-    "/v1/pipeline/mcp": {
-      "post": {
-        "operationId": "pipelineMcp",
-        "description": "Dual-era stateless streamable-HTTP MCP JSON-RPC over the same PipelineApiService as REST. Modern requests use the 2026-07-28 per-request metadata and routing-header contract; legacy initialize clients remain supported.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {}
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "MCP JSON-RPC response",
-            "headers": {
-              "mcp-protocol-version": {
-                "schema": {
-                  "enum": ["2026-07-28", "2025-06-18"]
-                }
-              }
-            }
-          },
-          "202": {
-            "description": "MCP notification accepted"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "402": {
-            "description": "Payment challenge with transport metadata"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["mcp:pipeline"]
           }
         ]
       }
@@ -10340,8 +10300,10 @@
               "account:packages:read": "Read the package Library: each package's state and slot status, never values",
               "account:packages:write": "Switch packages on or off, and add and remove private packages",
               "account:credentials:write": "Save and remove the account's own package keys",
-              "mcp:agent": "Use the Agent MCP protected resource",
-              "mcp:pipeline": "Use the Pipeline MCP protected resource",
+              "mcp": "Use the one Aomi MCP protected resource",
+              "aomi:read": "Call the one Aomi MCP's read tools: run, list, wait, read and policy",
+              "aomi:write": "Call the one Aomi MCP's write tools: chat, stop, approve, policy change and commit",
+              "mcp:agent": "Use an agent-locked MCP protected resource",
               "payments:submit": "Attach a client-held payment signature"
             }
           }
@@ -10350,9 +10312,8 @@
         "x-aomi-resources": {
           "agent": "https://aomi.chat/v1/agent",
           "pipeline": "https://aomi.chat/v1/pipeline",
-          "agentGatewayMcp": "https://aomi.chat/v1/agent/mcp",
+          "agentGatewayMcp": "https://aomi.chat/v1/mcp",
           "agentMcp": "https://aomi.chat/v1/agents/{agent}/mcp",
-          "pipelineMcp": "https://aomi.chat/v1/pipeline/mcp",
           "account": "https://aomi.chat/v1/account"
         }
       },

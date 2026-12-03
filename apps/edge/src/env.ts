@@ -126,13 +126,7 @@ export interface EdgeEnv {
   /** GitHub token the release-manifest secret gate reads with (secret, pushed by deploy). */
   BUILD_GITHUB_TOKEN?: string;
 
-  // One Aomi MCP: Build handles (see portal/mcp.ts). Both or neither.
+  // One Aomi MCP: Build handles (see portal/mcp.ts).
   /** Private R2 bucket of MCP Builds (`EDGE_MCP_BUILD_BUCKET`, bound by scripts/deploy.mjs on rc and production). */
   MCP_BUILDS?: McpBuildStore;
-  /**
-   * HMAC keys of `b_` Build handles (secret, pushed by deploy): one key, or a
-   * versioned ring in the `BETTER_AUTH_SECRET` format (`2:<new>,1:<old>`),
-   * each key at least 32 characters. The newest signs; every listed key verifies.
-   */
-  EDGE_BUILD_HANDLE_SECRET?: string;
 }
