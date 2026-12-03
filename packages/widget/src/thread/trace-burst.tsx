@@ -134,7 +134,7 @@ function toStep(item: TraceItem): Step {
         item,
         view: {
           ...stepView(
-            (item.run?.label as string | undefined) || "agent",
+            item.run?.label || item.tool?.toolName || "task",
             item.tool?.display,
             done,
           ),

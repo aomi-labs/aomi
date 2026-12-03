@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   olderReviewRef,
   reviewErrorTitle,
-  transactionTitle,
 } from "./presentation";
 
 describe("reviewErrorTitle", () => {
@@ -64,35 +63,5 @@ describe("a signature that waits for an earlier review", () => {
     const error = new Error('HTTP 409: {"code":"commit_restage_needed"}');
     expect(reviewErrorTitle(error)).toMatch(/Ask again to prepare it fresh/);
     expect(olderReviewRef(error)).toBeUndefined();
-  });
-});
-
-describe("transactionTitle", () => {
-  it("keeps an old one-line title to four words and a decoded call to its function", () => {
-    const title = (label: string) => transactionTitle(label).title;
-    expect(title("Swap 5 USDC to ETH")).toBe("Swap 5 USDC to…");
-    expect(title("Approve USDC")).toBe("Approve USDC");
-    expect(
-      title(
-        "pool.supply(asset: 0x8335…, amount: 1000000, onBehalfOf: wallet, referralCode: 0)",
-      ),
-    ).toBe("pool.supply(…)");
-    expect(
-      title("swap-router.multicall(data: [<896 bytes>]) with 0.1 native"),
-    ).toBe("swap-router.multicall(…)");
-    expect(title("vault.harvest()")).toBe("vault.harvest()");
-    expect(transactionTitle("Approve USDC").details).toBeUndefined();
-  });
-
-  it("splits a two-line label into title and details", () => {
-    expect(
-      transactionTitle(
-        "Aave supply\npool.supply(asset: usdc, amount: 1000000); integers in base units",
-      ),
-    ).toEqual({
-      title: "Aave supply",
-      details:
-        "pool.supply(asset: usdc, amount: 1000000); integers in base units",
-    });
   });
 });

@@ -858,7 +858,7 @@ describe("WalletReview", () => {
     expect(screen.queryByText("Transaction details")).not.toBeInTheDocument();
   });
 
-  it("turns protocol-generated swap labels into readable review steps", () => {
+  it("shows each step's host label as given, its first line as the title", () => {
     runtime.pendingActions = [
       action({
         type: "execute_evm",
@@ -869,8 +869,7 @@ describe("WalletReview", () => {
             from: "0x1111111111111111111111111111111111111111",
             to: "0x2222222222222222222222222222222222222222",
             data: "0x01",
-            label:
-              "Approve LI.FI swap spender for exact 0.00758 USDC using quote lifi_q_abc123",
+            label: "Approve USDC for swap\nSpender LI.FI Diamond",
             kind: "erc20_approve",
             protocol: "lifi",
           },
@@ -879,8 +878,7 @@ describe("WalletReview", () => {
             from: "0x1111111111111111111111111111111111111111",
             to: "0x3333333333333333333333333333333333333333",
             data: "0x02",
-            label:
-              "LI.FI same-chain swap quote lifi_q_abc123: 0.00758 USDC to ETH on chain 8453",
+            label: "Swap USDC to ETH",
             kind: "lifi_swap",
             protocol: "lifi",
           },
@@ -890,15 +888,14 @@ describe("WalletReview", () => {
 
     render(<ActivitySidebar />);
 
-    expect(screen.getAllByText("Approve 0.00758 USDC")[0]).toBeInTheDocument();
-    expect(screen.getByText("Wallet changes unavailable")).toBeInTheDocument();
-    expect(
-      screen.getAllByTestId("activity-transaction")[0],
-    ).not.toHaveTextContent("lifi_q_abc123");
-    // Five words: the card shows four and keeps the full label on hover.
-    expect(
-      screen.getAllByTitle("Swap 0.00758 USDC to ETH")[0],
-    ).toHaveTextContent("Swap 0.00758 USDC to…");
+    const cards = screen.getAllByTestId("activity-transaction");
+    expect(cards[0]).toHaveTextContent("Approve USDC for swap");
+    expect(cards[0]).not.toHaveTextContent("Spender LI.FI Diamond");
+    expect(within(cards[0]!).getByText("Approve USDC for swap")).toHaveAttribute(
+      "title",
+      "Approve USDC for swap\nSpender LI.FI Diamond",
+    );
+    expect(cards[1]).toHaveTextContent("Swap USDC to ETH");
   });
 
   it("shows exact, unlimited, and revoked token permissions explicitly", () => {
