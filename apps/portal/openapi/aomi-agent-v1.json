@@ -2904,6 +2904,10 @@
                   },
                   "transactionSafetyMode": {
                     "$ref": "#/components/schemas/TransactionSafetyMode"
+                  },
+                  "sender": {
+                    "type": "string",
+                    "description": "Anonymous runs only: the EVM address or Solana public key to simulate as. Without it the run simulates as Aomi's simulation account and its Builds are previews that retrieve refuses."
                   }
                 }
               }
