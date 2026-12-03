@@ -2,6 +2,7 @@
 "@aomi-labs/account": patch
 "@aomi-labs/client": patch
 "@aomi-labs/widget": patch
+"@aomi-labs/deploy": patch
 ---
 
 One Aomi MCP: OAuth names a single MCP resource, `https://<AGENT_MCP_HOST>/`
