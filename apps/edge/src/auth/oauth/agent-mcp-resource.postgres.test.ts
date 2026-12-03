@@ -14,7 +14,7 @@ const originalEnv = {
   DATABASE_URL: process.env.DATABASE_URL,
   BETTER_AUTH_URL: process.env.BETTER_AUTH_URL,
 };
-const world = "https://portal.example/v1/agents/aomi%2Fworld/mcp";
+const world = "https://portal.example/v1/mcp/aomi/world";
 
 describePostgres("PostgreSQL agent MCP resource registration", () => {
   let pool: ReturnType<typeof import("@aomi-labs/account").getPool>;
@@ -89,14 +89,14 @@ describePostgres("PostgreSQL agent MCP resource registration", () => {
     expect(rows.rows).toHaveLength(1);
     expect(rows.rows[0]).toMatchObject({ name: "World MCP", disabled: false });
     expect(rows.rows[0]!.allowed_scopes).toEqual(
-      expect.arrayContaining(["mcp:agent", "agent:write", "offline_access"]),
+      expect.arrayContaining(["mcp", "aomi:read", "aomi:write", "offline_access"]),
     );
   });
 
   it("refuses an inactive or unknown agent", async () => {
     for (const name of ["gone", "nobody"])
       expect(
-        await register(`https://portal.example/v1/agents/${name}/mcp`, pool),
+        await register(`https://portal.example/v1/mcp/aomi/${name}`, pool),
       ).toBe(false);
     const rows = await pool.query(
       "select 1 from ba_oauth_resources where identifier like '%/gone/%' or identifier like '%/nobody/%'",

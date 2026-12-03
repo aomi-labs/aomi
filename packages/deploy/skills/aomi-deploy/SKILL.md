@@ -15,5 +15,5 @@ component with its manifest, fill declared builder secret slots with
 `setPackageSecret`, then promote the release. Agent configuration names the
 packages it runs; publish and promote its numbered configuration separately.
 A channel selects exactly one agent. Chat links use
-`?agent=<publisher/name>&lock_agent=1`; MCP resources percent-encode the slash
-in `/v1/agents/<publisher%2Fname>/mcp`.
+`?agent=<publisher/name>&lock_agent=1`; an agent's MCP is
+`https://mcp.aomi.dev/<publisher>/<name>`, with a plain slash.

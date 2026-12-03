@@ -84,11 +84,16 @@ acquisition can still supply a low-level `oauth` token provider to
 `AomiClient`. Headless grant stores contain rotating refresh tokens and must
 be treated as secrets.
 
-The public MCP resources are `https://<portal>/v1/agent/mcp` and
-`https://<portal>/v1/pipeline/mcp`. The removed `/api/mcp` and `/api/mcp/direct`
-paths are not aliases. MCP always uses Better Auth OAuth with PKCE and an exact
-resource audience; anonymous MCP users still complete the normal login,
-consent, and token flow.
+The public MCP resource is `https://mcp.aomi.dev/` (scopes `mcp`,
+`aomi:read`, `aomi:write`); an agent-locked MCP is
+`https://mcp.aomi.dev/<publisher>/<name>` with the same scopes. A deployment
+without an MCP host serves them at `https://<portal>/v1/mcp` and
+`https://<portal>/v1/mcp/<publisher>/<name>`.
+The retired `/v1/agents/<agent>/mcp`, `/api/mcp` and `/api/mcp/direct` paths are not aliases. On the public MCP, discovery (`initialize`, `tools/list`,
+`aomi_search`, `aomi_describe`) needs no token; an agent-locked MCP needs a
+token for every call, including discovery. Other tools use Better Auth OAuth with
+PKCE and an exact resource audience, and a token without the tool's scope gets
+an `insufficient_scope` challenge naming it.
 
 OAuth providers receive the operation's least-privilege scopes and may return
 Bearer or DPoP credentials. The client serializes refresh through one mutex,

@@ -286,7 +286,7 @@ export function createAuth(input: Env) {
             mcp({
               loginPage: "/oauth/authorize",
               consentPage: "/oauth/consent",
-              resource: resources.agentGatewayMcp,
+              resource: resources.mcp,
               resources: seedOAuthResources
                 ? resourcePolicies.map((policy) => ({
                     identifier: policy.identifier,

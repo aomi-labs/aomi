@@ -114,6 +114,17 @@ describePostgres("MCP grants keep a refresh token", () => {
     pool = account.getPool();
     await pool.query(`create schema "${schemaName}"`);
     await createAuthSchema(pool);
+    // An active agent, whose MCP resource the edge registers at first authorize.
+    await pool.query(
+      `create table agents (
+         id bigint primary key, publisher text not null, name text not null,
+         display_name text not null, status text not null
+       )`,
+    );
+    await pool.query(
+      `insert into agents (id, publisher, name, display_name, status)
+       values (90, 'aomi', 'world', 'World', 'active')`,
+    );
     route = edgeRoute(origin);
   });
 
@@ -138,21 +149,17 @@ describePostgres("MCP grants keep a refresh token", () => {
   // died for good five minutes later — the access-token lifetime — with
   // nothing to refresh. This drives the exact loop a client runs: read the
   // advertised scopes, ask for precisely those, then refresh.
+  // With AGENT_MCP_HOST set, the one Aomi MCP resource is the MCP host's root;
+  // the portal's `/v1/mcp` is not a resource there and answers 404.
   it.each([
-    ["dedicated DCR Pipeline MCP", "/pipeline", "dcr"],
-    ["dedicated CIMD Pipeline MCP", "/pipeline", "cimd-jwt"],
-    ["dedicated DCR Agent MCP", "/", "dcr"],
-    ["dedicated CIMD Agent MCP", "/", "cimd-jwt"],
-    ["DCR Agent MCP", "/v1/agent/mcp", "dcr"],
-    ["DCR Pipeline MCP", "/v1/pipeline/mcp", "dcr"],
-    ["extra-grant DCR Agent MCP", "/v1/agent/mcp", "dcr-extra-grant"],
-    ["extra-grant DCR Pipeline MCP", "/v1/pipeline/mcp", "dcr-extra-grant"],
-    ["extra-grant CIMD Agent MCP", "/v1/agent/mcp", "cimd-extra-grant"],
-    ["extra-grant CIMD Pipeline MCP", "/v1/pipeline/mcp", "cimd-extra-grant"],
-    ["CIMD Agent MCP", "/v1/agent/mcp", "cimd"],
-    ["CIMD Pipeline MCP", "/v1/pipeline/mcp", "cimd"],
-    ["CIMD private_key_jwt Agent MCP", "/v1/agent/mcp", "cimd-jwt"],
-    ["CIMD private_key_jwt Pipeline MCP", "/v1/pipeline/mcp", "cimd-jwt"],
+    ["DCR Aomi MCP", "/", "dcr"],
+    ["extra-grant DCR Aomi MCP", "/", "dcr-extra-grant"],
+    ["extra-grant CIMD Aomi MCP", "/", "cimd-extra-grant"],
+    ["CIMD Aomi MCP", "/", "cimd"],
+    ["CIMD private_key_jwt Aomi MCP", "/", "cimd-jwt"],
+    // An agent's own MCP on the host, `/<publisher>/<name>`.
+    ["DCR agent MCP", "/aomi/world", "dcr"],
+    ["CIMD agent MCP", "/aomi/world", "cimd"],
   ])(
     "refreshes a grant for %s built from the advertised scopes",
     async (_name, path, strategy) => {
@@ -307,6 +314,14 @@ describePostgres("MCP grants keep a refresh token", () => {
       const refreshToken = requiredString(token.body, "refresh_token");
       expect(scopesOf(token.body)).toContain("offline_access");
       expect(accessTokenClaims(token.body)).toMatchObject({ aud: resource });
+      if (path !== "/") {
+        // The agent's resource was registered for the grant and binds it.
+        const registered = await pool.query(
+          "select allowed_scopes from ba_oauth_resources where identifier = $1",
+          [resource],
+        );
+        expect(registered.rows).toHaveLength(1);
+      }
 
       // Codex follows RFC 8707 and does not repeat `resource` on refresh; the
       // grant's stored binding is what has to carry the audience through.
@@ -329,9 +344,15 @@ describePostgres("MCP grants keep a refresh token", () => {
         grant_type: "refresh_token",
         refresh_token: requiredString(refreshed.body, "refresh_token"),
         client_id: clientId,
-        resource: `${origin}${path === "/v1/agent/mcp" ? "/v1/pipeline/mcp" : "/v1/agent/mcp"}`,
+        // Another resource this server hosts: a grant never moves to it. For
+        // an agent's grant that includes the one Aomi MCP at the host root.
+        resource: path === "/" ? `${origin}/v1/agent` : `${dedicatedOrigin}/`,
       });
       expect(wrongAudience.response.status).toBe(400);
+      // A DCR client is held to its one resource by the edge; a CIMD client may
+      // hold several MCP resources, so Better Auth refuses the refresh token
+      // its grant does not cover. Either way the audience never moves.
+      expect(wrongAudience.body.error).toBe("invalid_target");
 
       if (strategy === "cimd-jwt") {
         const unauthenticated = await formRequest("/oauth2/token", {
@@ -364,6 +385,13 @@ describePostgres("MCP grants keep a refresh token", () => {
       }
     },
   );
+
+  it("advertises no portal /v1/mcp resource once the MCP host is configured", async () => {
+    const response = await route.GET(
+      new Request(`${origin}/.well-known/oauth-protected-resource/v1/mcp`),
+    );
+    expect(response.status).toBe(404);
+  });
 
   async function protectedResourceMetadata(resource: URL) {
     const response = await route.GET(

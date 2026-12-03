@@ -104,14 +104,14 @@ describe("OAuth request policy", () => {
       ),
     );
     for (const scope of [
-      "agent:read mcp:agent",
+      "agent:read mcp",
       "openid profile email",
       "agent:read openid",
     ])
       await expectReject(enforceAomiOAuthRequestPolicy(device(scope)));
     await expectReject(
       enforceAomiOAuthRequestPolicy(
-        device("mcp:agent", "https://portal.example/v1/agent/mcp"),
+        device("mcp", "https://portal.example/v1/mcp"),
       ),
     );
   });
@@ -134,7 +134,7 @@ describe("OAuth request policy", () => {
     await expectReject(authorize("scope=agent%3Aread"));
     const multiple = new URLSearchParams({ scope: "agent:read" });
     multiple.append("resource", "https://portal.example/v1/agent");
-    multiple.append("resource", "https://portal.example/v1/agent/mcp");
+    multiple.append("resource", "https://portal.example/v1/mcp");
     await expectReject(authorize(multiple.toString()));
     await expectReject(
       authorize(
@@ -151,11 +151,11 @@ describe("OAuth request policy", () => {
       enforceAomiOAuthRequestPolicy(
         new Request(
           `https://portal.example/api/auth/oauth2/authorize?${new URLSearchParams(
-            { resource, scope: "mcp:agent agent:write", client_id: "codex" },
+            { resource, scope: "mcp aomi:write", client_id: "codex" },
           )}`,
         ),
       );
-    const world = "https://portal.example/v1/agents/aomi%2Fworld/mcp";
+    const world = "https://portal.example/v1/mcp/aomi/world";
     mocks.registerAgentMcpResource.mockResolvedValueOnce(true);
     await expectContinue(authorize(world));
     expect(mocks.registerAgentMcpResource).toHaveBeenCalledWith(world);
@@ -169,16 +169,12 @@ describe("OAuth request policy", () => {
     });
     mocks.registerAgentMcpResource.mockResolvedValueOnce(true);
     mocks.bindClientResource.mockResolvedValueOnce("resource_conflict");
-    await expectReject(
-      authorize("https://portal.example/v1/agents/aomi%2Fother/mcp"),
-    );
+    await expectReject(authorize("https://portal.example/v1/mcp/aomi/other"));
     mocks.registerAgentMcpResource.mockResolvedValueOnce(false);
-    await expectReject(
-      authorize("https://portal.example/v1/agents/aomi%2Fgone/mcp"),
-    );
+    await expectReject(authorize("https://portal.example/v1/mcp/aomi/gone"));
     mocks.registerAgentMcpResource.mockClear();
-    await expectReject(authorize("https://portal.example/v1/agents/World/mcp"));
-    await expectContinue(authorize("https://portal.example/v1/agent/mcp"));
+    await expectReject(authorize("https://portal.example/v1/mcp/aomi/World"));
+    await expectContinue(authorize("https://portal.example/v1/mcp"));
     expect(mocks.registerAgentMcpResource).not.toHaveBeenCalled();
   });
 
@@ -194,7 +190,7 @@ describe("OAuth request policy", () => {
     );
   });
 
-  it("limits unauthenticated DCR to an exact MCP resource", async () => {
+  it("limits unauthenticated DCR to the MCP resource", async () => {
     const register = (resource: string) =>
       enforceAomiOAuthRequestPolicy(
         new Request("https://portal.example/api/auth/oauth2/register", {
@@ -204,27 +200,27 @@ describe("OAuth request policy", () => {
             token_endpoint_auth_method: "none",
             grant_types: ["authorization_code", "refresh_token"],
             resources: [resource],
-            scope: "agent:read mcp:agent",
+            scope: "mcp aomi:read",
           }),
         }),
       );
-    await expectContinue(register("https://portal.example/v1/agent/mcp"));
+    await expectContinue(register("https://portal.example/v1/mcp"));
     await expectReject(
       register(`https://portal.example/${["agent", "mcp"].join("/")}`),
     );
     await expectReject(register("https://portal.example/v1/agent"));
+    await expectReject(
+      register("https://portal.example/v1/agents/aomi%2Fworld/mcp"),
+    );
 
     // An active agent's MCP is registered, then accepted; an unknown one is not.
-    const world = "https://portal.example/v1/agents/aomi%2Fworld/mcp";
+    const world = "https://portal.example/v1/mcp/aomi/world";
     mocks.registerAgentMcpResource.mockResolvedValueOnce(true);
-    // The resource is bound at first authorize, so registration forwards none.
     const registered = await expectContinue(register(world));
     expect(mocks.registerAgentMcpResource).toHaveBeenLastCalledWith(world);
     await expect(registered.json()).resolves.not.toHaveProperty("resources");
     mocks.registerAgentMcpResource.mockResolvedValueOnce(false);
-    await expectReject(
-      register("https://portal.example/v1/agents/aomi%2Fgone/mcp"),
-    );
+    await expectReject(register("https://portal.example/v1/mcp/aomi/gone"));
   });
 
   it("accepts RFC 7591 registration that declares no resource", async () => {
@@ -394,7 +390,7 @@ describe("OAuth request policy", () => {
       register({ token_endpoint_auth_method: "client_secret_basic" }),
     );
     await expectReject(
-      register({ resources: ["https://portal.example/v1/agent/mcp"] }),
+      register({ resources: ["https://portal.example/v1/mcp"] }),
     );
   });
 
@@ -457,7 +453,7 @@ describe("OAuth request policy", () => {
   const CODEX_SCOPES =
     "agent:read agent:write agent:actions:resolve mcp:agent payments:submit " +
     "custody:delegate pipeline:catalog pipeline:execute mcp:pipeline openid " +
-    "profile email offline_access";
+    "profile email offline_access mcp aomi:read aomi:write";
 
   const authorizeWith = (resource: string, scope: string) =>
     enforceAomiOAuthRequestPolicy(
@@ -470,29 +466,11 @@ describe("OAuth request policy", () => {
 
   it("narrows the scope an MCP client sends to the resource it named", async () => {
     const agent = await expectContinue(
-      authorizeWith("https://portal.example/v1/agent/mcp", CODEX_SCOPES),
+      authorizeWith("https://portal.example/v1/mcp", CODEX_SCOPES),
     );
     expect(scopeOf(agent).sort()).toEqual(
       [
-        "agent:actions:resolve",
-        "agent:read",
-        "agent:write",
-        "mcp:agent",
-        "offline_access",
-        "payments:submit",
-      ].sort(),
-    );
-
-    const pipeline = await expectContinue(
-      authorizeWith("https://portal.example/v1/pipeline/mcp", CODEX_SCOPES),
-    );
-    expect(scopeOf(pipeline).sort()).toEqual(
-      [
-        "mcp:pipeline",
-        "offline_access",
-        "payments:submit",
-        "pipeline:catalog",
-        "pipeline:execute",
+        "mcp", "aomi:read", "aomi:write", "offline_access",
       ].sort(),
     );
   });
@@ -501,14 +479,14 @@ describe("OAuth request policy", () => {
     const request = new Request(
       `https://portal.example/api/auth/oauth2/authorize?${new URLSearchParams({
         client_id: "public-client",
-        resource: "https://portal.example/v1/pipeline/mcp",
-        scope: "pipeline:catalog mcp:pipeline",
+        resource: "https://portal.example/v1/mcp",
+        scope: "mcp aomi:read",
       })}`,
     );
     await expectContinue(enforceAomiOAuthRequestPolicy(request));
     expect(mocks.bindClientResource).toHaveBeenCalledWith({
       clientId: "public-client",
-      resource: "https://portal.example/v1/pipeline/mcp",
+      resource: "https://portal.example/v1/mcp",
     });
 
     mocks.bindClientResource.mockResolvedValueOnce("resource_conflict");
@@ -516,35 +494,23 @@ describe("OAuth request policy", () => {
   });
 
   it("never lets a narrowed grant cross resources or carry identity scopes", async () => {
-    for (const resource of [
-      "https://portal.example/v1/agent/mcp",
-      "https://portal.example/v1/pipeline/mcp",
-    ]) {
-      const scopes = scopeOf(
-        await expectContinue(authorizeWith(resource, CODEX_SCOPES)),
-      );
-      const foreign = resource.includes("/agent/") ? "pipeline" : "agent";
-      expect(scopes.some((s) => s.startsWith(foreign))).toBe(false);
-      expect(scopes).not.toContain("mcp:" + foreign);
-      for (const identity of ["openid", "profile", "email"]) {
-        expect(scopes).not.toContain(identity);
-      }
-    }
+    const request = await expectContinue(authorizeWith("https://portal.example/v1/mcp", CODEX_SCOPES));
+    expect(scopeOf(request).sort()).toEqual(["aomi:read", "aomi:write", "mcp", "offline_access"]);
   });
 
   it("rejects when nothing requested is usable for the resource", async () => {
     await expectReject(
-      authorizeWith("https://portal.example/v1/agent/mcp", "pipeline:execute"),
+      authorizeWith("https://portal.example/v1/mcp", "pipeline:execute"),
     );
   });
 
   it("leaves an already-valid request untouched", async () => {
     const request = await expectContinue(
       authorizeWith(
-        "https://portal.example/v1/agent/mcp",
-        "agent:read mcp:agent",
+        "https://portal.example/v1/mcp",
+        "aomi:read mcp",
       ),
     );
-    expect(scopeOf(request)).toEqual(["agent:read", "mcp:agent"]);
+    expect(scopeOf(request)).toEqual(["aomi:read", "mcp"]);
   });
 });

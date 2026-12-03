@@ -42,7 +42,8 @@ venue-specific URL.
     wallets, agent wallets, ask modes and platform links (`/v1/account/{wallets,
 agent-wallets,pause-all,connection-settings,connections/:key/wallets,
 link}`), thread-less commits (`/v1/commits/:ref/**`), the agent, pipeline
-    and agent-locked (`/v1/agents/:agent/mcp`) MCP transports, the `/api/*` backend
+    and agent-locked (`/<publisher>/<name>` on the MCP host, else
+    `/v1/mcp/:publisher/:name`) MCP transports, the `/api/*` backend
     allowlist, discovery and the public catalog. Bearers are minted as
     `aomi-edge` with the same delegated claims the portal minted as
     `aomi-bff`; a backend bearer carries no scope, only how the caller signed

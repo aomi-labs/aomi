@@ -1,10 +1,11 @@
+import { MCP_TOOL_SCOPES } from "@aomi-labs/account/policy";
 import { describe, expect, it } from "vitest";
 
 import publicApi from "../../../apps/portal/openapi/aomi-agent-v1.json";
 
 describe("public Agent, Pipeline, and Account OpenAPI snapshot", () => {
   it("freezes the Rust route manifest and excludes deleted chat controllers", () => {
-    expect(publicApi["x-aomi-route-manifest"]).toHaveLength(112);
+    expect(publicApi["x-aomi-route-manifest"]).toHaveLength(111);
     // An agent's operations and packages; the retired app and skill routes are gone.
     expect(
       publicApi["x-aomi-route-manifest"].filter((route: string) =>
@@ -47,10 +48,11 @@ describe("public Agent, Pipeline, and Account OpenAPI snapshot", () => {
       name: "Payment-Signature",
       schema: { type: "string" },
     });
-    // The agent MCP locked to one agent.
-    expect(publicApi.paths["/v1/agents/{agent}/mcp"].post.operationId).toBe(
-      "agentMcp",
-    );
+    // The unified MCP locked to one agent (`/v1/mcp/{publisher}/{name}`).
+    expect(
+      publicApi.paths["/v1/mcp/{publisher}/{name}"].post.operationId,
+    ).toBe("agentMcp");
+    expect(publicApi["x-aomi-mcp-tool-scopes"]).toEqual(MCP_TOOL_SCOPES);
     const methods = new Set(["get", "post", "put", "patch", "delete"]);
     const routes = Object.entries(publicApi.paths).flatMap(
       ([path, operations]) =>
@@ -89,16 +91,17 @@ describe("public Agent, Pipeline, and Account OpenAPI snapshot", () => {
       "POST /v1/agent/chat/{sessionId}/actions/{actionId}/result",
       "POST /v1/agent/chat/{sessionId}/interrupt",
       "POST /v1/agent/chat/{sessionId}/steer",
-      "POST /v1/agent/mcp",
     ]);
     for (const removed of ["chat", "state", "interrupt"].map(
       (route) => `/api/thread/${route}`,
     )) {
       expect(publicApi.paths).not.toHaveProperty(removed);
     }
-    expect(publicApi.paths["/v1/pipeline/mcp"].post.operationId).toBe(
-      "pipelineMcp",
-    );
+    // One Aomi MCP; the retired per-agent MCP path is gone.
+    expect(publicApi.paths["/v1/mcp"].post.operationId).toBe("mcp");
+    for (const retired of ["/v1/agents/{agent}/mcp"]) {
+      expect(publicApi.paths).not.toHaveProperty(retired);
+    }
   });
 
   it("binds public durable Pipeline continuations to execution scope and canonical reviews", () => {

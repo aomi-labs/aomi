@@ -22,24 +22,46 @@ internal bearer; the Edge strips public credentials before proxying.
 account-specific package cards. `GET /api/agents/resolve` uses the explicit
 `Aomi-Agent-Key` header and returns one canonical agent card. Public discovery
 uses `/api/public/catalog/{models,packages}`.
+
+The public MCP resources are the one Aomi MCP at `/v1/mcp` and a hosted
+agent's MCP at `/<publisher>/<name>` on the MCP host (`/v1/mcp/<publisher>/<name>`
+on a deployment without one); the retired `/v1/agents/<agent>/mcp`
+answers 404. Each MCP transport
+requires its own exact OAuth resource grant.
+
 Each environment also has an MCP host (`AGENT_MCP_HOST`: `mcp.aomi.dev`,
-`mcp-staging.aomi.dev`, `mcp-rc.aomi.dev`). It serves the agent MCP at `/`
-and the pipeline MCP at `/pipeline`, each with its protected-resource
-document, and answers 404 on every other path. Its resources are separate
-audiences: a token for `https://mcp.aomi.dev/` is refused at
-`/v1/agent/mcp` and the reverse. The Edge forwards an accepted request to the
-same backend route with the portal resource, so the backend sees no
-difference. Sign-in, consent and token refresh stay on the portal host.
+`mcp-staging.aomi.dev`, `mcp-rc.aomi.dev`). It serves the one Aomi MCP at `/`
+and each agent's MCP at `/<publisher>/<name>`, each with its protected-resource
+document, and answers 404 on every other path, `/pipeline` included. While the
+host is set, the portal's `/v1/mcp` paths answer 404. Each resource is its own
+audience. The Edge forwards an accepted request to api-server's `/v1/mcp` or
+`/v1/mcp/<publisher>/<name>` with the matching portal resource, so the backend
+sees no difference. Sign-in, consent and token
+refresh stay on the portal host.
 
-The MCP paths are unversioned OAuth resources and require a valid exact-
-resource token even for `initialize` and `tools/list`. `/api/mcp` and
-`/api/mcp/direct` are removed, without aliases. REST accepts either the exact
-resource OAuth grant or a first-party Better Auth session; anonymous/Bearer
-sessions are bounded to the guest ceiling and are never tokenless requests.
+On the one Aomi MCP (`apps/edge/src/portal/mcp.ts`), `initialize`, `ping`,
+`tools/list`, `server/discover`, notifications and the catalog tools
+(`aomi_search`, `aomi_describe`) are forwarded without a token. Every other
+call needs an exact-resource OAuth token with `mcp` plus the tool's scope from
+`MCP_TOOL_SCOPES` (`aomi:read` or `aomi:write`, mirroring api-server's
+`tool_access`). A missing or invalid token gets 401 `error="invalid_token"`; a
+token without the tool's scope gets 403 `error="insufficient_scope"` naming
+every MCP scope, before api-server is called. Agent-locked MCPs keep their
+agent scopes and require a token even for discovery. `/api/mcp` and `/api/mcp/direct` are removed, without aliases. REST
+accepts either the exact resource OAuth grant or a first-party Better Auth
+session; anonymous/Bearer sessions are bounded to the guest ceiling and are
+never tokenless requests.
 
-Generic MCP resources are `/v1/agent/mcp` and `/v1/pipeline/mcp`. A hosted agent's
-resource is `/v1/agents/<publisher%2Fname>/mcp`. Each MCP transport requires its
-own exact OAuth resource grant, including discovery requests.
+Where the Worker binds the `MCP_BUILDS` R2 bucket (rc and production), a
+signed Build in an MCP tool result is stored at `working/<handle>` with the
+caller's account and the Build digest, and the client receives the handle
+`b_<id>`, 32 random bytes in base64url. A handle is an id, not a signature;
+two runs of the same Build get different handles. A tool call whose `build` argument is a handle gets the
+stored Build back before api-server sees it; a handle of another account, an
+unknown or malformed one answers `build_not_found`, and an expired Build
+`build_expired`, as tool errors. The bucket expires `working/` after a day;
+the Edge never touches `frozen/`. Without the binding, signed Builds pass
+through unchanged.
 
 ## Project and channel reads
 

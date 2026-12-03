@@ -46,16 +46,16 @@ async function document(
     );
     return codexCompatibleMetadata(await metadata(new Request(request.url)));
   }
-  // The root names the agent MCP; a path names that resource, agent-locked MCP paths included.
+  // The root names the canonical Aomi MCP; a path names that resource (including agent-locked MCP paths).
   const path = PROTECTED_RESOURCE.exec(pathname)?.[1];
   const identifier =
     new URL(request.url).host === ctx.env.AGENT_MCP_HOST
       ? path
-        ? ctx.resources.dedicatedPipelineMcp
-        : ctx.resources.dedicatedAgentGatewayMcp
+        ? `https://${ctx.env.AGENT_MCP_HOST}${path}`
+        : ctx.resources.mcp
       : path
         ? `${ctx.resources.portalOrigin}${path}`
-        : ctx.resources.agentGatewayMcp;
+        : ctx.resources.mcp;
   const policy =
     identifier && resourcePolicy(ctx.resources, MCP_DPOP_REQUIRED, identifier);
   if (!policy) return Response.json({ error: "not_found" }, { status: 404 });
