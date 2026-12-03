@@ -154,7 +154,7 @@ export function ReleasesView() {
       (!owner || `${entry.kind}:${entry.id}` === owner) &&
       (!needle ||
         String(entry.release.number) === needle ||
-        entry.release.digest.replace(/^sha256:/, "").startsWith(needle)),
+        (entry.release.digest ?? "").replace(/^sha256:/, "").startsWith(needle)),
   );
   const shown = ofOwner.filter(
     (entry) => !status || entry.live === (status === "current"),

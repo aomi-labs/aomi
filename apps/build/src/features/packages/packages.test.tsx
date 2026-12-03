@@ -13,6 +13,7 @@ import {
   publisherFixture,
 } from "./fixtures";
 import { InventoryView } from "./inventory-view";
+import { OverviewView } from "./overview-view";
 import { PackageDetailView } from "./package-detail-view";
 import { ReleasesView } from "./releases-view";
 import { callsLabel } from "./usage-view";
@@ -435,4 +436,14 @@ it("shows a package's call counts, unavailable before counting started", () => {
   expect(callsLabel({ ...calls, coverage_from: "2026-10-01" }, today).note).toBeNull();
   expect(callsLabel({ ...calls, coverage_from: null }, today).count).toBe("Unavailable");
   expect(callsLabel(null, today).count).toBe("Unavailable");
+});
+
+it("handles releases whose digest is null without crashing", async () => {
+  const first = packageReleasesFixture.releases[0];
+  routes["GET /api/build/packages/trade/releases"] = {
+    body: { live: first.number, releases: [{ ...first, digest: null }] },
+  };
+  renderWithQueries(<OverviewView />);
+  expect(await screen.findByText(`trade #${first.number}`)).toBeInTheDocument();
+  expect(screen.getByText("—")).toBeInTheDocument();
 });
