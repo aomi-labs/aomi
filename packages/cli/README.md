@@ -4,7 +4,7 @@ The Aomi agent in your terminal. Install `@aomi-labs/cli` for the `aomi`
 command. It is a thin client of `new Aomi()` from `@aomi-labs/client`.
 
 ```sh
-npm install -g @aomi-labs/cli
+npm install -g @aomi-labs/cli@2.0.1   # or @next; `latest` is still 0.2.0, without `aomi build`
 aomi                                  # the chat screen
 aomi -p "swap 0.1 eth to usdc on base"  # ask once, print the answer
 aomi --help                           # every command
@@ -117,7 +117,11 @@ manifest and listed files. The CLI uses the platform's optional
 `@aomi-labs/build-core-<platform>-<arch>` binary to pack and check each upload,
 then publishes the root's agents. That binary ships for linux-x64 and
 darwin-arm64; elsewhere, or for a local build, `AOMI_BUILD_CORE` points to the
-executable. Set `AOMI_BUILDER_KEY` or pass `--key-file`. Publishing a package
+executable. Set `AOMI_BUILDER_KEY` or pass `--key-file`. Create the key at
+https://aomi.build → **Keys** → **New builder key**, with the **Publish and
+promote** access. The CLI talks to `https://aomi.build`; set
+`AOMI_BUILD_URL=https://staging.aomi.build` (or pass `--build-url`) to publish to
+staging, with a key made on staging. Publishing a package
 requires `package:publish` and publishing an agent requires `agent:publish`.
 Promotion requires `package:promote` or `agent:promote` for the corresponding
 release. Issuing or revoking activation codes requires `package:promote`.

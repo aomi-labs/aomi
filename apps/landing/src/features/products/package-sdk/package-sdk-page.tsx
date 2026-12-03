@@ -8,7 +8,7 @@ import styles from "./package-sdk-marketing.module.css";
 export const metadata: Metadata = {
   title: "Package SDK | Aomi",
   description:
-    "An Aomi Agent is a Rust package: a role, a small set of typed tools, and a workflow. Author it with aomi-sdk, ship it with Aomi Build, and operate it on build.aomi.dev.",
+    "An Aomi package is a set of typed tools compiled to a sandboxed WebAssembly component with aomi-sdk. Test it against fixtures, publish it with aomi build, and operate it on aomi.build.",
   robots: { index: false, follow: false },
 };
 
@@ -38,19 +38,19 @@ export default function PackageSdkPage() {
               <div className={styles.heroActions}>
                 <a
                   className={styles.btnPrimary}
-                  href="https://aomi.dev/docs/build/packages/aomi-agent"
+                  href="https://aomi.dev/docs/build/quickstart"
                   target="_blank"
                   rel="noreferrer"
                 >
-                  Build your first Agent <ArrowUpRight aria-hidden />
+                  Build your first package <ArrowUpRight aria-hidden />
                 </a>
                 <a
                   className={styles.btnSecondary}
-                  href="https://aomi.dev/docs/build/packages/rust-sdk"
+                  href="https://aomi.dev/docs/build/packages/rust"
                   target="_blank"
                   rel="noreferrer"
                 >
-                  Rust SDK reference <ArrowRight aria-hidden />
+                  Rust package guide <ArrowRight aria-hidden />
                 </a>
               </div>
             </div>
@@ -69,10 +69,11 @@ export default function PackageSdkPage() {
               Your API supplies the product. Aomi supplies the transaction path.
             </h2>
             <p>
-              Each Aomi Agent is a Rust program composed of a role, typed tools,
-              and a workflow. Aomi loads it in the hosted runtime, invokes the
-              appropriate tool, and routes the resulting action into the
-              transaction pipeline.
+              Each package is a Rust crate compiled to a WebAssembly component:
+              typed tools, the hosts it may call, and the secret slots Aomi
+              fills. Aomi runs each call in a fresh sandbox and stages any
+              transaction a tool returns through the shared transaction
+              pipeline.
             </p>
           </header>
 
@@ -83,15 +84,15 @@ export default function PackageSdkPage() {
       <section className={styles.operate}>
         <div className={styles.shell}>
           <header className={styles.sectionHead}>
-            <p className={styles.eyebrow}>OPERATE · BUILD.AOMI.DEV</p>
+            <p className={styles.eyebrow}>OPERATE · AOMI.BUILD</p>
             <h2>
               Institution-grade monitoring for transactions, tool calls, and
               fees.
             </h2>
             <p>
-              Aomi Build keeps every release tied to its repository,
-              compatibility status, runtime lifecycle, tool health, transaction
-              outcomes, and operating cost.
+              Aomi Build keeps every numbered release with its review status,
+              secrets, activation codes, tool health, transaction outcomes, and
+              operating cost.
             </p>
           </header>
 
@@ -100,7 +101,7 @@ export default function PackageSdkPage() {
           <div className={styles.operateActions}>
             <a
               className={styles.btnPrimary}
-              href="https://build.aomi.dev/"
+              href="https://aomi.build/"
               target="_blank"
               rel="noreferrer"
             >
@@ -108,7 +109,7 @@ export default function PackageSdkPage() {
             </a>
             <a
               className={styles.btnSecondary}
-              href="https://aomi.dev/docs/build/packages/aomi-agent"
+              href="https://aomi.dev/docs/build/developer-platform"
               target="_blank"
               rel="noreferrer"
             >
@@ -124,12 +125,12 @@ export default function PackageSdkPage() {
       <section className={styles.section}>
         <div className={styles.shell}>
           <header className={styles.sectionHead}>
-            <p className={styles.eyebrow}>BUILD → TEST → DEPLOY → OPERATE</p>
-            <h2>Integration tooling and deployment pipeline.</h2>
+            <p className={styles.eyebrow}>BUILD → TEST → PUBLISH → OPERATE</p>
+            <h2>Integration tooling and release pipeline.</h2>
             <p>
-              The same toolchain carries a package from a platform-compatible
-              build through local model testing, hosted activation, and the
-              operational evidence that follows.
+              One CLI carries a package from scaffold through fixture tests to
+              an immutable release on Aomi Build. You compile on your machine or
+              in your own CI; Aomi never needs your source.
             </p>
           </header>
 
@@ -139,20 +140,20 @@ export default function PackageSdkPage() {
           >
             <a
               className={styles.pipelineStage}
-              href="https://aomi.dev/docs/build/toolchain/aomi-build"
+              href="https://aomi.dev/docs/build/reference/cli"
               target="_blank"
               rel="noreferrer"
             >
               <div className={styles.pipelineStageMeta}>
                 <span>01</span>
-                <code>aomi-build</code>
+                <code>aomi build</code>
               </div>
               <h3>Build</h3>
               <p>
-                Check the platform SDK, then scaffold or compile the package as
-                a loadable <code>cdylib</code>.
+                Scaffold a package, add contracts and tools, and compile it to a
+                sandboxed <code>wasm32-wasip2</code> component.
               </p>
-              <strong>aomi-build compile</strong>
+              <strong>aomi build init · tool add</strong>
             </a>
 
             <span className={styles.pipelineConnector} aria-hidden>
@@ -162,22 +163,20 @@ export default function PackageSdkPage() {
 
             <a
               className={styles.pipelineStage}
-              href="https://aomi.dev/docs/build/toolchain/cargo test"
+              href="https://aomi.dev/docs/build/testing"
               target="_blank"
               rel="noreferrer"
             >
               <div className={styles.pipelineStageMeta}>
                 <span>02</span>
-                <code>cargo test</code>
+                <code>fixtures</code>
               </div>
               <h3>Test</h3>
               <p>
-                Test the package locally and validate its tool contracts before
-                shipping.
+                Replay recorded HTTP, chain reads, and simulations against the
+                built component in the same sandbox Aomi runs.
               </p>
-              <strong>
-                cargo test --manifest-path packages/polymarket-trader/Cargo.toml
-              </strong>
+              <strong>aomi build test</strong>
             </a>
 
             <span className={styles.pipelineConnector} aria-hidden>
@@ -187,7 +186,7 @@ export default function PackageSdkPage() {
 
             <a
               className={styles.pipelineStage}
-              href="https://aomi.dev/docs/build/toolchain/aomi-build"
+              href="https://aomi.dev/docs/build/publishing"
               target="_blank"
               rel="noreferrer"
             >
@@ -195,12 +194,12 @@ export default function PackageSdkPage() {
                 <span>03</span>
                 <code>release</code>
               </div>
-              <h3>Deploy</h3>
+              <h3>Publish</h3>
               <p>
-                Publish the connected source, let CI cut the release, and
-                activate the verified artifact in Aomi&apos;s hosted runtime.
+                Upload an immutable, numbered release from your machine or CI
+                and promote it live. Roll back by promoting an older number.
               </p>
-              <strong>aomi-build deploy</strong>
+              <strong>aomi build publish --promote</strong>
             </a>
 
             <span className={styles.pipelineConnector} aria-hidden>
@@ -216,12 +215,12 @@ export default function PackageSdkPage() {
             >
               <div className={styles.pipelineStageMeta}>
                 <span>04</span>
-                <code>build.aomi.dev</code>
+                <code>aomi.build</code>
               </div>
               <h3>Operate</h3>
               <p>
-                Track deployment and compatibility status, activation, tool
-                health, usage, logs, metrics, and channel integrations.
+                Track releases, review and listing, secrets, activation codes,
+                tool health, usage, logs, and channel integrations.
               </p>
               <strong>status · logs · metrics</strong>
             </a>
@@ -234,19 +233,19 @@ export default function PackageSdkPage() {
           <div className={styles.managedPlatformLayout}>
             <div className={styles.managedPlatformCopy}>
               <p className={styles.eyebrow}>
-                THE MANAGED DESTINATION · BUILD.AOMI.DEV
+                THE MANAGED DESTINATION · AOMI.BUILD
               </p>
               <h2>Developer console just like Vercel</h2>
               <p>
-                Build and deploy end at Aomi Build: the managed control plane
-                that keeps the repository, release, hosted runtime, and
-                operating evidence together for every Agent. It is where teams
-                manage what is live, what ships next, and how each Agent
-                performs.
+                Every release ends up on Aomi Build: publish from your own repo
+                or CI, promote what is live, and see how each package and Agent
+                performs. A new package stays unlisted, open to testers through
+                activation codes, until Aomi reviews what it may do and lists
+                it.
               </p>
               <a
                 className={styles.btnPrimary}
-                href="https://build.aomi.dev/"
+                href="https://aomi.build/"
                 target="_blank"
                 rel="noreferrer"
               >
@@ -256,7 +255,7 @@ export default function PackageSdkPage() {
               <ol className={styles.managedPlatformSteps}>
                 <li>
                   <span>01</span>
-                  <strong>Connect the repository</strong>
+                  <strong>Publish from your CI</strong>
                 </li>
                 <li>
                   <span>02</span>

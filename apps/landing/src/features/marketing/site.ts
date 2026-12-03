@@ -192,7 +192,7 @@ export const products = [
     headline:
       "Turn an API and operating mandate into a hosted transactional agent.",
     summary:
-      "Package prompts, typed tools, policy, and protocol knowledge as an Aomi Agent. Deploy through the developer console and let Aomi operate the model-to-tool loop over the same transaction pipeline used by every surface.",
+      "Package prompts, typed tools, policy, and protocol knowledge as an Aomi package. Publish numbered releases to Aomi Build and let Aomi operate the model-to-tool loop over the same transaction pipeline used by every surface.",
     tone: "ink",
     audience:
       "Protocol teams, fintech developers, exchanges, and application partners.",
