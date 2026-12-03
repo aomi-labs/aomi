@@ -138,14 +138,14 @@ describePostgres("MCP grants keep a refresh token", () => {
   // died for good five minutes later — the access-token lifetime — with
   // nothing to refresh. This drives the exact loop a client runs: read the
   // advertised scopes, ask for precisely those, then refresh.
+  // With AGENT_MCP_HOST set, the one Aomi MCP resource is the MCP host's root;
+  // the portal's `/v1/mcp` is not a resource there and answers 404.
   it.each([
-    ["dedicated DCR Agent MCP", "/", "dcr"],
-    ["dedicated CIMD Agent MCP", "/", "cimd-jwt"],
-    ["DCR Agent MCP", "/v1/mcp", "dcr"],
-    ["extra-grant DCR Agent MCP", "/v1/mcp", "dcr-extra-grant"],
-    ["extra-grant CIMD Agent MCP", "/v1/mcp", "cimd-extra-grant"],
-    ["CIMD Agent MCP", "/v1/mcp", "cimd"],
-    ["CIMD private_key_jwt Agent MCP", "/v1/mcp", "cimd-jwt"],
+    ["DCR Aomi MCP", "/", "dcr"],
+    ["extra-grant DCR Aomi MCP", "/", "dcr-extra-grant"],
+    ["extra-grant CIMD Aomi MCP", "/", "cimd-extra-grant"],
+    ["CIMD Aomi MCP", "/", "cimd"],
+    ["CIMD private_key_jwt Aomi MCP", "/", "cimd-jwt"],
   ])(
     "refreshes a grant for %s built from the advertised scopes",
     async (_name, path, strategy) => {
@@ -322,7 +322,8 @@ describePostgres("MCP grants keep a refresh token", () => {
         grant_type: "refresh_token",
         refresh_token: requiredString(refreshed.body, "refresh_token"),
         client_id: clientId,
-        resource: `${origin}${path === "/v1/mcp" ? "/v1/pipeline/mcp" : "/v1/mcp"}`,
+        // Another resource this server hosts: a grant never moves to it.
+        resource: `${origin}/v1/agent`,
       });
       expect(wrongAudience.response.status).toBe(400);
 
@@ -357,6 +358,13 @@ describePostgres("MCP grants keep a refresh token", () => {
       }
     },
   );
+
+  it("advertises no portal /v1/mcp resource once the MCP host is configured", async () => {
+    const response = await route.GET(
+      new Request(`${origin}/.well-known/oauth-protected-resource/v1/mcp`),
+    );
+    expect(response.status).toBe(404);
+  });
 
   async function protectedResourceMetadata(resource: URL) {
     const response = await route.GET(

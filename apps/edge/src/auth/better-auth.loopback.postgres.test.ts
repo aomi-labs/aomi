@@ -22,7 +22,7 @@ const PORTAL_ORIGIN = "http://127.0.0.1:3001";
 const AGENT_MCP_RESOURCE = `${PORTAL_ORIGIN}/v1/mcp`;
 const TEST_RESOURCE_ID = "oauth-loopback-route-test-agent-mcp";
 const CODEX_SCOPES =
-  "mcp aomi:read aomi:write agent:read agent:write agent:actions:resolve mcp:agent payments:submit " +
+  "mcp aomi:read aomi:write agent:read agent:write agent:actions:resolve payments:submit " +
   "pipeline:catalog pipeline:execute openid " +
   "profile email offline_access";
 const describeWithDatabase = DATABASE_URL ? describe : describe.skip;
