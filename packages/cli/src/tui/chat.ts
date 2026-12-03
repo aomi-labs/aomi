@@ -17,6 +17,7 @@ import {
 } from "@earendil-works/pi-tui";
 import {
   packageChainLabel,
+  asksConsent,
   packageReview,
   CHAIN_NAMES,
   modelLabel,
@@ -795,7 +796,7 @@ export async function runTui(flags: ChatFlags): Promise<void> {
     // Turning on shows what the package may do first, as everywhere, and
     // accepts exactly that.
     const turnOn = (row: AomiPackage) => {
-      const review = row.verified ? undefined : packageReview(row);
+      const review = asksConsent(row) ? packageReview(row) : undefined;
       if (review?.unreadable) return note(`${row.id}: ${review.unreadable}`);
       note(packages.notice(row, review?.scope).join("\n"));
       ask(`Turn on ${row.id}`, `${row.id} is on`, () =>

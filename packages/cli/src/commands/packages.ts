@@ -1,4 +1,5 @@
 import {
+  asksConsent,
   asksForMore,
   addedScope,
   packageChainLabel,
@@ -245,7 +246,7 @@ async function turnOn(
   const options = { threadId: flags.thread };
   for (let accepted = flags.yes; ; accepted = undefined) {
     let accept: AomiPackageAcceptance | undefined;
-    if (!row.verified) {
+    if (asksConsent(row)) {
       const review = packageReview(row);
       if (review.unreadable)
         throw new CliError(`${row.id}: ${review.unreadable}`);
@@ -278,7 +279,7 @@ async function turnOn(
       );
     } catch (error: unknown) {
       // What was accepted is no longer what it would run: review the fresh row.
-      const fresh = consentConflict(error, row.package_id);
+      const fresh = consentConflict(error, row);
       if (!fresh) throw error;
       err(`${row.id} changed since you reviewed it.`);
       row = fresh;

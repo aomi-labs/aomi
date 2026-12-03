@@ -461,10 +461,10 @@ describe("packages and agents", () => {
     },
   };
 
-  async function open() {
+  async function open(listed: object = vault) {
     const store = {
       list: vi.fn(async () => ({
-        packages: [vault, { ...vault, package_id: 1, id: "acme/other" }],
+        packages: [listed, { ...vault, package_id: 1, id: "acme/other" }],
       })),
       activate: vi.fn(async () => vault),
       setChoice: vi.fn(async () => vault),
@@ -524,6 +524,25 @@ describe("packages and agents", () => {
     await vi.waitFor(() => expect(drawn()).toContain("acme/vault is on"));
     expect(store.setChoice).toHaveBeenCalledWith(9, true, {
       accept: { release: 3, capabilities: "sha256:vault" },
+    });
+    await close();
+  });
+
+  it("accepts nothing for an agent default that runs a release asking no consent", async () => {
+    const { store, slash, choose, drawn, close } = await open({
+      ...vault,
+      reason: "off_by_default",
+      needs_consent: false,
+      live: { release: null },
+    });
+    slash("/library vault");
+    await choose("acme/vault");
+    await choose("Turn on");
+    expect(drawn()).not.toContain("can't be accepted");
+    await choose("yes");
+    await vi.waitFor(() => expect(drawn()).toContain("acme/vault is on"));
+    expect(store.setChoice).toHaveBeenCalledWith(9, true, {
+      accept: undefined,
     });
     await close();
   });

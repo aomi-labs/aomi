@@ -445,8 +445,9 @@ export interface AomiPublicPackage {
   /** Words from the fixed tag list, e.g. `lending`. */
   tags: string[];
   capabilities?: AomiPackageCapabilities;
-  /** The live release's capabilities do not read: what it may do can't be shown or accepted. */
-  unreadable?: boolean;
+  /** `false` when the live release's capabilities do not read: what it may do
+   * can't be shown or accepted (older hosts omit it). */
+  readable?: boolean;
   tool_count: number;
   skills: { id: string; description: string }[];
   /** The live envelope is within the approved one. */

@@ -8,7 +8,8 @@ test.use({ baseURL: process.env.PORTAL_URL, ignoreHTTPSErrors: true });
 const scope = {
   hash: "sha256:first",
   sites: ["quotes.example"],
-  chains: ["evm:*"],
+  // As the host sends it: the served networks the row names.
+  chains: NOT_VERIFIED.chains,
   transactions: ["evm"],
   signatures: [
     {

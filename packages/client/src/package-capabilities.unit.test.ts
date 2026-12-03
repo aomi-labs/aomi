@@ -3,9 +3,11 @@ import { AccountGraphApiError } from "./account/graph";
 import { AomiError } from "./api-error";
 import {
   addedScope,
+  asksConsent,
   capabilityLines,
   consentConflict,
   packageReview,
+  signatureLines,
   unreadableScope,
 } from "./package-capabilities";
 import type { AomiPackage, AomiPackageCapabilities } from "./types";
@@ -23,6 +25,8 @@ const row = (more: Partial<AomiPackage> = {}): AomiPackage =>
   ({
     package_id: 7,
     id: "acme/quotes",
+    display_name: "Quotes",
+    slots: [],
     chains: ["base"],
     prepares: [],
     enabled: true,
@@ -89,6 +93,13 @@ describe("capabilityLines", () => {
     ]);
     expect(header({ header: "x-client", format: null })).toEqual([
       "Sends your K key to a.dev in the x-client header",
+    ]);
+    expect(header({ header: "x-client" })).toEqual([
+      "Sends your K key to a.dev in the x-client header",
+    ]);
+    // An empty template sends an empty header, not the key.
+    expect(header({ header: "x-client", format: "" })).toEqual([
+      'Sets the x-client header to "" on calls to a.dev, without your K key',
     ]);
     const hmac = (encoding: "utf8" | "base64") =>
       additions({
@@ -168,6 +179,30 @@ describe("signatureLines", () => {
       "Asks you to sign Permit on Base at 0xabc (any version)",
     ]);
   });
+
+  it("says an empty version binds exactly, and an omitted one binds per domain", () => {
+    const signs = (version?: string, chain_id?: number) =>
+      signatureLines([
+        {
+          kind: "evm-typed-data",
+          chains: [],
+          contracts: ["0xabc"],
+          domains: [{ chain_id, verifying_contract: "0xabc", version }],
+          primary_types: ["Permit"],
+        },
+      ]);
+    expect(signs("", 8453)).toEqual([
+      "Asks you to sign Permit on Base at 0xabc (empty version)",
+    ]);
+    expect(signs(undefined, 8453)).toEqual([
+      "Asks you to sign Permit on Base at 0xabc (any version)",
+    ]);
+    // Without a chain the host matches the domain exactly: no version field.
+    expect(signs()).toEqual(["Asks you to sign Permit at 0xabc (no version)"]);
+    expect(signs("")).toEqual([
+      "Asks you to sign Permit at 0xabc (empty version)",
+    ]);
+  });
 });
 
 describe("packageReview", () => {
@@ -187,7 +222,7 @@ describe("packageReview", () => {
     const partial = { ...none, secrets: undefined } as never;
     const slot = { name: "K", owner: "person", hosts: ["a.dev"] };
     for (const shown of [
-      row({ unreadable: true }),
+      row({ readable: false }),
       row({ capabilities: partial }),
       row({
         capabilities: { ...none, secrets: [{ ...slot, use: {} }] } as never,
@@ -201,6 +236,37 @@ describe("packageReview", () => {
     ])
       expect(packageReview(shown)).toEqual({ unreadable: unreadableScope });
   });
+
+  it("shows only the validated scope the hash covers, never the row's own lists", () => {
+    const capabilities = { ...none, hash: "sha256:live", chains: ["base"] };
+    const full = packageReview(
+      row({
+        chains: [],
+        prepares: ["svm"],
+        new_capabilities: null,
+        capabilities,
+      }),
+    );
+    expect(full.scope).toMatchObject({ chains: ["base"], prepares: [] });
+    // A delta names only chains the hashed capabilities do.
+    const delta = packageReview(
+      row({
+        chains: [],
+        capabilities: { ...capabilities, chains: ["base", "solana:devnet"] },
+        new_capabilities: { ...none, chains: ["solana:devnet", "arbitrum"] },
+      }),
+    );
+    expect(delta.scope?.chains).toEqual(["solana:devnet"]);
+  });
+});
+
+describe("asksConsent", () => {
+  it("asks only for an unverified row the host says needs consent", () => {
+    expect(asksConsent(row())).toBe(true);
+    // An agent default running the agent's older release asks nothing.
+    expect(asksConsent(row({ needs_consent: false }))).toBe(false);
+    expect(asksConsent(row({ verified: true }))).toBe(false);
+  });
 });
 
 describe("consentConflict", () => {
@@ -213,20 +279,25 @@ describe("consentConflict", () => {
       live: { release: 5, digest: "f" },
     });
     for (const code of ["consent_required", "consent_stale", "stale_review"])
-      expect(consentConflict(refusal(code, { package: fresh }), 7)).toBe(fresh);
+      expect(consentConflict(refusal(code, { package: fresh }), row())).toBe(
+        fresh,
+      );
   });
 
   it("reopens nothing without a fresh row of the same package", () => {
     expect(
       consentConflict(
         refusal("consent_stale", { capabilities: none, release: 5 }),
-        7,
+        row(),
       ),
     ).toBeNull();
     expect(
-      consentConflict(refusal("consent_stale", { package: row() }), 8),
+      consentConflict(
+        refusal("consent_stale", { package: row() }),
+        row({ package_id: 8 }),
+      ),
     ).toBeNull();
-    expect(consentConflict(new AomiError("agent_listed"), 7)).toBeNull();
+    expect(consentConflict(new AomiError("agent_listed"), row())).toBeNull();
   });
 
   it("reopens an unreadable fresh row only to say it can't be accepted", () => {
@@ -235,10 +306,23 @@ describe("consentConflict", () => {
     });
     for (const [code, fresh] of [
       ["consent_stale", partial],
+      ["consent_stale", row({ readable: false })],
       ["capabilities_unreadable", row()],
     ] as const)
       expect(
-        packageReview(consentConflict(refusal(code, { package: fresh }), 7)!),
+        packageReview(
+          consentConflict(refusal(code, { package: fresh }), row())!,
+        ),
       ).toEqual({ unreadable: unreadableScope });
+  });
+
+  it("reviews a fresh row too partial to show as the shown one, unreadable", () => {
+    const shown = row();
+    const fresh = consentConflict(
+      refusal("stale_review", { package: { package_id: 7 } }),
+      shown,
+    )!;
+    expect(fresh).toMatchObject({ id: shown.id, slots: [], readable: false });
+    expect(packageReview(fresh)).toEqual({ unreadable: unreadableScope });
   });
 });

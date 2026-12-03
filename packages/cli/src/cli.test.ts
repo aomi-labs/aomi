@@ -1250,8 +1250,9 @@ describe("aomi library", () => {
   const vaultScope = {
     hash: "sha256:vault",
     sites: ["api.acme.dev"],
-    chains: ["solana", "arbitrum"],
-    transactions: [],
+    // As the host sends it: served chains only, the families it prepares.
+    chains: ["solana"],
+    transactions: ["evm", "svm"],
     signatures: [
       {
         kind: "evm-typed-data",
@@ -1385,6 +1386,32 @@ describe("aomi library", () => {
     });
   });
 
+  it("asks nothing of an agent default that runs a release needing no consent", async () => {
+    // Live 1.1 is unreadable here; the agent's 1.0 is what turning on runs.
+    routes["GET /api/account/packages"] = {
+      packages: [
+        {
+          ...packages[3],
+          reason: "off_by_default",
+          needs_consent: false,
+          readable: false,
+        },
+      ],
+    };
+    const { code, stderr } = await cli(
+      "library",
+      "on",
+      "acme/vault",
+      "--private-key",
+      KEY,
+    );
+    expect(code).toBe(0);
+    expect(stderr).toBe("");
+    expect(requests.find((r) => r.key.startsWith("PUT"))?.body).toBe(
+      '{"enabled":true}',
+    );
+  });
+
   it("turns a verified package on without a flag", async () => {
     const { code } = await cli(
       "library",
@@ -1489,8 +1516,11 @@ describe("aomi library", () => {
     const fresh = {
       ...packages[3],
       live: { release: 2, digest: "e", version: "1.2.0" },
-      chains: ["solana", "ethereum"],
-      capabilities: { ...vaultScope, hash: "sha256:fresh" },
+      capabilities: {
+        ...vaultScope,
+        chains: ["solana", "ethereum"],
+        hash: "sha256:fresh",
+      },
     };
     routes["PUT /api/account/packages/4/choice"] = () =>
       Response.json(

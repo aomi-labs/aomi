@@ -2050,6 +2050,7 @@ export interface AomiPublicPackage {
     // (undocumented)
     icon_url: string | null;
     id: string;
+    readable?: boolean;
     // (undocumented)
     skills: {
         id: string;
@@ -2059,7 +2060,6 @@ export interface AomiPublicPackage {
     tags: string[];
     // (undocumented)
     tool_count: number;
-    unreadable?: boolean;
     verified: boolean;
 }
 
@@ -2355,6 +2355,9 @@ export const arcTestnet: {
     serializers?: viem.ChainSerializers<undefined, viem.TransactionSerializable> | undefined;
     verifyHash?: ((client: viem.Client, parameters: viem.VerifyHashActionParameters) => Promise<viem.VerifyHashActionReturnType>) | undefined;
 };
+
+// @public
+export const asksConsent: (row: AomiPackage) => boolean;
 
 // @public
 export function asksForMore(row: AomiPackage): boolean;
@@ -2829,7 +2832,7 @@ export type CommitWalletAttemptView = components["schemas"]["CommitWalletAttempt
 export function conciseSkillDescription(description: string): string;
 
 // @public
-export function consentConflict(cause: unknown, packageId: number): AomiPackage | null;
+export function consentConflict(cause: unknown, shown: AomiPackage): AomiPackage | null;
 
 // @public (undocumented)
 export type ContextCompactedEvent = Schemas$3["ContextCompactedEvent"];

@@ -2,6 +2,7 @@
 
 import {
   AomiError,
+  asksConsent,
   asksForMore,
   matchesPackageChain,
   consentConflict,
@@ -161,7 +162,7 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
         return mine();
       } catch (cause) {
         if (mine()) {
-          const latest = consentConflict(cause, row.package_id);
+          const latest = consentConflict(cause, row);
           if (latest) setNoticeRow(latest);
           else setActionError(explainMutationError(cause, agent));
         }
@@ -196,8 +197,7 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
     );
   const toggle = (row: AomiPackage, enabled: boolean) => {
     if (!enabled) setAddedId(null);
-    if (enabled && !row.verified && row.needs_consent !== false)
-      setNoticeRow(row);
+    if (enabled && asksConsent(row)) setNoticeRow(row);
     else setChoice(row, enabled);
   };
   const saveKeys = (row: AomiPackage, values: [string, string][]) =>

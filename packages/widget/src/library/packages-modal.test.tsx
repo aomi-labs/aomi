@@ -435,8 +435,8 @@ describe("packages modal", () => {
       {
         ...NOT_VERIFIED,
         needs_consent: true,
-        // The host summary lists an unserved chain and misses `[onchain]`
-        // writes; the notice reads the row, as the detail panel does.
+        // The row's own chains and `prepares` say otherwise; the notice shows
+        // only what the confirmed hash covers.
         capabilities: {
           hash: "sha256:scope",
           sites: ["api.gmgn.ai"],
@@ -459,8 +459,8 @@ describe("packages modal", () => {
     actOn("Hoodit trade", "Turn on");
     const notice = within(await screen.findByRole("alertdialog"));
     expect(notice.getByText("Robinhood Chain")).toBeTruthy();
-    expect(notice.queryByText("Base")).toBeNull();
-    expect(notice.getByText("Prepares EVM transactions")).toBeTruthy();
+    expect(notice.getByText("Base")).toBeTruthy();
+    expect(notice.queryByText("Prepares EVM transactions")).toBeNull();
     expect(
       notice.getByText("Asks you to sign Order on Base at 0xabc (any version)"),
     ).toBeTruthy();
@@ -633,7 +633,7 @@ describe("packages modal", () => {
       } as unknown as AomiPackage;
       const backend = installBackend([partial], {
         ...PRIVATE,
-        unreadable: true,
+        readable: false,
       });
       await renderModal();
       actOn("Hoodit trade", "Turn on");
@@ -655,15 +655,17 @@ describe("packages modal", () => {
       expect(backend.writes()).toEqual([]);
     });
 
-    it("from the fresh row of a refusal", async () => {
+    it.each([
+      ["capabilities_unreadable", NOT_VERIFIED],
+      ["consent_stale", { ...NOT_VERIFIED, readable: false }],
+      // A partial fresh row: nothing of it is read, and nothing crashes.
+      ["stale_review", { package_id: NOT_VERIFIED.package_id }],
+    ])("from the fresh row of a %s refusal", async (error, fresh) => {
       installBackend([NOT_VERIFIED]);
       const answer = vi.mocked(fetch).getMockImplementation()!;
       vi.mocked(fetch).mockImplementation(async (input, init) =>
         init?.method === "PUT"
-          ? Response.json(
-              { error: "capabilities_unreadable", package: NOT_VERIFIED },
-              { status: 409 },
-            )
+          ? Response.json({ error, package: fresh }, { status: 409 })
           : answer(input, init),
       );
       await renderModal();

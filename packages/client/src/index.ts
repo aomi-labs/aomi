@@ -225,6 +225,7 @@ export {
 } from "./sdk/account";
 export type { AomiAccountStatement } from "./sdk/account";
 export {
+  asksConsent,
   asksForMore,
   isPackageCapabilities,
   addedScope,
