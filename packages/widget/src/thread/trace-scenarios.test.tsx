@@ -5,7 +5,8 @@ import { buildTraceItems } from "@aomi-labs/client/trace";
 import { ClockIcon } from "@/icons/ui-icons";
 import { hasIcon } from "@/test/icon-glyph";
 import { TraceAttributionContext } from "./trace-attribution";
-import { SCENARIOS, scenarioParts, type Scenario } from "./trace-fixtures";
+import { SCENARIOS, scenarioParts, type Scenario } from "@/test/trace-fixtures";
+import type { DisplayToolPart } from "./trace-burst";
 import { WorkingTrace } from "./working-trace";
 
 vi.mock("./markdown-text", async () => {
@@ -162,6 +163,7 @@ describe("a step the host sent no display for", () => {
         toolCallId: "a",
         toolName: "evm_get_block",
         args: {},
+        argsText: "{}",
         result: { error: "Rpc unavailable" },
       },
       {
@@ -169,9 +171,10 @@ describe("a step the host sent no display for", () => {
         toolCallId: "b",
         toolName: "evm_get_logs",
         args: {},
+        argsText: "{}",
         result: { ok: true },
       },
-    ];
+    ] satisfies DisplayToolPart[];
     const { container } = render(
       <WorkingTrace
         running={false}

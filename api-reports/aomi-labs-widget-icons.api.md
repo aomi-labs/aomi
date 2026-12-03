@@ -38,6 +38,7 @@ import { CircleNotchIcon } from '@phosphor-icons/react/dist/icons/CircleNotch';
 import { ClockCounterClockwiseIcon } from '@phosphor-icons/react/dist/icons/ClockCounterClockwise';
 import { ClockIcon } from '@phosphor-icons/react/dist/icons/Clock';
 import { CodeIcon } from '@phosphor-icons/react/dist/icons/Code';
+import { CoinIcon } from '@phosphor-icons/react/dist/icons/Coin';
 import { CoinsIcon } from '@phosphor-icons/react/dist/icons/Coins';
 import { CompassIcon } from '@phosphor-icons/react/dist/icons/Compass';
 import { CopyIcon } from '@phosphor-icons/react/dist/icons/Copy';
@@ -52,6 +53,7 @@ import { EyeIcon } from '@phosphor-icons/react/dist/icons/Eye';
 import { EyeSlashIcon } from '@phosphor-icons/react/dist/icons/EyeSlash';
 import { FileCodeIcon } from '@phosphor-icons/react/dist/icons/FileCode';
 import { FileIcon } from '@phosphor-icons/react/dist/icons/File';
+import { FileMagnifyingGlassIcon } from '@phosphor-icons/react/dist/icons/FileMagnifyingGlass';
 import { FilesIcon } from '@phosphor-icons/react/dist/icons/Files';
 import { FileTextIcon } from '@phosphor-icons/react/dist/icons/FileText';
 import { FlameIcon } from '@phosphor-icons/react/dist/icons/Flame';
@@ -207,6 +209,8 @@ export { ClockIcon }
 
 export { CodeIcon }
 
+export { CoinIcon }
+
 export { CoinsIcon }
 
 export { CompassIcon }
@@ -234,6 +238,8 @@ export { EyeSlashIcon }
 export { FileCodeIcon }
 
 export { FileIcon }
+
+export { FileMagnifyingGlassIcon }
 
 export { FilesIcon }
 
