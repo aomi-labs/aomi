@@ -3,6 +3,7 @@ import {
   HeadContent,
   Outlet,
   Scripts,
+  useRouterState,
 } from "@tanstack/react-router";
 import type { QueryClient } from "@tanstack/react-query";
 import { COLOR_THEME_INIT_SCRIPT } from "@/features/marketing/color-theme";
@@ -29,7 +30,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 );
 const gaId = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
 function RootDocument({ children }: { children: React.ReactNode }) {
-  const analytics = gaId && gaId !== "G-XXXXXXXXXX" ? gaId : undefined;
+  // A Build review link carries its capability in the fragment, so analytics
+  // never loads on that page.
+  const reviewPage = useRouterState({
+    select: (state) => state.location.pathname.startsWith("/b/"),
+  });
+  const analytics =
+    gaId && gaId !== "G-XXXXXXXXXX" && !reviewPage ? gaId : undefined;
   return (
     <html
       lang="en"
