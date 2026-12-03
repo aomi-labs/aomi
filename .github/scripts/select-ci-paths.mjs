@@ -358,3 +358,4 @@ if (
   else console.log(JSON.stringify({ paths, selection }, null, 2));
 }
 // [trial] select every check
+// [trial] warm run
