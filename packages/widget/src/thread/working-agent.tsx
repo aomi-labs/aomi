@@ -42,8 +42,13 @@ import {
  * the only marker of whose steps you are reading.
  */
 
-/** Identity colors, cycled by order of appearance within the turn. */
-const AGENT_COLORS = ["var(--aomi-accent)", "var(--aomi-pink)"];
+const STATUS_TEXT: Record<TaskRunStatus, string> = {
+  running: "Running",
+  completed: "Done",
+  failed: "Failed",
+  stalled: "Stalled",
+  cancelled: "Cancelled",
+};
 
 /** Beat after completion before an untouched row folds (lets the check land). */
 const FOLD_DELAY_MS = 900;
@@ -299,8 +304,6 @@ export type WorkingAgentProps = {
   run?: TaskRunState;
   /** The mother's `task` tool-call part, once the delegation has landed. */
   tool?: ToolCallMessagePart;
-  /** Appearance order within the turn — picks the identity color. */
-  order: number;
   /** This row holds the trace's single live signal (it is the newest item). */
   active: boolean;
   /** Play the entrance animation (false for scrollback / reloaded turns). */
@@ -311,7 +314,6 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
   agentId,
   run,
   tool,
-  order,
   active,
   animate,
 }) => {
@@ -409,17 +411,20 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
             // a tool row's icon (identity while running, check when done), and
             // the one glyph that says "a subagent is doing this" at a glance.
             <RobotIcon
-              className="aui-working-agent-bot size-3.5 animate-pulse motion-reduce:animate-none"
-              style={{ color: AGENT_COLORS[order % AGENT_COLORS.length] }}
+              className="aui-working-agent-bot text-aomi-muted size-3.5 animate-pulse motion-reduce:animate-none"
               aria-hidden="true"
             />
           ) : status === "completed" ? (
-            <CheckIcon className="text-aomi-success size-3.5" />
+            <CheckIcon
+              className="text-aomi-muted size-3.5"
+              aria-hidden="true"
+            />
           ) : (
-            <XIcon className="text-aomi-danger size-3.5" />
+            <XIcon className="text-aomi-muted size-3.5" aria-hidden="true" />
           )}
+          <span className="sr-only">{STATUS_TEXT[status]}</span>
         </span>
-        <span className="aui-working-agent-label text-aomi-fg type-meta shrink-0 font-medium">
+        <span className="aui-working-agent-label text-aomi-fg type-meta min-w-0 max-w-[60%] shrink truncate whitespace-nowrap font-medium">
           {label}
         </span>
         <span

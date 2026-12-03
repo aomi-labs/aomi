@@ -3,6 +3,8 @@
 
 export {
   buildTraceItems,
+  isFailedResult,
+  isFinished,
   mergeTracePart,
   traceFromEvents,
   tracePart,

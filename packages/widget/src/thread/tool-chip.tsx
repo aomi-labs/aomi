@@ -3,7 +3,7 @@
 import { cn } from "@/lib/cn";
 import type { FC } from "react";
 import type { DisplayChip } from "@aomi-labs/client";
-import { chipIcon, chipTitle } from "./trace-display";
+import { chipIcon, chipLabel, chipTitle } from "./trace-display";
 import { traceIcon } from "./trace-icons";
 import { useTraceAttribution } from "./trace-attribution";
 
@@ -21,7 +21,9 @@ export const ToolChipView: FC<{
   animate?: boolean;
   /** Beside a line of text. */
   compact?: boolean;
-}> = ({ chip, index = 0, animate = false, compact = false }) => {
+  /** Name only: the row's lead mark already draws this icon. */
+  bare?: boolean;
+}> = ({ chip, index = 0, animate = false, compact = false, bare = false }) => {
   const { packages } = useTraceAttribution();
   const Glyph = traceIcon(chipIcon(chip), packages);
   return (
@@ -42,10 +44,15 @@ export const ToolChipView: FC<{
           : undefined
       }
     >
-      <Glyph
-        className={cn("text-aomi-fg shrink-0", compact ? "size-3" : "size-3.5")}
-      />
-      <span className="truncate leading-4">{chip.label}</span>
+      {!bare && (
+        <Glyph
+          className={cn(
+            "text-aomi-fg shrink-0",
+            compact ? "size-3" : "size-3.5",
+          )}
+        />
+      )}
+      <span className="truncate leading-4">{chipLabel(chip)}</span>
     </span>
   );
 };

@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { Display } from "@aomi-labs/client";
 
 import {
+  burstHeading,
   burstLine,
+  chipLabel,
   chipIcon,
   groupMembers,
   groupRows,
@@ -61,13 +63,13 @@ describe("the burst line", () => {
     ).toBe("Prepared Morpho, Aave and Spark withdrawals");
   });
 
-  it("counts four owners or more", () => {
+  it("names three owners, then +N", () => {
     expect(line(["Morpho", "Aave", "Spark", "Euler"].map(withdrawal))).toBe(
-      "Prepared 4 withdrawals",
+      "Prepared Morpho, Aave, Spark +1 withdrawals",
     );
   });
 
-  it("says the verb once for different things, then counts writes", () => {
+  it("says the verb once for different things, then +N", () => {
     const write = (noun: string) =>
       shown(`Prepared ${noun}`, { verb: "Prepared", noun }, 1, "glyph:send", [
         BASE,
@@ -79,7 +81,7 @@ describe("the burst line", () => {
       line(
         ["USDC transfer", "ETH swap", "WETH wrap", "DAI transfer"].map(write),
       ),
-    ).toBe("Prepared 4 transactions");
+    ).toBe("Prepared USDC transfer, ETH swap, WETH wrap +1");
   });
 
   it("names three reads, then +N", () => {
@@ -132,7 +134,7 @@ describe("the burst line", () => {
         [BASE],
       );
     expect(line([long("Uniswap"), long("Aerodrome"), long("Balancer")])).toBe(
-      "Prepared 3 concentrated liquidity withdrawals",
+      "Prepared Uniswap +2 concentrated liquidity withdrawals",
     );
   });
 
@@ -153,7 +155,7 @@ describe("the burst line", () => {
       1,
       "glyph:approve",
       [BASE],
-      { absorb: "approve" },
+      { absorb: { kind: "approve", into: ["eip155:8453:0xrouter"] } },
     );
     const swap = shown(
       "Prepared USDT swap",
@@ -161,6 +163,7 @@ describe("the burst line", () => {
       1,
       "package:aomi/swap",
       [BASE],
+      { refs: ["call:2", "eip155:8453:0xrouter"] },
     );
     const rows = groupRows(steps([quiet, approve, swap]));
     expect(burstLine(rows)).toMatchObject({
@@ -238,7 +241,9 @@ describe("the Result chip", () => {
           result: { kind: "answer", chip: count(n, "tokens") },
         },
       );
-    expect(result([holdings(4), holdings(6)])).toBe("10 tokens");
+    expect(result([holdings(4)])).toBe("4 tokens");
+    // Two holdings reads may count the same token twice: no total.
+    expect(result([holdings(4), holdings(6)])).toBeUndefined();
     expect(result([check("USDC balance")])).toBeUndefined();
   });
 });
@@ -246,8 +251,8 @@ describe("the Result chip", () => {
 describe("grouping inside the dropdown", () => {
   const group = {
     key: "balance:usdt",
-    running: "Checking USDT in {n} wallets",
-    done: "Checked USDT in {n} wallets",
+    running: "Checking {n} USDT balances",
+    done: "Checked {n} USDT balances",
   };
   const usdt = (
     on: typeof BASE,
@@ -286,7 +291,7 @@ describe("grouping inside the dropdown", () => {
     expect(rows.map((row) => row.kind)).toEqual(["group", "step"]);
     const folded = rows[0]!;
     if (folded.kind !== "group") throw new Error("not a group");
-    expect(folded.view.title).toBe("Checked USDT in 3 wallets");
+    expect(folded.view.title).toBe("Checked 3 USDT balances");
     expect(folded.view.chips.map((chip) => chip.label)).toEqual([
       "3 chains",
       "2.5 USDT",
@@ -321,7 +326,7 @@ describe("grouping inside the dropdown", () => {
       ),
     );
     expect(rows[0]!.kind === "group" && rows[0]!.view.title).toBe(
-      "Checking USDT in 3 wallets",
+      "Checking 3 USDT balances",
     );
   });
 
@@ -332,7 +337,7 @@ describe("grouping inside the dropdown", () => {
         usdt(BASE, "1", "B"),
         usdt(SOLANA, "1", "C"),
       ]),
-    ).toBe("Checked USDT in 3 wallets");
+    ).toBe("Checked 3 USDT balances");
   });
 });
 
@@ -356,13 +361,24 @@ describe("chips and plain rows", () => {
     expect(chipIcon(amount(BASE, "1", "USDC"))).toBe("token:usdc");
   });
 
-  it("sums only one vouched ticker", () => {
+  it("sums only exact amounts of one vouched asset", () => {
     expect(
-      sumChips([amount(BASE, "0.1", "USDC"), amount(ARBITRUM, "0.2", "USDC")]),
+      sumChips([amount(BASE, "0.1", "USDC"), amount(BASE, "0.2", "USDC")]),
     ).toMatchObject({
       label: "0.3 USDC",
       vouched: true,
     });
+    // USDC on two chains is two assets.
+    expect(
+      sumChips([amount(BASE, "0.1", "USDC"), amount(ARBITRUM, "0.2", "USDC")]),
+    ).toBeUndefined();
+    // A rounded amount the host could not state exactly does not add.
+    expect(
+      sumChips([
+        amount(BASE, "0.1", "USDC", { whole: undefined }),
+        amount(BASE, "0.2", "USDC"),
+      ]),
+    ).toBeUndefined();
     expect(
       sumChips([amount(BASE, "all", "USDC"), amount(BASE, "1", "USDC")]),
     ).toBeUndefined();
@@ -377,10 +393,19 @@ describe("chips and plain rows", () => {
       chips: [],
       outcome: "failed",
     });
+    // A serialized error preview (a child agent's step) is a failure too.
+    expect(
+      stepView("evm_get_block", undefined, true, '{"error":"unavailable"}')
+        .outcome,
+    ).toBe("failed");
+    // Without display nothing says it succeeded.
+    expect(stepView("evm_get_logs", undefined, true, { ok: 1 })).toMatchObject({
+      title: "evm_get_logs",
+      outcome: "unknown",
+    });
     expect(stepView("evm_get_block", undefined, false)).toMatchObject({
       title: "evm_get_block",
       done: false,
-      outcome: "success",
     });
   });
 
@@ -405,4 +430,182 @@ describe("the playground scenarios", () => {
       ).toEqual(scenario.results);
     });
   }
+});
+
+/** The cases REVIEW-RV-WIDGET reproduced, as host-shaped displays. */
+describe("review scenarios", () => {
+  const SEPOLIA = { ...ETHEREUM, chain: "eip155:11155111", label: "Sepolia" };
+  const ethBalance = (
+    on: typeof BASE,
+    value: string,
+    name = "Rabby",
+    extra: Partial<Display> = {},
+  ) =>
+    shown(
+      "Checked ETH balance",
+      { verb: "Checked", noun: "ETH balance" },
+      3,
+      "token:eth",
+      [on, amount(on, value, "ETH"), wallet("rabby", name)],
+      {
+        result: { kind: "answer", chip: amount(on, value, "ETH") },
+        ...extra,
+      },
+    );
+  const simulate = (extra: Partial<Display> = {}) =>
+    shown(
+      "Simulated 2 transactions",
+      { verb: "Simulated", noun: "2 transactions" },
+      1,
+      "glyph:simulate",
+      [BASE, count(2, "transactions")],
+      { absorb: { kind: "simulate", into: ["call:1", "call:2"] }, ...extra },
+    );
+  const network = shown(
+    "Checked network",
+    { verb: "Checked", noun: "network" },
+    4,
+    "glyph:network",
+    [BASE],
+    { quiet: true },
+  );
+
+  it("B2: a failed absorbed simulation still shows its problem", () => {
+    const failed = simulate({
+      result: { kind: "problem", chip: status("failed", "Rpc unavailable") },
+    });
+    expect(result([ethBalance(BASE, "5"), failed])).toBe("Rpc unavailable");
+  });
+
+  it("B2: a simulation with nothing to fold into leads, context never", () => {
+    expect(burstLine(groupRows(steps([network, simulate()])))).toMatchObject({
+      text: "Simulated 2 transactions",
+      icon: "glyph:simulate",
+    });
+    // An all-quiet burst gets a neutral count, not a context title.
+    expect(burstHeading(groupRows(steps([network, network])))).toMatchObject({
+      text: "2 steps",
+      icon: "glyph:stack",
+    });
+  });
+
+  it("B3: never adds balances across chains or of one wallet", () => {
+    expect(
+      result([ethBalance(ETHEREUM, "1"), ethBalance(SEPOLIA, "2", "Other")]),
+    ).toBeUndefined();
+    expect(result([1, 2, 3].map(() => ethBalance(BASE, "5")))).toBeUndefined();
+    expect(
+      result([ethBalance(BASE, "5", "A"), ethBalance(BASE, "5", "B")]),
+    ).toBe("10 ETH");
+  });
+
+  it("B3: groups total only distinct holders of one asset, empties by exact units", () => {
+    const g = {
+      group: {
+        key: "balance:native",
+        running: "Checking {n} ETH balances",
+        done: "Checked {n} ETH balances",
+      },
+    };
+    const same = groupRows(
+      steps([1, 2, 3].map(() => ethBalance(BASE, "5", "Rabby", g))),
+    )[0]!;
+    expect(
+      same.kind === "group" && same.view.chips.map((c) => c.label),
+    ).toEqual(["Base"]);
+    const lamport = shown(
+      "Checked SOL balance",
+      { verb: "Checked", noun: "SOL balance" },
+      3,
+      "token:sol",
+      [
+        SOLANA,
+        amount(SOLANA, "<0.000001", "SOL", {
+          units: "1",
+          decimals: 9,
+          label: "<0.000001 SOL",
+        }),
+        wallet("phantom", "Dust"),
+      ],
+      g,
+    );
+    const solBalance = (value: string, name: string) =>
+      shown(
+        "Checked SOL balance",
+        { verb: "Checked", noun: "SOL balance" },
+        3,
+        "token:sol",
+        [SOLANA, amount(SOLANA, value, "SOL"), wallet("phantom", name)],
+        g,
+      );
+    const mixed = groupRows(
+      steps([lamport, solBalance("0", "Empty"), solBalance("2", "Full")]),
+    )[0]!;
+    expect(
+      mixed.kind === "group" && mixed.view.chips.map((c) => c.label),
+    ).toEqual(["Solana", "2 SOL", "1 empty"]);
+    // The label is cut to six decimals; the exact total rides along.
+    expect(mixed.kind === "group" && mixed.view.chips[1]).toMatchObject({
+      whole: "2.000000001",
+    });
+  });
+
+  it("B4: shows how many values hold an amount, and sums with it", () => {
+    const twice = amount(BASE, "5", "USDC", { count: 2 });
+    expect(chipLabel(twice)).toBe("5 USDC ×2");
+    expect(
+      chipLabel({ kind: "unbound", amount: "5", count: 3, label: "5 raw" }),
+    ).toBe("5 raw ×3");
+    expect(sumChips([twice, amount(BASE, "3", "USDC")])?.label).toBe("13 USDC");
+  });
+
+  it("B5: never invents a transaction count", () => {
+    const sent = (n: number) =>
+      shown(
+        `Sent ${n} transactions`,
+        { verb: "Sent", noun: `${n} transactions` },
+        0,
+        "wallet:rabby",
+        [BASE],
+      );
+    expect(line([2, 4, 6, 8].map(sent))).toBe(
+      "Sent 2 transactions, 4 transactions, 6 transactions +1",
+    );
+    expect(line([sent(2), sent(2)])).toBe("Sent 2 transactions +1");
+  });
+
+  it("B5: a host phrase with “and” in it still takes a second verb", () => {
+    const found = shown(
+      "Found JUP",
+      { verb: "Found", noun: "JUP" },
+      3,
+      "glyph:search",
+      [SOLANA],
+    );
+    expect(line([check("balance and history"), found])).toBe(
+      "Checked balance and history and found JUP",
+    );
+  });
+
+  it("B6: never groups writes", () => {
+    const write = shown(
+      "Deposited",
+      { verb: "Deposited", noun: "USDC" },
+      1,
+      "package:aomi/vault",
+      [BASE, STAGED],
+      {
+        group: {
+          key: "deposit",
+          running: "Depositing ×{n}",
+          done: "Deposited ×{n}",
+        },
+      },
+    );
+    expect(groupRows(steps([write, write, write])).map((r) => r.kind)).toEqual([
+      "step",
+      "step",
+      "step",
+    ]);
+  });
 });

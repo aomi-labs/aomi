@@ -58,6 +58,7 @@ export async function ask(flags: ChatFlags, text: string): Promise<void> {
       if (flags.json)
         json({
           type: "step",
+          tool: step.name,
           status: statusOf(step),
           icon: iconOf(step),
           title: titleOf(step),

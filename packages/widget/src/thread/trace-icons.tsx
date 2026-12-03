@@ -78,7 +78,7 @@ const GLYPHS: Record<string, TraceIconComponent> = {
 };
 
 /** A token's monochrome logo, as the host serves it. */
-export const tokenIconUrl = (id: string) =>
+const tokenIconUrl = (id: string) =>
   `/api/tokens/${encodeURIComponent(id)}/icon`;
 
 /** A listed package's icon, as the host serves it. */

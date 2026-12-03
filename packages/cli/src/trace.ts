@@ -1,15 +1,19 @@
-import type { ToolStep } from "@aomi-labs/client";
+import type { DisplayChip, ToolStep } from "@aomi-labs/client";
+import { isFailedResult } from "@aomi-labs/client/trace";
 
-export type Status = "success" | "waiting" | "failed";
+/** `unknown`: the host sent no display and the result reported no error. */
+export type Status = "success" | "waiting" | "failed" | "unknown";
 
 const WAITING = new Set(["awaiting_signature", "awaiting_approval", "pending"]);
 
-/** How a finished step ended, from the host's display. */
+/** How a finished step ended: an error result, else the host's display. */
 export function statusOf(step: ToolStep): Status {
+  if (isFailedResult(step.result)) return "failed";
   const display = step.display;
-  const status = display?.chips.find((chip) => chip.kind === "status");
+  if (!display) return "unknown";
+  const status = display.chips.find((chip) => chip.kind === "status");
   if (
-    display?.result?.kind === "problem" ||
+    display.result?.kind === "problem" ||
     (status?.kind === "status" && status.status === "failed")
   )
     return "failed";
@@ -23,7 +27,18 @@ export const GLYPHS: Record<Status, string> = {
   success: "✓",
   waiting: "◐",
   failed: "✗",
+  unknown: "·",
 };
+
+/** A status glyph in its terminal colour. */
+export const statusGlyph = (status: Status): string =>
+  status === "success"
+    ? paint.green(GLYPHS.success)
+    : status === "waiting"
+      ? paint.yellow(GLYPHS.waiting)
+      : status === "failed"
+        ? paint.red(GLYPHS.failed)
+        : paint.dim(GLYPHS.unknown);
 
 const ESC = "\u001b[";
 export const paint = {
@@ -54,8 +69,15 @@ export const titleOf = (step: ToolStep) =>
 
 export const iconOf = (step: ToolStep) => step.display?.icon ?? "glyph:tool";
 
+/** A chip's text: the host's label, and how many values hold it. */
+const chipText = (chip: DisplayChip) => {
+  const count =
+    chip.kind === "amount" || chip.kind === "unbound" ? chip.count : undefined;
+  return count && count > 1 ? `${chip.label} ×${count}` : chip.label;
+};
+
 export const chipsOf = (step: ToolStep) =>
-  plain((step.display?.chips ?? []).map((chip) => chip.label).join(" · "));
+  plain((step.display?.chips ?? []).map(chipText).join(" · "));
 
 /** One step as one line: `✓ Simulated 2 transactions  Base · 2 transactions`. */
 export function stepLine(step: ToolStep, color: boolean): string {
