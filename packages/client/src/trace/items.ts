@@ -226,6 +226,7 @@ const toolPart = (
   toolName: event.tool_name,
   args: undefined,
   result: event.result,
+  ...(event.display && { display: event.display }),
 });
 
 /**
@@ -250,6 +251,7 @@ const inlineToolResult = (event: MessageEvent) => {
         ? event.tool_name
         : topic,
     args: event.tool_arguments,
+    display: event.display,
   };
 };
 
@@ -270,6 +272,7 @@ const inlineToolPart = (
     toolName: tool.toolName,
     args: tool.args,
     result,
+    ...(tool.display && { display: tool.display }),
   };
 };
 
@@ -305,13 +308,18 @@ export const tracePart = (
   return null;
 };
 
-/** A re-delivered tool part keeps the arguments an earlier delivery carried. */
+/** A re-delivered tool part keeps the arguments and display an earlier delivery carried. */
 export const mergeTracePart = (
   previous: TracePart | undefined,
   part: TracePart,
 ): TracePart =>
   previous?.type === "tool-call" && part.type === "tool-call"
-    ? { ...previous, ...part, args: part.args ?? previous.args }
+    ? {
+        ...previous,
+        ...part,
+        args: part.args ?? previous.args,
+        display: part.display ?? previous.display,
+      }
     : part;
 
 /** One turn's events as trace rows, joined with its live delegated runs. */

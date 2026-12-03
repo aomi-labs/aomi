@@ -2,6 +2,7 @@ import type {
   Action,
   CommitController,
   CommitView,
+  Display,
   Event,
 } from "@aomi-labs/client";
 import {
@@ -10,11 +11,6 @@ import {
   summarizeSimulation,
 } from "@aomi-labs/client";
 import { selectTaskRuns } from "@aomi-labs/react";
-import {
-  messageChainId,
-  packageOf,
-  unwrapToolStep,
-} from "@aomi-labs/client/trace";
 import { svmTransactionLabel } from "./transaction-label";
 
 type RecordValue = Record<string, unknown>;
@@ -25,6 +21,8 @@ export type ActivityTransaction = {
   family: "evm" | "svm";
   label: string;
   kind: string;
+  /** The staging step's display, for its icon until a commit has its own. */
+  display?: Display;
   chainId?: number;
   cluster?: string;
   raw: RecordValue;
@@ -118,10 +116,48 @@ function instructionBundle(items: unknown[]): RecordValue | undefined {
   };
 }
 
+/** A tool result without the envelopes the host may wrap it in. */
+function unwrapResult(value: unknown): RecordValue | undefined {
+  const result = record(value);
+  if (!result || result.is_error === true || "error" in result) return result;
+  if ("__aomi_tool_value" in result)
+    return unwrapResult(result.__aomi_tool_value);
+  if ("__aomi_tool_return" in result)
+    return unwrapResult(result.__aomi_tool_return);
+  if (
+    ("__aomi_tool_routes" in result || "RoutedToolReturn" in result) &&
+    "value" in result
+  )
+    return unwrapResult(result.value);
+  return result;
+}
+
+/** The package an activated id belongs to: a hosted package's skill
+ * (`<publisher>/<package>/<skill>`) names its package, any other id is one. */
+const packageOf = (id: string): string =>
+  id.split("/").length === 3 ? id.slice(0, id.lastIndexOf("/")) : id;
+
+/**
+ * The network a message signature is for, only when the message itself names
+ * it: an EIP-712 `domain.chainId`. A commit's own chain id is the wallet's
+ * active chain for a plain-text message, so it never counts.
+ */
+function messageChainId(commit: CommitView): number | undefined {
+  const payloads = record(record(commit.review)?.request)?.payloads;
+  for (const payload of Array.isArray(payloads) ? payloads : []) {
+    const raw = record(record(record(payload)?.typed_data)?.domain)?.chainId;
+    const chainId =
+      typeof raw === "string" && /^\d+$/.test(raw) ? Number(raw) : raw;
+    if (typeof chainId === "number" && Number.isSafeInteger(chainId) && chainId)
+      return chainId;
+  }
+  return undefined;
+}
+
 /** Only complete tool records are projected; streamed child previews are not authoritative. */
 function toolRecord(
   event: Event,
-): { name: string; result: RecordValue } | undefined {
+): { name: string; result: RecordValue; display?: Display } | undefined {
   let name: string, result: unknown;
   if (event.type === "message" && event.tool_result) {
     name = event.tool_name ?? event.tool_result[0];
@@ -130,8 +166,10 @@ function toolRecord(
     name = event.tool_name;
     result = record(event.result);
   } else return;
-  const unwrapped = unwrapToolStep({ toolName: name, result }).resultRecord;
-  return unwrapped ? { name, result: unwrapped } : undefined;
+  const unwrapped = unwrapResult(result);
+  return unwrapped
+    ? { name, result: unwrapped, display: event.display }
+    : undefined;
 }
 
 /** A card's fields for transaction `index` of a wallet request. */
@@ -281,7 +319,7 @@ export function selectActivity(
     }
     const tool = toolRecord(event);
     if (!tool || tool.result.error || tool.result.is_error === true) continue;
-    const { name, result } = tool;
+    const { name, result, display } = tool;
     if (Array.isArray(result.commits))
       for (const view of result.commits) {
         const id = string(record(view)?.commit_id);
@@ -347,11 +385,9 @@ export function selectActivity(
           sequence: previous?.sequence ?? event.sequence,
           turnId: event.turn_id,
           family: txFamily,
-          label:
-            string(tx.label) ??
-            string(tx.description) ??
-            `Transaction ${pendingId}`,
+          label: string(tx.label) ?? string(tx.description) ?? "",
           kind: string(tx.kind) ?? "transaction",
+          display,
           chainId: number(tx.chain_id),
           cluster: string(tx.cluster),
           raw: tx,
@@ -362,26 +398,6 @@ export function selectActivity(
           byId.set(`${event.turn_id}:${txFamily}:${member}`, item);
       }
     }
-    // Retired Jupiter tool: its staged ids came back as `ix_ids`.
-    if (name === "jupiter_prepare_swap")
-      for (const id of ids(result.ix_ids)) {
-        const key = `${event.turn_id}:svm:${id}`;
-        if (!staged.has(key)) {
-          const item: ActivityTransaction = {
-            id: key,
-            sequence: event.sequence,
-            turnId: event.turn_id,
-            family: "svm",
-            label: string(result.description) ?? "Jupiter swap instruction",
-            kind: "swap",
-            cluster: string(result.cluster),
-            raw: { ...result, pending_ix_id: id },
-            stage: "staged",
-          };
-          staged.set(key, item);
-          byId.set(key, item);
-        }
-      }
     const sim = record(result.simulation);
     if (sim) {
       const affected = ids(
@@ -558,7 +574,7 @@ export function selectActivity(
         // Only a chain the message names; the commit's own is the wallet's.
         ...(commit.chain_family === "svm"
           ? { cluster: commit.chain_ref }
-          : { chainId: messageChainId([commit as unknown as RecordValue]) }),
+          : { chainId: messageChainId(commit) }),
         raw: {},
       });
       continue;

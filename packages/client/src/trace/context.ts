@@ -3,7 +3,8 @@ import type {
   ContextCompactingEvent,
   ToolOutputTrimmedEvent,
 } from "../agent/types";
-import type { InterpretedToolStep, ToolChip, TraceToolPart } from "./types";
+import type { Display } from "../agent/types";
+import type { TraceToolPart } from "./types";
 
 /**
  * Reserved part name for context steps (#1240): earlier conversation
@@ -90,52 +91,55 @@ const size = (bytes: number): string =>
 
 const seconds = (ms: number): string => `${(ms / 1_000).toFixed(1)} s`;
 
-export const interpretContextStep = (
-  step: ContextStep,
-): InterpretedToolStep => {
-  const chip = (label: string): ToolChip => ({ label, icon: "layers" });
+/** A context step as the trace shows it: a quiet row of the host's shape. */
+export const contextDisplay = (step: ContextStep): Display => {
+  const row = (
+    icon: string,
+    verb: string,
+    noun: string,
+    running: string,
+    label: string,
+  ): Display => ({
+    icon,
+    title: { running, done: `${verb} ${noun}`, source: "host" },
+    phrase: { verb, noun },
+    tier: 4,
+    quiet: true,
+    chips: [{ kind: "text", icon, label }],
+  });
   switch (step.kind) {
     case "compacting":
-      return {
-        icon: "archive",
-        title: "Summarizing earlier conversation",
-        chips: [chip(`${tokens(step.tokensBefore)} tokens`)],
-        confidence: "high",
-        rawLabel: "context_compacting",
-        failed: false,
-      };
+      return row(
+        "glyph:archive",
+        "Summarized",
+        "earlier conversation",
+        "Summarizing earlier conversation",
+        `${tokens(step.tokensBefore)} tokens`,
+      );
     case "compacted":
       return step.published
-        ? {
-            icon: "archive",
-            title: "Summarized earlier conversation",
-            chips: [
-              chip(
-                `${tokens(step.tokensBefore)} to ${tokens(step.tokensAfter)} tokens`,
-              ),
-            ],
-            confidence: "high",
-            rawLabel: "context_compacted",
-            failed: false,
-          }
-        : {
-            icon: "archive",
-            title: "Could not use the summary",
-            chips: [],
-            confidence: "high",
-            rawLabel: "context_compacted",
-            failed: false,
-            outcome: "incomplete",
-          };
+        ? row(
+            "glyph:archive",
+            "Summarized",
+            "earlier conversation",
+            "Summarizing earlier conversation",
+            `${tokens(step.tokensBefore)} to ${tokens(step.tokensAfter)} tokens`,
+          )
+        : row(
+            "glyph:archive",
+            "Could not use",
+            "the summary",
+            "Summarizing earlier conversation",
+            "Oldest messages left out",
+          );
     case "trimmed":
-      return {
-        icon: "trim",
-        title: `Trimmed ${step.tool} output`,
-        chips: [chip(`${size(step.bytes)} to ${tokens(step.tokens)} tokens`)],
-        confidence: "high",
-        rawLabel: "tool_output_trimmed",
-        failed: false,
-      };
+      return row(
+        "glyph:trim",
+        "Trimmed",
+        `${step.tool} output`,
+        `Trimming ${step.tool} output`,
+        `${size(step.bytes)} to ${tokens(step.tokens)} tokens`,
+      );
   }
 };
 

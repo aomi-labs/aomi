@@ -24,9 +24,16 @@ import {
 } from "react";
 import { CaretDownIcon, CircleNotchIcon, XIcon } from "@/icons/ui-icons";
 import { useAomiRuntime } from "@aomi-labs/react";
-import { projectCommitLifecycle, reviewEligibility } from "@aomi-labs/client";
-import { useTraceAttribution } from "@/thread/trace-attribution";
-import { packageChip } from "@/thread/attribution";
+import {
+  projectCommitLifecycle,
+  reviewEligibility,
+  type DisplayChip,
+} from "@aomi-labs/client";
+import { skillLabel } from "@/composer/capabilities/skill-label";
+import {
+  useTraceAttribution,
+  type TraceAttribution,
+} from "@/thread/trace-attribution";
 import { ToolChipView } from "@/thread/tool-chip";
 import { traceIcon } from "@/thread/trace-icons";
 import { SectionHeader } from "@/ui/aomi/section-header";
@@ -574,7 +581,7 @@ function ActivitySheet({
           exit={{ opacity: 0 }}
           transition={transition}
           onClick={onClose}
-          className="absolute inset-0 bg-aomi-backdrop backdrop-blur-aomi"
+          className="bg-aomi-backdrop backdrop-blur-aomi absolute inset-0"
         />
         <m.aside
           role="dialog"
@@ -781,7 +788,7 @@ function Group({
         inert={!open}
         data-activity-group-content={title}
         className={cn(
-          "grid transition-[grid-template-rows,opacity] duration-base ease-aomi motion-reduce:transition-none",
+          "duration-base ease-aomi grid transition-[grid-template-rows,opacity] motion-reduce:transition-none",
           open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
         )}
       >
@@ -840,7 +847,7 @@ function GroupHeader({
             >
               <CaretDownIcon
                 className={cn(
-                  "size-3.5 transition-transform duration-base ease-aomi motion-reduce:transition-none",
+                  "duration-base ease-aomi size-3.5 transition-transform motion-reduce:transition-none",
                   open && "rotate-180",
                 )}
               />
@@ -920,6 +927,21 @@ function ShowSome({
   );
 }
 
+/** An activated package as the Library names it; a built-in skill's id is
+ * not a package's, so it draws the skill's own mark. */
+function packageChip(
+  id: string,
+  { packages }: TraceAttribution,
+): Extract<DisplayChip, { kind: "text" }> {
+  return {
+    kind: "text",
+    icon: id.includes("/") ? `package:${id}` : `skill:${id}`,
+    label:
+      packages?.find((item) => item.id === id)?.label ??
+      skillLabel({ name: id.split("/").at(-1) ?? id }),
+  };
+}
+
 /** Folded Packages: each package's mark, as many as fit, then "+N". */
 function PackageLogos({ ids }: { ids: string[] }) {
   const attribution = useTraceAttribution();
@@ -928,9 +950,7 @@ function PackageLogos({ ids }: { ids: string[] }) {
     <span className="flex items-center gap-1.5">
       {ids.slice(0, max).map((id) => {
         const chip = packageChip(id, attribution);
-        const Glyph =
-          attribution.packages?.find((item) => item.id === id)?.Icon ??
-          traceIcon(chip.icon ?? "package");
+        const Glyph = traceIcon(chip.icon, attribution.packages);
         return (
           <Glyph
             key={id}

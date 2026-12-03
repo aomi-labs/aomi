@@ -1,11 +1,19 @@
-import type { InterpretedToolStep } from "@aomi-labs/client/trace";
+import type { ToolStep } from "@aomi-labs/client";
 
 export type Status = "success" | "waiting" | "failed";
 
-export function statusOf(step: InterpretedToolStep): Status {
-  if (step.failed || step.outcome === "failed" || step.outcome === "cancelled")
+const WAITING = new Set(["awaiting_signature", "awaiting_approval", "pending"]);
+
+/** How a finished step ended, from the host's display. */
+export function statusOf(step: ToolStep): Status {
+  const display = step.display;
+  const status = display?.chips.find((chip) => chip.kind === "status");
+  if (
+    display?.result?.kind === "problem" ||
+    (status?.kind === "status" && status.status === "failed")
+  )
     return "failed";
-  return step.outcome === "waiting" || step.icon === "pending"
+  return status?.kind === "status" && WAITING.has(status.status)
     ? "waiting"
     : "success";
 }
@@ -40,13 +48,17 @@ export const plain = (text: string) => text.replace(CONTROL, " ");
 export const plainText = (text: string) =>
   text.replace(CONTROL, (run) => run.replace(/[^\n\t]/gu, " "));
 
-export const titleOf = (step: InterpretedToolStep) => plain(step.title);
+/** The host's title for a finished step, else its tool name. */
+export const titleOf = (step: ToolStep) =>
+  plain(step.display?.title.done ?? step.name);
 
-export const chipsOf = (step: InterpretedToolStep) =>
-  plain(step.chips.map((chip) => chip.label).join(" · "));
+export const iconOf = (step: ToolStep) => step.display?.icon ?? "glyph:tool";
 
-/** One decoded step as one line: `✓ Simulate transaction  Base · 2 txs`. */
-export function stepLine(step: InterpretedToolStep, color: boolean): string {
+export const chipsOf = (step: ToolStep) =>
+  plain((step.display?.chips ?? []).map((chip) => chip.label).join(" · "));
+
+/** One step as one line: `✓ Simulated 2 transactions  Base · 2 transactions`. */
+export function stepLine(step: ToolStep, color: boolean): string {
   const status = statusOf(step);
   const line =
     `${GLYPHS[status]} ${titleOf(step).padEnd(21)} ${chipsOf(step)}`.trimEnd();

@@ -6,9 +6,6 @@ import {
   normalizeSolanaCluster,
   shortAddress,
 } from "@aomi-labs/client";
-import { SignatureIcon, StackIcon } from "@/icons/ui-icons";
-import { STAGED_ACTION_ICON_REGISTRY } from "@aomi-labs/client/trace";
-import { traceIcon } from "@/thread/trace-icons";
 import { getDefaultSvmNetworkLabel } from "@/wallet/catalog/svm-networks";
 
 /** What the panel and the sign page say once a transaction is out, until
@@ -51,31 +48,6 @@ const STALE_FAILED_SIMULATION_WARNING = "simulation did not pass";
 export const focusRing =
   "outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-aomi-ring";
 
-export type TransactionView = {
-  label: string;
-  network: string;
-  chainId?: number;
-  destination?: string;
-  protocol?: string;
-  kind: "approval" | "action";
-  Icon: TransactionIcon;
-};
-
-export function transactionSemantic(
-  label: string,
-  kind?: string,
-): Pick<TransactionView, "kind" | "Icon"> {
-  const text = `${kind ?? ""} ${label}`.toLowerCase().replaceAll("_", " ");
-  const icon = STAGED_ACTION_ICON_REGISTRY.find(([pattern]) =>
-    pattern.test(text),
-  )?.[1];
-  const Icon = icon ? traceIcon(icon) : StackIcon;
-  return {
-    kind: /approv|allowance|permit/.test(text) ? "approval" : "action",
-    Icon,
-  };
-}
-
 export function pageRangeLabel(
   startIndex: number,
   visible: number,
@@ -99,49 +71,6 @@ export function simulationCostSummary(
   return simulation.status === "failed"
     ? "No gas will be spent"
     : "Gas estimate unavailable";
-}
-
-export function friendlyTransactionLabel(label: string, kind?: string): string {
-  let clean = label.trim();
-  const normalizedKind = kind?.toLowerCase() ?? "";
-
-  clean = clean
-    .replace(/\s+using\s+quote\s+\S+\s*$/i, "")
-    .replace(/\s+on\s+chain\s+\d+\s*$/i, "")
-    .replace(/^approve\s+li\.fi\s+swap\s+spender\s+for\s+exact\s+/i, "Approve ")
-    .replace(/^li\.fi\s+same-chain\s+swap\s+quote\s+\S+\s*:\s*/i, "Swap ")
-    .replace(/^li\.fi\s+same-chain\s+swap\s+/i, "Swap ")
-    .replace(/[^\S\n]+/g, " ")
-    .trim();
-
-  if (normalizedKind.includes("approve") && !/^approve\b/i.test(clean)) {
-    return `Approve ${clean}`;
-  }
-  // Bridges saved before the swap/bridge split carry the `lifi_swap` kind.
-  if (normalizedKind.includes("swap") && !/^(swap|bridge)\b/i.test(clean)) {
-    return `Swap ${clean}`;
-  }
-  return clean;
-}
-
-/**
- * A card's title and details: a label is `<short title>\n<details>`. An older
- * one-line label has no details, so its title keeps at most four words, and a
- * decoded call, e.g. `pool.supply(asset: 0x8335…, amount: 1000000)`, keeps its
- * function: `pool.supply(…)`. The card puts the full label on hover.
- */
-export function transactionTitle(label: string): {
-  title: string;
-  details?: string;
-} {
-  const [title, ...details] = label.split(/\s*\n\s*/u);
-  if (details.length) return { title, details: details.join(" ") };
-  const call = /^[\w$.-]+\((?!\))/u.exec(label);
-  if (call) return { title: `${call[0]}…)` };
-  const words = label.split(/\s+/u);
-  return {
-    title: words.length > 4 ? `${words.slice(0, 4).join(" ")}…` : label,
-  };
 }
 
 export function assetChangePresentation(
