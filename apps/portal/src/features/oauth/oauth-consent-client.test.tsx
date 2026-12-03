@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const SEARCH =
-  "client_id=codex-mcp&scope=agent%3Aread+mcp%3Aagent&resource=https%3A%2F%2Fstaging.aomi.chat%2Fv1%2Fagent%2Fmcp&exp=4102444800&sig=signed-request";
+  "client_id=codex-mcp&scope=mcp+aomi%3Aread+aomi%3Awrite&resource=https%3A%2F%2Fstaging.aomi.chat%2Fv1%2Fmcp&exp=4102444800&sig=signed-request";
 const mocks = vi.hoisted(() => ({ search: "" }));
 
 vi.mock("@/lib/navigation", () => ({
@@ -73,7 +73,7 @@ describe("OAuthConsentClient", () => {
         body: JSON.stringify({
           accept: true,
           oauth_query: mocks.search,
-          scope: "agent:read mcp:agent",
+          scope: "mcp aomi:read aomi:write",
         }),
       }),
     );
@@ -96,8 +96,8 @@ describe("OAuthConsentClient", () => {
 
   it("locks an agent's client to its wallet on an Ask-only link, then writes the pairs after the grant", async () => {
     mocks.search = SEARCH.replace(
-      "%2Fv1%2Fagent%2Fmcp",
-      "%2Fv1%2Fmcp%2Faomi%2Fworld",
+      "%2Fv1%2Fmcp&",
+      "%2Fv1%2Fmcp%2Faomi%2Fworld&",
     ).concat("&mode=ask");
     const writes: { url: string; body: unknown }[] = [];
     vi.stubGlobal(
@@ -194,8 +194,8 @@ describe("OAuthConsentClient", () => {
 
   it("never shows success when the wallet settings fail to save, and retries the same write", async () => {
     mocks.search = SEARCH.replace(
-      "%2Fv1%2Fagent%2Fmcp",
-      "%2Fv1%2Fmcp%2Faomi%2Fworld",
+      "%2Fv1%2Fmcp&",
+      "%2Fv1%2Fmcp%2Faomi%2Fworld&",
     );
     let puts = 0;
     vi.stubGlobal(
