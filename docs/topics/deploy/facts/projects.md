@@ -19,8 +19,3 @@ Project attribution.
 Private agents use `Aomi-Agent-Key`. Builder agent-key reads and rotation live
 under `builder/agents/:agent_id/agent-key`. Hosted MCP uses
 `https://<AGENT_MCP_HOST>/<publisher>/<name>`, with a plain slash.
-
-The account package ships `agent-mcp-resources.sql` for the account database's
-OAuth resource cutover. It copies resource policy, moves client links and
-resource arrays, preserves opaque credentials, and refuses ambiguous old
-names. The migration runs before the new routes serve traffic.

@@ -111,10 +111,5 @@ remain supported for REST sign-in.
 ### Hosted agent MCP resources
 
 Hosted resources use `https://<AGENT_MCP_HOST>/<publisher>/<name>` (else
-`<portal>/v1/mcp/<publisher>/<name>`). The account package still
-exports `@aomi-labs/account/agent-mcp-resources.sql` as a one-shot database
-migration. It resolves each former bare name to one canonical agent slug,
-rewrites resource and client links plus consent, access-token, refresh-token
-and device-code resource arrays, and preserves opaque credential values.
-Missing or ambiguous agent names abort the transaction. Runtime code
-reads only the canonical resource URI.
+`<portal>/v1/mcp/<publisher>/<name>`). Runtime code reads only the canonical
+resource URI; resources and grants for retired paths are not migrated.
