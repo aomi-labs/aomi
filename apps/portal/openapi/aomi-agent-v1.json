@@ -3661,6 +3661,10 @@
                 "properties": {
                   "enabled": {
                     "type": "boolean"
+                  },
+                  "accept": {
+                    "type": "boolean",
+                    "description": "The person accepts the warning shown for a package Aomi has not verified."
                   }
                 }
               }
@@ -5631,13 +5635,13 @@
         }
       },
       "IdempotencyKey": {
-        "in": "header",
         "name": "Idempotency-Key",
+        "in": "header",
         "required": true,
         "schema": {
-          "maxLength": 160,
+          "type": "string",
           "minLength": 1,
-          "type": "string"
+          "maxLength": 160
         }
       },
       "PipelineOperation": {
@@ -5715,14 +5719,14 @@
     },
     "responses": {
       "Error": {
+        "description": "Stable public error",
         "content": {
           "application/json": {
             "schema": {
               "$ref": "#/components/schemas/ErrorEnvelope"
             }
           }
-        },
-        "description": "Stable public error"
+        }
       },
       "PipelineDirectory": {
         "description": "Filesystem-like capability directory",
@@ -5784,7 +5788,7 @@
           "agent": {
             "type": ["string", "null"],
             "pattern": "^[^/ ]+/[^/ ]+$",
-            "description": "The agent a new session runs as, publisher/name. A session keeps its agent: naming another is refused with thread_agent_mismatch. Unknown is 404 agent_not_found. A browser Origin other than Aomi's portal that the agent's allowed_origins does not list is 403 origin_not_allowed."
+            "description": "The agent a new session runs as, publisher/name. A session keeps its agent: naming another is refused with thread_agent_mismatch. Unknown is 404 agent_not_found. A public agent (aomi/main, audience public) admits any browser Origin; for a signed-in or partner agent, a browser Origin other than Aomi's portal that its allowed_origins does not list is 403 origin_not_allowed."
           },
           "model": {
             "type": ["string", "null"]
@@ -6512,6 +6516,9 @@
           "signing_mode": {
             "type": "string",
             "enum": ["manual", "external", "auto"]
+          },
+          "display": {
+            "$ref": "#/components/schemas/Display"
           }
         }
       },
@@ -6943,6 +6950,9 @@
               "tool_arguments": {},
               "is_streaming": {
                 "type": "boolean"
+              },
+              "display": {
+                "$ref": "#/components/schemas/Display"
               }
             }
           }
@@ -7042,7 +7052,10 @@
               "tool_name": {
                 "type": "string"
               },
-              "result": {}
+              "result": {},
+              "display": {
+                "$ref": "#/components/schemas/Display"
+              }
             }
           }
         ]
@@ -7068,7 +7081,10 @@
               "tool_name": {
                 "type": "string"
               },
-              "result": {}
+              "result": {},
+              "display": {
+                "$ref": "#/components/schemas/Display"
+              }
             }
           }
         ]
@@ -8075,11 +8091,11 @@
         }
       },
       "ErrorEnvelope": {
+        "type": "object",
+        "required": ["error"],
         "properties": {
           "error": {}
-        },
-        "required": ["error"],
-        "type": "object"
+        }
       },
       "PipelineEvmAccountRequest": {
         "type": "object",
@@ -8394,7 +8410,8 @@
                   "description": "screening (native/verified/flagged/unverified/unknown), registry_sources, provider assessments. Approval is not issuer identity; absence is not spam."
                 },
                 "symbol": {
-                  "type": ["string", "null"]
+                  "type": ["string", "null"],
+                  "description": "Set only for Aomi's curated tokens and the native coin; null for any other token: refer to it by token_address, never by a ticker it claims."
                 },
                 "name": {
                   "type": ["string", "null"]
@@ -9772,6 +9789,379 @@
           }
         }
       },
+      "DisplayChip": {
+        "description": "One typed chip. Token text always comes from the host's trusted core: a vouched token shows its ticker and logo, any other its short address in the warning style.",
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["chain", "icon", "kind", "label"],
+            "properties": {
+              "chain": {
+                "type": "string",
+                "description": "CAIP-2: `eip155:8453`, `solana:mainnet-beta`."
+              },
+              "icon": {
+                "type": "string",
+                "description": "Icon key: `glyph:<name>`, `package:<id>`, `wallet:<brand>`, `chain:<caip2>` or `token:<id>`."
+              },
+              "kind": {
+                "const": "chain"
+              },
+              "label": {
+                "type": "string",
+                "description": "The text the chip shows (never wraps; clients cut it with an ellipsis)."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["chain", "amount", "vouched", "kind", "label"],
+            "properties": {
+              "chain": {
+                "type": "string",
+                "description": "CAIP-2: `eip155:8453`, `solana:mainnet-beta`."
+              },
+              "address": {
+                "type": "string",
+                "description": "The token; absent for the native coin."
+              },
+              "amount": {
+                "type": "string",
+                "description": "Whole tokens, at most six decimals, or `all`."
+              },
+              "icon": {
+                "type": "string",
+                "description": "Icon key: `glyph:<name>`, `package:<id>`, `wallet:<brand>`, `chain:<caip2>` or `token:<id>`."
+              },
+              "vouched": {
+                "type": "boolean"
+              },
+              "units": {
+                "type": "string",
+                "description": "Exact base units, when known."
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "How many values of the call hold this amount (two legs of 5 USDC: 2)."
+              },
+              "kind": {
+                "const": "amount"
+              },
+              "label": {
+                "type": "string",
+                "description": "The text the chip shows (never wraps; clients cut it with an ellipsis)."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["amount", "kind", "label"],
+            "properties": {
+              "chain": {
+                "type": "string",
+                "description": "CAIP-2: `eip155:8453`, `solana:mainnet-beta`."
+              },
+              "amount": {
+                "type": "string",
+                "description": "An amount of no settled token, as the call holds it."
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "How many values of the call hold this amount (two legs of 5 USDC: 2)."
+              },
+              "kind": {
+                "const": "unbound"
+              },
+              "label": {
+                "type": "string",
+                "description": "The text the chip shows (never wraps; clients cut it with an ellipsis)."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["chain", "address", "name", "kind", "label"],
+            "properties": {
+              "chain": {
+                "type": "string",
+                "description": "CAIP-2: `eip155:8453`, `solana:mainnet-beta`."
+              },
+              "address": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string",
+                "description": "Icon key: `glyph:<name>`, `package:<id>`, `wallet:<brand>`, `chain:<caip2>` or `token:<id>`."
+              },
+              "kind": {
+                "const": "token"
+              },
+              "label": {
+                "type": "string",
+                "description": "The text the chip shows (never wraps; clients cut it with an ellipsis)."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["chain", "address", "kind", "label"],
+            "properties": {
+              "chain": {
+                "type": "string",
+                "description": "CAIP-2: `eip155:8453`, `solana:mainnet-beta`."
+              },
+              "address": {
+                "type": "string",
+                "description": "A token the host does not vouch for."
+              },
+              "kind": {
+                "const": "address"
+              },
+              "label": {
+                "type": "string",
+                "description": "The text the chip shows (never wraps; clients cut it with an ellipsis)."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["chain", "address", "icon", "kind", "label"],
+            "properties": {
+              "chain": {
+                "type": "string",
+                "description": "CAIP-2: `eip155:8453`, `solana:mainnet-beta`."
+              },
+              "address": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string",
+                "description": "Icon key: `glyph:<name>`, `package:<id>`, `wallet:<brand>`, `chain:<caip2>` or `token:<id>`."
+              },
+              "kind": {
+                "const": "contract"
+              },
+              "label": {
+                "type": "string",
+                "description": "The text the chip shows (never wraps; clients cut it with an ellipsis)."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["icon", "kind", "label"],
+            "properties": {
+              "icon": {
+                "type": "string",
+                "description": "Icon key: `glyph:<name>`, `package:<id>`, `wallet:<brand>`, `chain:<caip2>` or `token:<id>`."
+              },
+              "address": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "wallet"
+              },
+              "label": {
+                "type": "string",
+                "description": "The text the chip shows (never wraps; clients cut it with an ellipsis)."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["n", "of", "kind", "label"],
+            "properties": {
+              "n": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "of": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "count"
+              },
+              "label": {
+                "type": "string",
+                "description": "The text the chip shows (never wraps; clients cut it with an ellipsis)."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["status", "icon", "kind", "label"],
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "staged",
+                  "passed",
+                  "failed",
+                  "awaiting_signature",
+                  "awaiting_approval",
+                  "pending",
+                  "signed",
+                  "confirmed",
+                  "done"
+                ]
+              },
+              "icon": {
+                "type": "string",
+                "description": "Icon key: `glyph:<name>`, `package:<id>`, `wallet:<brand>`, `chain:<caip2>` or `token:<id>`."
+              },
+              "kind": {
+                "const": "status"
+              },
+              "label": {
+                "type": "string",
+                "description": "The text the chip shows (never wraps; clients cut it with an ellipsis)."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["icon", "kind", "label"],
+            "properties": {
+              "icon": {
+                "type": "string",
+                "description": "Icon key: `glyph:<name>`, `package:<id>`, `wallet:<brand>`, `chain:<caip2>` or `token:<id>`."
+              },
+              "kind": {
+                "const": "text"
+              },
+              "label": {
+                "type": "string",
+                "description": "The text the chip shows (never wraps; clients cut it with an ellipsis)."
+              }
+            }
+          }
+        ],
+        "discriminator": {
+          "propertyName": "kind"
+        }
+      },
+      "Display": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "How a person sees a tool step or a commit card: the host's template, then the package's, then (reads only) the model's cleaned topic.",
+        "required": ["icon", "title", "phrase", "tier", "chips"],
+        "properties": {
+          "icon": {
+            "type": "string",
+            "description": "Icon key: `glyph:<name>`, `package:<id>`, `wallet:<brand>`, `chain:<caip2>` or `token:<id>`."
+          },
+          "title": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["running", "done", "source"],
+            "properties": {
+              "running": {
+                "type": "string",
+                "description": "While the step runs: `Checking USDC balance`."
+              },
+              "done": {
+                "type": "string",
+                "description": "Once done: `Checked USDC balance`."
+              },
+              "source": {
+                "type": "string",
+                "enum": ["host", "package", "model"]
+              },
+              "by": {
+                "type": "string",
+                "description": "The package whose template or contract title it is."
+              }
+            }
+          },
+          "phrase": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["verb", "noun"],
+            "description": "The done title split for burst headers.",
+            "properties": {
+              "verb": {
+                "type": "string"
+              },
+              "noun": {
+                "type": "string"
+              },
+              "owner": {
+                "type": "string",
+                "description": "The package the step belongs to, by display name."
+              }
+            }
+          },
+          "tier": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4,
+            "description": "Header priority: 0 sign/send, 1 stage/simulate/package writes, 2 package reads, 3 host reads, 4 context."
+          },
+          "quiet": {
+            "type": "boolean",
+            "description": "A context step: greyed, never leads a header."
+          },
+          "chips": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/DisplayChip"
+            }
+          },
+          "result": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "chip"],
+            "description": "This step's part of its burst header's Result chip.",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["answer", "moved", "problem"]
+              },
+              "chip": {
+                "$ref": "#/components/schemas/DisplayChip"
+              }
+            }
+          },
+          "group": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["key", "running", "done"],
+            "description": "Three or more steps of one burst sharing `key` fold into one row; the titles count with `{n}`.",
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "running": {
+                "type": "string"
+              },
+              "done": {
+                "type": "string"
+              }
+            }
+          },
+          "absorb": {
+            "type": "string",
+            "enum": ["approve", "simulate"],
+            "description": "The step folds into the next one in a header."
+          }
+        }
+      },
       "ThreadOrigin": {
         "type": "string",
         "enum": [
@@ -9976,6 +10366,9 @@
           "signing_mode": {
             "type": "string",
             "enum": ["manual", "external", "auto"]
+          },
+          "display": {
+            "$ref": "#/components/schemas/Display"
           },
           "origin": {
             "allOf": [
