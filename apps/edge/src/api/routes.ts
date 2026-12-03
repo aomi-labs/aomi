@@ -12,9 +12,8 @@ export type RouteName =
   | "api"
   | "bot-mini-app"
   | "health"
-  | "task"
-  | "task-discovery"
-  | "jwks"
+  | "builds"
+  | "x402-discovery"
   | "payment"
   | "agent";
 
@@ -27,8 +26,8 @@ export type Route = {
   agent?: string;
   /** Payment routes admit exact methods only. */
   methods?: readonly string[];
-  /** A Task discovery document the edge serves itself; `targets` is the API Server. */
-  document?: TaskDocument;
+  /** The x402 discovery document, which the edge serves itself. */
+  document?: "x402";
 };
 
 const API_HEADERS = [
@@ -77,24 +76,19 @@ export const CORS: Record<RouteName, CorsPolicy> = {
     expose: ["Payment-Required", "Payment-Response", "X-Request-Id"],
     maxAge: 1728000,
   },
-  task: {
-    origin: "task",
-    methods: ["POST"],
-    headers: ["Content-Type", "Payment-Signature"],
-    expose: ["Payment-Required", "Payment-Response"],
+  // The One Aomi HTTP mirror: credentials travel in Authorization (an account
+  // token or a Build `cap_`) and x402 headers, never in cookies, so any origin
+  // may call it, including the Build review page.
+  builds: {
+    origin: "any",
+    methods: ["GET", "HEAD", "POST"],
+    headers: ["Authorization", "Content-Type", "Idempotency-Key", "Payment-Signature", "X-Request-Id"],
+    expose: ["Payment-Required", "Payment-Response", "Retry-After", "X-Request-Id"],
     maxAge: 1728000,
   },
-  // A discovery read may answer with the body-bound 402, so its header is readable by anyone.
-  "task-discovery": {
+  "x402-discovery": {
     origin: "any",
     methods: ["GET", "HEAD"],
-    headers: ["Content-Type"],
-    expose: ["Payment-Required"],
-    maxAge: 1728000,
-  },
-  jwks: {
-    origin: "any",
-    methods: ["GET"],
     headers: ["Content-Type"],
     maxAge: 1728000,
   },
@@ -127,42 +121,39 @@ export const CORS: Record<RouteName, CorsPolicy> = {
 
 const BOT_MINI_APP_PATH = /^\/api\/bots\/telegram\/mini-app\/\d+\/wallet$/;
 
-export const TASK_BUILD_PATH = "/v1/task/build";
-
-export type TaskDocument = "agent" | "x402" | "openapi";
-
-/** Public discovery paths and the document the edge serves at each. */
-const TASK_DOCUMENTS: Readonly<Record<string, TaskDocument>> = {
-  "/.well-known/agent.json": "agent",
-  "/.well-known/x402": "x402",
-  // Domain crawlers get the Task contract, never the API Server's full schema.
-  "/openapi.json": "openapi",
-  "/v1/task/openapi.json": "openapi",
-};
-const TASK_JOB_PATH =
-  /^\/v1\/task\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/(status|result)$/i;
+export const X402_DISCOVERY_PATH = "/.well-known/x402";
 
 /**
- * Task job routes (status, result) are capability-addressed by their retrieval
- * token: a caller's Authorization, cookies and router headers never reach the
- * API Server.
+ * The One Aomi HTTP mirror on the API Server, with the methods each path
+ * admits: the public catalog and run, and the Build reads and writes. The
+ * edge checks no credential here: api-server verifies the account token or
+ * the Build `cap_` in Authorization, and prices `retrieve` and `commit`.
  */
-const TASK_REQUEST_HEADERS = [
-  "accept",
-  "content-type",
-  "content-length",
-  "payment-signature",
-  "user-agent",
-  "x-request-id",
+const BUILD_ID = "bld_[0-9a-f]{32}";
+const MIRROR_ROUTES: readonly [RegExp, readonly string[]][] = [
+  [/^\/v1\/catalog(?:\/dsl|\/[^/]+\/[^/]+)?$/, ["GET", "HEAD", "OPTIONS"]],
+  [/^\/v1\/run$/, ["POST", "OPTIONS"]],
+  [new RegExp(`^/v1/builds/${BUILD_ID}$`), ["GET", "HEAD", "OPTIONS"]],
+  [new RegExp(`^/v1/builds/${BUILD_ID}/(?:retrieve|commit)$`), ["POST", "OPTIONS"]],
 ];
-const TASK_HEADERS: HeaderPolicy = { request: new Set(TASK_REQUEST_HEADERS) };
 
 /**
- * Preparing a Task needs an account bearer, and a retry with the same
- * Idempotency-Key returns the same job. Cookies and router headers still stay here.
+ * What the mirror forwards: the caller's own Authorization (an account token
+ * or `Bearer cap_…`, untouched) and the x402 payment signature. Cookies and
+ * router headers never reach the API Server; every response header comes
+ * back, `Payment-Required` and `Payment-Response` included.
  */
-const TASK_BUILD_HEADERS: HeaderPolicy = {
-  request: new Set([...TASK_REQUEST_HEADERS, "authorization", "idempotency-key"]),
+const MIRROR_HEADERS: HeaderPolicy = {
+  request: new Set([
+    "authorization",
+    "accept",
+    "content-type",
+    "content-length",
+    "idempotency-key",
+    "payment-signature",
+    "user-agent",
+    "x-request-id",
+  ]),
 };
 
 /** Agent REST carries its own bearer; cookies and router headers never reach the API Server. */
@@ -201,10 +192,6 @@ const PAYMENT_ROUTES: readonly [RegExp, readonly string[]][] = [
     ["POST", "OPTIONS"],
   ],
 ];
-
-export function isTaskPath(pathname: string): boolean {
-  return pathname === TASK_BUILD_PATH || TASK_JOB_PATH.test(pathname);
-}
 
 function one(
   name: RouteName,
@@ -262,16 +249,16 @@ export function resolveRoute(
       methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     });
   if (cfg.apiServer) {
-    if (Object.hasOwn(TASK_DOCUMENTS, pathname))
-      return one("task-discovery", cfg.apiServer, "/", "", {
-        document: TASK_DOCUMENTS[pathname],
-        methods: ["GET", "HEAD"],
+    if (pathname === X402_DISCOVERY_PATH)
+      return one("x402-discovery", cfg.apiServer, "/", "", {
+        document: "x402",
+        methods: ["GET", "HEAD", "OPTIONS"],
       });
-    if (pathname === "/.well-known/jwks.json")
-      return one("jwks", cfg.apiServer, pathname, search);
-    if (isTaskPath(pathname))
-      return one("task", cfg.apiServer, pathname, search, {
-        headers: pathname === TASK_BUILD_PATH ? TASK_BUILD_HEADERS : TASK_HEADERS,
+    const mirror = MIRROR_ROUTES.find(([path]) => path.test(pathname));
+    if (mirror)
+      return one("builds", cfg.apiServer, pathname, search, {
+        headers: MIRROR_HEADERS,
+        methods: mirror[1],
       });
   }
   if (BOT_MINI_APP_PATH.test(pathname))

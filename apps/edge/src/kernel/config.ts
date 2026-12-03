@@ -17,7 +17,6 @@ export type Config = {
   manager: string | null;
   cors: {
     hostPatterns: readonly string[];
-    taskPublicOrigins: readonly string[];
   };
   portal: {
     hosts: ReadonlySet<string>;
@@ -128,7 +127,6 @@ export function config(env: EdgeEnv): Config {
       hostPatterns: list(env.CORS_ALLOWED_HOST_PATTERNS).map((pattern) =>
         pattern.toLowerCase(),
       ),
-      taskPublicOrigins: list(env.TASK_CORS_PUBLIC_ORIGINS),
     },
     portal: {
       hosts: portalHosts,

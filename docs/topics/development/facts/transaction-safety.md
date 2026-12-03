@@ -54,7 +54,7 @@ the normal reconciliation path before any new-eligibility check. Changing a mode
 cannot create another Submit for an uncertain attempt. Ordered Submit all checks
 the remaining cohort and stops when any leg is blocked, stale or unavailable.
 
-Standalone EVM Pipeline and Task build requests accept the optional top-level
+Standalone EVM Pipeline build requests accept the optional top-level
 `transactionSafetyMode` (`strict`, `balanced`, or `yolo`). When a
 request omits it, the backend uses the thread's saved policy, then the account
 default. An explicit request value overrides both for that request. Portable
