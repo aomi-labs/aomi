@@ -7,6 +7,7 @@ import { useChatViewFlag, type TaskRunState } from "@aomi-labs/react";
 import {
   contextDisplay,
   contextStepDetail,
+  isFinished,
   readOutputDetail,
   type TraceItem as TraceRowItem,
   type TraceToolPart,
@@ -17,7 +18,7 @@ import { ToolChipView } from "./tool-chip";
 import { useTraceAttribution } from "./trace-attribution";
 import { traceIcon } from "./trace-icons";
 import {
-  burstLine,
+  burstHeading,
   groupMembers,
   groupRows,
   resultChip,
@@ -39,7 +40,7 @@ import { agentStepCount, WorkingAgent } from "./working-agent";
 import { toDetailString, ToolStepRow } from "./working-trace-rows";
 
 export type DisplayToolPart = ToolCallMessagePart &
-  Pick<TraceToolPart, "display">;
+  Pick<TraceToolPart, "display" | "running">;
 type TraceItem = TraceRowItem<DisplayToolPart, TaskRunState>;
 
 type Step = {
@@ -98,7 +99,7 @@ function toStep(item: TraceItem): Step {
   switch (item.kind) {
     case "tool": {
       const { tool } = item;
-      const done = tool.result !== undefined;
+      const done = isFinished(tool);
       return {
         item,
         view: stepView(tool.toolName, tool.display, done, tool.result),
@@ -109,7 +110,7 @@ function toStep(item: TraceItem): Step {
     }
     case "read": {
       const last = item.parts[item.parts.length - 1]!;
-      const done = item.parts.every((part) => part.result !== undefined);
+      const done = item.parts.every(isFinished);
       return {
         item,
         view: stepView(last.toolName, last.display, done, last.result),
@@ -165,21 +166,6 @@ const LineText: FC<{ segments: readonly LineSegment[] }> = ({ segments }) => (
   </>
 );
 
-/** The line for `rows`: their joined phrases, else the first row's title. */
-const lineOf = (
-  rows: readonly TraceRow<Step>[],
-): { text: string; segments: LineSegment[]; icon: string } => {
-  const line = burstLine(rows);
-  if (line) return line;
-  const first = rows[0]!;
-  const view = first.kind === "group" ? first.view : first.step.view;
-  return {
-    text: view.title,
-    segments: [{ text: view.title, quiet: false }],
-    icon: view.icon,
-  };
-};
-
 /** One open row: a step, an agent, or a group whose members open beneath it. */
 const RowView: FC<{ row: TraceRow<Step>; active: boolean; live: boolean }> = ({
   row,
@@ -191,7 +177,12 @@ const RowView: FC<{ row: TraceRow<Step>; active: boolean; live: boolean }> = ({
       <ToolStepRow
         viewKey={`group:${row.steps[0]!.item.key}`}
         view={row.view}
-        members={groupMembers(row.steps).map((step) => step.view)}
+        members={groupMembers(row.steps).map((step) => ({
+          key: step.item.key,
+          view: step.view,
+          argsText: step.argsText,
+          detailText: step.detailText,
+        }))}
         active={active && !row.view.done}
         animate={false}
         animateUpdates={live}
@@ -205,7 +196,6 @@ const RowView: FC<{ row: TraceRow<Step>; active: boolean; live: boolean }> = ({
           agentId={item.agentId}
           run={item.run}
           tool={item.tool}
-          order={item.order}
           active={active}
           animate={false}
         />
@@ -254,16 +244,22 @@ export const TraceBurst: FC<{
     ? steps.slice(beat.from, Math.max(beat.from + 1, beat.to))
     : shown;
   const rows = useMemo(() => groupRows(steps), [steps]);
-  // While it runs, the line says what is happening now.
-  const running = plain ? part.findLast((step) => !step.view.done) : undefined;
+  const partRows = useMemo(
+    () => (part.length === steps.length ? rows : groupRows(part)),
+    [part, steps, rows],
+  );
+  // While it runs, the line says what is happening now; context never leads.
+  const running = plain
+    ? part.findLast((step) => !step.view.done && !step.view.quiet)
+    : undefined;
   const line = running
     ? {
         text: running.view.title,
         segments: [{ text: running.view.title, quiet: false }],
         icon: running.view.icon,
       }
-    : lineOf(groupRows(part));
-  const result = open ? undefined : resultChip(groupRows(part));
+    : burstHeading(partRows);
+  const result = open ? undefined : resultChip(partRows);
   const Icon = traceIcon(line.icon, packages);
   const count = shown.reduce(
     (total, { item }) =>
@@ -325,7 +321,7 @@ export const TraceBurst: FC<{
             </span>
           </span>
         )}
-        {count > 1 && (
+        {count > 1 && !("neutral" in line) && (
           <span
             data-flip="count"
             className="text-aomi-muted type-meta shrink-0 whitespace-nowrap tabular-nums"
@@ -358,7 +354,7 @@ export const TraceBurst: FC<{
             count={rows.length}
             expanded={all}
             onExpandedChange={setAll}
-            more={(expanded, total) => (
+            more={(expanded) => (
               <>
                 <CaretDownIcon
                   className={cn(
@@ -366,7 +362,8 @@ export const TraceBurst: FC<{
                     expanded && "rotate-180",
                   )}
                 />
-                {expanded ? "Show fewer" : `Show all ${total} steps`}
+                {/* Every step, group members included, as the line counts them. */}
+                {expanded ? "Show fewer" : `Show all ${steps.length} steps`}
               </>
             )}
           >

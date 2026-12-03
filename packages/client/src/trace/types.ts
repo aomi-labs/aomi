@@ -13,6 +13,9 @@ export type TraceToolPart = {
   args?: unknown;
   argsText?: string;
   result?: unknown;
+  /** The host is still working on it: its last word was a progress update,
+   * whose result is not the call's answer. */
+  running?: boolean;
   /** How a person sees the step, as the host renders it. */
   display?: Display;
 };

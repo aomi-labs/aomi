@@ -21,17 +21,26 @@ export const ARBITRUM = chain("eip155:42161", "Arbitrum");
 export const ETHEREUM = chain("eip155:1", "Ethereum");
 export const SOLANA = chain("solana:mainnet-beta", "Solana");
 
+const NATIVE = new Set(["ETH", "SOL"]);
+
+/** A vouched amount the host knows exactly (`whole`); natives have no address. */
 export const amount = (
   on: Chip<"chain">,
   value: string,
   symbol: string,
+  extra: Partial<Chip<"amount">> = {},
 ): Chip<"amount"> => ({
   kind: "amount",
   chain: on.chain,
+  ...(!NATIVE.has(symbol) && {
+    address: `${symbol.toLowerCase()}@${on.chain}`,
+  }),
   amount: value,
+  ...(/^\d+(\.\d+)?$/.test(value) && { whole: value }),
   label: `${value} ${symbol}`,
   icon: `token:${symbol.toLowerCase()}`,
   vouched: true,
+  ...extra,
 });
 
 export const token = (
@@ -47,10 +56,16 @@ export const token = (
   icon: `token:${symbol.toLowerCase()}`,
 });
 
-export const wallet = (brand: string, label: string): Chip<"wallet"> => ({
+/** A wallet chip; its address is the label's, so each name is one holder. */
+export const wallet = (
+  brand: string,
+  label: string,
+  address = `0x${label.toLowerCase().replace(/[^a-z0-9]/g, "")}`,
+): Chip<"wallet"> => ({
   kind: "wallet",
   label,
   icon: `wallet:${brand}`,
+  address,
 });
 
 export const contract = (
@@ -148,15 +163,21 @@ const activated = (names: string, on: Chip<"chain">) =>
     { quiet: true },
   );
 
-const simulated = (n: number, on: Chip<"chain">) =>
+/** A passed simulation of the staged calls `into` names. */
+const simulated = (n: number, on: Chip<"chain">, into: string[]) =>
   shown(
     `Simulated ${n} transactions`,
     { verb: "Simulated", noun: `${n} transactions` },
     1,
     "glyph:simulate",
     [on, count(n, "transactions"), PASSED],
-    { absorb: "simulate" },
+    { absorb: { kind: "simulate", into } },
   );
+
+/** An approval folding into the staged call to its spender. */
+const approves = (spender: string): Partial<Display> => ({
+  absorb: { kind: "approve", into: [spender] },
+});
 
 const askedToSign = (
   n: number,
@@ -190,7 +211,12 @@ const prepared = (
   icon: string,
   chips: DisplayChip[],
   result?: DisplayChip,
-) => shown(title, phrase, 1, icon, chips, result ? moved(result) : {});
+  refs?: string[],
+) =>
+  shown(title, phrase, 1, icon, chips, {
+    ...(result && moved(result)),
+    ...(refs && { refs }),
+  });
 
 export const USDC_BASE = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
 
@@ -208,8 +234,8 @@ export type Scenario = {
 
 const USDT_GROUP: Display["group"] = {
   key: "balance:usdt",
-  running: "Checking USDT in {n} wallets",
-  done: "Checked USDT in {n} wallets",
+  running: "Checking {n} USDT balances",
+  done: "Checked {n} USDT balances",
 };
 
 export const SCENARIOS: Scenario[] = [
@@ -238,7 +264,7 @@ export const SCENARIOS: Scenario[] = [
               amount(BASE, "0.4593", "USDT"),
               contract(BASE, "aomi/uniswap", "Uniswap router", "0x2626…e481"),
             ],
-            { absorb: "approve" },
+            approves("eip155:8453:0x2626"),
           ),
           prepared(
             "Prepared USDT → USDC swap",
@@ -246,6 +272,7 @@ export const SCENARIOS: Scenario[] = [
             "package:aomi/swap",
             [BASE, amount(BASE, "0.4593", "USDT"), STAGED],
             amount(BASE, "0.4593", "USDT"),
+            ["call:2", "eip155:8453:0x2626"],
           ),
         ],
       },
@@ -315,6 +342,7 @@ export const SCENARIOS: Scenario[] = [
             "package:aomi/morpho",
             [BASE, amount(BASE, "1204.5", "USDC"), STAGED],
             amount(BASE, "1204.5", "USDC"),
+            ["call:1"],
           ),
           prepared(
             "Prepared Aave withdrawal",
@@ -322,6 +350,7 @@ export const SCENARIOS: Scenario[] = [
             "package:aomi/aave",
             [BASE, amount(BASE, "850", "USDC"), STAGED],
             amount(BASE, "850", "USDC"),
+            ["call:2"],
           ),
           prepared(
             "Prepared Spark withdrawal",
@@ -329,8 +358,9 @@ export const SCENARIOS: Scenario[] = [
             "glyph:arrow-up-right",
             [BASE, amount(BASE, "312.08", "USDC"), STAGED],
             amount(BASE, "312.08", "USDC"),
+            ["call:3"],
           ),
-          simulated(3, BASE),
+          simulated(3, BASE, ["call:1", "call:2", "call:3"]),
         ],
       },
     ],
@@ -379,7 +409,7 @@ export const SCENARIOS: Scenario[] = [
         ],
       },
     ],
-    lines: ["Checked USDT in 9 wallets"],
+    lines: ["Checked 9 USDT balances"],
     results: ["0.4593 USDT"],
   },
   {
@@ -416,6 +446,8 @@ export const SCENARIOS: Scenario[] = [
             { verb: "Prepared", noun: "withdrawal", owner: "Aave" },
             "package:aomi/aave",
             [ARBITRUM, amount(ARBITRUM, "0.0002", "WETH"), STAGED],
+            undefined,
+            ["call:1"],
           ),
           shown(
             "Quoted WETH → USDC bridge",
@@ -438,7 +470,7 @@ export const SCENARIOS: Scenario[] = [
               amount(ARBITRUM, "0.0002", "WETH"),
               contract(ARBITRUM, "aomi/bridge", "LI.FI Diamond", "0x1231…4EaE"),
             ],
-            { absorb: "approve" },
+            approves("eip155:42161:0x1231"),
           ),
           prepared(
             "Prepared WETH → USDC bridge",
@@ -446,8 +478,9 @@ export const SCENARIOS: Scenario[] = [
             "package:aomi/bridge",
             [ARBITRUM, amount(ARBITRUM, "0.0002", "WETH"), STAGED],
             amount(ARBITRUM, "0.0002", "WETH"),
+            ["call:3", "eip155:42161:0x1231"],
           ),
-          simulated(3, ARBITRUM),
+          simulated(3, ARBITRUM, ["call:1", "call:2", "call:3"]),
         ],
       },
     ],
@@ -489,6 +522,7 @@ export const SCENARIOS: Scenario[] = [
             "package:aomi/jupiter",
             [SOLANA, amount(SOLANA, "1.5", "SOL"), STAGED],
             amount(SOLANA, "1.5", "SOL"),
+            ["ix:1"],
           ),
           prepared(
             "Prepared SOL stake",
@@ -496,8 +530,9 @@ export const SCENARIOS: Scenario[] = [
             "package:aomi/marinade",
             [SOLANA, amount(SOLANA, "2", "SOL"), STAGED],
             amount(SOLANA, "2", "SOL"),
+            ["ix:2"],
           ),
-          simulated(2, SOLANA),
+          simulated(2, SOLANA, ["ix:1", "ix:2"]),
         ],
       },
       { note: "I staged the swap and the Marinade stake." },
@@ -563,7 +598,7 @@ export const SCENARIOS: Scenario[] = [
             1,
             "glyph:approve",
             [BASE, token(BASE, "USDC", USDC_BASE), STAGED],
-            { absorb: "approve" },
+            approves("eip155:8453:0xaave"),
           ),
           prepared(
             "Prepared Aave repayment",
@@ -571,6 +606,7 @@ export const SCENARIOS: Scenario[] = [
             "package:aomi/aave",
             [BASE, amount(BASE, "120", "USDC"), STAGED],
             amount(BASE, "120", "USDC"),
+            ["call:2", "eip155:8453:0xaave"],
           ),
           prepared(
             "Prepared USDC transfer",
@@ -578,6 +614,7 @@ export const SCENARIOS: Scenario[] = [
             "glyph:send",
             [BASE, amount(BASE, "5", "USDC"), STAGED],
             amount(BASE, "5", "USDC"),
+            ["call:3"],
           ),
           prepared(
             "Prepared USDC → ETH swap",
@@ -585,8 +622,9 @@ export const SCENARIOS: Scenario[] = [
             "package:aomi/swap",
             [BASE, amount(BASE, "10", "USDC"), STAGED],
             amount(BASE, "10", "USDC"),
+            ["call:4"],
           ),
-          simulated(4, BASE),
+          simulated(4, BASE, ["call:1", "call:2", "call:3", "call:4"]),
         ],
       },
     ],
@@ -594,7 +632,7 @@ export const SCENARIOS: Scenario[] = [
       "Checked holdings and found JUP",
       "Prepared Aave repayment, USDC transfer and ETH swap",
     ],
-    results: ["10 tokens", "135 USDC"],
+    results: [undefined, "135 USDC"],
   },
 ];
 

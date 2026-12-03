@@ -10,10 +10,9 @@ import { MarkdownText } from "./markdown-text";
 import { useTraceAttribution } from "./trace-attribution";
 import { traceIcon } from "./trace-icons";
 import { ToolChipView } from "./tool-chip";
-import { chipIcon, isZeroAmount, type StepView } from "./trace-display";
+import type { DisplayChip } from "@aomi-labs/client";
+import { chipLabel, isEmptyAmount, type StepView } from "./trace-display";
 import { testIds } from "@/test-ids";
-
-export { ToolChipView } from "./tool-chip";
 
 /**
  * The primitive rows shared by the mother trace (`working-trace.tsx`) and a
@@ -44,21 +43,77 @@ export const DETAIL_BOX_CLASS =
 
 const MAX_VISIBLE_CHIPS = 3;
 
-/** The marker in a row's icon column: the step's icon, or how it ended. */
-export const StepMarker: FC<{ view: StepView; active: boolean }> = ({
-  view,
-  active,
-}) => {
-  const { packages } = useTraceAttribution();
-  const Icon = traceIcon(view.icon, packages);
-  if (view.done && !active) {
-    if (view.outcome === "failed")
-      return <XIcon className="text-aomi-danger size-3.5" />;
-    if (view.outcome === "waiting")
-      return <ClockIcon className="text-aomi-muted size-3.5" />;
-    return <Icon className="text-aomi-muted size-4" />;
-  }
-  return <Icon className="text-aomi-muted size-3.5" />;
+/** A key per chip that survives reordering: what it names (kind, label,
+ * chain, address), and an occurrence number for exact repeats. */
+const chipKeysOf = (chips: readonly DisplayChip[]): string[] => {
+  const seen = new Map<string, number>();
+  return chips.map((chip) => {
+    const key = [
+      chip.kind,
+      chip.label,
+      "chain" in chip ? chip.chain : "",
+      "address" in chip ? chip.address : "",
+    ].join("|");
+    const n = seen.get(key) ?? 0;
+    seen.set(key, n + 1);
+    return n ? `${key}#${n}` : key;
+  });
+};
+
+/** How a step stands, for screen readers and the status mark. */
+const statusText = (view: StepView): string =>
+  !view.done
+    ? "Running"
+    : view.outcome === "failed"
+      ? "Failed"
+      : view.outcome === "waiting"
+        ? "Waiting"
+        : view.outcome === "unknown"
+          ? "Finished"
+          : "Done";
+
+/** A failed or waiting step's mark after its title, in the muted ink. */
+const StatusMark: FC<{ view: StepView }> = ({ view }) => {
+  const Mark =
+    view.done && view.outcome === "failed"
+      ? XIcon
+      : view.done && view.outcome === "waiting"
+        ? ClockIcon
+        : undefined;
+  return (
+    <>
+      <span className="sr-only">{statusText(view)}</span>
+      {Mark && (
+        <Mark
+          data-status={view.outcome}
+          aria-hidden="true"
+          className="text-aomi-muted size-3 shrink-0"
+        />
+      )}
+    </>
+  );
+};
+
+/** A row's raw detail: the call's args and result. */
+const Detail: FC<{ argsText?: string; detailText?: string }> = ({
+  argsText,
+  detailText,
+}) => (
+  <>
+    {argsText && <pre className={DETAIL_BOX_CLASS}>{argsText}</pre>}
+    {detailText !== undefined && (
+      <pre className={DETAIL_BOX_CLASS}>{detailText}</pre>
+    )}
+  </>
+);
+
+/** One member of a group row, with the raw detail behind its own toggle. */
+export type GroupMember = {
+  /** The original call's key. */
+  key: string;
+  view: StepView;
+  argsText?: string;
+  detailText?: string;
 };
 
 /**
@@ -74,7 +129,7 @@ export const ToolStepRow: FC<{
   argsText?: string;
   detailText?: string;
   /** A group's own steps, listed when the row opens. */
-  members?: readonly StepView[];
+  members?: readonly GroupMember[];
   active: boolean;
   animate: boolean;
   animateUpdates?: boolean;
@@ -96,8 +151,10 @@ export const ToolStepRow: FC<{
   );
   const hasDetail =
     members !== undefined || detailText !== undefined || argsText !== undefined;
+  const { packages } = useTraceAttribution();
+  const Icon = traceIcon(view.icon, packages);
   const shownChips = view.chips.slice(0, MAX_VISIBLE_CHIPS);
-  const chipKeys = shownChips.map((chip) => `${chip.kind}:${chip.label}`);
+  const chipKeys = chipKeysOf(shownChips);
   const seenChipKeys = useRef(new Set(animate ? [] : chipKeys));
   useEffect(() => {
     chipKeys.forEach((key) => seenChipKeys.current.add(key));
@@ -121,7 +178,12 @@ export const ToolStepRow: FC<{
         className="aui-working-step-header group/step flex w-full min-w-0 items-center gap-2.5 text-left disabled:cursor-default"
       >
         <span className="relative flex size-4 shrink-0 items-center justify-center">
-          <StepMarker view={view} active={active} />
+          <Icon
+            className={cn(
+              "text-aomi-muted",
+              view.done && !active ? "size-4" : "size-3.5",
+            )}
+          />
         </span>
         <span
           title={view.by ? `${view.title} · ${view.by}` : undefined}
@@ -136,6 +198,7 @@ export const ToolStepRow: FC<{
         >
           {view.title}
         </span>
+        <StatusMark view={view} />
         {/* Detail affordance stays quiet until the row is hovered (or open). */}
         {hasDetail && (
           <CaretRightIcon
@@ -155,6 +218,8 @@ export const ToolStepRow: FC<{
             <ToolChipView
               key={chipKeys[i]}
               chip={chip}
+              // The lead mark already shows this package's logo.
+              bare={chip.kind === "contract" && chip.icon === view.icon}
               index={i}
               animate={
                 animate ||
@@ -170,12 +235,7 @@ export const ToolStepRow: FC<{
           {members ? (
             <GroupMembers members={members} />
           ) : (
-            <>
-              {argsText && <pre className={DETAIL_BOX_CLASS}>{argsText}</pre>}
-              {detailText !== undefined && (
-                <pre className={DETAIL_BOX_CLASS}>{detailText}</pre>
-              )}
-            </>
+            <Detail argsText={argsText} detailText={detailText} />
           )}
         </div>
       )}
@@ -183,50 +243,77 @@ export const ToolStepRow: FC<{
   );
 };
 
-/** A group's steps, one line each: who (wallet), where (chain), what it found. */
-const GroupMembers: FC<{ members: readonly StepView[] }> = ({ members }) => {
+/** A group's steps, one line each: who (wallet, else the step's title),
+ * where (chain) and the member's other chips; each opens its raw detail. */
+const GroupMembers: FC<{ members: readonly GroupMember[] }> = ({ members }) => (
+  <div
+    data-testid="trace-group-members"
+    className="border-aomi-border bg-aomi-surface rounded-control divide-aomi-border-soft divide-y border px-2"
+  >
+    {members.map((member) => (
+      <GroupMemberRow key={member.key} member={member} />
+    ))}
+  </div>
+);
+
+const GroupMemberRow: FC<{ member: GroupMember }> = ({ member }) => {
   const { packages } = useTraceAttribution();
+  const [open, setOpen] = useChatViewFlag(`member:${member.key}`, false);
+  const { view, argsText, detailText } = member;
+  const who = view.chips.find((chip) => chip.kind === "wallet");
+  const chain = view.chips.find((chip) => chip.kind === "chain");
+  const rest = view.chips.filter((chip) => chip !== who && chip !== chain);
+  const amount = rest.find((chip) => chip.kind === "amount");
+  const Who = traceIcon(who?.icon ?? view.icon, packages);
+  const Chain = chain && traceIcon(chain.icon, packages);
+  const hasDetail = argsText !== undefined || detailText !== undefined;
   return (
-    <div
-      data-testid="trace-group-members"
-      className="border-aomi-border bg-aomi-surface rounded-control divide-aomi-border-soft divide-y border px-2"
-    >
-      {members.map((member, index) => {
-        const who =
-          member.chips.find((chip) => chip.kind === "wallet") ??
-          member.chips.find((chip) => chip.kind !== "chain");
-        const chain = member.chips.find((chip) => chip.kind === "chain");
-        const amount = member.chips.find((chip) => chip.kind === "amount");
-        const Who = traceIcon(who ? chipIcon(who) : member.icon, packages);
-        const Chain = chain && traceIcon(chain.icon, packages);
-        return (
-          <div
+    <div>
+      <button
+        type="button"
+        disabled={!hasDetail}
+        aria-expanded={hasDetail ? open : undefined}
+        onClick={() => setOpen((value) => !value)}
+        className={cn(
+          "type-label group/member flex min-h-[30px] w-full min-w-0 items-center gap-2 text-left disabled:cursor-default",
+          amount && isEmptyAmount(amount) ? "text-aomi-muted" : "text-aomi-fg",
+        )}
+      >
+        <Who className="size-3.5 shrink-0" />
+        <span className="min-w-0 flex-1 truncate">
+          {who?.label ?? view.title}
+        </span>
+        {chain && Chain && (
+          <span className="text-aomi-muted inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+            <Chain className="size-3.5" />
+            {chain.label}
+          </span>
+        )}
+        {rest.slice(0, 2).map((chip, index) => (
+          <span
             key={index}
-            className={cn(
-              "type-label flex min-h-[30px] min-w-0 items-center gap-2",
-              amount && isZeroAmount(amount)
-                ? "text-aomi-muted"
-                : "text-aomi-fg",
-            )}
+            data-member-chip={chip.kind}
+            className="min-w-0 max-w-[45%] shrink truncate whitespace-nowrap text-right tabular-nums"
           >
-            <Who className="size-3.5 shrink-0" />
-            <span className="min-w-0 flex-1 truncate">
-              {who?.label ?? member.title}
-            </span>
-            {chain && Chain && (
-              <span className="text-aomi-muted inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
-                <Chain className="size-3.5" />
-                {chain.label}
-              </span>
+            {chipLabel(chip)}
+          </span>
+        ))}
+        {hasDetail && (
+          <CaretRightIcon
+            className={cn(
+              "text-aomi-muted-soft size-3 shrink-0 transition-[transform,opacity]",
+              open
+                ? "rotate-90 opacity-100"
+                : "opacity-0 group-hover/member:opacity-100",
             )}
-            {amount && (
-              <span className="min-w-[76px] shrink-0 whitespace-nowrap text-right tabular-nums">
-                {amount.label}
-              </span>
-            )}
-          </div>
-        );
-      })}
+          />
+        )}
+      </button>
+      {open && hasDetail && (
+        <div className="flex flex-col gap-1.5 pb-2">
+          <Detail argsText={argsText} detailText={detailText} />
+        </div>
+      )}
     </div>
   );
 };

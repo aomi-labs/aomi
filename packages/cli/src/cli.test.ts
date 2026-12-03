@@ -163,10 +163,12 @@ const turn = {
         },
       ]),
     ),
-    // No display: the step shows its tool name.
+    // No display: the step shows its tool name, and claims no success.
     tool(2, "evm_simulate", { tx_ids: [1] }, { success: true }),
+    // No display and an error result: a failure, not a success.
+    tool(3, "evm_get_block", {}, { error: "unavailable" }),
     tool(
-      3,
+      4,
       "evm_commit_txs",
       { tx_ids: [1] },
       { status: "pending_approval" },
@@ -180,12 +182,12 @@ const turn = {
         },
       ]),
     ),
-    event(4, {
+    event(5, {
       type: "message",
       sender: "agent",
       content: "Transfer is ready.",
     }),
-    event(5, { type: "turn_state_changed", state: "complete" }),
+    event(6, { type: "turn_state_changed", state: "complete" }),
   ],
   commits: [view("7f3c", "awaiting_approval")],
 };
@@ -399,7 +401,8 @@ describe("aomi -p", () => {
     expect(stdout).toBe("Transfer is ready.\n");
     expect(stderr).toMatchInlineSnapshot(`
       "✓ Send ETH              Base · Staged
-      ✓ evm_simulate
+      · evm_simulate
+      ✗ evm_get_block
       ◐ Asked for approval    Base · Awaiting approval
 
 
@@ -425,13 +428,23 @@ describe("aomi -p", () => {
           "icon": "glyph:send",
           "status": "success",
           "title": "Send ETH",
+          "tool": "evm_stage_tx",
           "type": "step",
         },
         {
           "chips": "",
           "icon": "glyph:tool",
-          "status": "success",
+          "status": "unknown",
           "title": "evm_simulate",
+          "tool": "evm_simulate",
+          "type": "step",
+        },
+        {
+          "chips": "",
+          "icon": "glyph:tool",
+          "status": "failed",
+          "title": "evm_get_block",
+          "tool": "evm_get_block",
           "type": "step",
         },
         {
@@ -439,6 +452,7 @@ describe("aomi -p", () => {
           "icon": "glyph:send",
           "status": "waiting",
           "title": "Asked for approval",
+          "tool": "evm_commit_txs",
           "type": "step",
         },
         {

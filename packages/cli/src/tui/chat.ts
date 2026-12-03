@@ -59,7 +59,7 @@ import {
 import { Card } from "../review";
 import { loadState, updateState } from "../state";
 import {
-  GLYPHS,
+  statusGlyph,
   chipsOf,
   paint,
   plain,
@@ -311,15 +311,8 @@ export async function runTui(flags: ChatFlags): Promise<void> {
     );
     if (open)
       for (const step of turn.steps) {
-        const status = statusOf(step);
-        const glyph =
-          status === "success"
-            ? paint.green(GLYPHS.success)
-            : status === "waiting"
-              ? paint.yellow(GLYPHS.waiting)
-              : paint.red(GLYPHS.failed);
         lines.push(
-          `  ${glyph} ${titleOf(step).padEnd(22)} ${paint.dim(chipsOf(step))}`,
+          `  ${statusGlyph(statusOf(step))} ${titleOf(step).padEnd(22)} ${paint.dim(chipsOf(step))}`,
         );
       }
     if (turn.reply) lines.push("", ...replyLines(turn, width));

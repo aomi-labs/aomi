@@ -37,13 +37,7 @@ describe("WorkingAgent", () => {
 
   it("mounts expanded while the run is live", () => {
     const { container } = render(
-      <WorkingAgent
-        agentId="a"
-        run={makeRun()}
-        order={0}
-        active
-        animate={false}
-      />,
+      <WorkingAgent agentId="a" run={makeRun()} active animate={false} />,
     );
 
     const row = rowOf(container);
@@ -54,13 +48,7 @@ describe("WorkingAgent", () => {
 
   it("folds itself a beat after the run goes terminal", () => {
     const { container, rerender } = render(
-      <WorkingAgent
-        agentId="a"
-        run={makeRun()}
-        order={0}
-        active
-        animate={false}
-      />,
+      <WorkingAgent agentId="a" run={makeRun()} active animate={false} />,
     );
     expect(rowOf(container).dataset.open).toBe("true");
 
@@ -72,7 +60,6 @@ describe("WorkingAgent", () => {
           message: "staged 1 swap",
           durationMs: 12400,
         })}
-        order={0}
         active={false}
         animate={false}
       />,
@@ -123,7 +110,6 @@ describe("WorkingAgent", () => {
           stepCount: 2,
           durationMs: 18591,
         })}
-        order={0}
         active={false}
         animate={false}
       />,
@@ -152,7 +138,6 @@ describe("WorkingAgent", () => {
           stagedCount: 2,
           durationMs: 153000,
         })}
-        order={0}
         active={false}
         animate={false}
       />,
@@ -198,13 +183,7 @@ describe("WorkingAgent", () => {
       durationMs: 156000,
     });
     const { container } = render(
-      <WorkingAgent
-        agentId="a"
-        run={state}
-        order={0}
-        active={false}
-        animate={false}
-      />,
+      <WorkingAgent agentId="a" run={state} active={false} animate={false} />,
     );
 
     const summary = container.querySelector(".aui-working-agent-summary");
@@ -230,7 +209,6 @@ describe("WorkingAgent", () => {
           status: "completed",
           message: JSON.stringify({ summary: "Simulation passed" }),
         })}
-        order={0}
         active={false}
         animate={false}
       />,
@@ -246,13 +224,7 @@ describe("WorkingAgent", () => {
 
   it("never auto-changes a row the reader has toggled", () => {
     const { container, rerender } = render(
-      <WorkingAgent
-        agentId="a"
-        run={makeRun()}
-        order={0}
-        active
-        animate={false}
-      />,
+      <WorkingAgent agentId="a" run={makeRun()} active animate={false} />,
     );
 
     fireEvent.click(
@@ -267,7 +239,6 @@ describe("WorkingAgent", () => {
         run={makeRun({
           steps: [{ kind: "note", text: "Looking up the mint", childSeq: 1 }],
         })}
-        order={0}
         active
         animate={false}
       />,
@@ -283,7 +254,6 @@ describe("WorkingAgent", () => {
       <WorkingAgent
         agentId="a"
         run={makeRun({ status: "completed", durationMs: 4000 })}
-        order={0}
         active={false}
         animate={false}
       />,
@@ -300,36 +270,102 @@ describe("WorkingAgent", () => {
     expect(rowOf(container).dataset.open).toBe("true");
   });
 
-  it("marks a completed run with a check and a failed one with an X", () => {
+  it("marks how a run ended in the muted ink, with a readable status", () => {
     const completed = render(
       <WorkingAgent
         agentId="a"
         run={makeRun({ status: "completed" })}
-        order={0}
         active={false}
         animate={false}
       />,
     );
+    const header = completed.container.querySelector(
+      ".aui-working-agent-header",
+    )!;
+    expect(header).toHaveTextContent("Done");
     expect(
-      completed.container.querySelector(".text-aomi-success"),
-    ).not.toBeNull();
-    expect(completed.container.querySelector(".text-aomi-danger")).toBeNull();
+      completed.container.querySelector(
+        ".text-aomi-success, .text-aomi-danger, [style*='color']",
+      ),
+    ).toBeNull();
+    completed.unmount();
 
-    for (const status of ["failed", "stalled", "cancelled"] as const) {
+    for (const [status, text] of [
+      ["failed", "Failed"],
+      ["stalled", "Stalled"],
+      ["cancelled", "Cancelled"],
+    ] as const) {
       const failed = render(
         <WorkingAgent
           agentId="a"
           run={makeRun({ status })}
-          order={0}
           active={false}
           animate={false}
         />,
       );
       expect(
-        failed.container.querySelector(".text-aomi-danger"),
-      ).not.toBeNull();
+        failed.container.querySelector(".aui-working-agent-header"),
+      ).toHaveTextContent(text);
+      expect(failed.container.querySelector(".text-aomi-danger")).toBeNull();
       failed.unmount();
     }
+  });
+
+  it("lets a long name shrink before the count and caret", () => {
+    const { container } = render(
+      <WorkingAgent
+        agentId="a"
+        run={makeRun({
+          status: "completed",
+          label: "a-very-long-delegated-agent-name-that-cannot-fit-at-280px",
+        })}
+        active={false}
+        animate={false}
+      />,
+    );
+    const label = container.querySelector(".aui-working-agent-label")!;
+    expect(label).toHaveClass("min-w-0", "truncate", "whitespace-nowrap");
+    expect(label).not.toHaveClass("shrink-0");
+    expect(container.querySelector(".aui-working-agent-count")).toHaveClass(
+      "shrink-0",
+    );
+  });
+
+  it("marks a child step whose serialized result is an error as failed", () => {
+    const { container } = render(
+      <WorkingAgent
+        agentId="a"
+        run={makeRun({
+          status: "completed",
+          steps: [
+            {
+              kind: "tool_call",
+              toolName: "evm_get_block",
+              args: {},
+              resultPreview: '{"error":"unavailable"}',
+              childSeq: 1,
+            },
+            {
+              kind: "tool_call",
+              toolName: "evm_get_logs",
+              args: {},
+              resultPreview: '{"logs":[]}',
+              childSeq: 2,
+            },
+          ],
+        })}
+        active={false}
+        animate={false}
+      />,
+    );
+    fireEvent.click(
+      container.querySelector<HTMLElement>(".aui-working-agent-header")!,
+    );
+    const rows = [...container.querySelectorAll(".aui-working-step")];
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "evm_get_blockFailed",
+      "evm_get_logsFinished",
+    ]);
   });
 
   it("renders child steps behind the rail and counts them", () => {
@@ -351,7 +387,6 @@ describe("WorkingAgent", () => {
           stepCount: 2,
           durationMs: 3000,
         })}
-        order={0}
         active={false}
         animate={false}
       />,
@@ -394,7 +429,6 @@ describe("WorkingAgent", () => {
           stepCount: 3,
           durationMs: 2000,
         })}
-        order={0}
         active={false}
         animate={false}
       />,
@@ -428,7 +462,6 @@ describe("WorkingAgent", () => {
       <WorkingAgent
         agentId="task-agent:9f2c1a2b3c4d"
         tool={tool}
-        order={1}
         active={false}
         animate={false}
       />,

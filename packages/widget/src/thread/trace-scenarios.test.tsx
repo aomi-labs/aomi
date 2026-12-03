@@ -5,7 +5,19 @@ import { buildTraceItems } from "@aomi-labs/client/trace";
 import { ClockIcon } from "@/icons/ui-icons";
 import { hasIcon } from "@/test/icon-glyph";
 import { TraceAttributionContext } from "./trace-attribution";
-import { SCENARIOS, scenarioParts, type Scenario } from "@/test/trace-fixtures";
+import type { Display, DisplayChip } from "@aomi-labs/client";
+import {
+  amount,
+  BASE,
+  contract,
+  count,
+  SCENARIOS,
+  scenarioParts,
+  shown,
+  status,
+  wallet,
+  type Scenario,
+} from "@/test/trace-fixtures";
 import type { DisplayToolPart } from "./trace-burst";
 import { WorkingTrace } from "./working-trace";
 
@@ -89,18 +101,26 @@ describe("the playground scenarios, rendered from display", () => {
     // The 9 lookups fold into one row; the quiet cluster check stays apart.
     expect(rows).toHaveLength(2);
     const group = within(rows[0] as HTMLElement);
-    expect(group.getByText("Checked USDT in 9 wallets")).toBeTruthy();
+    expect(group.getByText("Checked 9 USDT balances")).toBeTruthy();
     expect(
       [...rows[0]!.querySelectorAll("[data-chip]")].map((c) => c.textContent),
     ).toEqual(["3 chains", "0.4593 USDT", "8 empty"]);
     expect(rows[1]).toHaveAttribute("data-quiet", "true");
-    fireEvent.click(getByText("Checked USDT in 9 wallets"));
+    fireEvent.click(getByText("Checked 9 USDT balances"));
     const members = bursts[0]!.querySelector(
       '[data-testid="trace-group-members"]',
     )!;
     expect(members.children).toHaveLength(9);
     expect(members.children[0]).toHaveTextContent("RabbyBase0.4593 USDT");
-    expect(members.children[1]).toHaveClass("text-aomi-muted");
+    expect(members.children[1]!.querySelector("button")).toHaveClass(
+      "text-aomi-muted",
+    );
+    // Each member opens its own call's raw detail.
+    const first = members.children[0]!.querySelector("button")!;
+    expect(first).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(first);
+    expect(members.children[0]!.querySelectorAll("pre")).toHaveLength(2);
+    expect(members.children[1]!.querySelectorAll("pre")).toHaveLength(0);
   });
 
   it("shows a counterparty contract with its package and address", () => {
@@ -128,7 +148,17 @@ describe("the playground scenarios, rendered from display", () => {
     expect(
       [...sign.querySelectorAll("[data-chip]")].map((c) => c.textContent),
     ).toEqual(["Phantom", "Solana", "Awaiting signature"]);
-    expect(hasIcon(sign, ClockIcon)).toBe(true);
+    // The wallet stays the lead mark; waiting is a muted mark after the title.
+    const marker = sign.querySelector(
+      ".aui-working-step-header > span:first-child",
+    )!;
+    expect(hasIcon(marker as HTMLElement, ClockIcon)).toBe(false);
+    expect(sign.querySelector('[data-status="waiting"]')).toHaveClass(
+      "text-aomi-muted",
+    );
+    expect(sign.querySelector(".aui-working-step-header")).toHaveTextContent(
+      "Waiting",
+    );
   });
 
   it("keeps every label on one line at any width", () => {
@@ -187,12 +217,155 @@ describe("a step the host sent no display for", () => {
       [...container.querySelectorAll(".aui-working-step")].map(
         (row) => row.textContent,
       ),
-    ).toEqual(["evm_get_block", "evm_get_logs"]);
-    // With no phrase to join, the line is the first step's title.
+    ).toEqual(["evm_get_blockFailed", "evm_get_logsFinished"]);
+    // With no phrase to join, the line counts the steps.
     expect(container.querySelector("[data-fit-text]")).toHaveTextContent(
-      "evm_get_block",
+      "2 steps",
     );
     expect(container.querySelectorAll("[data-chip]")).toHaveLength(0);
-    expect(container.querySelector(".text-aomi-danger")).not.toBeNull();
+    expect(container.querySelector('[data-status="failed"]')).toHaveClass(
+      "text-aomi-muted",
+    );
+    expect(container.querySelector(".text-aomi-danger")).toBeNull();
+  });
+});
+
+describe("review scenarios, rendered", () => {
+  const part = (
+    id: string,
+    display: Display,
+    extra: Partial<DisplayToolPart> = {},
+  ): DisplayToolPart => ({
+    type: "tool-call",
+    toolCallId: id,
+    toolName: `tool_${id}`,
+    args: { id },
+    argsText: `{"id":"${id}"}`,
+    result: { ok: id },
+    display,
+    ...extra,
+  });
+  const renderParts = (parts: DisplayToolPart[], running = false) =>
+    render(
+      <WorkingTrace
+        running={running}
+        outcome={running ? undefined : "complete"}
+        items={buildTraceItems(parts, [])}
+        revealed={parts.length}
+      />,
+    );
+  const balance = shown(
+    "Checked ETH balance",
+    { verb: "Checked", noun: "ETH balance" },
+    3,
+    "token:eth",
+    [BASE, wallet("rabby", "Rabby")],
+  );
+
+  it("B1: a progress update is a running call, completion its answer", () => {
+    const update = part("1", balance, {
+      result: { status: "working" },
+      running: true,
+    });
+    const view = renderParts([update], true);
+    expect(view.getByText("Checked ETH balance…")).toBeTruthy();
+    expect(view.queryByText("Checked ETH balance")).toBeNull();
+    view.rerender(
+      <WorkingTrace
+        running={false}
+        outcome="complete"
+        items={buildTraceItems([{ ...update, running: false }], [])}
+        revealed={1}
+      />,
+    );
+    expect(view.getByText("Checked ETH balance")).toBeTruthy();
+  });
+
+  it("B6: a member keeps its own chips, and an amount shows once", () => {
+    const group = {
+      key: "holdings",
+      running: "Checking holdings ×{n}",
+      done: "Checked holdings ×{n}",
+    };
+    const holdings = (name: string, chip: DisplayChip, who = true) =>
+      shown(
+        "Checked holdings",
+        { verb: "Checked", noun: "holdings" },
+        3,
+        "glyph:coins",
+        who ? [BASE, chip, wallet("rabby", name)] : [BASE, chip],
+        { group },
+      );
+    const { container, getByText } = renderParts([
+      part("a", holdings("A", count(6, "tokens"))),
+      part("b", holdings("B", count(2, "tokens"))),
+      part("c", holdings("C", amount(BASE, "5", "USDC"), false)),
+    ]);
+    fireEvent.click(lineOf(container.querySelector(".aui-trace-burst")!)!);
+    fireEvent.click(getByText("Checked holdings ×3"));
+    const members = container.querySelector(
+      '[data-testid="trace-group-members"]',
+    )!;
+    expect(members.children[0]).toHaveTextContent("ABase6 tokens");
+    expect(members.children[2]).toHaveTextContent("Checked holdingsBase5 USDC");
+    expect(members.children[2]!.textContent!.match(/5 USDC/g)).toHaveLength(1);
+  });
+
+  it("B9: a contract chip drops a logo the lead already shows, keeps a distinct one", () => {
+    const own = contract(BASE, "aomi/aave", "Aave pool", "0xpool");
+    const other = contract(BASE, "aomi/uniswap", "Uniswap router", "0xrouter");
+    const read = (chip: DisplayChip) =>
+      shown(
+        "Read pool",
+        { verb: "Read", noun: "pool", owner: "Aave" },
+        2,
+        "package:aomi/aave",
+        [BASE, chip],
+      );
+    const { container } = renderParts([part("1", read(own))]);
+    const chip = container.querySelector('[data-chip="contract"]')!;
+    expect(chip.querySelector("svg, [data-package-mark]")).toBeNull();
+    expect(chip).toHaveTextContent("Aave pool");
+    expect(chip).toHaveAttribute("title", "Aave pool · 0xpool");
+    const second = renderParts([part("2", read(other))]);
+    expect(
+      second.container
+        .querySelector('[data-chip="contract"]')!
+        .querySelector("svg, span[style], [data-package-mark]"),
+    ).not.toBeNull();
+  });
+
+  it("B9: a failed package row keeps its logo; the failure is a muted mark", () => {
+    const failed = shown(
+      "Read pool",
+      { verb: "Read", noun: "pool", owner: "Morpho" },
+      2,
+      "package:aomi/morpho",
+      [BASE, status("failed", "Failed")],
+      {
+        result: { kind: "problem", chip: status("failed", "Rpc unavailable") },
+      },
+    );
+    const { container } = render(
+      <TraceAttributionContext.Provider
+        value={{
+          packages: [{ id: "aomi/morpho", label: "Morpho", Icon: MorphoMark }],
+        }}
+      >
+        <WorkingTrace
+          running={false}
+          outcome="complete"
+          items={buildTraceItems([part("1", failed)], [])}
+          revealed={1}
+        />
+      </TraceAttributionContext.Provider>,
+    );
+    const marker = container.querySelector(
+      ".aui-working-step-header > span:first-child",
+    )!;
+    expect(marker.querySelector('[data-testid="morpho-mark"]')).not.toBeNull();
+    expect(container.querySelector('[data-status="failed"]')).toHaveClass(
+      "text-aomi-muted",
+    );
   });
 });
