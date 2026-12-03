@@ -13,7 +13,7 @@
  */
 import { runnerRequest } from "./runner";
 import { EdgeError } from "../kernel/errors";
-import { PACKAGE_ICON, packageIcon } from "../kernel/package-icon";
+import { PUBLIC_ICON, publicIcon } from "../kernel/public-icon";
 import { passThrough as passThroughTo, proxy, target } from "../kernel/proxy";
 import { PUBLIC_CATALOG, servePublicCatalog } from "../portal/catalog";
 import { BACKEND_API_HEADERS } from "../portal/headers";
@@ -158,8 +158,8 @@ export async function handleBuildRequest(
     return run("build.runner", withKey ? refuseKey : runnerRequest, request, ctx);
   if (url.pathname === BUILDER_CREDITS_PREFIX || url.pathname.startsWith(`${BUILDER_CREDITS_PREFIX}/`))
     return run("builder.credits", withKey ? refuseKey : credits, request, ctx);
-  if (PACKAGE_ICON.test(url.pathname))
-    return packageIcon(request, ctx.env, ctx.fetchImpl, "build");
+  if (PUBLIC_ICON.test(url.pathname))
+    return publicIcon(request, ctx.env, ctx.fetchImpl, "build");
   const catalogKind = PUBLIC_CATALOG.exec(url.pathname)?.[1];
   if (catalogKind)
     return servePublicCatalog(request, catalogKind, ctx.env, ctx.fetchImpl);

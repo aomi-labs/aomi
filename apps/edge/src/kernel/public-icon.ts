@@ -3,8 +3,12 @@ import { errorResponse } from "./errors";
 import { rankedPool } from "./pool";
 import { proxy, target, type FetchLike } from "./proxy";
 
-/** A package's icon, the path the Library's `icon_url` names: `/api/packages/<publisher%2Fname>/icon`. */
-export const PACKAGE_ICON = /^\/api\/packages\/[^/]+\/icon$/;
+/**
+ * A public icon the backend serves: a package's, the path the Library's
+ * `icon_url` names (`/api/packages/<publisher%2Fname>/icon`), or a token's,
+ * the path a trace `token:<id>` key names (`/api/tokens/<id>/icon`).
+ */
+export const PUBLIC_ICON = /^\/api\/(packages|tokens)\/[^/]+\/icon$/;
 
 const HEADERS = {
   request: new Set(["accept"]),
@@ -18,7 +22,7 @@ const HEADERS = {
 };
 
 /** The icon from the backend. It is public, so no cookie or bearer crosses. */
-export async function packageIcon(
+export async function publicIcon(
   request: Request,
   env: EdgeEnv,
   fetchImpl: FetchLike,
@@ -36,7 +40,7 @@ export async function packageIcon(
   } catch (error) {
     return errorResponse(error, {
       surface,
-      operation: "package.icon",
+      operation: `${PUBLIC_ICON.exec(pathname)?.[1] === "tokens" ? "token" : "package"}.icon`,
       request,
     });
   }

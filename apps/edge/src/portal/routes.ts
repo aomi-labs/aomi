@@ -26,7 +26,7 @@ import { passThrough, proxy, target } from "../kernel/proxy";
 import { oauthDiscovery } from "../auth/well-known";
 import { handleAuthRequest } from "../auth/routes";
 import { PUBLIC_CATALOG, servePublicCatalog } from "./catalog";
-import { PACKAGE_ICON, packageIcon } from "../kernel/package-icon";
+import { PUBLIC_ICON, publicIcon } from "../kernel/public-icon";
 import type { PortalContext } from "./context";
 import { portalError } from "./errors";
 import { callScopes, passesWithoutToken, readMcpCall } from "./mcp";
@@ -445,8 +445,8 @@ export async function handlePortalRequest(request: Request, ctx: PortalContext):
   if (pathname === "/.well-known/api-catalog") return discovery(request, ctx);
   const catalogKind = PUBLIC_CATALOG.exec(pathname)?.[1];
   if (catalogKind) return catalog(request, catalogKind, ctx);
-  if (PACKAGE_ICON.test(pathname))
-    return packageIcon(request, ctx.env, ctx.fetchImpl, "portal");
+  if (PUBLIC_ICON.test(pathname))
+    return publicIcon(request, ctx.env, ctx.fetchImpl, "portal");
   const rows = ROUTES.filter((row) => row.path.test(pathname));
   if (rows.length) return served(rows, request, ctx);
   const page = await passThrough(request, ctx.upstreamOrigin, ctx.fetchImpl, "portal", ctx.env.PORTAL_PAGES);

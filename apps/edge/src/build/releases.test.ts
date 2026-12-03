@@ -278,6 +278,18 @@ describe("package icons on Build", () => {
   });
 });
 
+describe("token icons on Build", () => {
+  it("serves a token icon from the backend without the session", async () => {
+    const response = await build("/api/tokens/jup/icon", {
+      headers: { cookie: "aomi_build_session=s", authorization: `Bearer ${PUBLISH_KEY}` },
+    });
+    expect(response.status).toBe(201);
+    expect(seen.map((call) => call.url)).toEqual(["https://backend.example/api/tokens/jup/icon"]);
+    expect(seen[0]!.headers.get("cookie")).toBeNull();
+    expect(seen[0]!.headers.get("authorization")).toBeNull();
+  });
+});
+
 describe("the public catalog on Build", () => {
   it("serves the package catalog without the session", async () => {
     const response = await build("/api/public/catalog/packages", {
