@@ -70,7 +70,7 @@ function ReviewPager({
       >
         <CaretLeftIcon className="size-3" />
       </button>
-      <span className="text-aomi-muted min-w-[66px] text-center type-label tabular-nums">
+      <span className="text-aomi-muted type-label min-w-[66px] text-center tabular-nums">
         {label || `${current + 1} of ${total}`}
       </span>
       <button

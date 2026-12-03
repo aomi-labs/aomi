@@ -1,10 +1,11 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BaseIcon, SolanaIcon } from "@/icons/chain-icons";
-import type { ActivityTransaction } from "./model";
-import { ToSignWell, TransactionCard } from "./transactions";
+import type { CommitView, Display, Event } from "@aomi-labs/client";
+import { selectActivity, type ActivityTransaction } from "./model";
+import { HistoryRow, ToSignWell, TransactionCard } from "./transactions";
 import { balanceChangeNetwork } from "./presentation";
-import { CircleIcon } from "@/icons/ui-icons";
+import { CircleIcon, PaperPlaneTiltIcon } from "@/icons/ui-icons";
 import { hasIcon } from "@/test/icon-glyph";
 
 function renderTransaction(overrides: Partial<ActivityTransaction>) {
@@ -170,5 +171,176 @@ describe("ToSignWell cap", () => {
       screen.getByRole("button", { name: "All 5 shown · back to top" }),
     ).toBeInTheDocument();
     expect(fade.className).toContain("opacity-0");
+  });
+});
+
+describe("card headings from the host's display", () => {
+  const meta = (sequence: number) => ({
+    sequence,
+    turn_id: "turn-1",
+    event_id: `e-${sequence}`,
+    occurred_at: sequence,
+  });
+  const shownAs = (title: string, icon = "glyph:send"): Display => ({
+    icon,
+    title: { running: title, done: title, source: "host" },
+    phrase: { verb: "Prepared", noun: title },
+    tier: 1,
+    chips: [{ kind: "text", icon: "glyph:x", label: "off-chain" }],
+  });
+  const step = (
+    sequence: number,
+    name: string,
+    result: unknown,
+    display: Display,
+  ): Event => ({
+    ...meta(sequence),
+    type: "message",
+    sender: "agent",
+    content: "",
+    tool_name: name,
+    tool_result: [name, JSON.stringify(result)],
+    display,
+  });
+  const solStage = (id: number, description: string) =>
+    step(
+      id,
+      "svm_stage_ix",
+      {
+        ix_ids: [id],
+        instructions: [
+          {
+            payer: "So1",
+            cluster: "mainnet-beta",
+            description,
+            pending_ix_id: id,
+            current_lifecycle: "queued",
+          },
+        ],
+      },
+      shownAs(description),
+    );
+  const commit = (patch: Partial<CommitView>): CommitView => ({
+    version: 1,
+    commit_id: "c-1",
+    thread_id: "thread-1",
+    stage_id: "svm:1,2",
+    chain_family: "svm",
+    chain_ref: "mainnet-beta",
+    signer: "So1",
+    broadcaster: "hosted",
+    state: "awaiting_approval",
+    transaction_id: null,
+    failure_code: null,
+    batch: null,
+    review: null,
+    wallet_attempt: null,
+    action: null,
+    display: shownAs("Transfer SOL"),
+    ...patch,
+  });
+  const headings = (container: HTMLElement) =>
+    [...container.querySelectorAll("[data-card-title]")].map(
+      (title) => title.textContent,
+    );
+
+  it("gives each leg of one Solana commit its own heading, To sign and in History", () => {
+    const events = [
+      solStage(1, "Transfer SOL"),
+      solStage(2, "Transfer SOL back"),
+    ];
+    const live = selectActivity(events, [], [commit({})]);
+    const toSign = render(
+      <>
+        {live.transactions.map((tx) => (
+          <TransactionCard
+            key={tx.id}
+            transaction={tx}
+            executing={false}
+            current
+          />
+        ))}
+      </>,
+    );
+    expect(headings(toSign.container)).toEqual([
+      "Transfer SOL",
+      "Transfer SOL back",
+    ]);
+    toSign.unmount();
+
+    const done = selectActivity(
+      [
+        ...events,
+        {
+          ...meta(9),
+          turn_id: "turn-2",
+          type: "message",
+          sender: "user",
+          content: "next",
+        },
+      ] as Event[],
+      [],
+      [commit({ state: "confirmed" })],
+    );
+    const history = render(
+      <>
+        {done.history.map((tx) => (
+          <HistoryRow key={tx.id} transaction={tx} />
+        ))}
+      </>,
+    );
+    expect(headings(history.container)).toEqual([
+      "Transfer SOL",
+      "Transfer SOL back",
+    ]);
+  });
+
+  it("titles an unlabeled EVM stage with its stage display, and its commit's once committed", () => {
+    const stage = step(
+      1,
+      "evm_stage_tx",
+      {
+        pending_tx_id: 1,
+        chain_id: 8453,
+        current_lifecycle: "queued",
+        from: "0x1",
+        to: "0x2",
+        value: "1",
+        data: "0x",
+      },
+      shownAs("Send 1 wei"),
+    );
+    const staged = selectActivity([stage]);
+    const card = render(
+      <TransactionCard
+        transaction={staged.transactions[0]!}
+        executing={false}
+        current
+      />,
+    );
+    expect(headings(card.container)).toEqual(["Send 1 wei"]);
+    expect(hasIcon(card.container, PaperPlaneTiltIcon)).toBe(true);
+    card.unmount();
+
+    const committed = selectActivity(
+      [stage],
+      [],
+      [
+        commit({
+          stage_id: "evm:1",
+          chain_family: "evm",
+          chain_ref: "8453",
+          display: shownAs("Send 1 wei to Alice", "glyph:send"),
+        }),
+      ],
+    );
+    const row = render(
+      <TransactionCard
+        transaction={committed.transactions[0]!}
+        executing={false}
+        current
+      />,
+    );
+    expect(headings(row.container)).toEqual(["Send 1 wei to Alice"]);
   });
 });

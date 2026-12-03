@@ -545,7 +545,9 @@ describe("active transaction presentation", () => {
               phrase: { verb: "Activated", noun: "Hoodit" },
               tier: 4,
               quiet: true,
-              chips: [{ kind: "text", icon: "glyph:globe", label: "off-chain" }],
+              chips: [
+                { kind: "text", icon: "glyph:globe", label: "off-chain" },
+              ],
             },
             true,
           )}

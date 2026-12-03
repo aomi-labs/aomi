@@ -29,7 +29,7 @@ import {
 import { explorerUrl } from "@/thread/explorer-links";
 import { useTraceAttribution } from "@/thread/trace-attribution";
 import { traceIcon } from "@/thread/trace-icons";
-import type { ActivityTransaction } from "./model";
+import { faceOf, type ActivityTransaction } from "./model";
 import { focusRing, solanaNetworkName } from "./presentation";
 
 /** Where a transaction stands, shared by its card, its History row and the
@@ -76,13 +76,13 @@ export function transactionProgress(tx: ActivityTransaction) {
 }
 
 /**
- * A card's heading and icon, as the host shows them: the commit's display,
- * else the staged label's first line and the staging step's icon. The full
- * label (with its details) shows on hover.
+ * A card's heading and icon, as the model scoped them to what the card stands
+ * for (`ActivityTransaction.face`), else its kind's icon. The full label (with
+ * its details) shows on hover.
  */
 function useCardFace(tx: ActivityTransaction) {
   const { packages } = useTraceAttribution();
-  const icon = tx.commit?.display?.icon ?? tx.display?.icon;
+  const { icon, title } = tx.face ?? faceOf(tx, false);
   const Icon = icon
     ? traceIcon(icon, packages)
     : tx.kind === "message"
@@ -90,9 +90,7 @@ function useCardFace(tx: ActivityTransaction) {
       : tx.kind === "signature"
         ? SignatureIcon
         : StackIcon;
-  const title =
-    tx.commit?.display?.title.done ?? tx.label.split("\n")[0]!.trim();
-  return { title, label: tx.label, Icon };
+  return { title, label: tx.label || title, Icon };
 }
 
 /** A To sign row's height (`TransactionCard` animates to it). */
@@ -302,6 +300,7 @@ export function TransactionCard({
         <div className="flex items-center gap-2">
           <Icon className="text-aomi-muted size-4 shrink-0" />
           <span
+            data-card-title
             className="type-control min-w-0 flex-1 truncate font-medium"
             title={label}
           >
@@ -447,6 +446,7 @@ export function HistoryRow({
     <>
       <Icon className="text-aomi-muted size-4 shrink-0" />
       <span
+        data-card-title
         className="type-control min-w-0 flex-1 truncate font-medium"
         title={label}
       >
