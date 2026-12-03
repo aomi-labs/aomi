@@ -1,0 +1,4 @@
+self-hosted-runner:
+  # Daytona runners (ci-daytona-runners.yml), used only by ci-heavy.yml.
+  labels:
+    - daytona-16vcpu-ubuntu-2404
