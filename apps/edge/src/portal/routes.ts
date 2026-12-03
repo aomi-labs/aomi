@@ -426,9 +426,6 @@ async function catalog(
   return withCors(cors, request, response, cfg);
 }
 
-/** MCP paths the one Aomi MCP retired: a plain 404, before any auth. */
-const RETIRED_MCP = new Set(["/v1/agent/mcp", "/v1/pipeline/mcp"]);
-
 /** Serve one request on the portal surface. */
 export async function handlePortalRequest(request: Request, ctx: PortalContext): Promise<Response> {
   const { host, pathname } = new URL(request.url);
@@ -445,9 +442,6 @@ export async function handlePortalRequest(request: Request, ctx: PortalContext):
       return served(ROUTES.filter((row) => row.on === "agentMcp"), request, ctx, agentResource);
     return new Response(null, { status: 404 });
   }
-  // The retired MCPs would otherwise fall under the /v1/agent and /v1/pipeline
-  // REST rows and draw an OAuth challenge for the wrong resource.
-  if (RETIRED_MCP.has(pathname)) return new Response(null, { status: 404 });
   if (ctx.env.AGENT_MCP_HOST && (pathname === "/v1/mcp" || pathname.startsWith("/v1/mcp/")))
     return new Response(null, { status: 404 });
   const account = await handleAuthRequest(request, ctx);
