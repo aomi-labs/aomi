@@ -1,0 +1,442 @@
+name: CI checks
+
+# The heavy frontend checks, called by ci.yml. A same-repository PR calls this
+# file from main (aomi-labs/aomi/.github/workflows/ci-heavy.yml@main): the
+# Daytona runner group admits only jobs of this workflow at refs/heads/main, so
+# a fork PR cannot reach a Daytona runner by editing its own workflow. The
+# runner choice below reads GitHub's event context only; a fork PR that calls
+# this file still gets GitHub's runners. Pushes, and PRs that change this file
+# or widget-package-contracts.yml, call the checked-out copy with daytona off.
+on:
+  workflow_call:
+    inputs:
+      daytona:
+        description: Use Daytona for a same-repository PR's first attempt while DAYTONA_RUNNERS is on
+        type: boolean
+        default: false
+      packages:
+        type: boolean
+        default: false
+      apps:
+        type: boolean
+        default: false
+      portal:
+        type: boolean
+        default: false
+      build:
+        type: boolean
+        default: false
+      landing:
+        type: boolean
+        default: false
+      browser_contracts:
+        type: boolean
+        default: false
+      consumer_compat:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  cli-release:
+    name: CLI release tests · public build-core
+    runs-on: ${{ inputs.daytona && vars.DAYTONA_RUNNERS == 'on' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.run_attempt == '1' && 'daytona-16vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/build-core
+        with:
+          cache: "true"
+      - run: corepack enable
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @aomi-labs/cli build
+      - name: Exercise the built CLI and platform package
+        env:
+          AOMI_BUILD_CORE: ${{ github.workspace }}/output/aomi-sdk/target/release/aomi-build-core
+          AOMI_SDK_DIR: ${{ github.workspace }}/output/aomi-sdk
+        run: |
+          pnpm exec vitest run --maxWorkers=2 packages/cli/src/release.test.ts --reporter=default --reporter=json --outputFile=output/ci/cli-release-tests.json
+          node scripts/check-test-results.mjs output/ci/cli-release-tests.json
+
+  packages:
+    name: Packages · lint, types, tests, builds
+    if: inputs.packages
+    runs-on: ${{ inputs.daytona && vars.DAYTONA_RUNNERS == 'on' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.run_attempt == '1' && 'daytona-16vcpu-ubuntu-2404' || 'ubuntu-latest' }}
+    services:
+      auth-postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: aomi_auth_loopback_test_ci
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_USER: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d aomi_auth_loopback_test_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      AOMI_AUTH_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/aomi_auth_loopback_test_ci
+      AOMI_TEST_DATABASE_DISPOSABLE: "1"
+      AOMI_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/aomi_auth_loopback_test_ci
+    steps:
+      - name: Checkout exact source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Enable corepack
+        run: corepack enable
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Enforce frontend dependency boundaries
+        run: pnpm run check:frontend-boundaries
+
+      - name: Enforce design tokens (Chat and Build)
+        run: pnpm run check:design-tokens
+
+      - name: Lint and typecheck workspace
+        run: pnpm run lint && pnpm run typecheck && pnpm run check:route-scopes
+
+      - name: Build every publishable package
+        run: pnpm run build:packages
+
+      - name: Verify shared account package tarball
+        run: pnpm --filter @aomi-labs/account pack --pack-destination /tmp/aomi-account-pack
+
+      - name: Run workspace tests and committed OpenAPI contract
+        run: |
+          pnpm exec vitest run --exclude packages/cli/src/release.test.ts --reporter=default --reporter=json --outputFile=output/ci/workspace-tests.json
+          node scripts/check-test-results.mjs output/ci/workspace-tests.json
+
+      # Full widget suite, including the dist boundary checks that need the
+      # build:packages output above. Locally, `pnpm check` runs the same suite
+      # minus src/package-boundary.test.ts (pnpm run test:widget).
+      - name: Run widget library tests
+        run: |
+          pnpm --filter @aomi-labs/widget test --reporter=default --reporter=json --outputFile=../../output/ci/widget-tests.json
+          node scripts/check-test-results.mjs output/ci/widget-tests.json
+
+  consumer-compat:
+    name: Consumer compatibility · packed SDK and widget
+    if: inputs.consumer_compat
+    runs-on: ${{ inputs.daytona && vars.DAYTONA_RUNNERS == 'on' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.run_attempt == '1' && 'daytona-16vcpu-ubuntu-2404' || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    steps:
+      - name: Checkout candidate and trusted baseline history
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Enable corepack
+        run: corepack enable
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify trusted-baseline isolation
+        run: node --test tests/contracts/*.test.mjs
+
+      - name: Check protected consumers against candidate packages
+        run: pnpm run test:contracts
+
+  widget-contracts:
+    name: Widget package contracts · API, fresh installs, docs
+    if: inputs.consumer_compat
+    uses: ./.github/workflows/widget-package-contracts.yml
+    with:
+      daytona: ${{ inputs.daytona }}
+
+  apps:
+    name: Apps · affected surfaces
+    if: inputs.apps
+    runs-on: ${{ inputs.daytona && vars.DAYTONA_RUNNERS == 'on' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.run_attempt == '1' && 'daytona-16vcpu-ubuntu-2404' || 'ubuntu-latest' }}
+    services:
+      auth-postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: aomi_auth_loopback_test_ci
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_USER: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d aomi_auth_loopback_test_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      AOMI_AUTH_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/aomi_auth_loopback_test_ci
+      AOMI_TEST_DATABASE_DISPOSABLE: "1"
+      AOMI_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/aomi_auth_loopback_test_ci
+    steps:
+      - name: Checkout exact source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Enable corepack
+        run: corepack enable
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build package prerequisites
+        run: pnpm run build:packages
+
+      - name: Check affected apps
+        env:
+          CHECK_PORTAL: ${{ inputs.portal }}
+          CHECK_BUILD: ${{ inputs.build }}
+          CHECK_LANDING: ${{ inputs.landing }}
+        run: |
+          set -euo pipefail
+          if [ "$CHECK_PORTAL" = true ]; then
+            pnpm run lint:portal
+            pnpm run typecheck:portal
+            pnpm --filter portal exec vitest run --reporter=default --reporter=json --outputFile=../../output/ci/portal-tests.json
+            node scripts/check-test-results.mjs output/ci/portal-tests.json
+          fi
+          if [ "$CHECK_BUILD" = true ]; then
+            pnpm run lint:aomi-build
+            pnpm run typecheck:aomi-build
+            pnpm --filter aomi-build test --reporter=default --reporter=json --outputFile=output/ci/build-tests.json
+            node scripts/check-test-results.mjs output/ci/build-tests.json
+          fi
+          if [ "$CHECK_LANDING" = true ]; then
+            pnpm run lint:landing
+            pnpm run typecheck:landing
+            pnpm run test:landing
+          fi
+
+      - name: Build affected apps
+        env:
+          CHECK_PORTAL: ${{ inputs.portal }}
+          CHECK_BUILD: ${{ inputs.build }}
+          CHECK_LANDING: ${{ inputs.landing }}
+          BETTER_AUTH_SECRET: ci-build-only-secret-at-least-32-bytes-long
+          BETTER_AUTH_URL: http://localhost:3000
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/aomi_auth_loopback_test_ci
+          NEXT_PUBLIC_PROJECT_ID: 000000000000000000000000000000000000000000
+          NEXT_PUBLIC_PARA_API_KEY: ci-fixture-not-a-secret
+          NEXT_PUBLIC_PARA_ENVIRONMENT: BETA
+          BACKEND_URL: ${{ github.ref == 'refs/heads/prod' && 'https://api.aomi.dev' || 'https://api-staging.aomi.dev' }}
+          AOMI_AGENT_API_URL: ${{ github.ref == 'refs/heads/prod' && 'https://agent-tunnel.aomi.dev' || 'https://agent-staging-tunnel.aomi.dev' }}
+        run: |
+          set -euo pipefail
+          if [ "$CHECK_PORTAL" = true ]; then
+            pnpm run build:portal
+            AOMI_DEPLOY_TARGET=cloudflare pnpm --filter portal build:app
+          fi
+          # Start apps build for Vercel (deployed) and Cloudflare Workers.
+          if [ "$CHECK_BUILD" = true ]; then
+            pnpm run build:aomi-build
+            AOMI_DEPLOY_TARGET=cloudflare pnpm --filter aomi-build build:app
+          fi
+          if [ "$CHECK_LANDING" = true ]; then
+            pnpm run build:landing
+            AOMI_DEPLOY_TARGET=cloudflare pnpm --filter landing build:app
+          fi
+
+  browser-contracts:
+    name: Production Browser Contracts · auth and packaged widget
+    if: inputs.browser_contracts
+    runs-on: ${{ inputs.daytona && vars.DAYTONA_RUNNERS == 'on' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.run_attempt == '1' && 'daytona-16vcpu-ubuntu-2404' || 'ubuntu-latest' }}
+    timeout-minutes: 40
+    services:
+      auth-postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: aomi_auth_loopback_test_ci
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_USER: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d aomi_auth_loopback_test_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Consumer sources come from the owner-reviewed Git pin in tests/contracts.
+      AOMI_TEST_DATABASE_DISPOSABLE: "1"
+      AOMI_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/aomi_auth_loopback_test_ci
+    steps:
+      - name: Checkout candidate and trusted baseline history
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Enable corepack
+        run: corepack enable
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Use npm11 for strict packed-consumer peer resolution
+        run: npm install --global npm@11
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install matching Chromium
+        run: pnpm exec playwright install chromium
+
+      - name: Run against the production Portal and packed consumers
+        run: pnpm run test:browser:contracts
+
+      - name: Upload sanitized diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: browser-contracts-${{ github.sha }}
+          path: |
+            output/playwright/browser-contracts/
+            output/playwright/test-results/
+          if-no-files-found: error
+          retention-days: 14
+
+  packed-consumers:
+    name: Packed Consumers · journeys and performance gate
+    if: inputs.browser_contracts
+    runs-on: ${{ inputs.daytona && vars.DAYTONA_RUNNERS == 'on' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.run_attempt == '1' && 'daytona-16vcpu-ubuntu-2404' || 'ubuntu-latest' }}
+    timeout-minutes: 40
+    services:
+      auth-postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: aomi_auth_loopback_test_ci
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_USER: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d aomi_auth_loopback_test_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Consumer sources come from the owner-reviewed Git pin in tests/contracts.
+      AOMI_TEST_DATABASE_DISPOSABLE: "1"
+      AOMI_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/aomi_auth_loopback_test_ci
+    steps:
+      - name: Checkout candidate and trusted baseline history
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Enable corepack
+        run: corepack enable
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Use npm11 for strict packed-consumer peer resolution
+        run: npm install --global npm@11
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install matching Chromium
+        run: pnpm exec playwright install chromium
+
+      - name: Typecheck browser suites
+        run: pnpm exec tsc --project tsconfig.journeys.json --noEmit
+
+      - name: Run against the production Portal and packed consumers
+        run: pnpm run test:browser:consumers
+
+      - name: Upload sanitized diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: packed-consumers-${{ github.sha }}
+          path: |
+            output/playwright/packed-consumers/
+            output/playwright/journeys/
+            output/playwright/journeys.json
+          if-no-files-found: error
+          retention-days: 14
+
+  passed:
+    name: Selected checks passed
+    if: always()
+    needs:
+      [
+        cli-release,
+        packages,
+        apps,
+        browser-contracts,
+        packed-consumers,
+        consumer-compat,
+        widget-contracts,
+      ]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Aggregate selected checks
+        env:
+          CLI_RELEASE_RESULT: ${{ needs.cli-release.result }}
+          PACKAGES_SELECTED: ${{ inputs.packages }}
+          PACKAGES_RESULT: ${{ needs.packages.result }}
+          APPS_SELECTED: ${{ inputs.apps }}
+          APPS_RESULT: ${{ needs.apps.result }}
+          BROWSER_SELECTED: ${{ inputs.browser_contracts }}
+          BROWSER_RESULT: ${{ needs.browser-contracts.result }}
+          PACKED_RESULT: ${{ needs.packed-consumers.result }}
+          CONSUMER_SELECTED: ${{ inputs.consumer_compat }}
+          CONSUMER_RESULT: ${{ needs.consumer-compat.result }}
+          WIDGET_CONTRACT_SELECTED: ${{ inputs.consumer_compat }}
+          WIDGET_CONTRACT_RESULT: ${{ needs.widget-contracts.result }}
+        run: |
+          set -euo pipefail
+          require_selected() {
+            selected="$1"
+            result="$2"
+            label="$3"
+            if [ "$selected" = true ]; then
+              test "$result" = success || { echo "$label was selected but ended as $result" >&2; exit 1; }
+            else
+              test "$result" = skipped || { echo "$label was not selected but ended as $result" >&2; exit 1; }
+            fi
+          }
+
+          test "$CLI_RELEASE_RESULT" = success
+          require_selected "$PACKAGES_SELECTED" "$PACKAGES_RESULT" packages
+          require_selected "$APPS_SELECTED" "$APPS_RESULT" apps
+          require_selected "$BROWSER_SELECTED" "$BROWSER_RESULT" browser-contracts
+          require_selected "$BROWSER_SELECTED" "$PACKED_RESULT" packed-consumers
+          require_selected "$CONSUMER_SELECTED" "$CONSUMER_RESULT" consumer-compat
+          require_selected "$WIDGET_CONTRACT_SELECTED" "$WIDGET_CONTRACT_RESULT" widget-contracts
