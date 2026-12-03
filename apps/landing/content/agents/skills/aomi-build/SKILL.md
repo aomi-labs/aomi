@@ -12,17 +12,32 @@ implement `aomi_sdk::Tool` with typed `Args`, return `Outcome::data`,
 `Outcome::stage` or `Outcome::sign`, and are exported with
 `aomi_sdk::package!(ToolName)`.
 
-Install the CLI with `npm install -g @aomi-labs/cli@2.0.1` (or `@next`). Start
-with `aomi build init <dir> --publisher <slug>`, or `aomi-openapi new <name>`
-for an OpenAPI source. Sources live under `packages/<name>/`. aomi-sdk 8 is not
-on crates.io: pin it by git revision, as aomi-labs/packages does.
+Install the CLI with `npm install -g @aomi-labs/cli@2.0.1` (or `@next`) and
+start with `aomi build init <dir> --publisher <slug>`. Sources live under
+`packages/<name>/`. aomi-sdk 8 is not on crates.io, so pin it by git revision,
+as aomi-labs/packages does:
+
+```toml
+[dependencies]
+aomi-sdk = { git = "https://github.com/aomi-labs/aomi-sdk", rev = "6bbd16f855dca1c257696fed220833951246138d" }
+
+[dev-dependencies]
+aomi-sdk = { git = "https://github.com/aomi-labs/aomi-sdk", rev = "6bbd16f855dca1c257696fed220833951246138d", features = ["testing"] }
+```
+
+For an OpenAPI source, `aomi-openapi` is a separate tool that the npm package
+does not install:
+`cargo install --locked --git https://github.com/aomi-labs/aomi-sdk --rev 6bbd16f855dca1c257696fed220833951246138d aomi-openapi`.
+Before `aomi-openapi new <name>`, declare the pin above in the root
+`Cargo.toml` under `[workspace.dependencies]` so the generated package uses
+`{ workspace = true }`.
 
 Validate with fixtures, not live upstreams: each `fixtures/<case>.json` holds
 the tool call, the recorded HTTP exchanges and chain reads, and the expected
 outcome. `aomi build doctor` runs publish's checks, `aomi build test` builds the
 component and runs its fixtures in the sandbox, and
 `aomi_sdk::testing::run_fixtures!("fixtures")` runs the same cases under
-`cargo test`.
+`cargo test` (it needs the `testing` feature in `[dev-dependencies]`, as above).
 
 Publish with `aomi build publish --promote` and a builder key from aomi.build.
 Releases are immutable and numbered; rolling back means promoting an older
