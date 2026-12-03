@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useNotification } from "@aomi-labs/react";
-import { Wallet } from "lucide-react";
+import { WalletIcon } from "@/icons/ui-icons";
 import { useAccountCredits } from "@/account/use-account-credits";
 import { CreditCheckoutDialog } from "@/account/usage/credits/credit-checkout-dialog";
 import {
@@ -49,19 +49,20 @@ function PaymentRequiredDialog({ onDismiss }: { onDismiss: () => void }) {
 
   return (
     <div
-      className="bg-aomi-bg/85 absolute inset-0 z-40 flex items-center justify-center px-4 backdrop-blur-sm"
+      /* z-40: local stacking, the gate above the composer it covers. */
+      className="bg-aomi-scrim absolute inset-0 z-40 flex items-center justify-center px-4 backdrop-blur-sm"
       data-testid={testIds.paygate}
       role="dialog"
       aria-modal="true"
       aria-labelledby="payment-required-title"
     >
-      <div className="border-aomi-overlay-border bg-aomi-raised rounded-shell shadow-modal max-h-[90vh] w-full max-w-[420px] overflow-y-auto border">
+      <div className="border-aomi-border bg-aomi-raised rounded-shell shadow-modal max-h-[90vh] w-full max-w-[420px] overflow-y-auto border">
         <div className="flex flex-col gap-4 px-6 pb-5 pt-6">
           <div>
             <h2 id="payment-required-title" className="type-title">
               You’ve used this month’s allowance
             </h2>
-            <p className="text-aomi-muted mt-1.5 text-[13px] leading-[19px]">
+            <p className="text-aomi-muted mt-1.5 type-meta">
               Add funds to finish this task
               {billing ? `. Your allowance refills on ${billing.resetsOn}` : ""}
               .
@@ -72,14 +73,14 @@ function PaymentRequiredDialog({ onDismiss }: { onDismiss: () => void }) {
               <div className="flex items-center gap-3.5 px-3.5 py-3">
                 <AllowanceRing left={billing.allowanceLeft} size={40} />
                 <div className="min-w-0 flex-1">
-                  <div className="text-[13px] font-medium">
+                  <div className="type-meta font-medium">
                     Monthly allowance
                   </div>
                   <div className="type-meta text-aomi-muted">
                     Resets {billing.resetsOn}
                   </div>
                 </div>
-                <span className="text-[13px] font-medium tabular-nums">
+                <span className="type-meta font-medium tabular-nums">
                   {formatDollars(billing.allowanceLeftUsd)}{" "}
                   <span className="text-aomi-muted font-normal">
                     of {formatDollars(billing.allowanceUsd)}
@@ -88,13 +89,13 @@ function PaymentRequiredDialog({ onDismiss }: { onDismiss: () => void }) {
               </div>
               <div className="flex items-center gap-3.5 px-3.5 py-3">
                 <span className="bg-aomi-surface-2 text-aomi-muted flex size-10 shrink-0 items-center justify-center rounded-full">
-                  <Wallet className="size-4" />
+                  <WalletIcon className="size-4" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className="text-[13px] font-medium">Added balance</div>
+                  <div className="type-meta font-medium">Added balance</div>
                   <div className="type-meta text-aomi-muted">Never expires</div>
                 </div>
-                <span className="text-[13px] font-medium tabular-nums">
+                <span className="type-meta font-medium tabular-nums">
                   {formatDollars(billing.balanceUsd)}
                 </span>
               </div>

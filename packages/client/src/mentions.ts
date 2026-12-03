@@ -1,21 +1,24 @@
 // "@" mentions: what the composer's picker offers, how it ranks, and the
 // model hint a send carries. The widget and the CLI share all of it.
 
+import { isAgentSlug } from "./agent-card";
+import type { AomiPublicPackage } from "./types";
+
 const HINTS_START = "<AOMI_UI_CAPABILITY_HINTS>";
 const HINTS_END = "</AOMI_UI_CAPABILITY_HINTS>";
 
-export type CapabilityKind = "app" | "skill" | "chain" | "wallet";
+export type CapabilityKind = "agent" | "package" | "chain" | "wallet";
 
 export type CapabilityHint = {
   kind: CapabilityKind;
   id: string;
   label?: string;
-  appName?: string;
+  agentName?: string;
 };
 
 type CapabilityHintEnvelope = {
   capabilities: CapabilityHint[];
-  removedApps: CapabilityHint[];
+  removedAgents: CapabilityHint[];
 };
 
 const SAFE_ID = /^[a-zA-Z0-9][a-zA-Z0-9:._/-]{0,127}$/u;
@@ -23,11 +26,12 @@ const SAFE_ID = /^[a-zA-Z0-9][a-zA-Z0-9:._/-]{0,127}$/u;
 function parseHint(raw: unknown): CapabilityHint | null {
   if (!raw || typeof raw !== "object") return null;
   const candidate = raw as Record<string, unknown>;
-  const kind = candidate.kind;
+  // Messages saved before skills folded into packages still carry `skill`.
+  const kind = candidate.kind === "skill" ? "package" : candidate.kind;
   const id = candidate.id;
   if (
-    (kind !== "app" &&
-      kind !== "skill" &&
+    (kind !== "agent" &&
+      kind !== "package" &&
       kind !== "chain" &&
       kind !== "wallet") ||
     typeof id !== "string" ||
@@ -42,17 +46,17 @@ function parseHint(raw: unknown): CapabilityHint | null {
           .trim()
           .slice(0, 100)
       : undefined;
-  const appName =
-    kind === "app" &&
-    typeof candidate.appName === "string" &&
-    SAFE_ID.test(candidate.appName)
-      ? candidate.appName
+  const agentName =
+    kind === "agent" &&
+    typeof candidate.agentName === "string" &&
+    SAFE_ID.test(candidate.agentName)
+      ? candidate.agentName
       : undefined;
   return {
     kind,
     id,
     ...(label ? { label } : {}),
-    ...(appName ? { appName } : {}),
+    ...(agentName ? { agentName } : {}),
   };
 }
 
@@ -67,20 +71,21 @@ function parseEnvelope(raw: unknown): CapabilityHintEnvelope | null {
     .map(parseHint)
     .filter((hint): hint is CapabilityHint => hint !== null)
     .slice(0, 16);
-  const removedApps = Array.isArray(candidate.removedApps)
-    ? candidate.removedApps
+  const removedAgents = Array.isArray(candidate.removedAgents)
+    ? candidate.removedAgents
         .map(parseHint)
         .filter(
           (hint): hint is CapabilityHint =>
-            hint?.kind === "app" &&
+            hint?.kind === "agent" &&
             !capabilities.some(
-              (selected) => selected.kind === "app" && selected.id === hint.id,
+              (selected) =>
+                selected.kind === "agent" && selected.id === hint.id,
             ),
         )
         .slice(0, 16)
     : [];
-  if (capabilities.length === 0 && removedApps.length === 0) return null;
-  return { capabilities, removedApps };
+  if (capabilities.length === 0 && removedAgents.length === 0) return null;
+  return { capabilities, removedAgents };
 }
 
 /**
@@ -96,57 +101,52 @@ export function appendCapabilityHints(text: string, raw: unknown): string {
     envelope.capabilities
       .filter((hint) => hint.kind === kind)
       .map((hint) => hint.id);
-  const apps = byKind("app");
-  const skills = byKind("skill");
+  const agents = byKind("agent");
+  const packages = byKind("package");
   const chains = byKind("chain");
   const lines = [
     HINTS_START,
     "These are capability preferences selected by the user in the Aomi UI.",
   ];
-  if (apps.length > 0) lines.push(`Preferred app ids: ${apps.join(", ")}.`);
+  if (agents.length > 0)
+    lines.push(`Preferred agent ids: ${agents.join(", ")}.`);
   for (const hint of envelope.capabilities.filter(
-    (hint) => hint.kind === "app",
+    (hint) => hint.kind === "agent",
   )) {
     lines.push(
-      `User selected app: ${hint.label ?? hint.id}. Use this app for relevant work; do not silently substitute another app.`,
+      `User selected agent: ${hint.label ?? hint.id}. Use this agent for relevant work; do not silently substitute another agent.`,
     );
   }
-  for (const hint of envelope.removedApps) {
+  for (const hint of envelope.removedAgents) {
     lines.push(
-      `User removed app selection: ${hint.label ?? hint.id} (${hint.id}). Avoid using this app for this turn. This removal guidance applies only to this turn.`,
+      `User removed agent selection: ${hint.label ?? hint.id} (${hint.id}). Avoid using this agent for this turn. This removal guidance applies only to this turn.`,
     );
   }
   for (const hint of envelope.capabilities.filter(
-    (hint) => hint.kind === "app",
+    (hint) => hint.kind === "agent",
   )) {
-    const id = hint.id;
-    const applicationId = /^application:[1-9][0-9]*$/u.test(id)
-      ? Number(id.slice("application:".length))
-      : NaN;
-    const target =
-      Number.isSafeInteger(applicationId) && applicationId > 0
-        ? {
-            ...(hint.appName ? { app: hint.appName } : {}),
-            application_id: applicationId,
-          }
-        : id.startsWith("name:") && SAFE_ID.test(id.slice(5))
-          ? { app: id.slice(5) }
-          : null;
-    if (!target) continue;
-    lines.push(`Selected app task target: ${JSON.stringify(target)}`);
-  }
-  if (lines.some((line) => line.startsWith("Selected app task target:"))) {
+    const slug = hint.id.startsWith("agent:") ? hint.id.slice(6) : "";
+    if (!isAgentSlug(slug)) continue;
     lines.push(
-      "For work addressed to a selected app, including requests to list its tools, call `task` with a work order in `tasks` using that target and the user's request as `prompt`.",
-      "Copy the selected app task target exactly. Display labels must not be used as task app names; when the target contains only application_id, omit app.",
-      "App-specific tools are loaded in the selected child, not in your own tool list. Do not infer app availability from your own tool list; report an actual task failure if the selected app cannot be loaded. Existing authorization and compatibility checks still apply.",
+      `Selected agent task target: ${JSON.stringify({ agent: slug })}`,
     );
   }
-  if (skills.length > 0) {
-    lines.push(`Preferred skill ids: ${skills.join(", ")}.`);
+  if (lines.some((line) => line.startsWith("Selected agent task target:"))) {
     lines.push(
-      "Use compatible preferred skills where they help solve the request.",
+      "For work addressed to a selected agent, including requests to list its tools, call `task` with a work order in `tasks` using that target and the user's request as `prompt`.",
+      "Copy the selected agent task target exactly. Display labels must not be used as task agent names; use the canonical agent slug.",
+      "Agent-specific tools are loaded in the selected child, not in your own tool list. Do not infer agent availability from your own tool list; report an actual task failure if the selected agent cannot be loaded. Existing authorization and compatibility checks still apply.",
     );
+  }
+  if (packages.length > 0) {
+    lines.push(`Preferred package ids: ${packages.join(", ")}.`);
+    for (const hint of envelope.capabilities.filter(
+      (hint) => hint.kind === "package",
+    )) {
+      lines.push(
+        `The user mentioned @${hint.label ?? hint.id} (${hint.id}); activate it if it fits the request.`,
+      );
+    }
   }
   if (chains.length > 0) {
     lines.push(`Preferred execution chain ids: ${chains.join(", ")}.`);
@@ -166,7 +166,7 @@ export function appendCapabilityHints(text: string, raw: unknown): string {
     );
   }
   lines.push(
-    "App selections guide relevant delegation, not unrelated work. Authorization and compatibility checks still apply. If a selected app fails, report the failure and any verified partial results; offer alternatives without silently substituting another app.",
+    "Agent selections guide relevant delegation, not unrelated work. Authorization and compatibility checks still apply. If a selected agent fails, report the failure and any verified partial results; offer alternatives without silently substituting another agent.",
     HINTS_END,
   );
   return `${text.trimEnd()}\n\n${lines.join("\n")}`;
@@ -182,8 +182,10 @@ export function stripCapabilityHints(text: string): string {
 }
 
 const HINT_LINES = [
-  ["app", "Preferred app ids: "],
-  ["skill", "Preferred skill ids: "],
+  ["agent", "Preferred agent ids: "],
+  ["package", "Preferred package ids: "],
+  // Messages saved before skills folded into packages.
+  ["package", "Preferred skill ids: "],
   ["chain", "Preferred execution chain ids: "],
   ["wallet", "Preferred wallet ids: "],
 ] as const satisfies readonly (readonly [CapabilityKind, string])[];
@@ -215,8 +217,8 @@ export type MentionItem = {
   label: string;
   description?: string;
   searchText: string;
-  /** An app: its registered name, kept for the task target. */
-  appName?: string;
+  /** An agent: its registered name, kept for the task target. */
+  agentName?: string;
   /** A wallet: the `w_N` id of each of its addresses (EVM, SVM). */
   walletIds?: readonly string[];
   /** Test and local networks stay out of the picker until searched for. */
@@ -230,20 +232,12 @@ export type MentionGroup<T extends MentionItem = MentionItem> = {
   items: T[];
 };
 
-/** Routing modes and built-ins the backend lists as apps: never tagged with "@". */
-export const UNTAGGABLE_APPS: ReadonlySet<string> = new Set([
-  "orchestrator",
-  "auto",
-  "default",
-  "svm",
-]);
-
 const BARE_MENTION_LIMIT = 4;
 const TESTNET_QUERY =
   /test|sepolia|devnet|holesky|goerli|amoy|fuji|local|anvil/;
 const MENTION_GROUPS = [
-  { kind: "app", label: "Apps" },
-  { kind: "skill", label: "Skills" },
+  { kind: "agent", label: "Agents" },
+  { kind: "package", label: "Packages" },
   { kind: "chain", label: "Chains" },
   { kind: "wallet", label: "Wallets" },
 ] as const;
@@ -277,15 +271,15 @@ export function mentionGroups<T extends MentionItem>(
       items: needle ? groupItems : groupItems.slice(0, BARE_MENTION_LIMIT),
     };
   });
-  const [apps, skills, chains, wallets] = groups as [
+  const [agents, packages, chains, wallets] = groups as [
     MentionGroup<T>,
     MentionGroup<T>,
     MentionGroup<T>,
     MentionGroup<T>,
   ];
   const others = chains.items.some(named)
-    ? [chains, apps, skills]
-    : [apps, skills, chains];
+    ? [chains, agents, packages]
+    : [agents, packages, chains];
   const ordered = needle ? [wallets, ...others] : [...others, wallets];
   return ordered.filter((group) => group.items.length > 0);
 }
@@ -306,12 +300,38 @@ export function isTestnetChain(chain: {
   );
 }
 
+/**
+ * Packages as "@" rows, once each, found by name, id, description and skills.
+ * A signed-in picker passes the account's packages that are on; a guest's,
+ * the public catalog.
+ */
+export function packageMentions(
+  rows: readonly AomiPublicPackage[],
+): MentionItem[] {
+  const seen = new Set<string>();
+  return rows.flatMap((row) => {
+    if (seen.has(row.id)) return [];
+    seen.add(row.id);
+    return [
+      {
+        kind: "package" as const,
+        id: row.id,
+        label: row.display_name,
+        description: conciseSkillDescription(row.description),
+        searchText: `${row.id} ${row.description} ${row.skills
+          .map((skill) => `${skill.id} ${skill.description}`)
+          .join(" ")}`,
+      },
+    ];
+  });
+}
+
 /** A tagged capability as the send carries it. */
 export type CapabilitySelection = {
   kind: CapabilityKind;
   id: string;
   label?: string;
-  appName?: string;
+  agentName?: string;
   /** A wallet: the `w_N` id of each address, one hint apiece. */
   walletIds?: readonly string[];
 };
@@ -319,49 +339,36 @@ export type CapabilitySelection = {
 /** What a send's mentions become: the envelope `appendCapabilityHints` reads. */
 export function capabilityHintPayload(
   selections: readonly CapabilitySelection[],
-  removedApps: readonly CapabilitySelection[] = [],
+  removedAgents: readonly CapabilitySelection[] = [],
 ):
-  | { capabilities: CapabilityHint[]; removedApps?: CapabilityHint[] }
+  | { capabilities: CapabilityHint[]; removedAgents?: CapabilityHint[] }
   | undefined {
-  if (selections.length === 0 && removedApps.length === 0) return undefined;
+  if (selections.length === 0 && removedAgents.length === 0) return undefined;
   return {
-    ...(removedApps.length
+    ...(removedAgents.length
       ? {
-          removedApps: removedApps.map(({ id, label }) => ({
-            kind: "app" as const,
+          removedAgents: removedAgents.map(({ id, label }) => ({
+            kind: "agent" as const,
             id,
             ...(label ? { label } : {}),
           })),
         }
       : {}),
     capabilities: selections.flatMap(
-      ({ kind, id, label, appName, walletIds }) =>
+      ({ kind, id, label, agentName, walletIds }) =>
         (kind === "wallet" && walletIds?.length ? walletIds : [id]).map(
           (hintId) => ({
             kind,
             id: hintId,
-            ...((kind === "app" || kind === "wallet") && label
+            ...((kind === "agent" || kind === "wallet") && label
               ? { label }
               : {}),
-            ...(kind === "app" && appName ? { appName } : {}),
+            ...(kind === "agent" && agentName ? { agentName } : {}),
           }),
         ),
     ),
   };
 }
-
-// Skills, as the public catalog lists them.
-
-export type SkillSummary = {
-  id: string;
-  name: string;
-  description: string;
-  tags: string[];
-  featureCatalog: string[];
-  chainIds: number[];
-  injectedTools: string[];
-  estimatedTokens?: number;
-};
 
 function strings(value: unknown): string[] {
   return Array.isArray(value)
@@ -369,40 +376,49 @@ function strings(value: unknown): string[] {
     : [];
 }
 
-function numbers(value: unknown): number[] {
-  return Array.isArray(value)
-    ? value.filter(
-        (item): item is number =>
-          typeof item === "number" && Number.isFinite(item),
-      )
-    : [];
-}
+// Packages, as the public catalog lists them.
 
-function parseSkill(value: unknown): SkillSummary | null {
+function parsePublicPackage(value: unknown): AomiPublicPackage | null {
   if (!value || typeof value !== "object") return null;
   const row = value as Record<string, unknown>;
-  if (typeof row.id !== "string" || typeof row.name !== "string") return null;
+  if (typeof row.id !== "string" || typeof row.display_name !== "string")
+    return null;
   return {
     id: row.id,
-    name: row.name,
+    display_name: row.display_name,
     description: typeof row.description === "string" ? row.description : "",
+    icon_url: typeof row.icon_url === "string" ? row.icon_url : null,
+    chains: strings(row.chains),
     tags: strings(row.tags),
-    featureCatalog: strings(row.feature_catalog),
-    chainIds: numbers(row.chain_ids),
-    injectedTools: strings(row.injected_tools),
-    ...(typeof row.est_tokens === "number"
-      ? { estimatedTokens: row.est_tokens }
-      : {}),
+    tool_count: typeof row.tool_count === "number" ? row.tool_count : 0,
+    skills: Array.isArray(row.skills)
+      ? row.skills.flatMap((skill) =>
+          skill && typeof skill === "object" && typeof skill.id === "string"
+            ? [
+                {
+                  id: skill.id,
+                  description:
+                    typeof skill.description === "string"
+                      ? skill.description
+                      : "",
+                },
+              ]
+            : [],
+        )
+      : [],
+    verified: row.verified === true,
+    source: row.source === "host" ? "host" : "registry",
   };
 }
 
-export function parseSkillCatalog(value: unknown): SkillSummary[] {
+/** `/api/public/catalog/packages`: the listed packages anyone may read. */
+export function parsePackageCatalog(value: unknown): AomiPublicPackage[] {
   if (!value || typeof value !== "object") return [];
-  const rows = (value as Record<string, unknown>).skills;
+  const rows = (value as Record<string, unknown>).packages;
   if (!Array.isArray(rows)) return [];
   return rows
-    .map(parseSkill)
-    .filter((skill): skill is SkillSummary => skill !== null);
+    .map(parsePublicPackage)
+    .filter((row): row is AomiPublicPackage => row !== null);
 }
 
 /** Brand spellings that title-casing the ID would get wrong. */

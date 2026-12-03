@@ -20,10 +20,15 @@ import {
   modelLabel,
   TRANSACTION_SAFETY_NAMES,
   type Turn,
+  CommitStaleError,
+  isAgentSlug,
+  isTerminalCommit,
   type Aomi,
   type AomiAccountWallet,
   type AomiActiveWallet,
+  type AomiPackage,
   type CommitHandle,
+  type CommitRefView,
   type MentionItem,
   type TransactionSafetyMode,
 } from "@aomi-labs/client";
@@ -32,19 +37,33 @@ import { MentionAutocomplete, mentionCatalog, walletGroups } from "./mentions";
 import packageJson from "../../package.json";
 import type { ChatFlags } from "../commands/chat";
 import { guardMode } from "../commands/guard";
-import { follow, reviewLines, reviewSummary, signable } from "../commands/tx";
+import * as packages from "../commands/packages";
+import { act } from "../commands/tx";
 import { signIn } from "../commands/account";
 import { signsWith } from "../commands/wallets";
 import {
+  agentsOf,
   baseUrlOf,
+  CliError,
   connect,
+  messageOf,
   openUrl,
   ownerOf,
+  rpcReady,
   turnOptions,
   type ShowCode,
 } from "../context";
+import { Card } from "../review";
 import { loadState, updateState } from "../state";
-import { GLYPHS, chipsOf, paint, statusOf } from "../trace";
+import {
+  GLYPHS,
+  chipsOf,
+  paint,
+  plain,
+  plainText,
+  statusOf,
+  titleOf,
+} from "../trace";
 
 type TurnView = {
   text?: string;
@@ -81,16 +100,19 @@ const MARKDOWN: MarkdownTheme = {
 
 /** A reply as rendered markdown, parsed once per turn. */
 function replyLines(turn: TurnView, width: number): string[] {
-  turn.markdown ??= new Markdown(turn.reply ?? "", 0, 0, MARKDOWN);
+  turn.markdown ??= new Markdown(plainText(turn.reply ?? ""), 0, 0, MARKDOWN);
   return turn.markdown.render(width);
 }
 
 const SLASH = [
   { name: "model", description: "Pick the model for this thread" },
   { name: "wallet", description: "Pick the wallet this thread trades with" },
+  { name: "agent", description: "Pin an agent, or go back to Auto" },
+  { name: "library", description: "Packages: on, off, add, remove, show" },
   { name: "threads", description: "Continue another thread" },
   { name: "guard", description: "Strict, Balanced or Yolo for this thread" },
   { name: "new", description: "Start a new thread" },
+  { name: "rpc", description: "The RPC that sends what you sign here" },
   { name: "login", description: "Sign in with a device code" },
   { name: "help", description: "Keys and commands" },
   { name: "exit", description: "Quit" },
@@ -99,12 +121,16 @@ const SLASH = [
 const HELP = [
   "/model [name | auto]   pick the model",
   "/wallet                the wallet this thread trades with, and how it signs",
+  "/agent [name | auto]   pin an agent, publisher/name, for this run",
+  "/library [search]      packages: turn on or off, show, remove",
+  "/library activate <code>    add a private package",
   "/threads               continue another thread",
   "/guard [strict | balanced | yolo]  how guards gate this thread's actions",
+  "/rpc <url>             the RPC that sends what you sign here",
   "/new                   start a new thread",
   "/login                 sign in with a device code",
   "esc stops a turn · ctrl+o expands steps · ctrl+c quits",
-  "on a transaction: a approve or s sign, r reject, o open, d details",
+  "a s r o on a waiting transaction: approve, sign, reject, open",
 ].join("\n");
 
 const short = (address: string) =>
@@ -130,7 +156,6 @@ export async function runTui(flags: ChatFlags): Promise<void> {
   let running: Turn | undefined;
   /** ctrl+o opens or closes every turn's steps; until then only the latest is open. */
   let expanded: boolean | undefined;
-  let details = false;
   const bar = { who: aomi.auth.mode === "guest" ? "guest" : "", credits: "" };
   let wallets: AomiAccountWallet[] = [];
   /** The thread's wallet per family, once the server reports it. */
@@ -171,20 +196,32 @@ export async function runTui(flags: ChatFlags): Promise<void> {
     selectList: listTheme,
   });
 
+  /** A list has the keys. */
+  let picking = false;
   /** A list above the input; enter picks, esc leaves things as they are. */
   function pick(
     items: SelectItem[],
     current: string,
     chosen: (value: string) => void,
   ) {
-    const list = new SelectList(items, 10, listTheme);
+    const list = new SelectList(
+      items.map((item) => ({
+        ...item,
+        label: plain(item.label),
+        ...(item.description && { description: plain(item.description) }),
+      })),
+      10,
+      listTheme,
+    );
     list.setSelectedIndex(
       Math.max(
         0,
         items.findIndex((item) => item.value === current),
       ),
     );
+    picking = true;
     const close = () => {
+      picking = false;
       tui.removeChild(list);
       tui.setFocus(editor);
       tui.requestRender();
@@ -199,39 +236,48 @@ export async function runTui(flags: ChatFlags): Promise<void> {
   let catalog: MentionItem[] = [];
   const loadMentions = () => {
     const own = revision;
-    void mentionCatalog(aomi, thread).then((items) => {
-      if (own === revision && !closing.signal.aborted) catalog = items;
-    });
+    void agentsOf(flags, aomi)
+      .then((agents) => mentionCatalog(aomi, thread, agents))
+      .then((items) => {
+        if (own === revision && !closing.signal.aborted) catalog = items;
+      });
   };
   const mentions = new MentionAutocomplete(SLASH, () => catalog);
   editor.setAutocompleteProvider(mentions);
 
-  /** Commits you already approved, signed or rejected: one decision each. */
+  /** Commits being approved, signed or rejected: one decision at a time. */
   const deciding = new Set<string>();
-  /** Whether the local key signs `commit` here, in the chat. */
-  const signsHere = (commit: CommitHandle) =>
-    !commit.settlement.done && commit.next.canSign();
+  /** The batch member that waits for your approval or signature. */
   const pending = () =>
     turns
       .flatMap((turn) => turn.commits)
+      .map((commit) => commit.next)
       .find(
         (commit) =>
           !deciding.has(commit.ref) &&
-          (commit.state === "awaiting_approval" || signsHere(commit)),
+          (commit.state === "awaiting_approval" ||
+            (commit.state === "needs_signature" &&
+              commit.view.action !== null)),
       );
+  /** The card as last drawn: keys decide that version, not a newer one. */
+  let drawn: { commit: CommitHandle; card: Card } | undefined;
 
   const transcript: Component = {
     invalidate() {},
     render(width) {
       const lines = [
-        paint.dim(`aomi ${packageJson.version} · thread "${title}"`),
+        paint.dim(`aomi ${packageJson.version} · thread "${plain(title)}"`),
       ];
       turns.forEach((turn, index) =>
         lines.push("", ...turnLines(turn, index === turns.length - 1, width)),
       );
       const commit = pending();
-      if (commit)
-        lines.push("", ...commitBox(commit, Math.min(width, 60), details));
+      drawn = commit && { commit, card: new Card(commit.view, commit.review) };
+      if (drawn)
+        lines.push(
+          "",
+          ...commitBox(drawn.card, commit!.canSign(), Math.min(width, 76)),
+        );
       if (signing) lines.push("", ...signInBox(signing, width));
       lines.push("");
       return lines
@@ -241,12 +287,11 @@ export async function runTui(flags: ChatFlags): Promise<void> {
   };
 
   function turnLines(turn: TurnView, last: boolean, width: number): string[] {
-    if (turn.note) return turn.note.split("\n").map(paint.dim);
+    if (turn.note) return plainText(turn.note).split("\n").map(paint.dim);
+    const text = plainText(turn.text ?? "");
     if (turn.past)
       return [
-        ...(turn.text
-          ? [`${paint.cyan(paint.bold("›"))} ${turn.text}`, ""]
-          : []),
+        ...(text ? [`${paint.cyan(paint.bold("›"))} ${text}`, ""] : []),
         ...(turn.reply ? replyLines(turn, width) : []),
       ];
     const seconds = Math.round(
@@ -256,7 +301,7 @@ export async function runTui(flags: ChatFlags): Promise<void> {
       turn.ms === undefined
         ? `${paint.yellow("●")} ${paint.bold(`Working ${seconds}s`)}`
         : `${paint.green("●")} ${paint.bold(`Worked ${seconds}s`)}`;
-    const lines = [`${paint.cyan(paint.bold("›"))} ${turn.text}`, ""];
+    const lines = [`${paint.cyan(paint.bold("›"))} ${text}`, ""];
     const open = turn.ms === undefined || (expanded ?? last);
     lines.push(
       `${head} ${paint.dim(`· ${turn.steps.length} step${turn.steps.length === 1 ? "" : "s"}`)}  ${paint.dim(`ctrl+o ${open ? "collapse" : "expand"}`)}`,
@@ -271,22 +316,11 @@ export async function runTui(flags: ChatFlags): Promise<void> {
               ? paint.yellow(GLYPHS.waiting)
               : paint.red(GLYPHS.failed);
         lines.push(
-          `  ${glyph} ${step.title.padEnd(22)} ${paint.dim(chipsOf(step))}`,
+          `  ${glyph} ${titleOf(step).padEnd(22)} ${paint.dim(chipsOf(step))}`,
         );
       }
     if (turn.reply) lines.push("", ...replyLines(turn, width));
     if (turn.error) lines.push("", paint.red(turn.error));
-    // No local key signs it: the person signs on Aomi.
-    for (const commit of turn.commits)
-      if (
-        commit.state !== "awaiting_approval" &&
-        !commit.settlement.done &&
-        !signsHere(commit)
-      )
-        lines.push(
-          "",
-          `${paint.yellow("Sign it")}  ${commit.signUrl ?? commit.ref}`,
-        );
     if (turn.decision) lines.push("", turn.decision);
     return lines;
   }
@@ -296,7 +330,10 @@ export async function runTui(flags: ChatFlags): Promise<void> {
     render(width) {
       const state = loadState();
       // The chain only reaches the agent when a local key signs.
-      const chain = aomi.wallet?.evm && (flags.chain ?? state.chain);
+      const chain =
+        flags.chain === "solana"
+          ? flags.chain
+          : aomi.wallet?.evm && (flags.chain ?? state.chain);
       const wallet = wallets.find(
         (entry) => entry.id === (active.evm ?? active.svm),
       );
@@ -304,8 +341,13 @@ export async function runTui(flags: ChatFlags): Promise<void> {
         // A local key signs everything itself; else the thread's wallet.
         aomi.wallet?.evm || aomi.wallet?.svm || !wallet
           ? bar.who
-          : `${wallet.label} (${signsWith(wallet)})`,
-        chain ? (CHAIN_NAMES[chain] ?? `chain ${chain}`) : undefined,
+          : `${plain(wallet.label)} (${signsWith(wallet)})`,
+        chain === "solana"
+          ? "Solana"
+          : chain
+            ? (CHAIN_NAMES[chain] ?? `chain ${chain}`)
+            : undefined,
+        flags.agent,
         state.model ? modelLabel(state.model) : "Auto model",
         guard && TRANSACTION_SAFETY_NAMES[guard].label,
         bar.credits,
@@ -358,65 +400,106 @@ export async function runTui(flags: ChatFlags): Promise<void> {
       openUrl(signing.url);
       return { consume: true };
     }
-    const commit = pending();
-    if (!commit || editor.getText() || !/^[arsod]$/.test(key)) return undefined;
-    const go = commit.state === "awaiting_approval" ? "a" : "s";
-    if (key === "o" && commit.signUrl) openUrl(commit.signUrl);
-    if (key === "d") details = !details;
-    if (key === go || key === "r") void decide(commit, key === go);
+    if (!drawn || picking || editor.getText() || !/^[asro]$/.test(key))
+      return undefined;
+    const { commit, card } = drawn;
+    const approves = card.view.state === "awaiting_approval";
+    const action = !card.whole
+      ? undefined
+      : key === "r"
+        ? "reject"
+        : key === "a" && approves
+          ? "approve"
+          : key === "s" && !approves && commit.canSign()
+            ? "sign"
+            : undefined;
+    // These keys also start a message, so a decision takes a second, explicit key.
+    if (action)
+      pick(
+        [
+          { value: "no", label: "Cancel" },
+          {
+            value: "yes",
+            label: `${{ approve: "Approve", sign: "Sign", reject: "Reject" }[action]}${card.scope}`,
+            description: `with ${short(card.view.signer)}`,
+          },
+        ],
+        "no",
+        (answer) =>
+          void (answer === "yes" && decide(commit, card.view, action)),
+      );
+    else if (key === "o" && commit.signUrl) {
+      openUrl(commit.signUrl);
+      if (!approves) void decide(commit, card.view, "elsewhere");
+    } else return undefined;
     tui.requestRender();
     return { consume: true };
   });
 
-  /** Approve (or sign here) or reject `commit` once, its progress on its
-   * turn's last line. */
-  async function decide(commit: CommitHandle, approve: boolean) {
+  /** Batches whose outcome a turn's last line already follows. */
+  const following = new Set<CommitHandle>();
+
+  /** Act on `commit` as `shown`, its progress on its turn's last line. */
+  async function decide(
+    commit: CommitHandle,
+    shown: CommitRefView,
+    how: "approve" | "sign" | "reject" | "elsewhere",
+  ) {
     const own = revision;
     const source = thread;
-    const turn = turns.findLast((entry) => entry.commits.includes(commit));
-    if (!turn || deciding.has(commit.ref)) return;
-    deciding.add(commit.ref);
+    const holds = (entry: CommitHandle) =>
+      entry.batch.some((member) => member.commit_id === commit.ref);
+    const turn = turns.findLast((entry) => entry.commits.some(holds));
+    const leader = turn?.commits.find(holds);
+    if (!turn || !leader || deciding.has(commit.ref)) return;
+    if (how !== "elsewhere") deciding.add(commit.ref);
+    const follows = following.has(leader);
     const show = (line: string) => {
       turn.decision = line;
       tui.requestRender();
     };
     try {
-      if (!approve) {
-        await commit.reject();
+      if (how === "reject") {
+        await act(aomi, shown, how);
         return show(paint.dim("✗ Rejected"));
       }
       // The agent answers once it settles; count what it has said so far.
-      const said = aomi.agent
-        .thread(thread)
-        .history()
-        .then((history) => history.messages.length)
-        .catch(() => undefined);
-      if (commit.state === "awaiting_approval") {
+      const said = follows
+        ? undefined
+        : aomi.agent
+            .thread(thread)
+            .history()
+            .then((history) => history.messages.length)
+            .catch(() => undefined);
+      if (how === "approve") {
         show(paint.yellow("◐ Approving…"));
-        await commit.approve(commit.view);
-        show(paint.yellow("◐ Signing and sending…"));
-      } else {
-        show(paint.yellow("◐ Signing and sending…"));
-        // Signed as `aomi tx sign` would: the local key on the commit's chain.
-        const handle = await signable(flags, commit.ref);
-        try {
-          await follow(handle, true);
-        } finally {
-          handle.close();
-        }
+        await act(aomi, shown, how);
       }
-      const last = await commit.settled({ signal: closing.signal });
+      if (how !== "elsewhere") show(paint.yellow("◐ Signing and sending…"));
+      if (how === "sign") {
+        await rpcReady(aomi, flags, shown);
+        if (!isTerminalCommit(await act(aomi, shown, how)))
+          show(paint.yellow("◐ Submitted; confirming…"));
+      }
+      if (follows) return;
+      following.add(leader);
+      const last = await leader.settled({ signal: closing.signal });
       show(
         paint.green(
           last.signature
-            ? `✓ Signed · ${last.signature}`
-            : `✓ Confirmed · ${last.transaction_url ?? last.transaction_id ?? ""}`,
+            ? `✓ Signed · ${plain(last.signature)}`
+            : `✓ Confirmed · ${plain(last.transaction_url ?? last.transaction_id ?? "")}`,
         ),
       );
       if (own === revision) void followUp(await said, source, own);
     } catch (error) {
       deciding.delete(commit.ref);
-      show(paint.red(error instanceof Error ? error.message : String(error)));
+      if (!follows) following.delete(leader);
+      if (error instanceof CommitStaleError) {
+        await leader.refresh().catch(() => undefined);
+        return show(paint.yellow("It changed; review it again"));
+      }
+      show(paint.red(messageOf(error)));
     }
   }
 
@@ -465,7 +548,7 @@ export async function runTui(flags: ChatFlags): Promise<void> {
     try {
       const options = turnOptions(aomi, loadState(), {
         thread,
-        app: flags.app,
+        agent: flags.agent,
         model: flags.model,
         chain: flags.chain,
         walletPick: started ? undefined : walletPick,
@@ -475,7 +558,7 @@ export async function runTui(flags: ChatFlags): Promise<void> {
       const hinted = mentions.hint(text);
       running = aomi.agent
         .thread(thread)
-        .send(flags.app ? text : hinted, options);
+        .send(flags.agent ? text : hinted, options);
       for await (const step of running.steps({ decode })) {
         signing = undefined;
         view.steps.push(step);
@@ -492,7 +575,7 @@ export async function runTui(flags: ChatFlags): Promise<void> {
       walletPick = undefined;
       void loadWallet();
     } catch (error) {
-      view.error = error instanceof Error ? error.message : String(error);
+      view.error = messageOf(error);
     } finally {
       clearInterval(ticker);
       signing = undefined;
@@ -502,8 +585,7 @@ export async function runTui(flags: ChatFlags): Promise<void> {
     }
   }
 
-  async function slash(line: string) {
-    const [name, ...rest] = line.slice(1).trim().split(/\s+/);
+  async function slash([name, ...rest]: string[]) {
     const arg = rest.join(" ");
     if (name === "exit") return exit();
     if (running && name !== "help") return note("Still working; esc stops it");
@@ -514,7 +596,7 @@ export async function runTui(flags: ChatFlags): Promise<void> {
         await signIn(baseUrlOf(flags), showCode);
       } catch (error) {
         signing = undefined;
-        return note(error instanceof Error ? error.message : String(error));
+        return note(messageOf(error));
       }
       signing = undefined;
       aomi = await connect(flags, showCode);
@@ -544,6 +626,39 @@ export async function runTui(flags: ChatFlags): Promise<void> {
       loadGuard();
       loadMentions();
       return note("New thread");
+    }
+    if (name === "library") return library(arg);
+    if (name === "agent") {
+      const choose = (agent: string) => {
+        flags.agent = agent === "auto" ? undefined : agent;
+        note(`Agent ${flags.agent ?? "Auto"}`);
+      };
+      if (arg)
+        return arg === "auto" || isAgentSlug(arg)
+          ? choose(arg)
+          : note("/agent publisher/name, or /agent auto");
+      const cards = await agentsOf(flags, aomi);
+      return pick(
+        [
+          { value: "auto", label: "Auto", description: "Aomi picks" },
+          ...cards.map((agent) => ({
+            value: agent.agent,
+            label: agent.display_name,
+            description: agent.agent,
+          })),
+        ],
+        flags.agent ?? "auto",
+        choose,
+      );
+    }
+    if (name === "rpc") {
+      if (!arg || !drawn)
+        return note("/rpc <url>, while a card waits to be signed");
+      const { view } = drawn.card;
+      await rpcReady(aomi, { ...flags, rpcUrl: arg }, view);
+      // The saved RPC takes over.
+      flags.rpcUrl = undefined;
+      return note(`RPC saved for chain ${view.chain_ref}`);
     }
     if (name === "threads") {
       const { threads } = await aomi.agent.threads
@@ -617,7 +732,7 @@ export async function runTui(flags: ChatFlags): Promise<void> {
           guard = (await aomi.account.guard.set({ mode, thread })).mode;
           note(`Guard ${TRANSACTION_SAFETY_NAMES[guard].label}`);
         } catch (error) {
-          note(error instanceof Error ? error.message : String(error));
+          note(messageOf(error));
         }
       };
       // Yolo runs flagged actions too, so it asks first, as on the web.
@@ -651,17 +766,97 @@ export async function runTui(flags: ChatFlags): Promise<void> {
     note(`Unknown command /${name}; /help`);
   }
 
+  /** `/library`: the thread's packages, as the Portal's Library has them. */
+  async function library(arg: string) {
+    if (aomi.auth.mode === "guest")
+      return note("Sign in for your packages: /login");
+    const store = aomi.account.packages;
+    const own = { threadId: started ? thread : undefined };
+    const change = async (done: string, act: () => Promise<unknown>) => {
+      try {
+        await act();
+        loadMentions();
+        note(done);
+      } catch (error) {
+        note(messageOf(error));
+      }
+    };
+    const ask = (label: string, done: string, act: () => Promise<unknown>) =>
+      pick(
+        [
+          { value: "no", label: "Cancel" },
+          { value: "yes", label },
+        ],
+        "no",
+        (answer) => void (answer === "yes" && change(done, act)),
+      );
+    // Turning on shows what the package may do first, as everywhere.
+    const turnOn = (row: AomiPackage) => {
+      note(packages.notice(row).join("\n"));
+      ask(`Turn on ${row.id}`, `${row.id} is on`, () =>
+        store.setChoice(row.package_id, true, own),
+      );
+    };
+    const [verb, code] = arg.split(/\s+/);
+    if (verb === "activate" && code) {
+      const row = await store.activate(code);
+      loadMentions();
+      note(`${row.id} is added${row.enabled ? " and on" : ", but off"}`);
+      return row.enabled ? undefined : turnOn(row);
+    }
+    const rows = (await store.list(own)).packages.filter((row) =>
+      packages.keeps(row, { search: arg }),
+    );
+    if (!rows.length) return note("No packages found");
+    pick(
+      rows.map((row) => ({
+        value: row.id,
+        label: plain(row.display_name),
+        description: `${packages.packageState(row)} · ${row.verified ? "verified" : "unverified"} · ${row.chains.join(", ") || "any chain"}`,
+      })),
+      "",
+      (id) => {
+        const row = rows.find((entry) => entry.id === id)!;
+        const acts: Record<string, () => void> = {
+          Show: () => note(packages.packageLines(row).join("\n")),
+          ...(row.enabled
+            ? !row.agent_listed && {
+                "Turn off": () =>
+                  void change(`${row.id} is off`, () =>
+                    store.setChoice(row.package_id, false, own),
+                  ),
+              }
+            : row.available && { "Turn on": () => turnOn(row) }),
+          ...(row.removable && {
+            Remove: () => {
+              note(packages.removal(row));
+              ask(`Remove ${row.id}`, `${row.id} is removed`, () =>
+                store.remove(row.package_id),
+              );
+            },
+          }),
+        };
+        pick(
+          Object.keys(acts).map((label) => ({ value: label, label })),
+          "",
+          (label) => acts[label]!(),
+        );
+      },
+    );
+  }
+
   editor.onSubmit = (raw) => {
     const text = raw.trim();
     if (!text) return;
-    editor.addToHistory?.(text);
-    if (text.startsWith("/")) {
+    const command = text.startsWith("/") && text.slice(1).trim().split(/\s+/);
+    // A code or an RPC's key stays out of recall.
+    if (!command || !/^(library (?:activate|add)|rpc)\b/u.test(command.join(" ")))
+      editor.addToHistory?.(text);
+    if (command) {
       if (commandRunning) return note("A command is still working");
       commandRunning = true;
-      void slash(text)
-        .catch((error: unknown) =>
-          note(error instanceof Error ? error.message : String(error)),
-        )
+      void slash(command)
+        .catch((error: unknown) => note(messageOf(error)))
         .finally(() => {
           commandRunning = false;
         });
@@ -693,7 +888,7 @@ export async function runTui(flags: ChatFlags): Promise<void> {
       }
       note(`Wallet ${own[0]!.label} · ${signsWith(own[0]!)}`);
     } catch (error) {
-      note(error instanceof Error ? error.message : String(error));
+      note(messageOf(error));
     }
   }
 
@@ -797,8 +992,8 @@ function signInBox(
     paint.cyan(
       `${titleText}${"─".repeat(Math.max(0, size - visibleWidth(titleText) - 1))}┐`,
     ),
-    row(`${paint.dim("Open ")} ${prompt.url}`),
-    row(`${paint.dim("Code ")} ${paint.bold(prompt.code)}`),
+    row(`${paint.dim("Open ")} ${plain(prompt.url)}`),
+    row(`${paint.dim("Code ")} ${paint.bold(plain(prompt.code))}`),
     row(""),
     row(
       `${paint.yellow("◐")} Waiting for approval   ${paint.cyan(paint.bold("o"))} Open in browser`,
@@ -807,36 +1002,42 @@ function signInBox(
   ];
 }
 
-/** The commit waiting for you to approve, or to sign with the local key. */
-function commitBox(
-  commit: CommitHandle,
-  width: number,
-  details: boolean,
-): string[] {
+/** The commit waiting for you: what it does, what checks it, and its keys. */
+function commitBox(card: Card, local: boolean, width: number): string[] {
+  const { view, guard } = card;
   const inner = width - 4;
-  const row = (text: string) =>
-    `${paint.yellow("│")} ${truncateToWidth(text, inner, "…", true)} ${paint.yellow("│")}`;
-  const label = commit.kind.endsWith("message") ? "message" : "transaction";
-  const approve = commit.state === "awaiting_approval";
-  const key = (letter: string) => paint.cyan(paint.bold(letter));
-  const titleText = `┌ ${approve ? "Approve" : "Sign"} ${label} `;
-  const lines = [
+  const rows = (text: string) =>
+    wrapTextWithAnsi(text, inner).map(
+      (line) =>
+        `${paint.yellow("│")} ${truncateToWidth(line, inner, "…", true)} ${paint.yellow("│")}`,
+    );
+  const approves = view.state === "awaiting_approval";
+  const titleText = `┌ ${approves ? "Approve" : "Sign"}${card.scope || " this"} `;
+  const color = guard.startsWith("Covered")
+    ? paint.green
+    : /^(Blocked|Not cleared)/.test(guard)
+      ? paint.red
+      : paint.yellow;
+  const key = (letter: string, label: string) =>
+    `${paint.cyan(paint.bold(letter))} ${label}`;
+  return [
     paint.yellow(
       `${titleText}${"─".repeat(Math.max(0, width - visibleWidth(titleText) - 1))}┐`,
     ),
-    row(reviewSummary(commit.review)),
-    row(
-      `${paint.dim("Signs with")} ${short(commit.view.signer)} ${paint.dim(approve ? "· Ask" : "· this key, here")}`,
+    ...card.lines.flatMap((line) =>
+      rows(line.startsWith("! ") ? paint.yellow(line) : line),
     ),
-  ];
-  if (details)
-    for (const line of reviewLines(commit.view, commit.review))
-      lines.push(row(paint.dim(line)));
-  lines.push(
-    row(
-      `${approve ? `${key("a")} Approve` : `${key("s")} Sign`}   ${key("r")} Reject   ${key("o")} Open in browser   ${key("d")} Details`,
+    ...rows(color(guard)),
+    ...rows(
+      [
+        ...(!card.whole
+          ? []
+          : approves
+            ? [key("a", "Approve"), key("r", "Reject")]
+            : [...(local ? [key("s", "Sign")] : []), key("r", "Reject")]),
+        key("o", "Open sign page"),
+      ].join("   "),
     ),
     paint.yellow(`└${"─".repeat(width - 2)}┘`),
-  );
-  return lines;
+  ];
 }

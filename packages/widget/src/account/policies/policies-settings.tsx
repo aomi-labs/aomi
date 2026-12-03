@@ -13,7 +13,7 @@ import { useDisplayQuery } from "@aomi-labs/react";
 import { BrandMark } from "@/account/account-management/controls";
 import {
   AGENT_WALLET,
-  appName,
+  walletName,
   rowEmail,
 } from "@/account/account-management/wallet-model";
 import { agentWalletsQuery } from "@/account/account-queries";
@@ -26,7 +26,8 @@ import {
   timeUntil,
 } from "@/account/policies/policy-format";
 import type { PolicyFocus } from "@/account/settings-events";
-import { useShellAomi } from "@/account/transport";
+import { useAomi, useShellAomi } from "@/account/transport";
+import { publicPackageQuery } from "@/library/use-package-catalog";
 import { AomiButton } from "@/ui/aomi/button";
 import { ListGroup } from "@/ui/aomi/list-group";
 import { LoadingPane } from "@/ui/aomi/loading-pane";
@@ -256,7 +257,7 @@ function authorityWallets(
     if (!current && !row?.connected) return [];
     return [
       {
-        brand: row ? appName(row) : "Wallet",
+        brand: row ? walletName(row) : "Wallet",
         address: wallet.address,
         login: row ? (rowEmail(row) ?? row.label) : undefined,
         family: wallet.family === "evm" ? ("EVM" as const) : ("SVM" as const),
@@ -319,9 +320,11 @@ export function PoliciesSettings({
     shown.current = active;
   }, [active, reload]);
 
+  // Each app wears its package's icon, as in the Library.
+  const packages = useDisplayQuery(publicPackageQuery(useAomi())).data;
   const picker = useMemo(
-    () => (catalog ? policyCatalog(catalog) : null),
-    [catalog],
+    () => (catalog ? policyCatalog(catalog, packages) : null),
+    [catalog, packages],
   );
 
   if (!agents.data)

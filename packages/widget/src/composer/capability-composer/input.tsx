@@ -16,12 +16,7 @@ import { useCapabilityComposer } from "./provider";
 import { useCapabilityCatalog } from "./catalog";
 import { CapabilityPicker } from "./picker";
 import { testIds } from "@/test-ids";
-import {
-  CAPABILITY_MENTION_REQUEST_EVENT,
-  pickerGroups,
-  type CapabilityMentionRequest,
-  type PickerItem,
-} from "./model";
+import { MENTION_NOUN, pickerGroups, type PickerItem } from "./model";
 import {
   clearEmptyEditorStructure,
   detectAnchoredTrigger,
@@ -35,8 +30,8 @@ import {
 import { splitCapabilityText } from "@/thread/capability-message-text";
 
 const MENTION_GLYPH: Record<PickerItem["kind"], string> = {
-  skill: "✦",
-  app: "▦",
+  package: "▣",
+  agent: "▦",
   chain: "◇",
   wallet: "◈",
 };
@@ -61,7 +56,10 @@ function createMention(item: PickerItem) {
   const label = document.createElement("span");
   label.textContent = item.label;
   mention.append(iconTarget, label);
-  mention.setAttribute("aria-label", `${item.kind} ${item.label}`);
+  mention.setAttribute(
+    "aria-label",
+    `${MENTION_NOUN[item.kind]} ${item.label}`,
+  );
   return { mention, iconTarget };
 }
 
@@ -110,8 +108,9 @@ export const CapabilityMentionInput: FC<{
     hintsEnabled,
     capabilityPickerRequest,
     consumeCapabilityPickerRequest,
-    appTagRequest,
-    consumeAppTagRequest,
+    tagRequest,
+    consumeTagRequest,
+    allowAgentMentions,
   } = useCapabilityComposer();
   const items = useCapabilityCatalog();
 
@@ -405,96 +404,52 @@ export const CapabilityMentionInput: FC<{
     [insertItemAtRange],
   );
 
-  // A host app tag (e.g. an "Open in chat" link) lands as a regular mention
-  // once the catalog knows the app, exactly as if picked from the + menu.
+  // A host agent tag (e.g. an "Open in chat" link) or the Library's "Use in
+  // chat" lands as a regular mention once the catalog knows it, as if picked
+  // from the + menu, after what is already written.
   useEffect(() => {
     const editor = editorRef.current;
-    if (!appTagRequest || !hintsEnabled || isDisabled || !editor) return;
-    const apps = items.filter((item) => item.kind === "app");
-    const item =
-      apps.find(
-        (candidate) =>
-          appTagRequest.applicationId != null &&
-          String(candidate.applicationId) ===
-            String(appTagRequest.applicationId),
-      ) ?? apps.find((candidate) => candidate.appName === appTagRequest.app);
+    if (!tagRequest || isDisabled || !editor) return;
+    if (!hintsEnabled) {
+      // Direct has no tags: the package is on there, so just start writing.
+      if (tagRequest.kind === "agent") return;
+      consumeTagRequest();
+      editor.focus();
+      return;
+    }
+    const item = items.find(
+      (candidate) =>
+        candidate.kind === tagRequest.kind &&
+        (candidate.agentName ?? candidate.id) === tagRequest.id,
+    );
     if (!item) return;
-    consumeAppTagRequest();
-    if (mentions.some((mention) => mention.key === item.key)) return;
-    clearEmptyEditorStructure(editor);
-    const range = document.createRange();
-    range.selectNodeContents(editor);
-    range.collapse(false);
-    // A prefilled host link can focus the editor on mount without user input.
+    consumeTagRequest();
+    // The focus here is not the person's own.
     insertingHostTag.current = true;
     try {
+      if (mentions.some((mention) => mention.key === item.key)) {
+        if (item.kind !== "agent") editor.focus();
+        return;
+      }
+      closePicker();
+      clearEmptyEditorStructure(editor);
+      if (/\S$/.test(editor.textContent ?? "")) editor.append(" ");
+      const range = document.createRange();
+      range.selectNodeContents(editor);
+      range.collapse(false);
       insertItemAtRange(item, range);
     } finally {
       insertingHostTag.current = false;
     }
   }, [
-    appTagRequest,
-    consumeAppTagRequest,
-    hintsEnabled,
-    insertItemAtRange,
-    isDisabled,
-    items,
-    mentions,
-  ]);
-
-  useEffect(() => {
-    const insertRequestedMention = (rawEvent: Event) => {
-      if (!hintsEnabled || isDisabled) return;
-      const request = (rawEvent as CustomEvent<CapabilityMentionRequest>)
-        .detail;
-      if (!request) return;
-      const item = items.find(
-        (candidate) =>
-          candidate.kind === request.kind && candidate.id === request.id,
-      );
-      const editor = editorRef.current;
-      if (!item || !editor) return;
-      if (mentions.some((mention) => mention.key === item.key)) {
-        editor.focus();
-        return;
-      }
-
-      closePicker();
-      clearEmptyEditorStructure(editor);
-      const range = document.createRange();
-      const selection = window.getSelection();
-      const anchor = selection?.anchorNode;
-      const selectionInsideEditor =
-        selection?.isCollapsed && anchor && editor.contains(anchor);
-      const selectionInsideMention =
-        anchor instanceof Text &&
-        anchor.parentElement?.closest("[data-capability-key]");
-      if (selectionInsideEditor && !selectionInsideMention) {
-        range.setStart(anchor, selection.anchorOffset);
-      } else {
-        range.selectNodeContents(editor);
-        range.collapse(false);
-      }
-      range.collapse(true);
-      insertItemAtRange(item, range);
-    };
-
-    window.addEventListener(
-      CAPABILITY_MENTION_REQUEST_EVENT,
-      insertRequestedMention,
-    );
-    return () =>
-      window.removeEventListener(
-        CAPABILITY_MENTION_REQUEST_EVENT,
-        insertRequestedMention,
-      );
-  }, [
     closePicker,
+    consumeTagRequest,
     hintsEnabled,
     insertItemAtRange,
     isDisabled,
     items,
     mentions,
+    tagRequest,
   ]);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -588,6 +543,7 @@ export const CapabilityMentionInput: FC<{
             highlighted={highlighted}
             onHighlight={setHighlighted}
             onSelect={selectItem}
+            agents={allowAgentMentions}
           />
         ) : null}
       </div>

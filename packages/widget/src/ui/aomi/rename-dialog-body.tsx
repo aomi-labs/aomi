@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2 } from "lucide-react";
+import { CircleNotchIcon } from "@/icons/ui-icons";
 import * as Dialog from "@radix-ui/react-dialog";
 
 import { AomiButton } from "./button";
@@ -66,7 +66,7 @@ export function RenameDialogBody({
             disabled={!canSave}
             onClick={() => void save()}
           >
-            {busy ? <Loader2 className="animate-spin" /> : null}
+            {busy ? <CircleNotchIcon className="animate-spin" /> : null}
             Save
           </AomiButton>
         </>
@@ -85,7 +85,7 @@ export function RenameDialogBody({
         >
           Name
         </label>
-        <div className="border-aomi-border bg-aomi-bg focus-within:border-aomi-accent focus-within:ring-aomi-accent/15 rounded-control flex h-10 items-center gap-2 border px-3 transition-[border-color,box-shadow] focus-within:ring-[3px]">
+        <div className="border-aomi-border bg-aomi-bg focus-within:border-aomi-accent rounded-control flex h-10 items-center gap-2 border px-3 transition-[border-color,box-shadow] focus-within:ring-[3px]">
           <input
             id="aomi-rename-input"
             value={draft}

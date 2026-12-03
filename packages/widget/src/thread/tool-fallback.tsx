@@ -1,7 +1,7 @@
 "use client";
 
 import type { ToolCallMessagePartComponent } from "@assistant-ui/react";
-import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react";
+import { CaretDownIcon, CaretUpIcon, CheckIcon } from "@/icons/ui-icons";
 import { useChatViewFlag } from "@aomi-labs/react";
 import { Button } from "@/ui/button";
 
@@ -16,17 +16,17 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
     true,
   );
   return (
-    <div className="aui-tool-fallback-root mb-4 flex w-full flex-col gap-3 overflow-hidden rounded-2xl border py-3">
+    <div className="aui-tool-fallback-root mb-4 flex w-full flex-col gap-3 overflow-hidden rounded-card border py-3">
       <div className="aui-tool-fallback-header flex items-center gap-2 px-4">
         <CheckIcon className="aui-tool-fallback-icon size-4" />
         <p className="aui-tool-fallback-title flex-grow">
           Used tool: <b>{toolName}</b>
         </p>
         <Button
-          className="rounded-xl"
+          className="rounded-card"
           onClick={() => setIsCollapsed(!isCollapsed)}
         >
-          {isCollapsed ? <ChevronUpIcon /> : <ChevronDownIcon />}
+          {isCollapsed ? <CaretUpIcon /> : <CaretDownIcon />}
         </Button>
       </div>
       {!isCollapsed && (
@@ -41,7 +41,7 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
               <p className="aui-tool-fallback-result-header font-semibold">
                 Result:
               </p>
-              <pre className="aui-tool-fallback-result-content whitespace-pre-wrap text-[12px]">
+              <pre className="aui-tool-fallback-result-content whitespace-pre-wrap type-meta">
                 {typeof result === "string"
                   ? result
                   : JSON.stringify(result, null, 2)}

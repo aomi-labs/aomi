@@ -1,7 +1,7 @@
 "use client";
 
 import { useContext } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRightIcon } from "@/icons/ui-icons";
 import type {
   AomiAccountConnection,
   AomiAskMode,
@@ -94,10 +94,10 @@ export function ConnectionAskModes({
                 onClose();
                 goTo("connections");
               }}
-              className="type-meta text-aomi-accent-strong hover:text-aomi-fg inline-flex items-center gap-1 rounded-[6px] px-1 py-0.5 font-medium outline-none focus-visible:ring-2"
+              className="type-meta text-aomi-accent-strong hover:text-aomi-fg inline-flex items-center gap-1 rounded-chip px-1 py-0.5 font-medium outline-none focus-visible:ring-2"
             >
               Manage in Connections
-              <ArrowRight className="size-3.5" />
+              <ArrowRightIcon className="size-3.5" />
             </button>
           ) : undefined
         }
@@ -141,8 +141,8 @@ export function ConnectionAskModes({
         </ListGroup>
       ) : (
         <p className="type-meta text-aomi-muted">
-          Only you, here in Aomi. Apps, bots and your terminal show up here once
-          they connect.
+          Only you, here in Aomi. Agents, bots and your terminal show up here
+          once they connect.
         </p>
       )}
       {dialog}

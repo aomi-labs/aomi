@@ -1,61 +1,166 @@
-/* Product interaction, type and spacing roles shared by Portal and Build. */
-:root, .light {
-  --aomi-success: #1f8558;
-  --aomi-warning: #d9982b;
-  --aomi-danger: #d2495b;
+/* Aomi palette and scales, shared by Chat (Portal) and Build.
+
+   The only file with colour, radius, shadow, layer and motion literals.
+   `src/themes/default.css` maps the semantic `aomi-*` roles onto these names;
+   components use the roles (bg-aomi-surface, text-aomi-muted, rounded-card,
+   shadow-popover, …), never these primitives.
+
+   Plain CSS on purpose: no Tailwind directives, so any host can import it.
+
+   `.light` sits next to `:root` so a subtree can opt back into light inside a
+   dark page; `.dark` re-declares every value that changes. */
+
+:root,
+.light {
+  /* Neutrals: g0 recessed, g1 neutral fill, g2 hover, line hairline,
+     g3 secondary text, g4 the soft-black primary fill. */
+  --aomi-paper: #ffffff; /* page */
+  --aomi-panel: #ffffff; /* menus, modals, panels */
+  --aomi-ink: #09090b; /* body text */
+  --aomi-g0: #fafafa;
   --aomi-g1: #f1f1f3;
+  --aomi-g1-soft: #f4f4f5; /* the light hover on rows and icon buttons */
   --aomi-g2: #e6e6e9;
-  --aomi-g3: #44444d;
+  --aomi-line: #e4e4e7;
+  --aomi-g3: #5d5d67;
+  --aomi-g4: #27272a;
+  --aomi-g4-hover: #3a3a3f;
+  /* The selected segment on its g1 track: white in light; in dark one clear
+     step above the g2 hover, so selected never looks like hovered. */
+  --aomi-segment-fill: #ffffff;
+  --aomi-white: #ffffff;
+  --aomi-black: #000000;
+
+  /* Blues: b2 selection, b3 bands, sky for links/focus, brand blue for
+     tooltips and active marks. */
   --aomi-b2: #e5edf4;
   --aomi-b3: #56759f;
   --aomi-brand-blue: #416cac;
-  --aomi-control-ink: #000;
-  --aomi-action-ink: #fff;
-  --aomi-on-band: #fff;
-  --aomi-on-band-ink: #000;
-  --aomi-band-padding: .5rem 1rem;
-  --aomi-primary-fill: var(--aomi-brand-blue);
-  --aomi-level-1: 1.5rem;
-  --aomi-level-2: 1.125rem;
-  --aomi-level-3: .875rem;
-  --aomi-caption: .8125rem;
-  --aomi-caption-gap: .25rem;
+  --aomi-sky: #5288c2;
+  --aomi-sky-strong: #416cac;
+
+  /* Status. r1/r2/r3 are the quiet destructive action: fill, hover, ink. */
+  --aomi-success: #1f8558;
+  --aomi-warning: #d9982b;
+  --aomi-danger: #d2495b;
+  --aomi-danger-strong: #b8394a;
+  --aomi-r1: #fae5e7;
+  --aomi-r2: #f5d6da;
+  --aomi-r3: #b8394a;
+  --aomi-pink: #df5d90; /* decorative only */
+
+  /* Corners, "softer": check 4, chip 8, control 10, card 14, shell 20, pill. */
+  --aomi-radius-check: 4px; /* checkboxes: chip would be near round at 16 px */
+  --aomi-radius-chip: 8px;
+  --aomi-radius-control: 10px;
+  --aomi-radius-segment: calc(var(--aomi-radius-control) - 3px);
+  --aomi-radius-card: 14px;
+  --aomi-radius-shell: 20px;
+  --aomi-radius-pill: 9999px;
+
+  /* Elevation: lift (resting controls), popover (menus), modal (sheets). */
+  --aomi-shadow-lift: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 14px rgb(0 0 0 / 0.04);
+  --aomi-shadow-popover: 0 4px 14px rgb(0 0 0 / 0.08);
+  --aomi-shadow-modal: 0 24px 70px rgb(0 0 0 / 0.08);
+
+  /* Layers, one scale: windows (Settings, Library, full pages), then dialogs
+     and sheets opened over them, then menus and tooltips, then toasts.
+     Anything opened from inside a window must sit on a higher layer than
+     the window, never on the same one: ties go to DOM order. Third-party
+     wallet modals (Para, Privy, WalletConnect) bring their own, higher. */
+  --aomi-z-window: 70;
+  --aomi-z-modal: 80;
+  --aomi-z-popover: 90;
+  --aomi-z-toast: 100;
+  /* The dim (and slight blur) behind every modal, sheet and drawer. */
+  --aomi-backdrop: rgb(0 0 0 / 0.3);
+  --aomi-backdrop-blur: 3px;
+
+  /* Focus: one ring. */
+  --aomi-ring-width: 2px;
+  --aomi-ring-offset: 2px;
+
+  /* Motion: three speeds, one curve. The working-trace choreography keeps
+     its own timings (documented exception). */
+  --aomi-duration-fast: 120ms;
+  --aomi-duration-base: 180ms;
+  --aomi-duration-slow: 240ms;
+  --aomi-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* Loops, all off under prefers-reduced-motion: the running-thread pulse,
+     progress bars, the "Working" shimmer, spinners. Stagger: the step between
+     items that enter one after another (typing dots). The welcome marquee and
+     the trace keep their own values (documented exceptions). */
+  --aomi-loop-pulse: 2s;
+  --aomi-loop-progress: 1.3s;
+  --aomi-loop-working: 3.4s;
+  --aomi-loop-spin: 0.9s;
+  --aomi-stagger: 150ms;
+
+  /* Type: size / line height per role. The `type-*` utilities in
+     src/themes/default.css apply them (weights and tracking live there). */
+  --aomi-text-display: 1.875rem; /* 30, the welcome title */
+  --aomi-text-display-lh: 2.25rem;
+  --aomi-text-amount: 2rem; /* 32, hero amounts */
+  --aomi-text-amount-lh: 2.5rem;
+  --aomi-text-title-page: 1.5rem; /* 24 */
+  --aomi-text-title-page-lh: 2rem;
+  --aomi-text-title: 1.25rem; /* 20 */
+  --aomi-text-title-lh: 1.625rem;
+  --aomi-text-section-page: 1.125rem; /* 18 */
+  --aomi-text-section-page-lh: 1.5rem;
+  --aomi-text-section: 0.9375rem; /* 15 */
+  --aomi-text-section-lh: 1.3125rem;
+  --aomi-text-body: 0.9375rem; /* 15 */
+  --aomi-text-body-lh: 1.4375rem;
+  --aomi-text-row: 0.875rem; /* 14 */
+  --aomi-text-row-lh: 1.25rem;
+  --aomi-text-control: 0.8125rem; /* 13 */
+  --aomi-text-control-lh: 1.125rem;
+  --aomi-text-meta: 0.8125rem; /* 13 */
+  --aomi-text-meta-lh: 1rem;
+  --aomi-text-label: 0.6875rem; /* 11 */
+  --aomi-text-label-lh: 1rem;
+  --aomi-text-address: 0.71875rem; /* 11.5 */
+  --aomi-text-address-lh: 1rem;
+
+  /* Spacing roles. */
+  --aomi-caption-gap: 0.25rem;
   --aomi-heading-gap: 1rem;
   --aomi-section-gap: 1.5rem;
-  --aomi-row-padding: .75rem 1rem;
+  --aomi-row-padding: 0.75rem 1rem;
+  --aomi-band-padding: 0.5rem 1rem;
+  --aomi-control-h: 2rem;
+  --aomi-control-h-sm: 1.75rem;
 }
+
 .dark {
+  --aomi-paper: #09090b;
+  --aomi-panel: #202024;
+  --aomi-ink: #fafafa;
+  --aomi-g0: #18181b;
+  --aomi-g1: #2e2e33;
+  --aomi-g1-soft: #27272b;
+  --aomi-g2: #4a4a52;
+  --aomi-line: #3f3f46;
+  --aomi-g3: #adadb7;
+  --aomi-g4: #e4e4e7;
+  --aomi-g4-hover: #d4d4d6;
+  --aomi-segment-fill: #5a5a63;
+
+  --aomi-b2: #28354a;
+  --aomi-sky: #7facd6;
+  --aomi-sky-strong: #5288c2;
+
   --aomi-success: #35b37b;
   --aomi-danger: #e2687a;
-  --aomi-g1: #2e2e33;
-  --aomi-g2: #4a4a52;
-  --aomi-g3: #c1c1ca;
-  --aomi-b2: #28354a;
-  --aomi-control-ink: #fafafa;
-}
+  --aomi-danger-strong: #c34255;
+  --aomi-r1: #49262c;
+  --aomi-r2: #5a2f36;
+  --aomi-r3: #ffb2bc;
+  --aomi-pink: #e77ba6;
 
-@utility aomi-nav-row {
-  &:hover,
-  &:focus-visible {
-    background-color: var(--aomi-g2);
-  }
-
-  &[data-active],
-  &[aria-pressed="true"],
-  &[aria-checked="true"] {
-    background-color: var(--aomi-b2);
-  }
-}
-
-@utility aomi-menu-panel {
-  @apply rounded-[16px] border border-aomi-border bg-aomi-raised text-aomi-fg shadow-popover;
-}
-
-@utility aomi-menu-row {
-  @apply rounded-[10px] hover:bg-aomi-hover focus-visible:bg-aomi-hover;
-}
-
-@utility type-control {
-  font-size: 0.8125rem;
-  line-height: 1.125rem;
+  /* Dark grounds swallow a soft shadow; deeper black keeps the lift. */
+  --aomi-shadow-popover: 0 4px 14px rgb(0 0 0 / 0.18);
+  --aomi-shadow-modal: 0 24px 64px rgb(0 0 0 / 0.55);
+  --aomi-backdrop: rgb(0 0 0 / 0.55);
 }

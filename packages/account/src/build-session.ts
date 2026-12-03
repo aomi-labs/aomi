@@ -39,8 +39,6 @@ export interface GitHubCliLoginRequest {
 
 export type GitHubOAuthContinuation =
   | { kind: "browser" }
-  | { kind: "template"; platform: string }
-  | { kind: "claim"; projectId: number }
   | ({ kind: "cli" } & GitHubCliLoginRequest);
 
 export interface GitHubOAuthRequest {
@@ -54,24 +52,33 @@ export interface GitHubCliExchange {
   codeChallenge: string;
 }
 
-export const PLATFORM_PATTERN = /^[A-Za-z0-9][A-Za-z0-9.-]{0,99}$/;
-
-/** The HS256 secret and a clock: the only state the session module needs. */
+/** The HS256 secret ring and a clock: the only state the session module needs.
+ *
+ * Accepts either a single secret or a comma-separated ring (`primary,prev1,...`).
+ * New cookies/tokens/exchanges are signed or encrypted with slot 0; verification
+ * and decryption accept every key in the ring so rotation never drops sessions.
+ */
 export class GitHubSessionSigner {
-  private readonly secret: Uint8Array<ArrayBuffer>;
-  private exchangeKey: Promise<Uint8Array> | null = null;
+  private readonly secrets: Uint8Array<ArrayBuffer>[];
+  private exchangeKeys: Promise<Uint8Array[]> | null = null;
 
   constructor(
     secret: string | undefined,
     private readonly now: () => number = Date.now,
   ) {
-    const value = secret?.trim() ?? "";
-    if (value.length < 16) {
+    const parts = (secret ?? "")
+      .split(",")
+      .map((entry) => entry.trim())
+      .filter((entry) => entry.length > 0);
+    if (parts.length === 0 || parts.some((entry) => entry.length < 16)) {
       throw new Error(
         "BUILD_SESSION_SECRET is not set (or too short) — the GitHub session cookie needs a signing secret",
       );
     }
-    this.secret = new TextEncoder().encode(value) as Uint8Array<ArrayBuffer>;
+    const encoder = new TextEncoder();
+    this.secrets = parts.map(
+      (entry) => encoder.encode(entry) as Uint8Array<ArrayBuffer>,
+    );
   }
 
   private seconds(): number {
@@ -90,7 +97,7 @@ export class GitHubSessionSigner {
       .setExpirationTime(now + ttl);
     if (options.subject) token = token.setSubject(options.subject);
     if (options.audience) token = token.setAudience(options.audience);
-    return token.sign(this.secret);
+    return token.sign(this.secrets[0]);
   }
 
   private async verify(
@@ -98,23 +105,32 @@ export class GitHubSessionSigner {
     audience?: string,
   ): Promise<JWTPayload | null> {
     if (!token) return null;
-    try {
-      return (
-        await jwtVerify(token, this.secret, {
-          audience,
-          currentDate: new Date(this.now()),
-        })
-      ).payload;
-    } catch {
-      return null;
+    const currentDate = new Date(this.now());
+    for (const secret of this.secrets) {
+      try {
+        return (
+          await jwtVerify(token, secret, {
+            algorithms: ["HS256"],
+            audience,
+            currentDate,
+          })
+        ).payload;
+      } catch {
+        // Try the next retired key in the ring.
+      }
     }
+    return null;
   }
 
-  private key(): Promise<Uint8Array> {
-    this.exchangeKey ??= crypto.subtle
-      .digest("SHA-256", this.secret)
-      .then((digest) => new Uint8Array(digest));
-    return this.exchangeKey;
+  private keys(): Promise<Uint8Array[]> {
+    this.exchangeKeys ??= Promise.all(
+      this.secrets.map((secret) =>
+        crypto.subtle
+          .digest("SHA-256", secret)
+          .then((digest) => new Uint8Array(digest)),
+      ),
+    );
+    return this.exchangeKeys;
   }
 
   issueSession(session: GitHubSession): Promise<string> {
@@ -195,47 +211,48 @@ export class GitHubSessionSigner {
         expiresAt: this.seconds() + CLI_EXCHANGE_TTL_SECONDS,
       }),
     );
+    const [primaryKey] = await this.keys();
     return new CompactEncrypt(payload)
       .setProtectedHeader({
         alg: "dir",
         enc: "A256GCM",
         typ: CLI_EXCHANGE_TYPE,
       })
-      .encrypt(await this.key());
+      .encrypt(primaryKey);
   }
 
   async readCliExchange(
     code: string | undefined,
   ): Promise<GitHubCliExchange | null> {
     if (!code) return null;
-    try {
-      const { plaintext, protectedHeader } = await compactDecrypt(
-        code,
-        await this.key(),
-      );
-      if (protectedHeader.typ !== CLI_EXCHANGE_TYPE) return null;
-      const decoded = JSON.parse(new TextDecoder().decode(plaintext)) as Record<
-        string,
-        unknown
-      >;
-      if (
-        typeof decoded.accessToken !== "string" ||
-        typeof decoded.codeChallenge !== "string" ||
-        typeof decoded.expiresAt !== "number" ||
-        decoded.expiresAt < this.seconds()
-      )
-        return null;
-      const session = await this.readCliSession(decoded.accessToken);
-      return session
-        ? {
-            accessToken: decoded.accessToken,
-            session,
-            codeChallenge: decoded.codeChallenge,
-          }
-        : null;
-    } catch {
-      return null;
+    for (const key of await this.keys()) {
+      try {
+        const { plaintext, protectedHeader } = await compactDecrypt(code, key);
+        if (protectedHeader.typ !== CLI_EXCHANGE_TYPE) return null;
+        const decoded = JSON.parse(new TextDecoder().decode(plaintext)) as Record<
+          string,
+          unknown
+        >;
+        if (
+          typeof decoded.accessToken !== "string" ||
+          typeof decoded.codeChallenge !== "string" ||
+          typeof decoded.expiresAt !== "number" ||
+          decoded.expiresAt < this.seconds()
+        )
+          return null;
+        const session = await this.readCliSession(decoded.accessToken);
+        return session
+          ? {
+              accessToken: decoded.accessToken,
+              session,
+              codeChallenge: decoded.codeChallenge,
+            }
+          : null;
+      } catch {
+        // Try the next retired key in the ring.
+      }
     }
+    return null;
   }
 }
 
@@ -263,19 +280,6 @@ function continuationFrom(value: unknown): GitHubOAuthContinuation | null {
   if (!value || typeof value !== "object") return null;
   const candidate = value as Record<string, unknown>;
   if (candidate.kind === "browser") return { kind: "browser" };
-  if (
-    candidate.kind === "template" &&
-    typeof candidate.platform === "string" &&
-    PLATFORM_PATTERN.test(candidate.platform)
-  )
-    return { kind: "template", platform: candidate.platform };
-  if (
-    candidate.kind === "claim" &&
-    typeof candidate.projectId === "number" &&
-    Number.isSafeInteger(candidate.projectId) &&
-    candidate.projectId > 0
-  )
-    return { kind: "claim", projectId: candidate.projectId };
   if (
     candidate.kind !== "cli" ||
     typeof candidate.redirectUri !== "string" ||

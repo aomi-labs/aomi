@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { CircleNotchIcon } from "@/icons/ui-icons";
 import { isUnboundWalletError } from "@aomi-labs/client";
 import { useAomiRuntime } from "@aomi-labs/react";
 import { Button } from "@/ui/button";
@@ -45,11 +45,11 @@ export function SvmWalletBindingGate() {
   if (!requiresBinding || !visible) return null;
 
   return (
-    <aside className="bg-background border-border absolute bottom-24 right-4 z-50 w-[min(24rem,calc(100%-2rem))] rounded-xl border p-4 shadow-xl">
-      <p className="text-sm font-medium">
+    <aside className="bg-background border-border z-popover absolute bottom-24 right-4 w-[min(24rem,calc(100%-2rem))] rounded-card border p-4 shadow-modal">
+      <p className="type-row font-normal">
         Link your Solana wallet for hosted signing
       </p>
-      <p className="text-muted-foreground mt-1 text-sm">
+      <p className="text-muted-foreground mt-1 type-row font-normal">
         Direct wallet transactions do not require linking. This one-time
         signature links the wallet to your Aomi account so hosted signing can
         use its account policy; it does not move funds.
@@ -68,7 +68,7 @@ export function SvmWalletBindingGate() {
             });
           }}
         >
-          {binding ? <Loader2 className="animate-spin" /> : null}
+          {binding ? <CircleNotchIcon className="animate-spin" /> : null}
           Bind wallet and retry
         </Button>
         <Button

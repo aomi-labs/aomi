@@ -1,0 +1,451 @@
+import { execFileSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve, sep } from "node:path";
+import { parse as parseToml } from "smol-toml";
+import { core, coreReply, type CoreRefusal } from "../build-core";
+import {
+  CliError,
+  connect,
+  json,
+  messageOf,
+  out,
+  usage,
+  type ConnectFlags,
+} from "../context";
+
+/** A project root as `aomi-build-core manifest` reads it. */
+export type Project = {
+  publisher: string;
+  packages: { path: string; package?: string; error?: string }[];
+  agents: { name: string; voice: string | null }[];
+};
+
+/** One listed package: its folder and name, or why it has none. */
+type Listed = {
+  path: string;
+  dir: string;
+  name?: string;
+  failure?: string;
+};
+
+/** Where building a package stopped. */
+export type Phase =
+  | "manifest"
+  | "build"
+  | "pack"
+  | "check"
+  | "upload"
+  | "promote";
+
+/** How packages are built: `--no-build` and `--wasm <name>=<path>`. */
+export type BuildFlags = { build?: boolean; wasm?: string[] };
+
+type Packed = { digest: string };
+
+/** The root's packages, each with its folder and name. */
+export function packagesOf(root: string, project: Project): Listed[] {
+  return project.packages.map(({ path, package: name, error }) => ({
+    path,
+    dir: join(root, path),
+    name,
+    failure: error,
+  }));
+}
+
+/** `--package` names, each of which the root must list. */
+export function selected(root: string, listed: Listed[], names: string[] = []) {
+  for (const name of names)
+    if (!listed.some((entry) => entry.name === name))
+      throw usage(
+        [
+          `${name} is not a package of ${root}/aomi.toml`,
+          ...listed.flatMap(({ path, failure }) =>
+            failure ? [`${path}: ${failure}`] : [],
+          ),
+        ].join("\n"),
+      );
+  return listed.filter(
+    ({ name }) => name && (!names.length || names.includes(name)),
+  );
+}
+
+/** `cargo build` the package's folder for wasm32-wasip2; its one `.wasm`. */
+function cargoBuild(dir: string): string {
+  const output = execFileSync(
+    "cargo",
+    [
+      "build",
+      "--release",
+      "--target",
+      "wasm32-wasip2",
+      "--message-format=json-render-diagnostics",
+    ],
+    { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
+  );
+  const manifest = resolve(dir, "Cargo.toml");
+  const wasm = output
+    .split("\n")
+    .filter((line) => line.startsWith("{"))
+    .map((line) => JSON.parse(line))
+    .filter(
+      (message) =>
+        message.reason === "compiler-artifact" &&
+        message.manifest_path === manifest,
+    )
+    .flatMap((message) => message.filenames as string[])
+    .find((file) => file.endsWith(".wasm"));
+  if (!wasm) throw new CliError(`cargo built no .wasm in ${dir}`);
+  return wasm;
+}
+
+type PackageEntry = { dir: string; name: string };
+
+function component({ dir, name }: PackageEntry, flags: BuildFlags) {
+  const wasm = new Map(
+    (flags.wasm ?? []).map((entry) => {
+      const sign = entry.indexOf("=");
+      if (sign <= 0) throw usage(`--wasm takes <name>=<path>, not ${entry}`);
+      return [entry.slice(0, sign), resolve(entry.slice(sign + 1))];
+    }),
+  );
+  const source = existsSync(join(dir, "src"));
+  if (source && flags.build === false && !wasm.has(name))
+    throw usage(`--no-build needs --wasm ${name}=<path>`);
+  // `onchain!()` compiles `generated/descriptor.json`: refresh it from
+  // `aomi.toml` first, so the build never targets old contracts.
+  const manifest = parseToml(readFileSync(join(dir, "aomi.toml"), "utf8"), {
+    integersAsBigInt: true,
+  });
+  if (
+    Object.keys(manifest.onchain ?? {}).length ||
+    (source &&
+      !wasm.has(name) &&
+      existsSync(join(dir, "generated/descriptor.json")))
+  )
+    core(["gen", dir]);
+  return wasm.get(name) ?? (source ? cargoBuild(dir) : undefined);
+}
+
+/**
+ * Builds a package with cargo unless it is text-only (no `src/`), then
+ * packs and checks it to `out` with `aomi-build-core`, as the Manager does
+ * at publish.
+ */
+export function bundle(
+  entry: PackageEntry,
+  flags: BuildFlags,
+  out: string,
+  at: (phase: Phase) => void = () => {},
+): Packed {
+  at("build");
+  const built = component(entry, flags);
+  at("pack");
+  const packed = core<Packed>([
+    "pack",
+    entry.dir,
+    ...(built ? ["--wasm", built] : []),
+    "--out",
+    out,
+  ]);
+  at("check");
+  core(["check", out]);
+  return packed;
+}
+
+type Each = BuildFlags & { root?: string; package?: string[]; json?: boolean };
+
+/**
+ * Runs `step` on each selected package of the root, reports each as it
+ * finishes, and fails after the rest with every failure.
+ */
+function each(flags: Each, step: (entry: PackageEntry) => void) {
+  const root = resolve(flags.root ?? ".");
+  const listed = packagesOf(root, core<Project>(["manifest", root]));
+  const failed = flags.package?.length
+    ? []
+    : listed.flatMap(({ path, failure }) =>
+        failure ? [`${path}: ${failure}`] : [],
+      );
+  for (const entry of selected(root, listed, flags.package)) {
+    const name = entry.name!;
+    try {
+      step({ dir: entry.dir, name });
+    } catch (error) {
+      failed.push(`${name}: ${messageOf(error)}`);
+    }
+  }
+  if (failed.length) throw new CliError(failed.join("\n"));
+}
+
+/** `aomi build pack`: each package's bundle in `--out`, checked. */
+export async function pack(flags: Each & { out?: string }): Promise<void> {
+  const dir = resolve(flags.out ?? ".");
+  mkdirSync(dir, { recursive: true });
+  each(flags, (entry) => {
+    const path = join(dir, `${entry.name}.tar`);
+    const { digest } = bundle(entry, flags, path);
+    if (flags.json) json({ package: entry.name, out: path, digest });
+    else out([entry.name, path, digest].join("  "));
+  });
+}
+
+type FixtureReport = {
+  package: string;
+  digest: string;
+  passed: number;
+  failed: number;
+  cases: {
+    case: string;
+    result: "pass" | "fail";
+    message?: string;
+    legs?: {
+      tx: number;
+      stage: string;
+      result: "pass" | "fail" | "host";
+      rule?: string;
+      notes?: string[];
+    }[];
+  }[];
+  host_checks: { publish: string[]; stage: string[] };
+  error?: CoreRefusal["error"];
+};
+
+function printFixtures(report: FixtureReport) {
+  out(`${report.package}  ${report.passed} passed, ${report.failed} failed`);
+  const counts = { pass: 0, fail: 0, host: 0 };
+  for (const fixture of report.cases) {
+    out(
+      [fixture.result, fixture.case, fixture.message]
+        .filter(Boolean)
+        .join("  "),
+    );
+    for (const leg of fixture.legs ?? []) {
+      counts[leg.result]++;
+      out(
+        [
+          `  tx ${leg.tx}`,
+          leg.stage,
+          leg.result,
+          leg.rule,
+          ...(leg.notes ?? []),
+        ]
+          .filter(Boolean)
+          .join("  "),
+      );
+    }
+  }
+  out(`legs  ${counts.pass} pass, ${counts.fail} fail, ${counts.host} host`);
+  out("checked only at publish");
+  for (const check of report.host_checks.publish) out(`  ${check}`);
+  out("checked only when staged");
+  for (const check of report.host_checks.stage) out(`  ${check}`);
+}
+
+/** Run the selected packages' fixture cases on their compiled components. */
+export async function test(flags: Each & { case?: string[] }): Promise<void> {
+  each(flags, (entry) => {
+    const built = component(entry, flags);
+    const reply = coreReply<FixtureReport>([
+      "test",
+      entry.dir,
+      ...(built ? ["--wasm", built] : []),
+      ...(flags.case ?? []).flatMap((stem) => ["--case", stem]),
+    ]);
+    if (flags.json) json(reply);
+    else if ("cases" in reply) printFixtures(reply);
+    if (reply.error)
+      throw new CliError(`${reply.error.code}: ${reply.error.message}`);
+  });
+}
+
+type Finding = { level: string; subject: string; message: string };
+
+/** Run project-wide checks, or check only the named package folders. */
+export async function doctor(flags: Each): Promise<void> {
+  const root = resolve(flags.root ?? ".");
+  const dirs = flags.package?.length
+    ? selected(
+        root,
+        packagesOf(root, core<Project>(["manifest", root])),
+        flags.package,
+      ).map((entry) => entry.dir)
+    : [root];
+  let ok = true;
+  for (const dir of dirs) {
+    const report = core<{ ok: boolean; findings: Finding[] }>(["doctor", dir]);
+    if (flags.json) json(report);
+    else if (!report.findings.length && report.ok) out("ok");
+    else
+      for (const { level, subject, message } of report.findings)
+        out([level, subject, message].join("  "));
+    if (!report.ok) ok = false;
+  }
+  if (!ok) throw new CliError("doctor found errors");
+}
+
+type PackageFlags = { root?: string; package?: string; json?: boolean };
+
+function packageFolder(flags: PackageFlags): string {
+  const cwd = process.cwd();
+  let dir = resolve(flags.root ?? cwd);
+  while (true) {
+    if (existsSync(join(dir, "aomi.toml"))) {
+      const manifest = core<Project | { package: string }>(["manifest", dir]);
+      if ("packages" in manifest) {
+        const listed = packagesOf(dir, manifest);
+        if (flags.package)
+          return selected(dir, listed, [flags.package])[0]!.dir;
+        const current = listed
+          .filter(
+            (entry) => cwd === entry.dir || cwd.startsWith(entry.dir + sep),
+          )
+          .sort((left, right) => right.dir.length - left.dir.length)[0];
+        if (!current)
+          throw usage(
+            "The current folder is outside the project's packages; pass --package",
+          );
+        return current.dir;
+      }
+      if (!flags.root && !flags.package) return dir;
+    }
+    if (flags.root || dirname(dir) === dir)
+      throw usage("No project aomi.toml; pass --root");
+    dir = dirname(dir);
+  }
+}
+
+/** Prints the core's answer: JSON, or each value on one line. */
+function show(flags: { json?: boolean }, answer: Record<string, unknown>) {
+  if (flags.json) return json(answer);
+  const text = (value: unknown): string =>
+    value && typeof value === "object"
+      ? Object.values(value).map(text).join("  ")
+      : String(value);
+  out(text(answer));
+}
+
+/** `aomi build init [dir] --publisher <slug>`: a project and its first package. */
+export async function init(
+  flags: { publisher: string; name?: string; json?: boolean },
+  dir = ".",
+): Promise<void> {
+  const name = flags.name ? ["--name", flags.name] : [];
+  show(
+    flags,
+    core(["init", resolve(dir), "--publisher", flags.publisher, ...name]),
+  );
+}
+
+/** `aomi build new package|agent <name>`. */
+export function create(kind: "package" | "agent") {
+  return async (flags: { root?: string; json?: boolean }, name: string) =>
+    show(
+      flags,
+      core(["new", kind, name, "--root", resolve(flags.root ?? ".")]),
+    );
+}
+
+/** `aomi build tool add <name>`: a tool stub in the package's `src/lib.rs`. */
+export async function addTool(
+  flags: PackageFlags,
+  name: string,
+): Promise<void> {
+  show(flags, core(["tool", "add", name, "--package", packageFolder(flags)]));
+}
+
+/** `aomi build gen`: `generated/` from the package's `[onchain]` sections. */
+export async function gen(flags: PackageFlags): Promise<void> {
+  show(flags, core(["gen", packageFolder(flags)]));
+}
+
+type OnchainFlags = ConnectFlags &
+  PackageFlags & {
+    file?: string;
+    address?: string[];
+  };
+
+/**
+ * `aomi build onchain add <label> [address]`: the ABI or IDL from
+ * Aomi's registry (`--chain` for an EVM address, optional for a Solana
+ * program), or `--file`, written into the package with an
+ * `[onchain.<label>]` stub.
+ */
+export async function addOnchain(
+  { chain, ...flags }: OnchainFlags,
+  label: string,
+  address?: string,
+): Promise<void> {
+  if (!flags.file === !address)
+    throw usage("Pass an address to look up, or --file");
+  const evm = address?.startsWith("0x");
+  if (flags.file && chain !== undefined)
+    throw usage(
+      "--chain selects a registry lookup; use --address chain=address with --file",
+    );
+  if (evm && chain === "solana")
+    throw usage("An EVM address needs an EVM chain word or numeric id");
+  if (address && !evm && typeof chain === "number")
+    throw usage("A Solana program id takes --chain solana or no --chain");
+  if (evm && chain === undefined)
+    throw usage(
+      "--chain <chain> names the EVM chain to look the address up on",
+    );
+  const deployments = (flags.address ?? []).flatMap((a) => ["--address", a]);
+  const args = [
+    "onchain",
+    "add",
+    label,
+    ...deployments,
+    "--package",
+    packageFolder(flags),
+  ];
+  if (flags.file)
+    return show(flags, core([...args, "--file", resolve(flags.file)]));
+  const aomi = await connect({
+    ...flags,
+    chain: typeof chain === "number" ? chain : undefined,
+  });
+  const { result } = await aomi.pipeline.invoke<{
+    result: unknown;
+  }>(
+    evm ? "evm_get_contract" : "svm_get_program",
+    // Both schemas want every key: the EVM one takes "" for "any", the
+    // Solana one null.
+    evm
+      ? {
+          address,
+          chain_id: chain,
+          mode: "abi",
+          auto_resolve_proxy: true,
+          function: "",
+          symbol: "",
+          name: "",
+          protocol: "",
+          contract_type: "",
+          version: "",
+        }
+      : {
+          program_id: address,
+          mode: "idl",
+          name: null,
+          framework: null,
+          instruction: null,
+        },
+  );
+  const dir = mkdtempSync(join(tmpdir(), "aomi-lookup-"));
+  try {
+    const lookup = join(dir, "lookup.json");
+    writeFileSync(lookup, JSON.stringify(result));
+    show(flags, core([...args, "--lookup", lookup]));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}

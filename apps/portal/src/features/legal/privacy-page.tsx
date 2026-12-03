@@ -6,21 +6,21 @@ export function PrivacyPolicy() {
       <div className="mx-auto max-w-3xl px-6 py-16">
         <Link
           to="/"
-          className="text-muted-foreground hover:text-foreground mb-8 inline-flex items-center text-sm"
+          className="text-muted-foreground hover:text-foreground mb-8 inline-flex items-center type-row font-normal"
         >
           ← Back to Aomi
         </Link>
 
-        <h1 className="mb-2 text-4xl font-bold tracking-tight">
+        <h1 className="type-title-page mb-2">
           Privacy Policy
         </h1>
-        <p className="text-muted-foreground mb-12 text-sm">
+        <p className="text-muted-foreground mb-12 type-row font-normal">
           Last Updated: March 16, 2026
         </p>
 
         <div className="prose prose-neutral dark:prose-invert max-w-none">
           <section className="mb-10">
-            <h2 className="mb-4 text-xl font-semibold">The Short Version</h2>
+            <h2 className="type-section-page mb-4">The Short Version</h2>
             <p className="text-muted-foreground">
               We collect what we need to run the service (your wallet address,
               messages, transaction data). We use Google Analytics to understand
@@ -30,7 +30,7 @@ export function PrivacyPolicy() {
           </section>
 
           <section className="mb-10">
-            <h2 className="mb-4 text-xl font-semibold">What We Collect</h2>
+            <h2 className="type-section-page mb-4">What We Collect</h2>
             <p className="mb-3 font-medium">When you use Aomi:</p>
             <ul className="text-muted-foreground mb-4 list-disc space-y-1 pl-6">
               <li>
@@ -53,7 +53,7 @@ export function PrivacyPolicy() {
           </section>
 
           <section className="mb-10">
-            <h2 className="mb-4 text-xl font-semibold">How We Use It</h2>
+            <h2 className="type-section-page mb-4">How We Use It</h2>
             <ul className="text-muted-foreground mb-4 list-disc space-y-1 pl-6">
               <li>
                 To provide the service and execute transactions you request
@@ -70,7 +70,7 @@ export function PrivacyPolicy() {
           </section>
 
           <section className="mb-10">
-            <h2 className="mb-4 text-xl font-semibold">Cookies</h2>
+            <h2 className="type-section-page mb-4">Cookies</h2>
             <p className="text-muted-foreground">
               We use Google Analytics, which sets cookies to track site usage.
               You can opt out using the{" "}
@@ -87,7 +87,7 @@ export function PrivacyPolicy() {
           </section>
 
           <section className="mb-10">
-            <h2 className="mb-4 text-xl font-semibold">Third-Party Services</h2>
+            <h2 className="type-section-page mb-4">Third-Party Services</h2>
             <p className="text-muted-foreground mb-3">
               We use these services that may process your data:
             </p>
@@ -111,7 +111,7 @@ export function PrivacyPolicy() {
           </section>
 
           <section className="mb-10">
-            <h2 className="mb-4 text-xl font-semibold">
+            <h2 className="type-section-page mb-4">
               Your Wallet, Your Keys
             </h2>
             <p className="text-muted-foreground">
@@ -124,7 +124,7 @@ export function PrivacyPolicy() {
           </section>
 
           <section className="mb-10">
-            <h2 className="mb-4 text-xl font-semibold">Your Rights</h2>
+            <h2 className="type-section-page mb-4">Your Rights</h2>
             <p className="text-muted-foreground mb-3">You can:</p>
             <ul className="text-muted-foreground list-disc space-y-1 pl-6">
               <li>Request a copy of your data</li>
@@ -139,7 +139,7 @@ export function PrivacyPolicy() {
           </section>
 
           <section className="mb-10">
-            <h2 className="mb-4 text-xl font-semibold">Data Retention</h2>
+            <h2 className="type-section-page mb-4">Data Retention</h2>
             <p className="text-muted-foreground">
               We keep your data as long as needed to provide the service. You
               can request deletion anytime and we&apos;ll remove it within 30
@@ -148,7 +148,7 @@ export function PrivacyPolicy() {
           </section>
 
           <section className="mb-10">
-            <h2 className="mb-4 text-xl font-semibold">Security</h2>
+            <h2 className="type-section-page mb-4">Security</h2>
             <p className="text-muted-foreground">
               We use HTTPS, secure databases, and access controls. No system is
               perfect — if you find a vulnerability, please let us know.
@@ -156,7 +156,7 @@ export function PrivacyPolicy() {
           </section>
 
           <section className="mb-10">
-            <h2 className="mb-4 text-xl font-semibold">Changes</h2>
+            <h2 className="type-section-page mb-4">Changes</h2>
             <p className="text-muted-foreground">
               If we make significant changes to this policy, we&apos;ll update
               the date above and post a notice on the site.
@@ -164,7 +164,7 @@ export function PrivacyPolicy() {
           </section>
 
           <section className="mb-10">
-            <h2 className="mb-4 text-xl font-semibold">Contact</h2>
+            <h2 className="type-section-page mb-4">Contact</h2>
             <p className="text-muted-foreground">
               Questions about privacy? Email us at{" "}
               <a

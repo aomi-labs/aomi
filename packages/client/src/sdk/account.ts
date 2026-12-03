@@ -10,20 +10,17 @@ import {
   type AomiAccountWallet,
   type AomiThreadWallet,
 } from "../account/wallets";
-import { normalizeAppDescriptor } from "../app-descriptor";
 import {
   TransactionSafetyTransport,
   type TransactionSafetyMode,
   type TransactionSafetyPolicy,
 } from "../transaction-safety";
 import type {
-  AomiAccountAppMutationResponse,
-  AomiAppDescriptor,
-  AomiClearAppSecretsResponse,
-  AomiDeleteSecretResponse,
   AomiHttpMethod,
+  AomiPackage,
+  AomiPackageCatalog,
+  AomiPackageSecretStatus,
   AomiRequestOptions,
-  AomiUserAppSecrets,
 } from "../types";
 
 type RequestResponse = (
@@ -67,73 +64,142 @@ export class AomiAccountWallets extends AccountWalletsTransport {
 
 type AccountRequest = <T>(path: string, init: RequestInit) => Promise<T>;
 
-/** An app by name, or by its application id. */
-type AppRef = string | number;
+/**
+ * The Library: every listed package with a live release and this account's
+ * effective state for the thread's agent, the person's on/off choice, and the
+ * person's own keys for a package's slots (status only, never values). A write
+ * with `account`, the id of the account it is for, is a 409 `account_changed`
+ * once the request is signed in as any other.
+ */
+export class AomiAccountPackages {
+  constructor(
+    private readonly request: AccountRequest,
+    private readonly basePath:
+      | "/api/account/packages"
+      | "/v1/account/packages" = "/api/account/packages",
+  ) {}
 
-/** Installed apps by name, and each app's per-account credentials. */
-export class AomiAccountApps {
-  constructor(private readonly request: AccountRequest) {}
+  private packagePath(packageId: number) {
+    return `${this.basePath}/${encodeURIComponent(String(packageId))}`;
+  }
 
-  /** Every app the account can see, with `isInstalled`. */
-  async list(
-    options: { signal?: AbortSignal } = {},
-  ): Promise<AomiAppDescriptor[]> {
-    const rows = await this.request<unknown>("/v1/account/apps", {
+  private secretPath(packageId: number, slot: string) {
+    return `${this.packagePath(packageId)}/secrets/${encodeURIComponent(slot)}`;
+  }
+
+  /** The rows for `threadId`'s agent, or for `aomi/main` without a thread. */
+  list(
+    options: { threadId?: string; signal?: AbortSignal } = {},
+  ): Promise<AomiPackageCatalog> {
+    return this.request(`${this.basePath}${packageQuery(options)}`, {
       method: "GET",
       signal: options.signal,
     });
-    return (Array.isArray(rows) ? rows : []).flatMap(
-      (row) => normalizeAppDescriptor(row) ?? [],
+  }
+
+  /**
+   * Add a private package with its access code. A verified one comes back
+   * on; an unverified one stays off until switched on. An unknown or revoked
+   * code is a 404 `code_invalid`.
+   * The code is sent once and never kept.
+   */
+  activate(
+    code: string,
+    options: { account?: string } = {},
+  ): Promise<AomiPackage> {
+    return this.request(`${this.basePath}/activate${packageQuery(options)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code }),
+    });
+  }
+
+  /** Take out a package the account added with a code (`removable`): its
+   * access and saved secrets end and it is off, and the same code adds it again
+   * unless the owner revoked it. 404 for any other package. Needs
+   * `account:packages:write` and `account:credentials:write`. */
+  remove(
+    packageId: number,
+    options: { account?: string } = {},
+  ): Promise<{ removed: true }> {
+    return this.request(
+      `${this.packagePath(packageId)}${packageQuery(options)}`,
+      {
+        method: "DELETE",
+      },
     );
   }
 
-  async install(app: AppRef): Promise<AomiAccountAppMutationResponse> {
-    return this.request(await this.path(app), { method: "POST" });
-  }
-
-  async uninstall(app: AppRef): Promise<AomiAccountAppMutationResponse> {
-    return this.request(await this.path(app), { method: "DELETE" });
-  }
-
-  /** The credential slots `app` declares (never their values), and setting them. */
-  credentials(app: AppRef) {
-    const secrets = async () => `${await this.path(app)}/secrets`;
-    const save = async (
-      values: Record<string, string>,
-    ): Promise<AomiUserAppSecrets> =>
-      this.request(await secrets(), {
-        method: "POST",
+  /** Switch a package on or off in `threadId`'s chat, as `list` reads it.
+   * 409: an agent-listed package refuses off (`agent_listed`), an
+   * unavailable one refuses on (`not_listed_by_agent`). */
+  setChoice(
+    packageId: number,
+    enabled: boolean,
+    options: { threadId?: string; account?: string } = {},
+  ): Promise<AomiPackage> {
+    return this.request(
+      `${this.packagePath(packageId)}/choice${packageQuery(options)}`,
+      {
+        method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ secrets: values }),
-      });
-    return {
-      list: async (): Promise<AomiUserAppSecrets> =>
-        this.request(await secrets(), { method: "GET" }),
-      set: (key: string, value: string) => save({ [key]: value }),
-      /** Set several slots at once; the others stay as they are. */
-      save,
-      remove: async (key: string): Promise<AomiDeleteSecretResponse> =>
-        this.request(`${await secrets()}/${encodeURIComponent(key)}`, {
-          method: "DELETE",
-        }),
-      /** Remove every value the account stored for the app. */
-      clear: async (): Promise<AomiClearAppSecretsResponse> =>
-        this.request(await secrets(), { method: "DELETE" }),
-    };
+        body: JSON.stringify({ enabled }),
+      },
+    );
   }
 
-  /** `/v1/account/apps/:id` takes the application id, so look a name up. */
-  private async path(app: AppRef): Promise<string> {
-    const id =
-      typeof app === "number"
-        ? app
-        : (await this.list()).find((entry) => entry.name === app)
-            ?.applicationId;
-    if (id == null)
-      throw new AomiError("app_not_found", `No app named ${app}`, 404);
-    return `/v1/account/apps/${encodeURIComponent(String(id))}`;
+  /** Drop the person's choice; the row goes back to its default. */
+  clearChoice(
+    packageId: number,
+    options: { threadId?: string; account?: string } = {},
+  ): Promise<AomiPackage> {
+    return this.request(
+      `${this.packagePath(packageId)}/choice${packageQuery(options)}`,
+      {
+        method: "DELETE",
+      },
+    );
+  }
+
+  /** Store the person's own value for a `person` slot of the live release. */
+  setSecret(
+    packageId: number,
+    slot: string,
+    value: string,
+    options: { account?: string } = {},
+  ): Promise<AomiPackageSecretStatus> {
+    return this.request(
+      `${this.secretPath(packageId, slot)}${packageQuery(options)}`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ value }),
+      },
+    );
+  }
+
+  clearSecret(
+    packageId: number,
+    slot: string,
+    options: { account?: string } = {},
+  ): Promise<AomiPackageSecretStatus> {
+    return this.request(
+      `${this.secretPath(packageId, slot)}${packageQuery(options)}`,
+      { method: "DELETE" },
+    );
   }
 }
+
+/** `?thread_id=` names the chat whose agent decides; none is `aomi/main`. */
+const packageQuery = (options: { threadId?: string; account?: string }) => {
+  const query = [
+    ["thread_id", options.threadId],
+    ["account", options.account],
+  ].flatMap(([key, value]) =>
+    value ? [`${key}=${encodeURIComponent(value)}`] : [],
+  );
+  return query.length ? `?${query.join("&")}` : "";
+};
 
 /** Transaction safety, for the account or one thread. */
 export class AomiGuard {
@@ -170,11 +236,11 @@ export class AomiGuard {
 
 /**
  * `aomi.account`: the signed-in account. Everything here is `/v1`. Profile,
- * logins and merge need a portal or CLI sign-in; OAuth apps get 401 there.
+ * logins and merge need a portal or CLI sign-in; OAuth agents get 401 there.
  */
 export class AomiAccount extends AccountTransport {
   declare readonly wallets: AomiAccountWallets;
-  readonly apps: AomiAccountApps;
+  readonly packages: AomiAccountPackages;
   readonly guard: AomiGuard;
   /** The sign-in methods linked to the account. */
   readonly logins: {
@@ -186,10 +252,16 @@ export class AomiAccount extends AccountTransport {
     remove(id: string): Promise<unknown>;
   };
 
-  constructor(requestResponse: RequestResponse) {
+  constructor(
+    requestResponse: RequestResponse,
+    packagesPath?: "/api/account/packages" | "/v1/account/packages",
+  ) {
     super(requestResponse);
     this.wallets = new AomiAccountWallets(requestResponse);
-    this.apps = new AomiAccountApps((path, init) => this.request(path, init));
+    this.packages = new AomiAccountPackages(
+      (path, init) => this.request(path, init),
+      packagesPath,
+    );
     this.guard = new AomiGuard(new TransactionSafetyTransport(requestResponse));
     this.logins = {
       list: async () => (await this.getAccount()).linkedAccounts,

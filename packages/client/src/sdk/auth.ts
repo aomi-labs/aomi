@@ -58,7 +58,7 @@ type CommonOAuthOptions = {
   clientId: string;
   /**
    * More scopes to ask for at the first sign-in, besides Agent and Pipeline,
-   * e.g. `account:apps:write`, so one approval covers them too.
+   * e.g. `account:packages:write`, so one approval covers them too.
    */
   scopes?: readonly string[];
   subject?: string;
@@ -131,7 +131,7 @@ export type AomiWalletSigner = {
   signMessage(args: { message: string }): Promise<string>;
 };
 
-/** Sign in with a key, for bots and scripts: SIWE for an EVM signer, SIWS
+/** Sign in with a key, for agents and scripts: SIWE for an EVM signer, SIWS
  * for a Solana one. */
 export type AomiWalletStrategy = { readonly kind: "wallet" } & (
   | {

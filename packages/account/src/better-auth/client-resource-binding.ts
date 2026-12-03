@@ -98,7 +98,9 @@ export async function bindAomiPublicClientResource(input: {
     // the first MCP it used. DCR and managed-widget clients keep their policy.
     if (
       metadataClient &&
-      !["agentMcp", "appMcp"].includes(aomiOAuthResourcePolicy(input.resource)?.kind ?? "")
+      !["agentGatewayMcp", "agentMcp"].includes(
+        aomiOAuthResourcePolicy(input.resource)?.kind ?? "",
+      )
     ) {
       await client.query("rollback");
       return "resource_conflict";
@@ -189,7 +191,7 @@ function exactSet(actual: string[], expected: ReadonlySet<string>): boolean {
 /** Whether every resource a client is bound to is a retired MCP on the host of the unified MCP it now asks for. */
 function movesToUnifiedMcp(bound: readonly string[], resource: string): boolean {
   const resources = aomiOAuthResources();
-  if (resource !== resources.agentMcp && resource !== resources.dedicatedAgentMcp) return false;
+  if (resource !== resources.agentGatewayMcp && resource !== resources.dedicatedAgentGatewayMcp) return false;
   const retired = retiredMcpResources(resources);
   const origin = new URL(resource).origin;
   return bound.every((link) => retired.includes(link) && new URL(link).origin === origin);

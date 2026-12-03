@@ -2,7 +2,13 @@
 
 import { cn } from "@/lib/cn";
 import { lazy, Suspense, useState, type ReactNode } from "react";
-import { Bot, Pencil, Plus, SlidersHorizontal, Unlink } from "lucide-react";
+import {
+  LinkBreakIcon,
+  PencilSimpleIcon,
+  PlusIcon,
+  RobotIcon,
+  SlidersHorizontalIcon,
+} from "@/icons/ui-icons";
 import { useDisplayQuery } from "@aomi-labs/react";
 import type {
   AomiAccountConnection,
@@ -27,7 +33,7 @@ import {
 import { connectionsQuery } from "@/account/account-queries";
 import { ExpandableRow } from "@/account/account-management/expandable-row";
 import { CHILD_INDENT } from "@/account/account-management/wallet-rows";
-import { withApp } from "@/account/account-management/labels";
+import { withAgent } from "@/account/account-management/labels";
 import { plural } from "@/account/account-management/wallet-model";
 import { ConnectAppSheet } from "./connect-app-sheet";
 import { ConnectionMark } from "./connection-mark";
@@ -93,7 +99,7 @@ const botMark = (
     aria-hidden
     className="text-aomi-muted flex size-8 shrink-0 items-center justify-center"
   >
-    <Bot className="size-[18px]" />
+    <RobotIcon className="size-4.5" />
   </span>
 );
 
@@ -102,18 +108,18 @@ const liveWallets = (row: AomiAccountConnection) =>
 
 /**
  * A connection's title. A Telegram bot's is your own name for it, else the
- * app it is locked to, else its @handle.
+ * agent it is locked to, else its @handle.
  */
 export function connectionTitle(row: AomiAccountConnection): string {
   if (row.kind !== "telegram") return row.name;
   const handle = row.telegram?.bot;
   if (handle && row.name !== handle) return row.name;
-  return row.application?.label ?? row.name;
+  return row.agent?.label ?? row.name;
 }
 
 /**
- * `AI client · [app] Hoodit · Instant on 1 wallet · used 2 h ago`. A
- * Telegram bot is titled by its app already, so its line starts with its
+ * `AI client · [agent] Hoodit · Instant on 1 wallet · used 2 h ago`. A
+ * Telegram bot is titled by its agent already, so its line starts with its
  * @handle instead.
  */
 function description(row: AomiAccountConnection): ReactNode {
@@ -139,7 +145,7 @@ function description(row: AomiAccountConnection): ReactNode {
   return (
     <>
       {lead}
-      {telegram ? null : withApp(row.application)}
+      {telegram ? null : withAgent(row.agent)}
       {lead && rest ? " · " : null}
       {rest}
     </>
@@ -251,20 +257,20 @@ export function ConnectionsSettings() {
     const items: MenuItem[] = [
       {
         label: "Manage",
-        icon: SlidersHorizontal,
+        icon: SlidersHorizontalIcon,
         onSelect: () => setManaging(row.key),
       },
     ];
     if (row.kind === "portal") return items;
     items.push({
       label: "Rename",
-      icon: Pencil,
+      icon: PencilSimpleIcon,
       onSelect: () => startRename(row),
     });
     if (row.removable && row.kind !== "telegram")
       items.push({
         label: "Disconnect",
-        icon: Unlink,
+        icon: LinkBreakIcon,
         danger: true,
         onSelect: () => void remove(row),
       });
@@ -339,14 +345,14 @@ export function ConnectionsSettings() {
             items={[
               {
                 label: "Manage",
-                icon: SlidersHorizontal,
+                icon: SlidersHorizontalIcon,
                 onSelect: () => setTelegramSheet(true),
               },
               ...(bots.some((row) => row.removable)
                 ? [
                     {
                       label: "Disconnect Telegram",
-                      icon: Unlink,
+                      icon: LinkBreakIcon,
                       danger: true,
                       onSelect: () => void disconnectTelegram(),
                     },
@@ -383,7 +389,7 @@ export function ConnectionsSettings() {
             onClick={() => setAdding(true)}
             className={aomiButton({ variant: "secondary", size: "sm" })}
           >
-            <Plus />
+            <PlusIcon />
             Add
           </button>
         }
@@ -491,7 +497,7 @@ function TelegramSheet({
         {onDisconnect ? (
           <ListGroup>
             <ActionRow
-              icon={Unlink}
+              icon={LinkBreakIcon}
               label="Disconnect Telegram"
               description="Every bot stops using this account"
               danger

@@ -10,23 +10,23 @@ uses it by default).
 Most integrations need nothing: start as a guest and add a credential only when
 a call asks for one.
 
-| Credential      | When you need it                                                | How to get it                                                                                                                      | How to pass it                                                |
-| --------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| None (guest)    | Default. Guest-safe Agent and Pipeline calls.                   | Nothing to do — the SDK creates an anonymous session on the first request.                                                         | Omit `auth`.                                                  |
-| OAuth client ID | A user signs in your CLI, bot, or server process (device flow). | Register a public device client once — see [Register an OAuth client](#register-an-oauth-client). No secret.                       | `auth: oauth({ clientId: process.env.AOMI_OAUTH_CLIENT_ID })` |
-| App key         | Only for **private** Apps. Public Apps never need one.          | Get it from the App's owner. The Aomi team issues the first key to the owner, who can rotate it with `POST /api/account/app-keys`. | `apiKey` option, CLI `--api-key`, or `AOMI_API_KEY`.          |
-| Account bearer  | Account-scoped calls (credits, App keys, linked identities).    | `aomi login`, or your own signed-in session.                                                                               | `getAccountBearer`, CLI `--account-bearer`.                   |
+| Credential      | When you need it                                                  | How to get it                                                                                                                          | How to pass it                                                |
+| --------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| None (guest)    | Default. Guest-safe Agent and Pipeline calls.                     | Nothing to do — the SDK creates an anonymous session on the first request.                                                             | Omit `auth`.                                                  |
+| OAuth client ID | A user signs in your CLI, agent, or server process (device flow). | Register a public device client once — see [Register an OAuth client](#register-an-oauth-client). No secret.                           | `auth: oauth({ clientId: process.env.AOMI_OAUTH_CLIENT_ID })` |
+| Agent key       | Only for **private** Agents. Public Agents never need one.        | Get it from the Agent's owner. The Aomi team issues the first key to the owner, who can rotate it with `POST /api/account/agent-keys`. | `apiKey` option, CLI `--api-key`, or `AOMI_API_KEY`.          |
+| Account bearer  | Account-scoped calls (credits, Agent keys, linked identities).    | `aomi login`, or your own signed-in session.                                                                                           | `getAccountBearer`, CLI `--account-bearer`.                   |
 
-If a call fails because of the App rather than your credentials, the error
-`code` says why: `app_not_found` (404), `app_inactive` (409, the owner has not
-activated it yet), `app_key_required` (401, private App, no key sent), or
-`app_key_not_scoped` (403, the key belongs to a different App). These surface
-as `AgentApiError` with `appAccessCode` set.
+If a call fails because of the Agent rather than your credentials, the error
+`code` says why: `agent_not_found` (404), `agent_inactive` (409, the owner has not
+activated it yet), `origin_not_allowed` (403, the agent does not allow this site), `agent_key_required` (401, private Agent, no key sent), or
+`agent_key_not_scoped` (403, the key belongs to a different Agent). These surface
+as `AgentApiError` with `agentAccessCode` set.
 
 ## Public authorization
 
 With no auth option, `Aomi` creates and reuses an anonymous session for the
-guest-safe REST surface. For a signed-in CLI, bot, or server process, configure
+guest-safe REST surface. For a signed-in CLI, agent, or server process, configure
 OAuth once and let the SDK own exact resources, scopes, refresh, and revocation:
 
 ```ts
@@ -62,7 +62,7 @@ for your own integration, register a device client once and keep its
 curl -sX POST https://aomi.chat/api/auth/oauth2/register \
   -H 'content-type: application/json' \
   -d '{
-    "client_name": "My Aomi bot",
+    "client_name": "My Aomi agent",
     "token_endpoint_auth_method": "none",
     "grant_types": ["urn:ietf:params:oauth:grant-type:device_code", "refresh_token"],
     "resources": ["https://aomi.chat/v1/agent"],
@@ -85,7 +85,8 @@ acquisition can still supply a low-level `oauth` token provider to
 be treated as secrets.
 
 The public MCP resource is `https://<portal>/v1/mcp` (scopes `mcp`,
-`aomi:read`, `aomi:write`); an app-locked MCP is `https://<portal>/v1/apps/<app>/mcp`.
+`aomi:read`, `aomi:write`); an agent-locked MCP is
+`https://<portal>/v1/agents/<publisher%2Fname>/mcp`.
 The retired `/v1/agent/mcp`, `/v1/pipeline/mcp`, `/api/mcp` and `/api/mcp/direct`
 paths are not aliases. Discovery (`initialize`, `tools/list`, `aomi_search`,
 `aomi_describe`) needs no token; every other tool uses Better Auth OAuth with
@@ -149,9 +150,11 @@ const aomi = new Aomi({
   },
 });
 
-const build = await aomi.pipeline
-  .app("aave")
-  .build("supply", { asset: "USDC", amount: "100" });
+const build = await aomi.pipeline.build(
+  "supply",
+  { asset: "USDC", amount: "100" },
+  { package: "aomi/aave" },
+);
 
 renderPreview(build.summary, build.actions, build.simulation);
 // Commit is always explicit. On EVM it prepares a durable execution group
@@ -173,54 +176,33 @@ console.log(agentResult.commits); // durable CommitView snapshots
 await aomi.raw.pipeline.root();
 ```
 
-Agent runs use **Auto** routing by default. Select **Direct** only when the
-caller intentionally pins a turn to one app:
+Agent runs talk to `aomi/main` by default. Name another agent by its
+`publisher/name` to run the turn as that agent:
 
 ```ts
 await aomi.agent.run("Summarize this market", {
-  target: { mode: "direct", app: "polymarket" },
-});
-
-await aomi.agent.run("Use our hosted research agent", {
-  target: { mode: "direct", applicationId: 2936682 },
+  target: { agent: "aomi/polymarket" },
 });
 ```
 
-Signed-in clients can manage installed apps and per-user app credentials by
-canonical application ID. Credential responses contain configuration status
-only; saved values are never returned. OAuth clients use the `/v1/account`
-resource with separate `account:apps:read`, `account:apps:write`,
-`account:credentials:read`, and `account:credentials:write` scopes. Credential
-read access reveals setup status only, never saved values.
+Signed-in clients read the Library and switch packages on or off for their
+chats. OAuth clients use `/v1/account/packages` with the account grant. First-party sessions use `/api/account/packages`. Each row carries the effective state for the thread's agent
+(`enabled`, `reason`), whether the live release is verified, its capability
+envelope, and its secret slots. A person slot reports `ready` or `missing`;
+saved values are never returned. Packages the agent lists stay on, so turning
+one off fails with HTTP 409.
 
 ```ts
-const catalog = await client.listAccountApps(sessionId);
-const app = catalog.find((entry) => entry.name === "credential-demo")!;
+const { agent, packages } = await aomi.account.packages.list({ threadId });
+const jupiter = packages.find((row) => row.id === "aomi/jupiter")!;
 
-await client.setAppCredential(
-  sessionId,
-  app.applicationId!,
-  "DEMO_API_TOKEN",
-  token,
-);
-await client.addAccountApp(sessionId, app.applicationId!);
+await aomi.account.packages.setSecret(jupiter.package_id, "JUP_KEY", token);
+await aomi.account.packages.setChoice(jupiter.package_id, true);
+await aomi.account.packages.clearChoice(jupiter.package_id); // back to its default
+await aomi.account.packages.clearSecret(jupiter.package_id, "JUP_KEY");
 
-const status = await client.getAppCredentialsStatus(
-  sessionId,
-  app.applicationId!,
-);
-await client.replaceAppCredential(
-  sessionId,
-  app.applicationId!,
-  "DEMO_API_TOKEN",
-  rotatedToken,
-);
-await client.removeAppCredential(
-  sessionId,
-  app.applicationId!,
-  "DEMO_API_TOKEN",
-);
-await client.removeAccountApp(sessionId, app.applicationId!);
+const added = await aomi.account.packages.activate(code); // on when verified
+await aomi.account.packages.remove(added.package_id); // and its saved secrets
 ```
 
 For event-driven Agent integrations, retain the run object:
@@ -275,7 +257,7 @@ adapter supplies, and the Commit service verifies signatures and transitions:
 | SVM transaction Commit     | `svm.signTransaction` signs the prepared base64 transaction; `svm.broadcastTransaction` submits when the broadcaster is Wallet. Venue submission needs an explicit `venueBroadcast` capability. |
 | Off-chain signature Action | `evm.signMessage`, `evm.signTypedData`, or `svm.signMessage`, according to the request.                                                                                                         |
 
-A bot or script signs in with its own key: `auth: wallet(signer)` uses SIWE
+An agent or script signs in with its own key: `auth: wallet(signer)` uses SIWE
 for an EVM signer (a viem account) and SIWS for a Solana one
 (`solanaSigner(...)`), once per process and again after a 401. The session
 proves account ownership only; `signer` is what signs the reviewed Commits.
@@ -394,20 +376,20 @@ runtime-schema-driven:
 
 ```ts
 const root = await client.pipeline.root();
-const operation = await client.pipeline.app("aave").operation("supply");
+// An agent by slug; none is aomi/main.
+const lender = client.pipeline.agent("acme/lender");
+const operation = await lender.operation("supply");
 
-const result = await client.pipeline.app("aave").invoke("supply", {
+const result = await lender.invoke("supply", {
   asset: "USDC",
   amount: "100",
 }); // arguments are checked against operation.inputSchema before POST
 
-const skillMarkdown = await client.pipeline
-  .skill("leveraged-lending")
-  .instructions();
+const skillMarkdown = await lender.package("acme/aave").skill("lending.md");
 ```
 
 Integrations use filesystem discovery, scoped operations, and chain-specific Builds.
-The base package does not claim compile-time knowledge of live app or skill
+The base package does not claim compile-time knowledge of live package
 operations; Catalog-specific generation remains a separate later capability.
 
 ### Verify before you sign
@@ -552,11 +534,11 @@ unsubscribe();
 session.close();
 ```
 
-To pin a session to one app, pass a typed Direct target:
+To run a session as one agent, name it in `target`:
 
 ```ts
-const directSession = new Session(client, {
-  target: { mode: "direct", app: "uniswap" },
+const uniswapSession = new Session(client, {
+  target: { agent: "aomi/uniswap" },
 });
 ```
 
@@ -570,18 +552,17 @@ new Session(clientOptions: AomiClientOptions, sessionOptions?: SessionOptions)
 new Session(client: AomiClient, sessionOptions?: SessionOptions)
 ```
 
-| Option         | Default               | Description                                             |
-| -------------- | --------------------- | ------------------------------------------------------- |
-| `sessionId`    | `crypto.randomUUID()` | Agent session ID                                        |
-| `target`       | `{ mode: "auto" }`    | Auto, or a Direct `app` / hosted `applicationId` target |
-| `model`        | —                     | Optional model preference                               |
-| `getUserState` | —                     | Reads canonical UserState when a turn starts            |
-| `actions`      | `{}`                  | Legacy wallet Action capabilities                       |
-| `commits`      | `{}`                  | Durable signing, broadcast, and recovery capabilities   |
-| `logger`       | —                     | Pass `console` for debug output                         |
+| Option         | Default               | Description                                           |
+| -------------- | --------------------- | ----------------------------------------------------- |
+| `sessionId`    | `crypto.randomUUID()` | Agent session ID                                      |
+| `target`       | `{}` (`aomi/main`)    | `{ agent: "publisher/name" }`: the agent it runs as   |
+| `model`        | —                     | Optional model preference                             |
+| `getUserState` | —                     | Reads canonical UserState when a turn starts          |
+| `actions`      | `{}`                  | Legacy wallet Action capabilities                     |
+| `commits`      | `{}`                  | Durable signing, broadcast, and recovery capabilities |
+| `logger`       | —                     | Pass `console` for debug output                       |
 
-Legacy `app` and `applicationId` options still imply Direct for compatibility;
-new integrations should use `target` so routing intent is unambiguous.
+Thread sessions keep their bound agent; naming another is refused with `thread_agent_mismatch`.
 
 #### Methods
 
@@ -636,5 +617,5 @@ device code, or headlessly with a key:
 ```bash
 aomi whoami --private-key "$PRIVATE_KEY"                         # EVM, SIWE
 aomi whoami --solana-private-key "$SOLANA_KEY" --cluster devnet  # Solana, SIWS
-aomi pipeline build supply --app aave '{"asset":"USDC","amount":"100"}' --commit
+aomi pipeline stage supply --agent aave '{"asset":"USDC","amount":"100"}' --commit
 ```

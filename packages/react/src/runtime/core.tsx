@@ -1,7 +1,5 @@
 "use client";
 
-import { usePrivateApps } from "../control/private-apps";
-
 import {
   useCallback,
   useEffect,
@@ -44,9 +42,12 @@ import {
   writePersistedThreadId,
 } from "./thread-persistence";
 import {
+  conversationCommits,
+  retainedActivityEvents,
   conversationPendingActions,
   logicalTurnRunning,
   projectAssistantMessages,
+  createMessageSharer,
   projectRuntimeMessages,
 } from "./message-projection";
 import { messageActions } from "./message-actions";
@@ -57,7 +58,6 @@ import {
   type ChatBoundaryValue,
 } from "./assistant-runtime-boundary";
 import { describeSendFailure } from "./send-error-notices";
-import { privateAppKey } from "./private-app-key";
 import { accountChange, type RuntimeOwner } from "./account-change";
 import {
   hasConversation,
@@ -133,7 +133,7 @@ export function AomiRuntimeCore({
   const readComposerTextRef = useRef<() => string>(() => "");
   const restoreComposerTextRef = useRef<(text: string) => void>(() => {});
   const notificationContext = useNotification();
-  const rateLimitNotice = useRef<string | undefined>(undefined);
+  const persistentSendNotice = useRef<string | undefined>(undefined);
   const userContext = useUser();
   const {
     getControlState,
@@ -142,7 +142,6 @@ export function AomiRuntimeCore({
     getPreferredThreadControl,
     markControlSynced,
   } = useControl();
-  const privateApps = usePrivateApps();
   const displayCache = useAomiDisplayCache();
   const displayCacheRef = useRef(displayCache);
   displayCacheRef.current = displayCache;
@@ -178,12 +177,6 @@ export function AomiRuntimeCore({
   } = useRuntimeOrchestrator(aomiClient, {
     getUserState: userContext.getUserState,
     getTarget: () => agentTarget ?? getCurrentThreadTarget(),
-    getAppKey: (target, text) =>
-      privateAppKey(target, text, privateApps.getKey, (id) =>
-        getControlState().appDescriptors.some(
-          (app) => app.isPublic === false && String(app.applicationId) === id,
-        ),
-      ),
     getModel: () => {
       const control = getCurrentThreadControl();
       return control.modelMode === "manual" ? control.model : null;
@@ -201,9 +194,9 @@ export function AomiRuntimeCore({
         });
     },
     onSendSuccess: (threadId) => {
-      if (rateLimitNotice.current) {
-        notificationContext.dismissNotification(rateLimitNotice.current);
-        rateLimitNotice.current = undefined;
+      if (persistentSendNotice.current) {
+        notificationContext.dismissNotification(persistentSendNotice.current);
+        persistentSendNotice.current = undefined;
       }
       const wasRemote = remoteThreadIdsRef.current.has(threadId);
       remoteThreadIdsRef.current.add(threadId);
@@ -214,43 +207,34 @@ export function AomiRuntimeCore({
     },
     isSavedThread: (threadId) => remoteThreadIdsRef.current.has(threadId),
     onSendError: (threadId, error) => {
-      // Only a Direct target names the app. Auto threads keep the last
-      // Direct app in control, so scoping to it could reject the right key.
+      // The host's fixed target wins; else the thread's agent, if it names one.
       const control =
         threadContextRef.current.getThreadMetadata(threadId)?.control;
-      const target =
-        agentTarget?.mode === "direct"
-          ? agentTarget
-          : !agentTarget && control?.agentMode === "direct"
-            ? control
-            : undefined;
+      const target = agentTarget?.agent
+        ? agentTarget
+        : !agentTarget && control?.agent
+          ? control
+          : undefined;
       const failure = describeSendFailure(
         error,
         Boolean(sessionManager.get(threadId)?.getSnapshot().isStartUncertain),
-        Boolean(target?.app || target?.applicationId != null),
+        Boolean(target?.agent),
       );
       if (failure.forgetThread) forgetPersistedThread();
       if (
         error instanceof AgentApiError &&
-        (error.appAccessCode === "app_key_required" ||
-          error.appAccessCode === "app_key_not_scoped")
+        (error.agentAccessCode === "agent_key_required" ||
+          error.agentAccessCode === "agent_key_not_scoped")
       ) {
-        failure.notice.appKeyTarget =
-          target?.app || target?.applicationId != null
-            ? {
-                app: target.app ?? undefined,
-                applicationId:
-                  target.applicationId != null
-                    ? Number(target.applicationId)
-                    : undefined,
-              }
-            : {};
-        failure.notice.duration = Infinity;
+        failure.notice.agentKeyTarget = target?.agent
+          ? { agent: target.agent }
+          : {};
       }
-      if (failure.rateLimited && rateLimitNotice.current)
-        notificationContext.dismissNotification(rateLimitNotice.current);
+      const persistent = failure.notice.duration === Infinity;
+      if (persistent && persistentSendNotice.current)
+        notificationContext.dismissNotification(persistentSendNotice.current);
       const noticeId = notificationContext.showNotification(failure.notice);
-      if (failure.rateLimited) rateLimitNotice.current = noticeId;
+      if (persistent) persistentSendNotice.current = noticeId;
     },
   });
 
@@ -265,6 +249,14 @@ export function AomiRuntimeCore({
   const pendingActions = useMemo(
     () => conversationPendingActions(actions.pendingActions, events),
     [actions.pendingActions, events],
+  );
+  const commits = useMemo(
+    () => conversationCommits(snapshot.commits, snapshot.events),
+    [snapshot.commits, snapshot.events],
+  );
+  const retainedEvents = useMemo(
+    () => retainedActivityEvents(snapshot.commits, snapshot.events),
+    [snapshot.commits, snapshot.events],
   );
 
   /**
@@ -295,7 +287,7 @@ export function AomiRuntimeCore({
   const scope = displayCache?.scope;
   const owner: RuntimeOwner = {
     backendUrl: scope?.backendUrl ?? "",
-    appId: scope?.appId ?? "",
+    agentScope: scope?.agentScope ?? "",
     account,
     authSource: accountAuthSource,
   };
@@ -307,7 +299,7 @@ export function AomiRuntimeCore({
     if (
       restoringAccount &&
       previousOwner.current.backendUrl === owner.backendUrl &&
-      previousOwner.current.appId === owner.appId
+      previousOwner.current.agentScope === owner.agentScope
     )
       return;
     const change = accountChange(previousOwner.current, owner);
@@ -347,11 +339,11 @@ export function AomiRuntimeCore({
   const listOwner = useMemo(
     () => ({
       backendUrl: owner.backendUrl,
-      appId: owner.appId,
+      agentScope: owner.agentScope,
       listEpoch,
       accountRevision,
     }),
-    [owner.backendUrl, owner.appId, listEpoch, accountRevision],
+    [owner.backendUrl, owner.agentScope, listEpoch, accountRevision],
   );
   const refreshAccountData = useCallback(() => {
     const cache = displayCacheRef.current;
@@ -439,21 +431,27 @@ export function AomiRuntimeCore({
     [canLoadThreads, ensureInitialState],
   );
 
+  // Unchanged messages keep their identity, so finished turns skip
+  // re-rendering. Each chat gets a fresh sharer.
+  const shareMessages = useMemo(createMessageSharer, [currentThreadId]);
   // The server's user event can trail the start response by a poll or two.
   // Echo it immediately with the same ordinal id the server's own event will
   // get, so the previous reply stays complete and no phantom branch appears.
   const messages = useMemo(
     () =>
-      projectRuntimeMessages(
-        snapshot.events,
-        snapshot.pendingUserMessage,
-        snapshot.liveMessages,
-        snapshot.stoppedTurnId,
-        snapshot.terminalTurns,
-        snapshot.pendingReplacesMessageKey,
-        snapshot.pendingSteers,
+      shareMessages(
+        projectRuntimeMessages(
+          snapshot.events,
+          snapshot.pendingUserMessage,
+          snapshot.liveMessages,
+          snapshot.stoppedTurnId,
+          snapshot.terminalTurns,
+          snapshot.pendingReplacesMessageKey,
+          snapshot.pendingSteers,
+        ),
       ),
     [
+      shareMessages,
       snapshot.events,
       snapshot.pendingUserMessage,
       snapshot.liveMessages,
@@ -672,7 +670,8 @@ export function AomiRuntimeCore({
 
       // Action API
       pendingActions,
-      commits: snapshot.commits,
+      commits,
+      retainedEvents,
       commitController: currentSession?.commits,
       actionAttempts: actions.actionAttempts,
       hasBlockingActions: actions.hasBlockingActions,
@@ -717,7 +716,8 @@ export function AomiRuntimeCore({
       currentSession,
       simulateBatchTransactions,
       events,
-      snapshot.commits,
+      commits,
+      retainedEvents,
       snapshot.turnState,
     ],
   );
@@ -737,33 +737,36 @@ export function AomiRuntimeCore({
     deferMessages: isStreamingTextOnly(snapshot),
     onBoundaryMount,
   };
+  // The chat context wraps the boundary rather than sitting inside it: the
+  // boundary's children then keep their identity across runtime updates, so
+  // assistant-ui does not rebuild its provider tree on every snapshot.
   return (
     <AomiRuntimeApiProvider value={aomiRuntimeApi}>
-      <AssistantRuntimeBoundary
-        key={
-          boundaryRendered || currentThreadId === firstThreadId
-            ? "shell"
-            : currentThreadId
-        }
-        adapter={
-          boundaryRendered
-            ? {
-                ...assistantAdapter,
-                messages: NO_MESSAGES,
-                isRunning: false,
-                isLoading: false,
-              }
-            : assistantAdapter
-        }
-        restoreComposerText={
-          boundaryRendered ? undefined : restoreComposerTextRef
-        }
-        readComposerText={boundaryRendered ? undefined : readComposerTextRef}
-      >
-        <ChatBoundaryContext.Provider value={chat}>
+      <ChatBoundaryContext.Provider value={chat}>
+        <AssistantRuntimeBoundary
+          key={
+            boundaryRendered || currentThreadId === firstThreadId
+              ? "shell"
+              : currentThreadId
+          }
+          adapter={
+            boundaryRendered
+              ? {
+                  ...assistantAdapter,
+                  messages: NO_MESSAGES,
+                  isRunning: false,
+                  isLoading: false,
+                }
+              : assistantAdapter
+          }
+          restoreComposerText={
+            boundaryRendered ? undefined : restoreComposerTextRef
+          }
+          readComposerText={boundaryRendered ? undefined : readComposerTextRef}
+        >
           {children}
-        </ChatBoundaryContext.Provider>
-      </AssistantRuntimeBoundary>
+        </AssistantRuntimeBoundary>
+      </ChatBoundaryContext.Provider>
     </AomiRuntimeApiProvider>
   );
 }

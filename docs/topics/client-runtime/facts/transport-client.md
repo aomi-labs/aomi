@@ -26,9 +26,26 @@ sources_of_truth:
 
 - Chat and session state methods target `/api/chat`, `/api/state`, `/api/system`, and `/api/interrupt`.
 - Session management methods create, list, rename, archive, and delete backend threads.
-- Account app methods list the catalog, add or remove installed apps, and
-  manage redacted per-user credential status by canonical application ID.
+- Account package methods list the Library, enable or disable packages, and
+  manage redacted per-user credential status by canonical package ID.
 - SSE support is factored into its own subscriber helper so UI consumers and CLI flows can share the same event model.
+
+## Target and catalog contracts
+
+Public turns name their agent with one `agent` slug (`publisher/name`); none
+is `aomi/main`. There is no routing mode. Thread-scoped requests use the
+thread's stored binding and do not accept a numeric target query. Task events
+name the delegated agent in `agent`; events replayed from older threads carry
+`app`, with `default` for `aomi/main`.
+
+`listCatalog(threadId)` reads `/api/thread/catalog` with account and thread
+credentials and returns `{ packages }`. Package cards carry Library
+state for that account. `resolveAgentKey(key)` sends only the explicit
+`Aomi-Agent-Key` header to `/api/agents/resolve` and returns one `AgentCard`.
+Pipeline discovery and calls name an agent with `?agent=publisher/name` (none
+is `aomi/main`): `pipeline.agent(slug?)` lists its core operations, operations
+and packages; `.package(id)` narrows to one package and reads its skill files.
+A Build is simulated and committed as the agent its `origin.agent` seals.
 
 ## Cross-Package Role
 

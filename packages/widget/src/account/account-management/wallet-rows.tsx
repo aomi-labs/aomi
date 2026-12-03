@@ -1,13 +1,13 @@
 import { cn } from "@/lib/cn";
 import type { ReactNode } from "react";
 import {
-  ChevronRight,
-  LogOut,
-  Mail,
-  Pencil,
-  SlidersHorizontal,
-  Trash2,
-} from "lucide-react";
+  CaretRightIcon,
+  EnvelopeIcon,
+  PencilSimpleIcon,
+  SignOutIcon,
+  SlidersHorizontalIcon,
+  TrashIcon,
+} from "@/icons/ui-icons";
 import { shortAddress } from "@aomi-labs/client";
 import { aomiButton } from "@/ui/aomi/button";
 import { useRenameDialog } from "@/ui/aomi/rename-dialog";
@@ -23,7 +23,7 @@ import {
   type MenuItem,
 } from "./controls";
 import {
-  appName,
+  walletName,
   familyTag,
   pendingHint,
   providerName,
@@ -36,7 +36,7 @@ import { AddressSummary } from "./labels";
 
 type RowHandler = (row: WalletRow) => void;
 
-/** A sign-in wallet's Manage sheet: its name, app and addresses. */
+/** A sign-in wallet's Manage sheet: its name, wallet brand and addresses. */
 export type ManagedWallet = { name: string; brand: string; rows: WalletRow[] };
 
 export type WalletRowHandlers = {
@@ -90,13 +90,13 @@ export function AddressRow({
 }) {
   const { rename, dialog } = useRenameDialog();
   const short = shortAddress(row.address);
-  const { title, app: titleApp } = rowTitle(row);
+  const { title, brand: titleBrand } = rowTitle(row);
   const email = rowEmail(row);
   const hint = pendingHint(row);
   const busy = pending?.endsWith(`:${row.key}`) ?? false;
   const locked = pending !== null;
   const external = !nested;
-  const app = appName(row);
+  const brand = walletName(row);
 
   // The wallet's own short menu: Manage first; making it active and copying
   // are the row and its copy button, the explorer is in Manage › Receive.
@@ -104,19 +104,19 @@ export function AddressRow({
   if (external && row.kind !== "agent" && onManage)
     items.push({
       label: "Manage",
-      icon: SlidersHorizontal,
-      onSelect: () => onManage({ name: title, brand: app, rows: [row] }),
+      icon: SlidersHorizontalIcon,
+      onSelect: () => onManage({ name: title, brand, rows: [row] }),
     });
   if (row.linkedWalletId && onRename)
     items.push({
       label: "Rename",
-      icon: Pencil,
+      icon: PencilSimpleIcon,
       onSelect: () =>
         rename({
           title: "Rename wallet",
-          description: `Only you see this name. Leave it empty to show "${app}".`,
+          description: `Only you see this name. Leave it empty to show "${brand}".`,
           value: row.label ?? "",
-          placeholder: app,
+          placeholder: brand,
           allowEmpty: true,
           onSave: (label) => onRename(row, label || null),
         }),
@@ -128,13 +128,13 @@ export function AddressRow({
   )
     items.push({
       label: "Sign out on this device",
-      icon: LogOut,
+      icon: SignOutIcon,
       onSelect: () => onDisconnect(row),
     });
   if (external && row.linkedWalletId && onRemove)
     items.push({
       label: "Remove from account",
-      icon: Trash2,
+      icon: TrashIcon,
       danger: true,
       onSelect: () => onRemove(row),
     });
@@ -148,7 +148,7 @@ export function AddressRow({
   const content = (
     <>
       <BrandMark
-        brand={app}
+        brand={brand}
         dim={dim}
         dot={dim ? "off" : row.connected || row.kind === "agent" ? "on" : "off"}
       />
@@ -156,9 +156,9 @@ export function AddressRow({
         {titleNode ?? (
           <span className="type-row flex min-w-0 items-baseline gap-1.5">
             <span className="truncate">{title}</span>
-            {titleApp ? (
+            {titleBrand ? (
               <span className="type-meta text-aomi-muted shrink-0">
-                {titleApp}
+                {titleBrand}
               </span>
             ) : null}
           </span>
@@ -184,9 +184,9 @@ export function AddressRow({
         "group relative flex min-h-14 items-center transition-colors",
         !nested && cn(rowStart(false), "gap-3"),
         row.active
-          ? "bg-aomi-success/[0.045]"
+          ? "bg-aomi-success-wash"
           : click &&
-              "hover:bg-aomi-hover has-[:focus-visible]:ring-aomi-accent-strong/40 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-inset",
+              "hover:bg-aomi-hover has-[:focus-visible]:ring-aomi-ring has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-inset",
       )}
     >
       {row.active ? (
@@ -232,7 +232,7 @@ export function AddressRow({
             className="type-meta text-aomi-muted pointer-fine:inline-flex pointer-events-none hidden items-center gap-0.5 whitespace-nowrap opacity-0 transition-opacity group-hover:opacity-100 group-has-[[data-row-main]:focus-visible]:opacity-100"
           >
             {hint}
-            <ChevronRight className="size-3" />
+            <CaretRightIcon className="size-3" />
           </span>
         ) : null}
         <CopyButton value={row.address} label={`Copy address ${row.address}`} />
@@ -270,27 +270,27 @@ export function LoginRows({
   if (handlers.onManage)
     items.push({
       label: "Manage",
-      icon: SlidersHorizontal,
+      icon: SlidersHorizontalIcon,
       onSelect: () =>
         handlers.onManage?.({ name, brand: name, rows: group.rows }),
     });
   if (email)
     items.push({
       label: "Copy email",
-      icon: Mail,
+      icon: EnvelopeIcon,
       onSelect: () => copyText(email),
     });
   if (signedIn && onSignOutProvider)
     items.push({
       label: "Sign out on this device",
-      icon: LogOut,
+      icon: SignOutIcon,
       onSelect: () => onSignOutProvider(group),
     });
   if (group.identity && onRemoveLogin) {
     const identity = group.identity;
     items.push({
       label: "Remove from account",
-      icon: Trash2,
+      icon: TrashIcon,
       danger: true,
       onSelect: () => onRemoveLogin(identity, group),
     });

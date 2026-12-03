@@ -4,15 +4,14 @@
 
 ```ts
 
-import { AgentMode } from '@aomi-labs/client';
 import type { Chain } from 'viem';
 import { FC } from 'react';
 import type { ReactNode } from 'react';
 
 // @public
 export type AomiRoutingConfig = {
-    targets?: readonly AomiRoutingTarget[];
-    defaultMode?: AgentMode;
+    agents?: readonly string[];
+    defaultAgent?: string;
 };
 
 // @public (undocumented)
@@ -23,14 +22,6 @@ export type ApiKeyInputProps = {
     className?: string;
     title?: string;
     description?: string;
-};
-
-// @public
-export const AppSecretsDialog: FC<AppSecretsDialogProps>;
-
-// @public (undocumented)
-export type AppSecretsDialogProps = {
-    className?: string;
 };
 
 // @public (undocumented)
@@ -54,24 +45,13 @@ export type ControlBarProps = {
     children?: ReactNode;
     hideModel?: boolean;
     hideSafety?: boolean;
-    hideApp?: boolean;
+    hideAgent?: boolean;
     routing?: AomiRoutingConfig;
-    enabledAppIds?: readonly string[];
-    initialAppTag?: AppTagRequest;
+    initialAgentTag?: AgentTagRequest;
     hideApiKey?: boolean;
     hideWallet?: boolean;
     hideNetwork?: boolean;
     hideSecrets?: boolean;
-    hideAppSecrets?: boolean;
-};
-
-// @public (undocumented)
-export type DirectRoutingApp = {
-    app: string;
-    applicationId?: never;
-} | {
-    applicationId: number;
-    app?: string;
 };
 
 // @public (undocumented)
@@ -90,6 +70,7 @@ export const NetworkSelect: FC<NetworkSelectProps>;
 export type NetworkSelectProps = {
     className?: string;
     chains?: readonly Chain[];
+    flat?: boolean;
 };
 
 // @public

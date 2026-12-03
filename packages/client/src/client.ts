@@ -4,24 +4,20 @@ import { ROUTE_SCOPES } from "./generated/route-scopes";
 import type {
   AomiAccountProfile,
   AomiAccountResponse,
-  AomiAppDescriptor,
+  AgentCard,
+  ThreadCatalog,
   AomiClientOptions,
-  AomiClearAppSecretsResponse,
   AomiClearSecretsResponse,
   AomiDeleteSecretResponse,
   AomiIngestSecretsResponse,
   AomiListSecretsResponse,
   AomiRequestOptions,
-  AomiAccountAppMutationResponse,
   AomiSimulateResponse,
-  AomiUserAppSecrets,
   GetAccountBearer,
   Logger,
   AomiHttpMethod,
-  AomiPlatformFilter,
-  ApplicationId,
 } from "./types";
-import { normalizeAppDescriptor } from "./app-descriptor";
+import { normalizeAgentCard } from "./agent-card";
 import { UserState } from "./user-state";
 import { AgentApiError, AgentTransport } from "./agent/transport";
 import { PipelineTransport } from "./pipeline/transport";
@@ -45,7 +41,7 @@ const SESSION_ID_HEADER = "X-Session-Id";
 // Non-Agent control endpoints still identify their owning session with both
 // headers. Agent v1 carries the session id in its resource path.
 const THREAD_ID_HEADER = "X-Thread-Id";
-const APP_KEY_HEADER = "Aomi-App-Key";
+const AGENT_KEY_HEADER = "Aomi-Agent-Key";
 
 function joinApiPath(baseUrl: string, path: string): string {
   const normalizedBase = baseUrl === "/" ? "" : baseUrl.replace(/\/+$/, "");
@@ -54,13 +50,6 @@ function joinApiPath(baseUrl: string, path: string): string {
 }
 
 type ApiQueryValue = string | readonly string[] | undefined;
-
-// Every session-scoped request of a hosted-app thread carries application_id
-// (discovery and polls included): the edge routes on it to a backend that
-// holds the app's artifact.
-function applicationIdParam(id: ApplicationId | undefined): string | undefined {
-  return id?.toString().trim() || undefined;
-}
 
 function buildApiUrl(
   baseUrl: string,
@@ -100,23 +89,6 @@ function normalizeQuery(
       value === null || value === undefined ? undefined : String(value);
   }
   return normalized;
-}
-
-function normalizePlatformFilter(platforms: AomiPlatformFilter): string[] {
-  const rawValues = Array.isArray(platforms)
-    ? platforms
-    : platforms === null || platforms === undefined
-      ? []
-      : [platforms];
-
-  return Array.from(
-    new Set(
-      rawValues
-        .flatMap((value) => value.split(","))
-        .map((value) => value.trim())
-        .filter(Boolean),
-    ),
-  );
 }
 
 function encodeJsonBody(body: unknown): BodyInit | undefined {
@@ -269,7 +241,7 @@ export function wrapFetchWithPublicApiAuthorization(input: {
     const response = await attempt(false);
     if (response.status !== 401 && response.status !== 403) return response;
     if (input.guest && response.status === 403) return response;
-    // App access failures concern the App, not this credential. Refreshing
+    // Agent access failures concern the Agent, not this credential. Refreshing
     // would mint a new guest identity (orphaning its threads) for nothing.
     const failure = (await response
       .clone()
@@ -279,7 +251,7 @@ export function wrapFetchWithPublicApiAuthorization(input: {
       typeof failure?.error === "object" && failure.error !== null
         ? (failure.error as { code?: unknown }).code
         : failure?.error;
-    if (AgentApiError.APP_ACCESS_CODES.some((code) => code === failureCode)) {
+    if (AgentApiError.AGENT_ACCESS_CODES.some((code) => code === failureCode)) {
       return response;
     }
     const dpopNonce = response.headers.get("dpop-nonce") ?? undefined;
@@ -300,7 +272,7 @@ function publicApiPolicy(url: URL, method: string, headers?: HeadersInit) {
       : [];
   return {
     resource: `${url.origin}${route.resource}` as AomiOAuthResource,
-    scopes: [route.methods[upper]!, ...payment],
+    scopes: [...route.methods[upper]!.split(" "), ...payment],
     method: upper,
   };
 }
@@ -316,18 +288,6 @@ function absoluteBase(baseUrl: string): string {
 // AomiClient
 // =============================================================================
 
-/** Build the credential path for the selected account transport. */
-function appSecretsPath(
-  applicationId: ApplicationId,
-  basePath: string,
-): string {
-  const id = String(applicationId ?? "").trim();
-  if (!id) {
-    throw new Error("applicationId is required for app secrets");
-  }
-  return `${basePath}/${encodeURIComponent(id)}/secrets`;
-}
-
 /** Best-effort `{ error }` body reader for user-facing failure messages. */
 async function readErrorDetail(response: Response): Promise<string | null> {
   try {
@@ -339,8 +299,7 @@ async function readErrorDetail(response: Response): Promise<string | null> {
 }
 
 export function secretNamesFrom(response: AomiListSecretsResponse): string[] {
-  if (response.names) return response.names;
-  return Object.values(response.by_app ?? {}).flat();
+  return response.names ?? [];
 }
 
 export class AomiClient {
@@ -356,15 +315,11 @@ export class AomiClient {
   private readonly logger?: Logger;
   private readonly hasAccountAuth: boolean;
   private readonly guestSession?: GuestSessionProvider;
-  private readonly accountAppsPath: string;
 
   constructor(options: AomiClientOptions) {
     // Strip trailing slash
     this.baseUrl = options.baseUrl.replace(/\/+$/, "");
     this.hasAccountAuth = Boolean(options.getAccountBearer || options.oauth);
-    this.accountAppsPath = options.oauth
-      ? "/v1/account/apps"
-      : "/api/account/apps";
     this.apiKey = options.apiKey;
     const fetchImpl = options.fetch ?? globalThis.fetch.bind(globalThis);
     // Keep the caller's fetch implementation for tests and browser adapters;
@@ -489,7 +444,7 @@ export class AomiClient {
     }
     const apiKey = options?.apiKey ?? this.apiKey;
     if (apiKey) {
-      headers.set(APP_KEY_HEADER, apiKey);
+      headers.set(AGENT_KEY_HEADER, apiKey);
     }
     if (options?.body !== undefined && !headers.has("Content-Type")) {
       headers.set("Content-Type", "application/json");
@@ -517,7 +472,7 @@ export class AomiClient {
   /**
    * Ingest client-scoped secrets. Returns opaque `$SECRET:<name>` handles.
    *
-   * There is no app scope. A hosted app's Environment belongs to its Builder
+   * There is no package scope. A hosted agent's Environment belongs to its Builder
    * and is configured in Aomi Build; a per-user copy of it was a second,
    * process-local store that answered the same handle differently depending on
    * which fleet host served the turn. The backend answers 410 to any request
@@ -576,17 +531,13 @@ export class AomiClient {
     };
   }
 
-  /** Credential-free projection suitable for shared caching and public persistence. */
+  /** Credential-free projection suitable for shared caching and public
+   * persistence: the models, or the listed packages with their skills. */
   async getPublicCatalog<T = unknown>(
-    kind: "models" | "apps" | "skills",
-    options?: { signal?: AbortSignal; platforms?: AomiPlatformFilter },
+    kind: "models" | "packages",
+    options?: { signal?: AbortSignal },
   ): Promise<T> {
-    const url = buildApiUrl(this.baseUrl, `/api/public/catalog/${kind}`, {
-      platform:
-        kind === "apps"
-          ? normalizePlatformFilter(options?.platforms)
-          : undefined,
-    });
+    const url = buildApiUrl(this.baseUrl, `/api/public/catalog/${kind}`);
     const response = await this.publicFetchImpl(url, {
       method: "GET",
       credentials: "omit",
@@ -602,67 +553,36 @@ export class AomiClient {
   // Control API
   // ===========================================================================
 
-  /**
-   * Get available apps as full descriptors (name + declared secret slots).
-   * The settings page consumes the slot info to render per-app inputs and
-   * the chat shell uses it to gate app load when required slots are unfilled.
-   */
-  async getApps(
+  /** The thread's Library rows, with this account's effective state. */
+  async listCatalog(
     sessionId: string,
-    options?: {
-      signal?: AbortSignal;
-      apiKey?: string;
-      platforms?: AomiPlatformFilter;
-      applicationId?: ApplicationId;
-    },
-  ): Promise<AomiAppDescriptor[]> {
-    const platforms = normalizePlatformFilter(options?.platforms);
-    const url = buildApiUrl(this.baseUrl, "/api/thread/apps", {
-      platform: platforms.length > 0 ? platforms : undefined,
-      application_id: applicationIdParam(options?.applicationId),
+    options: { signal?: AbortSignal; apiKey?: string } = {},
+  ): Promise<ThreadCatalog> {
+    return this.request<ThreadCatalog>("GET", "/api/thread/catalog", {
+      sessionId,
+      apiKey: options.apiKey,
+      signal: options.signal,
     });
-
-    const apiKey = options?.apiKey ?? this.apiKey;
-    const headers = new Headers(withSessionHeader(sessionId));
-    if (apiKey) {
-      headers.set(APP_KEY_HEADER, apiKey);
-    }
-
-    const response = await this.rawFetchImpl(url, {
-      headers,
-      signal: options?.signal,
-    });
-
-    if (!response.ok) {
-      throw new Error(`Failed to get apps: HTTP ${response.status}`);
-    }
-
-    const data = (await response.json()) as unknown;
-    if (!Array.isArray(data)) return [];
-    return data
-      .map((item) => normalizeAppDescriptor(item))
-      .filter((item): item is AomiAppDescriptor => item !== null);
   }
 
-  /** The one private app an App key opens. Credential-free. */
-  async resolveAppKey(
-    appKey: string,
+  /** Resolve the one live agent an explicit key opens, without ambient credentials. */
+  async resolveAgentKey(
+    agentKey: string,
     options: { signal?: AbortSignal } = {},
-  ): Promise<AomiAppDescriptor[]> {
+  ): Promise<AgentCard> {
     const response = await this.publicFetchImpl(
-      buildApiUrl(this.baseUrl, "/api/thread/apps", { resolve_key: "true" }),
-      { headers: { [APP_KEY_HEADER]: appKey }, signal: options.signal },
+      buildApiUrl(this.baseUrl, "/api/agents/resolve"),
+      { headers: { [AGENT_KEY_HEADER]: agentKey }, signal: options.signal },
     );
     if (!response.ok)
       throw new AomiApiError(
         response.status,
-        "app_key_unresolved",
-        `Failed to resolve the App key: HTTP ${response.status}`,
+        "agent_key_unresolved",
+        `Failed to resolve the agent key: HTTP ${response.status}`,
       );
-    const rows: unknown = await response.json();
-    return (Array.isArray(rows) ? rows : []).flatMap(
-      (row) => normalizeAppDescriptor(row) ?? [],
-    );
+    const card = normalizeAgentCard(await response.json());
+    if (!card) throw new TypeError("Invalid agent card");
+    return card;
   }
 
   /**
@@ -733,71 +653,6 @@ export class AomiClient {
     return (await response.json()) as AomiAccountResponse;
   }
 
-  /** List the full app catalog available to the signed-in account. */
-  async listAccountApps(sessionId: string): Promise<AomiAppDescriptor[]> {
-    const url = buildApiUrl(this.baseUrl, this.accountAppsPath);
-    const response = await this.fetchImpl(url, {
-      headers: withSessionHeader(sessionId),
-    });
-
-    if (!response.ok) {
-      throw new Error(`Failed to list account apps: HTTP ${response.status}`);
-    }
-
-    const data = (await response.json()) as unknown;
-    if (!Array.isArray(data)) return [];
-    return data
-      .map((item) => normalizeAppDescriptor(item))
-      .filter((item): item is AomiAppDescriptor => item !== null);
-  }
-
-  /**
-   * Atomically install one exact application row. A private app the account
-   * cannot see yet needs its `apiKey`; the backend reads it on its own route.
-   */
-  async addAccountApp(
-    sessionId: string,
-    applicationId: ApplicationId,
-    options: { apiKey?: string } = {},
-  ): Promise<AomiAccountAppMutationResponse> {
-    const url = buildApiUrl(
-      this.baseUrl,
-      `${options.apiKey ? "/api/account/apps" : this.accountAppsPath}/${encodeURIComponent(String(applicationId))}`,
-    );
-    const headers = new Headers(withSessionHeader(sessionId));
-    if (options.apiKey) headers.set(APP_KEY_HEADER, options.apiKey);
-    const response = await this.fetchImpl(url, { method: "POST", headers });
-
-    if (!response.ok) {
-      throw new Error(`Failed to install account app: HTTP ${response.status}`);
-    }
-
-    return (await response.json()) as AomiAccountAppMutationResponse;
-  }
-
-  /** Atomically uninstall one exact application row. */
-  async removeAccountApp(
-    sessionId: string,
-    applicationId: ApplicationId,
-  ): Promise<AomiAccountAppMutationResponse> {
-    const url = buildApiUrl(
-      this.baseUrl,
-      `${this.accountAppsPath}/${encodeURIComponent(String(applicationId))}`,
-    );
-    const response = await this.fetchImpl(url, {
-      method: "DELETE",
-      headers: withSessionHeader(sessionId),
-    });
-
-    if (!response.ok) {
-      throw new Error(
-        `Failed to uninstall account app: HTTP ${response.status}`,
-      );
-    }
-
-    return (await response.json()) as AomiAccountAppMutationResponse;
-  }
-
   /**
    * Get available models.
    */
@@ -806,16 +661,13 @@ export class AomiClient {
     options?: {
       signal?: AbortSignal;
       apiKey?: string;
-      applicationId?: ApplicationId;
     },
   ): Promise<string[]> {
-    const url = buildApiUrl(this.baseUrl, "/api/thread/models", {
-      application_id: applicationIdParam(options?.applicationId),
-    });
+    const url = buildApiUrl(this.baseUrl, "/api/thread/models");
     const apiKey = options?.apiKey ?? this.apiKey;
     const headers = new Headers(withSessionHeader(sessionId));
     if (apiKey) {
-      headers.set(APP_KEY_HEADER, apiKey);
+      headers.set(AGENT_KEY_HEADER, apiKey);
     }
 
     const response = await this.rawFetchImpl(url, {
@@ -837,8 +689,8 @@ export class AomiClient {
     sessionId: string,
     rig: string,
     options?: {
-      app?: string;
-      applicationId?: ApplicationId;
+      /** `publisher/name`; none is `aomi/main`. */
+      agent?: string;
       apiKey?: string;
       clientId?: string;
     },
@@ -851,14 +703,13 @@ export class AomiClient {
     const apiKey = options?.apiKey ?? this.apiKey;
     const url = buildApiUrl(this.baseUrl, "/api/thread/model", {
       rig,
-      app: options?.app,
-      application_id: applicationIdParam(options?.applicationId),
+      agent: options?.agent,
       client_id: options?.clientId,
     });
 
     const headers = new Headers(withSessionHeader(sessionId));
     if (apiKey) {
-      headers.set(APP_KEY_HEADER, apiKey);
+      headers.set(AGENT_KEY_HEADER, apiKey);
     }
 
     const response = await this.fetchImpl(url, {
@@ -876,150 +727,6 @@ export class AomiClient {
       baml: string;
       created: boolean;
     };
-  }
-
-  // ===========================================================================
-  // Per-user app secrets (client-supplied API keys)
-  // ===========================================================================
-  //
-  // Apps can ask each signed-in user for their own credentials. These values
-  // are account-scoped and durable on the backend, and are resolved for every
-  // dynamic invocation of that app. Distinct from `ingestSecrets`, which is
-  // the ephemeral browser-scoped store.
-
-  /**
-   * The slots an app declares with the current account's configuration
-   * state. Never values.
-   */
-  async listAppSecrets(
-    sessionId: string,
-    applicationId: ApplicationId,
-  ): Promise<AomiUserAppSecrets> {
-    const url = joinApiPath(
-      this.baseUrl,
-      appSecretsPath(applicationId, this.accountAppsPath),
-    );
-    const response = await this.fetchImpl(url, {
-      headers: withSessionHeader(sessionId),
-    });
-
-    if (!response.ok) {
-      throw new Error(`Failed to list app secrets: HTTP ${response.status}`);
-    }
-
-    return (await response.json()) as AomiUserAppSecrets;
-  }
-
-  /** Read per-user credential status for one application ID. */
-  getAppCredentialsStatus(
-    sessionId: string,
-    applicationId: ApplicationId,
-  ): Promise<AomiUserAppSecrets> {
-    return this.listAppSecrets(sessionId, applicationId);
-  }
-
-  /**
-   * Save (upsert) the current account's own values for some of an app's
-   * slots. Slots omitted from `secrets` are left untouched, so one key can
-   * be rotated without re-entering the others.
-   */
-  async saveAppSecrets(
-    sessionId: string,
-    applicationId: ApplicationId,
-    secrets: Record<string, string>,
-  ): Promise<AomiUserAppSecrets> {
-    const url = joinApiPath(
-      this.baseUrl,
-      appSecretsPath(applicationId, this.accountAppsPath),
-    );
-    const response = await this.fetchImpl(url, {
-      method: "POST",
-      headers: withSessionHeader(sessionId, {
-        "Content-Type": "application/json",
-      }),
-      body: JSON.stringify({ secrets }),
-    });
-
-    if (!response.ok) {
-      const detail = await readErrorDetail(response);
-      throw new Error(
-        `Failed to save app secrets: HTTP ${response.status}${detail ? ` (${detail})` : ""}`,
-      );
-    }
-
-    return (await response.json()) as AomiUserAppSecrets;
-  }
-
-  /** Save one declared per-user credential. The value is never returned. */
-  setAppCredential(
-    sessionId: string,
-    applicationId: ApplicationId,
-    name: string,
-    value: string,
-  ): Promise<AomiUserAppSecrets> {
-    return this.saveAppSecrets(sessionId, applicationId, { [name]: value });
-  }
-
-  /** Replace one saved credential. The backend uses the same secure upsert. */
-  replaceAppCredential(
-    sessionId: string,
-    applicationId: ApplicationId,
-    name: string,
-    value: string,
-  ): Promise<AomiUserAppSecrets> {
-    return this.setAppCredential(sessionId, applicationId, name, value);
-  }
-
-  /** Remove one of the current account's own values for an app. */
-  async deleteAppSecret(
-    sessionId: string,
-    applicationId: ApplicationId,
-    name: string,
-  ): Promise<AomiDeleteSecretResponse> {
-    const url = joinApiPath(
-      this.baseUrl,
-      `${appSecretsPath(applicationId, this.accountAppsPath)}/${encodeURIComponent(name)}`,
-    );
-    const response = await this.fetchImpl(url, {
-      method: "DELETE",
-      headers: withSessionHeader(sessionId),
-    });
-
-    if (!response.ok) {
-      throw new Error(`Failed to delete app secret: HTTP ${response.status}`);
-    }
-
-    return (await response.json()) as AomiDeleteSecretResponse;
-  }
-
-  /** Remove one saved per-user credential by application ID. */
-  removeAppCredential(
-    sessionId: string,
-    applicationId: ApplicationId,
-    name: string,
-  ): Promise<AomiDeleteSecretResponse> {
-    return this.deleteAppSecret(sessionId, applicationId, name);
-  }
-
-  /** Remove every value the current account stored for an app. */
-  async clearAppSecrets(
-    sessionId: string,
-    applicationId: ApplicationId,
-  ): Promise<AomiClearAppSecretsResponse> {
-    const url = joinApiPath(
-      this.baseUrl,
-      appSecretsPath(applicationId, this.accountAppsPath),
-    );
-    const response = await this.fetchImpl(url, {
-      method: "DELETE",
-      headers: withSessionHeader(sessionId),
-    });
-
-    if (!response.ok) {
-      throw new Error(`Failed to clear app secrets: HTTP ${response.status}`);
-    }
-
-    return (await response.json()) as AomiClearAppSecretsResponse;
   }
 
   // ===========================================================================
@@ -1048,7 +755,7 @@ export class AomiClient {
       withSessionHeader(sessionId, { "Content-Type": "application/json" }),
     );
     if (this.apiKey) {
-      headers.set(APP_KEY_HEADER, this.apiKey);
+      headers.set(AGENT_KEY_HEADER, this.apiKey);
     }
 
     const normalizedTransactions = transactions.map((transaction) => ({

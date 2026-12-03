@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 
-import { launchFetchGitHubSession } from "@/features/deploy/client";
+import { launch } from "@/lib/launch-client";
 import { type GitHubSessionInfo } from "@aomi-labs/deploy/launch";
 
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
@@ -94,7 +94,7 @@ export function GitHubSessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     const epoch = sessionEpoch.current;
-    launchFetchGitHubSession().then((session) => {
+    launch.fetchGitHubSession().then((session) => {
       if (!cancelled && epoch === sessionEpoch.current)
         setAccount({ ...session, loading: false });
     });
@@ -117,7 +117,7 @@ export function GitHubSessionProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     const resume = () => {
       const epoch = sessionEpoch.current;
-      void launchFetchGitHubSession().then((session) => {
+      void launch.fetchGitHubSession().then((session) => {
         if (!cancelled && epoch === sessionEpoch.current && session.signedIn) {
           setAccount({ ...session, loading: false });
         }
@@ -153,4 +153,9 @@ export function useGitHubSession() {
     );
   }
   return context;
+}
+
+/** The session, or null outside a `GitHubSessionProvider` (a page under test). */
+export function useOptionalGitHubSession() {
+  return useContext(GitHubSessionContext);
 }

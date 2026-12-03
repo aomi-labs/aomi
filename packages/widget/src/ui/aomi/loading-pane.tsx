@@ -1,5 +1,5 @@
 import { cn } from "@/lib/cn";
-import { LoaderCircle } from "lucide-react";
+import { CircleNotchIcon } from "@/icons/ui-icons";
 
 /**
  * The one loading state for a pane or section: a quiet spinner centered on
@@ -22,10 +22,9 @@ export function LoadingPane({
         className,
       )}
     >
-      <LoaderCircle
+      <CircleNotchIcon
         aria-hidden="true"
         className="text-aomi-muted size-5 animate-spin motion-reduce:animate-none"
-        strokeWidth={1.75}
       />
     </div>
   );

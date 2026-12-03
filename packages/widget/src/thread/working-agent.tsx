@@ -4,12 +4,12 @@ import { cn } from "@/lib/cn";
 import { type FC, useEffect, useMemo, useRef, useState } from "react";
 import type { ToolCallMessagePart } from "@assistant-ui/react";
 import {
-  BotIcon,
+  CaretRightIcon,
   CheckIcon,
-  ChevronRightIcon,
-  LayersIcon,
+  RobotIcon,
+  StackIcon,
   XIcon,
-} from "lucide-react";
+} from "@/icons/ui-icons";
 
 import {
   type TaskRunState,
@@ -119,7 +119,7 @@ const completionSummary = (value: unknown): string | undefined => {
 };
 
 /**
- * The `ChildTaskRequest` the mother sent for *this* child: `{label, app,
+ * The `ChildTaskRequest` the mother sent for *this* child: `{label, agent,
  * prompt}`.
  *
  * A `task` call carries a batch — `{ tasks: [ChildTaskRequest, …] }` — so the
@@ -396,7 +396,7 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
       className={cn(
         "aui-working-agent flex flex-col",
         animate &&
-          "animate-in fade-in-0 slide-in-from-bottom-1 duration-300 motion-reduce:animate-none",
+          "animate-in fade-in-0 slide-in-from-bottom-1 duration-slow motion-reduce:animate-none",
       )}
       data-agent-id={agentId}
       data-live={live}
@@ -416,7 +416,7 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
             // The robot IS the marker while the child works — same contract as
             // a tool row's icon (identity while running, check when done), and
             // the one glyph that says "a subagent is doing this" at a glance.
-            <BotIcon
+            <RobotIcon
               className="aui-working-agent-bot size-3.5 animate-pulse motion-reduce:animate-none"
               style={{ color: AGENT_COLORS[order % AGENT_COLORS.length] }}
               aria-hidden="true"
@@ -427,31 +427,31 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
             <XIcon className="text-aomi-danger size-3.5" />
           )}
         </span>
-        <span className="aui-working-agent-label text-aomi-fg shrink-0 text-[13px] font-medium">
+        <span className="aui-working-agent-label text-aomi-fg shrink-0 type-meta font-medium">
           {label}
         </span>
         <span
           className={cn(
-            "aui-working-agent-summary flex min-w-0 flex-1 items-center gap-1.5 text-[12px]",
+            "aui-working-agent-summary flex min-w-0 flex-1 items-center gap-1.5 type-meta",
             summaryShimmers
               ? "aui-working-shimmer font-medium"
               : "text-aomi-muted",
           )}
         >
           {showsStagedSummary && (
-            <LayersIcon
+            <StackIcon
               className="aui-working-agent-staged-icon size-3.5 shrink-0"
               aria-hidden="true"
             />
           )}
           <span className="truncate">{summary}</span>
         </span>
-        <span className="aui-working-agent-count text-aomi-muted shrink-0 text-[11px] tabular-nums">
+        <span className="aui-working-agent-count text-aomi-muted shrink-0 type-label tabular-nums">
           {formatCounter(stepCount, seconds)}
         </span>
-        <ChevronRightIcon
+        <CaretRightIcon
           className={cn(
-            "text-aomi-muted/60 size-3 shrink-0 transition-[transform,opacity]",
+            "text-aomi-muted-soft size-3 shrink-0 transition-[transform,opacity]",
             open
               ? "rotate-90 opacity-100"
               : "opacity-0 group-hover/agent:opacity-100",
@@ -466,7 +466,7 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
           stretch the trace's scroll height, which then follows into blank. */}
       <div
         className={cn(
-          "grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none",
+          "grid transition-[grid-template-rows,opacity] duration-slow ease-aomi motion-reduce:transition-none",
           open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
         )}
       >

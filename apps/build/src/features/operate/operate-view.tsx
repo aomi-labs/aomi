@@ -1,14 +1,4 @@
-import { PillDropdown, aomiButton, StatusPill } from "@aomi-labs/widget/controls";
-import { TH } from "./table";
-import type { Project } from "@aomi-labs/deploy";
-import type { Icon as InterfaceIcon } from "@phosphor-icons/react";
-import {
-  FolderIcon,
-  GaugeIcon,
-  PulseIcon,
-  ScrollIcon,
-  WalletIcon,
-} from "@/components/control-plane/icons";
+import type { UserProjectRef } from "@aomi-labs/deploy";
 import { UrlLink as Link } from "@/components/url-link";
 import {
   useLocation,
@@ -19,18 +9,14 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { ControlPlaneLink } from "@/components/control-plane/control-plane-link";
 import { useGitHubSession } from "@/components/control-plane/github-session-context";
-import {
-  GitHubSignInPanel,
-  LoadingPanel,
-} from "@/features/deploy/components/deployments/ui/state-panels";
+import { LoadingPanel } from "@/components/control-plane/state-panels";
 import {
   buildQueryKeys,
   buildQueryStaleTime,
   githubAccountKey,
-} from "@/features/deploy/query-keys";
+} from "@/lib/query-keys";
 import { operateFetch, operatePaymentsFetch, type OperateKind } from "./client";
 import {
-  bytesLabel,
   countLabel,
   numberLabel,
   percentLabel,
@@ -43,25 +29,32 @@ import {
   LogRows,
   type LogsPageFilter,
 } from "./log-rows";
-import { UsageRows } from "./usage-rows";
+import { PageHeader, pageFrame } from "@/components/control-plane/page";
+import {
+  aomiButton,
+  dataTable,
+  EmptyState,
+  PillDropdown,
+  StatusPill,
+  type StatusTone,
+} from "@aomi-labs/widget/controls";
+import { Card } from "./table";
+import { SectionHeader } from "@aomi-labs/widget/host-composition";
 
-// OperateView renders every operate surface except Bots, which has its own
-// dedicated BotsView (register form + table) instead of the generic
+// OperateView renders every operate surface except Channels, which has its own
+// dedicated ChannelsView (register form + table) instead of the generic
 // kind-indexed rows below.
-export type ViewKind = Exclude<OperateKind, "bots">;
-
-type Projectish = Project & { apps?: unknown[] };
+export type ViewKind = Exclude<OperateKind, "channels" | "usage">;
 
 type OperatePayload = {
-  /** True when the Build server filled gaps with example fixture data (BE not live yet). */
-  example?: boolean;
-  projects?: Projectish[];
+  /** The real projects among the agents shown; empty when the builder has none. */
+  projects?: UserProjectRef[];
   transactions?: Array<Record<string, any>>;
   daily?: Array<Record<string, any>>;
   breakdown?: Array<Record<string, any>>;
   statement?: Record<string, any> | null;
   logs?: Array<Record<string, any>>;
-  apps?: Array<Record<string, any>>;
+  agents?: Array<Record<string, any>>;
   dashboardLinks?: Array<Record<string, any>>;
   monitoring?: Record<string, any> | null;
   platformMetrics?: Array<Record<string, any>>;
@@ -80,14 +73,24 @@ type PaymentState = {
   retry: () => void;
 };
 
-export const operateSections = {
-  transactions: { title: "Transactions", icon: WalletIcon },
-  usage: { title: "Usage", icon: GaugeIcon },
-  logs: { title: "Logs", icon: ScrollIcon },
-  observability: { title: "Observability", icon: PulseIcon },
-} satisfies Record<ViewKind, { title: string; icon: InterfaceIcon }>;
+const meta: Record<ViewKind, { title: string; summary?: string }> = {
+  transactions: { title: "Transactions" },
+  logs: {
+    title: "Logs",
+    summary:
+      "Every tool call, with its input, result and timing. Open a row to see the call.",
+  },
+  observability: {
+    title: "Health",
+    summary:
+      "How your agents are running. Open one for charts, tools and recent events.",
+  },
+};
 
-function projectLabel(project: Projectish) {
+const capitalize = (text: string) =>
+  text.charAt(0).toUpperCase() + text.slice(1);
+
+function projectLabel({ project }: UserProjectRef) {
   return project.repositoryLink || `Project ${project.id}`;
 }
 
@@ -106,7 +109,8 @@ function syncQuery(
   history.flush();
 }
 
-function EmptyState({
+/** "No transactions yet": the shared empty state in a table frame. */
+function NoRows({
   title,
   description,
   actionHref,
@@ -118,38 +122,40 @@ function EmptyState({
   actionLabel?: string;
 }) {
   return (
-    <div className="border-border bg-surface-subtle text-dim rounded-build-panel border px-4 py-10 text-center text-sm">
-      <p className="text-foreground font-medium">
-        No {title.toLowerCase()} yet
-      </p>
-      {description ? (
-        <p className="mt-2 text-xs leading-5">{description}</p>
-      ) : null}
-      {actionHref && actionLabel ? (
-        <Link
-          href={actionHref}
-          preload={false}
-          className="bg-primary text-primary-foreground mt-4 inline-flex h-8 items-center justify-center rounded-md px-3 text-xs font-medium hover:opacity-90"
-        >
-          {actionLabel}
-        </Link>
-      ) : null}
+    <div className={dataTable.frame}>
+      <EmptyState
+        title={`No ${title.toLowerCase()} yet`}
+        description={description}
+        action={
+          actionHref && actionLabel ? (
+            <Link
+              href={actionHref}
+              preload={false}
+              className={aomiButton({ variant: "primary" })}
+            >
+              {actionLabel}
+            </Link>
+          ) : null
+        }
+      />
     </div>
   );
 }
 
-function appDetailHref(app: Record<string, any>): string | null {
-  const applicationId = Number(app.applicationId);
-  if (!Number.isSafeInteger(applicationId) || applicationId <= 0) {
+function agentDetailHref(agent: Record<string, any>): string | null {
+  const agentId = Number(agent.agentId);
+  if (!Number.isSafeInteger(agentId) || agentId <= 0) {
     return null;
   }
-  return `/operate/observability/${applicationId}`;
+  return `/operate/observability/${agentId}`;
 }
 
-const STATUS_DOT: Record<string, string> = {
-  healthy: "bg-emerald-500",
-  not_loaded: "bg-amber-500",
-  inactive: "bg-zinc-400",
+/** An agent's runtime state: loaded and serving, deployed but not loaded,
+ * or switched off. */
+const AGENT_TONE: Record<string, StatusTone> = {
+  healthy: "success",
+  not_loaded: "warning",
+  inactive: "neutral",
 };
 
 function Sparkline({ points }: { points: number[] }) {
@@ -164,7 +170,7 @@ function Sparkline({ points }: { points: number[] }) {
     <svg
       viewBox="0 0 100 24"
       preserveAspectRatio="none"
-      className="text-dim h-6 w-full"
+      className="text-aomi-muted h-6 w-full"
       aria-hidden
     >
       <polyline
@@ -190,8 +196,8 @@ function TrendTile({
 }) {
   return (
     <div className="min-w-0">
-      <div className="text-dim">{label}</div>
-      <div className="text-foreground text-base font-semibold">
+      <div className="text-aomi-muted">{label}</div>
+      <div className="text-aomi-fg type-section tabular-nums">
         {countLabel(count)}
       </div>
       {series?.length ? <Sparkline points={series} /> : null}
@@ -200,8 +206,8 @@ function TrendTile({
 }
 
 type ViewState = {
-  txAppFilter: string | null;
-  setTxAppFilter: (app: string | null) => void;
+  txAgentFilter: string | null;
+  setTxAgentFilter: (agent: string | null) => void;
   txOpen: string | null;
   setTxOpen: (id: string | null) => void;
   logsFilter: LogsPageFilter;
@@ -226,22 +232,22 @@ function Rows({
     const rows = payload.transactions ?? [];
     if (!rows.length)
       return (
-        <EmptyState
+        <NoRows
           title="Transactions"
-          description="On-chain actions from your apps show up here after chat activity."
-          actionHref="/projects"
-          actionLabel="Open Projects"
+          description="On-chain actions from your agents show up here after chat activity."
+          actionHref="/agents"
+          actionLabel="Open Agents"
         />
       );
-    const apps = [...new Set(rows.map((tx) => String(tx.application)))];
+    const agents = [...new Set(rows.map((tx) => String(tx.agent)))];
     return (
       <TransactionRows
         rows={rows}
-        apps={apps}
-        appFilter={view.txAppFilter}
-        onAppFilterChange={(app) => {
-          view.setTxAppFilter(app);
-          syncQuery(history, { app });
+        agents={agents}
+        agentFilter={view.txAgentFilter}
+        onAgentFilterChange={(agent) => {
+          view.setTxAgentFilter(agent);
+          syncQuery(history, { agent });
         }}
         openId={view.txOpen}
         onToggle={(id) => {
@@ -252,25 +258,10 @@ function Rows({
     );
   }
 
-  if (kind === "usage") {
-    const daily = payload.daily ?? [];
-    const breakdown = payload.breakdown ?? [];
-    if (!daily.length && !breakdown.length && !payload.statement)
-      return (
-        <EmptyState
-          title="Usage"
-          description="Credits and tokens appear after your apps run chat turns. This is a meter, not Billing."
-          actionHref="/projects"
-          actionLabel="Open Projects"
-        />
-      );
-    return <UsageRows payload={payload} />;
-  }
-
   if (kind === "logs") {
     const rows = payload.logs ?? [];
-    if (!rows.length) return <EmptyState title="Logs" />;
-    const apps = [...new Set(rows.map((row) => String(row.application)))];
+    if (!rows.length) return <NoRows title="Logs" />;
+    const agents = [...new Set(rows.map((row) => String(row.agent)))];
     const tools = [
       ...new Set(
         rows.filter((row) => row.tool != null).map((row) => String(row.tool)),
@@ -279,13 +270,13 @@ function Rows({
     return (
       <LogRows
         rows={rows}
-        apps={apps}
+        agents={agents}
         tools={tools}
         filter={view.logsFilter}
         onFilterChange={(filter) => {
           view.setLogsFilter(filter);
           syncQuery(history, {
-            app: filter.app,
+            agent: filter.agent,
             tool: filter.tool,
             errors: filter.errorsOnly ? "1" : null,
             payments: filter.paymentsOnly ? "1" : null,
@@ -297,8 +288,8 @@ function Rows({
     );
   }
 
-  const apps = payload.apps ?? [];
-  if (!apps.length) return <EmptyState title="Observability" />;
+  const agents = payload.agents ?? [];
+  if (!agents.length) return <NoRows title="Health" />;
   const monitoring = payload.monitoring;
   const platformMetrics = payload.platformMetrics ?? [];
   const dashboardLinks = payload.dashboardLinks ?? [];
@@ -306,14 +297,14 @@ function Rows({
   const paymentSummary = payments?.summary;
   return (
     <div className="space-y-4">
-      <div className="border-border bg-surface-subtle flex flex-wrap items-center justify-between gap-3 rounded-build-panel border px-3 py-2 text-sm">
+      <div className="border-aomi-border bg-aomi-raised rounded-card type-row flex flex-wrap items-center justify-between gap-3 border px-4 py-2.5 font-normal">
         <div>
-          <span className="text-dim">Monitoring</span>{" "}
-          <span className="text-foreground">
+          <span className="text-aomi-muted">Monitoring</span>{" "}
+          <span className="text-aomi-fg">
             {monitoring?.status ?? "unconfigured"}
           </span>
           {monitoring?.windowSeconds ? (
-            <span className="text-dim">
+            <span className="text-aomi-muted">
               {" "}
               · {Math.round(Number(monitoring.windowSeconds) / 60)}m window
             </span>
@@ -327,7 +318,7 @@ function Rows({
                 href={String(link.url)}
                 target="_blank"
                 rel="noreferrer"
-                className={aomiButton({ variant: "primary", size: "sm" })}
+                className={aomiButton({ size: "sm" })}
               >
                 {link.label || "Open dashboard"}
               </a>
@@ -337,18 +328,20 @@ function Rows({
       </div>
 
       {payment?.loading ? (
-        <div className="border-border bg-surface rounded-build-panel border px-3 py-3">
-          <div className="text-foreground text-sm font-medium">
+        <div className="border-aomi-border bg-aomi-raised rounded-card border px-4 py-3">
+          <div className="text-aomi-fg type-row font-normal">
             Payment health
           </div>
-          <div className="text-dim mt-2 text-xs">Loading payment health…</div>
+          <div className="text-aomi-muted type-meta mt-2">
+            Loading payment health…
+          </div>
         </div>
       ) : payment?.error ? (
-        <div className="border-danger/30 bg-danger/5 rounded-build-panel border px-3 py-3">
-          <div className="text-foreground text-sm font-medium">
+        <div className="bg-aomi-danger-tint rounded-card px-4 py-3">
+          <div className="text-aomi-fg type-row font-normal">
             Payment health
           </div>
-          <div className="text-danger mt-1 text-xs">{payment.error}</div>
+          <div className="text-aomi-danger type-meta mt-1">{payment.error}</div>
           <button
             type="button"
             onClick={payment.retry}
@@ -359,210 +352,220 @@ function Rows({
         </div>
       ) : payments?.available ||
         (Array.isArray(payments?.resources) && payments.resources.length) ? (
-        <div className="border-border bg-surface rounded-build-panel border">
-          <div className="border-border border-b px-3 py-2">
-            <div className="text-foreground text-sm font-medium">
-              Payment health
-            </div>
-            <div className="text-dim text-xs">
-              24h activity · outstanding is the live recipient-bucket balance
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-3 px-3 py-3 text-xs lg:grid-cols-4">
+        <section className="flex flex-col gap-2">
+          <SectionHeader
+            as="h2"
+            size="page"
+            title="Payment health"
+            detail="24h activity"
+            help="Outstanding is the live recipient-bucket balance."
+          />
+          <div className="border-aomi-border bg-aomi-raised rounded-card type-meta grid grid-cols-2 gap-3 border px-4 py-3 lg:grid-cols-4">
             <div>
-              <div className="text-dim">Priced calls</div>
-              <div className="text-foreground text-base font-semibold">
+              <div className="text-aomi-muted">Priced calls</div>
+              <div className="text-aomi-fg type-section tabular-nums">
                 {countLabel(paymentSummary?.pricedCalls)}
               </div>
             </div>
             <div>
-              <div className="text-dim">Accrued</div>
-              <div className="text-foreground text-base font-semibold">
+              <div className="text-aomi-muted">Accrued</div>
+              <div className="text-aomi-fg type-section tabular-nums">
                 {usdLabel(paymentSummary?.accruedUsd)}
               </div>
             </div>
             <div>
-              <div className="text-dim">Settled</div>
-              <div className="text-foreground text-base font-semibold">
+              <div className="text-aomi-muted">Settled</div>
+              <div className="text-aomi-fg type-section tabular-nums">
                 {usdLabel(paymentSummary?.settledUsd)}
               </div>
             </div>
             <div>
-              <div className="text-dim">Outstanding</div>
+              <div className="text-aomi-muted">Outstanding</div>
               <div
-                className={`text-base font-semibold ${
+                className={`type-section tabular-nums ${
                   Number(paymentSummary?.outstandingUsd ?? 0) > 0
-                    ? "text-amber-500"
-                    : "text-emerald-500"
+                    ? "text-aomi-warning"
+                    : "text-aomi-success"
                 }`}
               >
                 {usdLabel(paymentSummary?.outstandingUsd)}
               </div>
             </div>
           </div>
-        </div>
+        </section>
       ) : null}
 
-      <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
-        {apps.map((app) => {
-          const metrics = app.metrics ?? {};
-          const hasTrend =
-            metrics.chats24h != null ||
-            metrics.toolCalls24h != null ||
-            metrics.transactions24h != null;
-          const hasErrorSplit =
-            metrics.toolErrorRate != null || metrics.txErrorRate != null;
-          const lifecycle = [
-            app.sdkVersion ? `SDK ${app.sdkVersion}` : null,
-            Object.keys(app.pricing?.config?.resources ?? {}).length
-              ? `${Object.keys(app.pricing.config.resources).length} priced tool${Object.keys(app.pricing.config.resources).length === 1 ? "" : "s"}`
-              : null,
-            metrics.coldStartMs != null
-              ? `cold start ${unitLabel(metrics.coldStartMs, "ms", 0)}`
-              : null,
-            bytesLabel(metrics.dylibBytes),
-          ].filter(Boolean);
-          const detailHref = appDetailHref(app);
-          const card = (
-            <>
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <h2 className="build-section-title truncate">
-                    {app.application}
-                  </h2>
-                  <div className="text-dim truncate text-xs">
-                    {app.releaseTag ?? "No release"}
-                  </div>
-                </div>
-                <span className="text-dim flex items-center gap-1.5 text-xs">
-                  <span
-                    className={`size-2 rounded-full ${STATUS_DOT[String(app.status)] ?? "bg-zinc-400"}`}
-                  />
-                  {app.status}
-                </span>
-              </div>
-              {hasTrend ? (
-                <div className="mt-3 grid grid-cols-3 gap-x-3 text-xs">
-                  <TrendTile
-                    label="Chats 24h"
-                    count={metrics.chats24h}
-                    series={metrics.chatsHourly}
-                  />
-                  <TrendTile
-                    label="Tool calls 24h"
-                    count={metrics.toolCalls24h}
-                    series={metrics.toolCallsHourly}
-                  />
-                  <TrendTile
-                    label="Tx 24h"
-                    count={metrics.transactions24h}
-                    series={metrics.transactionsHourly}
-                  />
-                </div>
-              ) : null}
-              <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
-                {hasTrend ? null : (
-                  <div>
-                    <div className="text-dim">Requests/min</div>
-                    <div className="text-foreground font-medium">
-                      {numberLabel(metrics.requestsPerMinute)}
+      <section className="flex flex-col gap-2">
+        <SectionHeader
+          as="h2"
+          size="page"
+          title="Agents"
+          count={agents.length}
+        />
+        <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+          {agents.map((agent) => {
+            const metrics = agent.metrics ?? {};
+            const hasTrend =
+              metrics.chats24h != null ||
+              metrics.toolCalls24h != null ||
+              metrics.transactions24h != null;
+            const hasErrorSplit =
+              metrics.toolErrorRate != null || metrics.txErrorRate != null;
+            const lifecycle = [
+              agent.sdkVersion ? `SDK ${agent.sdkVersion}` : null,
+              Object.keys(agent.pricing?.config?.resources ?? {}).length
+                ? `${Object.keys(agent.pricing.config.resources).length} priced tool${Object.keys(agent.pricing.config.resources).length === 1 ? "" : "s"}`
+                : null,
+              metrics.coldStartMs != null
+                ? `cold start ${unitLabel(metrics.coldStartMs, "ms", 0)}`
+                : null,
+            ].filter(Boolean);
+            const detailHref = agentDetailHref(agent);
+            const card = (
+              <>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="type-row truncate font-normal">
+                      {agent.agent}
+                    </div>
+                    <div className="text-aomi-muted type-meta truncate">
+                      {agent.releaseTag ?? "No release"}
                     </div>
                   </div>
-                )}
-                <div>
-                  <div className="text-dim">
-                    {hasErrorSplit ? "Chat errors" : "Error rate"}
-                  </div>
-                  <div className="text-foreground font-medium">
-                    {percentLabel(metrics.errorRate)}
-                  </div>
+                  <StatusPill
+                    dot
+                    tone={AGENT_TONE[String(agent.status)] ?? "neutral"}
+                  >
+                    {capitalize(
+                      String(agent.status ?? "unknown").replace(/_/g, " "),
+                    )}
+                  </StatusPill>
                 </div>
-                {hasErrorSplit ? (
-                  <>
-                    <div>
-                      <div className="text-dim">Tool errors</div>
-                      <div className="text-foreground font-medium">
-                        {percentLabel(metrics.toolErrorRate)}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-dim">Tx failures</div>
-                      <div className="text-foreground font-medium">
-                        {percentLabel(metrics.txErrorRate)}
-                      </div>
-                    </div>
-                  </>
+                {hasTrend ? (
+                  <div className="type-meta mt-3 grid grid-cols-3 gap-x-3">
+                    <TrendTile
+                      label="Chats 24h"
+                      count={metrics.chats24h}
+                      series={metrics.chatsHourly}
+                    />
+                    <TrendTile
+                      label="Tool calls 24h"
+                      count={metrics.toolCalls24h}
+                      series={metrics.toolCallsHourly}
+                    />
+                    <TrendTile
+                      label="Tx 24h"
+                      count={metrics.transactions24h}
+                      series={metrics.transactionsHourly}
+                    />
+                  </div>
                 ) : null}
-                <div>
-                  <div className="text-dim">P95 latency</div>
-                  <div className="text-foreground font-medium">
-                    {unitLabel(metrics.p95LatencyMs, "ms", 0)}
+                <div className="type-meta mt-3 grid grid-cols-2 gap-x-3 gap-y-2">
+                  {hasTrend ? null : (
+                    <div>
+                      <div className="text-aomi-muted">Requests/min</div>
+                      <div className="text-aomi-fg font-medium">
+                        {numberLabel(metrics.requestsPerMinute)}
+                      </div>
+                    </div>
+                  )}
+                  <div>
+                    <div className="text-aomi-muted">
+                      {hasErrorSplit ? "Chat errors" : "Error rate"}
+                    </div>
+                    <div className="text-aomi-fg font-medium">
+                      {percentLabel(metrics.errorRate)}
+                    </div>
+                  </div>
+                  {hasErrorSplit ? (
+                    <>
+                      <div>
+                        <div className="text-aomi-muted">Tool errors</div>
+                        <div className="text-aomi-fg font-medium">
+                          {percentLabel(metrics.toolErrorRate)}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-aomi-muted">Tx failures</div>
+                        <div className="text-aomi-fg font-medium">
+                          {percentLabel(metrics.txErrorRate)}
+                        </div>
+                      </div>
+                    </>
+                  ) : null}
+                  <div>
+                    <div className="text-aomi-muted">P95 latency</div>
+                    <div className="text-aomi-fg font-medium">
+                      {unitLabel(metrics.p95LatencyMs, "ms", 0)}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-aomi-muted">Inflight</div>
+                    <div className="text-aomi-fg font-medium">
+                      {numberLabel(metrics.inflightRequests, 0)}
+                    </div>
                   </div>
                 </div>
-                <div>
-                  <div className="text-dim">Inflight</div>
-                  <div className="text-foreground font-medium">
-                    {numberLabel(metrics.inflightRequests, 0)}
+                {lifecycle.length ? (
+                  <div className="border-aomi-border text-aomi-muted type-meta mt-3 border-t pt-2">
+                    {lifecycle.join(" · ")}
                   </div>
-                </div>
+                ) : null}
+              </>
+            );
+            const key = String(agent.agentId);
+            const className =
+              "border-aomi-border bg-aomi-raised rounded-card border px-4 py-3";
+            return detailHref ? (
+              <ControlPlaneLink
+                key={key}
+                href={detailHref}
+                aria-label={`Open ${agent.agent} observability details`}
+                className={`${className} hover:bg-aomi-hover focus-visible:ring-aomi-ring transition focus-visible:outline-none focus-visible:ring-1`}
+              >
+                {card}
+              </ControlPlaneLink>
+            ) : (
+              <div key={key} className={className}>
+                {card}
               </div>
-              {lifecycle.length ? (
-                <div className="border-border text-dim mt-3 border-t pt-2 text-xs">
-                  {lifecycle.join(" · ")}
-                </div>
-              ) : null}
-            </>
-          );
-          const key = `${app.project?.id}-${app.applicationId}`;
-          const className =
-            "border-border bg-surface rounded-build-panel border px-3 py-3";
-          return detailHref ? (
-            <ControlPlaneLink
-              key={key}
-              href={detailHref}
-              aria-label={`Open ${app.application} observability details`}
-              className={`${className} hover:bg-accent-hover focus-visible:ring-ring transition focus-visible:outline-none focus-visible:ring-1`}
-            >
-              {card}
-            </ControlPlaneLink>
-          ) : (
-            <div key={key} className={className}>
-              {card}
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      </section>
 
       {platformMetrics.length ? (
-        <div className="build-table-frame">
-          <table className="divide-border min-w-full divide-y text-sm">
-            <thead className="build-table-band">
+        <Card title="Platform metrics">
+          <table className={dataTable.table}>
+            <thead className={dataTable.head}>
               <tr>
-                <th className={TH}>Platform metric</th>
-                <th className={TH}>Value</th>
-                <th className={TH}>Scope</th>
+                <th className={dataTable.th}>Metric</th>
+                <th className={dataTable.th}>Value</th>
+                <th className={dataTable.th}>Scope</th>
               </tr>
             </thead>
-            <tbody className="divide-border bg-surface divide-y">
+            <tbody className={dataTable.body}>
               {platformMetrics.map((metric, index) => (
                 <tr key={`${metric.label}-${index}`}>
-                  <td className="px-4 py-2">
+                  <td className={dataTable.td}>
                     <div>{metric.label}</div>
                     {metric.description ? (
-                      <div className="text-dim text-xs">
+                      <div className="text-aomi-muted type-meta">
                         {metric.description}
                       </div>
                     ) : null}
                   </td>
-                  <td className="px-4 py-2">
+                  <td className={dataTable.td}>
                     {unitLabel(metric.value, String(metric.unit ?? ""))}
                   </td>
-                  <td className="text-dim px-4 py-2">{metric.scope}</td>
+                  <td className={`${dataTable.td} text-aomi-muted`}>
+                    {metric.scope}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
+        </Card>
       ) : null}
     </div>
   );
@@ -580,18 +583,20 @@ export function OperateView({ kind }: { kind: ViewKind }) {
     useLocation({ select: (location) => location.searchStr }),
   );
   const projectFromUrl = projectIdFromSearch(searchParams.get("project"));
-  const appFromUrl = searchParams.get("app");
+  const agentFromUrl = searchParams.get("agent");
   const toolFromUrl = searchParams.get("tool");
   const errorsFromUrl = searchParams.get("errors") === "1";
   const paymentsFromUrl = searchParams.get("payments") === "1";
   const txFromUrl = searchParams.get("tx");
   const accountKey = githubAccountKey(account.githubLogin);
   const [projectId, setSourceId] = useState<number | null>(projectFromUrl);
-  const [txAppFilter, setTxAppFilter] = useState<string | null>(appFromUrl);
+  const [txAgentFilter, setTxAgentFilter] = useState<string | null>(
+    agentFromUrl,
+  );
   const [txOpen, setTxOpen] = useState<string | null>(txFromUrl);
   const [logsFilter, setLogsFilter] = useState<LogsPageFilter>({
     ...EMPTY_LOGS_PAGE_FILTER,
-    app: appFromUrl,
+    agent: agentFromUrl,
     tool: toolFromUrl,
     errorsOnly: errorsFromUrl,
     paymentsOnly: paymentsFromUrl,
@@ -651,7 +656,6 @@ export function OperateView({ kind }: { kind: ViewKind }) {
           },
         }
       : null;
-  const Icon = operateSections[kind].icon;
   const projects = useMemo(() => payload?.projects ?? [], [payload?.projects]);
   const canPage = kind === "transactions" || kind === "logs";
   const nextCursor = canPage ? payload?.nextCursor : null;
@@ -660,14 +664,14 @@ export function OperateView({ kind }: { kind: ViewKind }) {
     if (projectFromUrl != null) setSourceId(projectFromUrl);
   }, [projectFromUrl]);
 
-  // Deep links (?app=&tool=&errors=&tx=) win over local filter state so a
+  // Deep links (?agent=&tool=&errors=&tx=) win over local filter state so a
   // pasted investigation URL always lands on what it pointed at.
   useEffect(() => {
-    if (appFromUrl != null) {
-      setTxAppFilter(appFromUrl);
-      setLogsFilter((current) => ({ ...current, app: appFromUrl }));
+    if (agentFromUrl != null) {
+      setTxAgentFilter(agentFromUrl);
+      setLogsFilter((current) => ({ ...current, agent: agentFromUrl }));
     }
-  }, [appFromUrl]);
+  }, [agentFromUrl]);
   useEffect(() => {
     if (toolFromUrl != null) {
       setLogsFilter((current) => ({ ...current, tool: toolFromUrl }));
@@ -682,16 +686,8 @@ export function OperateView({ kind }: { kind: ViewKind }) {
 
   if (account.loading) {
     return (
-      <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+      <div className={pageFrame}>
         <LoadingPanel label="Checking GitHub session..." />
-      </div>
-    );
-  }
-
-  if (!account.signedIn) {
-    return (
-      <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-        <GitHubSignInPanel error={null} />
       </div>
     );
   }
@@ -738,8 +734,8 @@ export function OperateView({ kind }: { kind: ViewKind }) {
   }
 
   const view: ViewState = {
-    txAppFilter,
-    setTxAppFilter,
+    txAgentFilter,
+    setTxAgentFilter,
     txOpen,
     setTxOpen,
     logsFilter,
@@ -749,32 +745,33 @@ export function OperateView({ kind }: { kind: ViewKind }) {
   };
 
   return (
-    <div className="operate-surface mx-auto flex w-full max-w-7xl flex-col gap-[var(--aomi-section-gap)] px-4 py-6 sm:px-6 lg:px-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <Icon className="text-dim size-5" />
-          <h1 className="build-page-title">
-            {operateSections[kind].title}
-          </h1>
-          {payload?.example ? (
-            <StatusPill title="Live data for this view isn't connected yet — showing example data.">Example data</StatusPill>
-          ) : null}
-        </div>
-        <PillDropdown
-          label="Filter by project"
-          align="end"
-          optionIcon={<FolderIcon size={16} aria-hidden="true" />}
-          value={String(projectId ?? "")}
-          options={[{ id: "", label: "All projects" }, ...projects.map(project => ({ id: String(project.id), label: projectLabel(project) }))]}
-          onChange={id => setSourceId(id ? Number(id) : null)}
-        />
-      </div>
+    <div className={pageFrame}>
+      <PageHeader
+        title={meta[kind].title}
+        description={meta[kind].summary ? <p>{meta[kind].summary}</p> : null}
+        actions={
+          projects.length ? (
+            <PillDropdown
+              label="Filter by project"
+              prefix="Project"
+              align="end"
+              value={projectId == null ? "" : String(projectId)}
+              onChange={(value) => setSourceId(value ? Number(value) : null)}
+              options={[
+                { id: "", label: "All" },
+                ...projects.map((ref) => ({
+                  id: String(ref.project.id),
+                  label: projectLabel(ref),
+                })),
+              ]}
+            />
+          ) : null
+        }
+      />
       {loading ? (
-        <div className="border-border bg-surface-subtle text-dim rounded-build-panel border px-4 py-10 text-center text-sm">
-          Loading
-        </div>
+        <LoadingPanel label="Loading" />
       ) : error ? (
-        <div className="border-danger/30 bg-danger/5 text-danger rounded-build-panel border px-4 py-3 text-sm">
+        <div className="bg-aomi-danger-tint text-aomi-danger rounded-card type-row px-4 py-3 font-normal">
           {error}
         </div>
       ) : payload ? (

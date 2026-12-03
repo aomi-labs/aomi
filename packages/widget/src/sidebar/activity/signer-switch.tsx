@@ -2,7 +2,7 @@
 import { useState } from "react";
 import type { CommitView } from "@aomi-labs/client";
 import { shortAddress } from "@aomi-labs/client";
-import { ArrowLeftRight } from "lucide-react";
+import { ArrowsLeftRightIcon } from "@/icons/ui-icons";
 import { useAomiWalletKit } from "@/wallet/context";
 import { walletKey } from "@/wallet/wallet-utils";
 import type { ConnectAction } from "./transaction-review";
@@ -54,7 +54,7 @@ export function useSignerSwitch(
       disabled: busy,
       label: (
         <>
-          <ArrowLeftRight />
+          <ArrowsLeftRightIcon />
           Switch to {name}
         </>
       ),

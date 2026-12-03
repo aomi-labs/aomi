@@ -8,6 +8,7 @@ import {
   type FC,
   createContext,
   useContext,
+  useMemo,
 } from "react";
 import {
   AomiRuntimeProvider,
@@ -22,10 +23,9 @@ import { WidgetScope } from "../ui/widget-scope";
 import { WalletPickerProvider } from "@/wallet/picker/wallet-picker-context";
 import { WalletPicker } from "@/wallet/picker/wallet-picker";
 import { Thread } from "@/thread/thread";
-import {
-  ThreadListSidebar,
-  type SidebarProduct,
-} from "@/sidebar/thread-list-sidebar";
+import { useShallowStable } from "@/lib/use-shallow-stable";
+import { ThreadListSidebar } from "@/sidebar/thread-list-sidebar";
+import type { SidebarProduct } from "@/sidebar/product-switcher";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/ui/sidebar";
 import { NotificationToaster } from "./notification";
 import { ControlBar, type ControlBarProps } from "@/controls";
@@ -88,8 +88,8 @@ type RootProps = {
   /** Backend URL for the Aomi runtime */
   backendUrl?: string;
   apiKeyPersistence?: "memory" | "session";
-  /** Concrete hosted application used to isolate runtime and persisted threads. */
-  applicationId?: number | string | null;
+  /** Concrete hosted agent used to isolate runtime and persisted threads. */
+  agent?: string | null;
   /** Optional host-fixed execution target. */
   agentTarget?: AgentTarget;
   /** Optional runtime client overrides. */
@@ -101,7 +101,7 @@ type RootProps = {
   persistThread?: boolean;
   /** Full localStorage key override for vendors that need exact isolation. */
   threadPersistenceKey?: string;
-  /** Extra key segment for tenant/user/app scoping without owning the full key. */
+  /** Extra key segment for tenant/user/agent scoping without owning the full key. */
   threadPersistenceScope?: string | null;
   /** Thread to open before history discovery completes. */
   initialThreadId?: string;
@@ -170,7 +170,7 @@ const Root: FC<RootProps> = ({
   defaultSidebarOpen = true,
   backendUrl,
   apiKeyPersistence,
-  applicationId,
+  agent,
   agentTarget,
   clientOptions,
   accountSessionAvailable,
@@ -196,7 +196,7 @@ const Root: FC<RootProps> = ({
     <WidgetStorageProvider
       scope={{
         backendUrl,
-        appId: applicationId,
+        agentScope: agent,
         principal: partition,
       }}
     >
@@ -207,7 +207,7 @@ const Root: FC<RootProps> = ({
         apiKeyPersistence={apiKeyPersistence}
         actions={actions}
         commits={commits}
-        applicationId={applicationId}
+        agent={agent}
         agentTarget={agentTarget}
         clientOptions={clientOptions}
         accountSessionAvailable={accountSessionAvailable}
@@ -229,7 +229,7 @@ const Root: FC<RootProps> = ({
                 <div
                   data-testid={testIds.frame}
                   className={cn(
-                    "rounded-4xl bg-aomi-bg flex h-full w-full overflow-hidden shadow-2xl",
+                    "rounded-shell bg-aomi-bg flex h-full w-full overflow-hidden shadow-modal",
                     className,
                   )}
                   style={frameStyle}
@@ -288,7 +288,7 @@ const Header: FC<HeaderProps> = ({
         />
       )}
       {currentTitle && (
-        <span className="hidden truncate text-sm font-medium md:block">
+        <span className="hidden truncate type-row md:block">
           {currentTitle}
         </span>
       )}
@@ -299,6 +299,14 @@ const Header: FC<HeaderProps> = ({
     </header>
   );
 };
+
+// One element for every render: a host re-render (each runtime update) then
+// leaves the chat boundary and assistant-ui's provider tree untouched.
+const CHAT = (
+  <AomiChatBoundary>
+    <Thread />
+  </AomiChatBoundary>
+);
 
 /**
  * Composer component - renders the thread with optional inline controls
@@ -313,20 +321,23 @@ const Composer: FC<ComposerProps> = ({
   opening = false,
   className,
 }) => {
+  const stableControlBarProps = useShallowStable(controlBarProps);
+  // Every thread part reads this context: a new value per host render would
+  // re-render the whole transcript on each runtime update.
+  const control = useMemo(
+    () => ({
+      enabled: withControl,
+      controlBarProps: stableControlBarProps,
+      welcomeTitle,
+      sendDisabled,
+      opening,
+    }),
+    [withControl, stableControlBarProps, welcomeTitle, sendDisabled, opening],
+  );
   return (
-    <ComposerControlContext.Provider
-      value={{
-        enabled: withControl,
-        controlBarProps,
-        welcomeTitle,
-        sendDisabled,
-        opening,
-      }}
-    >
+    <ComposerControlContext.Provider value={control}>
       <div className={cn("flex flex-1 flex-col overflow-hidden", className)}>
-        <AomiChatBoundary>
-          <Thread />
-        </AomiChatBoundary>
+        {CHAT}
         {children}
       </div>
     </ComposerControlContext.Provider>

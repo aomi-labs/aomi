@@ -29,7 +29,8 @@ vi.mock("./markdown-text", async () => {
   >("@assistant-ui/react");
   return { MarkdownText: () => <span>{useMessagePartText().text}</span> };
 });
-import { AssistantTurnParts } from "./working-trace";
+import { testIds } from "@/test-ids";
+import { AssistantTurnParts } from "./assistant-turn-parts";
 
 function AssistantMessage() {
   return (
@@ -135,25 +136,33 @@ it("keeps Copy hidden and one trace active through receipts and a second-chain c
   admission("turn-1", "batch-1", 1);
   state("turn-1", "complete");
   const view = render(<Fixture />);
-  const expectPaused = () => {
+  // One open trace throughout: it waits for the reader's signature while
+  // paused and says Working while a wallet callback is processing.
+  const expectOpen = (header: "Waiting for your signature" | "Working") => {
     view.rerender(<Fixture />);
     expect(screen.getAllByTestId("assistant-row")).toHaveLength(1);
+    expect(screen.getAllByTestId(testIds.trace)).toHaveLength(1);
     expect(screen.queryByRole("button", { name: "Copy" })).toBeNull();
-    expect(screen.getByText("Working")).toBeTruthy();
+    expect(screen.getByText(header)).toBeTruthy();
+    expect(
+      screen.queryByText(
+        header === "Working" ? "Waiting for your signature" : "Working",
+      ),
+    ).toBeNull();
   };
-  expectPaused();
+  expectOpen("Waiting for your signature");
   receipt("turn-1", "batch-1", 1);
-  expectPaused();
+  expectOpen("Waiting for your signature");
   receipt("turn-1", "batch-1", 2);
   state("broadcast-terminal:batch-1", "processing");
-  expectPaused();
+  expectOpen("Working");
   admission("broadcast-terminal:batch-1", "batch-2", 8453);
   state("broadcast-terminal:batch-1", "complete");
-  expectPaused();
+  expectOpen("Waiting for your signature");
   receipt("broadcast-terminal:batch-1", "batch-2", 1);
   receipt("broadcast-terminal:batch-1", "batch-2", 2);
   state("broadcast-terminal:batch-2", "processing");
-  expectPaused();
+  expectOpen("Working");
   append("broadcast-terminal:batch-2", {
     type: "message",
     sender: "agent",

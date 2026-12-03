@@ -19,6 +19,7 @@ export function Segmented<T extends string>({
   value,
   onChange,
   options,
+  size = "md",
   fullWidth = false,
   disabled = false,
   className,
@@ -28,6 +29,8 @@ export function Segmented<T extends string>({
   value: T;
   onChange: (value: T) => void;
   options: readonly SegmentedOption<T>[];
+  /** md = h-8 track (default), sm = h-7. */
+  size?: "sm" | "md";
   /** Stretch across the container with equal-width segments. */
   fullWidth?: boolean;
   disabled?: boolean;
@@ -79,7 +82,7 @@ export function Segmented<T extends string>({
       aria-label={label}
       aria-disabled={disabled || undefined}
       className={cn(
-        "bg-aomi-surface-2 rounded-control gap-0.5 p-[3px]",
+        "rounded-control bg-aomi-surface-2 gap-0.5 p-[3px]",
         fullWidth ? "flex w-full" : "inline-flex",
         className,
       )}
@@ -100,11 +103,12 @@ export function Segmented<T extends string>({
             onClick={() => select(index)}
             onKeyDown={(event) => onKeyDown(event, index)}
             className={cn(
-              "flex h-[26px] items-center justify-center whitespace-nowrap rounded-lg px-[11px] type-control font-medium leading-none transition-colors disabled:cursor-not-allowed disabled:opacity-40",
+              "flex items-center justify-center whitespace-nowrap rounded-segment type-control px-[11px] font-medium leading-none transition-colors disabled:cursor-not-allowed disabled:opacity-40",
+              size === "sm" ? "h-[22px]" : "h-[26px]",
               fullWidth && "flex-1",
               checked
-                ? "bg-aomi-on-band text-aomi-on-band-ink"
-                : "text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg",
+                ? "bg-aomi-segment text-aomi-on-segment"
+                : "text-aomi-muted hover:bg-aomi-fill-hover hover:text-aomi-fg",
             )}
           >
             {option.label}

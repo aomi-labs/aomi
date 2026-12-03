@@ -33,7 +33,8 @@ export type TaskRunState = {
   agentId: string;
   callId: string;
   label: string;
-  app: string;
+  /** The agent's `publisher/name`; empty until its first task event. */
+  agent: string;
   status: TaskRunStatus;
   startedAt: number;
   phase?: string;
@@ -65,12 +66,19 @@ const emptyRun = (event: TaskEvent): TaskRunState => ({
   agentId: event.agent_id,
   callId: event.call_id,
   label: "",
-  app: "",
+  agent: "",
   status: "running",
   // The wire sends epoch seconds; consumers compare against Date.now() ms.
   startedAt: parseTimestamp(event.occurred_at),
   steps: [],
 });
+
+// Replayed production events carry `app` and name main `default`.
+const taskAgent = (event: TaskStartedEvent | TaskPhaseEvent): string => {
+  const stored = event as { agent?: string; app?: string };
+  const agent = stored.agent ?? stored.app ?? "";
+  return agent === "default" ? "aomi/main" : agent;
+};
 
 const insertStep = (
   steps: TaskRunStep[],
@@ -130,14 +138,14 @@ export function selectTaskRuns(
             ...current,
             callId: event.call_id,
             label: event.label ?? "",
-            app: event.app,
+            agent: taskAgent(event),
             startedAt: parseTimestamp(event.occurred_at),
           };
           break;
         case "task_phase":
           runs[event.agent_id] = {
             ...current,
-            app: event.app,
+            agent: taskAgent(event),
             phase: event.phase,
             elapsedMs: event.elapsed_ms,
           };

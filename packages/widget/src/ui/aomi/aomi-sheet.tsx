@@ -58,14 +58,15 @@ export function AomiSheet({
           aria-modal="true"
           onInteractOutside={(event) => event.preventDefault()}
           className={cn(
-            "animate-in fade-in-0 fixed inset-0 z-[80] flex items-center justify-center p-4 outline-none duration-150",
+            "animate-in fade-in-0 z-modal fixed inset-0 flex items-center justify-center p-4 outline-none duration-fast",
             backdrop ? "pointer-events-auto" : "pointer-events-none",
           )}
         >
           {backdrop ? (
             <ModalBackdrop aria-label="Close" onClick={onClose} />
           ) : null}
-          <div className="border-aomi-border bg-aomi-raised text-aomi-fg rounded-shell shadow-modal animate-in zoom-in-95 fade-in-0 pointer-events-auto relative z-10 flex max-h-[min(720px,92vh)] w-full max-w-[400px] flex-col overflow-hidden border text-left duration-200">
+          {/* z-10: local stacking, the sheet above its backdrop. */}
+          <div className="border-aomi-border bg-aomi-raised text-aomi-fg rounded-shell shadow-modal animate-in zoom-in-95 fade-in-0 pointer-events-auto relative z-10 flex max-h-[min(720px,92vh)] w-full max-w-[400px] flex-col overflow-hidden border text-left duration-base">
             <InSheetContext.Provider value>{children}</InSheetContext.Provider>
           </div>
         </Dialog.Content>

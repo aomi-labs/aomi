@@ -43,7 +43,7 @@ export type ConfirmDialogProps = ConfirmDialogOptions & {
 };
 
 /**
- * The in-app replacement for `window.confirm`: a small modal alert with a
+ * The in-agent replacement for `window.confirm`: a small modal alert with a
  * title, optional description/body, Cancel and a confirm action. Cancel holds
  * initial focus so Enter never commits a destructive action by accident.
  * For the one-line `if (!confirm(…)) return` shape, use `useConfirmDialog`.
@@ -139,9 +139,10 @@ export function DialogFrame({
     >
       <Dialog.Portal container={widgetContainer ?? container}>
         <Dialog.Overlay
+          // Inside a sheet the sheet's backdrop already dims the page.
           className={cn(
-            "fixed inset-0 z-[80]",
-            stacked ? "bg-black/10" : "bg-black/40 backdrop-blur-[3px]",
+            "z-modal fixed inset-0",
+            !stacked && "bg-aomi-backdrop backdrop-blur-aomi",
           )}
         />
         <Dialog.Content
@@ -149,7 +150,7 @@ export function DialogFrame({
           // Radix wires aria-describedby to Description; opt out without one.
           {...(description ? {} : { "aria-describedby": undefined })}
           onOpenAutoFocus={onOpenAutoFocus}
-          className="border-aomi-border bg-aomi-raised text-aomi-fg rounded-shell shadow-modal fixed left-1/2 top-1/2 z-[81] max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-[420px] -translate-x-1/2 -translate-y-1/2 overflow-y-auto border p-5 focus:outline-none"
+          className="border-aomi-border bg-aomi-raised text-aomi-fg rounded-shell shadow-modal z-modal fixed left-1/2 top-1/2 max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-[420px] -translate-x-1/2 -translate-y-1/2 overflow-y-auto border p-5 focus:outline-none"
         >
           <Dialog.Title className="type-title">{title}</Dialog.Title>
           {description ? (

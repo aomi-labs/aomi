@@ -83,3 +83,33 @@ export const matchWebFetch: ToolMatcher = ({
       ])
     : null;
 };
+
+const names = (value: unknown): string[] =>
+  Array.isArray(value)
+    ? value.filter((name): name is string => typeof name === "string")
+    : [];
+
+/** A package tool search: its query, then the tools it loaded, if any. */
+export const matchToolSearch: ToolMatcher = ({
+  rawLabel,
+  parsedArgs,
+  resultRecord,
+}) => {
+  if (isErrorResult(resultRecord)) return null;
+  const query = asString(asRecord(parsedArgs)?.query)?.trim();
+  const loaded = names(resultRecord?.loaded);
+  const found = names(resultRecord?.already_loaded).length + loaded.length;
+  const search = operation("tool.search", rawLabel, [
+    ...(query
+      ? [{ kind: "query" as const, value: query, source: "args" as const }]
+      : []),
+    ...loaded.map((value) => ({
+      kind: "function" as const,
+      value,
+      source: "result" as const,
+    })),
+  ]);
+  return Array.isArray(resultRecord?.loaded) && found === 0
+    ? { ...search, title: "No tool found" }
+    : search;
+};

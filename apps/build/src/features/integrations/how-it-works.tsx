@@ -3,7 +3,12 @@
 // the right. Ported from the /mock-integration design session.
 
 import { cn } from "@aomi-labs/widget";
-import { BadgeCheck, Bot, Copy, ExternalLink } from "lucide-react";
+import {
+  ArrowSquareOutIcon,
+  CopyIcon,
+  RobotIcon,
+  SealCheckIcon,
+} from "@aomi-labs/widget/icons";
 import { useState, type ReactNode } from "react";
 
 /** The /setcommands list we tell builders to paste into BotFather: exactly
@@ -14,7 +19,6 @@ export function botfatherCommands(): string {
   return [
     "start - Start the bot",
     "help - Show what the bot can do",
-    "app - View or switch the app this chat runs on",
     "wallet - Connect or manage wallet",
     "transactions - Review transactions",
     "sign - Sign a pending action",
@@ -28,25 +32,25 @@ function BotFatherGuide({ commands }: { commands: string }) {
   const [copied, setCopied] = useState(false);
 
   const incoming =
-    "w-fit max-w-[80%] rounded-2xl rounded-bl-md bg-[#182533] px-3.5 py-2 text-[#f5f5f5]";
+    "w-fit max-w-[80%] rounded-shell rounded-bl-control bg-[#182533] px-3.5 py-2 text-[#f5f5f5]";
   const outgoing =
-    "ml-auto w-fit max-w-[80%] rounded-2xl rounded-br-md bg-[#2b5278] px-3.5 py-2 text-[#f5f5f5]";
+    "ml-auto w-fit max-w-[80%] rounded-shell rounded-br-control bg-[#2b5278] px-3.5 py-2 text-[#f5f5f5]";
 
   return (
-    <div className="overflow-hidden rounded-md bg-[#0e1621] text-xs">
+    <div className="overflow-hidden rounded-control bg-[#0e1621] type-meta">
       <div className="flex items-center gap-3 bg-[#17212b] px-4 py-2.5">
         <span className="flex size-8 items-center justify-center rounded-full bg-[#3390ec]">
-          <Bot className="size-4.5 text-white" aria-hidden />
+          <RobotIcon className="size-4.5 text-white" aria-hidden />
         </span>
         <div>
-          <div className="flex items-center gap-1 text-[13px] font-medium text-white">
+          <div className="flex items-center gap-1 type-meta font-medium text-white">
             BotFather
-            <BadgeCheck
+            <SealCheckIcon
               className="size-3.5 fill-[#3390ec] text-[#17212b]"
               aria-hidden
             />
           </div>
-          <div className="text-[11px] text-[#6d7f8f]">bot</div>
+          <div className="type-label text-[#6d7f8f]">bot</div>
         </div>
       </div>
       <div className="space-y-2 px-4 py-4">
@@ -61,7 +65,7 @@ function BotFatherGuide({ commands }: { commands: string }) {
           <span className="font-mono">command1 - Description</span>
         </div>
         <div className={cn(outgoing, "relative max-w-[85%] py-2.5")}>
-          <pre className="font-mono text-[11px] leading-5">{commands}</pre>
+          <pre className="type-address leading-5">{commands}</pre>
           <button
             type="button"
             onClick={() => {
@@ -69,9 +73,9 @@ function BotFatherGuide({ commands }: { commands: string }) {
               setCopied(true);
               window.setTimeout(() => setCopied(false), 1600);
             }}
-            className="absolute -right-2 -top-2 flex h-6 items-center gap-1 rounded-full border border-[#26343f] bg-[#17212b] px-2 text-[10px] font-medium text-white hover:bg-[#1f2c38]"
+            className="absolute -right-2 -top-2 flex h-6 items-center gap-1 rounded-full border border-[#26343f] bg-[#17212b] px-2 type-label text-white hover:bg-[#1f2c38]"
           >
-            <Copy className="size-2.5" aria-hidden />
+            <CopyIcon className="size-2.5" aria-hidden />
             {copied ? "Copied" : "Copy"}
           </button>
         </div>
@@ -93,21 +97,21 @@ export function TelegramHowItWorks() {
             href="https://core.telegram.org/bots#how-do-i-create-a-bot"
             target="_blank"
             rel="noreferrer"
-            className="text-foreground inline-flex items-center gap-1 underline underline-offset-4"
+            className="text-aomi-fg inline-flex items-center gap-1 underline underline-offset-4"
           >
             BotFather guide
-            <ExternalLink className="size-3" aria-hidden />
+            <ArrowSquareOutIcon className="size-3" aria-hidden />
           </a>
         </>
       ),
     },
     {
       title: "Register it here",
-      body: "Paste the token, attach one or more of your apps, and pick the handover app. We verify the token with Telegram and activate the webhook automatically.",
+      body: "Paste the token and pick its agent. We verify the token with Telegram and activate the webhook automatically.",
     },
     {
       title: "Users just chat",
-      body: "Anyone who messages your bot uses their own Aomi identity, wallets, and threads. New conversations start on the handover app; /app switches between attached apps.",
+      body: "Anyone who messages your bot uses their own Aomi identity, wallets, and threads. New conversations run on the channel’s agent.",
     },
     {
       title: "Users choose how their agent signs",
@@ -122,20 +126,20 @@ export function TelegramHowItWorks() {
     <section className="py-2">
       <div className="grid gap-10 lg:grid-cols-2">
         <div className="space-y-5">
-          <h2 className="font-display text-foreground text-lg font-normal tracking-tight">
+          <h2 className="type-section-page text-aomi-fg">
             How Telegram bots work with Aomi
           </h2>
           <ol className="space-y-5">
             {steps.map((step, index) => (
               <li key={index} className="flex gap-3">
-                <span className="bg-accent text-accent-selected flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold">
+                <span className="bg-aomi-accent-subtle text-aomi-accent flex size-6 shrink-0 items-center justify-center rounded-full type-label font-semibold">
                   {index + 1}
                 </span>
                 <div className="space-y-1 pt-0.5">
-                  <div className="text-foreground text-[13px] font-medium">
+                  <div className="text-aomi-fg type-meta font-medium">
                     {step.title}
                   </div>
-                  <p className="text-dim text-xs leading-5">{step.body}</p>
+                  <p className="text-aomi-muted type-meta leading-5">{step.body}</p>
                 </div>
               </li>
             ))}

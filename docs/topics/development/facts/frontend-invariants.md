@@ -113,13 +113,13 @@ or unavailable pinned commit fails instead of falling back to candidate consumer
 
 ## Conditional CI selection
 
-The required `Frontend CI Passed` check always runs, but expensive dependency
-jobs run only when their owned paths or a shared dependency changed. Portal and
+Every PR builds the CLI and runs its release suite with the pinned public SDK
+build-core and package fixture. The required `Frontend CI Passed` check also
+requires the jobs selected by changed paths and shared dependencies. Portal and
 Build changes select their preview smoke; Portal and widget/auth changes select
 the relevant browser contracts; publishable package changes select packed
-consumer compatibility. Plain documentation and historical work-log changes do
-not run product builds. Landing content under `apps/landing/content` is product
-input and still selects Landing.
+consumer compatibility. Plain documentation and historical work-log changes skip
+app builds. Landing content under `apps/landing/content` selects Landing.
 
 The widget package contract job builds packages from the checked-out candidate.
 Its API and fresh-install checks use that job's widget build. A standalone
@@ -215,6 +215,15 @@ consumer sources unchanged; no fixture rewriting or compiler-error exceptions
 are introduced. Retired widget paths/props, the SDK wallet option, CLI aliases
 and old session files are outside this release's contract. Boundary, auth,
 account isolation and package-install checks remain required.
+
+## Packaging cutover
+
+The unified-packages release removes Pipeline's `apps()`, `skills()` and
+`app()`. The `packaging-v1` baseline freezes the headless and Vite
+consumers at commit `02f7bad7eb6650737e8d5c7a61adc9ba636bf674`, tagged
+`consumer-baseline/packaging-v1`, where they discover and scope by package
+(`aomi.pipeline.build(operation, args, { package })`). It replaces the
+`ts-reform-clean-cutover-v2` pin.
 
 Portal and Build share the interaction palette and layout scale in `@aomi-labs/widget/design-tokens.css`. Use G1 for neutral controls, labels and outlines, G2 for hover, G3 for secondary copy, B2 for navigation selection, and B3 with white ink for table group headers and summary footers. Segmented controls have a white selected segment. On-band actions use white with black ink. Primary actions use brand blue with white text and icons in both themes. Keep color literals in the shared palette. Use semantic theme aliases in feature code.
 

@@ -73,7 +73,7 @@ class BindingDatabase implements ClientResourceBindingDatabase {
 }
 
 const agent = "https://portal.example/v1/mcp";
-const pipeline = "https://portal.example/v1/apps/world/mcp";
+const pipeline = "https://portal.example/v1/agents/aomi%2Fworld/mcp";
 
 describe("public OAuth client resource binding", () => {
   it.each(["none", "private_key_jwt"])(
@@ -86,7 +86,7 @@ describe("public OAuth client resource binding", () => {
         discoveryId: "cimd",
       });
       const resources = aomiOAuthResources();
-      for (const resource of [resources.agentMcp, `${resources.portalOrigin}/v1/apps/world/mcp`]) {
+      for (const resource of [resources.agentGatewayMcp, `${resources.portalOrigin}/v1/agents/aomi%2Fworld/mcp`]) {
         await expect(
           bindAomiPublicClientResource({ clientId: "metadata", resource, db }),
         ).resolves.toBe("bound");
@@ -109,8 +109,8 @@ describe("public OAuth client resource binding", () => {
         }),
       ).resolves.toBe("resource_conflict");
       expect([...db.resources.get("metadata")!]).toEqual([
-        resources.agentMcp,
-        `${resources.portalOrigin}/v1/apps/world/mcp`,
+        resources.agentGatewayMcp,
+        `${resources.portalOrigin}/v1/agents/aomi%2Fworld/mcp`,
       ]);
     },
   );
@@ -243,11 +243,11 @@ describe("public OAuth client resource binding", () => {
   });
 
   it("lets a managed widget registered for a REST API use the /v1 sign-in", async () => {
-    const { agentRest, agentMcp, apiRest } = aomiOAuthResources();
+    const { agentRest, agentGatewayMcp, apiRest } = aomiOAuthResources();
     const db = new BindingDatabase();
     for (const [id, registered] of [
       ["rest", agentRest],
-      ["mcp", agentMcp],
+      ["mcp", agentGatewayMcp],
     ] as const) {
       db.clients.set(id, {
         authMethod: "none",
@@ -288,9 +288,9 @@ describe("public OAuth client resource binding", () => {
       db.clients.set("claude", { authMethod: "none", grants: ["authorization_code", "refresh_token"] });
       db.resources.set("claude", new Set([retired]));
       await expect(
-        bindAomiPublicClientResource({ clientId: "claude", resource: resources.agentMcp, db }),
+        bindAomiPublicClientResource({ clientId: "claude", resource: resources.agentGatewayMcp, db }),
       ).resolves.toBe("bound");
-      expect([...db.resources.get("claude")!]).toEqual([resources.agentMcp]);
+      expect([...db.resources.get("claude")!]).toEqual([resources.agentGatewayMcp]);
       expect(db.statements.at(-1)).toBe("commit");
     }
   });

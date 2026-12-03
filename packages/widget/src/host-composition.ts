@@ -51,7 +51,19 @@ export {
 export { WalletPicker } from "./wallet/picker/wallet-picker";
 export { AomiSheet } from "./ui/aomi/aomi-sheet";
 export { LoadingPane } from "./ui/aomi/loading-pane";
-export { AomiButton } from "./ui/aomi/button";
+export { AomiButton, aomiButton } from "./ui/aomi/button";
+export { ListGroup, ListRow } from "./ui/aomi/list-group";
+export { DetailRow, detailValueClass } from "./ui/aomi/detail-row";
+export { SectionHeader } from "./ui/aomi/section-header";
+export {
+  StatusPill,
+  Tag,
+  statusTone,
+  type StatusTone,
+} from "./ui/aomi/status-pill";
+export { EmptyState } from "./ui/aomi/empty-state";
+export { dataTable } from "./ui/aomi/data-table";
+export { Segmented, type SegmentedOption } from "./ui/aomi/segmented";
 export {
   FootnoteLink,
   SheetAlert,
@@ -86,9 +98,13 @@ export {
 export { HeaderControls } from "./frame/header-controls";
 export { useAccountSnapshot } from "./account/account-snapshot";
 export { useRuntimeAccount } from "./frame/runtime-account";
-export { PackageIcon } from "./library/package-row";
-export { toCatalogPackage } from "./library/packages-catalog";
+export { PackageMark, PackageTile } from "./icons/package-mark";
 export { PackagesModal } from "./library/packages-modal";
+export {
+  PackageSummary,
+  type PackageSummaryRow,
+} from "./library/catalog-row";
+export { SearchField } from "./library/navigation";
 export { usePortalWalletAccountMenu } from "./account/use-portal-wallet-account-menu";
 export { StatementView } from "./account/usage/statement-view";
 export {
@@ -134,9 +150,27 @@ export {
   type NetworkSelectProps,
 } from "./controls/network-select";
 export {
+  ControlMenuCheck,
+  ControlSelectChevron,
+  controlMenuContentClass,
+  controlMenuItemClass,
+} from "./controls/control-menu";
+export { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
+export { EthereumIcon, SolanaIcon } from "./icons/chain-icons";
+export { getChainIcon } from "./icons/chain-map";
+export {
   DEFAULT_SIDEBAR_PRODUCTS,
+  ProductSwitcher,
   type SidebarProduct,
-} from "./sidebar/thread-list-sidebar";
+} from "./sidebar/product-switcher";
+export {
+  sidebarRowClass,
+  sidebarNewClass,
+  sidebarHeaderClass,
+  sidebarGroupLabelClass,
+  sidebarFooterClass,
+  accountCardClass,
+} from "./ui/aomi/sidebar-recipes";
 export { useActivityPanel } from "./sidebar/activity/activity-panel-context";
 export { NotificationToaster } from "./frame/notification";
 export { AomiLogo, type AomiLogoProps } from "./ui/aomi-logo";

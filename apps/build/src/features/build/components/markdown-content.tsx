@@ -37,7 +37,7 @@ export function MarkdownContent({
   const blocks = content.split(/(```[\s\S]*?```)/g).filter(Boolean);
 
   return (
-    <div className={cn("md-thread text-[13px] leading-relaxed", className)}>
+    <div className={cn("md-thread", className)}>
       {blocks.map((block, i) => {
         if (block.startsWith("```")) {
           const inner = block.replace(/^```\w*\n?/, "").replace(/```$/, "");

@@ -1,0 +1,56 @@
+import { spawnSync } from "node:child_process";
+import { createRequire } from "node:module";
+import { CliError } from "./context";
+
+/** The platforms an `aomi-build-core` package ships for. */
+const TARGETS = ["linux-x64", "darwin-arm64"];
+
+/**
+ * `aomi-build-core`: `AOMI_BUILD_CORE`, else the binary that the platform's
+ * optional dependency installed with the CLI (D13).
+ */
+function binary(): string {
+  const path = process.env.AOMI_BUILD_CORE;
+  if (path) return path;
+  const target = `${process.platform}-${process.arch}`;
+  if (!TARGETS.includes(target))
+    throw new CliError(
+      `aomi build runs on ${TARGETS.join(" and ")}, not ${target}: set AOMI_BUILD_CORE to an aomi-build-core built for this machine`,
+    );
+  const name = `@aomi-labs/build-core-${target}`;
+  try {
+    return createRequire(import.meta.url).resolve(
+      `${name}/bin/aomi-build-core`,
+    );
+  } catch {
+    throw new CliError(
+      `aomi-build-core is missing: reinstall the CLI with optional dependencies (${name}), or set AOMI_BUILD_CORE`,
+    );
+  }
+}
+
+export type CoreRefusal = { error: { code: string; message: string } };
+
+/** Read the core's JSON even on exit 1, which can carry fixture results. */
+export function coreReply<T extends object>(args: string[]): T | CoreRefusal {
+  const { status, signal, stdout, error } = spawnSync(binary(), args, {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  if (!error && status === 0) return JSON.parse(stdout) as T;
+  if (!error && status === 1 && stdout.startsWith("{")) {
+    const reply = JSON.parse(stdout);
+    if (reply.error) return reply as CoreRefusal;
+  }
+  throw new CliError(
+    `aomi-build-core ${args[0]}: ${error?.message ?? signal ?? `exit ${status}`}`,
+  );
+}
+
+/** Run a core command and surface refusals as CLI errors. */
+export function core<T extends object>(args: string[]): T {
+  const reply = coreReply<T>(args);
+  if ("error" in reply)
+    throw new CliError(`${reply.error.code}: ${reply.error.message}`);
+  return reply;
+}

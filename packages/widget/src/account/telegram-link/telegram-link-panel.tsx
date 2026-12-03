@@ -9,7 +9,12 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { CircleX, Clock, Send, Wallet } from "lucide-react";
+import {
+  ClockIcon,
+  PaperPlaneTiltIcon,
+  WalletIcon,
+  XCircleIcon,
+} from "@/icons/ui-icons";
 import {
   LinkError,
   type AccountTransport,
@@ -113,7 +118,7 @@ function linkLines(preview: TelegramLinkPreview) {
   if (moves.agent_wallets.length)
     lines.push({
       key: "wallets",
-      icon: <Wallet />,
+      icon: <WalletIcon />,
       text:
         moves.agent_wallets.length === 1
           ? "The Telegram agent wallet joins this account"
@@ -121,7 +126,7 @@ function linkLines(preview: TelegramLinkPreview) {
     });
   lines.push({
     key: "chats",
-    icon: <Clock />,
+    icon: <ClockIcon />,
     text: moves.scheduled_jobs
       ? `Chats stay in the bot; ${plural(moves.scheduled_jobs, "scheduled task")} ${moves.scheduled_jobs === 1 ? "moves" : "move"} here`
       : "Chats stay in the bot",
@@ -129,7 +134,7 @@ function linkLines(preview: TelegramLinkPreview) {
   if (moves.pending_trades.cancel)
     lines.push({
       key: "cancel",
-      icon: <CircleX />,
+      icon: <XCircleIcon />,
       text: `${plural(moves.pending_trades.cancel, "trade")} waiting for approval will be cancelled. Nothing was signed.`,
     });
   return lines;
@@ -235,7 +240,7 @@ export function TelegramLinkPanel({
       href={`https://t.me/${bot.slice(1)}`}
       className={`${aomiButton({ variant: "primary" })} h-10 w-full`}
     >
-      <Send />
+      <PaperPlaneTiltIcon />
       Back to {bot}
     </a>
   ) : null;

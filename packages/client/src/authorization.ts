@@ -7,7 +7,7 @@ export type AomiOAuthResource =
   | `${string}/v1/pipeline`
   | `${string}/v1/account`
   | `${string}/v1/mcp`
-  | `${string}/v1/apps/${string}/mcp`;
+  | `${string}/v1/agents/${string}/mcp`;
 
 export type AomiOAuthTokenSet = {
   accessToken: string;

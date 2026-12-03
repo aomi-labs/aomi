@@ -2,8 +2,6 @@ import type { components } from "../generated/agent-v1/types";
 
 type Schemas = components["schemas"];
 
-/** Selects user-owned BYOK credentials for inference. */
-
 export type MessageEvent = Schemas["MessageEvent"];
 export type Event = Schemas["ConcreteEvent"];
 export type EventPage = Schemas["EventPage"];
@@ -24,20 +22,8 @@ export type ActionRequest = Schemas["ActionRequest"];
 export type ActionResult = Schemas["ActionResult"];
 export type UserState = Schemas["UserState"];
 export type StartTurnIntent = Schemas["StartTurnIntent"];
-export type AgentMode = "auto" | "direct";
-export type AgentTarget =
-  | {
-      mode?: "auto";
-      app?: never;
-      applicationId?: never;
-    }
-  | {
-      mode: "direct";
-      /** Omit both identities to use the builtin default runtime. */
-      applicationId?: number;
-      /** Builtin name, or an exact-name consistency check for a hosted app. */
-      app?: string;
-    };
+/** The agent a session runs as, `publisher/name`; none is `aomi/main`. */
+export type AgentTarget = { agent?: string };
 export type InterruptIntent = Schemas["InterruptIntent"];
 export type RespondToActionIntent = Schemas["RespondToActionIntent"];
 export type Session = Schemas["Session"];

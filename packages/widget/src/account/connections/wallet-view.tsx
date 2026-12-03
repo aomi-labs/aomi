@@ -1,24 +1,25 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { NavigationTab } from "@/ui/aomi/navigation-tab";
+import { StatusPill } from "@/ui/aomi/status-pill";
 import { useState, type ReactNode } from "react";
 import {
-  BadgeCheck,
-  ChevronLeft,
-  ChevronRight,
-  Lock,
-  Search,
-  SquarePen,
-  UserCheck,
-  Zap,
-  type LucideIcon,
-} from "lucide-react";
+  CaretLeftIcon,
+  CaretRightIcon,
+  type IconComponent,
+  LightningIcon,
+  LockIcon,
+  MagnifyingGlassIcon,
+  NotePencilIcon,
+  SealCheckIcon,
+  UserCheckIcon,
+} from "@/icons/ui-icons";
 import { shortAddress, type AomiAskMode } from "@aomi-labs/client";
 import { ListGroup, ListRow } from "@/ui/aomi/list-group";
 import { SectionHeader } from "@/ui/aomi/section-header";
 import { aomiButton } from "@/ui/aomi/button";
-import { StatusPill } from "@/ui/aomi/status-pill";
+import { Segmented } from "@/ui/aomi/segmented";
+import { EmptyState } from "@/ui/aomi/empty-state";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
 import {
   ControlMenuCheck,
@@ -40,8 +41,8 @@ export type WalletViewRow = {
   /** `AGENT_WALLET`, or the wallet app (`Privy`, `MetaMask`). */
   brand: string;
   addresses: readonly { family: "evm" | "svm"; address: string }[];
-  /** The app an agent wallet was made in. */
-  app?: string | null;
+  /** The agent an agent wallet was made in. */
+  agent?: string | null;
   paused?: boolean;
   /** Not made yet: shown until consent creates it. */
   pending?: ReactNode;
@@ -51,7 +52,7 @@ type AskModeOption = {
   id: AomiAskMode;
   label: string;
   description: string;
-  Icon: LucideIcon;
+  Icon: IconComponent;
 };
 
 /**
@@ -66,7 +67,7 @@ function askModeOptions(
     id: "instant",
     label: "Instant",
     description: "Signs at once, nobody approves",
-    Icon: Zap,
+    Icon: LightningIcon,
   };
   if (portal)
     return [
@@ -74,7 +75,7 @@ function askModeOptions(
         id: "ask_client",
         label: "Ask",
         description: "You approve each trade",
-        Icon: UserCheck,
+        Icon: UserCheckIcon,
       },
       instant,
     ];
@@ -83,13 +84,13 @@ function askModeOptions(
       id: "ask_aomi",
       label: "Ask on Aomi",
       description: "You approve each trade in Aomi",
-      Icon: UserCheck,
+      Icon: UserCheckIcon,
     },
     {
       id: "ask_client",
       label: `Ask in ${client}`,
       description: `${client} can approve its own trades`,
-      Icon: BadgeCheck,
+      Icon: SealCheckIcon,
     },
     instant,
   ];
@@ -98,7 +99,7 @@ function askModeOptions(
 /** The pill the ask mode picker and the fixed ask mode share. */
 const askModePill = cn(
   controlSelectTriggerClass,
-  "inline-flex shrink-0 items-center",
+  "border-aomi-border bg-aomi-raised inline-flex shrink-0 items-center border",
 );
 
 /** The composer's guard-policy menu, as a row's ask mode picker. */
@@ -128,10 +129,10 @@ export function AskModeSelect({
   const current = options.find((option) => option.id === askMode) ?? first;
   if (askOnly)
     return (
-      <StatusPill>
-        <Lock className="h-3 w-3 shrink-0 opacity-60" />
+      <span className={cn(askModePill, "pointer-events-none")}>
+        <LockIcon className="h-3 w-3 shrink-0 opacity-60" />
         <span className="truncate">{first.label}</span>
-      </StatusPill>
+      </span>
     );
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -162,7 +163,7 @@ export function AskModeSelect({
         collisionPadding={8}
         onOpenAutoFocus={(event) => event.preventDefault()}
         // Above the sheet it opens in, like the rows' ⋯ menus.
-        className={cn(controlMenuContentClass, "z-[90]")}
+        className={cn(controlMenuContentClass, "z-popover")}
       >
         <ControlMenuTitle>Trades from {wallet}</ControlMenuTitle>
         <div className="space-y-0.5">
@@ -181,10 +182,10 @@ export function AskModeSelect({
                 <item.Icon className="size-4" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-[13px] font-medium">
+                <span className="block type-meta font-medium">
                   {item.label}
                 </span>
-                <span className="text-aomi-muted block text-[11px] leading-4">
+                <span className="text-aomi-muted block type-label">
                   {item.description}
                 </span>
               </span>
@@ -203,10 +204,10 @@ export function AskModeSelect({
  */
 export function FixedAskMode({ brand }: { brand: string }) {
   return (
-    <StatusPill>
-      <SquarePen className="h-3 w-3 shrink-0 opacity-60" />
+    <span className={cn(askModePill, "pointer-events-none")}>
+      <NotePencilIcon className="h-3 w-3 shrink-0 opacity-60" />
       <span className="truncate">Sign in {brand}</span>
-    </StatusPill>
+    </span>
   );
 }
 
@@ -238,7 +239,7 @@ export function Pager({
         onClick={() => onPage(page - 1)}
         className={aomiButton({ variant: "ghost", size: "icon-sm" })}
       >
-        <ChevronLeft className="size-4" />
+        <CaretLeftIcon className="size-4" />
       </button>
       <button
         type="button"
@@ -247,7 +248,7 @@ export function Pager({
         onClick={() => onPage(page + 1)}
         className={aomiButton({ variant: "ghost", size: "icon-sm" })}
       >
-        <ChevronRight className="size-4" />
+        <CaretRightIcon className="size-4" />
       </button>
     </div>
   );
@@ -336,8 +337,8 @@ export function WalletView({
         }
       />
       {rows.length > SEARCH_FROM ? (
-        <label className="bg-aomi-surface-2/55 flex h-8 items-center gap-[7px] rounded-lg px-2.5">
-          <Search className="text-aomi-muted size-3.5 shrink-0" />
+        <label className="bg-aomi-surface flex h-8 items-center gap-[7px] rounded-control px-2.5">
+          <MagnifyingGlassIcon className="text-aomi-muted size-3.5 shrink-0" />
           <input
             value={query}
             onChange={(event) => {
@@ -346,34 +347,25 @@ export function WalletView({
             }}
             aria-label="Search wallets"
             placeholder="Search wallets or addresses..."
-            className="placeholder:text-aomi-muted min-w-0 flex-1 bg-transparent text-xs outline-none"
+            className="placeholder:text-aomi-muted min-w-0 flex-1 bg-transparent type-control outline-none"
           />
         </label>
       ) : null}
       {kinds.length > 1 ? (
-        <div role="group" aria-label="Wallet filters" className="flex flex-wrap items-center gap-1">
-          <NavigationTab
-            active={kind === "all"}
-            onClick={() => {
-              setKind("all");
-              setPage(0);
-            }}
-          >
-            All
-          </NavigationTab>
-          {kinds.map((entry) => (
-            <NavigationTab
-              key={entry}
-              active={kind === entry}
-              onClick={() => {
-                setKind(entry);
-                setPage(0);
-              }}
-            >
-              {KINDS[entry]}
-            </NavigationTab>
-          ))}
-        </div>
+        <Segmented
+          label="Wallet kind"
+          size="sm"
+          className="self-start"
+          value={kind}
+          onChange={(next) => {
+            setKind(next);
+            setPage(0);
+          }}
+          options={[
+            { value: "all" as const, label: "All" },
+            ...kinds.map((entry) => ({ value: entry, label: KINDS[entry] })),
+          ]}
+        />
       ) : null}
       <ListGroup>
         {shown.map((row) => (
@@ -391,9 +383,9 @@ export function WalletView({
             title={
               <span className="flex min-w-0 items-baseline gap-1.5">
                 <span className="truncate">{row.name}</span>
-                {row.app ? (
+                {row.agent ? (
                   <span className="type-meta text-aomi-muted shrink-0">
-                    made in {row.app}
+                    made in {row.agent}
                   </span>
                 ) : null}
               </span>
@@ -420,9 +412,13 @@ export function WalletView({
           />
         ))}
         {shown.length === 0 ? (
-          <p className="type-meta text-aomi-muted px-3.5 py-4">
-            {rows.length ? `No wallet matches “${query}”.` : "No wallets yet."}
-          </p>
+          <EmptyState
+            compact
+            title={rows.length ? "No wallet matches" : "No wallets yet"}
+            description={
+              rows.length ? `Nothing matches “${query}”.` : undefined
+            }
+          />
         ) : null}
       </ListGroup>
     </section>

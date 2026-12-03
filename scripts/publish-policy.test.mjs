@@ -1,6 +1,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   chmodSync,
+  existsSync,
   mkdtempSync,
   mkdirSync,
   readFileSync,
@@ -18,6 +19,18 @@ const publicPackages = [
   "service-identity",
   "account",
   "deploy",
+  "cli",
+  "widget",
+];
+// The CLI's platform binaries, published by the tag flow before the CLI.
+const buildCorePackages = ["build-core-linux-x64", "build-core-darwin-arm64"];
+const tagOrder = [
+  "client",
+  "react",
+  "service-identity",
+  "account",
+  "deploy",
+  ...buildCorePackages,
   "cli",
   "widget",
 ];
@@ -88,8 +101,25 @@ beforeEach(() => {
       JSON.stringify({ name: `@aomi-labs/${name}`, version: "1.0.0" }),
     );
   }
+  for (const name of buildCorePackages) {
+    mkdirSync(join(directory, "packages", name, "bin"), { recursive: true });
+    writeFileSync(
+      join(directory, "packages", name, "package.json"),
+      JSON.stringify({
+        name: `@aomi-labs/${name}`,
+        version: "1.0.0",
+        files: ["bin/aomi-build-core"],
+      }),
+    );
+  }
   git("add", ".");
   git("commit", "-qm", "Frozen candidate");
+  // The workflow builds each binary into its untracked bin/ before publishing.
+  for (const name of buildCorePackages)
+    writeFileSync(
+      join(directory, "packages", name, "bin/aomi-build-core"),
+      "binary",
+    );
   candidate = git("rev-parse", "HEAD");
   git("update-ref", "refs/remotes/origin/main", candidate);
   git("tag", "packages-v3.1.0", candidate);
@@ -129,7 +159,9 @@ afterEach(() => rmSync(directory, { recursive: true, force: true }));
 describe("immutable package publication policy", () => {
   it("rejects superseding changes in every public package and the historical widget path", () => {
     for (const path of [
-      ...publicPackages.map((name) => `packages/${name}`),
+      ...[...publicPackages, ...buildCorePackages].map(
+        (name) => `packages/${name}`,
+      ),
       "apps/shadcn-registry",
     ]) {
       git("reset", "--hard", candidate);
@@ -142,6 +174,11 @@ describe("immutable package publication policy", () => {
         path,
       ).toBe(0);
     }
+  });
+
+  it("rejects a superseded build-core source pin", () => {
+    commitFile(".github/actions/build-core/action.yml", "changed");
+    expect(verify().status).toBe(1);
   });
 
   it("accepts unrelated main changes while requiring successful CI for the exact candidate", () => {
@@ -170,7 +207,7 @@ describe("immutable package publication policy", () => {
     expect(
       readFileSync(environment.PUBLISH_LOG, "utf8").trim().split("\n"),
     ).toEqual([
-      ...publicPackages.map((name) => `packages/${name}`),
+      ...tagOrder.map((name) => `packages/${name}`),
       "verified-cli-install",
     ]);
     const calls = readFileSync(environment.GH_CALL_LOG, "utf8");
@@ -179,6 +216,36 @@ describe("immutable package publication policy", () => {
     );
     expect(calls).toContain("actions/runs/123/jobs?filter=latest");
     expect(calls).toContain('.conclusion == "success"');
+  });
+
+  it("refuses to publish a CLI binary package whose binary was not built", () => {
+    rmSync(join(directory, "packages/build-core-darwin-arm64/bin"), {
+      recursive: true,
+    });
+    const result = publish();
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain(
+      "@aomi-labs/build-core-darwin-arm64 is missing bin/aomi-build-core",
+    );
+    // Checked before the first registry write: nothing is published.
+    expect(existsSync(environment.PUBLISH_LOG)).toBe(false);
+  });
+
+  it("refuses a token publication of a CLI that ships aomi-build-core", () => {
+    writeFileSync(
+      join(directory, "packages/cli/package.json"),
+      JSON.stringify({
+        name: "@aomi-labs/cli",
+        version: "1.0.0",
+        optionalDependencies: {
+          "@aomi-labs/build-core-linux-x64": "workspace:1.0.0",
+        },
+      }),
+    );
+    const result = publishWithToken();
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("publish it with a packages-v* tag");
+    expect(existsSync(environment.PUBLISH_LOG)).toBe(false);
   });
 
   it("publishes the Account dependency before Account in the token workflow", () => {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ExternalLink } from "lucide-react";
+import { ArrowSquareOutIcon } from "@/icons/ui-icons";
 import { shortAddress } from "@aomi-labs/client";
 import { cn } from "@/lib/cn";
 import { AomiButton } from "@/ui/aomi/button";
@@ -175,7 +175,7 @@ export function VaultRow({
               className="type-address text-aomi-muted hover:text-aomi-fg inline-flex items-center gap-1 underline-offset-2 hover:underline"
             >
               {address}
-              <ExternalLink aria-hidden className="size-3" />
+              <ArrowSquareOutIcon aria-hidden className="size-3" />
             </a>
           ) : (
             <span className="type-address text-aomi-muted">{address}</span>

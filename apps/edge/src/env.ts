@@ -52,7 +52,7 @@ export interface EdgeEnv {
   // Account surface (sign-in, OAuth server, account graph) on the portal hosts.
   /** Hyperdrive in front of the environment's Postgres; one pool per request. */
   HYPERDRIVE?: { connectionString: string };
-  /** Better Auth's session and cookie signing secret (secret, pushed by deploy, 32+ characters). */
+  /** Better Auth's session and cookie signing secret (single secret or versioned `2:<new>,1:<old>` ring, 32+ chars each). */
   BETTER_AUTH_SECRET?: string;
   /** The public portal origin Better Auth issues for (cookies, OAuth issuer, SIWE domain). */
   BETTER_AUTH_URL?: string;
@@ -89,8 +89,6 @@ export interface EdgeEnv {
    * Deploy never passes it.
    */
   PORTAL_TRUSTED_ORIGINS?: string;
-  /** Platforms /api/thread/apps is filtered to when the caller names none. */
-  APP_CATALOG_PLATFORMS?: string;
 
   // Landing surface: the edge is routed on these hosts' /api/* paths.
   /** Comma-separated public Landing hosts (for example aomi.dev). */
@@ -117,6 +115,12 @@ export interface EdgeEnv {
    * BUILD_SESSION_SECRET until its last cookie-reading routes move here.
    */
   BUILD_SESSION_SECRET?: string;
+  /**
+   * Local development only: `<github_user_id>:<login>` of the test builder the
+   * Build dev sign-in issues a session for. Deploy never passes it, and any
+   * topology other than the dev one ignores it.
+   */
+  BUILD_DEV_SIGN_IN?: string;
   /** Default deployment platform when a Build request does not name one. */
   BUILD_DEFAULT_PLATFORM?: string;
   /** GitHub token the release-manifest secret gate reads with (secret, pushed by deploy). */

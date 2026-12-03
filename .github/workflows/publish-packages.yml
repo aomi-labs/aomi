@@ -1,0 +1,155 @@
+# A reusable workflow for builder repositories: build each package of the
+# root aomi.toml for wasm32-wasip2 on the runner, upload it with `aomi build publish`
+# and make the new releases live. It runs only when a builder repository calls
+# it, for example:
+#
+#   jobs:
+#     publish:
+#       uses: aomi-labs/aomi/.github/workflows/publish-packages.yml@main
+#       secrets:
+#         AOMI_BUILDER_KEY: ${{ secrets.AOMI_BUILDER_KEY }}
+#
+# AOMI_BUILDER_KEY is a builder API key holding `package:publish`,
+# `package:promote`, `agent:publish` and `agent:promote`. A caller that keeps
+# it in a GitHub environment names that environment in `environment` (a job
+# that calls a reusable workflow cannot set one), and `build-url` picks the
+# Aomi Build to publish to (https://aomi.build or https://staging.aomi.build).
+# The two legacy Build origins are accepted for this release.
+# AOMI_GIT_READ_TOKEN, when set, is a
+# read-only token used only by `cargo fetch`, which downloads every package's
+# dependencies, private git ones included, and runs no build script. The token
+# lives in that step's environment alone, and the builds after it run offline.
+#
+# Builds are reproducible: the CLI is an exact version, and Rust is the
+# caller's rust-toolchain.toml (in the root or above it) or else the pinned
+# `rust-toolchain` input.
+name: Publish Aomi packages
+
+on:
+  workflow_call:
+    inputs:
+      root:
+        description: Folder with the root aomi.toml
+        type: string
+        default: .
+      promote:
+        description: Make each new release live
+        type: boolean
+        default: true
+      cli-version:
+        description: The exact @aomi-labs/cli version to run
+        type: string
+        default: 2.0.1
+      rust-toolchain:
+        description: The Rust toolchain when the repository has no rust-toolchain.toml
+        type: string
+        default: 1.98.0
+      environment:
+        description: GitHub environment of the calling repository whose secrets the job reads
+        type: string
+        default: ""
+      build-url:
+        description: The Aomi Build to publish to
+        type: string
+        default: https://aomi.build
+    secrets:
+      AOMI_BUILDER_KEY:
+        required: true
+      AOMI_GIT_READ_TOKEN:
+        description: Read-only token for private git dependencies; used only for git fetches
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    env:
+      CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+    steps:
+      - name: Check the Aomi Build URL
+        env:
+          BUILD_URL: ${{ inputs.build-url }}
+        run: |
+          # The builder key is sent only to an Aomi Build, over HTTPS.
+          case "${BUILD_URL%/}" in
+            https://aomi.build | https://staging.aomi.build) ;;
+            https://build.aomi.dev | https://build-staging.aomi.dev) ;;
+            *)
+              # The rejected URL is not echoed: it may hold credentials.
+              echo "::error::use https://aomi.build or https://staging.aomi.build for build-url"
+              exit 1
+              ;;
+          esac
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        working-directory: ${{ inputs.root }}
+        env:
+          RUST_TOOLCHAIN: ${{ inputs.rust-toolchain }}
+        run: |
+          dir=$PWD
+          while :; do
+            if [ -f "$dir/rust-toolchain.toml" ] || [ -f "$dir/rust-toolchain" ]; then
+              # The toolchain the file names: rustup >= 1.28 installs it with
+              # a bare `toolchain install`, older ones on `show`.
+              rustup toolchain install 2>/dev/null || rustup show >/dev/null
+              rustup target add wasm32-wasip2
+              break
+            fi
+            if [ "$dir" = "$GITHUB_WORKSPACE" ] || [ "$dir" = / ]; then
+              rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --target wasm32-wasip2
+              rustup default "$RUST_TOOLCHAIN"
+              break
+            fi
+            dir=$(dirname "$dir")
+          done
+          # Every package builds with the root's toolchain, the one that got
+          # the wasm target: a nested toolchain file must not pick another.
+          echo "RUSTUP_TOOLCHAIN=$(rustup show active-toolchain | cut -d' ' -f1)" >> "$GITHUB_ENV"
+          rustc --version
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - run: npm install -g "@aomi-labs/cli@${CLI_VERSION}"
+        env:
+          CLI_VERSION: ${{ inputs.cli-version }}
+      - name: Fetch Rust dependencies
+        working-directory: ${{ inputs.root }}
+        env:
+          AOMI_GIT_READ_TOKEN: ${{ secrets.AOMI_GIT_READ_TOKEN }}
+        run: |
+          # The manifest's package paths, read by isolated Python (no
+          # caller-local modules) that never sees the token.
+          paths=$(env -u AOMI_GIT_READ_TOKEN python3 -I -c 'import tomllib
+          for entry in tomllib.load(open("aomi.toml", "rb")).get("packages", []):
+              print(entry["path"])')
+          # Git reads the token from this step's environment only; nothing is
+          # written to git config for later steps.
+          if [ -n "${AOMI_GIT_READ_TOKEN}" ]; then
+            export GIT_CONFIG_COUNT=1
+            export GIT_CONFIG_KEY_0="url.https://x-access-token:${AOMI_GIT_READ_TOKEN}@github.com/.insteadOf"
+            export GIT_CONFIG_VALUE_0="https://github.com/"
+          fi
+          printf '%s\n' "$paths" |
+            while IFS= read -r path; do
+              if [ -n "$path" ] && [ -f "$path/Cargo.toml" ]; then
+                cargo fetch --manifest-path "$path/Cargo.toml"
+              fi
+            done
+      - run: |
+          if [ "${PROMOTE}" = "true" ]; then
+            aomi build publish --root "${ROOT}" --promote
+          else
+            aomi build publish --root "${ROOT}"
+          fi
+        env:
+          # Every dependency was fetched above, with the token.
+          CARGO_NET_OFFLINE: "true"
+          AOMI_BUILDER_KEY: ${{ secrets.AOMI_BUILDER_KEY }}
+          AOMI_BUILD_URL: ${{ inputs.build-url }}
+          ROOT: ${{ inputs.root }}
+          PROMOTE: ${{ inputs.promote }}

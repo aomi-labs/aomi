@@ -1,7 +1,8 @@
 import { cn } from "@aomi-labs/widget";
 import { UrlLink as Link } from "@/components/url-link";
 import { useLocation } from "@tanstack/react-router";
-import { LayoutGrid } from "lucide-react";
+import { SquaresFourIcon } from "@aomi-labs/widget/icons";
+import { Tag } from "@aomi-labs/widget/controls";
 
 import {
   settingsSections,
@@ -11,9 +12,7 @@ import {
 
 function StatusBadge({ status }: { status: SettingsSection["status"] }) {
   return (
-    <span className="border-border text-dim shrink-0 rounded-sm border px-1 py-0.5 text-[9px] uppercase tracking-wide">
-      {settingsStatusLabel(status)}
-    </span>
+    <Tag>{settingsStatusLabel(status)}</Tag>
   );
 }
 
@@ -24,7 +23,7 @@ export function SettingsNav() {
   return (
     <nav className="space-y-0.5" aria-label="Settings sections">
       <div className="mb-3 px-2.5">
-        <p className="text-dim text-[12px] uppercase tracking-wide">Account</p>
+        <p className="text-aomi-muted type-eyebrow">Account</p>
       </div>
 
       <Link
@@ -34,7 +33,7 @@ export function SettingsNav() {
         data-active={isOverview ? "true" : undefined}
         aria-current={isOverview ? "page" : undefined}
       >
-        <LayoutGrid className="size-4 shrink-0" />
+        <SquaresFourIcon className="size-4 shrink-0" />
         <span className="min-w-0 flex-1 truncate">Overview</span>
       </Link>
 

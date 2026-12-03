@@ -27,12 +27,18 @@ describe("public API OAuth transport", () => {
       oauth,
     });
 
-    await authorized("https://aomi.chat/api/commits/c0ffee00-0000-4000-8000-000000000001", {
-      method: "GET",
-    });
-    await authorized("https://aomi.chat/api/commits/c0ffee00-0000-4000-8000-000000000001/manual", {
-      method: "POST",
-    });
+    await authorized(
+      "https://aomi.chat/api/commits/c0ffee00-0000-4000-8000-000000000001",
+      {
+        method: "GET",
+      },
+    );
+    await authorized(
+      "https://aomi.chat/api/commits/c0ffee00-0000-4000-8000-000000000001/manual",
+      {
+        method: "POST",
+      },
+    );
 
     expect(oauth).toHaveBeenNthCalledWith(1, {
       resource: "https://aomi.chat/v1/agent",
@@ -113,7 +119,7 @@ describe("public API OAuth transport", () => {
     expect(upstream).toHaveBeenCalledTimes(2);
   });
 
-  it("requests exact Credit balance scopes and steps up signed funding events", async () => {
+  it("requests exact account scopes and steps up signed funding events", async () => {
     const upstream = vi.fn(async () => new Response("{}", { status: 200 }));
     const oauth = vi.fn(async (request: AomiOAuthTokenRequest) => ({
       accessToken: "account-token",
@@ -129,14 +135,19 @@ describe("public API OAuth transport", () => {
 
     await authorized("https://aomi.chat/v1/account/credits");
     await authorized("https://aomi.chat/v1/account/statement");
-    await authorized(
-      "https://aomi.chat/v1/account/credits/funding-events",
-      {
-        method: "POST",
-        headers: { "payment-signature": "signed" },
-      },
-    );
+    await authorized("https://aomi.chat/v1/account/credits/funding-events", {
+      method: "POST",
+      headers: { "payment-signature": "signed" },
+    });
+    await authorized("https://aomi.chat/v1/account/packages/7", {
+      method: "DELETE",
+    });
 
+    expect(oauth).toHaveBeenNthCalledWith(4, {
+      resource: "https://aomi.chat/v1/account",
+      scopes: ["account:packages:write", "account:credentials:write"],
+      forceRefresh: false,
+    });
     expect(oauth).toHaveBeenNthCalledWith(1, {
       resource: "https://aomi.chat/v1/account",
       scopes: ["account:credits:read"],
@@ -309,9 +320,7 @@ describe("Better Auth guest bootstrap", () => {
     await expect(guest({ forceRefresh: true })).resolves.toBeNull();
     await expect(guest()).resolves.toBeNull();
     expect(fetchImpl).toHaveBeenCalledTimes(1);
-    expect(String(fetchImpl.mock.calls[0]?.[0])).toContain(
-      "/api/auth/guest",
-    );
+    expect(String(fetchImpl.mock.calls[0]?.[0])).toContain("/api/auth/guest");
   });
 
   it("falls back to the anonymous cookie when Better Auth refuses a second anonymous sign-in", async () => {
@@ -359,17 +368,15 @@ describe("Better Auth guest bootstrap", () => {
       (await authorized("https://aomi.chat/v1/agent/sessions")).status,
     ).toBe(200);
     expect(authFetch).toHaveBeenCalledTimes(1);
-    expect(String(authFetch.mock.calls[0]?.[0])).toContain(
-      "/api/auth/guest",
-    );
+    expect(String(authFetch.mock.calls[0]?.[0])).toContain("/api/auth/guest");
     expect(upstream).toHaveBeenCalledTimes(2);
     for (const [, init] of upstream.mock.calls) {
       expect(new Headers(init?.headers).has("authorization")).toBe(false);
     }
   });
 
-  it.each(["app_key_required", "app_key_not_scoped"])(
-    "keeps the guest identity when an App rejects access (%s)",
+  it.each(["agent_key_required", "agent_key_not_scoped"])(
+    "keeps the guest identity when an Agent rejects access (%s)",
     async (code) => {
       vi.stubGlobal("location", { origin: "https://aomi.chat" });
       const authFetch = vi.fn().mockResolvedValue(
@@ -378,14 +385,14 @@ describe("Better Auth guest bootstrap", () => {
           user: { id: "guest-user", isAnonymous: true },
         }),
       );
-      const upstream = vi
-        .fn()
-        .mockResolvedValue(
-          Response.json(
-            { error: { code, message: "App access denied", retryable: false } },
-            { status: 401 },
-          ),
-        );
+      const upstream = vi.fn().mockResolvedValue(
+        Response.json(
+          {
+            error: { code, message: "Agent access denied", retryable: false },
+          },
+          { status: 401 },
+        ),
+      );
       const authorized = wrapFetchWithPublicApiAuthorization({
         fetch: upstream as typeof fetch,
         baseUrl: "https://aomi.chat",
@@ -410,37 +417,40 @@ describe("Better Auth guest bootstrap", () => {
     },
   );
 
-  it("does not refresh an OAuth grant for an App access failure", async () => {
-    const upstream = vi
-      .fn()
-      .mockResolvedValue(
-        Response.json(
-          { error: { code: "app_key_not_scoped", message: "Wrong App" } },
-          { status: 403 },
-        ),
-      );
-    const oauth = vi.fn(async (request: AomiOAuthTokenRequest) => ({
-      accessToken: "agent-token",
-      expiresAt: Date.now() + 60_000,
-      resource: request.resource,
-      scopes: request.scopes,
-    }));
-    const authorized = wrapFetchWithPublicApiAuthorization({
-      fetch: upstream as typeof fetch,
-      baseUrl: "https://aomi.chat",
-      oauth,
-    });
+  it.each(["agent_key_not_scoped", "origin_not_allowed"])(
+    "does not refresh an OAuth grant for %s",
+    async (code) => {
+      const upstream = vi
+        .fn()
+        .mockResolvedValue(
+          Response.json(
+            { error: { code, message: "Agent access denied" } },
+            { status: 403 },
+          ),
+        );
+      const oauth = vi.fn(async (request: AomiOAuthTokenRequest) => ({
+        accessToken: "agent-token",
+        expiresAt: Date.now() + 60_000,
+        resource: request.resource,
+        scopes: request.scopes,
+      }));
+      const authorized = wrapFetchWithPublicApiAuthorization({
+        fetch: upstream as typeof fetch,
+        baseUrl: "https://aomi.chat",
+        oauth,
+      });
 
-    expect(
-      (
-        await authorized("https://aomi.chat/v1/agent/chat", {
-          method: "POST",
-        })
-      ).status,
-    ).toBe(403);
-    expect(upstream).toHaveBeenCalledTimes(1);
-    expect(oauth).toHaveBeenCalledTimes(1);
-  });
+      expect(
+        (
+          await authorized("https://aomi.chat/v1/agent/chat", {
+            method: "POST",
+          })
+        ).status,
+      ).toBe(403);
+      expect(upstream).toHaveBeenCalledTimes(1);
+      expect(oauth).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it("finishes an in-flight guest session before a wallet session transition", async () => {
     vi.stubGlobal("location", { origin: "https://aomi.chat" });
@@ -513,9 +523,7 @@ describe("Better Auth guest bootstrap", () => {
       "Aomi guest sign-in failed with HTTP 503",
     );
     expect(fetchImpl).toHaveBeenCalledTimes(1);
-    expect(String(fetchImpl.mock.calls[0]?.[0])).toContain(
-      "/api/auth/guest",
-    );
+    expect(String(fetchImpl.mock.calls[0]?.[0])).toContain("/api/auth/guest");
   });
 });
 

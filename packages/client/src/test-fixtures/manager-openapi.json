@@ -73,17 +73,6 @@
         "x-aomi-auth": []
       }
     },
-    "/api/platforms/server-tags": {
-      "get": {
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [],
-        "x-aomi-auth": []
-      }
-    },
     "/api/integrations/github-app/webhook": {
       "post": {
         "responses": {
@@ -130,12 +119,25 @@
         },
         "security": [],
         "x-aomi-auth": [
-          "service"
+          "service",
+          "builder:read"
         ]
       }
     },
     "/api/integrations/github-app/user/projects/{id}": {
       "get": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [],
+        "x-aomi-auth": [
+          "service",
+          "builder:read"
+        ]
+      },
+      "delete": {
         "responses": {
           "200": {
             "description": "OK"
@@ -156,11 +158,12 @@
         },
         "security": [],
         "x-aomi-auth": [
-          "service"
+          "service",
+          "builder:read"
         ]
       }
     },
-    "/api/integrations/github-app/builder/applications/{application_id}": {
+    "/api/integrations/github-app/builder/agents/{agent_id}": {
       "get": {
         "responses": {
           "200": {
@@ -169,11 +172,12 @@
         },
         "security": [],
         "x-aomi-auth": [
-          "service"
+          "service",
+          "builder:read"
         ]
       }
     },
-    "/api/integrations/github-app/user/deployments": {
+    "/api/integrations/github-app/user/projects/{id}/agents": {
       "get": {
         "responses": {
           "200": {
@@ -182,252 +186,8 @@
         },
         "security": [],
         "x-aomi-auth": [
-          "service"
-        ]
-      }
-    },
-    "/api/integrations/github-app/user/projects/{id}/latest-deployment": {
-      "get": {
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [],
-        "x-aomi-auth": [
-          "service"
-        ]
-      }
-    },
-    "/api/integrations/github-app/user/projects/{id}/required-secrets": {
-      "get": {
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [],
-        "x-aomi-auth": [
-          "service"
-        ]
-      }
-    },
-    "/api/integrations/github-app/user/projects/{id}/sdk-upgrade": {
-      "post": {
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [],
-        "x-aomi-auth": [
-          "service"
-        ]
-      }
-    },
-    "/api/integrations/github-app/user/projects/{id}/sdk-upgrade-status": {
-      "get": {
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [],
-        "x-aomi-auth": [
-          "service"
-        ]
-      }
-    },
-    "/api/integrations/github-app/user/projects/{id}/deployments": {
-      "get": {
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [],
-        "x-aomi-auth": [
-          "service"
-        ]
-      }
-    },
-    "/api/integrations/github-app/user/projects/{id}/attempts": {
-      "get": {
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [],
-        "x-aomi-auth": [
-          "service"
-        ]
-      },
-      "post": {
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [],
-        "x-aomi-auth": [
-          "service"
-        ]
-      }
-    },
-    "/api/integrations/github-app/user/projects/{id}/attempts/{run}": {
-      "get": {
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [],
-        "x-aomi-auth": [
-          "service"
-        ]
-      }
-    },
-    "/api/integrations/github-app/user/projects/{id}/attempts/{run}/cancel": {
-      "post": {
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [],
-        "x-aomi-auth": [
-          "service"
-        ]
-      }
-    },
-    "/api/integrations/github-app/user/projects/{id}/deployments/{deployment}": {
-      "get": {
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [],
-        "x-aomi-auth": [
-          "service"
-        ]
-      }
-    },
-    "/api/integrations/github-app/user/projects/{id}/deployments/{deployment}/promote": {
-      "post": {
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [],
-        "x-aomi-auth": [
-          "service"
-        ]
-      }
-    },
-    "/api/integrations/github-app/user/projects/{id}/deployments/{deployment}/refresh": {
-      "post": {
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [],
-        "x-aomi-auth": [
-          "service"
-        ]
-      }
-    },
-    "/api/integrations/github-app/user/projects/{id}/releases/activate": {
-      "post": {
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [],
-        "x-aomi-auth": [
-          "service"
-        ]
-      }
-    },
-    "/api/integrations/github-app/user/projects/{id}/deployments/import": {
-      "post": {
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [],
-        "x-aomi-auth": [
-          "service"
-        ]
-      }
-    },
-    "/api/integrations/github-app/user/projects/{id}/apps": {
-      "get": {
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [],
-        "x-aomi-auth": [
-          "service"
-        ]
-      }
-    },
-    "/api/integrations/github-app/user/projects/{id}/transactions": {
-      "get": {
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [],
-        "x-aomi-auth": [
-          "service"
-        ]
-      }
-    },
-    "/api/integrations/github-app/user/projects/{id}/usage": {
-      "get": {
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [],
-        "x-aomi-auth": [
-          "service"
-        ]
-      }
-    },
-    "/api/integrations/github-app/user/projects/{id}/logs": {
-      "get": {
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [],
-        "x-aomi-auth": [
-          "service"
-        ]
-      }
-    },
-    "/api/integrations/github-app/user/projects/{id}/observability": {
-      "get": {
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [],
-        "x-aomi-auth": [
-          "service"
+          "service",
+          "builder:read"
         ]
       }
     },
@@ -440,7 +200,8 @@
         },
         "security": [],
         "x-aomi-auth": [
-          "service"
+          "service",
+          "publisher:observe"
         ]
       }
     },
@@ -453,7 +214,8 @@
         },
         "security": [],
         "x-aomi-auth": [
-          "service"
+          "service",
+          "publisher:observe"
         ]
       }
     },
@@ -466,7 +228,8 @@
         },
         "security": [],
         "x-aomi-auth": [
-          "service"
+          "service",
+          "publisher:observe"
         ]
       }
     },
@@ -479,7 +242,8 @@
         },
         "security": [],
         "x-aomi-auth": [
-          "service"
+          "service",
+          "publisher:observe"
         ]
       }
     },
@@ -492,7 +256,8 @@
         },
         "security": [],
         "x-aomi-auth": [
-          "service"
+          "service",
+          "publisher:observe"
         ]
       }
     },
@@ -505,24 +270,12 @@
         },
         "security": [],
         "x-aomi-auth": [
-          "service"
+          "service",
+          "publisher:observe"
         ]
       }
     },
-    "/api/integrations/github-app/user/projects/{id}/statement": {
-      "get": {
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [],
-        "x-aomi-auth": [
-          "service"
-        ]
-      }
-    },
-    "/api/integrations/github-app/builder/applications/{application_id}/app-key": {
+    "/api/integrations/github-app/builder/agents/{agent_id}/agent-key": {
       "get": {
         "responses": {
           "200": {
@@ -546,7 +299,7 @@
         ]
       }
     },
-    "/api/integrations/github-app/builder/applications/{application_id}/detail": {
+    "/api/integrations/github-app/builder/agents/{agent_id}/detail": {
       "get": {
         "responses": {
           "200": {
@@ -555,11 +308,12 @@
         },
         "security": [],
         "x-aomi-auth": [
-          "service"
+          "service",
+          "publisher:observe"
         ]
       }
     },
-    "/api/integrations/github-app/builder/applications/{application_id}/tools/{tool}/trace": {
+    "/api/integrations/github-app/builder/agents/{agent_id}/tools/{tool}/trace": {
       "get": {
         "responses": {
           "200": {
@@ -568,48 +322,12 @@
         },
         "security": [],
         "x-aomi-auth": [
-          "service"
+          "service",
+          "publisher:observe"
         ]
       }
     },
-    "/api/integrations/github-app/user/projects/{id}/bots": {
-      "get": {
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [],
-        "x-aomi-auth": [
-          "service"
-        ]
-      },
-      "post": {
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [],
-        "x-aomi-auth": [
-          "service"
-        ]
-      }
-    },
-    "/api/integrations/github-app/user/projects/{id}/bots/{bot_id}": {
-      "delete": {
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [],
-        "x-aomi-auth": [
-          "service"
-        ]
-      }
-    },
-    "/api/integrations/github-app/user/bots": {
+    "/api/integrations/github-app/user/channels": {
       "get": {
         "responses": {
           "200": {
@@ -633,7 +351,7 @@
         ]
       }
     },
-    "/api/integrations/github-app/user/bots/{bot_id}": {
+    "/api/integrations/github-app/user/channels/{channel_id}": {
       "patch": {
         "responses": {
           "200": {
@@ -657,7 +375,7 @@
         ]
       }
     },
-    "/api/integrations/github-app/user/bots/{bot_id}/command-secret": {
+    "/api/integrations/github-app/user/channels/{channel_id}/command-secret": {
       "get": {
         "responses": {
           "200": {
@@ -670,7 +388,7 @@
         ]
       }
     },
-    "/api/integrations/github-app/user/bots/{bot_id}/webhook": {
+    "/api/integrations/github-app/user/channels/{channel_id}/webhook": {
       "post": {
         "responses": {
           "200": {
@@ -744,7 +462,230 @@
         ]
       }
     },
-    "/api/account/bots": {
+    "/api/publishers/me": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [],
+        "x-aomi-auth": [
+          "builder"
+        ]
+      }
+    },
+    "/api/publisher/packages/{name}/icon": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [],
+        "x-aomi-auth": [
+          "builder"
+        ]
+      }
+    },
+    "/api/packages/{name}": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [],
+        "x-aomi-auth": [
+          "builder"
+        ]
+      }
+    },
+    "/api/packages/{name}/releases": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [],
+        "x-aomi-auth": [
+          "builder",
+          "package:publish"
+        ]
+      },
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [],
+        "x-aomi-auth": [
+          "builder"
+        ]
+      }
+    },
+    "/api/packages/{name}/promote": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [],
+        "x-aomi-auth": [
+          "builder",
+          "package:promote"
+        ]
+      }
+    },
+    "/api/packages/{name}/codes": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [],
+        "x-aomi-auth": [
+          "builder"
+        ]
+      },
+      "post": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [],
+        "x-aomi-auth": [
+          "builder",
+          "package:promote"
+        ]
+      }
+    },
+    "/api/packages/{name}/codes/{id}": {
+      "delete": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [],
+        "x-aomi-auth": [
+          "builder",
+          "package:promote"
+        ]
+      }
+    },
+    "/api/packages/{name}/grants/{id}": {
+      "delete": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [],
+        "x-aomi-auth": [
+          "builder",
+          "package:promote"
+        ]
+      }
+    },
+    "/api/packages/{name}/secrets/{slot}": {
+      "put": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [],
+        "x-aomi-auth": [
+          "builder",
+          "package:secrets"
+        ]
+      },
+      "delete": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [],
+        "x-aomi-auth": [
+          "builder",
+          "package:secrets"
+        ]
+      }
+    },
+    "/api/agents/{name}": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [],
+        "x-aomi-auth": [
+          "builder"
+        ]
+      }
+    },
+    "/api/agents/{name}/releases": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [],
+        "x-aomi-auth": [
+          "builder",
+          "agent:publish"
+        ]
+      },
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [],
+        "x-aomi-auth": [
+          "builder"
+        ]
+      }
+    },
+    "/api/agents/{name}/promote": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [],
+        "x-aomi-auth": [
+          "builder",
+          "agent:promote"
+        ]
+      }
+    },
+    "/api/agents/{name}/tokens/{id}": {
+      "delete": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [],
+        "x-aomi-auth": [
+          "builder",
+          "agent:promote"
+        ]
+      }
+    },
+    "/api/account/channels": {
       "get": {
         "responses": {
           "200": {
@@ -776,7 +717,7 @@
         ]
       }
     },
-    "/api/account/bots/{id}": {
+    "/api/account/channels/{id}": {
       "delete": {
         "responses": {
           "200": {
@@ -790,19 +731,6 @@
         ],
         "x-aomi-auth": [
           "account"
-        ]
-      }
-    },
-    "/api/integrations/github-app/platforms/{name}/projects/create-from-template": {
-      "post": {
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [],
-        "x-aomi-auth": [
-          "activation"
         ]
       }
     },
@@ -815,7 +743,7 @@
         },
         "security": [],
         "x-aomi-auth": [
-          "activation"
+          "admin"
         ]
       }
     },
@@ -828,88 +756,7 @@
         },
         "security": [],
         "x-aomi-auth": [
-          "activation"
-        ]
-      }
-    },
-    "/api/projects/{project_id}/deploy": {
-      "post": {
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [],
-        "x-aomi-auth": [
-          "activation",
-          "project:deploy"
-        ]
-      }
-    },
-    "/api/platforms/{name}/apps/activate": {
-      "post": {
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [],
-        "x-aomi-auth": [
-          "activation"
-        ]
-      }
-    },
-    "/api/platforms/{name}/applications/{application_id}/deactivate": {
-      "post": {
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [],
-        "x-aomi-auth": [
-          "activation"
-        ]
-      }
-    },
-    "/api/platforms/{name}/deployments/{deployment}/status": {
-      "get": {
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [],
-        "x-aomi-auth": [
-          "activation",
-          "builder:read"
-        ]
-      }
-    },
-    "/api/platforms/{name}/deployments/{deployment}/rerun": {
-      "post": {
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [],
-        "x-aomi-auth": [
-          "activation",
-          "project:deploy"
-        ]
-      }
-    },
-    "/api/platforms/{name}/apps/{app}/records": {
-      "get": {
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [],
-        "x-aomi-auth": [
-          "activation"
+          "admin"
         ]
       }
     },
@@ -922,11 +769,11 @@
         },
         "security": [],
         "x-aomi-auth": [
-          "activation"
+          "admin"
         ]
       }
     },
-    "/api/platforms/{name}/tokens": {
+    "/api/operator/packages/{publisher}/{name}/approve": {
       "post": {
         "responses": {
           "200": {
@@ -935,9 +782,24 @@
         },
         "security": [],
         "x-aomi-auth": [
-          "activation"
+          "admin"
         ]
-      },
+      }
+    },
+    "/api/operator/packages/{publisher}/{name}/rename": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [],
+        "x-aomi-auth": [
+          "admin"
+        ]
+      }
+    },
+    "/api/operator/conflicts": {
       "get": {
         "responses": {
           "200": {
@@ -946,20 +808,7 @@
         },
         "security": [],
         "x-aomi-auth": [
-          "activation"
-        ]
-      }
-    },
-    "/api/platforms/{name}/tokens/{id}": {
-      "delete": {
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [],
-        "x-aomi-auth": [
-          "activation"
+          "admin"
         ]
       }
     }

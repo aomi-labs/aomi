@@ -10,9 +10,16 @@ redirects without following them or returning their destination. Runner retry
 reports name the failed supervisor step. Completed crate archives are read
 with a size limit and saved to R2 as bytes.
 
-The golden image `/build` sandbox runs boot from. One Vercel Sandbox per build run; the BFF
-dispatches `aomi-smither run-plan` inside it; all run state lands in the
-shared Postgres the web tier reads.
+Build starts one Cloudflare Container per run. Its supervisor invokes Smither's
+`run-plan`, reads the local SQLite result, and returns the crate archive to
+the runner Worker. The optional Vercel Sandbox uses shared Postgres for run state.
+
+The image builds `aomi-openapi` and `aomi-build-core` with the SDK's locked
+dependencies at one full Git SHA. Product-mono's PR and deployable image builds
+pass that SHA from `ci/build-runner-sdk.rev`. Keep it in sync with the Dockerfile
+default when updating the runner. Both sandbox paths use the prebuilt tools.
+A package is generated under `/workspace/aomi-sdk/smither-project/packages/`
+and its release component is checked and fixture-tested before download.
 
 ## Build & push to Vercel Container Registry
 
@@ -45,7 +52,7 @@ Rebuild on aomi-sdk releases (pin `AOMI_SDK_REF` to the release sha — image
 releases are the freshness mechanism; runs execute with
 `AOMI_ALLOW_STALE_SDK=1` and never `git fetch`).
 
-## Wiring the web app (staging first)
+## Wiring the package (staging first)
 
 | Env | Value |
 | --- | --- |
@@ -66,7 +73,7 @@ needs `vercel link` + `vercel env pull` for a dev OIDC token.
 
 - Sandboxes are created at the 5-minute ceiling and extended lazily from the
   page's poll path. An abandoned run lets its sandbox lapse; re-creating the
-  same app resumes the run (same run id) in a fresh sandbox from store state.
+  same package resumes the run (same run id) in a fresh sandbox from store state.
 - Cancel = durable store write (the in-sandbox engine polls it); stopping the
   sandbox is best-effort cleanup.
 - Known gaps until Phase 4: the Files panel and crate download read the

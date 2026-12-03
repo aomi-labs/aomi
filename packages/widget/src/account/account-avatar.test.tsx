@@ -1,6 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { AccountAvatar } from "./account-avatar";
+import { UserIcon } from "@/icons/ui-icons";
+import { glyph } from "@/test/icon-glyph";
 
 const render = (seed: string, size?: number) =>
   renderToStaticMarkup(<AccountAvatar seed={seed} size={size} />);
@@ -52,7 +54,7 @@ describe("AccountAvatar", () => {
   it("keeps the neutral icon when no account or guest id exists", () => {
     const markup = renderToStaticMarkup(<AccountAvatar size={32} />);
     expect(markup).not.toContain("data-account-avatar");
-    expect(markup).toContain("lucide-user-round");
+    expect(markup).toContain(glyph(UserIcon));
     expect(markup).toContain("width:32px;height:32px");
   });
 });

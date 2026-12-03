@@ -1,8 +1,15 @@
 "use client";
 
 import type { CreditLedgerEntry } from "@aomi-labs/client";
-import { CreditCard, ExternalLink, ReceiptText, Wallet } from "lucide-react";
+import {
+  ArrowSquareOutIcon,
+  CreditCardIcon,
+  ReceiptIcon,
+  WalletIcon,
+} from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
+import { dataTable } from "@/ui/aomi/data-table";
+import { StatusPill } from "@/ui/aomi/status-pill";
 import { formatDollars } from "./format";
 
 const NETWORKS: Record<string, { name: string; explorer: string }> = {
@@ -33,13 +40,14 @@ export function PaymentsTable({
   maxHeight?: number;
 }) {
   return (
-    <div className="border-aomi-border bg-aomi-raised rounded-card @container overflow-hidden border">
+    <div className={cn(dataTable.frame, "@container overflow-hidden")}>
       <div className="overflow-y-auto" style={{ maxHeight }}>
         <div role="table" aria-label="Payments">
           <div
             role="row"
             className={cn(
-              "border-aomi-border bg-aomi-surface text-aomi-muted @[560px]:grid sticky top-0 hidden h-9 items-center border-b px-4 text-[12px] font-medium",
+              dataTable.head,
+              "border-aomi-border @[560px]:grid sticky top-0 hidden h-9 items-center border-b px-4",
               COLS,
             )}
           >
@@ -70,15 +78,15 @@ function PaymentRow({ entry }: { entry: CreditLedgerEntry }) {
   const refunded = entry.entry_kind === "refund";
   const Icon =
     entry.payment_method === "wallet"
-      ? Wallet
+      ? WalletIcon
       : entry.payment_method === "card"
-        ? CreditCard
-        : ReceiptText;
+        ? CreditCardIcon
+        : ReceiptIcon;
   return (
     <div
       role="row"
       className={cn(
-        "@[560px]:h-11 @[560px]:py-0 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-y-0.5 px-4 py-2.5 text-[13px]",
+        "@[560px]:h-11 @[560px]:py-0 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-y-0.5 px-4 py-2.5 type-meta",
         COLS,
       )}
     >
@@ -94,7 +102,7 @@ function PaymentRow({ entry }: { entry: CreditLedgerEntry }) {
         {added ? "" : "−"}
         {formatDollars(Math.abs(entry.amount_microusd) / 1_000_000)}
       </span>
-      <span className="text-aomi-muted type-meta @[560px]:contents @[560px]:text-[13px] flex min-w-0 items-center gap-1.5">
+      <span className="text-aomi-muted type-meta @[560px]:contents @[560px]:type-meta flex min-w-0 items-center gap-1.5">
         <span className="@[560px]:order-1 shrink-0 tabular-nums">
           {new Date(entry.created_at * 1000).toLocaleDateString("en-US", {
             month: "short",
@@ -122,16 +130,11 @@ function PaymentRow({ entry }: { entry: CreditLedgerEntry }) {
       </span>
       <span className="@[560px]:contents flex items-center justify-end gap-1">
         <span className="@[560px]:order-5">
-          <span
-            className={cn(
-              "inline-flex h-5 items-center rounded-full border px-2 text-[10px] font-medium uppercase tracking-wide",
-              entry.entry_kind === "purchase"
-                ? "border-aomi-success/25 bg-aomi-success/10 text-aomi-success"
-                : "border-aomi-border bg-aomi-surface-2 text-aomi-muted",
-            )}
+          <StatusPill
+            tone={entry.entry_kind === "purchase" ? "success" : "neutral"}
           >
             {status(entry.entry_kind)}
-          </span>
+          </StatusPill>
         </span>
         {txUrl ? (
           <a
@@ -139,9 +142,9 @@ function PaymentRow({ entry }: { entry: CreditLedgerEntry }) {
             target="_blank"
             rel="noreferrer"
             aria-label="View transaction"
-            className="text-aomi-muted hover:text-aomi-fg @[560px]:order-6 @[560px]:size-7 flex size-6 items-center justify-center rounded-[8px] transition-colors"
+            className="text-aomi-muted hover:text-aomi-fg @[560px]:order-6 @[560px]:size-7 flex size-6 items-center justify-center rounded-chip transition-colors"
           >
-            <ExternalLink size={14} />
+            <ArrowSquareOutIcon size={14} />
           </a>
         ) : (
           <span className="@[560px]:order-6 @[560px]:block hidden" />

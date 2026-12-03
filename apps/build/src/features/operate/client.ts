@@ -3,7 +3,7 @@ import { API_PATHS } from "@/lib/api-paths";
 import { HttpRequestError, readJsonResponse } from "@/lib/request-retry";
 
 export type OperateKind =
-  | "bots"
+  | "channels"
   | "transactions"
   | "usage"
   | "logs"
@@ -13,6 +13,8 @@ export type OperateFetchOptions = {
   projectId?: number | null;
   cursor?: unknown;
   limit?: number;
+  /** First day counted, `YYYY-MM-DD` (usage only). */
+  fromDate?: string;
 };
 
 // Operate reads fan out across every source on the server, so a degraded
@@ -56,6 +58,7 @@ export async function operateFetch<T>(
     );
   }
   if (options.limit) params.set("limit", String(options.limit));
+  if (options.fromDate) params.set("fromDate", options.fromDate);
   return operateJson<T>(`${path}${params.size ? `?${params}` : ""}`, kind);
 }
 
@@ -72,12 +75,12 @@ export async function operatePaymentsFetch<T>(
 
 export type ObservabilityWindow = "1h" | "24h" | "7d" | "30d";
 
-export async function operateAppDetailFetch<T>(
-  applicationId: number,
+export async function operateAgentDetailFetch<T>(
+  agentId: number,
   window: ObservabilityWindow = "24h",
 ): Promise<T> {
   return operateJson<T>(
-    `${API_PATHS.build.operate.observabilityDetail(applicationId)}&window=${window}`,
+    `${API_PATHS.build.operate.observabilityDetail(agentId)}&window=${window}`,
     "observability detail",
   );
 }

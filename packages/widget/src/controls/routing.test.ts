@@ -1,55 +1,54 @@
 import { describe, expect, it } from "vitest";
-import { normalizeAomiRouting } from "./routing";
+import { normalizeAomiRouting, routedAgent } from "./routing";
 
 describe("normalizeAomiRouting", () => {
-  it("defaults an unconfigured widget to Auto only", () => {
-    expect(normalizeAomiRouting()).toEqual({
-      modes: ["auto"],
-      directApps: [],
-      defaultMode: "auto",
+  it("routes an unconfigured widget to aomi/main", () => {
+    const routing = normalizeAomiRouting();
+    expect(routing).toEqual({ agents: [], defaultAgent: null, error: null });
+    expect(routedAgent(routing, "aomi/aave")).toBeNull();
+  });
+
+  it("counts the default agent as listed", () => {
+    expect(
+      normalizeAomiRouting({
+        agents: ["aomi/uniswap", "aomi/uniswap"],
+        defaultAgent: "aomi/aave",
+      }),
+    ).toEqual({
+      agents: ["aomi/uniswap", "aomi/aave"],
+      defaultAgent: "aomi/aave",
       error: null,
     });
   });
 
-  it("defaults an Auto and Direct host to Auto", () => {
-    expect(
-      normalizeAomiRouting({
-        targets: [
-          { mode: "direct", apps: [{ app: "uniswap" }] },
-          { mode: "auto" },
-        ],
-      }),
-    ).toMatchObject({ modes: ["auto", "direct"], defaultMode: "auto" });
+  it("rejects an agent that is not a publisher/name slug", () => {
+    expect(normalizeAomiRouting({ agents: ["uniswap"] }).error).toContain(
+      "publisher/name",
+    );
+    expect(normalizeAomiRouting({ defaultAgent: "aave" }).error).toContain(
+      "publisher/name",
+    );
+  });
+});
+
+describe("routedAgent", () => {
+  const routing = normalizeAomiRouting({
+    agents: ["aomi/uniswap"],
+    defaultAgent: "aomi/aave",
   });
 
-  it("supports a fixed Direct-only target", () => {
-    expect(
-      normalizeAomiRouting({
-        targets: [{ mode: "direct", apps: [{ applicationId: 42 }] }],
-      }),
-    ).toMatchObject({
-      modes: ["direct"],
-      directApps: [{ applicationId: 42 }],
-      defaultMode: "direct",
-      error: null,
-    });
+  it("keeps a listed agent the thread picked", () => {
+    expect(routedAgent(routing, "aomi/uniswap")).toBe("aomi/uniswap");
   });
 
-  it("honors a host Direct default alongside Auto", () => {
-    expect(
-      normalizeAomiRouting({
-        targets: [
-          { mode: "auto" },
-          { mode: "direct", apps: [{ app: "uniswap" }] },
-        ],
-        defaultMode: "direct",
-      }),
-    ).toMatchObject({ defaultMode: "direct", error: null });
+  it("falls back to the default for an unlisted or missing agent", () => {
+    expect(routedAgent(routing, "aomi/research")).toBe("aomi/aave");
+    expect(routedAgent(routing, null)).toBe("aomi/aave");
   });
 
-  it("rejects Direct without a target", () => {
+  it("talks to aomi/main without a default", () => {
     expect(
-      normalizeAomiRouting({ targets: [{ mode: "direct", apps: [] }] }).error,
-    ).toContain("at least one app");
+      routedAgent(normalizeAomiRouting({ agents: ["aomi/uniswap"] }), null),
+    ).toBeNull();
   });
 });

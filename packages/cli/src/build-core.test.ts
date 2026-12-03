@@ -1,0 +1,28 @@
+// @vitest-environment node
+import { afterEach, expect, it } from "vitest";
+import { core } from "./build-core";
+
+const real = { platform: process.platform, arch: process.arch };
+const runOn = (platform: string, arch: string) => {
+  Object.defineProperty(process, "platform", { value: platform });
+  Object.defineProperty(process, "arch", { value: arch });
+};
+const saved = process.env.AOMI_BUILD_CORE;
+
+afterEach(() => {
+  runOn(real.platform, real.arch);
+  if (saved === undefined) delete process.env.AOMI_BUILD_CORE;
+  else process.env.AOMI_BUILD_CORE = saved;
+});
+
+it.each([
+  ["win32", "x64"],
+  ["linux", "arm64"],
+  ["darwin", "x64"],
+])("names the shipped platforms on %s-%s", (platform, arch) => {
+  delete process.env.AOMI_BUILD_CORE;
+  runOn(platform, arch);
+  expect(() => core(["manifest"])).toThrow(
+    `aomi build runs on linux-x64 and darwin-arm64, not ${platform}-${arch}: set AOMI_BUILD_CORE`,
+  );
+});

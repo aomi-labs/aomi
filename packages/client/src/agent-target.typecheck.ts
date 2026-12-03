@@ -1,29 +1,10 @@
 import type { AgentRunOptions, AgentTarget, SessionOptions } from "./";
-
-const auto: AgentTarget = { mode: "auto" };
-const implicitAuto: AgentTarget = {};
-const directDefault: AgentTarget = { mode: "direct" };
-const directBuiltin: AgentTarget = { mode: "direct", app: "zerox" };
-const directHosted: AgentTarget = { mode: "direct", applicationId: 42 };
-const directHostedChecked: AgentTarget = {
-  mode: "direct",
-  applicationId: 42,
-  app: "partner",
-};
-
-const sessionOptions: SessionOptions = { target: auto };
-const runOptions: AgentRunOptions = { target: directBuiltin };
-void [
-  implicitAuto,
-  directDefault,
-  directHosted,
-  directHostedChecked,
-  sessionOptions,
-  runOptions,
-];
-
-// @ts-expect-error Auto cannot carry an app target.
-const invalidAuto: AgentTarget = { mode: "auto", app: "zerox" };
-// @ts-expect-error Hosted Direct identities are numeric.
-const invalidDirect: AgentTarget = { mode: "direct", applicationId: "42" };
-void [invalidAuto, invalidDirect];
+const main: AgentTarget = {};
+const named: AgentTarget = { agent: "publisher/name" };
+const session: SessionOptions = { target: named };
+const run: AgentRunOptions = { target: main };
+// @ts-expect-error Slugs are strings.
+const invalid: AgentTarget = { agent: 42 };
+// @ts-expect-error Turns name an agent; there is no mode.
+const moded: AgentTarget = { mode: "direct" };
+void [session, run, invalid, moded];

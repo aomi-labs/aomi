@@ -1,3 +1,4 @@
+// shadcn primitive, unused by Aomi surfaces: keeps its stock sizes (allowed exception to the type scale).
 import { cn } from "@/lib/cn";
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";

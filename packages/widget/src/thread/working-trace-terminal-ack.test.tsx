@@ -32,7 +32,7 @@ vi.mock("./markdown-text", async () => {
   >("@assistant-ui/react");
   return { MarkdownText: () => <span>{useMessagePartText().text}</span> };
 });
-import { AssistantTurnParts } from "./working-trace";
+import { AssistantTurnParts } from "./assistant-turn-parts";
 
 function AssistantMessage() {
   const metadata = useMessage((message) => message.metadata?.custom);

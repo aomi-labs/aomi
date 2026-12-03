@@ -1,10 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { HomeRedirect } from "@/features/overview/home-redirect";
+
+import { OverviewView } from "@/features/packages/overview-view";
 
 export const Route = createFileRoute("/_control/")({
-  component: HomePage,
+  component: OverviewView,
 });
-
-function HomePage() {
-  return <HomeRedirect />;
-}

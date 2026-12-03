@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ActionRequest } from "@aomi-labs/client";
 import { TransactionReview } from "./transaction-review";
@@ -63,11 +63,11 @@ describe("TransactionReview labels", () => {
   it("says the wallet asks several times only when it really does", () => {
     show(transactions(2), { prompts: 2 });
     expect(
-      screen.getByText("Your wallet asks for 2 signatures, in order."),
+      screen.getByText("· 2 signatures, in order", { exact: false }),
     ).toBeInTheDocument();
     cleanup();
     show(transactions(2), { prompts: 1 });
-    expect(screen.queryByText(/Your wallet asks for/)).toBeNull();
+    expect(screen.queryByText(/signatures, in order/)).toBeNull();
   });
 
   it("splits off Submit all only while idle", () => {
@@ -93,5 +93,68 @@ describe("TransactionReview labels", () => {
     expect(screen.getByRole("button", { name: "Sending…" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Submit all" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Working/ })).toBeNull();
+  });
+
+  it("limited_coverage_reason_shown_beside_approve", () => {
+    const request = transactions(1);
+    show({
+      ...request,
+      transactionSafety: {
+        assessment: {
+          version: 1,
+          candidateDigest: "candidate",
+          assessmentDigest: "assessment",
+          registryVersion: "1",
+          state: "complete",
+          coverage: "generic",
+          supportedOperationCount: 0,
+          totalOperationCount: 1,
+          checks: [],
+          findings: [],
+          limitations: [
+            {
+              code: "unsupported_operation",
+              operationIds: ["0"],
+              message:
+                "This deployment and operation has no supported guard profile",
+            },
+          ],
+        },
+        decision: {
+          mode: "balanced",
+          policyRevision: 1,
+          assessmentDigest: "assessment",
+          eligibility: "eligible",
+          reasonCode: "simulation_passed",
+          bypassedFindingIds: [],
+          bypassedRequirements: [],
+        },
+        authority: { eligibility: "eligible", reasonCode: "authority_valid" },
+        simulationStatus: "passed",
+      },
+    });
+    expect(screen.getByText("Simulation passed")).toBeInTheDocument();
+    // Simulation and coverage share one line; the reason opens on a click.
+    const checks = screen.getByRole("button", {
+      name: /Simulation passed.*Limited coverage/,
+    });
+    expect(checks).toHaveAttribute("aria-expanded", "false");
+    expect(
+      screen.getByText(
+        "This deployment and operation has no supported guard profile",
+      ),
+    ).not.toBeVisible();
+    fireEvent.click(checks);
+    expect(
+      screen.getByText(
+        "This deployment and operation has no supported guard profile",
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Send transaction" }),
+    ).toBeEnabled();
+    cleanup();
+    show(request);
+    expect(screen.queryByText(/Limited coverage/)).toBeNull();
   });
 });

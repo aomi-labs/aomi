@@ -1,15 +1,13 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { Suspense } from "react";
-import { IntegrationsView } from "@/features/integrations/integrations-view";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/_control/integrations")({
-  component: IntegrationsPage,
+  beforeLoad: ({ location }) => {
+    throw redirect({
+      href:
+        "/channels" +
+        location.searchStr +
+        (location.hash ? "#" + location.hash : ""),
+      statusCode: 307,
+    });
+  },
 });
-
-function IntegrationsPage() {
-  return (
-    <Suspense fallback={null}>
-      <IntegrationsView />
-    </Suspense>
-  );
-}

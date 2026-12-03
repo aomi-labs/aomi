@@ -521,8 +521,21 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
       return json(response, 404, { error: "wallet_not_found" });
     }
 
-    if (url.pathname.startsWith("/api/")) {
-      const accountRoute = accountResponse(method, url.pathname);
+    // The API server's own translation (`BackendClient::account`): the public
+    // safety routes the client calls (reaching the API server, so with its
+    // audience) are the backend's account and thread safety routes, the
+    // thread named by X-Thread-Id.
+    const safety =
+      /^\/v1\/account\/transaction-safety(?:\/threads\/([^/]+))?$/.exec(
+        url.pathname,
+      );
+    const backendPath = safety
+      ? safety[1]
+        ? "/api/thread/transaction-safety"
+        : "/api/account/transaction-safety"
+      : url.pathname;
+    if (backendPath.startsWith("/api/")) {
+      const accountRoute = accountResponse(method, backendPath);
       if (!accountRoute) {
         record(null);
         const catalog = catalogResponse(url.pathname);
@@ -530,12 +543,17 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
           ? json(response, 200, catalog)
           : json(response, 404, { error: "fixture_route_not_found" });
       }
-      const principal = verifyBearer(request, "aomi-backend");
+      const principal = verifyBearer(
+        request,
+        safety ? "aomi-api-server" : "aomi-backend",
+      );
       record(principal);
       if (!principal)
         return json(response, 401, { error: { code: "invalid_token" } });
       if (accountRoute === "thread-safety") {
-        const threadId = request.headers["x-thread-id"];
+        const threadId = safety?.[1]
+          ? decodeURIComponent(safety[1])
+          : request.headers["x-thread-id"];
         if (
           typeof threadId !== "string" ||
           owners.get(threadId) !== principal.sub
@@ -652,7 +670,7 @@ const AGENT_WALLET = {
   provider: "para",
   created_at: 1_760_000_000,
   agent_wallet_id: "6f1c2b8e-0000-4000-8000-000000000900",
-  maker_app: null,
+  maker_agent: null,
 } as const;
 
 const AGENT_GROUP = {
@@ -660,7 +678,7 @@ const AGENT_GROUP = {
   name: AGENT_WALLET.label,
   paused: false,
   archived_at: null,
-  app: null,
+  agent: null,
   last_used_at: null,
   created_at: AGENT_WALLET.created_at,
   addresses: [
@@ -854,7 +872,7 @@ type FakeChange = {
 };
 
 const RULES_CATALOG = {
-  apps: [
+  protocols: [
     { id: "uniswap", label: "Uniswap", chains: ["eip155:1", "eip155:8453"] },
     { id: "jupiter", label: "Jupiter", chains: ["solana:mainnet-beta"] },
   ],
@@ -1084,7 +1102,7 @@ function accountBody(route: AccountRoute, principal: Principal) {
     user: {
       user_id: principal.sub,
       username: null,
-      apps: [],
+      agents: [],
       tier: "free",
       verified_email: null,
       status: "active",
@@ -1103,8 +1121,8 @@ function accountBody(route: AccountRoute, principal: Principal) {
 
 function catalogResponse(path: string): unknown {
   if (path.endsWith("/models")) return ["fixture-model"];
-  if (path.endsWith("/apps"))
-    return [{ name: "default", is_public: true, is_active: true }];
+  if (path === "/api/thread/catalog") return { packages: [] };
+  if (path === "/api/catalog/packages") return { packages: [] };
   if (path === "/api/resource/skills") return { skills: [] };
   return undefined;
 }
@@ -1114,12 +1132,12 @@ const statement = {
     {
       usage_event_id: "fixture-usage-1",
       execution_id: "fixture-operation-1",
-      application_id: null,
+      agent_id: null,
       provider: "openai",
       model: "fixture-model",
       input_tokens: 1200,
       output_tokens: 300,
-      funding: { kind: "platform", application_id: null },
+      funding: { kind: "platform", agent_id: null },
       gross: 125_000,
       included: 100_000,
       credits: 25_000,

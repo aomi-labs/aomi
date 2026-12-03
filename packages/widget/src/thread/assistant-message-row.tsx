@@ -62,20 +62,22 @@ export function AssistantMessageRow({
     >
       {showMark && (
         <>
-          <span className="text-aomi-fg mt-px hidden h-8 w-[26px] shrink-0 items-center justify-center md:flex">
-            <AomiMark size={23.4} />
-          </span>
+          <AomiMark
+            size={26}
+            className="text-aomi-fg mt-px hidden shrink-0 md:block"
+            aria-hidden
+          />
           <span
-            className="pointer-events-none absolute left-0 top-px flex h-8 w-[26px] items-center justify-center motion-reduce:transition-none md:hidden"
+            className="pointer-events-none absolute left-0 top-0.5 motion-reduce:transition-none md:hidden"
             style={{ opacity: offset / 40 }}
             aria-hidden
           >
-            <AomiMark size={23.4} />
+            <AomiMark size={26} />
           </span>
         </>
       )}
       <div
-        className="min-w-0 flex-1 transition-transform duration-200 motion-reduce:transition-none"
+        className="min-w-0 flex-1 transition-transform duration-base motion-reduce:transition-none"
         style={{
           transform: offset ? `translateX(${offset}px)` : undefined,
           transitionDuration: offset ? "0ms" : undefined,

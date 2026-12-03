@@ -11,7 +11,7 @@ const describePostgres = isLoopbackPostgres(baseDatabaseUrl)
   ? describe
   : describe.skip;
 const agent = "https://portal.example/v1/mcp";
-const pipeline = "https://portal.example/v1/apps/world/mcp";
+const pipeline = "https://portal.example/v1/agents/aomi%2Fworld/mcp";
 const originalDatabaseUrl = process.env.DATABASE_URL;
 
 describePostgres("PostgreSQL OAuth client resource binding", () => {
@@ -98,13 +98,13 @@ describePostgres("PostgreSQL OAuth client resource binding", () => {
       `insert into ba_oauth_client_resources(id,client_id,resource_id) values($1,$2,$3)`,
       [randomUUID(), clientId, retired],
     );
-    await expect(bind({ clientId, resource: resources.agentMcp, db: pool })).resolves.toBe("bound");
-    await expect(bind({ clientId, resource: resources.agentMcp, db: pool })).resolves.toBe("already_bound");
+    await expect(bind({ clientId, resource: resources.agentGatewayMcp, db: pool })).resolves.toBe("bound");
+    await expect(bind({ clientId, resource: resources.agentGatewayMcp, db: pool })).resolves.toBe("already_bound");
     const links = await pool.query<{ resource_id: string }>(
       "select resource_id from ba_oauth_client_resources where client_id=$1",
       [clientId],
     );
-    expect(links.rows.map((row) => row.resource_id)).toEqual([resources.agentMcp]);
+    expect(links.rows.map((row) => row.resource_id)).toEqual([resources.agentGatewayMcp]);
   });
   it("honors managed resource registrations without creating new bindings", async () => {
     const clientId = `fuzzer-${randomUUID()}`;

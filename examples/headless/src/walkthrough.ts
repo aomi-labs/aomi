@@ -22,7 +22,7 @@ console.log("1. Client created");
 console.log(`   API: ${baseUrl}`);
 console.log("   Auth: automatic guest");
 
-// 2. Pick a session ID in your application and persist it with the chat.
+// 2. Pick a session ID in your agent and persist it with the chat.
 // Passing the same ID to later runs gives the Agent the same conversation.
 const sessionId = crypto.randomUUID();
 
@@ -72,20 +72,20 @@ console.log(
 );
 
 // 5. Pipeline is a catalog + deterministic Build lifecycle on the same facade.
-// Listing the app and skill directories is read-only and lets an integrator
-// discover the live catalog instead of hard-coding a second registry.
+// Listing the main agent's operations and packages is read-only and lets an
+// integrator discover the live catalog instead of hard-coding a second registry.
 console.log("\n6. Pipeline catalog");
 let pipelineAvailable = true;
 try {
-  const [apps, skills] = await Promise.all([
-    aomi.raw.pipeline.apps.list(),
-    aomi.raw.pipeline.skills.list(),
+  const [operations, packages] = await Promise.all([
+    aomi.raw.pipeline.agent().operations(),
+    aomi.raw.pipeline.agent().packages(),
   ]);
-  for (const entry of apps.entries.slice(0, 4)) {
-    console.log(`   app       ${entry.name}`);
+  for (const entry of operations.entries.slice(0, 4)) {
+    console.log(`   operation ${entry.name}`);
   }
-  for (const entry of skills.entries.slice(0, 4)) {
-    console.log(`   skill     ${entry.name}`);
+  for (const entry of packages.entries.slice(0, 4)) {
+    console.log(`   package   ${entry.name}`);
   }
 } catch (error) {
   if (
@@ -111,22 +111,22 @@ try {
 //
 // It does NOT commit. `await build.commit()` is always a separate explicit
 // boundary and is deliberately absent from this walkthrough.
-const pipelineApp = process.env.AOMI_PIPELINE_APP?.trim();
+const pipelinePackage = process.env.AOMI_PIPELINE_PACKAGE?.trim();
 const pipelineOperation = process.env.AOMI_PIPELINE_OPERATION?.trim();
 const pipelineArgs = process.env.AOMI_PIPELINE_ARGS?.trim();
 
-if (pipelineAvailable && pipelineApp && pipelineOperation && pipelineArgs) {
+if (pipelineAvailable && pipelinePackage && pipelineOperation && pipelineArgs) {
   const args = parseArguments(pipelineArgs);
   const operation = await aomi.pipeline
-    .app(pipelineApp)
+    .scope({ package: pipelinePackage })
     .operation(pipelineOperation);
   console.log(`\n7. Pipeline operation: ${operation.name}`);
   console.log(`   ${operation.description}`);
 
-  const build = await aomi.pipeline
-    .app(pipelineApp)
-    .build(pipelineOperation, args);
-  console.log(`   status: ${build.status}`);
+  const build = await aomi.pipeline.build(pipelineOperation, args, {
+    package: pipelinePackage,
+  });
+  console.log(`   chain: ${build.chainFamily}`);
   console.log(`   simulation: ${build.simulation.status}`);
   console.log(`   actions: ${build.actions.length}`);
   console.log("   commit: skipped (review boundary stays explicit)");
@@ -134,7 +134,7 @@ if (pipelineAvailable && pipelineApp && pipelineOperation && pipelineArgs) {
   console.log("\n7. Pipeline build skipped");
   console.log(
     pipelineAvailable
-      ? "   Set AOMI_PIPELINE_APP, AOMI_PIPELINE_OPERATION, and AOMI_PIPELINE_ARGS to run it."
+      ? "   Set AOMI_PIPELINE_PACKAGE, AOMI_PIPELINE_OPERATION, and AOMI_PIPELINE_ARGS to run it."
       : "   Guest Pipeline access is disabled on this deployment.",
   );
 }

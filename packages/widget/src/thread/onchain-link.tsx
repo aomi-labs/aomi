@@ -1,8 +1,8 @@
 import { cn } from "@/lib/cn";
-import { ExternalLink } from "lucide-react";
+import { ArrowSquareOutIcon } from "@/icons/ui-icons";
 import type { ComponentPropsWithoutRef } from "react";
 
-import { EtherscanIcon, SolscanIcon } from "@/icons/apps/app-icons";
+import { EtherscanIcon, SolscanIcon } from "@/icons/explorer-icons";
 import {
   CONFIGURED_EVM_EXPLORERS,
   EVM_EXPLORERS,
@@ -109,7 +109,7 @@ export function OnchainLink({
             "polygonscan.com",
           ].includes(explorerHost)
         ? EtherscanIcon
-        : ExternalLink;
+        : ArrowSquareOutIcon;
   return (
     <a
       href={explorer.href}

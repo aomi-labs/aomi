@@ -34,9 +34,9 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: aomi-labs/docs
-          # Reviewed companion docs (aomi-labs/docs#59); main targets the previous contract.
+          # Reviewed companion docs (aomi-labs/docs#65); main targets the previous contract.
           # Update this pin alongside future coordinated docs/package contract changes.
-          ref: ${{ vars.AOMI_WIDGET_DOCS_REF || 'd3c91595fc267566bcfb73339854101cae12831d' }}
+          ref: ${{ vars.AOMI_WIDGET_DOCS_REF || '00c493ba8f989504b7eb3b2ee1f099d702aecc68' }}
           path: output/canonical-widget-docs
           persist-credentials: false
           token: ${{ secrets.AOMI_DOCS_READ_TOKEN || github.token }}

@@ -5,10 +5,12 @@
 ---
 
 One Aomi MCP: OAuth names a single MCP resource, `<portal>/v1/mcp`, with the
-`mcp`, `aomi:read` and `aomi:write` scopes (app-locked `/v1/apps/<app>/mcp`
-keeps its agent scopes). `AomiOAuthResource` drops the retired
-`/v1/agent/mcp` and `/v1/pipeline/mcp` members, the connections list shows
-every MCP client as `Aomi MCP`, and the connect sheet offers one MCP URL.
+`mcp`, `aomi:read` and `aomi:write` scopes (agent-locked
+`/v1/agents/<agent>/mcp` keeps its agent scopes). The `agentGatewayMcp`
+resource is now `/v1/mcp`, and the `pipelineMcp` kind and resources are gone.
+`AomiOAuthResource` drops the retired `/v1/agent/mcp` and `/v1/pipeline/mcp`
+members, the connections list shows every MCP client as `Aomi MCP`, and the
+connect sheet offers one MCP URL.
 
 `@aomi-labs/account/policy` exports `MCP_TOOL_SCOPES` (the scope each unified
 MCP tool needs) and `retiredMcpResources`; a dynamically registered client

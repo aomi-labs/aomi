@@ -2,16 +2,17 @@ import { cn } from "@aomi-labs/widget";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as FileDialog from "@radix-ui/react-dialog";
 import {
-  Files,
-  Hammer,
-  ListChecks,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Plus,
-  Square,
-} from "lucide-react";
+  FilesIcon,
+  HammerIcon,
+  ListChecksIcon,
+  PlusIcon,
+  SidebarSimpleIcon,
+  SquareIcon,
+} from "@aomi-labs/widget/icons";
 
 import { useToast } from "@/components/control-plane/toast";
+import { PageHeader } from "@/components/control-plane/page";
+import { StatusPill } from "@aomi-labs/widget/controls";
 import { BuildStreamTimeline } from "@/features/build/components/build-stream-timeline";
 import {
   ChatMessage,
@@ -89,13 +90,13 @@ function ContextPanelSection({
   children,
 }: {
   title: string;
-  icon: typeof Files;
+  icon: typeof FilesIcon;
   children: React.ReactNode;
 }) {
   return (
     <section className="space-y-1.5">
-      <div className="text-subtle flex items-center gap-1.5 px-1 text-[12px] font-medium">
-        <Icon className="text-dim size-3.5" />
+      <div className="text-aomi-muted flex items-center gap-1.5 px-1 type-meta font-medium">
+        <Icon className="text-aomi-muted size-3.5" />
         {title}
       </div>
       {children}
@@ -269,7 +270,7 @@ export function BuildView() {
       );
       toast({
         title: "Downloading crate",
-        description: "Generated app source as .tar.gz.",
+        description: "Generated package source as .tar.gz.",
         tone: "success",
       });
       return;
@@ -372,7 +373,7 @@ export function BuildView() {
       className="flex h-[calc(100dvh-2.75rem)] min-h-0 w-full"
     >
       {recentOpen ? (
-        <aside className="border-border flex w-[220px] shrink-0 flex-col gap-3 overflow-y-auto border-r p-3">
+        <aside className="border-aomi-border flex w-[220px] shrink-0 flex-col gap-3 overflow-y-auto border-r p-3">
           <SessionHistory
             sessions={recentSessions}
             activeSessionId={activeSessionId}
@@ -382,21 +383,21 @@ export function BuildView() {
         </aside>
       ) : null}
 
-      <section className="bg-background flex min-w-0 flex-1 flex-col">
-        <div className="border-border flex h-10 shrink-0 items-center justify-between gap-2 border-b px-3 sm:px-4">
+      <section className="bg-aomi-bg flex min-w-0 flex-1 flex-col">
+        <div className="border-aomi-border flex h-10 shrink-0 items-center justify-between gap-2 border-b px-3 sm:px-4">
           <div className="flex min-w-0 flex-1 items-center gap-2">
             <button
               type="button"
               onClick={toggleRecentRail}
-              className="icon-button inline-flex size-7 shrink-0 items-center justify-center rounded-md transition-colors"
+              className="icon-button inline-flex size-7 shrink-0 items-center justify-center rounded-control transition-colors"
               title={recentOpen ? "Hide Recent (⌘B)" : "Show Recent (⌘B)"}
               aria-label={recentOpen ? "Hide Recent" : "Show Recent"}
               aria-pressed={recentOpen}
             >
               {recentOpen ? (
-                <PanelLeftClose className="size-3.5" />
+                <SidebarSimpleIcon className="size-3.5" />
               ) : (
-                <PanelLeftOpen className="size-3.5" />
+                <SidebarSimpleIcon className="size-3.5" />
               )}
             </button>
             {!isEmpty ? (
@@ -405,24 +406,19 @@ export function BuildView() {
                   const active = index === stageIndex;
                   const done = index < stageIndex;
                   return (
-                    <li
-                      key={stage.id}
-                      className={cn(
-                        "rounded-full border px-2 py-0.5 text-[10px]",
-                        active
-                          ? "border-foreground/30 text-foreground bg-surface-1"
-                          : done
-                            ? "border-border text-dim"
-                            : "border-border/60 text-dim/70",
-                      )}
-                    >
-                      {stage.title}
+                    <li key={stage.id} aria-current={active ? "step" : undefined}>
+                      <StatusPill
+                        tone={active ? "accent" : "neutral"}
+                        className={cn(!active && !done && "opacity-60")}
+                      >
+                        {stage.title}
+                      </StatusPill>
                     </li>
                   );
                 })}
               </ol>
             ) : (
-              <p className="text-dim text-[12px]">Create</p>
+              <p className="text-aomi-muted type-meta">Create</p>
             )}
           </div>
 
@@ -431,35 +427,37 @@ export function BuildView() {
               <button
                 type="button"
                 onClick={handleStop}
-                className="border-border text-foreground hover:bg-accent/40 inline-flex h-7 items-center gap-1 rounded-md border px-2 text-[11px]"
+                className="border-aomi-border text-aomi-fg hover:bg-aomi-hover inline-flex h-7 items-center gap-1 rounded-control border px-2 type-label"
               >
-                <Square className="size-2.5 fill-current" />
+                <SquareIcon weight="fill" className="size-2.5" />
                 Stop
               </button>
             ) : null}
             <button
               type="button"
               onClick={handleNewSession}
-              className="border-border text-foreground hover:bg-accent/40 inline-flex h-7 items-center gap-1 rounded-md border px-2 text-[11px]"
+              className="border-aomi-border text-aomi-fg hover:bg-aomi-hover inline-flex h-7 items-center gap-1 rounded-control border px-2 type-label"
               title="New session (⌘N)"
             >
-              <Plus className="size-3" />
+              <PlusIcon className="size-3" />
               New
             </button>
           </div>
         </div>
 
         <div className="mx-auto w-full max-w-7xl shrink-0 px-4 py-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-2">
-            <Hammer className="text-dim size-5" aria-hidden />
-            <h1 className="font-display text-xl font-normal tracking-tight">
-              Build
-            </h1>
-          </div>
-          <p className="text-dim mt-1.5 max-w-3xl text-sm leading-5">
-            Describe an agent, review the plan and files, compile, smoke-test,
-            then ship to Projects.
-          </p>
+          <PageHeader
+            leading={
+              <HammerIcon className="text-aomi-muted mt-1 size-5" aria-hidden />
+            }
+            title="Build"
+            description={
+              <p className="max-w-3xl">
+                Describe an agent, review the plan and files, compile,
+                smoke-test, then ship to Projects.
+              </p>
+            }
+          />
         </div>
 
         <div className="flex min-h-0 flex-1">
@@ -546,10 +544,10 @@ export function BuildView() {
             </div>
 
             {!isEmpty ? (
-              <div className="border-border border-t px-4 py-3">
+              <div className="border-aomi-border border-t px-4 py-3">
                 <div className="mx-auto max-w-3xl space-y-1.5">
                   {composerBlocked ? (
-                    <p className="text-dim text-center text-[11px]">
+                    <p className="text-aomi-muted text-center type-label">
                       {composerBlocked}
                     </p>
                   ) : null}
@@ -579,12 +577,12 @@ export function BuildView() {
           </div>
 
           {!isEmpty ? (
-            <aside className="border-border bg-surface-1/40 hidden w-[280px] shrink-0 flex-col gap-3 overflow-y-auto border-l p-3 lg:flex">
-              <ContextPanelSection title="Progress" icon={ListChecks}>
+            <aside className="border-aomi-border bg-aomi-surface hidden w-[280px] shrink-0 flex-col gap-3 overflow-y-auto border-l p-3 lg:flex">
+              <ContextPanelSection title="Progress" icon={ListChecksIcon}>
                 <BuildStreamTimeline events={streamEvents} compact />
               </ContextPanelSection>
 
-              <ContextPanelSection title="Files" icon={Files}>
+              <ContextPanelSection title="Files" icon={FilesIcon}>
                 <FileTreePreview
                   tree={fileTree}
                   onFileSelect={
@@ -605,12 +603,12 @@ export function BuildView() {
         }}
       >
         <FileDialog.Portal>
-          <FileDialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
-          <FileDialog.Content className="border-border bg-background fixed left-1/2 top-1/2 z-50 max-h-[80vh] w-[min(760px,92vw)] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-lg border shadow-lg">
-            <FileDialog.Title className="text-subtle border-border border-b px-4 py-2 font-mono text-[12px]">
+          <FileDialog.Overlay className="z-modal fixed inset-0 bg-aomi-backdrop backdrop-blur-aomi" />
+          <FileDialog.Content className="border-aomi-border bg-aomi-bg z-modal fixed left-1/2 top-1/2 max-h-[80vh] w-[min(760px,92vw)] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-shell border shadow-modal">
+            <FileDialog.Title className="text-aomi-muted border-aomi-border border-b px-4 py-2 type-address">
               {fileView?.path}
             </FileDialog.Title>
-            <pre className="max-h-[70vh] overflow-auto whitespace-pre px-4 py-3 text-[12px] leading-relaxed">
+            <pre className="max-h-[70vh] overflow-auto whitespace-pre px-4 py-3 type-address leading-relaxed">
               {fileView?.content}
             </pre>
           </FileDialog.Content>

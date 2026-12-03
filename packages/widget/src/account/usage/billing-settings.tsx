@@ -2,11 +2,20 @@
 
 import { useCallback, useState, type ReactNode } from "react";
 import Link from "@/ui/link";
-import { ChevronRight, Plus } from "lucide-react";
-import { NavigationTab } from "@/ui/aomi/navigation-tab";
+import {
+  CaretRightIcon,
+  GaugeIcon,
+  PlusIcon,
+  ReceiptIcon,
+} from "@/icons/ui-icons";
+import { cn } from "@/lib/cn";
 import { AomiButton } from "@/ui/aomi/button";
 import { AllowanceRing } from "@/ui/aomi/allowance-ring";
 import { LoadingPane } from "@/ui/aomi/loading-pane";
+import { Segmented } from "@/ui/aomi/segmented";
+import { Tag } from "@/ui/aomi/status-pill";
+import { EmptyState } from "@/ui/aomi/empty-state";
+import { listGroupClass } from "@/ui/aomi/list-group";
 import { SectionHeader } from "@/ui/aomi/section-header";
 import { tierLabel, useAccountOverview } from "@/account/account-overview";
 import {
@@ -15,7 +24,6 @@ import {
 } from "@/account/use-account-credits";
 import { useUsageStatement } from "./use-usage-statement";
 import {
-  Chip,
   MatrixTable,
   PeriodTotalHero,
   SpendBreakdownSection,
@@ -56,18 +64,14 @@ export function BillingSettings({
   }, [credits.refetch, ledger.refetch]);
 
   return (
-    <div className="aomi-section-stack">
-      <div
-        role="group"
-        aria-label="Billing view"
-        className="flex flex-wrap items-center gap-1"
-      >
-        {VIEWS.map(([id, label]) => (
-          <NavigationTab key={id} active={view === id} onClick={() => setView(id)}>
-            {label}
-          </NavigationTab>
-        ))}
-      </div>
+    <div className="flex flex-col gap-5">
+      <Segmented
+        label="Billing view"
+        value={view}
+        onChange={setView}
+        options={VIEWS.map(([value, label]) => ({ value, label }))}
+        className="w-max"
+      />
 
       {view === "overview" ? (
         <Overview onAddFunds={() => setCheckoutOpen(true)} onView={setView} />
@@ -106,7 +110,7 @@ function Overview({
           <BalanceCard billing={billing} onAddFunds={onAddFunds} />
         </div>
       ) : credits.isError ? (
-        <p className="text-aomi-danger text-[13px]">
+        <p className="text-aomi-danger type-meta">
           Couldn’t load your balance.
           <button
             type="button"
@@ -151,14 +155,14 @@ function Card({
 
 function AllowanceCard({ billing, plan }: { billing: Billing; plan: string }) {
   return (
-    <Card title="Monthly allowance" aside={<Chip>{`${plan} plan`}</Chip>}>
+    <Card title="Monthly allowance" aside={<Tag>{`${plan} plan`}</Tag>}>
       {billing.allowanceUsd > 0 ? (
         <div className="flex items-center gap-4 pb-1">
           <AllowanceRing left={billing.allowanceLeft} size={56} />
           <div className="flex min-w-0 flex-col gap-1">
-            <span className="type-title tabular-nums tracking-[-0.02em]">
+            <span className="type-title tabular-nums">
               {formatDollars(billing.allowanceLeftUsd)}{" "}
-              <span className="type-meta text-aomi-muted whitespace-nowrap font-medium tracking-normal">
+              <span className="text-aomi-muted whitespace-nowrap type-meta font-medium">
                 of {formatDollars(billing.allowanceUsd)} left
               </span>
             </span>
@@ -191,15 +195,15 @@ function BalanceCard({
     >
       <div className="flex items-end justify-between gap-3 pb-1">
         <div className="flex flex-col gap-1">
-          <span className="type-title tabular-nums tracking-[-0.02em]">
+          <span className="type-amount">
             {formatDollars(billing.balanceUsd)}
           </span>
           <span className="type-meta text-aomi-muted">
             Used once your allowance runs out
           </span>
         </div>
-        <AomiButton variant="primary" onClick={onAddFunds}>
-          <Plus />
+        <AomiButton onClick={onAddFunds}>
+          <PlusIcon />
           Add funds
         </AomiButton>
       </div>
@@ -214,18 +218,18 @@ function MonthSoFar({
   month: MonthlyStatement;
   onSeeUsage: () => void;
 }) {
-  const turns = month.apps.reduce((sum, app) => sum + app.model.turns, 0);
-  const calls = month.apps.reduce(
-    (sum, app) => sum + (app.tool?.calls ?? 0),
+  const turns = month.agents.reduce((sum, agent) => sum + agent.model.turns, 0);
+  const calls = month.agents.reduce(
+    (sum, agent) => sum + (agent.tool?.calls ?? 0),
     0,
   );
-  const txns = month.apps.reduce(
-    (sum, app) => sum + (app.outcome?.txns ?? 0),
+  const txns = month.agents.reduce(
+    (sum, agent) => sum + (agent.outcome?.txns ?? 0),
     0,
   );
   const { summary } = month;
   return (
-    <section className="aomi-section-body">
+    <section className="flex flex-col gap-2.5">
       <SectionHeader
         title={`${month.period.periodLabel.split(" ")[0]} so far`}
         detail={`${usd(summary.totalUsd)} spent`}
@@ -268,7 +272,7 @@ function Payments({
   const ledger = useAccountCreditLedger();
   const entries = ledger.data?.entries ?? [];
   return (
-    <section className="aomi-section-body">
+    <section className="flex flex-col gap-2.5">
       <SectionHeader
         title="Payments"
         count={entries.length || undefined}
@@ -283,7 +287,7 @@ function Payments({
       {ledger.isPending ? (
         <LoadingPane label="Loading payments" className="min-h-16" />
       ) : ledger.isError ? (
-        <p className="text-aomi-danger text-[13px]">
+        <p className="text-aomi-danger type-meta">
           Couldn’t load payments.
           <button
             type="button"
@@ -296,21 +300,26 @@ function Payments({
       ) : entries.length ? (
         <PaymentsTable entries={entries} maxHeight={full ? 520 : 254} />
       ) : (
-        <p className="border-aomi-border type-meta text-aomi-muted rounded-card border border-dashed px-4 py-3.5">
-          No payments yet. Funds you add show up here with their receipts.
-        </p>
+        <div className={listGroupClass}>
+          <EmptyState
+            compact
+            icon={<ReceiptIcon />}
+            title="No payments yet"
+            description="Funds you add show up here with their receipts."
+          />
+        </div>
       )}
     </section>
   );
 }
 
-/** The month's statement: total, breakdown, by-app matrix, full statement. */
+/** The month's statement: total, breakdown, by-agent matrix, full statement. */
 function UsageView() {
   const statement = useUsageStatement();
   const month = statement.month;
   if (!month) {
     return statement.status === "error" ? (
-      <p className="text-aomi-danger text-[13px]">
+      <p className="text-aomi-danger type-meta">
         {statement.error ?? "Couldn't load usage."}
         <button
           type="button"
@@ -331,33 +340,38 @@ function UsageView() {
         totalUsd={month.summary.totalUsd}
       />
       <SpendBreakdownSection month={month} />
-      {month.apps.length > 0 ? (
-        <section className="aomi-section-body">
+      {month.agents.length > 0 ? (
+        <section className="flex flex-col gap-2.5">
           <SectionHeader
-            title="By app"
+            title="By agent"
             detail="This period"
             help={USAGE_MATRIX_HINT}
           />
-          <div className="border-aomi-border bg-aomi-raised overflow-hidden rounded-xl border px-4 py-3 sm:px-5">
-            <MatrixTable month={month} />
-          </div>
+          <MatrixTable month={month} />
         </section>
       ) : (
-        <p className="text-aomi-muted text-[13px]">No usage this month yet.</p>
+        <div className={listGroupClass}>
+          <EmptyState
+            compact
+            icon={<GaugeIcon />}
+            title="No usage yet"
+            description="Usage this month shows up here by agent."
+          />
+        </div>
       )}
       <Link
         href="/statement"
-        className="border-aomi-border bg-aomi-raised hover:bg-aomi-surface-2/40 group flex items-center justify-between gap-3 rounded-xl border px-4 py-3.5 transition-colors sm:px-5"
+        className="border-aomi-border bg-aomi-raised hover:bg-aomi-surface group flex items-center justify-between gap-3 rounded-card border px-4 py-3.5 transition-colors sm:px-5"
       >
         <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="text-sm font-medium leading-none">
+          <span className="type-row font-normal leading-none">
             Full statement
           </span>
-          <span className="text-aomi-muted text-[12px] leading-snug">
+          <span className="text-aomi-muted type-meta leading-snug">
             Itemized lines, past months, and filters
           </span>
         </div>
-        <ChevronRight
+        <CaretRightIcon
           size={14}
           className="text-aomi-muted group-hover:text-aomi-fg shrink-0 transition-colors"
         />

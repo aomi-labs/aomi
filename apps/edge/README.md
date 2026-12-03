@@ -14,7 +14,7 @@ venue-specific URL.
 
 - `src/api/*` and `src/kernel/*`: the routing core ported from product-mono: route allowlist,
   CORS profiles, rendezvous hashing over `BACKEND_ORIGINS`, tunnel failover,
-  the hosted-app availability probe and the manager cutover switch.
+  the hosted-agent availability probe and the manager cutover switch.
 - `src/api/task-body.ts` and `src/api/discovery.ts`: the Task API venue adapters.
   - A venue's `Authorization`, cookies and router headers never reach the API
     Server (`TASK_UPSTREAM_HEADERS`).
@@ -38,11 +38,11 @@ venue-specific URL.
   - `@aomi-labs/account/policy`: shared session capabilities, OAuth resource
     policies and the one `authorize` check.
   - `routes.ts`: the route table. `/v1/agent/**`, `/v1/pipeline/**`,
-    `/v1/account/{apps,transaction-safety,credits,statement}`, the account's
+    `/v1/account/{packages,transaction-safety,credits,statement}`, the account's
     wallets, agent wallets, ask modes and platform links (`/v1/account/{wallets,
 agent-wallets,pause-all,connection-settings,connections/:key/wallets,
 link}`), thread-less commits (`/v1/commits/:ref/**`), the agent, pipeline
-    and app-locked (`/v1/apps/:app/mcp`) MCP transports, the `/api/*` backend
+    and agent-locked (`/v1/agents/:agent/mcp`) MCP transports, the `/api/*` backend
     allowlist, discovery and the public catalog. Bearers are minted as
     `aomi-edge` with the same delegated claims the portal minted as
     `aomi-bff`; a backend bearer carries no scope, only how the caller signed
@@ -67,8 +67,9 @@ link}`), thread-less commits (`/v1/commits/:ref/**`), the agent, pipeline
 - `src/build/*`: the Build surface (cutover 1, step 3). On a `BUILD_HOSTS`
   host the edge serves Build's GitHub sign-in (`/api/build/auth/github/*`), CLI
   login (`/api/build/cli/*`), builder credits (`/v1/builder/credits/**`), the
-  anonymous GitHub App install start and the launch, deployments and operate
-  control-plane families (`/api/build/{launch,deployments,operate}/**`);
+  anonymous GitHub App install start, the launch, deployments and operate
+  control-plane families (`/api/build/{launch,deployments,operate}/**`) and
+  the release API (`/api/build/{packages,agents}/:name/*`);
   everything else passes through to `BUILD_UPSTREAM_ORIGIN` (the Vercel Build
   app) unchanged: the build sandbox, integrations and local-only helpers.
   - `session.ts`: the `aomi_github`, `aomi_github_visibility` and
@@ -90,7 +91,9 @@ link}`), thread-less commits (`/v1/commits/:ref/**`), the agent, pipeline
     in the `api_keys` table behind `HYPERDRIVE` (the migration is
     product-mono's). `GET`, `POST` and `DELETE /api/build/keys` list, create
     and revoke the signed-in builder's keys and take the portal session
-    cookie only. A request presenting a key is served only by the
+    cookie only. A key holds some of `project:{deploy,activate,observe}`,
+    `package:{publish,promote}` and `agent:{publish,promote}`. A request
+    presenting a key is served only by the release routes and the
     `endpoint()` routes that stay on the manager (activate, promote and the
     secrets routes read the vault and refuse a key). Its manager calls carry a `role: "user"` builder
     bearer (`auth_source: "api_key"`, the key's capabilities as `scope`)
@@ -98,8 +101,19 @@ link}`), thread-less commits (`/v1/commits/:ref/**`), the agent, pipeline
     calls that leave the manager's routes, such as the secrets vault, are
     refused at the edge. Credits, sign-in, key management and the
     pass-through answer a key 403.
-  - Not moved: `build/**` (the Vercel sandbox), `integrations`, `dev-session`
-    (local only) and `internal/sentry-smoke`.
+  - `releases.ts`: package releases and agent configs. `/api/build/<path>`
+    proxies to the manager's `/api/<path>` with the raw body, at most 10 MB
+    (`413 too_large`). A key needs the route's capability
+    (`403 insufficient_scope`); a CLI bearer or the session cookie is sent as
+    a builder bearer holding all four release capabilities.
+  - `github-auth.ts` also serves the local dev sign-in,
+    `GET /api/build/auth/github/dev-sign-in`. It issues the `aomi_github`
+    session for the builder in `BUILD_DEV_SIGN_IN=<github_user_id>:<login>`
+    without calling GitHub, and the status route reports `devSignIn`. It is
+    404 unless that var is set and the topology is `default`; deploy never
+    passes the var.
+  - Not moved: `build/**` (the Vercel sandbox), `integrations` and
+    `internal/sentry-smoke`.
 
 The portal has no server code: every portal API path is served here. Build
 retains its sandbox and sidecar authentication; sidecar bearers still use the
@@ -122,7 +136,7 @@ To test staging origins, run `pnpm --filter aomi-edge dev --env-file
 `EDGE_TOPOLOGY=staging` and the matching staging service private key. Obtain
 origins from the staging inventory and credentials from its secret store.
 
-Each hosted-app availability probe has a 1.5-second deadline. A timed-out
+Each hosted-agent availability probe has a 1.5-second deadline. A timed-out
 origin is unavailable for that attempt, so healthy pool members can serve
 the request; configured warm-up retries retain their existing limit.
 
@@ -145,8 +159,8 @@ this repository:
   `PORTAL_UPSTREAM_ORIGIN`, `BUILD_UPSTREAM_ORIGIN`, `LANDING_UPSTREAM_ORIGIN`
   and `MANAGER_ORIGIN`;
 - the hosts and policies `PORTAL_HOSTS`, `BUILD_HOSTS`, `LANDING_HOSTS`,
-  `CORS_ALLOWED_HOST_PATTERNS`, `TASK_CORS_PUBLIC_ORIGINS`,
-  `APP_CATALOG_PLATFORMS` and `BUILD_DEFAULT_PLATFORM`;
+  `CORS_ALLOWED_HOST_PATTERNS`, `TASK_CORS_PUBLIC_ORIGINS` and
+  `BUILD_DEFAULT_PLATFORM`;
 - `BUILD_GITHUB_CLIENT_ID`, the environment's one-shot GitHub App client id,
   required wherever `BUILD_HOSTS` is set;
 - the optional auth settings `PORTAL_TRUSTED_ORIGINS`,
@@ -218,8 +232,7 @@ and `/api/auth/sign-in/anonymous` stay as aliases for published SDKs
 
 Before deploying the stack, reconcile these external settings together:
 
-- Replace `APP_DEPLOY_PLATFORMS` with the single `BUILD_DEFAULT_PLATFORM` slug
-  in `aomi-labs/release`'s Edge environment record.
+- `BUILD_DEFAULT_PLATFORM` selects Build's default platform.
 - Supply Build's existing signing key under `BUILD_SERVICE_PRIVATE_KEY` and
   update the sidecar image to trust issuer `aomi-build`. The committed public
   keys stay unchanged; the service and key identifiers are renamed.

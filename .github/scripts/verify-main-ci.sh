@@ -49,6 +49,9 @@ PUBLISHABLE_PATHS=(
   packages/account
   packages/deploy
   packages/cli
+  packages/build-core-linux-x64
+  packages/build-core-darwin-arm64
+  .github/actions/build-core
   packages/widget
   # Retain historical coverage for candidates before the widget move.
   apps/shadcn-registry

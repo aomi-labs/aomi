@@ -1,207 +1,427 @@
-import { useMemo } from "react";
+import { tagIcon } from "@/icons/tag-icons";
+import type {
+  AomiPackage,
+  AomiPackageChecks,
+  AomiPackageFamily,
+  AomiPackageSlot,
+  AomiPublicPackage,
+} from "@aomi-labs/client";
+import { createScopedStorage, isAomiError } from "@aomi-labs/client";
+import type { ComponentType } from "react";
 import {
-  ArrowsLeftRightIcon,
-  BankIcon,
-  ChartLineUpIcon,
-  CheckCircleIcon,
-  CodeIcon,
-  CompassIcon,
-  FlaskIcon,
-  MagicWandIcon,
-  PlantIcon,
-  SquaresFourIcon,
-  WalletIcon,
+  CubeIcon,
+  KeyIcon,
+  PackageIcon,
+  PaperPlaneTiltIcon,
+  PencilSimpleLineIcon,
+  SealCheckIcon,
+  ShieldCheckIcon,
+  TagIcon,
+  ToggleRightIcon,
 } from "@/icons/ui-icons";
-import type { Icon } from "@phosphor-icons/react";
 import {
-  conciseSkillDescription,
-  skillLabel,
-  type SkillSummary,
-} from "@/composer/capabilities/skill-catalog";
-import type { LibrarySelection } from "./library-detail-panel";
-import type { CatalogPackage } from "./packages-catalog";
-import { packageIdentityKey } from "./packages-catalog";
+  ArbitrumIcon,
+  ArcIcon,
+  BaseIcon,
+  EthereumIcon,
+  MegaETHIcon,
+  MonadIcon,
+  OptimismIcon,
+  PolygonIcon,
+  RobinhoodIcon,
+  SepoliaIcon,
+  SolanaIcon,
+} from "@/icons/chain-icons";
+
+type IconComponent = ComponentType<{ className?: string }>;
 
 export type LibraryView =
-  | "discover"
-  | "installed"
-  | "apps"
-  | "skills"
-  | LibraryCategory;
-export type LibraryCategory =
-  | "lending"
-  | "cross-chain"
-  | "staking"
-  | "trading"
-  | "research"
-  | "wallets"
-  | "developer";
+  | "all"
+  | "on"
+  | "verified"
+  | "not_verified"
+  | "connect";
+export type LibraryGroup =
+  | "agent"
+  | "private"
+  | "verified"
+  | "other"
+  | "connect";
 
-export const NAV_ITEMS: { id: LibraryView; label: string; icon: Icon }[] =
+export const NAV_ITEMS: { id: LibraryView; label: string; icon: IconComponent }[] =
   [
-    { id: "discover", label: "Discover", icon: CompassIcon },
-    { id: "installed", label: "Installed", icon: CheckCircleIcon },
-    { id: "apps", label: "Apps", icon: SquaresFourIcon },
-    { id: "skills", label: "Skills", icon: MagicWandIcon },
+    { id: "all", label: "All packages", icon: PackageIcon },
+    { id: "on", label: "On", icon: ToggleRightIcon },
+    { id: "verified", label: "Verified", icon: SealCheckIcon },
+    { id: "not_verified", label: "Not verified", icon: CubeIcon },
+    { id: "connect", label: "To connect", icon: KeyIcon },
   ];
 
-export const CATEGORIES: {
-  id: LibraryCategory;
+export const GROUP_TITLES: Record<LibraryGroup, (agent: string) => string> = {
+  agent: (agent) => `Used by ${agent}`,
+  private: () => "Added with a code",
+  verified: () => "Verified",
+  other: () => "Not verified",
+  connect: () => "To connect",
+};
+
+/** The views a guest has: nothing that depends on an account. */
+export const GUEST_VIEWS: readonly LibraryView[] = [
+  "all",
+  "verified",
+  "not_verified",
+];
+
+/** A signed-in account's row, with its choices and keys; a guest's rows are public only. */
+export function isAccountRow(row: AomiPublicPackage): row is AomiPackage {
+  return "package_id" in row;
+}
+
+/** Agent-listed first, then private (added with a code), then verified, then the rest. */
+export function packageGroup(row: AomiPublicPackage): LibraryGroup {
+  if (isAccountRow(row) && row.agent_listed) return "agent";
+  if (isAccountRow(row) && !row.listed) return "private";
+  return row.verified ? "verified" : "other";
+}
+
+const GROUP_ORDER: readonly LibraryGroup[] = [
+  "agent",
+  "private",
+  "verified",
+  "other",
+];
+
+export function groupPackages<Row extends AomiPublicPackage>(
+  rows: readonly Row[],
+): { group: LibraryGroup; rows: Row[] }[] {
+  const seen = new Set<string>();
+  const groups = new Map<LibraryGroup, Row[]>(
+    GROUP_ORDER.map((group) => [group, []]),
+  );
+  for (const row of rows) {
+    if (seen.has(row.id)) continue;
+    seen.add(row.id);
+    groups.get(packageGroup(row))!.push(row);
+  }
+  return GROUP_ORDER.flatMap((group) => {
+    const members = groups.get(group)!;
+    return members.length ? [{ group, rows: members }] : [];
+  });
+}
+
+export function personSlots(row: AomiPackage): AomiPackageSlot[] {
+  return row.slots.filter((slot) => slot.owner === "person");
+}
+
+/** A required person key is missing: the row shows Connect before its switch. */
+export function needsConnect(row: AomiPackage): boolean {
+  return personSlots(row).some(
+    (slot) => slot.required && slot.status === "missing",
+  );
+}
+
+/** What a row and its footer offer first. */
+export type PackageAction = "use" | "turn_on" | "connect" | "unavailable";
+
+export function packageAction(row: AomiPackage): PackageAction {
+  if (!row.available && !row.agent_listed) return "unavailable";
+  if (needsConnect(row)) return "connect";
+  return row.enabled ? "use" : "turn_on";
+}
+
+export function inView(row: AomiPublicPackage, view: LibraryView): boolean {
+  switch (view) {
+    case "all":
+      return true;
+    case "on":
+      return isAccountRow(row) && row.enabled;
+    case "verified":
+      return row.verified;
+    case "not_verified":
+      return !row.verified;
+    case "connect":
+      return isAccountRow(row) && needsConnect(row);
+  }
+}
+
+export function matches(
+  row: AomiPublicPackage,
+  filter: {
+    view: LibraryView;
+    chain: string | null;
+    tag: string | null;
+    query: string;
+  },
+): boolean {
+  const needle = filter.query.trim().toLowerCase();
+  if (filter.chain && !row.chains.includes(filter.chain)) return false;
+  if (filter.tag && !row.tags.includes(filter.tag)) return false;
+  if (needle)
+    return [
+      row.display_name,
+      row.id,
+      row.description,
+      ...row.skills.map((skill) => skill.id),
+    ].some((text) => text.toLowerCase().includes(needle));
+  return inView(row, filter.view);
+}
+
+/** `publisher/name` → publisher. */
+export function publisher(row: Pick<AomiPublicPackage, "id">): string {
+  return row.id.split("/")[0] ?? row.id;
+}
+
+export interface FilterItem {
+  id: string;
   label: string;
-  icon: Icon;
-}[] = [
-  { id: "lending", label: "Lending", icon: BankIcon },
-  { id: "cross-chain", label: "Swap & bridge", icon: ArrowsLeftRightIcon },
-  { id: "staking", label: "Staking", icon: PlantIcon },
-  { id: "trading", label: "Trading", icon: ChartLineUpIcon },
-  { id: "research", label: "Research", icon: FlaskIcon },
-  { id: "wallets", label: "Tokens & wallets", icon: WalletIcon },
-  { id: "developer", label: "Developer", icon: CodeIcon },
-];
-
-const FEATURED = [
-  "skill:aave",
-  "skill:across",
-  "skill:aerodrome",
-  "skill:aomi_swap",
-  "app:defillama",
-  "app:dune",
-  "app:hyperliquid",
-  "skill:common_erc20",
-];
-
-export function selectionKey(selection: LibrarySelection): string {
-  if (selection.kind === "skill") return `skill:${selection.item.id}`;
-  const identity = selection.item.applicationId;
-  return identity == null
-    ? `app:name:${selection.item.id}`
-    : `app:application:${identity}`;
+  icon: IconComponent;
 }
 
-export function selectionIsOfficial(selection: LibrarySelection): boolean {
-  return selection.kind === "skill" || selection.item.official;
+/** The chain names the backend resolves, in the order the Library lists them. */
+const CHAINS: Record<string, { label: string; icon?: IconComponent }> = {
+  ethereum: { label: "Ethereum", icon: EthereumIcon },
+  base: { label: "Base", icon: BaseIcon },
+  arbitrum: { label: "Arbitrum", icon: ArbitrumIcon },
+  optimism: { label: "Optimism", icon: OptimismIcon },
+  polygon: { label: "Polygon", icon: PolygonIcon },
+  megaeth: { label: "MegaETH", icon: MegaETHIcon },
+  robinhood: { label: "Robinhood Chain", icon: RobinhoodIcon },
+  monad: { label: "Monad", icon: MonadIcon },
+  arc: { label: "Arc", icon: ArcIcon },
+  solana: { label: "Solana", icon: SolanaIcon },
+  sepolia: { label: "Sepolia", icon: SepoliaIcon },
+  "robinhood-testnet": { label: "Robinhood Testnet", icon: RobinhoodIcon },
+  "monad-testnet": { label: "Monad Testnet", icon: MonadIcon },
+  "arc-testnet": { label: "Arc Testnet", icon: ArcIcon },
+  "unifi-testnet": { label: "Unifi Testnet" },
+};
+
+const TAGS: Record<string, string> = {
+  lending: "Lending",
+  dex: "DEX",
+  bridge: "Bridge",
+  staking: "Staking",
+  perps: "Perps",
+  prediction: "Prediction",
+  payments: "Payments",
+  yield: "Yield",
+  rwa: "RWA",
+  nft: "NFT",
+  data: "Data",
+  social: "Social",
+  wallet: "Wallet",
+};
+
+/** A chain name as the Library shows it; a name it does not know is shown as sent. */
+export function chainItem(name: string): {
+  id: string;
+  label: string;
+  icon?: IconComponent;
+} {
+  const chain = CHAINS[name];
+  return { id: name, label: chain?.label ?? name, icon: chain?.icon };
 }
 
-export function selectionName(selection: LibrarySelection): string {
-  return selection.kind === "app"
-    ? selection.item.name
-    : skillLabel(selection.item);
-}
-
-export function selectionDescription(selection: LibrarySelection): string {
-  return selection.kind === "app"
-    ? selection.item.description
-    : conciseSkillDescription(selection.item.description);
-}
-
-export function inferLibraryCategory(
-  selection: LibrarySelection,
-): LibraryCategory | null {
-  return (
-    (selection.item.featureCatalog[0] as LibraryCategory | undefined) ?? null
+/** `ids` known to `order` first, in its order, then the rest by name. */
+function ordered(ids: Iterable<string>, order: Record<string, unknown>) {
+  const known = Object.keys(order);
+  const rank = (id: string) =>
+    known.includes(id) ? known.indexOf(id) : known.length;
+  return [...new Set(ids)].sort(
+    (a, b) => rank(a) - rank(b) || a.localeCompare(b),
   );
 }
 
-export function useLibraryEntries({
-  catalog,
-  skills,
-  installedIds,
-  query,
-  view,
-}: {
-  catalog: CatalogPackage[] | null;
-  skills: SkillSummary[] | null;
-  installedIds: ReadonlySet<string>;
-  query: string;
-  view: LibraryView;
-}) {
-  const appEntries = useMemo<LibrarySelection[]>(
-    () => (catalog ?? []).map((item) => ({ kind: "app", item })),
-    [catalog],
-  );
-  const skillEntries = useMemo<LibrarySelection[]>(
-    () => (skills ?? []).map((item) => ({ kind: "skill", item })),
-    [skills],
-  );
-  const allEntries = useMemo(
-    () => [...appEntries, ...skillEntries],
-    [appEntries, skillEntries],
-  );
-  const categoryCounts = useMemo(
-    () =>
-      new Map(
-        CATEGORIES.map((category) => [
-          category.id,
-          allEntries.filter((entry) =>
-            entry.item.featureCatalog.includes(category.id),
-          ).length,
-        ]),
-      ),
-    [allEntries],
-  );
+/** The network filter: every chain some row works on. */
+export function networkItems(rows: readonly AomiPublicPackage[]): FilterItem[] {
+  return ordered(
+    rows.flatMap((row) => row.chains),
+    CHAINS,
+  ).map((name) => {
+    const chain = chainItem(name);
+    return { ...chain, icon: chain.icon ?? PackageIcon };
+  });
+}
 
-  const visible = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    let source = allEntries;
-    if (needle) source = allEntries;
-    else if (view === "installed")
-      source = appEntries.filter(
-        (entry) =>
-          entry.kind === "app" &&
-          installedIds.has(packageIdentityKey(entry.item)),
-      );
-    else if (view === "apps") source = appEntries;
-    else if (view === "skills") source = skillEntries;
-    else if (view !== "discover")
-      source = allEntries.filter((entry) =>
-        entry.item.featureCatalog.includes(view),
-      );
+/** The tag filter: every tag some row carries. */
+export function tagItems(rows: readonly AomiPublicPackage[]): FilterItem[] {
+  return ordered(
+    rows.flatMap((row) => row.tags),
+    TAGS,
+  ).map((id) => ({ id, label: TAGS[id] ?? id, icon: tagIcon(id) ?? TagIcon }));
+}
 
-    const filtered = needle
-      ? source.filter((entry) =>
-          `${selectionName(entry)} ${entry.item.description} ${entry.kind === "skill" ? entry.item.tags.join(" ") : entry.item.searchTerms.join(" ")}`
-            .toLowerCase()
-            .includes(needle),
-        )
-      : source;
-    return [...filtered].sort((left, right) => {
-      const officialOrder =
-        Number(selectionIsOfficial(right)) - Number(selectionIsOfficial(left));
-      if (officialOrder) return officialOrder;
-      if (view !== "discover" && !needle)
-        return selectionName(left).localeCompare(selectionName(right));
-      const leftRank = FEATURED.indexOf(
-        left.kind === "app" ? `app:${left.item.id}` : selectionKey(left),
-      );
-      const rightRank = FEATURED.indexOf(
-        right.kind === "app" ? `app:${right.item.id}` : selectionKey(right),
-      );
-      return (
-        (leftRank < 0 ? FEATURED.length : leftRank) -
-          (rightRank < 0 ? FEATURED.length : rightRank) ||
-        selectionName(left).localeCompare(selectionName(right))
-      );
-    });
-  }, [allEntries, appEntries, installedIds, query, skillEntries, view]);
+const FAMILY_WORDS: Record<AomiPackageFamily, string> = {
+  evm: "EVM",
+  svm: "Solana",
+};
 
-  const listTitle = query.trim()
-    ? "Results"
-    : view === "discover"
-      ? "Recommended"
-      : view === "installed"
-        ? "Installed"
-        : view === "apps"
-          ? "Apps"
-          : view === "skills"
-            ? "Skills"
-            : (CATEGORIES.find((category) => category.id === view)?.label ??
-              "Library");
-  return {
-    appEntries,
-    skillEntries,
-    allEntries,
-    categoryCounts,
-    visible,
-    listTitle,
-  };
+/** The most calls one sentence names. */
+const NAMED_CALLS = 6;
+
+/** The checked calls arrive in lower case; tokens keep their own. */
+const TOKENS: Record<string, string> = {
+  "wst eth": "wstETH",
+  wsteth: "wstETH",
+  "st eth": "stETH",
+  steth: "stETH",
+  eth: "ETH",
+  weth: "WETH",
+  weth9: "WETH9",
+  sol: "SOL",
+  usdc: "USDC",
+  usdt: "USDT",
+  lp: "LP",
+  nft: "NFT",
+};
+const TOKEN = new RegExp(`\\b(?:${Object.keys(TOKENS).join("|")})\\b`, "g");
+
+/** What is checked, in total. "supply" also stands for "supply eth". */
+function checkedCalls(
+  { actions, contracts }: AomiPackageChecks,
+  prepares: readonly AomiPackageFamily[],
+): string {
+  const rest = "Other calls may be checked only in part.";
+  if (!actions.length)
+    return `Aomi’s built-in check covers some of its calls. ${rest}`;
+  const calls = [
+    ...new Set(
+      actions
+        .filter((call) => !actions.some((own) => call.startsWith(`${own} `)))
+        .map((call) =>
+          call
+            .replace(/^set .*collateral$/, "set collateral")
+            .replace(TOKEN, (token) => TOKENS[token]!),
+        ),
+    ),
+  ];
+  const named =
+    calls.length > NAMED_CALLS
+      ? [
+          ...calls.slice(0, NAMED_CALLS - 1),
+          `${calls.length - NAMED_CALLS + 1} more calls`,
+        ]
+      : calls;
+  const list = new Intl.ListFormat("en-GB").format(named);
+  const on = prepares.includes("evm") ? "contract" : "program";
+  const where = contracts === 1 ? `1 ${on}` : `${contracts} ${on}s in total`;
+  return `${list[0]!.toUpperCase()}${list.slice(1)}, on ${where}. ${rest}`;
+}
+
+export interface WalletLine {
+  kind: "transactions" | "signature" | "guard";
+  icon: IconComponent;
+  title: string;
+  detail: string;
+}
+
+const APPROVAL =
+  "You approve each one. Agent wallets on Instant follow their rules.";
+
+/** What the package says it asks of a wallet. Empty is no promise: its
+ * instructions can still have the agent prepare something. */
+export function walletLines(row: AomiPackage): WalletLine[] {
+  const signs = new Set(
+    row.envelope.signatures.map((signature) =>
+      signature.kind.endsWith("-message") ? "a message" : "typed data",
+    ),
+  );
+  return [
+    ...(row.prepares.length
+      ? [
+          {
+            kind: "transactions" as const,
+            icon: PaperPlaneTiltIcon,
+            title: `Prepares ${row.prepares.map((family) => FAMILY_WORDS[family]).join(" and ")} transactions`,
+            detail: APPROVAL,
+          },
+        ]
+      : []),
+    ...[...signs].map((what) => ({
+      kind: "signature" as const,
+      icon: PencilSimpleLineIcon,
+      title: `Asks you to sign ${what}`,
+      detail: APPROVAL,
+    })),
+    // A package that is not verified checks nothing by its own declaration.
+    ...(row.verified && row.checked
+      ? [
+          {
+            kind: "guard" as const,
+            icon: ShieldCheckIcon,
+            title: "Checked before signing",
+            detail: checkedCalls(row.checked, row.prepares),
+          },
+        ]
+      : []),
+  ];
+}
+
+/** `sha256:7c21…9a` → `7c21…9a`. */
+export function shortDigest(digest: string): string {
+  const hex = digest.slice(digest.indexOf(":") + 1);
+  return hex.length > 8 ? `${hex.slice(0, 4)}…${hex.slice(-2)}` : hex;
+}
+
+/** Who acknowledges a notice: one account of one backend, on this device. */
+export interface NoticeOwner {
+  backendUrl: string;
+  account: string | undefined;
+}
+
+/** The one-time notice is acknowledged per owner, package and envelope. */
+function notice(row: AomiPackage, { backendUrl, account }: NoticeOwner) {
+  const key = `package-notice:${row.package_id}:${row.envelope.hash}`;
+  return account
+    ? { key, storage: createScopedStorage({ backendUrl, principal: account }) }
+    : null;
+}
+
+export function noticeSeen(row: AomiPackage, owner: NoticeOwner): boolean {
+  const seen = notice(row, owner);
+  return seen?.storage.get(seen.key) === "1";
+}
+
+export function markNoticeSeen(row: AomiPackage, owner: NoticeOwner): void {
+  const seen = notice(row, owner);
+  seen?.storage.set(seen.key, "1");
+}
+
+/** The HTTP status an account call failed with; 0 when there is none. */
+function statusOf(cause: unknown): number {
+  return cause && typeof cause === "object" && "status" in cause
+    ? Number(cause.status)
+    : 0;
+}
+
+/** Why the Library did not load. Only `failed` is worth a retry. */
+export type LoadFailure = "session_ended" | "failed";
+
+/** A signed-in account's read refused with 401: the session ended. */
+export function loadFailure(cause: unknown): LoadFailure {
+  return statusOf(cause) === 401 ? "session_ended" : "failed";
+}
+
+/** This browser is no longer signed in as the account that started a write. */
+export const ACCOUNT_CHANGED = "account_changed";
+const ACCOUNT_CHANGED_COPY =
+  "You’re signed in to another account now, so nothing more was changed. Reload the page.";
+
+/** A mutation error in words, with the agent's refusals named. */
+export function explainMutationError(cause: unknown, agent: string): string {
+  if (isAomiError(cause, ACCOUNT_CHANGED)) return ACCOUNT_CHANGED_COPY;
+  if (isAomiError(cause, "not_listed_by_agent"))
+    return `${agent} doesn’t include this package, so it can’t be turned on here.`;
+  const status = statusOf(cause);
+  if (status === 409) return `${agent} uses this package, so it stays on.`;
+  if (status === 401) return "Sign in to change your packages.";
+  return "Couldn’t update the package. Please try again.";
+}
+
+export function explainActivateError(cause: unknown): string {
+  if (isAomiError(cause, ACCOUNT_CHANGED)) return ACCOUNT_CHANGED_COPY;
+  const status = statusOf(cause);
+  if (status === 404) return "That code isn’t valid. Check it and try again.";
+  if (status === 401) return "Sign in to add a private package.";
+  return "Couldn’t add the package. Please try again.";
 }

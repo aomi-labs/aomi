@@ -42,6 +42,31 @@ jobs:
           CI_FORCE_FULL: ${{ (github.ref == 'refs/heads/prod' || github.base_ref == 'prod') && '1' || '0' }}
         run: node .github/scripts/select-ci-paths.mjs
 
+  cli-release:
+    name: CLI release tests · public build-core
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/build-core
+        with:
+          cache: "true"
+      - run: corepack enable
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @aomi-labs/cli build
+      - name: Exercise the built CLI and platform package
+        env:
+          AOMI_BUILD_CORE: ${{ github.workspace }}/output/aomi-sdk/target/release/aomi-build-core
+          AOMI_SDK_DIR: ${{ github.workspace }}/output/aomi-sdk
+        run: |
+          pnpm exec vitest run --maxWorkers=2 packages/cli/src/release.test.ts --reporter=default --reporter=json --outputFile=output/ci/cli-release-tests.json
+          node scripts/check-test-results.mjs output/ci/cli-release-tests.json
+
   packages:
     name: Packages · lint, types, tests, builds
     needs: changes
@@ -84,6 +109,9 @@ jobs:
       - name: Enforce frontend dependency boundaries
         run: pnpm run check:frontend-boundaries
 
+      - name: Enforce design tokens (Chat and Build)
+        run: pnpm run check:design-tokens
+
       - name: Lint and typecheck workspace
         run: pnpm run lint && pnpm run typecheck && pnpm run check:route-scopes
 
@@ -95,7 +123,7 @@ jobs:
 
       - name: Run workspace tests and committed OpenAPI contract
         run: |
-          pnpm exec vitest run --reporter=default --reporter=json --outputFile=output/ci/workspace-tests.json
+          pnpm exec vitest run --exclude packages/cli/src/release.test.ts --reporter=default --reporter=json --outputFile=output/ci/workspace-tests.json
           node scripts/check-test-results.mjs output/ci/workspace-tests.json
 
       # Full widget suite, including the dist boundary checks that need the
@@ -520,6 +548,7 @@ jobs:
     needs:
       [
         changes,
+        cli-release,
         packages,
         apps,
         browser-contracts,
@@ -535,6 +564,7 @@ jobs:
     steps:
       - name: Aggregate required checks
         env:
+          CLI_RELEASE_RESULT: ${{ needs.cli-release.result }}
           CHANGES_RESULT: ${{ needs.changes.result }}
           PACKAGES_SELECTED: ${{ needs.changes.outputs.packages }}
           PACKAGES_RESULT: ${{ needs.packages.result }}
@@ -567,6 +597,7 @@ jobs:
           }
 
           test "$CHANGES_RESULT" = success
+          test "$CLI_RELEASE_RESULT" = success
           require_selected "$PACKAGES_SELECTED" "$PACKAGES_RESULT" packages
           require_selected "$APPS_SELECTED" "$APPS_RESULT" apps
           require_selected "$BROWSER_SELECTED" "$BROWSER_RESULT" browser-contracts

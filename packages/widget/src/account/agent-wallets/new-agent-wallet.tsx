@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Plug, Wallet } from "lucide-react";
+import { PlugIcon, WalletIcon } from "@/icons/ui-icons";
 import type { AomiWalletFamily } from "@aomi-labs/client";
 import { AomiButton } from "@/ui/aomi/button";
 import { Segmented } from "@/ui/aomi/segmented";
@@ -37,7 +37,7 @@ const ADDRESSES: Record<Chains, string> = {
 
 /**
  * The "New agent wallet" sheet: a name and its chains (EVM, SVM or both),
- * then those addresses at once. No app choice; apps create and name their own
+ * then those addresses at once. No agent choice; agents create and name their own
  * wallets when they need one.
  */
 export function NewAgentWalletStep({
@@ -112,11 +112,11 @@ export function NewAgentWalletStep({
           />
         </div>
         <p className="type-meta text-aomi-muted flex items-start gap-2">
-          <Wallet className="mt-px size-3.5 shrink-0" />
+          <WalletIcon className="mt-px size-3.5 shrink-0" />
           {ADDRESSES[chains]} Add gas before the first trade.
         </p>
         <p className="type-meta text-aomi-muted flex items-start gap-2">
-          <Plug className="mt-px size-3.5 shrink-0" />
+          <PlugIcon className="mt-px size-3.5 shrink-0" />
           Every connection sees it and trades from it in its ask mode; set ask
           modes in Connections.
         </p>

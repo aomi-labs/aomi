@@ -31,7 +31,7 @@ test("anonymous Build preview renders a read-only composer", async ({
   page,
 }) => {
   const serverErrors = failOnServerErrors(page);
-  await page.goto(`${previewUrl("BUILD_PREVIEW_URL")}/build`, {
+  await page.goto(`${previewUrl("BUILD_PREVIEW_URL")}/create`, {
     waitUntil: "domcontentloaded",
   });
   await expect(page.getByTestId("build-shell")).toBeVisible({
@@ -43,3 +43,20 @@ test("anonymous Build preview renders a read-only composer", async ({
   await expect(composer).toHaveValue("preview smoke — do not submit");
   expect(serverErrors).toEqual([]);
 });
+
+for (const [oldPath, path] of [
+  ["/providers", "/model-keys"],
+  ["/integrations", "/channels"],
+  ["/build", "/create"],
+]) {
+  test("Build redirects " + oldPath + " to " + path, async ({ request }) => {
+    const origin = previewUrl("BUILD_PREVIEW_URL");
+    const response = await request.get(origin + oldPath + "?tab=details", {
+      maxRedirects: 0,
+    });
+    expect(response.status()).toBe(307);
+    expect(new URL(response.headers().location!, origin).href).toBe(
+      origin + path + "?tab=details",
+    );
+  });
+}

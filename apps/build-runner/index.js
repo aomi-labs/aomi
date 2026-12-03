@@ -62,7 +62,7 @@ export class BuildRun extends Container {
     if (!run && path === "/start" && request.method === "POST") {
       const input = await request.json().catch(() => null);
       if (input && typeof input.prompt === "string") {
-        input.app ??= input.prompt.toLowerCase().replace(/[^a-z0-9]+/g, "-").split("-").filter(Boolean).slice(0, 5).join("-").slice(0, 64) || "aomi-app";
+        input.app = input.packageName ?? input.app ?? (input.prompt.toLowerCase().replace(/[^a-z0-9]+/g, "-").split("-").filter(Boolean).slice(0, 5).join("-").slice(0, 64) || "aomi-package");
         input.builder ??= "claude";
       }
       if (!input || typeof input.app !== "string" || !/^[a-zA-Z0-9_-]{1,64}$/.test(input.app) ||
@@ -89,7 +89,7 @@ export class BuildRun extends Container {
       await this.finish(run, "failed", "Build cancelled");
     }
     return Response.json({
-      runId: run.id, app: run.input.app, status: run.status, error: run.error,
+      runId: run.id, packageName: run.input.app, status: run.status, error: run.error,
       stages: run.stages ?? [], lines: [], approvals: [], fileTree: run.fileTree ?? [],
       createdAt: run.createdAt, updatedAt: run.updatedAt ?? run.createdAt,
     }, { headers: { "cache-control": "private, no-store" } });

@@ -1102,7 +1102,7 @@ export async function listOAuthConnections(
 }
 
 /**
- * The account's own connection settings: label, last use, the app it is
+ * The account's own connection settings: label, last use, the agent it is
  * locked to, whether it may only Ask, and the agent wallets it may use. Pairs of archived
  * wallets come back marked, so a full replacement keeps them for a restore.
  */
@@ -1114,7 +1114,7 @@ export async function listConnectionSettings(
     key: string;
     label: string | null;
     lastUsedAt: number | null;
-    application: { id: number; name: string; label: string } | null;
+    agent: { id: number; name: string; label: string } | null;
     askOnly: boolean;
     wallets: {
       id: string;
@@ -1126,7 +1126,7 @@ export async function listConnectionSettings(
 > {
   const result = await db.query(
     `select c.key, c.label, c.last_used_at, c.ask_only,
-            a.id as app_id, a.name as app_name, a.label as app_label,
+            a.id as agent_id, a.publisher || '/' || a.name as agent_name, a.display_name as agent_label,
             coalesce((
               select json_agg(json_build_object(
                        'id', aw.id::text, 'name', aw.name, 'ask_mode', wa.lane,
@@ -1137,7 +1137,7 @@ export async function listConnectionSettings(
                where wa.user_id = c.user_id and wa.connection_key = c.key),
               '[]'::json) as wallets
        from account_connections c
-       left join applications a on a.id = c.application_id
+       left join agents a on a.id = c.agent_id
       where c.user_id = $1`,
     [userId],
   );
@@ -1145,13 +1145,13 @@ export async function listConnectionSettings(
     key: String(row.key),
     label: optionalString(row.label),
     lastUsedAt: row.last_used_at == null ? null : Number(row.last_used_at),
-    application:
-      row.app_id == null
+    agent:
+      row.agent_id == null
         ? null
         : {
-            id: Number(row.app_id),
-            name: String(row.app_name),
-            label: optionalString(row.app_label) ?? String(row.app_name),
+            id: Number(row.agent_id),
+            name: String(row.agent_name),
+            label: optionalString(row.agent_label) ?? String(row.agent_name),
           },
     askOnly: row.ask_only === true,
     wallets: (
@@ -1254,15 +1254,15 @@ export async function findTelegramConnection(
   );
   if (!identity.rows[0]) return null;
   const bots = await db.query(
-    `select b.platform_bot_id,
+    `select b.external_bot_id,
             coalesce('@' || nullif(b.platform_username, ''), nullif(b.label, ''),
-                     b.platform_bot_id) as label
-       from bot_registrations b
-      where b.platform = 'telegram' and b.status = 'active'
+                     b.external_bot_id) as label
+       from channels b
+      where b.kind = 'telegram' and b.status = 'active'
         and exists (select 1 from threads t
                      where t.user_id = $1
-                       and starts_with(t.id, 'telegram:bot:' || b.platform_bot_id || ':'))
-      order by b.created_at, b.platform_bot_id`,
+                       and starts_with(t.id, 'telegram:bot:' || b.external_bot_id || ':'))
+      order by b.created_at, b.external_bot_id`,
     [userId],
   );
   // A link code keeps the issuing bot; the confirmed one names this account.
@@ -1271,7 +1271,7 @@ export async function findTelegramConnection(
             coalesce('@' || nullif(b.platform_username, ''), nullif(b.label, ''),
                      c.context->>'bot_id') as label
        from account_link_codes c
-       left join bot_registrations b on b.id = c.context->>'bot_registration_id'
+       left join channels b on b.id = c.context->>'channel_id'
       where c.provider = 'telegram' and c.target_user_id = $1 and c.state = 'linked'
       order by c.consumed_at desc, c.id
       limit 1`,
@@ -1281,7 +1281,7 @@ export async function findTelegramConnection(
   return {
     username: optionalString(identity.rows[0].handle),
     bots: bots.rows.map((row) => ({
-      botId: String(row.platform_bot_id),
+      botId: String(row.external_bot_id),
       label: String(row.label),
     })),
     linkedFrom: linked

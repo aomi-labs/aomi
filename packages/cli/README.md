@@ -11,7 +11,7 @@ aomi --help                           # every command
 ```
 
 `aomi <command> --help` lists a command's flags; `--help-all` adds the hidden
-ones (`--backend-url`, `--api-key`, `--rpc-url`).
+ones (`--backend-url`, `--api-key`, `--build-url`).
 
 ## Sign in
 
@@ -22,11 +22,22 @@ Two ways, nothing else:
   the grant refreshes silently and lives in `~/.aomi/grants.json`.
   `aomi logout` revokes it.
 - `--private-key <hex>` (or `AOMI_PRIVATE_KEY`) signs in with SIWE using that
-  key, without a browser, and signs what the agent prepares. For bots.
+  key, without a browser, and signs what the agent prepares. For agents.
   `--solana-private-key <key>` (or `AOMI_SOLANA_PRIVATE_KEY`, base58 or a
   `solana-keygen` JSON array) does the same with SIWS, on `--cluster`
   (`mainnet`, `devnet` or `testnet`; default the signer's saved cluster, else
-  mainnet). `--rpc-url` serves that cluster when it signs.
+  mainnet).
+
+What a local key signs goes out on `--rpc-url`, which is kept for this backend
+and chain, else on production's public RPC. Another backend's chains may be
+local copies, so there a key sends nothing.
+
+`tx sign`, `tx approve` and `tx reject` show the commit and decide it only when
+they show all of it: every call from its bytes, every amount and fee, the full
+message, every member of a batch. Anything else, such as a call they can't
+decode, an EVM transaction Aomi sends itself (its review has no fee limit) or a
+batch a local key would sign, is for the sign page (exit 3). They ask; a script
+passes `--yes --version <n>` with the version it reviewed in `tx review --json`.
 
 Without either you are a guest: chat and public reads work, and the guest's
 threads stay yours on this machine.
@@ -50,45 +61,94 @@ https://aomi.chat/sign/7f3c…
 `--json` makes stdout NDJSON: `step`, `reply` and `commit` events.
 
 Exit codes: 0 ok, 1 error, 2 usage, 3 waiting for an approval, a signature or a
-sign-in.
+sign-in, 4 sent but not settled yet.
 
 ## Commands
 
-| Command | What it does |
-| --- | --- |
-| `chat [message]` | Ask once (`-p`) or open the chat screen. `--thread`, `--new`, `--app`, `--model` |
-| `threads` | `list`, `open <id>`, `new`, `rename <id> <title>`, `archive <id>` |
-| `login`, `logout`, `whoami` | Sign in and out |
-| `account` | Profile; `connections`, `unlink`, `credits`, `fund`, `statement` |
-| `wallets` | Agent wallets: `list`, `balance <id>`, `use <id>`; the local `signer` (`show`, `set`, `clear`) |
-| `policy` | Each agent wallet's policies and where they stand on chain; `catalog`, `set <json>`, `remove <policy-id>`, `mode whitelist\|blacklist`, `authority self\|<address>`, `deploy <policy-id>` and `undeploy <policy-id>` (on chain, with the local signer), `approve <change-id>`, `decline <change-id>`. A `<policy-id>` may be the start of an id that only one policy has |
-| `tx` | `list`, `review <ref>`, `approve <ref>`, `reject <ref>`, `sign <ref>`, `export <ref>` |
-| `guard [strict\|balanced\|yolo]` | The thread's guard, or `--account`'s default |
-| `apps` | `list`, `install`, `uninstall`, `use`, `credentials` |
-| `pipeline` | `ops`, `op`, `apps`, `skills`, `skill`, `invoke`, `build [--commit]` |
-| `deploy` | Deploy the current commit; `status [--watch]`, `activate` |
-| `model`, `chain` | `current`, `list`, `set` |
-| `keys` | Your own provider keys: `list`, `set <provider>`, `remove` |
-| `secret` | `list`, `add NAME=value…`, `clear` |
-| `config` | `current`, `set-backend <url>` |
-| `completion` | `eval "$(aomi completion)"` |
+| Command                           | What it does                                                                                                                                                                                                                                                                                                                                                             |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `chat [message]`                  | Ask once (`-p`) or open the chat screen. `--thread`, `--new`, `--agent`, `--model`                                                                                                                                                                                                                                                                                       |
+| `threads`                        | `list`, `show [id]`, `open <id>`, `new`, `rename <id> <title>`, `archive <id>`                                                                                                                                                                                                                                                                                           |
+| `login`, `logout`, `whoami`       | Sign in and out                                                                                                                                                                                                                                                                                                                                                          |
+| `account`                         | Profile; `connections`, `unlink`, `credits`, `fund`, `statement`                                                                                                                                                                                                                                                                                                         |
+| `wallets`                         | Agent wallets: `list`, `balance <id>`, `use <id>`; the local `signer` (`show`, `set`, `clear`)                                                                                                                                                                                                                                                                           |
+| `policy`                          | Each agent wallet's policies and where they stand on chain; `catalog`, `set <json>`, `remove <policy-id>`, `mode whitelist\|blacklist`, `authority self\|<address>`, `deploy <policy-id>` and `undeploy <policy-id>` (on chain, with the local signer), `approve <change-id>`, `decline <change-id>`. A `<policy-id>` may be the start of an id that only one policy has |
+| `tx`                              | `list`, `review <ref>`, `approve <ref>`, `reject <ref>`, `sign <ref>`, `export <ref>`                                                                                                                                                                                                                                                                                    |
+| `guard [strict\|balanced\|yolo]`  | The thread's guard, or `--account`'s default                                                                                                                                                                                                                                                                                                                             |
+| `library`                        | `list [--agent --search --chain --tag --on]`, `show <id> [--agent --instructions]`, `on <id>`, `off <id>`, `reset <id>` (each with `--thread`), `activate`, `remove <id>`, `connect <id> <slot>`, `disconnect <id> <slot>`                                                                                                                                               |
+| `pipeline`                       | `ops`, `op`, `invoke`, `stage [--commit]`                                                                                                                                                                                                                                                                                                                                |
+| `build`                          | Author packages and agents: `init`, `new package\|agent`, `onchain add`, `tool add`, `gen`, `doctor`, `test`, `pack`                                                                                                                                                                                                                                                     |
+| `build publish`                   | Build and upload the root `aomi.toml`'s packages and agents. `--promote`, `--package`, `--agent`, `--no-build`, `--wasm name=path`                                                                                                                                                                                                                                       |
+| `build promote`                  | `<package\|agent> <name> <number>`: make any release live, including an earlier one                                                                                                                                                                                                                                                                                      |
+| `build codes`                     | `create <package> [--agent <id>]`, `list <package>`, `revoke <package> <id>`: activation codes for a private package                                                                                                                                                                                                                                                     |
+| `build secret`                   | `set <package> <slot>` (stdin or hidden prompt), `clear <package> <slot>`, `list <package>`                                                                                                                                                                                                                                                                              |
+| `build whoami`                   | Publisher, builder-key capabilities, packages and agents                                                                                                                                                                                                                                                                                                                 |
+| `build releases`                  | `<package\|agent> <name>`: every release, newest first                                                                                                                                                                                                                                                                                                                   |
+| `model`, `chain`                  | `current`, `list`, `set`                                                                                                                                                                                                                                                                                                                                                 |
+| `model-keys`                     | Your own model provider keys: `list`, `set <provider>`, `remove <provider>`                                                                                                                                                                                                                                                                                                |
+| `secrets`                        | `list`, `add NAME…`, `clear`                                                                                                                                                                                                                                                                                                                                             |
+| `config`                          | `current`, `set-backend <url>`                                                                                                                                                                                                                                                                                                                                           |
+| `completion`                      | `eval "$(aomi completion)"`                                                                                                                                                                                                                                                                                                                                              |
 
-Credential and key values come from stdin or a hidden prompt, never argv.
-`--chain` takes a decimal chain id.
+Pass secret values on stdin or enter them at a hidden prompt. For `aomi secrets add NAME…`, pipe one line per name. The old `aomi secret` spelling still works. Passing `NAME=value` writes the value to shell history.
+`--chain` accepts chain words such as `solana` and `base`, and decimal EVM ids such as `8453`. For a Solana program lookup, `--chain solana` is optional. Use `--cluster` to select the Solana network.
+
+## Build and publish packages
+
+`aomi build init <dir> --publisher <slug>` starts a project; each package's
+`aomi.toml` points at `aomi.schema.json` for editor checks. `new`,
+`onchain add` (from Aomi's registry or `--file`), `tool add` and `gen` write
+the files. `doctor` runs publish's checks without building. The `package-builder` skill in aomi-sdk walks a
+coding agent through the loop. Select a package by its manifest name with `--root <dir> --package <name>`. Without a name, `onchain add`, `tool add` and `gen` use the current package. `doctor` checks the project or the packages named by repeated `--package` flags.
+
+`aomi build test` builds each Rust package, packs and checks it, then runs
+its `fixtures/*.json` cases on the component in the local sandbox. To run
+`fixtures/price.json` in the package named `hello-reader`, use
+`aomi build test --package hello-reader --case price`. Repeat `--case` to
+select more stems. The command prints each case and its staged transaction
+legs, followed by the checks that run only at publish or when staged.
+`--json` prints one object per package. A failed case exits 1 after all
+selected packages report, with the case results and `fixtures_failed` in
+the same object.
+
+`aomi build publish` builds packages that have a `src/` directory with
+`cargo build --release --target wasm32-wasip2`. Text-only packages ship their
+manifest and listed files. The CLI uses the platform's optional
+`@aomi-labs/build-core-<platform>-<arch>` binary to pack and check each upload,
+then publishes the root's agents. That binary ships for linux-x64 and
+darwin-arm64; elsewhere, or for a local build, `AOMI_BUILD_CORE` points to the
+executable. Set `AOMI_BUILDER_KEY` or pass `--key-file`. Publishing a package
+requires `package:publish` and publishing an agent requires `agent:publish`.
+Promotion requires `package:promote` or `agent:promote` for the corresponding
+release. Issuing or revoking activation codes requires `package:promote`.
+Setting or clearing a builder secret requires `package:secrets`. A refusal
+prints `code: message` and exits 1. If a `--promote` run fails part way, it
+lists the pointers that already moved and how to put each back. A builder repository can run it from CI with the
+reusable workflow `aomi-labs/aomi/.github/workflows/publish-packages.yml`.
+
+During `aomi build publish`, the build scripts of a package's dependencies run
+with the builder key in the environment and can read it. Use a builder key that
+can only publish and promote that publisher's packages, keep it in CI secrets,
+and pin and review your dependencies.
 
 ## The chat screen
 
 `aomi` opens it. Each turn shows "Worked Ns · N steps" (ctrl+o expands the
-steps), the reply, and a box for a commit waiting for you: `a` approves one
-parked for your approval, `s` signs one with the local key right there, `r`
-rejects, `o` opens it in the browser, `d` shows details. Type `/` for
-`/model` (a list, Auto first), `/guard` (Strict, Balanced or Yolo for the
-thread), `/new`, `/help`. Chat routes to every app (Auto); `--app` pins one
-for a run. Esc stops a turn; ctrl+c quits.
+steps), the reply, and a card for a commit that waits for you: its decoded
+steps, what they change, the simulation and whether guards cover it. After a
+second, explicit yes `a` approves, `s` signs with the key on this machine and
+`r` rejects; `o` opens the sign page, the only key on a card that can't show
+everything. A commit that changed meanwhile is shown again, never decided.
+
+Type `/` for `/model` (a list, Auto first), `/guard` (Strict, Balanced or Yolo
+for the thread), `/library` (search, turn on or off, show, remove;
+`/library activate <code>`), `/agent` (pin one for this run, or Auto), `/rpc <url>`,
+`/new`, `/help`. `@` tags agents, packages, chains and wallets. The agents are
+the one your agent key (`--api-key`) opens. Esc stops a turn; ctrl+c quits.
 
 ## State
 
 Everything lives under `~/.aomi` (`AOMI_STATE_DIR` overrides it): `cli.json`
-(backend, thread, model, chain, local signer keys) and `grants.json`.
+(backend, thread, model, chain, RPCs, local signer keys) and `grants.json`.
 `AOMI_BACKEND_URL` or `aomi config set-backend`
 point the CLI at another Aomi, e.g. `https://staging.aomi.chat`.

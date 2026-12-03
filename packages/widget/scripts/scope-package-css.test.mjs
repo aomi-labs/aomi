@@ -55,6 +55,18 @@ it("keeps status variables on each widget root and scopes their animation", () =
   expect(result).toContain(".aomi-widget .aui-thread-status");
 });
 
+it("renames keyframes, not custom properties that end in a keyframe name", () => {
+  const css = postcss.parse(
+    `.aomi-widget {--aomi-loop-pulse:2s} .aomi-widget:has(> [data-current-thread-status="run"]) {--animate-aui-thread-status:status-pulse var(--aomi-loop-pulse) infinite} .spin {animation:pulse var(--pulse-time)} @keyframes pulse {50% {opacity:.5}} @keyframes status-pulse {50% {opacity:.5}}`,
+  );
+  scopePackageCss(css);
+  const result = css.toString();
+  expect(result).toContain(
+    "--animate-aui-thread-status:aomi-widget-status-pulse var(--aomi-loop-pulse) infinite",
+  );
+  expect(result).toContain("animation:aomi-widget-pulse var(--pulse-time)");
+});
+
 it("keeps divide and space child rules above the scoped reset", () => {
   const css = postcss.parse(
     `@layer base { * {border:0 solid} } @layer utilities { .divide-y { :where(& > :not(:last-child)) {border-bottom-width:1px} } .sm\\:space-y-0 { @media (width >= 40rem) { :where(& > :not(:last-child)) {margin-block-end:0} } } }`,

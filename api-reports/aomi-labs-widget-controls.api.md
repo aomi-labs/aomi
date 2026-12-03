@@ -12,43 +12,121 @@ import { JSX } from 'react/jsx-runtime';
 import { ReactNode } from 'react';
 import { VariantProps } from 'class-variance-authority';
 
+// @public
+export const accountCardClass = "border-aomi-border bg-aomi-raised text-aomi-fg hover:border-aomi-muted-soft shadow-lift rounded-card border p-2 transition-colors";
+
 // @public (undocumented)
 export function AomiButton(input: AomiButtonProps): JSX.Element;
 
-// @public (undocumented)
+// @public
 export const aomiButton: (props?: ({
     variant?: "secondary" | "primary" | "on-band" | "ghost" | "danger" | "danger-fill" | null | undefined;
     size?: "icon" | "md" | "sm" | "icon-sm" | null | undefined;
 } & ClassProp) | undefined) => string;
 
 // @public
+export const dataTable: {
+    readonly frame: "border-aomi-border bg-aomi-raised rounded-card overflow-x-auto border";
+    readonly table: "w-full border-collapse text-left type-meta";
+    readonly head: "bg-aomi-surface text-aomi-muted type-meta font-medium";
+    readonly th: "h-9 whitespace-nowrap px-4 text-left align-middle font-medium";
+    readonly headRow: "flex h-9 items-center gap-4 px-4";
+    readonly body: "divide-aomi-border border-aomi-border divide-y border-t";
+    readonly row: "transition-colors";
+    readonly rowInteractive: "hover:bg-aomi-hover cursor-pointer transition-colors";
+    readonly td: "aomi-row-padding align-middle";
+    readonly group: "bg-aomi-surface text-aomi-muted px-4 py-1.5 type-meta font-medium";
+};
+
+// @public
+export function EmptyState(input: {
+    icon?: ReactNode;
+    title: ReactNode;
+    description?: ReactNode;
+    action?: ReactNode;
+    compact?: boolean;
+    className?: string;
+}): JSX.Element;
+
+// @public
 export function NavigationTab(input: ComponentPropsWithRef<"button"> & {
     active: boolean;
 }): JSX.Element;
 
-// @public (undocumented)
+// @public
+export const navigationTabClass = "aomi-nav-row text-aomi-control-ink focus-visible:ring-aomi-ring rounded-control type-control inline-flex shrink-0 items-center gap-[7px] whitespace-nowrap px-[11px] py-[7px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset";
+
+// @public
 export function PillDropdown(input: {
     label?: string;
+    prefix?: string;
     align?: "start" | "end";
     optionIcon?: ReactNode;
     value: string;
-    options: {
-        id: string;
-        label: string;
-    }[];
+    options: PillDropdownOption[];
     onChange: (id: string) => void;
+    className?: string;
 }): JSX.Element;
 
+// @public (undocumented)
+export type PillDropdownOption = {
+    id: string;
+    label: string;
+    count?: number;
+    leading?: ReactNode;
+};
+
 // @public
-export function StatusPill(input: ComponentPropsWithoutRef<"span"> & {
+export function Segmented<T extends string>(input: {
+    label: string;
+    value: T;
+    onChange: (value: T) => void;
+    options: readonly SegmentedOption<T>[];
+    size?: "sm" | "md";
+    fullWidth?: boolean;
+    disabled?: boolean;
+    className?: string;
+}): JSX.Element;
+
+// @public (undocumented)
+export type SegmentedOption<T extends string> = {
+    value: T;
+    label: ReactNode;
+    disabled?: boolean;
+};
+
+// @public
+export const sidebarFooterClass = "shrink-0 px-5 pb-6 pt-3";
+
+// @public
+export const sidebarGroupLabelClass = "text-aomi-muted px-4 pb-2 type-meta font-medium";
+
+// @public
+export const sidebarHeaderClass = "flex shrink-0 items-center justify-between pb-5 pl-6 pr-2 pt-6";
+
+// @public
+export const sidebarNewClass = "aomi-nav-row rounded-chip text-aomi-fg flex items-center justify-start gap-2 px-3 py-[9px] text-start type-row transition-colors";
+
+// @public
+export const sidebarRowClass = "aomi-nav-row rounded-chip transition-colors focus-visible:outline-none";
+
+// @public
+export function StatusPill(input: Omit<ComponentPropsWithoutRef<"span">, "children"> & {
     tone?: StatusTone;
     dot?: boolean;
-    className?: string;
     children: ReactNode;
 }): JSX.Element;
 
 // @public (undocumented)
 export type StatusTone = "neutral" | "accent" | "success" | "warning" | "danger";
+
+// @public
+export function statusTone(status: unknown): StatusTone;
+
+// @public
+export function Tag(input: Omit<ComponentPropsWithoutRef<"span">, "children"> & {
+    children: ReactNode;
+}): JSX.Element;
 
 // (No @packageDocumentation comment for this package)
 
