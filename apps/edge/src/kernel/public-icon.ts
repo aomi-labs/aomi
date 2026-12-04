@@ -1,4 +1,6 @@
 import type { EdgeEnv } from "../env";
+import { config } from "./config";
+import { publicRead, withCors } from "./cors";
 import { errorResponse } from "./errors";
 import { rankedPool } from "./pool";
 import { proxy, target, type FetchLike } from "./proxy";
@@ -21,7 +23,11 @@ const HEADERS = {
   ]),
 };
 
-/** The icon from the backend. It is public, so no cookie or bearer crosses. */
+/**
+ * The icon from the backend. It is public, so no cookie or bearer crosses,
+ * and any page may read it: an embedded widget on a partner's origin draws it
+ * as a CSS mask, which loads in CORS mode.
+ */
 export async function publicIcon(
   request: Request,
   env: EdgeEnv,
@@ -32,11 +38,12 @@ export async function publicIcon(
     return new Response(null, { status: 405, headers: { allow: "GET, HEAD" } });
   const { pathname } = new URL(request.url);
   try {
-    return await proxy(
+    const icon = await proxy(
       request,
       rankedPool(request, env).map((origin) => target(origin, pathname)),
       { fetchImpl, headers: HEADERS },
     );
+    return withCors(publicRead(), request, icon, config(env));
   } catch (error) {
     return errorResponse(error, {
       surface,
