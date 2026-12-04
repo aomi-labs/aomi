@@ -1098,7 +1098,13 @@ describe("portal surface: aomi_run admission on MCP", () => {
     const limits = { RUN_LIMIT_ANONYMOUS: anonymous, RUN_LIMIT_SIGNED_IN: limiter(1) };
     expect((await call("aomi_run", { ip: "203.0.113.7", env: limits })).status).toBe(200);
     const error = await refusedWith(await call("aomi_run", { ip: "203.0.113.7", env: limits }));
-    expect(error.next).toContainEqual({ action: "sign_in", why: "signed-in callers may start 20 runs a minute" });
+    expect(error.next).toEqual([
+      { tool: "aomi_run", why: "Retry the same call after Retry-After." },
+      {
+        method: `GET ${PORTAL}/.well-known/oauth-protected-resource/v1/mcp`,
+        why: "Sign in with OAuth; signed-in callers may start 20 runs a minute.",
+      },
+    ]);
     // Another address has its own budget; other tools are never counted.
     await call("aomi_run", { ip: "203.0.113.8", env: limits });
     await call("aomi_search", { ip: "203.0.113.7", env: limits });

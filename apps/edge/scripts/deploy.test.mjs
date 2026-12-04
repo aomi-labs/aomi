@@ -155,7 +155,8 @@ describe("edge deploy script", () => {
 
   it("refuses a Worker config without the run limiters", () => {
     const source = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8");
-    expect(() => deployConfig(source.replace('"ratelimits":', '"unbound":'), "")).toThrow(/no run limiter/);
+    expect(() => deployConfig(source.replace('"ratelimits":', '"unbound":'), "")).toThrow(/RUN_LIMIT_ANONYMOUS, RUN_LIMIT_SIGNED_IN/);
+    expect(() => deployConfig(source.replace('"RUN_LIMIT_SIGNED_IN"', '"OTHER"'), "")).toThrow(/no run limiter RUN_LIMIT_SIGNED_IN$/);
   });
 
   it("binds the environment's Hyperdrive config, or none where no portal runs", () => {

@@ -57,6 +57,7 @@ const RC_IDENTITY = [
 const LOCAL_HYPERDRIVE =
   '"hyperdrive": [{ "binding": "HYPERDRIVE", "id": "local" }],';
 const DEPLOY_CONFIG = "wrangler.deploy.jsonc";
+const RUN_LIMITERS = ["RUN_LIMIT_ANONYMOUS", "RUN_LIMIT_SIGNED_IN"];
 
 function value(name, env) {
   return (env[name] || "").trim();
@@ -208,7 +209,9 @@ export function deployConfig(source, hyperdriveId, portalPagesService = "", buil
     services.push({ binding, service });
   }
   // Every deployed topology limits runs (src/kernel/run-limit.ts); only `wrangler dev` runs without.
-  if (!source.includes('"ratelimits":')) throw new Error("Worker config binds no run limiter (ratelimits)");
+  const limiters = JSON.parse(source.replace(/^\s*\/\/.*$/gm, "")).ratelimits?.map((limiter) => limiter.name) ?? [];
+  const unbound = RUN_LIMITERS.filter((name) => !limiters.includes(name));
+  if (unbound.length) throw new Error(`Worker config binds no run limiter ${unbound.join(", ")}`);
   if (services.length) {
     const marker = '"vars": {},';
     if (!source.includes(marker)) throw new Error("Worker config has no service insertion point");
