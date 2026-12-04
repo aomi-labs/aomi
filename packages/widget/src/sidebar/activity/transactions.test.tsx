@@ -295,6 +295,33 @@ describe("card headings from the host's display", () => {
     ]);
   });
 
+  it("G7: an expired commit reads Not sent in History, never Failed", () => {
+    const { container } = render(
+      <>
+        {(["expired", "failed"] as const).map((state) => (
+          <HistoryRow
+            key={state}
+            transaction={{
+              id: state,
+              turnId: "turn",
+              family: "svm",
+              label: "Swap SOL",
+              kind: "swap",
+              raw: {},
+              stage: "committed",
+              commit: commit({ commit_id: state, state }),
+            }}
+          />
+        ))}
+      </>,
+    );
+    const [expired, failed] = [...container.children] as HTMLElement[];
+    expect(expired).toHaveTextContent("Not sent");
+    expect(expired).not.toHaveTextContent("Failed");
+    expect(expired!.querySelector(".text-aomi-danger")).toBeNull();
+    expect(failed).toHaveTextContent("Failed");
+  });
+
   it("RV-WIDGET2 A7: a leg seen alone keeps its own heading, not its commit's", () => {
     // Only stage 2 of the `svm:1,2` commit is in the loaded event page.
     const partial = selectActivity(

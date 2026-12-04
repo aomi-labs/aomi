@@ -58,9 +58,10 @@ export function transactionProgress(tx: ActivityTransaction) {
     leg?.status === "rejected" ||
     result?.status === "rejected" ||
     tx.action?.state === "rejected";
+  // An expired commit is a request nobody answered: nothing was sent and
+  // nothing failed, so it reads "Not sent".
   const failed =
     tx.commit?.state === "failed" ||
-    tx.commit?.state === "expired" ||
     tx.stage === "simulation-failed" ||
     (tx.action?.request.type !== "sign" &&
       (tx.action?.request.simulation.status === "failed" ||
