@@ -187,14 +187,15 @@ describe("sidebar wallet disclosures", () => {
       const mark = vouched!.querySelector<HTMLElement>("[data-asset-icon]")!;
       expect(mark.dataset.assetIcon).toBe("token");
       expect(mark.dataset.tokenIcon).toBe("token:usdc");
-      // Monochrome: the logo is a mask in the row's direction colour.
-      expect(mark).toHaveClass("text-aomi-danger");
-      expect(
-        mark.querySelector<HTMLElement>("[data-package-icon]")?.dataset
-          .packageIcon,
-      ).toBe(`${origin}/api/tokens/usdc/icon`);
-      expect(mark.querySelector("[data-package-icon]")).toHaveClass(
-        "bg-current",
+      // Monochrome in neutral ink, 24px in the 32px slot; only the direction
+      // arrow carries the row's colour.
+      const logo = mark.querySelector<HTMLElement>("[data-package-icon]")!;
+      expect(logo.dataset.packageIcon).toBe(`${origin}/api/tokens/usdc/icon`);
+      expect(mark).toHaveClass("size-8");
+      expect(logo).toHaveClass("bg-current", "size-6", "text-aomi-fg");
+      expect(mark.className).not.toMatch(/text-aomi-(danger|success)/);
+      expect(mark.querySelector("[data-asset-direction]")).toHaveClass(
+        "text-aomi-danger",
       );
       // No icon key: today's generic coins.
       expect(
@@ -210,10 +211,15 @@ describe("sidebar wallet disclosures", () => {
         .getByTestId("approval-effect")
         .querySelector<HTMLElement>("[data-token-icon]");
       expect(badge?.dataset.tokenIcon).toBe("token:usdc-r0123456789ab");
-      expect(
-        badge?.querySelector<HTMLElement>("[data-package-icon]")?.dataset
-          .packageIcon,
-      ).toBe(`${origin}/api/tokens/usdc-r0123456789ab/icon`);
+      const badgeLogo = badge!.querySelector<HTMLElement>(
+        "[data-package-icon]",
+      )!;
+      expect(badgeLogo.dataset.packageIcon).toBe(
+        `${origin}/api/tokens/usdc-r0123456789ab/icon`,
+      );
+      // The token in neutral ink; the permission glyph keeps its colour.
+      expect(badgeLogo).toHaveClass("text-aomi-fg");
+      expect(badge!.parentElement).toHaveClass("text-aomi-accent-strong");
     },
   );
 
