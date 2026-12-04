@@ -33,7 +33,7 @@ export function signsWith(wallet: AomiAccountWallet): string {
 export async function list(flags: Flags): Promise<void> {
   const aomi = await connect(flags);
   const wallets: AomiAccountWallet[] = await aomi.account.wallets.list();
-  if (flags.json) return wallets.forEach(json);
+  if (flags.json) return wallets.forEach((item) => json(item));
   if (!wallets.length) return out("No wallets yet");
   table([
     ["ID", "NAME", "FAMILY", "ADDRESS", "SIGNS"],
@@ -50,7 +50,7 @@ export async function list(flags: Flags): Promise<void> {
 export async function balance(flags: Flags, id: string): Promise<void> {
   const aomi = await connect(flags);
   const { networks } = await aomi.account.wallets.balance(id);
-  if (flags.json) return networks.forEach(json);
+  if (flags.json) return networks.forEach((item) => json(item));
   for (const network of networks) {
     if (network.error) {
       out(`${network.name}  unavailable`);
