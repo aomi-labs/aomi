@@ -34,7 +34,9 @@ greyed. The lead icon always stays the host's; a failed step
 muted X after the title, a step awaiting a signature or approval a muted clock,
 and every row carries a readable status (Running, Done, Failed, Waiting,
 Finished). An amount chip held by several values shows it (`5 USDC ×2`). A
-contract chip whose package logo is the row's lead icon shows its name only.
+contract chip whose package logo is the row's lead icon shows its name only. An
+approve row's chip after the chain is the allowance as the host labels it
+(`5 USDC`, `all USDC`); an `all` allowance never adds into a total.
 
 An event without `display` is a plain row: its exact tool name, failed when its
 result (also a serialized child preview) is an error, else "Finished", never a
@@ -88,7 +90,8 @@ most one Result chip, and the step count.
 ## Groups
 
 Three or more successful reads (tier 2 and up) of one burst sharing
-`group.key` fold into one row at the first one's place, titled `group.done`
+`group.key` (opaque, `g:` + 16 hex: compared for equality only, never
+parsed) fold into one row at the first one's place, titled `group.done`
 (`running` while any runs) with `{n}` counted; writes, failures and waiting
 steps stay their own rows. Its chips are the chains (a count from three) and,
 when every member names a different wallet, the exact total of one asset and
