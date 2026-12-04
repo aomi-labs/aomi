@@ -1,29 +1,15 @@
-import type { DisplayChip, ToolStep } from "@aomi-labs/client";
-import { isFailedResult } from "@aomi-labs/client/trace";
-
-/** `unknown`: the host sent no display and the result reported no error. */
-export type Status = "success" | "waiting" | "failed" | "unknown";
-
-const WAITING = new Set(["awaiting_signature", "awaiting_approval", "pending"]);
+import type { ToolStep } from "@aomi-labs/client";
+import {
+  chipText,
+  stepOutcome,
+  type StepOutcome,
+} from "@aomi-labs/client/trace";
 
 /** How a finished step ended: an error result, else the host's display. */
-export function statusOf(step: ToolStep): Status {
-  if (isFailedResult(step.result)) return "failed";
-  const display = step.display;
-  if (!display) return "unknown";
-  const status = display.chips.find((chip) => chip.kind === "status");
-  if (
-    display.result?.kind === "problem" ||
-    (status?.kind === "status" && status.status === "failed")
-  )
-    return "failed";
-  return status?.kind === "status" && WAITING.has(status.status)
-    ? "waiting"
-    : "success";
-}
+export const statusOf = (step: ToolStep): StepOutcome =>
+  stepOutcome(step.display, step.result);
 
-/** Each status key as the glyph a terminal draws for it. */
-export const GLYPHS: Record<Status, string> = {
+export const GLYPHS: Record<StepOutcome, string> = {
   success: "✓",
   waiting: "◐",
   failed: "✗",
@@ -31,7 +17,7 @@ export const GLYPHS: Record<Status, string> = {
 };
 
 /** A status glyph in its terminal colour. */
-export const statusGlyph = (status: Status): string =>
+export const statusGlyph = (status: StepOutcome): string =>
   status === "success"
     ? paint.green(GLYPHS.success)
     : status === "waiting"
@@ -68,13 +54,6 @@ export const titleOf = (step: ToolStep) =>
   plain(step.display?.title.done ?? step.name);
 
 export const iconOf = (step: ToolStep) => step.display?.icon ?? "glyph:tool";
-
-/** A chip's text: the host's label, and how many values hold it. */
-const chipText = (chip: DisplayChip) => {
-  const count =
-    chip.kind === "amount" || chip.kind === "unbound" ? chip.count : undefined;
-  return count && count > 1 ? `${chip.label} ×${count}` : chip.label;
-};
 
 export const chipsOf = (step: ToolStep) =>
   plain((step.display?.chips ?? []).map(chipText).join(" · "));
