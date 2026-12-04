@@ -180,6 +180,7 @@ const routes: Record<string, unknown> = {
   "GET /v1/agent/sessions": {
     sessions: [
       { id: "thread-1", title: "Base swaps", updatedAt: at, archived: false },
+      { id: "thread-2", title: "Arc payments", updatedAt: at, archived: false },
     ],
     nextCursor: null,
   },
@@ -529,6 +530,11 @@ describe("sign-in", () => {
     expect(requests.find((r) => r.key === "GET /v1/agent/sessions")?.auth).toBe(
       "Bearer device-token",
     );
+    // --json prints one object per line for every item, never indented.
+    const listed = await cli("threads", "list", "--json");
+    expect(listed.code).toBe(0);
+    const lines = listed.stdout.trim().split("\n");
+    expect(lines.map((line) => JSON.parse(line).id)).toEqual(["thread-1", "thread-2"]);
   });
 });
 

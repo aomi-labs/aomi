@@ -5,7 +5,7 @@ import { loadState, updateState } from "../state";
 type Flags = ConnectFlags & { json?: boolean; limit?: number };
 
 function print(flags: Flags, threads: ThreadSummary[]) {
-  if (flags.json) return threads.forEach(json);
+  if (flags.json) return threads.forEach((item) => json(item));
   const active = loadState().thread;
   for (const thread of threads)
     out(
@@ -33,7 +33,7 @@ export async function show(flags: Flags, id?: string): Promise<void> {
   if (!thread) return out("No thread yet");
   const aomi = await connect(flags);
   const { messages } = await aomi.agent.thread(thread).history();
-  if (flags.json) return messages.forEach(json);
+  if (flags.json) return messages.forEach((item) => json(item));
   for (const message of messages)
     out(`${message.sender === "user" ? "›" : " "} ${message.text}\n`);
 }

@@ -74,7 +74,7 @@ export async function list(flags: Flags & { thread?: string }): Promise<void> {
     const commits = session.commits
       .all()
       .filter((view) => !isTerminalCommit(view));
-    if (flags.json) return commits.forEach(json);
+    if (flags.json) return commits.forEach((item) => json(item));
     if (!commits.length) return out("Nothing to sign or approve");
     for (const view of commits)
       out(
