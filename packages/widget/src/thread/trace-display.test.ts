@@ -635,6 +635,71 @@ describe("review scenarios", () => {
     expect(line([sent(2), sent(2)])).toBe("Sent 2 transactions +1");
   });
 
+  it("G7: never repeats an owner the phrase already says", () => {
+    const prepared = (noun: string, owner: string, verb = "Prepared") =>
+      shown(`${verb} ${noun}`, { verb, noun, owner }, 1, "package:x", [BASE]);
+    // s1: the noun names the package; s4: the verb is the package's own.
+    expect(line([prepared("0xfde4…9bb2 swap to USDC", "Swap")])).toBe(
+      "Prepared 0xfde4…9bb2 swap to USDC",
+    );
+    expect(line([prepared("0.008628 WETH", "Bridge", "Bridged")])).toBe(
+      "Bridged 0.008628 WETH",
+    );
+    // s5: "read SPL Token SPL Token program".
+    expect(
+      line([
+        check("ETH balance"),
+        shown(
+          "Read SPL Token program",
+          { verb: "Read", noun: "SPL Token program", owner: "SPL Token" },
+          3,
+          "package:aomi/spl-token",
+          [SOLANA],
+        ),
+      ]),
+    ).toBe("Checked ETH balance and read SPL Token program");
+    // Other owners still read as before.
+    expect(line([withdrawal("Aave")])).toBe("Prepared Aave withdrawal");
+  });
+
+  it("G7: an empty noun names its owner, never a stray comma", () => {
+    const jupiter = shown(
+      "Prepared",
+      { verb: "Prepared", noun: "", owner: "Jupiter" },
+      1,
+      "package:aomi/jupiter",
+      [SOLANA],
+    );
+    const stage = (noun: string) =>
+      shown(`Prepared ${noun}`, { verb: "Prepared", noun }, 1, "x", [SOLANA]);
+    const text = line([jupiter, stage("Prepare transaction"), jupiter]);
+    expect(text).not.toMatch(/ ,|, ,|,\s*\+/);
+    expect(text).toBe("Prepared Jupiter, Prepare transaction +1");
+    expect(line([jupiter])).toBe("Prepared Jupiter");
+    const swap = shown(
+      "Prepared",
+      { verb: "Prepared", noun: "", owner: "Swap" },
+      1,
+      "package:aomi/swap",
+      [BASE],
+    );
+    expect(line([swap, jupiter])).toBe("Prepared Swap and Jupiter");
+  });
+
+  it("G7: adds typed transaction counts of one verb", () => {
+    const discarded = (n: number) =>
+      shown(
+        `Discarded ${n} transactions`,
+        { verb: "Discarded", noun: `${n} transactions` },
+        1,
+        "glyph:prohibit",
+        [SOLANA, count(n, "transactions")],
+      );
+    expect(line([discarded(9), discarded(7)])).toBe(
+      "Discarded 16 transactions",
+    );
+  });
+
   it("B5: a host phrase with “and” in it still takes a second verb", () => {
     const found = shown(
       "Found JUP",
