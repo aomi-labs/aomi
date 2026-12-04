@@ -1435,6 +1435,15 @@ describe("portal surface: backend /api allowlist, payment and public routes", ()
     expect((await portal("/api/tokens/usdc/icon", { method: "POST" })).status).toBe(405);
   });
 
+  it("lets an embedding page load a public icon as a CSS mask, without credentials", async () => {
+    for (const path of ["/api/tokens/usdc/icon", "/api/packages/acme%2Ffeed/icon"]) {
+      const icon = await portal(path, { headers: { origin: "https://partner.example" } });
+      expect(icon.status).toBe(200);
+      expect(icon.headers.get("access-control-allow-origin")).toBe("*");
+      expect(icon.headers.get("access-control-allow-credentials")).toBeNull();
+    }
+  });
+
   it("serves discovery and the public catalog credential-free", async () => {
     const catalog = await portal("/.well-known/api-catalog", {
       headers: { cookie: "session=user" },
