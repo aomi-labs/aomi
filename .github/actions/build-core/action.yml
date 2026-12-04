@@ -10,7 +10,7 @@ runs:
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       with:
         repository: aomi-labs/aomi-sdk
-        ref: 55b83f7ebf9f7c2db5df6fe743afc52cffa8a311
+        ref: 74efb13ee466f14015e687e5d9895fbf2578641c
         path: output/aomi-sdk
         persist-credentials: false
 
