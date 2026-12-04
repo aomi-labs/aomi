@@ -17,6 +17,7 @@ import { core } from "../build-core";
 import { CliError, json, messageOf, out, table, usage } from "../context";
 import {
   bundle,
+  buildOrigin,
   packagesOf,
   selected,
   TokenRegistry,
@@ -45,13 +46,8 @@ function builderKey(flags: BuilderFlags): string {
  * at `/api/build/<path>` and swaps the key for a builder bearer.
  */
 function builder(flags: BuilderFlags): ManagerClient {
-  const origin = (
-    flags.buildUrl ??
-    process.env.AOMI_BUILD_URL ??
-    "https://aomi.build"
-  ).replace(/\/+$/, "");
   return new ManagerClient({
-    url: origin,
+    url: buildOrigin(flags),
     bearer: builderKey(flags),
     fetch: async (input, init) => {
       const url = new URL(String(input));
@@ -127,13 +123,17 @@ function inside(dir: string, path: string): string {
   return clean;
 }
 
-function print(kind: ReleaseKind, result: Published): void {
+/** A published release, and for a package the core's title coverage. */
+type Released = Published & { coverage?: string };
+
+function print(kind: ReleaseKind, result: Released): void {
   const { release } = result;
   if (kind === "package" && "size" in release) {
     out(
       `published ${result.id} ${packageVersion(release, release.number)} (release ${release.number}, ${release.digest}) · live ${result.live ?? "-"}`,
     );
     out(buildDescription(release));
+    if (result.coverage) out(`Titles  ${result.coverage}`);
   } else {
     out(
       `${kind} ${result.id}  release ${release.number}  ${release.digest ?? "migrated"}  live ${result.live ?? "-"}`,
@@ -196,7 +196,7 @@ export async function publish(flags: PublishFlags): Promise<void> {
   const release = async (
     kind: ReleaseKind,
     name: string,
-    upload: (id: string, at: (phase: Phase) => void) => Promise<Published>,
+    upload: (id: string, at: (phase: Phase) => void) => Promise<Released>,
   ) => {
     let phase: Phase = "upload";
     try {
@@ -239,9 +239,15 @@ export async function publish(flags: PublishFlags): Promise<void> {
     for (const { name, dir } of packages) {
       await release("package", name!, async (id, at) => {
         const file = join(bundles, `${name}.tar`);
-        bundle({ dir, name: name! }, flags, file, at, await tokens.args(dir));
+        const { coverage } = await bundle(
+          { dir, name: name! },
+          flags,
+          file,
+          tokens,
+          at,
+        );
         at("upload");
-        return refused(
+        const published = await refused(
           client.publishPackage({
             name: id,
             bundle: readFileSync(file),
@@ -249,6 +255,7 @@ export async function publish(flags: PublishFlags): Promise<void> {
             sourceCommit: process.env.GITHUB_SHA,
           }),
         );
+        return coverage ? { ...published, coverage } : published;
       });
     }
 

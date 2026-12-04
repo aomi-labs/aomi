@@ -44,9 +44,10 @@ this breaking release on the release PR before it ships.
 The CLI prints each step's host title and chips (`--json`: `icon` is the
 host's icon key, `tool` the exact tool name; a step without display and no
 error is `status: "unknown"`, one whose result is an error `"failed"`).
-`aomi build check`, `pack` and `publish` hold a package's `[onchain]` token
-entries against the `aomi/tokens` registry: `--tokens <folder or bundle>`, else
-the Build API's (fetched once per run), and print the core's title coverage
+`aomi build check`, `test`, `pack` and `publish` hold a package's `[onchain]`
+token entries against the `aomi/tokens` registry: `--tokens <folder or bundle>`,
+else the Build API's (fetched once per run when the core asks for it, also for
+entries in a file `aomi.toml` includes), and print the core's title coverage
 (`Titles  all titled` / `Titles  no title: …`; `--json`: `coverage`). The
 platform packages carry `aomi-build-core` 2.1.0. The
 widget renders display as given: titles, typed chips with monochrome token

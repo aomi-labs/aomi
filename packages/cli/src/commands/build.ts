@@ -62,25 +62,27 @@ export type TokenFlags = { tokens?: string; buildUrl?: string };
 
 type Packed = { digest: string; coverage?: string };
 
-/** The Build API route serving the live `aomi/tokens` release as a
- * bundle, the form `aomi-build-core check --tokens` reads. */
-export const TOKENS_ROUTE = "/api/build/tokens";
-
-/** Whether a package folder's `aomi.toml` has `[onchain]` token entries. */
-function hasTokenEntries(dir: string): boolean {
-  const path = join(dir, "aomi.toml");
-  if (!existsSync(path)) return false;
-  const { onchain } = parseToml(readFileSync(path, "utf8")) as {
-    onchain?: Record<string, unknown>;
-  };
-  return Object.values(onchain ?? {}).some(
-    (entry) => !!entry && typeof entry === "object" && "token" in entry,
+/** The Build edge: `--build-url`, else `AOMI_BUILD_URL`, else aomi.build. */
+export const buildOrigin = (flags: { buildUrl?: string }) =>
+  (flags.buildUrl ?? process.env.AOMI_BUILD_URL ?? "https://aomi.build").replace(
+    /\/+$/,
+    "",
   );
-}
+
+/** The Build API route serving the live `aomi/tokens` release as a
+ * bundle, the form `aomi-build-core --tokens` reads. */
+const TOKENS_ROUTE = "/api/build/tokens";
+
+/** The core's refusal of a package with token entries and no registry. */
+const needsTokens = (reply: object): reply is CoreRefusal =>
+  "error" in reply &&
+  (reply as CoreRefusal).error.message.includes("--tokens");
 
 /**
  * The token registry for one CLI run: `--tokens` as given, else fetched from
- * the Build API the first time a package needs it and kept for the run.
+ * the Build API the first time the core asks for it and kept for the run.
+ * The CLI never reads a manifest to decide: the core does (token entries may
+ * sit in a file `aomi.toml` includes, or inside a bundle).
  */
 export class TokenRegistry {
   private fetched?: Promise<string>;
@@ -88,10 +90,13 @@ export class TokenRegistry {
 
   constructor(private readonly flags: TokenFlags) {}
 
-  /** `--tokens <path>` when given or when the folder has token entries. */
-  async args(dir: string): Promise<string[]> {
-    if (!this.flags.tokens && !hasTokenEntries(dir)) return [];
-    return ["--tokens", await this.path()];
+  /** Run a core command, with `--tokens` when given or when it asks. */
+  async reply<T extends object>(args: string[]): Promise<T | CoreRefusal> {
+    if (this.flags.tokens)
+      return coreReply<T>([...args, "--tokens", await this.path()]);
+    const reply = coreReply<T>(args);
+    if (!needsTokens(reply)) return reply;
+    return coreReply<T>([...args, "--tokens", await this.path()]);
   }
 
   /** The registry bundle or folder, fetched at most once. */
@@ -101,12 +106,7 @@ export class TokenRegistry {
   }
 
   private async download(): Promise<string> {
-    const origin = (
-      this.flags.buildUrl ??
-      process.env.AOMI_BUILD_URL ??
-      "https://aomi.build"
-    ).replace(/\/+$/, "");
-    const url = `${origin}${TOKENS_ROUTE}`;
+    const url = `${buildOrigin(this.flags)}${TOKENS_ROUTE}`;
     const failed = (why: string) =>
       new CliError(
         `Could not fetch the aomi/tokens registry from ${url} (${why}); pass --tokens <aomi/tokens folder or bundle>`,
@@ -238,13 +238,13 @@ function component({ dir, name }: PackageEntry, flags: BuildFlags) {
  * packs and checks it to `out` with `aomi-build-core`, as the Manager does
  * at publish.
  */
-export function bundle(
+export async function bundle(
   entry: PackageEntry,
   flags: BuildFlags,
   out: string,
+  tokens: TokenRegistry,
   at: (phase: Phase) => void = () => {},
-  tokens: readonly string[] = [],
-): Packed {
+): Promise<Packed> {
   at("build");
   const built = component(entry, flags);
   at("pack");
@@ -256,8 +256,17 @@ export function bundle(
     out,
   ]);
   at("check");
-  const { coverage } = core<{ coverage?: string }>(["check", out, ...tokens]);
+  const { coverage } = refusedBy(
+    await tokens.reply<{ coverage?: string }>(["check", out]),
+  );
   return { ...packed, coverage };
+}
+
+/** A core reply, its refusal as a CLI error. */
+function refusedBy<T extends object>(reply: T | CoreRefusal): T {
+  if ("error" in reply)
+    throw new CliError(`${reply.error.code}: ${reply.error.message}`);
+  return reply;
 }
 
 type Each = BuildFlags & { root?: string; package?: string[]; json?: boolean };
@@ -297,13 +306,7 @@ export async function pack(
   await withTokens(flags, (tokens) =>
     each(flags, async (entry) => {
       const path = join(dir, `${entry.name}.tar`);
-      const { digest, coverage } = bundle(
-        entry,
-        flags,
-        path,
-        undefined,
-        await tokens.args(entry.dir),
-      );
+      const { digest, coverage } = await bundle(entry, flags, path, tokens);
       if (flags.json)
         json({ package: entry.name, out: path, digest, coverage });
       else {
@@ -323,14 +326,10 @@ function printVersion(release: CoreRelease) {
 
 type Checked = { release: CoreRelease; coverage?: string };
 
-/** The core's refusal of a package with token entries and no registry. */
-const needsTokens = (reply: Checked | CoreRefusal) =>
-  "error" in reply && reply.error.message.includes("--tokens");
-
 /**
- * `aomi build check`: a folder with `[onchain]` token entries is checked
- * against the registry (`--tokens`, else the Build API's); a bundle file,
- * whose manifest the CLI does not read, gets it when the core asks.
+ * `aomi build check`: a folder or bundle with `[onchain]` token entries is
+ * checked against the registry (`--tokens`, else the Build API's, fetched
+ * when the core asks for it).
  */
 export async function check(
   flags: TokenFlags & { json?: boolean; wasm?: string },
@@ -343,9 +342,7 @@ export async function check(
     ...(flags.wasm ? ["--wasm", resolve(flags.wasm)] : []),
   ];
   await withTokens(flags, async (tokens) => {
-    let reply = coreReply<Checked>([...args, ...(await tokens.args(target))]);
-    if (needsTokens(reply) && !flags.tokens)
-      reply = coreReply<Checked>([...args, "--tokens", await tokens.path()]);
+    const reply = await tokens.reply<Checked>(args);
     if (flags.json) json(reply);
     if ("error" in reply)
       throw new CliError(`${reply.error.code}: ${reply.error.message}`);
@@ -418,23 +415,27 @@ function printFixtures(report: FixtureReport) {
 
 /**
  * Run the selected packages' fixture cases on their compiled components.
- * The core's `test` checks the component only; token entries are `check`'s
- * and publish's (it lists them under "checked only at publish").
+ * The core's `test` checks the release as `check` does, so a package with
+ * token entries gets the run's registry too.
  */
-export async function test(flags: Each & { case?: string[] }): Promise<void> {
-  await each(flags, (entry) => {
-    const built = component(entry, flags);
-    const reply = coreReply<FixtureReport>([
-      "test",
-      entry.dir,
-      ...(built ? ["--wasm", built] : []),
-      ...(flags.case ?? []).flatMap((stem) => ["--case", stem]),
-    ]);
-    if (flags.json) json(reply);
-    else if ("cases" in reply) printFixtures(reply);
-    if (reply.error)
-      throw new CliError(`${reply.error.code}: ${reply.error.message}`);
-  });
+export async function test(
+  flags: Each & TokenFlags & { case?: string[] },
+): Promise<void> {
+  await withTokens(flags, (tokens) =>
+    each(flags, async (entry) => {
+      const built = component(entry, flags);
+      const reply = await tokens.reply<FixtureReport>([
+        "test",
+        entry.dir,
+        ...(built ? ["--wasm", built] : []),
+        ...(flags.case ?? []).flatMap((stem) => ["--case", stem]),
+      ]);
+      if (flags.json) json(reply);
+      else if ("cases" in reply) printFixtures(reply);
+      if (reply.error)
+        throw new CliError(`${reply.error.code}: ${reply.error.message}`);
+    }),
+  );
 }
 
 type Finding = { level: string; subject: string; message: string };

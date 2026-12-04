@@ -209,8 +209,30 @@ if (args.includes("--tokens"))
 const cans = fs.existsSync(__dirname + "/canned.json")
   ? JSON.parse(fs.readFileSync(__dirname + "/canned.json", "utf8"))
   : {};
+// Like build-core 597f55c: \`check\` and \`test\` refuse a package with token
+// entries (in aomi.toml or a file it includes, or in a packed bundle) when
+// no --tokens is given. Pack does not read the registry.
+const hasTokens = (target) => {
+  if (!target || !fs.existsSync(target)) return false;
+  if (fs.statSync(target).isFile())
+    return fs.readFileSync(target, "utf8").includes("token entries");
+  return fs
+    .readdirSync(target)
+    .filter((file) => file.endsWith(".toml"))
+    .some((file) => /^token = /m.test(fs.readFileSync(join(target, file), "utf8")));
+};
+const bare = !args.includes("--tokens");
 const canned =
-  (args[0] === "check" && !args.includes("--tokens") && cans["check-bare"]) ||
+  (args[0] === "check" && bare && cans["check-bare"]) ||
+  ((args[0] === "check" || args[0] === "test") && bare && hasTokens(args[1])
+    ? {
+        error: {
+          code: "manifest_invalid",
+          message:
+            "[onchain] token entries are checked against the aomi/tokens registry, and none was given: \`aomi build\` fetches it from the Build API; offline, pass --tokens <aomi/tokens folder or bundle file>",
+        },
+      }
+    : undefined) ||
   cans[args[0]];
 if (canned) {
   answer(canned);
@@ -236,7 +258,10 @@ if (args[0] === "pack" && name === "broken") {
   process.exit(1);
 }
 if (args[0] === "pack") {
-  fs.writeFileSync(args[args.indexOf("--out") + 1], "bundle");
+  fs.writeFileSync(
+    args[args.indexOf("--out") + 1],
+    hasTokens(args[1]) ? "bundle with token entries" : "bundle",
+  );
   answer({ digest: "sha256:b" });
   process.exit(0);
 }
@@ -1160,7 +1185,11 @@ answer({});
       expect(tokenFetches()).toHaveLength(1);
       expect(tokenFetches()[0]!.redirect).toBe("error");
       expect(tokensLog()).toEqual([registry]);
-      expect(log()[0]).toContain("--tokens");
+      // The core decides: asked bare, it names the registry; asked again with it.
+      expect(log().map((call) => call.includes("--tokens"))).toEqual([
+        false,
+        true,
+      ]);
     });
 
     it("check passes --tokens through and never fetches", async () => {
@@ -1222,7 +1251,8 @@ answer({});
       expect(result.stderr).toContain(
         `Could not fetch the aomi/tokens registry from ${BUILD}/api/build/tokens (HTTP 404); pass --tokens <aomi/tokens folder or bundle>`,
       );
-      expect(existsSync(join(root, "core.log"))).toBe(false);
+      expect(log()).toHaveLength(1);
+      expect(log()[0]).not.toContain("--tokens");
     });
 
     it("pack fetches the registry once per run, checks each package with token entries against it, and prints coverage", async () => {
@@ -1251,7 +1281,9 @@ answer({});
       expect(tokenFetches()).toHaveLength(1);
       const checks = log().filter((call) => call[0] === "check");
       expect(checks.map((call) => call.includes("--tokens"))).toEqual([
+        false,
         true,
+        false,
         true,
         false,
       ]);
@@ -1278,26 +1310,20 @@ answer({});
       ]);
     });
 
-    it("test prints the coverage a fixture report carries and fetches nothing, since the core's test takes no registry", async () => {
-      withTokens("price");
-      write(
-        "canned.json",
-        JSON.stringify({
-          test: {
-            package: "price",
-            version: "1.4.0",
-            engine: "^1.0",
-            provenance: builtWith,
-            digest: "sha256:b",
-            coverage: "no title: price",
-            passed: 0,
-            failed: 0,
-            cases: [],
-            host_checks: { publish: [], stage: [] },
-          },
-        }),
-      );
-      const result = await cli(
+    const report = {
+      package: "price",
+      version: "1.4.0",
+      engine: "^1.0",
+      provenance: builtWith,
+      digest: "sha256:b",
+      coverage: "no title: price",
+      passed: 0,
+      failed: 0,
+      cases: [],
+      host_checks: { publish: [], stage: [] },
+    };
+    const runTest = (...extra: string[]) =>
+      cli(
         "build",
         "test",
         "--root",
@@ -1305,14 +1331,175 @@ answer({});
         "--no-build",
         "--wasm",
         `price=${join(root, "price.wasm")}`,
+        ...extra,
       );
+
+    it("test hands the core the registry it asks for, and prints the coverage", async () => {
+      withTokens("price");
+      write("canned.json", JSON.stringify({ test: report }));
+      const result = await runTest();
+      expect(result.code).toBe(0);
       expect(result.stdout.split("\n").slice(0, 3)).toEqual([
         "price  0 passed, 0 failed",
         `1.4.0 · ${builtLine}`,
         "Titles  no title: price",
       ]);
-      expect(tokenFetches()).toHaveLength(0);
+      expect(tokenFetches()).toHaveLength(1);
+      const tests = log().filter((call) => call[0] === "test");
+      expect(tests.map((call) => call.includes("--tokens"))).toEqual([
+        false,
+        true,
+      ]);
+      expect(tokensLog()).toEqual([registry]);
+    });
+
+    it("test passes --tokens through, and leaves a package without token entries alone", async () => {
+      write("my-tokens.tar", "local tokens");
+      write("canned.json", JSON.stringify({ test: report }));
+      expect((await runTest()).code).toBe(0);
       expect(log().some((call) => call.includes("--tokens"))).toBe(false);
+      withTokens("price");
+      expect(
+        (await runTest("--tokens", join(root, "my-tokens.tar"))).code,
+      ).toBe(0);
+      expect(tokenFetches()).toHaveLength(0);
+      expect(tokensLog()).toEqual(["local tokens"]);
+    });
+
+    it("pack and publish find token entries in a file aomi.toml includes", async () => {
+      // The packages repo's aomi/tokens layout: `onchain = "onchain.toml"`.
+      write(
+        "packages/price/aomi.toml",
+        '[package]\nname = "price"\nversion = "1.4.0"\nonchain = "onchain.toml"\n',
+      );
+      write(
+        "packages/price/onchain.toml",
+        '[onchain.msol]\naddress = { solana = "mSoL" }\ntoken = { symbol = "mSOL", decimals = 9 }\n',
+      );
+      write("canned.json", JSON.stringify({ check: { coverage: "all titled" } }));
+      const packed = await cli(
+        "build",
+        "pack",
+        "--root",
+        root,
+        "--no-build",
+        "--out",
+        join(root, "dist"),
+        "--json",
+      );
+      expect(packed.code).toBe(0);
+      expect(tokenFetches()).toHaveLength(1);
+      expect(tokensLog()).toEqual([registry]);
+
+      sent = [];
+      rmSync(join(root, "tokens.log"));
+      answers["POST /api/build/packages/alice%2Fprice/releases"] =
+        Response.json({
+          package: "alice/price",
+          release: release(4),
+          live: 3,
+        });
+      const published = await cli(
+        "build",
+        "publish",
+        "--root",
+        root,
+        "--package",
+        "price",
+        "--no-build",
+      );
+      expect(published.stderr).toBe("");
+      expect(published.code).toBe(0);
+      expect(published.stdout).toContain("Titles  all titled\n");
+      expect(tokenFetches()).toHaveLength(1);
+      expect(tokensLog()).toEqual([registry]);
+    });
+
+    it("publish reports its registry and coverage per package, a failed fetch at check", async () => {
+      withTokens("price");
+      write("canned.json", JSON.stringify({ check: { coverage: "no title: price" } }));
+      answers["POST /api/build/packages/alice%2Fprice/releases"] =
+        Response.json({
+          package: "alice/price",
+          release: release(4),
+          live: 3,
+        });
+      const published = await cli(
+        "build",
+        "publish",
+        "--root",
+        root,
+        "--package",
+        "price",
+        "--no-build",
+        "--json",
+      );
+      expect(published.code).toBe(0);
+      expect(lines(published.stdout)).toEqual([
+        expect.objectContaining({
+          package: "alice/price",
+          coverage: "no title: price",
+        }),
+      ]);
+
+      answers["GET /api/build/tokens"] = new Response("", { status: 503 });
+      sent = [];
+      const failed = await cli(
+        "build",
+        "publish",
+        "--root",
+        root,
+        "--package",
+        "price",
+        "--no-build",
+        "--json",
+      );
+      expect(failed.code).toBe(1);
+      expect(lines(failed.stdout).at(-1)).toEqual({
+        failed: [
+          expect.objectContaining({
+            kind: "package",
+            name: "price",
+            phase: "check",
+          }),
+        ],
+      });
+      expect(
+        sent.filter((call) => call.method === "POST"),
+      ).toHaveLength(0);
+    });
+
+    it("leaves TOML to the core: an i64 literal packs, a malformed manifest gets the core's refusal", async () => {
+      write(
+        "packages/price/aomi.toml",
+        '[package]\nname = "price"\nversion = "1.4.0"\n\n[onchain.big]\naddress = { base = "0x1" }\nmax = 9007199254740993\n',
+      );
+      write("canned.json", JSON.stringify({ check: { coverage: "all titled" } }));
+      const packed = await cli(
+        "build",
+        "pack",
+        "--root",
+        root,
+        "--no-build",
+        "--out",
+        join(root, "dist"),
+      );
+      expect(packed.stderr).toBe("");
+      expect(packed.code).toBe(0);
+
+      write("packages/price/aomi.toml", "[package\nname = ");
+      const refusal = {
+        error: { code: "manifest_invalid", message: "aomi.toml: expected ]" },
+      };
+      write("canned.json", JSON.stringify({ check: refusal }));
+      const checked = await cli(
+        "build",
+        "check",
+        join(root, "packages/price"),
+        "--json",
+      );
+      expect(checked.code).toBe(1);
+      expect(lines(checked.stdout)).toEqual([refusal]);
     });
   });
 
