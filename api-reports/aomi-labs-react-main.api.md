@@ -419,6 +419,7 @@ export function useActions(session: Session | undefined): {
                     step?: number | null;
                     uiMultiplier?: string;
                     icon?: string;
+                    badge?: string;
                 }[];
                 approvals: {
                     account: string;
@@ -437,6 +438,7 @@ export function useActions(session: Session | undefined): {
                     cluster?: string | null;
                     step?: number | null;
                     icon?: string;
+                    badge?: string;
                 }[];
                 fees: {
                     account?: string | null;
@@ -576,6 +578,7 @@ export function useActions(session: Session | undefined): {
                     step?: number | null;
                     uiMultiplier?: string;
                     icon?: string;
+                    badge?: string;
                 }[];
                 approvals: {
                     account: string;
@@ -594,6 +597,7 @@ export function useActions(session: Session | undefined): {
                     cluster?: string | null;
                     step?: number | null;
                     icon?: string;
+                    badge?: string;
                 }[];
                 fees: {
                     account?: string | null;
