@@ -10228,8 +10228,8 @@
         "description": "Better Auth OAuth 2.1 authorization-code/device grants. Access tokens are exact-resource bound; the Portal BFF verifies them and delegates a downscoped internal bearer.",
         "flows": {
           "authorizationCode": {
-            "authorizationUrl": "http://localhost:3000/api/auth/oauth2/authorize",
-            "tokenUrl": "http://localhost:3000/api/auth/oauth2/token",
+            "authorizationUrl": "https://aomi.chat/api/auth/oauth2/authorize",
+            "tokenUrl": "https://aomi.chat/api/auth/oauth2/token",
             "scopes": {
               "aomi:read": "Read your Builds, sessions, wallets and their rules",
               "aomi:act": "Everything in aomi:read, plus chat with hosted agents, pay for and retrieve Builds, and tighten or ask to loosen wallet rules",
@@ -10243,13 +10243,13 @@
             }
           }
         },
-        "x-device-authorization-url": "http://localhost:3000/api/auth/device/code",
+        "x-device-authorization-url": "https://aomi.chat/api/auth/device/code",
         "x-aomi-resources": {
-          "agent": "http://localhost:3000/v1/agent",
-          "pipeline": "http://localhost:3000/v1/pipeline",
-          "mcp": "http://localhost:3000/v1/mcp",
-          "agentMcp": "http://localhost:3000/v1/mcp/{publisher}/{name}",
-          "account": "http://localhost:3000/v1/account"
+          "agent": "https://aomi.chat/v1/agent",
+          "pipeline": "https://aomi.chat/v1/pipeline",
+          "mcp": "https://aomi.chat/v1/mcp",
+          "agentMcp": "https://aomi.chat/v1/mcp/{publisher}/{name}",
+          "account": "https://aomi.chat/v1/account"
         }
       },
       "paymentOAuth": {
