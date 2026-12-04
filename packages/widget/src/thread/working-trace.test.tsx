@@ -7,6 +7,7 @@ import type { TaskRunState } from "@aomi-labs/react";
 import { ChatViewContext } from "../../../react/src/state/use-chat-view";
 import { createChatViewStore } from "../../../react/src/state/chat-view-store";
 import { ClockIcon } from "@/icons/ui-icons";
+import { RabbyIcon } from "@/icons/wallet-icons";
 import { hasIcon } from "@/test/icon-glyph";
 
 vi.mock("./markdown-text", async () => {
@@ -269,6 +270,101 @@ describe("WorkingTrace", () => {
         (chip) => chip.textContent,
       ),
     ).toEqual(["Arc", "1 transaction", "Awaiting signature", "Rabby"]);
+  });
+
+  it("draws a pile of up to three token marks before the count", () => {
+    const { container } = render(
+      <ToolChipView
+        chip={{
+          kind: "count",
+          n: 4,
+          of: "tokens",
+          label: "4 tokens",
+          marks: [
+            { icon: "token:usdc" },
+            { icon: "token:eth" },
+            { icon: "token:generic", symbol: "aBasUSDC" },
+            { icon: "token:dai" },
+          ],
+        }}
+      />,
+    );
+    const pile = container.querySelector("[data-token-pile]")!;
+    const marks = [...pile.querySelectorAll<HTMLElement>("[data-token-mark]")];
+    expect(marks.map((mark) => mark.dataset.tokenMark)).toEqual([
+      "/api/tokens/usdc/icon",
+      "/api/tokens/eth/icon",
+      "generic",
+    ]);
+    expect(marks[2]!.dataset.tokenSymbol).toBe("aBa");
+    expect(container.querySelector("[data-chip]")).toHaveTextContent(
+      "4 tokens",
+    );
+  });
+
+  it("names the connected wallet with its provider's logo", () => {
+    const { container } = render(
+      <ToolChipView
+        chip={{
+          kind: "wallet",
+          label: "Rabby",
+          icon: "wallet:rabby",
+          address: "0x1111111111111111111111111111111111111111",
+        }}
+      />,
+    );
+    const chip = container.querySelector('[data-chip="wallet"]')!;
+    expect(chip).toHaveTextContent("Rabby");
+    const logo = render(<RabbyIcon />).container.querySelector("svg")!;
+    expect(chip.querySelector("svg")?.innerHTML).toBe(logo.innerHTML);
+  });
+
+  it("opens a row into the host's decoded details, addresses as named chips", () => {
+    const display: Display = {
+      icon: "glyph:contract-read",
+      title: {
+        running: "Checking",
+        done: "Checked Aave USDC reserve",
+        source: "model",
+      },
+      phrase: { verb: "Checked", noun: "Aave USDC reserve" },
+      tier: 2,
+      chips: [text("chain:eip155:8453", "Base")],
+      details: [
+        { label: "Function", value: "getReserveTokensAddresses" },
+        {
+          label: "aTokenAddress",
+          chip: {
+            kind: "token",
+            chain: "eip155:8453",
+            address: "0x4e65fe4dba92790696d040ac24aa414708f5c0ab",
+            name: "Aave Base USDC",
+            label: "aBasUSDC",
+            icon: "token:generic",
+            vouched: false,
+          },
+        },
+      ],
+    };
+    const { container, getByText } = render(
+      <ToolStepRow
+        view={stepView("evm_call", display, true)}
+        argsText='{"raw":"0x"}'
+        detailText="0x00"
+        active={false}
+        animate={false}
+      />,
+    );
+    fireEvent.click(getByText("Checked Aave USDC reserve"));
+    const details = container.querySelector('[data-testid="trace-details"]')!;
+    expect(details).toHaveTextContent("FunctiongetReserveTokensAddresses");
+    const chip = details.querySelector('[data-chip="token"]')!;
+    expect(chip).toHaveTextContent("aBasUSDC");
+    expect(
+      chip.querySelector<HTMLElement>("[data-token-mark]")?.dataset.tokenSymbol,
+    ).toBe("aBa");
+    // Decoded fields replace the raw bytes.
+    expect(container.querySelector("pre")).toBeNull();
   });
 
   it("shows a cut chip amount exact and grouped on tap, hover-only in a header (G9 D2-9)", () => {

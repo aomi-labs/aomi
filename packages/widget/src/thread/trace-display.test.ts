@@ -13,6 +13,7 @@ import {
   failedTally,
   groupMembers,
   groupRows,
+  memberChips,
   stepView,
   sumChips,
 } from "./trace-display";
@@ -328,6 +329,21 @@ describe("grouping inside the dropdown", () => {
         usdt(SOLANA, "1", "C"),
       ]),
     ).toBe("Checked USDT balance ×3");
+  });
+
+  it("opens a group into each item's own subject and amount", () => {
+    const [folded] = groupRows(
+      steps([usdt(BASE, "2.5", "A"), usdt(BASE, "1", "B")]),
+    );
+    if (folded?.kind !== "group") throw new Error("not a group");
+    expect(
+      folded.steps.map((step) =>
+        memberChips(step.view, folded.view).map((chip) => chip.label),
+      ),
+    ).toEqual([
+      ["2.5 USDT", "A"],
+      ["1 USDT", "B"],
+    ]);
   });
 
   it("keeps failed, write, differently keyed and interrupted steps apart", () => {

@@ -20,6 +20,7 @@ import {
   SOLANA_UNKNOWN,
   status,
   step,
+  text,
   wallet,
   type Scenario,
 } from "@/test/trace-fixtures";
@@ -155,6 +156,51 @@ describe("the playground scenarios, rendered from display", () => {
     );
     expect(sign.querySelector(".aui-working-step-header")).toHaveTextContent(
       "Waiting",
+    );
+  });
+
+  it("shows a folded simulation's moved result on the row it folds into", () => {
+    const out = amount(BASE, "54.79", "USDT", {
+      direction: "out",
+      label: "−54.79 USDT",
+    });
+    const received = amount(BASE, "54.51", "USDC", {
+      direction: "in",
+      label: "+54.51 USDC",
+    });
+    const { bursts } = renderScenario({
+      name: "swap",
+      parts: [
+        {
+          steps: [
+            step("Prepared", "USDT swap", {
+              tier: 1,
+              icon: "glyph:prepare",
+              chips: [BASE, text("package:aomi/swap", "Swap")],
+              refs: ["call:1"],
+            }),
+            step("Simulated", "1 transaction", {
+              tier: 1,
+              icon: "glyph:simulate",
+              chips: [BASE, out, received],
+              result: { kind: "moved", chip: out, received },
+              absorb: { kind: "simulate", into: ["call:1"] },
+            }),
+          ],
+        },
+      ],
+      lines: [],
+      results: [],
+    });
+    const line = lineOf(bursts[0]!);
+    expect(
+      line.querySelector('[data-testid="trace-result-chip"]'),
+    ).toHaveTextContent("−54.79 USDT→+54.51 USDC");
+    fireEvent.click(line);
+    const rows = bursts[0]!.querySelectorAll(".aui-working-step");
+    expect(rows[0]).toHaveTextContent("Prepared USDT swap");
+    expect(rows[0]!.querySelector("[data-moved]")).toHaveTextContent(
+      "−54.79 USDT→+54.51 USDC",
     );
   });
 
