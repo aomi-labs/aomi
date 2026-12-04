@@ -261,6 +261,79 @@ describe("sidebar wallet disclosures", () => {
     );
   });
 
+  it("cuts long amounts to six decimals like chips, exact on hover, never clipped (G7 s4)", () => {
+    const weth = "0x4200000000000000000000000000000000000006";
+    review({
+      type: "execute_evm",
+      transactions: [
+        {
+          chain_id: 8453,
+          from: account,
+          to: weth,
+          data: "0x",
+          kind: "bridge",
+          label: "Bridge",
+        },
+      ],
+      simulation: {
+        ...simulation(),
+        balanceChanges: [
+          {
+            account,
+            asset: weth,
+            amount: "8628513992210969",
+            direction: "out",
+            standard: "erc20",
+            symbol: "WETH",
+            decimals: 18,
+            chainId: 8453,
+          },
+          {
+            account,
+            asset: "native",
+            amount: "6436286795822990",
+            direction: "in",
+            symbol: "ETH",
+            decimals: 18,
+            chainId: 8453,
+          },
+        ],
+        approvals: [
+          {
+            account,
+            spender,
+            asset: weth,
+            kind: "allowance",
+            standard: "erc20",
+            amount: "8628513992210969",
+            symbol: "WETH",
+            decimals: 18,
+            approved: true,
+            unlimited: false,
+            chainId: 8453,
+          },
+        ],
+      },
+    });
+    const [out, into] = screen.getAllByTestId("asset-effect");
+    const outAmount = out!.querySelector<HTMLElement>("span[title]")!;
+    expect(outAmount).toHaveTextContent(/^−0\.008628 WETH$/);
+    expect(outAmount).toHaveAttribute("title", "0.008628513992210969");
+    expect(outAmount.parentElement).toHaveClass(
+      "truncate",
+      "whitespace-nowrap",
+    );
+    expect(into).toHaveTextContent("+0.006436");
+    expect(into).not.toHaveTextContent("0.0064362");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Next wallet impact page" }),
+    );
+    const title = screen.getByText("Allow 0.008628 WETH");
+    expect(title).toHaveAttribute("title", "Allow 0.008628513992210969 WETH");
+    expect(title).toHaveClass("truncate");
+  });
+
   it("does not turn missing Solana effect decoding into a no-change assurance", () => {
     review({
       type: "execute_svm",
