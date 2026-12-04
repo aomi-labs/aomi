@@ -322,6 +322,35 @@ describe("card headings from the host's display", () => {
     expect(failed).toHaveTextContent("Failed");
   });
 
+  it("an expired commit whose wallet request is open reads Unresolved, not Not sent", () => {
+    const { container } = render(
+      <HistoryRow
+        transaction={{
+          id: "late",
+          turnId: "turn",
+          family: "evm",
+          label: "Send ETH",
+          kind: "transfer",
+          raw: {},
+          stage: "committed",
+          commit: commit({
+            commit_id: "late",
+            state: "expired",
+            wallet_attempt: {
+              attempt_id: "a1",
+              transport: "send_calls",
+              state: "awaiting_wallet",
+              transaction_id: null,
+              failure_code: null,
+            },
+          }),
+        }}
+      />,
+    );
+    expect(container).toHaveTextContent("Unresolved");
+    expect(container).not.toHaveTextContent("Not sent");
+  });
+
   it("RV-WIDGET2 A7: a leg seen alone keeps its own heading, not its commit's", () => {
     // Only stage 2 of the `svm:1,2` commit is in the loaded event page.
     const partial = selectActivity(
