@@ -74,10 +74,17 @@ export const buildOrigin = (flags: { buildUrl?: string }) =>
  * bundle, the form `aomi-build-core --tokens` reads. */
 const TOKENS_ROUTE = "/api/build/tokens";
 
-/** The core's refusal of a package with token entries and no registry. */
+/** The opening of the core's refusal of a package with token entries and
+ * no registry (`token_registry` in build-core's `main.rs`). */
+const NO_REGISTRY =
+  "[onchain] token entries are checked against the aomi/tokens registry, and none was given";
+
+/** That refusal, and only it: any other error naming `--tokens` (a fixture
+ * case, a path) is the core's answer and fetches nothing. */
 const needsTokens = (reply: object): reply is CoreRefusal =>
   "error" in reply &&
-  (reply as CoreRefusal).error.message.includes("--tokens");
+  (reply as CoreRefusal).error.code === "manifest_invalid" &&
+  (reply as CoreRefusal).error.message.startsWith(NO_REGISTRY);
 
 /**
  * The token registry for one CLI run: `--tokens` as given, else fetched from

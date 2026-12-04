@@ -1228,7 +1228,7 @@ answer({});
             error: {
               code: "manifest_invalid",
               message:
-                "[onchain] token entries are checked against the aomi/tokens registry, and none was given: pass --tokens <aomi/tokens folder or bundle file>",
+                "[onchain] token entries are checked against the aomi/tokens registry, and none was given: `aomi build` fetches it from the Build API; offline, pass --tokens <aomi/tokens folder or bundle file>",
             },
           },
           check: checked("all titled"),
@@ -1335,7 +1335,7 @@ answer({});
         ...extra,
       );
 
-    it("test hands the core the registry it asks for, and prints the coverage", async () => {
+    it("test hands the core the registry it asks for, and prints a coverage the core reports", async () => {
       withTokens("price");
       write("canned.json", JSON.stringify({ test: report }));
       const result = await runTest();
@@ -1365,6 +1365,37 @@ answer({});
       ).toBe(0);
       expect(tokenFetches()).toHaveLength(0);
       expect(tokensLog()).toEqual(["local tokens"]);
+    });
+
+    it("test leaves other core errors naming --tokens alone, with no fetch", async () => {
+      answers["GET /api/build/tokens"] = new Response("", { status: 503 });
+      const refusal = {
+        error: {
+          code: "fixture_invalid",
+          message: "no case named missing--tokens-case",
+        },
+      };
+      write("canned.json", JSON.stringify({ test: refusal }));
+      const result = await runTest("--case", "missing--tokens-case", "--json");
+      expect(result.code).toBe(1);
+      expect(lines(result.stdout)).toEqual([refusal]);
+      expect(tokenFetches()).toHaveLength(0);
+      expect(log().filter((call) => call[0] === "test")).toHaveLength(1);
+    });
+
+    it("check fetches only for the core's missing-registry refusal", async () => {
+      answers["GET /api/build/tokens"] = new Response("", { status: 503 });
+      const refusal = {
+        error: {
+          code: "manifest_invalid",
+          message: "my-tokens.tar has no [onchain] tokens; pass --tokens <aomi/tokens folder or bundle file>",
+        },
+      };
+      write("canned.json", JSON.stringify({ check: refusal }));
+      const result = await cli("build", "check", "price.tar", "--json");
+      expect(result.code).toBe(1);
+      expect(lines(result.stdout)).toEqual([refusal]);
+      expect(tokenFetches()).toHaveLength(0);
     });
 
     it("pack and publish find token entries in a file aomi.toml includes", async () => {
