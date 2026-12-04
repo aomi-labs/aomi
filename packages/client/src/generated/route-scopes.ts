@@ -40,10 +40,4 @@ export const ROUTE_SCOPES: readonly {
   { path: /^\/api\/thread\/wallet$/, resource: "/v1/agent", paid: false, methods: { PUT: "aomi:act" } },
   { path: /^\/api\/thread\/model$/, resource: "/v1/agent", paid: false, methods: { POST: "aomi:act" } },
   { path: /^\/api\/thread\/sim\/world$/, resource: "/v1/agent", paid: false, methods: { POST: "aomi:act" } },
-  { path: /^\/v1\/builds\/[^\/]+$/, resource: "/v1/pipeline", paid: false, methods: { GET: "aomi:read" } },
-  { path: /^\/v1\/wallets$/, resource: "/v1/pipeline", paid: false, methods: { GET: "aomi:read" } },
-  { path: /^\/v1\/wallets\/[^\/]+\/set$/, resource: "/v1/pipeline", paid: false, methods: { POST: "aomi:act" } },
-  { path: /^\/v1\/sessions$/, resource: "/v1/pipeline", paid: false, methods: { POST: "aomi:act" } },
-  { path: /^\/v1\/builds\/[^\/]+\/retrieve$/, resource: "/v1/pipeline", paid: false, methods: { POST: "aomi:act" } },
-  { path: /^\/v1\/builds\/[^\/]+\/commit$/, resource: "/v1/pipeline", paid: false, methods: { POST: "aomi:execute" } },
 ];

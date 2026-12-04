@@ -4,7 +4,7 @@ import publicApi from "../../../apps/portal/openapi/aomi-agent-v1.json";
 
 describe("public Agent, Pipeline, and Account OpenAPI snapshot", () => {
   it("freezes the Rust route manifest and excludes deleted chat controllers", () => {
-    expect(publicApi["x-aomi-route-manifest"]).toHaveLength(114);
+    expect(publicApi["x-aomi-route-manifest"]).toHaveLength(98);
     // An agent's operations and packages; the retired app and skill routes are gone.
     expect(
       publicApi["x-aomi-route-manifest"].filter((route: string) =>
@@ -28,12 +28,6 @@ describe("public Agent, Pipeline, and Account OpenAPI snapshot", () => {
       "GET /v1/catalog",
     ])
       expect(publicApi["x-aomi-route-manifest"]).toContain(route);
-    expect(publicApi["x-aomi-route-manifest"]).toContain(
-      "GET /v1/builder/credits",
-    );
-    expect(publicApi["x-aomi-route-manifest"]).toContain(
-      "POST /v1/account/credits/funding-events",
-    );
     expect(
       publicApi.components.securitySchemes.aomiOAuth.flows.authorizationCode
         .scopes,
@@ -123,7 +117,7 @@ describe("public Agent, Pipeline, and Account OpenAPI snapshot", () => {
       ].post,
     ];
     for (const operation of operations) {
-      expect(operation.security).toEqual([{ aomiOAuth: ["pipeline:execute"] }]);
+      expect(operation.security).toEqual([{ aomiOAuth: ["aomi:act"] }]);
       expect(operation.parameters).toContainEqual(
         expect.objectContaining({
           name: "x-thread-id",
