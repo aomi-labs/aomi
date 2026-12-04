@@ -174,14 +174,10 @@ describe("the burst line", () => {
     expect(burstLine(groupRows(steps([quiet])))).toBeNull();
   });
 
-  it("leads with the first lead step's icon and mutes the verbs", () => {
+  it("leads with the first lead step's icon", () => {
     const rows = groupRows(steps([withdrawal("Morpho"), withdrawal("Aave")]));
     expect(burstLine(rows)).toEqual({
       text: "Prepared Morpho and Aave withdrawals",
-      segments: [
-        { text: "Prepared ", quiet: true },
-        { text: "Morpho and Aave withdrawals", quiet: false },
-      ],
       icon: "package:aomi/morpho",
     });
   });
@@ -476,12 +472,8 @@ describe("the playground scenarios", () => {
       const bursts = scenario.parts.flatMap((part) =>
         "steps" in part ? [part.steps] : [],
       );
-      expect(
-        bursts.map((burst) => (burst.length === 1 ? null : line(burst))),
-      ).toEqual(scenario.lines);
-      expect(
-        bursts.map((burst) => (burst.length === 1 ? undefined : result(burst))),
-      ).toEqual(scenario.results);
+      expect(bursts.map(line)).toEqual(scenario.lines);
+      expect(bursts.map(result)).toEqual(scenario.results);
     });
   }
 });

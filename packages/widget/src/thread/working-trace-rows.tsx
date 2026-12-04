@@ -186,7 +186,6 @@ export const ToolStepRow: FC<{
           />
         </span>
         <span
-          title={view.by ? `${view.title} · ${view.by}` : undefined}
           className={cn(
             "type-meta min-w-0 flex-1 truncate",
             active

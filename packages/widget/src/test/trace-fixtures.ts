@@ -256,8 +256,8 @@ export type ScenarioPart = { steps: Display[] } | { note: string };
 export type Scenario = {
   name: string;
   parts: ScenarioPart[];
-  /** Per burst: its folded line (null: a one-step burst, no line). */
-  lines: (string | null)[];
+  /** Per burst: its folded line. */
+  lines: string[];
   /** Per burst: the Result chip's label (undefined: none). */
   results: (string | undefined)[];
 };
@@ -309,7 +309,7 @@ export const SCENARIOS: Scenario[] = [
       { note: "I staged the approval and the swap." },
       { steps: [askedToSign(2, "rabby", "Rabby", BASE)] },
     ],
-    lines: ["Prepared USDT → USDC swap", null],
+    lines: ["Prepared USDT → USDC swap", "Asked you to sign 2 transactions"],
     results: ["0.4593 USDT", undefined],
   },
   {
@@ -398,7 +398,7 @@ export const SCENARIOS: Scenario[] = [
       "Checked Morpho vault asset +5",
       "Prepared Morpho, Aave and Spark withdrawals",
     ],
-    results: [undefined, "2366.58 USDC"],
+    results: [undefined, "2,367 USDC"],
   },
   {
     name: "3 · Find USDT across 9 wallets",
@@ -568,7 +568,10 @@ export const SCENARIOS: Scenario[] = [
       { note: "I staged the swap and the Marinade stake." },
       { steps: [askedToSign(2, "phantom", "Phantom", SOLANA)] },
     ],
-    lines: ["Prepared Jupiter swap and Marinade stake", null],
+    lines: [
+      "Prepared Jupiter swap and Marinade stake",
+      "Asked you to sign 2 transactions",
+    ],
     results: ["3.5 SOL", undefined],
   },
   {

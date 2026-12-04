@@ -187,22 +187,21 @@ describe("sidebar wallet disclosures", () => {
       const mark = vouched!.querySelector<HTMLElement>("[data-asset-icon]")!;
       expect(mark.dataset.assetIcon).toBe("token");
       expect(mark.dataset.tokenIcon).toBe("token:usdc");
-      // Monochrome in neutral ink, 24px in the 32px slot; only the direction
-      // arrow carries the row's colour.
-      const logo = mark.querySelector<HTMLElement>("[data-package-icon]")!;
-      expect(logo.dataset.packageIcon).toBe(`${origin}/api/tokens/usdc/icon`);
-      expect(mark).toHaveClass("size-8");
-      expect(logo).toHaveClass("bg-current", "size-6", "text-aomi-fg");
+      // One round coin in neutral ink, the 32px slot; the amount carries the
+      // direction's colour.
+      const logo = mark.querySelector<HTMLElement>("[data-token-coin]")!;
+      expect(logo.dataset.tokenCoin).toBe(`${origin}/api/tokens/usdc/icon`);
+      expect(logo).toHaveClass("rounded-full", "bg-current", "size-8");
+      expect(mark).toHaveClass("text-aomi-fg");
       expect(mark.className).not.toMatch(/text-aomi-(danger|success)/);
-      expect(mark.querySelector("[data-asset-direction]")).toHaveClass(
-        "text-aomi-danger",
-      );
-      // No icon key: today's generic coins.
+      // No icon key: the same coin, generic.
+      const generic =
+        unvouched!.querySelector<HTMLElement>("[data-asset-icon]")!;
+      expect(generic.dataset.assetIcon).toBe("coin");
       expect(
-        unvouched!.querySelector<HTMLElement>("[data-asset-icon]")?.dataset
-          .assetIcon,
-      ).toBe("coin");
-      expect(unvouched!.querySelector("[data-package-icon]")).toBeNull();
+        generic.querySelector<HTMLElement>("[data-token-coin]")?.dataset
+          .tokenCoin,
+      ).toBe("generic");
 
       fireEvent.click(
         screen.getByRole("button", { name: "Next wallet impact page" }),
@@ -211,10 +210,8 @@ describe("sidebar wallet disclosures", () => {
         .getByTestId("approval-effect")
         .querySelector<HTMLElement>("[data-token-icon]");
       expect(badge?.dataset.tokenIcon).toBe("token:usdc-r0123456789ab");
-      const badgeLogo = badge!.querySelector<HTMLElement>(
-        "[data-package-icon]",
-      )!;
-      expect(badgeLogo.dataset.packageIcon).toBe(
+      const badgeLogo = badge!.querySelector<HTMLElement>("[data-token-coin]")!;
+      expect(badgeLogo.dataset.tokenCoin).toBe(
         `${origin}/api/tokens/usdc-r0123456789ab/icon`,
       );
       // The token in neutral ink; the permission glyph keeps its colour.
@@ -261,7 +258,7 @@ describe("sidebar wallet disclosures", () => {
     );
   });
 
-  it("cuts long amounts to six decimals like chips, exact on hover, never clipped (G7 s4)", () => {
+  it("rounds long amounts like chips, exact on hover, never clipped (G7 s4)", () => {
     const weth = "0x4200000000000000000000000000000000000006";
     review({
       type: "execute_evm",
@@ -317,7 +314,7 @@ describe("sidebar wallet disclosures", () => {
     });
     const [out, into] = screen.getAllByTestId("asset-effect");
     const outAmount = out!.querySelector<HTMLElement>("span[title]")!;
-    expect(outAmount).toHaveTextContent(/^−0\.008628 WETH$/);
+    expect(outAmount).toHaveTextContent(/^−0\.008629 WETH$/);
     expect(outAmount).toHaveAttribute("title", "0.008628513992210969");
     expect(outAmount.parentElement).toHaveClass(
       "truncate",
@@ -329,7 +326,7 @@ describe("sidebar wallet disclosures", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Next wallet impact page" }),
     );
-    const title = screen.getByText("Allow 0.008628 WETH");
+    const title = screen.getByText("Allow 0.008629 WETH");
     expect(title).toHaveAttribute("title", "Allow 0.008628513992210969 WETH");
     expect(title).toHaveClass("truncate");
   });
@@ -391,7 +388,11 @@ describe("sidebar wallet disclosures", () => {
     });
     const impact = screen.getByLabelText("Simulated wallet impact");
     expect(impact).toHaveAttribute("data-change-count", "1");
-    expect(impact).toHaveTextContent("0.100005");
+    expect(impact).toHaveTextContent("−0.1 SOL");
+    expect(impact.querySelector("span[title]")).toHaveAttribute(
+      "title",
+      "0.100005",
+    );
     expect(impact).not.toHaveTextContent("+0.1");
   });
 
@@ -479,7 +480,7 @@ describe("Solana review detail", () => {
         ],
       },
     });
-    const amount = screen.getByText("+1.0017");
+    const amount = screen.getByText("+1.002");
     expect(amount.getAttribute("title")).toBe(
       "1 raw × 1.0017 display multiplier",
     );

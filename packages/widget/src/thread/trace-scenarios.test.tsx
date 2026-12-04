@@ -61,9 +61,13 @@ function renderScenario(scenario: Scenario) {
   return { ...view, bursts };
 }
 
-/** A burst's folding line, if it has one (a one-step burst has none). */
+/** A burst's folding line: every burst has one, one step or many. */
 const lineOf = (burst: HTMLElement) =>
-  burst.querySelector<HTMLButtonElement>(":scope > button[aria-expanded]");
+  burst.querySelector<HTMLButtonElement>(":scope > button[aria-expanded]")!;
+
+/** The first step row of the page: the open burst's, below its line. */
+const firstRow = (container: HTMLElement) =>
+  within(container.querySelector<HTMLElement>(".aui-working-step")!);
 
 describe("the playground scenarios, rendered from display", () => {
   for (const scenario of SCENARIOS) {
@@ -72,23 +76,16 @@ describe("the playground scenarios, rendered from display", () => {
       expect(bursts).toHaveLength(scenario.lines.length);
       bursts.forEach((burst, index) => {
         const line = lineOf(burst);
-        const expected = scenario.lines[index];
-        if (expected === null) {
-          // One step: just its row, no line over it.
-          expect(line).toBeNull();
-          expect(burst.querySelectorAll(".aui-working-step")).toHaveLength(1);
-          return;
-        }
-        expect(line!.querySelector("[data-fit-text]")).toHaveTextContent(
-          expected,
+        expect(line.querySelector("[data-fit-text]")).toHaveTextContent(
+          scenario.lines[index]!,
         );
-        const chip = line!.querySelector('[data-testid="trace-result-chip"]');
+        const chip = line.querySelector('[data-testid="trace-result-chip"]');
         if (scenario.results[index] === undefined) expect(chip).toBeNull();
         else expect(chip).toHaveTextContent(scenario.results[index]!);
         // The Result chip is for the folded line only.
-        fireEvent.click(line!);
+        fireEvent.click(line);
         expect(
-          line!.querySelector('[data-testid="trace-result-chip"]'),
+          line.querySelector('[data-testid="trace-result-chip"]'),
         ).toBeNull();
       });
     });
@@ -100,8 +97,8 @@ describe("the playground scenarios, rendered from display", () => {
   });
 
   it("opens a group row into its members, the ones that found something first", () => {
-    const { bursts, getByText } = renderScenario(SCENARIOS[2]!);
-    fireEvent.click(lineOf(bursts[0]!)!);
+    const { bursts } = renderScenario(SCENARIOS[2]!);
+    fireEvent.click(lineOf(bursts[0]!));
     const rows = bursts[0]!.querySelectorAll(".aui-working-step");
     // The 9 lookups fold into one row; the quiet cluster check stays apart.
     expect(rows).toHaveLength(2);
@@ -111,7 +108,7 @@ describe("the playground scenarios, rendered from display", () => {
       [...rows[0]!.querySelectorAll("[data-chip]")].map((c) => c.textContent),
     ).toEqual(["3 chains", "0.4593 USDT", "8 empty"]);
     expect(rows[1]).toHaveAttribute("data-quiet", "true");
-    fireEvent.click(getByText("Checked 9 USDT balances"));
+    fireEvent.click(group.getByText("Checked 9 USDT balances"));
     const members = bursts[0]!.querySelector(
       '[data-testid="trace-group-members"]',
     )!;
@@ -130,7 +127,7 @@ describe("the playground scenarios, rendered from display", () => {
 
   it("shows a counterparty contract with its package and address", () => {
     const { bursts, getByText } = renderScenario(SCENARIOS[3]!);
-    fireEvent.click(lineOf(bursts[1]!)!);
+    fireEvent.click(lineOf(bursts[1]!));
     const row = getByText("Approve WETH for LI.FI Diamond").closest(
       ".aui-working-step",
     )!;
@@ -142,14 +139,16 @@ describe("the playground scenarios, rendered from display", () => {
   it("leads a package's burst with its Library icon", () => {
     const { bursts } = renderScenario(SCENARIOS[1]!);
     expect(
-      lineOf(bursts[1]!)!.querySelector('[data-testid="morpho-mark"]'),
+      lineOf(bursts[1]!).querySelector('[data-testid="morpho-mark"]'),
     ).not.toBeNull();
   });
 
   it("shows Solana chains and a wallet waiting to sign", () => {
     const { bursts } = renderScenario(SCENARIOS[4]!);
     const sign = bursts[1]!;
-    expect(sign).toHaveTextContent("Asked you to sign 2 transactions");
+    // One step folds like many: its line, then the row once opened.
+    expect(lineOf(sign)).toHaveTextContent("Asked you to sign 2 transactions");
+    fireEvent.click(lineOf(sign));
     expect(
       [...sign.querySelectorAll("[data-chip]")].map((c) => c.textContent),
     ).toEqual(["Phantom", "Solana", "Awaiting signature"]);
@@ -168,7 +167,7 @@ describe("the playground scenarios, rendered from display", () => {
 
   it("keeps every label on one line at any width", () => {
     const { container, bursts } = renderScenario(SCENARIOS[1]!);
-    fireEvent.click(lineOf(bursts[1]!)!);
+    fireEvent.click(lineOf(bursts[1]!));
     container.style.width = "280px";
     for (const title of container.querySelectorAll(
       ".aui-working-step-header > span:nth-child(2)",
@@ -184,9 +183,9 @@ describe("the playground scenarios, rendered from display", () => {
       expect(line).toHaveClass("truncate");
       expect(line.className).not.toMatch(/line-clamp|whitespace-normal/);
     }
-    expect(
-      lineOf(bursts[1]!)!.querySelector('[data-flip="count"]'),
-    ).toHaveClass("whitespace-nowrap");
+    expect(lineOf(bursts[1]!).querySelector('[data-flip="count"]')).toHaveClass(
+      "whitespace-nowrap",
+    );
   });
 });
 
@@ -273,7 +272,9 @@ describe("review scenarios, rendered", () => {
       running: true,
     });
     const view = renderParts([update], true);
-    expect(view.getByText("Checked ETH balance…")).toBeTruthy();
+    expect(
+      firstRow(view.container).getByText("Checked ETH balance…"),
+    ).toBeTruthy();
     expect(view.queryByText("Checked ETH balance")).toBeNull();
     view.rerender(
       <WorkingTrace
@@ -283,7 +284,9 @@ describe("review scenarios, rendered", () => {
         revealed={1}
       />,
     );
-    expect(view.getByText("Checked ETH balance")).toBeTruthy();
+    expect(
+      firstRow(view.container).getByText("Checked ETH balance"),
+    ).toBeTruthy();
   });
 
   it("B6: a member keeps its own chips, and an amount shows once", () => {
@@ -301,13 +304,13 @@ describe("review scenarios, rendered", () => {
         who ? [BASE, chip, wallet("rabby", name)] : [BASE, chip],
         { group },
       );
-    const { container, getByText } = renderParts([
+    const { container } = renderParts([
       part("a", holdings("A", count(6, "tokens"))),
       part("b", holdings("B", count(2, "tokens"))),
       part("c", holdings("C", amount(BASE, "5", "USDC"), false)),
     ]);
-    fireEvent.click(lineOf(container.querySelector(".aui-trace-burst")!)!);
-    fireEvent.click(getByText("Checked holdings ×3"));
+    fireEvent.click(lineOf(container.querySelector(".aui-trace-burst")!));
+    fireEvent.click(firstRow(container).getByText("Checked holdings ×3"));
     const members = container.querySelector(
       '[data-testid="trace-group-members"]',
     )!;
@@ -428,7 +431,7 @@ describe("review scenarios, rendered", () => {
       part("c", read("g:00000000000000A1", "C")),
       part("d", read("g:00000000000000a1", "D")),
     ]);
-    fireEvent.click(lineOf(container.querySelector(".aui-trace-burst")!)!);
+    fireEvent.click(lineOf(container.querySelector(".aui-trace-burst")!));
     expect(queryByText("Checked holdings ×3")).toBeTruthy();
     expect(queryByText("Checked holdings ×4")).toBeNull();
   });

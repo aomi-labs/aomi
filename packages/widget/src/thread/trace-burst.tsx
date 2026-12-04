@@ -23,7 +23,6 @@ import {
   groupRows,
   resultChip,
   stepView,
-  type LineSegment,
   type StepView,
   type TraceRow,
 } from "./trace-display";
@@ -149,23 +148,6 @@ function toStep(item: TraceItem): Step {
   }
 }
 
-const LineText: FC<{ segments: readonly LineSegment[] }> = ({ segments }) => (
-  <>
-    {segments.map((segment, index) => (
-      <span
-        key={index}
-        className={
-          segment.quiet
-            ? "text-aomi-muted group-hover/line:text-aomi-fg font-normal transition-colors"
-            : "text-aomi-fg font-medium"
-        }
-      >
-        {segment.text}
-      </span>
-    ))}
-  </>
-);
-
 /** One open row: a step, an agent, or a group whose members open beneath it. */
 const RowView: FC<{ row: TraceRow<Step>; active: boolean; live: boolean }> = ({
   row,
@@ -214,10 +196,8 @@ const RowView: FC<{ row: TraceRow<Step>; active: boolean; live: boolean }> = ({
   );
 };
 
-/**
- * One burst of tool calls: a single quiet line that opens into its steps.
- * A burst of one step is just its row.
- */
+/** One burst of tool calls, one step or many: a line that opens into its
+ * steps. */
 export const TraceBurst: FC<{
   viewKey: string;
   items: readonly TraceItem[];
@@ -258,11 +238,7 @@ export const TraceBurst: FC<{
     ? part.findLast((step) => !step.view.done && !step.view.quiet)
     : undefined;
   const line = running
-    ? {
-        text: running.view.title,
-        segments: [{ text: running.view.title, quiet: false }],
-        icon: running.view.icon,
-      }
+    ? { text: running.view.title, icon: running.view.icon }
     : burstHeading(partRows);
   const result = open ? undefined : resultChip(partRows);
   const Icon = traceIcon(line.icon, packages);
@@ -281,13 +257,6 @@ export const TraceBurst: FC<{
     [line.icon, result?.label ?? "", count, failed].join("\u0000"),
   );
   const flip = useFlip<HTMLButtonElement>();
-
-  if (steps.length === 1)
-    return (
-      <Arrive animate={animate} className="aui-trace-burst">
-        <RowView row={rows[0]!} active={live} live={live} />
-      </Arrive>
-    );
 
   return (
     <Arrive animate={animate} className="aui-trace-burst -ml-[1.5px]">
@@ -312,7 +281,7 @@ export const TraceBurst: FC<{
           </Swap>
         </span>
         <Swap id={line.text} fitText>
-          <LineText segments={line.segments} />
+          <span className="text-aomi-fg">{line.text}</span>
         </Swap>
         {result && (
           <span data-fit-box className="flex shrink-0 gap-1.5">

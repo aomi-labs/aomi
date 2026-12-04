@@ -181,9 +181,10 @@ describe("WalletReview", () => {
 
     expect(screen.getAllByTestId("activity-transaction")).toHaveLength(2);
     expect(screen.getAllByTestId("asset-effect")[0]).toHaveTextContent("−100");
-    expect(screen.getAllByTestId("asset-effect")[1]).toHaveTextContent(
-      "+100.000118",
-    );
+    expect(screen.getAllByTestId("asset-effect")[1]).toHaveTextContent("+100");
+    expect(
+      screen.getAllByTestId("asset-effect")[1]!.querySelector("span[title]"),
+    ).toHaveAttribute("title", "100.000118");
     expect(screen.getAllByTestId(testIds.txReview)).toHaveLength(1);
     fireEvent.click(
       screen.getByRole("button", { name: "Send 2 transactions" }),
@@ -739,7 +740,7 @@ describe("WalletReview", () => {
     expect(
       screen
         .getByTestId("asset-effect")
-        .querySelector('[data-asset-icon="eth"]'),
+        .querySelector('[data-asset-icon="coin"]'),
     ).toBeTruthy();
     expect(
       screen.getByRole("region", { name: "Simulated wallet impact" }),

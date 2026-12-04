@@ -289,7 +289,7 @@ export function reviewErrorTitle(error: unknown): string {
 /** A balance change's amount as the wallet shows it: a Solana scaled-UI
  * token (a tokenized stock) multiplies its raw amount for display. `raw`
  * says what moved underneath when that differs, else the exact amount when
- * `shown` is cut (at most six decimals, as chips). */
+ * `shown` rounds it (`shownAmount`, the rule chips follow). */
 export function shownAssetAmount(
   change: Pick<BalanceChange, "amount" | "uiMultiplier">,
   decimals?: number,

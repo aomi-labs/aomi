@@ -18,8 +18,6 @@ export type StepView = {
   /** Icon key: `glyph:`, `package:`, `wallet:`, `chain:` or `token:`. */
   icon: string;
   title: string;
-  /** Whose template the title is, shown on hover. */
-  by?: string;
   chips: readonly DisplayChip[];
   quiet: boolean;
   done: boolean;
@@ -50,7 +48,6 @@ export function stepView(
   return {
     icon: display.icon,
     title: done ? display.title.done : display.title.running,
-    by: display.title.by,
     chips: display.chips,
     quiet: display.quiet === true,
     done,
@@ -86,10 +83,14 @@ export function chipLabel(chip: DisplayChip): string {
   return chipText(chip);
 }
 
-/** The chip's full text with the address it stands for, for hover. */
+/** The chip's hover: an amount's exact value, then the address it stands for. */
 export function chipTitle(chip: DisplayChip): string {
+  const exact =
+    chip.kind === "amount" && chip.whole && chip.symbol
+      ? `${chip.whole} ${chip.symbol}`
+      : chipLabel(chip);
   const address = "address" in chip ? chip.address : undefined;
-  return address ? `${chipLabel(chip)} · ${address}` : chipLabel(chip);
+  return address ? `${exact} · ${address}` : exact;
 }
 
 // ---------------------------------------------------------------------------
@@ -371,8 +372,7 @@ function absorbedViews(views: readonly StepView[]): Set<StepView> {
 // ---------------------------------------------------------------------------
 // The burst's line
 
-export type LineSegment = { text: string; quiet: boolean };
-export type BurstLine = { text: string; segments: LineSegment[]; icon: string };
+export type BurstLine = { text: string; icon: string };
 
 /** Names a clause lists before it counts the rest. */
 const MAX_NAMES = 3;
@@ -562,26 +562,19 @@ const clauseBody = (
   };
 };
 
-const buildLine = (
-  clauses: readonly Clause[],
-  force: boolean,
-): Omit<BurstLine, "icon"> => {
-  const segments: LineSegment[] = [];
+const buildLine = (clauses: readonly Clause[], force: boolean): string => {
   const named = new Set<string>();
-  [...clauses]
+  return [...clauses]
     .sort((a, b) => a.at - b.at)
-    .forEach((clause, index) => {
+    .map((clause, index) => {
       const body = clauseBody(clause, force, index ? named : new Set());
-      segments.push({
-        text: `${index ? ` and ${lowerFirst(clause.verb)}` : clause.verb} `,
-        quiet: true,
-      });
-      segments.push({ text: body.text, quiet: false });
       for (const phrase of clause.phrases)
         if (phrase.owner && body.text.includes(phrase.owner))
           named.add(phrase.owner);
-    });
-  return { segments, text: segments.map((segment) => segment.text).join("") };
+      const verb = index ? `and ${lowerFirst(clause.verb)}` : clause.verb;
+      return body.text ? `${verb} ${body.text}` : verb;
+    })
+    .join(" ");
 };
 
 const listed = (clause: Clause) => clauseBody(clause, false, new Set()).listed;
@@ -614,32 +607,28 @@ export function burstLine<S extends { view: StepView }>(
     )
       extra = next;
   }
-  let line = buildLine(extra ? [...lead, extra] : lead, false);
-  if (line.text.length > LIMIT && extra) line = buildLine(lead, false);
-  if (line.text.length > LIMIT && lead.length > 1) {
+  let text = buildLine(extra ? [...lead, extra] : lead, false);
+  if (text.length > LIMIT && extra) text = buildLine(lead, false);
+  if (text.length > LIMIT && lead.length > 1) {
     lead = lead.slice(0, 1);
-    line = buildLine(lead, false);
+    text = buildLine(lead, false);
   }
-  if (line.text.length > LIMIT) line = buildLine(lead, true);
+  if (text.length > LIMIT) text = buildLine(lead, true);
   const first = leading.reduce((a, b) => (b.at < a.at ? b : a));
-  return { ...line, icon: first.icon };
+  return { text, icon: first.icon };
 }
 
-/** The burst's line, else a neutral count of its steps (context only, or
- * steps the host sent no display for). */
+/** The burst's line, else (context only, or steps the host sent no display
+ * for) the one step's title or a neutral count of the steps. */
 export function burstHeading<S extends { view: StepView }>(
   rows: readonly TraceRow<S>[],
 ): BurstLine & { neutral?: true } {
   const line = burstLine(rows);
   if (line) return line;
-  const n = rows.flatMap(rowViews).length;
-  const text = `${n} ${n === 1 ? "step" : "steps"}`;
-  return {
-    text,
-    segments: [{ text, quiet: false }],
-    icon: "glyph:stack",
-    neutral: true,
-  };
+  const views = rows.flatMap(rowViews);
+  if (views.length === 1)
+    return { text: views[0]!.title, icon: views[0]!.icon };
+  return { text: `${views.length} steps`, icon: "glyph:stack", neutral: true };
 }
 
 /**

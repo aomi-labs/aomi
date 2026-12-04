@@ -11,7 +11,7 @@ const failed = new Set<string>();
  * The icon url, on the Aomi origin when it is a host path, once it is known to
  * load; null while unknown-bad or failed.
  */
-function useIcon(icon?: string | null): string | null {
+export function useIcon(icon?: string | null): string | null {
   const iconUrl = useHostAsset(icon);
   const [bad, setBad] = useState(() => !!iconUrl && failed.has(iconUrl));
   useEffect(() => {

@@ -8,7 +8,6 @@ import {
   BracketsCurlyIcon,
   CheckCircleIcon,
   ClockIcon,
-  CoinIcon,
   CoinsIcon,
   FileCodeIcon,
   FileMagnifyingGlassIcon,
@@ -16,7 +15,6 @@ import {
   GlobeIcon,
   MagnifyingGlassIcon,
   NetworkIcon,
-  PackageIcon,
   PaperPlaneTiltIcon,
   PencilSimpleLineIcon,
   PlugsIcon,
@@ -38,6 +36,7 @@ import { getAgentIcon } from "@/icons/agent-map";
 import { getChainIcon } from "@/icons/chain-map";
 import { SolanaIcon } from "@/icons/chain-icons";
 import { PackageMark } from "@/icons/package-mark";
+import { TokenCoin } from "@/icons/token-coin";
 import { getSkillIcon } from "@/icons/skills/skill-icons";
 import { getWalletIcon } from "@/icons/wallet-map";
 
@@ -79,19 +78,38 @@ const GLYPHS: Record<string, TraceIconComponent> = {
 
 const marks = new Map<string, TraceIconComponent>();
 
-/** One mask icon per url, kept for the page's life, so rows never remount it. */
-function maskIcon(url: string, fallback: TraceIconComponent) {
-  let Mark = marks.get(url);
+/** One icon component per key, kept for the page's life, so rows never
+ * remount it. */
+function cached(key: string, make: () => TraceIconComponent) {
+  let Mark = marks.get(key);
   if (!Mark) {
-    Mark = function TraceMark({ className }) {
-      return (
-        <PackageMark iconUrl={url} className={className} fallback={fallback} />
-      );
-    };
-    marks.set(url, Mark);
+    Mark = make();
+    marks.set(key, Mark);
   }
   return Mark;
 }
+
+/** A token's coin: its mark from the icon route, the generic coin for
+ * `default`. */
+const tokenIcon = (id: string) =>
+  cached(`token:${id}`, () => {
+    const url =
+      id === "default"
+        ? undefined
+        : `/api/tokens/${encodeURIComponent(id)}/icon`;
+    return function TraceToken({ className }) {
+      return <TokenCoin iconUrl={url} className={className} />;
+    };
+  });
+
+/** A package's mark from the icon route, else the package glyph. */
+const packageIcon = (id: string) =>
+  cached(`package:${id}`, () => {
+    const url = `/api/packages/${encodeURIComponent(id)}/icon`;
+    return function TracePackage({ className }) {
+      return <PackageMark iconUrl={url} className={className} />;
+    };
+  });
 
 /** `eip155:8453` → Base's mark; a known Solana cluster → Solana's; anything
  * else, `solana:unknown` included, → the generic chain mark. */
@@ -111,8 +129,8 @@ export type TracePackageIcon = {
 
 /**
  * The icon an icon key stands for: `glyph:<name>`, `chain:<caip2>`,
- * `wallet:<brand>`, `token:<id>` (its logo; the default coin when the route has
- * none or it fails to load), `package:<id>` (the Library's icon when the
+ * `wallet:<brand>`, `token:<id>` (its round coin; the generic coin when the
+ * route has none or it fails to load), `package:<id>` (the Library's icon when the
  * package is there), `agent:<brand>` or `skill:<id>` (a built-in skill).
  * Every one draws in `currentColor`.
  */
@@ -130,14 +148,9 @@ export function traceIcon(
     case "wallet":
       return getWalletIcon(id) ?? WalletIcon;
     case "token":
-      return id === "default"
-        ? CoinIcon
-        : maskIcon(`/api/tokens/${encodeURIComponent(id)}/icon`, CoinIcon);
+      return tokenIcon(id);
     case "package":
-      return (
-        packages?.find((item) => item.id === id)?.Icon ??
-        maskIcon(`/api/packages/${encodeURIComponent(id)}/icon`, PackageIcon)
-      );
+      return packages?.find((item) => item.id === id)?.Icon ?? packageIcon(id);
     case "agent":
       return getAgentIcon(id) ?? AppWindowIcon;
     case "skill":

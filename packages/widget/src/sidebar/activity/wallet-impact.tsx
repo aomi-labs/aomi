@@ -10,11 +10,8 @@ import type {
 } from "@aomi-labs/client";
 import { getChainInfo } from "@aomi-labs/react";
 import {
-  ArrowDownLeftIcon,
-  ArrowUpRightIcon,
   CaretLeftIcon,
   CaretRightIcon,
-  CoinsIcon,
   DiamondIcon,
   InfoIcon,
   KeyIcon,
@@ -26,7 +23,6 @@ import {
   type Simulation,
   type BalanceChange,
   type ApprovalChange,
-  type TransactionIcon,
   type SupportedChain,
   pageRangeLabel,
   isRevokedApproval,
@@ -280,12 +276,7 @@ function AssetChange({
       data-testid="asset-effect"
       className="flex min-w-0 items-center gap-3 px-1 py-3"
     >
-      <AssetMark
-        standard={change.standard}
-        symbol={symbol}
-        incoming={incoming}
-        icon={change.icon}
-      />
+      <AssetMark standard={change.standard} icon={change.icon} />
       {!change.tokenId &&
       change.standard !== "erc721" &&
       change.standard !== "erc1155" ? (
@@ -366,80 +357,39 @@ function AssetChange({
 }
 
 /**
- * The asset's mark: the host's token logo when it vouches for the token
- * (`icon`, a `token:<id>` key; default coin while it loads or when the route
- * has none), 24px in neutral ink, else ETH, NFT or the generic coins in the
- * direction's colour. The direction arrow always carries that colour.
+ * The asset's mark, in neutral ink whichever way it moves (the amount carries
+ * the direction's colour): the token's round coin (the host's logo when it
+ * vouches for the token, else the generic coin), or a diamond for an NFT.
  */
 function AssetMark({
   standard,
-  symbol,
-  incoming,
   icon,
 }: {
   standard?: BalanceChange["standard"];
-  symbol: string;
-  incoming: boolean;
   icon?: string;
 }) {
-  const Direction = incoming ? ArrowDownLeftIcon : ArrowUpRightIcon;
-  const nft = standard === "erc721" || standard === "erc1155";
-  const Logo = icon && !nft ? traceIcon(icon) : undefined;
-  const tone = incoming ? "text-aomi-success" : "text-aomi-danger";
+  if (standard === "erc721" || standard === "erc1155")
+    return (
+      <span
+        aria-hidden="true"
+        data-asset-icon="nft"
+        className="border-aomi-border-soft bg-aomi-raised text-aomi-fg flex size-8 shrink-0 items-center justify-center rounded-full border"
+      >
+        <DiamondIcon className="size-4" />
+      </span>
+    );
+  const Coin = traceIcon(icon ?? "token:default");
   return (
     <span
       aria-hidden="true"
-      data-asset-icon={
-        Logo
-          ? "token"
-          : standard === "native" && symbol.toUpperCase() === "ETH"
-            ? "eth"
-            : nft
-              ? "nft"
-              : "coin"
-      }
-      data-token-icon={Logo ? icon : undefined}
-      className={cn(
-        "border-aomi-border-soft bg-aomi-raised relative flex size-8 shrink-0 items-center justify-center rounded-full border",
-        !Logo && tone,
-      )}
+      data-asset-icon={icon ? "token" : "coin"}
+      data-token-icon={icon}
+      className="text-aomi-fg flex shrink-0"
     >
-      {Logo ? (
-        <Logo className="text-aomi-fg size-6" />
-      ) : standard === "native" && symbol.toUpperCase() === "ETH" ? (
-        <EthereumAssetIcon className="size-4.5" />
-      ) : nft ? (
-        <DiamondIcon className="size-4" />
-      ) : (
-        <CoinsIcon className="size-4" />
-      )}
-      <span
-        data-asset-direction
-        className={cn(
-          "bg-aomi-raised ring-aomi-raised absolute -bottom-0.5 -right-0.5 flex size-3.5 items-center justify-center rounded-full ring-1",
-          tone,
-        )}
-      >
-        <Direction className="size-2.5" />
-      </span>
+      <Coin className="size-8" />
     </span>
   );
 }
-
-const EthereumAssetIcon: TransactionIcon = ({ className }) => (
-  <svg viewBox="0 0 24 24" aria-hidden="true" className={className}>
-    <path
-      d="m12 2.25-6.1 10.1L12 15.9l6.1-3.55L12 2.25Z"
-      fill="currentColor"
-      opacity=".9"
-    />
-    <path
-      d="m5.9 13.55 6.1 8.2 6.1-8.2L12 17.1l-6.1-3.55Z"
-      fill="currentColor"
-      opacity=".58"
-    />
-  </svg>
-);
 
 function ApprovalEffect({
   approval,
@@ -593,10 +543,7 @@ function MessageEffect({
         data-kind={row.kind}
         className="flex min-w-0 items-center gap-3 px-1 py-3"
       >
-        <AssetMark
-          symbol={tokenOf(tokens, row.token)?.symbol ?? ""}
-          incoming={incoming}
-        />
+        <AssetMark />
         <div className="min-w-0 flex-1">
           <p className="type-meta text-aomi-muted truncate">
             {incoming

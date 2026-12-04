@@ -983,7 +983,7 @@ describe("reading a shortened output", () => {
     });
     const items = buildTraceItems([trimmed, ...reads.map(shown)], []);
     expect(items.map((item) => item.kind)).toEqual(["read"]);
-    const { getByText, container } = render(
+    const { container } = render(
       <WorkingTrace
         running={false}
         outcome="complete"
@@ -991,16 +991,19 @@ describe("reading a shortened output", () => {
         revealed={1}
       />,
     );
-    expect(getByText("Read saved result")).toBeTruthy();
-    expect(getByText("earlier step")).toBeTruthy();
-    fireEvent.click(getByText("Read saved result"));
+    const row = within(
+      container.querySelector<HTMLElement>(".aui-working-step")!,
+    );
+    expect(row.getByText("Read saved result")).toBeTruthy();
+    expect(row.getByText("earlier step")).toBeTruthy();
+    fireEvent.click(row.getByText("Read saved result"));
     expect(container.querySelector("pre")?.textContent).toBe(
       JSON.stringify(JSON.parse(output), null, 2),
     );
   });
 
   it("show a page the host sent no display for as its tool name", () => {
-    const { getByText } = render(
+    const { container } = render(
       <WorkingTrace
         running={false}
         outcome="complete"
@@ -1008,6 +1011,8 @@ describe("reading a shortened output", () => {
         revealed={1}
       />,
     );
-    expect(getByText("read_tool_output")).toBeTruthy();
+    expect(container.querySelector(".aui-working-step")).toHaveTextContent(
+      "read_tool_output",
+    );
   });
 });
