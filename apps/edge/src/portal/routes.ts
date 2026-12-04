@@ -29,7 +29,8 @@ import { PUBLIC_CATALOG, servePublicCatalog } from "./catalog";
 import { PACKAGE_ICON, packageIcon } from "../kernel/package-icon";
 import type { PortalContext } from "./context";
 import { portalError } from "./errors";
-import { callScopes, passesWithoutToken, readMcpCall } from "./mcp";
+import { callScopes, isRunCall, mcpBadRequest, passesWithoutToken, readMcpCall, spends, type McpCall } from "./mcp";
+import { admitRun, runRateLimited } from "../kernel/run-limit";
 import {
   AGENT_API_HEADERS,
   BACKEND_API_HEADERS,
@@ -40,6 +41,7 @@ import {
   authorize,
   needOf,
   PrincipalError,
+  protectedResourceMetadataUrl,
   resolvePrincipal,
   resourceOf,
   scopesOn,
@@ -186,6 +188,7 @@ async function toScopedApi(
   resource: string,
   service: "agent" | "payment",
   ctx: PortalContext,
+  call: McpCall | null = null,
 ): Promise<Response> {
   const { pathname, search } = new URL(request.url);
   const locked = agentMcpName(ctx.resources, resource);
@@ -212,11 +215,24 @@ async function toScopedApi(
       fetchImpl: ctx.fetchImpl,
       headers: AGENT_API_HEADERS,
       bearer,
-      set: threadId(request),
+      set: { ...threadId(request), ...grantBudget(oauth, call) },
     });
   return service === "agent"
     ? untilLoaded(request, send, ctx.wait)
     : send(request);
+}
+
+/**
+ * The grant's budget root for api-server's admission, beside the run's own
+ * `x-aomi-run-budget-microusd`. From the verified token only: clients cannot
+ * send these headers, which are not on `AGENT_API_HEADERS`.
+ */
+function grantBudget(principal: Extract<Principal, { kind: "oauth" }> | null, call: McpCall | null) {
+  if (!principal?.budget || !spends(call)) return undefined;
+  return {
+    "x-aomi-grant-budget-microusd": String(principal.budget.microusd),
+    "x-aomi-grant-budget-period": principal.budget.period,
+  };
 }
 
 const AGENT_LOADING_ATTEMPTS = 8;
@@ -260,6 +276,8 @@ async function serve(
   const isMcp = row.to === "mcp";
   const call = isMcp ? await readMcpCall(request) : null;
   if (row.operation === "aomi.mcp" && !request.headers.has("authorization") && passesWithoutToken(call)) {
+    const refusal = isRunCall(call) && (await admitRun(ctx.env, request));
+    if (refusal) return runRateLimited(refusal, { rpc: call!, signIn: resource && protectedResourceMetadataUrl(resource) });
     return proxy(request, target(serviceOrigin(ctx, "agent"), "/v1/mcp", ""), {
       fetchImpl: ctx.fetchImpl, headers: AGENT_API_HEADERS,
     });
@@ -270,6 +288,8 @@ async function serve(
   if (row.to === "mcp" && principal.kind !== "oauth")
     throw new PrincipalError(401, "invalid_token");
   const scopes = authorize(principal, need, ctx);
+  // One JSON-RPC object per request: a batch would carry tools the edge never judged.
+  if (isMcp && call === null) return mcpBadRequest();
   if (row.approve && principal.kind !== "none" && !mayApprove(principal))
     return Response.json(
       { code: "commit_approval_forbidden", status: 403 },
@@ -285,6 +305,8 @@ async function serve(
   )
     return Response.json({ error: "login_stale" }, { status: 403 });
   const authMs = Date.now() - started;
+  const refusal = isRunCall(call) && "accountId" in principal && (await admitRun(ctx.env, request, principal));
+  if (refusal) return runRateLimited(refusal, { rpc: call!, signIn: resource && protectedResourceMetadataUrl(resource) });
   let response: Response;
   if (row.to === "backend") {
     response = await toBackend(row, request, principal, ctx);
@@ -309,7 +331,7 @@ async function serve(
     // MCP: Edge checks the tool's one scope, then forwards the grant's rungs
     // so api-server enforces the same operation table.
     const minted = row.to === "mcp" ? scopesOn(principal, resource!, ctx) : scopes;
-    response = await toScopedApi(request, principal, minted, resource!, row.to === "payment" ? "payment" : "agent", ctx);
+    response = await toScopedApi(request, principal, minted, resource!, row.to === "payment" ? "payment" : "agent", ctx, call);
   }
   response = new Response(response.body, response);
   response.headers.append(

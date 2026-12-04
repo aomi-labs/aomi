@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { authorize, MCP_TOOL_SCOPES, resourcePolicies, resourcesFor, withScopeLadder } from "./policy";
+import { authorize, mcpGrantBudget, MCP_TOOL_SCOPES, resourcePolicies, resourcesFor, withScopeLadder } from "./policy";
 
 const resources = resourcesFor("https://aomi.chat", "mcp.aomi.dev");
 const policyFor = (resource: string) =>
@@ -21,5 +21,13 @@ describe("the scope ladder", () => {
     expect(can("aomi:act", "aomi_commit")).toBe(false);
     expect(can("aomi:read", "aomi_retrieve")).toBe(false);
     expect(can("offline_access", "aomi_search")).toBe(true);
+  });
+});
+
+describe("an MCP grant's budget", () => {
+  it("is $20 per UTC day for a grant that may spend, and none for a read-only grant", () => {
+    expect(mcpGrantBudget(["mcp", "aomi:act"])).toEqual({ microusd: 20_000_000, period: "day" });
+    expect(mcpGrantBudget(["mcp", "aomi:execute"])).toEqual({ microusd: 20_000_000, period: "day" });
+    expect(mcpGrantBudget(["mcp", "aomi:read"])).toBeUndefined();
   });
 });

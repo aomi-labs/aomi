@@ -17,7 +17,9 @@ vi.mock("@aomi-labs/widget/host-composition", async (original) => ({
 import {
   ConsentSheet,
   consentAgent,
+  BUDGET,
   oauthConsentRedirect,
+  scopeLines,
 } from "./oauth-consent-client";
 
 /** Allow, once the wallets have loaded. */
@@ -347,5 +349,13 @@ describe("OAuth consent response", () => {
     expect(oauthConsentRedirect({ redirectURI: "https://example.com/b" })).toBe(
       null,
     );
+  });
+});
+
+describe("scopeLines", () => {
+  it("shows the grant's budget for a rung that spends, once", () => {
+    expect(scopeLines(["mcp", "aomi:execute"]).filter((line) => line === BUDGET)).toHaveLength(1);
+    expect(scopeLines(["mcp", "aomi:act", "aomi:execute"]).filter((line) => line === BUDGET)).toHaveLength(1);
+    expect(scopeLines(["mcp", "aomi:read"])).not.toContain(BUDGET);
   });
 });

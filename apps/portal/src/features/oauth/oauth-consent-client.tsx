@@ -31,10 +31,13 @@ export function oauthConsentRedirect(body: unknown): string | null {
 }
 
 const READ = "Read your chats, Builds, wallets and rules";
+/** The budget a spending MCP grant carries; the server's copy is `mcpGrantBudget` (`@aomi-labs/account/policy`). */
+export const BUDGET = "Spend up to $20/day of your credits";
 const ACT = [
   READ,
   "Chat with Aomi and change wallet settings or ask for rule changes",
   "Buy a Build's unsigned transactions with your credits",
+  BUDGET,
 ];
 
 /** What each scope lets the client do, in plain words; unknown scopes show as-is. A rung includes the ones below it. */

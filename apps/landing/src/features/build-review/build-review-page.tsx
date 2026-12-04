@@ -29,7 +29,13 @@ import {
   type SentTx,
 } from "./build-review-view";
 import { CircleNotchIcon, WalletIcon } from "./icons";
-import { payAndSign, walletReady, type PayPhase } from "./pay-and-sign";
+import {
+  payAndSign,
+  senderMismatch,
+  walletReady,
+  wrongWallet,
+  type PayPhase,
+} from "./pay-and-sign";
 import { useBuild } from "./use-build";
 
 const API_BASE = process.env.NEXT_PUBLIC_BACKEND_URL ?? "";
@@ -42,6 +48,16 @@ export function BuildReviewPage({ id }: { id: string }) {
       ? null
       : parseReviewLink(id, window.location.hash),
   );
+  // Once read, drop the cap from the address bar and history, so it is not
+  // copied, synced or shared with the URL.
+  useEffect(() => {
+    if (link && window.location.hash)
+      window.history.replaceState(
+        window.history.state,
+        "",
+        window.location.pathname + window.location.search,
+      );
+  }, [link]);
   const api = useMemo(
     () => (link ? createBuildsApi({ apiBase: API_BASE, link }) : null),
     [link],
@@ -119,6 +135,7 @@ function Loaded({
   const blocked = build.policy?.passes === false;
   const done = sent.length >= build.txs.length && build.txs.length > 0;
   const connected = walletReady(build, kit);
+  const mismatch = connected ? senderMismatch(build, kit) : null;
   const free = isFree(build.price);
   const family = isSolana(build.chain) ? "Solana" : "EVM";
 
@@ -130,6 +147,14 @@ function Loaded({
           icon: <WalletIcon />,
           text: `To sign this Build with your ${family} wallet`,
         },
+      });
+      return;
+    }
+    // The connected wallet is not the one the Build simulated: offer to switch, never pay.
+    if (mismatch) {
+      setActionError(wrongWallet(mismatch));
+      openPicker({
+        purpose: { icon: <WalletIcon />, text: `To sign with ${mismatch}` },
       });
       return;
     }
@@ -184,7 +209,9 @@ function Loaded({
       : `Signing ${phase.index + 1} of ${phase.total}`
     : !connected
       ? `Connect a ${family} wallet`
-      : free
+      : mismatch
+        ? "Switch wallet"
+        : free
         ? "Sign"
         : "Pay and sign";
 

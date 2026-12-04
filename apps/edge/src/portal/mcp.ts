@@ -11,26 +11,41 @@ import { MCP_CAP_TOOLS, MCP_TOOL_SCOPES } from "@aomi-labs/account/policy";
 
 /** The one JSON-RPC message a request carries: its method and, for tools/call, the tool name. */
 export type McpCall = {
+  /** The JSON-RPC id, echoed in an edge-made reply. */
+  id: unknown;
   method: string | null;
   tool: string | null;
 };
 
 const OPEN_METHODS = new Set(["initialize", "ping", "tools/list", "server/discover"]);
+/** The Build-spending tools that carry the grant's budget upstream. */
+const SPENDING_TOOLS = new Set(["aomi_retrieve", "aomi_commit"]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** The JSON-RPC message in the body, or null when there is none (api-server answers that). */
+/** The JSON-RPC message in the body, or null when it is not one JSON object (a batch, a scalar, invalid JSON). */
 export async function readMcpCall(request: Request): Promise<McpCall | null> {
   const message: unknown = await request.clone().json().catch(() => null);
   if (!isRecord(message)) return null;
   const params = isRecord(message.params) ? message.params : null;
   const method = typeof message.method === "string" ? message.method : null;
   return {
+    id: message.id ?? null,
     method,
     tool: method === "tools/call" && typeof params?.name === "string" ? params.name : null,
   };
+}
+
+/** An `aomi_run` call, which the edge admits against the run limit. */
+export function isRunCall(call: McpCall | null): boolean {
+  return call?.method === "tools/call" && call.tool === "aomi_run";
+}
+
+export function mcpBadRequest(): Response {
+  const error = { code: -32600, message: "Send one JSON-RPC request object; batches are not supported" };
+  return Response.json({ jsonrpc: "2.0", error, id: null }, { status: 400 });
 }
 
 /** A known tool's rung (null: public); undefined for anything else, which api-server names in its own error. */
@@ -50,4 +65,8 @@ export function passesWithoutToken(call: McpCall | null): boolean {
 export function callScopes(call: McpCall | null): string[] {
   const scope = toolScope(call);
   return scope ? [scope] : [];
+}
+
+export function spends(call: McpCall | null): boolean {
+  return call?.method === "tools/call" && SPENDING_TOOLS.has(call.tool ?? "");
 }

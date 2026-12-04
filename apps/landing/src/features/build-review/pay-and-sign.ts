@@ -8,6 +8,7 @@ import {
   type BuildPreview,
   type BuildsApi,
   type PaymentClient,
+  WALLET_REJECTION,
 } from "./build-review-api";
 import type { SentTx } from "./build-review-view";
 
@@ -36,6 +37,35 @@ export function walletReady(
 }
 
 /**
+ * The simulated sender when another wallet is connected, else null. The
+ * transactions only work from that sender, so paying from another wallet
+ * buys transactions it cannot use.
+ */
+export function senderMismatch(
+  build: BuildPreview,
+  wallet: Pick<ReviewWallet, "identity">,
+): string | null {
+  // EVM addresses compare case-insensitively; Solana keys exactly.
+  const norm = (address?: string | null) =>
+    isSolana(build.chain) ? address : address?.toLowerCase();
+  const connected = norm(
+    isSolana(build.chain) ? wallet.identity.svmAddress : wallet.identity.address,
+  );
+  return build.sender && connected && connected !== norm(build.sender)
+    ? build.sender
+    : null;
+}
+
+export function wrongWallet(sender: string): ReviewError {
+  return new ReviewError({
+    code: "wrong_wallet",
+    reason: `This Build was simulated for ${sender}, not the connected wallet.`,
+    fix: `Switch to ${sender}, then choose Pay and sign again. Nothing was paid.`,
+    retryable: true,
+  });
+}
+
+/**
  * Retrieve the Build (paying the x402 challenge when the API asks), then send
  * each unsigned transaction with the person's wallet, in order. Transactions
  * in `alreadySent` are skipped, so a second attempt never sends one twice.
@@ -52,6 +82,9 @@ export async function payAndSign(input: {
   onSent: (tx: SentTx) => void;
 }): Promise<void> {
   const { build, wallet } = input;
+  // Refuse before paying: only the simulated sender can use these transactions.
+  const sender = senderMismatch(build, wallet);
+  if (sender) throw wrongWallet(sender);
   input.onPhase({ kind: "paying" });
   const { txs } = await input.api.retrieve({
     digest: build.digest,
@@ -129,7 +162,7 @@ async function walletCall<T>(call: () => Promise<T>): Promise<T> {
     return await call();
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    if (/user rejected|denied|rejected the request|cancel/i.test(message))
+    if (WALLET_REJECTION.test(message))
       throw new ReviewError({
         code: "signature_rejected",
         reason: "The transaction was declined in your wallet.",

@@ -23,7 +23,7 @@ Two ways in, same steps and same reply shapes:
 2. **Run.** Send a program. You get back Build previews and a `cap`, but no transaction bytes yet.
 3. **Finish.** Pick one way to get the transactions:
    - **Hand off to a person.** Give them the Build's `review_url`
-     (`https://aomi.dev/b/<bld_id>#<cap>`). They review, pay and sign in the browser.
+     (`https://aomi.dev/b/<bld_id>#rcap_…`). They review, pay and sign in the browser.
    - **Retrieve and sign yourself.** Call `retrieve` and pay the Build's price with x402
      (USDC). You get the unsigned transactions back. You sign them and broadcast them.
    - **Commit with an account.** With an OAuth token holding `aomi:execute`, `commit` pays from
@@ -47,8 +47,7 @@ Content-Type: application/json
 
 {
   "program": "q=$(khalani_quote from=USDC to=ETH amount=1000)\nkhalani_swap quote_id=$q.quote_id min_out=$q.amount_out",
-  "sender": "0xYourAddress",
-  "client_request_id": "run-7f3c"
+  "sender": "0xYourAddress"
 }
 ```
 
@@ -67,15 +66,19 @@ catalog gives the tool names. The reply has this shape:
     "txs": [{ "summary": "Swap 1000 USDC → ETH", "effects": ["…"], "fees": ["…"] }],
     "price": { "asset": "USDC", "amount_atomic": "12000", "unit": "gas", "quantity": "…", "rate": "…" },
     "policy": null,
-    "review_url": "https://aomi.dev/b/bld_3f9a…#cap_…"
+    "review_url": "https://aomi.dev/b/bld_3f9a…#rcap_…"
   }],
   "cap": "cap_…",
   "next": [{ "method": "POST /v1/builds/bld_3f9a…/retrieve", "why": "…" }]
 }
 ```
 
-`cap` stands in for an account on this run's Builds. Keep it secret: anyone holding it can
-read and buy them.
+`cap` is yours, the agent's: it stands in for an account on every Build of this run. Keep it
+secret, because anyone holding it can read and buy them. Never put it in a link.
+
+`review_url` carries a different, narrower cap (`rcap_…`) in its fragment, after `#`. It opens
+only that one Build, so it is the one to give a person. Browsers never send the fragment to a
+server, and the review page removes it from the address bar once read.
 
 ### Read a Build
 
@@ -91,7 +94,7 @@ POST /v1/builds/bld_3f9a…/retrieve
 Authorization: Bearer cap_…
 Content-Type: application/json
 
-{ "digest": "<the preview's digest>", "client_request_id": "buy-7f3c" }
+{ "digest": "<the preview's digest>", "client_request_id": "<a new id for this write>" }
 ```
 
 1. The first call answers `402` with a `PAYMENT-REQUIRED` header, an x402 v2 challenge in USDC.
@@ -109,7 +112,7 @@ POST /v1/builds/bld_3f9a…/commit
 Authorization: Bearer <account token with aomi:execute>
 Content-Type: application/json
 
-{ "digest": "<the preview's digest>", "wallet": "wal_…", "client_request_id": "commit-7f3c" }
+{ "digest": "<the preview's digest>", "wallet": "wal_…", "client_request_id": "<a new id for this write>" }
 ```
 
 ## MCP
@@ -129,9 +132,17 @@ Server: `https://mcp.aomi.dev/`. Eight tools, each with one HTTP route:
 | `aomi_commit` | `aomi:execute` | Build price | Pay once and have Aomi sign | `POST /v1/builds/{id}/commit` |
 <!-- END GENERATED -->
 
-Each scope includes the ones below it: `aomi:read` < `aomi:act` < `aomi:execute`. Without a
-token, call `aomi_read` and `aomi_retrieve` with the `cap` argument. Pay for `aomi_retrieve`
-with x402 by putting the proof in `_meta["x402/payment"]`. The challenge arrives in the result's
+Each scope includes the ones below it: `aomi:read` < `aomi:act` < `aomi:execute`.
+
+A grant holding `aomi:act` or more carries a spending budget, which the person approves on the
+consent screen: $20 of credits per UTC day. `aomi_retrieve` and `aomi_commit` spend
+from it and are refused once the day's budget is used. x402 payments you sign yourself do not
+count against it.
+
+**Cap tools take no token.** Call `aomi_read` and `aomi_retrieve` with the `cap` argument and
+no `Authorization` header. A token always wins over a cap: a read-only token with a `cap` on
+`aomi_retrieve` gets `403`, because the token lacks `aomi:act`. Pay for `aomi_retrieve` with x402
+by putting the proof in `_meta["x402/payment"]`. The challenge arrives in the result's
 `_meta["x402/payment-required"]`.
 
 ## Rules for every reply
