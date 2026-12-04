@@ -88,8 +88,11 @@ export function chipIcon(chip: DisplayChip): string {
   }
 }
 
-/** The chip's text: the host's label, and how many values hold it. */
+/** The chip's text: the host's label, and how many values hold it. The one
+ * word the renderer sets itself: a Solana step whose cluster was not recorded
+ * (`solana:unknown`) reads "Solana", naming no cluster. */
 export function chipLabel(chip: DisplayChip): string {
+  if (chip.kind === "chain" && chip.chain === "solana:unknown") return "Solana";
   const count =
     chip.kind === "amount" || chip.kind === "unbound" ? chip.count : undefined;
   return count && count > 1 ? `${chip.label} ×${count}` : chip.label;

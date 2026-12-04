@@ -20,6 +20,8 @@ export const BASE = chain("eip155:8453", "Base");
 export const ARBITRUM = chain("eip155:42161", "Arbitrum");
 export const ETHEREUM = chain("eip155:1", "Ethereum");
 export const SOLANA = chain("solana:mainnet-beta", "Solana");
+/** A Solana step whose cluster was not recorded, as the host labels it. */
+export const SOLANA_UNKNOWN = chain("solana:unknown", "Solana (unknown)");
 
 const NATIVE = new Set(["ETH", "SOL"]);
 
@@ -95,6 +97,18 @@ export const contract = (
   address,
   label,
   icon: `package:${pkg}`,
+});
+
+/** A token the host does not vouch for: its short address, a warning. */
+export const address = (
+  on: Chip<"chain">,
+  full: string,
+  label: string,
+): Chip<"address"> => ({
+  kind: "address",
+  chain: on.chain,
+  address: full,
+  label,
 });
 
 export const text = (icon: string, label: string): Chip<"text"> => ({

@@ -2,11 +2,13 @@ import { fireEvent, render, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { buildTraceItems } from "@aomi-labs/client/trace";
 
+import { SolanaIcon } from "@/icons/chain-icons";
 import { ClockIcon } from "@/icons/ui-icons";
 import { hasIcon } from "@/test/icon-glyph";
 import { TraceAttributionContext } from "./trace-attribution";
 import type { Display, DisplayChip } from "@aomi-labs/client";
 import {
+  address,
   allowance,
   amount,
   BASE,
@@ -15,7 +17,9 @@ import {
   SCENARIOS,
   scenarioParts,
   shown,
+  SOLANA_UNKNOWN,
   status,
+  text,
   wallet,
   type Scenario,
 } from "@/test/trace-fixtures";
@@ -334,6 +338,70 @@ describe("review scenarios, rendered", () => {
       ]);
       expect(chips[1]).toHaveClass("whitespace-nowrap");
       expect(chips[1]!.lastElementChild).toHaveClass("truncate");
+      unmount();
+    }
+  });
+
+  it("TD-HOST6: a Solana step with no recorded cluster reads Solana, no cluster, tokens as addresses", () => {
+    const mint = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+    const { container } = renderParts([
+      part(
+        "a",
+        shown(
+          "Checked token balance",
+          { verb: "Checked", noun: "token balance" },
+          3,
+          "glyph:coins",
+          [SOLANA_UNKNOWN, address(SOLANA_UNKNOWN, mint, "EPjF…Dt1v")],
+        ),
+      ),
+    ]);
+    const chips = [...container.querySelectorAll<HTMLElement>("[data-chip]")];
+    expect(chips.map((node) => node.textContent)).toEqual([
+      "Solana",
+      "EPjF…Dt1v",
+    ]);
+    expect(chips[0]).toHaveAttribute("title", "Solana");
+    expect(chips[0]).toHaveClass("whitespace-nowrap");
+    expect(chips[0]!.lastElementChild).toHaveClass("truncate");
+    // Solana's mark in ink (its markup is raw, so compare as the DOM parses it).
+    const solana = render(<SolanaIcon />).container.querySelector("svg")!;
+    expect(chips[0]!.querySelector("svg")!.innerHTML).toBe(solana.innerHTML);
+    expect(chips[0]!.querySelector("svg")).toHaveClass("text-aomi-fg");
+    expect(container.textContent).not.toMatch(/mainnet|devnet|unknown/i);
+  });
+
+  it("TD-HOST6: NFT approvals show the host's words and no amount", () => {
+    const nft = (title: string, chip?: DisplayChip) =>
+      shown(title, { verb: "Prepared", noun: "approval" }, 1, "glyph:approve", [
+        BASE,
+        ...(chip ? [chip] : []),
+        contract(BASE, "aomi/opensea", "Seaport", "0xseaport"),
+      ]);
+    for (const [title, chip, label] of [
+      [
+        "Approve all Pudgy items",
+        text("glyph:approve", "all items"),
+        "all items",
+      ],
+      [
+        "Approve Pudgy for Seaport",
+        text("glyph:approve", "#4521 or 4521 raw"),
+        "#4521 or 4521 raw",
+      ],
+      ["Revoke Pudgy approval", undefined, undefined],
+    ] as const) {
+      const { container, getByText, unmount } = renderParts([
+        part("a", nft(title, chip)),
+      ]);
+      expect(getByText(title)).toBeTruthy();
+      const chips = [...container.querySelectorAll<HTMLElement>("[data-chip]")];
+      expect(chips.map((node) => node.dataset.chip)).not.toContain("amount");
+      if (label) {
+        const shownChip = chips.find((node) => node.textContent === label)!;
+        expect(shownChip).toHaveAttribute("data-chip", "text");
+        expect(shownChip).toHaveClass("whitespace-nowrap");
+      }
       unmount();
     }
   });
