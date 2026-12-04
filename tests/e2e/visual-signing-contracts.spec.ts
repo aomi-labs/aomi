@@ -107,7 +107,7 @@ test("wallet handoff failure, rejection, replay, and reload preserve one durable
   const sidebar = page.getByRole("complementary", { name: "Chat activity" });
   const review = sidebar.getByTestId(testIds.txReview);
   await expect(review).toBeVisible({ timeout: 30_000 });
-  await expect(review).toContainText("0.000000000000000001 ETH");
+  await expect(review).toContainText("−<0.000001 ETH");
   await expect(
     review.getByRole("button", { name: "Send transaction" }),
   ).toBeEnabled();
