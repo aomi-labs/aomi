@@ -29,7 +29,8 @@ import { PUBLIC_CATALOG, servePublicCatalog } from "./catalog";
 import { PACKAGE_ICON, packageIcon } from "../kernel/package-icon";
 import type { PortalContext } from "./context";
 import { portalError } from "./errors";
-import { callScopes, passesWithoutToken, readMcpCall } from "./mcp";
+import { callScopes, isRunCall, passesWithoutToken, readMcpCall } from "./mcp";
+import { admitRun, anonymousCaller, mcpRunRateLimited } from "../kernel/run-limit";
 import {
   AGENT_API_HEADERS,
   BACKEND_API_HEADERS,
@@ -260,6 +261,8 @@ async function serve(
   const isMcp = row.to === "mcp";
   const call = isMcp ? await readMcpCall(request) : null;
   if (row.operation === "aomi.mcp" && !request.headers.has("authorization") && passesWithoutToken(call)) {
+    const refusal = isRunCall(call) ? await admitRun(ctx.env, anonymousCaller(request)) : null;
+    if (refusal) return mcpRunRateLimited(call?.id, refusal);
     return proxy(request, target(serviceOrigin(ctx, "agent"), "/v1/mcp", ""), {
       fetchImpl: ctx.fetchImpl, headers: AGENT_API_HEADERS,
     });
@@ -285,6 +288,10 @@ async function serve(
   )
     return Response.json({ error: "login_stale" }, { status: 403 });
   const authMs = Date.now() - started;
+  if (isMcp && isRunCall(call) && "accountId" in principal) {
+    const refusal = await admitRun(ctx.env, { kind: "account", subject: principal.accountId });
+    if (refusal) return mcpRunRateLimited(call?.id, refusal);
+  }
   let response: Response;
   if (row.to === "backend") {
     response = await toBackend(row, request, principal, ctx);

@@ -1059,6 +1059,81 @@ describe("portal surface: per-tool scopes on the one Aomi MCP", () => {
   });
 });
 
+describe("portal surface: the fleet-wide aomi_run limit on MCP", () => {
+  /** A Workers rate limiter that admits `allow` calls per key and records every key. */
+  const limiter = (allow: number) => {
+    const keys: string[] = [];
+    return {
+      keys,
+      limit: async ({ key }: { key: string }) => {
+        keys.push(key);
+        return { success: keys.filter((seen) => seen === key).length <= allow };
+      },
+    };
+  };
+  const call = (name: string, init: { token?: string; ip?: string; env: Partial<EdgeEnv> }) =>
+    portal("/v1/mcp", {
+      method: "POST",
+      env: init.env,
+      headers: {
+        ...(init.token ? { authorization: `Bearer ${init.token}` } : {}),
+        ...(init.ip ? { "cf-connecting-ip": init.ip } : {}),
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 9, method: "tools/call", params: { name, arguments: { prompt: "secret" } } }),
+    });
+
+  it("counts a tokenless aomi_run by client IP and refuses with api-server's rate_limited tool error", async () => {
+    const anonymous = limiter(1);
+    const signedIn = limiter(1);
+    const limits = { RUN_LIMIT_ANONYMOUS: anonymous, RUN_LIMIT_SIGNED_IN: signedIn };
+    expect((await call("aomi_run", { ip: "203.0.113.7", env: limits })).status).toBe(200);
+    const refused = await call("aomi_run", { ip: "203.0.113.7", env: limits });
+    expect(refused.status).toBe(429);
+    expect(refused.headers.get("retry-after")).toBe("60");
+    const body = await refused.json();
+    expect(body).toMatchObject({ jsonrpc: "2.0", id: 9, result: { isError: true } });
+    expect(body.result.structuredContent).toEqual({
+      code: "rate_limited",
+      reason: expect.any(String),
+      fix: "Wait a minute, then retry the same call.",
+      retryable: true,
+      next: [],
+    });
+    expect(JSON.parse(body.result.content[0].text)).toEqual(body.result.structuredContent);
+    // Another address has its own budget; other tools are never counted.
+    expect((await call("aomi_run", { ip: "203.0.113.8", env: limits })).status).toBe(200);
+    expect((await call("aomi_search", { ip: "203.0.113.7", env: limits })).status).toBe(200);
+    expect(anonymous.keys).toEqual(["default:ip:203.0.113.7", "default:ip:203.0.113.7", "default:ip:203.0.113.8"]);
+    expect(signedIn.keys).toEqual([]);
+    expect(seen).toHaveLength(3);
+  });
+
+  it("counts a signed-in aomi_run by the verified account subject, not the IP", async () => {
+    const anonymous = limiter(1);
+    const signedIn = limiter(1);
+    const limits = { RUN_LIMIT_ANONYMOUS: anonymous, RUN_LIMIT_SIGNED_IN: signedIn };
+    const token = await oauthToken({ sub: "user", scope: "mcp", aud: `${PORTAL}/v1/mcp` });
+    expect((await call("aomi_run", { token, ip: "203.0.113.7", env: limits })).status).toBe(200);
+    const refused = await call("aomi_run", { token, ip: "203.0.113.9", env: limits });
+    expect(refused.status).toBe(429);
+    expect(refused.headers.get("retry-after")).toBe("60");
+    expect((await refused.json()).result.structuredContent.code).toBe("rate_limited");
+    expect(signedIn.keys).toHaveLength(2);
+    expect(new Set(signedIn.keys).size).toBe(1);
+    expect(signedIn.keys[0]).toMatch(/^default:account:/);
+    expect(signedIn.keys[0]).not.toContain("203.0.113");
+    expect(anonymous.keys).toEqual([]);
+    // A tokenless run from the same address still has its own budget.
+    expect((await call("aomi_run", { ip: "203.0.113.7", env: limits })).status).toBe(200);
+    expect(seen).toHaveLength(2);
+  });
+
+  it("admits every run when no limiter is bound", async () => {
+    for (let i = 0; i < 12; i += 1) expect((await call("aomi_run", { ip: "203.0.113.7", env: {} })).status).toBe(200);
+  });
+});
+
 describe("portal surface: backend /api allowlist, payment and public routes", () => {
   it("sends the manager's control-plane routes to MANAGER_ORIGIN, still as the signed-in account", async () => {
     const withManager = { ...env, MANAGER_ORIGIN: MANAGER };

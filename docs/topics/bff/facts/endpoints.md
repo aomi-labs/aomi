@@ -68,6 +68,20 @@ there; `Authorization` (an account token or `Bearer cap_…`) and
 `POST /v1/builds/{id}/retrieve` as the paid resource. There are no Task
 routes, Task discovery documents or `/openapi.json` on the api host.
 
+The Edge admits runs fleet-wide before api-server sees them
+(`apps/edge/src/kernel/run-limit.ts`): `POST /v1/run` on the mirror and an MCP
+`tools/call` of `aomi_run`. Two Workers Rate Limiting bindings count them:
+`RUN_LIMIT_ANONYMOUS` allows 10 runs a minute per `CF-Connecting-IP`, and
+`RUN_LIMIT_SIGNED_IN` allows 20 a minute per signed-in caller. On MCP that is
+the verified account subject; on the mirror, where the Edge verifies nothing,
+it is the SHA-256 of the `cap_…` or of the account token. Keys are prefixed with
+`EDGE_TOPOLOGY`. A refusal is 429 with `Retry-After: 60`: the mirror answers
+`{code:"rate_limited", reason, fix, retryable:true, next:[]}`, and MCP answers
+api-server's JSON-RPC tool error (`isError: true`, the same envelope in
+`structuredContent`). Without a binding (`wrangler dev --env dev`, tests) every
+run is admitted and the Edge logs `edge.run_limit.unbound` once. api-server's
+per-process limiter stays as a per-box load guard.
+
 ## Project and channel reads
 
 Build's `/api/build/deployments/projects` lists the caller's projects or reads

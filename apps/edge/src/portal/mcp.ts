@@ -12,6 +12,8 @@ import { MCP_CAP_TOOLS, MCP_TOOL_SCOPES } from "@aomi-labs/account/policy";
 
 /** The one JSON-RPC message a request carries: its method and, for tools/call, the tool name. */
 export type McpCall = {
+  /** The JSON-RPC id, echoed in an edge-made reply. */
+  id: unknown;
   method: string | null;
   tool: string | null;
 };
@@ -29,9 +31,15 @@ export async function readMcpCall(request: Request): Promise<McpCall | null> {
   const params = isRecord(message.params) ? message.params : null;
   const method = typeof message.method === "string" ? message.method : null;
   return {
+    id: message.id ?? null,
     method,
     tool: method === "tools/call" && typeof params?.name === "string" ? params.name : null,
   };
+}
+
+/** An `aomi_run` call, which the edge admits against the run limit. */
+export function isRunCall(call: McpCall | null): boolean {
+  return call?.method === "tools/call" && call.tool === "aomi_run";
 }
 
 function toolScope(tool: string | null) {
