@@ -41,6 +41,12 @@ export type Display = Schemas["Display"];
 export type DisplayChip = Schemas["DisplayChip"];
 
 // @public
+export function isFailedResult(result: unknown): boolean;
+
+// @public
+export const isFinished: (part: TraceToolPart) => boolean;
+
+// @public
 export const mergeTracePart: (previous: TracePart | undefined, part: TracePart) => TracePart;
 
 // @public
@@ -66,7 +72,6 @@ export type TraceItem<T extends TraceToolPart = TraceToolPart, R extends TraceRu
     kind: "read";
     id?: string;
     parts: T[];
-    sourceTool?: string;
     key: string;
 } | {
     kind: "agent";
@@ -106,6 +111,7 @@ export type TraceToolPart = {
     args?: unknown;
     argsText?: string;
     result?: unknown;
+    running?: boolean;
     display?: Display;
 };
 
