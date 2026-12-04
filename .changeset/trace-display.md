@@ -20,7 +20,9 @@ The trace shows the host's `display`. Tool parts (`TraceToolPart.display`) and
   `InterpretedToolStep` / `ToolChip` / `TraceIcon` types and a read item's
   `sourceTool` are gone.
 - New: `TraceToolPart.running` (a `tool_update` is a running call, not an
-  answer), `isFinished(part)` and `isFailedResult(result)`.
+  answer), `isFinished(part)`, `isFailedResult(result)`, and
+  `stepOutcome(display, result)` / `chipText(chip)`, the status and chip text
+  the CLI and widget share.
 
 Migration: read `step.display` instead of a decoded step.
 
@@ -48,8 +50,8 @@ error is `status: "unknown"`, one whose result is an error `"failed"`).
 token entries against the `aomi/tokens` registry: `--tokens <folder or bundle>`,
 else the Build API's tar bundle (fetched once per run with the builder key —
 `AOMI_BUILDER_KEY` or the new `--key-file` on `check`, `test` and `pack` —
-when the core asks for it, also for entries in a file `aomi.toml` includes;
-anything but `application/x-tar` is refused). `check`, `pack` and `publish` print
+when the core asks for it, also for entries in a file `aomi.toml` includes).
+`check`, `pack` and `publish` print
 the core's title coverage (`Titles  all titled` / `Titles  no title: …`;
 `--json`: `coverage`); `test` does not, as the core's fixture report has none. The
 platform packages carry `aomi-build-core` 2.1.0 (aomi-sdk 55b83f7). The
@@ -58,6 +60,8 @@ logos and multiplicity (`5 USDC ×2`), burst lines joined from phrases (three
 names, then `+N`), a Result chip on the folded line that only adds exact
 amounts of one asset, and group rows of successful reads inside the dropdown;
 sidebar cards take their icon and heading from the source each card stands for.
+A failed step's `step_discarded` drafts leave To sign, and History reads
+"Unresolved" for an expired commit whose wallet request went out.
 Child-agent steps show the child's own display; the review card's balance rows
 draw the host's token logo (approval rows in the corner badge).
 `PackageMark` takes a `fallback` icon.
