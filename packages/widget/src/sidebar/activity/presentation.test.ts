@@ -1,6 +1,7 @@
 import { AomiApiError } from "@aomi-labs/client";
 import { describe, expect, it } from "vitest";
 import {
+  approvalScope,
   approvalTitle,
   olderReviewRef,
   reviewErrorTitle,
@@ -68,7 +69,7 @@ describe("a signature that waits for an earlier review", () => {
 });
 
 describe("approvalTitle", () => {
-  it("reads an allowance at Permit2's maximum as unlimited, not a huge number", () => {
+  it("reads unlimited only from the backend, never from a huge finite cap", () => {
     const approval = {
       kind: "allowance",
       asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
@@ -77,7 +78,13 @@ describe("approvalTitle", () => {
       unlimited: false,
       decimals: 6,
     } as Parameters<typeof approvalTitle>[0];
-    expect(approvalTitle(approval, "USDC")).toBe("Unlimited USDC spending");
+    expect(approvalTitle(approval, "USDC")).toBe(
+      "Allow 1,461,501,637,330,902,918,203,684,832,717T USDC",
+    );
+    expect(approvalScope(approval)).toBe("Spending limit");
+    expect(approvalTitle({ ...approval, unlimited: true }, "USDC")).toBe(
+      "Unlimited USDC spending",
+    );
     expect(approvalTitle({ ...approval, amount: "1000490000" }, "USDC")).toBe(
       "Allow 1,001 USDC",
     );

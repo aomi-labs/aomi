@@ -41,4 +41,10 @@ describe("shownAmount bounds", () => {
     expect(shownAmount("0.000000009", "down")).toBe("0");
     expect(shownAmount("1000.49")).toBe("1,000");
   });
+
+  it("keeps the fraction when rounding an abbreviated bound", () => {
+    expect(shownAmount("100000000.49", "up")).toBe("100.1M");
+    expect(shownAmount("100000000.49", "down")).toBe("100M");
+    expect(shownAmount("100000000.49")).toBe("100M");
+  });
 });

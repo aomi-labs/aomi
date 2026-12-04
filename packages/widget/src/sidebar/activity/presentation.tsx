@@ -138,22 +138,14 @@ export function assetChangePresentation(
   };
 }
 
-/** Permit2's largest allowance (uint160 max, in base units): a grant this
- * high never runs out in practice, so it reads unlimited like uint256 max. */
-const PRACTICALLY_UNLIMITED = (BigInt(1) << BigInt(160)) - BigInt(1);
-
-/** An allowance the backend marks unlimited, or one at Permit2's maximum. */
+/** Only the backend's `unlimited` flag reads unlimited; a finite cap, however
+ * large, shows its number. */
 export function isUnlimited({
   unlimited,
-  amount,
 }: {
   unlimited?: boolean | null;
-  amount?: string | null;
 }): boolean {
-  return (
-    Boolean(unlimited) ||
-    (/^\d+$/.test(amount ?? "") && BigInt(amount!) >= PRACTICALLY_UNLIMITED)
-  );
+  return Boolean(unlimited);
 }
 
 /** `exact`: the full amount, for the hover; the row shows it cut like chips,

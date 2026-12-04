@@ -64,7 +64,7 @@ export function shownAmount(
     const unit = UNITS.find(({ digits }) => integer.length > digits)!;
     const head = integer.slice(0, integer.length - unit.digits);
     const tail = integer.slice(integer.length - unit.digits);
-    return `${minus}${cutAmount(head, tail, round)}${unit.suffix}`;
+    return `${minus}${cutAmount(head, tail + fraction, round)}${unit.suffix}`;
   }
   return `${minus}${cutAmount(integer, fraction, round)}`.replace(
     /^-(?=0$)/,
