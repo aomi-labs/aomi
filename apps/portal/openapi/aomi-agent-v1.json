@@ -9801,7 +9801,7 @@
         }
       },
       "DisplayChip": {
-        "description": "One typed chip. Token text always comes from the host's trusted core: a vouched token shows its ticker and logo, any other its short address in the warning style.",
+        "description": "One typed chip. Token text always comes from the host's token registry: a vouched token shows its ticker and logo, any other its short address in the warning style. An amount of exactly nothing never shows.",
         "oneOf": [
           {
             "type": "object",
@@ -9828,7 +9828,7 @@
           {
             "type": "object",
             "additionalProperties": false,
-            "required": ["chain", "amount", "vouched", "kind", "label"],
+            "required": ["chain", "amount", "vouched", "icon", "kind", "label"],
             "properties": {
               "chain": {
                 "type": "string",
@@ -9840,11 +9840,11 @@
               },
               "amount": {
                 "type": "string",
-                "description": "As shown: whole tokens (at most six decimals, dust as `<0.000001`) when `whole` is present; base units when only `units` is (the label then says `raw`); `all` for a uint's largest value."
+                "description": "As shown, sized by space: about four significant digits with thousands separators, abbreviated only from 100M (`3.21`, `0.000347`, `50,000`, `123.5M`), dust as `<0.00000001`; whole tokens when `whole` is present, base units when only `units` is (the label then says `raw`); `all` for a uint's largest value. The exact value is `whole` (else `units`)."
               },
               "icon": {
                 "type": "string",
-                "description": "Icon key: `glyph:<name>`, `package:<id>`, `wallet:<brand>`, `chain:<caip2>` or `token:<id>`."
+                "description": "The token's round icon key: `token:<id>`, or `token:generic` (the round generic coin) when it has no mark."
               },
               "vouched": {
                 "type": "boolean"
@@ -9937,7 +9937,7 @@
           {
             "type": "object",
             "additionalProperties": false,
-            "required": ["chain", "address", "name", "kind", "label"],
+            "required": ["chain", "address", "name", "icon", "kind", "label"],
             "properties": {
               "chain": {
                 "type": "string",
@@ -9951,7 +9951,7 @@
               },
               "icon": {
                 "type": "string",
-                "description": "Icon key: `glyph:<name>`, `package:<id>`, `wallet:<brand>`, `chain:<caip2>` or `token:<id>`."
+                "description": "The token's round icon key: `token:<id>`, or `token:generic` (the round generic coin) when it has no mark."
               },
               "kind": {
                 "const": "token"
@@ -9965,7 +9965,7 @@
           {
             "type": "object",
             "additionalProperties": false,
-            "required": ["chain", "address", "kind", "label"],
+            "required": ["chain", "address", "icon", "kind", "label"],
             "properties": {
               "chain": {
                 "type": "string",
@@ -9974,6 +9974,10 @@
               "address": {
                 "type": "string",
                 "description": "A token the host does not vouch for."
+              },
+              "icon": {
+                "type": "string",
+                "description": "The token's round icon key: `token:<id>`, or `token:generic` (the round generic coin) when it has no mark."
               },
               "kind": {
                 "const": "address"
@@ -10109,7 +10113,7 @@
       "Display": {
         "type": "object",
         "additionalProperties": false,
-        "description": "How a person sees a tool step or a commit card: the host's template (writes: from the decoded call), then the package's (honesty-checked against its declaring release), then (known reads only) the model's cleaned topic. Chips name what the call executed: its result's chain, holder and token.",
+        "description": "How a person sees a tool step or a commit card. The title is the model's: a step's `topic`, a card's staged `description` (fitted to one row); without one, the package contract's or package's name, else the tool's name. Failure shows in the status chip, never in the title. Chips name what the call executed: its result's chain, holder and token.",
         "required": ["icon", "title", "phrase", "tier", "chips"],
         "properties": {
           "icon": {
@@ -10123,19 +10127,20 @@
             "properties": {
               "running": {
                 "type": "string",
-                "description": "While the step runs: `Checking USDC balance`."
+                "description": "While the step runs: `Checking Aave USDC position`."
               },
               "done": {
                 "type": "string",
-                "description": "Once done: `Checked USDC balance`."
+                "description": "As the model wrote it: `Checked Aave USDC position`."
               },
               "source": {
                 "type": "string",
-                "enum": ["host", "package", "model"]
+                "enum": ["host", "package", "model"],
+                "description": "`model` (topic or description), `package` (a contract's or package's name), `host` (the tool's name)."
               },
               "by": {
                 "type": "string",
-                "description": "The package whose template or contract title it is."
+                "description": "The package whose name titles the step."
               }
             }
           },
@@ -10193,7 +10198,7 @@
             "type": "object",
             "additionalProperties": false,
             "required": ["key", "running", "done"],
-            "description": "Three or more steps of one burst sharing `key` fold into one row; the titles count the steps with `{n}`. Only on successful reads.",
+            "description": "Three or more steps of one burst sharing `key` fold into one row, titled by this step's title with ` ×{n}`. Only on successful reads.",
             "properties": {
               "key": {
                 "type": "string",
