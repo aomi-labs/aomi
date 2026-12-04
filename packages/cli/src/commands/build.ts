@@ -9,7 +9,6 @@ import {
   mkdtempSync,
   openSync,
   readFileSync,
-  readlinkSync,
   realpathSync,
   renameSync,
   rmSync,
@@ -264,11 +263,13 @@ export async function bundle(
 ): Promise<Packed> {
   at("build");
   const built = component(entry, flags);
-  // Pack and check beside `out`'s target, then rename: a failed run never
-  // replaces the last bundle that passed. The replacement keeps an existing
-  // tar's mode and a symlinked `out` keeps pointing at it.
+  // Pack and check in a fresh private directory beside `out`'s target, then
+  // rename: a failed run never replaces the last bundle that passed, and
+  // staging never touches an existing path. The replacement keeps an
+  // existing tar's mode and a symlinked `out` keeps pointing at it.
   const target = destination(out);
-  const partial = `${target}.${process.pid}.partial`;
+  const stage = mkdtempSync(join(dirname(target), ".aomi-pack-"));
+  const partial = join(stage, "bundle.tar");
   try {
     at("pack");
     const mode = staged(partial, target);
@@ -287,18 +288,23 @@ export async function bundle(
     renameSync(partial, target);
     return { ...packed, coverage };
   } finally {
-    rmSync(partial, { force: true });
+    rmSync(stage, { recursive: true, force: true });
   }
 }
 
-/** The file `out` names: a symlink's target, even a dangling one. */
+/**
+ * The file `out` names, through any symlink chain; a dangling or cyclic
+ * chain is refused before anything is written.
+ */
 function destination(out: string): string {
   try {
     return realpathSync(out);
-  } catch {
-    return lstatSync(out, { throwIfNoEntry: false })?.isSymbolicLink()
-      ? resolve(dirname(out), readlinkSync(out))
-      : out;
+  } catch (error) {
+    if (!lstatSync(out, { throwIfNoEntry: false })?.isSymbolicLink())
+      return out;
+    throw new CliError(
+      `${out} is a dangling or cyclic symlink (${messageOf(error)}); point it at a file or remove it`,
+    );
   }
 }
 
@@ -315,7 +321,7 @@ function staged(partial: string, target: string): number | undefined {
   } catch {
     return undefined;
   }
-  const fd = openSync(partial, "w", mode | 0o200);
+  const fd = openSync(partial, "wx", mode | 0o200);
   try {
     fchmodSync(fd, mode | 0o200);
   } finally {

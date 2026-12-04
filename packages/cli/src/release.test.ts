@@ -13,6 +13,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -1574,6 +1575,65 @@ answer({});
       expect(lstatSync(join(out, "price.tar")).isSymbolicLink()).toBe(true);
       expect(readFileSync(join(kept, "price.tar"), "utf8")).toBe("bundle");
       expect(readdirSync(kept)).toEqual(["price.tar"]);
+    });
+
+    it("refuses a dangling or cyclic symlink chain at the tar and changes nothing (RV-WIDGET5)", async () => {
+      write("aomi.toml", '[[packages]]\npath = "packages/price"\n');
+      write("packages/price/aomi.toml", '[package]\nname = "price"\n');
+      const out = join(root, "dist");
+      const tar = join(out, "price.tar");
+      mkdirSync(out, { recursive: true });
+      const pack = () =>
+        cli("build", "pack", "--root", root, "--no-build", "--out", out);
+
+      symlinkSync(join(out, "hop"), tar);
+      symlinkSync(join(root, "missing.tar"), join(out, "hop"));
+      const dangling = await pack();
+      expect(dangling.code).toBe(1);
+      expect(dangling.stderr).toContain("dangling or cyclic symlink");
+      expect(readlinkSync(tar)).toBe(join(out, "hop"));
+      expect(readlinkSync(join(out, "hop"))).toBe(join(root, "missing.tar"));
+      expect(existsSync(join(root, "missing.tar"))).toBe(false);
+      expect(readdirSync(out).sort()).toEqual(["hop", "price.tar"]);
+
+      rmSync(join(out, "hop"));
+      symlinkSync(tar, join(out, "hop"));
+      const cyclic = await pack();
+      expect(cyclic.code).toBe(1);
+      expect(cyclic.stderr).toContain("dangling or cyclic symlink");
+      expect(readlinkSync(tar)).toBe(join(out, "hop"));
+      expect(readlinkSync(join(out, "hop"))).toBe(tar);
+      expect(readdirSync(out).sort()).toEqual(["hop", "price.tar"]);
+    });
+
+    it("staging never touches an existing file named like a partial (RV-WIDGET5)", async () => {
+      write("aomi.toml", '[[packages]]\npath = "packages/price"\n');
+      write("packages/price/aomi.toml", '[package]\nname = "price"\n');
+      const out = join(root, "dist");
+      const tar = join(out, "price.tar");
+      mkdirSync(out, { recursive: true });
+      write("dist/price.tar", "old");
+      write("unrelated", "keep");
+      chmodSync(join(root, "unrelated"), 0o644);
+      // A predictable staging name, planted as a link to an unrelated file.
+      symlinkSync(join(root, "unrelated"), `${tar}.${process.pid}.partial`);
+      const packed = await cli(
+        "build",
+        "pack",
+        "--root",
+        root,
+        "--no-build",
+        "--out",
+        out,
+      );
+      expect(packed.code).toBe(0);
+      expect(readFileSync(tar, "utf8")).toBe("bundle");
+      expect(readFileSync(join(root, "unrelated"), "utf8")).toBe("keep");
+      expect(statSync(join(root, "unrelated")).mode & 0o777).toBe(0o644);
+      expect(readdirSync(out).sort()).toEqual([
+        "price.tar",
+        `price.tar.${process.pid}.partial`,
+      ]);
     });
 
     it("leaves TOML to the core: an i64 literal packs, a malformed manifest gets the core's refusal", async () => {
