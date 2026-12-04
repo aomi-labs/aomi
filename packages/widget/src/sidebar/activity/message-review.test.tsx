@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type {
   CommitReview,
@@ -154,6 +154,42 @@ describe("message commit review", () => {
     expect(sell).toHaveTextContent("−1 USDC");
     expect(receive).toHaveTextContent("You receive at least");
     expect(receive).toHaveTextContent("+250000000000000 0x420000…000006");
+  });
+
+  it("rounds a cap up and a minimum receive down, exact on tap", () => {
+    show(
+      review({
+        kind: "cow_order",
+        rows: [
+          {
+            kind: "allowance",
+            token: USDC,
+            spender: SPENDER,
+            amount: "1000490000",
+            unlimited: false,
+          },
+          {
+            kind: "receive",
+            token: USDC,
+            amount: "1999510000",
+            minimum: true,
+          },
+        ],
+        tokens: { [USDC]: { symbol: "USDC", decimals: 6 } },
+      }),
+    );
+    const [cap, receive] = rows();
+    expect(cap).toHaveTextContent("≤ 1,001 USDC");
+    expect(receive).toHaveTextContent("+1,999 USDC");
+    // Touch has no hover: a tap shows the exact amount, another cuts it again.
+    const amount = within(receive!).getByRole("button", { pressed: false });
+    expect(amount).toHaveAttribute("title", "1999.51 USDC");
+    fireEvent.click(amount);
+    expect(receive).toHaveTextContent("+1999.51 USDC");
+    fireEvent.click(within(cap!).getByRole("button"));
+    expect(cap).toHaveTextContent("≤ 1000.49 USDC");
+    fireEvent.click(amount);
+    expect(receive).toHaveTextContent("+1,999 USDC");
   });
 
   it("shows a sign-in request's domain and statement", () => {

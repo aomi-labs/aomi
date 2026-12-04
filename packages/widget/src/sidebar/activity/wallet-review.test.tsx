@@ -183,7 +183,7 @@ describe("WalletReview", () => {
     expect(screen.getAllByTestId("asset-effect")[0]).toHaveTextContent("−100");
     expect(screen.getAllByTestId("asset-effect")[1]).toHaveTextContent("+100");
     expect(
-      screen.getAllByTestId("asset-effect")[1]!.querySelector("span[title]"),
+      screen.getAllByTestId("asset-effect")[1]!.querySelector("button[title]"),
     ).toHaveAttribute("title", "100.000118");
     expect(screen.getAllByTestId(testIds.txReview)).toHaveLength(1);
     fireEvent.click(

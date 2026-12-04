@@ -34,12 +34,44 @@ import {
   shownAssetAmount,
   approvalTitle,
   approvalScope,
+  isUnlimited,
   focusRing,
 } from "./presentation";
 import { shortAddress } from "@aomi-labs/client";
 import { traceIcon } from "@/thread/trace-icons";
-import { shownAmount } from "@/lib/amount";
+import { type Rounding, shownAmount } from "@/lib/amount";
 const REVIEW_PAGE_SIZE = 2;
+
+/** A cut amount whose exact value shows on hover, and on tap or from the
+ * keyboard, since touch has no hover; `sign` stays either way. Plain text
+ * when nothing is cut. */
+function ExactAmount({
+  shown,
+  exact,
+  sign = "",
+}: {
+  shown: string;
+  exact?: string;
+  sign?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  if (!exact || exact === shown) return <>{`${sign}${shown}`}</>;
+  return (
+    <button
+      type="button"
+      title={exact}
+      aria-pressed={open}
+      onClick={() => setOpen((value) => !value)}
+      className={cn(
+        focusRing,
+        "rounded-control inline cursor-pointer appearance-none bg-transparent p-0 text-inherit [font:inherit]",
+      )}
+    >
+      {sign}
+      {open ? exact : shown}
+    </button>
+  );
+}
 
 function ReviewPager({
   current,
@@ -317,9 +349,12 @@ function AssetChange({
                 </span>
               )
             ) : (
-              <span title={shownAssetAmount(change, decimals).raw}>
-                {incoming ? "+" : outgoing ? "−" : ""}
-                {shownAssetAmount(change, decimals).shown}
+              <span>
+                <ExactAmount
+                  sign={incoming ? "+" : outgoing ? "−" : ""}
+                  shown={shownAssetAmount(change, decimals).shown}
+                  exact={shownAssetAmount(change, decimals).raw}
+                />
                 <span className="sr-only"> {symbol}</span>
               </span>
             )}
@@ -435,7 +470,7 @@ function ApprovalEffect({
           "relative flex size-8 shrink-0 items-center justify-center rounded-full border",
           revoked
             ? "border-aomi-success-line bg-aomi-success-tint text-aomi-success"
-            : approval.unlimited
+            : isUnlimited(approval)
               ? "border-aomi-warning-line bg-aomi-warning-tint text-aomi-warning"
               : "border-aomi-accent-outline bg-aomi-accent-subtle text-aomi-accent-strong",
         )}
@@ -467,13 +502,13 @@ function ApprovalEffect({
         <p
           className={cn(
             "type-control truncate font-medium",
-            approval.unlimited && !revoked
+            isUnlimited(approval) && !revoked
               ? "text-aomi-warning"
               : "text-aomi-fg",
           )}
           title={exactTitle}
         >
-          {title}
+          <ExactAmount shown={title} exact={exactTitle} />
         </p>
         <p className="type-meta text-aomi-muted truncate">
           {scope} · To {shortAddress(approval.spender, { head: 8, tail: 6 })}
@@ -505,17 +540,18 @@ function tokenOf(tokens: MessageReview["tokens"], token: string) {
 }
 
 /** A token the map names with decimals reads as "500 USDC" (cut like chips
- * unless `exact`); otherwise its raw amount and short address. */
+ * by `round`, in full when "exact"); otherwise its raw amount and short
+ * address. */
 function messageAmount(
   tokens: MessageReview["tokens"],
   token: string,
   amount: string,
-  exact = false,
+  round: Rounding | "exact" = "nearest",
 ): string {
   const known = tokenOf(tokens, token);
   if (known?.decimals == null) return `${amount} ${assetFallback(token)}`;
   const value = formatAssetAmount(amount, known.decimals);
-  return `${exact ? value : shownAmount(value)} ${known.symbol?.trim() || assetFallback(token)}`;
+  return `${round === "exact" ? value : shownAmount(value, round)} ${known.symbol?.trim() || assetFallback(token)}`;
 }
 
 const untilFormat = new Intl.DateTimeFormat("en", {
@@ -543,8 +579,14 @@ function MessageEffect({
 }) {
   if (row.kind === "sell" || row.kind === "receive") {
     const incoming = row.kind === "receive";
-    const value = messageAmount(tokens, row.token, row.amount);
-    const exact = messageAmount(tokens, row.token, row.amount, true);
+    // A guaranteed minimum rounds down, never promising more.
+    const value = messageAmount(
+      tokens,
+      row.token,
+      row.amount,
+      incoming && row.minimum ? "down" : "nearest",
+    );
+    const exact = messageAmount(tokens, row.token, row.amount, "exact");
     return (
       <div
         data-testid="message-effect"
@@ -568,25 +610,34 @@ function MessageEffect({
           )}
           title={exact}
         >
-          {incoming ? "+" : "−"}
-          {value}
+          <ExactAmount
+            sign={incoming ? "+" : "−"}
+            shown={value}
+            exact={exact}
+          />
         </p>
       </div>
     );
   }
+  // A cap rounds up, never promising less than the signature allows.
+  const cap =
+    row.kind === "allowance" && !isUnlimited(row)
+      ? (round: Rounding | "exact") =>
+          `≤ ${messageAmount(tokens, row.token, row.amount, round)}`
+      : undefined;
   const [Icon, eyebrow, title, detail, tone] =
     row.kind === "allowance"
       ? [
           KeyIcon,
           "Permission requested",
-          row.unlimited
-            ? `Unlimited ${tokenOf(tokens, row.token)?.symbol?.trim() || assetFallback(row.token)}`
-            : `≤ ${messageAmount(tokens, row.token, row.amount)}`,
+          cap
+            ? cap("up")
+            : `Unlimited ${tokenOf(tokens, row.token)?.symbol?.trim() || assetFallback(row.token)}`,
           // A symbol is whatever the token contract says; the address isn't.
           `${shortAddress(row.spender, { head: 8, tail: 6 })} may spend token ${shortAddress(row.token)}${
             row.expires_at ? ` · ${until(row.expires_at)}` : ""
           }`,
-          row.unlimited ? "warning" : "accent",
+          cap ? "accent" : "warning",
         ]
       : row.kind === "sign_in"
         ? [
@@ -624,9 +675,9 @@ function MessageEffect({
             row.kind === "text" ? "line-clamp-4 break-words" : "truncate",
             tone === "warning" ? "text-aomi-warning" : "text-aomi-fg",
           )}
-          title={title}
+          title={cap?.("exact") ?? title}
         >
-          {title}
+          <ExactAmount shown={title} exact={cap?.("exact")} />
         </p>
         {detail ? (
           <p className="type-meta text-aomi-muted truncate" title={detail}>

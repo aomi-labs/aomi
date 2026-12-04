@@ -1,6 +1,10 @@
 import { AomiApiError } from "@aomi-labs/client";
 import { describe, expect, it } from "vitest";
-import { olderReviewRef, reviewErrorTitle } from "./presentation";
+import {
+  approvalTitle,
+  olderReviewRef,
+  reviewErrorTitle,
+} from "./presentation";
 
 describe("reviewErrorTitle", () => {
   it("keeps the network's reason for a refused send, not its logs", () => {
@@ -60,5 +64,22 @@ describe("a signature that waits for an earlier review", () => {
     const error = new Error('HTTP 409: {"code":"commit_restage_needed"}');
     expect(reviewErrorTitle(error)).toMatch(/Ask again to prepare it fresh/);
     expect(olderReviewRef(error)).toBeUndefined();
+  });
+});
+
+describe("approvalTitle", () => {
+  it("reads an allowance at Permit2's maximum as unlimited, not a huge number", () => {
+    const approval = {
+      kind: "allowance",
+      asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      spender: "0x000000000022D473030F116dDEE9F6B43aC78BA3",
+      amount: "1461501637330902918203684832716283019655932542975",
+      unlimited: false,
+      decimals: 6,
+    } as Parameters<typeof approvalTitle>[0];
+    expect(approvalTitle(approval, "USDC")).toBe("Unlimited USDC spending");
+    expect(approvalTitle({ ...approval, amount: "1000490000" }, "USDC")).toBe(
+      "Allow 1,001 USDC",
+    );
   });
 });

@@ -334,13 +334,10 @@ describe("sidebar wallet disclosures", () => {
       },
     });
     const [out, into] = screen.getAllByTestId("asset-effect");
-    const outAmount = out!.querySelector<HTMLElement>("span[title]")!;
-    expect(outAmount).toHaveTextContent(/^−0\.008629 WETH$/);
+    const outAmount = out!.querySelector<HTMLElement>("button[title]")!;
+    expect(outAmount).toHaveTextContent(/^−0\.008629$/);
     expect(outAmount).toHaveAttribute("title", "0.008628513992210969");
-    expect(outAmount.parentElement).toHaveClass(
-      "truncate",
-      "whitespace-nowrap",
-    );
+    expect(outAmount.closest("p")).toHaveClass("truncate", "whitespace-nowrap");
     expect(into).toHaveTextContent("+0.006436");
     expect(into).not.toHaveTextContent("0.0064362");
 
@@ -349,7 +346,7 @@ describe("sidebar wallet disclosures", () => {
     );
     const title = screen.getByText("Allow 0.008629 WETH");
     expect(title).toHaveAttribute("title", "Allow 0.008628513992210969 WETH");
-    expect(title).toHaveClass("truncate");
+    expect(title.closest("p")).toHaveClass("truncate");
   });
 
   it("does not turn missing Solana effect decoding into a no-change assurance", () => {
@@ -410,7 +407,7 @@ describe("sidebar wallet disclosures", () => {
     const impact = screen.getByLabelText("Simulated wallet impact");
     expect(impact).toHaveAttribute("data-change-count", "1");
     expect(impact).toHaveTextContent("−0.1 SOL");
-    expect(impact.querySelector("span[title]")).toHaveAttribute(
+    expect(impact.querySelector("button[title]")).toHaveAttribute(
       "title",
       "0.100005",
     );

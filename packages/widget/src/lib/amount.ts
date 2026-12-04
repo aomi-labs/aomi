@@ -13,11 +13,28 @@ const UNITS = [
 const grouped = (integer: string) =>
   integer.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 
-/** `integer.fraction` rounded half up to `decimals` places, trailing zeros
- * dropped. */
-function rounded(integer: string, fraction: string, decimals: number) {
-  const digits = `${integer}${fraction.padEnd(decimals + 1, "0").slice(0, decimals + 1)}`;
-  const value = ((BigInt(digits) + BigInt(5)) / BigInt(10))
+/** Which way a cut amount moves: to the nearest step, or away from / toward
+ * zero so a bound never reads stricter than it is (a cap "up", a minimum
+ * "down"). */
+export type Rounding = "nearest" | "up" | "down";
+
+/** `integer.fraction` rounded to `decimals` places by `round`, trailing
+ * zeros dropped. */
+function rounded(
+  integer: string,
+  fraction: string,
+  decimals: number,
+  round: Rounding,
+) {
+  const rest = fraction.slice(decimals);
+  const carry =
+    round === "nearest"
+      ? (rest[0] ?? "0") >= "5"
+      : round === "up" && /[1-9]/.test(rest);
+  const value = (
+    BigInt(`${integer}${fraction.padEnd(decimals, "0").slice(0, decimals)}`) +
+    BigInt(carry ? 1 : 0)
+  )
     .toString()
     .padStart(decimals + 1, "0");
   const whole = value.slice(0, value.length - decimals);
@@ -30,11 +47,15 @@ function rounded(integer: string, fraction: string, decimals: number) {
  * review card), by the host's chip rule: four significant digits with
  * thousands separators ("3.21", "0.000347", "50,000", "17,099,677"), never
  * more than eight decimals (smaller reads "<0.00000001"), abbreviated only
- * from 100M ("123.5M", "1.2B"). Host chips arrive formatted. Callers put the
- * exact value on hover. Anything that is not a plain decimal is returned as
- * given.
+ * from 100M ("123.5M", "1.2B"; past "T" the digits group: "1,000,000T").
+ * Host chips arrive formatted. Callers put the exact value on hover. `round`
+ * rounds the magnitude (see `Rounding`). Anything that is not a plain decimal
+ * is returned as given.
  */
-export function shownAmount(exact: string): string {
+export function shownAmount(
+  exact: string,
+  round: Rounding = "nearest",
+): string {
   const match = /^(-?)(\d+)(?:\.(\d*))?$/.exec(exact.trim());
   if (!match) return exact;
   const [, minus, digits, fraction = ""] = match;
@@ -43,16 +64,23 @@ export function shownAmount(exact: string): string {
     const unit = UNITS.find(({ digits }) => integer.length > digits)!;
     const head = integer.slice(0, integer.length - unit.digits);
     const tail = integer.slice(integer.length - unit.digits);
-    return `${minus}${shownAmount(`${head}.${tail}`)}${unit.suffix}`;
+    return `${minus}${cutAmount(head, tail, round)}${unit.suffix}`;
   }
+  return `${minus}${cutAmount(integer, fraction, round)}`.replace(
+    /^-(?=0$)/,
+    "",
+  );
+}
+
+/** A whole-and-fraction magnitude to four significant digits, grouped. */
+function cutAmount(integer: string, fraction: string, round: Rounding) {
   const zeros = integer === "0" ? /^0*/.exec(fraction)![0].length : 0;
-  if (zeros >= MAX_DECIMALS && /[1-9]/.test(fraction))
-    return `${minus}<0.${"0".repeat(MAX_DECIMALS - 1)}1`;
+  if (round === "nearest" && zeros >= MAX_DECIMALS && /[1-9]/.test(fraction))
+    return `<0.${"0".repeat(MAX_DECIMALS - 1)}1`;
   const decimals =
     integer === "0"
       ? Math.min(MAX_DECIMALS, zeros + SIGNIFICANT)
       : Math.max(0, SIGNIFICANT - integer.length);
-  const { whole, cut } = rounded(integer, fraction, decimals);
-  const sign = whole === "0" && !cut ? "" : minus;
-  return cut ? `${sign}${grouped(whole)}.${cut}` : `${sign}${grouped(whole)}`;
+  const { whole, cut } = rounded(integer, fraction, decimals, round);
+  return cut ? `${grouped(whole)}.${cut}` : grouped(whole);
 }

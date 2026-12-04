@@ -23,6 +23,7 @@ import {
   type SupportedChain,
   visibleSimulationWarnings,
   simulationCostSummary,
+  formatFeeSummary,
   focusRing,
 } from "./presentation";
 
@@ -269,6 +270,11 @@ export function TransactionReview({
                 : "none"
           }
           gas={simulationCostSummary(simulation)}
+          fee={
+            simulation?.fees.length
+              ? formatFeeSummary(simulation.fees, true)
+              : undefined
+          }
         />
       </div>
       {/* The exact signed payload, always: rows summarize it, they never
@@ -446,7 +452,7 @@ function SigningRequestMetadata({
  * The facts under the balance changes, in two lines. Line 1: the signing
  * wallet and how it signs. Line 2: the checks (simulation, and the guard's
  * coverage beside it so a pass is never the only check shown); a click opens
- * the guard's reasons and the gas.
+ * the guard's reasons and the gas, with the simulated fee in full.
  */
 function ReviewFacts({
   signers,
@@ -455,6 +461,7 @@ function ReviewFacts({
   coverage,
   guard,
   gas,
+  fee,
 }: {
   signers: string[];
   /** Wallet prompts when more than one; 0 hides the note. */
@@ -465,6 +472,8 @@ function ReviewFacts({
    * so the reader always sees it, not only when it is limited. */
   guard?: "full" | "limited" | "none";
   gas: string;
+  /** The simulated fee exactly; `gas` rounds it. */
+  fee?: string;
 }) {
   const [open, setOpen] = useState(false);
   const reasons = coverage?.split(" · ").filter(Boolean) ?? [];
@@ -614,6 +623,7 @@ function ReviewFacts({
         <p className="flex items-center gap-1.5">
           <GasPumpIcon className="size-3.5 shrink-0" />
           {gas}
+          {fee ? <span className="tabular-nums">· simulated {fee}</span> : null}
         </p>
       </div>
     </div>

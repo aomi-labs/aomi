@@ -138,7 +138,26 @@ export function assetChangePresentation(
   };
 }
 
-/** `exact`: the full amount, for the hover; the row shows it cut like chips. */
+/** Permit2's largest allowance (uint160 max, in base units): a grant this
+ * high never runs out in practice, so it reads unlimited like uint256 max. */
+const PRACTICALLY_UNLIMITED = (BigInt(1) << BigInt(160)) - BigInt(1);
+
+/** An allowance the backend marks unlimited, or one at Permit2's maximum. */
+export function isUnlimited({
+  unlimited,
+  amount,
+}: {
+  unlimited?: boolean | null;
+  amount?: string | null;
+}): boolean {
+  return (
+    Boolean(unlimited) ||
+    (/^\d+$/.test(amount ?? "") && BigInt(amount!) >= PRACTICALLY_UNLIMITED)
+  );
+}
+
+/** `exact`: the full amount, for the hover; the row shows it cut like chips,
+ * rounded up since it is a cap. */
 export function approvalTitle(
   approval: ApprovalChange,
   symbol: string,
@@ -147,12 +166,12 @@ export function approvalTitle(
   const revoked = isRevokedApproval(approval);
   if (approval.kind === "allowance") {
     if (revoked) return `Revoke ${symbol} spending`;
-    if (approval.unlimited) return `Unlimited ${symbol} spending`;
+    if (isUnlimited(approval)) return `Unlimited ${symbol} spending`;
     const amount = formatAssetAmount(
       approval.amount ?? "0",
       approval.decimals ?? undefined,
     );
-    return `Allow ${exact ? amount : shownAmount(amount)} ${symbol}`;
+    return `Allow ${exact ? amount : shownAmount(amount, "up")} ${symbol}`;
   }
 
   const token = approval.tokenId ? `${symbol} #${approval.tokenId}` : symbol;
@@ -172,7 +191,7 @@ export function approvalScope(approval: ApprovalChange): string {
   }
   if (approval.kind === "operator") return "Entire collection";
   if (approval.kind === "token") return "One NFT";
-  if (approval.unlimited) return "No spending limit";
+  if (isUnlimited(approval)) return "No spending limit";
   return "Spending limit";
 }
 
@@ -222,7 +241,11 @@ export function visibleSimulationWarnings(
   );
 }
 
-export function formatFeeSummary(fees: Simulation["fees"]): string {
+/** `exact`: the simulated amount in full; else cut like chips. */
+export function formatFeeSummary(
+  fees: Simulation["fees"],
+  exact = false,
+): string {
   const first = fees[0];
   if (!first) return "Unavailable";
   const decimals =
@@ -231,7 +254,8 @@ export function formatFeeSummary(fees: Simulation["fees"]): string {
     first.symbol ??
     (first.asset === "native" ? "native" : assetFallback(first.asset));
   const suffix = fees.length > 1 ? ` + ${fees.length - 1} more` : "";
-  return `${shownAmount(formatAssetAmount(first.amount, decimals))} ${symbol}${suffix}`;
+  const amount = formatAssetAmount(first.amount, decimals);
+  return `${exact ? amount : shownAmount(amount)} ${symbol}${suffix}`;
 }
 
 /** Commit Service refused the signature: nothing was sent. */

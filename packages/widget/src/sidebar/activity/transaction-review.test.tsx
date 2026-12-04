@@ -97,6 +97,21 @@ describe("TransactionReview labels", () => {
     expect(screen.queryByRole("button", { name: /Working/ })).toBeNull();
   });
 
+  it("shows the simulated fee in full beside its rounded summary", () => {
+    const request = transactions(1);
+    show({
+      ...request,
+      simulation: {
+        ...simulation(),
+        fees: [
+          { asset: "native", amount: "12345000", decimals: 9, symbol: "SOL" },
+        ],
+      },
+    } as ActionRequest);
+    expect(screen.getByText("~0.01235 SOL fee")).toBeInTheDocument();
+    expect(screen.getByText("· simulated 0.012345 SOL")).toBeInTheDocument();
+  });
+
   it("limited_coverage_reason_shown_beside_approve", () => {
     const request = transactions(1);
     show({
