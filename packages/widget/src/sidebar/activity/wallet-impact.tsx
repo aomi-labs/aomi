@@ -365,9 +365,10 @@ function AssetChange({
 }
 
 /**
- * The asset's mark in the direction's colour: the host's token logo when it
- * vouches for the token (`icon`, a `token:<id>` key; default coin while it
- * loads or when the route has none), else ETH, NFT or the generic coins.
+ * The asset's mark: the host's token logo when it vouches for the token
+ * (`icon`, a `token:<id>` key; default coin while it loads or when the route
+ * has none), 24px in neutral ink, else ETH, NFT or the generic coins in the
+ * direction's colour. The direction arrow always carries that colour.
  */
 function AssetMark({
   standard,
@@ -383,6 +384,7 @@ function AssetMark({
   const Direction = incoming ? ArrowDownLeftIcon : ArrowUpRightIcon;
   const nft = standard === "erc721" || standard === "erc1155";
   const Logo = icon && !nft ? traceIcon(icon) : undefined;
+  const tone = incoming ? "text-aomi-success" : "text-aomi-danger";
   return (
     <span
       aria-hidden="true"
@@ -398,11 +400,11 @@ function AssetMark({
       data-token-icon={Logo ? icon : undefined}
       className={cn(
         "border-aomi-border-soft bg-aomi-raised relative flex size-8 shrink-0 items-center justify-center rounded-full border",
-        incoming ? "text-aomi-success" : "text-aomi-danger",
+        !Logo && tone,
       )}
     >
       {Logo ? (
-        <Logo className="size-4" />
+        <Logo className="text-aomi-fg size-6" />
       ) : standard === "native" && symbol.toUpperCase() === "ETH" ? (
         <EthereumAssetIcon className="size-4.5" />
       ) : nft ? (
@@ -410,7 +412,13 @@ function AssetMark({
       ) : (
         <CoinsIcon className="size-4" />
       )}
-      <span className="bg-aomi-raised ring-aomi-raised absolute -bottom-0.5 -right-0.5 flex size-3.5 items-center justify-center rounded-full ring-1">
+      <span
+        data-asset-direction
+        className={cn(
+          "bg-aomi-raised ring-aomi-raised absolute -bottom-0.5 -right-0.5 flex size-3.5 items-center justify-center rounded-full ring-1",
+          tone,
+        )}
+      >
         <Direction className="size-2.5" />
       </span>
     </span>
@@ -483,7 +491,7 @@ function ApprovalEffect({
             data-token-icon={approval.icon}
             className="bg-aomi-raised ring-aomi-raised absolute -bottom-0.5 -right-0.5 flex size-3.5 items-center justify-center rounded-full ring-1"
           >
-            <Logo className="size-2.5" />
+            <Logo className="text-aomi-fg size-2.5" />
           </span>
         ) : null}
       </span>
