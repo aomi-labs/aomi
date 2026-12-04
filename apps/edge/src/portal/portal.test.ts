@@ -177,9 +177,11 @@ async function oauthToken(input: {
   aud: string;
   client_id?: string;
   cnf?: { jkt: string };
+  budget?: unknown;
 }) {
   return signPortal(
     {
+      ...(input.budget ? { "https://aomi.dev/grant_budget": input.budget } : {}),
       sub: input.sub,
       scope: input.scope,
       client_id: input.client_id ?? "client-1",
@@ -1000,6 +1002,46 @@ describe("portal surface: per-tool scopes on the one Aomi MCP", () => {
       body: JSON.stringify({ jsonrpc: "2.0", id: 7, method: "tools/call", params: { name, arguments: args } }),
     });
   const token = (scope: string) => oauthToken({ sub: "user", scope, aud: `${PORTAL}/v1/mcp` });
+
+  it.each([
+    ["a batch", '[{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"aomi_commit"}}]'],
+    ["a string", '"tools/call"'],
+    ["a number", "7"],
+    ["invalid JSON", "{not json"],
+  ])("answers %s with 400 and forwards nothing", async (_, body) => {
+    const response = await portal("/v1/mcp", {
+      method: "POST",
+      headers: { authorization: `Bearer ${await token("mcp aomi:read")}`, "content-type": "application/json" },
+      body,
+    });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ jsonrpc: "2.0", error: { code: -32600 }, id: null });
+    expect(seen).toHaveLength(0);
+  });
+
+  const budgeted = () =>
+    oauthToken({ sub: "user", scope: "mcp aomi:execute", aud: `${PORTAL}/v1/mcp`, budget: { microusd: 20_000_000, period: "day" } });
+
+  it.each(["aomi_chat", "aomi_retrieve", "aomi_commit"])("forwards the grant's budget root on %s", async (name) => {
+    expect((await call(await budgeted(), name)).status).toBe(200);
+    expect(seen[0].headers["x-aomi-grant-budget-microusd"]).toBe("20000000");
+    expect(seen[0].headers["x-aomi-grant-budget-period"]).toBe("day");
+  });
+
+  it("sends no budget on a call that does not spend, for a grant without one, or from the client", async () => {
+    await call(await budgeted(), "aomi_read");
+    await portal("/v1/mcp", {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${await token("mcp aomi:act")}`,
+        "content-type": "application/json",
+        "x-aomi-grant-budget-microusd": "100000000",
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "aomi_chat" } }),
+    });
+    expect(seen).toHaveLength(2);
+    for (const upstream of seen) expect(upstream.headers["x-aomi-grant-budget-microusd"]).toBeUndefined();
+  });
 
   it.each([
     ["mcp", "aomi_read"],

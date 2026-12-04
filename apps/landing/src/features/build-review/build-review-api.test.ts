@@ -29,12 +29,18 @@ describe("parseReviewLink", () => {
     });
   });
 
+  it("accepts the review link's per-Build rcap_", () => {
+    const rcap = "rcap_AbC-dEf_0123456789";
+    expect(parseReviewLink(ID, `#${rcap}`)).toEqual({ id: ID, cap: rcap });
+  });
+
   it.each([
     ["no fragment", ID, ""],
     ["an empty fragment", ID, "#"],
     ["a cap with spaces", ID, "#cap_has spaces"],
     ["a cap with a query", ID, "#cap_abcdefgh?x=1"],
     ["a malformed escape", ID, "#cap_%E0%A4%A"],
+    ["a cap without a known prefix", ID, "#xcap_AbC-dEf_0123456789"],
     ["a session id", "ses_0123456789abcdef0123456789abcdef", `#${CAP}`],
     ["an uppercase id", ID.toUpperCase(), `#${CAP}`],
   ])("rejects %s", (_, id, hash) => {

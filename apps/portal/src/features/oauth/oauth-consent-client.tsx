@@ -32,6 +32,8 @@ export function oauthConsentRedirect(body: unknown): string | null {
 
 const CHAT = "Chat with Aomi and read your wallets";
 const TRADE = "Propose trades. Each one waits for you.";
+/** The budget a spending MCP grant carries; the server's copy is `mcpGrantBudget` (`@aomi-labs/account/policy`). */
+export const BUDGET = "Spend up to $20/day of your credits";
 
 /** What each scope lets the client do, in plain words; unknown scopes show as-is. */
 const SCOPE_LINES: Record<string, string[]> = {
@@ -41,8 +43,9 @@ const SCOPE_LINES: Record<string, string[]> = {
     CHAT,
     "Change wallet settings and ask for rule changes",
     "Buy a Build's unsigned transactions with your credits",
+    BUDGET,
   ],
-  "aomi:execute": ["Let Aomi sign and send Builds within your wallet rules"],
+  "aomi:execute": ["Let Aomi sign and send Builds within your wallet rules", BUDGET],
   "agent:read": [CHAT],
   "agent:write": [CHAT, TRADE],
   "agent:actions:resolve": [TRADE],

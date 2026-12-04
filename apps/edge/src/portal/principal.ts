@@ -8,8 +8,10 @@ import {
   agentMcpName,
   authorize as decide,
   AOMI_CANONICAL_USER_CLAIM,
+  AOMI_GRANT_BUDGET_CLAIM,
   AOMI_PRINCIPAL_CLASS_CLAIM,
   guestScopesFor,
+  type GrantBudget,
   OWNER_SESSION,
   PORTAL_SESSION,
   scopesOn as heldScopes,
@@ -313,6 +315,8 @@ export function oauthPrincipal(
     clientId: stringClaim(claims.client_id) ?? stringClaim(claims.azp),
     grantId: stringClaim(claims.jti),
     sessionBound: stringClaim(claims.sid) !== undefined,
+    // Our own issuer signed it, in the shape `mcpGrantBudget` made.
+    budget: claims[AOMI_GRANT_BUDGET_CLAIM] as GrantBudget | undefined,
   };
 }
 
