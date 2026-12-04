@@ -135,6 +135,14 @@ const builder = {
     },
   ),
 };
+/** Where `[onchain]` token entries are checked. */
+const tokenFlags = {
+  tokens: text(
+    "aomi/tokens folder or bundle for token entries (default: from Build)",
+    { placeholder: "path" },
+  ),
+  buildUrl: builder.buildUrl,
+};
 const many = (brief: string, placeholder: string) =>
   text(brief, { placeholder, variadic: true });
 
@@ -778,7 +786,7 @@ const commands = {
     ),
     check: command(
       "Check a package folder or bundle and show its version and provenance",
-      { ...json, wasm: text("Built component for a package folder", { placeholder: "path" }) },
+      { ...json, ...tokenFlags, wasm: text("Built component for a package folder", { placeholder: "path" }) },
       [arg("Package folder or tar bundle (default .)", "path", true)],
       build.check,
     ),
@@ -809,6 +817,7 @@ const commands = {
       {
         ...json,
         ...building,
+        ...tokenFlags,
         root: rootFlag,
         package: many("Only this package (repeatable)", "name"),
         out: text("Folder for the bundles (default .)", {
@@ -823,6 +832,7 @@ const commands = {
       {
         ...builder,
         ...building,
+        tokens: tokenFlags.tokens,
         root: rootFlag,
         package: many("Only this package (repeatable)", "name"),
         agent: many("Only this agent (repeatable)", "name"),

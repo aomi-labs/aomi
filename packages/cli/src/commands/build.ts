@@ -56,7 +56,98 @@ export type Phase =
 /** How packages are built: `--no-build` and `--wasm <name>=<path>`. */
 export type BuildFlags = { build?: boolean; wasm?: string[] };
 
-type Packed = { digest: string };
+/** Where `[onchain]` token entries are checked: `--tokens <folder or
+ * bundle>`, else the registry the Build API serves (`--build-url`). */
+export type TokenFlags = { tokens?: string; buildUrl?: string };
+
+type Packed = { digest: string; coverage?: string };
+
+/** The Build API route serving the live `aomi/tokens` release as a
+ * bundle, the form `aomi-build-core check --tokens` reads. */
+export const TOKENS_ROUTE = "/api/build/tokens";
+
+/** Whether a package folder's `aomi.toml` has `[onchain]` token entries. */
+function hasTokenEntries(dir: string): boolean {
+  const path = join(dir, "aomi.toml");
+  if (!existsSync(path)) return false;
+  const { onchain } = parseToml(readFileSync(path, "utf8")) as {
+    onchain?: Record<string, unknown>;
+  };
+  return Object.values(onchain ?? {}).some(
+    (entry) => !!entry && typeof entry === "object" && "token" in entry,
+  );
+}
+
+/**
+ * The token registry for one CLI run: `--tokens` as given, else fetched from
+ * the Build API the first time a package needs it and kept for the run.
+ */
+export class TokenRegistry {
+  private fetched?: Promise<string>;
+  private dir?: string;
+
+  constructor(private readonly flags: TokenFlags) {}
+
+  /** `--tokens <path>` when given or when the folder has token entries. */
+  async args(dir: string): Promise<string[]> {
+    if (!this.flags.tokens && !hasTokenEntries(dir)) return [];
+    return ["--tokens", await this.path()];
+  }
+
+  /** The registry bundle or folder, fetched at most once. */
+  path(): Promise<string> {
+    if (this.flags.tokens) return Promise.resolve(resolve(this.flags.tokens));
+    return (this.fetched ??= this.download());
+  }
+
+  private async download(): Promise<string> {
+    const origin = (
+      this.flags.buildUrl ??
+      process.env.AOMI_BUILD_URL ??
+      "https://aomi.build"
+    ).replace(/\/+$/, "");
+    const url = `${origin}${TOKENS_ROUTE}`;
+    const failed = (why: string) =>
+      new CliError(
+        `Could not fetch the aomi/tokens registry from ${url} (${why}); pass --tokens <aomi/tokens folder or bundle>`,
+      );
+    let response: Response;
+    try {
+      response = await fetch(url, { redirect: "error" });
+    } catch (error) {
+      throw failed(messageOf(error));
+    }
+    if (!response.ok) throw failed(`HTTP ${response.status}`);
+    this.dir = mkdtempSync(join(tmpdir(), "aomi-tokens-"));
+    const file = join(this.dir, "tokens.tar");
+    writeFileSync(file, new Uint8Array(await response.arrayBuffer()));
+    return file;
+  }
+
+  /** Remove a fetched registry. */
+  close() {
+    if (this.dir) rmSync(this.dir, { recursive: true, force: true });
+  }
+}
+
+/** Run `step` with a token registry for this run, then clean it up. */
+async function withTokens<T>(
+  flags: TokenFlags,
+  step: (tokens: TokenRegistry) => Promise<T>,
+): Promise<T> {
+  const tokens = new TokenRegistry(flags);
+  try {
+    return await step(tokens);
+  } finally {
+    tokens.close();
+  }
+}
+
+/** The core's one-line title coverage (`all titled` / `no title: …`). */
+function printCoverage(reply: { coverage?: unknown }) {
+  if (typeof reply.coverage === "string" && reply.coverage)
+    out(`Titles  ${reply.coverage}`);
+}
 
 /** The root's packages, each with its folder and name. */
 export function packagesOf(root: string, project: Project): Listed[] {
@@ -152,6 +243,7 @@ export function bundle(
   flags: BuildFlags,
   out: string,
   at: (phase: Phase) => void = () => {},
+  tokens: readonly string[] = [],
 ): Packed {
   at("build");
   const built = component(entry, flags);
@@ -164,8 +256,8 @@ export function bundle(
     out,
   ]);
   at("check");
-  core(["check", out]);
-  return packed;
+  const { coverage } = core<{ coverage?: string }>(["check", out, ...tokens]);
+  return { ...packed, coverage };
 }
 
 type Each = BuildFlags & { root?: string; package?: string[]; json?: boolean };
@@ -174,7 +266,10 @@ type Each = BuildFlags & { root?: string; package?: string[]; json?: boolean };
  * Runs `step` on each selected package of the root, reports each as it
  * finishes, and fails after the rest with every failure.
  */
-function each(flags: Each, step: (entry: PackageEntry) => void) {
+async function each(
+  flags: Each,
+  step: (entry: PackageEntry) => void | Promise<void>,
+) {
   const root = resolve(flags.root ?? ".");
   const listed = packagesOf(root, core<Project>(["manifest", root]));
   const failed = flags.package?.length
@@ -185,7 +280,7 @@ function each(flags: Each, step: (entry: PackageEntry) => void) {
   for (const entry of selected(root, listed, flags.package)) {
     const name = entry.name!;
     try {
-      step({ dir: entry.dir, name });
+      await step({ dir: entry.dir, name });
     } catch (error) {
       failed.push(`${name}: ${messageOf(error)}`);
     }
@@ -194,15 +289,29 @@ function each(flags: Each, step: (entry: PackageEntry) => void) {
 }
 
 /** `aomi build pack`: each package's bundle in `--out`, checked. */
-export async function pack(flags: Each & { out?: string }): Promise<void> {
+export async function pack(
+  flags: Each & TokenFlags & { out?: string },
+): Promise<void> {
   const dir = resolve(flags.out ?? ".");
   mkdirSync(dir, { recursive: true });
-  each(flags, (entry) => {
-    const path = join(dir, `${entry.name}.tar`);
-    const { digest } = bundle(entry, flags, path);
-    if (flags.json) json({ package: entry.name, out: path, digest });
-    else out([entry.name, path, digest].join("  "));
-  });
+  await withTokens(flags, (tokens) =>
+    each(flags, async (entry) => {
+      const path = join(dir, `${entry.name}.tar`);
+      const { digest, coverage } = bundle(
+        entry,
+        flags,
+        path,
+        undefined,
+        await tokens.args(entry.dir),
+      );
+      if (flags.json)
+        json({ package: entry.name, out: path, digest, coverage });
+      else {
+        out([entry.name, path, digest].join("  "));
+        printCoverage({ coverage });
+      }
+    }),
+  );
 }
 
 function printVersion(release: CoreRelease) {
@@ -212,28 +321,50 @@ function printVersion(release: CoreRelease) {
     );
 }
 
+type Checked = { release: CoreRelease; coverage?: string };
+
+/** The core's refusal of a package with token entries and no registry. */
+const needsTokens = (reply: Checked | CoreRefusal) =>
+  "error" in reply && reply.error.message.includes("--tokens");
+
+/**
+ * `aomi build check`: a folder with `[onchain]` token entries is checked
+ * against the registry (`--tokens`, else the Build API's); a bundle file,
+ * whose manifest the CLI does not read, gets it when the core asks.
+ */
 export async function check(
-  flags: { json?: boolean; wasm?: string },
+  flags: TokenFlags & { json?: boolean; wasm?: string },
   path = ".",
 ) {
-  const reply = coreReply<{ release: CoreRelease }>([
+  const target = resolve(path);
+  const args = [
     "check",
-    resolve(path),
+    target,
     ...(flags.wasm ? ["--wasm", resolve(flags.wasm)] : []),
-  ]);
-  if (flags.json) json(reply);
-  if ("error" in reply)
-    throw new CliError(`${reply.error.code}: ${reply.error.message}`);
-  if (!flags.json) {
-    out(reply.release.package);
-    printVersion(reply.release);
-    const chains = reply.release.manifest?.package?.chains ?? reply.release.envelope?.onchain?.chains;
-    if (chains?.length) out(`Chains  ${chains.map(packageChainLabel).join(", ")}`);
-  }
+  ];
+  await withTokens(flags, async (tokens) => {
+    let reply = coreReply<Checked>([...args, ...(await tokens.args(target))]);
+    if (needsTokens(reply) && !flags.tokens)
+      reply = coreReply<Checked>([...args, "--tokens", await tokens.path()]);
+    if (flags.json) json(reply);
+    if ("error" in reply)
+      throw new CliError(`${reply.error.code}: ${reply.error.message}`);
+    if (!flags.json) {
+      out(reply.release.package);
+      printVersion(reply.release);
+      const chains =
+        reply.release.manifest?.package?.chains ??
+        reply.release.envelope?.onchain?.chains;
+      if (chains?.length)
+        out(`Chains  ${chains.map(packageChainLabel).join(", ")}`);
+      printCoverage(reply);
+    }
+  });
 }
 
 type FixtureReport = CoreRelease & {
   digest: string;
+  coverage?: string;
   passed: number;
   failed: number;
   cases: {
@@ -255,6 +386,7 @@ type FixtureReport = CoreRelease & {
 function printFixtures(report: FixtureReport) {
   out(`${report.package}  ${report.passed} passed, ${report.failed} failed`);
   printVersion(report);
+  printCoverage(report);
   const counts = { pass: 0, fail: 0, host: 0 };
   for (const fixture of report.cases) {
     out(
@@ -284,9 +416,13 @@ function printFixtures(report: FixtureReport) {
   for (const check of report.host_checks.stage) out(`  ${check}`);
 }
 
-/** Run the selected packages' fixture cases on their compiled components. */
+/**
+ * Run the selected packages' fixture cases on their compiled components.
+ * The core's `test` checks the component only; token entries are `check`'s
+ * and publish's (it lists them under "checked only at publish").
+ */
 export async function test(flags: Each & { case?: string[] }): Promise<void> {
-  each(flags, (entry) => {
+  await each(flags, (entry) => {
     const built = component(entry, flags);
     const reply = coreReply<FixtureReport>([
       "test",

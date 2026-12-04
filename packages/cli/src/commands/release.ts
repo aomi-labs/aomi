@@ -19,7 +19,9 @@ import {
   bundle,
   packagesOf,
   selected,
+  TokenRegistry,
   type BuildFlags,
+  type TokenFlags,
   type Phase,
   type Project,
 } from "./build";
@@ -142,7 +144,8 @@ function print(kind: ReleaseKind, result: Published): void {
 }
 
 type PublishFlags = BuilderFlags &
-  BuildFlags & {
+  BuildFlags &
+  TokenFlags & {
     root?: string;
     package?: string[];
     agent?: string[];
@@ -231,11 +234,12 @@ export async function publish(flags: PublishFlags): Promise<void> {
     }
   };
   const bundles = mkdtempSync(join(tmpdir(), "aomi-bundles-"));
+  const tokens = new TokenRegistry(flags);
   try {
     for (const { name, dir } of packages) {
       await release("package", name!, async (id, at) => {
         const file = join(bundles, `${name}.tar`);
-        bundle({ dir, name: name! }, flags, file, at);
+        bundle({ dir, name: name! }, flags, file, at, await tokens.args(dir));
         at("upload");
         return refused(
           client.publishPackage({
@@ -279,6 +283,7 @@ export async function publish(flags: PublishFlags): Promise<void> {
     );
   } finally {
     rmSync(bundles, { recursive: true, force: true });
+    tokens.close();
   }
 }
 
