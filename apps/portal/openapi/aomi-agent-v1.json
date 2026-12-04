@@ -131,11 +131,7 @@
           },
           "kind": {
             "type": "string",
-            "enum": [
-              "all",
-              "packages",
-              "tools"
-            ],
+            "enum": ["all", "packages", "tools"],
             "default": "all"
           },
           "package": {
@@ -197,11 +193,7 @@
           },
           "transactionSafetyMode": {
             "type": "string",
-            "enum": [
-              "strict",
-              "balanced",
-              "yolo"
-            ]
+            "enum": ["strict", "balanced", "yolo"]
           },
           "sender": {
             "type": "string",
@@ -243,10 +235,7 @@
           },
           "kind": {
             "type": "string",
-            "enum": [
-              "builds",
-              "sessions"
-            ]
+            "enum": ["builds", "sessions"]
           },
           "cap": {
             "type": "string",
@@ -334,10 +323,7 @@
             "properties": {
               "mode": {
                 "type": "string",
-                "enum": [
-                  "whitelist",
-                  "blacklist"
-                ],
+                "enum": ["whitelist", "blacklist"],
                 "description": "`blacklist` (the default): everything may be spent, except as a policy caps it. `whitelist`: only what a policy lists may be spent, and a plain send needs a policy naming its address."
               },
               "rules": {
@@ -360,11 +346,7 @@
                       "properties": {
                         "kind": {
                           "type": "string",
-                          "enum": [
-                            "any_protocol",
-                            "protocol",
-                            "address"
-                          ]
+                          "enum": ["any_protocol", "protocol", "address"]
                         },
                         "id": {
                           "type": "string"
@@ -373,20 +355,14 @@
                           "type": "string"
                         }
                       },
-                      "required": [
-                        "kind"
-                      ]
+                      "required": ["kind"]
                     },
                     "active_until": {
                       "type": "integer",
                       "description": "When the policy ends, in unix seconds, later than now. Leave it out for always on."
                     }
                   },
-                  "required": [
-                    "asset",
-                    "amount",
-                    "to"
-                  ]
+                  "required": ["asset", "amount", "to"]
                 }
               },
               "linked_only": {
@@ -405,25 +381,17 @@
             "properties": {
               "kind": {
                 "type": "string",
-                "enum": [
-                  "aomi_managed",
-                  "wallet"
-                ]
+                "enum": ["aomi_managed", "wallet"]
               },
               "family": {
                 "type": "string",
-                "enum": [
-                  "evm",
-                  "svm"
-                ]
+                "enum": ["evm", "svm"]
               },
               "address": {
                 "type": "string"
               }
             },
-            "required": [
-              "kind"
-            ]
+            "required": ["kind"]
           },
           "instant_here": {
             "type": "boolean",
@@ -435,9 +403,7 @@
             "description": "Caller-owned idempotency key: a retry with the same key returns the same result."
           }
         },
-        "required": [
-          "wallet_id"
-        ],
+        "required": ["wallet_id"],
         "additionalProperties": false
       },
       "annotations": {
@@ -471,11 +437,7 @@
           },
           "mode": {
             "type": "string",
-            "enum": [
-              "auto",
-              "steer",
-              "queue"
-            ],
+            "enum": ["auto", "steer", "queue"],
             "default": "auto"
           },
           "stop": {
@@ -557,10 +519,7 @@
             "description": "Caller-owned idempotency key: a retry with the same key returns the same result."
           }
         },
-        "required": [
-          "build",
-          "digest"
-        ],
+        "required": ["build", "digest"],
         "additionalProperties": false
       },
       "annotations": {
@@ -603,10 +562,7 @@
             "description": "Caller-owned idempotency key: a retry with the same key returns the same result."
           }
         },
-        "required": [
-          "build",
-          "digest"
-        ],
+        "required": ["build", "digest"],
         "additionalProperties": false
       },
       "annotations": {
@@ -693,9 +649,7 @@
         "summary": "Chat with a hosted Aomi agent",
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:act"
-            ]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -750,9 +704,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:read"
-            ]
+            "aomiOAuth": ["aomi:read"]
           }
         ]
       }
@@ -798,9 +750,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:read"
-            ]
+            "aomiOAuth": ["aomi:read"]
           }
         ]
       }
@@ -849,9 +799,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:act"
-            ]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -901,9 +849,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:act"
-            ]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -939,9 +885,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": [
-                    "action"
-                  ],
+                  "required": ["action"],
                   "properties": {
                     "action": {
                       "$ref": "#/components/schemas/Action"
@@ -963,9 +907,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:act"
-            ]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -988,10 +930,7 @@
             "headers": {
               "mcp-protocol-version": {
                 "schema": {
-                  "enum": [
-                    "2026-07-28",
-                    "2025-06-18"
-                  ]
+                  "enum": ["2026-07-28", "2025-06-18"]
                 }
               }
             }
@@ -1045,10 +984,7 @@
             "headers": {
               "mcp-protocol-version": {
                 "schema": {
-                  "enum": [
-                    "2026-07-28",
-                    "2025-06-18"
-                  ]
+                  "enum": ["2026-07-28", "2025-06-18"]
                 }
               }
             }
@@ -1106,9 +1042,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:read"
-            ]
+            "aomiOAuth": ["aomi:read"]
           }
         ]
       }
@@ -1144,9 +1078,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:read"
-            ]
+            "aomiOAuth": ["aomi:read"]
           }
         ]
       },
@@ -1190,9 +1122,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:act"
-            ]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       },
@@ -1219,9 +1149,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:act"
-            ]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -1373,9 +1301,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:act"
-            ]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -1538,9 +1464,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:act"
-            ]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -1593,9 +1517,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:act"
-            ]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -1648,9 +1570,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:act"
-            ]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -1713,9 +1633,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:act"
-            ]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -1778,9 +1696,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:act"
-            ]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -1843,9 +1759,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:act"
-            ]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -1908,9 +1822,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:act"
-            ]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -1982,9 +1894,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:act"
-            ]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -2056,9 +1966,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:act"
-            ]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -2116,9 +2024,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:act"
-            ]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -2176,9 +2082,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:act"
-            ]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -2236,9 +2140,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:act"
-            ]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -2299,9 +2201,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:act"
-            ]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -2359,9 +2259,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:act"
-            ]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -2419,9 +2317,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:act"
-            ]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -2479,9 +2375,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:act"
-            ]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -2542,9 +2436,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:act"
-            ]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -2581,9 +2473,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": [
-                    "result"
-                  ],
+                  "required": ["result"],
                   "properties": {
                     "result": {
                       "$ref": "#/components/schemas/PipelineEvmAccountResult"
@@ -2605,9 +2495,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:act"
-            ]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -2644,9 +2532,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": [
-                    "result"
-                  ],
+                  "required": ["result"],
                   "properties": {
                     "result": {
                       "$ref": "#/components/schemas/PipelineEvmContractResult"
@@ -2668,9 +2554,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:act"
-            ]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -2707,9 +2591,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": [
-                    "result"
-                  ],
+                  "required": ["result"],
                   "properties": {
                     "result": {
                       "$ref": "#/components/schemas/PipelineEvmTokenHoldingsResult"
@@ -2731,9 +2613,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:act"
-            ]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -2770,9 +2650,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": [
-                    "result"
-                  ],
+                  "required": ["result"],
                   "properties": {
                     "result": {
                       "$ref": "#/components/schemas/PipelineEvmContextResult"
@@ -2794,9 +2672,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:act"
-            ]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -2833,9 +2709,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": [
-                    "result"
-                  ],
+                  "required": ["result"],
                   "properties": {
                     "result": {
                       "$ref": "#/components/schemas/PipelineEvmEncodeCallResult"
@@ -2857,9 +2731,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:act"
-            ]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -2896,9 +2768,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": [
-                    "result"
-                  ],
+                  "required": ["result"],
                   "properties": {
                     "result": {
                       "$ref": "#/components/schemas/PipelineSvmAccountResult"
@@ -2920,9 +2790,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:act"
-            ]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -2959,9 +2827,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": [
-                    "result"
-                  ],
+                  "required": ["result"],
                   "properties": {
                     "result": {
                       "$ref": "#/components/schemas/PipelineSvmProgramResult"
@@ -2983,9 +2849,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:act"
-            ]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -3022,9 +2886,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": [
-                    "result"
-                  ],
+                  "required": ["result"],
                   "properties": {
                     "result": {
                       "$ref": "#/components/schemas/PipelineSvmTokenHoldingsResult"
@@ -3046,9 +2908,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:act"
-            ]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -3085,9 +2945,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": [
-                    "result"
-                  ],
+                  "required": ["result"],
                   "properties": {
                     "result": {
                       "$ref": "#/components/schemas/PipelineSvmContextResult"
@@ -3109,9 +2967,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:act"
-            ]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -3171,10 +3027,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": [
-                    "builds",
-                    "next"
-                  ],
+                  "required": ["builds", "next"],
                   "properties": {
                     "value": {},
                     "error": {
@@ -3256,9 +3109,7 @@
         "summary": "Read a Build or a session",
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:read"
-            ]
+            "aomiOAuth": ["aomi:read"]
           }
         ]
       }
@@ -3305,9 +3156,7 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": [
-                  "digest"
-                ],
+                "required": ["digest"],
                 "properties": {
                   "digest": {
                     "type": "string",
@@ -3355,9 +3204,7 @@
         "summary": "Pay once and take the transactions",
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:act"
-            ]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -3389,9 +3236,7 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": [
-                  "digest"
-                ],
+                "required": ["digest"],
                 "properties": {
                   "digest": {
                     "type": "string",
@@ -3425,9 +3270,7 @@
         "summary": "Pay once and have Aomi sign",
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:execute"
-            ]
+            "aomiOAuth": ["aomi:execute"]
           }
         ]
       }
@@ -3550,9 +3393,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "account:packages:read"
-            ]
+            "aomiOAuth": ["account:packages:read"]
           }
         ]
       }
@@ -3601,9 +3442,7 @@
               "schema": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": [
-                  "code"
-                ],
+                "required": ["code"],
                 "properties": {
                   "code": {
                     "type": "string",
@@ -3616,9 +3455,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "account:packages:write"
-            ]
+            "aomiOAuth": ["account:packages:write"]
           }
         ]
       }
@@ -3663,10 +3500,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "account:packages:write",
-              "account:credentials:write"
-            ]
+            "aomiOAuth": ["account:packages:write", "account:credentials:write"]
           }
         ]
       }
@@ -3725,9 +3559,7 @@
               "schema": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": [
-                  "enabled"
-                ],
+                "required": ["enabled"],
                 "properties": {
                   "enabled": {
                     "type": "boolean"
@@ -3739,9 +3571,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "account:packages:write"
-            ]
+            "aomiOAuth": ["account:packages:write"]
           }
         ]
       },
@@ -3793,9 +3623,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "account:packages:write"
-            ]
+            "aomiOAuth": ["account:packages:write"]
           }
         ]
       }
@@ -3855,9 +3683,7 @@
               "schema": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": [
-                  "value"
-                ],
+                "required": ["value"],
                 "properties": {
                   "value": {
                     "type": "string",
@@ -3870,9 +3696,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "account:credentials:write"
-            ]
+            "aomiOAuth": ["account:credentials:write"]
           }
         ]
       },
@@ -3925,9 +3749,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "account:credentials:write"
-            ]
+            "aomiOAuth": ["account:credentials:write"]
           }
         ]
       }
@@ -3970,9 +3792,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "account:transaction-safety:read"
-            ]
+            "aomiOAuth": ["account:transaction-safety:read"]
           }
         ]
       },
@@ -4023,9 +3843,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "account:transaction-safety:write"
-            ]
+            "aomiOAuth": ["account:transaction-safety:write"]
           }
         ]
       }
@@ -4078,9 +3896,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "account:transaction-safety:read"
-            ]
+            "aomiOAuth": ["account:transaction-safety:read"]
           }
         ]
       },
@@ -4141,9 +3957,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "account:transaction-safety:write"
-            ]
+            "aomiOAuth": ["account:transaction-safety:write"]
           }
         ]
       }
@@ -4192,9 +4006,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:read"
-            ]
+            "aomiOAuth": ["aomi:read"]
           }
         ]
       }
@@ -4253,9 +4065,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:execute"
-            ]
+            "aomiOAuth": ["aomi:execute"]
           }
         ]
       }
@@ -4314,9 +4124,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:act"
-            ]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -4375,9 +4183,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:act"
-            ]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -4445,9 +4251,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:act"
-            ]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -4506,9 +4310,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:act"
-            ]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -4567,9 +4369,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:act"
-            ]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -4631,9 +4431,7 @@
         },
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:execute"
-            ]
+            "aomiOAuth": ["aomi:execute"]
           }
         ]
       }
@@ -4650,9 +4448,7 @@
                 "schema": {
                   "type": "object",
                   "additionalProperties": false,
-                  "required": [
-                    "wallets"
-                  ],
+                  "required": ["wallets"],
                   "properties": {
                     "wallets": {
                       "type": "array",
@@ -4678,9 +4474,7 @@
         "summary": "Read wallets and their rules",
         "security": [
           {
-            "aomiOAuth": [
-              "aomi:read"
-            ]
+            "aomiOAuth": ["aomi:read"]
           }
         ]
       }
@@ -4824,16 +4618,11 @@
     "schemas": {
       "StartTurnIntent": {
         "type": "object",
-        "required": [
-          "message"
-        ],
+        "required": ["message"],
         "additionalProperties": false,
         "properties": {
           "sessionId": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "message": {
             "type": "string",
@@ -4841,36 +4630,24 @@
             "maxLength": 32000
           },
           "regenerate": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "minLength": 1,
             "maxLength": 512,
             "description": "Durable completed assistant message_key in this session. Replace the conversation from the user message before it and rerun that message as a normal turn."
           },
           "edit": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "minLength": 1,
             "maxLength": 512,
             "description": "User message_key to replace with message. Replace the conversation from that message and run the new text as a normal turn; mutually exclusive with regenerate."
           },
           "agent": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "pattern": "^[^/ ]+/[^/ ]+$",
             "description": "The agent a new session runs as, publisher/name. A session keeps its agent: naming another is refused with thread_agent_mismatch. Unknown is 404 agent_not_found. A browser Origin other than Aomi's portal that the agent's allowed_origins does not list is 403 origin_not_allowed."
           },
           "model": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "userState": {
             "oneOf": [
@@ -4883,16 +4660,10 @@
             ]
           },
           "clientId": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "cursor": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "description": "The caller's current event cursor. When supplied, the start page carries only events after it instead of the whole history; an expired cursor falls back to the full page rather than failing the accepted turn."
           },
           "packages": {
@@ -4904,10 +4675,7 @@
             "description": "Packages (publisher/name) active from this turn's first pass. Each must be on for the caller in the session's agent, else 422 package_not_on."
           },
           "wallet": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "pattern": "^w_[1-9][0-9]*$",
             "description": "Switch the session's active wallet for that wallet's chain family to this account wallet before the turn runs, with the same checks as PUT /api/thread/wallet: 404 wallet_not_found for an id that is not the caller's, 409 wallet_switch_pending while the family has pending work, 422 wallet_switch_unavailable where the signer is fixed."
           }
@@ -4915,9 +4683,7 @@
       },
       "InterruptIntent": {
         "type": "object",
-        "required": [
-          "turnId"
-        ],
+        "required": ["turnId"],
         "additionalProperties": false,
         "properties": {
           "turnId": {
@@ -4927,9 +4693,7 @@
       },
       "SteerIntent": {
         "type": "object",
-        "required": [
-          "message"
-        ],
+        "required": ["message"],
         "additionalProperties": false,
         "properties": {
           "message": {
@@ -4941,10 +4705,7 @@
       },
       "RespondToActionIntent": {
         "type": "object",
-        "required": [
-          "revision",
-          "result"
-        ],
+        "required": ["revision", "result"],
         "additionalProperties": false,
         "properties": {
           "revision": {
@@ -4983,17 +4744,11 @@
             "description": "The client's current wallet pick per family. Adopted only for a family the session has no active wallet for; switching an existing session takes PUT /api/thread/wallet.",
             "properties": {
               "evm": {
-                "type": [
-                  "string",
-                  "null"
-                ],
+                "type": ["string", "null"],
                 "pattern": "^w_[1-9][0-9]*$"
               },
               "svm": {
-                "type": [
-                  "string",
-                  "null"
-                ],
+                "type": ["string", "null"],
                 "pattern": "^w_[1-9][0-9]*$"
               }
             }
@@ -5037,22 +4792,13 @@
             "type": "boolean"
           },
           "provider": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "provider_label": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "auth_method": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           }
         }
       },
@@ -5061,31 +4807,18 @@
         "additionalProperties": false,
         "properties": {
           "address": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "chain_id": {
-            "type": [
-              "integer",
-              "null"
-            ],
+            "type": ["integer", "null"],
             "minimum": 1
           },
           "ens_name": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "broadcaster": {
             "type": "string",
-            "enum": [
-              "wallet",
-              "hosted",
-              "venue"
-            ],
+            "enum": ["wallet", "hosted", "venue"],
             "description": "Selected submitter. Auto selects hosted before assembly; an explicit wallet selection is invalid for Auto. Agent policy still bounds this choice."
           }
         }
@@ -5095,28 +4828,16 @@
         "additionalProperties": false,
         "properties": {
           "address": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "cluster": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "wallet_name": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "transport": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "capabilities": {
             "type": "array",
@@ -5126,11 +4847,7 @@
           },
           "broadcaster": {
             "type": "string",
-            "enum": [
-              "wallet",
-              "hosted",
-              "venue"
-            ],
+            "enum": ["wallet", "hosted", "venue"],
             "description": "Selected submitter. Auto selects hosted before assembly; an explicit wallet selection is invalid for Auto. Agent policy still bounds this choice."
           }
         }
@@ -5151,10 +4868,7 @@
           },
           "chain_family": {
             "type": "string",
-            "enum": [
-              "evm",
-              "svm"
-            ]
+            "enum": ["evm", "svm"]
           },
           "chain_ref": {
             "type": "string"
@@ -5171,13 +4885,7 @@
       "CommitReviewSnapshot": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "version",
-          "revision",
-          "digest",
-          "request",
-          "legs"
-        ],
+        "required": ["version", "revision", "digest", "request", "legs"],
         "properties": {
           "version": {
             "type": "integer",
@@ -5240,10 +4948,7 @@
             }
           },
           "predecessor_commit_id": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "review_digest": {
             "type": "string"
@@ -5269,53 +4974,31 @@
           },
           "state": {
             "type": "string",
-            "enum": [
-              "awaiting_wallet",
-              "reported",
-              "observing",
-              "mismatched"
-            ]
+            "enum": ["awaiting_wallet", "reported", "observing", "mismatched"]
           },
           "transaction_id": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "failure_code": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "phase": {
             "type": "string",
-            "enum": [
-              "chain_switch",
-              "transaction_request"
-            ]
+            "enum": ["chain_switch", "transaction_request"]
           },
           "provider_code": {
             "type": "string",
-            "enum": [
-              "4001"
-            ]
+            "enum": ["4001"]
           },
           "reason_category": {
             "type": "string",
-            "enum": [
-              "user_rejected"
-            ]
+            "enum": ["user_rejected"]
           }
         }
       },
       "CommitTransport": {
         "type": "string",
-        "enum": [
-          "sign_and_broadcast",
-          "browser_send",
-          "send_calls"
-        ],
+        "enum": ["sign_and_broadcast", "browser_send", "send_calls"],
         "description": "send_calls: the first member of a browser-wallet EVM batch runs every member's call as one EIP-5792 bundle; the others settle with it."
       },
       "CommitWalletAttemptRequest": {
@@ -5366,12 +5049,7 @@
           },
           "state": {
             "type": "string",
-            "enum": [
-              "awaiting_wallet",
-              "reported",
-              "observing",
-              "mismatched"
-            ]
+            "enum": ["awaiting_wallet", "reported", "observing", "mismatched"]
           },
           "request": {
             "oneOf": [
@@ -5393,10 +5071,7 @@
           {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "kind",
-              "calls_id"
-            ],
+            "required": ["kind", "calls_id"],
             "description": "Only EIP-5792 status 400 for the matched bundle: not included on chain and wallet will not retry. Never an unknown error.",
             "properties": {
               "kind": {
@@ -5412,10 +5087,7 @@
           {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "kind",
-              "transaction_id"
-            ],
+            "required": ["kind", "transaction_id"],
             "properties": {
               "kind": {
                 "const": "transaction"
@@ -5428,10 +5100,7 @@
           {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "kind",
-              "transaction_ids"
-            ],
+            "required": ["kind", "transaction_ids"],
             "description": "Every transaction a send_calls bundle landed, in order.",
             "properties": {
               "kind": {
@@ -5449,31 +5118,22 @@
           {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "kind"
-            ],
+            "required": ["kind"],
             "properties": {
               "kind": {
                 "const": "rejected"
               },
               "phase": {
                 "type": "string",
-                "enum": [
-                  "chain_switch",
-                  "transaction_request"
-                ]
+                "enum": ["chain_switch", "transaction_request"]
               },
               "provider_code": {
                 "type": "string",
-                "enum": [
-                  "4001"
-                ]
+                "enum": ["4001"]
               },
               "reason_category": {
                 "type": "string",
-                "enum": [
-                  "user_rejected"
-                ]
+                "enum": ["user_rejected"]
               }
             }
           }
@@ -5482,11 +5142,7 @@
       "CommitContinuationView": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "version",
-          "state",
-          "attempts"
-        ],
+        "required": ["version", "state", "attempts"],
         "properties": {
           "version": {
             "type": "integer",
@@ -5557,10 +5213,7 @@
           },
           "chain_family": {
             "type": "string",
-            "enum": [
-              "evm",
-              "svm"
-            ]
+            "enum": ["evm", "svm"]
           },
           "chain_ref": {
             "type": "string"
@@ -5570,11 +5223,7 @@
           },
           "broadcaster": {
             "type": "string",
-            "enum": [
-              "wallet",
-              "hosted",
-              "venue"
-            ],
+            "enum": ["wallet", "hosted", "venue"],
             "description": "Selected submitter. Auto selects hosted before assembly; an explicit wallet selection is invalid for Auto. Agent policy still bounds this choice."
           },
           "state": {
@@ -5604,10 +5253,7 @@
             }
           },
           "transaction_id": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "signature": {
             "type": "string",
@@ -5619,10 +5265,7 @@
             "description": "Public explorer link for a confirmed transaction when the receipt RPC has a public origin."
           },
           "failure_code": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "batch": {
             "oneOf": [
@@ -5669,10 +5312,7 @@
               {
                 "type": "object",
                 "additionalProperties": false,
-                "required": [
-                  "kind",
-                  "payload"
-                ],
+                "required": ["kind", "payload"],
                 "properties": {
                   "kind": {
                     "const": "sign"
@@ -5685,11 +5325,7 @@
               {
                 "type": "object",
                 "additionalProperties": false,
-                "required": [
-                  "kind",
-                  "signed_transaction",
-                  "transaction_id"
-                ],
+                "required": ["kind", "signed_transaction", "transaction_id"],
                 "properties": {
                   "kind": {
                     "const": "broadcast"
@@ -5707,11 +5343,7 @@
                 "description": "Historical cached-view compatibility; new views use sign plus supported_transports.",
                 "deprecated": true,
                 "additionalProperties": false,
-                "required": [
-                  "kind",
-                  "payload",
-                  "review_digest"
-                ],
+                "required": ["kind", "payload", "review_digest"],
                 "properties": {
                   "kind": {
                     "const": "start_wallet_send"
@@ -5728,11 +5360,7 @@
           },
           "signing_mode": {
             "type": "string",
-            "enum": [
-              "manual",
-              "external",
-              "auto"
-            ]
+            "enum": ["manual", "external", "auto"]
           }
         }
       },
@@ -5750,18 +5378,10 @@
         "properties": {
           "state": {
             "type": "string",
-            "enum": [
-              "pending",
-              "approved",
-              "cancelled",
-              "expired"
-            ]
+            "enum": ["pending", "approved", "cancelled", "expired"]
           },
           "client": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "description": "Connection that asked: portal, cli, oauth:<client id>, telegram:<bot id>."
           },
           "expires_at": {
@@ -5769,16 +5389,10 @@
             "description": "End of the approval window, unix seconds."
           },
           "approved_at": {
-            "type": [
-              "integer",
-              "null"
-            ]
+            "type": ["integer", "null"]
           },
           "approved_by": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "description": "portal, cli or telegram:<bot id>:<telegram user id>."
           }
         }
@@ -5787,20 +5401,14 @@
         "type": "object",
         "additionalProperties": false,
         "description": "The agent wallet's operation also points its account at new code (EIP-7702): the address runs delegate from then on.",
-        "required": [
-          "delegate",
-          "from"
-        ],
+        "required": ["delegate", "from"],
         "properties": {
           "delegate": {
             "type": "string",
             "description": "The contract the account runs from now on."
           },
           "from": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "description": "The contract it ran before, or null for a plain address."
           }
         }
@@ -5809,13 +5417,7 @@
         "oneOf": [
           {
             "type": "object",
-            "required": [
-              "kind",
-              "chain_id",
-              "signer",
-              "nonce",
-              "transaction"
-            ],
+            "required": ["kind", "chain_id", "signer", "nonce", "transaction"],
             "properties": {
               "kind": {
                 "const": "evm_transaction"
@@ -5864,11 +5466,7 @@
           },
           {
             "type": "object",
-            "required": [
-              "kind",
-              "signer",
-              "transaction_base64"
-            ],
+            "required": ["kind", "signer", "transaction_base64"],
             "properties": {
               "kind": {
                 "const": "svm_transaction"
@@ -5880,22 +5478,14 @@
                 "type": "string"
               },
               "last_valid_block_height": {
-                "type": [
-                  "integer",
-                  "null"
-                ],
+                "type": ["integer", "null"],
                 "description": "The last block height its blockhash can land at."
               }
             }
           },
           {
             "type": "object",
-            "required": [
-              "kind",
-              "cluster",
-              "signer",
-              "message_base64"
-            ],
+            "required": ["kind", "cluster", "signer", "message_base64"],
             "description": "A Solana message for the wallet to sign; the ed25519 signature covers exactly these bytes.",
             "properties": {
               "kind": {
@@ -5914,13 +5504,7 @@
           },
           {
             "type": "object",
-            "required": [
-              "kind",
-              "chain_id",
-              "signer",
-              "message",
-              "digest"
-            ],
+            "required": ["kind", "chain_id", "signer", "message", "digest"],
             "description": "An off-chain message for the wallet to sign; digest is what the signature covers.",
             "properties": {
               "kind": {
@@ -5939,10 +5523,7 @@
                 "oneOf": [
                   {
                     "type": "object",
-                    "required": [
-                      "format",
-                      "typed_data"
-                    ],
+                    "required": ["format", "typed_data"],
                     "properties": {
                       "format": {
                         "const": "typed_data"
@@ -5956,10 +5537,7 @@
                   },
                   {
                     "type": "object",
-                    "required": [
-                      "format",
-                      "message"
-                    ],
+                    "required": ["format", "message"],
                     "properties": {
                       "format": {
                         "const": "personal"
@@ -5976,12 +5554,7 @@
           },
           {
             "type": "object",
-            "required": [
-              "kind",
-              "chain_id",
-              "signer",
-              "calls"
-            ],
+            "required": ["kind", "chain_id", "signer", "calls"],
             "description": "A send_calls attempt's request: every batch member's call, in order.",
             "properties": {
               "kind": {
@@ -5997,12 +5570,7 @@
                 "type": "array",
                 "items": {
                   "type": "object",
-                  "required": [
-                    "to",
-                    "value",
-                    "data",
-                    "gas_limit"
-                  ],
+                  "required": ["to", "value", "data", "gas_limit"],
                   "properties": {
                     "to": {
                       "type": "string"
@@ -6026,12 +5594,7 @@
       },
       "EventPage": {
         "type": "object",
-        "required": [
-          "session_id",
-          "cursor",
-          "events",
-          "has_more"
-        ],
+        "required": ["session_id", "cursor", "events", "has_more"],
         "additionalProperties": false,
         "properties": {
           "started_turn_id": {
@@ -6074,33 +5637,20 @@
       },
       "TerminalTurn": {
         "type": "object",
-        "required": [
-          "turn_id",
-          "state"
-        ],
+        "required": ["turn_id", "state"],
         "additionalProperties": false,
         "properties": {
           "turn_id": {
             "type": "string"
           },
           "state": {
-            "enum": [
-              "complete",
-              "failed",
-              "interrupted"
-            ]
+            "enum": ["complete", "failed", "interrupted"]
           }
         }
       },
       "EventMeta": {
         "type": "object",
-        "required": [
-          "event_id",
-          "sequence",
-          "turn_id",
-          "occurred_at",
-          "type"
-        ],
+        "required": ["event_id", "sequence", "turn_id", "occurred_at", "type"],
         "properties": {
           "event_id": {
             "type": "string"
@@ -6110,10 +5660,7 @@
             "minimum": 1
           },
           "turn_id": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "occurred_at": {
             "type": "integer"
@@ -6204,50 +5751,29 @@
           },
           {
             "type": "object",
-            "required": [
-              "type",
-              "sender",
-              "content"
-            ],
+            "required": ["type", "sender", "content"],
             "properties": {
               "type": {
                 "const": "message"
               },
               "message_key": {
-                "type": [
-                  "string",
-                  "null"
-                ]
+                "type": ["string", "null"]
               },
               "sender": {
-                "enum": [
-                  "user",
-                  "agent",
-                  "system",
-                  "notice"
-                ]
+                "enum": ["user", "agent", "system", "notice"]
               },
               "content": {
                 "type": "string"
               },
               "code": {
-                "type": [
-                  "string",
-                  "null"
-                ],
+                "type": ["string", "null"],
                 "description": "Machine-readable reason on a notice, e.g. `execution_active_timeout`"
               },
               "tool_call_id": {
-                "type": [
-                  "string",
-                  "null"
-                ]
+                "type": ["string", "null"]
               },
               "tool_result": {
-                "type": [
-                  "array",
-                  "null"
-                ],
+                "type": ["array", "null"],
                 "prefixItems": [
                   {
                     "type": "string"
@@ -6261,10 +5787,7 @@
                 "maxItems": 2
               },
               "tool_name": {
-                "type": [
-                  "string",
-                  "null"
-                ]
+                "type": ["string", "null"]
               },
               "tool_arguments": {},
               "is_streaming": {
@@ -6295,10 +5818,7 @@
                 "const": "branch"
               },
               "kind": {
-                "enum": [
-                  "regenerate",
-                  "edit"
-                ]
+                "enum": ["regenerate", "edit"]
               },
               "target_message_key": {
                 "type": "string"
@@ -6332,10 +5852,7 @@
           },
           {
             "type": "object",
-            "required": [
-              "type",
-              "state"
-            ],
+            "required": ["type", "state"],
             "properties": {
               "type": {
                 "const": "turn_state_changed"
@@ -6360,12 +5877,7 @@
           },
           {
             "type": "object",
-            "required": [
-              "type",
-              "id",
-              "tool_name",
-              "result"
-            ],
+            "required": ["type", "id", "tool_name", "result"],
             "properties": {
               "type": {
                 "const": "tool_update"
@@ -6374,10 +5886,7 @@
                 "type": "string"
               },
               "call_id": {
-                "type": [
-                  "string",
-                  "null"
-                ]
+                "type": ["string", "null"]
               },
               "tool_name": {
                 "type": "string"
@@ -6394,12 +5903,7 @@
           },
           {
             "type": "object",
-            "required": [
-              "type",
-              "id",
-              "tool_name",
-              "result"
-            ],
+            "required": ["type", "id", "tool_name", "result"],
             "properties": {
               "type": {
                 "const": "tool_complete"
@@ -6408,10 +5912,7 @@
                 "type": "string"
               },
               "call_id": {
-                "type": [
-                  "string",
-                  "null"
-                ]
+                "type": ["string", "null"]
               },
               "tool_name": {
                 "type": "string"
@@ -6447,10 +5948,7 @@
                 "type": "string"
               },
               "label": {
-                "type": [
-                  "string",
-                  "null"
-                ]
+                "type": ["string", "null"]
               },
               "agent": {
                 "type": "string"
@@ -6624,12 +6122,7 @@
                 "type": "string"
               },
               "status": {
-                "enum": [
-                  "completed",
-                  "failed",
-                  "stalled",
-                  "cancelled"
-                ]
+                "enum": ["completed", "failed", "stalled", "cancelled"]
               },
               "message": {
                 "type": "string"
@@ -6657,11 +6150,7 @@
           },
           {
             "type": "object",
-            "required": [
-              "type",
-              "id",
-              "tokens_before"
-            ],
+            "required": ["type", "id", "tokens_before"],
             "description": "Earlier conversation is being summarized to fit the model's context window; the turn waits for it. A ContextCompactedEvent with the same id follows. Never sent to the model.",
             "properties": {
               "type": {
@@ -6727,13 +6216,7 @@
           },
           {
             "type": "object",
-            "required": [
-              "type",
-              "tool",
-              "id",
-              "bytes",
-              "tokens"
-            ],
+            "required": ["type", "tool", "id", "bytes", "tokens"],
             "description": "A tool output was larger than the model's share; the model saw a shortened view (about `tokens`) and can page the full output (`bytes`) by `id`.",
             "properties": {
               "type": {
@@ -6764,10 +6247,7 @@
           },
           {
             "type": "object",
-            "required": [
-              "type",
-              "title"
-            ],
+            "required": ["type", "title"],
             "properties": {
               "type": {
                 "const": "title_changed"
@@ -6786,10 +6266,7 @@
           },
           {
             "type": "object",
-            "required": [
-              "type",
-              "message"
-            ],
+            "required": ["type", "message"],
             "properties": {
               "type": {
                 "const": "error"
@@ -6855,10 +6332,7 @@
                 "type": "integer"
               },
               "expires_at": {
-                "type": [
-                  "integer",
-                  "null"
-                ]
+                "type": ["integer", "null"]
               }
             }
           }
@@ -6868,11 +6342,7 @@
         "oneOf": [
           {
             "type": "object",
-            "required": [
-              "type",
-              "transactions",
-              "simulation"
-            ],
+            "required": ["type", "transactions", "simulation"],
             "additionalProperties": false,
             "properties": {
               "type": {
@@ -6906,11 +6376,7 @@
           },
           {
             "type": "object",
-            "required": [
-              "type",
-              "transactions",
-              "simulation"
-            ],
+            "required": ["type", "transactions", "simulation"],
             "additionalProperties": false,
             "properties": {
               "type": {
@@ -6938,9 +6404,7 @@
               },
               {
                 "type": "object",
-                "required": [
-                  "type"
-                ],
+                "required": ["type"],
                 "properties": {
                   "type": {
                     "const": "sign"
@@ -6956,14 +6420,7 @@
       },
       "AssembledEvmTransaction": {
         "type": "object",
-        "required": [
-          "chain_id",
-          "from",
-          "to",
-          "data",
-          "label",
-          "kind"
-        ],
+        "required": ["chain_id", "from", "to", "data", "label", "kind"],
         "additionalProperties": false,
         "properties": {
           "chain_id": {
@@ -7007,11 +6464,7 @@
             "type": "string"
           },
           "broadcaster": {
-            "enum": [
-              "wallet",
-              "venue",
-              "hosted"
-            ]
+            "enum": ["wallet", "venue", "hosted"]
           },
           "prepared_by": {
             "type": "string"
@@ -7020,10 +6473,7 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": [
-                "classification",
-                "advice"
-              ],
+              "required": ["classification", "advice"],
               "additionalProperties": false,
               "properties": {
                 "any": {
@@ -7043,10 +6493,7 @@
           },
           "follow_up": {
             "type": "object",
-            "required": [
-              "tool",
-              "note"
-            ],
+            "required": ["tool", "note"],
             "additionalProperties": false,
             "properties": {
               "tool": {
@@ -7111,11 +6558,7 @@
             "type": "string"
           },
           "broadcaster": {
-            "enum": [
-              "wallet",
-              "venue",
-              "hosted"
-            ]
+            "enum": ["wallet", "venue", "hosted"]
           },
           "signed_transaction_base64": {
             "type": "string"
@@ -7153,11 +6596,7 @@
             "type": "integer"
           },
           "broadcaster": {
-            "enum": [
-              "wallet",
-              "venue",
-              "hosted"
-            ]
+            "enum": ["wallet", "venue", "hosted"]
           },
           "commitment": {
             "type": "string"
@@ -7189,11 +6628,7 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": [
-                "pubkey",
-                "is_signer",
-                "is_writable"
-              ],
+              "required": ["pubkey", "is_signer", "is_writable"],
               "properties": {
                 "pubkey": {
                   "type": "string"
@@ -7245,10 +6680,7 @@
             "type": "string"
           },
           "chainFamily": {
-            "enum": [
-              "evm",
-              "svm"
-            ]
+            "enum": ["evm", "svm"]
           },
           "executionKind": {
             "type": "string"
@@ -7297,10 +6729,7 @@
         "oneOf": [
           {
             "type": "object",
-            "required": [
-              "kind",
-              "message"
-            ],
+            "required": ["kind", "message"],
             "properties": {
               "kind": {
                 "const": "evm_personal"
@@ -7312,10 +6741,7 @@
           },
           {
             "type": "object",
-            "required": [
-              "kind",
-              "typed_data"
-            ],
+            "required": ["kind", "typed_data"],
             "properties": {
               "kind": {
                 "const": "evm_typed_data"
@@ -7328,10 +6754,7 @@
           },
           {
             "type": "object",
-            "required": [
-              "kind",
-              "message_base64"
-            ],
+            "required": ["kind", "message_base64"],
             "properties": {
               "kind": {
                 "const": "svm_message"
@@ -7343,10 +6766,7 @@
           },
           {
             "type": "object",
-            "required": [
-              "kind",
-              "transaction_base64"
-            ],
+            "required": ["kind", "transaction_base64"],
             "properties": {
               "kind": {
                 "const": "svm_transaction"
@@ -7362,10 +6782,7 @@
         "oneOf": [
           {
             "type": "object",
-            "required": [
-              "status",
-              "legs"
-            ],
+            "required": ["status", "legs"],
             "properties": {
               "status": {
                 "const": "submitted"
@@ -7380,10 +6797,7 @@
           },
           {
             "type": "object",
-            "required": [
-              "status",
-              "outputs"
-            ],
+            "required": ["status", "outputs"],
             "properties": {
               "status": {
                 "const": "signed"
@@ -7398,10 +6812,7 @@
           },
           {
             "type": "object",
-            "required": [
-              "status",
-              "reason"
-            ],
+            "required": ["status", "reason"],
             "properties": {
               "status": {
                 "const": "rejected"
@@ -7419,21 +6830,13 @@
       },
       "TransactionResult": {
         "type": "object",
-        "required": [
-          "id",
-          "status"
-        ],
+        "required": ["id", "status"],
         "properties": {
           "id": {
             "type": "string"
           },
           "status": {
-            "enum": [
-              "submitted",
-              "rejected",
-              "failed",
-              "skipped"
-            ]
+            "enum": ["submitted", "rejected", "failed", "skipped"]
           },
           "transactionId": {
             "type": "string"
@@ -7448,9 +6851,7 @@
       },
       "SigningResult": {
         "type": "object",
-        "required": [
-          "id"
-        ],
+        "required": ["id"],
         "properties": {
           "id": {
             "type": "string"
@@ -7465,20 +6866,13 @@
       },
       "Session": {
         "type": "object",
-        "required": [
-          "id",
-          "updatedAt",
-          "archived"
-        ],
+        "required": ["id", "updatedAt", "archived"],
         "properties": {
           "id": {
             "type": "string"
           },
           "title": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "updatedAt": {
             "type": "integer"
@@ -7504,9 +6898,7 @@
       },
       "SessionPage": {
         "type": "object",
-        "required": [
-          "sessions"
-        ],
+        "required": ["sessions"],
         "properties": {
           "sessions": {
             "type": "array",
@@ -7515,10 +6907,7 @@
             }
           },
           "nextCursor": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           }
         }
       },
@@ -7527,34 +6916,23 @@
         "additionalProperties": false,
         "properties": {
           "title": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "archived": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": ["boolean", "null"]
           }
         }
       },
       "ErrorEnvelope": {
         "type": "object",
-        "required": [
-          "error"
-        ],
+        "required": ["error"],
         "properties": {
           "error": {}
         }
       },
       "PipelineEvmAccountRequest": {
         "type": "object",
-        "required": [
-          "address",
-          "chain_id"
-        ],
+        "required": ["address", "chain_id"],
         "properties": {
           "address": {
             "type": "string",
@@ -7571,17 +6949,11 @@
             "description": "Also return recent transactions; the heaviest part of the call."
           },
           "history_limit": {
-            "type": [
-              "integer",
-              "null"
-            ],
+            "type": ["integer", "null"],
             "description": "Max transactions when include_tx_history is true (default 100)."
           },
           "history_offset": {
-            "type": [
-              "integer",
-              "null"
-            ],
+            "type": ["integer", "null"],
             "description": "Transaction-history pagination offset."
           }
         }
@@ -7628,28 +7000,20 @@
       },
       "PipelineEvmContractRequest": {
         "type": "object",
-        "required": [
-          "address"
-        ],
+        "required": ["address"],
         "properties": {
           "address": {
             "type": "string",
             "description": "Contract address. Pass the zero address together with metadata fields to search instead."
           },
           "chain_id": {
-            "type": [
-              "integer",
-              "null"
-            ],
+            "type": ["integer", "null"],
             "minimum": 1,
             "description": "Chain ID; required alongside a concrete address."
           },
           "mode": {
             "type": "string",
-            "enum": [
-              "abi",
-              "source"
-            ],
+            "enum": ["abi", "source"],
             "default": "abi",
             "description": "`abi` returns parsed signatures; `source` returns verified Solidity (heavier)."
           },
@@ -7659,49 +7023,30 @@
             "description": "Follow EIP-1967/OZ proxies through to the implementation's metadata."
           },
           "name": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "description": "Fuzzy contract-name search."
           },
           "symbol": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "description": "Token-symbol search."
           },
           "protocol": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "description": "Fuzzy protocol search."
           },
           "contract_type": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "description": "Exact contract-type match."
           },
           "version": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "description": "Exact protocol-version match."
           }
         }
       },
       "PipelineEvmContractResult": {
         "type": "object",
-        "required": [
-          "found",
-          "count",
-          "contracts"
-        ],
+        "required": ["found", "count", "contracts"],
         "properties": {
           "found": {
             "type": "boolean"
@@ -7713,11 +7058,7 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": [
-                "address",
-                "chain",
-                "chain_id"
-              ],
+              "required": ["address", "chain", "chain_id"],
               "properties": {
                 "address": {
                   "type": "string"
@@ -7729,28 +7070,16 @@
                   "type": "integer"
                 },
                 "name": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "type": ["string", "null"]
                 },
                 "symbol": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "type": ["string", "null"]
                 },
                 "is_proxy": {
-                  "type": [
-                    "boolean",
-                    "null"
-                  ]
+                  "type": ["boolean", "null"]
                 },
                 "implementation_address": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "type": ["string", "null"]
                 },
                 "fetched_from_etherscan": {
                   "type": "boolean"
@@ -7771,73 +7100,45 @@
         "type": "object",
         "properties": {
           "chain_id": {
-            "type": [
-              "integer",
-              "null"
-            ],
+            "type": ["integer", "null"],
             "minimum": 1,
             "description": "null (the default for balance questions) scans every indexed mainnet in one call. Set one chain id only when the chain is already fixed or to page that chain with cursor."
           },
           "holder_address": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "description": "Optional wallet address. Omit to use the backend-resolved execution account; pass an explicit address to inspect that address exactly."
           },
           "limit": {
-            "type": [
-              "integer",
-              "null"
-            ],
+            "type": ["integer", "null"],
             "minimum": 1,
             "maximum": 100,
             "description": "Page size (default 20). For top N assets, set N here and sort_by=usd_value, sort_order=desc."
           },
           "cursor": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "description": "For a selected chain only: opaque next_cursor from its previous response. Keep chain, holder, filters and sorting unchanged. Pages are live, not a snapshot."
           },
           "sort_by": {
             "type": "string",
-            "enum": [
-              "usd_value",
-              "symbol",
-              "token_address"
-            ],
+            "enum": ["usd_value", "symbol", "token_address"],
             "description": "Default usd_value. Never rank different tokens by raw balance."
           },
           "sort_order": {
             "type": "string",
-            "enum": [
-              "asc",
-              "desc"
-            ],
+            "enum": ["asc", "desc"],
             "description": "Default desc. Unknown USD values always sort last under usd_value."
           },
           "query": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "maxLength": 256,
             "description": "Case-insensitive discovery substring of symbol/name/address, not token identity. Named-token answers must consult query_resolution and identity; an exact contract reads that candidate. Missing or filtered holdings do not establish a zero balance."
           },
           "min_usd_value": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "description": "Minimum USD value as a decimal string. null uses 1 to hide spam dust. Once the wallet total is known, raise it to about 0.1% of that total so immaterial balances stay hidden; set it to 0 when small balances matter, such as checking gas."
           },
           "include_unpriced": {
-            "type": [
-              "boolean",
-              "null"
-            ],
+            "type": ["boolean", "null"],
             "description": "null/true keeps tokens without a price, sorted after priced ones, since any token may be real; false hides them."
           }
         }
@@ -7886,17 +7187,11 @@
           },
           "source": {
             "type": "string",
-            "enum": [
-              "alchemy_portfolio",
-              "rpc"
-            ]
+            "enum": ["alchemy_portfolio", "rpc"]
           },
           "coverage": {
             "type": "string",
-            "enum": [
-              "indexed",
-              "known_tokens_only"
-            ],
+            "enum": ["indexed", "known_tokens_only"],
             "description": "known_tokens_only: the chain has no indexer; only the native balance and the tokens known there were read."
           },
           "complete": {
@@ -7907,10 +7202,7 @@
             "type": "integer"
           },
           "next_cursor": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "warnings": {
             "type": "array",
@@ -7923,10 +7215,7 @@
             "description": "LI.FI and Uniswap reference freshness and age; separate from balance/indexer completeness."
           },
           "query_resolution": {
-            "type": [
-              "object",
-              "null"
-            ],
+            "type": ["object", "null"],
             "description": "Independent reference candidates, including contracts absent from this wallet page. Not balances. Preserve ambiguity; read exact contracts for zero/dust."
           },
           "items": {
@@ -7954,49 +7243,28 @@
                   "description": "screening (native/verified/flagged/unverified/unknown), registry_sources, provider assessments. Approval is not issuer identity; absence is not spam."
                 },
                 "symbol": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "type": ["string", "null"]
                 },
                 "name": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "type": ["string", "null"]
                 },
                 "decimals": {
-                  "type": [
-                    "integer",
-                    "null"
-                  ]
+                  "type": ["integer", "null"]
                 },
                 "balance_raw": {
                   "type": "string"
                 },
                 "balance": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "type": ["string", "null"]
                 },
                 "price_usd": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "type": ["string", "null"]
                 },
                 "value_usd": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "type": ["string", "null"]
                 },
                 "price_updated_at": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "type": ["string", "null"]
                 }
               }
             }
@@ -8035,10 +7303,7 @@
             "type": "integer"
           },
           "gas_price_wei": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "native_currency": {
             "type": "object",
@@ -8055,10 +7320,7 @@
             }
           },
           "simulation_warning": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "supported_chains": {
             "type": "array",
@@ -8072,10 +7334,7 @@
                   "type": "integer"
                 },
                 "native_currency": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "type": ["string", "null"]
                 }
               }
             }
@@ -8084,11 +7343,7 @@
       },
       "PipelineEvmEncodeCallRequest": {
         "type": "object",
-        "required": [
-          "function_signature",
-          "arguments",
-          "to"
-        ],
+        "required": ["function_signature", "arguments", "to"],
         "properties": {
           "function_signature": {
             "type": "string",
@@ -8106,24 +7361,15 @@
             "description": "Target contract address or ENS name."
           },
           "value": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "description": "Native value in wei for payable simulations. Defaults to 0."
           },
           "from": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "description": "Sender for the simulation. Defaults to the connected wallet's execution account; pass explicitly to dry-run as an arbitrary address."
           },
           "chain_id": {
-            "type": [
-              "integer",
-              "null"
-            ],
+            "type": ["integer", "null"],
             "minimum": 1,
             "description": "Chain override; defaults to the connected wallet's chain."
           }
@@ -8135,9 +7381,7 @@
       },
       "PipelineSvmAccountRequest": {
         "type": "object",
-        "required": [
-          "pubkey"
-        ],
+        "required": ["pubkey"],
         "properties": {
           "pubkey": {
             "type": "string",
@@ -8147,11 +7391,7 @@
       },
       "PipelineSvmAccountResult": {
         "type": "object",
-        "required": [
-          "pubkey",
-          "cluster",
-          "found"
-        ],
+        "required": ["pubkey", "cluster", "found"],
         "properties": {
           "pubkey": {
             "type": "string"
@@ -8175,10 +7415,7 @@
             "type": "integer"
           },
           "space": {
-            "type": [
-              "integer",
-              "null"
-            ]
+            "type": ["integer", "null"]
           },
           "decoded": {
             "description": "Typed decode: user, token_account, mint, program_data, anchor, or a raw base64 fallback."
@@ -8189,37 +7426,21 @@
         "type": "object",
         "properties": {
           "program_id": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "description": "Base58 program id. Pass null for name search."
           },
           "name": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "description": "Fuzzy program-name search when program_id is absent."
           },
           "framework": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "enum": [
-              "anchor",
-              "native",
-              null
-            ],
+            "type": ["string", "null"],
+            "enum": ["anchor", "native", null],
             "description": "Optional framework filter."
           },
           "mode": {
             "type": "string",
-            "enum": [
-              "idl",
-              "metadata"
-            ],
+            "enum": ["idl", "metadata"],
             "default": "idl",
             "description": "`idl` includes the full IDL JSON; `metadata` omits it."
           }
@@ -8227,11 +7448,7 @@
       },
       "PipelineSvmProgramResult": {
         "type": "object",
-        "required": [
-          "found",
-          "count",
-          "programs"
-        ],
+        "required": ["found", "count", "programs"],
         "properties": {
           "found": {
             "type": "boolean"
@@ -8243,10 +7460,7 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": [
-                "program_id",
-                "cluster"
-              ],
+              "required": ["program_id", "cluster"],
               "properties": {
                 "program_id": {
                   "type": "string"
@@ -8255,58 +7469,31 @@
                   "type": "string"
                 },
                 "name": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "type": ["string", "null"]
                 },
                 "framework": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "type": ["string", "null"]
                 },
                 "idl_source": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "type": ["string", "null"]
                 },
                 "description": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "type": ["string", "null"]
                 },
                 "deployer": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "type": ["string", "null"]
                 },
                 "upgrade_authority": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "type": ["string", "null"]
                 },
                 "deployed_slot": {
-                  "type": [
-                    "integer",
-                    "null"
-                  ]
+                  "type": ["integer", "null"]
                 },
                 "bpf_hash": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "type": ["string", "null"]
                 },
                 "last_fetched_at": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "type": ["string", "null"]
                 },
                 "fetched_from_remote": {
                   "type": "boolean"
@@ -8323,24 +7510,15 @@
         "type": "object",
         "properties": {
           "owner": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "description": "Base58 owner. Defaults to the connected SVM wallet."
           },
           "mint": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "description": "Filter to one SPL mint. Mutually exclusive with program_id."
           },
           "program_id": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "description": "Token program to scan; defaults to the classic Token Program. Ignored when mint is set."
           },
           "include_token_2022": {
@@ -8352,12 +7530,7 @@
       },
       "PipelineSvmTokenHoldingsResult": {
         "type": "object",
-        "required": [
-          "cluster",
-          "owner",
-          "holdings",
-          "accounts"
-        ],
+        "required": ["cluster", "owner", "holdings", "accounts"],
         "properties": {
           "cluster": {
             "type": "string"
@@ -8366,16 +7539,10 @@
             "type": "string"
           },
           "mint": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "program_ids": {
-            "type": [
-              "array",
-              "null"
-            ],
+            "type": ["array", "null"],
             "items": {
               "type": "string"
             }
@@ -8397,10 +7564,7 @@
                   "type": "string"
                 },
                 "symbol": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "type": ["string", "null"]
                 },
                 "amount": {
                   "type": "string"
@@ -8461,48 +7625,29 @@
             "type": "string"
           },
           "current_slot": {
-            "type": [
-              "integer",
-              "null"
-            ]
+            "type": ["integer", "null"]
           },
           "latest_blockhash": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "last_valid_block_height": {
-            "type": [
-              "integer",
-              "null"
-            ]
+            "type": ["integer", "null"]
           },
           "address": {
             "type": "string"
           },
           "lamports": {
-            "type": [
-              "integer",
-              "null"
-            ]
+            "type": ["integer", "null"]
           },
           "recent_prioritization_fee_microlamports": {
-            "type": [
-              "integer",
-              "null"
-            ],
+            "type": ["integer", "null"],
             "description": "Cluster-wide mean priority fee in micro-lamports per compute unit; null when the RPC sample is empty."
           }
         }
       },
       "PipelineDirectory": {
         "type": "object",
-        "required": [
-          "kind",
-          "path",
-          "entries"
-        ],
+        "required": ["kind", "path", "entries"],
         "additionalProperties": false,
         "properties": {
           "kind": {
@@ -8515,11 +7660,7 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": [
-                "name",
-                "kind",
-                "href"
-              ],
+              "required": ["name", "kind", "href"],
               "properties": {
                 "name": {
                   "type": "string"
@@ -8534,22 +7675,14 @@
             }
           },
           "next": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "description": "Opaque continuation link for the next deterministic catalog page."
           }
         }
       },
       "PipelineOperationDescriptor": {
         "type": "object",
-        "required": [
-          "kind",
-          "name",
-          "method",
-          "href"
-        ],
+        "required": ["kind", "name", "method", "href"],
         "additionalProperties": true,
         "properties": {
           "kind": {
@@ -8595,10 +7728,7 @@
             "const": 2
           },
           "status": {
-            "enum": [
-              "staged",
-              "simulated"
-            ]
+            "enum": ["staged", "simulated"]
           },
           "actions": {
             "type": "array"
@@ -8606,10 +7736,7 @@
           "origin": {
             "type": "object",
             "description": "The agent, activated packages and operations that assembled the actions. A Build whose origin names no agent was staged before Builds named one: simulate and commit refuse it with 422 restage.",
-            "required": [
-              "agent",
-              "operations"
-            ],
+            "required": ["agent", "operations"],
             "properties": {
               "agent": {
                 "type": "string"
@@ -8656,13 +7783,7 @@
       "PipelineEvmCommitResult": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "family",
-          "status",
-          "digest",
-          "result",
-          "requests"
-        ],
+        "required": ["family", "status", "digest", "result", "requests"],
         "properties": {
           "family": {
             "const": "evm",
@@ -8681,10 +7802,7 @@
           },
           "next_required_action": {
             "type": "string",
-            "enum": [
-              "submit_wallet_request",
-              "continue_commit_cohort"
-            ]
+            "enum": ["submit_wallet_request", "continue_commit_cohort"]
           },
           "digest": {
             "type": "string",
@@ -8692,10 +7810,7 @@
           },
           "result": {
             "type": "object",
-            "required": [
-              "provider_invoked",
-              "next_required_action"
-            ],
+            "required": ["provider_invoked", "next_required_action"],
             "properties": {
               "provider_invoked": {
                 "const": false,
@@ -8703,10 +7818,7 @@
               },
               "next_required_action": {
                 "type": "string",
-                "enum": [
-                  "submit_wallet_request",
-                  "continue_commit_cohort"
-                ]
+                "enum": ["submit_wallet_request", "continue_commit_cohort"]
               }
             }
           },
@@ -8739,10 +7851,7 @@
           {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "kind",
-              "payloads"
-            ],
+            "required": ["kind", "payloads"],
             "properties": {
               "kind": {
                 "const": "signed"
@@ -8765,10 +7874,7 @@
           {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "kind",
-              "transaction_id"
-            ],
+            "required": ["kind", "transaction_id"],
             "properties": {
               "kind": {
                 "const": "broadcast"
@@ -8788,9 +7894,7 @@
           {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "kind"
-            ],
+            "required": ["kind"],
             "properties": {
               "kind": {
                 "const": "rejected"
@@ -8868,11 +7972,7 @@
         "additionalProperties": false,
         "properties": {
           "status": {
-            "enum": [
-              "passed",
-              "failed",
-              "unavailable"
-            ]
+            "enum": ["passed", "failed", "unavailable"]
           },
           "balanceChanges": {
             "type": "array",
@@ -8924,17 +8024,11 @@
       },
       "PipelineBalanceChange": {
         "type": "object",
-        "required": [
-          "asset",
-          "amount"
-        ],
+        "required": ["asset", "amount"],
         "additionalProperties": false,
         "properties": {
           "account": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "asset": {
             "type": "string"
@@ -8943,35 +8037,19 @@
             "type": "string"
           },
           "direction": {
-            "enum": [
-              "in",
-              "out",
-              null
-            ]
+            "enum": ["in", "out", null]
           },
           "symbol": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "decimals": {
-            "type": [
-              "integer",
-              "null"
-            ]
+            "type": ["integer", "null"]
           },
           "chainId": {
-            "type": [
-              "integer",
-              "null"
-            ]
+            "type": ["integer", "null"]
           },
           "cluster": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "standard": {
             "enum": [
@@ -8985,28 +8063,16 @@
             ]
           },
           "name": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "tokenId": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "counterparty": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "step": {
-            "type": [
-              "integer",
-              "null"
-            ],
+            "type": ["integer", "null"],
             "minimum": 1
           },
           "uiMultiplier": {
@@ -9017,13 +8083,7 @@
       },
       "PipelineApprovalChange": {
         "type": "object",
-        "required": [
-          "account",
-          "spender",
-          "asset",
-          "kind",
-          "standard"
-        ],
+        "required": ["account", "spender", "asset", "kind", "standard"],
         "additionalProperties": false,
         "properties": {
           "account": {
@@ -9036,35 +8096,19 @@
             "type": "string"
           },
           "kind": {
-            "enum": [
-              "allowance",
-              "token",
-              "operator"
-            ]
+            "enum": ["allowance", "token", "operator"]
           },
           "amount": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "approved": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": ["boolean", "null"]
           },
           "unlimited": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": ["boolean", "null"]
           },
           "tokenId": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "standard": {
             "enum": [
@@ -9077,57 +8121,33 @@
             ]
           },
           "symbol": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "name": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "decimals": {
-            "type": [
-              "integer",
-              "null"
-            ]
+            "type": ["integer", "null"]
           },
           "chainId": {
-            "type": [
-              "integer",
-              "null"
-            ]
+            "type": ["integer", "null"]
           },
           "cluster": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "step": {
-            "type": [
-              "integer",
-              "null"
-            ],
+            "type": ["integer", "null"],
             "minimum": 1
           }
         }
       },
       "PipelineFeeEstimate": {
         "type": "object",
-        "required": [
-          "asset",
-          "amount"
-        ],
+        "required": ["asset", "amount"],
         "additionalProperties": false,
         "properties": {
           "account": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "asset": {
             "type": "string"
@@ -9136,61 +8156,35 @@
             "type": "string"
           },
           "symbol": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "decimals": {
-            "type": [
-              "integer",
-              "null"
-            ]
+            "type": ["integer", "null"]
           },
           "chainId": {
-            "type": [
-              "integer",
-              "null"
-            ]
+            "type": ["integer", "null"]
           },
           "cluster": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "kind": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           }
         }
       },
       "PipelineGuardResult": {
         "type": "object",
-        "required": [
-          "name",
-          "status"
-        ],
+        "required": ["name", "status"],
         "additionalProperties": false,
         "properties": {
           "name": {
             "type": "string"
           },
           "status": {
-            "enum": [
-              "passed",
-              "failed",
-              "warning",
-              "unavailable"
-            ]
+            "enum": ["passed", "failed", "warning", "unavailable"]
           },
           "message": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           }
         }
       },
@@ -9199,45 +8193,26 @@
         "additionalProperties": false,
         "properties": {
           "units": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "priceWei": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "nativeCost": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           }
         }
       },
       "PipelineLog": {
         "type": "object",
-        "required": [
-          "address",
-          "topics",
-          "data"
-        ],
+        "required": ["address", "topics", "data"],
         "additionalProperties": false,
         "properties": {
           "chainId": {
-            "type": [
-              "integer",
-              "null"
-            ]
+            "type": ["integer", "null"]
           },
           "cluster": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "address": {
             "type": "string"
@@ -9252,10 +8227,7 @@
             "type": "string"
           },
           "step": {
-            "type": [
-              "integer",
-              "null"
-            ],
+            "type": ["integer", "null"],
             "minimum": 1
           }
         }
@@ -9286,18 +8258,10 @@
             "pattern": "^[0-9a-f]{64}$"
           },
           "state": {
-            "enum": [
-              "ready",
-              "purchased",
-              "committed",
-              "expired"
-            ]
+            "enum": ["ready", "purchased", "committed", "expired"]
           },
           "expires_at": {
-            "type": [
-              "integer",
-              "null"
-            ]
+            "type": ["integer", "null"]
           },
           "txs": {
             "type": "array",
@@ -9315,32 +8279,19 @@
           },
           "price": {
             "type": "object",
-            "required": [
-              "asset",
-              "unit",
-              "rate"
-            ],
+            "required": ["asset", "unit", "rate"],
             "properties": {
               "asset": {
                 "const": "USDC"
               },
               "amount_atomic": {
-                "type": [
-                  "string",
-                  "null"
-                ]
+                "type": ["string", "null"]
               },
               "unit": {
-                "enum": [
-                  "gas",
-                  "cu"
-                ]
+                "enum": ["gas", "cu"]
               },
               "quantity": {
-                "type": [
-                  "string",
-                  "null"
-                ]
+                "type": ["string", "null"]
               },
               "rate": {
                 "type": "string"
@@ -9349,9 +8300,7 @@
           },
           "policy": {
             "type": "object",
-            "required": [
-              "passes"
-            ],
+            "required": ["passes"],
             "properties": {
               "passes": {
                 "type": "boolean"
@@ -9384,21 +8333,12 @@
       },
       "TransactionSafetyMode": {
         "type": "string",
-        "enum": [
-          "strict",
-          "balanced",
-          "yolo"
-        ]
+        "enum": ["strict", "balanced", "yolo"]
       },
       "TransactionSafetyPolicy": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "mode",
-          "revision",
-          "scope",
-          "source"
-        ],
+        "required": ["mode", "revision", "scope", "source"],
         "properties": {
           "mode": {
             "$ref": "#/components/schemas/TransactionSafetyMode"
@@ -9409,27 +8349,18 @@
           },
           "scope": {
             "type": "string",
-            "enum": [
-              "account_default",
-              "thread"
-            ]
+            "enum": ["account_default", "thread"]
           },
           "source": {
             "type": "string",
-            "enum": [
-              "default",
-              "user"
-            ]
+            "enum": ["default", "user"]
           }
         }
       },
       "TransactionSafetyUpdate": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "mode",
-          "expectedRevision"
-        ],
+        "required": ["mode", "expectedRevision"],
         "properties": {
           "mode": {
             "$ref": "#/components/schemas/TransactionSafetyMode"
@@ -9462,12 +8393,7 @@
           },
           "state": {
             "type": "string",
-            "enum": [
-              "checking",
-              "complete",
-              "unavailable",
-              "stale"
-            ]
+            "enum": ["checking", "complete", "unavailable", "stale"]
           },
           "evidenceIds": {
             "type": "array",
@@ -9483,13 +8409,7 @@
       "GuardFinding": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "id",
-          "code",
-          "severity",
-          "operationIds",
-          "message"
-        ],
+        "required": ["id", "code", "severity", "operationIds", "message"],
         "properties": {
           "id": {
             "type": "string"
@@ -9499,11 +8419,7 @@
           },
           "severity": {
             "type": "string",
-            "enum": [
-              "info",
-              "warning",
-              "critical"
-            ]
+            "enum": ["info", "warning", "critical"]
           },
           "operationIds": {
             "type": "array",
@@ -9519,11 +8435,7 @@
       "GuardLimitation": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "code",
-          "operationIds",
-          "message"
-        ],
+        "required": ["code", "operationIds", "message"],
         "properties": {
           "code": {
             "type": "string"
@@ -9577,20 +8489,11 @@
           },
           "coverage": {
             "type": "string",
-            "enum": [
-              "supported",
-              "partial",
-              "generic"
-            ]
+            "enum": ["supported", "partial", "generic"]
           },
           "state": {
             "type": "string",
-            "enum": [
-              "checking",
-              "complete",
-              "unavailable",
-              "stale"
-            ]
+            "enum": ["checking", "complete", "unavailable", "stale"]
           },
           "supportedOperationCount": {
             "type": "integer",
@@ -9639,11 +8542,7 @@
           },
           "eligibility": {
             "type": "string",
-            "enum": [
-              "eligible",
-              "blocked",
-              "waiting"
-            ]
+            "enum": ["eligible", "blocked", "waiting"]
           },
           "reasonCode": {
             "type": "string"
@@ -9665,18 +8564,11 @@
       "AuthorityEligibility": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "eligibility",
-          "reasonCode"
-        ],
+        "required": ["eligibility", "reasonCode"],
         "properties": {
           "eligibility": {
             "type": "string",
-            "enum": [
-              "eligible",
-              "blocked",
-              "waiting"
-            ]
+            "enum": ["eligible", "blocked", "waiting"]
           },
           "reasonCode": {
             "type": "string"
@@ -9686,12 +8578,7 @@
       "TransactionSafetyProjection": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "assessment",
-          "decision",
-          "authority",
-          "simulationStatus"
-        ],
+        "required": ["assessment", "decision", "authority", "simulationStatus"],
         "properties": {
           "assessment": {
             "$ref": "#/components/schemas/GuardAssessment"
@@ -9704,12 +8591,7 @@
           },
           "simulationStatus": {
             "type": "string",
-            "enum": [
-              "pending",
-              "passed",
-              "failed",
-              "unavailable"
-            ]
+            "enum": ["pending", "passed", "failed", "unavailable"]
           }
         }
       },
@@ -9769,10 +8651,7 @@
           },
           "chain_family": {
             "type": "string",
-            "enum": [
-              "evm",
-              "svm"
-            ]
+            "enum": ["evm", "svm"]
           },
           "chain_ref": {
             "type": "string"
@@ -9782,11 +8661,7 @@
           },
           "broadcaster": {
             "type": "string",
-            "enum": [
-              "wallet",
-              "hosted",
-              "venue"
-            ],
+            "enum": ["wallet", "hosted", "venue"],
             "description": "Selected submitter. Auto selects hosted before assembly; an explicit wallet selection is invalid for Auto. Agent policy still bounds this choice."
           },
           "state": {
@@ -9816,10 +8691,7 @@
             }
           },
           "transaction_id": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "signature": {
             "type": "string",
@@ -9831,10 +8703,7 @@
             "description": "Public explorer link for a confirmed transaction when the receipt RPC has a public origin."
           },
           "failure_code": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "batch": {
             "oneOf": [
@@ -9881,10 +8750,7 @@
               {
                 "type": "object",
                 "additionalProperties": false,
-                "required": [
-                  "kind",
-                  "payload"
-                ],
+                "required": ["kind", "payload"],
                 "properties": {
                   "kind": {
                     "const": "sign"
@@ -9897,11 +8763,7 @@
               {
                 "type": "object",
                 "additionalProperties": false,
-                "required": [
-                  "kind",
-                  "signed_transaction",
-                  "transaction_id"
-                ],
+                "required": ["kind", "signed_transaction", "transaction_id"],
                 "properties": {
                   "kind": {
                     "const": "broadcast"
@@ -9919,11 +8781,7 @@
                 "description": "Historical cached-view compatibility; new views use sign plus supported_transports.",
                 "deprecated": true,
                 "additionalProperties": false,
-                "required": [
-                  "kind",
-                  "payload",
-                  "review_digest"
-                ],
+                "required": ["kind", "payload", "review_digest"],
                 "properties": {
                   "kind": {
                     "const": "start_wallet_send"
@@ -9940,11 +8798,7 @@
           },
           "signing_mode": {
             "type": "string",
-            "enum": [
-              "manual",
-              "external",
-              "auto"
-            ]
+            "enum": ["manual", "external", "auto"]
           },
           "origin": {
             "allOf": [
@@ -9965,10 +8819,7 @@
             "description": "Where the commit's thread was started."
           },
           "origin_agent_id": {
-            "type": [
-              "integer",
-              "null"
-            ],
+            "type": ["integer", "null"],
             "description": "Agent id the thread runs inside, if any."
           },
           "initiator": {
@@ -9997,11 +8848,7 @@
       "CommitRefSign": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "version",
-          "review_digest",
-          "payloads"
-        ],
+        "required": ["version", "review_digest", "payloads"],
         "properties": {
           "version": {
             "type": "integer",
@@ -10022,11 +8869,7 @@
       "CommitRefBroadcast": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "version",
-          "review_digest",
-          "transaction_id"
-        ],
+        "required": ["version", "review_digest", "transaction_id"],
         "properties": {
           "version": {
             "type": "integer",
@@ -10044,10 +8887,7 @@
       "CommitRefApprove": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "version",
-          "review_digest"
-        ],
+        "required": ["version", "review_digest"],
         "properties": {
           "version": {
             "type": "integer",
@@ -10062,9 +8902,7 @@
       "CommitRefReject": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "version"
-        ],
+        "required": ["version"],
         "properties": {
           "version": {
             "type": "integer",
@@ -10096,18 +8934,11 @@
           },
           "kind": {
             "type": "string",
-            "enum": [
-              "agent",
-              "browser",
-              "embedded"
-            ]
+            "enum": ["agent", "browser", "embedded"]
           },
           "family": {
             "type": "string",
-            "enum": [
-              "evm",
-              "svm"
-            ]
+            "enum": ["evm", "svm"]
           },
           "address": {
             "type": "string"
@@ -10117,48 +8948,29 @@
             "description": "An agent wallet's name; else the user's label or a default: the wallet app, 'Privy' or 'Para'."
           },
           "custom_label": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "browser_app": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "description": "The browser wallet app (MetaMask, Rabby) that linked it."
           },
           "provider": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "created_at": {
             "type": "integer"
           },
           "agent_wallet_id": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "description": "The agent wallet this key belongs to; its EVM and SVM keys share it."
           },
           "maker_agent": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "description": "The agent that made the agent wallet."
           },
           "ask_mode": {
             "type": "string",
-            "enum": [
-              "ask_aomi",
-              "ask_client",
-              "instant"
-            ],
+            "enum": ["ask_aomi", "ask_client", "instant"],
             "description": "An agent wallet's ask mode for the caller's connection: ask_aomi (the user approves its trades on Aomi), ask_client (the caller approves its own trades), instant (they sign at once). Before the rename these were portal, here and instant."
           }
         }
