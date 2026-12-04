@@ -402,6 +402,8 @@ type Phrase = {
   owner?: string;
   /** A group's count phrase, kept whole. */
   fixed?: string;
+  /** The host's typed count when the noun is just that count. */
+  count?: { n: number; of: string };
   tier: number;
   at: number;
   icon: string;
@@ -450,10 +452,15 @@ const phraseOf = <S extends { view: StepView }>(
     };
   }
   if (display.quiet || absorbed.has(view)) return undefined;
+  const count = view.chips.find(
+    (chip): chip is Chip<"count"> =>
+      chip.kind === "count" && chip.label === display.phrase.noun,
+  );
   return {
     verb: display.phrase.verb,
     noun: display.phrase.noun,
     owner: display.phrase.owner,
+    ...(count ? { count: { n: count.n, of: count.of } } : {}),
     tier: display.tier,
     at,
     icon: display.icon,
@@ -476,6 +483,15 @@ const clausesOf = (phrases: readonly Phrase[]): Clause[] => {
   return [...clauses.values()];
 };
 
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** The phrase already names its owner: in the noun ("SPL Token program" by
+ * SPL Token, "USDT swap" by Swap) or as its verb ("Bridged" by Bridge). */
+const saysOwner = ({ verb, noun, owner }: Phrase): boolean =>
+  !!owner &&
+  (new RegExp(`(^|\\W)${escaped(owner)}(\\W|$)`, "i").test(noun) ||
+    verb.toLowerCase().startsWith(owner.toLowerCase()));
+
 /** What follows a clause's verb. `force` names one thing and counts the
  * rest; `named` owners the line already said are not repeated. Every phrase
  * is either named or counted, so the line never hides a step. */
@@ -497,14 +513,17 @@ const clauseBody = (
             ) === index,
         )
       : clause.phrases;
-  const own = (owner?: string) =>
-    owner && !named.has(owner) ? `${owner} ` : "";
+  const own = (phrase: Phrase) =>
+    phrase.owner && !named.has(phrase.owner) && !saysOwner(phrase)
+      ? phrase.owner
+      : "";
   const shown = (names: readonly string[]) =>
     force ? 1 : Math.min(MAX_NAMES, names.length);
   const first = phrases[0]!;
   const owners = [...new Set(phrases.flatMap((phrase) => phrase.owner ?? []))];
   if (
     first.fixed === undefined &&
+    first.noun !== "" &&
     owners.length > 1 &&
     owners.length === phrases.length &&
     phrases.every(
@@ -520,17 +539,37 @@ const clauseBody = (
       listed: true,
     };
   }
-  // Different things: "Aave withdrawal and USDT swap"; an owner once.
+  // Typed counts of one thing add up: "9 transactions" + "7 transactions".
+  const counts = phrases.flatMap((phrase) =>
+    phrase.count && !phrase.owner && phrase.fixed === undefined
+      ? [phrase.count]
+      : [],
+  );
+  if (
+    phrases.length > 1 &&
+    counts.length === phrases.length &&
+    counts.every((count) => count.of === counts[0]!.of)
+  )
+    return {
+      text: `${counts.reduce((sum, count) => sum + count.n, 0)} ${counts[0]!.of}`,
+      listed: false,
+    };
+  // Different things: "Aave withdrawal and USDT swap"; an owner once. A
+  // phrase with no noun of its own is its owner's ("Prepared Jupiter").
   const items: string[] = [];
   let previous: string | undefined;
   for (const phrase of phrases) {
     const item =
       phrase.fixed ??
-      (phrase.owner && phrase.owner !== previous ? own(phrase.owner) : "") +
-        phrase.noun;
+      ([phrase.owner !== previous ? own(phrase) : "", phrase.noun]
+        .filter(Boolean)
+        .join(" ") ||
+        phrase.owner ||
+        "");
     if (phrase.owner) previous = phrase.owner;
-    if (!items.includes(item)) items.push(item);
+    if (item && !items.includes(item)) items.push(item);
   }
+  if (!items.length) return { text: "", listed: false };
   if (phrases.length === 1) return { text: items[0]!, listed: false };
   if (!force && items.length === phrases.length && items.length <= MAX_NAMES)
     return { text: list(items), listed: true };
