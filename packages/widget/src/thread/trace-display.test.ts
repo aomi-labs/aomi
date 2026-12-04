@@ -5,6 +5,7 @@ import {
   burstHeading,
   burstLine,
   burstResult,
+  chipExact,
   chipIcon,
   chipMark,
   chipLabel,
@@ -462,6 +463,22 @@ describe("chips and plain rows", () => {
       amount(BASE, "1", "USDC", { icon: "token:usdbc" }), // two logos
     ])
       expect(both(amount(BASE, "1", "USDC"), other)).toBeUndefined();
+  });
+
+  it("never adds money in to money out; a moved total keeps its sign", () => {
+    const out = (value: string) =>
+      amount(BASE, value, "USDC", {
+        direction: "out",
+        label: `−${value} USDC`,
+      });
+    const paid = sumChips([out("1"), out("2.5")]);
+    expect(paid).toMatchObject({ label: "−3.5 USDC", direction: "out" });
+    expect(chipExact(paid!)).toBe("−3.5 USDC");
+    const received = amount(BASE, "1", "USDC", {
+      direction: "in",
+      label: "+1 USDC",
+    });
+    expect(sumChips([out("1"), received])).toBeUndefined();
   });
 
   it("makes a plain row of a step without display: its name and status", () => {

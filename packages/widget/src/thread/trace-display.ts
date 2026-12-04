@@ -99,6 +99,10 @@ export function chipLabel(chip: DisplayChip): string {
   return chipText(chip);
 }
 
+/** How the host signs money that moves: `+` arriving, `−` leaving. */
+const signOf = (chip: Chip<"amount">): string =>
+  chip.direction === "in" ? "+" : chip.direction === "out" ? "−" : "";
+
 /** An amount chip's exact value, grouped (whole tokens, else base units),
  * with its count; a tap on the chip shows it. Absent for other kinds. */
 export function chipExact(chip: DisplayChip): string | undefined {
@@ -106,8 +110,11 @@ export function chipExact(chip: DisplayChip): string | undefined {
   const value = chip.whole ?? (chip.units && `${chip.units} raw`);
   if (!value) return undefined;
   const symbol = chip.kind === "amount" ? chip.symbol : undefined;
+  const sign = chip.kind === "amount" ? signOf(chip) : "";
   const count = chip.count && chip.count > 1 ? `×${chip.count}` : undefined;
-  return groupedExact([value, symbol, count].filter(Boolean).join(" "));
+  return groupedExact(
+    [sign + value, symbol, count].filter(Boolean).join(" "),
+  );
 }
 
 /** The chip's hover: its exact value (else its label), the contract's own
@@ -197,10 +204,17 @@ export const isEmptyAmount = (chip: DisplayChip): boolean => {
 };
 
 /** One vouched token as the total names it: chain, address (none for the
- * native coin), ticker and logo. No ticker, no identity. */
+ * native coin), ticker, logo and which way it moves (money in never adds to
+ * money out). No ticker, no identity. */
 const tokenOf = (chip: DisplayChip) =>
   chip.kind === "amount" && chip.vouched && chip.symbol
-    ? JSON.stringify([chip.chain, chip.address ?? "", chip.symbol, chip.icon])
+    ? JSON.stringify([
+        chip.chain,
+        chip.address ?? "",
+        chip.symbol,
+        chip.icon,
+        chip.direction ?? "",
+      ])
     : undefined;
 
 /**
@@ -216,7 +230,7 @@ export function sumChips(
   if (!token || !chips.every((chip) => tokenOf(chip) === token))
     return undefined;
   const amounts = chips as readonly Chip<"amount">[];
-  const { chain, address, icon, symbol } = amounts[0]!;
+  const { chain, address, icon, symbol, direction } = amounts[0]!;
   const exact = amounts.map(exactOf);
   if (exact.some((value) => value === undefined)) return undefined;
   const scale = Math.max(...exact.map((value) => value!.scale));
@@ -232,10 +246,11 @@ export function sumChips(
     ...(address ? { address } : {}),
     amount,
     whole,
-    label: `${amount} ${symbol}`,
+    label: `${signOf(amounts[0]!)}${amount} ${symbol}`,
     icon,
     vouched: true,
     symbol,
+    ...(direction ? { direction } : {}),
   };
 }
 
