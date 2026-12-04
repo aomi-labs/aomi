@@ -40,6 +40,7 @@ export const amount = (
   label: `${value} ${symbol}`,
   icon: `token:${symbol.toLowerCase()}`,
   vouched: true,
+  symbol,
   ...extra,
 });
 

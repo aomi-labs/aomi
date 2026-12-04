@@ -50,6 +50,7 @@ export const balanceDisplay = {
       label: "1.5 ETH",
       icon: "token:eth",
       vouched: true,
+      symbol: "ETH",
       whole: "1.5",
     },
   ],

@@ -148,12 +148,6 @@ export const isEmptyAmount = (chip: DisplayChip): boolean => {
 const assetOf = (chip: Chip<"amount">) =>
   chip.vouched ? `${chip.chain}|${chip.address ?? ""}` : undefined;
 
-/** The ticker the host's label names after the amount. */
-const tickerOf = (chip: Chip<"amount">): string | undefined =>
-  chip.label.startsWith(`${chip.amount} `)
-    ? chip.label.slice(chip.amount.length + 1)
-    : undefined;
-
 /**
  * Exact amounts of one vouched asset added up, each counted as often as the
  * call holds it. Anything not proven to add up gives nothing.
@@ -165,7 +159,7 @@ export function sumChips(
   if (!first || first.kind !== "amount") return undefined;
   const amounts = chips as readonly Chip<"amount">[];
   const asset = assetOf(first);
-  const symbol = amounts.map(tickerOf).find(Boolean);
+  const symbol = first.symbol;
   if (
     !asset ||
     !symbol ||
@@ -190,6 +184,7 @@ export function sumChips(
     label: `${amount} ${symbol}`,
     ...(first.icon ? { icon: first.icon } : {}),
     vouched: true,
+    symbol,
   };
 }
 

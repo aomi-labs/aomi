@@ -359,6 +359,10 @@ describe("chips and plain rows", () => {
       }),
     ).toBe("glyph:warning");
     expect(chipIcon(amount(BASE, "1", "USDC"))).toBe("token:usdc");
+    // Vouched without a served icon: the default coin.
+    expect(chipIcon(amount(BASE, "1", "USDC", { icon: undefined }))).toBe(
+      "token:default",
+    );
   });
 
   it("sums only exact amounts of one vouched asset", () => {
@@ -381,6 +385,20 @@ describe("chips and plain rows", () => {
     ).toBeUndefined();
     expect(
       sumChips([amount(BASE, "all", "USDC"), amount(BASE, "1", "USDC")]),
+    ).toBeUndefined();
+    // The sum names the host's ticker (`symbol`), never words read off a label.
+    expect(
+      sumChips([
+        amount(BASE, "1", "USDC", { label: "1 USD Coin (bridged)" }),
+        amount(BASE, "2", "USDC"),
+      ]),
+    ).toMatchObject({ label: "3 USDC", symbol: "USDC" });
+    // A vouched chip without a ticker gives no sum.
+    expect(
+      sumChips([
+        amount(BASE, "1", "USDC", { symbol: undefined }),
+        amount(BASE, "2", "USDC", { symbol: undefined }),
+      ]),
     ).toBeUndefined();
   });
 
