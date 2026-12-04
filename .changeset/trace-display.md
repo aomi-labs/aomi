@@ -49,7 +49,7 @@ token entries against the `aomi/tokens` registry: `--tokens <folder or bundle>`,
 else the Build API's (fetched once per run when the core asks for it, also for
 entries in a file `aomi.toml` includes), and print the core's title coverage
 (`Titles  all titled` / `Titles  no title: …`; `--json`: `coverage`). The
-platform packages carry `aomi-build-core` 2.1.0. The
+platform packages carry `aomi-build-core` 2.1.0 (aomi-sdk 597f55c). The
 widget renders display as given: titles, typed chips with monochrome token
 logos and multiplicity (`5 USDC ×2`), burst lines joined from phrases (three
 names, then `+N`), a Result chip on the folded line that only adds exact

@@ -61,7 +61,7 @@ WORKDIR /workspace
 # of the build artifacts inside this same RUN so the layer stays small.
 # In-sandbox package compiles start colder for it — revisit if validate gets
 # slow enough to matter.
-ARG AOMI_SDK_REF=2b3892c262cb58aa91dd28b06f774a25f78a9cb7
+ARG AOMI_SDK_REF=597f55c05b652c2e4ccecf84d82a0eeed9a6bffb
 ENV AOMI_RUNNER_SDK_REVISION=${AOMI_SDK_REF}
 RUN --mount=type=secret,id=gh_token \
     GH_TOKEN=$(cat /run/secrets/gh_token 2>/dev/null || true); \

@@ -2,7 +2,7 @@
 
 ## 2.1.0
 
-- `aomi-build-core` built from aomi-sdk 2b3892c (Display 1.1): `check --tokens <aomi/tokens folder or bundle>` holds `[onchain]` token entries against that registry, and `check` replies with `untitled` and a one-line `coverage` (`all titled` / `no title: …`).
+- `aomi-build-core` built from aomi-sdk 597f55c (Display 1.1): `check --tokens <aomi/tokens folder or bundle>` and `test --tokens` hold `[onchain]` token entries against that registry (`test` without it now refuses a package that has token entries, as `check` does), and `check` replies with `untitled` and a one-line `coverage` (`all titled` / `no title: …`).
 
 ## 2.0.2
 
