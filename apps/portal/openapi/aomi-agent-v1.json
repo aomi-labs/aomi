@@ -14,7 +14,13 @@
     "GET /health",
     "GET /openapi.json",
     "GET /ready",
+    "GET /v1/account/credits",
+    "GET /v1/account/credits/funding-events/current",
+    "GET /v1/account/credits/funding-events/{id}",
+    "GET /v1/account/credits/ledger",
+    "GET /v1/account/credits/methods",
     "GET /v1/account/packages",
+    "GET /v1/account/statement",
     "GET /v1/account/transaction-safety",
     "GET /v1/account/transaction-safety/threads/{threadId}",
     "GET /v1/account/wallets",
@@ -22,6 +28,11 @@
     "GET /v1/agent/chat/{sessionId}/stream",
     "GET /v1/agent/sessions",
     "GET /v1/agent/sessions/{sessionId}",
+    "GET /v1/builder/credits",
+    "GET /v1/builder/credits/funding-events/current",
+    "GET /v1/builder/credits/funding-events/{id}",
+    "GET /v1/builder/credits/ledger",
+    "GET /v1/builder/credits/methods",
     "GET /v1/builds/{id}",
     "GET /v1/catalog",
     "GET /v1/catalog/{id}",
@@ -58,11 +69,15 @@
     "GET /v1/pipeline/svm/stage",
     "GET /v1/pipeline/svm/token-holdings",
     "PATCH /v1/agent/sessions/{sessionId}",
+    "POST /v1/account/credits/funding-events",
+    "POST /v1/account/credits/funding-events/{id}/cancel",
     "POST /v1/account/packages/activate",
     "POST /v1/agent/chat",
     "POST /v1/agent/chat/{sessionId}/actions/{actionId}/result",
     "POST /v1/agent/chat/{sessionId}/interrupt",
     "POST /v1/agent/chat/{sessionId}/steer",
+    "POST /v1/builder/credits/funding-events",
+    "POST /v1/builder/credits/funding-events/{id}/cancel",
     "POST /v1/builds/{id}/commit",
     "POST /v1/builds/{id}/retrieve",
     "POST /v1/commits/{ref}/approve",
@@ -74,6 +89,7 @@
     "POST /v1/commits/{ref}/sign",
     "POST /v1/mcp",
     "POST /v1/mcp/{publisher}/{name}",
+    "POST /v1/payment/webhooks/stripe",
     "POST /v1/pipeline/evm/account",
     "POST /v1/pipeline/evm/build",
     "POST /v1/pipeline/evm/commit",
@@ -636,13 +652,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -689,16 +705,16 @@
               }
             }
           },
-          "410": {
-            "description": "Cursor expired; retry without a cursor"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "410": {
+            "description": "Cursor expired; retry without a cursor"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -787,13 +803,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -837,13 +853,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -895,13 +911,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -1030,13 +1046,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -1066,13 +1082,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -1110,13 +1126,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -1137,13 +1153,13 @@
           "204": {
             "description": "Deleted"
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -1289,13 +1305,13 @@
           "200": {
             "description": "Request-local authoritative operation result"
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -1452,13 +1468,13 @@
           "200": {
             "description": "Request-local authoritative operation result"
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -1505,13 +1521,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -1558,13 +1574,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -1611,13 +1627,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -1674,13 +1690,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -1737,13 +1753,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -1800,13 +1816,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -1872,13 +1888,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -1944,13 +1960,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -2012,13 +2028,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -2070,13 +2086,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -2128,13 +2144,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -2189,13 +2205,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -2247,13 +2263,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -2305,13 +2321,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -2363,13 +2379,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -2424,13 +2440,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -2483,13 +2499,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -2542,13 +2558,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -2601,13 +2617,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -2660,13 +2676,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -2719,13 +2735,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -2778,13 +2794,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -2837,13 +2853,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -2896,13 +2912,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -2955,13 +2971,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -3096,13 +3112,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -3181,6 +3197,9 @@
               }
             }
           },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
           "402": {
             "description": "Payment required: the x402 challenge, the price and every way to pay",
             "headers": {
@@ -3191,13 +3210,10 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -3254,16 +3270,16 @@
           "200": {
             "description": "The source transaction; follow delivery with GET /v1/builds/{id}"
           },
-          "402": {
-            "description": "Payment required"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
+          "402": {
+            "description": "Payment required"
+          },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -3381,13 +3397,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -3425,13 +3441,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -3488,13 +3504,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -3542,13 +3558,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -3611,13 +3627,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -3666,13 +3682,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -3737,13 +3753,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -3770,6 +3786,12 @@
               }
             }
           },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "description": "Policy revision changed; read and review before retrying",
             "content": {
@@ -3781,12 +3803,6 @@
             }
           },
           "default": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -3811,6 +3827,12 @@
               }
             }
           },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "description": "Policy revision changed; read and review before retrying",
             "content": {
@@ -3822,12 +3844,6 @@
             }
           },
           "default": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -3874,6 +3890,12 @@
               }
             }
           },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "description": "Policy revision changed; read and review before retrying",
             "content": {
@@ -3885,12 +3907,6 @@
             }
           },
           "default": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -3925,6 +3941,12 @@
               }
             }
           },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "description": "Policy revision changed; read and review before retrying",
             "content": {
@@ -3936,12 +3958,6 @@
             }
           },
           "default": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -3988,6 +4004,12 @@
               }
             }
           },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
           "404": {
             "$ref": "#/components/responses/Error"
           },
@@ -3995,12 +4017,6 @@
             "$ref": "#/components/responses/Error"
           },
           "default": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -4037,6 +4053,12 @@
               }
             }
           },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
           "404": {
             "$ref": "#/components/responses/Error"
           },
@@ -4044,12 +4066,6 @@
             "$ref": "#/components/responses/Error"
           },
           "default": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -4096,6 +4112,12 @@
               }
             }
           },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
           "404": {
             "$ref": "#/components/responses/Error"
           },
@@ -4103,12 +4125,6 @@
             "$ref": "#/components/responses/Error"
           },
           "default": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -4155,6 +4171,12 @@
               }
             }
           },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
           "404": {
             "$ref": "#/components/responses/Error"
           },
@@ -4162,12 +4184,6 @@
             "$ref": "#/components/responses/Error"
           },
           "default": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -4223,6 +4239,12 @@
               }
             }
           },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
           "404": {
             "$ref": "#/components/responses/Error"
           },
@@ -4230,12 +4252,6 @@
             "$ref": "#/components/responses/Error"
           },
           "default": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -4282,6 +4298,12 @@
               }
             }
           },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
           "404": {
             "$ref": "#/components/responses/Error"
           },
@@ -4289,12 +4311,6 @@
             "$ref": "#/components/responses/Error"
           },
           "default": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -4341,6 +4357,12 @@
               }
             }
           },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
           "404": {
             "$ref": "#/components/responses/Error"
           },
@@ -4348,12 +4370,6 @@
             "$ref": "#/components/responses/Error"
           },
           "default": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -4400,22 +4416,22 @@
               }
             }
           },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
           "404": {
             "$ref": "#/components/responses/Error"
           },
           "409": {
             "$ref": "#/components/responses/Error"
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
           "410": {
             "$ref": "#/components/responses/Error"
           },
-          "401": {
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -4461,13 +4477,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
           "401": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -4477,6 +4493,1038 @@
             "aomiOAuth": ["aomi:read"]
           }
         ]
+      }
+    },
+    "/v1/account/credits": {
+      "get": {
+        "operationId": "accountBalance",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditBalance"
+                }
+              }
+            },
+            "description": "Owned credit state",
+            "headers": {
+              "Payment-Response": {
+                "description": "Base64 x402 settlement receipt for confirmed wallet funding",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Wallet authorization required",
+            "headers": {
+              "Payment-Required": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "paymentOAuth": ["account:credits:read"]
+          }
+        ]
+      }
+    },
+    "/v1/account/credits/funding-events": {
+      "post": {
+        "operationId": "accountBeginFunding",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "amount_microusd": {
+                    "maximum": 1000000000,
+                    "minimum": 1000000,
+                    "multipleOf": 10000,
+                    "type": "integer"
+                  },
+                  "chain": {
+                    "type": "string"
+                  },
+                  "environment": {
+                    "description": "Selects the Stripe account environment for card funding. Omit to use the deployment default; wallets select their environment by network.",
+                    "enum": ["test", "production"]
+                  },
+                  "method": {
+                    "enum": ["card", "wallet"]
+                  }
+                },
+                "required": ["amount_microusd", "method"],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FundingResult"
+                }
+              }
+            },
+            "description": "Owned credit state",
+            "headers": {
+              "Payment-Response": {
+                "description": "Base64 x402 settlement receipt for confirmed wallet funding",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Wallet authorization required",
+            "headers": {
+              "Payment-Required": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "paymentOAuth": ["account:credits:fund"]
+          }
+        ]
+      }
+    },
+    "/v1/account/credits/funding-events/current": {
+      "get": {
+        "operationId": "accountCurrentFunding",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FundingResult"
+                }
+              }
+            },
+            "description": "Owned credit state",
+            "headers": {
+              "Payment-Response": {
+                "description": "Base64 x402 settlement receipt for confirmed wallet funding",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Wallet authorization required",
+            "headers": {
+              "Payment-Required": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "paymentOAuth": ["account:credits:read"]
+          }
+        ]
+      }
+    },
+    "/v1/account/credits/funding-events/{id}": {
+      "get": {
+        "operationId": "accountFunding",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FundingResult"
+                }
+              }
+            },
+            "description": "Owned credit state",
+            "headers": {
+              "Payment-Response": {
+                "description": "Base64 x402 settlement receipt for confirmed wallet funding",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Wallet authorization required",
+            "headers": {
+              "Payment-Required": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "paymentOAuth": ["account:credits:read"]
+          }
+        ]
+      }
+    },
+    "/v1/account/credits/funding-events/{id}/cancel": {
+      "post": {
+        "operationId": "accountCancelFunding",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FundingResult"
+                }
+              }
+            },
+            "description": "Owned credit state",
+            "headers": {
+              "Payment-Response": {
+                "description": "Base64 x402 settlement receipt for confirmed wallet funding",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Wallet authorization required",
+            "headers": {
+              "Payment-Required": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "paymentOAuth": ["account:credits:fund"]
+          }
+        ]
+      }
+    },
+    "/v1/account/credits/ledger": {
+      "get": {
+        "operationId": "accountLedger",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before_id",
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditLedger"
+                }
+              }
+            },
+            "description": "Owned credit state",
+            "headers": {
+              "Payment-Response": {
+                "description": "Base64 x402 settlement receipt for confirmed wallet funding",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Wallet authorization required",
+            "headers": {
+              "Payment-Required": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "paymentOAuth": ["account:credits:read"]
+          }
+        ]
+      }
+    },
+    "/v1/account/credits/methods": {
+      "get": {
+        "operationId": "accountMethods",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "card": {
+                      "additionalProperties": true,
+                      "type": ["object", "null"]
+                    },
+                    "test_card": {
+                      "additionalProperties": true,
+                      "type": ["object", "null"]
+                    },
+                    "wallet": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  },
+                  "required": ["card", "test_card", "wallet"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Owned credit state",
+            "headers": {
+              "Payment-Response": {
+                "description": "Base64 x402 settlement receipt for confirmed wallet funding",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Wallet authorization required",
+            "headers": {
+              "Payment-Required": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "paymentOAuth": ["account:credits:read"]
+          }
+        ]
+      }
+    },
+    "/v1/account/statement": {
+      "get": {
+        "operationId": "getAccountStatement",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Priced usage statement"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "paymentOAuth": ["account:usage:read"]
+          }
+        ]
+      }
+    },
+    "/v1/builder/credits": {
+      "get": {
+        "operationId": "builderBalance",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditBalance"
+                }
+              }
+            },
+            "description": "Owned credit state",
+            "headers": {
+              "Payment-Response": {
+                "description": "Base64 x402 settlement receipt for confirmed wallet funding",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Wallet authorization required",
+            "headers": {
+              "Payment-Required": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "paymentOAuth": ["builder:credits:read"]
+          }
+        ]
+      }
+    },
+    "/v1/builder/credits/funding-events": {
+      "post": {
+        "operationId": "builderBeginFunding",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "amount_microusd": {
+                    "maximum": 1000000000,
+                    "minimum": 1000000,
+                    "multipleOf": 10000,
+                    "type": "integer"
+                  },
+                  "chain": {
+                    "type": "string"
+                  },
+                  "environment": {
+                    "description": "Selects the Stripe account environment for card funding. Omit to use the deployment default; wallets select their environment by network.",
+                    "enum": ["test", "production"]
+                  },
+                  "method": {
+                    "enum": ["card", "wallet"]
+                  }
+                },
+                "required": ["amount_microusd", "method"],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FundingResult"
+                }
+              }
+            },
+            "description": "Owned credit state",
+            "headers": {
+              "Payment-Response": {
+                "description": "Base64 x402 settlement receipt for confirmed wallet funding",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Wallet authorization required",
+            "headers": {
+              "Payment-Required": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "paymentOAuth": ["builder:credits:fund"]
+          }
+        ]
+      }
+    },
+    "/v1/builder/credits/funding-events/current": {
+      "get": {
+        "operationId": "builderCurrentFunding",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FundingResult"
+                }
+              }
+            },
+            "description": "Owned credit state",
+            "headers": {
+              "Payment-Response": {
+                "description": "Base64 x402 settlement receipt for confirmed wallet funding",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Wallet authorization required",
+            "headers": {
+              "Payment-Required": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "paymentOAuth": ["builder:credits:read"]
+          }
+        ]
+      }
+    },
+    "/v1/builder/credits/funding-events/{id}": {
+      "get": {
+        "operationId": "builderFunding",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FundingResult"
+                }
+              }
+            },
+            "description": "Owned credit state",
+            "headers": {
+              "Payment-Response": {
+                "description": "Base64 x402 settlement receipt for confirmed wallet funding",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Wallet authorization required",
+            "headers": {
+              "Payment-Required": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "paymentOAuth": ["builder:credits:read"]
+          }
+        ]
+      }
+    },
+    "/v1/builder/credits/funding-events/{id}/cancel": {
+      "post": {
+        "operationId": "builderCancelFunding",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FundingResult"
+                }
+              }
+            },
+            "description": "Owned credit state",
+            "headers": {
+              "Payment-Response": {
+                "description": "Base64 x402 settlement receipt for confirmed wallet funding",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Wallet authorization required",
+            "headers": {
+              "Payment-Required": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "paymentOAuth": ["builder:credits:fund"]
+          }
+        ]
+      }
+    },
+    "/v1/builder/credits/ledger": {
+      "get": {
+        "operationId": "builderLedger",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before_id",
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditLedger"
+                }
+              }
+            },
+            "description": "Owned credit state",
+            "headers": {
+              "Payment-Response": {
+                "description": "Base64 x402 settlement receipt for confirmed wallet funding",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Wallet authorization required",
+            "headers": {
+              "Payment-Required": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "paymentOAuth": ["builder:credits:read"]
+          }
+        ]
+      }
+    },
+    "/v1/builder/credits/methods": {
+      "get": {
+        "operationId": "builderMethods",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "card": {
+                      "additionalProperties": true,
+                      "type": ["object", "null"]
+                    },
+                    "test_card": {
+                      "additionalProperties": true,
+                      "type": ["object", "null"]
+                    },
+                    "wallet": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  },
+                  "required": ["card", "test_card", "wallet"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Owned credit state",
+            "headers": {
+              "Payment-Response": {
+                "description": "Base64 x402 settlement receipt for confirmed wallet funding",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Wallet authorization required",
+            "headers": {
+              "Payment-Required": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "paymentOAuth": ["builder:credits:read"]
+          }
+        ]
+      }
+    },
+    "/v1/payment/webhooks/stripe": {
+      "post": {
+        "operationId": "stripeWebhook",
+        "responses": {
+          "200": {
+            "description": "Verified notification persisted"
+          },
+          "400": {
+            "description": "Invalid signed notification"
+          }
+        },
+        "security": []
       }
     }
   },
@@ -8974,6 +10022,204 @@
             "description": "An agent wallet's ask mode for the caller's connection: ask_aomi (the user approves its trades on Aomi), ask_client (the caller approves its own trades), instant (they sign at once). Before the rename these were portal, here and instant."
           }
         }
+      },
+      "CreditBalance": {
+        "properties": {
+          "available_microusd": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "balance_microusd": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "debt_microusd": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "included": {
+            "properties": {
+              "limit_microusd": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "remaining_microusd": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "used_microusd": {
+                "format": "int64",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "limit_microusd",
+              "used_microusd",
+              "remaining_microusd"
+            ],
+            "type": "object"
+          },
+          "period_utc_month": {
+            "type": "string"
+          },
+          "reserved_microusd": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "balance_microusd",
+          "reserved_microusd",
+          "available_microusd",
+          "debt_microusd",
+          "period_utc_month",
+          "included"
+        ],
+        "type": "object"
+      },
+      "CreditLedger": {
+        "properties": {
+          "entries": {
+            "items": {
+              "properties": {
+                "agent_id": {
+                  "type": ["integer", "null"]
+                },
+                "amount_microusd": {
+                  "format": "int64",
+                  "type": "integer"
+                },
+                "created_at": {
+                  "format": "int64",
+                  "type": "integer"
+                },
+                "entry_kind": {
+                  "type": "string"
+                },
+                "external_payment_reference": {
+                  "type": ["string", "null"]
+                },
+                "id": {
+                  "format": "int64",
+                  "type": "integer"
+                },
+                "metadata": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "payment_method": {
+                  "type": ["string", "null"]
+                },
+                "payment_provider": {
+                  "type": ["string", "null"]
+                }
+              },
+              "required": ["id", "amount_microusd", "entry_kind", "created_at"],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "next_before_id": {
+            "type": ["integer", "null"]
+          }
+        },
+        "required": ["entries", "next_before_id"],
+        "type": "object"
+      },
+      "FundingEvent": {
+        "properties": {
+          "amount_microusd": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "environment": {
+            "enum": ["test", "production"],
+            "type": "string"
+          },
+          "error_code": {
+            "type": ["string", "null"]
+          },
+          "id": {
+            "type": "string"
+          },
+          "idempotency_key": {
+            "type": "string"
+          },
+          "method": {
+            "enum": ["card", "wallet"],
+            "type": "string"
+          },
+          "provider_reference": {
+            "type": ["string", "null"]
+          },
+          "status": {
+            "enum": [
+              "awaiting_action",
+              "processing",
+              "credited",
+              "failed",
+              "canceled"
+            ],
+            "type": "string"
+          },
+          "terms": {
+            "additionalProperties": true,
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "idempotency_key",
+          "amount_microusd",
+          "method",
+          "environment",
+          "status",
+          "terms",
+          "provider_reference",
+          "error_code",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "FundingResult": {
+        "properties": {
+          "action": {
+            "oneOf": [
+              {
+                "properties": {
+                  "client_secret": {
+                    "description": "Ephemeral confirmation secret; never log",
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "confirm_card"
+                  }
+                },
+                "required": ["kind", "client_secret"],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "kind": {
+                    "enum": ["wait", "done"],
+                    "type": "string"
+                  }
+                },
+                "required": ["kind"],
+                "type": "object"
+              }
+            ]
+          },
+          "funding_event": {
+            "$ref": "#/components/schemas/FundingEvent"
+          }
+        },
+        "required": ["funding_event", "action"],
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -9005,6 +10251,22 @@
           "agentMcp": "http://localhost:3000/v1/mcp/{publisher}/{name}",
           "account": "http://localhost:3000/v1/account"
         }
+      },
+      "paymentOAuth": {
+        "flows": {
+          "authorizationCode": {
+            "authorizationUrl": "https://aomi.chat/api/auth/oauth2/authorize",
+            "scopes": {
+              "account:credits:fund": "Fund personal credits",
+              "account:credits:read": "Read personal credits",
+              "account:usage:read": "Read priced account usage",
+              "builder:credits:fund": "Fund builder credits",
+              "builder:credits:read": "Read builder credits"
+            },
+            "tokenUrl": "https://aomi.chat/api/auth/oauth2/token"
+          }
+        },
+        "type": "oauth2"
       }
     }
   }
