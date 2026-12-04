@@ -8,6 +8,13 @@ vi.mock("./markdown-text", () => ({
   MarkdownText: () => null,
 }));
 
+import {
+  amount,
+  BASE,
+  shown,
+  status,
+  wallet,
+} from "@/test/trace-fixtures";
 import { visibleAgentSteps, WorkingAgent } from "./working-agent";
 
 const makeRun = (over: Partial<TaskRunState> = {}): TaskRunState => ({
@@ -366,6 +373,75 @@ describe("WorkingAgent", () => {
       "evm_get_blockFailed",
       "evm_get_logsFinished",
     ]);
+  });
+
+  it("renders a child step's own display: icon, done title and chips", () => {
+    // task_activity (kind tool_call) carries the child's display (TD-HOST4).
+    const balance = shown(
+      "Checked USDC balance",
+      { verb: "Checked", noun: "USDC balance" },
+      3,
+      "token:usdc",
+      [BASE, amount(BASE, "0.4593", "USDC"), wallet("rabby", "Rabby")],
+    );
+    const failedRead = shown(
+      "Checked transaction",
+      { verb: "Checked", noun: "transaction" },
+      3,
+      "glyph:receipt",
+      [BASE, status("failed", "Failed")],
+    );
+    const run = makeRun({
+      status: "running",
+      steps: [
+        {
+          kind: "tool_call",
+          toolName: "evm_get_token_balance",
+          args: {},
+          resultPreview: '{"balance":"459300"}',
+          display: balance,
+          childSeq: 1,
+        },
+        {
+          kind: "tool_call",
+          toolName: "get_transaction",
+          args: {},
+          resultPreview: '{"error":"not found"}',
+          display: failedRead,
+          childSeq: 2,
+        },
+      ],
+    });
+    const { container, rerender } = render(
+      <WorkingAgent agentId="a" run={run} active animate={false} />,
+    );
+    const header = container.querySelector<HTMLElement>(
+      ".aui-working-agent-header",
+    )!;
+    if (header.getAttribute("aria-expanded") !== "true")
+      fireEvent.click(header);
+    const rows = [...container.querySelectorAll<HTMLElement>(".aui-working-step")];
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent("Checked USDC balance");
+    expect(rows[0]).not.toHaveTextContent("evm_get_token_balance");
+    expect(
+      [...rows[0]!.querySelectorAll<HTMLElement>("[data-chip]")].map(
+        (chip) => chip.textContent,
+      ),
+    ).toEqual(["Base", "0.4593 USDC", "Rabby"]);
+    expect(
+      rows[0]!.querySelector<HTMLElement>("[data-package-icon]")?.dataset
+        .packageIcon,
+    ).toBe("/api/tokens/usdc/icon");
+    expect(rows[1]).toHaveTextContent("Checked transaction");
+    expect(rows[1]).toHaveTextContent("Failed");
+
+    // Folded while live, the header names the newest step by its display.
+    fireEvent.click(header);
+    rerender(<WorkingAgent agentId="a" run={run} active animate={false} />);
+    expect(
+      container.querySelector(".aui-working-agent-summary"),
+    ).toHaveTextContent("Checked transaction");
   });
 
   it("RV-WIDGET2 A10: a live child's newest step is complete, so its error shows", () => {

@@ -272,7 +272,9 @@ const argsTextOf = (step: Extract<TaskRunStep, { kind: "tool_call" }>) =>
   step.args !== undefined ? JSON.stringify(step.args, null, 2) : undefined;
 
 const titleOf = (step: TaskRunStep): string =>
-  step.kind === "note" ? step.text : step.toolName;
+  step.kind === "note"
+    ? step.text
+    : (step.display?.title.done ?? step.toolName);
 
 const formatCounter = (steps: number, seconds: number | null): string =>
   [
@@ -492,7 +494,7 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
                   // has finished, so every one is complete.
                   view={stepView(
                     step.toolName,
-                    undefined,
+                    step.display,
                     true,
                     step.resultPreview,
                   )}
