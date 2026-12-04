@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { BuildPreview, BuildsApi, UnsignedTx } from "./build-review-api";
-import { payAndSign, walletReady, type ReviewWallet } from "./pay-and-sign";
+import { payAndSign, senderMismatch, walletReady, type ReviewWallet } from "./pay-and-sign";
 
 const BUILD: BuildPreview = {
   id: "bld_0123456789abcdef0123456789abcdef",
@@ -75,6 +75,32 @@ function run(
 }
 
 describe("payAndSign", () => {
+  it("refuses before paying when the connected wallet is not the simulated sender", async () => {
+    const wallet = evmWallet();
+    const retrieve = vi.fn();
+    await expect(
+      payAndSign({
+        api: { read: vi.fn(), retrieve },
+        build: { ...BUILD, sender: "0x00000000000000000000000000000000000000c0" },
+        wallet,
+        clientRequestId: "req",
+        pay: vi.fn(),
+        alreadySent: [],
+        explorer: () => undefined,
+        onSent: vi.fn(),
+        onPhase: vi.fn(),
+      }),
+    ).rejects.toMatchObject({ code: "wrong_wallet" });
+    expect(retrieve).not.toHaveBeenCalled();
+  });
+
+  it("matches the simulated EVM sender case-insensitively", () => {
+    const wallet = evmWallet();
+    const sender = wallet.identity.address!.toUpperCase().replace("0X", "0x");
+    expect(senderMismatch({ ...BUILD, sender }, wallet)).toBeNull();
+    expect(senderMismatch(BUILD, wallet)).toBeNull();
+  });
+
   it("switches to the Build's chain and sends each transaction in order", async () => {
     const wallet = evmWallet();
     const { promise, onSent, onPhase } = run(wallet, EVM_TXS);

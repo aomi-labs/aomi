@@ -3107,8 +3107,6 @@ export interface EvmStageActionInput {
     // (undocumented)
     protocol?: string;
     // (undocumented)
-    routed_plan_id?: string;
-    // (undocumented)
     to: string;
     // (undocumented)
     value?: bigint | string;

@@ -177,9 +177,11 @@ async function oauthToken(input: {
   aud: string;
   client_id?: string;
   cnf?: { jkt: string };
+  budget?: unknown;
 }) {
   return signPortal(
     {
+      ...(input.budget ? { "https://aomi.dev/grant_budget": input.budget } : {}),
       sub: input.sub,
       scope: input.scope,
       client_id: input.client_id ?? "client-1",
@@ -1002,6 +1004,47 @@ describe("portal surface: per-tool scopes on the one Aomi MCP", () => {
   const token = (scope: string) => oauthToken({ sub: "user", scope, aud: `${PORTAL}/v1/mcp` });
 
   it.each([
+    ["a batch", '[{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"aomi_commit"}}]'],
+    ["a string", '"tools/call"'],
+    ["a number", "7"],
+    ["invalid JSON", "{not json"],
+  ])("answers %s with 400 and forwards nothing", async (_, body) => {
+    const response = await portal("/v1/mcp", {
+      method: "POST",
+      headers: { authorization: `Bearer ${await token("mcp aomi:read")}`, "content-type": "application/json" },
+      body,
+    });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ jsonrpc: "2.0", error: { code: -32600 }, id: null });
+    expect(seen).toHaveLength(0);
+  });
+
+  const budgeted = () =>
+    oauthToken({ sub: "user", scope: "mcp aomi:execute", aud: `${PORTAL}/v1/mcp`, budget: { microusd: 20_000_000, period: "day" } });
+
+  it.each(["aomi_retrieve", "aomi_commit"])("forwards the grant's budget root on %s", async (name) => {
+    expect((await call(await budgeted(), name)).status).toBe(200);
+    expect(seen[0].headers["x-aomi-grant-budget-microusd"]).toBe("20000000");
+    expect(seen[0].headers["x-aomi-grant-budget-period"]).toBe("day");
+  });
+
+  it("sends no budget on a call that does not spend, for a grant without one, or from the client", async () => {
+    await call(await budgeted(), "aomi_read");
+    await call(await budgeted(), "aomi_chat");
+    await portal("/v1/mcp", {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${await token("mcp aomi:act")}`,
+        "content-type": "application/json",
+        "x-aomi-grant-budget-microusd": "100000000",
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "aomi_retrieve" } }),
+    });
+    expect(seen).toHaveLength(3);
+    for (const upstream of seen) expect(upstream.headers["x-aomi-grant-budget-microusd"]).toBeUndefined();
+  });
+
+  it.each([
     ["mcp", "aomi_read"],
     ["mcp", "aomi_wallet"],
     ["mcp aomi:read", "aomi_chat"],
@@ -1056,6 +1099,86 @@ describe("portal surface: per-tool scopes on the one Aomi MCP", () => {
       expect(response.headers.get("www-authenticate")).toContain('error="invalid_token"');
     }
     expect(seen).toHaveLength(tokenless.length);
+  });
+});
+
+describe("portal surface: aomi_run admission on MCP", () => {
+  /** A Workers rate limiter that admits `allow` calls per key and records every key. */
+  const limiter = (allow: number) => {
+    const keys: string[] = [];
+    return {
+      keys,
+      limit: async ({ key }: { key: string }) => {
+        keys.push(key);
+        return { success: keys.filter((seen) => seen === key).length <= allow };
+      },
+    };
+  };
+  const call = (name: string, init: { token?: string; ip?: string; env: Partial<EdgeEnv> }) =>
+    portal("/v1/mcp", {
+      method: "POST",
+      env: init.env,
+      headers: {
+        ...(init.token ? { authorization: `Bearer ${init.token}` } : {}),
+        ...(init.ip ? { "cf-connecting-ip": init.ip } : {}),
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 9, method: "tools/call", params: { name, arguments: { prompt: "secret" } } }),
+    });
+  /** The refusal reaches the model: a 200 JSON-RPC tool error, with Retry-After. */
+  const refusedWith = async (response: Response) => {
+    expect(response.status).toBe(200);
+    expect(response.headers.get("retry-after")).toBe("60");
+    const body = await response.json();
+    expect(body).toMatchObject({ jsonrpc: "2.0", id: 9, result: { isError: true } });
+    expect(JSON.parse(body.result.content[0].text)).toEqual(body.result.structuredContent);
+    expect(body.result.structuredContent).toMatchObject({ code: "rate_limited", retryable: true });
+    return body.result.structuredContent;
+  };
+
+  it("counts a tokenless aomi_run by client IP and refuses with api-server's rate_limited tool error", async () => {
+    const anonymous = limiter(1);
+    const limits = { RUN_LIMIT_ANONYMOUS: anonymous, RUN_LIMIT_SIGNED_IN: limiter(1) };
+    expect((await call("aomi_run", { ip: "203.0.113.7", env: limits })).status).toBe(200);
+    const error = await refusedWith(await call("aomi_run", { ip: "203.0.113.7", env: limits }));
+    expect(error.next).toEqual([
+      { tool: "aomi_run", why: "Retry the same call after Retry-After." },
+      {
+        method: `GET ${PORTAL}/.well-known/oauth-protected-resource/v1/mcp`,
+        why: "Sign in with OAuth; signed-in callers may start 20 runs a minute.",
+      },
+    ]);
+    // Another address has its own budget; other tools are never counted.
+    await call("aomi_run", { ip: "203.0.113.8", env: limits });
+    await call("aomi_search", { ip: "203.0.113.7", env: limits });
+    expect(anonymous.keys).toEqual(["default:ip:203.0.113.7", "default:ip:203.0.113.7", "default:ip:203.0.113.8"]);
+    expect(seen).toHaveLength(3);
+  });
+
+  it("counts a signed-in aomi_run by the verified account, not the IP", async () => {
+    const signedIn = limiter(1);
+    const limits = { RUN_LIMIT_ANONYMOUS: limiter(1), RUN_LIMIT_SIGNED_IN: signedIn };
+    const token = await oauthToken({ sub: "user", scope: "mcp", aud: `${PORTAL}/v1/mcp` });
+    expect((await call("aomi_run", { token, ip: "203.0.113.7", env: limits })).status).toBe(200);
+    expect((await refusedWith(await call("aomi_run", { token, ip: "203.0.113.9", env: limits }))).next).toHaveLength(1);
+    expect(signedIn.keys).toEqual(["default:account:acct-user", "default:account:acct-user"]);
+    // A tokenless run from the same address still has its own budget.
+    expect((await call("aomi_run", { ip: "203.0.113.7", env: limits })).status).toBe(200);
+    expect(seen).toHaveLength(2);
+  });
+
+  it("counts a guest's aomi_run by IP on the anonymous limit", async () => {
+    const anonymous = limiter(1);
+    const limits = { RUN_LIMIT_ANONYMOUS: anonymous, RUN_LIMIT_SIGNED_IN: limiter(1) };
+    const token = await oauthToken({ sub: "guest", guest: true, scope: "mcp", aud: `${PORTAL}/v1/mcp` });
+    expect((await call("aomi_run", { ip: "203.0.113.7", env: limits })).status).toBe(200);
+    await refusedWith(await call("aomi_run", { token, ip: "203.0.113.7", env: limits }));
+    expect(anonymous.keys).toEqual(["default:ip:203.0.113.7", "default:ip:203.0.113.7"]);
+  });
+
+  it("admits every run when no limiter is bound", async () => {
+    for (let i = 0; i < 12; i += 1) expect((await call("aomi_run", { ip: "203.0.113.7", env: {} })).status).toBe(200);
+    expect(seen).toHaveLength(12);
   });
 });
 

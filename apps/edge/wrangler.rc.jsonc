@@ -29,6 +29,10 @@
   // Once-only OIDC `jti` claims for the RC test identity (src/api/rc-replay.ts).
   "durable_objects": { "bindings": [{ "name": "RC_OIDC_REPLAY", "class_name": "RcReplayStore" }] },
   "migrations": [{ "tag": "rc-replay-1", "new_sqlite_classes": ["RcReplayStore"] }],
+  "ratelimits": [
+    { "name": "RUN_LIMIT_ANONYMOUS", "namespace_id": "1101", "simple": { "limit": 10, "period": 60 } },
+    { "name": "RUN_LIMIT_SIGNED_IN", "namespace_id": "1102", "simple": { "limit": 20, "period": 60 } }
+  ],
   // The Task discovery challenge cache. Once a namespace exists, bind it here
   // as EDGE_CACHE; the Worker falls back to an in-isolate cache without it.
   // "kv_namespaces": [{ "binding": "EDGE_CACHE", "id": "" }],

@@ -47,6 +47,11 @@ export type BuildPreview = {
   txs: BuildTxPreview[];
   price: BuildPrice;
   policy: BuildPolicy | null;
+  /**
+   * The address the Build was simulated as (EVM address or Solana public
+   * key). Only this wallet can sign the transactions it produced.
+   */
+  sender?: string | null;
   review_url: string;
 };
 
@@ -82,12 +87,19 @@ export class ReviewError extends Error {
 export type ReviewLink = { id: string; cap: string };
 
 const BUILD_ID = /^bld_[0-9a-f]{32}$/;
-/** Opaque to the page; the server checks it. Base64url plus the kind prefix. */
-const CAP = /^[A-Za-z0-9_-]{8,1024}$/;
+/**
+ * Opaque to the page past its prefix; the server checks it. `rcap_` is the
+ * review link's cap, narrowed to this one Build; `cap_` is the agent's run
+ * cap, which older review links carry.
+ */
+const CAP = /^r?cap_[A-Za-z0-9_-]{8,1024}$/;
+
+/** Wallet refusals, as wallets and x402 signers word them. */
+export const WALLET_REJECTION = /user rejected|denied|rejected the request|cancel/i;
 
 /**
  * The Build id from the path and the cap from the fragment of
- * `https://aomi.dev/b/<bld_id>#<cap>`. Null when either is missing or malformed.
+ * `https://aomi.dev/b/<bld_id>#rcap_…`. Null when either is missing or malformed.
  */
 export function parseReviewLink(id: string, hash: string): ReviewLink | null {
   const raw = hash.startsWith("#") ? hash.slice(1) : hash;
@@ -194,7 +206,7 @@ async function send(call: () => Promise<Response>): Promise<Response> {
 /** Wallet refusals and x402 failures read as what the person did or must do. */
 function paymentOrNetworkError(error: unknown): ReviewError {
   const message = error instanceof Error ? error.message : String(error);
-  if (/user rejected|denied|rejected the request|cancel/i.test(message))
+  if (WALLET_REJECTION.test(message))
     return new ReviewError({
       code: "signature_rejected",
       reason: "The payment signature was declined in your wallet.",

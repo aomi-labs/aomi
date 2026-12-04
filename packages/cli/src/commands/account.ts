@@ -118,7 +118,7 @@ const loginLine = (login: {
 export async function connections(flags: Flags): Promise<void> {
   const aomi = await connect(flags);
   const logins = await aomi.account.logins.list().catch(onWeb(flags, aomi));
-  if (flags.json) return logins.forEach(json);
+  if (flags.json) return logins.forEach((item) => json(item));
   for (const login of logins) out(loginLine(login));
 }
 

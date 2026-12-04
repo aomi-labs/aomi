@@ -149,7 +149,6 @@ export interface EvmStageActionInput {
   expires_at?: number;
   kind?: string;
   protocol?: string;
-  routed_plan_id?: string;
 }
 
 export interface EvmStageInput extends PipelineExecutionScope {

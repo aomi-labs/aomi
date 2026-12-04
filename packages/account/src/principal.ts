@@ -4,6 +4,8 @@
  * policy (`./policy`) decides what it may do.
  */
 
+import type { GrantBudget } from "./policy";
+
 /** The prefix of an origin-bound widget session bearer. */
 export const WIDGET_TOKEN_PREFIX = "aomi_wst_";
 
@@ -54,6 +56,8 @@ export type Principal =
       clientId?: string;
       grantId?: string;
       sessionBound: boolean;
+      /** The grant's spending budget (its token's `AOMI_GRANT_BUDGET_CLAIM`), for MCP grants that may spend. */
+      budget?: GrantBudget;
     };
 
 export type PrincipalCode =
