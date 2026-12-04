@@ -28,24 +28,36 @@ export function clientNetwork(ip: string): string {
   return `${groups.map((group) => parseInt(group, 16).toString(16)).join(":")}::/64`;
 }
 
+const warnedUnbound = new Set<string>();
+
 /**
  * Count one run; the rule it is over, or null. A signed-in account counts by
- * account, a mirror bearer by its digest, anyone else by client IP. A missing
- * client IP or a missing or failing limiter admits.
+ * account, a non-cap mirror bearer by its digest, anyone else (including
+ * `Bearer cap_`/`rcap_` callers) by client IP. A missing client IP or a missing
+ * or failing limiter admits (warning once per binding when a topology is set).
  */
 export async function admitRun(
   env: EdgeEnv,
   request: Request,
   account?: { accountId: string; guest: boolean },
 ): Promise<Rule | null> {
-  const authorization = account ? null : request.headers.get("authorization")?.trim();
+  const rawAuth = account ? null : request.headers.get("authorization")?.trim();
+  const authorization = rawAuth && !/^bearer\s+r?cap_/i.test(rawAuth) ? rawAuth : null;
   const ip = request.headers.get("cf-connecting-ip");
   const [rule, key]: [Rule, string | null] =
     account && !account.guest ? ["signedIn", `account:${account.accountId}`]
     : authorization ? ["signedIn", `token:${await sha256Hex(authorization)}`]
     : ["anonymous", ip && `ip:${clientNetwork(ip)}`];
-  const limiter = env[RUN_LIMITS[rule].binding];
-  if (!key || !limiter) return null;
+  const { binding } = RUN_LIMITS[rule];
+  const limiter = env[binding];
+  if (!limiter) {
+    if (env.EDGE_TOPOLOGY && !warnedUnbound.has(binding)) {
+      warnedUnbound.add(binding);
+      console.warn("edge.run_limit.unbound", { binding, topology: env.EDGE_TOPOLOGY });
+    }
+    return null;
+  }
+  if (!key) return null;
   try {
     const { success } = await limiter.limit({ key: `${env.EDGE_TOPOLOGY ?? "default"}:${key}` });
     return success ? null : rule;

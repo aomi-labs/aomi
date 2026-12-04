@@ -92,12 +92,27 @@ describe("run admission on the HTTP mirror", () => {
     expect(limits.RUN_LIMIT_ANONYMOUS.limit).not.toHaveBeenCalled();
   });
 
-  it("limits only POST /v1/run, and admits without a binding or a client IP", async () => {
+  it("counts Bearer cap_ and rcap_ on POST /v1/run as anonymous by IP, not signedIn", async () => {
+    const anonymous = limiter(1);
+    const signedIn = limiter(10);
+    const limits = { RUN_LIMIT_ANONYMOUS: anonymous, RUN_LIMIT_SIGNED_IN: signedIn };
+    expect(await status({ "cf-connecting-ip": "198.51.100.9", authorization: "Bearer cap_random1" }, limits)).toBe(200);
+    expect(await status({ "cf-connecting-ip": "198.51.100.9", authorization: "Bearer rcap_random2" }, limits)).toBe(429);
+    expect(anonymous.keys).toEqual(["staging:ip:198.51.100.9", "staging:ip:198.51.100.9"]);
+    expect(signedIn.limit).not.toHaveBeenCalled();
+  });
+
+  it("limits only POST /v1/run, admits without a binding or a client IP, and warns once when unbound in a topology", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const anonymous = limiter(0);
     expect(await status({ "cf-connecting-ip": "198.51.100.1" }, { RUN_LIMIT_ANONYMOUS: anonymous }, `/v1/builds/bld_${"0".repeat(32)}/retrieve`)).toBe(200);
     expect(await status({}, { RUN_LIMIT_ANONYMOUS: anonymous })).toBe(200);
     expect(anonymous.limit).not.toHaveBeenCalled();
     expect(await status({ "cf-connecting-ip": "198.51.100.1" }, {})).toBe(200);
+    expect(await status({ "cf-connecting-ip": "198.51.100.2" }, {})).toBe(200);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith("edge.run_limit.unbound", { binding: "RUN_LIMIT_ANONYMOUS", topology: "staging" });
+    warn.mockRestore();
   });
 });
 
