@@ -73,7 +73,9 @@ with thousands separators, at most eight decimals, abbreviated from 1M
 (`3.21`, `0.000347`, `50,000`, `16.86M`), caps rounded up and minimums down.
 The exact value, with thousands separators, shows on hover and on tap
 (chips and the review card). Rows lead with
-the host's kind-of-action glyph and show every chip in the host's order; a
+the host's kind-of-action glyph and show every chip in the host's order (at
+narrow widths whole chips wrap onto a second line; amounts and counts never
+ellipsize, a name only when its chip alone is wider than the row); a
 holdings count draws a pile of up to three token marks; a passed simulation's
 moved result (`−54.79 USDT → +54.51 USDC`) shows on the row it folds into;
 opened rows show the host's decoded `details`. Identical consecutive reads fold

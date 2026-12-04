@@ -256,7 +256,7 @@ export const ToolStepRow: FC<{
       </button>
 
       {(view.chips.length > 0 || view.moved) && (
-        <div className="aui-working-step-chips ml-[26px] mt-2 flex min-w-0 max-w-full items-center gap-1.5 overflow-hidden">
+        <div className="aui-working-step-chips ml-[26px] mt-2 flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
           {view.chips.map((chip, i) => (
             <ToolChipView
               key={chipKeys[i]}

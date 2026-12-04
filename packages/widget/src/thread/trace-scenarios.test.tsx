@@ -214,10 +214,8 @@ describe("the playground scenarios, rendered from display", () => {
       expect(title).toHaveClass("truncate");
       expect(title.className).not.toMatch(/line-clamp|whitespace-normal/);
     }
-    for (const chip of container.querySelectorAll("[data-chip]")) {
+    for (const chip of container.querySelectorAll("[data-chip]"))
       expect(chip).toHaveClass("whitespace-nowrap");
-      expect(chip.lastElementChild).toHaveClass("truncate");
-    }
     for (const line of container.querySelectorAll("[data-fit-text] > span")) {
       expect(line).toHaveClass("truncate");
       expect(line.className).not.toMatch(/line-clamp|whitespace-normal/);
@@ -372,7 +370,6 @@ describe("review scenarios, rendered", () => {
         "Aave pool",
       ]);
       expect(chips[1]).toHaveClass("whitespace-nowrap");
-      expect(chips[1]!.lastElementChild).toHaveClass("truncate");
       unmount();
     }
   });

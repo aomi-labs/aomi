@@ -270,6 +270,35 @@ describe("WorkingTrace", () => {
     ).toEqual(["Arc", "1 transaction", "Awaiting signature", "Rabby"]);
   });
 
+  it("wraps whole pills at narrow widths; only a name may ellipsize, never a quantity", () => {
+    const { container, getByText } = render(
+      <ToolStepRow
+        view={view({
+          chips: [
+            BASE,
+            text("token:generic", "aBasUSDC"),
+            amount(BASE, "18838608.679512", "USDC"),
+            { kind: "count", n: 1, of: "transactions", label: "1 transaction" },
+          ],
+        })}
+        active={false}
+        animate={false}
+      />,
+    );
+    expect(container.querySelector(".aui-working-step-chips")).toHaveClass(
+      "flex-wrap",
+    );
+    expect(container.querySelector(".aui-working-step-chips")).not.toHaveClass(
+      "overflow-hidden",
+    );
+    expect(getByText("aBasUSDC")).toHaveClass("truncate");
+    for (const kind of ["amount", "count"]) {
+      const chip = container.querySelector(`[data-chip="${kind}"]`)!;
+      expect(chip).toHaveClass("shrink-0");
+      expect(chip.querySelector(".truncate")).toBeNull();
+    }
+  });
+
   it("draws a pile of up to three token marks before the count", () => {
     const { container } = render(
       <ToolChipView

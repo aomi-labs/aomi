@@ -58,9 +58,10 @@ export const chipGlyph = (
 };
 
 /** One typed chip: its icon in the text colour and its label on one line. A
- * cut amount shows its exact value on hover, and on tap unless the chip sits
- * inside another control (`inControl`, a burst header) where a nested button
- * can't go. */
+ * quantity (amount or count) never ellipsizes; other labels ellipsize only
+ * when the chip alone is wider than its row. A cut amount shows its exact
+ * value on hover, and on tap unless the chip sits inside another control
+ * (`inControl`, a burst header) where a nested button can't go. */
 export const ToolChipView: FC<{
   chip: DisplayChip;
   index?: number;
@@ -71,6 +72,8 @@ export const ToolChipView: FC<{
 }> = ({ chip, index = 0, animate = false, compact = false, inControl }) => {
   const { packages } = useTraceAttribution();
   const Glyph = chipGlyph(chip, packages);
+  const quantity =
+    chip.kind === "amount" || chip.kind === "unbound" || chip.kind === "count";
   const markClass = cn(
     "text-aomi-fg shrink-0",
     compact ? "size-3" : "size-3.5",
@@ -80,7 +83,8 @@ export const ToolChipView: FC<{
       title={chipTitle(chip)}
       data-chip={chip.kind}
       className={cn(
-        "bg-aomi-surface-2 text-aomi-muted type-label inline-flex min-w-0 max-w-full items-center gap-1.5 whitespace-nowrap rounded-full tabular-nums leading-none",
+        "bg-aomi-surface-2 text-aomi-muted type-label inline-flex items-center gap-1.5 whitespace-nowrap rounded-full tabular-nums leading-none",
+        quantity ? "shrink-0" : "min-w-0 max-w-full",
         compact ? "h-[22px] px-2" : "h-[26px] px-2.5",
         animate &&
           "animate-in fade-in-0 slide-in-from-bottom-1 fill-mode-both duration-base motion-reduce:animate-none",
@@ -105,7 +109,7 @@ export const ToolChipView: FC<{
       <ExactAmount
         shown={chipLabel(chip)}
         exact={inControl ? undefined : chipExact(chip)}
-        className="min-w-0 truncate leading-4"
+        className={cn("leading-4", !quantity && "min-w-0 truncate")}
       />
     </span>
   );
@@ -118,7 +122,7 @@ export const MovedChips: FC<{
   compact?: boolean;
   inControl?: boolean;
 }> = ({ moved, compact, inControl }) => (
-  <span data-moved className="flex min-w-0 items-center gap-1">
+  <span data-moved className="flex max-w-full flex-wrap items-center gap-1">
     <ToolChipView chip={moved.chip} compact={compact} inControl={inControl} />
     {moved.received && (
       <>
