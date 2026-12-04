@@ -212,6 +212,11 @@ export const buildTraceItems = <
   return items;
 };
 
+/** A clipped serialized answer that opens with `"is_error": true` or an
+ * `"error"` that is not null, false or empty. */
+const CLIPPED_FAILURE =
+  /^\{\s*"(?:is_error"\s*:\s*true\b|error"\s*:(?!\s*(?:null\b|false\b|""|$)))/;
+
 /**
  * Whether a tool's answer reports an error: `{error}` or `{is_error: true}`,
  * also as serialized JSON (a delegated agent's result preview).
@@ -223,8 +228,10 @@ export function isFailedResult(result: unknown): boolean {
     try {
       return isFailedResult(JSON.parse(text));
     } catch {
-      // A clipped preview: its opening key still says what it is.
-      return /^\{\s*"(error|is_error)"\s*:\s*(?!null|false)/.test(text);
+      // A clipped preview: its opening key still says what it is. The
+      // lookahead takes the spaces too, so `"error": null` cannot slip past
+      // by matching fewer of them.
+      return CLIPPED_FAILURE.test(text);
     }
   }
   if (!result || typeof result !== "object") return false;

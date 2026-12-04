@@ -368,6 +368,38 @@ describe("WorkingAgent", () => {
     ]);
   });
 
+  it("RV-WIDGET2 A10: a live child's newest step is complete, so its error shows", () => {
+    // The host pushes a child's tool row only once the call has finished.
+    const { container } = render(
+      <WorkingAgent
+        agentId="a"
+        run={makeRun({
+          status: "running",
+          steps: [
+            {
+              kind: "tool_call",
+              toolName: "evm_get_block",
+              args: {},
+              resultPreview: '{"error":"unavailable"}',
+              childSeq: 1,
+            },
+          ],
+        })}
+        active
+        animate={false}
+      />,
+    );
+    const header = container.querySelector<HTMLElement>(
+      ".aui-working-agent-header",
+    )!;
+    if (header.getAttribute("aria-expanded") !== "true")
+      fireEvent.click(header);
+    const rows = [...container.querySelectorAll(".aui-working-step")];
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "evm_get_blockFailed",
+    ]);
+  });
+
   it("renders child steps behind the rail and counts them", () => {
     const { container } = render(
       <WorkingAgent

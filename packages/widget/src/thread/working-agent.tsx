@@ -488,10 +488,12 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
               return (
                 <ToolStepRow
                   key={stepKey(step, i)}
+                  // The host pushes a child's tool row only once the call
+                  // has finished, so every one is complete.
                   view={stepView(
                     step.toolName,
                     undefined,
-                    !newest || !live,
+                    true,
                     step.resultPreview,
                   )}
                   argsText={argsText}
