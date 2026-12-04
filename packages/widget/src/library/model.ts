@@ -5,11 +5,24 @@ import type {
   AomiPackageFamily,
   AomiPackageSlot,
   AomiPublicPackage,
+  PackageScope,
 } from "@aomi-labs/client";
-import { createScopedStorage, isAomiError } from "@aomi-labs/client";
+import {
+  matchesPackageChain,
+  packageChainFamily,
+  packageChainKey,
+  packageChainLabel,
+  packageScope,
+  preparesTitle,
+  signatureLines,
+  wildcardFamily,
+  asksConsent,
+  isAomiError,
+} from "@aomi-labs/client";
 import type { ComponentType } from "react";
 import {
   CubeIcon,
+  GlobeIcon,
   KeyIcon,
   PackageIcon,
   PaperPlaneTiltIcon,
@@ -48,14 +61,17 @@ export type LibraryGroup =
   | "other"
   | "connect";
 
-export const NAV_ITEMS: { id: LibraryView; label: string; icon: IconComponent }[] =
-  [
-    { id: "all", label: "All packages", icon: PackageIcon },
-    { id: "on", label: "On", icon: ToggleRightIcon },
-    { id: "verified", label: "Verified", icon: SealCheckIcon },
-    { id: "not_verified", label: "Not verified", icon: CubeIcon },
-    { id: "connect", label: "To connect", icon: KeyIcon },
-  ];
+export const NAV_ITEMS: {
+  id: LibraryView;
+  label: string;
+  icon: IconComponent;
+}[] = [
+  { id: "all", label: "All packages", icon: PackageIcon },
+  { id: "on", label: "On", icon: ToggleRightIcon },
+  { id: "verified", label: "Verified", icon: SealCheckIcon },
+  { id: "not_verified", label: "Not verified", icon: CubeIcon },
+  { id: "connect", label: "To connect", icon: KeyIcon },
+];
 
 export const GROUP_TITLES: Record<LibraryGroup, (agent: string) => string> = {
   agent: (agent) => `Used by ${agent}`,
@@ -126,7 +142,11 @@ export type PackageAction = "use" | "turn_on" | "connect" | "unavailable";
 export function packageAction(row: AomiPackage): PackageAction {
   if (!row.available && !row.agent_listed) return "unavailable";
   if (needsConnect(row)) return "connect";
-  return row.enabled ? "use" : "turn_on";
+  // On but waiting for the person to accept the warning: it runs nothing yet,
+  // so the row offers Turn on, which opens the warning.
+  return row.enabled && row.running?.why !== "needs_consent"
+    ? "use"
+    : "turn_on";
 }
 
 export function inView(row: AomiPublicPackage, view: LibraryView): boolean {
@@ -154,7 +174,8 @@ export function matches(
   },
 ): boolean {
   const needle = filter.query.trim().toLowerCase();
-  if (filter.chain && !row.chains.includes(filter.chain)) return false;
+  if (filter.chain && !matchesPackageChain(row.chains, filter.chain))
+    return false;
   if (filter.tag && !row.tags.includes(filter.tag)) return false;
   if (needle)
     return [
@@ -177,23 +198,22 @@ export interface FilterItem {
   icon: IconComponent;
 }
 
-/** The chain names the backend resolves, in the order the Library lists them. */
-const CHAINS: Record<string, { label: string; icon?: IconComponent }> = {
-  ethereum: { label: "Ethereum", icon: EthereumIcon },
-  base: { label: "Base", icon: BaseIcon },
-  arbitrum: { label: "Arbitrum", icon: ArbitrumIcon },
-  optimism: { label: "Optimism", icon: OptimismIcon },
-  polygon: { label: "Polygon", icon: PolygonIcon },
-  megaeth: { label: "MegaETH", icon: MegaETHIcon },
-  robinhood: { label: "Robinhood Chain", icon: RobinhoodIcon },
-  monad: { label: "Monad", icon: MonadIcon },
-  arc: { label: "Arc", icon: ArcIcon },
-  solana: { label: "Solana", icon: SolanaIcon },
-  sepolia: { label: "Sepolia", icon: SepoliaIcon },
-  "robinhood-testnet": { label: "Robinhood Testnet", icon: RobinhoodIcon },
-  "monad-testnet": { label: "Monad Testnet", icon: MonadIcon },
-  "arc-testnet": { label: "Arc Testnet", icon: ArcIcon },
-  "unifi-testnet": { label: "Unifi Testnet" },
+/** Chain marks, in the order the Library lists chains. */
+const CHAINS: Record<string, IconComponent> = {
+  ethereum: EthereumIcon,
+  base: BaseIcon,
+  arbitrum: ArbitrumIcon,
+  optimism: OptimismIcon,
+  polygon: PolygonIcon,
+  megaeth: MegaETHIcon,
+  robinhood: RobinhoodIcon,
+  monad: MonadIcon,
+  arc: ArcIcon,
+  "solana:mainnet": SolanaIcon,
+  sepolia: SepoliaIcon,
+  "robinhood-testnet": RobinhoodIcon,
+  "monad-testnet": MonadIcon,
+  "arc-testnet": ArcIcon,
 };
 
 const TAGS: Record<string, string> = {
@@ -212,14 +232,29 @@ const TAGS: Record<string, string> = {
   wallet: "Wallet",
 };
 
-/** A chain name as the Library shows it; a name it does not know is shown as sent. */
+/** A chain name as the Library shows it, with its mark when it has one. */
 export function chainItem(name: string): {
   id: string;
   label: string;
   icon?: IconComponent;
 } {
-  const chain = CHAINS[name];
-  return { id: name, label: chain?.label ?? name, icon: chain?.icon };
+  const family = wildcardFamily(name);
+  if (family)
+    return {
+      id: family + ":*",
+      label: packageChainLabel(name),
+      icon: family === "evm" ? EthereumIcon : SolanaIcon,
+    };
+  // One item per network: `solana` and `solana:mainnet` are one; every
+  // Solana cluster has the Solana mark.
+  const id = packageChainKey(name);
+  return {
+    id,
+    label: packageChainLabel(name),
+    icon:
+      CHAINS[id] ??
+      (packageChainFamily(name) === "svm" ? SolanaIcon : undefined),
+  };
 }
 
 /** `ids` known to `order` first, in its order, then the rest by name. */
@@ -232,15 +267,25 @@ function ordered(ids: Iterable<string>, order: Record<string, unknown>) {
   );
 }
 
-/** The network filter: every chain some row works on. */
+/** The network filter: the chains this host serves, as the rows name them
+ * (the host keeps only served ones). A wildcard row adds no row of its own:
+ * it counts under each served chain of its family. */
 export function networkItems(rows: readonly AomiPublicPackage[]): FilterItem[] {
-  return ordered(
-    rows.flatMap((row) => row.chains),
-    CHAINS,
-  ).map((name) => {
-    const chain = chainItem(name);
-    return { ...chain, icon: chain.icon ?? PackageIcon };
-  });
+  const named = rows.flatMap((row) =>
+    row.chains.filter((name) => !wildcardFamily(name)).map(packageChainKey),
+  );
+  // A Solana wildcard alone still offers Solana (mainnet) to filter by.
+  const solana =
+    !named.some((name) => packageChainFamily(name) === "svm") &&
+    rows.some((row) =>
+      row.chains.some((name) => wildcardFamily(name) === "svm"),
+    );
+  return ordered(solana ? [...named, "solana:mainnet"] : named, CHAINS).map(
+    (name) => {
+      const chain = chainItem(name);
+      return { ...chain, icon: chain.icon ?? GlobeIcon };
+    },
+  );
 }
 
 /** The tag filter: every tag some row carries. */
@@ -250,11 +295,6 @@ export function tagItems(rows: readonly AomiPublicPackage[]): FilterItem[] {
     TAGS,
   ).map((id) => ({ id, label: TAGS[id] ?? id, icon: tagIcon(id) ?? TagIcon }));
 }
-
-const FAMILY_WORDS: Record<AomiPackageFamily, string> = {
-  evm: "EVM",
-  svm: "Solana",
-};
 
 /** The most calls one sentence names. */
 const NAMED_CALLS = 6;
@@ -318,29 +358,27 @@ export interface WalletLine {
 const APPROVAL =
   "You approve each one. Agent wallets on Instant follow their rules.";
 
-/** What the package says it asks of a wallet. Empty is no promise: its
- * instructions can still have the agent prepare something. */
-export function walletLines(row: AomiPackage): WalletLine[] {
-  const signs = new Set(
-    row.envelope.signatures.map((signature) =>
-      signature.kind.endsWith("-message") ? "a message" : "typed data",
-    ),
-  );
+/** What the package says it asks of a wallet, as `scope` shows it. Empty is
+ * no promise: its instructions can still have the agent prepare something. */
+export function walletLines(
+  row: AomiPackage,
+  scope: PackageScope = packageScope(row),
+): WalletLine[] {
   return [
-    ...(row.prepares.length
+    ...(scope.prepares.length
       ? [
           {
             kind: "transactions" as const,
             icon: PaperPlaneTiltIcon,
-            title: `Prepares ${row.prepares.map((family) => FAMILY_WORDS[family]).join(" and ")} transactions`,
+            title: preparesTitle(scope.prepares),
             detail: APPROVAL,
           },
         ]
       : []),
-    ...[...signs].map((what) => ({
+    ...signatureLines(scope.signs).map((title) => ({
       kind: "signature" as const,
       icon: PencilSimpleLineIcon,
-      title: `Asks you to sign ${what}`,
+      title,
       detail: APPROVAL,
     })),
     // A package that is not verified checks nothing by its own declaration.
@@ -363,30 +401,6 @@ export function shortDigest(digest: string): string {
   return hex.length > 8 ? `${hex.slice(0, 4)}…${hex.slice(-2)}` : hex;
 }
 
-/** Who acknowledges a notice: one account of one backend, on this device. */
-export interface NoticeOwner {
-  backendUrl: string;
-  account: string | undefined;
-}
-
-/** The one-time notice is acknowledged per owner, package and envelope. */
-function notice(row: AomiPackage, { backendUrl, account }: NoticeOwner) {
-  const key = `package-notice:${row.package_id}:${row.envelope.hash}`;
-  return account
-    ? { key, storage: createScopedStorage({ backendUrl, principal: account }) }
-    : null;
-}
-
-export function noticeSeen(row: AomiPackage, owner: NoticeOwner): boolean {
-  const seen = notice(row, owner);
-  return seen?.storage.get(seen.key) === "1";
-}
-
-export function markNoticeSeen(row: AomiPackage, owner: NoticeOwner): void {
-  const seen = notice(row, owner);
-  seen?.storage.set(seen.key, "1");
-}
-
 /** The HTTP status an account call failed with; 0 when there is none. */
 function statusOf(cause: unknown): number {
   return cause && typeof cause === "object" && "status" in cause
@@ -407,13 +421,41 @@ export const ACCOUNT_CHANGED = "account_changed";
 const ACCOUNT_CHANGED_COPY =
   "You’re signed in to another account now, so nothing more was changed. Reload the page.";
 
+/**
+ * The fresh row a `consent_required` refusal carries, when it asks for the
+ * warning: the Library opens the warning from it rather than asking again.
+ */
+export function consentRequiredRow(cause: unknown): AomiPackage | null {
+  if (!isAomiError(cause, "consent_required")) return null;
+  const body = (cause as { body?: unknown }).body;
+  const row =
+    body && typeof body === "object"
+      ? (body as { package?: unknown }).package
+      : undefined;
+  return isPackageRow(row) && asksConsent(row) ? row : null;
+}
+
+const isPackageRow = (value: unknown): value is AomiPackage =>
+  !!value &&
+  typeof value === "object" &&
+  typeof (value as AomiPackage).package_id === "number" &&
+  typeof (value as AomiPackage).id === "string" &&
+  Array.isArray((value as AomiPackage).slots);
+
 /** A mutation error in words, with the agent's refusals named. */
 export function explainMutationError(cause: unknown, agent: string): string {
   if (isAomiError(cause, ACCOUNT_CHANGED)) return ACCOUNT_CHANGED_COPY;
   if (isAomiError(cause, "not_listed_by_agent"))
     return `${agent} doesn’t include this package, so it can’t be turned on here.`;
   const status = statusOf(cause);
-  if (status === 409) return `${agent} uses this package, so it stays on.`;
+  if (isAomiError(cause, "package_delisted"))
+    return "Aomi removed this package from the Library.";
+  if (isAomiError(cause, "consent_required"))
+    return "Review what it may do, then turn it on again.";
+  if (isAomiError(cause, "capabilities_unreadable"))
+    return "Can't read everything this release may do, so it can't be turned on.";
+  if (isAomiError(cause, "agent_listed"))
+    return `${agent} uses this package, so it stays on.`;
   if (status === 401) return "Sign in to change your packages.";
   return "Couldn’t update the package. Please try again.";
 }

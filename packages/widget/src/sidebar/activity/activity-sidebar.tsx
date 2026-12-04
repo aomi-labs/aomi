@@ -287,7 +287,9 @@ function ActivitySidebarContent() {
   const transactionContent = (
     <>
       {toSign.length > 0 && (
-        <ToSignWell>{toSign.map((tx) => card(progress(tx)))}</ToSignWell>
+        <ToSignWell max={3}>
+          {toSign.map((tx) => card(progress(tx)))}
+        </ToSignWell>
       )}
       <WalletReview />
       {scheduled.length ? (

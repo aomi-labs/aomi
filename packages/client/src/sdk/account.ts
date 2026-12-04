@@ -136,14 +136,19 @@ export class AomiAccountPackages {
   setChoice(
     packageId: number,
     enabled: boolean,
-    options: { threadId?: string; account?: string } = {},
+    options: {
+      threadId?: string;
+      account?: string;
+      /** The person accepted the warning an unverified package shows. */
+      accept?: boolean;
+    } = {},
   ): Promise<AomiPackage> {
     return this.request(
       `${this.packagePath(packageId)}/choice${packageQuery(options)}`,
       {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ enabled }),
+        body: JSON.stringify({ enabled, accept: options.accept }),
       },
     );
   }

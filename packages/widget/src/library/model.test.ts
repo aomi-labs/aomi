@@ -1,13 +1,11 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { AomiApiError } from "@aomi-labs/client";
 import {
   chainItem,
   explainMutationError,
   groupPackages,
-  markNoticeSeen,
   matches,
   networkItems,
-  noticeSeen,
   packageAction,
   shortDigest,
   tagItems,
@@ -20,8 +18,6 @@ import {
   VERIFIED,
   packageRow,
 } from "@/test/package-fixtures";
-
-afterEach(() => localStorage.clear());
 
 describe("library model", () => {
   it("names each 409 refusal of a package switch", () => {
@@ -97,7 +93,10 @@ describe("library model", () => {
       walletLines(row).map(({ title, detail }) => [title, detail]);
     expect(lines(NOT_VERIFIED)).toEqual([
       ["Prepares EVM transactions", APPROVAL],
-      ["Asks you to sign typed data", APPROVAL],
+      [
+        'Asks you to sign "Order" for any name on Base at "0xabc" (any version)',
+        APPROVAL,
+      ],
     ]);
     expect(
       lines(
@@ -114,7 +113,7 @@ describe("library model", () => {
       ),
     ).toEqual([
       ["Prepares EVM and Solana transactions", APPROVAL],
-      ["Asks you to sign a message", APPROVAL],
+      ["Asks you to sign a Solana message", APPROVAL],
       [
         "Checked before signing",
         "Aomi’s built-in check covers some of its calls. Other calls may be checked only in part.",
@@ -195,8 +194,23 @@ describe("library model", () => {
         NEEDS_KEY,
         packageRow({ enabled: false, slots: missing }),
         packageRow({ available: false, enabled: false }),
+        // On, but waiting for the person to accept the warning.
+        packageRow({
+          verified: false,
+          choice: true,
+          needs_consent: true,
+          running: { release: null, version: null, why: "needs_consent" },
+        }),
       ].map(packageAction),
-    ).toEqual(["use", "use", "turn_on", "connect", "connect", "unavailable"]);
+    ).toEqual([
+      "use",
+      "use",
+      "turn_on",
+      "connect",
+      "connect",
+      "unavailable",
+      "turn_on",
+    ]);
   });
 
   it("names the chains the backend resolved, guessing nothing", () => {
@@ -210,31 +224,86 @@ describe("library model", () => {
       id: "unifi-testnet",
       label: "Unifi Testnet",
     });
-    expect(chainItem("newchain").label).toBe("newchain");
+    expect(chainItem("zksync-era").label).toBe("Zksync Era");
+  });
+
+  it.each([
+    ["evm:*", "All EVM chains", "katana", "solana"],
+    ["evm", "All EVM chains", "base", "solana"],
+    ["svm:*", "All Solana chains", "solana", "base"],
+    ["svm", "All Solana chains", "solana", "katana"],
+  ])(
+    "labels %s and offers its networks",
+    (wildcard, label, included, excluded) => {
+      const row = packageRow({ chains: [wildcard] });
+      expect(chainItem(wildcard)).toMatchObject({
+        label,
+        icon: expect.anything(),
+      });
+      const filter = { view: "all" as const, query: "", tag: null };
+      expect(matches(row, { ...filter, chain: included })).toBe(true);
+      expect(matches(row, { ...filter, chain: excluded })).toBe(false);
+      expect(matches(row, { ...filter, chain: "unknown" })).toBe(false);
+      // A wildcard adds no filter row: it counts under the served chains.
+      expect(networkItems([row]).map((item) => item.id)).toEqual(
+        included === "solana" ? ["solana:mainnet"] : [],
+      );
+    },
+  );
+
+  it("filters by the chains the host serves only, with their names", () => {
+    // The host keeps only served chains in `chains`: here Base and Solana.
+    const rows = [
+      packageRow({ chains: ["base"] }),
+      packageRow({ chains: ["evm:*", "svm:*"] }),
+    ];
+    expect(networkItems(rows).map((item) => item.label)).toEqual([
+      "Base",
+      "Solana",
+    ]);
+    const filter = { view: "all" as const, query: "", tag: null };
+    expect(
+      rows.filter((row) => matches(row, { ...filter, chain: "base" })),
+    ).toHaveLength(2);
+  });
+
+  it("shows the host's exact Solana networks by name and mark, and filters by them", () => {
+    const rows = [
+      packageRow({ chains: ["solana:mainnet"] }),
+      packageRow({ chains: ["solana:devnet", "base"] }),
+      packageRow({ chains: ["svm:*"] }),
+      // An older row naming mainnet the bare way is the same network.
+      packageRow({ chains: ["solana"] }),
+    ];
+    expect(chainItem("solana:mainnet")).toMatchObject({
+      id: "solana:mainnet",
+      label: "Solana",
+      icon: chainItem("svm:*").icon,
+    });
+    expect(chainItem("solana:devnet")).toMatchObject({
+      label: "Solana Devnet",
+      icon: chainItem("svm:*").icon,
+    });
+    expect(networkItems(rows).map(({ id, label }) => [id, label])).toEqual([
+      ["base", "Base"],
+      ["solana:mainnet", "Solana"],
+      ["solana:devnet", "Solana Devnet"],
+    ]);
+    // The Solana mark, not the globe kept for unknown networks.
+    const solana = chainItem("svm:*").icon;
+    expect(networkItems(rows).map((item) => item.icon)).toEqual([
+      chainItem("base").icon,
+      solana,
+      solana,
+    ]);
+    const filter = { view: "all" as const, query: "", tag: null };
+    const on = (chain: string) =>
+      rows.filter((row) => matches(row, { ...filter, chain })).length;
+    expect(on("solana:mainnet")).toBe(3);
+    expect(on("solana:devnet")).toBe(2);
   });
 
   it("shortens a release digest", () => {
     expect(shortDigest("sha256:7c21deadbeef9a")).toBe("7c21…9a");
-  });
-
-  it("remembers the notice per backend, account, package and envelope hash", () => {
-    const owner = { backendUrl: "https://one.example", account: "a" };
-    expect(noticeSeen(NOT_VERIFIED, owner)).toBe(false);
-    markNoticeSeen(NOT_VERIFIED, owner);
-    expect(noticeSeen(NOT_VERIFIED, owner)).toBe(true);
-    for (const other of [
-      { ...owner, account: "b" },
-      { ...owner, backendUrl: "https://two.example" },
-    ])
-      expect(noticeSeen(NOT_VERIFIED, other)).toBe(false);
-    const unknown = { ...owner, account: undefined };
-    markNoticeSeen(NOT_VERIFIED, unknown);
-    expect(noticeSeen(NOT_VERIFIED, unknown)).toBe(false);
-    const wider = packageRow({
-      ...NOT_VERIFIED,
-      envelope: { ...NOT_VERIFIED.envelope, hash: "sha256:env10" },
-    });
-    expect(noticeSeen(wider, owner)).toBe(false);
-    expect(noticeSeen({ ...NOT_VERIFIED, package_id: 1 }, owner)).toBe(false);
   });
 });

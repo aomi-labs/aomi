@@ -37,39 +37,58 @@ type SiwsFetchOptions<Body, Response> = BetterFetchOption<
   Response
 >;
 
+type SiwsResult<Response, Options extends { throw?: boolean }> = Promise<
+  BetterFetchResponse<
+    Response,
+    SiwsError,
+    Options["throw"] extends true ? true : false
+  >
+>;
+
+// Named so declaration emit references it instead of inlining BetterFetch's
+// option type, whose union order varies between builds.
+type SiwsAction<Body, Response> = <
+  Options extends SiwsFetchOptions<Body, Response> = {},
+>(
+  request: Body & { fetchOptions?: Options },
+  fetchOptions?: Options,
+) => SiwsResult<Response, Options>;
+
+type AomiSiwsClient = {
+  readonly id: "aomi-siws";
+  readonly pathMethods: {
+    readonly "/siws/nonce": "POST";
+    readonly "/siws/verify": "POST";
+  };
+  readonly getActions: ($fetch: AuthFetch) => {
+    siws: {
+      nonce: SiwsAction<SiwsNonceRequest, SiwsNonceResponse>;
+      verify: SiwsAction<SiwsVerifyRequest, SiwsVerifyResponse>;
+    };
+  };
+};
+
 // Match BetterAuth's route proxy: embedded options override the second argument,
 // and fetchOptions belongs to the transport, never the JSON request body.
 function siwsAction<Body extends object, Response>(
   $fetch: AuthFetch,
   path: string,
-) {
+): SiwsAction<Body, Response> {
   return <Options extends SiwsFetchOptions<Body, Response> = {}>(
     request: Body & { fetchOptions?: Options },
     fetchOptions?: Options,
-  ): Promise<
-    BetterFetchResponse<
-      Response,
-      SiwsError,
-      Options["throw"] extends true ? true : false
-    >
-  > => {
+  ) => {
     const { fetchOptions: embeddedOptions, ...body } = request;
     const options = { ...fetchOptions, ...embeddedOptions };
     return $fetch<Response, SiwsError>(path, {
       ...options,
       method: "POST",
       body: { ...body, ...options.body },
-    }) as Promise<
-      BetterFetchResponse<
-        Response,
-        SiwsError,
-        Options["throw"] extends true ? true : false
-      >
-    >;
+    }) as SiwsResult<Response, Options>;
   };
 }
 
-export function aomiSiwsClient() {
+export function aomiSiwsClient(): AomiSiwsClient {
   return {
     id: "aomi-siws",
     pathMethods: { "/siws/nonce": "POST", "/siws/verify": "POST" },
@@ -85,5 +104,5 @@ export function aomiSiwsClient() {
         ),
       },
     }),
-  } as const satisfies BetterAuthClientPlugin;
+  } satisfies BetterAuthClientPlugin;
 }

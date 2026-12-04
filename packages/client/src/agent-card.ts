@@ -20,6 +20,9 @@ export function normalizeAgentCard(value: unknown): AgentCard | null {
     agent_id: row.agent_id as number,
     agent: row.agent,
     display_name: row.display_name,
+    ...(typeof row.includes_unverified === "boolean" && {
+      includes_unverified: row.includes_unverified,
+    }),
     metadata:
       row.metadata &&
       typeof row.metadata === "object" &&

@@ -51,7 +51,7 @@ there is no sidebar mode badge or assessment row.
 Reviews consume the authoritative server eligibility while legacy requests
 preserve their existing simulation/guard handling. Existing wallet attempts use
 the normal reconciliation path before any new-eligibility check. Changing a mode
-cannot create another Submit for an uncertain attempt. Ordered Submit all checks
+cannot create another Submit for an uncertain attempt. Ordered Send all checks
 the remaining cohort and stops when any leg is blocked, stale or unavailable.
 
 Standalone EVM Pipeline build requests accept the optional top-level

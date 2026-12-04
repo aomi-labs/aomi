@@ -36,6 +36,8 @@ export type ConfirmDialogProps = ConfirmDialogOptions & {
   busy?: boolean;
   /** Label shown on the confirm button while `busy`. */
   busyLabel?: string;
+  /** Disables only the confirm button; say why in the description. */
+  confirmDisabled?: boolean;
   /** Close as soon as confirm is pressed (default). Turn off to drive `busy`. */
   closeOnConfirm?: boolean;
   /** Portal target, for hosts that scope the theme class below <body>. */
@@ -60,6 +62,7 @@ export function ConfirmDialog({
   tone = "default",
   busy = false,
   busyLabel,
+  confirmDisabled = false,
   closeOnConfirm = true,
   container,
 }: ConfirmDialogProps) {
@@ -82,7 +85,7 @@ export function ConfirmDialog({
           )}
           <AomiButton
             variant={tone === "danger" ? "danger-fill" : "primary"}
-            disabled={busy}
+            disabled={busy || confirmDisabled}
             onClick={() => {
               onConfirm();
               if (closeOnConfirm) onOpenChange(false);

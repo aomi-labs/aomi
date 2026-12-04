@@ -38,6 +38,8 @@ import {
 } from "@/wallet/use-action-capabilities";
 import { testIds } from "../test-ids";
 import { useRuntimeAccount } from "./runtime-account";
+import { useAgentIncludesUnverified } from "../library/use-package-catalog";
+import { UnverifiedAgentMark } from "../library/catalog-row";
 import { CurrentThreadStatus } from "./current-thread-status";
 
 // =============================================================================
@@ -270,6 +272,7 @@ const Header: FC<HeaderProps> = ({
   className,
 }) => {
   const { currentThreadId, getThreadMetadata } = useAomiRuntime();
+  const marked = useAgentIncludesUnverified();
   const meta = getThreadMetadata(currentThreadId);
   const currentTitle =
     meta?.title && meta.title !== "New Chat" ? meta.title : null;
@@ -288,10 +291,11 @@ const Header: FC<HeaderProps> = ({
         />
       )}
       {currentTitle && (
-        <span className="hidden truncate type-row md:block">
+        <span className="type-row hidden truncate md:block">
           {currentTitle}
         </span>
       )}
+      {marked && <UnverifiedAgentMark />}
       <div className="ml-auto flex min-w-0 items-center gap-2.5">
         {withControl && <ControlBar {...controlBarProps} />}
         {children}

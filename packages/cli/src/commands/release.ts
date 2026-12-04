@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, normalize, resolve } from "node:path";
 import {
@@ -7,6 +7,11 @@ import {
   type Published,
   type ReleaseKind,
 } from "@aomi-labs/internal/manager";
+import {
+  buildDescription,
+  packageVersion,
+} from "@aomi-labs/internal/release-format";
+import { parse as parseToml } from "smol-toml";
 import { readSecret } from "./packages";
 import { core } from "../build-core";
 import { CliError, json, messageOf, out, table, usage } from "../context";
@@ -88,6 +93,23 @@ function kindOf(value: string): ReleaseKind {
   return value;
 }
 
+/** A bare name is the project publisher's; without one the host resolves it against the key. */
+function qualified(name: string, publisher: unknown): string {
+  return typeof publisher === "string" && !name.includes("/")
+    ? `${publisher}/${name}`
+    : name;
+}
+
+/** `name`, qualified by the publisher of `./aomi.toml` when there is one. */
+function localName(name: string): string {
+  const manifest = resolve("aomi.toml");
+  if (name.includes("/") || !existsSync(manifest)) return name;
+  const { project } = parseToml(readFileSync(manifest, "utf8")) as {
+    project?: { publisher?: unknown };
+  };
+  return qualified(name, project?.publisher);
+}
+
 function numberOf(value: string): number {
   const number = Number(value);
   if (!Number.isSafeInteger(number) || number <= 0)
@@ -103,10 +125,20 @@ function inside(dir: string, path: string): string {
   return clean;
 }
 
-function print(kind: string, result: Published): void {
-  out(
-    `${kind} ${result.id}  release ${result.release.number}  ${result.release.digest}  live ${result.live ?? "-"}`,
-  );
+function print(kind: ReleaseKind, result: Published): void {
+  const { release } = result;
+  if (kind === "package" && "size" in release) {
+    out(
+      `published ${result.id} ${packageVersion(release, release.number)} (release ${release.number}, ${release.digest}) · live ${result.live ?? "-"}`,
+    );
+    out(buildDescription(release));
+  } else {
+    out(
+      `${kind} ${result.id}  release ${release.number}  ${release.digest ?? "migrated"}  live ${result.live ?? "-"}`,
+    );
+  }
+  if (result.listing) out(`listing: ${result.listing}`);
+  for (const warning of result.warnings ?? []) out(`warning: ${warning}`);
 }
 
 type PublishFlags = BuilderFlags &
@@ -115,6 +147,7 @@ type PublishFlags = BuilderFlags &
     package?: string[];
     agent?: string[];
     promote?: boolean;
+    list?: boolean;
   };
 
 type Failure = {
@@ -160,26 +193,34 @@ export async function publish(flags: PublishFlags): Promise<void> {
   const release = async (
     kind: ReleaseKind,
     name: string,
-    upload: (at: (phase: Phase) => void) => Promise<Published>,
+    upload: (id: string, at: (phase: Phase) => void) => Promise<Published>,
   ) => {
     let phase: Phase = "upload";
     try {
-      const result = await upload((next) => (phase = next));
+      const id = qualified(name, project.publisher);
+      const result = await upload(id, (next) => (phase = next));
       phase = "promote";
       try {
         if (flags.promote && result.live !== result.release.number) {
           const { live } = await refused(
             client.promoteRelease({
               kind,
-              name,
+              name: id,
               number: result.release.number,
               expectedLive: result.live,
             }),
           );
           moved.push(
-            `${kind} ${result.id}  live ${live} (was ${result.live ?? "-"})${result.live === null ? "" : `  undo: aomi build promote ${kind} ${name} ${result.live}`}`,
+            `${kind} ${result.id}  live ${live} (was ${result.live ?? "-"})${result.live === null ? "" : `  undo: aomi build promote ${kind} ${id} ${result.live}`}`,
           );
           result.live = live;
+        }
+        if (kind === "package" && flags.list) {
+          phase = "listing";
+          const state = await refused(
+            client.setListing({ name: id, listed: true }),
+          );
+          result.listing = state.listing;
         }
       } finally {
         if (flags.json) json(result);
@@ -192,13 +233,13 @@ export async function publish(flags: PublishFlags): Promise<void> {
   const bundles = mkdtempSync(join(tmpdir(), "aomi-bundles-"));
   try {
     for (const { name, dir } of packages) {
-      await release("package", name!, async (at) => {
+      await release("package", name!, async (id, at) => {
         const file = join(bundles, `${name}.tar`);
         bundle({ dir, name: name! }, flags, file, at);
         at("upload");
         return refused(
           client.publishPackage({
-            name: name!,
+            name: id,
             bundle: readFileSync(file),
             sourceRepo: process.env.GITHUB_REPOSITORY,
             sourceCommit: process.env.GITHUB_SHA,
@@ -209,7 +250,7 @@ export async function publish(flags: PublishFlags): Promise<void> {
 
     for (const agent of agents) {
       if (!everything && !flags.agent?.includes(agent.name)) continue;
-      await release("agent", agent.name, async () => {
+      await release("agent", agent.name, async (id) => {
         const files = agent.voice
           ? {
               [agent.voice]: readFileSync(
@@ -219,7 +260,7 @@ export async function publish(flags: PublishFlags): Promise<void> {
             }
           : {};
         return refused(
-          client.publishAgent({ name: agent.name, root: rootText, files }),
+          client.publishAgent({ name: id, root: rootText, files }),
         );
       });
     }
@@ -242,31 +283,76 @@ export async function publish(flags: PublishFlags): Promise<void> {
 }
 
 /**
- * `aomi build promote <package|agent> <name> <number>`: make a release
- * live, and `aomi build rollback`, which takes the same explicit number: the release before
- * the live one may never have been live.
+ * `aomi build promote <package> <number|version> [--keep-live]`, or with an
+ * explicit kind `aomi build promote <package|agent> <name> <number>`.
  */
 export async function promote(
-  flags: BuilderFlags,
-  kind: string,
-  name: string,
-  number: string,
+  flags: BuilderFlags & { keepLive?: boolean },
+  first: string,
+  second: string,
+  third?: string,
 ): Promise<void> {
+  const [kind, written, target] =
+    third === undefined
+      ? (["package", first, second] as const)
+      : [kindOf(first), second, third];
+  if (kind === "agent" && flags.keepLive)
+    throw usage("--keep-live applies only to packages");
+  const name = localName(written);
   const client = builder(flags);
-  const releaseKind = kindOf(kind);
-  const { live } = await refused(
-    client.listReleases({ kind: releaseKind, name }),
-  );
+  const { live, releases } = await refused(client.listReleases({ kind, name }));
+  let version =
+    kind === "package" && !/^\d+$/.test(target) ? target : undefined;
+  // Older hosts ignore keep_live on a numeric promote and would move live;
+  // a version-only request makes them refuse instead.
+  if (flags.keepLive && version === undefined) {
+    const number = numberOf(target);
+    const row = releases.find((release) => release.number === number);
+    version = row && "version" in row ? row.version : undefined;
+    if (!version)
+      throw usage("--keep-live requires a versioned package release");
+  }
   const result = await refused(
-    client.promoteRelease({
-      kind: releaseKind,
-      name,
-      number: numberOf(number),
-      expectedLive: live,
-    }),
+    client.promoteRelease(
+      version === undefined
+        ? { kind, name, number: numberOf(target), expectedLive: live }
+        : {
+            kind: "package",
+            name,
+            version,
+            keepLive: flags.keepLive,
+            expectedLive: live,
+          },
+    ),
   );
+  const row = releases.find(
+    (release) => release.number === (result.line ?? result.live),
+  );
+  const built = row && "size" in row ? row : undefined;
+  if (flags.json)
+    return json({
+      ...result,
+      built_with: built?.built_with,
+      engine: built?.engine,
+    });
+  const label =
+    result.line === undefined
+      ? `live ${result.live} (was ${live ?? "-"})`
+      : `promoted release ${result.line} · live ${result.live ?? "-"}`;
+  out(
+    `${kind} ${result.id}${result.version ? ` ${result.version}` : ""}  ${label}`,
+  );
+  if (built?.version) out(buildDescription(built));
+}
+
+export async function setListing(
+  flags: BuilderFlags,
+  name: string,
+  listed: boolean,
+): Promise<void> {
+  const result = await refused(builder(flags).setListing({ name, listed }));
   if (flags.json) return json(result);
-  out(`${kind} ${result.id}  live ${result.live} (was ${live ?? "-"})`);
+  out(`${result.package} is ${result.listing}`);
 }
 
 /** `aomi build releases <package|agent> <name>`: newest first. */
@@ -276,13 +362,21 @@ export async function releases(
   name: string,
 ): Promise<void> {
   const list = await refused(
-    builder(flags).listReleases({ kind: kindOf(kind), name }),
+    builder(flags).listReleases({
+      kind: kindOf(kind),
+      name: localName(name),
+    }),
   );
   if (flags.json) return json(list);
-  for (const release of list.releases)
+  for (const release of list.releases) {
+    if ("size" in release)
+      out(
+        `${packageVersion(release, release.number)} · ${buildDescription(release)}`,
+      );
     out(
-      `${String(release.number).padStart(4)}  ${release.digest}  ${release.created_at}${release.number === list.live ? "  live" : ""}`,
+      `${String(release.number).padStart(4)}  ${release.digest ?? "migrated"}  ${release.created_at}${release.number === list.live ? "  live" : ""}`,
     );
+  }
 }
 
 /**
@@ -391,9 +485,10 @@ export async function whoami(flags: BuilderFlags) {
       publisher,
       capabilities,
       packages: packages.map(
-        ({ id, live_release, verified, listed, active }) => ({
+        ({ id, live_release, live_version, verified, listed, active }) => ({
           id,
           live_release,
+          live_version,
           verified,
           listed,
           active,
@@ -408,13 +503,15 @@ export async function whoami(flags: BuilderFlags) {
   const describe = ({
     id,
     live_release,
+    live_version,
   }: {
     id: string;
     live_release?: number | null;
+    live_version?: string | null;
   }) => {
     if (live_release === undefined) return id + " (live release unavailable)";
     if (live_release === null) return id + " (no live release)";
-    return id + " (live " + live_release + ")";
+    return `${id} (live ${live_release}${live_version ? `, ${live_version}` : ""})`;
   };
   out(`publisher  ${publisher}`);
   out(`key        ${capabilities.join(" ") || "-"}`);

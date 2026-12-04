@@ -86,6 +86,17 @@ beforeEach(() => {
     },
   ];
 });
+it("marks an agent that includes unverified packages even when model access is unknown", () => {
+  fixture.agents[0] = {
+    ...fixture.agents[0],
+    includes_unverified: true,
+    metadata: {},
+  };
+  const { result } = renderHook(useCapabilityCatalog);
+  expect(
+    result.current.find((item) => item.kind === "agent")?.description,
+  ).toBe("Checking model availability… · Includes unverified packages");
+});
 it("disables a funded-only agent after a model switch and restores the matching choice", () => {
   const view = renderHook(useCapabilityCatalog);
   expect(

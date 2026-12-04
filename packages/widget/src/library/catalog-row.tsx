@@ -21,17 +21,35 @@ export type PackageSummaryRow = Pick<
   "id" | "display_name" | "description" | "icon_url" | "verified"
 >;
 
-/** "by publisher", with the verified mark for a package Aomi verified. */
+/** Aomi's mark on a package: the verified check, or "Unverified". */
+export function VerificationMark({ verified }: { verified: boolean }) {
+  return verified ? (
+    <SealCheckIcon
+      role="img"
+      aria-label="Verified"
+      className="text-aomi-accent-strong inline size-3.5 shrink-0 align-[-2px]"
+    />
+  ) : (
+    <StatusPill tone="warning">Unverified</StatusPill>
+  );
+}
+
+/** An agent that runs one of its own unverified packages. */
+export const UnverifiedAgentMark = () => (
+  <StatusPill tone="warning">Includes unverified packages</StatusPill>
+);
+
+/** A package Aomi delisted. */
+export const RemovedMark = () => (
+  <StatusPill tone="warning">Removed by Aomi</StatusPill>
+);
+
+/** "by publisher" and Aomi's mark. */
 export function Publisher({ row }: { row: Pick<AomiPublicPackage, "id" | "verified"> }) {
   return (
     <span className="type-meta text-aomi-muted inline-flex shrink-0 items-center gap-1 whitespace-nowrap">
       by {publisher(row)}
-      {row.verified ? (
-        <SealCheckIcon
-          aria-label="Verified"
-          className="text-aomi-accent-strong size-3.5"
-        />
-      ) : null}
+      <VerificationMark verified={row.verified} />
     </span>
   );
 }
@@ -188,7 +206,9 @@ export function CatalogRow({
           row={row}
           dimmed={account !== null && !account.enabled}
           badge={
-            account && !account.listed ? (
+            account?.listing === "delisted" ? (
+              <RemovedMark />
+            ) : account && !account.listed ? (
               <StatusPill tone="accent">Private</StatusPill>
             ) : null
           }

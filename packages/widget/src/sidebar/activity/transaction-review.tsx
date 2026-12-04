@@ -26,15 +26,38 @@ import {
   focusRing,
 } from "./presentation";
 
-/** The panel's one decision: 40 px high, with every button's corner. */
-const reviewButtonClass = cn(focusRing, "rounded-control h-10");
-// One half of the "<action> · n of m | Submit all" split button. No size
-// variant: the shared container owns the radius, so the halves stay square.
+/** The panel's one decision: 40 px high, with every button's corner. Labels
+ * never wrap: a narrow card shows their short form (`Fit`), and an ellipsis
+ * is the last resort. */
+const reviewButtonClass = cn(focusRing, "rounded-control h-10 min-w-0");
+// One half of the "Send 1 of 3 | Send all" split button. No size variant:
+// the shared container owns the radius, so the halves stay square.
 const splitSegment = cn(
   aomiButton({ variant: "primary", size: null }),
   focusRing,
-  "type-control h-10 rounded-none px-3",
+  "type-control h-10 rounded-none px-3 @max-[17.5rem]/review:px-2.5",
 );
+
+/** A label in its full form, or its short form when the card is narrow
+ * (the review is the `review` container). One line either way. The
+ * element that holds it carries the full form as its accessible name. */
+function Fit({ full, short }: { full: string; short?: string }) {
+  if (!short || short === full)
+    return <span className="min-w-0 truncate">{full}</span>;
+  return (
+    <>
+      <span className="@max-[17.5rem]/review:hidden min-w-0 truncate">
+        {full}
+      </span>
+      <span
+        aria-hidden="true"
+        className="@max-[17.5rem]/review:inline hidden min-w-0 truncate"
+      >
+        {short}
+      </span>
+    </>
+  );
+}
 
 /** The signer isn't the active wallet: the primary action gets it ready first. */
 export type ConnectAction = {
@@ -156,17 +179,18 @@ export function TransactionReview({
   const signs =
     request.type === "sign" && request.executionKind !== "transaction";
   const count = request.type === "sign" ? 1 : request.transactions.length;
-  const action =
-    approveLabel ??
-    (signs
-      ? "Sign message"
+  // [full, short]: the short form is for a narrow card.
+  const action: [string, string] = approveLabel
+    ? [approveLabel, approveLabel]
+    : signs
+      ? ["Sign message", "Sign"]
       : count > 1
-        ? `Send ${count} transactions`
-        : "Send transaction");
-  const label =
-    approveLabel || !batchProgress
-      ? action
-      : `${action} · ${batchProgress.current} of ${batchProgress.total}`;
+        ? [`Send ${count} transactions`, `Send ${count}`]
+        : ["Send transaction", "Send"];
+  const progress =
+    batchProgress && `${batchProgress.current} of ${batchProgress.total}`;
+  const label: [string, string] =
+    approveLabel || !progress ? action : [`Send ${progress}`, progress];
   const busy = approving || submitting;
   const busyLabel = pendingLabel ?? (signs ? "Signing…" : "Sending…");
   const split = Boolean(onApproveAll && batchProgress && !busy);
@@ -193,7 +217,7 @@ export function TransactionReview({
       data-testid={testIds.txReview}
       data-action-id={review.id}
       aria-label="Wallet impact"
-      className="text-aomi-fg animate-in fade-in-0 slide-in-from-top-2 mt-3 min-w-0 duration-slow motion-reduce:animate-none"
+      className="@container/review text-aomi-fg animate-in fade-in-0 slide-in-from-top-2 duration-slow mt-3 min-w-0 motion-reduce:animate-none"
     >
       {warnings.length > 0 && (
         <div className="border-aomi-warning-line bg-aomi-warning-tint text-aomi-warning rounded-card type-meta mb-3 border p-3">
@@ -315,7 +339,7 @@ export function TransactionReview({
             ? "mt-3"
             : split
               ? "mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-2"
-              : "mt-3 grid grid-cols-[1fr_1.7fr] gap-2"
+              : "mt-3 grid grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)] gap-2"
         }
       >
         <AomiButton
@@ -324,7 +348,9 @@ export function TransactionReview({
           onClick={onReject}
           disabled={approving || rejectDisabled}
         >
-          {failed ? "Reject request" : "Reject"}
+          <span className="truncate">
+            {failed ? "Reject request" : "Reject"}
+          </span>
         </AomiButton>
         {!failed &&
           !approveHidden &&
@@ -343,9 +369,11 @@ export function TransactionReview({
                 type="button"
                 onClick={onApprove}
                 disabled={approveDisabled}
+                aria-label={label[0]}
+                title={label[0]}
                 className={`${splitSegment} min-w-0 flex-1`}
               >
-                <span className="truncate">{label}</span>
+                <Fit full={label[0]} short={label[1]} />
               </button>
               <span
                 className="bg-aomi-muted my-2 w-px shrink-0"
@@ -357,7 +385,7 @@ export function TransactionReview({
                 disabled={approveDisabled || approveAllDisabled}
                 className={splitSegment}
               >
-                Submit all
+                Send all
               </button>
             </div>
           ) : approveHref ? (
@@ -370,7 +398,7 @@ export function TransactionReview({
                 reviewButtonClass,
               )}
             >
-              <span className="truncate">
+              <span className="min-w-0 truncate">
                 {approveLabel ?? "Approve on Aomi"}
               </span>
               <ArrowSquareOutIcon />
@@ -381,9 +409,15 @@ export function TransactionReview({
               className={reviewButtonClass}
               onClick={onApprove}
               disabled={busy || approveDisabled}
+              aria-label={busy ? busyLabel : label[0]}
+              title={busy ? busyLabel : label[0]}
             >
               <WalletIcon />
-              <span className="truncate">{busy ? busyLabel : label}</span>
+              {busy ? (
+                <Fit full={busyLabel} />
+              ) : (
+                <Fit full={label[0]} short={label[1]} />
+              )}
             </AomiButton>
           ))}
       </footer>
@@ -436,26 +470,57 @@ function ReviewFacts({
   const reasons = coverage?.split(" · ").filter(Boolean) ?? [];
   const shownGuard = coverage ? "limited" : guard;
   const detailsId = useId();
+  // [full, short] per part of the checks line; the short form is for a
+  // narrow card, the full one is the button's name and tooltip.
+  const checkLabel: [string, string] | undefined = check
+    ? check === "check"
+      ? ["Check passed", "Passed"]
+      : check === "passed"
+        ? ["Simulation passed", "Passed"]
+        : ["Simulation unavailable", "Unavailable"]
+    : undefined;
+  const guardLabel: [string, string] | undefined =
+    shownGuard === "limited"
+      ? ["Limited coverage", "Limited"]
+      : shownGuard === "full"
+        ? ["Full coverage", "Full"]
+        : shownGuard === "none"
+          ? ["No guard coverage", "No guard"]
+          : undefined;
+  const checksName =
+    [checkLabel?.[0], guardLabel?.[0]].filter(Boolean).join(" · ") || "Details";
+  const signaturesLabel = `${signatures} signatures`;
   return (
     <div className="type-meta flex min-w-0 flex-col gap-2">
       {signers.length > 0 || signatures > 1 ? (
-        <p className="flex min-w-0 items-center gap-1.5">
+        // One line: the addresses give way (shorter, then an ellipsis)
+        // before the signature count does.
+        <p className="flex min-w-0 items-center gap-1.5 whitespace-nowrap">
           <WalletIcon className="text-aomi-muted size-3.5 shrink-0" />
           {signers.map((signer, index) => (
             <span
               key={signer}
               title={signer}
               aria-label={`Signing wallet ${signer}`}
-              className="type-address min-w-0 truncate"
+              className="type-address flex min-w-0 truncate"
             >
               {index ? ", " : ""}
-              {shortAddress(signer, { head: 8, tail: 6 })}
+              <Fit
+                full={shortAddress(signer, { head: 8, tail: 6 })}
+                short={shortAddress(signer, { head: 6, tail: 4 })}
+              />
             </span>
           ))}
           {signatures > 1 ? (
-            <span className="text-aomi-muted shrink-0 whitespace-nowrap">
-              {signers.length ? "· " : ""}
-              {signatures} signatures, in order
+            <span
+              className="text-aomi-muted flex shrink-0 gap-1.5"
+              title={`${signaturesLabel}, in order`}
+            >
+              {signers.length ? <span aria-hidden="true">·</span> : null}
+              <Fit
+                full={`${signaturesLabel}, in order`}
+                short={signaturesLabel}
+              />
             </span>
           ) : null}
         </p>
@@ -464,16 +529,18 @@ function ReviewFacts({
         type="button"
         aria-expanded={open}
         aria-controls={detailsId}
+        aria-label={checksName}
+        title={checksName}
         onClick={() => setOpen(!open)}
         className={cn(
           focusRing,
-          "rounded-control group/facts -mx-1 flex w-fit max-w-full items-center gap-1.5 px-1 text-left",
+          "rounded-control group/facts -mx-1 flex w-fit min-w-0 max-w-[calc(100%_+_0.5rem)] items-center gap-1.5 whitespace-nowrap px-1 text-left",
         )}
       >
-        {check ? (
+        {checkLabel ? (
           <span
             className={cn(
-              "inline-flex items-center gap-1.5 whitespace-nowrap",
+              "inline-flex min-w-0 items-center gap-1.5",
               check === "unavailable" ? "text-aomi-muted" : "text-aomi-success",
             )}
           >
@@ -482,39 +549,38 @@ function ReviewFacts({
             ) : (
               <ShieldCheckIcon className="size-3.5 shrink-0" />
             )}
-            {check === "check"
-              ? "Check passed"
-              : check === "passed"
-                ? "Simulation passed"
-                : "Simulation unavailable"}
+            <Fit full={checkLabel[0]} short={checkLabel[1]} />
           </span>
         ) : null}
-        {check && shownGuard ? (
-          <span className="text-aomi-muted" aria-hidden="true">
+        {checkLabel && guardLabel ? (
+          <span className="text-aomi-muted shrink-0" aria-hidden="true">
             ·
           </span>
         ) : null}
-        {shownGuard === "limited" ? (
-          <span className="text-aomi-warning inline-flex items-center gap-1.5 whitespace-nowrap">
-            {check ? null : <ShieldWarningIcon className="size-3.5 shrink-0" />}
-            Limited coverage
-          </span>
-        ) : shownGuard === "full" ? (
-          <span className="text-aomi-success whitespace-nowrap">
-            Full coverage
-          </span>
-        ) : shownGuard === "none" ? (
-          <span className="text-aomi-muted whitespace-nowrap">
-            No guard coverage
+        {guardLabel ? (
+          <span
+            className={cn(
+              "inline-flex min-w-0 items-center gap-1.5",
+              shownGuard === "limited"
+                ? "text-aomi-warning"
+                : shownGuard === "full"
+                  ? "text-aomi-success"
+                  : "text-aomi-muted",
+            )}
+          >
+            {shownGuard === "limited" && !check ? (
+              <ShieldWarningIcon className="size-3.5 shrink-0" />
+            ) : null}
+            <Fit full={guardLabel[0]} short={guardLabel[1]} />
           </span>
         ) : null}
-        {!check && !shownGuard ? (
+        {!checkLabel && !guardLabel ? (
           <span className="text-aomi-muted">Details</span>
         ) : null}
         <CaretDownIcon
           aria-hidden="true"
           className={cn(
-            "text-aomi-muted group-hover/facts:text-aomi-fg size-3 shrink-0 transition-transform duration-base motion-reduce:transition-none",
+            "text-aomi-muted group-hover/facts:text-aomi-fg duration-base size-3 shrink-0 transition-transform motion-reduce:transition-none",
             open && "rotate-180",
           )}
         />

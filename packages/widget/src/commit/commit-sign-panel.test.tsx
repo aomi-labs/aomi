@@ -390,9 +390,7 @@ describe("CommitSignPanel", () => {
     render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
 
     expect(
-      await screen.findByRole("button", {
-        name: "Sent, waiting for confirmation",
-      }),
+      await screen.findByRole("button", { name: "Sending…" }),
     ).toBeDisabled();
     // No explorer link under the review.
     expect(screen.queryByRole("link", { name: /explorer/i })).toBeNull();

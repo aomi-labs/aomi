@@ -3,7 +3,13 @@
   "compilerOptions": {
     "incremental": false,
     "plugins": [],
-    "target": "ES2022"
+    "target": "ES2022",
+    "paths": {
+      "@aomi-labs/client": ["./packages/client/src/index.ts"],
+      "@aomi-labs/client/*": ["./packages/client/src/*"],
+      "@aomi-labs/deploy": ["./packages/deploy/src/index.ts"],
+      "@aomi-labs/deploy/*": ["./packages/deploy/src/*"]
+    }
   },
   "include": [
     "scripts/performance/**/*.ts",

@@ -183,16 +183,19 @@ export function useCapabilityCatalog(): PickerItem[] {
                 !(metadata.sponsoredModelIds as string[]).includes(model)));
           const chainSearch = "";
           const sourceId = `agent:${agent.agent}`;
+          const description = !known
+            ? "Checking model availability…"
+            : disabled
+              ? "Choose a sponsored model"
+              : agent.agent;
           return {
             key: `agent:${sourceId}`,
             kind: "agent" as const,
             id: sourceId,
             label: info.displayName,
-            description: !known
-              ? "Checking model availability…"
-              : disabled
-                ? "Choose a sponsored model"
-                : agent.agent,
+            description: agent.includes_unverified
+              ? `${description} · Includes unverified packages`
+              : description,
             disabled,
             agentName: agent.agent,
             searchText: `${agent.agent} ${agent.display_name ?? ""} ${info.displayName} ${chainSearch}`,

@@ -16,6 +16,9 @@ import {
   type SelectItem,
 } from "@earendil-works/pi-tui";
 import {
+  packageChainLabel,
+  asksConsent,
+  packageReview,
   CHAIN_NAMES,
   modelLabel,
   TRANSACTION_SAFETY_NAMES,
@@ -790,11 +793,26 @@ export async function runTui(flags: ChatFlags): Promise<void> {
         "no",
         (answer) => void (answer === "yes" && change(done, act)),
       );
-    // Turning on shows what the package may do first, as everywhere.
-    const turnOn = (row: AomiPackage) => {
-      note(packages.notice(row).join("\n"));
-      ask(`Turn on ${row.id}`, `${row.id} is on`, () =>
-        store.setChoice(row.package_id, true, own),
+    // Turning on shows what the package may do first and accepts exactly
+    // that. A row asking no consent (verified, or an agent default running
+    // the agent's release) shows no notice, as in the widget and CLI, and
+    // turns on at once only when the person chose Turn on: after a code it
+    // still asks, since the host keeps an earlier off choice.
+    const turnOn = (row: AomiPackage, chosen: boolean) => {
+      const done = `${row.id} is on`;
+      const enable = () => store.setChoice(row.package_id, true, own);
+      if (!asksConsent(row))
+        return chosen
+          ? void change(done, enable)
+          : ask(`Turn on ${row.id}`, done, enable);
+      const review = packageReview(row);
+      if (review.unreadable) return note(`${row.id}: ${review.unreadable}`);
+      note(packages.notice(row, review.scope).join("\n"));
+      ask(`Turn on ${row.id}`, done, () =>
+        store.setChoice(row.package_id, true, {
+          ...own,
+          accept: true,
+        }),
       );
     };
     const [verb, code] = arg.split(/\s+/);
@@ -802,7 +820,7 @@ export async function runTui(flags: ChatFlags): Promise<void> {
       const row = await store.activate(code);
       loadMentions();
       note(`${row.id} is added${row.enabled ? " and on" : ", but off"}`);
-      return row.enabled ? undefined : turnOn(row);
+      return row.enabled ? undefined : turnOn(row, false);
     }
     const rows = (await store.list(own)).packages.filter((row) =>
       packages.keeps(row, { search: arg }),
@@ -812,7 +830,7 @@ export async function runTui(flags: ChatFlags): Promise<void> {
       rows.map((row) => ({
         value: row.id,
         label: plain(row.display_name),
-        description: `${packages.packageState(row)} · ${row.verified ? "verified" : "unverified"} · ${row.chains.join(", ") || "any chain"}`,
+        description: `${packages.packageState(row)} · ${row.verified ? "verified" : "unverified"} · ${row.chains.map(packageChainLabel).join(", ") || "any chain"}`,
       })),
       "",
       (id) => {
@@ -826,7 +844,7 @@ export async function runTui(flags: ChatFlags): Promise<void> {
                     store.setChoice(row.package_id, false, own),
                   ),
               }
-            : row.available && { "Turn on": () => turnOn(row) }),
+            : row.available && { "Turn on": () => turnOn(row, true) }),
           ...(row.removable && {
             Remove: () => {
               note(packages.removal(row));

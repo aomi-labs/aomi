@@ -1,5 +1,15 @@
 # @aomi-labs/cli
 
+## 2.0.2
+
+- Show package versions and build provenance; `aomi build check`; promote package versions, including with `--keep-live`.
+- Unverified packages need `--yes` to turn on; `aomi build list|unlist` and `publish --list`.
+- Honor the project publisher in release commands.
+- Show chain family labels and match wildcard packages in Library filters.
+- `aomi library on` prints what an unverified package may do and asks before turning it on (or takes `--yes`). A review that does not read whole can't be accepted.
+- `aomi build releases` shows an agent config migrated in without a digest as `migrated`.
+- Ships `aomi-build-core` 2.0.2 (package versions and engine); an older core says to update instead of `missing field 'world'`.
+
 ## 2.0.1
 
 ### Major Changes

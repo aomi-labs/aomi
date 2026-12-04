@@ -21,12 +21,7 @@ import { useAomiWalletKit } from "@/wallet/context";
 import { selectLegacyReviewAction, selectReviewQueue } from "./model";
 import { useSignHref } from "@/commit/sign-href";
 import { olderReviewLink, TransactionReview } from "./transaction-review";
-import {
-  commitSent,
-  olderReviewRef,
-  reviewErrorTitle,
-  SENT_LABEL,
-} from "./presentation";
+import { olderReviewRef, reviewErrorTitle } from "./presentation";
 import { useSignerSwitch } from "./signer-switch";
 
 const ParkedReview = lazy(() =>
@@ -368,7 +363,7 @@ export function WalletReview() {
     liveCommit,
   ]);
 
-  // Send these groups in order: the shown one alone, or with Submit all
+  // Send these groups in order: the shown one alone, or with Send all
   // every queued one.
   const submit = (batches: readonly ReviewedBatch[]) => {
     if (!liveCommit || !commitController || batchSubmission) return;
@@ -460,10 +455,6 @@ export function WalletReview() {
         approveAllDisabled={cohortBlocked}
         supportedChains={wallet.supportedChains}
         approving={approving}
-        // Out and not yet confirmed by Commit Service: the page's words.
-        pendingLabel={
-          liveCommit && commitSent(liveCommit) ? SENT_LABEL : undefined
-        }
         submitting={Boolean(batchSubmission)}
         prompts={plan?.prompts}
         approveDisabled={

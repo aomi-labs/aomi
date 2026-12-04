@@ -2,6 +2,8 @@
 
 import {
   useAomiDisplayCache,
+  useAomiRuntime,
+  useAuthEndpoints,
   useDisplayQuery,
   type DisplayQuery,
 } from "@aomi-labs/react";
@@ -78,4 +80,32 @@ export function usePackageCatalog(accountUserId?: string, threadId?: string) {
       else await query.refetch();
     },
   };
+}
+
+/**
+ * The chat's agent runs one of its own unverified packages. Known before the
+ * first turn: the catalog describes the thread's agent (aomi/main before a
+ * thread exists), and an agent key's card describes an embedded agent.
+ */
+export function useAgentIncludesUnverified(): boolean {
+  const { currentThreadId, getThreadMetadata, isRemoteThread } =
+    useAomiRuntime();
+  const scope = useAomiDisplayCache()?.scope;
+  const accountId =
+    scope?.account?.kind === "user" ? scope.account.id : undefined;
+  const threadId = isRemoteThread?.(currentThreadId)
+    ? currentThreadId
+    : undefined;
+  const catalog = useDisplayQuery({
+    ...packageCatalogQuery(useShellAomi(), accountId, threadId),
+    enabled: Boolean(accountId),
+  }).data?.agent;
+  const { agentCards } = useAuthEndpoints().state;
+  const agent =
+    getThreadMetadata(currentThreadId)?.control?.agent ?? scope?.agentScope;
+  const card =
+    catalog && (threadId || !agent || agent === catalog.id)
+      ? catalog
+      : agentCards.find((card) => card.agent === agent);
+  return card?.includes_unverified === true;
 }

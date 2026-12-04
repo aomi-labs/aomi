@@ -4,7 +4,14 @@ import type {
   Package,
   Publisher,
   ReleaseList,
-} from "./client";
+} from "./types";
+
+const builtWith = {
+  bundle_format: 1,
+  build_core: "8.0.0",
+  sdk: "8.0.0",
+  interfaces: ["aomi:package/types@1.0.0"],
+};
 
 export const publisherFixture: Publisher = {
   publisher: "arixoneth",
@@ -53,6 +60,10 @@ export const agentFixture: Agent = {
     source_repo: "arixoneth/hoodit-agents",
     commit: "7be02d1a9c",
     created_at: "2026-11-12T14:02:00Z",
+    packages: [
+      { id: "arixoneth/trade", range: "^1", release: 5, version: "1.5.0", verified: false },
+      { id: "aomi/swap", range: "^2", release: null, version: null, verified: false },
+    ],
     manifest: {
       name: "hoodit",
       display_name: "Hoodit",
@@ -118,6 +129,9 @@ export const packageFixture: Package = {
   },
   live: {
     release: 5,
+    version: "1.5.0",
+    engine: "^1.0",
+    built_with: builtWith,
     digest: "sha256:a3f9c1e07b52",
     source_repo: "arixoneth/hoodit-agents",
     commit: "bf1cb17e2d",
@@ -194,7 +208,9 @@ export const packageReleasesFixture: ReleaseList = {
     number,
     digest: `sha256:${number}a3f9c1e07b52`,
     size: 1024,
-    contract: 1,
+    version: number === 4 ? "0.0.4" : `1.${number}.0`,
+    engine: "^1.0",
+    built_with: number === 4 ? null : builtWith,
     envelope_hash: "sha256:0e1d",
     tools: ["trade_token_info"],
     status: "published",

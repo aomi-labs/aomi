@@ -1,0 +1,101 @@
+import { CHAIN_NAMES } from "./chains";
+
+/** EVM chain words from the package vocabulary. */
+export const PACKAGE_EVM_CHAINS: ReadonlyMap<string, number> = new Map<
+  string,
+  number
+>([
+  ["ethereum", 1],
+  ["sepolia", 11155111],
+  ["arbitrum", 42161],
+  ["optimism", 10],
+  ["polygon", 137],
+  ["base", 8453],
+  ["megaeth", 4326],
+  ["robinhood", 4663],
+  ["robinhood-testnet", 46630],
+  ["monad", 143],
+  ["monad-testnet", 10143],
+  ["arc", 5042],
+  ["arc-testnet", 5042002],
+  ["unifi-testnet", 2092151908],
+  ["bsc", 56],
+  ["gnosis", 100],
+  ["unichain", 130],
+  ["zksync-era", 324],
+  ["worldchain", 480],
+  ["stable", 988],
+  ["hyperevm", 999],
+  ["tempo", 4217],
+  ["avalanche", 43114],
+  ["katana", 747474],
+]);
+
+export function wildcardFamily(chain: string): "evm" | "svm" | undefined {
+  if (chain === "evm" || chain === "evm:*") return "evm";
+  if (chain === "svm" || chain === "svm:*") return "svm";
+}
+
+/** The Solana cluster a chain word names: the host's exact networks
+ * `solana:<cluster>`, and the older bare `solana` for mainnet. */
+export function solanaCluster(chain: string): string | undefined {
+  if (chain === "solana") return "mainnet";
+  if (chain.startsWith("solana:") && chain.length > 7) return chain.slice(7);
+}
+
+/** One spelling per network, so `solana` and `solana:mainnet` are the same one. */
+export function packageChainKey(chain: string): string {
+  const cluster = solanaCluster(chain);
+  return cluster ? `solana:${cluster}` : chain;
+}
+
+/** The family of a chain word or wildcard; `undefined` for an unknown word. */
+export function packageChainFamily(chain: string): "evm" | "svm" | undefined {
+  return (
+    wildcardFamily(chain) ??
+    (solanaCluster(chain)
+      ? "svm"
+      : PACKAGE_EVM_CHAINS.has(chain)
+        ? "evm"
+        : undefined)
+  );
+}
+
+const titleCase = (word: string) =>
+  word
+    .split("-")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+
+/** A chain word as people read it: `base` → Base, `unifi-testnet` → Unifi
+ * Testnet, `solana:mainnet` → Solana, `solana:devnet` → Solana Devnet,
+ * `evm:*` → All EVM chains. */
+export function packageChainLabel(chain: string): string {
+  switch (wildcardFamily(chain)) {
+    case "evm":
+      return "All EVM chains";
+    case "svm":
+      return "All Solana chains";
+  }
+  const cluster = solanaCluster(chain);
+  if (cluster)
+    return cluster === "mainnet" ? "Solana" : `Solana ${titleCase(cluster)}`;
+  const id = PACKAGE_EVM_CHAINS.get(chain);
+  if (id && CHAIN_NAMES[id]) return CHAIN_NAMES[id];
+  return titleCase(chain);
+}
+
+/** Whether a row serving `chains` runs on `selected`: the same network (any
+ * spelling), or a wildcard of its family. */
+export function matchesPackageChain(
+  chains: readonly string[],
+  selected: string,
+): boolean {
+  const family = packageChainFamily(selected);
+  const key = packageChainKey(selected);
+  return chains.some(
+    (chain) =>
+      packageChainKey(chain) === key ||
+      (family !== undefined && wildcardFamily(chain) === family),
+  );
+}

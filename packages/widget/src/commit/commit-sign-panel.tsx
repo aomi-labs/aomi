@@ -367,7 +367,6 @@ export function CommitSignPanel({ handle, onClose }: CommitSignPanelProps) {
             <CommitApprovePanel
               handle={handle}
               signing={inFlight}
-              pendingLabel={pendingLabel}
             />
           </Suspense>
         ) : null}
@@ -388,7 +387,6 @@ export function CommitSignPanel({ handle, onClose }: CommitSignPanelProps) {
                 lifecycle.phase,
               )
             }
-            pendingLabel={pendingLabel}
             approveDisabled={!canSign}
             connect={
               awaitingWallet && !connected

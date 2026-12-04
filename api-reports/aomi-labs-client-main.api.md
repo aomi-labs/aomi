@@ -499,6 +499,8 @@ export interface AgentCard {
     // (undocumented)
     display_name: string;
     // (undocumented)
+    includes_unverified?: boolean;
+    // (undocumented)
     metadata: Record<string, unknown>;
 }
 
@@ -703,6 +705,7 @@ export class AomiAccountPackages {
     setChoice(packageId: number, enabled: boolean, options?: {
         threadId?: string;
         account?: string;
+        accept?: boolean;
     }): Promise<AomiPackage>;
     setSecret(packageId: number, slot: string, value: string, options?: {
         account?: string;
@@ -779,6 +782,20 @@ export class AomiAgent {
             nextCursor?: string;
         }>;
     };
+}
+
+// @public (undocumented)
+export interface AomiAgentPackageResolution {
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    range: string;
+    // (undocumented)
+    release: number | null;
+    // (undocumented)
+    verified: boolean;
+    // (undocumented)
+    version: string | null;
 }
 
 // @public (undocumented)
@@ -1001,6 +1018,20 @@ export type AomiBrowserOAuthOptions = CommonOAuthOptions & {
     getWidgetBearer: () => Promise<string | null | undefined>;
     popup?: (url: string, target: string, features: string) => Window | null;
 };
+
+// @public
+export interface AomiBuiltWith {
+    // (undocumented)
+    build_core: string;
+    // (undocumented)
+    build_core_rev?: string | null;
+    // (undocumented)
+    bundle_format: number;
+    // (undocumented)
+    interfaces: string[];
+    // (undocumented)
+    sdk?: string | null;
+}
 
 // @public (undocumented)
 export type AomiCardFundingMethod = {
@@ -1497,21 +1528,33 @@ export interface AomiPackage extends AomiPublicPackage {
     available: boolean;
     checked: AomiPackageChecks | null;
     choice: boolean | null;
+    consent?: {
+        accepted_at: string;
+    } | null;
     enabled: boolean;
     // (undocumented)
     envelope: AomiPackageEnvelope;
     // (undocumented)
     listed: boolean;
-    live: {
+    // (undocumented)
+    listing?: AomiPackageListing;
+    live: AomiReleaseVersion & {
         release: number | null;
         digest: string;
     };
+    needs_consent?: boolean;
     // (undocumented)
     package_id: number;
     prepares: AomiPackageFamily[];
     // (undocumented)
     reason: AomiPackageReason;
     removable: boolean;
+    // (undocumented)
+    running?: {
+        release: number | null;
+        version: string | null;
+        why: "live" | "range" | "last_verified" | "needs_consent" | "no_match";
+    } | null;
     // (undocumented)
     slots: AomiPackageSlot[];
     tools: {
@@ -1521,11 +1564,30 @@ export interface AomiPackage extends AomiPublicPackage {
 }
 
 // @public
+export interface AomiPackageCapabilities {
+    // (undocumented)
+    chains: string[];
+    // (undocumented)
+    hash: string;
+    // (undocumented)
+    secrets: AomiPackageCredential[];
+    signatures: (AomiPackageSignature & {
+        chains: string[];
+        contracts: string[];
+    })[];
+    // (undocumented)
+    sites: string[];
+    // (undocumented)
+    transactions: AomiPackageFamily[];
+}
+
+// @public
 export interface AomiPackageCatalog {
     // (undocumented)
     agent: {
         id: string;
         display_name: string;
+        includes_unverified?: boolean;
     };
     // (undocumented)
     packages: AomiPackage[];
@@ -1536,6 +1598,27 @@ export interface AomiPackageChecks {
     actions: string[];
     contracts: number;
     evaluator?: string;
+}
+
+// @public
+export interface AomiPackageCredential {
+    // (undocumented)
+    hosts: string[];
+    // (undocumented)
+    name: string;
+    // (undocumented)
+    owner: "person" | "builder";
+    // (undocumented)
+    use: {
+        header: string;
+        format?: string | null;
+    } | {
+        query: string;
+    } | {
+        hmac: "utf8" | "base64";
+    } | {
+        reveal: boolean;
+    };
 }
 
 // @public
@@ -1552,6 +1635,9 @@ export interface AomiPackageEnvelope {
 // @public
 export type AomiPackageFamily = "evm" | "svm";
 
+// @public (undocumented)
+export type AomiPackageListing = "unlisted" | "listed" | "delisted";
+
 // @public
 export type AomiPackageReason = "agent_listed" | "agent_default" | "chosen_on" | "chosen_off" | "off_by_default";
 
@@ -1565,10 +1651,11 @@ export interface AomiPackageSecretStatus {
 
 // @public
 export interface AomiPackageSignature {
-    // (undocumented)
     domains: {
-        chain_id: number;
-        verifying_contract: string;
+        chain_id?: number;
+        verifying_contract?: string;
+        name?: string;
+        version?: string;
     }[];
     // (undocumented)
     kind: "evm-typed-data" | "evm-message" | "svm-message";
@@ -1932,6 +2019,8 @@ export type AomiProviderBinding = {
 
 // @public
 export interface AomiPublicPackage {
+    // (undocumented)
+    capabilities?: AomiPackageCapabilities;
     chains: string[];
     // (undocumented)
     description: string;
@@ -1939,6 +2028,7 @@ export interface AomiPublicPackage {
     // (undocumented)
     icon_url: string | null;
     id: string;
+    readable?: boolean;
     // (undocumented)
     skills: {
         id: string;
@@ -1949,6 +2039,16 @@ export interface AomiPublicPackage {
     // (undocumented)
     tool_count: number;
     verified: boolean;
+}
+
+// @public
+export interface AomiReleaseVersion {
+    // (undocumented)
+    built_with?: AomiBuiltWith | null;
+    // (undocumented)
+    engine?: string;
+    // (undocumented)
+    version?: string;
 }
 
 // @public (undocumented)
@@ -2234,6 +2334,9 @@ export const arcTestnet: {
     verifyHash?: ((client: viem.Client, parameters: viem.VerifyHashActionParameters) => Promise<viem.VerifyHashActionReturnType>) | undefined;
 };
 
+// @public
+export const asksConsent: (row: AomiPackage) => boolean;
+
 // @public (undocumented)
 export type AssembledSvmInstruction = Schemas["AssembledSvmInstruction"];
 
@@ -2408,6 +2511,9 @@ export function capabilityHintPayload(selections: readonly CapabilitySelection[]
 
 // @public (undocumented)
 export type CapabilityKind = "agent" | "package" | "chain" | "wallet";
+
+// @public
+export function capabilityLines(scope: PackageScope): string[];
 
 // @public
 export type CapabilitySelection = {
@@ -2808,6 +2914,9 @@ export function createSiweAccountAuthAdapter(input: {
 export function createSiwsAccountAuthAdapter(input: {
     getSigner(): Promise<SiwsAccountSessionSigner>;
 }): AccountAuthAdapter;
+
+// @public
+export function credentialLine(input: AomiPackageCredential): string;
 
 // @public (undocumented)
 export type CreditBalance = components["schemas"]["CreditBalance"];
@@ -3270,6 +3379,9 @@ export function isMessageCommit(view: CommitView): boolean;
 // @public
 export function isMessageReview(review: ActionRequest | undefined): review is MessageCommitReview;
 
+// @public
+export function isPackageCapabilities(value: unknown): value is AomiPackageCapabilities;
+
 // @public (undocumented)
 export const isTerminalCommit: (view: CommitView) => boolean;
 
@@ -3339,6 +3451,9 @@ export type Logger = {
 
 // @public (undocumented)
 export const MANUAL_SIGNATURE_ADMISSION_UNAVAILABLE = "Manual EVM execution signatures are unavailable because a fresh safety admission cannot be claimed.";
+
+// @public
+export function matchesPackageChain(chains: readonly string[], selected: string): boolean;
 
 // @public
 export function matchPolicyIds(policies: Pick<AomiWalletPolicies, "rules" | "enforcement">, typed: string): string[];
@@ -3621,7 +3736,47 @@ export function oauth(options: AomiDeviceOAuthOptions | AomiBrowserOAuthOptions)
 export type OnChainOutcome = "success" | "reverted";
 
 // @public
+export const PACKAGE_EVM_CHAINS: ReadonlyMap<string, number>;
+
+// @public
+export function packageChainFamily(chain: string): "evm" | "svm" | undefined;
+
+// @public
+export function packageChainKey(chain: string): string;
+
+// @public
+export function packageChainLabel(chain: string): string;
+
+// @public
 export function packageMentions(rows: readonly AomiPublicPackage[]): MentionItem[];
+
+// @public
+export type PackageReview = {
+    scope: PackageScope;
+    unreadable?: never;
+} | {
+    unreadable: string;
+    scope?: never;
+};
+
+// @public
+export function packageReview(row: AomiPackage): PackageReview;
+
+// @public
+export interface PackageScope {
+    chains: string[];
+    // (undocumented)
+    prepares: AomiPackageFamily[];
+    // (undocumented)
+    secrets: AomiPackageCredential[];
+    // (undocumented)
+    signs: AomiPackageSignature[];
+    // (undocumented)
+    sites: string[];
+}
+
+// @public
+export function packageScope(row: AomiPackage): PackageScope;
 
 // @public (undocumented)
 export function parseChainId(value: unknown): number | undefined;
@@ -3909,6 +4064,9 @@ export function policyOnChain(policies: Held, id: string, provider?: string): Ao
 // @public (undocumented)
 export function posterFromClient(client: AomiClient): AuthorizationPoster;
 
+// @public (undocumented)
+export const preparesTitle: (families: readonly AomiPackageFamily[]) => string;
+
 // @public
 export function projectCommitLifecycle(view: CommitView, phase?: CommitSubmissionPhase, recovery?: CommitRecoveryRecord, onChain?: OnChainOutcome): CommitPresentation;
 
@@ -4161,6 +4319,9 @@ export type SignableCommit = components["schemas"]["SignableCommit"];
 // @public
 export function signableTypedData(data: AomiPolicyTypedData, chainId: number): AomiSignableTypedData;
 
+// @public
+export function signatureLines(signatures: readonly AomiPackageSignature[]): string[];
+
 // @public (undocumented)
 export interface SimContext {
     // (undocumented)
@@ -4323,7 +4484,7 @@ export function summarizeSimulation(value: unknown): {
 } | undefined;
 
 // @public (undocumented)
-export const SUPPORTED_CHAIN_IDS: (1 | 10 | 31337 | 143 | 10143 | 4663 | 4326 | 5042 | 5042002 | 137 | 42161 | 8453 | 84532 | 11155111 | 59144 | 59141)[];
+export const SUPPORTED_CHAIN_IDS: (1 | 10 | 143 | 10143 | 4663 | 4326 | 5042 | 5042002 | 137 | 42161 | 8453 | 84532 | 11155111 | 59144 | 59141 | 31337)[];
 
 // @public (undocumented)
 export const SUPPORTED_CHAINS: readonly [{
@@ -4851,6 +5012,12 @@ export class TypedEventEmitter<EventMap extends Record<string, unknown> = Record
 }
 
 // @public
+export const unreadableScope = "Can't read everything this release may do, so it can't be accepted.";
+
+// @public (undocumented)
+export const unverifiedPackageWarning = "Not verified by Aomi. Its own checks don't count until Aomi verifies it, so what it prepares is only partly covered.";
+
+// @public
 export function upsertPolicy(policies: readonly AomiPolicy[], policy: AomiPolicy): AomiPolicy[];
 
 // @public (undocumented)
@@ -5068,6 +5235,9 @@ export function walletUserState(wallets: Wallets): UserState | undefined;
 
 // @public
 export const whitelistOnlyProvider: (policies: Pick<Held, "rules" | "providers">, network: string, provider?: string) => AomiPolicyProvider | undefined;
+
+// @public (undocumented)
+export function wildcardFamily(chain: string): "evm" | "svm" | undefined;
 
 // @public
 export function withBrowserSessionTransition<T>(transition: () => Promise<T>): Promise<T>;
