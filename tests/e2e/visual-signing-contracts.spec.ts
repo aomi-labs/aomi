@@ -234,6 +234,8 @@ test("wallet handoff failure, rejection, replay, and reload preserve one durable
   await expect(rejected).toHaveCount(1);
   await expect(page.getByTestId("activity-transaction")).toHaveCount(0);
   await expect(page.getByTestId("activity-history-row")).toHaveCount(1);
+  // The History line keeps the stage display's heading and mark.
+  await card();
 });
 
 test("controlled delayed child activity follows inner layout growth without moving the outer reader", async ({

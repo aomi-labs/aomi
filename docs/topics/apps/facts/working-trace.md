@@ -38,7 +38,9 @@ contract chip whose package logo is the row's lead icon shows its name only.
 
 An event without `display` is a plain row: its exact tool name, failed when its
 result (also a serialized child preview) is an error, else "Finished", never a
-claimed success. Child-agent steps arrive without display and render this way.
+claimed success. Child-agent steps arrive without display and render this way;
+the host pushes a child's tool row only once the call finished, so each is
+complete (never "Running") even while the child still works.
 The delegated agent row is monochrome and its name shrinks before the count.
 
 Icon keys resolve to monochrome marks in the text colour: `glyph:<name>`
@@ -56,9 +58,11 @@ most one Result chip, and the step count.
 
 - The sentence joins the steps' `phrase` (verb, noun, owner) from the highest
   `tier` present (0 sign, 1 stage/simulate/package write, 2 package read,
-  3 host read; `quiet` steps never join). A step with `absorb` folds into a
-  step of the burst whose `refs` hold one of `absorb.into`, never by position;
-  with nothing to fold into it joins like any step. One clause of the next
+  3 host read; `quiet` steps never join). A step with `absorb` folds into
+  another step of the burst whose `refs` hold one of `absorb.into` (never into
+  itself: an approval of a token to its own contract names its own target),
+  never by position; with nothing to fold into it joins like any step, and so
+  does a display from before typed targets (`absorb` as a string). One clause of the next
   tier joins when it is about the same owner. Same verb and noun for several
   owners: "Prepared Morpho, Aave and Spark withdrawals", then three names and
   +N ("Prepared Morpho, Aave, Spark +1 withdrawals"); different nouns:
@@ -72,8 +76,10 @@ most one Result chip, and the step count.
 - The Result chip shows on the folded line only: a problem from any step
   (folded ones too) first, then money that moves, then what reads found. Only
   exact amounts (`units` + `decimals`, or `whole`) of one vouched asset (one
-  chain, one token address) add, times their `count`; answers add only across
-  different wallets; token counts never add. Anything else shows no chip.
+  chain, one token address) add, times their `count`; answers add only when
+  every one carries the same host group key (a balance and an allowance never
+  add) and comes from a different wallet (EVM addresses compared in one case,
+  Solana as written); token counts never add. Anything else shows no chip.
 - While the burst runs, the line is the running step's title, never a context
   step's.
 
@@ -93,11 +99,14 @@ other chips, and its own raw args/result toggle keyed by call id. The line and
 
 To-sign and History cards keep their layout. A card's heading and icon come
 from one source (`ActivityTransaction.face`): `CommitView.display` when the
-card is that commit's only row; else the card's own label (each leg of a
-shared commit keeps its own heading); else the display of the stage step that
-staged just that record. The full label shows on hover. Token logos come from
-`/api/tokens/<id>/icon`, which the edge proxies on Portal and Build like
-package icons.
+card is that commit's only row and stands for every source the commit declares
+(its batch sources or stage ids, so a leg loaded alone keeps its own heading);
+else the card's own label (each leg of a shared commit keeps its own heading);
+else the display of the stage step that staged just that record. The full
+label shows on hover. Trace token logos come from `/api/tokens/<id>/icon`,
+which the edge proxies on Portal and Build like package icons. The wallet
+review card's balance and approval rows still pick their glyph locally (ETH,
+NFT or coin) until the host sends `token:<id>` icon keys on them.
 
 ## Verification
 
