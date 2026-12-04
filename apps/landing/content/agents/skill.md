@@ -3,67 +3,60 @@ name: aomi
 description: Discover, simulate, and finish onchain transactions on EVM chains and Solana.
 ---
 
-# Aomi transaction guide
+# Aomi
 
-Use the HTTP API at `https://api.aomi.dev`. Search and simulation are free.
-A run returns a priced Build preview. Payment is required to take the transactions.
+Aomi turns a short program of tool calls into simulated, priced transactions
+you can hand off, sign yourself, or have Aomi execute. Everything below is plain
+HTTP against `https://api.aomi.dev`. Searching and simulating are free.
 
-## 1. Discover the tools
+## 1. Find tools
 
-- `GET /v1/catalog?q=swap&limit=20&offset=0` searches packages and tools. Advance
-  `offset` by the number of tools returned until you reach the total.
-- `GET /v1/catalog/aomi/swap` lists that package's tools and instructions.
-  `GET /v1/catalog/swap_prepare` or `GET /v1/catalog/aomi/swap/swap_prepare` gives
-  its input schema. `swap_prepare` needs a funded sender and takes `amount` as a string.
-- `GET /v1/catalog/dsl` returns the program guide.
+- `GET /v1/catalog?q=swap` searches packages and tools. Page with `limit` and
+  `offset` up to `tools.total`.
+- `GET /v1/catalog/{tool}` gives a tool's input schema; `GET /v1/catalog/{publisher}/{package}`
+  a package's tools and instructions.
+- `GET /v1/catalog/dsl` is the program guide. Read it before your first run.
 
-## 2. Run a free simulation
+## 2. Run a program
 
-Simulate a zero-value transfer on Base. Set `SENDER` to the address that
-will sign to get a review link. Leave it unset for a simulation-only preview.
+`POST /v1/run` with `{"program": "...", "sender": "0x…"}`. Staging tools return
+`steps`; end the program with one `evm_simulate` or `svm_simulate` over all of
+them, in order:
 
 ```sh
-API=https://api.aomi.dev
-curl -fsS "$API/v1/catalog/evm_stage_tx" | jq -e '.tool.input_schema'
-curl -fsS "$API/v1/catalog/evm_simulate" | jq -e '.tool.input_schema'
-
-jq -n --arg sender "${SENDER:-}" '
-  ($sender | if . == "" then "0x0000000000000000000000000000000000000001" else . end) as $recipient |
-  {program: ("t=$(evm_stage_tx chain_id=8453 to=" + $recipient +
-    " value=\"0\" data=\"0x\" description=\"Zero-value transfer\")\nevm_simulate steps=[$t.step]")} +
-  (if $sender == "" then {} else {sender: $sender} end)
-' | curl -sS "$API/v1/run" -H 'Content-Type: application/json' --data-binary @-
+curl -sS https://api.aomi.dev/v1/run -H 'Content-Type: application/json' -d '{
+  "program": "a=$(evm_stage_tx chain_id=8453 to=0x000000000000000000000000000000000000dEaD value=\"0\" data=\"0x\" description=\"Zero-value transfer\")\nevm_simulate steps=$a.steps",
+  "sender": "0xYourSigner"
+}'
 ```
 
-For the real intent, use the requested chain, recipient and amount. End the
-program with one `evm_simulate` or `svm_simulate` over the entire ordered batch.
-A multi-step tool returns a `steps` array. Forward it whole, or include every
-element in the flat list when combining several calls.
+`sender` is the wallet that will sign. Without it the run uses a simulation
+account and its Builds are previews only. A signed-in caller (OAuth bearer)
+omits it and runs as its account wallet.
 
-- **Anonymous preview:** omit `sender` to use Aomi's simulation account.
-  Expect `policy.passes: false` with `sender` in `blocked_by`.
-- **Anonymous handoff or self-signing:** rerun with the actual signer's funded
-  address as `sender` in the JSON body. Keep the full reply private. Check
-  `builds[].policy.passes` and the Build-level effects, fees and price.
-- **Signed-in execution:** send an OAuth bearer and a unique `Idempotency-Key` header. Omit `sender`. Aomi uses
-  your account wallet. Use a grant with `aomi:execute` for account commit.
+The reply has `value`, `error`, `next` and `builds[]`. Each Build carries its
+transactions' summaries, `effects`, `fees`, `price` and a `policy` verdict.
+Keep the reply's `cap` private: it is the key to these Builds.
 
-## 3. Finish the Build
+## 3. Finish a Build
 
-- **Hand off:** for a passing anonymous Build, give the person its returned
-  `review_url` with the `#rcap_…` fragment intact. Check that the link stays in
-  the environment you ran against. The review page shows effects, fees and price
-  before the person pays and signs. Keep the run's broader `cap` private.
-- **Retrieve and self-sign:** use `Authorization: Bearer <cap>` and send
-  `digest` and `client_request_id`. The first reply can be `402` with
-  `PAYMENT-REQUIRED`. Retry with the x402 proof in `PAYMENT-SIGNATURE`, then
-  verify, sign and broadcast the returned unsigned transactions.
-- **Account commit:** send `digest`, `wallet` and `client_request_id` with the
-  `aomi:execute` bearer. Aomi charges account credits and signs and broadcasts
-  under the wallet's rules.
+Only a Build whose `policy.passes` is true can be finished. Each way is charged
+once per Build.
 
-Follow `next` and apply `policy.fix` or the error's `fix` before proceeding.
-Reuse the same `client_request_id` and digest on retries of a write.
+- **Hand off:** give the person `review_url` (keep its `#rcap_…` fragment). They
+  review, pay and sign in their own wallet.
+- **Retrieve:** `POST /v1/builds/{id}/retrieve` with `Authorization: Bearer <cap>`,
+  `{digest, client_request_id}`. Answer the `402` challenge with an x402 proof in
+  `PAYMENT-SIGNATURE`, then sign and broadcast the unsigned transactions yourself.
+- **Commit:** `POST /v1/builds/{id}/commit` with an `aomi:execute` bearer and
+  `{digest, wallet, client_request_id}`. Aomi signs and broadcasts within the
+  wallet's rules.
+
+## Follow `next`
+
+Every reply and error carries `next`: the tool to call, its args and why.
+Apply `policy.fix` or the error's `fix` first. Retry a write with the same
+`client_request_id`.
 
 <!-- BEGIN GENERATED by scripts/generate-contracts.ts; do not edit -->
 | `next.tool` | HTTP |
@@ -74,6 +67,4 @@ Reuse the same `client_request_id` and digest on retries of a write.
 | `aomi_commit` | `POST /v1/builds/{id}/commit` |
 <!-- END GENERATED -->
 
-MCP is available at `https://mcp.aomi.dev/`. Use the tool names above and pass
-the run cap as `cap` when calling anonymously.
-For the CLI, install `@aomi-labs/cli` and run `aomi --help`.
+The same tools are also served over MCP and by the `aomi` CLI.

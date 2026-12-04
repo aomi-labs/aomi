@@ -4,69 +4,43 @@ import { GET } from "./skill-md";
 
 afterEach(() => vi.unstubAllEnvs());
 
+const served = async (url: string) => {
+  const response = await GET(new Request(url));
+  expect(response.status).toBe(200);
+  return response.text();
+};
+
 describe("GET /skill.md", () => {
-  it("uses the staging server config throughout the served guide", async () => {
-    vi.stubEnv("BACKEND_URL", "https://api-staging.aomi.dev/");
-    vi.stubEnv("NEXT_PUBLIC_BACKEND_URL", "https://api.aomi.dev");
-    const response = await GET(
-      new Request("https://staging.aomi.dev/skill.md"),
-    );
-    expect(response.status).toBe(200);
-    expect(response.headers.get("content-type")).toContain("text/markdown");
-    const body = await response.text();
-    expect(body).toContain("API=https://api-staging.aomi.dev");
-    expect(body).toContain("https://mcp-staging.aomi.dev/");
-    expect(body).not.toMatch(/https:\/\/(?:api\.|mcp\.)?aomi\.dev\b/);
-  });
-
-  it.each([
-    ["https://api.aomi.dev", "https://mcp.aomi.dev"],
-    ["https://api-staging.aomi.dev", "https://mcp-staging.aomi.dev"],
-    ["https://api-rc.aomi.dev", "https://mcp-rc.aomi.dev"],
-  ])(
-    "keeps the public hosts for %s behind a loopback adapter",
-    async (api, mcp) => {
-      vi.stubEnv("BACKEND_URL", api);
-      const response = await GET(
-        new Request("http://127.0.0.1:40039/skill.md"),
-      );
-      expect(response.status).toBe(200);
-      const body = await response.text();
-      expect(body).toContain(`API=${api}`);
-      expect(body).toContain(`${mcp}/`);
-      expect(body).not.toMatch(/^source:/m);
-      expect(body).not.toMatch(
-        /https?:\/\/(?:127\.0\.0\.1|localhost)(?:[/:]|$)/,
-      );
-    },
-  );
-
-  it.each([undefined, "https://api.aomi.dev"])(
-    "uses the staging origin with BACKEND_URL=%s",
-    async (backend) => {
-      vi.stubEnv("BACKEND_URL", backend);
-      const response = await GET(new Request("https://staging.aomi.dev/skill"));
-      expect(response.status).toBe(200);
-      expect(await response.text()).toContain(
-        "API=https://api-staging.aomi.dev",
-      );
-    },
-  );
-
-  it("uses production hosts on the production site", async () => {
+  it("names the staging API on the staging site, whatever BACKEND_URL says", async () => {
     vi.stubEnv("BACKEND_URL", "https://api.aomi.dev");
-    const response = await GET(new Request("https://aomi.dev/skill.md"));
-    expect(response.status).toBe(200);
-    expect(await response.text()).toContain("https://mcp.aomi.dev/");
+    const body = await served("https://staging.aomi.dev/skill.md");
+    expect(body).toContain("https://api-staging.aomi.dev/v1/run");
+    expect(body).not.toMatch(/https:\/\/(?:api\.)?aomi\.dev\b/);
   });
 
-  it("omits the MCP pointer for an unrecognized backend", async () => {
-    vi.stubEnv("BACKEND_URL", "http://127.0.0.1:8080");
+  it("names the production API on the production site", async () => {
+    vi.stubEnv("BACKEND_URL", undefined);
+    expect(await served("https://aomi.dev/skill")).toContain(
+      "https://api.aomi.dev/v1/run",
+    );
+  });
+
+  it("uses BACKEND_URL on any other host", async () => {
+    vi.stubEnv("BACKEND_URL", "http://127.0.0.1:8080/");
+    const body = await served("http://localhost:3000/skill.md");
+    expect(body).toContain("http://127.0.0.1:8080/v1/run");
+    expect(body).not.toContain("aomi.dev");
+  });
+
+  it("refuses to guess an API it was not given", async () => {
+    vi.stubEnv("BACKEND_URL", undefined);
     const response = await GET(new Request("http://localhost:3000/skill.md"));
-    expect(response.status).toBe(200);
-    const body = await response.text();
-    expect(body).toContain("API=http://127.0.0.1:8080");
-    expect(body).not.toContain("MCP is available");
-    expect(body).not.toContain("mcp.aomi.dev");
+    expect(response.status).toBe(503);
+  });
+
+  it("is HTTP first and gives no MCP or CLI specifics", async () => {
+    vi.stubEnv("BACKEND_URL", "https://api.aomi.dev");
+    const body = await served("https://aomi.dev/skill.md");
+    expect(body).not.toMatch(/mcp[.-]|npm|npx|@aomi-labs\/cli/i);
   });
 });
