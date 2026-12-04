@@ -11,6 +11,7 @@ import {
   chipLabel,
   chipTitle,
   failedTally,
+  foldMoved,
   groupMembers,
   groupRows,
   memberChips,
@@ -294,6 +295,62 @@ describe("the Result chip", () => {
       result([at(holder), at(holder.replace(/ab$/, "AB"))]),
     ).toBeUndefined();
     expect(result([at("AbcD", SOLANA), at("abcd", SOLANA)])).toBe("10 SOL");
+  });
+});
+
+describe("a simulation's moved result", () => {
+  const out = amount(BASE, "5", "USDC", { direction: "out", label: "−5 USDC" });
+  const received = amount(BASE, "4.99", "USDT", {
+    direction: "in",
+    label: "+4.99 USDT",
+  });
+  const simulated = (into: string[], chip = out, extra = {}) =>
+    step("Simulated", "transactions", {
+      tier: 1,
+      icon: "glyph:simulate",
+      absorb: { kind: "simulate", into },
+      result: { kind: "moved", chip, ...extra },
+    });
+
+  it("shows on the swap's row only, never on the approval before it", () => {
+    const approval = step("Staged", "USDC approval", {
+      tier: 1,
+      refs: ["call:1", "eip155:8453:0xusdc"],
+      absorb: { kind: "approve", into: ["eip155:8453:0xrouter"] },
+    });
+    const swap = step("Staged", "swap", {
+      tier: 1,
+      refs: ["call:2", "eip155:8453:0xrouter"],
+    });
+    const folded = foldMoved(
+      steps([
+        approval,
+        swap,
+        simulated(["call:1", "call:2"], out, { received }),
+      ]),
+    );
+    expect(folded.map((s) => s.view.moved?.received?.label)).toEqual([
+      undefined,
+      "+4.99 USDT",
+      undefined,
+    ]);
+  });
+
+  it("counts one send once in the Result, simulated twice or then confirmed", () => {
+    const send = step("Staged", "USDC transfer", { tier: 1, refs: ["call:1"] });
+    const twice = [send, simulated(["call:1"]), simulated(["call:1"])];
+    expect(burstResult(groupRows(foldMoved(steps(twice))))?.chip.label).toBe(
+      "−5 USDC",
+    );
+    const receipt = step("Signed", "transaction", {
+      tier: 0,
+      icon: "glyph:sign",
+      ...moved(out),
+    });
+    const confirmed = [send, simulated(["call:1"]), receipt];
+    expect(
+      burstResult(groupRows(foldMoved(steps(confirmed))))?.chip.label,
+    ).toBe("−5 USDC");
   });
 });
 

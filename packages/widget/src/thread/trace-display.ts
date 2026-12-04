@@ -437,26 +437,29 @@ function absorbedViews(views: readonly StepView[]): Set<StepView> {
 }
 
 /**
- * Each step a passed simulation folds into takes the simulation's moved
- * result (`−54.79 USDT → +54.51 USDC`): the prepared or staged call is where
- * the money moves, and the simulation is what says how much.
+ * A passed simulation's moved result (`−54.79 USDT → +54.51 USDC`) shows on
+ * one row: the last step it folds into that is not an approval (an approval
+ * only grants; the money moves in the call after it). With none, it shows
+ * only in the burst's Result.
  */
 export function foldMoved<S extends { view: StepView }>(
   steps: readonly S[],
 ): S[] {
   const absorbed = absorbedViews(steps.map((step) => step.view));
-  const simulations = [...absorbed].filter(
-    (view) =>
-      view.display?.absorb?.kind === "simulate" &&
-      view.display.result?.kind === "moved",
-  );
-  return steps.map((step) => {
-    const refs = step.view.display?.refs ?? [];
-    const simulation = simulations.find(
-      (view) =>
-        view !== step.view &&
-        view.display!.absorb!.into.some((ref) => refs.includes(ref)),
+  const shown = new Map<StepView, StepView>();
+  for (const simulation of absorbed) {
+    const { absorb, result } = simulation.display!;
+    if (absorb?.kind !== "simulate" || result?.kind !== "moved") continue;
+    const row = steps.findLast(
+      ({ view }) =>
+        view !== simulation &&
+        view.display?.absorb?.kind !== "approve" &&
+        (view.display?.refs ?? []).some((ref) => absorb.into.includes(ref)),
     );
+    if (row) shown.set(row.view, simulation);
+  }
+  return steps.map((step) => {
+    const simulation = shown.get(step.view);
     if (!simulation) return step;
     const { chip, received } = simulation.display!.result!;
     return {
@@ -467,6 +470,48 @@ export function foldMoved<S extends { view: StepView }>(
       },
     };
   });
+}
+
+/** The staged calls (`call:3`, `ix:4`) a moved result covers. */
+const coveredCalls = (view: StepView) =>
+  (view.display?.absorb?.kind === "simulate"
+    ? view.display.absorb.into
+    : (view.display?.refs ?? [])
+  ).filter((ref) => /^(call|ix):/.test(ref));
+
+/**
+ * Each staged call's movement once: a confirmed receipt over a simulation
+ * over a prepared call's own reading; a second result for the same calls
+ * drops. A receipt naming no call replaces every forecast; results that
+ * cover some of the same calls do not provably add up (undefined).
+ */
+function movedOnce<R extends { view: StepView }>(
+  results: readonly R[],
+): R[] | undefined {
+  const rank = ({ view }: R) =>
+    view.display?.icon === "glyph:sign"
+      ? 0
+      : view.display?.absorb?.kind === "simulate"
+        ? 1
+        : 2;
+  const kept: R[] = [];
+  const claimed = new Set<string>();
+  let receiptCoversAll = false;
+  for (const result of [...results].sort((a, b) => rank(a) - rank(b))) {
+    const calls = coveredCalls(result.view);
+    if (rank(result) > 0 && receiptCoversAll) continue;
+    if (!calls.length) {
+      receiptCoversAll ||= rank(result) === 0;
+      kept.push(result);
+      continue;
+    }
+    const seen = calls.filter((call) => claimed.has(call)).length;
+    if (seen === calls.length) continue;
+    if (seen) return undefined;
+    calls.forEach((call) => claimed.add(call));
+    kept.push(result);
+  }
+  return kept;
 }
 
 // ---------------------------------------------------------------------------
@@ -752,9 +797,8 @@ export function burstHeading<S extends { view: StepView }>(
 
 /**
  * What a folded burst shows as its result: a problem first (from any step,
- * folded or not), then money that moves (a passed simulation's, over the
- * calls it folds into), then the answer to the question. What does not
- * provably add up shows none.
+ * folded or not), then money that moves (each staged call's once), then the
+ * answer to the question. What does not provably add up shows none.
  */
 export function burstResult<S extends { view: StepView }>(
   rows: readonly TraceRow<S>[],
@@ -772,7 +816,8 @@ export function burstResult<S extends { view: StepView }>(
       !(view.display?.absorb?.kind === "simulate" && result?.kind === "moved");
     return result && !folded && !view.moved ? [{ view, ...result }] : [];
   });
-  const moved = results.filter((result) => result.kind === "moved");
+  const moved = movedOnce(results.filter((result) => result.kind === "moved"));
+  if (!moved) return undefined;
   if (moved.length === 1) {
     const { chip, received } = moved[0]!;
     return { chip, ...(received ? { received } : {}) };
