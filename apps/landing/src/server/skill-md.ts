@@ -27,9 +27,7 @@ export async function GET(request: Request) {
     );
   }
 
-  let body = readAgentFile("skill.md")
-    .replaceAll("https://api.aomi.dev", api)
-    .replaceAll("https://aomi.dev", site);
+  let body = readAgentFile("skill.md").replaceAll("https://api.aomi.dev", api);
   const mcp = mcpOrigins[api];
   body = mcp
     ? body.replaceAll("https://mcp.aomi.dev", mcp)

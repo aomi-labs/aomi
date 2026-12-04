@@ -1,7 +1,6 @@
 ---
 name: aomi
 description: Discover, simulate, and finish onchain transactions on EVM chains and Solana.
-source: https://aomi.dev/skill.md
 ---
 
 # Aomi transaction guide
