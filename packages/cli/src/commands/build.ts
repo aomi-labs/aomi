@@ -1,11 +1,19 @@
 import { execFileSync } from "node:child_process";
 import {
+  chmodSync,
+  closeSync,
   existsSync,
+  fchmodSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readFileSync,
+  readlinkSync,
+  realpathSync,
   renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -65,10 +73,11 @@ type Packed = { digest: string; coverage?: string };
 
 /** The Build edge: `--build-url`, else `AOMI_BUILD_URL`, else aomi.build. */
 export const buildOrigin = (flags: { buildUrl?: string }) =>
-  (flags.buildUrl ?? process.env.AOMI_BUILD_URL ?? "https://aomi.build").replace(
-    /\/+$/,
-    "",
-  );
+  (
+    flags.buildUrl ??
+    process.env.AOMI_BUILD_URL ??
+    "https://aomi.build"
+  ).replace(/\/+$/, "");
 
 /** The Build API route serving the live `aomi/tokens` release as a
  * bundle, the form `aomi-build-core --tokens` reads. */
@@ -255,11 +264,14 @@ export async function bundle(
 ): Promise<Packed> {
   at("build");
   const built = component(entry, flags);
-  // Pack and check beside `out`, then rename: a failed run never replaces
-  // the last bundle that passed.
-  const partial = `${out}.${process.pid}.partial`;
+  // Pack and check beside `out`'s target, then rename: a failed run never
+  // replaces the last bundle that passed. The replacement keeps an existing
+  // tar's mode and a symlinked `out` keeps pointing at it.
+  const target = destination(out);
+  const partial = `${target}.${process.pid}.partial`;
   try {
     at("pack");
+    const mode = staged(partial, target);
     const packed = core<Packed>([
       "pack",
       entry.dir,
@@ -267,15 +279,49 @@ export async function bundle(
       "--out",
       partial,
     ]);
+    if (mode !== undefined) chmodSync(partial, mode);
     at("check");
     const { coverage } = refusedBy(
       await tokens.reply<{ coverage?: string }>(["check", partial]),
     );
-    renameSync(partial, out);
+    renameSync(partial, target);
     return { ...packed, coverage };
   } finally {
     rmSync(partial, { force: true });
   }
+}
+
+/** The file `out` names: a symlink's target, even a dangling one. */
+function destination(out: string): string {
+  try {
+    return realpathSync(out);
+  } catch {
+    return lstatSync(out, { throwIfNoEntry: false })?.isSymbolicLink()
+      ? resolve(dirname(out), readlinkSync(out))
+      : out;
+  }
+}
+
+/**
+ * Creates `partial` owner-writable with `target`'s other permission bits when
+ * `target` exists, so the core's in-place write never widens them, and
+ * returns `target`'s mode to restore; a new tar gets the core's own (umask)
+ * mode, as before.
+ */
+function staged(partial: string, target: string): number | undefined {
+  let mode: number;
+  try {
+    mode = statSync(target).mode & 0o7777;
+  } catch {
+    return undefined;
+  }
+  const fd = openSync(partial, "w", mode | 0o200);
+  try {
+    fchmodSync(fd, mode | 0o200);
+  } finally {
+    closeSync(fd);
+  }
+  return mode;
 }
 
 /** A core reply, its refusal as a CLI error. */

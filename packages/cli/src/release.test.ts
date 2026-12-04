@@ -8,11 +8,14 @@ import {
   copyFileSync,
   cpSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -1266,7 +1269,10 @@ answer({});
       withTokens("price");
       withTokens("quote");
       write("packages/plain/aomi.toml", '[package]\nname = "plain"\n');
-      write("canned.json", JSON.stringify({ check: { coverage: "all titled" } }));
+      write(
+        "canned.json",
+        JSON.stringify({ check: { coverage: "all titled" } }),
+      );
       const out = join(root, "dist");
       const result = await cli("build", "pack", "--root", root, "--out", out);
       expect(result.code).toBe(0);
@@ -1388,7 +1394,8 @@ answer({});
       const refusal = {
         error: {
           code: "manifest_invalid",
-          message: "my-tokens.tar has no [onchain] tokens; pass --tokens <aomi/tokens folder or bundle file>",
+          message:
+            "my-tokens.tar has no [onchain] tokens; pass --tokens <aomi/tokens folder or bundle file>",
         },
       };
       write("canned.json", JSON.stringify({ check: refusal }));
@@ -1408,7 +1415,10 @@ answer({});
         "packages/price/onchain.toml",
         '[onchain.msol]\naddress = { solana = "mSoL" }\ntoken = { symbol = "mSOL", decimals = 9 }\n',
       );
-      write("canned.json", JSON.stringify({ check: { coverage: "all titled" } }));
+      write(
+        "canned.json",
+        JSON.stringify({ check: { coverage: "all titled" } }),
+      );
       const packed = await cli(
         "build",
         "pack",
@@ -1449,7 +1459,10 @@ answer({});
 
     it("publish reports its registry and coverage per package, a failed fetch at check", async () => {
       withTokens("price");
-      write("canned.json", JSON.stringify({ check: { coverage: "no title: price" } }));
+      write(
+        "canned.json",
+        JSON.stringify({ check: { coverage: "no title: price" } }),
+      );
       answers["POST /api/build/packages/alice%2Fprice/releases"] =
         Response.json({
           package: "alice/price",
@@ -1496,9 +1509,7 @@ answer({});
           }),
         ],
       });
-      expect(
-        sent.filter((call) => call.method === "POST"),
-      ).toHaveLength(0);
+      expect(sent.filter((call) => call.method === "POST")).toHaveLength(0);
     });
 
     it("a pack that fails its check leaves the last checked bundle in place (RV-WIDGET3 B1)", async () => {
@@ -1522,12 +1533,58 @@ answer({});
       expect(readdirSync(out)).toEqual(["price.tar"]);
     });
 
+    it("a repack keeps a private tar's mode (RV-WIDGET4)", async () => {
+      write("aomi.toml", '[[packages]]\npath = "packages/price"\n');
+      write("packages/price/aomi.toml", '[package]\nname = "price"\n');
+      const out = join(root, "dist");
+      const tar = join(out, "price.tar");
+      const pack = () =>
+        cli("build", "pack", "--root", root, "--no-build", "--out", out);
+      const umask = process.umask(0o022);
+      try {
+        expect((await pack()).code).toBe(0);
+        chmodSync(tar, 0o600);
+        expect((await pack()).code).toBe(0);
+      } finally {
+        process.umask(umask);
+      }
+      expect(statSync(tar).mode & 0o777).toBe(0o600);
+      expect(readdirSync(out)).toEqual(["price.tar"]);
+    });
+
+    it("a repack through a symlinked tar writes its target (RV-WIDGET4)", async () => {
+      write("aomi.toml", '[[packages]]\npath = "packages/price"\n');
+      write("packages/price/aomi.toml", '[package]\nname = "price"\n');
+      const out = join(root, "dist");
+      const kept = join(root, "kept");
+      mkdirSync(out, { recursive: true });
+      mkdirSync(kept);
+      write("kept/price.tar", "old");
+      symlinkSync(join(kept, "price.tar"), join(out, "price.tar"));
+      const packed = await cli(
+        "build",
+        "pack",
+        "--root",
+        root,
+        "--no-build",
+        "--out",
+        out,
+      );
+      expect(packed.code).toBe(0);
+      expect(lstatSync(join(out, "price.tar")).isSymbolicLink()).toBe(true);
+      expect(readFileSync(join(kept, "price.tar"), "utf8")).toBe("bundle");
+      expect(readdirSync(kept)).toEqual(["price.tar"]);
+    });
+
     it("leaves TOML to the core: an i64 literal packs, a malformed manifest gets the core's refusal", async () => {
       write(
         "packages/price/aomi.toml",
         '[package]\nname = "price"\nversion = "1.4.0"\n\n[onchain.big]\naddress = { base = "0x1" }\nmax = 9007199254740993\n',
       );
-      write("canned.json", JSON.stringify({ check: { coverage: "all titled" } }));
+      write(
+        "canned.json",
+        JSON.stringify({ check: { coverage: "all titled" } }),
+      );
       const packed = await cli(
         "build",
         "pack",
@@ -1859,7 +1916,9 @@ describe("aomi build rollback", () => {
     answers["GET /api/build/agents/hoodit/releases"] = Response.json({
       agent: "alice/hoodit",
       live: 1,
-      releases: [{ number: 1, digest: null, created_at: "2026-11-11T14:02:00Z" }],
+      releases: [
+        { number: 1, digest: null, created_at: "2026-11-11T14:02:00Z" },
+      ],
     });
     const { code, stdout } = await cli("build", "releases", "agent", "hoodit");
     expect(code).toBe(0);
