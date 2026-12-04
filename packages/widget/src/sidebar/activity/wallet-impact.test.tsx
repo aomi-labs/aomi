@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { testIds } from "@/test-ids";
 import { WidgetStorageProvider } from "@/lib/widget-storage";
-import type { Action } from "@aomi-labs/client";
+import type { Action, Display } from "@aomi-labs/client";
 import { TransactionReview } from "./transaction-review";
 import type { ApprovalChange, Simulation } from "./presentation";
 
@@ -22,7 +22,11 @@ const simulation = (): Simulation => ({
 
 /** The review card; `backendUrl` is the Aomi origin an embedded widget is
  * configured with ("" on the Portal, which is that origin). */
-function review(request: Action["request"], backendUrl = "") {
+function review(
+  request: Action["request"],
+  backendUrl = "",
+  details?: Display["details"],
+) {
   return render(
     <WidgetStorageProvider scope={{ backendUrl }}>
       <TransactionReview
@@ -30,6 +34,7 @@ function review(request: Action["request"], backendUrl = "") {
           id: "action",
           revision: 1,
           request,
+          details,
         }}
         onApprove={() => undefined}
         onReject={() => undefined}
@@ -39,6 +44,99 @@ function review(request: Action["request"], backendUrl = "") {
 }
 
 describe("sidebar wallet disclosures", () => {
+  it("names an unknown token and its amount by the host's on-chain symbol and decimals", () => {
+    const aBasUSDC = "0x4e65fe4dba92790696d040ac24aa414708f5c0ab";
+    review({
+      type: "execute_evm",
+      transactions: [
+        {
+          chain_id: 8453,
+          from: account,
+          to: aBasUSDC,
+          data: "0x",
+          kind: "call",
+          label: "Withdraw",
+        },
+      ],
+      simulation: {
+        ...simulation(),
+        balanceChanges: [
+          {
+            account,
+            asset: aBasUSDC,
+            amount: "3000424",
+            direction: "out",
+            standard: "erc20",
+            symbol: "aBasUSDC",
+            decimals: 6,
+            chainId: 8453,
+          },
+        ],
+      },
+    });
+    const row = screen.getByTestId("asset-effect");
+    expect(row).toHaveTextContent("aBasUSDC");
+    expect(row).toHaveTextContent("−3");
+    expect(row).not.toHaveTextContent("Amount unavailable");
+    expect(
+      row.querySelector<HTMLElement>("[data-token-mark]")?.dataset.tokenSymbol,
+    ).toBe("aBa");
+  });
+
+  it("names an approved spender from the card's details", () => {
+    review(
+      {
+        type: "execute_evm",
+        transactions: [
+          {
+            chain_id: 8453,
+            from: account,
+            to: asset,
+            data: "0x",
+            kind: "approval",
+            label: "Approve",
+          },
+        ],
+        simulation: {
+          ...simulation(),
+          approvals: [
+            {
+              account,
+              spender,
+              asset,
+              kind: "allowance",
+              standard: "erc20",
+              amount: "54790992",
+              symbol: "USDT",
+              decimals: 6,
+              approved: true,
+              unlimited: false,
+              chainId: 8453,
+            },
+          ],
+        },
+      },
+      "",
+      [
+        {
+          label: "Spender",
+          chip: {
+            kind: "contract",
+            chain: "eip155:8453",
+            address: spender.toUpperCase().replace("0X", "0x"),
+            label: "LI.FI",
+            name: "LI.FI Diamond",
+            icon: "package:aomi/lifi",
+          },
+        },
+      ],
+    );
+    const effect = screen.getByTestId("approval-effect");
+    expect(effect).toHaveTextContent("To LI.FI Diamond");
+    // A cap rounds up and keeps its precision's zeros.
+    expect(effect).toHaveTextContent("Allow 54.80 USDT");
+  });
+
   it.each([
     {
       kind: "allowance",

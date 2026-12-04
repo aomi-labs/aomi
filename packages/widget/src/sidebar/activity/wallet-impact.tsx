@@ -1,7 +1,5 @@
 "use client";
 import { cn } from "@/lib/cn";
-import { useTokenMetadata } from "./token-metadata";
-import { LoadingLine } from "@/ui/aomi/loading-pane";
 import { useState } from "react";
 import { ExactAmount } from "@/ui/exact-amount";
 import type {
@@ -237,15 +235,6 @@ function AssetChange({
   const incoming = change.direction === "in";
   const outgoing = change.direction === "out";
   const chainId = change.chainId ?? firstEvmChainId(request);
-  const fungible =
-    change.asset !== "native" &&
-    !change.tokenId &&
-    (change.standard == null || change.standard === "erc20");
-  const { metadata, loading } = useTokenMetadata(
-    supportedChains?.find((chain) => chain.id === chainId),
-    change.asset,
-    fungible && (!change.symbol?.trim() || change.decimals == null),
-  );
   const nativeSymbol =
     request.type === "execute_svm"
       ? "SOL"
@@ -253,13 +242,14 @@ function AssetChange({
         ? (supportedChains?.find((chain) => chain.id === chainId)
             ?.nativeCurrency?.symbol ?? getChainInfo(chainId)?.ticker)
         : undefined;
-  const symbol =
-    (change.symbol?.trim() || metadata?.symbol) ??
-    (change.asset === "native" ? nativeSymbol : undefined) ??
-    assetFallback(change.asset);
+  // The host names a token it does not vouch for by the symbol and decimals
+  // it reads on chain; without them the address stands in.
+  const ticker =
+    change.symbol?.trim() ||
+    (change.asset === "native" ? nativeSymbol : undefined);
+  const symbol = ticker ?? assetFallback(change.asset);
   const decimals =
     change.decimals ??
-    metadata?.decimals ??
     (change.asset === "native"
       ? request.type === "execute_svm"
         ? 9
@@ -287,7 +277,7 @@ function AssetChange({
         standard={change.standard}
         icon={change.icon}
         badge={change.badge}
-        symbol={symbol}
+        symbol={ticker}
       />
       {!change.tokenId &&
       change.standard !== "erc721" &&
@@ -317,13 +307,9 @@ function AssetChange({
             }
           >
             {decimals == null && /^\d+$/.test(change.amount) ? (
-              loading ? (
-                <LoadingLine className="w-14" />
-              ) : (
-                <span className="text-aomi-muted font-normal">
-                  Amount unavailable
-                </span>
-              )
+              <span className="text-aomi-muted font-normal">
+                Amount unavailable
+              </span>
             ) : (
               <span>
                 <ExactAmount
@@ -412,18 +398,20 @@ function AssetMark({
   );
 }
 
-/** The name the card's details give an approved spender ("LI.FI Diamond"). */
+/** The name the card's details give an approved spender: a package
+ * contract's own name ("LI.FI Diamond"), else the chip's label. */
 function spenderName(
   details: Display["details"],
   spender: string,
 ): string | undefined {
-  return details?.find(
+  const chip = details?.find(
     ({ label, chip }) =>
       label === "Spender" &&
       chip &&
       "address" in chip &&
       chip.address?.toLowerCase() === spender.toLowerCase(),
-  )?.chip?.label;
+  )?.chip;
+  return chip && ((chip.kind === "contract" && chip.name) || chip.label);
 }
 
 function ApprovalEffect({
