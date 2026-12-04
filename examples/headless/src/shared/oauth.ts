@@ -1,9 +1,6 @@
 import type { AomiOAuthResource } from "@aomi-labs/client";
 
-const RESOURCE_SCOPES = {
-  agent: ["agent:read", "agent:write", "agent:actions:resolve"],
-  pipeline: ["pipeline:catalog", "pipeline:execute"],
-} as const;
+const RESOURCE_SCOPES = ["aomi:read", "aomi:act", "aomi:execute"];
 
 export type HeadlessOAuthConfig = {
   resource: AomiOAuthResource;
@@ -43,10 +40,10 @@ export function resolveHeadlessOAuthConfig(
     );
   }
 
-  const scopes = (rawScopes?.trim() || RESOURCE_SCOPES[kind].join(" "))
+  const scopes = (rawScopes?.trim() || RESOURCE_SCOPES.join(" "))
     .split(/\s+/)
     .filter(Boolean);
-  const allowed = new Set([...RESOURCE_SCOPES[kind], "offline_access"]);
+  const allowed = new Set([...RESOURCE_SCOPES, "offline_access"]);
   if (
     new Set(scopes).size !== scopes.length ||
     scopes.some((scope) => !allowed.has(scope))

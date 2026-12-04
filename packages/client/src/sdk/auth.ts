@@ -265,9 +265,7 @@ export function createOAuthAuthRuntime(input: {
         // One sign-in covers every target: Agent and Pipeline share `/v1`.
         const grant = await tokenProvider({
           resource: resourceFor(portalBaseUrl, targets[0] ?? "agent"),
-          scopes: [
-            ...new Set(targets.flatMap((target) => AUTH_SCOPES[target])),
-          ],
+          scopes: SIGN_IN_SCOPES,
         });
         if (!grant) {
           throw new AomiOAuthError(
@@ -452,20 +450,8 @@ export function createPassiveAuthController(
   };
 }
 
-const AUTH_SCOPES = {
-  agent: [
-    "agent:read",
-    "agent:write",
-    "agent:actions:resolve",
-    "offline_access",
-  ],
-  pipeline: ["pipeline:catalog", "pipeline:execute", "offline_access"],
-} as const;
-
-/** What the SDK asks for at its first sign-in: Agent and Pipeline. */
-const SIGN_IN_SCOPES = [
-  ...new Set([...AUTH_SCOPES.agent, ...AUTH_SCOPES.pipeline]),
-];
+/** What the SDK asks for at sign-in: the whole ladder, for Agent and Pipeline alike. */
+const SIGN_IN_SCOPES = ["aomi:read", "aomi:act", "aomi:execute", "offline_access"];
 
 function resourceFor(
   portalBaseUrl: string,
@@ -494,7 +480,7 @@ function authorizedTargets(
       // Only the `/v1` sign-in is used now; older per-resource grants aren't.
       if (
         grant.resource === apiResource(resource) &&
-        grant.scopes.includes(AUTH_SCOPES[target][0])
+        grant.scopes.includes("aomi:read")
       )
         targets.add(target);
     }

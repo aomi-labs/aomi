@@ -13,7 +13,7 @@ const grant: AomiOAuthGrant = {
   accessToken: "saved-token",
   refreshToken: "saved-refresh",
   expiresAt: Date.now() + 3_600_000,
-  scopes: ["agent:read"],
+  scopes: ["aomi:read"],
 };
 
 function transport() {
@@ -52,7 +52,7 @@ describe("persisted device client identity", () => {
       expect(
         await manager.tokenProvider({
           resource: `${origin}/v1/agent`,
-          scopes: ["agent:read"],
+          scopes: ["aomi:read"],
         }),
       ).toMatchObject({ accessToken: "saved-token" });
       expect(fetch).toHaveBeenCalledTimes(1);

@@ -94,8 +94,8 @@ describe("wrapFetchWithPaymentChallenges", () => {
 
     expect(response.status).toBe(200);
     expect(scopes).toEqual([
-      ["pipeline:execute"],
-      ["pipeline:execute", "payments:submit"],
+      ["aomi:act"],
+      ["aomi:act", "payments:submit"],
     ]);
   });
 

@@ -44,14 +44,14 @@ token is forwarded when it is `initialize`, `ping`, `tools/list`,
 `server/discover` or a notification, a public tool (`aomi_search`,
 `aomi_run`) or a cap tool (`aomi_read`, `aomi_retrieve`, whose `cap` argument
 api-server checks). Every other call needs an exact-resource OAuth token with
-`mcp` plus the tool's one scope from `MCP_TOOL_SCOPES`, the eight-tool table
-api-server's `tool_access` mirrors: `aomi_read` and `aomi_wallet` need
+the tool's one rung from `MCP_TOOL_SCOPES`, generated from the contract's
+`x-aomi-operations` (`pnpm generate:contracts`): `aomi_read` and `aomi_wallet` need
 `aomi:read`; `aomi_wallet_set`, `aomi_chat` and `aomi_retrieve` need
 `aomi:act`; `aomi_commit` needs `aomi:execute`. A higher rung satisfies a
 lower one, and the Edge forwards the grant's scopes with the lower rungs added.
 The Edge reads only the JSON-RPC method and tool name, never tool arguments.
 A missing or invalid token gets 401 `error="invalid_token"`; a token without
-the tool's scope gets 403 `error="insufficient_scope"` naming every MCP scope,
+the tool's rung gets 403 `error="insufficient_scope"` naming the ladder,
 before api-server is called. An authorized body that is not one JSON-RPC
 object (a batch, a scalar, invalid JSON) gets 400 with JSON-RPC error `-32600`.
 Agent-locked MCPs keep their
@@ -73,8 +73,10 @@ On the api host, the Edge forwards the One Aomi HTTP mirror to api-server:
 `POST /v1/builds/{bld_id}/retrieve` and `/commit`. It checks no credential
 there; `Authorization` (an account token, `Bearer cap_…` or `Bearer rcap_…`) and
 `Payment-Signature` pass through untouched, and `Payment-Required` and
-`Payment-Response` come back. `/.well-known/x402` lists
-`POST /v1/builds/{id}/retrieve` as the paid resource. There are no Task
+`Payment-Response` come back. `/.well-known/x402` lists each operation with a
+Build price that a `cap` opens, with its Bazaar listing. `pnpm generate:contracts`
+writes it, `MCP_TOOL_SCOPES`, the SDK's `ROUTE_SCOPES` and the tool tables in
+`skill.md` and `llms.txt` from `x-aomi-operations`; CI fails on drift. There are no Task
 routes, Task discovery documents or `/openapi.json` on the api host.
 
 The Edge rate-limits `POST /v1/run` and MCP `aomi_run` per Cloudflare

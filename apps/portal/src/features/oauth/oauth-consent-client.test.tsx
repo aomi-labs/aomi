@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const SEARCH =
-  "client_id=codex-mcp&scope=mcp+aomi%3Aread+aomi%3Aact+aomi%3Aexecute&resource=https%3A%2F%2Fstaging.aomi.chat%2Fv1%2Fmcp&exp=4102444800&sig=signed-request";
+  "client_id=codex-mcp&scope=aomi%3Aread+aomi%3Aact+aomi%3Aexecute&resource=https%3A%2F%2Fstaging.aomi.chat%2Fv1%2Fmcp&exp=4102444800&sig=signed-request";
 const mocks = vi.hoisted(() => ({ search: "" }));
 
 vi.mock("@/lib/navigation", () => ({
@@ -49,9 +49,10 @@ describe("OAuthConsentClient", () => {
     expect(
       screen.getByText("Codex will use your Aomi account."),
     ).toBeInTheDocument();
+    // One rung, the highest asked for: execute's lines include act's and read's, once each.
     expect(
-      screen.getByText("Chat with Aomi and read your wallets"),
-    ).toBeInTheDocument();
+      screen.getAllByText("Read your chats, Builds, wallets and rules"),
+    ).toHaveLength(1);
     expect(
       screen.getByText("Let Aomi sign and send Builds within your wallet rules"),
     ).toBeInTheDocument();
@@ -75,7 +76,7 @@ describe("OAuthConsentClient", () => {
         body: JSON.stringify({
           accept: true,
           oauth_query: mocks.search,
-          scope: "mcp aomi:read aomi:act aomi:execute",
+          scope: "aomi:read aomi:act aomi:execute",
         }),
       }),
     );

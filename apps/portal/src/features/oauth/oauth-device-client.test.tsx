@@ -17,7 +17,7 @@ const pending = {
   user_code: "AOMI-1234",
   status: "pending",
   client_id: "aomi-cli",
-  scope: "agent:read agent:write account:credentials:write offline_access",
+  scope: "aomi:read aomi:act account:credentials:write offline_access",
   resource: "https://portal.example/v1",
 };
 const trading = {
@@ -106,7 +106,7 @@ describe("device code sheet", () => {
       ),
     ).toBeTruthy();
     const list = screen.getByRole("list", { name: "What it can do" });
-    expect(list.textContent).toContain("Propose trades");
+    expect(list.textContent).toContain("Chat with Aomi");
     expect(list.textContent).toContain("Save and remove package keys");
     expect(screen.queryByText(/isn’t the Aomi CLI/)).toBeNull();
   });

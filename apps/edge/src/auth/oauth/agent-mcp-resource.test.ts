@@ -39,7 +39,6 @@ describe("registerAgentMcpResource", () => {
     expect(sql).toMatch(/on conflict \(identifier\) do nothing/);
     expect(values.slice(1, 3)).toEqual([world, "World MCP"]);
     expect(JSON.parse(values[3])).toEqual([
-      "mcp",
       "aomi:read",
       "aomi:act",
       "aomi:execute",

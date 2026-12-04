@@ -83,7 +83,7 @@ describe("durable public Pipeline continuation", () => {
     }
   });
 
-  it("requests execution authorization for read-only lifecycle refreshes", async () => {
+  it("requests read authorization for read-only lifecycle refreshes", async () => {
     const observed: string[][] = [];
     const client = new AomiClient({
       baseUrl: "https://api.example",
@@ -104,7 +104,7 @@ describe("durable public Pipeline continuation", () => {
     );
     try {
       await controller.refresh(view.commit_id);
-      expect(observed).toEqual([["pipeline:execute"]]);
+      expect(observed).toEqual([["aomi:read"]]);
     } finally {
       controller.close();
     }

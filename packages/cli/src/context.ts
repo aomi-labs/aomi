@@ -89,11 +89,9 @@ export const baseUrlOf = (flags: ConnectFlags, state = loadState()) =>
 
 /** Everything the CLI asks for at sign-in, so one approval covers it. */
 const SCOPES = [
-  "agent:read",
-  "agent:write",
-  "agent:actions:resolve",
-  "pipeline:catalog",
-  "pipeline:execute",
+  "aomi:read",
+  "aomi:act",
+  "aomi:execute",
   "payments:submit",
   "account:packages:read",
   "account:packages:write",

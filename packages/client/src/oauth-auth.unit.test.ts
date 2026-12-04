@@ -42,12 +42,12 @@ describe("public API OAuth transport", () => {
 
     expect(oauth).toHaveBeenNthCalledWith(1, {
       resource: "https://aomi.chat/v1/agent",
-      scopes: ["agent:read"],
+      scopes: ["aomi:read"],
       forceRefresh: false,
     });
     expect(oauth).toHaveBeenNthCalledWith(2, {
       resource: "https://aomi.chat/v1/agent",
-      scopes: ["agent:actions:resolve"],
+      scopes: ["aomi:act"],
       forceRefresh: false,
     });
     for (const call of upstream.mock.calls) {
@@ -84,7 +84,7 @@ describe("public API OAuth transport", () => {
 
     expect(oauth).toHaveBeenCalledWith({
       resource: "https://aomi.chat/v1/agent",
-      scopes: ["agent:read"],
+      scopes: ["aomi:read"],
       forceRefresh: false,
     });
   });
@@ -108,12 +108,12 @@ describe("public API OAuth transport", () => {
 
     expect(oauth).toHaveBeenNthCalledWith(1, {
       resource: "https://aomi.chat/v1/agent",
-      scopes: ["agent:read"],
+      scopes: ["aomi:read"],
       forceRefresh: false,
     });
     expect(oauth).toHaveBeenNthCalledWith(2, {
       resource: "https://aomi.chat/v1/pipeline",
-      scopes: ["pipeline:catalog"],
+      scopes: ["aomi:read"],
       forceRefresh: false,
     });
     expect(upstream).toHaveBeenCalledTimes(2);
@@ -545,7 +545,7 @@ it.each(["/api/thread/model", "/api/thread/sim/world"])(
     await authorized(`https://aomi.chat${path}`, { method: "POST" });
     expect(oauth).toHaveBeenCalledWith({
       resource: "https://aomi.chat/v1/agent",
-      scopes: ["agent:write"],
+      scopes: ["aomi:act"],
       forceRefresh: false,
     });
   },

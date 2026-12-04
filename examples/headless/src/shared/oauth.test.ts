@@ -5,7 +5,7 @@ describe("headless OAuth configuration", () => {
   it("defaults to the exact Agent resource and scopes", () => {
     expect(resolveHeadlessOAuthConfig("https://aomi.chat")).toEqual({
       resource: "https://aomi.chat/v1/agent",
-      scopes: ["agent:read", "agent:write", "agent:actions:resolve"],
+      scopes: ["aomi:read", "aomi:act", "aomi:execute"],
     });
   });
 
@@ -18,7 +18,7 @@ describe("headless OAuth configuration", () => {
       ),
     ).toEqual({
       resource: "https://staging.aomi.chat/v1/pipeline",
-      scopes: ["pipeline:catalog", "pipeline:execute"],
+      scopes: ["aomi:read", "aomi:act"],
     });
   });
 
@@ -39,7 +39,7 @@ describe("headless OAuth configuration", () => {
       resolveHeadlessOAuthConfig(
         "https://aomi.chat",
         "https://aomi.chat/v1/agent",
-        "agent:read pipeline:execute",
+        "aomi:read aomi:act",
       ),
     ).toThrow("AOMI_OAUTH_SCOPES contains");
   });

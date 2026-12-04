@@ -521,9 +521,9 @@ describe("sign-in", () => {
           expiresAt: Date.now() + 3_600_000,
           resource: `${BASE}/v1`,
           scopes: [
-            "agent:read",
-            "agent:write",
-            "agent:actions:resolve",
+            "aomi:read",
+            "aomi:act",
+            "aomi:act",
             "offline_access",
           ],
         },

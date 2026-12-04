@@ -121,16 +121,474 @@
     "PUT /v1/account/transaction-safety",
     "PUT /v1/account/transaction-safety/threads/{threadId}"
   ],
-  "x-aomi-mcp-tool-scopes": {
-    "aomi_search": null,
-    "aomi_run": null,
-    "aomi_read": "aomi:read",
-    "aomi_wallet": "aomi:read",
-    "aomi_wallet_set": "aomi:act",
-    "aomi_chat": "aomi:act",
-    "aomi_retrieve": "aomi:act",
-    "aomi_commit": "aomi:execute"
-  },
+  "x-aomi-operations": [
+    {
+      "name": "search",
+      "tool": "aomi_search",
+      "http": {
+        "method": "GET",
+        "path": "/v1/catalog"
+      },
+      "scope": "public",
+      "cap": false,
+      "price": "free",
+      "summary": "Search or describe the catalog",
+      "description": "Public. With `q`, search the agent's packages and tools. With `id`, describe one: a tool name for its exact input schema, a package (publisher/name) for its skills and tools, or `dsl` for the aomi-dsl grammar and examples.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "description": "Search text."
+          },
+          "id": {
+            "type": "string",
+            "description": "Tool name, package publisher/name, or `dsl`."
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["all", "packages", "tools"],
+            "default": "all"
+          },
+          "package": {
+            "type": "string",
+            "description": "Only this package's tools (publisher/name)."
+          },
+          "agent": {
+            "type": "string",
+            "description": "Agent to run as, publisher/name; omitted is aomi/main. Decides which DSL tools exist."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "run",
+      "tool": "aomi_run",
+      "http": {
+        "method": "POST",
+        "path": "/v1/run"
+      },
+      "scope": "public",
+      "cap": false,
+      "price": "rate_limited",
+      "summary": "Run a program in simulation",
+      "description": "Public and free. Execute an aomi-dsl `program` (or JSON `plan`, never both) in simulation. Returns `value` and `builds`: one preview per Build (bld_ id, chain, digest, every transaction's summary, effects and fees, `price`, `policy` verdict, `review_url`), never transaction bytes. Without a token the reply carries `cap`: keep it private and pass it to aomi_read and aomi_retrieve. Finish a Build with aomi_retrieve, aomi_commit, or its review_url.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "program": {
+            "type": "string",
+            "description": "aomi-dsl program text."
+          },
+          "plan": {
+            "type": "object",
+            "description": "aomi-dsl JSON Plan IR."
+          },
+          "agent": {
+            "type": "string",
+            "description": "Agent to run as, publisher/name; omitted is aomi/main. Decides which DSL tools exist."
+          },
+          "packages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Packages (publisher/name) to activate for their skills and guards."
+          },
+          "transactionSafetyMode": {
+            "type": "string",
+            "enum": ["strict", "balanced", "yolo"]
+          },
+          "sender": {
+            "type": "string",
+            "description": "Without a token: the EVM address or Solana public key that will sign. Without it the run simulates as Aomi's simulation account and its Builds are previews only. Signed-in runs use your wallet."
+          },
+          "client_request_id": {
+            "type": "string",
+            "maxLength": 160,
+            "description": "Caller-owned idempotency key: a retry with the same key returns the same result."
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "read",
+      "tool": "aomi_read",
+      "http": {
+        "method": "GET",
+        "path": "/v1/builds/{id}"
+      },
+      "scope": "aomi:read",
+      "cap": true,
+      "price": "free",
+      "summary": "Read a Build or a session",
+      "description": "Read one Build (`id: bld_…`, with `cap` when you have no token) or a hosted-agent session (`id: ses_…`), long-polling with `wait_ms` until it changes. After a commit it follows confirmation and cross-chain delivery. Or list yours: `kind: builds` or `sessions`, paged with `cursor`.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "bld_… or ses_…"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["builds", "sessions"]
+          },
+          "cap": {
+            "type": "string",
+            "description": "The cap aomi_run returned, when you have no token."
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Session event cursor, or list page cursor."
+          },
+          "wait_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 25000,
+            "description": "Long-poll up to this many ms for a change (default 20000, max 25000)."
+          },
+          "verbose": {
+            "type": "boolean",
+            "default": false,
+            "description": "Full session events."
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "wallet",
+      "tool": "aomi_wallet",
+      "http": {
+        "method": "GET",
+        "path": "/v1/account/wallets"
+      },
+      "scope": "aomi:read",
+      "cap": false,
+      "price": "free",
+      "summary": "Read wallets and their rules",
+      "description": "Your wallets (custody wallets Aomi can sign with), and with `wallet_id` one wallet's rules: each rule as a sentence, the full set to edit with aomi_wallet_set, what is left on chain, who approves changes, and any change waiting for the owner. Read-only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "wallet_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The agent wallet's agent_wallet_id from aomi_wallet."
+          },
+          "catalog": {
+            "type": "boolean",
+            "description": "Also return `catalog`: the apps and tokens a policy can name."
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "wallet_set",
+      "tool": "aomi_wallet_set",
+      "http": null,
+      "scope": "aomi:act",
+      "cap": false,
+      "price": "free",
+      "summary": "Tighten a wallet, or ask to loosen it",
+      "description": "Ask for an agent wallet's policies to change. Send `rules` as the wallet's full policy set after the change: start from `rules` in aomi_wallet, edit it, and keep every policy that should stay. Pass the `revision` you read so a concurrent change is refused. A change that only takes power away (a lower total, an earlier end, a stricter mode) is live at once: status `applied`. Any change that gives the wallet more power, or names a different admin, only waits: status `waiting`, with change_id and approve_url. Give the human approve_url; they approve or decline it in Aomi, and nothing changes until they do. You cannot approve a change, and no tool here can. A change that waits replaces one an agent filed earlier that is still waiting, never one the owner filed, and a client may file three of them per wallet per hour. A change that is applied ends whatever change was waiting on the wallet, the owner's own included, since that one was asked against the old policies. The answer carries `on_chain`, or null there when the chain could not be read just then (read aomi_wallet for it); an entry with a sign_url is a policy the chain does not hold as it stands, which only the human's own wallet can sign at that sign_url. You cannot put a policy on chain.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "wallet_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The agent wallet's agent_wallet_id from aomi_wallet."
+          },
+          "rules": {
+            "type": "object",
+            "description": "The wallet's full policy set after the change, in the shape aomi_wallet returns as `rules`. Leave it out to keep the policies and change only `admin` or `instant_here`.",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": ["whitelist", "blacklist"],
+                "description": "`blacklist` (the default): everything may be spent, except as a policy caps it. `whitelist`: only what a policy lists may be spent, and a plain send needs a policy naming its address."
+              },
+              "rules": {
+                "type": "array",
+                "description": "One policy per asset and destination: up to a total of `amount` of `asset` may go to `to`, until `active_until` when it has one.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "asset": {
+                      "type": "string",
+                      "description": "`eip155:<chain id>/native`, `eip155:<chain id>/erc20:<lowercase address>`, `solana:mainnet-beta/native` or `solana:mainnet-beta/token:<mint>`. The catalog lists known tokens."
+                    },
+                    "amount": {
+                      "type": "string",
+                      "description": "The total in base units (200 USDC is \"200000000\"). It never resets. \"0\" blocks the asset."
+                    },
+                    "to": {
+                      "type": "object",
+                      "description": "Where the money may go: {\"kind\":\"any_protocol\"} for any app in the catalog on the asset's chain, {\"kind\":\"protocol\",\"id\":\"<app id>\"} for one app, or {\"kind\":\"address\",\"address\":\"<address>\"} for a plain send to that address.",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": ["any_protocol", "protocol", "address"]
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "address": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["kind"]
+                    },
+                    "active_until": {
+                      "type": "integer",
+                      "description": "When the policy ends, in unix seconds, later than now. Leave it out for always on."
+                    }
+                  },
+                  "required": ["asset", "amount", "to"]
+                }
+              },
+              "linked_only": {
+                "type": "boolean",
+                "description": "True when plain sends go only to the owner's own linked wallets."
+              }
+            }
+          },
+          "revision": {
+            "type": "integer",
+            "description": "`revision` from the aomi_wallet read you edited. When the policies changed since, nothing is filed: read them again."
+          },
+          "admin": {
+            "type": "object",
+            "description": "Who may loosen the policies from now on: {\"kind\":\"aomi_managed\"} (the owner approves in Aomi) or one entry of `admin_wallets` from aomi_wallet (only that wallet's signature loosens anything). Always waits for the owner.",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["aomi_managed", "wallet"]
+              },
+              "family": {
+                "type": "string",
+                "enum": ["evm", "svm"]
+              },
+              "address": {
+                "type": "string"
+              }
+            },
+            "required": ["kind"]
+          },
+          "instant_here": {
+            "type": "boolean",
+            "description": "Ask that this client's trades from the wallet sign at once, without the owner approving each. Always waits for the owner."
+          },
+          "client_request_id": {
+            "type": "string",
+            "maxLength": 160,
+            "description": "Caller-owned idempotency key: a retry with the same key returns the same result."
+          }
+        },
+        "required": ["wallet_id"],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "chat",
+      "tool": "aomi_chat",
+      "http": {
+        "method": "POST",
+        "path": "/v1/agent/chat"
+      },
+      "scope": "aomi:act",
+      "cap": false,
+      "price": "turn",
+      "summary": "Chat with a hosted Aomi agent",
+      "description": "Start, steer or queue a turn with a hosted Aomi agent, or `stop` the running one (`session` + `turn_id`). The agent proposes bld_ Builds; finish them with aomi_retrieve, aomi_commit or their review_url. Follow a turn with aomi_read {id: session, wait_ms}.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "session": {
+            "type": "string",
+            "description": "ses_… to continue; omit to start one."
+          },
+          "mode": {
+            "type": "string",
+            "enum": ["auto", "steer", "queue"],
+            "default": "auto"
+          },
+          "stop": {
+            "type": "boolean",
+            "description": "Stop the running turn (`turn_id` from the reply that started it)."
+          },
+          "turn_id": {
+            "type": "string"
+          },
+          "cursor": {
+            "type": "string"
+          },
+          "verbose": {
+            "type": "boolean",
+            "default": false
+          },
+          "agent": {
+            "type": "string",
+            "description": "Agent to run as, publisher/name; omitted is aomi/main. Decides which DSL tools exist."
+          },
+          "packages": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[^/ ]+/[^/ ]+$"
+            }
+          },
+          "wallet": {
+            "type": "string",
+            "pattern": "^w_[1-9][0-9]*$",
+            "description": "Switch the session to this wallet first."
+          },
+          "client_request_id": {
+            "type": "string",
+            "maxLength": 160,
+            "description": "Caller-owned idempotency key: a retry with the same key returns the same result."
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "retrieve",
+      "tool": "aomi_retrieve",
+      "http": {
+        "method": "POST",
+        "path": "/v1/builds/{id}/retrieve"
+      },
+      "scope": "aomi:act",
+      "cap": true,
+      "price": "build",
+      "summary": "Pay once and take the transactions",
+      "description": "Pay for a Build once and get its exact unsigned transactions to sign and send yourself. An x402 proof in _meta[\"x402/payment\"] pays; a signed-in account otherwise pays from credits; else the result is payment_required with the x402 challenge, a top-up link and the review page. Retrieving a paid Build again is free.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "build": {
+            "type": "string",
+            "description": "bld_… from aomi_run."
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "The Build's digest: you pay for exactly this."
+          },
+          "cap": {
+            "type": "string",
+            "description": "The cap aomi_run returned, when you have no token."
+          },
+          "client_request_id": {
+            "type": "string",
+            "maxLength": 160,
+            "description": "Caller-owned idempotency key: a retry with the same key returns the same result."
+          }
+        },
+        "required": ["build", "digest"],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "commit",
+      "tool": "aomi_commit",
+      "http": {
+        "method": "POST",
+        "path": "/v1/builds/{id}/commit"
+      },
+      "scope": "aomi:execute",
+      "cap": false,
+      "price": "build",
+      "summary": "Pay once and have Aomi sign",
+      "description": "Pay for a Build once, then Aomi custody signs and broadcasts it from your wallet within that wallet's rules, and reports the source transaction. Follow confirmation and cross-chain delivery with aomi_read. Committing again returns the first result. A Build the rules block names the rule and the fix in its policy verdict: change the rule with aomi_wallet_set, then commit the same Build.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "build": {
+            "type": "string",
+            "description": "bld_… from aomi_run or aomi_chat."
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "wallet": {
+            "type": "string",
+            "description": "Wallet to sign with; omitted is the default."
+          },
+          "client_request_id": {
+            "type": "string",
+            "maxLength": 160,
+            "description": "Caller-owned idempotency key: a retry with the same key returns the same result."
+          }
+        },
+        "required": ["build", "digest"],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    }
+  ],
   "paths": {
     "/health": {
       "get": {
@@ -204,9 +662,10 @@
             "$ref": "#/components/responses/Error"
           }
         },
+        "summary": "Chat with a hosted Aomi agent",
         "security": [
           {
-            "aomiOAuth": ["agent:write"]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -261,7 +720,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["agent:read"]
+            "aomiOAuth": ["aomi:read"]
           }
         ]
       }
@@ -307,7 +766,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["agent:read"]
+            "aomiOAuth": ["aomi:read"]
           }
         ]
       }
@@ -356,7 +815,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["agent:write"]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -406,7 +865,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["agent:write"]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -464,7 +923,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["agent:actions:resolve"]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -495,21 +954,10 @@
           "202": {
             "description": "Notification accepted"
           },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["mcp"]
-          }
-        ]
+        }
       }
     },
     "/v1/mcp/{publisher}/{name}": {
@@ -560,21 +1008,10 @@
           "202": {
             "description": "Notification accepted"
           },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["mcp"]
-          }
-        ]
+        }
       }
     },
     "/v1/agent/sessions": {
@@ -621,7 +1058,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["agent:read"]
+            "aomiOAuth": ["aomi:read"]
           }
         ]
       }
@@ -657,7 +1094,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["agent:read"]
+            "aomiOAuth": ["aomi:read"]
           }
         ]
       },
@@ -701,7 +1138,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["agent:write"]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       },
@@ -728,7 +1165,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["agent:write"]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -750,21 +1187,10 @@
           "200": {
             "$ref": "#/components/responses/PipelineDirectory"
           },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["pipeline:catalog"]
-          }
-        ]
+        }
       }
     },
     "/v1/pipeline/core": {
@@ -780,21 +1206,10 @@
           "200": {
             "$ref": "#/components/responses/PipelineDirectory"
           },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["pipeline:catalog"]
-          }
-        ]
+        }
       }
     },
     "/v1/pipeline/evm": {
@@ -804,21 +1219,10 @@
           "200": {
             "$ref": "#/components/responses/PipelineDirectory"
           },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["pipeline:catalog"]
-          }
-        ]
+        }
       }
     },
     "/v1/pipeline/svm": {
@@ -828,21 +1232,10 @@
           "200": {
             "$ref": "#/components/responses/PipelineDirectory"
           },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["pipeline:catalog"]
-          }
-        ]
+        }
       }
     },
     "/v1/pipeline/operations": {
@@ -863,21 +1256,10 @@
           "200": {
             "$ref": "#/components/responses/PipelineDirectory"
           },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["pipeline:catalog"]
-          }
-        ]
+        }
       }
     },
     "/v1/pipeline/operations/{operation}": {
@@ -898,21 +1280,10 @@
           "200": {
             "$ref": "#/components/responses/PipelineOperation"
           },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["pipeline:catalog"]
-          }
-        ]
+        }
       },
       "post": {
         "operationId": "invokePipelineOperation",
@@ -946,7 +1317,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["pipeline:execute"]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -963,21 +1334,10 @@
           "200": {
             "$ref": "#/components/responses/PipelineDirectory"
           },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["pipeline:catalog"]
-          }
-        ]
+        }
       }
     },
     "/v1/pipeline/packages/{package}": {
@@ -995,21 +1355,10 @@
           "200": {
             "$ref": "#/components/responses/PipelineDirectory"
           },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["pipeline:catalog"]
-          }
-        ]
+        }
       }
     },
     "/v1/pipeline/packages/{package}/skills/{file}": {
@@ -1043,21 +1392,10 @@
               }
             }
           },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["pipeline:catalog"]
-          }
-        ]
+        }
       }
     },
     "/v1/pipeline/packages/{package}/operations": {
@@ -1081,21 +1419,10 @@
           "200": {
             "$ref": "#/components/responses/PipelineDirectory"
           },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["pipeline:catalog"]
-          }
-        ]
+        }
       }
     },
     "/v1/pipeline/packages/{package}/operations/{operation}": {
@@ -1116,21 +1443,10 @@
           "200": {
             "$ref": "#/components/responses/PipelineOperation"
           },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["pipeline:catalog"]
-          }
-        ]
+        }
       },
       "post": {
         "operationId": "invokePipelinePackageOperation",
@@ -1164,7 +1480,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["pipeline:execute"]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -1217,7 +1533,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["pipeline:execute"]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -1270,7 +1586,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["pipeline:execute"]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -1333,7 +1649,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["pipeline:execute"]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -1396,7 +1712,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["pipeline:execute"]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -1459,7 +1775,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["pipeline:execute"]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -1522,7 +1838,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["pipeline:execute"]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -1594,7 +1910,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["pipeline:execute"]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -1666,7 +1982,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["pipeline:execute"]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -1678,21 +1994,10 @@
           "200": {
             "$ref": "#/components/responses/PipelineOperation"
           },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["pipeline:catalog"]
-          }
-        ]
+        }
       },
       "post": {
         "operationId": "buildevmPipeline",
@@ -1735,7 +2040,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["pipeline:execute"]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -1747,21 +2052,10 @@
           "200": {
             "$ref": "#/components/responses/PipelineOperation"
           },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["pipeline:catalog"]
-          }
-        ]
+        }
       },
       "post": {
         "operationId": "stageevmPipeline",
@@ -1804,7 +2098,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["pipeline:execute"]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -1816,21 +2110,10 @@
           "200": {
             "$ref": "#/components/responses/PipelineOperation"
           },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["pipeline:catalog"]
-          }
-        ]
+        }
       },
       "post": {
         "operationId": "simulateevmPipeline",
@@ -1873,7 +2156,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["pipeline:execute"]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -1885,21 +2168,10 @@
           "200": {
             "$ref": "#/components/responses/PipelineOperation"
           },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["pipeline:catalog"]
-          }
-        ]
+        }
       },
       "post": {
         "operationId": "commitevmPipeline",
@@ -1945,7 +2217,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["pipeline:execute"]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -1957,21 +2229,10 @@
           "200": {
             "$ref": "#/components/responses/PipelineOperation"
           },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["pipeline:catalog"]
-          }
-        ]
+        }
       },
       "post": {
         "operationId": "buildsvmPipeline",
@@ -2014,7 +2275,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["pipeline:execute"]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -2026,21 +2287,10 @@
           "200": {
             "$ref": "#/components/responses/PipelineOperation"
           },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["pipeline:catalog"]
-          }
-        ]
+        }
       },
       "post": {
         "operationId": "stagesvmPipeline",
@@ -2083,7 +2333,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["pipeline:execute"]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -2095,21 +2345,10 @@
           "200": {
             "$ref": "#/components/responses/PipelineOperation"
           },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["pipeline:catalog"]
-          }
-        ]
+        }
       },
       "post": {
         "operationId": "simulatesvmPipeline",
@@ -2152,7 +2391,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["pipeline:execute"]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -2164,21 +2403,10 @@
           "200": {
             "$ref": "#/components/responses/PipelineOperation"
           },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["pipeline:catalog"]
-          }
-        ]
+        }
       },
       "post": {
         "operationId": "commitsvmPipeline",
@@ -2224,7 +2452,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["pipeline:execute"]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -2236,21 +2464,10 @@
           "200": {
             "$ref": "#/components/responses/PipelineOperation"
           },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["pipeline:catalog"]
-          }
-        ]
+        }
       },
       "post": {
         "operationId": "readEvmAccount",
@@ -2294,7 +2511,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["pipeline:execute"]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -2306,21 +2523,10 @@
           "200": {
             "$ref": "#/components/responses/PipelineOperation"
           },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["pipeline:catalog"]
-          }
-        ]
+        }
       },
       "post": {
         "operationId": "readEvmContract",
@@ -2364,7 +2570,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["pipeline:execute"]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -2376,21 +2582,10 @@
           "200": {
             "$ref": "#/components/responses/PipelineOperation"
           },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["pipeline:catalog"]
-          }
-        ]
+        }
       },
       "post": {
         "operationId": "readEvmTokenHoldings",
@@ -2434,7 +2629,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["pipeline:execute"]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -2446,21 +2641,10 @@
           "200": {
             "$ref": "#/components/responses/PipelineOperation"
           },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["pipeline:catalog"]
-          }
-        ]
+        }
       },
       "post": {
         "operationId": "readEvmContext",
@@ -2504,7 +2688,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["pipeline:execute"]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -2516,21 +2700,10 @@
           "200": {
             "$ref": "#/components/responses/PipelineOperation"
           },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["pipeline:catalog"]
-          }
-        ]
+        }
       },
       "post": {
         "operationId": "simulateEvmCall",
@@ -2574,7 +2747,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["pipeline:execute"]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -2586,21 +2759,10 @@
           "200": {
             "$ref": "#/components/responses/PipelineOperation"
           },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["pipeline:catalog"]
-          }
-        ]
+        }
       },
       "post": {
         "operationId": "readSvmAccount",
@@ -2644,7 +2806,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["pipeline:execute"]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -2656,21 +2818,10 @@
           "200": {
             "$ref": "#/components/responses/PipelineOperation"
           },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["pipeline:catalog"]
-          }
-        ]
+        }
       },
       "post": {
         "operationId": "readSvmProgram",
@@ -2714,7 +2865,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["pipeline:execute"]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -2726,21 +2877,10 @@
           "200": {
             "$ref": "#/components/responses/PipelineOperation"
           },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["pipeline:catalog"]
-          }
-        ]
+        }
       },
       "post": {
         "operationId": "readSvmTokenHoldings",
@@ -2784,7 +2924,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["pipeline:execute"]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -2796,21 +2936,10 @@
           "200": {
             "$ref": "#/components/responses/PipelineOperation"
           },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["pipeline:catalog"]
-          }
-        ]
+        }
       },
       "post": {
         "operationId": "readSvmContext",
@@ -2854,7 +2983,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["pipeline:execute"]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -2862,13 +2991,6 @@
     "/v1/run": {
       "post": {
         "operationId": "run",
-        "security": [
-          {},
-          {
-            "aomiOAuth": ["pipeline:prepare"]
-          }
-        ],
-        "summary": "Run an aomi-dsl program in simulation; free",
         "description": "Public. A signed-in run needs Idempotency-Key and its Builds belong to the account; an anonymous run is rate-limited per caller and its Builds open only with the returned cap.",
         "parameters": [
           {
@@ -2951,18 +3073,13 @@
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        }
+        },
+        "summary": "Run a program in simulation"
       }
     },
     "/v1/builds/{id}": {
       "get": {
         "operationId": "readBuild",
-        "security": [
-          {
-            "aomiOAuth": ["pipeline:prepare"]
-          }
-        ],
-        "summary": "Read one Build; long-polls with wait_ms",
         "description": "Authorization: an account token, or Bearer cap_… from the run.",
         "parameters": [
           {
@@ -2995,21 +3112,27 @@
               }
             }
           },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        }
+        },
+        "summary": "Read a Build or a session",
+        "security": [
+          {
+            "aomiOAuth": ["aomi:read"]
+          }
+        ]
       }
     },
     "/v1/builds/{id}/retrieve": {
       "post": {
         "operationId": "retrieveBuild",
-        "security": [
-          {
-            "aomiOAuth": ["pipeline:prepare"]
-          }
-        ],
-        "summary": "Pay once and get the exact unsigned transactions",
         "description": "An x402 proof in Payment-Signature wins; a signed-in account otherwise pays from credits; else 402 with Payment-Required and next. Retrieving a paid Build again is free.",
         "parameters": [
           {
@@ -3074,6 +3197,9 @@
               }
             }
           },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
           "402": {
             "description": "Payment required: the x402 challenge, the price and every way to pay",
             "headers": {
@@ -3084,21 +3210,24 @@
               }
             }
           },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        }
+        },
+        "summary": "Pay once and take the transactions",
+        "security": [
+          {
+            "aomiOAuth": ["aomi:act"]
+          }
+        ]
       }
     },
     "/v1/builds/{id}/commit": {
       "post": {
         "operationId": "commitBuild",
-        "security": [
-          {
-            "aomiOAuth": ["pipeline:execute"]
-          }
-        ],
-        "summary": "Pay once and have Aomi custody sign and broadcast within the wallet's rules",
         "parameters": [
           {
             "in": "path",
@@ -3141,20 +3270,30 @@
           "200": {
             "description": "The source transaction; follow delivery with GET /v1/builds/{id}"
           },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
           "402": {
             "description": "Payment required"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
           },
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        }
+        },
+        "summary": "Pay once and have Aomi sign",
+        "security": [
+          {
+            "aomiOAuth": ["aomi:execute"]
+          }
+        ]
       }
     },
     "/v1/catalog": {
       "get": {
         "operationId": "searchCatalog",
-        "security": [{}],
-        "summary": "Search packages and tools",
         "parameters": [
           {
             "in": "query",
@@ -3171,13 +3310,13 @@
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        }
+        },
+        "summary": "Search or describe the catalog"
       }
     },
     "/v1/catalog/{id}": {
       "get": {
         "operationId": "describeCatalog",
-        "security": [{}],
         "summary": "Describe a tool, a package (publisher/name), or dsl",
         "parameters": [
           {
@@ -3202,7 +3341,6 @@
     "/v1/catalog/{publisher}/{name}": {
       "get": {
         "operationId": "describePackage",
-        "security": [{}],
         "summary": "Describe a package: its skills and tools",
         "parameters": [
           {
@@ -3884,10 +4022,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["agent:read"]
-          },
-          {
-            "aomiOAuth": ["pipeline:execute"]
+            "aomiOAuth": ["aomi:read"]
           }
         ]
       }
@@ -3946,10 +4081,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["agent:write"]
-          },
-          {
-            "aomiOAuth": ["pipeline:execute"]
+            "aomiOAuth": ["aomi:execute"]
           }
         ]
       }
@@ -4008,10 +4140,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["agent:write"]
-          },
-          {
-            "aomiOAuth": ["pipeline:execute"]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -4070,10 +4199,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["agent:write"]
-          },
-          {
-            "aomiOAuth": ["pipeline:execute"]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -4141,10 +4267,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["agent:write"]
-          },
-          {
-            "aomiOAuth": ["pipeline:execute"]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -4203,10 +4326,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["agent:write"]
-          },
-          {
-            "aomiOAuth": ["pipeline:execute"]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -4265,10 +4385,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["agent:write"]
-          },
-          {
-            "aomiOAuth": ["pipeline:execute"]
+            "aomiOAuth": ["aomi:act"]
           }
         ]
       }
@@ -4330,10 +4447,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["agent:write"]
-          },
-          {
-            "aomiOAuth": ["pipeline:execute"]
+            "aomiOAuth": ["aomi:execute"]
           }
         ]
       }
@@ -4373,9 +4487,10 @@
             "$ref": "#/components/responses/Error"
           }
         },
+        "summary": "Read wallets and their rules",
         "security": [
           {
-            "aomiOAuth": ["agent:read"]
+            "aomiOAuth": ["aomi:read"]
           }
         ]
       }
@@ -5434,13 +5549,13 @@
         }
       },
       "IdempotencyKey": {
-        "in": "header",
         "name": "Idempotency-Key",
+        "in": "header",
         "required": true,
         "schema": {
-          "maxLength": 160,
+          "type": "string",
           "minLength": 1,
-          "type": "string"
+          "maxLength": 160
         }
       },
       "PipelineOperation": {
@@ -5518,14 +5633,14 @@
     },
     "responses": {
       "Error": {
+        "description": "Stable public error",
         "content": {
           "application/json": {
             "schema": {
               "$ref": "#/components/schemas/ErrorEnvelope"
             }
           }
-        },
-        "description": "Stable public error"
+        }
       },
       "PipelineDirectory": {
         "description": "Filesystem-like capability directory",
@@ -7857,11 +7972,11 @@
         }
       },
       "ErrorEnvelope": {
+        "type": "object",
+        "required": ["error"],
         "properties": {
           "error": {}
-        },
-        "required": ["error"],
-        "type": "object"
+        }
       },
       "PipelineEvmAccountRequest": {
         "type": "object",
@@ -10116,20 +10231,14 @@
             "authorizationUrl": "https://aomi.chat/api/auth/oauth2/authorize",
             "tokenUrl": "https://aomi.chat/api/auth/oauth2/token",
             "scopes": {
-              "agent:read": "Read owned Agent turns and sessions",
-              "agent:write": "Start, continue, interrupt, update, or delete Agent sessions",
-              "agent:actions:resolve": "Resolve a durable Agent Action",
-              "pipeline:catalog": "Browse an agent's Pipeline packages and operations",
-              "pipeline:execute": "Attempt Pipeline execution subject to Gate F policy",
+              "aomi:read": "Read your Builds, sessions, wallets and their rules",
+              "aomi:act": "Everything in aomi:read, plus chat with hosted agents, pay for and retrieve Builds, and tighten or ask to loosen wallet rules",
+              "aomi:execute": "Everything in aomi:act, plus have Aomi custody sign and broadcast Builds within each wallet's rules",
               "account:transaction-safety:read": "Read owned transaction safety preferences",
               "account:transaction-safety:write": "Update owned transaction safety preferences",
               "account:packages:read": "Read the package Library: each package's state and slot status, never values",
               "account:packages:write": "Switch packages on or off, and add and remove private packages",
               "account:credentials:write": "Save and remove the account's own package keys",
-              "mcp": "Use the unified Aomi MCP protected resource",
-              "aomi:read": "Read your Builds, sessions, wallets and their rules",
-              "aomi:act": "Everything in aomi:read, plus chat with hosted agents, pay for and retrieve Builds, and tighten or ask to loosen wallet rules",
-              "aomi:execute": "Everything in aomi:act, plus have Aomi custody sign and broadcast Builds within each wallet's rules",
               "payments:submit": "Attach a client-held payment signature"
             }
           }

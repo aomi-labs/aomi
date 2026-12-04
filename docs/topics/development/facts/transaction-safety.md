@@ -101,7 +101,7 @@ canonical `commits` and owned `thread_id`. Use
 `aomi.pipeline.evm.commits(preparation, capabilities)` to open the existing
 Commit controller, then explicitly execute, reject or refresh the selected
 commit. Close the controller when finished. It uses the public
-`/v1/pipeline/evm/commits` continuation routes with `pipeline:execute` scope.
+`/v1/pipeline/evm/commits` continuation routes with `aomi:act` scope.
 That scope only accesses saved standalone Pipeline cohorts owned by the caller;
 it does not grant access to chat commits. Incomplete or mismatched cohort
 references fail before wallet invocation. The generic wallet capability rejects

@@ -60,17 +60,17 @@ describe("high-level OAuth strategy", () => {
     await runtime.controller.login({ for: ["agent", "pipeline"] });
     await runtime.tokenProvider({
       resource: `${baseUrl}/v1/agent`,
-      scopes: ["agent:read"],
+      scopes: ["aomi:read"],
     });
 
     expect(requests).toHaveLength(2);
     expect(requests[0]?.scopes).toEqual(
       expect.arrayContaining([
-        "agent:read",
-        "agent:write",
-        "agent:actions:resolve",
-        "pipeline:catalog",
-        "pipeline:execute",
+        "aomi:read",
+        "aomi:act",
+        "aomi:act",
+        "aomi:read",
+        "aomi:act",
       ]),
     );
     for (const request of requests) {
@@ -93,10 +93,10 @@ describe("high-level OAuth strategy", () => {
 
     await runtime.tokenProvider({
       resource: `${baseUrl}/v1/pipeline`,
-      scopes: ["pipeline:catalog"],
+      scopes: ["aomi:read"],
     });
 
-    expect(requests[0]?.scopes).toEqual(["pipeline:catalog", "offline_access"]);
+    expect(requests[0]?.scopes).toEqual(["aomi:read", "offline_access"]);
   });
 
   it("shows the device code through onCode and asks for extra scopes only when told", async () => {
@@ -115,8 +115,8 @@ describe("high-level OAuth strategy", () => {
     const input = vi.mocked(createAomiDeviceGrantManager).mock.calls[0]![0];
     expect(input.scopes).toEqual(
       expect.arrayContaining([
-        "agent:write",
-        "pipeline:execute",
+        "aomi:act",
+        "aomi:act",
         "account:packages:read",
       ]),
     );

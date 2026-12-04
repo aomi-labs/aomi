@@ -368,7 +368,7 @@ describe("fileGrants", () => {
       accessToken: "t",
       expiresAt: 1,
       resource: "https://chat.example/v1",
-      scopes: ["agent:read"],
+      scopes: ["aomi:read"],
     } as AomiOAuthGrant;
 
     await expect(fileGrants(path).load()).resolves.toEqual([]);
