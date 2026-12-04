@@ -30,8 +30,8 @@ import {
 import { buildTraceItems } from "@aomi-labs/client/trace";
 import { TraceAttributionContext } from "./trace-attribution";
 import { ToolStepRow } from "./working-trace-rows";
-import type { StepView } from "./trace-display";
-import type { DisplayChip } from "@aomi-labs/client";
+import { stepView, type StepView } from "./trace-display";
+import type { Display, DisplayChip } from "@aomi-labs/client";
 
 const text = (icon: string, label: string): DisplayChip => ({
   kind: "text",
@@ -267,6 +267,31 @@ describe("WorkingTrace", () => {
         (chip) => chip.textContent,
       ),
     ).toEqual(["Arc", "1 transaction", "Awaiting signature"]);
+  });
+
+  it("draws a bridged balance row's badge on its token mark", () => {
+    const display: Display = {
+      icon: "token:usdc",
+      badge: "token:usdc-e",
+      title: {
+        running: "Checking",
+        done: "Checked USDC.e balance",
+        source: "host",
+      },
+      phrase: { verb: "Checked", noun: "USDC.e balance" },
+      tier: 3,
+      chips: [text("glyph:network", "Base")],
+    };
+    const { container } = render(
+      <ToolStepRow
+        view={stepView("balance", display, true)}
+        active={false}
+        animate={false}
+      />,
+    );
+    const mark = container.querySelector<HTMLElement>("[data-token-mark]");
+    expect(mark?.dataset.tokenMark).toBe("/api/tokens/usdc/icon");
+    expect(mark?.dataset.tokenBadge).toBe("/api/tokens/usdc-e/icon");
   });
 
   it("animates only badges that arrive on an existing live row", () => {

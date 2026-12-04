@@ -10136,6 +10136,10 @@
             "type": "string",
             "description": "Icon key: `glyph:<name>`, `package:<id>`, `wallet:<brand>`, `chain:<caip2>` or `token:<id>`."
           },
+          "badge": {
+            "type": "string",
+            "description": "The corner badge on `icon` for a row led by a token that stands for another (USDC.e's bridge on USDC's mark): `token:<id>` or `package:<id>`, as the token's chips carry it. Absent otherwise."
+          },
           "title": {
             "type": "object",
             "additionalProperties": false,

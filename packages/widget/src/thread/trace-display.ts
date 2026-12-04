@@ -17,6 +17,8 @@ import { shownAmount } from "@/lib/amount";
 export type StepView = {
   /** Icon key: `glyph:`, `package:`, `wallet:`, `chain:` or `token:`. */
   icon: string;
+  /** The corner badge on `icon` (USDC.e's bridge on USDC's mark). */
+  badge?: string;
   title: string;
   chips: readonly DisplayChip[];
   quiet: boolean;
@@ -47,6 +49,7 @@ export function stepView(
     };
   return {
     icon: display.icon,
+    ...(display.badge ? { badge: display.badge } : {}),
     title: done ? display.title.done : display.title.running,
     chips: display.chips,
     quiet: display.quiet === true,

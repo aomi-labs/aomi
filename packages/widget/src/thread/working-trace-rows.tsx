@@ -152,7 +152,7 @@ export const ToolStepRow: FC<{
   const hasDetail =
     members !== undefined || detailText !== undefined || argsText !== undefined;
   const { packages } = useTraceAttribution();
-  const Icon = traceIcon(view.icon, packages);
+  const Icon = traceIcon(view.icon, packages, view.badge);
   const shownChips = view.chips.slice(0, MAX_VISIBLE_CHIPS);
   const chipKeys = chipKeysOf(shownChips);
   const seenChipKeys = useRef(new Set(animate ? [] : chipKeys));
