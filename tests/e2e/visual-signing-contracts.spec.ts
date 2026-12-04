@@ -409,11 +409,13 @@ test("controlled delayed child activity follows inner layout growth without movi
   // Child steps carry no host display yet: plain rows with the tool's name.
   await expect(trace).toContainText("get_chain_context");
   // While the turn runs, the header shows Working and its time. A one-step
-  // burst is the row alone: the agent row counts its child steps.
+  // burst folds like a longer one; opened, the agent row counts its child
+  // steps.
   const header = trace.locator(".aui-working-trace-header");
   await expect(header.getByLabel("Working time")).toBeVisible();
   await expect(header).not.toContainText("steps");
-  const burst = trace.getByRole("button", { name: /Controlled child/ });
+  await trace.locator(".aui-trace-burst > button[aria-expanded]").click();
+  const burst = trace.getByRole("button", { name: /Controlled child/ }).last();
   await expect(burst).toContainText("1 step ·");
 
   const viewport = page.locator(".aui-thread-viewport");
