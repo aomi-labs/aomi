@@ -26,7 +26,7 @@ const contractsJob = execFileSync(
     "--paginate",
     `repos/${repository}/actions/runs/${ciRun}/jobs?filter=latest&per_page=100`,
     "--jq",
-    '.jobs[] | select(.name == "Widget package contracts · API, fresh installs, docs / contracts" and .conclusion == "success") | .id',
+    '.jobs[] | select((.name | endswith("Widget package contracts · API, fresh installs, docs / contracts")) and .conclusion == "success") | .id',
   ],
   { encoding: "utf8" },
 ).trim();
