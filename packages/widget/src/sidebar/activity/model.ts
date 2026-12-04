@@ -516,6 +516,9 @@ export function selectActivity(
       });
     }
   }
+  // The staged ids each commit declares, so a card knows whether it stands
+  // for all of its commit even when the event page holds only some legs.
+  const declared = new Map<string, number[]>();
   for (const commit of commits) {
     // The staged ids a commit carries: its batch's own sources, else its stage
     // id `<family>:<id>,<id>…` (a single commit, such as a Solana Ask).
@@ -534,6 +537,7 @@ export function selectActivity(
           .filter((part) => part !== "")
           .map(Number)
           .filter(Number.isInteger);
+    declared.set(commit.commit_id, sourceIds);
     for (const sourceId of sourceIds) {
       const match = transactions.find((tx) => {
         const sameChain =
@@ -597,8 +601,17 @@ export function selectActivity(
         tx.commit.commit_id,
         (claims.get(tx.commit.commit_id) ?? 0) + 1,
       );
-  for (const tx of transactions)
-    tx.face = faceOf(tx, claims.get(tx.commit?.commit_id ?? "") === 1);
+  // A card owns its commit when it is the commit's only card and stands for
+  // every source the commit declares (a commit's own row always does).
+  const owns = (tx: ActivityTransaction) => {
+    const id = tx.commit?.commit_id ?? "";
+    if (claims.get(id) !== 1) return false;
+    const sources = declared.get(id) ?? [];
+    if (sources.length <= 1 || tx.id.startsWith("commit:")) return true;
+    const staged = stagedIds(tx.raw);
+    return sources.every((source) => staged.includes(source));
+  };
+  for (const tx of transactions) tx.face = faceOf(tx, owns(tx));
   return {
     turnId,
     agents: Object.values(selectTaskRuns(ordered)),

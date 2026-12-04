@@ -295,6 +295,18 @@ describe("card headings from the host's display", () => {
     ]);
   });
 
+  it("RV-WIDGET2 A7: a leg seen alone keeps its own heading, not its commit's", () => {
+    // Only stage 2 of the `svm:1,2` commit is in the loaded event page.
+    const partial = selectActivity(
+      [solStage(2, "Transfer SOL back")],
+      [],
+      [commit({})],
+    );
+    expect(partial.transactions.map((tx) => tx.face?.title)).toEqual([
+      "Transfer SOL back",
+    ]);
+  });
+
   it("titles an unlabeled EVM stage with its stage display, and its commit's once committed", () => {
     const stage = step(
       1,
