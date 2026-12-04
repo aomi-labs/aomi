@@ -14,7 +14,6 @@ export const RUN_LIMITS = {
 } as const;
 
 type Rule = keyof typeof RUN_LIMITS;
-type Count = { rule: Rule; key: string };
 
 /** IPv4 whole (IPv4-mapped included), IPv6 as its /64. */
 export function clientNetwork(ip: string): string {
@@ -29,25 +28,27 @@ export function clientNetwork(ip: string): string {
   return `${groups.map((group) => parseInt(group, 16).toString(16)).join(":")}::/64`;
 }
 
-/** Whom a run counts against; null when Cloudflare sent no client IP. */
-export async function runCount(
+/**
+ * Count one run; the rule it is over, or null. A signed-in account counts by
+ * account, a mirror bearer by its digest, anyone else by client IP. A missing
+ * client IP or a missing or failing limiter admits.
+ */
+export async function admitRun(
+  env: EdgeEnv,
   request: Request,
   account?: { accountId: string; guest: boolean },
-): Promise<Count | null> {
-  if (account && !account.guest) return { rule: "signedIn", key: `account:${account.accountId}` };
+): Promise<Rule | null> {
   const authorization = account ? null : request.headers.get("authorization")?.trim();
-  if (authorization) return { rule: "signedIn", key: `token:${await sha256Hex(authorization)}` };
   const ip = request.headers.get("cf-connecting-ip");
-  return ip ? { rule: "anonymous", key: `ip:${clientNetwork(ip)}` } : null;
-}
-
-/** The rule a run is over, or null. A missing or failing limiter admits. */
-export async function admitRun(env: EdgeEnv, count: Count | null): Promise<Rule | null> {
-  const limiter = count && env[RUN_LIMITS[count.rule].binding];
-  if (!count || !limiter) return null;
+  const [rule, key]: [Rule, string | null] =
+    account && !account.guest ? ["signedIn", `account:${account.accountId}`]
+    : authorization ? ["signedIn", `token:${await sha256Hex(authorization)}`]
+    : ["anonymous", ip && `ip:${clientNetwork(ip)}`];
+  const limiter = env[RUN_LIMITS[rule].binding];
+  if (!key || !limiter) return null;
   try {
-    const { success } = await limiter.limit({ key: `${env.EDGE_TOPOLOGY ?? "default"}:${count.key}` });
-    return success ? null : count.rule;
+    const { success } = await limiter.limit({ key: `${env.EDGE_TOPOLOGY ?? "default"}:${key}` });
+    return success ? null : rule;
   } catch (error) {
     console.warn("edge.run_limit.failed", { error: String(error) });
     return null;

@@ -105,7 +105,7 @@ describe("run-limit", () => {
   it("admits when the limiter itself fails", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const broken = { limit: async () => Promise.reject(new Error("down")) };
-    expect(await admitRun({ RUN_LIMIT_ANONYMOUS: broken }, { rule: "anonymous", key: "ip:x" })).toBeNull();
+    expect(await admitRun({ RUN_LIMIT_ANONYMOUS: broken }, new Request("https://x", { headers: { "cf-connecting-ip": "198.51.100.1" } }))).toBeNull();
     expect(warn).toHaveBeenCalledWith("edge.run_limit.failed", { error: "Error: down" });
     warn.mockRestore();
   });
