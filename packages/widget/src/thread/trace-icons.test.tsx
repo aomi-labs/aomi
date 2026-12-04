@@ -17,6 +17,8 @@ describe("token icon keys", () => {
     for (const [key, url] of [
       ["token:usdc", "/api/tokens/usdc/icon"],
       ["token:jup", "/api/tokens/jup/icon"],
+      // A token from a live release other than the snapshot's: release-bound id.
+      ["token:usdc-r0123456789ab", "/api/tokens/usdc-r0123456789ab/icon"],
     ]) {
       const icon = mark(key!).querySelector<HTMLElement>("[data-package-icon]");
       expect(icon?.dataset.packageIcon).toBe(url);
