@@ -410,6 +410,9 @@ export function HistoryRow({
         : undefined;
   const { signed, rejected, failed } = transactionProgress(tx);
   const confirmed = tx.commit?.state === "confirmed";
+  // An expired commit whose wallet request went out can still land: Commit
+  // Service reconciles a late hash. "Not sent" would invite a second payment.
+  const unresolved = Boolean(tx.commit?.wallet_attempt);
   const status = rejected
     ? { word: "Rejected", tone: "muted" as const }
     : failed
@@ -418,7 +421,9 @@ export function HistoryRow({
         ? { word: "Confirmed", tone: "done" as const }
         : signed
           ? { word: "Sent", tone: "done" as const }
-          : { word: "Not sent", tone: "muted" as const };
+          : unresolved
+            ? { word: "Unresolved", tone: "muted" as const }
+            : { word: "Not sent", tone: "muted" as const };
   const hash = tx.commit
     ? projectCommitLifecycle(tx.commit).transactionId
     : undefined;
