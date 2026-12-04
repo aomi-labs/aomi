@@ -2,6 +2,7 @@
 "@aomi-labs/client": major
 "@aomi-labs/cli": minor
 "@aomi-labs/widget": minor
+"@aomi-labs/react": patch
 ---
 
 The trace shows the host's `display`. Tool parts (`TraceToolPart.display`) and
@@ -54,3 +55,6 @@ names, then `+N`), a Result chip on the folded line that only adds exact
 amounts of one asset, and group rows of successful reads inside the dropdown;
 sidebar cards take their icon and heading from the source each card stands for.
 `PackageMark` takes a `fallback` icon.
+
+`@aomi-labs/react`: projected tool-call parts carry `running` (the host said
+the call is still working) beside `display`.
