@@ -40,8 +40,8 @@ approve row's chip after the chain is the allowance as the host labels it
 approval has no amount chip: its text chip (`all items`, `#<id> or <id> raw`)
 and title ("Approve all {token} items", "Revoke {token} approval") show as the
 host sends them. A `solana:unknown` chain chip (a Solana step whose cluster was
-not recorded; its tokens are address chips) reads "Solana" with Solana's mark,
-never a cluster name: the one chip word the renderer sets itself.
+not recorded; its tokens are address chips) reads "Solana" with the generic chain
+mark the host contract specifies, never a cluster name: the one chip word the renderer sets itself.
 
 An event without `display` is a plain row: its exact tool name, failed when its
 result (also a serialized child preview) is an error, else "Finished", never a

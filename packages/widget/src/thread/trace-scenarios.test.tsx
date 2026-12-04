@@ -2,7 +2,7 @@ import { fireEvent, render, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { buildTraceItems } from "@aomi-labs/client/trace";
 
-import { SolanaIcon } from "@/icons/chain-icons";
+import { NetworkIcon } from "@/icons/ui-icons";
 import { ClockIcon } from "@/icons/ui-icons";
 import { hasIcon } from "@/test/icon-glyph";
 import { TraceAttributionContext } from "./trace-attribution";
@@ -364,9 +364,9 @@ describe("review scenarios, rendered", () => {
     expect(chips[0]).toHaveAttribute("title", "Solana");
     expect(chips[0]).toHaveClass("whitespace-nowrap");
     expect(chips[0]!.lastElementChild).toHaveClass("truncate");
-    // Solana's mark in ink (its markup is raw, so compare as the DOM parses it).
-    const solana = render(<SolanaIcon />).container.querySelector("svg")!;
-    expect(chips[0]!.querySelector("svg")!.innerHTML).toBe(solana.innerHTML);
+    // The host contract's generic chain mark, not Solana's (no cluster claim).
+    const generic = render(<NetworkIcon />).container.querySelector("svg")!;
+    expect(chips[0]!.querySelector("svg")!.innerHTML).toBe(generic.innerHTML);
     expect(chips[0]!.querySelector("svg")).toHaveClass("text-aomi-fg");
     expect(container.textContent).not.toMatch(/mainnet|devnet|unknown/i);
   });
