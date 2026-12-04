@@ -38,9 +38,11 @@ contract chip whose package logo is the row's lead icon shows its name only.
 
 An event without `display` is a plain row: its exact tool name, failed when its
 result (also a serialized child preview) is an error, else "Finished", never a
-claimed success. Child-agent steps arrive without display and render this way;
-the host pushes a child's tool row only once the call finished, so each is
-complete (never "Running") even while the child still works.
+claimed success. Child-agent steps render the child's own `display` from
+`task_activity` (plain row only when it has none), and the folded agent row
+names the newest step by its done title; the host pushes a child's tool row only
+once the call finished, so each is complete (never "Running") even while the
+child still works.
 The delegated agent row is monochrome and its name shrinks before the count.
 
 Icon keys resolve to monochrome marks in the text colour: `glyph:<name>`
