@@ -1,6 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { defineChain, type Chain } from "viem";
-import { useAccount, useSwitchChain } from "wagmi";
 import {
   arc,
   arcTestnet,
@@ -12,6 +11,7 @@ import {
 import {
   AomiWalletKitProvider,
   isFullTestnet,
+  useAomiWalletKit,
 } from "@aomi-labs/widget/host-composition";
 import {
   arbitrum,
@@ -34,7 +34,7 @@ const paraEnvironment: "PROD" | "BETA" =
   process.env.NEXT_PUBLIC_PARA_ENVIRONMENT === "PROD" ? "PROD" : "BETA";
 
 const localhost = defineChain({
-  id: 31337,
+  id: LOCALHOST_CHAIN_ID,
   name: "Localhost",
   nativeCurrency: {
     decimals: 18,
@@ -119,56 +119,21 @@ const solanaNetworks = [
   },
 ] as const;
 
-function DevAnvilRpcHook({ children }: { children: ReactNode }) {
-  const { isConnected, chainId, connector } = useAccount();
-  const { switchChain } = useSwitchChain();
+function DevAnvilRpcHook() {
+  const {
+    identity: { address, chainId },
+    switchChain,
+  } = useAomiWalletKit();
 
   useEffect(() => {
-    if (isFullTestnet()) return;
-    if (!useAnvilForWallet) return;
-    if (!isConnected || chainId === LOCALHOST_CHAIN_ID) return;
+    if (isFullTestnet() || !address || chainId === LOCALHOST_CHAIN_ID) return;
 
-    const switchToLocalhost = async () => {
-      try {
-        const provider = await connector?.getProvider();
-        if (provider && typeof provider === "object" && "request" in provider) {
-          const ethProvider = provider as {
-            request: (args: {
-              method: string;
-              params: unknown[];
-            }) => Promise<unknown>;
-          };
-          try {
-            await ethProvider.request({
-              method: "wallet_addEthereumChain",
-              params: [
-                {
-                  chainId: `0x${LOCALHOST_CHAIN_ID.toString(16)}`,
-                  chainName: "Localhost",
-                  nativeCurrency: {
-                    name: "Ether",
-                    symbol: "ETH",
-                    decimals: 18,
-                  },
-                  rpcUrls: ["http://127.0.0.1:8545"],
-                },
-              ],
-            });
-          } catch {
-            // Chain may already be configured in the wallet.
-          }
-        }
+    void switchChain?.(LOCALHOST_CHAIN_ID).catch((error: unknown) => {
+      console.error("[DevAnvilRpcHook] Failed to switch network:", error);
+    });
+  }, [address, chainId, switchChain]);
 
-        switchChain({ chainId: LOCALHOST_CHAIN_ID });
-      } catch (error) {
-        console.error("[DevAnvilRpcHook] Failed to switch network:", error);
-      }
-    };
-
-    void switchToLocalhost();
-  }, [isConnected, chainId, connector, switchChain]);
-
-  return <>{children}</>;
+  return null;
 }
 
 export function LandingWalletKitProvider({
@@ -176,11 +141,8 @@ export function LandingWalletKitProvider({
 }: {
   children: ReactNode;
 }) {
-  // The wallet providers are browser-only: they read `window` and
-  // wagmi hooks throw under SSR/prerender (`useConfig must be used within
-  // WagmiProvider`). Mount the wallet stack only after hydration so static
-  // export / SSR never renders it. Server and first client render both produce
-  // `null`, so there's no hydration mismatch.
+  // Mount the wallet stack after hydration. The wallet kit bridges wallet
+  // state and actions to its children while Wagmi stays in the runtime island.
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   if (!mounted) {
@@ -219,7 +181,8 @@ export function LandingWalletKitProvider({
         },
       }}
     >
-      <DevAnvilRpcHook>{children}</DevAnvilRpcHook>
+      {useAnvilForWallet ? <DevAnvilRpcHook /> : null}
+      {children}
     </AomiWalletKitProvider>
   );
 }
