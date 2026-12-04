@@ -46,8 +46,10 @@ host's icon key, `tool` the exact tool name; a step without display and no
 error is `status: "unknown"`, one whose result is an error `"failed"`).
 `aomi build check`, `test`, `pack` and `publish` hold a package's `[onchain]`
 token entries against the `aomi/tokens` registry: `--tokens <folder or bundle>`,
-else the Build API's (fetched once per run when the core asks for it, also for
-entries in a file `aomi.toml` includes). `check`, `pack` and `publish` print
+else the Build API's tar bundle (fetched once per run with the builder key —
+`AOMI_BUILDER_KEY` or the new `--key-file` on `check`, `test` and `pack` —
+when the core asks for it, also for entries in a file `aomi.toml` includes;
+anything but `application/x-tar` is refused). `check`, `pack` and `publish` print
 the core's title coverage (`Titles  all titled` / `Titles  no title: …`;
 `--json`: `coverage`); `test` does not, as the core's fixture report has none. The
 platform packages carry `aomi-build-core` 2.1.0 (aomi-sdk 597f55c). The
@@ -56,7 +58,10 @@ logos and multiplicity (`5 USDC ×2`), burst lines joined from phrases (three
 names, then `+N`), a Result chip on the folded line that only adds exact
 amounts of one asset, and group rows of successful reads inside the dropdown;
 sidebar cards take their icon and heading from the source each card stands for.
+Child-agent steps show the child's own display; the review card's balance rows
+draw the host's token logo (approval rows in the corner badge).
 `PackageMark` takes a `fallback` icon.
 
 `@aomi-labs/react`: projected tool-call parts carry `running` (the host said
-the call is still working) beside `display`.
+the call is still working) beside `display`; a task run's tool steps
+(`TaskRunStep`) carry the child's `display`.

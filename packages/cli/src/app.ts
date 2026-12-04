@@ -141,6 +141,7 @@ const tokenFlags = {
     "aomi/tokens folder or bundle for token entries (default: from Build)",
     { placeholder: "path" },
   ),
+  keyFile: builder.keyFile,
   buildUrl: builder.buildUrl,
 };
 const many = (brief: string, placeholder: string) =>

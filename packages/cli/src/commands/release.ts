@@ -18,6 +18,7 @@ import { CliError, json, messageOf, out, table, usage } from "../context";
 import {
   bundle,
   buildOrigin,
+  builderKeyOf,
   packagesOf,
   selected,
   TokenRegistry,
@@ -30,13 +31,9 @@ import {
 /** How a release command reaches Build, and as whom. */
 type BuilderFlags = { keyFile?: string; buildUrl?: string; json?: boolean };
 
-/** `AOMI_BUILDER_KEY` or `--key-file`: a builder API key, never printed. */
+/** The builder key, which every release command needs. */
 function builderKey(flags: BuilderFlags): string {
-  const key = (
-    flags.keyFile
-      ? readFileSync(flags.keyFile, "utf8")
-      : process.env.AOMI_BUILDER_KEY
-  )?.trim();
+  const key = builderKeyOf(flags);
   if (!key) throw usage("Set AOMI_BUILDER_KEY or pass --key-file");
   return key;
 }

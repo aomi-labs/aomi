@@ -204,11 +204,14 @@ fs.appendFileSync(__dirname + "/core.log", JSON.stringify(args) + "\n");
 const answer = (value) => process.stdout.write(JSON.stringify(value) + "\n");
 if (args.includes("--lookup"))
   fs.copyFileSync(args[args.indexOf("--lookup") + 1], __dirname + "/lookup.json");
-if (args.includes("--tokens"))
+if (args.includes("--tokens")) {
+  const tokens = args[args.indexOf("--tokens") + 1];
   fs.appendFileSync(
     __dirname + "/tokens.log",
-    fs.readFileSync(args[args.indexOf("--tokens") + 1], "utf8") + "\n",
+    fs.readFileSync(tokens, "utf8") + "\n",
   );
+  fs.copyFileSync(tokens, __dirname + "/tokens.bin");
+}
 // A test's canned answer for a command; one with an error is a refusal.
 // \`check-bare\` answers a check that was given no --tokens.
 const cans = fs.existsSync(__dirname + "/canned.json")
@@ -1173,7 +1176,9 @@ answer({});
       sent.filter((call) => call.path === `${BUILD}/api/build/tokens`);
 
     beforeEach(() => {
-      answers["GET /api/build/tokens"] = new Response(registry);
+      answers["GET /api/build/tokens"] = new Response(registry, {
+        headers: { "content-type": "application/x-tar" },
+      });
     });
 
     it("check fetches the registry from Build for a folder with token entries and prints the title coverage", async () => {
@@ -1246,6 +1251,92 @@ answer({});
         true,
       ]);
       expect(tokenFetches()).toHaveLength(1);
+    });
+
+    it("check saves the served tar bundle byte for byte, sends the builder key, and removes it after the run", async () => {
+      withTokens("price");
+      write("canned.json", JSON.stringify({ check: checked("all titled") }));
+      // A ustar-shaped body: NUL padding and bytes that are not UTF-8.
+      const tar = new Uint8Array(1536).map((_, index) =>
+        index < 512 ? (index * 31) % 256 : 0,
+      );
+      answers["GET /api/build/tokens"] = new Response(tar, {
+        headers: {
+          "content-type": "application/x-tar",
+          etag: '"sha256:0ca4acad30d60bbfb8768bd068a83ad3c2e3ad1977521652f93972e91a173d76"',
+          "cache-control": "private, max-age=300, must-revalidate",
+          "x-aomi-release": "aomi/tokens 1.2.0",
+        },
+      });
+      const result = await cli("build", "check", join(root, "packages/price"));
+      expect(result.code).toBe(0);
+      expect(tokenFetches()).toHaveLength(1);
+      expect(tokenFetches()[0]!.auth).toBe(`Bearer ${KEY}`);
+      expect(tokenFetches()[0]!.redirect).toBe("error");
+      expect(
+        new Uint8Array(readFileSync(join(root, "tokens.bin"))),
+      ).toEqual(tar);
+      const passed = log().find((call) => call.includes("--tokens"))!;
+      const file = passed[passed.indexOf("--tokens") + 1]!;
+      expect(file).toMatch(/aomi-tokens-[^/]+\/tokens\.tar$/);
+      expect(existsSync(file)).toBe(false);
+    });
+
+    it("check reads the key from --key-file for the registry fetch", async () => {
+      withTokens("price");
+      delete process.env.AOMI_BUILDER_KEY;
+      write("key.txt", "aomi_key_from_file\n");
+      write("canned.json", JSON.stringify({ check: checked("all titled") }));
+      const result = await cli(
+        "build",
+        "check",
+        join(root, "packages/price"),
+        "--key-file",
+        join(root, "key.txt"),
+      );
+      expect(result.code).toBe(0);
+      expect(tokenFetches()[0]!.auth).toBe("Bearer aomi_key_from_file");
+    });
+
+    it("check says no release is live on the host's no_token_registry 404", async () => {
+      withTokens("price");
+      answers["GET /api/build/tokens"] = Response.json(
+        { code: "no_token_registry" },
+        { status: 404 },
+      );
+      const result = await cli("build", "check", join(root, "packages/price"));
+      expect(result.code).toBe(1);
+      expect(result.stderr).toContain(
+        `Could not fetch the aomi/tokens registry from ${BUILD}/api/build/tokens (HTTP 404: no verified aomi/tokens release is live); pass --tokens <aomi/tokens folder or bundle>`,
+      );
+    });
+
+    it("check asks for the builder key when the route refuses the caller", async () => {
+      withTokens("price");
+      delete process.env.AOMI_BUILDER_KEY;
+      answers["GET /api/build/tokens"] = Response.json(
+        { error: "unauthenticated" },
+        { status: 401 },
+      );
+      const result = await cli("build", "check", join(root, "packages/price"));
+      expect(result.code).toBe(1);
+      expect(tokenFetches()[0]!.auth).toBeNull();
+      expect(result.stderr).toContain(
+        "(HTTP 401; set AOMI_BUILDER_KEY or --key-file); pass --tokens",
+      );
+    });
+
+    it("check refuses a page or JSON served at the route instead of a tar", async () => {
+      withTokens("price");
+      answers["GET /api/build/tokens"] = new Response("<!doctype html>", {
+        headers: { "content-type": "text/html; charset=utf-8" },
+      });
+      const result = await cli("build", "check", join(root, "packages/price"));
+      expect(result.code).toBe(1);
+      expect(result.stderr).toContain(
+        "(expected a tar bundle, got text/html); pass --tokens",
+      );
+      expect(log()).toHaveLength(1);
     });
 
     it("check names the route and --tokens when the registry cannot be fetched", async () => {

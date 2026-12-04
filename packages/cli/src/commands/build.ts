@@ -66,7 +66,14 @@ export type BuildFlags = { build?: boolean; wasm?: string[] };
 
 /** Where `[onchain]` token entries are checked: `--tokens <folder or
  * bundle>`, else the registry the Build API serves (`--build-url`). */
-export type TokenFlags = { tokens?: string; buildUrl?: string };
+export type TokenFlags = { tokens?: string; buildUrl?: string; keyFile?: string };
+
+/** `--key-file`, else `AOMI_BUILDER_KEY`: a builder API key, never printed. */
+export const builderKeyOf = (flags: { keyFile?: string }): string | undefined =>
+  (flags.keyFile
+    ? readFileSync(flags.keyFile, "utf8")
+    : process.env.AOMI_BUILDER_KEY
+  )?.trim() || undefined;
 
 type Packed = { digest: string; coverage?: string };
 
@@ -79,8 +86,22 @@ export const buildOrigin = (flags: { buildUrl?: string }) =>
   ).replace(/\/+$/, "");
 
 /** The Build API route serving the live `aomi/tokens` release as a
- * bundle, the form `aomi-build-core --tokens` reads. */
+ * bundle (a tar), the form `aomi-build-core --tokens` reads. A builder read:
+ * it takes the builder key. */
 const TOKENS_ROUTE = "/api/build/tokens";
+
+/** Why the route gave no bundle, in the CLI's words. */
+async function noBundle(response: Response): Promise<string> {
+  const status = `HTTP ${response.status}`;
+  if (response.status === 401 || response.status === 403)
+    return `${status}; set AOMI_BUILDER_KEY or --key-file`;
+  const body = (await response.json().catch(() => null)) as {
+    code?: unknown;
+  } | null;
+  return body?.code === "no_token_registry"
+    ? `${status}: no verified aomi/tokens release is live`
+    : status;
+}
 
 /** The opening of the core's refusal of a package with token entries and
  * no registry (`token_registry` in build-core's `main.rs`). */
@@ -127,13 +148,25 @@ export class TokenRegistry {
       new CliError(
         `Could not fetch the aomi/tokens registry from ${url} (${why}); pass --tokens <aomi/tokens folder or bundle>`,
       );
+    const key = builderKeyOf(this.flags);
     let response: Response;
     try {
-      response = await fetch(url, { redirect: "error" });
+      // Never follows a redirect: the key goes only where it was sent.
+      response = await fetch(url, {
+        redirect: "error",
+        headers: {
+          accept: "application/x-tar",
+          ...(key && { authorization: `Bearer ${key}` }),
+        },
+      });
     } catch (error) {
       throw failed(messageOf(error));
     }
-    if (!response.ok) throw failed(`HTTP ${response.status}`);
+    if (!response.ok) throw failed(await noBundle(response));
+    // A page or JSON at this path (an edge without the route) is no bundle.
+    const type = response.headers.get("content-type")?.split(";")[0]?.trim();
+    if (type !== "application/x-tar")
+      throw failed(`expected a tar bundle, got ${type || "no content type"}`);
     this.dir = mkdtempSync(join(tmpdir(), "aomi-tokens-"));
     const file = join(this.dir, "tokens.tar");
     writeFileSync(file, new Uint8Array(await response.arrayBuffer()));

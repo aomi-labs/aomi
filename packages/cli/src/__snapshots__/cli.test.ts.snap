@@ -2,7 +2,7 @@
 
 exports[`help > prints ["build","check"] --help 1`] = `
 "USAGE
-  aomi build check [--json] [--tokens path] [--wasm path] [<path>]
+  aomi build check [--json] [--tokens path] [--key-file path] [--wasm path] [<path>]
   aomi build check --help
 
 Check a package folder or bundle and show its version and provenance
@@ -10,6 +10,7 @@ Check a package folder or bundle and show its version and provenance
 FLAGS
      [--json/--no-json]  Print JSON lines
      [--tokens]          aomi/tokens folder or bundle for token entries (default: from Build)
+     [--key-file]        Read the builder key from this file; env AOMI_BUILDER_KEY
      [--wasm]            Built component for a package folder
   -h  --help             Print help information and exit
 
@@ -168,10 +169,10 @@ exports[`help > prints ["build"] --help 1`] = `
   aomi build onchain add ...
   aomi build tool add ...
   aomi build gen [--json] [--root dir] [--package name]
-  aomi build check [--json] [--tokens path] [--wasm path] [<path>]
+  aomi build check [--json] [--tokens path] [--key-file path] [--wasm path] [<path>]
   aomi build doctor [--json] [--root dir] [--package name]...
-  aomi build test [--json] [--build] [--wasm name=path]... [--tokens path] [--root dir] [--package name]... [--case stem]...
-  aomi build pack [--json] [--build] [--wasm name=path]... [--tokens path] [--root dir] [--package name]... [--out dir]
+  aomi build test [--json] [--build] [--wasm name=path]... [--tokens path] [--key-file path] [--root dir] [--package name]... [--case stem]...
+  aomi build pack [--json] [--build] [--wasm name=path]... [--tokens path] [--key-file path] [--root dir] [--package name]... [--out dir]
   aomi build publish [--json] [--key-file path] [--build] [--wasm name=path]... [--tokens path] [--root dir] [--package name]... [--agent name]... [--list] [--promote]
   aomi build list [--json] [--key-file path] <package>
   aomi build unlist [--json] [--key-file path] <package>
