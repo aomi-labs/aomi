@@ -77,14 +77,6 @@ const GLYPHS: Record<string, TraceIconComponent> = {
   x: XCircleIcon,
 };
 
-/** A token's monochrome logo, as the host serves it. */
-const tokenIconUrl = (id: string) =>
-  `/api/tokens/${encodeURIComponent(id)}/icon`;
-
-/** A listed package's icon, as the host serves it. */
-const packageIconUrl = (id: string) =>
-  `/api/packages/${encodeURIComponent(id)}/icon`;
-
 const marks = new Map<string, TraceIconComponent>();
 
 /** One mask icon per url, kept for the page's life, so rows never remount it. */
@@ -101,7 +93,8 @@ function maskIcon(url: string, fallback: TraceIconComponent) {
   return Mark;
 }
 
-/** `eip155:8453` → Base's mark; a known Solana cluster → Solana's; anything else, `solana:unknown` included, → the generic chain mark. */
+/** `eip155:8453` → Base's mark; a known Solana cluster → Solana's; anything
+ * else, `solana:unknown` included, → the generic chain mark. */
 const chainIcon = (caip2: string): TraceIconComponent => {
   const [namespace, reference] = caip2.split(":");
   if (namespace === "solana" && reference !== "unknown") return SolanaIcon;
@@ -137,11 +130,13 @@ export function traceIcon(
     case "wallet":
       return getWalletIcon(id) ?? WalletIcon;
     case "token":
-      return id === "default" ? CoinIcon : maskIcon(tokenIconUrl(id), CoinIcon);
+      return id === "default"
+        ? CoinIcon
+        : maskIcon(`/api/tokens/${encodeURIComponent(id)}/icon`, CoinIcon);
     case "package":
       return (
         packages?.find((item) => item.id === id)?.Icon ??
-        maskIcon(packageIconUrl(id), PackageIcon)
+        maskIcon(`/api/packages/${encodeURIComponent(id)}/icon`, PackageIcon)
       );
     case "agent":
       return getAgentIcon(id) ?? AppWindowIcon;
