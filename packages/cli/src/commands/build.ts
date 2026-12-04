@@ -1,18 +1,11 @@
 import { execFileSync } from "node:child_process";
 import {
-  chmodSync,
-  closeSync,
   existsSync,
-  fchmodSync,
-  lstatSync,
   mkdirSync,
   mkdtempSync,
-  openSync,
   readFileSync,
-  realpathSync,
   renameSync,
   rmSync,
-  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -67,7 +60,11 @@ export type BuildFlags = { build?: boolean; wasm?: string[] };
 
 /** Where `[onchain]` token entries are checked: `--tokens <folder or
  * bundle>`, else the registry the Build API serves (`--build-url`). */
-export type TokenFlags = { tokens?: string; buildUrl?: string; keyFile?: string };
+export type TokenFlags = {
+  tokens?: string;
+  buildUrl?: string;
+  keyFile?: string;
+};
 
 /** `--key-file`, else `AOMI_BUILDER_KEY`: a builder API key, never printed.
  * One header-safe token, or a fixed refusal: a bad header value would put
@@ -134,10 +131,10 @@ export class TokenRegistry {
 
   /** Run a core command, with `--tokens` when given or when it asks. */
   async reply<T extends object>(args: string[]): Promise<T | CoreRefusal> {
-    if (this.flags.tokens)
-      return coreReply<T>([...args, "--tokens", await this.path()]);
-    const reply = coreReply<T>(args);
-    if (!needsTokens(reply)) return reply;
+    if (!this.flags.tokens) {
+      const reply = coreReply<T>(args);
+      if (!needsTokens(reply)) return reply;
+    }
     return coreReply<T>([...args, "--tokens", await this.path()]);
   }
 
@@ -168,10 +165,6 @@ export class TokenRegistry {
       throw failed(messageOf(error));
     }
     if (!response.ok) throw failed(await noBundle(response));
-    // A page or JSON at this path (an edge without the route) is no bundle.
-    const type = response.headers.get("content-type")?.split(";")[0]?.trim();
-    if (type !== "application/x-tar")
-      throw failed(`expected a tar bundle, got ${type || "no content type"}`);
     this.dir = mkdtempSync(join(tmpdir(), "aomi-tokens-"));
     const file = join(this.dir, "tokens.tar");
     writeFileSync(file, new Uint8Array(await response.arrayBuffer()));
@@ -301,16 +294,12 @@ export async function bundle(
 ): Promise<Packed> {
   at("build");
   const built = component(entry, flags);
-  // Pack and check in a fresh private directory beside `out`'s target, then
-  // rename: a failed run never replaces the last bundle that passed, and
-  // staging never touches an existing path. The replacement keeps an
-  // existing tar's mode and a symlinked `out` keeps pointing at it.
-  const target = destination(out);
-  const stage = mkdtempSync(join(dirname(target), ".aomi-pack-"));
+  // Pack and check in a fresh directory beside `out`, then rename: a failed
+  // run never replaces the last bundle that passed.
+  const stage = mkdtempSync(join(dirname(out), ".aomi-pack-"));
   const partial = join(stage, "bundle.tar");
   try {
     at("pack");
-    const mode = staged(partial, target);
     const packed = core<Packed>([
       "pack",
       entry.dir,
@@ -318,54 +307,15 @@ export async function bundle(
       "--out",
       partial,
     ]);
-    if (mode !== undefined) chmodSync(partial, mode);
     at("check");
     const { coverage } = refusedBy(
       await tokens.reply<{ coverage?: string }>(["check", partial]),
     );
-    renameSync(partial, target);
+    renameSync(partial, out);
     return { ...packed, coverage };
   } finally {
     rmSync(stage, { recursive: true, force: true });
   }
-}
-
-/**
- * The file `out` names, through any symlink chain; a dangling or cyclic
- * chain is refused before anything is written.
- */
-function destination(out: string): string {
-  try {
-    return realpathSync(out);
-  } catch (error) {
-    if (!lstatSync(out, { throwIfNoEntry: false })?.isSymbolicLink())
-      return out;
-    throw new CliError(
-      `${out} is a dangling or cyclic symlink (${messageOf(error)}); point it at a file or remove it`,
-    );
-  }
-}
-
-/**
- * Creates `partial` owner-writable with `target`'s other permission bits when
- * `target` exists, so the core's in-place write never widens them, and
- * returns `target`'s mode to restore; a new tar gets the core's own (umask)
- * mode, as before.
- */
-function staged(partial: string, target: string): number | undefined {
-  let mode: number;
-  try {
-    mode = statSync(target).mode & 0o7777;
-  } catch {
-    return undefined;
-  }
-  const fd = openSync(partial, "wx", mode | 0o200);
-  try {
-    fchmodSync(fd, mode | 0o200);
-  } finally {
-    closeSync(fd);
-  }
-  return mode;
 }
 
 /** A core reply, its refusal as a CLI error. */
