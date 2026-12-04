@@ -25,8 +25,8 @@ order. It only calls discovery and simulation.
 
 ```sh
 API=https://api.aomi.dev
-curl -fsS "$API/v1/catalog/evm_stage_tx" | jq '.input_schema'
-curl -fsS "$API/v1/catalog/evm_simulate" | jq '.input_schema'
+curl -fsS "$API/v1/catalog/evm_stage_tx" | jq -e '.tool.input_schema'
+curl -fsS "$API/v1/catalog/evm_simulate" | jq -e '.tool.input_schema'
 
 PROGRAM=$(cat <<'DSL'
 a=$(evm_stage_tx chain_id=8453 to=0x000000000000000000000000000000000000dEaD value="1" data="0x" description="First example transfer")
@@ -34,9 +34,19 @@ b=$(evm_stage_tx chain_id=8453 to=0x000000000000000000000000000000000000dEaD val
 evm_simulate steps=[$a.step,$b.step]
 DSL
 )
-jq -n --arg program "$PROGRAM" '{program: $program}' |
+# Leave SENDER unset for a preview. Set it to the funded signer for handoff.
+jq -n --arg program "$PROGRAM" --arg sender "${SENDER:-}" '
+  {program: $program} + (if $sender == "" then {} else {sender: $sender} end)
+' |
   curl -fsS "$API/v1/run" -H 'Content-Type: application/json' --data-binary @- |
-  jq '{error, builds: [.builds[]? | {id, digest, txs, effects, fees, price, policy}], next: [.next[]? | {tool, why}]}'
+  jq '{
+    error,
+    builds: [.builds[]? |
+      {id, digest, txs, effects, fees, price, policy} +
+      (if .policy.passes then {review_url} else {} end)
+    ],
+    next: [.next[]? | {tool, why}]
+  }'
 ```
 
 For the real intent, use the requested chain, recipient and amount. End the
