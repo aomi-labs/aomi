@@ -8,6 +8,9 @@
 export const buildTraceItems: <T extends TraceToolPart = TraceToolPart, R extends TraceRun = TraceRun>(content: readonly (TraceTextPart | T)[], liveDelegations: readonly R[]) => TraceItem<T, R>[];
 
 // @public
+export function chipText(chip: DisplayChip): string;
+
+// @public
 export const CONTEXT_STEP_TOOL = "aomi:context";
 
 // @public
@@ -51,6 +54,12 @@ export const mergeTracePart: (previous: TracePart | undefined, part: TracePart) 
 
 // @public
 export const readOutputDetail: (parts: readonly TraceToolPart[]) => string | undefined;
+
+// @public
+export type StepOutcome = "success" | "waiting" | "failed" | "unknown";
+
+// @public
+export function stepOutcome(display: Display | undefined, result?: unknown): StepOutcome;
 
 // @public
 export const traceFromEvents: <R extends TraceRun = TraceRun>(events: readonly Event_2[], runs?: readonly R[]) => TraceItem<TraceToolPart, R>[];
