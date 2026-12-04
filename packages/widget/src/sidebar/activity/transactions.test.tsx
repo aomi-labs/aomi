@@ -1,11 +1,11 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BaseIcon, SolanaIcon } from "@/icons/chain-icons";
-import type { CommitView, Display, Event } from "@aomi-labs/client";
+import type { Action, CommitView, Display, Event } from "@aomi-labs/client";
 import { selectActivity, type ActivityTransaction } from "./model";
 import { HistoryRow, ToSignWell, TransactionCard } from "./transactions";
 import { balanceChangeNetwork } from "./presentation";
-import { CircleIcon, PaperPlaneTiltIcon } from "@/icons/ui-icons";
+import { CircleIcon, PaperPlaneTiltIcon, StackIcon } from "@/icons/ui-icons";
 import { hasIcon } from "@/test/icon-glyph";
 
 function renderTransaction(overrides: Partial<ActivityTransaction>) {
@@ -342,5 +342,50 @@ describe("card headings from the host's display", () => {
       />,
     );
     expect(headings(row.container)).toEqual(["Send 1 wei to Alice"]);
+  });
+
+  it("keeps a legacy Action with no stage step on the neutral mark", () => {
+    const action = {
+      ...meta(1),
+      type: "action",
+      id: "a1",
+      revision: 1,
+      state: "pending",
+      created_at: 1,
+      expires_at: null,
+      result: null,
+      request: {
+        type: "execute_evm",
+        transactions: [
+          {
+            chain_id: 84532,
+            from: "0x1",
+            to: "0x2",
+            value: "1",
+            data: "0x",
+            label: "Send 1 wei",
+            kind: "transfer",
+          },
+        ],
+        simulation: {
+          status: "passed",
+          balanceChanges: [],
+          approvals: [],
+          fees: [],
+          guards: [],
+        },
+      },
+    } as unknown as Action;
+    const [tx] = selectActivity([], [action]).transactions;
+    const { container } = render(
+      <TransactionCard transaction={tx!} executing={false} current />,
+    );
+    expect(headings(container)).toEqual(["Send 1 wei"]);
+    expect(
+      container
+        .querySelector("[data-card-mark]")
+        ?.getAttribute("data-card-mark"),
+    ).toBe("transfer");
+    expect(hasIcon(container, StackIcon)).toBe(true);
   });
 });
