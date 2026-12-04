@@ -81,6 +81,15 @@ export function BuildReviewView({
           </span>
           <span className="type-address break-all">{build.id}</span>
         </p>
+        {build.sender ? (
+          <p className="type-meta text-aomi-muted">
+            Simulated for{" "}
+            <span className="type-address break-all" data-testid="build-sender">
+              {build.sender}
+            </span>
+            . Sign with that wallet.
+          </p>
+        ) : null}
       </header>
 
       <section className="aomi-section-body" aria-labelledby="build-txs">

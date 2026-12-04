@@ -249,11 +249,14 @@ export function resolveRoute(
       methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     });
   if (cfg.apiServer) {
+    // Served by the edge itself (`./x402`); nothing goes upstream.
     if (pathname === X402_DISCOVERY_PATH)
-      return one("x402-discovery", cfg.apiServer, "/", "", {
+      return {
+        name: "x402-discovery",
+        targets: [],
         document: "x402",
         methods: ["GET", "HEAD", "OPTIONS"],
-      });
+      };
     const mirror = MIRROR_ROUTES.find(([path]) => path.test(pathname));
     if (mirror)
       return one("builds", cfg.apiServer, pathname, search, {

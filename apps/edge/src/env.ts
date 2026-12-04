@@ -126,6 +126,4 @@ export interface EdgeEnv {
   BUILD_DEFAULT_PLATFORM?: string;
   /** GitHub token the release-manifest secret gate reads with (secret, pushed by deploy). */
   BUILD_GITHUB_TOKEN?: string;
-
-  // One Aomi MCP: Build handles (see portal/mcp.ts).
 }

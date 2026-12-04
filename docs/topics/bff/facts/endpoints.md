@@ -52,17 +52,26 @@ lower one, and the Edge forwards the grant's scopes with the lower rungs added.
 The Edge reads only the JSON-RPC method and tool name, never tool arguments.
 A missing or invalid token gets 401 `error="invalid_token"`; a token without
 the tool's scope gets 403 `error="insufficient_scope"` naming every MCP scope,
-before api-server is called. Agent-locked MCPs keep their
+before api-server is called. An authorized body that is not one JSON-RPC
+object (a batch, a scalar, invalid JSON) gets 400 with JSON-RPC error `-32600`.
+Agent-locked MCPs keep their
 agent scopes and require a token even for discovery. `/api/mcp` and `/api/mcp/direct` are removed, without aliases. REST
 accepts either the exact resource OAuth grant or a first-party Better Auth
 session; anonymous/Bearer sessions are bounded to the guest ceiling and are
 never tokenless requests.
 
+An MCP access token holding `aomi:act` or more carries the grant's budget in
+`https://aomi.dev/grant_budget` (`mcpGrantBudget`: $20 per UTC day). On
+`aomi_retrieve` and `aomi_commit` the Edge sends it to api-server
+as `x-aomi-grant-budget-microusd` and `x-aomi-grant-budget-period: day`,
+beside the run's own `x-aomi-run-budget-microusd`. Clients cannot send these
+headers; they are not on the forwarding allowlist.
+
 On the api host, the Edge forwards the One Aomi HTTP mirror to api-server:
 `GET /v1/catalog`, `/v1/catalog/dsl` and `/v1/catalog/{publisher}/{name}`,
 `POST /v1/run`, `GET /v1/builds/{bld_id}` and
 `POST /v1/builds/{bld_id}/retrieve` and `/commit`. It checks no credential
-there; `Authorization` (an account token or `Bearer cap_…`) and
+there; `Authorization` (an account token, `Bearer cap_…` or `Bearer rcap_…`) and
 `Payment-Signature` pass through untouched, and `Payment-Required` and
 `Payment-Response` come back. `/.well-known/x402` lists
 `POST /v1/builds/{id}/retrieve` as the paid resource. There are no Task

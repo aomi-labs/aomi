@@ -12,6 +12,7 @@ import {
 } from "../service/account-service";
 import { bindAomiPublicClientResource } from "./client-resource-binding";
 import { readAccountAuthEnv } from "./env";
+import { AOMI_GRANT_BUDGET_CLAIM, agentMcpName, mcpGrantBudget } from "../policy";
 import {
   AOMI_CANONICAL_USER_CLAIM,
   AOMI_PRINCIPAL_CLASS_CLAIM,
@@ -135,6 +136,9 @@ export function createAuth(input: Env) {
   const env = readAccountAuthEnv(input);
   const resources = aomiOAuthResources(input);
   const resourcePolicies = aomiOAuthResourcePolicies(input);
+  const isMcpAudience = (audience: readonly string[] | undefined) =>
+    audience?.length === 1 &&
+    (audience[0] === resources.mcp || agentMcpName(resources, audience[0]!) !== undefined);
   const isLoopbackAuthRuntime = [
     "localhost",
     "127.0.0.1",
@@ -322,7 +326,7 @@ export function createAuth(input: Env) {
               allowPublicClientPrelogin: true,
               accessTokenExpiresIn: 5 * 60,
               refreshTokenReuseInterval: 0,
-              customAccessTokenClaims: async ({ user }) => {
+              customAccessTokenClaims: async ({ user, scopes, resources: audience }) => {
                 if (!user) throw new Error("oauth_user_required");
                 const canonical = await getOrCreateAomiUserForBetterAuthSession(
                   {
@@ -337,6 +341,11 @@ export function createAuth(input: Env) {
                   [AOMI_CANONICAL_USER_CLAIM]: canonical.id,
                   [AOMI_PRINCIPAL_CLASS_CLAIM]:
                     user.isAnonymous === true ? "guest" : "user",
+                  // An MCP grant that may spend carries its budget; Edge
+                  // forwards it to api-server on every spending call.
+                  ...(isMcpAudience(audience)
+                    ? { [AOMI_GRANT_BUDGET_CLAIM]: mcpGrantBudget(scopes) }
+                    : {}),
                 };
               },
             }),

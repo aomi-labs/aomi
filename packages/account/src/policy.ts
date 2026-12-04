@@ -56,6 +56,23 @@ export const MCP_TOOL_SCOPES: Readonly<Record<string, McpToolScope | null>> = {
 
 /** Tools a caller without a token may call with a Build `cap` argument instead. */
 export const MCP_CAP_TOOLS: ReadonlySet<string> = new Set(["aomi_read", "aomi_retrieve"]);
+
+/** A grant's spending budget: at most `microusd` of credits per UTC `period`. */
+export type GrantBudget = { microusd: number; period: "day" };
+
+/** The access-token claim that carries an MCP grant's budget. */
+export const AOMI_GRANT_BUDGET_CLAIM = "https://aomi.dev/grant_budget" as const;
+
+/**
+ * The budget an MCP grant carries: $20 per UTC day once it may spend
+ * (`aomi:act` or higher), none for a read-only grant. Per day, not per grant:
+ * a grant lives as long as its refresh token, so a lifetime cap would strand a
+ * long-lived connection, and api-server already windows credit by UTC period.
+ * Each run inside it is still bounded by `x-aomi-run-budget-microusd`.
+ */
+export function mcpGrantBudget(scopes: readonly string[]): GrantBudget | undefined {
+  return withScopeLadder(scopes).includes("aomi:act") ? { microusd: 20_000_000, period: "day" } : undefined;
+}
 export const AGENT_SCOPES = [
   "agent:read",
   "agent:write",
