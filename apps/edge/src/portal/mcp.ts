@@ -17,8 +17,8 @@ export type McpCall = {
 };
 
 const OPEN_METHODS = new Set(["initialize", "ping", "tools/list", "server/discover"]);
-/** The tools that spend credits, so carry the grant's budget upstream. */
-const SPENDING_TOOLS = new Set(["aomi_chat", "aomi_retrieve", "aomi_commit"]);
+/** The Build-spending tools that carry the grant's budget upstream. */
+const SPENDING_TOOLS = new Set(["aomi_retrieve", "aomi_commit"]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

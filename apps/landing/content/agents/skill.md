@@ -133,7 +133,7 @@ Server: `https://mcp.aomi.dev/`. Eight tools:
 Each scope includes the ones below it: `aomi:read` < `aomi:act` < `aomi:execute`.
 
 A grant holding `aomi:act` or more carries a spending budget, which the person approves on the
-consent screen: $20 of credits per UTC day. `aomi_chat`, `aomi_retrieve` and `aomi_commit` spend
+consent screen: $20 of credits per UTC day. `aomi_retrieve` and `aomi_commit` spend
 from it and are refused once the day's budget is used. x402 payments you sign yourself do not
 count against it.
 

@@ -306,6 +306,16 @@ export function oauthPrincipal(
   const policy = policyFor(resource, ctx);
   if (guest && guestScopesFor(policy, scopes).length !== scopes.length)
     throw new PrincipalError(403, "insufficient_scope");
+  const rawBudget = claims[AOMI_GRANT_BUDGET_CLAIM];
+  const budget: GrantBudget | undefined =
+    typeof rawBudget === "object" &&
+    rawBudget !== null &&
+    typeof (rawBudget as Record<string, unknown>).microusd === "number" &&
+    Number.isInteger((rawBudget as Record<string, unknown>).microusd) &&
+    (rawBudget as Record<string, unknown>).microusd as number > 0 &&
+    (rawBudget as Record<string, unknown>).period === "day"
+      ? { microusd: (rawBudget as Record<string, unknown>).microusd as number, period: "day" }
+      : undefined;
   return {
     kind: "oauth",
     accountId,
@@ -315,8 +325,7 @@ export function oauthPrincipal(
     clientId: stringClaim(claims.client_id) ?? stringClaim(claims.azp),
     grantId: stringClaim(claims.jti),
     sessionBound: stringClaim(claims.sid) !== undefined,
-    // Our own issuer signed it, in the shape `mcpGrantBudget` made.
-    budget: claims[AOMI_GRANT_BUDGET_CLAIM] as GrantBudget | undefined,
+    budget,
   };
 }
 

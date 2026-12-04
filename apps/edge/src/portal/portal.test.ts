@@ -1022,7 +1022,7 @@ describe("portal surface: per-tool scopes on the one Aomi MCP", () => {
   const budgeted = () =>
     oauthToken({ sub: "user", scope: "mcp aomi:execute", aud: `${PORTAL}/v1/mcp`, budget: { microusd: 20_000_000, period: "day" } });
 
-  it.each(["aomi_chat", "aomi_retrieve", "aomi_commit"])("forwards the grant's budget root on %s", async (name) => {
+  it.each(["aomi_retrieve", "aomi_commit"])("forwards the grant's budget root on %s", async (name) => {
     expect((await call(await budgeted(), name)).status).toBe(200);
     expect(seen[0].headers["x-aomi-grant-budget-microusd"]).toBe("20000000");
     expect(seen[0].headers["x-aomi-grant-budget-period"]).toBe("day");
@@ -1030,6 +1030,7 @@ describe("portal surface: per-tool scopes on the one Aomi MCP", () => {
 
   it("sends no budget on a call that does not spend, for a grant without one, or from the client", async () => {
     await call(await budgeted(), "aomi_read");
+    await call(await budgeted(), "aomi_chat");
     await portal("/v1/mcp", {
       method: "POST",
       headers: {
@@ -1037,9 +1038,9 @@ describe("portal surface: per-tool scopes on the one Aomi MCP", () => {
         "content-type": "application/json",
         "x-aomi-grant-budget-microusd": "100000000",
       },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "aomi_chat" } }),
+      body: JSON.stringify({ jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "aomi_retrieve" } }),
     });
-    expect(seen).toHaveLength(2);
+    expect(seen).toHaveLength(3);
     for (const upstream of seen) expect(upstream.headers["x-aomi-grant-budget-microusd"]).toBeUndefined();
   });
 

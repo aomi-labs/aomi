@@ -62,7 +62,7 @@ never tokenless requests.
 
 An MCP access token holding `aomi:act` or more carries the grant's budget in
 `https://aomi.dev/grant_budget` (`mcpGrantBudget`: $20 per UTC day). On
-`aomi_chat`, `aomi_retrieve` and `aomi_commit` the Edge sends it to api-server
+`aomi_retrieve` and `aomi_commit` the Edge sends it to api-server
 as `x-aomi-grant-budget-microusd` and `x-aomi-grant-budget-period: day`,
 beside the run's own `x-aomi-run-budget-microusd`. Clients cannot send these
 headers; they are not on the forwarding allowlist.
