@@ -61,7 +61,8 @@ style, a Result chip on the folded line that only adds exact amounts of one
 asset, and group rows of successful reads inside the dropdown. A burst of one
 step folds like a longer one: the same line, Result chip and dropdown.
 Tokens draw their monochrome mark the way packages do, with no coin behind
-it (a plain ring when the host has none), in chips, rows and the review
+it (a neutral disc with up to three characters of the token's on-chain symbol
+when the host has none), in chips, rows and the review
 card's balance and permission rows. A derivative carries where it comes
 from in its corner: the host's optional `badge` icon key beside the token's
 `icon` (USDC.e: its bridge; aUSDC: Aave). Balance marks are neutral and only
@@ -71,9 +72,14 @@ itself (trace sums, the review card) the same way: four significant digits
 with thousands separators, at most eight decimals, abbreviated from 1M
 (`3.21`, `0.000347`, `50,000`, `16.86M`), caps rounded up and minimums down.
 The exact value, with thousands separators, shows on hover and on tap
-(chips and the review card). Chips
-draw the icon the host sends (`token:generic`: the plain ring), and a group
-row's title is the host's (`Checked USDT balance ×9`). Sidebar cards take their icon and heading from the
+(chips and the review card). Rows lead with
+the host's kind-of-action glyph and show every chip in the host's order; a
+holdings count draws a pile of up to three token marks; a passed simulation's
+moved result (`−54.79 USDT → +54.51 USDC`) shows on the row it folds into;
+opened rows show the host's decoded `details`. Identical consecutive reads fold
+from two into one row (`Checked USDT balance ×2`) that opens to each item's
+subject and amount. The review card takes unknown tokens' symbol and decimals
+from the host only (no RPC reads of its own) and names approved spenders. Sidebar cards take their icon and heading from the
 source each card stands for.
 A failed step's `step_discarded` drafts leave To sign, and History reads
 "Unresolved" for an expired commit whose wallet request went out, and "Not

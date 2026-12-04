@@ -99,7 +99,7 @@ export const contract = (
   icon: `package:${pkg}`,
 });
 
-/** A token the host does not vouch for: its short address, the generic coin. */
+/** An address nothing names: its short address and the contract glyph. */
 export const address = (
   on: Chip<"chain">,
   full: string,
@@ -109,7 +109,7 @@ export const address = (
   chain: on.chain,
   address: full,
   label,
-  icon: "token:generic",
+  icon: "glyph:contract",
 });
 
 export const text = (icon: string, label: string): Chip<"text"> => ({
