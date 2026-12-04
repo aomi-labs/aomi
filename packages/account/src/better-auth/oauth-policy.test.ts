@@ -35,12 +35,12 @@ describe("Aomi OAuth resource policy", () => {
   it("rejects cross-resource, OIDC-mixed, duplicate, and unknown scopes", () => {
     const resources = aomiOAuthResources(env);
     expect(
-      validateAomiResourceScopes(resources.agentRest, ["agent:read"], env),
+      validateAomiResourceScopes(resources.agentRest, ["aomi:read"], env),
     ).toMatchObject({ ok: true });
     for (const scopes of [
-      ["pipeline:catalog"],
-      ["agent:read", "openid"],
-      ["agent:read", "agent:read"],
+      ["account:usage:read"],
+      ["aomi:read", "openid"],
+      ["aomi:read", "aomi:read"],
       ["unknown:scope"],
     ]) {
       expect(
@@ -54,17 +54,17 @@ describe("Aomi OAuth resource policy", () => {
     expect(
       guestScopesForAomiResource(
         resources.agentRest,
-        ["agent:read", "agent:actions:resolve", "custody:delegate"],
+        ["aomi:read", "aomi:act", "custody:delegate"],
         env,
       ),
-    ).toEqual(["agent:read", "agent:actions:resolve"]);
+    ).toEqual(["aomi:read", "aomi:act"]);
     expect(
       guestScopesForAomiResource(
         resources.pipelineRest,
-        ["pipeline:catalog", "pipeline:execute", "payments:submit"],
+        ["aomi:read", "aomi:act", "payments:submit"],
         env,
       ),
-    ).toEqual(["pipeline:catalog", "pipeline:execute"]);
+    ).toEqual(["aomi:read", "aomi:act"]);
   });
 
   // Agent wallets v1 step 4: per-client signing rules replace delegated
@@ -155,7 +155,7 @@ describe("Aomi OAuth resource policy", () => {
     expect(
       narrowScopesForAomiResource(
         resources.mcp,
-        ["pipeline:execute"],
+        ["account:usage:read"],
         env,
       ),
     ).toEqual([]);
@@ -234,14 +234,13 @@ describe("Aomi OAuth resource policy", () => {
     const policy = aomiOAuthResourcePolicy(local, env);
     expect(policy).toMatchObject({ kind: "agentMcp", identifier: local });
     expect(policy?.grantableScopes).toEqual([
-      "mcp",
       "aomi:read",
       "aomi:act",
       "aomi:execute",
       "offline_access",
     ]);
     expect(
-      validateAomiResourceScopes(local, ["mcp", "aomi:act"], env),
+      validateAomiResourceScopes(local, ["aomi:act"], env),
     ).toMatchObject({ ok: true });
 
     const hostedEnv = { ...env, AGENT_MCP_HOST: "mcp.aomi.dev" };

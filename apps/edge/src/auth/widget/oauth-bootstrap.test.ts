@@ -30,11 +30,11 @@ vi.mock("@aomi-labs/account/better-auth", async (importOriginal) => ({
       ? {
           kind: "agentRest",
           identifier: resource,
-          allowedScopes: ["agent:read", "agent:write"],
+          allowedScopes: ["aomi:read", "aomi:act"],
         }
       : null,
   validateAomiResourceScopes: (_resource: string, scopes: string[]) => ({
-    ok: scopes.every((scope) => ["agent:read", "agent:write"].includes(scope)),
+    ok: scopes.every((scope) => ["aomi:read", "aomi:act"].includes(scope)),
   }),
 }));
 vi.mock("../../portal/principal", async (importOriginal) => ({
@@ -60,7 +60,7 @@ const validClient = {
   origins: [origin],
   redirectUris: [`${origin}/oauth/callback`],
   resources: ["https://portal.example/v1/agent"],
-  scopes: ["agent:read", "agent:write"],
+  scopes: ["aomi:read", "aomi:act"],
 };
 
 beforeEach(() => {
@@ -79,7 +79,7 @@ beforeEach(() => {
 
 describe("widget OAuth bootstrap issuance", () => {
   it("binds the live WST to exact managed client policy", async () => {
-    const response = await POST(request({ scope: "agent:read" }));
+    const response = await POST(request({ scope: "aomi:read" }));
     expect(response.status).toBe(200);
     expect(mocks.issue).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -88,7 +88,7 @@ describe("widget OAuth bootstrap issuance", () => {
         widgetSessionIdentifier: "widget-session-identifier",
         clientId: "widget-client",
         resource: "https://portal.example/v1/agent",
-        scopes: ["agent:read"],
+        scopes: ["aomi:read"],
         stateDigest: "sha256:state-state-state",
         channelNonceDigest: "sha256:channel-channel-channel",
       }),
@@ -100,10 +100,10 @@ describe("widget OAuth bootstrap issuance", () => {
       ...validClient,
       origins: ["https://different.example"],
     });
-    const mismatch = await POST(request({ scope: "agent:read" }));
+    const mismatch = await POST(request({ scope: "aomi:read" }));
     expect(mismatch.status).toBe(403);
     expect(await mismatch.json()).toEqual({ error: "invalid_oauth_client" });
-    const escalation = await POST(request({ scope: "pipeline:execute" }));
+    const escalation = await POST(request({ scope: "account:usage:read" }));
     expect(escalation.status).toBe(400);
     expect(await escalation.json()).toEqual({ error: "invalid_oauth_scope" });
   });

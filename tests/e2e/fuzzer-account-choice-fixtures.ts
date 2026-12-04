@@ -22,9 +22,9 @@ const db = new Pool({ connectionString: databaseUrl });
 const portal = "http://127.0.0.1:3417",
   host = "http://127.0.0.1:3420";
 const scopes = [
-  "agent:read",
-  "agent:write",
-  "agent:actions:resolve",
+  "aomi:read",
+  "aomi:act",
+  "aomi:act",
   "offline_access",
 ];
 await db.query(

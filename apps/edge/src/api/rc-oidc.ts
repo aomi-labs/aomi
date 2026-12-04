@@ -37,7 +37,7 @@ const MAX_TOKEN_AGE = "15m";
 export const RC_BEARER_TTL_SECONDS = 15 * 60;
 /** What each exchange can mint: the Agent REST bearer (default) or the account Payment one. */
 const SERVICES = {
-  agent: { audience: "aomi-api-server", resource: "/v1/agent", scope: "agent:read agent:write" },
+  agent: { audience: "aomi-api-server", resource: "/v1/agent", scope: "aomi:read aomi:act" },
   payment: { audience: "aomi-payment", resource: "/v1/account", scope: "account:credits:read account:credits:fund" },
 } as const;
 

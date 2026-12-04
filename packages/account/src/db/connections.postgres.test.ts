@@ -107,7 +107,7 @@ describe.skipIf(!enabled)("account connections", () => {
     await pool.query(
       `insert into ba_oauth_consents (id, client_id, user_id, scopes, resources, created_at, updated_at)
        values ('c1', 'claude', 'ba-1', '["mcp"]', null, to_timestamp(1760400000), now()),
-              ('c2', 'partner', 'ba-2', '["agent:read"]', null, to_timestamp(1760400100), now()),
+              ('c2', 'partner', 'ba-2', '["aomi:read"]', null, to_timestamp(1760400100), now()),
               ('c3', 'codex', 'ba-1', '["mcp"]', $1, to_timestamp(1760400300), now()),
               ('c4', 'claude', 'ba-3', '["mcp"]', null, to_timestamp(1760400000), now())`,
       [JSON.stringify([`${origin}/v1/mcp`])],
@@ -116,10 +116,10 @@ describe.skipIf(!enabled)("account connections", () => {
     // expired or revoked one is not a connection.
     await pool.query(
       `insert into ba_oauth_refresh_tokens (id, token, client_id, user_id, scopes, expires_at, created_at, revoked)
-       values ('t1', 't1', 'cli', 'ba-2', '["agent:read"]', now() + interval '1 day', to_timestamp(1760400200), null),
+       values ('t1', 't1', 'cli', 'ba-2', '["aomi:read"]', now() + interval '1 day', to_timestamp(1760400200), null),
               ('t2', 't2', 'claude', 'ba-1', '["mcp"]', now() + interval '1 day', to_timestamp(1760400400), null),
-              ('t3', 't3', 'partner', 'ba-3', '["agent:read"]', now() - interval '1 day', to_timestamp(1760400000), null),
-              ('t4', 't4', 'partner', 'ba-3', '["agent:read"]', now() + interval '1 day', to_timestamp(1760400000), now())`,
+              ('t3', 't3', 'partner', 'ba-3', '["aomi:read"]', now() - interval '1 day', to_timestamp(1760400000), null),
+              ('t4', 't4', 'partner', 'ba-3', '["aomi:read"]', now() + interval '1 day', to_timestamp(1760400000), now())`,
     );
     await pool.query(
       `insert into ba_oauth_access_tokens (id, token, client_id, user_id, refresh_id, scopes, expires_at, created_at)
@@ -302,8 +302,8 @@ describe.skipIf(!enabled)("account connections", () => {
     );
     await pool.query(
       `insert into ba_oauth_refresh_tokens (id, token, client_id, user_id, scopes, expires_at, created_at, revoked)
-       values ('t5', 't5', 'box-old', 'ba-1', '["agent:read"]', now() + interval '1 day', to_timestamp(1760400500), null),
-              ('t6', 't6', 'box-new', 'ba-1', '["agent:read"]', now() + interval '1 day', to_timestamp(1760400600), null)`,
+       values ('t5', 't5', 'box-old', 'ba-1', '["aomi:read"]', now() + interval '1 day', to_timestamp(1760400500), null),
+              ('t6', 't6', 'box-new', 'ba-1', '["aomi:read"]', now() + interval '1 day', to_timestamp(1760400600), null)`,
     );
     const keys = async () =>
       (await connections.listAccountConnections("owner")).connections

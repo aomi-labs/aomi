@@ -73,11 +73,11 @@ describePostgres("production Better Auth OAuth device route", () => {
   });
 
   it.each([
-    ["Agent REST", `${origin}/v1/agent`, "agent:read offline_access"],
+    ["Agent REST", `${origin}/v1/agent`, "aomi:read offline_access"],
     [
       "Pipeline REST",
       `${origin}/v1/pipeline`,
-      "pipeline:catalog offline_access",
+      "aomi:read offline_access",
     ],
   ])("completes DCR through token for %s", async (_name, resource, scope) => {
     const registration = await jsonRequest("/oauth2/register", {

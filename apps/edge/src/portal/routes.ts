@@ -282,7 +282,7 @@ async function serve(
       fetchImpl: ctx.fetchImpl, headers: AGENT_API_HEADERS,
     });
   }
-  if (isMcp && "resource" in need) need = { ...need, scopes: [...new Set([...need.scopes, ...callScopes(call)])] };
+  if (isMcp && "resource" in need) need = { ...need, scopes: callScopes(call) };
   const started = Date.now();
   const principal = await resolvePrincipal(request, need, ctx);
   if (row.to === "mcp" && principal.kind !== "oauth")
@@ -328,9 +328,8 @@ async function serve(
       { headers: { "cache-control": "no-store" } },
     );
   } else {
-    // MCP: Edge checks the tool's OAuth scope, then forwards the grant's scopes
-    // (with the ladder's lower rungs) so api-server can enforce the same table
-    // and translate to backend scopes.
+    // MCP: Edge checks the tool's one scope, then forwards the grant's rungs
+    // so api-server enforces the same operation table.
     const minted = row.to === "mcp" ? scopesOn(principal, resource!, ctx) : scopes;
     response = await toScopedApi(request, principal, minted, resource!, row.to === "payment" ? "payment" : "agent", ctx, call);
   }

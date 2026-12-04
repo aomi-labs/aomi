@@ -161,7 +161,7 @@ describe("wallet sign-in", () => {
       accessToken: "a",
       expiresAt: Date.now() + 60_000,
       resource: `${baseUrl}/v1`,
-      scopes: ["agent:read"],
+      scopes: ["aomi:read"],
     });
     expect(await manager.grants()).toHaveLength(1);
   });

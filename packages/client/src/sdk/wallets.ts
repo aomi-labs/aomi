@@ -5,7 +5,7 @@ import type { AomiAccountWallet } from "../account/wallets";
  * The account's wallets: every wallet the model can use and the account's
  * pause-all over its agent wallets. Separate from
  * `aomi.wallet`, which is this process's own signer. OAuth clients need
- * `agent:read`.
+ * `aomi:read`.
  */
 export class AomiWallets {
   constructor(private readonly client: AomiClient) {}
