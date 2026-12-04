@@ -4,9 +4,8 @@
  *
  * The edge reads only the method and the tool name, never tool arguments.
  * Without a token it passes the handshake, the tool list, notifications, the
- * public tools (`aomi_search`, `aomi_run`) and the cap tools (`aomi_read`,
- * `aomi_retrieve`, whose `cap` argument api-server checks). With a token it
- * checks the tool's one scope on the ladder (`withScopeLadder`).
+ * public tools and the cap tools (whose `cap` argument api-server checks).
+ * With a token it checks the tool's one rung (`withScopeLadder`).
  */
 import { MCP_CAP_TOOLS, MCP_TOOL_SCOPES } from "@aomi-labs/account/policy";
 
@@ -34,24 +33,21 @@ export async function readMcpCall(request: Request): Promise<McpCall | null> {
   };
 }
 
-function toolScope(tool: string | null) {
+/** A known tool's rung (null: public); undefined for anything else, which api-server names in its own error. */
+function toolScope(call: McpCall | null) {
+  const tool = call?.method === "tools/call" ? call.tool : null;
   return tool !== null && Object.hasOwn(MCP_TOOL_SCOPES, tool) ? MCP_TOOL_SCOPES[tool] : undefined;
 }
 
-/**
- * Served without a token: the handshake, the tool list, notifications, the
- * public tools, and the tools a Build `cap` argument opens (api-server checks
- * the cap).
- */
+/** Served without a token: the handshake, the tool list, notifications, the public tools and the cap tools. */
 export function passesWithoutToken(call: McpCall | null): boolean {
   if (!call?.method) return false;
   if (OPEN_METHODS.has(call.method) || call.method.startsWith("notifications/")) return true;
-  if (call.method !== "tools/call" || call.tool === null) return false;
-  return toolScope(call.tool) === null || MCP_CAP_TOOLS.has(call.tool);
+  return toolScope(call) === null || (call.tool !== null && MCP_CAP_TOOLS.has(call.tool));
 }
 
-/** What a call needs on the unified MCP: `mcp`, plus a tool's own scope. */
+/** What a call needs on the unified MCP: the tool's one rung, or nothing. */
 export function callScopes(call: McpCall | null): string[] {
-  const scope = call?.method === "tools/call" ? toolScope(call.tool) : undefined;
-  return scope ? ["mcp", scope] : ["mcp"];
+  const scope = toolScope(call);
+  return scope ? [scope] : [];
 }

@@ -340,7 +340,7 @@ describe("portal surface: sessions", () => {
       sub: "acct-user",
       aud: "aomi-api-server",
       role: "user",
-      scope: "agent:read",
+      scope: "aomi:read",
       resource: `${PORTAL}/v1/agent`,
       auth_source: "session",
       principal_class: "user",
@@ -427,7 +427,7 @@ describe("portal surface: sessions", () => {
       origin: PORTAL,
       body: "{}",
     });
-    expect((await upstreamBearer(seen[0])).payload.scope).toBe("agent:write");
+    expect((await upstreamBearer(seen[0])).payload.scope).toBe("aomi:act");
     await portal("/v1/agent/chat", {
       method: "POST",
       headers: {
@@ -478,7 +478,7 @@ describe("portal surface: widget sessions", () => {
     expect(response.headers.get("vary")).toContain("Origin");
     const { payload } = await upstreamBearer(seen[0]);
     // A widget-started chat is the widget's, never the portal's (its ask mode may be Instant).
-    expect(payload).toMatchObject({ sub: "acct-widget", auth_source: "widget", scope: "agent:write" });
+    expect(payload).toMatchObject({ sub: "acct-widget", auth_source: "widget", scope: "aomi:act" });
     expect(seen[0].headers.origin).toBe(PARTNER);
     expect(seen[0].body).toBe('{"message":"hi"}');
   });
@@ -603,7 +603,7 @@ describe("portal surface: OAuth tokens", () => {
           const token = await oauthToken({
             sub: guest ? "guest" : "user",
             guest,
-            scope: "agent:write",
+            scope: "aomi:act",
             aud: `${PORTAL}/v1/agent`,
           });
           const body = JSON.stringify({
@@ -639,8 +639,8 @@ describe("portal surface: OAuth tokens", () => {
 
       it("requires Agent write and rejects another resource without forwarding", async () => {
         for (const grant of [
-          { scope: "agent:read", aud: `${PORTAL}/v1/agent`, status: 403 },
-          { scope: "agent:write", aud: `${PORTAL}/v1/pipeline`, status: 401 },
+          { scope: "aomi:read", aud: `${PORTAL}/v1/agent`, status: 403 },
+          { scope: "aomi:act", aud: `${PORTAL}/v1/pipeline`, status: 401 },
         ]) {
           const token = await oauthToken({ sub: "user", ...grant });
           const response = await portal(path, {
@@ -658,7 +658,7 @@ describe("portal surface: OAuth tokens", () => {
         const jwk = await exportJWK(key.publicKey);
         const token = await oauthToken({
           sub: "user",
-          scope: "agent:write",
+          scope: "aomi:act",
           aud: `${PORTAL}/v1/agent`,
           cnf: { jkt: await calculateJwkThumbprint(jwk) },
         });
@@ -721,7 +721,7 @@ describe("portal surface: OAuth tokens", () => {
   it("does not extend Agent grants to unrelated backend controls", async () => {
     const token = await oauthToken({
       sub: "user",
-      scope: "agent:write",
+      scope: "aomi:act",
       aud: `${PORTAL}/v1/agent`,
     });
     const response = await portal("/api/exec/simulate", {
@@ -736,7 +736,7 @@ describe("portal surface: OAuth tokens", () => {
   it("verifies an access token against the portal JWKS and forwards an oauth-sourced bearer", async () => {
     const token = await oauthToken({
       sub: "user",
-      scope: "agent:read agent:write",
+      scope: "aomi:read aomi:act",
       aud: `${PORTAL}/v1/agent`,
     });
     const response = await portal("/v1/agent/sessions", {
@@ -746,7 +746,7 @@ describe("portal surface: OAuth tokens", () => {
     const { payload } = await upstreamBearer(seen[0]);
     expect(payload).toMatchObject({
       sub: "acct-user",
-      scope: "agent:read",
+      scope: "aomi:read",
       auth_source: "oauth",
       client_id: "client-1",
       grant_id: "grant-1",
@@ -757,22 +757,22 @@ describe("portal surface: OAuth tokens", () => {
   it("refuses a token for another resource and a scope the token lacks", async () => {
     const pipeline = await oauthToken({
       sub: "user",
-      scope: "pipeline:catalog",
+      scope: "aomi:read",
       aud: `${PORTAL}/v1/pipeline`,
     });
     const wrongResource = await portal("/v1/agent/sessions", {
       headers: { authorization: `Bearer ${pipeline}` },
     });
     expect(wrongResource.status).toBe(401);
-    const readOnly = await oauthToken({
+    const rungless = await oauthToken({
       sub: "user",
-      scope: "agent:read",
+      scope: "aomi:read",
       aud: `${PORTAL}/v1/agent`,
     });
     const write = await portal("/v1/agent/chat", {
       method: "POST",
       headers: {
-        authorization: `Bearer ${readOnly}`,
+        authorization: `Bearer ${rungless}`,
         "content-type": "application/json",
       },
       body: "{}",
@@ -782,7 +782,7 @@ describe("portal surface: OAuth tokens", () => {
       'error="insufficient_scope"',
     );
     expect(write.headers.get("www-authenticate")).toContain(
-      'scope="agent:write"',
+      'scope="aomi:act"',
     );
   });
 
@@ -790,7 +790,7 @@ describe("portal surface: OAuth tokens", () => {
     const token = await oauthToken({
       sub: "guest",
       guest: true,
-      scope: "agent:read payments:submit",
+      scope: "aomi:read payments:submit",
       aud: `${PORTAL}/v1/agent`,
     });
     const response = await portal("/v1/agent/sessions", {
@@ -802,7 +802,7 @@ describe("portal surface: OAuth tokens", () => {
   it("lets a registered partner widget call cross-origin, and nobody else", async () => {
     const token = await oauthToken({
       sub: "user",
-      scope: "agent:read",
+      scope: "aomi:read",
       aud: `${PORTAL}/v1/agent`,
     });
     const partner = await portal("/v1/agent/sessions", {
@@ -822,7 +822,7 @@ describe("portal surface: OAuth tokens", () => {
     const publicJwk = await exportJWK(dpopKey.publicKey);
     const token = await oauthToken({
       sub: "user",
-      scope: "agent:read",
+      scope: "aomi:read",
       aud: `${PORTAL}/v1/agent`,
       cnf: { jkt: await calculateJwkThumbprint(publicJwk) },
     });
@@ -876,7 +876,7 @@ describe("portal surface: MCP", () => {
     ["tools/call", "aomi_chat"],
   ])("preserves the modern %s routing headers through the edge", async (method, name) => {
     const token = await oauthToken({
-      sub: "user", scope: "mcp aomi:read aomi:act",
+      sub: "user", scope: "aomi:read aomi:act",
       aud: `${PORTAL}/v1/mcp`,
       client_id: "https://oauth-client.example/metadata/client.json",
     });
@@ -901,7 +901,7 @@ describe("portal surface: MCP", () => {
 
   it("exposes the upstream MCP protocol version to an authorized browser client", async () => {
     const token = await oauthToken({
-      sub: "user", scope: "mcp aomi:read aomi:act", aud: `${PORTAL}/v1/mcp`,
+      sub: "user", scope: "aomi:read aomi:act", aud: `${PORTAL}/v1/mcp`,
     });
     const response = await portal("/v1/mcp", {
       method: "POST", origin: PARTNER,
@@ -946,7 +946,7 @@ describe("portal surface: MCP", () => {
     });
     expect(response.status).toBe(401);
     expect(response.headers.get("www-authenticate")).toBe(
-      `Bearer error="invalid_token", resource_metadata="${PORTAL}/.well-known/oauth-protected-resource/v1/mcp", scope="mcp aomi:read aomi:act aomi:execute offline_access"`,
+      `Bearer error="invalid_token", resource_metadata="${PORTAL}/.well-known/oauth-protected-resource/v1/mcp", scope="aomi:read aomi:act aomi:execute offline_access"`,
     );
     expect(await response.json()).toMatchObject({
       jsonrpc: "2.0",
@@ -966,7 +966,7 @@ describe("portal surface: MCP", () => {
     expect(cookie.status).toBe(401);
     const token = await oauthToken({
       sub: "user",
-      scope: "mcp aomi:read aomi:act",
+      scope: "aomi:read aomi:act",
       aud: `${PORTAL}/v1/mcp`,
     });
     const response = await portal("/v1/mcp", {
@@ -986,7 +986,7 @@ describe("portal surface: MCP", () => {
       '{"jsonrpc":"2.0","method":"tools/list","id":2}',
     );
     expect((await upstreamBearer(upstream)).payload).toMatchObject({
-      scope: "mcp aomi:read aomi:act",
+      scope: "aomi:read aomi:act",
       resource: `${PORTAL}/v1/mcp`,
     });
   });
@@ -1002,35 +1002,34 @@ describe("portal surface: per-tool scopes on the one Aomi MCP", () => {
   const token = (scope: string) => oauthToken({ sub: "user", scope, aud: `${PORTAL}/v1/mcp` });
 
   it.each([
-    ["mcp", "aomi_read"],
-    ["mcp", "aomi_wallet"],
-    ["mcp aomi:read", "aomi_chat"],
-    ["mcp aomi:read", "aomi_wallet_set"],
-    ["mcp aomi:read", "aomi_retrieve"],
-    ["mcp aomi:act", "aomi_commit"],
-    ["aomi:read aomi:act aomi:execute", "aomi_read"],
+    ["offline_access", "aomi_read"],
+    ["offline_access", "aomi_wallet"],
+    ["aomi:read", "aomi_chat"],
+    ["aomi:read", "aomi_wallet_set"],
+    ["aomi:read", "aomi_retrieve"],
+    ["aomi:act", "aomi_commit"],
   ])("steps a %s grant up before %s reaches api-server", async (scope, name) => {
     const response = await call(await token(scope), name);
     expect(response.status).toBe(403);
     expect(response.headers.get("www-authenticate")).toBe(
-      `Bearer error="insufficient_scope", scope="mcp aomi:read aomi:act aomi:execute offline_access", resource_metadata="${PORTAL}/.well-known/oauth-protected-resource/v1/mcp"`,
+      `Bearer error="insufficient_scope", scope="aomi:read aomi:act aomi:execute offline_access", resource_metadata="${PORTAL}/.well-known/oauth-protected-resource/v1/mcp"`,
     );
     expect(await response.json()).toMatchObject({ jsonrpc: "2.0", error: { code: -32000, message: "insufficient_scope" } });
     expect(seen).toHaveLength(0);
   });
 
   it.each([
-    ["mcp", "aomi_search", "mcp"],
-    ["mcp", "aomi_run", "mcp"],
-    ["mcp aomi:read", "aomi_read", "mcp aomi:read"],
-    ["mcp aomi:read", "aomi_wallet", "mcp aomi:read"],
-    ["mcp aomi:act", "aomi_read", "mcp aomi:act aomi:read"],
-    ["mcp aomi:act", "aomi_chat", "mcp aomi:act aomi:read"],
-    ["mcp aomi:act", "aomi_retrieve", "mcp aomi:act aomi:read"],
-    ["mcp aomi:execute", "aomi_wallet_set", "mcp aomi:execute aomi:read aomi:act"],
-    ["mcp aomi:execute", "aomi_commit", "mcp aomi:execute aomi:read aomi:act"],
-    ["mcp", "aomi_not_a_tool", "mcp"],
-    ["mcp", "constructor", "mcp"],
+    ["offline_access", "aomi_search", "offline_access"],
+    ["offline_access", "aomi_run", "offline_access"],
+    ["aomi:read", "aomi_read", "aomi:read"],
+    ["aomi:read", "aomi_wallet", "aomi:read"],
+    ["aomi:act", "aomi_read", "aomi:act aomi:read"],
+    ["aomi:act", "aomi_chat", "aomi:act aomi:read"],
+    ["aomi:act", "aomi_retrieve", "aomi:act aomi:read"],
+    ["aomi:execute", "aomi_wallet_set", "aomi:execute aomi:read aomi:act"],
+    ["aomi:execute", "aomi_commit", "aomi:execute aomi:read aomi:act"],
+    ["offline_access", "aomi_not_a_tool", "offline_access"],
+    ["offline_access", "constructor", "offline_access"],
   ])("forwards a %s grant's %s call with the ladder's lower rungs", async (scope, name, forwarded) => {
     const response = await call(await token(scope), name);
     expect(response.status).toBe(200);
@@ -1165,7 +1164,7 @@ describe("portal surface: backend /api allowlist, payment and public routes", ()
     expect(await widget.json()).toEqual({ error: "insufficient_scope" });
     const oauth = await portal("/v1/account/bearer", {
       headers: {
-        authorization: `Bearer ${await oauthToken({ sub: "user", scope: "agent:read", aud: AGENT })}`,
+        authorization: `Bearer ${await oauthToken({ sub: "user", scope: "aomi:read", aud: AGENT })}`,
       },
     });
     expect(oauth.status).toBe(401);
@@ -1535,13 +1534,13 @@ async function caller(
     case "OAuth user":
       return {
         headers: {
-          authorization: `Bearer ${await oauthToken({ sub: "user", scope: "agent:read agent:write", aud: `${PORTAL}/v1/agent` })}`,
+          authorization: `Bearer ${await oauthToken({ sub: "user", scope: "aomi:execute", aud: `${PORTAL}/v1/agent` })}`,
         },
       };
     case "OAuth guest":
       return {
         headers: {
-          authorization: `Bearer ${await oauthToken({ sub: "guest", guest: true, scope: "agent:read agent:write", aud: `${PORTAL}/v1/agent` })}`,
+          authorization: `Bearer ${await oauthToken({ sub: "guest", guest: true, scope: "aomi:execute", aud: `${PORTAL}/v1/agent` })}`,
         },
       };
     default:
@@ -1617,7 +1616,7 @@ describe("portal surface: wallets, agent wallets and connection ask modes", () =
   ] as const;
 
   it.each(READS)(
-    "reads %s from the backend for any session and an OAuth agent:read grant",
+    "reads %s from the backend for any session and an OAuth aomi:read grant",
     async (path) => {
       for (const name of [
         "portal user",
@@ -1633,13 +1632,13 @@ describe("portal surface: wallets, agent wallets and connection ask modes", () =
       expect(seen.every((record) => record.headers.cookie === undefined)).toBe(
         true,
       );
-      const readOnly = await oauthToken({
+      const rungless = await oauthToken({
         sub: "user",
-        scope: "agent:write",
+        scope: "offline_access",
         aud: `${PORTAL}/v1/agent`,
       });
       const refused = await portal(path, {
-        headers: { authorization: `Bearer ${readOnly}` },
+        headers: { authorization: `Bearer ${rungless}` },
       });
       expect(refused.status).toBe(403);
       expect(seen).toHaveLength(4);
@@ -1717,17 +1716,17 @@ describe("portal surface: wallets, agent wallets and connection ask modes", () =
     );
   });
 
-  it("lets a CLI or OAuth login switch its own thread's wallet with agent:write", async () => {
+  it("lets a CLI or OAuth login switch its own thread's wallet with aomi:act", async () => {
     for (const name of ["portal user", "CLI session", "OAuth user"])
       expect((await call(name, "PUT", "/api/thread/wallet")).status).toBe(200);
-    const readOnly = await oauthToken({
+    const rungless = await oauthToken({
       sub: "user",
-      scope: "agent:read",
+      scope: "aomi:read",
       aud: `${PORTAL}/v1/agent`,
     });
     const refused = await portal("/api/thread/wallet", {
       method: "PUT",
-      headers: { authorization: `Bearer ${readOnly}` },
+      headers: { authorization: `Bearer ${rungless}` },
       body: "{}",
     });
     expect(refused.status).toBe(403);
@@ -1753,7 +1752,7 @@ describe("portal surface: wallet policies", () => {
     });
 
   it.each(READS)(
-    "reads %s from the backend for any session and an OAuth agent:read grant",
+    "reads %s from the backend for any session and an OAuth aomi:read grant",
     async (path) => {
       for (const name of [
         "portal user",
@@ -1765,15 +1764,15 @@ describe("portal surface: wallet policies", () => {
       expect(seen.map((record) => record.url)).toEqual(
         Array(4).fill(`${BACKEND}${path}`),
       );
-      const writeOnly = await oauthToken({
+      const rungless = await oauthToken({
         sub: "user",
-        scope: "agent:write",
+        scope: "offline_access",
         aud: `${PORTAL}/v1/agent`,
       });
       expect(
         (
           await portal(path, {
-            headers: { authorization: `Bearer ${writeOnly}` },
+            headers: { authorization: `Bearer ${rungless}` },
           })
         ).status,
       ).toBe(403);
@@ -1800,12 +1799,12 @@ describe("portal surface: wallet policies", () => {
     expect(seen).toHaveLength(2);
   });
 
-  it("lets an agent:write grant propose a change, and never an agent:read one", async () => {
+  it("lets an aomi:act grant propose a change, and never an aomi:read one", async () => {
     const path = "/v1/account/agent-wallets/g-1/policy/propose";
     expect((await call("OAuth user", "POST", path)).status).toBe(200);
     expect(seen[0]).toMatchObject({ url: `${BACKEND}${path}`, method: "POST" });
-    const readOnly = await oauthToken({ sub: "user", scope: "agent:read", aud: `${PORTAL}/v1/agent` });
-    const refused = await portal(path, { method: "POST", headers: { authorization: `Bearer ${readOnly}`, "content-type": "application/json" }, body: "{}" });
+    const rungless = await oauthToken({ sub: "user", scope: "aomi:read", aud: `${PORTAL}/v1/agent` });
+    const refused = await portal(path, { method: "POST", headers: { authorization: `Bearer ${rungless}`, "content-type": "application/json" }, body: "{}" });
     expect(refused.status).toBe(403);
     expect((await call("OAuth user", "GET", path)).status).toBe(404);
     expect(seen).toHaveLength(1);
@@ -1898,19 +1897,19 @@ describe("portal surface: thread-less commits", () => {
     "/v1/commits/c-1/attempts",
     "/v1/commits/c-1/attempts/a-1/report",
     "/v1/commits/c-1/reject",
-  ])("forwards POST %s with agent:write", async (path) => {
+  ])("forwards POST %s with aomi:act", async (path) => {
     expect((await call("widget user", "POST", path)).status).toBe(200);
     expect(seen[0].url).toBe(`${BACKEND}${path}`);
-    const readOnly = await oauthToken({
+    const rungless = await oauthToken({
       sub: "user",
-      scope: "agent:read",
+      scope: "aomi:read",
       aud: `${PORTAL}/v1/agent`,
     });
     expect(
       (
         await portal(path, {
           method: "POST",
-          headers: { authorization: `Bearer ${readOnly}` },
+          headers: { authorization: `Bearer ${rungless}` },
           body: "{}",
         })
       ).status,
@@ -1928,7 +1927,12 @@ describe("portal surface: thread-less commits", () => {
     },
   );
 
-  it.each(["portal guest", "widget user", "widget guest", "OAuth guest"])(
+  it("never lets an OAuth guest approve: a guest grant holds no aomi:execute", async () => {
+    expect((await call("OAuth guest", "POST", "/v1/commits/c-1/approve")).status).toBe(403);
+    expect(seen).toHaveLength(0);
+  });
+
+  it.each(["portal guest", "widget user", "widget guest"])(
     "never lets a %s approve",
     async (name) => {
       const response = await call(name, "POST", "/v1/commits/c-1/approve");
@@ -1957,13 +1961,13 @@ describe("portal surface: the /v1 sign-in and agent-locked MCP", () => {
   it("takes a /v1 token on REST, narrowed to the route's scopes, and never on MCP", async () => {
     const token = await oauthToken({
       sub: "user",
-      scope: "agent:read pipeline:catalog account:packages:read offline_access",
+      scope: "aomi:read account:packages:read offline_access",
       aud: `${PORTAL}/v1`,
     });
     const headers = { authorization: `Bearer ${token}` };
     expect((await portal("/v1/agent/sessions", { headers })).status).toBe(200);
     expect((await upstreamBearer(seen[0])).payload).toMatchObject({
-      scope: "agent:read",
+      scope: "aomi:read",
       resource: `${PORTAL}/v1/agent`,
     });
     expect((await portal("/v1/account/packages", { headers })).status).toBe(
@@ -1992,7 +1996,7 @@ describe("portal surface: the /v1 sign-in and agent-locked MCP", () => {
     const token = await oauthToken({
       sub: "guest",
       guest: true,
-      scope: "agent:read account:packages:read",
+      scope: "aomi:read account:packages:read",
       aud: `${PORTAL}/v1`,
     });
     // On /v1/agent the account scope is dropped, so the guest reads.
@@ -2016,7 +2020,7 @@ describe("portal surface: the /v1 sign-in and agent-locked MCP", () => {
   it("forwards an agent-locked MCP grant for /v1/mcp/<publisher>/<name> with unified MCP scopes", async () => {
     const token = await oauthToken({
       sub: "user",
-      scope: "mcp aomi:read",
+      scope: "aomi:read",
       aud: `${PORTAL}/v1/mcp/aomi/hoodit`,
     });
     const response = await portal("/v1/mcp/aomi/hoodit", {
@@ -2030,7 +2034,7 @@ describe("portal surface: the /v1 sign-in and agent-locked MCP", () => {
     expect(response.status).toBe(200);
     expect(seen[0].url).toBe(`${AGENT}/v1/mcp/aomi/hoodit`);
     expect((await upstreamBearer(seen[0])).payload).toMatchObject({
-      scope: "mcp aomi:read",
+      scope: "aomi:read",
       resource: `${PORTAL}/v1/mcp/aomi/hoodit`,
       auth_source: "oauth",
     });
@@ -2044,7 +2048,7 @@ describe("portal surface: the /v1 sign-in and agent-locked MCP", () => {
     ]) {
       const token = await oauthToken({
         sub: "user",
-        scope: "mcp aomi:read",
+        scope: "aomi:read",
         aud,
       });
       const response = await portal("/v1/mcp/aomi/hoodit", {
@@ -2060,7 +2064,7 @@ describe("portal surface: the /v1 sign-in and agent-locked MCP", () => {
     });
     expect(anonymous.status).toBe(401);
     expect(anonymous.headers.get("www-authenticate")).toBe(
-      `Bearer error="invalid_token", resource_metadata="${PORTAL}/.well-known/oauth-protected-resource/v1/mcp/aomi/hoodit", scope="mcp aomi:read aomi:act aomi:execute offline_access"`,
+      `Bearer error="invalid_token", resource_metadata="${PORTAL}/.well-known/oauth-protected-resource/v1/mcp/aomi/hoodit", scope="aomi:read aomi:act aomi:execute offline_access"`,
     );
     const badName = await portal("/v1/mcp/Bad.Agent/hoodit", {
       method: "POST",
@@ -2133,7 +2137,7 @@ describe("portal transport aliases retain canonical OAuth identity", () => {
   it("accepts canonical tokens on the alias without accepting another resource", async () => {
     const good = await oauthToken({
       sub: "user",
-      scope: "agent:read",
+      scope: "aomi:read",
       aud: `${PORTAL}/v1/agent`,
     });
     expect(
@@ -2156,7 +2160,7 @@ describe("portal transport aliases retain canonical OAuth identity", () => {
     ).toBe(401);
     const wrong = await oauthToken({
       sub: "user",
-      scope: "agent:read",
+      scope: "aomi:read",
       aud: `${alias}/v1/agent`,
     });
     expect(
@@ -2173,7 +2177,7 @@ describe("portal transport aliases retain canonical OAuth identity", () => {
     const jwk = await exportJWK(pair.publicKey);
     const token = await oauthToken({
       sub: "user",
-      scope: "agent:read",
+      scope: "aomi:read",
       aud: `${PORTAL}/v1/agent`,
       cnf: { jkt: await calculateJwkThumbprint(jwk) },
     });
@@ -2218,8 +2222,9 @@ describe("dedicated agent MCP host", () => {
     expect((await call(resource, { method: "POST", body })).status).toBe(200);
     expect(seen[0].url).toBe(AGENT + "/v1/mcp");
     expect(seen[0].headers.authorization).toBeUndefined();
-    const token = await oauthToken({ sub: "user", scope: "mcp:agent agent:read", aud: resource });
-    const denied = await call(resource, { method: "POST", body, headers: { authorization: `Bearer ${token}` } });
+    const token = await oauthToken({ sub: "user", scope: "mcp:agent", aud: resource });
+    const read = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "aomi_wallet" } });
+    const denied = await call(resource, { method: "POST", body: read, headers: { authorization: `Bearer ${token}` } });
     expect([401, 403]).toContain(denied.status);
     expect(seen).toHaveLength(1);
   });
@@ -2235,7 +2240,7 @@ describe("dedicated agent MCP host", () => {
     }
   });
 
-  it.each([["/", "/v1/mcp", "mcp aomi:read"]])("requires the transport's exact audience and forwards to the existing Rust route (%s)", async (path, backendPath, scope) => {
+  it.each([["/", "/v1/mcp", "aomi:read"]])("requires the transport's exact audience and forwards to the existing Rust route (%s)", async (path, backendPath, scope) => {
     const resource = origin + path;
     const legacy = PORTAL + backendPath;
     const post = async (url: string, aud: string) => {
@@ -2250,7 +2255,7 @@ describe("dedicated agent MCP host", () => {
   });
 
   it("checks each tool's scope with its own resource metadata", async () => {
-    const token = await oauthToken({ sub: "user", scope: "mcp aomi:read", aud: resource });
+    const token = await oauthToken({ sub: "user", scope: "aomi:read", aud: resource });
     const post = (name: string) =>
       call(resource, {
         method: "POST",
@@ -2260,7 +2265,7 @@ describe("dedicated agent MCP host", () => {
     const denied = await post("aomi_chat");
     expect(denied.status).toBe(403);
     expect(denied.headers.get("www-authenticate")).toContain(
-      `error="insufficient_scope", scope="mcp aomi:read aomi:act aomi:execute offline_access", resource_metadata="${origin}/.well-known/oauth-protected-resource"`,
+      `error="insufficient_scope", scope="aomi:read aomi:act aomi:execute offline_access", resource_metadata="${origin}/.well-known/oauth-protected-resource"`,
     );
     expect(seen).toHaveLength(0);
     expect((await post("aomi_read")).status).toBe(200);
@@ -2274,7 +2279,7 @@ describe("dedicated agent MCP host", () => {
       resource: agentUrl,
       authorization_servers: [ISSUER],
     });
-    const token = await oauthToken({ sub: "user", scope: "mcp aomi:read", aud: agentUrl });
+    const token = await oauthToken({ sub: "user", scope: "aomi:read", aud: agentUrl });
     const ok = await call(agentUrl, {
       method: "POST",
       headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
@@ -2284,7 +2289,7 @@ describe("dedicated agent MCP host", () => {
     expect(seen[0].url).toBe(`${AGENT}/v1/mcp/aomi/hoodit`);
     expect((await upstreamBearer(seen[0])).payload).toMatchObject({
       resource: `${PORTAL}/v1/mcp/aomi/hoodit`,
-      scope: "mcp aomi:read",
+      scope: "aomi:read",
     });
     const denied = await call(agentUrl, {
       method: "POST",
@@ -2300,7 +2305,7 @@ describe("dedicated agent MCP host", () => {
     // downstream once it admits the payment, on the root and per-agent alike.
     const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "aomi_chat", arguments: {} } });
     for (const url of [resource, `${origin}/aomi/hoodit`]) {
-      const token = await oauthToken({ sub: "user", scope: "mcp aomi:read aomi:act", aud: url });
+      const token = await oauthToken({ sub: "user", scope: "aomi:read aomi:act", aud: url });
       const response = await call(url, {
         method: "POST",
         headers: { authorization: `Bearer ${token}`, "content-type": "application/json", "payment-signature": "sig" },

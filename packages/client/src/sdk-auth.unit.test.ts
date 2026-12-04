@@ -46,14 +46,7 @@ describe("Aomi auth facade", () => {
   it("configures OAuth once and lazily reuses the stored /v1 grant", async () => {
     // One `/v1` sign-in serves both Agent and Pipeline.
     const stored = [
-      grant([
-        "agent:read",
-        "agent:write",
-        "agent:actions:resolve",
-        "pipeline:catalog",
-        "pipeline:execute",
-        "offline_access",
-      ]),
+      grant(["aomi:read", "aomi:act", "aomi:execute", "offline_access"]),
     ];
     const save = vi.fn<AomiOAuthGrantStore["save"]>();
     const store: AomiOAuthGrantStore = {

@@ -78,7 +78,7 @@ describe("OAuth request policy", () => {
     );
     await expectReject(
       enforceAomiOAuthRequestPolicy(
-        request("agent:write account:packages:read"),
+        request("aomi:act account:packages:read"),
       ),
     );
   });
@@ -94,19 +94,19 @@ describe("OAuth request policy", () => {
     await expectContinue(
       enforceAomiOAuthRequestPolicy(
         device(
-          "agent:read agent:write pipeline:catalog account:packages:read account:packages:write account:credentials:read account:credentials:write offline_access",
+          "aomi:read aomi:act aomi:read account:packages:read account:packages:write account:credentials:read account:credentials:write offline_access",
         ),
       ),
     );
     await expectContinue(
       enforceAomiOAuthRequestPolicy(
-        device("agent:read pipeline:execute payments:submit offline_access"),
+        device("aomi:read aomi:act payments:submit offline_access"),
       ),
     );
     for (const scope of [
-      "agent:read mcp",
+      "aomi:read mcp",
       "openid profile email",
-      "agent:read openid",
+      "aomi:read openid",
     ])
       await expectReject(enforceAomiOAuthRequestPolicy(device(scope)));
     await expectReject(
@@ -127,12 +127,12 @@ describe("OAuth request policy", () => {
       authorize(
         new URLSearchParams({
           resource: "https://portal.example/v1/agent",
-          scope: "agent:read",
+          scope: "aomi:read",
         }).toString(),
       ),
     );
-    await expectReject(authorize("scope=agent%3Aread"));
-    const multiple = new URLSearchParams({ scope: "agent:read" });
+    await expectReject(authorize("scope=aomi%3Aread"));
+    const multiple = new URLSearchParams({ scope: "aomi:read" });
     multiple.append("resource", "https://portal.example/v1/agent");
     multiple.append("resource", "https://portal.example/v1/mcp");
     await expectReject(authorize(multiple.toString()));
@@ -140,7 +140,7 @@ describe("OAuth request policy", () => {
       authorize(
         new URLSearchParams({
           resource: "https://portal.example/v1/agent",
-          scope: "pipeline:execute",
+          scope: "account:usage:read",
         }).toString(),
       ),
     );
@@ -151,7 +151,7 @@ describe("OAuth request policy", () => {
       enforceAomiOAuthRequestPolicy(
         new Request(
           `https://portal.example/api/auth/oauth2/authorize?${new URLSearchParams(
-            { resource, scope: "mcp aomi:act", client_id: "codex" },
+            { resource, scope: "aomi:act", client_id: "codex" },
           )}`,
         ),
       );
@@ -200,7 +200,7 @@ describe("OAuth request policy", () => {
             token_endpoint_auth_method: "none",
             grant_types: ["authorization_code", "refresh_token"],
             resources: [resource],
-            scope: "mcp aomi:read",
+            scope: "aomi:read",
           }),
         }),
       );
@@ -319,11 +319,11 @@ describe("OAuth request policy", () => {
   });
 
   it.each([
-    ["agent", "https://portal.example/v1/agent", "agent:read offline_access"],
+    ["agent", "https://portal.example/v1/agent", "aomi:read offline_access"],
     [
       "pipeline",
       "https://portal.example/v1/pipeline",
-      "pipeline:catalog offline_access",
+      "aomi:read offline_access",
     ],
   ])(
     "accepts a public %s REST device client",
@@ -362,7 +362,7 @@ describe("OAuth request policy", () => {
               "refresh_token",
             ],
             resources: ["https://portal.example/v1/agent"],
-            scope: "agent:read",
+            scope: "aomi:read",
             ...body,
           }),
         }),
@@ -451,9 +451,9 @@ describe("OAuth request policy", () => {
   // custody:delegate was still advertised; a client that still asks for it
   // gets it narrowed away.
   const CODEX_SCOPES =
-    "agent:read agent:write agent:actions:resolve mcp:agent payments:submit " +
-    "custody:delegate pipeline:catalog pipeline:execute mcp:pipeline openid " +
-    "profile email offline_access mcp aomi:read aomi:act aomi:execute";
+    "aomi:read aomi:act mcp:agent payments:submit " +
+    "custody:delegate aomi:read aomi:act mcp:pipeline openid " +
+    "profile email offline_access aomi:read aomi:act aomi:execute";
 
   const authorizeWith = (resource: string, scope: string) =>
     enforceAomiOAuthRequestPolicy(
@@ -470,7 +470,7 @@ describe("OAuth request policy", () => {
     );
     expect(scopeOf(agent).sort()).toEqual(
       [
-        "mcp", "aomi:read", "aomi:act", "aomi:execute", "offline_access",
+        "aomi:read", "aomi:act", "aomi:execute", "offline_access",
       ].sort(),
     );
   });
@@ -480,7 +480,7 @@ describe("OAuth request policy", () => {
       `https://portal.example/api/auth/oauth2/authorize?${new URLSearchParams({
         client_id: "public-client",
         resource: "https://portal.example/v1/mcp",
-        scope: "mcp aomi:read",
+        scope: "aomi:read",
       })}`,
     );
     await expectContinue(enforceAomiOAuthRequestPolicy(request));
@@ -495,12 +495,12 @@ describe("OAuth request policy", () => {
 
   it("never lets a narrowed grant cross resources or carry identity scopes", async () => {
     const request = await expectContinue(authorizeWith("https://portal.example/v1/mcp", CODEX_SCOPES));
-    expect(scopeOf(request).sort()).toEqual(["aomi:act", "aomi:execute", "aomi:read", "mcp", "offline_access"]);
+    expect(scopeOf(request).sort()).toEqual(["aomi:act", "aomi:execute", "aomi:read", "offline_access"]);
   });
 
   it("rejects when nothing requested is usable for the resource", async () => {
     await expectReject(
-      authorizeWith("https://portal.example/v1/mcp", "pipeline:execute"),
+      authorizeWith("https://portal.example/v1/mcp", "account:usage:read"),
     );
   });
 
@@ -508,9 +508,9 @@ describe("OAuth request policy", () => {
     const request = await expectContinue(
       authorizeWith(
         "https://portal.example/v1/mcp",
-        "aomi:read mcp",
+        "aomi:read aomi:act",
       ),
     );
-    expect(scopeOf(request)).toEqual(["aomi:read", "mcp"]);
+    expect(scopeOf(request)).toEqual(["aomi:read", "aomi:act"]);
   });
 });

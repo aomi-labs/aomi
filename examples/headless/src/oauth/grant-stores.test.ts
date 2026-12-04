@@ -18,7 +18,7 @@ const grant: AomiOAuthGrant = {
   refreshToken: "refresh",
   expiresAt: 2_000_000_000_000,
   resource: "https://aomi.chat/v1/agent",
-  scopes: ["agent:read"],
+  scopes: ["aomi:read"],
 };
 
 describe("OAuth example grant stores", () => {

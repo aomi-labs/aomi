@@ -30,24 +30,18 @@ export function oauthConsentRedirect(body: unknown): string | null {
     : null;
 }
 
-const CHAT = "Chat with Aomi and read your wallets";
-const TRADE = "Propose trades. Each one waits for you.";
+const READ = "Read your chats, Builds, wallets and rules";
+const ACT = [
+  READ,
+  "Chat with Aomi and change wallet settings or ask for rule changes",
+  "Buy a Build's unsigned transactions with your credits",
+];
 
-/** What each scope lets the client do, in plain words; unknown scopes show as-is. */
+/** What each scope lets the client do, in plain words; unknown scopes show as-is. A rung includes the ones below it. */
 const SCOPE_LINES: Record<string, string[]> = {
-  mcp: [],
-  "aomi:read": ["Read your chats, Builds, wallets and rules"],
-  "aomi:act": [
-    CHAT,
-    "Change wallet settings and ask for rule changes",
-    "Buy a Build's unsigned transactions with your credits",
-  ],
-  "aomi:execute": ["Let Aomi sign and send Builds within your wallet rules"],
-  "agent:read": [CHAT],
-  "agent:write": [CHAT, TRADE],
-  "agent:actions:resolve": [TRADE],
-  "pipeline:execute": [TRADE],
-  "pipeline:catalog": ["Browse Aomi packages and tools"],
+  "aomi:read": [READ],
+  "aomi:act": ACT,
+  "aomi:execute": [...ACT, "Let Aomi sign and send Builds within your wallet rules"],
   "payments:submit": ["Pay for its own requests"],
   "account:packages:read": ["See your packages and their state"],
   "account:packages:write": ["Turn packages on or off and add private ones"],
@@ -66,22 +60,17 @@ const SCOPE_LINES: Record<string, string[]> = {
   email: [],
 };
 
-/** The plain lines for a scope list, once each. */
+const LADDER = ["aomi:read", "aomi:act", "aomi:execute"];
+
+/** The plain lines for a scope list, once each: one rung, the highest asked for. */
 export function scopeLines(scopes: readonly string[]): string[] {
-  return [...new Set(scopes.flatMap((scope) => SCOPE_LINES[scope] ?? [scope]))];
+  const top = Math.max(...scopes.map((scope) => LADDER.indexOf(scope)));
+  const shown = scopes.filter((scope) => !LADDER.includes(scope) || LADDER.indexOf(scope) === top);
+  return [...new Set(shown.flatMap((scope) => SCOPE_LINES[scope] ?? [scope]))];
 }
 
 /** Scopes a guest account may grant. */
-const GUEST_SCOPES = new Set([
-  "agent:read",
-  "agent:write",
-  "pipeline:catalog",
-  "mcp",
-  "aomi:read",
-  "aomi:act",
-  "aomi:execute",
-  "offline_access",
-]);
+const GUEST_SCOPES = new Set([...LADDER, "offline_access"]);
 
 const AGENT_SLUG = /^[a-z0-9][a-z0-9_-]{0,62}\/[a-z0-9][a-z0-9_-]{0,62}$/;
 

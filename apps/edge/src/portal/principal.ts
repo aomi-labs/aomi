@@ -10,6 +10,7 @@ import {
   AOMI_CANONICAL_USER_CLAIM,
   AOMI_PRINCIPAL_CLASS_CLAIM,
   guestScopesFor,
+  OPERATION_SCOPE,
   OWNER_SESSION,
   PORTAL_SESSION,
   scopesOn as heldScopes,
@@ -265,7 +266,7 @@ function audiences(resource: string, ctx: PortalContext): string[] {
 
 /**
  * A token's scopes on this resource: a `/v1` token carries every REST scope,
- * and a route only gets its own. An MCP rung brings every lower rung with it.
+ * and a route only gets its own. A rung brings every lower rung with it.
  */
 function grantedScopes(
   claims: JWTPayload,
@@ -373,6 +374,7 @@ export function needOf(
   resource: string | undefined,
 ): Need | "public" {
   if (requirement === "public") return "public";
+  if (requirement === OPERATION_SCOPE) return { resource: resource!, scopes: [] };
   if (requirement === PORTAL_SESSION) return { capability: "portal_session" };
   if (requirement === OWNER_SESSION) return { capability: "owner_session" };
   if (typeof requirement !== "string") {

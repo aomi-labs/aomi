@@ -91,7 +91,7 @@ async function fixture(
             .get("resource")
             ?.endsWith("/mcp")
             ? "mcp:agent"
-            : "agent:read"),
+            : "aomi:read"),
       });
     }
     throw new Error("Unexpected endpoint");
@@ -120,7 +120,7 @@ it("signed-out host uses Portal authorization and receives the verified canonica
   const { manager, close, fetcher } = await fixture();
   const token = await manager.tokenProvider({
     resource,
-    scopes: ["agent:read"],
+    scopes: ["aomi:read"],
   });
   expect(token?.tokenType).toBe("DPoP");
   expect((await manager.grants())[0]?.accountId).toBe("account-b");
@@ -138,18 +138,18 @@ it.each([
 ])("rejects an invalid selected identity: %j", async (input) => {
   const { manager } = await fixture(input);
   await expect(
-    manager.tokenProvider({ resource, scopes: ["agent:read"] }),
+    manager.tokenProvider({ resource, scopes: ["aomi:read"] }),
   ).rejects.toThrow();
   expect(await manager.grants()).toEqual([]);
 });
 it("refresh cannot silently change the admitted account", async () => {
   const { manager, changeOwner } = await fixture();
-  await manager.tokenProvider({ resource, scopes: ["agent:read"] });
+  await manager.tokenProvider({ resource, scopes: ["aomi:read"] });
   changeOwner("account-a");
   await expect(
     manager.tokenProvider({
       resource,
-      scopes: ["agent:read"],
+      scopes: ["aomi:read"],
       forceRefresh: true,
     }),
   ).rejects.toThrow(/Sign in again/);
@@ -158,7 +158,7 @@ it("refresh cannot silently change the admitted account", async () => {
 
 it("restores DPoP credentials without opening a popup and clears durable grants on sign-out", async () => {
   const { manager, fetcher } = await fixture({ persistenceKey: "tab-session" });
-  await manager.tokenProvider({ resource, scopes: ["agent:read"] });
+  await manager.tokenProvider({ resource, scopes: ["aomi:read"] });
   const saved = [...savedSessions.values()][0] as {
     keys: Map<string, CryptoKeyPair>;
   };
@@ -175,13 +175,13 @@ it("restores DPoP credentials without opening a popup and clears durable grants 
   });
   expect((await restored.grants())[0]?.accountId).toBe("account-b");
   expect(
-    await restored.tokenProvider({ resource, scopes: ["agent:read"] }),
+    await restored.tokenProvider({ resource, scopes: ["aomi:read"] }),
   ).toBeTruthy();
   expect(popup).not.toHaveBeenCalled();
   await restored.clear();
   expect(savedSessions.size).toBe(0);
   await expect(
-    restored.tokenProvider({ resource, scopes: ["agent:read"] }),
+    restored.tokenProvider({ resource, scopes: ["aomi:read"] }),
   ).resolves.toBeNull();
   expect(popup).not.toHaveBeenCalled();
 });
@@ -190,7 +190,7 @@ it("reload rejects a changed canonical account instead of trusting saved labels"
   const { manager, fetcher, changeOwner } = await fixture({
     persistenceKey: "tab-session",
   });
-  await manager.tokenProvider({ resource, scopes: ["agent:read"] });
+  await manager.tokenProvider({ resource, scopes: ["aomi:read"] });
   changeOwner("other-account");
   const popup = vi.fn();
   const restored = await createAomiBrowserGrantManager({
@@ -219,7 +219,7 @@ function restore(fetcher: typeof fetch) {
 
 it("drops only the rejected saved grant and restores the other resource", async () => {
   const { manager, fetcher } = await fixture({ persistenceKey: "tab-session" });
-  await manager.tokenProvider({ resource, scopes: ["agent:read"] });
+  await manager.tokenProvider({ resource, scopes: ["aomi:read"] });
   await manager.tokenProvider({
     resource: mcpResource,
     scopes: ["mcp:agent"],
@@ -247,7 +247,7 @@ it("removes an account-changing grant while preserving unrelated saved authoriza
   const { manager, fetcher, changeOwner } = await fixture({
     persistenceKey: "tab-session",
   });
-  await manager.tokenProvider({ resource, scopes: ["agent:read"] });
+  await manager.tokenProvider({ resource, scopes: ["aomi:read"] });
   await manager.tokenProvider({
     resource: mcpResource,
     scopes: ["mcp:agent"],
@@ -272,7 +272,7 @@ it("removes an account-changing grant while preserving unrelated saved authoriza
 
 it("retains saved grants on a transient verification failure and still permits sign-out", async () => {
   const { manager, fetcher } = await fixture({ persistenceKey: "tab-session" });
-  await manager.tokenProvider({ resource, scopes: ["agent:read"] });
+  await manager.tokenProvider({ resource, scopes: ["aomi:read"] });
   const restored = await restore(async (url, init) =>
     String(url).endsWith("/jwks")
       ? new Response(null, { status: 503 })

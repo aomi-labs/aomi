@@ -110,7 +110,7 @@ jobs:
         run: pnpm run check:design-tokens
 
       - name: Lint and typecheck workspace
-        run: pnpm run lint && pnpm run typecheck && pnpm run check:route-scopes
+        run: pnpm run lint && pnpm run typecheck && pnpm run check:contracts
 
       - name: Build every publishable package
         run: pnpm run build:packages

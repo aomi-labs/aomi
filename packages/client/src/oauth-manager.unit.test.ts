@@ -34,7 +34,7 @@ function grant(
 describe("Aomi OAuth grant manager", () => {
   it("leaves other clients' grants in a shared store alone", async () => {
     const other = {
-      ...grant(apiResource, "other", ["agent:read"]),
+      ...grant(apiResource, "other", ["aomi:read"]),
       clientId: "cli",
     };
     const store = createMemoryOAuthGrantStore([other]);
@@ -45,7 +45,7 @@ describe("Aomi OAuth grant manager", () => {
       refresh: vi.fn(),
     });
     await manager.put({
-      ...grant(apiResource, "mine", ["agent:read"]),
+      ...grant(apiResource, "mine", ["aomi:read"]),
       expiresAt: 9,
     });
     await manager.clear();
@@ -55,7 +55,7 @@ describe("Aomi OAuth grant manager", () => {
   });
 
   it("takes a grant another process rotated instead of dropping it on invalid_grant", async () => {
-    const held = grant(apiResource, "old", ["agent:read"]);
+    const held = grant(apiResource, "old", ["aomi:read"]);
     const store = createMemoryOAuthGrantStore([held]);
     const manager = createAomiOAuthGrantManager({
       issuer,
@@ -72,7 +72,7 @@ describe("Aomi OAuth grant manager", () => {
     });
     const token = await manager.tokenProvider({
       resource: agentResource,
-      scopes: ["agent:read"],
+      scopes: ["aomi:read"],
     });
     expect(token?.accessToken).toBe("new");
     expect((await manager.grants()).map((saved) => saved.refreshToken)).toEqual(
@@ -90,7 +90,7 @@ describe("Aomi OAuth grant manager", () => {
     const manager = createAomiOAuthGrantManager({
       issuer,
       clientId,
-      initial: [grant(apiResource, "api", ["agent:read", "pipeline:catalog"])],
+      initial: [grant(apiResource, "api", ["aomi:read", "aomi:act"])],
       acquire,
       refresh,
       now: () => 1,
@@ -98,11 +98,11 @@ describe("Aomi OAuth grant manager", () => {
     const [agent, pipeline] = await Promise.all([
       manager.tokenProvider({
         resource: agentResource,
-        scopes: ["agent:read"],
+        scopes: ["aomi:read"],
       }),
       manager.tokenProvider({
         resource: pipelineResource,
-        scopes: ["pipeline:catalog"],
+        scopes: ["aomi:read"],
       }),
     ]);
     expect(agent?.accessToken).toBe("api-fresh");
@@ -129,7 +129,7 @@ describe("Aomi OAuth grant manager", () => {
       issuer,
       clientId,
       initial: [
-        grant(apiResource, "api", ["agent:read", "account:credits:read"]),
+        grant(apiResource, "api", ["aomi:read", "account:credits:read"]),
       ],
       acquire,
       refresh,
@@ -137,7 +137,7 @@ describe("Aomi OAuth grant manager", () => {
     });
     await manager.tokenProvider({
       resource: agentResource,
-      scopes: ["agent:read"],
+      scopes: ["aomi:read"],
     });
     const credits = await manager.tokenProvider({
       resource: apiResource,
@@ -146,7 +146,7 @@ describe("Aomi OAuth grant manager", () => {
     expect(credits?.accessToken).toBe("api-fresh");
     expect(acquire).not.toHaveBeenCalled();
     expect((await manager.grants())[0]?.scopes).toEqual([
-      "agent:read",
+      "aomi:read",
       "account:credits:read",
     ]);
   });
@@ -161,7 +161,7 @@ describe("Aomi OAuth grant manager", () => {
     const manager = createAomiOAuthGrantManager({
       issuer,
       clientId,
-      scopes: ["agent:read", "account:credits:read", "account:wallets:read"],
+      scopes: ["aomi:read", "account:credits:read", "account:wallets:read"],
       acquire,
       refresh: vi.fn(),
       now: () => 1,
@@ -177,7 +177,7 @@ describe("Aomi OAuth grant manager", () => {
       }),
       manager.tokenProvider({
         resource: agentResource,
-        scopes: ["agent:read"],
+        scopes: ["aomi:read"],
       }),
     ]);
     await vi.waitFor(() => expect(acquire).toHaveBeenCalled());
@@ -204,7 +204,7 @@ describe("Aomi OAuth grant manager", () => {
     const manager = createAomiOAuthGrantManager({
       issuer,
       clientId,
-      scopes: ["agent:read", "pipeline:catalog", "offline_access"],
+      scopes: ["aomi:read", "aomi:act", "offline_access"],
       acquire,
       refresh: vi.fn(),
       now: () => 1,
@@ -212,43 +212,38 @@ describe("Aomi OAuth grant manager", () => {
 
     await manager.tokenProvider({
       resource: agentResource,
-      scopes: ["agent:read", "offline_access"],
+      scopes: ["aomi:read", "offline_access"],
     });
     await manager.tokenProvider({
       resource: pipelineResource,
-      scopes: ["pipeline:catalog", "offline_access"],
+      scopes: ["aomi:read", "offline_access"],
     });
     expect(acquire).toHaveBeenCalledTimes(1);
     expect(acquire.mock.calls[0]?.[0]).toMatchObject({
       resource: apiResource,
-      scopes: ["agent:read", "pipeline:catalog", "offline_access"],
+      scopes: ["aomi:read", "aomi:act", "offline_access"],
     });
 
     // A scope the held sign-in lacks widens it rather than starting another.
     await manager.tokenProvider({
       resource: agentResource,
-      scopes: ["agent:write"],
+      scopes: ["aomi:execute"],
     });
     expect(acquire).toHaveBeenCalledTimes(2);
     expect(acquire.mock.calls[1]?.[0]).toMatchObject({
       resource: apiResource,
-      scopes: [
-        "agent:read",
-        "pipeline:catalog",
-        "offline_access",
-        "agent:write",
-      ],
+      scopes: ["aomi:read", "aomi:act", "offline_access", "aomi:execute"],
     });
 
     // MCP keeps its own exact grant, without the sign-in extras.
     await manager.tokenProvider({
       resource: agentMcpResource,
-      scopes: ["agent:read"],
+      scopes: ["aomi:read"],
     });
     expect(acquire).toHaveBeenCalledTimes(3);
     expect(acquire.mock.calls[2]?.[0]).toMatchObject({
       resource: agentMcpResource,
-      scopes: ["agent:read"],
+      scopes: ["aomi:read"],
     });
 
     await manager.revoke(pipelineResource);
@@ -266,15 +261,15 @@ describe("Aomi OAuth grant manager", () => {
       const manager = createAomiOAuthGrantManager({
         issuer,
         clientId,
-        initial: [grant(held, "held", ["agent:read"])],
+        initial: [grant(held, "held", ["aomi:read"])],
         refresh: async (current) => ({
           ...current,
-          scopes: [...current.scopes, "agent:write"],
+          scopes: [...current.scopes, "aomi:act"],
         }),
         now: () => 1,
       });
       await expect(
-        manager.tokenProvider({ resource, scopes: ["agent:read"] }),
+        manager.tokenProvider({ resource, scopes: ["aomi:read"] }),
       ).rejects.toBeInstanceOf(AomiOAuthError);
       await expect(manager.grants()).resolves.toEqual([]);
     },

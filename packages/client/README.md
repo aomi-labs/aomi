@@ -66,7 +66,7 @@ curl -sX POST https://aomi.chat/api/auth/oauth2/register \
     "token_endpoint_auth_method": "none",
     "grant_types": ["urn:ietf:params:oauth:grant-type:device_code", "refresh_token"],
     "resources": ["https://aomi.chat/v1/agent"],
-    "scope": "agent:read agent:write agent:actions:resolve offline_access"
+    "scope": "aomi:read aomi:act aomi:execute offline_access"
   }'
 # => { "client_id": "...", ... }  → export AOMI_OAUTH_CLIENT_ID=<client_id>
 ```
@@ -74,8 +74,7 @@ curl -sX POST https://aomi.chat/api/auth/oauth2/register \
 Registration only accepts public clients (`token_endpoint_auth_method: "none"`)
 with exactly the device-code and refresh-token grants, and exactly one REST
 resource. For Pipeline, register a second client with resource
-`https://aomi.chat/v1/pipeline` and scope
-`pipeline:catalog pipeline:execute offline_access`.
+`https://aomi.chat/v1/pipeline` and the same scopes.
 
 Agent REST uses the exact OAuth resource `https://<portal>/v1/agent`; Pipeline
 REST uses `https://<portal>/v1/pipeline`. Use a separately registered client

@@ -44,14 +44,14 @@ token is forwarded when it is `initialize`, `ping`, `tools/list`,
 `server/discover` or a notification, a public tool (`aomi_search`,
 `aomi_run`) or a cap tool (`aomi_read`, `aomi_retrieve`, whose `cap` argument
 api-server checks). Every other call needs an exact-resource OAuth token with
-`mcp` plus the tool's one scope from `MCP_TOOL_SCOPES`, the eight-tool table
-api-server's `tool_access` mirrors: `aomi_read` and `aomi_wallet` need
+the tool's one rung from `MCP_TOOL_SCOPES`, generated from the contract's
+`x-aomi-operations` (`pnpm generate:contracts`): `aomi_read` and `aomi_wallet` need
 `aomi:read`; `aomi_wallet_set`, `aomi_chat` and `aomi_retrieve` need
 `aomi:act`; `aomi_commit` needs `aomi:execute`. A higher rung satisfies a
 lower one, and the Edge forwards the grant's scopes with the lower rungs added.
 The Edge reads only the JSON-RPC method and tool name, never tool arguments.
 A missing or invalid token gets 401 `error="invalid_token"`; a token without
-the tool's scope gets 403 `error="insufficient_scope"` naming every MCP scope,
+the tool's rung gets 403 `error="insufficient_scope"` naming the ladder,
 before api-server is called. Agent-locked MCPs keep their
 agent scopes and require a token even for discovery. `/api/mcp` and `/api/mcp/direct` are removed, without aliases. REST
 accepts either the exact resource OAuth grant or a first-party Better Auth
@@ -64,8 +64,17 @@ On the api host, the Edge forwards the One Aomi HTTP mirror to api-server:
 `POST /v1/builds/{bld_id}/retrieve` and `/commit`. It checks no credential
 there; `Authorization` (an account token or `Bearer cap_…`) and
 `Payment-Signature` pass through untouched, and `Payment-Required` and
-`Payment-Response` come back. `/.well-known/x402` lists
-`POST /v1/builds/{id}/retrieve` as the paid resource. There are no Task
+`Payment-Response` come back. `/.well-known/x402` lists each operation with a
+Build price that a `cap` opens (today `POST /v1/builds/{id}/retrieve`), with its
+Bazaar listing.
+
+`pnpm generate:contracts` (`scripts/generate-contracts.ts`) writes every copy of
+the operation table from `x-aomi-operations` in
+`apps/portal/openapi/aomi-agent-v1.json`: `MCP_TOOL_SCOPES` and
+`MCP_CAP_TOOLS`, the SDK's `ROUTE_SCOPES` (ROUTES plus each operation's HTTP
+mirror), `apps/edge/src/api/x402.ts`, and the marked sections of the landing's
+`skill.md`, `llms.txt` and `agents.md` (`llms-full.txt` concatenates them).
+CI runs `pnpm check:contracts`, which fails on any drift. There are no Task
 routes, Task discovery documents or `/openapi.json` on the api host.
 
 ## Project and channel reads

@@ -14,59 +14,22 @@ export const AOMI_PRINCIPAL_CLASS_CLAIM =
 export const AOMI_OAUTH_BASE_PATH = "/api/auth" as const;
 export const OFFLINE_ACCESS_SCOPE = "offline_access" as const;
 
+export { MCP_CAP_TOOLS, MCP_TOOL_SCOPES } from "./generated/operations";
+
 /**
- * The one Aomi MCP's scopes. `mcp` is the transport marker every MCP route
- * requires; the three `aomi:` rungs gate tools. The rungs form a ladder
- * (`aomi:read` ⊂ `aomi:act` ⊂ `aomi:execute`): a grant holding a higher rung
- * holds every lower one, see `withScopeLadder`.
+ * The scope ladder, lowest rung first: public ⊂ `aomi:read` ⊂ `aomi:act` ⊂
+ * `aomi:execute`. A grant holding a rung holds every rung below it.
  */
-export const MCP_SCOPES = ["mcp", "aomi:read", "aomi:act", "aomi:execute"] as const;
-export type McpToolScope = "aomi:read" | "aomi:act" | "aomi:execute";
+export const SCOPE_LADDER = ["aomi:read", "aomi:act", "aomi:execute"] as const;
+export type Rung = (typeof SCOPE_LADDER)[number];
 
-/** The MCP scope ladder, lowest rung first. */
-export const MCP_SCOPE_LADDER: readonly McpToolScope[] = ["aomi:read", "aomi:act", "aomi:execute"];
-
-/** Granted scopes with every lower MCP rung of a held rung added. */
+/** Granted scopes with every lower rung of a held rung added. */
 export function withScopeLadder(scopes: readonly string[]): readonly string[] {
-  const top = Math.max(...MCP_SCOPE_LADDER.map((rung, index) => (scopes.includes(rung) ? index : -1)));
+  const top = Math.max(...SCOPE_LADDER.map((rung, index) => (scopes.includes(rung) ? index : -1)));
   if (top <= 0) return scopes;
-  return [...new Set([...scopes, ...MCP_SCOPE_LADDER.slice(0, top)])];
+  return [...new Set([...scopes, ...SCOPE_LADDER.slice(0, top)])];
 }
 
-/**
- * The one scope each of the eight Aomi MCP tools needs on top of `mcp`.
- * `null` is public, served without a token. Without a token the edge also
- * passes `aomi_read` and `aomi_retrieve` through: their `cap` argument is
- * the credential, and api-server checks it. It mirrors api-server's
- * `tool_access` (exported as openapi `x-aomi-mcp-tool-scopes`), which checks
- * the same table again: the edge answers first, with a challenge a client can
- * step up from. A tool missing here is unknown and only needs `mcp`;
- * api-server names it in its own error.
- */
-export const MCP_TOOL_SCOPES: Readonly<Record<string, McpToolScope | null>> = {
-  aomi_search: null,
-  aomi_run: null,
-  aomi_read: "aomi:read",
-  aomi_wallet: "aomi:read",
-  aomi_wallet_set: "aomi:act",
-  aomi_chat: "aomi:act",
-  aomi_retrieve: "aomi:act",
-  aomi_commit: "aomi:execute",
-};
-
-/** Tools a caller without a token may call with a Build `cap` argument instead. */
-export const MCP_CAP_TOOLS: ReadonlySet<string> = new Set(["aomi_read", "aomi_retrieve"]);
-export const AGENT_SCOPES = [
-  "agent:read",
-  "agent:write",
-  "agent:actions:resolve",
-  "payments:submit",
-] as const;
-export const PIPELINE_SCOPES = [
-  "pipeline:catalog",
-  "pipeline:execute",
-  "payments:submit",
-] as const;
 export const ACCOUNT_SCOPES = [
   "account:credits:read",
   "account:credits:fund",
@@ -79,8 +42,8 @@ export const ACCOUNT_SCOPES = [
   "account:credentials:write",
   "payments:submit",
 ] as const;
-export const AGENT_REST_SCOPES = AGENT_SCOPES;
-export const PIPELINE_REST_SCOPES = PIPELINE_SCOPES;
+const REST_SCOPES = [...SCOPE_LADDER, "payments:submit"] as const;
+const GUEST_SCOPES = ["aomi:read", "aomi:act", OFFLINE_ACCESS_SCOPE] as const;
 
 export type ResourceKind =
   | "apiRest"
@@ -152,44 +115,22 @@ export function resourcePolicies(
       // and narrowed to the route's own scopes before it reaches the API.
       kind: "apiRest",
       identifier: resources.apiRest,
-      allowedScopes: [
-        ...new Set([
-          ...AGENT_REST_SCOPES,
-          ...PIPELINE_REST_SCOPES,
-          ...ACCOUNT_SCOPES,
-        ]),
-      ],
-      guestScopes: [
-        "agent:read",
-        "agent:write",
-        "agent:actions:resolve",
-        "pipeline:catalog",
-        "pipeline:execute",
-        OFFLINE_ACCESS_SCOPE,
-      ],
+      allowedScopes: [...new Set([...REST_SCOPES, ...ACCOUNT_SCOPES])],
+      guestScopes: GUEST_SCOPES,
       dpopBoundAccessTokensRequired: false,
     },
     {
       kind: "agentRest",
       identifier: resources.agentRest,
-      allowedScopes: AGENT_REST_SCOPES,
-      guestScopes: [
-        "agent:read",
-        "agent:write",
-        "agent:actions:resolve",
-        OFFLINE_ACCESS_SCOPE,
-      ],
+      allowedScopes: REST_SCOPES,
+      guestScopes: GUEST_SCOPES,
       dpopBoundAccessTokensRequired: false,
     },
     {
       kind: "pipelineRest",
       identifier: resources.pipelineRest,
-      allowedScopes: PIPELINE_REST_SCOPES,
-      guestScopes: [
-        "pipeline:catalog",
-        "pipeline:execute",
-        OFFLINE_ACCESS_SCOPE,
-      ],
+      allowedScopes: REST_SCOPES,
+      guestScopes: GUEST_SCOPES,
       dpopBoundAccessTokensRequired: false,
     },
     {
@@ -202,8 +143,8 @@ export function resourcePolicies(
     {
       kind: "mcp",
       identifier: resources.mcp,
-      allowedScopes: MCP_SCOPES,
-      guestScopes: [...MCP_SCOPES, OFFLINE_ACCESS_SCOPE],
+      allowedScopes: SCOPE_LADDER,
+      guestScopes: [...SCOPE_LADDER, OFFLINE_ACCESS_SCOPE],
       dpopBoundAccessTokensRequired: dpopRequired,
     },
   ];
@@ -249,9 +190,9 @@ export function resourcePolicy(
     ? {
         kind: "agentMcp",
         identifier: resource,
-        allowedScopes: MCP_SCOPES,
-        grantableScopes: [...MCP_SCOPES, OFFLINE_ACCESS_SCOPE],
-        guestScopes: [...MCP_SCOPES, OFFLINE_ACCESS_SCOPE],
+        allowedScopes: SCOPE_LADDER,
+        grantableScopes: [...SCOPE_LADDER, OFFLINE_ACCESS_SCOPE],
+        guestScopes: [...SCOPE_LADDER, OFFLINE_ACCESS_SCOPE],
         dpopBoundAccessTokensRequired: dpopRequired,
       }
     : null;
@@ -286,8 +227,7 @@ export type Capability =
   | "payments" // top-ups and payment signatures
   | "settings" // package choices, package secrets, BYOK keys
   | "safety_policy" // account and thread transaction safety
-  | "backend_bearer" // a raw 15-minute backend token
-  | "mcp"; // MCP transport, OAuth grants only
+  | "backend_bearer"; // a raw 15-minute backend token
 
 const SIGNED_IN: readonly Capability[] = [
   "chat",
@@ -329,11 +269,9 @@ const GRANTS: Record<
 };
 
 const SCOPE_CAPABILITY: Record<string, Capability> = {
-  "agent:read": "chat",
-  "agent:write": "chat",
-  "pipeline:catalog": "chat",
-  "pipeline:execute": "chat",
-  "agent:actions:resolve": "actions",
+  "aomi:read": "chat",
+  "aomi:act": "chat",
+  "aomi:execute": "actions",
   "payments:submit": "payments",
   "account:credits:fund": "payments",
   "account:credits:read": "account_read",
@@ -344,7 +282,6 @@ const SCOPE_CAPABILITY: Record<string, Capability> = {
   "account:packages:write": "settings",
   "account:credentials:read": "settings",
   "account:credentials:write": "settings",
-  "mcp": "mcp",
 };
 
 export function capabilitiesOf(
@@ -353,10 +290,6 @@ export function capabilitiesOf(
 ): readonly Capability[] {
   const grants = GRANTS[kind];
   return guest ? grants.guest : grants.user;
-}
-
-export function capabilityOfScope(scope: string): Capability | undefined {
-  return SCOPE_CAPABILITY[scope];
 }
 
 /** The caller as the policy sees it. */
@@ -373,7 +306,7 @@ export function scopesOn(
   if (principal.kind === "oauth") return withScopeLadder(principal.scopes);
   const granted = capabilitiesOf(principal.kind, principal.guest);
   return policy.allowedScopes.filter((scope) => {
-    const capability = capabilityOfScope(scope);
+    const capability = SCOPE_CAPABILITY[scope];
     return capability !== undefined && granted.includes(capability);
   });
 }
@@ -461,7 +394,11 @@ export type Requirement =
   | { capability: Capability; anonymous?: true; oauthScope?: string }
   | typeof PORTAL_SESSION
   | typeof OWNER_SESSION
+  | typeof OPERATION_SCOPE
   | "public";
+
+/** MCP: the one scope of the tool the call names (`MCP_TOOL_SCOPES`), none for a public tool. */
+export const OPERATION_SCOPE = "operation_scope";
 
 /**
  * Only a signed-in, non-guest portal cookie session: never a widget, a CLI
@@ -490,7 +427,7 @@ export type Route = {
   /**
    * backend: the Rust /api with an account bearer (or none); agent / payment:
    * a bearer scoped to the resource and the receiving service; mcp: OAuth
-   * grants only, carrying every scope of the grant; bearer: a raw backend
+   * grants only, carrying every rung of the grant; bearer: a raw backend
    * bearer for a browser that calls the Rust backend cross-origin itself;
    * account: served by the edge itself against the account database.
    */
@@ -575,7 +512,7 @@ const FUNDING = "\\/v1\\/account\\/credits\\/funding-events";
  * a platform account with a one-time code. Served by the backend under /v1.
  * Reads take the scope api-server asks of OAuth clients; writes are for a
  * portal session only, except wallet policies, which a CLI session also
- * changes, and a policy proposal, which an OAuth agent:write client files.
+ * changes, and a policy proposal, which an OAuth aomi:act client files.
  */
 const wallets = (
   path: RegExp,
@@ -596,8 +533,8 @@ export const ROUTES: readonly Route[] = [
     operation: "aomi.mcp",
     to: "mcp",
     on: "mcp",
-    methods: { POST: "mcp" },
-    challengeScopes: [...MCP_SCOPES, OFFLINE_ACCESS_SCOPE],
+    methods: { POST: OPERATION_SCOPE },
+    challengeScopes: [...SCOPE_LADDER, OFFLINE_ACCESS_SCOPE],
   },
   {
     // The unified MCP locked to one agent (`/<publisher>/<name>` on the MCP host,
@@ -608,26 +545,15 @@ export const ROUTES: readonly Route[] = [
     on: "agentMcp",
     // Not `paid`: like the root, payments:submit is not grantable on an MCP
     // resource; api-server adds it downstream once it admits the payment.
-    methods: { POST: "mcp" },
-    challengeScopes: [...MCP_SCOPES, OFFLINE_ACCESS_SCOPE],
+    methods: { POST: OPERATION_SCOPE },
+    challengeScopes: [...SCOPE_LADDER, OFFLINE_ACCESS_SCOPE],
   },
   {
     path: AGENT,
     operation: "agent.request",
     to: "agent",
     on: "agentRest",
-    methods: { GET: "agent:read" },
-  },
-  {
-    path: /^\/v1\/agent\/.*\/actions\/[^/]+\/result$/,
-    operation: "agent.request",
-    to: "agent",
-    on: "agentRest",
-    methods: {
-      POST: "agent:actions:resolve",
-      PATCH: "agent:actions:resolve",
-      DELETE: "agent:actions:resolve",
-    },
+    methods: { GET: "aomi:read" },
   },
   {
     path: AGENT,
@@ -636,18 +562,10 @@ export const ROUTES: readonly Route[] = [
     on: "agentRest",
     paid: true,
     methods: {
-      POST: "agent:write",
-      PATCH: "agent:write",
-      DELETE: "agent:write",
+      POST: "aomi:act",
+      PATCH: "aomi:act",
+      DELETE: "aomi:act",
     },
-  },
-  {
-    path: /^\/v1\/pipeline\/(evm|svm)\/commits\/.*$/,
-    operation: "pipeline.request",
-    to: "agent",
-    on: "pipelineRest",
-    paid: true,
-    methods: { GET: "pipeline:execute", POST: "pipeline:execute" },
   },
   {
     path: /^\/v1\/pipeline(\/.*)?$/,
@@ -655,7 +573,7 @@ export const ROUTES: readonly Route[] = [
     to: "agent",
     on: "pipelineRest",
     paid: true,
-    methods: { GET: "pipeline:catalog", POST: "pipeline:execute" },
+    methods: { GET: "aomi:read", POST: "aomi:act" },
   },
   payment(/^\/v1\/account\/credits(?:\/(?:methods|ledger))?$/, {
     GET: "account:credits:read",
@@ -703,23 +621,23 @@ export const ROUTES: readonly Route[] = [
   },
   // Anything else under these account resources is a 404 in the resource's shape.
   account(/^\/v1\/account\/(packages|transaction-safety)(\/.*)?$/, {}),
-  wallets(/^\/v1\/account\/wallets$/, { GET: "agent:read" }),
+  wallets(/^\/v1\/account\/wallets$/, { GET: "aomi:read" }),
   wallets(/^\/v1\/account\/agent-wallets$/, {
-    GET: "agent:read",
+    GET: "aomi:read",
     POST: PORTAL_SESSION,
   }),
   wallets(/^\/v1\/account\/agent-wallets\/[^/]+$/, { PATCH: PORTAL_SESSION }),
   wallets(/^\/v1\/account\/agent-wallets\/[^/]+\/balances$/, {
-    GET: "agent:read",
+    GET: "aomi:read",
   }),
   wallets(/^\/v1\/account\/agent-wallets\/[^/]+\/withdraw$/, {
     POST: PORTAL_SESSION,
   }),
-  // Wallet policies: anyone with agent:read sees them, only the owner's own
+  // Wallet policies: anyone with aomi:read sees them, only the owner's own
   // session changes them, and a click-approval needs a recent portal sign-in.
   wallets(
     /^\/v1\/account\/agent-wallets\/[^/]+\/policy$/,
-    { GET: "agent:read", POST: OWNER_SESSION },
+    { GET: "aomi:read", POST: OWNER_SESSION },
     { operation: "account.policy" },
   ),
   // The same policies on chain: the owner's wallet signs, so the chain decides.
@@ -731,17 +649,17 @@ export const ROUTES: readonly Route[] = [
   // An agent client asks for a change; the backend files it for the owner.
   wallets(
     /^\/v1\/account\/agent-wallets\/[^/]+\/policy\/propose$/,
-    { POST: "agent:write" },
+    { POST: "aomi:act" },
     { operation: "account.policy" },
   ),
   wallets(
     /^\/v1\/account\/policy\/catalog$/,
-    { GET: "agent:read" },
+    { GET: "aomi:read" },
     { operation: "account.policy" },
   ),
   wallets(
     /^\/v1\/account\/policy-changes\/[^/]+$/,
-    { GET: "agent:read" },
+    { GET: "aomi:read" },
     { operation: "account.policy" },
   ),
   wallets(
@@ -771,32 +689,38 @@ export const ROUTES: readonly Route[] = [
   {
     ...commit,
     path: new RegExp(`^\\/v1\\/commits\\/${REF}$`),
-    methods: { GET: "agent:read" },
+    methods: { GET: "aomi:read" },
   },
   {
     ...commit,
     path: new RegExp(
-      `^\\/v1\\/commits\\/${REF}\\/(?:sign|broadcast|attempts|reject|renew|attempts\\/${REF}\\/report)$`,
+      `^\\/v1\\/commits\\/${REF}\\/(?:broadcast|attempts|reject|renew|attempts\\/${REF}\\/report)$`,
     ),
-    methods: { POST: "agent:write" },
+    methods: { POST: "aomi:act" },
+  },
+  // Aomi signs: custody, within the wallet's rules.
+  {
+    ...commit,
+    path: new RegExp(`^\\/v1\\/commits\\/${REF}\\/sign$`),
+    methods: { POST: "aomi:execute" },
   },
   // An OAuth client (the CLI, an AI or SDK agent) reaches the backend, which
   // lets it approve only where its ask mode on the wallet asks in that client.
   {
     ...commit,
     path: new RegExp(`^\\/v1\\/commits\\/${REF}\\/approve$`),
-    methods: { POST: "agent:write" },
+    methods: { POST: "aomi:execute" },
     approve: true,
   },
   {
     ...commit,
     path: /^\/api\/commits$/,
-    methods: { POST: "agent:actions:resolve" },
+    methods: { POST: "aomi:act" },
   },
   {
     ...commit,
     path: new RegExp(`^\\/api\\/commits\\/${ID}$`, "i"),
-    methods: { GET: "agent:read" },
+    methods: { GET: "aomi:read" },
   },
   {
     ...commit,
@@ -804,12 +728,12 @@ export const ROUTES: readonly Route[] = [
       `^\\/api\\/commits\\/${ID}\\/(manual|wallet-attempts|wallet-attempts\\/${ID}\\/report)$`,
       "i",
     ),
-    methods: { POST: "agent:actions:resolve" },
+    methods: { POST: "aomi:act" },
   },
   // `aomi wallets use`: a CLI or OAuth login switches its own thread's
   // wallet; the backend checks the account owns both.
   {
-    ...backend(/^\/api\/thread\/wallet$/, { PUT: "agent:write" }),
+    ...backend(/^\/api\/thread\/wallet$/, { PUT: "aomi:act" }),
     on: "agentRest",
   },
   // The backend's account record and its routes; transaction safety moved
@@ -827,13 +751,13 @@ export const ROUTES: readonly Route[] = [
   backend(/^\/api\/thread\/models$/, { GET: "public" }),
   {
     ...backend(/^\/api\/thread\/model$/, {
-      POST: { ...chat, oauthScope: "agent:write" },
+      POST: { ...chat, oauthScope: "aomi:act" },
     }),
     on: "agentRest",
   },
   {
     ...backend(/^\/api\/thread\/sim\/world$/, {
-      POST: { capability: "chat", oauthScope: "agent:write" },
+      POST: { capability: "chat", oauthScope: "aomi:act" },
     }),
     on: "agentRest",
   },

@@ -253,7 +253,7 @@ describe("aomi.commits — thread-less commit refs", () => {
     expect(writes.every((call) => !call.headers.has("x-thread-id"))).toBe(true);
   });
 
-  it("asks OAuth for agent:read to read and agent:write to write", async () => {
+  it("asks OAuth for aomi:read to read and aomi:act to write", async () => {
     const observed: [string, readonly string[]][] = [];
     const client = new AomiClient({
       baseUrl: "https://api.example",
@@ -279,8 +279,8 @@ describe("aomi.commits — thread-less commit refs", () => {
     handles.push(handle);
     await handle.reject();
     expect(observed).toEqual([
-      ["https://api.example/v1/agent", ["agent:read"]],
-      ["https://api.example/v1/agent", ["agent:write"]],
+      ["https://api.example/v1/agent", ["aomi:read"]],
+      ["https://api.example/v1/agent", ["aomi:act"]],
     ]);
   });
 

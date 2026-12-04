@@ -102,7 +102,7 @@ describe("rc oidc exchange", () => {
     expect(claims.aud).toBe("aomi-api-server");
     expect(claims.role).toBe("user");
     expect(claims.resource).toBe("https://api-rc.aomi.dev/v1/agent");
-    expect(claims.scope).toBe("agent:read agent:write");
+    expect(claims.scope).toBe("aomi:read aomi:act");
     expect(claims.principal_class).toBe("user");
     expect(body.expires_in).toBe(900);
     expect(response.headers.get("cache-control")).toBe("no-store");

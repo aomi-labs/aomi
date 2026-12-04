@@ -43,7 +43,7 @@ describe("widget OAuth bootstrap tickets", () => {
       redirectUri: "https://partner.example/oauth/callback",
       codeChallenge: "a".repeat(43),
       resource: "https://portal.example/v1/agent",
-      scopes: ["agent:read"],
+      scopes: ["aomi:read"],
       stateDigest: sha256Hex("state-state-state"),
       channelNonceDigest: sha256Hex("channel-channel-channel"),
       now,

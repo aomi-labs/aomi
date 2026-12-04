@@ -2,12 +2,12 @@ import {
   acceptsApiToken,
   agentMcpName as agentMcpNameOn,
   agentMcpResource as agentMcpResourceOn,
-  MCP_SCOPES,
   MCP_DPOP_REQUIRED,
   OFFLINE_ACCESS_SCOPE,
   resourcePolicies,
   resourcePolicy,
   resourcesFor,
+  SCOPE_LADDER,
   type ResourceKind,
   type ResourcePolicy,
 } from "../policy";
@@ -15,23 +15,15 @@ import { readAccountAuthEnv } from "./env";
 
 export {
   ACCOUNT_SCOPES,
-  AGENT_REST_SCOPES,
-  AGENT_SCOPES,
   AOMI_CANONICAL_USER_CLAIM,
   AOMI_OAUTH_BASE_PATH,
   AOMI_PRINCIPAL_CLASS_CLAIM,
   OFFLINE_ACCESS_SCOPE,
-  PIPELINE_REST_SCOPES,
-  PIPELINE_SCOPES,
+  SCOPE_LADDER,
 } from "../policy";
 
 export const AOMI_SCOPES = [
-  ...MCP_SCOPES,
-  "agent:read",
-  "agent:write",
-  "agent:actions:resolve",
-  "pipeline:catalog",
-  "pipeline:execute",
+  ...SCOPE_LADDER,
   "payments:submit",
   "account:credits:read",
   "account:credits:fund",
@@ -59,7 +51,7 @@ export const AOMI_SCOPES = [
  * `narrowScopesForAomiResource`.
  */
 export const MCP_CLIENT_REGISTRATION_SCOPES = [
-  ...MCP_SCOPES,
+  ...SCOPE_LADDER,
   OFFLINE_ACCESS_SCOPE,
 ] as const;
 

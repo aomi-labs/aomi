@@ -169,7 +169,7 @@ describe("aomi.wallets", () => {
     ]);
   });
 
-  it("asks an OAuth client for agent:read on the agent resource", async () => {
+  it("asks an OAuth client for aomi:read on the agent resource", async () => {
     const upstream = vi.fn(async () => Response.json({ wallets: [] }));
     const oauth = vi.fn(agentToken);
     const authorized = wrapFetchWithPublicApiAuthorization({
@@ -182,13 +182,13 @@ describe("aomi.wallets", () => {
     for (const call of oauth.mock.calls)
       expect(call[0]).toEqual({
         resource: "https://aomi.chat/v1/agent",
-        scopes: ["agent:read"],
+        scopes: ["aomi:read"],
         forceRefresh: false,
       });
     expect(oauth).toHaveBeenCalledTimes(2);
   });
 
-  it("asks an OAuth client for agent:write to switch the thread wallet", async () => {
+  it("asks an OAuth client for aomi:act to switch the thread wallet", async () => {
     const upstream = vi.fn<typeof fetch>(async () =>
       Response.json({ active_wallet: { evm: "w_12" } }),
     );
@@ -201,7 +201,7 @@ describe("aomi.wallets", () => {
     await client.account.wallets.setThreadWallet("thread-1", "w_12");
     expect(oauth).toHaveBeenCalledWith({
       resource: "https://aomi.chat/v1/agent",
-      scopes: ["agent:write"],
+      scopes: ["aomi:act"],
       forceRefresh: false,
     });
     const headers = new Headers(upstream.mock.calls[0]![1]!.headers);

@@ -89,7 +89,7 @@ describePostgres("PostgreSQL agent MCP resource registration", () => {
     expect(rows.rows).toHaveLength(1);
     expect(rows.rows[0]).toMatchObject({ name: "World MCP", disabled: false });
     expect(rows.rows[0]!.allowed_scopes).toEqual(
-      expect.arrayContaining(["mcp", "aomi:read", "aomi:act", "aomi:execute", "offline_access"]),
+      expect.arrayContaining(["aomi:read", "aomi:act", "aomi:execute", "offline_access"]),
     );
   });
 

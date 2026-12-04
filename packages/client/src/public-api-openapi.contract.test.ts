@@ -1,4 +1,3 @@
-import { MCP_TOOL_SCOPES } from "@aomi-labs/account/policy";
 import { describe, expect, it } from "vitest";
 
 import publicApi from "../../../apps/portal/openapi/aomi-agent-v1.json";
@@ -49,9 +48,8 @@ describe("public Agent, Pipeline, and Account OpenAPI snapshot", () => {
     expect(publicApi.paths["/v1/mcp/{publisher}/{name}"].post.operationId).toBe(
       "agentMcp",
     );
-    // api-server's `tool_access` and the edge gate share the 8-tool table.
-    expect(publicApi["x-aomi-mcp-tool-scopes"]).toEqual(MCP_TOOL_SCOPES);
-    expect(Object.keys(MCP_TOOL_SCOPES)).toHaveLength(8);
+    // Eight operations, one table; `pnpm check:contracts` keeps every copy in step.
+    expect(publicApi["x-aomi-operations"]).toHaveLength(8);
     expect(
       publicApi.components.securitySchemes.aomiOAuth.flows.authorizationCode
         .scopes,
