@@ -217,7 +217,7 @@ if (args.includes("--tokens")) {
 const cans = fs.existsSync(__dirname + "/canned.json")
   ? JSON.parse(fs.readFileSync(__dirname + "/canned.json", "utf8"))
   : {};
-// Like build-core 597f55c (and 74efb13): \`check\` and \`test\` refuse a package with token
+// Like build-core 597f55c (and db83a53): \`check\` and \`test\` refuse a package with token
 // entries (in aomi.toml or a file it includes, or in a packed bundle) when
 // no --tokens is given. Pack does not read the registry.
 const hasTokens = (target) => {
