@@ -307,6 +307,74 @@ describe("card headings from the host's display", () => {
     ]);
   });
 
+  it("RV-WIDGET3 B2: one Action assembling both legs owns the commit's heading and icon", () => {
+    const ix = (id: number, description: string, data: string) =>
+      step(
+        id,
+        "svm_stage_ix",
+        {
+          ix_ids: [id],
+          instructions: [
+            {
+              payer: "So1",
+              cluster: "mainnet-beta",
+              program_id: `program-${id}`,
+              data_base64: data,
+              accounts: [],
+              description,
+              pending_ix_id: id,
+              current_lifecycle: "queued",
+            },
+          ],
+        },
+        shownAs(description, id === 1 ? "glyph:approve" : "glyph:swap"),
+      );
+    const wallet: Event = {
+      ...meta(3),
+      type: "action",
+      id: "a-1",
+      revision: 1,
+      state: "pending",
+      created_at: 3,
+      expires_at: null,
+      result: null,
+      request: {
+        type: "execute_svm",
+        transactions: [
+          {
+            payer: "So1",
+            cluster: "mainnet-beta",
+            version: "v0",
+            description: "",
+            kind: "swap",
+            instructions: [
+              {
+                program_id: "program-1",
+                data_base64: "AQ==",
+                accounts: [],
+                description: "Approve delegate",
+              },
+              {
+                program_id: "program-2",
+                data_base64: "Ag==",
+                accounts: [],
+                description: "Swap SOL",
+              },
+            ],
+          },
+        ],
+      },
+    } as unknown as Event;
+    const assembled = selectActivity(
+      [ix(1, "Approve delegate", "AQ=="), ix(2, "Swap SOL", "Ag=="), wallet],
+      [],
+      [commit({ display: shownAs("Swap SOL for USDC", "glyph:swap") })],
+    );
+    expect(assembled.transactions.map((tx) => tx.face)).toEqual([
+      { title: "Swap SOL for USDC", icon: "glyph:swap" },
+    ]);
+  });
+
   it("titles an unlabeled EVM stage with its stage display, and its commit's once committed", () => {
     const stage = step(
       1,

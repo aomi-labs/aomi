@@ -10,6 +10,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -1467,6 +1468,27 @@ answer({});
       expect(
         sent.filter((call) => call.method === "POST"),
       ).toHaveLength(0);
+    });
+
+    it("a pack that fails its check leaves the last checked bundle in place (RV-WIDGET3 B1)", async () => {
+      write("aomi.toml", '[[packages]]\npath = "packages/price"\n');
+      write("packages/price/aomi.toml", '[package]\nname = "price"\n');
+      const out = join(root, "dist");
+      const tar = join(out, "price.tar");
+      const pack = () =>
+        cli("build", "pack", "--root", root, "--no-build", "--out", out);
+      expect((await pack()).code).toBe(0);
+      const checked = readFileSync(tar, "utf8");
+
+      // Token entries added, and the registry is down: the check fails after
+      // the core has packed the new bundle.
+      withTokens("price");
+      answers["GET /api/build/tokens"] = new Response("", { status: 503 });
+      const failed = await pack();
+      expect(failed.code).toBe(1);
+      expect(failed.stderr).toContain("HTTP 503");
+      expect(readFileSync(tar, "utf8")).toBe(checked);
+      expect(readdirSync(out)).toEqual(["price.tar"]);
     });
 
     it("leaves TOML to the core: an i64 literal packs, a malformed manifest gets the core's refusal", async () => {
