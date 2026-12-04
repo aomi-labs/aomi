@@ -1,5 +1,6 @@
 import type { Display, DisplayChip } from "@aomi-labs/client";
 import { isFailedResult } from "@aomi-labs/client/trace";
+import { shownAmount } from "@/lib/amount";
 
 /**
  * How the trace shows the host's `display`: one row per step, steps sharing a
@@ -189,14 +190,6 @@ export function sumChips(
     symbol,
   };
 }
-
-/** At most six decimals, cut (never rounded up); dust says so. */
-const shownAmount = (whole: string): string => {
-  const [integer, fraction = ""] = whole.split(".");
-  const cut = fraction.slice(0, 6).replace(/0+$/, "");
-  if (integer === "0" && !cut && fraction) return "<0.000001";
-  return cut ? `${integer}.${cut}` : integer!;
-};
 
 const EVM_ADDRESS = /^0x[0-9a-f]{40}$/i;
 

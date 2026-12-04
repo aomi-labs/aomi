@@ -42,6 +42,7 @@ import {
 } from "./presentation";
 import { shortAddress } from "@aomi-labs/client";
 import { traceIcon } from "@/thread/trace-icons";
+import { shownAmount } from "@/lib/amount";
 const REVIEW_PAGE_SIZE = 2;
 
 function ReviewPager({
@@ -299,7 +300,7 @@ function AssetChange({
           </div>
           <p
             className={cn(
-              "type-meta max-w-[60%] whitespace-nowrap text-right font-medium tabular-nums",
+              "type-meta max-w-[60%] truncate whitespace-nowrap text-right font-medium tabular-nums",
               incoming
                 ? "text-aomi-success"
                 : outgoing
@@ -461,6 +462,7 @@ function ApprovalEffect({
         supportedChains,
       );
   const title = approvalTitle(approval, symbol);
+  const exactTitle = approvalTitle(approval, symbol, true);
   const scope = approvalScope(approval);
   const Logo = approval.icon ? traceIcon(approval.icon) : undefined;
 
@@ -511,7 +513,7 @@ function ApprovalEffect({
               ? "text-aomi-warning"
               : "text-aomi-fg",
           )}
-          title={title}
+          title={exactTitle}
         >
           {title}
         </p>
@@ -544,17 +546,18 @@ function tokenOf(tokens: MessageReview["tokens"], token: string) {
   )?.[1];
 }
 
-/** A token the map names with decimals reads as "500 USDC"; otherwise its
- * raw amount and short address. */
+/** A token the map names with decimals reads as "500 USDC" (cut like chips
+ * unless `exact`); otherwise its raw amount and short address. */
 function messageAmount(
   tokens: MessageReview["tokens"],
   token: string,
   amount: string,
+  exact = false,
 ): string {
   const known = tokenOf(tokens, token);
-  return known?.decimals == null
-    ? `${amount} ${assetFallback(token)}`
-    : `${formatAssetAmount(amount, known.decimals)} ${known.symbol?.trim() || assetFallback(token)}`;
+  if (known?.decimals == null) return `${amount} ${assetFallback(token)}`;
+  const value = formatAssetAmount(amount, known.decimals);
+  return `${exact ? value : shownAmount(value)} ${known.symbol?.trim() || assetFallback(token)}`;
 }
 
 const untilFormat = new Intl.DateTimeFormat("en", {
@@ -583,6 +586,7 @@ function MessageEffect({
   if (row.kind === "sell" || row.kind === "receive") {
     const incoming = row.kind === "receive";
     const value = messageAmount(tokens, row.token, row.amount);
+    const exact = messageAmount(tokens, row.token, row.amount, true);
     return (
       <div
         data-testid="message-effect"
@@ -607,7 +611,7 @@ function MessageEffect({
             "type-meta max-w-[60%] truncate whitespace-nowrap text-right font-medium tabular-nums",
             incoming ? "text-aomi-success" : "text-aomi-danger",
           )}
-          title={value}
+          title={exact}
         >
           {incoming ? "+" : "−"}
           {value}

@@ -7,6 +7,7 @@ import {
   shortAddress,
 } from "@aomi-labs/client";
 import { getDefaultSvmNetworkLabel } from "@/wallet/catalog/svm-networks";
+import { shownAmount } from "@/lib/amount";
 
 /** What the panel and the sign page say once a transaction is out, until
  * Commit Service confirms it. */
@@ -137,15 +138,21 @@ export function assetChangePresentation(
   };
 }
 
+/** `exact`: the full amount, for the hover; the row shows it cut like chips. */
 export function approvalTitle(
   approval: ApprovalChange,
   symbol: string,
+  exact = false,
 ): string {
   const revoked = isRevokedApproval(approval);
   if (approval.kind === "allowance") {
     if (revoked) return `Revoke ${symbol} spending`;
     if (approval.unlimited) return `Unlimited ${symbol} spending`;
-    return `Allow ${formatAssetAmount(approval.amount ?? "0", approval.decimals ?? undefined)} ${symbol}`;
+    const amount = formatAssetAmount(
+      approval.amount ?? "0",
+      approval.decimals ?? undefined,
+    );
+    return `Allow ${exact ? amount : shownAmount(amount)} ${symbol}`;
   }
 
   const token = approval.tokenId ? `${symbol} #${approval.tokenId}` : symbol;
@@ -224,7 +231,7 @@ export function formatFeeSummary(fees: Simulation["fees"]): string {
     first.symbol ??
     (first.asset === "native" ? "native" : assetFallback(first.asset));
   const suffix = fees.length > 1 ? ` + ${fees.length - 1} more` : "";
-  return `${formatAssetAmount(first.amount, decimals)} ${symbol}${suffix}`;
+  return `${shownAmount(formatAssetAmount(first.amount, decimals))} ${symbol}${suffix}`;
 }
 
 /** Commit Service refused the signature: nothing was sent. */
@@ -281,7 +288,8 @@ export function reviewErrorTitle(error: unknown): string {
 
 /** A balance change's amount as the wallet shows it: a Solana scaled-UI
  * token (a tokenized stock) multiplies its raw amount for display. `raw`
- * says what moved underneath when that differs. */
+ * says what moved underneath when that differs, else the exact amount when
+ * `shown` is cut (at most six decimals, as chips). */
 export function shownAssetAmount(
   change: Pick<BalanceChange, "amount" | "uiMultiplier">,
   decimals?: number,
@@ -293,13 +301,12 @@ export function shownAssetAmount(
     multiplier <= 0 ||
     multiplier === 1 ||
     decimals == null
-  )
-    return { shown: amount };
-  const shown = (Number(amount) * multiplier)
-    .toFixed(decimals)
-    .replace(/\.?0+$/, "");
+  ) {
+    const shown = shownAmount(amount);
+    return shown === amount ? { shown } : { shown, raw: amount };
+  }
   return {
-    shown,
+    shown: shownAmount((Number(amount) * multiplier).toFixed(decimals)),
     raw: `${amount} raw × ${Number(multiplier.toPrecision(6))} display multiplier`,
   };
 }
