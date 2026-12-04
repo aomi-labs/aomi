@@ -1,5 +1,9 @@
 import type { Display, DisplayChip } from "@aomi-labs/client";
-import { isFailedResult } from "@aomi-labs/client/trace";
+import {
+  chipText,
+  stepOutcome,
+  type StepOutcome,
+} from "@aomi-labs/client/trace";
 import { shownAmount } from "@/lib/amount";
 
 /**
@@ -8,9 +12,6 @@ import { shownAmount } from "@/lib/amount";
  * Every word comes from the host; this module only picks, joins and counts,
  * and adds up only what the host's chips prove can be added.
  */
-
-/** `unknown`: a step with no display that reported no error. */
-export type StepOutcome = "success" | "waiting" | "failed" | "unknown";
 
 /** One step as its row shows it. */
 export type StepView = {
@@ -29,8 +30,6 @@ export type StepView = {
 
 type Chip<K extends DisplayChip["kind"]> = Extract<DisplayChip, { kind: K }>;
 
-const WAITING = new Set(["awaiting_signature", "awaiting_approval", "pending"]);
-
 /** A step's row: the host's display, else its tool name and status. */
 export function stepView(
   toolName: string,
@@ -38,7 +37,7 @@ export function stepView(
   done: boolean,
   result?: unknown,
 ): StepView {
-  const failed = done && isFailedResult(result);
+  const outcome = stepOutcome(display, done ? result : undefined);
   if (!display)
     return {
       icon: "glyph:tool",
@@ -46,11 +45,8 @@ export function stepView(
       chips: [],
       quiet: false,
       done,
-      outcome: failed ? "failed" : "unknown",
+      outcome,
     };
-  const status = display.chips.find(
-    (chip): chip is Chip<"status"> => chip.kind === "status",
-  );
   return {
     icon: display.icon,
     title: done ? display.title.done : display.title.running,
@@ -58,14 +54,7 @@ export function stepView(
     chips: display.chips,
     quiet: display.quiet === true,
     done,
-    outcome:
-      failed ||
-      display.result?.kind === "problem" ||
-      status?.status === "failed"
-        ? "failed"
-        : status && WAITING.has(status.status)
-          ? "waiting"
-          : "success",
+    outcome,
     display,
   };
 }
@@ -94,9 +83,7 @@ export function chipIcon(chip: DisplayChip): string {
  * (`solana:unknown`) reads "Solana", naming no cluster. */
 export function chipLabel(chip: DisplayChip): string {
   if (chip.kind === "chain" && chip.chain === "solana:unknown") return "Solana";
-  const count =
-    chip.kind === "amount" || chip.kind === "unbound" ? chip.count : undefined;
-  return count && count > 1 ? `${chip.label} ×${count}` : chip.label;
+  return chipText(chip);
 }
 
 /** The chip's full text with the address it stands for, for hover. */
@@ -211,6 +198,12 @@ const distinctHolders = (views: readonly StepView[]): boolean => {
   );
 };
 
+/** What non-empty amounts add up to: one passes as is, more must sum. */
+const totalOf = (chips: readonly DisplayChip[]): DisplayChip | undefined => {
+  const found = chips.filter((chip) => !isEmptyAmount(chip));
+  return found.length === 1 ? found[0] : sumChips(found);
+};
+
 /** What reads found, added up: only exact amounts of one asset held by
  * different wallets, measured alike (one host group key: a balance and an
  * allowance never add). Empty answers add nothing and need no asset match. */
@@ -223,10 +216,7 @@ const sumAnswers = (
   if (!key || views.some((view) => view.display?.group?.key !== key))
     return undefined;
   if (!distinctHolders(views)) return undefined;
-  const found = answers
-    .map((answer) => answer.chip)
-    .filter((chip) => !isEmptyAmount(chip));
-  return found.length === 1 ? found[0] : sumChips(found);
+  return totalOf(answers.map((answer) => answer.chip));
 };
 
 // ---------------------------------------------------------------------------
@@ -267,10 +257,9 @@ function groupChips(views: readonly StepView[]): DisplayChip[] {
       : [...chains.values()];
   const amounts = views.flatMap((view) => amountOf(view) ?? []);
   if (amounts.length === views.length && distinctHolders(views)) {
-    const found = amounts.filter((chip) => !isEmptyAmount(chip));
-    const total = found.length === 1 ? found[0] : sumChips(found);
+    const total = totalOf(amounts);
     if (total) chips.push(total);
-    const empty = amounts.length - found.length;
+    const empty = amounts.filter(isEmptyAmount).length;
     if (empty > 0)
       chips.push({
         kind: "text",
@@ -355,19 +344,12 @@ export function groupRows<S extends Groupable>(
 const rowViews = <S extends { view: StepView }>(row: TraceRow<S>) =>
   row.kind === "group" ? row.steps.map((step) => step.view) : [row.step.view];
 
-/** A display's refs; a payload from before refs has none. */
-const refsOf = (view: StepView): readonly string[] => {
-  const refs = view.display?.refs;
-  return Array.isArray(refs) ? refs : [];
-};
-
 /**
  * The views that fold into another step of the burst: an approval or a passed
  * simulation whose `absorb.into` names another step's `refs` (never its own:
  * an approval of a token to itself names its own target). Never a failure,
  * and never by position: with nothing to fold into, the step stands on its
- * own. A payload from before typed targets (`absorb: "simulate"`) folds
- * nowhere.
+ * own.
  */
 function absorbedViews(views: readonly StepView[]): Set<StepView> {
   return new Set(
@@ -375,10 +357,11 @@ function absorbedViews(views: readonly StepView[]): Set<StepView> {
       const into = view.display?.absorb?.into;
       return (
         view.outcome !== "failed" &&
-        Array.isArray(into) &&
+        !!into &&
         views.some(
           (other) =>
-            other !== view && refsOf(other).some((ref) => into.includes(ref)),
+            other !== view &&
+            (other.display?.refs ?? []).some((ref) => into.includes(ref)),
         )
       );
     }),

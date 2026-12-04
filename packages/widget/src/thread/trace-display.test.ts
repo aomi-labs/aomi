@@ -828,22 +828,6 @@ describe("RV-WIDGET2", () => {
       ]),
     ).toBeUndefined();
   });
-
-  it("B1: a display from before absorb targets renders unabsorbed", () => {
-    const old = (absorb: string) =>
-      shown(
-        "Simulated 2 transactions",
-        { verb: "Simulated", noun: "2 transactions" },
-        1,
-        "glyph:simulate",
-        [BASE],
-        { absorb: absorb as unknown as Display["absorb"] },
-      );
-    const rows = groupRows(steps([old("simulate"), old("approve")]));
-    expect(() => burstHeading(rows)).not.toThrow();
-    expect(burstHeading(rows).text).toBe("Simulated 2 transactions +1");
-    expect(() => resultChip(rows)).not.toThrow();
-  });
 });
 
 describe("TD-HOST5 allowance chips", () => {

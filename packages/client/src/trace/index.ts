@@ -16,6 +16,7 @@ export {
   contextStepDetail,
   type ContextStep,
 } from "./context";
+export { chipText, stepOutcome, type StepOutcome } from "./display";
 export { readOutputDetail } from "./read-output";
 export type {
   Display,
