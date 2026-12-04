@@ -11,8 +11,8 @@ vi.mock("./markdown-text", () => ({
 import {
   amount,
   BASE,
-  shown,
   status,
+  step,
   wallet,
 } from "@/test/trace-fixtures";
 import { visibleAgentSteps, WorkingAgent } from "./working-agent";
@@ -377,20 +377,14 @@ describe("WorkingAgent", () => {
 
   it("renders a child step's own display: icon, done title and chips", () => {
     // task_activity (kind tool_call) carries the child's display (TD-HOST4).
-    const balance = shown(
-      "Checked USDC balance",
-      { verb: "Checked", noun: "USDC balance" },
-      3,
-      "token:usdc",
-      [BASE, amount(BASE, "0.4593", "USDC"), wallet("rabby", "Rabby")],
-    );
-    const failedRead = shown(
-      "Checked transaction",
-      { verb: "Checked", noun: "transaction" },
-      3,
-      "glyph:receipt",
-      [BASE, status("failed", "Failed")],
-    );
+    const balance = step("Checked", "USDC balance", {
+      icon: "token:usdc",
+      chips: [BASE, amount(BASE, "0.4593", "USDC"), wallet("rabby", "Rabby")],
+    });
+    const failedRead = step("Checked", "transaction", {
+      icon: "glyph:receipt",
+      chips: [BASE, status("failed", "Failed")],
+    });
     const run = makeRun({
       status: "running",
       steps: [

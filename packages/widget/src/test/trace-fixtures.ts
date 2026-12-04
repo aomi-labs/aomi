@@ -142,72 +142,93 @@ export const status = (
 export const STAGED = status("staged", "Staged");
 export const PASSED = status("passed", "Simulated");
 
-/** One step's display: its done title, header phrase, tier and chips. */
-export function shown(
-  title: string,
-  phrase: Display["phrase"],
-  tier: number,
-  icon: string,
-  chips: DisplayChip[],
-  extra: Partial<Display> = {},
+type StepOptions = Partial<Omit<Display, "title" | "phrase">> & {
+  owner?: string;
+  /** The done title, when it is not `verb noun`. */
+  title?: string;
+  source?: Display["title"]["source"];
+};
+
+/** One step's display: `verb noun` is its header phrase and, unless `title`
+ * says otherwise, its done title. A host read on Base by default. */
+export function step(
+  verb: string,
+  noun: string,
+  {
+    owner,
+    title,
+    source = "host",
+    tier = 3,
+    icon = "glyph:tool",
+    chips = [BASE],
+    ...extra
+  }: StepOptions = {},
 ): Display {
+  const done = title ?? [verb, noun].filter(Boolean).join(" ");
   return {
     icon,
-    title: { running: `${title}…`, done: title, source: "host" },
-    phrase,
+    title: { running: `${done}…`, done, source },
+    phrase: { verb, noun, ...(owner && { owner }) },
     tier,
     chips,
     ...extra,
   };
 }
 
-const moved = (chip: DisplayChip) =>
+export const moved = (chip: DisplayChip) =>
   ({ result: { kind: "moved", chip } }) as const;
-const answer = (chip: DisplayChip) =>
+export const answer = (chip: DisplayChip) =>
   ({ result: { kind: "answer", chip } }) as const;
+export const problem = (label: string) =>
+  ({ result: { kind: "problem", chip: status("failed", label) } }) as const;
 
-const balance = (
+/** A wallet's balance read; its amount is the read's answer. */
+export const balance = (
   on: Chip<"chain">,
   value: string,
   symbol: string,
-  brand: string,
-  name: string,
-  group?: Display["group"],
+  name = "Rabby",
+  extra: StepOptions = {},
 ) =>
-  shown(
-    `Checked ${symbol} balance`,
-    { verb: "Checked", noun: `${symbol} balance` },
-    3,
-    `token:${symbol.toLowerCase()}`,
-    [on, amount(on, value, symbol), wallet(brand, name)],
-    { ...answer(amount(on, value, symbol)), ...(group && { group }) },
-  );
+  step("Checked", `${symbol} balance`, {
+    icon: `token:${symbol.toLowerCase()}`,
+    chips: [on, amount(on, value, symbol), wallet("rabby", name)],
+    ...answer(amount(on, value, symbol)),
+    ...extra,
+  });
 
-const activated = (names: string, on: Chip<"chain">) =>
-  shown(
-    `Activated ${names}`,
-    { verb: "Activated", noun: names },
-    4,
-    "package:aomi/swap",
-    [on],
-    { quiet: true },
-  );
+/** A context step: greyed, never leads. */
+export const quiet = (verb: string, noun: string, on = BASE) =>
+  step(verb, noun, {
+    tier: 4,
+    icon: "glyph:network",
+    chips: [on],
+    quiet: true,
+  });
 
 /** A passed simulation of the staged calls `into` names. */
 const simulated = (n: number, on: Chip<"chain">, into: string[]) =>
-  shown(
-    `Simulated ${n} transactions`,
-    { verb: "Simulated", noun: `${n} transactions` },
-    1,
-    "glyph:simulate",
-    [on, count(n, "transactions"), PASSED],
-    { absorb: { kind: "simulate", into } },
-  );
+  step("Simulated", `${n} transactions`, {
+    tier: 1,
+    icon: "glyph:simulate",
+    chips: [on, count(n, "transactions"), PASSED],
+    absorb: { kind: "simulate", into },
+  });
 
 /** An approval folding into the staged call to its spender. */
-const approves = (spender: string): Partial<Display> => ({
-  absorb: { kind: "approve", into: [spender] },
-});
+const approval = (
+  title: string,
+  symbol: string,
+  chips: DisplayChip[],
+  spender: string,
+) =>
+  step("Prepared", `${symbol} approval`, {
+    title,
+    tier: 1,
+    icon: "glyph:approve",
+    chips,
+    absorb: { kind: "approve", into: [spender] },
+  });
 
 const askedToSign = (
   n: number,
@@ -215,37 +236,41 @@ const askedToSign = (
   name: string,
   on: Chip<"chain">,
 ) =>
-  shown(
-    `Asked you to sign ${n} transactions`,
-    { verb: "Asked you to sign", noun: `${n} transactions` },
-    0,
-    `wallet:${brand}`,
-    [
+  step("Asked you to sign", `${n} transactions`, {
+    tier: 0,
+    icon: `wallet:${brand}`,
+    chips: [
       wallet(brand, name),
       on,
       status("awaiting_signature", "Awaiting signature"),
     ],
-  );
+  });
 
-const read = (
-  title: string,
-  owner: string,
-  noun: string,
-  pkg: string,
-  chips: DisplayChip[],
-) => shown(title, { verb: "Checked", noun, owner }, 2, `package:${pkg}`, chips);
+/** A package read. */
+const read = (noun: string, owner: string, pkg: string, chips: DisplayChip[]) =>
+  step("Checked", noun, { owner, tier: 2, icon: `package:${pkg}`, chips });
 
+/** A staged package write: its amount moves, `refs` name its call. */
 const prepared = (
-  title: string,
-  phrase: Display["phrase"],
+  noun: string,
+  owner: string | undefined,
   icon: string,
-  chips: DisplayChip[],
-  result?: DisplayChip,
-  refs?: string[],
+  value: Chip<"amount">,
+  refs: string[],
+  title?: string,
 ) =>
-  shown(title, phrase, 1, icon, chips, {
-    ...(result && moved(result)),
-    ...(refs && { refs }),
+  step("Prepared", noun, {
+    owner,
+    title: title ?? `Prepared ${[owner, noun].filter(Boolean).join(" ")}`,
+    tier: 1,
+    icon,
+    chips: [
+      [BASE, SOLANA].find((on) => on.chain === value.chain)!,
+      value,
+      STAGED,
+    ],
+    ...moved(value),
+    refs,
   });
 
 export const USDC_BASE = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
@@ -268,41 +293,37 @@ const USDT_GROUP: Display["group"] = {
   done: "Checked {n} USDT balances",
 };
 
+const UNISWAP = "eip155:8453:0x2626";
+
 export const SCENARIOS: Scenario[] = [
   {
     name: "1 · Swap USDT → USDC on Base",
     parts: [
       {
         steps: [
-          activated("Swap", BASE),
-          balance(BASE, "0.4593", "USDT", "rabby", "Rabby"),
-          balance(BASE, "0.00014", "ETH", "rabby", "Rabby"),
-          shown(
-            "Found USDC",
-            { verb: "Found", noun: "USDC" },
-            3,
-            "glyph:search",
-            [BASE, token(BASE, "USDC", USDC_BASE)],
-          ),
-          shown(
+          { ...quiet("Activated", "Swap"), icon: "package:aomi/swap" },
+          balance(BASE, "0.4593", "USDT"),
+          balance(BASE, "0.00014", "ETH"),
+          step("Found", "USDC", {
+            icon: "glyph:search",
+            chips: [BASE, token(BASE, "USDC", USDC_BASE)],
+          }),
+          approval(
             "Approve USDT for Uniswap router",
-            { verb: "Prepared", noun: "USDT approval" },
-            1,
-            "glyph:approve",
+            "USDT",
             [
               BASE,
               amount(BASE, "0.4593", "USDT"),
               contract(BASE, "aomi/uniswap", "Uniswap router", "0x2626…e481"),
             ],
-            approves("eip155:8453:0x2626"),
+            UNISWAP,
           ),
           prepared(
-            "Prepared USDT → USDC swap",
-            { verb: "Prepared", noun: "USDT → USDC swap" },
+            "USDT → USDC swap",
+            undefined,
             "package:aomi/swap",
-            [BASE, amount(BASE, "0.4593", "USDT"), STAGED],
             amount(BASE, "0.4593", "USDT"),
-            ["call:2", "eip155:8453:0x2626"],
+            ["call:2", UNISWAP],
           ),
         ],
       },
@@ -317,76 +338,58 @@ export const SCENARIOS: Scenario[] = [
     parts: [
       {
         steps: [
-          read("Checked vault asset", "Morpho", "vault asset", "aomi/morpho", [
+          read("vault asset", "Morpho", "aomi/morpho", [
             BASE,
             token(BASE, "USDC", USDC_BASE),
           ]),
-          read("Checked exit limit", "Morpho", "exit limit", "aomi/morpho", [
+          read("exit limit", "Morpho", "aomi/morpho", [
             BASE,
             amount(BASE, "1204.5", "USDC"),
           ]),
-          read("Checked USDC position", "Aave", "USDC position", "aomi/aave", [
+          read("USDC position", "Aave", "aomi/aave", [
             BASE,
             amount(BASE, "850", "USDC"),
           ]),
-          read(
-            "Checked collateral and debt",
-            "Aave",
-            "collateral and debt",
-            "aomi/aave",
-            [BASE, wallet("rabby", "Rabby")],
-          ),
-          read(
-            "Checked USDC liquidity",
-            "Aave",
-            "USDC liquidity",
-            "aomi/aave",
-            [BASE, amount(BASE, "4120388", "USDC")],
-          ),
-          read("Checked USDC reserve", "Aave", "USDC reserve", "aomi/aave", [
+          read("collateral and debt", "Aave", "aomi/aave", [
+            BASE,
+            wallet("rabby", "Rabby"),
+          ]),
+          read("USDC liquidity", "Aave", "aomi/aave", [
+            BASE,
+            amount(BASE, "4120388", "USDC"),
+          ]),
+          read("USDC reserve", "Aave", "aomi/aave", [
             BASE,
             token(BASE, "USDC", USDC_BASE),
           ]),
-          shown(
-            "Checked withdrawal status",
-            { verb: "Checked", noun: "withdrawal status" },
-            3,
-            "glyph:contract-read",
-            [BASE, token(BASE, "USDC", USDC_BASE)],
-            {
-              title: {
-                running: "Checking withdrawal status",
-                done: "Checked withdrawal status",
-                source: "model",
-              },
-            },
-          ),
+          step("Checked", "withdrawal status", {
+            source: "model",
+            icon: "glyph:contract-read",
+            chips: [BASE, token(BASE, "USDC", USDC_BASE)],
+          }),
         ],
       },
       { note: "Both positions can exit in full." },
       {
         steps: [
           prepared(
-            "Prepared Morpho withdrawal",
-            { verb: "Prepared", noun: "withdrawal", owner: "Morpho" },
+            "withdrawal",
+            "Morpho",
             "package:aomi/morpho",
-            [BASE, amount(BASE, "1204.5", "USDC"), STAGED],
             amount(BASE, "1204.5", "USDC"),
             ["call:1"],
           ),
           prepared(
-            "Prepared Aave withdrawal",
-            { verb: "Prepared", noun: "withdrawal", owner: "Aave" },
+            "withdrawal",
+            "Aave",
             "package:aomi/aave",
-            [BASE, amount(BASE, "850", "USDC"), STAGED],
             amount(BASE, "850", "USDC"),
             ["call:2"],
           ),
           prepared(
-            "Prepared Spark withdrawal",
-            { verb: "Prepared", noun: "withdrawal", owner: "Spark" },
+            "withdrawal",
+            "Spark",
             "glyph:arrow-up-right",
-            [BASE, amount(BASE, "312.08", "USDC"), STAGED],
             amount(BASE, "312.08", "USDC"),
             ["call:3"],
           ),
@@ -405,37 +408,22 @@ export const SCENARIOS: Scenario[] = [
     parts: [
       {
         steps: [
-          balance(BASE, "0.4593", "USDT", "rabby", "Rabby", USDT_GROUP),
-          balance(BASE, "0", "USDT", "metamask", "Main wallet", USDT_GROUP),
-          balance(
-            ARBITRUM,
-            "0",
-            "USDT",
-            "metamask",
-            "Hoodit wallet",
-            USDT_GROUP,
+          balance(BASE, "0.4593", "USDT", "Rabby", { group: USDT_GROUP }),
+          ...(
+            [
+              [BASE, "Main wallet"],
+              [ARBITRUM, "Hoodit wallet"],
+              [BASE, "Trading wallet"],
+              [ETHEREUM, "first Wallet"],
+              [ARBITRUM, "Hot wallet"],
+              [BASE, "other Wallet"],
+              [BASE, "Privy wallet"],
+              [ETHEREUM, "Para wallet"],
+            ] as const
+          ).map(([on, name]) =>
+            balance(on, "0", "USDT", name, { group: USDT_GROUP }),
           ),
-          balance(BASE, "0", "USDT", "rabby", "Trading wallet", USDT_GROUP),
-          balance(
-            ETHEREUM,
-            "0",
-            "USDT",
-            "metamask",
-            "first Wallet",
-            USDT_GROUP,
-          ),
-          balance(ARBITRUM, "0", "USDT", "phantom", "Hot wallet", USDT_GROUP),
-          balance(BASE, "0", "USDT", "rabby", "other Wallet", USDT_GROUP),
-          balance(BASE, "0", "USDT", "privy", "Privy wallet", USDT_GROUP),
-          balance(ETHEREUM, "0", "USDT", "para", "Para wallet", USDT_GROUP),
-          shown(
-            "Checked Solana cluster",
-            { verb: "Checked", noun: "Solana cluster" },
-            4,
-            "glyph:network",
-            [SOLANA],
-            { quiet: true },
-          ),
+          quiet("Checked", "Solana cluster", SOLANA),
         ],
       },
     ],
@@ -443,124 +431,42 @@ export const SCENARIOS: Scenario[] = [
     results: ["0.4593 USDT"],
   },
   {
-    name: "4 · Bridge WETH Arbitrum → Base (LI.FI)",
+    name: "4 · Solana: Jupiter swap + Marinade",
     parts: [
       {
         steps: [
-          read("Checked WETH position", "Aave", "WETH position", "aomi/aave", [
-            ARBITRUM,
-            amount(ARBITRUM, "0.0002", "WETH"),
-          ]),
-          read("Checked debt", "Aave", "debt", "aomi/aave", [
-            ARBITRUM,
-            wallet("rabby", "Rabby"),
-          ]),
-          read("Checked WETH reserve", "Aave", "WETH reserve", "aomi/aave", [
-            ARBITRUM,
-            token(ARBITRUM, "WETH", "0x82af…bab1"),
-          ]),
-          read(
-            "Checked WETH liquidity",
-            "Aave",
-            "WETH liquidity",
-            "aomi/aave",
-            [ARBITRUM, amount(ARBITRUM, "1842.6", "WETH")],
-          ),
-        ],
-      },
-      { note: "Your WETH can leave Aave in full." },
-      {
-        steps: [
-          prepared(
-            "Prepared Aave withdrawal",
-            { verb: "Prepared", noun: "withdrawal", owner: "Aave" },
-            "package:aomi/aave",
-            [ARBITRUM, amount(ARBITRUM, "0.0002", "WETH"), STAGED],
-            undefined,
-            ["call:1"],
-          ),
-          shown(
-            "Quoted WETH → USDC bridge",
-            { verb: "Quoted", noun: "WETH → USDC bridge" },
-            2,
-            "package:aomi/bridge",
-            [
-              ARBITRUM,
-              amount(ARBITRUM, "0.0002", "WETH"),
-              amount(BASE, "0.2848", "USDC"),
-            ],
-          ),
-          shown(
-            "Approve WETH for LI.FI Diamond",
-            { verb: "Prepared", noun: "WETH approval" },
-            1,
-            "glyph:approve",
-            [
-              ARBITRUM,
-              amount(ARBITRUM, "0.0002", "WETH"),
-              contract(ARBITRUM, "aomi/bridge", "LI.FI Diamond", "0x1231…4EaE"),
-            ],
-            approves("eip155:42161:0x1231"),
-          ),
-          prepared(
-            "Prepared WETH → USDC bridge",
-            { verb: "Prepared", noun: "WETH → USDC bridge" },
-            "package:aomi/bridge",
-            [ARBITRUM, amount(ARBITRUM, "0.0002", "WETH"), STAGED],
-            amount(ARBITRUM, "0.0002", "WETH"),
-            ["call:3", "eip155:42161:0x1231"],
-          ),
-          simulated(3, ARBITRUM, ["call:1", "call:2", "call:3"]),
-        ],
-      },
-    ],
-    lines: [
-      "Checked Aave WETH position, debt, WETH reserve +1",
-      "Prepared Aave withdrawal and WETH → USDC bridge",
-    ],
-    results: [undefined, "0.0002 WETH"],
-  },
-  {
-    name: "5 · Solana: Jupiter swap + Marinade",
-    parts: [
-      {
-        steps: [
-          activated("Jupiter and Marinade", SOLANA),
-          shown(
-            "Checked Solana cluster",
-            { verb: "Checked", noun: "Solana cluster" },
-            4,
-            "glyph:network",
-            [SOLANA],
-            { quiet: true },
-          ),
-          balance(SOLANA, "4.21", "SOL", "phantom", "Phantom"),
-          shown(
-            "Quoted SOL → USDC swap",
-            { verb: "Quoted", noun: "swap", owner: "Jupiter" },
-            2,
-            "package:aomi/jupiter",
-            [
+          {
+            ...quiet("Activated", "Jupiter and Marinade", SOLANA),
+            icon: "package:aomi/swap",
+          },
+          quiet("Checked", "Solana cluster", SOLANA),
+          balance(SOLANA, "4.21", "SOL", "Phantom"),
+          step("Quoted", "swap", {
+            owner: "Jupiter",
+            title: "Quoted SOL → USDC swap",
+            tier: 2,
+            icon: "package:aomi/jupiter",
+            chips: [
               SOLANA,
               amount(SOLANA, "1.5", "SOL"),
               amount(SOLANA, "212.4", "USDC"),
             ],
-          ),
+          }),
           prepared(
-            "Prepared SOL → USDC swap",
-            { verb: "Prepared", noun: "swap", owner: "Jupiter" },
+            "swap",
+            "Jupiter",
             "package:aomi/jupiter",
-            [SOLANA, amount(SOLANA, "1.5", "SOL"), STAGED],
             amount(SOLANA, "1.5", "SOL"),
             ["ix:1"],
+            "Prepared SOL → USDC swap",
           ),
           prepared(
-            "Prepared SOL stake",
-            { verb: "Prepared", noun: "stake", owner: "Marinade" },
+            "stake",
+            "Marinade",
             "package:aomi/marinade",
-            [SOLANA, amount(SOLANA, "2", "SOL"), STAGED],
             amount(SOLANA, "2", "SOL"),
             ["ix:2"],
+            "Prepared SOL stake",
           ),
           simulated(2, SOLANA, ["ix:1", "ix:2"]),
         ],
@@ -575,32 +481,23 @@ export const SCENARIOS: Scenario[] = [
     results: ["3.5 SOL", undefined],
   },
   {
-    name: "6 · Mixed burst (joining rules)",
+    name: "5 · Mixed burst (joining rules)",
     parts: [
       {
         steps: [
-          shown(
-            "Checked holdings",
-            { verb: "Checked", noun: "holdings" },
-            3,
-            "glyph:coins",
-            [BASE, count(4, "tokens"), wallet("rabby", "Rabby")],
-            answer(count(4, "tokens")),
-          ),
-          shown(
-            "Checked holdings",
-            { verb: "Checked", noun: "holdings" },
-            3,
-            "glyph:coins",
-            [SOLANA, count(6, "tokens"), wallet("phantom", "Phantom")],
-            answer(count(6, "tokens")),
-          ),
-          shown(
-            "Found JUP",
-            { verb: "Found", noun: "JUP" },
-            3,
-            "glyph:search",
-            [
+          step("Checked", "holdings", {
+            icon: "glyph:coins",
+            chips: [BASE, count(4, "tokens"), wallet("rabby", "Rabby")],
+            ...answer(count(4, "tokens")),
+          }),
+          step("Checked", "holdings", {
+            icon: "glyph:coins",
+            chips: [SOLANA, count(6, "tokens"), wallet("phantom", "Phantom")],
+            ...answer(count(6, "tokens")),
+          }),
+          step("Found", "JUP", {
+            icon: "glyph:search",
+            chips: [
               SOLANA,
               token(
                 SOLANA,
@@ -608,54 +505,48 @@ export const SCENARIOS: Scenario[] = [
                 "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
               ),
             ],
-          ),
-          shown(
-            "Searched the web for “Aave USDC rate”",
-            { verb: "Searched", noun: "the web" },
-            3,
-            "glyph:globe",
-            [text("glyph:globe", "off-chain")],
-          ),
+          }),
+          step("Searched", "the web", {
+            title: "Searched the web for “Aave USDC rate”",
+            icon: "glyph:globe",
+            chips: [text("glyph:globe", "off-chain")],
+          }),
         ],
       },
       { note: "You owe 120 USDC on Aave (Base)." },
       {
         steps: [
-          read("Checked USDC debt", "Aave", "USDC debt", "aomi/aave", [
+          read("USDC debt", "Aave", "aomi/aave", [
             BASE,
             amount(BASE, "120", "USDC"),
           ]),
-          shown(
+          approval(
             "Approve USDC",
-            { verb: "Prepared", noun: "USDC approval" },
-            1,
-            "glyph:approve",
+            "USDC",
             [BASE, allowance(BASE, "USDC"), STAGED],
-            approves("eip155:8453:0xaave"),
+            "eip155:8453:0xaave",
           ),
           prepared(
-            "Prepared Aave repayment",
-            { verb: "Prepared", noun: "repayment", owner: "Aave" },
+            "repayment",
+            "Aave",
             "package:aomi/aave",
-            [BASE, amount(BASE, "120", "USDC"), STAGED],
             amount(BASE, "120", "USDC"),
             ["call:2", "eip155:8453:0xaave"],
           ),
           prepared(
-            "Prepared USDC transfer",
-            { verb: "Prepared", noun: "USDC transfer" },
+            "USDC transfer",
+            undefined,
             "glyph:send",
-            [BASE, amount(BASE, "5", "USDC"), STAGED],
             amount(BASE, "5", "USDC"),
             ["call:3"],
           ),
           prepared(
-            "Prepared USDC → ETH swap",
-            { verb: "Prepared", noun: "ETH swap" },
+            "ETH swap",
+            undefined,
             "package:aomi/swap",
-            [BASE, amount(BASE, "10", "USDC"), STAGED],
             amount(BASE, "10", "USDC"),
             ["call:4"],
+            "Prepared USDC → ETH swap",
           ),
           simulated(4, BASE, ["call:1", "call:2", "call:3", "call:4"]),
         ],

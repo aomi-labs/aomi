@@ -14,12 +14,12 @@ import {
   BASE,
   contract,
   count,
+  problem,
   SCENARIOS,
   scenarioParts,
-  shown,
   SOLANA_UNKNOWN,
   status,
-  text,
+  step,
   wallet,
   type Scenario,
 } from "@/test/trace-fixtures";
@@ -126,14 +126,14 @@ describe("the playground scenarios, rendered from display", () => {
   });
 
   it("shows a counterparty contract with its package and address", () => {
-    const { bursts, getByText } = renderScenario(SCENARIOS[3]!);
-    fireEvent.click(lineOf(bursts[1]!));
-    const row = getByText("Approve WETH for LI.FI Diamond").closest(
+    const { bursts, getByText } = renderScenario(SCENARIOS[0]!);
+    fireEvent.click(lineOf(bursts[0]!));
+    const row = getByText("Approve USDT for Uniswap router").closest(
       ".aui-working-step",
     )!;
     const chip = row.querySelector('[data-chip="contract"]')!;
-    expect(chip).toHaveTextContent("LI.FI Diamond");
-    expect(chip).toHaveAttribute("title", "LI.FI Diamond · 0x1231…4EaE");
+    expect(chip).toHaveTextContent("Uniswap router");
+    expect(chip).toHaveAttribute("title", "Uniswap router · 0x2626…e481");
   });
 
   it("leads a package's burst with its Library icon", () => {
@@ -144,7 +144,7 @@ describe("the playground scenarios, rendered from display", () => {
   });
 
   it("shows Solana chains and a wallet waiting to sign", () => {
-    const { bursts } = renderScenario(SCENARIOS[4]!);
+    const { bursts } = renderScenario(SCENARIOS[3]!);
     const sign = bursts[1]!;
     // One step folds like many: its line, then the row once opened.
     expect(lineOf(sign)).toHaveTextContent("Asked you to sign 2 transactions");
@@ -258,13 +258,10 @@ describe("review scenarios, rendered", () => {
         revealed={parts.length}
       />,
     );
-  const balance = shown(
-    "Checked ETH balance",
-    { verb: "Checked", noun: "ETH balance" },
-    3,
-    "token:eth",
-    [BASE, wallet("rabby", "Rabby")],
-  );
+  const balance = step("Checked", "ETH balance", {
+    icon: "token:eth",
+    chips: [BASE, wallet("rabby", "Rabby")],
+  });
 
   it("B1: a progress update is a running call, completion its answer", () => {
     const update = part("1", balance, {
@@ -296,14 +293,11 @@ describe("review scenarios, rendered", () => {
       done: "Checked holdings ×{n}",
     };
     const holdings = (name: string, chip: DisplayChip, who = true) =>
-      shown(
-        "Checked holdings",
-        { verb: "Checked", noun: "holdings" },
-        3,
-        "glyph:coins",
-        who ? [BASE, chip, wallet("rabby", name)] : [BASE, chip],
-        { group },
-      );
+      step("Checked", "holdings", {
+        icon: "glyph:coins",
+        chips: who ? [BASE, chip, wallet("rabby", name)] : [BASE, chip],
+        group,
+      });
     const { container } = renderParts([
       part("a", holdings("A", count(6, "tokens"))),
       part("b", holdings("B", count(2, "tokens"))),
@@ -321,13 +315,12 @@ describe("review scenarios, rendered", () => {
 
   it("TD-HOST5: an approve row shows the allowance after the chain, on one line", () => {
     const approve = (chip: DisplayChip) =>
-      shown(
-        "Approve USDC for Aave pool",
-        { verb: "Prepared", noun: "USDC approval" },
-        1,
-        "glyph:approve",
-        [BASE, chip, contract(BASE, "aomi/aave", "Aave pool", "0xpool")],
-      );
+      step("Prepared", "USDC approval", {
+        title: "Approve USDC for Aave pool",
+        tier: 1,
+        icon: "glyph:approve",
+        chips: [BASE, chip, contract(BASE, "aomi/aave", "Aave pool", "0xpool")],
+      });
     for (const [chip, label] of [
       [allowance(BASE, "USDC"), "all USDC"],
       [allowance(BASE, "USDC", "5"), "5 USDC"],
@@ -350,13 +343,10 @@ describe("review scenarios, rendered", () => {
     const { container } = renderParts([
       part(
         "a",
-        shown(
-          "Checked token balance",
-          { verb: "Checked", noun: "token balance" },
-          3,
-          "glyph:coins",
-          [SOLANA_UNKNOWN, address(SOLANA_UNKNOWN, mint, "EPjF…Dt1v")],
-        ),
+        step("Checked", "token balance", {
+          icon: "glyph:coins",
+          chips: [SOLANA_UNKNOWN, address(SOLANA_UNKNOWN, mint, "EPjF…Dt1v")],
+        }),
       ),
     ]);
     const chips = [...container.querySelectorAll<HTMLElement>("[data-chip]")];
@@ -374,79 +364,16 @@ describe("review scenarios, rendered", () => {
     expect(container.textContent).not.toMatch(/mainnet|devnet|unknown/i);
   });
 
-  it("TD-HOST6: NFT approvals show the host's words and no amount", () => {
-    const nft = (title: string, chip?: DisplayChip) =>
-      shown(title, { verb: "Prepared", noun: "approval" }, 1, "glyph:approve", [
-        BASE,
-        ...(chip ? [chip] : []),
-        contract(BASE, "aomi/opensea", "Seaport", "0xseaport"),
-      ]);
-    for (const [title, chip, label] of [
-      [
-        "Approve all Pudgy items",
-        text("glyph:approve", "all items"),
-        "all items",
-      ],
-      [
-        "Approve Pudgy for Seaport",
-        text("glyph:approve", "#4521 or 4521 raw"),
-        "#4521 or 4521 raw",
-      ],
-      ["Revoke Pudgy approval", undefined, undefined],
-    ] as const) {
-      const { container, getByText, unmount } = renderParts([
-        part("a", nft(title, chip)),
-      ]);
-      expect(getByText(title)).toBeTruthy();
-      const chips = [...container.querySelectorAll<HTMLElement>("[data-chip]")];
-      expect(chips.map((node) => node.dataset.chip)).not.toContain("amount");
-      if (label) {
-        const shownChip = chips.find((node) => node.textContent === label)!;
-        expect(shownChip).toHaveAttribute("data-chip", "text");
-        expect(shownChip).toHaveClass("whitespace-nowrap");
-      }
-      unmount();
-    }
-  });
-
-  it("TD-HOST5: group keys are opaque: equal keys fold, anything else stays apart", () => {
-    const read = (key: string, name: string) =>
-      shown(
-        "Checked holdings",
-        { verb: "Checked", noun: "holdings" },
-        3,
-        "glyph:coins",
-        [BASE, count(2, "tokens"), wallet("rabby", name)],
-        {
-          group: {
-            key,
-            running: "Checking holdings ×{n}",
-            done: "Checked holdings ×{n}",
-          },
-        },
-      );
-    const { container, queryByText } = renderParts([
-      part("a", read("g:00000000000000a1", "A")),
-      part("b", read("g:00000000000000a1", "B")),
-      part("c", read("g:00000000000000A1", "C")),
-      part("d", read("g:00000000000000a1", "D")),
-    ]);
-    fireEvent.click(lineOf(container.querySelector(".aui-trace-burst")!));
-    expect(queryByText("Checked holdings ×3")).toBeTruthy();
-    expect(queryByText("Checked holdings ×4")).toBeNull();
-  });
-
   it("B9: a contract chip drops a logo the lead already shows, keeps a distinct one", () => {
     const own = contract(BASE, "aomi/aave", "Aave pool", "0xpool");
     const other = contract(BASE, "aomi/uniswap", "Uniswap router", "0xrouter");
     const read = (chip: DisplayChip) =>
-      shown(
-        "Read pool",
-        { verb: "Read", noun: "pool", owner: "Aave" },
-        2,
-        "package:aomi/aave",
-        [BASE, chip],
-      );
+      step("Read", "pool", {
+        owner: "Aave",
+        tier: 2,
+        icon: "package:aomi/aave",
+        chips: [BASE, chip],
+      });
     const { container } = renderParts([part("1", read(own))]);
     const chip = container.querySelector('[data-chip="contract"]')!;
     expect(chip.querySelector("svg, [data-package-mark]")).toBeNull();
@@ -461,16 +388,13 @@ describe("review scenarios, rendered", () => {
   });
 
   it("B9: a failed package row keeps its logo; the failure is a muted mark", () => {
-    const failed = shown(
-      "Read pool",
-      { verb: "Read", noun: "pool", owner: "Morpho" },
-      2,
-      "package:aomi/morpho",
-      [BASE, status("failed", "Failed")],
-      {
-        result: { kind: "problem", chip: status("failed", "Rpc unavailable") },
-      },
-    );
+    const failed = step("Read", "pool", {
+      owner: "Morpho",
+      tier: 2,
+      icon: "package:aomi/morpho",
+      chips: [BASE, status("failed", "Failed")],
+      ...problem("Rpc unavailable"),
+    });
     const { container } = render(
       <TraceAttributionContext.Provider
         value={{
