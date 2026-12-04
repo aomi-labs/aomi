@@ -958,6 +958,32 @@ describe("discarded staged transactions", () => {
     expect(selectActivity(events).transactions).toEqual([]);
   });
 
+  it("removes the drafts a failed step discards (G7 s5)", () => {
+    const jupiter = tool(1, "jupiter_prepare", {
+      staged: [
+        {
+          cluster: "mainnet-beta",
+          kind: "jupiter_swap",
+          pending_ix_ids: [1, 2, 3, 4, 5, 6, 7],
+          current_lifecycle: "queued",
+          chain_kind: "svm",
+        },
+      ],
+    });
+    const failed = tool(2, "svm_stage_ix", {
+      error: "unresolved_accounts",
+      staged: false,
+      step: "its pending transactions are discarded",
+      step_discarded: [{ chain_kind: "svm", ids: [1, 2, 3, 4, 5, 6, 7] }],
+    });
+    expect(selectActivity([jupiter, evm(3, 1)]).transactions).toHaveLength(2);
+    expect(
+      selectActivity([jupiter, evm(3, 1), failed]).transactions.map(
+        (item) => item.id,
+      ),
+    ).toEqual(["turn-1:evm:1"]);
+  });
+
   it("keeps drafts for failed or incomplete discards and ignores lookalike tools", () => {
     for (const [name, result] of [
       ["evm_discard_tx", { is_error: true, discarded: [1] }],
