@@ -1,9 +1,9 @@
 import type {
   ContextCompactedEvent,
   ContextCompactingEvent,
+  Display,
   ToolOutputTrimmedEvent,
 } from "../agent/types";
-import type { Display } from "../agent/types";
 import type { TraceToolPart } from "./types";
 
 /**
@@ -95,8 +95,7 @@ const seconds = (ms: number): string => `${(ms / 1_000).toFixed(1)} s`;
 export const contextDisplay = (step: ContextStep): Display => {
   const row = (
     icon: string,
-    verb: string,
-    noun: string,
+    [verb, noun]: [string, string],
     running: string,
     label: string,
   ): Display => ({
@@ -107,40 +106,29 @@ export const contextDisplay = (step: ContextStep): Display => {
     quiet: true,
     chips: [{ kind: "text", icon, label }],
   });
-  switch (step.kind) {
-    case "compacting":
-      return row(
-        "glyph:archive",
-        "Summarized",
-        "earlier conversation",
-        "Summarizing earlier conversation",
-        `${tokens(step.tokensBefore)} tokens`,
-      );
-    case "compacted":
-      return step.published
-        ? row(
-            "glyph:archive",
-            "Summarized",
-            "earlier conversation",
-            "Summarizing earlier conversation",
-            `${tokens(step.tokensBefore)} to ${tokens(step.tokensAfter)} tokens`,
-          )
-        : row(
-            "glyph:archive",
-            "Could not use",
-            "the summary",
-            "Summarizing earlier conversation",
-            "Oldest messages left out",
-          );
-    case "trimmed":
-      return row(
-        "glyph:trim",
-        "Trimmed",
-        `${step.tool} output`,
-        `Trimming ${step.tool} output`,
-        `${size(step.bytes)} to ${tokens(step.tokens)} tokens`,
-      );
-  }
+  if (step.kind === "trimmed")
+    return row(
+      "glyph:trim",
+      ["Trimmed", `${step.tool} output`],
+      `Trimming ${step.tool} output`,
+      `${size(step.bytes)} to ${tokens(step.tokens)} tokens`,
+    );
+  const running = "Summarizing earlier conversation";
+  if (step.kind === "compacted" && !step.published)
+    return row(
+      "glyph:archive",
+      ["Could not use", "the summary"],
+      running,
+      "Oldest messages left out",
+    );
+  return row(
+    "glyph:archive",
+    ["Summarized", "earlier conversation"],
+    running,
+    step.kind === "compacted"
+      ? `${tokens(step.tokensBefore)} to ${tokens(step.tokensAfter)} tokens`
+      : `${tokens(step.tokensBefore)} tokens`,
+  );
 };
 
 /** The one-line explanation shown when the row is opened. */

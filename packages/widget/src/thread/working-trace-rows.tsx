@@ -233,7 +233,14 @@ export const ToolStepRow: FC<{
       {open && hasDetail && (
         <div className="aui-working-step-detail ml-[26px] mt-3 flex flex-col gap-1.5">
           {members ? (
-            <GroupMembers members={members} />
+            <div
+              data-testid="trace-group-members"
+              className="border-aomi-border bg-aomi-surface rounded-control divide-aomi-border-soft divide-y border px-2"
+            >
+              {members.map((member) => (
+                <GroupMemberRow key={member.key} member={member} />
+              ))}
+            </div>
           ) : (
             <Detail argsText={argsText} detailText={detailText} />
           )}
@@ -243,19 +250,8 @@ export const ToolStepRow: FC<{
   );
 };
 
-/** A group's steps, one line each: who (wallet, else the step's title),
- * where (chain) and the member's other chips; each opens its raw detail. */
-const GroupMembers: FC<{ members: readonly GroupMember[] }> = ({ members }) => (
-  <div
-    data-testid="trace-group-members"
-    className="border-aomi-border bg-aomi-surface rounded-control divide-aomi-border-soft divide-y border px-2"
-  >
-    {members.map((member) => (
-      <GroupMemberRow key={member.key} member={member} />
-    ))}
-  </div>
-);
-
+/** A group's step on one line: who (wallet, else the step's title), where
+ * (chain) and its other chips; it opens its raw detail. */
 const GroupMemberRow: FC<{ member: GroupMember }> = ({ member }) => {
   const { packages } = useTraceAttribution();
   const [open, setOpen] = useChatViewFlag(`member:${member.key}`, false);
