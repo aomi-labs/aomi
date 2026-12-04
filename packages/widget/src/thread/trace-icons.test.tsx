@@ -1,6 +1,9 @@
 import { render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { Display } from "@aomi-labs/client";
+import { WrenchIcon } from "@/icons/ui-icons";
+import { glyph } from "@/test/icon-glyph";
 import { traceIcon } from "./trace-icons";
 
 const mark = (key: string, badge?: string) => {
@@ -71,5 +74,31 @@ describe("token icon keys", () => {
           ?.getAttribute("data-token-symbol"),
       ).toBe("NAT"),
     );
+  });
+});
+
+describe("kind-of-action glyphs", () => {
+  it("draws its own glyph for every kind of action the host sends", () => {
+    const kinds: Display["icon"][] = [
+      "glyph:contract-read",
+      "glyph:coins",
+      "glyph:search",
+      "glyph:quote",
+      "glyph:prepare",
+      "glyph:stage",
+      "glyph:simulate",
+      "glyph:sign",
+      "glyph:approve",
+      "glyph:package",
+      "glyph:globe",
+      "glyph:wallet",
+      "glyph:clock",
+      "glyph:agent",
+      "glyph:network",
+      "glyph:prohibit",
+    ];
+    const shapes = kinds.map((kind) => glyph(traceIcon(kind)));
+    expect(shapes).not.toContain(glyph(WrenchIcon));
+    expect(new Set(shapes).size).toBe(kinds.length);
   });
 });
