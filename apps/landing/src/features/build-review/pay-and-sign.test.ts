@@ -9,9 +9,11 @@ const BUILD: BuildPreview = {
   state: "ready",
   expires_at: 2_000_000_000,
   txs: [
-    { summary: "Approve", effects: [], fees: [] },
-    { summary: "Swap", effects: [], fees: [] },
+    { summary: "Approve" },
+    { summary: "Swap" },
   ],
+  effects: null,
+  fees: null,
   price: { asset: "USDC", amount_atomic: "12000" },
   policy: null,
   review_url: "https://aomi.dev/b/x#y",

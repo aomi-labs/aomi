@@ -37,6 +37,7 @@
     "GET /v1/catalog",
     "GET /v1/catalog/{id}",
     "GET /v1/catalog/{publisher}/{name}",
+    "GET /v1/catalog/{publisher}/{name}/{tool}",
     "GET /v1/commits/{ref}",
     "GET /v1/pipeline",
     "GET /v1/pipeline/core",
@@ -3404,6 +3405,46 @@
         "responses": {
           "200": {
             "description": "The package"
+          },
+          "default": {
+            "$ref": "#/components/responses/ToolError"
+          }
+        }
+      }
+    },
+    "/v1/catalog/{publisher}/{name}/{tool}": {
+      "get": {
+        "operationId": "describeQualifiedTool",
+        "summary": "Describe a tool by its qualified catalog name",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "publisher",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tool",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The tool"
           },
           "default": {
             "$ref": "#/components/responses/ToolError"

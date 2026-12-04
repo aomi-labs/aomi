@@ -47,7 +47,7 @@ const STATE_TONE: Record<BuildState, string> = {
   expired: "bg-aomi-surface-2 text-aomi-muted",
 };
 
-/** One Build: every transaction with its effects and fees, the price, the policy verdict. */
+/** One Build: every transaction, aggregate effects and fees, the price, the policy verdict. */
 export function BuildReviewView({
   build,
   chainLabel,
@@ -117,14 +117,29 @@ export function BuildReviewView({
                     />
                   ) : null}
                 </div>
-                <Lines title="Effects" lines={tx.effects} />
-                <Lines title="Fees" lines={tx.fees} />
                 {done ? <SentHash tx={done} /> : null}
               </li>
             );
           })}
         </ol>
       </section>
+
+      {build.effects ? (
+        <Lines
+          title="Effects"
+          lines={[...build.effects.balances, ...build.effects.approvals]}
+        />
+      ) : null}
+      {build.fees ? (
+        <Lines
+          title="Fees"
+          lines={
+            build.fees.gas
+              ? [build.fees.gas, ...build.fees.fees]
+              : build.fees.fees
+          }
+        />
+      ) : null}
 
       <section className="aomi-section-body" aria-labelledby="build-price">
         <h2 id="build-price" className="type-section-page">

@@ -1,27 +1,49 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
-import { forDeployment } from "./skill-md";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { GET } from "./skill-md";
 
-const body =
-  "MCP `https://mcp.aomi.dev/`, HTTP `https://api.aomi.dev`, review `https://aomi.dev/b/bld_1`";
+afterEach(() => vi.unstubAllEnvs());
 
-describe("skill.md hosts", () => {
-  it("names this deployment's API, MCP and site", () => {
-    expect(
-      forDeployment(
-        body,
-        "https://api-staging.aomi.dev",
-        "https://staging.aomi.dev",
-      ),
-    ).toBe(
-      "MCP `https://mcp-staging.aomi.dev/`, HTTP `https://api-staging.aomi.dev`, review `https://staging.aomi.dev/b/bld_1`",
+describe("GET /skill.md", () => {
+  it("uses the staging server config throughout the served guide", async () => {
+    vi.stubEnv("BACKEND_URL", "https://api-staging.aomi.dev/");
+    vi.stubEnv("NEXT_PUBLIC_BACKEND_URL", "https://api.aomi.dev");
+    const response = await GET(
+      new Request("https://staging.aomi.dev/skill.md"),
     );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("text/markdown");
+    const body = await response.text();
+    expect(body).toContain("https://staging.aomi.dev/skill.md");
+    expect(body).toContain("API=https://api-staging.aomi.dev");
+    expect(body).toContain("https://mcp-staging.aomi.dev/");
+    expect(body).not.toMatch(/https:\/\/(?:api\.|mcp\.)?aomi\.dev\b/);
   });
 
-  it("is unchanged in production or without a backend URL", () => {
-    expect(
-      forDeployment(body, "https://api.aomi.dev", "https://aomi.dev"),
-    ).toBe(body);
-    expect(forDeployment(body)).toBe(body);
+  it.each([undefined, "https://api.aomi.dev"])(
+    "fails closed on staging with BACKEND_URL=%s",
+    async (backend) => {
+      vi.stubEnv("BACKEND_URL", backend);
+      const response = await GET(new Request("https://staging.aomi.dev/skill"));
+      expect(response.status).toBe(503);
+      expect(await response.text()).not.toContain("https://");
+    },
+  );
+
+  it("uses production hosts on the production site", async () => {
+    vi.stubEnv("BACKEND_URL", "https://api.aomi.dev");
+    const response = await GET(new Request("https://aomi.dev/skill.md"));
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain("https://mcp.aomi.dev/");
+  });
+
+  it("omits the MCP pointer for an unrecognized backend", async () => {
+    vi.stubEnv("BACKEND_URL", "http://127.0.0.1:8080");
+    const response = await GET(new Request("http://localhost:3000/skill.md"));
+    expect(response.status).toBe(200);
+    const body = await response.text();
+    expect(body).toContain("API=http://127.0.0.1:8080");
+    expect(body).not.toContain("MCP is available");
+    expect(body).not.toContain("mcp.aomi.dev");
   });
 });
