@@ -6990,6 +6990,9 @@
                   "args": {},
                   "result_preview": {
                     "type": "string"
+                  },
+                  "display": {
+                    "$ref": "#/components/schemas/Display"
                   }
                 }
               }
@@ -9024,6 +9027,10 @@
           "uiMultiplier": {
             "type": "string",
             "description": "What wallets multiply amount by for display (a Solana scaled-UI token, such as a tokenized stock); amount stays raw."
+          },
+          "icon": {
+            "type": "string",
+            "description": "Icon key of the token logo (`token:<id>`, served at /api/tokens/<id>/icon) when the registry vouches for it; absent: default coin."
           }
         }
       },
@@ -9084,6 +9091,10 @@
           "step": {
             "type": ["integer", "null"],
             "minimum": 1
+          },
+          "icon": {
+            "type": "string",
+            "description": "Icon key of the token logo (`token:<id>`, served at /api/tokens/<id>/icon) when the registry vouches for it; absent: default coin."
           }
         }
       },
@@ -9589,6 +9600,10 @@
               },
               "vouched": {
                 "type": "boolean"
+              },
+              "symbol": {
+                "type": "string",
+                "description": "The vouched ticker alone (what sums of one token name); absent when unvouched."
               },
               "units": {
                 "type": "string",
