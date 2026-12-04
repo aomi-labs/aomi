@@ -9810,7 +9810,7 @@
             "properties": {
               "chain": {
                 "type": "string",
-                "description": "CAIP-2: `eip155:8453`, `solana:mainnet-beta`."
+                "description": "CAIP-2: `eip155:8453`, `solana:mainnet-beta`, `solana:devnet`; `solana:unknown` for a Solana step whose cluster was not recorded (its tokens show as addresses)."
               },
               "icon": {
                 "type": "string",
@@ -9832,7 +9832,7 @@
             "properties": {
               "chain": {
                 "type": "string",
-                "description": "CAIP-2: `eip155:8453`, `solana:mainnet-beta`."
+                "description": "CAIP-2: `eip155:8453`, `solana:mainnet-beta`, `solana:devnet`; `solana:unknown` for a Solana step whose cluster was not recorded (its tokens show as addresses)."
               },
               "address": {
                 "type": "string",
@@ -9941,7 +9941,7 @@
             "properties": {
               "chain": {
                 "type": "string",
-                "description": "CAIP-2: `eip155:8453`, `solana:mainnet-beta`."
+                "description": "CAIP-2: `eip155:8453`, `solana:mainnet-beta`, `solana:devnet`; `solana:unknown` for a Solana step whose cluster was not recorded (its tokens show as addresses)."
               },
               "address": {
                 "type": "string"
@@ -9969,7 +9969,7 @@
             "properties": {
               "chain": {
                 "type": "string",
-                "description": "CAIP-2: `eip155:8453`, `solana:mainnet-beta`."
+                "description": "CAIP-2: `eip155:8453`, `solana:mainnet-beta`, `solana:devnet`; `solana:unknown` for a Solana step whose cluster was not recorded (its tokens show as addresses)."
               },
               "address": {
                 "type": "string",
@@ -9991,7 +9991,7 @@
             "properties": {
               "chain": {
                 "type": "string",
-                "description": "CAIP-2: `eip155:8453`, `solana:mainnet-beta`."
+                "description": "CAIP-2: `eip155:8453`, `solana:mainnet-beta`, `solana:devnet`; `solana:unknown` for a Solana step whose cluster was not recorded (its tokens show as addresses)."
               },
               "address": {
                 "type": "string"
