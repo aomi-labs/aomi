@@ -1298,6 +1298,34 @@ answer({});
       expect(tokenFetches()[0]!.auth).toBe("Bearer aomi_key_from_file");
     });
 
+    it("check never prints a malformed builder key, from the file or the environment", async () => {
+      withTokens("price");
+      write("canned.json", JSON.stringify({ check: checked("all titled") }));
+      const secret = "aomi_key_SECRET_9f3a";
+      const malformed = [`${secret}\nsecond line`, `${secret} trailing`, `${secret}\u00e9`];
+      for (const value of malformed) {
+        delete process.env.AOMI_BUILDER_KEY;
+        write("key.txt", value);
+        const viaFile = await cli(
+          "build",
+          "check",
+          join(root, "packages/price"),
+          "--key-file",
+          join(root, "key.txt"),
+        );
+        process.env.AOMI_BUILDER_KEY = value;
+        const viaEnv = await cli("build", "check", join(root, "packages/price"));
+        for (const result of [viaFile, viaEnv]) {
+          expect(result.code).not.toBe(0);
+          expect(result.stdout + result.stderr).not.toContain(secret);
+          expect(result.stderr).toContain(
+            "The builder key is malformed: it must be one line with no spaces",
+          );
+        }
+      }
+      expect(tokenFetches()).toHaveLength(0);
+    });
+
     it("check says no release is live on the host's no_token_registry 404", async () => {
       withTokens("price");
       answers["GET /api/build/tokens"] = Response.json(
@@ -2450,6 +2478,16 @@ describe("builder identity and secret slots", () => {
       code: 2,
       stderr: "error: Set AOMI_BUILDER_KEY or pass --key-file\n",
     });
+  });
+
+  it("release commands never print a malformed builder key", async () => {
+    const secret = "aomi_key_SECRET_9f3a";
+    process.env.AOMI_BUILDER_KEY = `${secret}\nsecond line`;
+    const result = await cli("build", "whoami");
+    expect(result.code).toBe(2);
+    expect(result.stdout + result.stderr).not.toContain(secret);
+    expect(result.stderr).toContain("The builder key is malformed");
+    expect(sent).toHaveLength(0);
   });
 
   it("includes the live version in whoami", async () => {
