@@ -17,8 +17,6 @@ export type BuildLine = string | Record<string, unknown>;
 
 export type BuildTxPreview = {
   summary: string;
-  effects: BuildLine[];
-  fees: BuildLine[];
 };
 
 export type BuildPrice = {
@@ -30,7 +28,7 @@ export type BuildPrice = {
 };
 
 export type BuildPolicy = {
-  wallet: string | null;
+  wallet?: string | null;
   passes: boolean;
   blocked_by?: BuildLine[];
   fix?: string;
@@ -45,6 +43,8 @@ export type BuildPreview = {
   /** Unix seconds. */
   expires_at: number;
   txs: BuildTxPreview[];
+  effects: { balances: BuildLine[]; approvals: BuildLine[] } | null;
+  fees: { fees: BuildLine[]; gas: BuildLine | null } | null;
   price: BuildPrice;
   policy: BuildPolicy | null;
   /**
@@ -95,7 +95,8 @@ const BUILD_ID = /^bld_[0-9a-f]{32}$/;
 const CAP = /^r?cap_[A-Za-z0-9_-]{8,1024}$/;
 
 /** Wallet refusals, as wallets and x402 signers word them. */
-export const WALLET_REJECTION = /user rejected|denied|rejected the request|cancel/i;
+export const WALLET_REJECTION =
+  /user rejected|denied|rejected the request|cancel/i;
 
 /**
  * The Build id from the path and the cap from the fragment of

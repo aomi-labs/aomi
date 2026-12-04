@@ -47,15 +47,20 @@ const rows = ROUTES.flatMap((r) => {
   return methods.length ? [row(r.path, resources[r.on], Boolean(r.paid), methods)] : [];
 });
 
-const price = (op: Operation) => ({ build: "Build price", turn: "credits per turn" })[op.price as "build" | "turn"] ?? "free";
+const handoffTools = new Set([
+  "aomi_run",
+  "aomi_read",
+  "aomi_retrieve",
+  "aomi_commit",
+]);
 const table = [
-  "| tool | needs | pays | what it does | HTTP |",
-  "|---|---|---|---|---|",
-  ...operations.map((op) => {
-    const scope = scopeOf(op);
-    const http = op.http ? `\`${op.http.method} ${op.http.path}\`` : "MCP only";
-    return `| \`${op.tool}\` | ${scope ? `\`${scope}\`${op.cap ? ", or `cap`" : ""}` : "nothing"} | ${price(op)} | ${op.summary} | ${http} |`;
-  }),
+  "| `next.tool` | HTTP |",
+  "|---|---|",
+  ...operations
+    .filter((op) => handoffTools.has(op.tool) && op.http)
+    .map(
+      (op) => `| \`${op.tool}\` | \`${op.http!.method} ${op.http!.path}\` |`,
+    ),
 ].join("\n");
 
 /** A doc with the body between its GENERATED markers replaced. */
