@@ -1,7 +1,7 @@
 /** Digits an amount keeps, counted from its first non-zero one. */
 const SIGNIFICANT = 4;
-/** The finest step shown; anything smaller reads "<0.000001". */
-const MAX_DECIMALS = 6;
+/** The finest step shown; anything smaller reads "<0.00000001". */
+const MAX_DECIMALS = 8;
 /** Whole digits from which an amount abbreviates: 100,000,000 reads 100M. */
 const ABBREVIATE_DIGITS = 9;
 const UNITS = [
@@ -26,12 +26,13 @@ function rounded(integer: string, fraction: string, decimals: number) {
 }
 
 /**
- * A decimal amount as the trace and the review card show it, sized by space
- * rather than by token: four significant digits with thousands separators
- * ("3.21", "0.000347", "50,000", "17,099,677"), never more than six decimals
- * (smaller reads "<0.000001"), abbreviated only from 100M ("123.5M", "1.2B").
- * Callers put the exact value on hover. Anything that is not a plain decimal
- * is returned as given.
+ * A decimal amount the widget totals or decodes itself (trace sums, the
+ * review card), by the host's chip rule: four significant digits with
+ * thousands separators ("3.21", "0.000347", "50,000", "17,099,677"), never
+ * more than eight decimals (smaller reads "<0.00000001"), abbreviated only
+ * from 100M ("123.5M", "1.2B"). Host chips arrive formatted. Callers put the
+ * exact value on hover. Anything that is not a plain decimal is returned as
+ * given.
  */
 export function shownAmount(exact: string): string {
   const match = /^(-?)(\d+)(?:\.(\d*))?$/.exec(exact.trim());

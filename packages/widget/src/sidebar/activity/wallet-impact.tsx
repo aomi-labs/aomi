@@ -387,7 +387,7 @@ function AssetMark({
         <DiamondIcon className="size-4" />
       </span>
     );
-  const Mark = traceIcon(icon ?? "token:default", undefined, badge);
+  const Mark = traceIcon(icon ?? "token:generic", undefined, badge);
   return (
     <span
       aria-hidden="true"

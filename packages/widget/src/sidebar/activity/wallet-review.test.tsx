@@ -735,7 +735,7 @@ describe("WalletReview", () => {
       "Estimated gas · 21,000 units",
     );
     expect(screen.getByTestId(testIds.txReview)).toHaveTextContent(
-      "−<0.000001 ETH",
+      "−<0.00000001 ETH",
     );
     expect(
       screen

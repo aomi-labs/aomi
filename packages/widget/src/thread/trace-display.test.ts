@@ -15,6 +15,7 @@ import {
   sumChips,
 } from "./trace-display";
 import {
+  address,
   allowance,
   amount,
   answer,
@@ -54,7 +55,7 @@ const withdrawal = (owner: string) => write("withdrawal", owner);
 const check = (noun: string, owner?: string, tier = 3) =>
   step("Checked", noun, { owner, tier });
 const group = (key: string, noun: string) => ({
-  group: { key, running: `Checking {n} ${noun}`, done: `Checked {n} ${noun}` },
+  group: { key, running: `Checking ${noun} ×{n}`, done: `Checked ${noun} ×{n}` },
 });
 
 describe("the burst line", () => {
@@ -251,7 +252,7 @@ describe("the Result chip", () => {
 });
 
 describe("grouping inside the dropdown", () => {
-  const usdtGroup = group("g:5a1c0e9d2b7f4386", "USDT balances");
+  const usdtGroup = group("g:5a1c0e9d2b7f4386", "USDT balance");
   const usdt = (on: typeof BASE, value: string, name: string, extra = {}) =>
     balance(on, value, "USDT", name, { ...usdtGroup, ...extra });
 
@@ -267,7 +268,7 @@ describe("grouping inside the dropdown", () => {
     expect(rows.map((row) => row.kind)).toEqual(["group", "step"]);
     const folded = rows[0]!;
     if (folded.kind !== "group") throw new Error("not a group");
-    expect(folded.view.title).toBe("Checked 3 USDT balances");
+    expect(folded.view.title).toBe("Checked USDT balance ×3");
     expect(folded.view.chips.map((chip) => chip.label)).toEqual([
       "3 chains",
       "2.5 USDT",
@@ -282,7 +283,7 @@ describe("grouping inside the dropdown", () => {
         usdt(BASE, "1", "B"),
         usdt(SOLANA, "1", "C"),
       ]),
-    ).toBe("Checked 3 USDT balances");
+    ).toBe("Checked USDT balance ×3");
   });
 
   it("keeps two alike, failed, write and differently keyed steps apart", () => {
@@ -319,7 +320,7 @@ describe("grouping inside the dropdown", () => {
       ),
     );
     expect(rows[0]!.kind === "group" && rows[0]!.view.title).toBe(
-      "Checking 3 USDT balances",
+      "Checking USDT balance ×3",
     );
   });
 
@@ -335,10 +336,10 @@ describe("grouping inside the dropdown", () => {
         chips: [SOLANA, chip, wallet("phantom", name)],
         ...usdtGroup,
       });
-    const lamport = amount(SOLANA, "<0.000001", "SOL", {
+    const lamport = amount(SOLANA, "<0.00000001", "SOL", {
       units: "1",
       decimals: 9,
-      label: "<0.000001 SOL",
+      label: "<0.00000001 SOL",
     });
     const mixed = groupRows(
       steps([
@@ -358,23 +359,12 @@ describe("grouping inside the dropdown", () => {
 });
 
 describe("chips and plain rows", () => {
-  it("shows an unvouched token with a warning, never a logo", () => {
+  it("draws the icon the host sends; counts and unbound amounts get a glyph", () => {
     expect(chipIcon({ ...amount(BASE, "1", "PEPE"), vouched: false })).toBe(
-      "glyph:warning",
+      "token:pepe",
     );
-    expect(
-      chipIcon({
-        kind: "address",
-        chain: BASE.chain,
-        address: "0x69",
-        label: "0x69",
-      }),
-    ).toBe("glyph:warning");
-    expect(chipIcon(amount(BASE, "1", "USDC"))).toBe("token:usdc");
-    // Vouched without a served icon: the plain ring.
-    expect(chipIcon(amount(BASE, "1", "USDC", { icon: undefined }))).toBe(
-      "token:default",
-    );
+    expect(chipIcon(address(BASE, "0x69", "0x69"))).toBe("token:generic");
+    expect(chipIcon(count(3, "tokens"))).toBe("glyph:stack");
   });
 
   it("badges a derivative's token mark with where it comes from, never a warning", () => {
@@ -384,9 +374,11 @@ describe("chips and plain rows", () => {
     expect(chipBadge(amount(BASE, "1", "USDC"))).toBeUndefined();
   });
 
-  it("puts an amount's exact value on hover", () => {
+  it("puts an amount's exact value on hover: whole tokens, else base units", () => {
     const chip = amount(BASE, "3", "USDC", { whole: "3.000424" });
     expect(chipTitle(chip)).toBe(`3.000424 USDC · ${chip.address}`);
+    const raw = amount(BASE, "1,235 raw", "USDC", { units: "1234567" });
+    expect(chipTitle(raw)).toBe(`1234567 raw USDC · ${raw.address}`);
   });
 
   it("sums only exact amounts of one vouched asset, in any order", () => {

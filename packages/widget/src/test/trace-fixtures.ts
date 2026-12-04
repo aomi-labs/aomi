@@ -99,7 +99,7 @@ export const contract = (
   icon: `package:${pkg}`,
 });
 
-/** A token the host does not vouch for: its short address, a warning. */
+/** A token the host does not vouch for: its short address, the generic coin. */
 export const address = (
   on: Chip<"chain">,
   full: string,
@@ -109,6 +109,7 @@ export const address = (
   chain: on.chain,
   address: full,
   label,
+  icon: "token:generic",
 });
 
 export const text = (icon: string, label: string): Chip<"text"> => ({
@@ -289,8 +290,8 @@ export type Scenario = {
 
 const USDT_GROUP: Display["group"] = {
   key: "balance:usdt",
-  running: "Checking {n} USDT balances",
-  done: "Checked {n} USDT balances",
+  running: "Checking USDT balance ×{n}",
+  done: "Checked USDT balance ×{n}",
 };
 
 const UNISWAP = "eip155:8453:0x2626";
@@ -427,7 +428,7 @@ export const SCENARIOS: Scenario[] = [
         ],
       },
     ],
-    lines: ["Checked 9 USDT balances"],
+    lines: ["Checked USDT balance ×9"],
     results: ["0.4593 USDT"],
   },
   {

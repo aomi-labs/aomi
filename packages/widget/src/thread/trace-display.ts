@@ -56,16 +56,10 @@ export function stepView(
   };
 }
 
-/** The icon a chip draws: its own, else what its kind stands for. A token
- * the host does not vouch for shows a warning, never a logo. */
+/** The icon a chip draws: its own, else (kinds the host sends without one)
+ * what the kind stands for. */
 export function chipIcon(chip: DisplayChip): string {
   switch (chip.kind) {
-    case "address":
-      return "glyph:warning";
-    case "amount":
-      return chip.vouched ? (chip.icon ?? "token:default") : "glyph:warning";
-    case "token":
-      return chip.icon ?? "token:default";
     case "unbound":
       return "glyph:coins";
     case "count":
@@ -98,12 +92,17 @@ export function chipLabel(chip: DisplayChip): string {
   return chipText(chip);
 }
 
-/** The chip's hover: an amount's exact value, then the address it stands for. */
+/** The chip's hover: an amount's exact value (whole tokens, else base
+ * units), then the address it stands for. */
 export function chipTitle(chip: DisplayChip): string {
-  const exact =
-    chip.kind === "amount" && chip.whole && chip.symbol
-      ? `${chip.whole} ${chip.symbol}`
-      : chipLabel(chip);
+  const value =
+    chip.kind === "amount" || chip.kind === "unbound"
+      ? (chip.whole ?? (chip.units && `${chip.units} raw`))
+      : undefined;
+  const symbol = chip.kind === "amount" ? chip.symbol : undefined;
+  const exact = value
+    ? [value, symbol].filter(Boolean).join(" ")
+    : chipLabel(chip);
   const address = "address" in chip ? chip.address : undefined;
   return address ? `${exact} · ${address}` : exact;
 }
@@ -188,7 +187,7 @@ export function sumChips(
     amount,
     whole,
     label: `${amount} ${symbol}`,
-    ...(icon ? { icon } : {}),
+    icon,
     vouched: true,
     symbol,
   };

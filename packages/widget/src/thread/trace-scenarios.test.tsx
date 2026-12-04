@@ -103,12 +103,12 @@ describe("the playground scenarios, rendered from display", () => {
     // The 9 lookups fold into one row; the quiet cluster check stays apart.
     expect(rows).toHaveLength(2);
     const group = within(rows[0] as HTMLElement);
-    expect(group.getByText("Checked 9 USDT balances")).toBeTruthy();
+    expect(group.getByText("Checked USDT balance ×9")).toBeTruthy();
     expect(
       [...rows[0]!.querySelectorAll("[data-chip]")].map((c) => c.textContent),
     ).toEqual(["3 chains", "0.4593 USDT", "8 empty"]);
     expect(rows[1]).toHaveAttribute("data-quiet", "true");
-    fireEvent.click(group.getByText("Checked 9 USDT balances"));
+    fireEvent.click(group.getByText("Checked USDT balance ×9"));
     const members = bursts[0]!.querySelector(
       '[data-testid="trace-group-members"]',
     )!;

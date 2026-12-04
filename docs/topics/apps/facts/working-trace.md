@@ -27,13 +27,15 @@ A step's row is `display.icon`, then `display.title.running` while the call runs
 and `display.title.done` after, on one line cut with an ellipsis, then at most
 three of `display.chips` in the host's order. A call runs until its
 `tool_complete` (or transcript result): a `tool_update` is progress, never the
-answer (`TraceToolPart.running`, `isFinished`). `title.by` shows on hover. A
+answer (`TraceToolPart.running`, `isFinished`). A
 `quiet` step (context: activated package, chain context, saved output) is
 greyed. The lead icon always stays the host's; a failed step
 (`result.kind = problem`, a `failed` status chip or an error result) adds a
 muted X after the title, a step awaiting a signature or approval a muted clock,
 and every row carries a readable status (Running, Done, Failed, Waiting,
-Finished). An amount chip held by several values shows it (`5 USDC ×2`). A
+Finished). Amount labels arrive formatted by the host (about four significant
+digits); the hover shows the exact value (`whole`, else `units` raw). An amount
+chip held by several values shows it (`5 USDC ×2`). A
 contract chip whose package logo is the row's lead icon shows its name only. An
 approve row's chip after the chain is the allowance as the host labels it
 (`5 USDC`, `all USDC`); an `all` allowance never adds into a total. An NFT
@@ -55,9 +57,10 @@ The delegated agent row is monochrome and its name shrinks before the count.
 Icon keys resolve to monochrome marks in the text colour: `glyph:<name>`
 (Phosphor), `chain:<caip2>`, `wallet:<brand>`, `package:<id>` (the Library's
 icon, else `/api/packages/<id>/icon`) and `token:<id>` (`/api/tokens/<id>/icon`
-as a mask; the default coin when there is none or it fails to load). A token the
-host does not vouch for (`address` chip, unvouched `amount`) shows a warning
-glyph, never a logo. Labels never wrap.
+as a mask; `token:generic`, or a mark that fails to load, is the plain ring).
+Chips draw the icon the host sends: amount, token and address chips always carry
+one, so a token the host does not vouch for (`address` chip, unvouched `amount`)
+shows the generic ring and its short address, never a logo. Labels never wrap.
 
 ## Bursts
 
@@ -97,7 +100,8 @@ most one Result chip, and the step count.
 Three or more successful reads (tier 2 and up) of one burst sharing
 `group.key` (opaque, `g:` + 16 hex: compared for equality only, never
 parsed) fold into one row at the first one's place, titled `group.done`
-(`running` while any runs) with `{n}` counted; writes, failures and waiting
+(`running` while any runs: the first step's own title + ` ×{n}`) with `{n}`
+counted; writes, failures and waiting
 steps stay their own rows. Its chips are the chains (a count from three) and,
 when every member names a different wallet, the exact total of one asset and
 how many hold exactly nothing. Opening the row lists the members, the ones
@@ -116,7 +120,8 @@ else the display of the stage step that staged just that record. The full
 label shows on hover. Trace token logos come from `/api/tokens/<id>/icon`,
 which the edge proxies on Portal and Build like package icons. The wallet
 review card's balance rows draw the simulation's `icon` (`token:<id>`, vouched
-tokens only) as the asset mark in the direction colour; approval rows keep the
+tokens only) as the asset mark in neutral ink, the amount red (out) or green
+(in), formatted by the same rule as chips; approval rows keep the
 key or prohibit mark and show the token logo in its corner badge. Without a key
 the rows keep the local glyph (ETH, NFT or coin).
 

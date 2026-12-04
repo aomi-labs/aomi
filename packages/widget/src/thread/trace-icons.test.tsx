@@ -40,8 +40,8 @@ describe("token icon keys", () => {
     );
   });
 
-  it("draws the plain ring for token:default and for a token whose icon fails", async () => {
-    expect(mark("token:default")?.dataset.tokenMark).toBe("default");
+  it("draws the plain ring for token:generic and for a token whose icon fails", async () => {
+    expect(mark("token:generic")?.dataset.tokenMark).toBe("default");
     // The host answers 404 for an unknown token: the image fails to load.
     vi.stubGlobal(
       "Image",

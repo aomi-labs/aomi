@@ -89,19 +89,19 @@ function cached(key: string, make: () => TraceIconComponent) {
   return Mark;
 }
 
-/** The icon route of a `token:` or `package:` key; none for `token:default`
+/** The icon route of a `token:` or `package:` key; none for `token:generic`
  * or any other key. */
 function markUrl(key?: string): string | undefined {
   const split = key?.indexOf(":") ?? -1;
   if (!key || split < 0) return undefined;
   const id = encodeURIComponent(key.slice(split + 1));
   const kind = key.slice(0, split);
-  if (kind === "token" && id !== "default") return `/api/tokens/${id}/icon`;
+  if (kind === "token" && id !== "generic") return `/api/tokens/${id}/icon`;
   if (kind === "package") return `/api/packages/${id}/icon`;
   return undefined;
 }
 
-/** A token's mark from the icon route (the ring for `default`), with the
+/** A token's mark from the icon route (the ring for `generic`), with the
  * `badge` key's mark in its corner when it is a derivative. */
 const tokenIcon = (id: string, badge?: string) =>
   cached(`token:${id}|${badge ?? ""}`, () => {
