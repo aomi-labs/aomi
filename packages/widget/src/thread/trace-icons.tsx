@@ -101,10 +101,10 @@ function maskIcon(url: string, fallback: TraceIconComponent) {
   return Mark;
 }
 
-/** `eip155:8453` → Base's mark; any Solana cluster → Solana's. */
+/** `eip155:8453` → Base's mark; a known Solana cluster → Solana's; anything else, `solana:unknown` included, → the generic chain mark. */
 const chainIcon = (caip2: string): TraceIconComponent => {
   const [namespace, reference] = caip2.split(":");
-  if (namespace === "solana") return SolanaIcon;
+  if (namespace === "solana" && reference !== "unknown") return SolanaIcon;
   return (
     (namespace === "eip155" && getChainIcon(Number(reference))) || NetworkIcon
   );
