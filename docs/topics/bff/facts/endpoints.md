@@ -65,16 +65,9 @@ On the api host, the Edge forwards the One Aomi HTTP mirror to api-server:
 there; `Authorization` (an account token or `Bearer cap_…`) and
 `Payment-Signature` pass through untouched, and `Payment-Required` and
 `Payment-Response` come back. `/.well-known/x402` lists each operation with a
-Build price that a `cap` opens (today `POST /v1/builds/{id}/retrieve`), with its
-Bazaar listing.
-
-`pnpm generate:contracts` (`scripts/generate-contracts.ts`) writes every copy of
-the operation table from `x-aomi-operations` in
-`apps/portal/openapi/aomi-agent-v1.json`: `MCP_TOOL_SCOPES` and
-`MCP_CAP_TOOLS`, the SDK's `ROUTE_SCOPES` (ROUTES plus each operation's HTTP
-mirror), `apps/edge/src/api/x402.ts`, and the marked sections of the landing's
-`skill.md`, `llms.txt` and `agents.md` (`llms-full.txt` concatenates them).
-CI runs `pnpm check:contracts`, which fails on any drift. There are no Task
+Build price that a `cap` opens, with its Bazaar listing. `pnpm generate:contracts`
+writes it, `MCP_TOOL_SCOPES`, the SDK's `ROUTE_SCOPES` and the tool tables in
+`skill.md` and `llms.txt` from `x-aomi-operations`; CI fails on drift. There are no Task
 routes, Task discovery documents or `/openapi.json` on the api host.
 
 ## Project and channel reads

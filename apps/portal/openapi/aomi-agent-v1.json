@@ -10159,28 +10159,7 @@
       "scope": null,
       "cap": false,
       "price": null,
-      "summary": "Find packages and tools, describe one schema, or get the DSL guide",
-      "description": "Searches the catalog. `id` takes `publisher/name`, `publisher/name/tool` or `dsl`.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "q": {
-            "type": "string",
-            "description": "Free-text search."
-          },
-          "id": {
-            "type": "string",
-            "description": "publisher/name, publisher/name/tool, or dsl."
-          }
-        },
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": true
-      }
+      "summary": "Find packages and tools, describe one schema, or get the DSL guide"
     },
     {
       "name": "run",
@@ -10192,43 +10171,7 @@
       "scope": null,
       "cap": false,
       "price": null,
-      "summary": "Run a DSL program in simulation",
-      "description": "Runs a program and returns `{ value, builds, cap, next }`. Free; anonymous callers are rate-limited.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "program": {
-            "type": "string",
-            "description": "An aomi-dsl program."
-          },
-          "agent": {
-            "type": "string",
-            "description": "publisher/name; aomi/main by default."
-          },
-          "sender": {
-            "type": "string",
-            "description": "The address to simulate as."
-          },
-          "wait_ms": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 25000,
-            "description": "Long-poll this long for a change; 20000 by default."
-          },
-          "idempotency_key": {
-            "type": "string",
-            "description": "A fresh key per write, reused on retries."
-          }
-        },
-        "required": ["program"],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": true
-      }
+      "summary": "Run a DSL program in simulation"
     },
     {
       "name": "read",
@@ -10240,42 +10183,7 @@
       "scope": "aomi:read",
       "cap": true,
       "price": null,
-      "summary": "Read one Build or session, or a page of them",
-      "description": "Reads one Build (`bld_…`) or session (`ses_…`), or lists `builds` or `sessions`; long-polls with `wait_ms`.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "bld_… or ses_…"
-          },
-          "kind": {
-            "type": "string",
-            "enum": ["builds", "sessions"]
-          },
-          "cursor": {
-            "type": "string",
-            "description": "The cursor of the previous page."
-          },
-          "wait_ms": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 25000,
-            "description": "Long-poll this long for a change; 20000 by default."
-          },
-          "cap": {
-            "type": "string",
-            "description": "The run's cap_ token; stands in for an account on its Builds."
-          }
-        },
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": true
-      }
+      "summary": "Read one Build or session, or a page of them"
     },
     {
       "name": "wallet",
@@ -10287,28 +10195,7 @@
       "scope": "aomi:read",
       "cap": false,
       "price": null,
-      "summary": "Wallets, balances, credits, budget left and rules",
-      "description": "Shows wallets, balances, credits, the budget left, and rules with their usage.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "wallet": {
-            "type": "string",
-            "description": "wal_…"
-          },
-          "chain": {
-            "type": "string",
-            "description": "A chain id."
-          }
-        },
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": true
-      }
+      "summary": "Wallets, balances, credits, budget left and rules"
     },
     {
       "name": "wallet_set",
@@ -10320,39 +10207,7 @@
       "scope": "aomi:act",
       "cap": false,
       "price": null,
-      "summary": "Tighten a wallet now, or ask a person to loosen it",
-      "description": "Sets the default wallet, pauses, changes limits and allows. Tightening applies at once. Loosening returns an `approve_url`.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "wallet": {
-            "type": "string",
-            "description": "wal_…"
-          },
-          "set_default": {
-            "type": "boolean"
-          },
-          "pause": {
-            "type": "boolean"
-          },
-          "limits": {
-            "type": "object"
-          },
-          "allow": {
-            "type": "object"
-          },
-          "create": {
-            "type": "object"
-          }
-        },
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": true
-      }
+      "summary": "Tighten a wallet now, or ask a person to loosen it"
     },
     {
       "name": "chat",
@@ -10364,41 +10219,7 @@
       "scope": "aomi:act",
       "cap": false,
       "price": "turn",
-      "summary": "Start, steer or stop a hosted-agent session",
-      "description": "Talks to a hosted agent. It only proposes `bld_` ids. Each turn costs credits.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "session": {
-            "type": "string",
-            "description": "ses_…"
-          },
-          "agent": {
-            "type": "string",
-            "description": "publisher/name"
-          },
-          "message": {
-            "type": "string",
-            "description": "What to say."
-          },
-          "stop": {
-            "type": "boolean"
-          },
-          "wait_ms": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 25000,
-            "description": "Long-poll this long for a change; 20000 by default."
-          }
-        },
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": false,
-        "idempotentHint": false,
-        "openWorldHint": true
-      }
+      "summary": "Start, steer or stop a hosted-agent session; it only proposes Builds"
     },
     {
       "name": "retrieve",
@@ -10410,38 +10231,7 @@
       "scope": "aomi:act",
       "cap": true,
       "price": "build",
-      "summary": "Pay once and get the exact unsigned transactions",
-      "description": "Pays for a Build and returns `{ txs, receipt }`. Paying again for the same Build and digest is free.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "build": {
-            "type": "string",
-            "description": "bld_…"
-          },
-          "digest": {
-            "type": "string",
-            "pattern": "^[0-9a-f]{64}$",
-            "description": "The digest of the Build preview you saw."
-          },
-          "cap": {
-            "type": "string",
-            "description": "The run's cap_ token; stands in for an account on its Builds."
-          },
-          "idempotency_key": {
-            "type": "string",
-            "description": "A fresh key per write, reused on retries."
-          }
-        },
-        "required": ["build", "digest", "idempotency_key"],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": true
-      }
+      "summary": "Pay once and get the exact unsigned transactions"
     },
     {
       "name": "commit",
@@ -10453,44 +10243,7 @@
       "scope": "aomi:execute",
       "cap": false,
       "price": "build",
-      "summary": "Pay once; Aomi custody signs and broadcasts within the wallet's rules",
-      "description": "Pays for a Build, has custody sign it within the wallet's rules, and broadcasts it.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "build": {
-            "type": "string",
-            "description": "bld_…"
-          },
-          "digest": {
-            "type": "string",
-            "pattern": "^[0-9a-f]{64}$",
-            "description": "The digest of the Build preview you saw."
-          },
-          "wallet": {
-            "type": "string",
-            "description": "wal_…"
-          },
-          "wait_ms": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 25000,
-            "description": "Long-poll this long for a change; 20000 by default."
-          },
-          "idempotency_key": {
-            "type": "string",
-            "description": "A fresh key per write, reused on retries."
-          }
-        },
-        "required": ["build", "digest", "idempotency_key"],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": true,
-        "idempotentHint": true,
-        "openWorldHint": true
-      }
+      "summary": "Pay once; Aomi custody signs and broadcasts within the wallet's rules"
     }
   ]
 }
