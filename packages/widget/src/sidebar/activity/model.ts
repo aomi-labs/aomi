@@ -354,16 +354,14 @@ export function selectActivity(
       const discarded = new Set(ids(result.discarded));
       // Pending ids are unique per family and thread across networks, not
       // scoped to the turn that staged them. Replay removes the same drafts.
-      for (const [key, tx] of staged) {
-        const pendingId =
-          number(tx.raw.pending_tx_id) ?? number(tx.raw.pending_ix_id);
+      // A Solana bundle goes when any of its instructions does: what is left
+      // is not the transaction that was staged.
+      for (const [key, tx] of staged)
         if (
           tx.family === family &&
-          pendingId != null &&
-          discarded.has(pendingId)
+          stagedIds(tx.raw).some((id) => discarded.has(id))
         )
           staged.delete(key);
-      }
       continue;
     }
     // Protocol staging tools list their pending txs under `staged`; the

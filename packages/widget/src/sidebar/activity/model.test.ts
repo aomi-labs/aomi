@@ -923,6 +923,41 @@ describe("discarded staged transactions", () => {
     ]);
   });
 
+  it("removes a package's Solana bundle when the discard names its instruction ids (G7 s5)", () => {
+    // jupiter_prepare lists one record standing for seven instructions; it
+    // carries only `pending_ix_ids`, no single pending id.
+    const jupiter = (sequence: number, first: number) =>
+      tool(sequence, "jupiter_prepare", {
+        staged: [
+          {
+            cluster: "mainnet-beta",
+            description: "Call ComputeBudget111111111111111111111111111111",
+            kind: "jupiter_swap",
+            pending_ix_ids: Array.from({ length: 7 }, (_, i) => first + i),
+            current_lifecycle: "queued",
+            chain_kind: "svm",
+          },
+        ],
+        pending_tx_ids: Array.from({ length: 7 }, (_, i) => first + i),
+      });
+    const events = [jupiter(1, 8), jupiter(2, 17)];
+    expect(selectActivity(events).transactions).toHaveLength(2);
+    events.push(
+      tool(3, "svm_discard_tx", {
+        chain_kind: "svm",
+        discarded: [8, 9, 10, 11, 12, 13, 14, 15, 16],
+      }),
+    );
+    expect(selectActivity(events).transactions.map((item) => item.id)).toEqual([
+      "turn-1:svm:17",
+    ]);
+    // One discarded instruction leaves the bundle unsignable as staged.
+    events.push(
+      tool(4, "svm_discard_tx", { chain_kind: "svm", discarded: [20] }),
+    );
+    expect(selectActivity(events).transactions).toEqual([]);
+  });
+
   it("keeps drafts for failed or incomplete discards and ignores lookalike tools", () => {
     for (const [name, result] of [
       ["evm_discard_tx", { is_error: true, discarded: [1] }],
