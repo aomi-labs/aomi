@@ -14,11 +14,32 @@ describe("GET /skill.md", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toContain("text/markdown");
     const body = await response.text();
-    expect(body).toContain("https://staging.aomi.dev/skill.md");
     expect(body).toContain("API=https://api-staging.aomi.dev");
     expect(body).toContain("https://mcp-staging.aomi.dev/");
     expect(body).not.toMatch(/https:\/\/(?:api\.|mcp\.)?aomi\.dev\b/);
   });
+
+  it.each([
+    ["https://api.aomi.dev", "https://mcp.aomi.dev"],
+    ["https://api-staging.aomi.dev", "https://mcp-staging.aomi.dev"],
+    ["https://api-rc.aomi.dev", "https://mcp-rc.aomi.dev"],
+  ])(
+    "keeps the public hosts for %s behind a loopback adapter",
+    async (api, mcp) => {
+      vi.stubEnv("BACKEND_URL", api);
+      const response = await GET(
+        new Request("http://127.0.0.1:40039/skill.md"),
+      );
+      expect(response.status).toBe(200);
+      const body = await response.text();
+      expect(body).toContain(`API=${api}`);
+      expect(body).toContain(`${mcp}/`);
+      expect(body).not.toMatch(/^source:/m);
+      expect(body).not.toMatch(
+        /https?:\/\/(?:127\.0\.0\.1|localhost)(?:[/:]|$)/,
+      );
+    },
+  );
 
   it.each([undefined, "https://api.aomi.dev"])(
     "uses the staging origin with BACKEND_URL=%s",
