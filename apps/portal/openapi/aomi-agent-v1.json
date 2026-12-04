@@ -10196,7 +10196,8 @@
             "description": "Three or more steps of one burst sharing `key` fold into one row; the titles count the steps with `{n}`. Only on successful reads.",
             "properties": {
               "key": {
-                "type": "string"
+                "type": "string",
+                "description": "Opaque (`g:` + 16 hex digits): compare for equality only."
               },
               "running": {
                 "type": "string"
