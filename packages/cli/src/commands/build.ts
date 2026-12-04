@@ -29,6 +29,7 @@ import {
 import {
   CliError,
   connect,
+  headerSecret,
   json,
   messageOf,
   out,
@@ -68,12 +69,16 @@ export type BuildFlags = { build?: boolean; wasm?: string[] };
  * bundle>`, else the registry the Build API serves (`--build-url`). */
 export type TokenFlags = { tokens?: string; buildUrl?: string; keyFile?: string };
 
-/** `--key-file`, else `AOMI_BUILDER_KEY`: a builder API key, never printed. */
+/** `--key-file`, else `AOMI_BUILDER_KEY`: a builder API key, never printed.
+ * One header-safe token, or a fixed refusal: a bad header value would put
+ * the key in the transport's error. */
 export const builderKeyOf = (flags: { keyFile?: string }): string | undefined =>
-  (flags.keyFile
-    ? readFileSync(flags.keyFile, "utf8")
-    : process.env.AOMI_BUILDER_KEY
-  )?.trim() || undefined;
+  headerSecret(
+    flags.keyFile
+      ? readFileSync(flags.keyFile, "utf8")
+      : process.env.AOMI_BUILDER_KEY,
+    "The builder key",
+  );
 
 type Packed = { digest: string; coverage?: string };
 

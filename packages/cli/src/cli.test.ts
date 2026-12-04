@@ -484,6 +484,25 @@ describe("sign-in", () => {
     );
   });
 
+  it("never prints a malformed agent key", async () => {
+    state({
+      thread: "thread-1",
+      guest: { baseUrl: BASE, token: "guest-token" },
+    });
+    const secret = "agent_key_SECRET_7c1d";
+    for (const argv of [
+      ["-p", "hi", "--api-key", `${secret}\nsecond`],
+      ["-p", "hi"],
+    ]) {
+      process.env.AOMI_API_KEY = `${secret} trailing`;
+      const result = await cli(...argv);
+      delete process.env.AOMI_API_KEY;
+      expect(result.code).toBe(2);
+      expect(result.stdout + result.stderr).not.toContain(secret);
+      expect(result.stderr).toContain("The agent key is malformed");
+    }
+  });
+
   it("selects the Solana signer and cluster for chat", async () => {
     state({
       thread: "thread-1",
