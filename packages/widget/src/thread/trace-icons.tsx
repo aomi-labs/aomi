@@ -36,7 +36,7 @@ import { getAgentIcon } from "@/icons/agent-map";
 import { getChainIcon } from "@/icons/chain-map";
 import { SolanaIcon } from "@/icons/chain-icons";
 import { PackageMark } from "@/icons/package-mark";
-import { TokenCoin } from "@/icons/token-coin";
+import { TokenIcon } from "@/icons/token-icon";
 import { getSkillIcon } from "@/icons/skills/skill-icons";
 import { getWalletIcon } from "@/icons/wallet-map";
 
@@ -89,23 +89,35 @@ function cached(key: string, make: () => TraceIconComponent) {
   return Mark;
 }
 
-/** A token's coin: its mark from the icon route, the generic coin for
- * `default`. */
-const tokenIcon = (id: string) =>
-  cached(`token:${id}`, () => {
-    const url =
-      id === "default"
-        ? undefined
-        : `/api/tokens/${encodeURIComponent(id)}/icon`;
+/** The icon route of a `token:` or `package:` key; none for `token:default`
+ * or any other key. */
+function markUrl(key?: string): string | undefined {
+  const split = key?.indexOf(":") ?? -1;
+  if (!key || split < 0) return undefined;
+  const id = encodeURIComponent(key.slice(split + 1));
+  const kind = key.slice(0, split);
+  if (kind === "token" && id !== "default") return `/api/tokens/${id}/icon`;
+  if (kind === "package") return `/api/packages/${id}/icon`;
+  return undefined;
+}
+
+/** A token's mark from the icon route (the ring for `default`), with the
+ * `badge` key's mark in its corner when it is a derivative. */
+const tokenIcon = (id: string, badge?: string) =>
+  cached(`token:${id}|${badge ?? ""}`, () => {
+    const url = markUrl(`token:${id}`);
+    const badgeUrl = markUrl(badge);
     return function TraceToken({ className }) {
-      return <TokenCoin iconUrl={url} className={className} />;
+      return (
+        <TokenIcon iconUrl={url} badgeUrl={badgeUrl} className={className} />
+      );
     };
   });
 
 /** A package's mark from the icon route, else the package glyph. */
 const packageIcon = (id: string) =>
   cached(`package:${id}`, () => {
-    const url = `/api/packages/${encodeURIComponent(id)}/icon`;
+    const url = markUrl(`package:${id}`);
     return function TracePackage({ className }) {
       return <PackageMark iconUrl={url} className={className} />;
     };
@@ -129,14 +141,16 @@ export type TracePackageIcon = {
 
 /**
  * The icon an icon key stands for: `glyph:<name>`, `chain:<caip2>`,
- * `wallet:<brand>`, `token:<id>` (its round coin; the generic coin when the
- * route has none or it fails to load), `package:<id>` (the Library's icon when the
+ * `wallet:<brand>`, `token:<id>` (its mark, drawn as a package's; a ring when
+ * the route has none or it fails to load; `badge`, an icon key, puts where a
+ * derivative comes from in its corner), `package:<id>` (the Library's icon when the
  * package is there), `agent:<brand>` or `skill:<id>` (a built-in skill).
  * Every one draws in `currentColor`.
  */
 export function traceIcon(
   key: string,
   packages?: readonly TracePackageIcon[],
+  badge?: string,
 ): TraceIconComponent {
   const split = key.indexOf(":");
   const id = key.slice(split + 1);
@@ -148,7 +162,7 @@ export function traceIcon(
     case "wallet":
       return getWalletIcon(id) ?? WalletIcon;
     case "token":
-      return tokenIcon(id);
+      return tokenIcon(id, badge);
     case "package":
       return packages?.find((item) => item.id === id)?.Icon ?? packageIcon(id);
     case "agent":

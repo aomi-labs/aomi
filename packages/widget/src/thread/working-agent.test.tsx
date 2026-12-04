@@ -424,8 +424,8 @@ describe("WorkingAgent", () => {
       ),
     ).toEqual(["Base", "0.4593 USDC", "Rabby"]);
     expect(
-      rows[0]!.querySelector<HTMLElement>("[data-token-coin]")?.dataset
-        .tokenCoin,
+      rows[0]!.querySelector<HTMLElement>("[data-token-mark]")?.dataset
+        .tokenMark,
     ).toBe("/api/tokens/usdc/icon");
     expect(rows[1]).toHaveTextContent("Checked transaction");
     expect(rows[1]).toHaveTextContent("Failed");

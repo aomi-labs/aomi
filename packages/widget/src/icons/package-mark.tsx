@@ -35,7 +35,7 @@ export function useIcon(icon?: string | null): string | null {
 /**
  * A package's icon: the SVG its bundle ships (`icon_url`), drawn as a CSS mask
  * in `currentColor`, else the generic package glyph. The one way the UI draws
- * a package (tokens draw as a `TokenCoin`); the release check holds the SVG to a square shape in
+ * a package (a token's `TokenIcon` draws the same way); the release check holds the SVG to a square shape in
  * `currentColor`, so only its silhouette matters here. It has no colour of its
  * own: the surface around it decides, as the curated marks did (accent in the
  * Library tile and a sent tag, muted in the picker, grey in trace chips).

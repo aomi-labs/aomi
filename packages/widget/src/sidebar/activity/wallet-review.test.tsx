@@ -740,7 +740,7 @@ describe("WalletReview", () => {
     expect(
       screen
         .getByTestId("asset-effect")
-        .querySelector('[data-asset-icon="coin"]'),
+        .querySelector('[data-asset-icon="default"]'),
     ).toBeTruthy();
     expect(
       screen.getByRole("region", { name: "Simulated wallet impact" }),
@@ -800,7 +800,7 @@ describe("WalletReview", () => {
     expect(effects[1]).toHaveTextContent("USD Coin");
     expect(
       effects.every((effect) =>
-        Boolean(effect.querySelector('[data-asset-icon="coin"]')),
+        Boolean(effect.querySelector('[data-asset-icon="default"]')),
       ),
     ).toBe(true);
   });

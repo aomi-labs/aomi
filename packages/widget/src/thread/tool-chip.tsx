@@ -3,7 +3,7 @@
 import { cn } from "@/lib/cn";
 import type { FC } from "react";
 import type { DisplayChip } from "@aomi-labs/client";
-import { chipIcon, chipLabel, chipTitle } from "./trace-display";
+import { chipBadge, chipIcon, chipLabel, chipTitle } from "./trace-display";
 import { traceIcon } from "./trace-icons";
 import { useTraceAttribution } from "./trace-attribution";
 
@@ -25,7 +25,7 @@ export const ToolChipView: FC<{
   bare?: boolean;
 }> = ({ chip, index = 0, animate = false, compact = false, bare = false }) => {
   const { packages } = useTraceAttribution();
-  const Glyph = traceIcon(chipIcon(chip), packages);
+  const Glyph = traceIcon(chipIcon(chip), packages, chipBadge(chip));
   return (
     <span
       title={chipTitle(chip)}

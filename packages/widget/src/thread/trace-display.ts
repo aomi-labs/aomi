@@ -75,6 +75,21 @@ export function chipIcon(chip: DisplayChip): string {
   }
 }
 
+/** Where a derivative token comes from (USDC.e: its bridge; aUSDC: Aave), as
+ * the icon key the host sends as `badge` beside the token's `icon`. Not in
+ * the generated schema yet, so it is read loosely. */
+export function iconBadge(value: object): string | undefined {
+  const badge = (value as { badge?: unknown }).badge;
+  return typeof badge === "string" && badge ? badge : undefined;
+}
+
+/** The badge a chip's token mark carries: only where it draws a token. */
+export function chipBadge(chip: DisplayChip): string | undefined {
+  return chip.kind === "token" || (chip.kind === "amount" && chip.vouched)
+    ? iconBadge(chip)
+    : undefined;
+}
+
 /** The chip's text: the host's label, and how many values hold it. The one
  * word the renderer sets itself: a Solana step whose cluster was not recorded
  * (`solana:unknown`) reads "Solana", naming no cluster. */

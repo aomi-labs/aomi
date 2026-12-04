@@ -162,6 +162,20 @@ describe("sidebar wallet disclosures", () => {
                 decimals: 0,
                 chainId: 8453,
               },
+              {
+                account,
+                asset: "0x4e65fe4dba92790696d040ac24aa414708f5c0ab",
+                amount: "1000000",
+                direction: "in",
+                standard: "erc20",
+                symbol: "aBasUSDC",
+                decimals: 6,
+                chainId: 8453,
+                icon: "token:usdc",
+                // The receipt's protocol, beside the underlying's logo; the
+                // host's follow-up field, not in the generated schema yet.
+                ...({ badge: "package:aomi/aave" } as object),
+              },
             ],
             approvals: [
               {
@@ -187,31 +201,39 @@ describe("sidebar wallet disclosures", () => {
       const mark = vouched!.querySelector<HTMLElement>("[data-asset-icon]")!;
       expect(mark.dataset.assetIcon).toBe("token");
       expect(mark.dataset.tokenIcon).toBe("token:usdc");
-      // One round coin in neutral ink, the 32px slot; the amount carries the
-      // direction's colour.
-      const logo = mark.querySelector<HTMLElement>("[data-token-coin]")!;
-      expect(logo.dataset.tokenCoin).toBe(`${origin}/api/tokens/usdc/icon`);
-      expect(logo).toHaveClass("rounded-full", "bg-current", "size-8");
-      expect(mark).toHaveClass("text-aomi-fg");
+      // The mark framed as a Library row frames a package's, in neutral ink;
+      // the amount carries the direction's colour.
+      const logo = mark.querySelector<HTMLElement>("[data-token-mark]")!;
+      expect(logo.dataset.tokenMark).toBe(`${origin}/api/tokens/usdc/icon`);
+      expect(logo).toHaveClass("size-6");
+      expect(logo).not.toHaveClass("rounded-full");
+      expect(mark).toHaveClass("text-aomi-fg", "size-8");
       expect(mark.className).not.toMatch(/text-aomi-(danger|success)/);
-      // No icon key: the same coin, generic.
+      // No icon key: the plain ring.
       const generic =
         unvouched!.querySelector<HTMLElement>("[data-asset-icon]")!;
-      expect(generic.dataset.assetIcon).toBe("coin");
+      expect(generic.dataset.assetIcon).toBe("default");
       expect(
-        generic.querySelector<HTMLElement>("[data-token-coin]")?.dataset
-          .tokenCoin,
-      ).toBe("generic");
-
+        generic.querySelector<HTMLElement>("[data-token-mark]")?.dataset
+          .tokenMark,
+      ).toBe("default");
       fireEvent.click(
         screen.getByRole("button", { name: "Next wallet impact page" }),
+      );
+      // A receipt: the underlying's logo with its protocol in the corner.
+      const badged = screen
+        .getByTestId("asset-effect")
+        .querySelector<HTMLElement>("[data-token-mark]")!;
+      expect(badged.dataset.tokenMark).toBe(`${origin}/api/tokens/usdc/icon`);
+      expect(badged.dataset.tokenBadge).toBe(
+        `${origin}/api/packages/aomi%2Faave/icon`,
       );
       const badge = screen
         .getByTestId("approval-effect")
         .querySelector<HTMLElement>("[data-token-icon]");
       expect(badge?.dataset.tokenIcon).toBe("token:usdc-r0123456789ab");
-      const badgeLogo = badge!.querySelector<HTMLElement>("[data-token-coin]")!;
-      expect(badgeLogo.dataset.tokenCoin).toBe(
+      const badgeLogo = badge!.querySelector<HTMLElement>("[data-token-mark]")!;
+      expect(badgeLogo.dataset.tokenMark).toBe(
         `${origin}/api/tokens/usdc-r0123456789ab/icon`,
       );
       // The token in neutral ink; the permission glyph keeps its colour.

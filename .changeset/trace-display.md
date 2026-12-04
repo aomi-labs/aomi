@@ -60,10 +60,12 @@ widget renders display as given: titles, typed chips with multiplicity
 style, a Result chip on the folded line that only adds exact amounts of one
 asset, and group rows of successful reads inside the dropdown. A burst of one
 step folds like a longer one: the same line, Result chip and dropdown.
-Every token draws as the same round coin, its monochrome mark knocked out
-(the generic coin when the host has none), in chips, rows and the review
-card's balance and permission rows; balance marks are neutral and only the
-amount is red (out) or green (in). Amounts in the trace and review card follow
+Tokens draw their monochrome mark the way packages do, with no coin behind
+it (a plain ring when the host has none), in chips, rows and the review
+card's balance and permission rows. A derivative carries where it comes
+from in its corner: the host's optional `badge` icon key beside the token's
+`icon` (USDC.e: its bridge; aUSDC: Aave). Balance marks are neutral and only
+the amount is red (out) or green (in). Amounts in the trace and review card follow
 one rule: four significant digits with thousands separators, at most six
 decimals, abbreviated from 100M (`3.21`, `0.000347`, `50,000`, `123.5M`), the
 exact value on hover. Sidebar cards take their icon and heading from the

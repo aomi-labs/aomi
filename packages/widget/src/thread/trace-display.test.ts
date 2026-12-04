@@ -4,6 +4,7 @@ import type { Display } from "@aomi-labs/client";
 import {
   burstHeading,
   burstLine,
+  chipBadge,
   chipIcon,
   chipLabel,
   chipTitle,
@@ -370,10 +371,17 @@ describe("chips and plain rows", () => {
       }),
     ).toBe("glyph:warning");
     expect(chipIcon(amount(BASE, "1", "USDC"))).toBe("token:usdc");
-    // Vouched without a served icon: the generic coin.
+    // Vouched without a served icon: the plain ring.
     expect(chipIcon(amount(BASE, "1", "USDC", { icon: undefined }))).toBe(
       "token:default",
     );
+  });
+
+  it("badges a derivative's token mark with where it comes from, never a warning", () => {
+    const bridged = { ...amount(BASE, "1", "USDC.e"), badge: "token:usdc-e" };
+    expect(chipBadge(bridged)).toBe("token:usdc-e");
+    expect(chipBadge({ ...bridged, vouched: false })).toBeUndefined();
+    expect(chipBadge(amount(BASE, "1", "USDC"))).toBeUndefined();
   });
 
   it("puts an amount's exact value on hover", () => {

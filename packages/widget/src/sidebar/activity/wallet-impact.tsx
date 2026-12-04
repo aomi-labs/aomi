@@ -38,6 +38,7 @@ import {
 } from "./presentation";
 import { shortAddress } from "@aomi-labs/client";
 import { traceIcon } from "@/thread/trace-icons";
+import { iconBadge } from "@/thread/trace-display";
 import { shownAmount } from "@/lib/amount";
 const REVIEW_PAGE_SIZE = 2;
 
@@ -276,7 +277,11 @@ function AssetChange({
       data-testid="asset-effect"
       className="flex min-w-0 items-center gap-3 px-1 py-3"
     >
-      <AssetMark standard={change.standard} icon={change.icon} />
+      <AssetMark
+        standard={change.standard}
+        icon={change.icon}
+        badge={iconBadge(change)}
+      />
       {!change.tokenId &&
       change.standard !== "erc721" &&
       change.standard !== "erc1155" ? (
@@ -358,15 +363,19 @@ function AssetChange({
 
 /**
  * The asset's mark, in neutral ink whichever way it moves (the amount carries
- * the direction's colour): the token's round coin (the host's logo when it
- * vouches for the token, else the generic coin), or a diamond for an NFT.
+ * the direction's colour): the token's mark framed as a Library row frames a
+ * package's (the host's logo when it vouches for the token, with where a
+ * derivative comes from in its corner; else the plain ring), or a diamond for
+ * an NFT.
  */
 function AssetMark({
   standard,
   icon,
+  badge,
 }: {
   standard?: BalanceChange["standard"];
   icon?: string;
+  badge?: string;
 }) {
   if (standard === "erc721" || standard === "erc1155")
     return (
@@ -378,15 +387,15 @@ function AssetMark({
         <DiamondIcon className="size-4" />
       </span>
     );
-  const Coin = traceIcon(icon ?? "token:default");
+  const Mark = traceIcon(icon ?? "token:default", undefined, badge);
   return (
     <span
       aria-hidden="true"
-      data-asset-icon={icon ? "token" : "coin"}
+      data-asset-icon={icon ? "token" : "default"}
       data-token-icon={icon}
-      className="text-aomi-fg flex shrink-0"
+      className="text-aomi-fg flex size-8 shrink-0 items-center justify-center"
     >
-      <Coin className="size-8" />
+      <Mark className="size-6" />
     </span>
   );
 }
