@@ -207,6 +207,8 @@ export function deployConfig(source, hyperdriveId, portalPagesService = "", buil
     if (!/^[a-zA-Z0-9_-]+$/.test(service)) throw new Error(`${binding}_SERVICE must be a Worker service name`);
     services.push({ binding, service });
   }
+  // Every deployed topology limits runs (src/kernel/run-limit.ts); only `wrangler dev` runs without.
+  if (!source.includes('"ratelimits":')) throw new Error("Worker config binds no run limiter (ratelimits)");
   if (services.length) {
     const marker = '"vars": {},';
     if (!source.includes(marker)) throw new Error("Worker config has no service insertion point");

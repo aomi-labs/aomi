@@ -28,10 +28,8 @@
   // --caching-disabled (device-code polling and session reads must never see a
   // cached row), or drops the binding where the environment runs no portal.
   "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "local" }],
-  // Fleet-wide `aomi_run` admission (src/kernel/run-limit.ts, which keeps the
-  // numbers in step): ten runs a minute per anonymous IP, twenty per signed-in
-  // caller. Keys carry the topology, so environments sharing a Cloudflare
-  // account never share a count. `env.dev` binds none: local runs are unlimited.
+  // Run admission (src/kernel/run-limit.ts, which owns the numbers). `env.dev`
+  // binds none, so local runs are unlimited.
   "ratelimits": [
     { "name": "RUN_LIMIT_ANONYMOUS", "namespace_id": "1101", "simple": { "limit": 10, "period": 60 } },
     { "name": "RUN_LIMIT_SIGNED_IN", "namespace_id": "1102", "simple": { "limit": 20, "period": 60 } }

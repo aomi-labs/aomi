@@ -1,62 +1,67 @@
 /**
- * Fleet-wide admission for Aomi runs: the HTTP mirror's `POST /v1/run` and
- * the MCP `tools/call` of `aomi_run`. Two Workers Rate Limiting bindings
- * count runs per caller across every api-server box, so the per-process
- * limiter in api-server (`builds/limits.rs`) stays only as a per-box load
- * guard.
+ * Run admission at the edge: the HTTP mirror's `POST /v1/run` and the MCP
+ * `tools/call` of `aomi_run` are counted with two Workers Rate Limiting
+ * bindings before api-server sees them. The count is per Cloudflare location
+ * and approximate; the Worker's us-east-1 placement keeps most calls in one
+ * place. api-server's per-process limiter (`builds/limits.rs`) stays as a
+ * per-box load guard.
  *
- * An anonymous caller is counted by CF-Connecting-IP. A signed-in caller is
- * counted by its verified account subject where the edge verified it (the
- * portal MCP), else by the credential it sent: a Build `cap_…` by the cap and
- * an unverified account token by its digest, so a forged token can never
- * spend a real account's budget.
+ * - A tokenless or guest caller counts against `anonymous`, by client IP
+ *   (`CF-Connecting-IP`; IPv6 by its /64, since one host holds a whole /64).
+ * - A signed-in MCP caller counts against `signedIn`, by its verified account.
+ * - A mirror call with Authorization (unverified at the edge) counts against
+ *   `signedIn` twice: by the bearer's digest, so a forged token never spends a
+ *   real account's budget, and by client IP, so rotating junk bearers cannot
+ *   escape the limit.
  *
- * A missing binding (local dev, tests, an environment deployed without one)
- * admits every run and logs once per isolate.
+ * A refusal is 429 (HTTP) or a 200 JSON-RPC tool error (MCP, whose clients
+ * read a non-2xx as a transport failure), each with `Retry-After` set to the
+ * whole period. A missing binding or client IP admits and logs once.
  */
-import type { EdgeEnv, RateLimiter } from "../env";
+import type { EdgeEnv } from "../env";
 
-/** Calls per period; the binding's period must be 10 or 60 seconds. Kept in step with wrangler.jsonc and wrangler.rc.jsonc. */
+/** The binding's period must be 10 or 60 seconds. wrangler.jsonc binds these; run-limit.test.ts checks it. */
 export const RUN_LIMITS = {
   anonymous: { binding: "RUN_LIMIT_ANONYMOUS", limit: 10, period: 60 },
   signedIn: { binding: "RUN_LIMIT_SIGNED_IN", limit: 20, period: 60 },
 } as const;
 
-/** Whom a run is counted against. */
-export type RunCaller =
-  | { kind: "ip"; ip: string }
-  | { kind: "account"; subject: string }
-  | { kind: "cap"; cap: string }
-  | { kind: "token"; token: string };
+type Rule = keyof typeof RUN_LIMITS;
+type Count = { rule: Rule; key: string } | null;
+export type RunRefusal = { rule: Rule };
 
-export type RunRefusal = { retryAfter: number };
-
-export const RUN_RATE_LIMITED = {
-  code: "rate_limited",
-  reason: "This caller started too many runs in the last minute.",
-  fix: "Wait a minute, then retry the same call.",
-  retryable: true,
-  next: [],
-} as const;
-
-const warned = new Set<string>();
-
-/** The anonymous caller: Cloudflare's client address, which a client cannot set. */
-export function anonymousCaller(request: Request): RunCaller {
-  return {
-    kind: "ip",
-    ip: request.headers.get("cf-connecting-ip")?.trim() || "unknown",
-  };
+const logged = new Set<string>();
+function logOnce(event: string, detail: Record<string, string>): void {
+  if (logged.has(event)) return;
+  logged.add(event);
+  console.warn(event, detail);
 }
 
-/** The caller a mirror request names in Authorization, unverified: a cap, a token, or nobody. */
-export function mirrorCaller(request: Request): RunCaller {
-  const authorization = request.headers.get("authorization")?.trim();
-  if (!authorization) return anonymousCaller(request);
-  const token = authorization.replace(/^bearer\s+/i, "");
-  return token.startsWith("cap_")
-    ? { kind: "cap", cap: token }
-    : { kind: "token", token };
+/** The client address: IPv4 whole, IPv6 as its /64. Null when Cloudflare sent none. */
+export function clientNetwork(request: Request): string | null {
+  const ip = request.headers.get("cf-connecting-ip")?.trim().toLowerCase();
+  if (!ip) return null;
+  if (!ip.includes(":")) return ip;
+  if (ip.includes(".")) return ip.slice(ip.lastIndexOf(":") + 1); // IPv4-mapped
+  const [head, tail] = ip.split("::");
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  const groups = [
+    ...left,
+    ...Array(8 - left.length - right.length).fill("0"),
+    ...right,
+  ];
+  return `${groups
+    .slice(0, 4)
+    .map((group) => parseInt(group, 16).toString(16))
+    .join(":")}::/64`;
+}
+
+function byIp(rule: Rule, request: Request): Count {
+  const network = clientNetwork(request);
+  if (network) return { rule, key: `ip:${network}` };
+  logOnce("edge.run_limit.no_client_ip", { rule });
+  return null;
 }
 
 async function digest(value: string): Promise<string> {
@@ -69,81 +74,97 @@ async function digest(value: string): Promise<string> {
     .join("");
 }
 
-/** The counter key. Credentials are hashed; the topology keeps staging and production apart in a shared namespace. */
-async function keyOf(caller: RunCaller, env: EdgeEnv): Promise<string> {
-  const id =
-    caller.kind === "ip"
-      ? caller.ip
-      : caller.kind === "account"
-        ? caller.subject
-        : await digest(caller.kind === "cap" ? caller.cap : caller.token);
-  return `${env.EDGE_TOPOLOGY ?? "default"}:${caller.kind}:${id}`;
+/** An MCP run: by account when signed in, by IP when tokenless or a guest. */
+export function mcpRunCounts(
+  request: Request,
+  account?: { accountId: string; guest: boolean },
+): Count[] {
+  return account && !account.guest
+    ? [{ rule: "signedIn", key: `account:${account.accountId}` }]
+    : [byIp("anonymous", request)];
 }
 
-/** Count one run; a refusal says how long to wait. Missing or failing bindings admit. */
+/** A mirror run: by IP, or by bearer digest and IP at the signed-in limit. */
+export async function mirrorRunCounts(request: Request): Promise<Count[]> {
+  const authorization = request.headers.get("authorization")?.trim();
+  if (!authorization) return [byIp("anonymous", request)];
+  return [
+    { rule: "signedIn", key: `token:${await digest(authorization)}` },
+    byIp("signedIn", request),
+  ];
+}
+
+/** Spend every count; refused when any one is over. Missing or failing bindings admit. */
 export async function admitRun(
   env: EdgeEnv,
-  caller: RunCaller,
+  counts: Count[],
 ): Promise<RunRefusal | null> {
-  const rule =
-    caller.kind === "ip" ? RUN_LIMITS.anonymous : RUN_LIMITS.signedIn;
-  const limiter = env[rule.binding];
-  if (!limiter) {
-    if (!warned.has(rule.binding)) {
-      warned.add(rule.binding);
-      console.warn("edge.run_limit.unbound", { binding: rule.binding });
+  let refusal: RunRefusal | null = null;
+  for (const count of counts) {
+    if (!count) continue;
+    const { binding } = RUN_LIMITS[count.rule];
+    const limiter = env[binding];
+    if (!limiter) {
+      logOnce("edge.run_limit.unbound", { binding });
+      continue;
     }
-    return null;
+    try {
+      // The topology keeps environments that share a Cloudflare account apart.
+      const { success } = await limiter.limit({
+        key: `${env.EDGE_TOPOLOGY ?? "default"}:${count.key}`,
+      });
+      if (!success) refusal ??= { rule: count.rule };
+    } catch (error) {
+      console.warn("edge.run_limit.failed", { binding, error: String(error) });
+    }
   }
-  try {
-    const { success } = await limiter.limit({ key: await keyOf(caller, env) });
-    return success ? null : { retryAfter: rule.period };
-  } catch (error) {
-    // The api-server limiter still guards each box; never fail a run on the counter.
-    console.warn("edge.run_limit.failed", {
-      binding: rule.binding,
-      error: String(error),
-    });
-    return null;
-  }
+  return refusal;
 }
 
-/** The HTTP mirror's refusal, in api-server's error shape. */
-export function runRateLimited(refusal: RunRefusal): Response {
-  return Response.json(RUN_RATE_LIMITED, {
-    status: 429,
-    headers: {
-      "retry-after": String(refusal.retryAfter),
-      "cache-control": "no-store",
-    },
+/**
+ * The refusal in api-server's `rate_limited` envelope: the plain error on
+ * HTTP, or the JSON-RPC tool error answering `rpc.id` on MCP.
+ */
+export function runRateLimited(
+  refusal: RunRefusal,
+  rpc?: { id: unknown },
+): Response {
+  const { limit, period } = RUN_LIMITS[refusal.rule];
+  const error = {
+    code: "rate_limited",
+    reason: `This caller started ${limit} runs in the last minute.`,
+    fix: "Wait for Retry-After, then retry the same call.",
+    retryable: true,
+    next: [
+      { tool: "aomi_run", why: "retry the same call after Retry-After" },
+      ...(refusal.rule === "anonymous"
+        ? [
+            {
+              action: "sign_in",
+              why: `signed-in callers may start ${RUN_LIMITS.signedIn.limit} runs a minute`,
+            },
+          ]
+        : []),
+    ],
+  };
+  const body = rpc
+    ? {
+        jsonrpc: "2.0",
+        id: rpc.id ?? null,
+        result: {
+          content: [{ type: "text", text: JSON.stringify(error, null, 2) }],
+          structuredContent: error,
+          isError: true,
+        },
+      }
+    : error;
+  return Response.json(body, {
+    status: rpc ? 200 : 429,
+    headers: { "retry-after": String(period), "cache-control": "no-store" },
   });
 }
 
-/** The MCP refusal: the JSON-RPC tool error api-server returns for `rate_limited`. */
-export function mcpRunRateLimited(id: unknown, refusal: RunRefusal): Response {
-  return Response.json(
-    {
-      jsonrpc: "2.0",
-      id: id ?? null,
-      result: {
-        content: [
-          { type: "text", text: JSON.stringify(RUN_RATE_LIMITED, null, 2) },
-        ],
-        structuredContent: RUN_RATE_LIMITED,
-        isError: true,
-      },
-    },
-    {
-      status: 429,
-      headers: {
-        "retry-after": String(refusal.retryAfter),
-        "cache-control": "no-store",
-      },
-    },
-  );
-}
-
-/** Test hook: forget which unbound limiters were already logged. */
-export function resetRunLimitWarnings(): void {
-  warned.clear();
+/** Test hook: forget which events were already logged. */
+export function resetRunLimitLog(): void {
+  logged.clear();
 }

@@ -153,6 +153,11 @@ describe("edge deploy script", () => {
     ]) expect(() => deployArgs({ ...portal, PORTAL_HOST_REDIRECTS: redirects })).toThrow();
   });
 
+  it("refuses a Worker config without the run limiters", () => {
+    const source = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8");
+    expect(() => deployConfig(source.replace('"ratelimits":', '"unbound":'), "")).toThrow(/no run limiter/);
+  });
+
   it("binds the environment's Hyperdrive config, or none where no portal runs", () => {
     const source = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8");
     const parse = (text) => ts.parseConfigFileTextToJson("wrangler.jsonc", text).config;

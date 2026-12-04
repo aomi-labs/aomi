@@ -8,7 +8,7 @@ import { config } from "../kernel/config";
 import { preflight, withCors } from "../kernel/cors";
 import { EdgeError, errorResponse } from "../kernel/errors";
 import { routingKeyFor } from "../kernel/pool";
-import { admitRun, mirrorCaller, runRateLimited } from "../kernel/run-limit";
+import { admitRun, mirrorRunCounts, runRateLimited } from "../kernel/run-limit";
 import { proxy, target, type FetchLike, type WaitLike } from "../kernel/proxy";
 import { exchangeRcToken, RC_TOKEN_PATH, rcOidcConfig } from "./rc-oidc";
 import { CORS, resolveRoute, type Route } from "./routes";
@@ -95,7 +95,7 @@ export async function handleApiRequest(
   try {
     if (route.document) return withCors(policy, request, x402Document(request), cfg);
     if (route.name === "builds" && request.method === "POST" && url.pathname === "/v1/run") {
-      const refusal = await admitRun(env, mirrorCaller(request));
+      const refusal = await admitRun(env, await mirrorRunCounts(request));
       if (refusal) return withCors(policy, request, runRateLimited(refusal), cfg);
     }
     response = await proxy(
