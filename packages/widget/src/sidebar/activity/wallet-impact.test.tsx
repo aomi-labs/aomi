@@ -172,9 +172,8 @@ describe("sidebar wallet disclosures", () => {
                 decimals: 6,
                 chainId: 8453,
                 icon: "token:usdc",
-                // The receipt's protocol, beside the underlying's logo; the
-                // host's follow-up field, not in the generated schema yet.
-                ...({ badge: "package:aomi/aave" } as object),
+                // The receipt's protocol, in the corner of the underlying's logo.
+                badge: "package:aomi/aave",
               },
             ],
             approvals: [

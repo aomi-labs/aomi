@@ -69,18 +69,11 @@ export function chipIcon(chip: DisplayChip): string {
   }
 }
 
-/** Where a derivative token comes from (USDC.e: its bridge; aUSDC: Aave), as
- * the icon key the host sends as `badge` beside the token's `icon`. Not in
- * the generated schema yet, so it is read loosely. */
-export function iconBadge(value: object): string | undefined {
-  const badge = (value as { badge?: unknown }).badge;
-  return typeof badge === "string" && badge ? badge : undefined;
-}
-
-/** The badge a chip's token mark carries: only where it draws a token. */
+/** The badge a chip's token mark carries (a receipt or bridged copy's own
+ * mark beside the underlying's): only where it draws a vouched token. */
 export function chipBadge(chip: DisplayChip): string | undefined {
   return chip.kind === "token" || (chip.kind === "amount" && chip.vouched)
-    ? iconBadge(chip)
+    ? chip.badge
     : undefined;
 }
 

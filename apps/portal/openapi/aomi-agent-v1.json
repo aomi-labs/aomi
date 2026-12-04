@@ -9252,7 +9252,11 @@
           },
           "icon": {
             "type": "string",
-            "description": "Icon key of the token logo (`token:<id>`, served at /api/tokens/<id>/icon) when the registry vouches for it; absent: default coin."
+            "description": "Icon key of the token logo (`token:<id>`, served at /api/tokens/<id>/icon) when the registry vouches for it, the underlying token's for a receipt or bridged copy; absent: default coin."
+          },
+          "badge": {
+            "type": "string",
+            "description": "For a token that stands for another: its own mark (`token:<id>`), or its protocol package's (`package:<id>`, served at /api/packages/<id>/icon), drawn in the corner of `icon`; absent otherwise."
           }
         }
       },
@@ -9316,7 +9320,11 @@
           },
           "icon": {
             "type": "string",
-            "description": "Icon key of the token logo (`token:<id>`, served at /api/tokens/<id>/icon) when the registry vouches for it; absent: default coin."
+            "description": "Icon key of the token logo (`token:<id>`, served at /api/tokens/<id>/icon) when the registry vouches for it, the underlying token's for a receipt or bridged copy; absent: default coin."
+          },
+          "badge": {
+            "type": "string",
+            "description": "For a token that stands for another: its own mark (`token:<id>`), or its protocol package's (`package:<id>`, served at /api/packages/<id>/icon), drawn in the corner of `icon`; absent otherwise."
           }
         }
       },
@@ -9846,6 +9854,10 @@
                 "type": "string",
                 "description": "The token's round icon key: `token:<id>`, or `token:generic` (the round generic coin) when it has no mark."
               },
+              "badge": {
+                "type": "string",
+                "description": "A token that stands for another (a receipt, a bridged copy) carries its own mark here, drawn in the corner of `icon` (the underlying's mark): `token:<id>`, or `package:<id>` (served at /api/packages/<id>/icon) for a protocol receipt without a mark of its own. Absent otherwise."
+              },
               "vouched": {
                 "type": "boolean"
               },
@@ -9952,6 +9964,10 @@
               "icon": {
                 "type": "string",
                 "description": "The token's round icon key: `token:<id>`, or `token:generic` (the round generic coin) when it has no mark."
+              },
+              "badge": {
+                "type": "string",
+                "description": "A token that stands for another (a receipt, a bridged copy) carries its own mark here, drawn in the corner of `icon` (the underlying's mark): `token:<id>`, or `package:<id>` (served at /api/packages/<id>/icon) for a protocol receipt without a mark of its own. Absent otherwise."
               },
               "kind": {
                 "const": "token"

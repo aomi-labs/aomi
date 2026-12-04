@@ -38,7 +38,6 @@ import {
 } from "./presentation";
 import { shortAddress } from "@aomi-labs/client";
 import { traceIcon } from "@/thread/trace-icons";
-import { iconBadge } from "@/thread/trace-display";
 import { shownAmount } from "@/lib/amount";
 const REVIEW_PAGE_SIZE = 2;
 
@@ -280,7 +279,7 @@ function AssetChange({
       <AssetMark
         standard={change.standard}
         icon={change.icon}
-        badge={iconBadge(change)}
+        badge={change.badge}
       />
       {!change.tokenId &&
       change.standard !== "erc721" &&
