@@ -4,6 +4,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -247,19 +248,27 @@ export async function bundle(
 ): Promise<Packed> {
   at("build");
   const built = component(entry, flags);
-  at("pack");
-  const packed = core<Packed>([
-    "pack",
-    entry.dir,
-    ...(built ? ["--wasm", built] : []),
-    "--out",
-    out,
-  ]);
-  at("check");
-  const { coverage } = refusedBy(
-    await tokens.reply<{ coverage?: string }>(["check", out]),
-  );
-  return { ...packed, coverage };
+  // Pack and check beside `out`, then rename: a failed run never replaces
+  // the last bundle that passed.
+  const partial = `${out}.${process.pid}.partial`;
+  try {
+    at("pack");
+    const packed = core<Packed>([
+      "pack",
+      entry.dir,
+      ...(built ? ["--wasm", built] : []),
+      "--out",
+      partial,
+    ]);
+    at("check");
+    const { coverage } = refusedBy(
+      await tokens.reply<{ coverage?: string }>(["check", partial]),
+    );
+    renameSync(partial, out);
+    return { ...packed, coverage };
+  } finally {
+    rmSync(partial, { force: true });
+  }
 }
 
 /** A core reply, its refusal as a CLI error. */

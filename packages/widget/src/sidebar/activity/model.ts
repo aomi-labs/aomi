@@ -499,6 +499,17 @@ export function selectActivity(
         if (request.type === "execute_svm") {
           const assembled = request.transactions[index];
           match.label = svmTransactionLabel(assembled, match.label);
+          // The surviving row stands for every staged id it absorbed, so its
+          // commit's declared sources still find it (`owns`).
+          if (matches.length > 1) {
+            match.raw = {
+              ...match.raw,
+              pending_ix_ids: [
+                ...new Set(matches.flatMap((tx) => stagedIds(tx.raw))),
+              ],
+            };
+            match.display = undefined;
+          }
           for (const duplicate of matches.slice(1))
             transactions.splice(transactions.indexOf(duplicate), 1);
         }
