@@ -402,6 +402,41 @@ describe("chips and plain rows", () => {
     ).toBeUndefined();
   });
 
+  it("gives the same total, or none, whatever order the chips come in", () => {
+    const both = (
+      a: ReturnType<typeof amount>,
+      b: ReturnType<typeof amount>,
+    ) => [sumChips([a, b]), sumChips([b, a])];
+    // One chip without a ticker: no total in either order.
+    expect(
+      both(
+        amount(BASE, "1", "USDC"),
+        amount(BASE, "1", "USDC", { symbol: undefined }),
+      ),
+    ).toEqual([undefined, undefined]);
+    // Two tickers for one address: never one of them by position.
+    expect(
+      both(
+        amount(BASE, "1", "USDC"),
+        amount(BASE, "1", "USDC", { symbol: "USDbC" }),
+      ),
+    ).toEqual([undefined, undefined]);
+    // Two logos for one address: the same.
+    expect(
+      both(
+        amount(BASE, "1", "USDC"),
+        amount(BASE, "1", "USDC", { icon: "token:usdbc" }),
+      ),
+    ).toEqual([undefined, undefined]);
+    // Agreeing chips: one total, the same both ways.
+    const [ab, ba] = both(
+      amount(BASE, "1", "USDC"),
+      amount(BASE, "2.5", "USDC"),
+    );
+    expect(ab).toMatchObject({ label: "3.5 USDC", symbol: "USDC" });
+    expect(ba).toEqual(ab);
+  });
+
   it("makes a plain row of a step without display: its name and status", () => {
     expect(
       stepView("evm_get_block", undefined, true, { error: "Rpc unavailable" }),

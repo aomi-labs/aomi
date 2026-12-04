@@ -144,28 +144,27 @@ export const isEmptyAmount = (chip: DisplayChip): boolean => {
   return exact !== undefined && exact.value === BigInt(0);
 };
 
-/** One asset: one chain, one token address (none for the native coin). */
-const assetOf = (chip: Chip<"amount">) =>
-  chip.vouched ? `${chip.chain}|${chip.address ?? ""}` : undefined;
+/** One vouched token as the total names it: chain, address (none for the
+ * native coin), ticker and logo. No ticker, no identity. */
+const tokenOf = (chip: DisplayChip) =>
+  chip.kind === "amount" && chip.vouched && chip.symbol
+    ? JSON.stringify([chip.chain, chip.address ?? "", chip.symbol, chip.icon])
+    : undefined;
 
 /**
- * Exact amounts of one vouched asset added up, each counted as often as the
- * call holds it. Anything not proven to add up gives nothing.
+ * Exact amounts of one vouched token added up, each counted as often as the
+ * call holds it. Every chip must name the same token, so no chip's position
+ * picks the ticker or logo. Anything not proven to add up gives nothing.
  */
 export function sumChips(
   chips: readonly DisplayChip[],
 ): Chip<"amount"> | undefined {
   const [first] = chips;
-  if (!first || first.kind !== "amount") return undefined;
-  const amounts = chips as readonly Chip<"amount">[];
-  const asset = assetOf(first);
-  const symbol = first.symbol;
-  if (
-    !asset ||
-    !symbol ||
-    !amounts.every((chip) => chip.kind === "amount" && assetOf(chip) === asset)
-  )
+  const token = first && tokenOf(first);
+  if (!token || !chips.every((chip) => tokenOf(chip) === token))
     return undefined;
+  const amounts = chips as readonly Chip<"amount">[];
+  const { chain, address, icon, symbol } = amounts[0]!;
   const exact = amounts.map(exactOf);
   if (exact.some((value) => value === undefined)) return undefined;
   const scale = Math.max(...exact.map((value) => value!.scale));
@@ -177,12 +176,12 @@ export function sumChips(
   const amount = shownAmount(whole);
   return {
     kind: "amount",
-    chain: first.chain,
-    ...(first.address ? { address: first.address } : {}),
+    chain,
+    ...(address ? { address } : {}),
     amount,
     whole,
     label: `${amount} ${symbol}`,
-    ...(first.icon ? { icon: first.icon } : {}),
+    ...(icon ? { icon } : {}),
     vouched: true,
     symbol,
   };
@@ -204,9 +203,7 @@ const holderOf = (view: StepView): string | undefined => {
   const address = view.chips.find(
     (chip): chip is Chip<"wallet"> => chip.kind === "wallet",
   )?.address;
-  return address && EVM_ADDRESS.test(address)
-    ? address.toLowerCase()
-    : address;
+  return address && EVM_ADDRESS.test(address) ? address.toLowerCase() : address;
 };
 
 /** Every view names its own holder, and no holder twice. */
