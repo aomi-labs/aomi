@@ -54,7 +54,7 @@ when the core asks for it, also for entries in a file `aomi.toml` includes).
 `check`, `pack` and `publish` print
 the core's title coverage (`Titles  all titled` / `Titles  no title: …`;
 `--json`: `coverage`); `test` does not, as the core's fixture report has none. The
-platform packages carry `aomi-build-core` 2.1.0 (aomi-sdk 55b83f7). The
+platform packages carry `aomi-build-core` 2.1.0 (aomi-sdk 74efb13). The
 widget renders display as given: titles, typed chips with monochrome token
 logos and multiplicity (`5 USDC ×2`), burst lines joined from phrases (three
 names, then `+N`), a Result chip on the folded line that only adds exact
