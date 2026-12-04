@@ -21,12 +21,12 @@ describe("GET /skill.md", () => {
   });
 
   it.each([undefined, "https://api.aomi.dev"])(
-    "fails closed on staging with BACKEND_URL=%s",
+    "uses the staging origin with BACKEND_URL=%s",
     async (backend) => {
       vi.stubEnv("BACKEND_URL", backend);
       const response = await GET(new Request("https://staging.aomi.dev/skill"));
-      expect(response.status).toBe(503);
-      expect(await response.text()).not.toContain("https://");
+      expect(response.status).toBe(200);
+      expect(await response.text()).toContain("API=https://api-staging.aomi.dev");
     },
   );
 

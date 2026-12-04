@@ -20,33 +20,20 @@ A run returns a priced Build preview. Payment is required to take the transactio
 
 ## 2. Run a free simulation
 
-This example stages two tiny native transfers on Base and simulates both in
-order. It only calls discovery and simulation.
+Simulate a zero-value transfer on Base. Set `SENDER` to the address that
+will sign to get a review link. Leave it unset for a simulation-only preview.
 
 ```sh
 API=https://api.aomi.dev
 curl -fsS "$API/v1/catalog/evm_stage_tx" | jq -e '.tool.input_schema'
 curl -fsS "$API/v1/catalog/evm_simulate" | jq -e '.tool.input_schema'
 
-PROGRAM=$(cat <<'DSL'
-a=$(evm_stage_tx chain_id=8453 to=0x000000000000000000000000000000000000dEaD value="1" data="0x" description="First example transfer")
-b=$(evm_stage_tx chain_id=8453 to=0x000000000000000000000000000000000000dEaD value="2" data="0x" description="Second example transfer")
-evm_simulate steps=[$a.step,$b.step]
-DSL
-)
-# Leave SENDER unset for a preview. Set it to the funded signer for handoff.
-jq -n --arg program "$PROGRAM" --arg sender "${SENDER:-}" '
-  {program: $program} + (if $sender == "" then {} else {sender: $sender} end)
-' |
-  curl -fsS "$API/v1/run" -H 'Content-Type: application/json' --data-binary @- |
-  jq '{
-    error,
-    builds: [.builds[]? |
-      {id, digest, txs, effects, fees, price, policy} +
-      (if .policy.passes then {review_url} else {} end)
-    ],
-    next: [.next[]? | {tool, why}]
-  }'
+jq -n --arg sender "${SENDER:-}" '
+  ($sender | if . == "" then "0x0000000000000000000000000000000000000001" else . end) as $recipient |
+  {program: ("t=$(evm_stage_tx chain_id=8453 to=" + $recipient +
+    " value=\"0\" data=\"0x\" description=\"Zero-value transfer\")\nevm_simulate steps=[$t.step]")} +
+  (if $sender == "" then {} else {sender: $sender} end)
+' | curl -sS "$API/v1/run" -H 'Content-Type: application/json' --data-binary @-
 ```
 
 For the real intent, use the requested chain, recipient and amount. End the
@@ -59,7 +46,7 @@ element in the flat list when combining several calls.
 - **Anonymous handoff or self-signing:** rerun with the actual signer's funded
   address as `sender` in the JSON body. Keep the full reply private. Check
   `builds[].policy.passes` and the Build-level effects, fees and price.
-- **Signed-in execution:** send an OAuth bearer and omit `sender`. Aomi uses
+- **Signed-in execution:** send an OAuth bearer and a unique `Idempotency-Key` header. Omit `sender`. Aomi uses
   your account wallet. Use a grant with `aomi:execute` for account commit.
 
 ## 3. Finish the Build
