@@ -70,7 +70,8 @@ verification are independent.
 - Registry lookups accept an EVM chain word or numeric id for an EVM address and optional `--chain solana` for a Solana program id. The Solana cluster is selected separately.
 - Before a local package build, the CLI generates the descriptor and TypeScript bindings from the manifest’s onchain entries, including on a fresh checkout.
 - PR CI and both native npm platform builds compile the same pinned public
-  `aomi-labs/aomi-sdk` commit with its tracked `Cargo.lock` and `--locked`.
+  `aomi-labs/aomi-sdk` commit (`a04cc2d`, build-core 8.1.0) with its tracked
+  `Cargo.lock` and `--locked`.
 - `aomi build test`, `pack` and `publish` build each package folder with
   `cargo build --release --target wasm32-wasip2` unless it is text-only
   (`--no-build`; `--wasm <name>=<path>` names the component), then pack and

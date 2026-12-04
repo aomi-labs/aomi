@@ -51,10 +51,11 @@ token entries against the `aomi/tokens` registry: `--tokens <folder or bundle>`,
 else the Build API's tar bundle (fetched once per run with the builder key —
 `AOMI_BUILDER_KEY` or the new `--key-file` on `check`, `test` and `pack` —
 when the core asks for it, also for entries in a file `aomi.toml` includes).
-The platform packages carry `aomi-build-core` 2.1.0 (aomi-sdk fdc299e: the
-model words titles, so packages declare none and `check` reports no title
-coverage). The
-widget renders display as given: titles, typed chips with multiplicity
+The platform packages carry `aomi-build-core` 8.1.0 from aomi-sdk a04cc2d.
+The model supplies titles, and `check` no longer reports title coverage.
+Repacking 1.0 packages preserves their descriptor titles.
+
+The widget renders display as given: titles, typed chips with multiplicity
 (`5 USDC ×2`), burst lines joined from phrases (three names, then `+N`) in one
 style, a Result chip on the folded line that only adds exact amounts of one
 asset, and group rows of successful reads inside the dropdown. A burst of one
