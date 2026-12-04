@@ -1,5 +1,9 @@
 # @aomi-labs/build-core-linux-x64
 
+## 2.1.0
+
+- `aomi-build-core` built from aomi-sdk 2b3892c (Display 1.1): `check --tokens <aomi/tokens folder or bundle>` holds `[onchain]` token entries against that registry, and `check` replies with `untitled` and a one-line `coverage` (`all titled` / `no title: …`).
+
 ## 2.0.2
 
 - `aomi-build-core` built from aomi-sdk 8b4abbd: reads package versions and `[package] engine` (2.0.1 refused them with `missing field 'world'`).

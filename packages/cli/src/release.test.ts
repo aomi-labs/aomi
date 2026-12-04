@@ -199,10 +199,19 @@ fs.appendFileSync(__dirname + "/core.log", JSON.stringify(args) + "\n");
 const answer = (value) => process.stdout.write(JSON.stringify(value) + "\n");
 if (args.includes("--lookup"))
   fs.copyFileSync(args[args.indexOf("--lookup") + 1], __dirname + "/lookup.json");
+if (args.includes("--tokens"))
+  fs.appendFileSync(
+    __dirname + "/tokens.log",
+    fs.readFileSync(args[args.indexOf("--tokens") + 1], "utf8") + "\n",
+  );
 // A test's canned answer for a command; one with an error is a refusal.
-const canned = fs.existsSync(__dirname + "/canned.json")
-  ? JSON.parse(fs.readFileSync(__dirname + "/canned.json", "utf8"))[args[0]]
-  : undefined;
+// \`check-bare\` answers a check that was given no --tokens.
+const cans = fs.existsSync(__dirname + "/canned.json")
+  ? JSON.parse(fs.readFileSync(__dirname + "/canned.json", "utf8"))
+  : {};
+const canned =
+  (args[0] === "check" && !args.includes("--tokens") && cans["check-bare"]) ||
+  cans[args[0]];
 if (canned) {
   answer(canned);
   process.exit(canned.error ? 1 : 0);
@@ -1108,6 +1117,203 @@ answer({});
     expect(result.stderr).toContain(
       "fixtures_failed: 1 of 2 cases failed: swap",
     );
+  });
+
+  describe("token entries", () => {
+    const registry = "aomi/tokens bundle";
+    const tokensLog = () =>
+      existsSync(join(root, "tokens.log"))
+        ? readFileSync(join(root, "tokens.log"), "utf8").trim().split("\n")
+        : [];
+    const withTokens = (name: string) =>
+      write(
+        `packages/${name}/aomi.toml`,
+        `[package]\nname = "${name}"\n\n[onchain.msol]\naddress = { solana = "mSoL" }\ntoken = "aomi/tokens"\n`,
+      );
+    const checked = (coverage: string) => ({
+      release: {
+        package: "price",
+        version: "1.4.0",
+        engine: "^1.0",
+        provenance: builtWith,
+      },
+      coverage,
+    });
+    const tokenFetches = () =>
+      sent.filter((call) => call.path === `${BUILD}/api/build/tokens`);
+
+    beforeEach(() => {
+      answers["GET /api/build/tokens"] = new Response(registry);
+    });
+
+    it("check fetches the registry from Build for a folder with token entries and prints the title coverage", async () => {
+      withTokens("price");
+      write("canned.json", JSON.stringify({ check: checked("all titled") }));
+      const result = await cli("build", "check", join(root, "packages/price"));
+      expect(result.code).toBe(0);
+      expect(result.stdout.split("\n")).toEqual([
+        "price",
+        `1.4.0 · ${builtLine}`,
+        "Titles  all titled",
+        "",
+      ]);
+      expect(tokenFetches()).toHaveLength(1);
+      expect(tokenFetches()[0]!.redirect).toBe("error");
+      expect(tokensLog()).toEqual([registry]);
+      expect(log()[0]).toContain("--tokens");
+    });
+
+    it("check passes --tokens through and never fetches", async () => {
+      write("my-tokens.tar", "local tokens");
+      write(
+        "canned.json",
+        JSON.stringify({ check: checked("no title: price, quote") }),
+      );
+      const result = await cli(
+        "build",
+        "check",
+        join(root, "packages/price"),
+        "--tokens",
+        join(root, "my-tokens.tar"),
+      );
+      expect(result.stdout).toContain("Titles  no title: price, quote\n");
+      expect(tokenFetches()).toHaveLength(0);
+      expect(tokensLog()).toEqual(["local tokens"]);
+    });
+
+    it("check leaves a folder without token entries alone", async () => {
+      write("canned.json", JSON.stringify({ check: checked("all titled") }));
+      expect(
+        (await cli("build", "check", join(root, "packages/price"))).code,
+      ).toBe(0);
+      expect(tokenFetches()).toHaveLength(0);
+      expect(log()[0]).not.toContain("--tokens");
+    });
+
+    it("check fetches the registry for a bundle when the core asks for it", async () => {
+      write(
+        "canned.json",
+        JSON.stringify({
+          "check-bare": {
+            error: {
+              code: "manifest_invalid",
+              message:
+                "[onchain] token entries are checked against the aomi/tokens registry, and none was given: pass --tokens <aomi/tokens folder or bundle file>",
+            },
+          },
+          check: checked("all titled"),
+        }),
+      );
+      const result = await cli("build", "check", "price.tar", "--json");
+      expect(result.code).toBe(0);
+      expect(lines(result.stdout)).toEqual([checked("all titled")]);
+      expect(log().map((call) => call.includes("--tokens"))).toEqual([
+        false,
+        true,
+      ]);
+      expect(tokenFetches()).toHaveLength(1);
+    });
+
+    it("check names the route and --tokens when the registry cannot be fetched", async () => {
+      withTokens("price");
+      answers["GET /api/build/tokens"] = new Response("", { status: 404 });
+      const result = await cli("build", "check", join(root, "packages/price"));
+      expect(result.code).toBe(1);
+      expect(result.stderr).toContain(
+        `Could not fetch the aomi/tokens registry from ${BUILD}/api/build/tokens (HTTP 404); pass --tokens <aomi/tokens folder or bundle>`,
+      );
+      expect(existsSync(join(root, "core.log"))).toBe(false);
+    });
+
+    it("pack fetches the registry once per run, checks each package with token entries against it, and prints coverage", async () => {
+      write(
+        "aomi.toml",
+        ["price", "quote", "plain"]
+          .map((name) => `[[packages]]\npath = "packages/${name}"\n`)
+          .join("\n"),
+      );
+      withTokens("price");
+      withTokens("quote");
+      write("packages/plain/aomi.toml", '[package]\nname = "plain"\n');
+      write("canned.json", JSON.stringify({ check: { coverage: "all titled" } }));
+      const out = join(root, "dist");
+      const result = await cli("build", "pack", "--root", root, "--out", out);
+      expect(result.code).toBe(0);
+      expect(result.stdout.split("\n")).toEqual([
+        `price  ${join(out, "price.tar")}  sha256:b`,
+        "Titles  all titled",
+        `quote  ${join(out, "quote.tar")}  sha256:b`,
+        "Titles  all titled",
+        `plain  ${join(out, "plain.tar")}  sha256:b`,
+        "Titles  all titled",
+        "",
+      ]);
+      expect(tokenFetches()).toHaveLength(1);
+      const checks = log().filter((call) => call[0] === "check");
+      expect(checks.map((call) => call.includes("--tokens"))).toEqual([
+        true,
+        true,
+        false,
+      ]);
+      expect(tokensLog()).toEqual([registry, registry]);
+
+      const json = await cli(
+        "build",
+        "pack",
+        "--root",
+        root,
+        "--package",
+        "plain",
+        "--out",
+        out,
+        "--json",
+      );
+      expect(lines(json.stdout)).toEqual([
+        {
+          package: "plain",
+          out: join(out, "plain.tar"),
+          digest: "sha256:b",
+          coverage: "all titled",
+        },
+      ]);
+    });
+
+    it("test prints the coverage a fixture report carries and fetches nothing, since the core's test takes no registry", async () => {
+      withTokens("price");
+      write(
+        "canned.json",
+        JSON.stringify({
+          test: {
+            package: "price",
+            version: "1.4.0",
+            engine: "^1.0",
+            provenance: builtWith,
+            digest: "sha256:b",
+            coverage: "no title: price",
+            passed: 0,
+            failed: 0,
+            cases: [],
+            host_checks: { publish: [], stage: [] },
+          },
+        }),
+      );
+      const result = await cli(
+        "build",
+        "test",
+        "--root",
+        root,
+        "--no-build",
+        "--wasm",
+        `price=${join(root, "price.wasm")}`,
+      );
+      expect(result.stdout.split("\n").slice(0, 3)).toEqual([
+        "price  0 passed, 0 failed",
+        `1.4.0 · ${builtLine}`,
+        "Titles  no title: price",
+      ]);
+      expect(tokenFetches()).toHaveLength(0);
+      expect(log().some((call) => call.includes("--tokens"))).toBe(false);
+    });
   });
 
   it("requires a component when skipping a Rust package build", async () => {
