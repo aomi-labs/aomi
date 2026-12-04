@@ -26,7 +26,7 @@ export const rerunReplyText = (message: string) =>
   `Fake rerun reply: ${message}`;
 export const fakeTxFrom = "0x00000000000000000000000000000000000a0a0a";
 
-/** How the host shows the `[tool]` turn's balance read. */
+/** How the host shows the `[tool]` turn's balance read once it answered. */
 export const balanceDisplay = {
   icon: "token:eth",
   title: {
@@ -50,8 +50,42 @@ export const balanceDisplay = {
       label: "1.5 ETH",
       icon: "token:eth",
       vouched: true,
+      whole: "1.5",
     },
   ],
+};
+
+/** The same read while it runs: no answer yet, so no amount. */
+export const balanceRunningDisplay = {
+  ...balanceDisplay,
+  chips: balanceDisplay.chips.slice(0, 1),
+};
+
+/** How the host shows the `[tx]` turn's staged transfer. */
+export const sendDisplay = {
+  icon: "glyph:send",
+  title: {
+    running: "Preparing transaction",
+    done: "Send 1 wei",
+    source: "host" as const,
+  },
+  phrase: { verb: "Prepared", noun: "transfer" },
+  tier: 1,
+  chips: [
+    {
+      kind: "chain" as const,
+      chain: "eip155:84532",
+      label: "Base Sepolia",
+      icon: "chain:eip155:84532",
+    },
+    {
+      kind: "status" as const,
+      status: "staged" as const,
+      label: "Staged",
+      icon: "glyph:success",
+    },
+  ],
+  refs: ["call:1"],
 };
 
 /** Events after the user message for one turn. `undefined` terminal = held open. */
@@ -78,7 +112,7 @@ export function turnBody(
             call_id: `call-${turn}`,
             tool_name: "get_balance",
             result: { status: "working" },
-            display: balanceDisplay,
+            display: balanceRunningDisplay,
           },
           {
             type: "tool_complete",
@@ -97,9 +131,36 @@ export function turnBody(
         ],
         terminal: "complete",
       };
-    case "tx":
+    case "tx": {
+      // The transfer the Action hands over, as the stage step queued it.
+      const transfer = {
+        chain_id: 84532,
+        from: transactionFrom,
+        to: "0x000000000000000000000000000000000000dEaD",
+        value: "1",
+        data: "0x",
+      };
       return {
         events: [
+          {
+            type: "message",
+            sender: "agent",
+            content: "",
+            tool_call_id: `stage-${turn}`,
+            tool_name: "evm_stage_tx",
+            tool_arguments: transfer,
+            tool_result: [
+              "evm_stage_tx",
+              JSON.stringify({
+                ...transfer,
+                pending_tx_id: 1,
+                current_lifecycle: "queued",
+                label: "Send 1 wei",
+                kind: "transfer",
+              }),
+            ],
+            display: sendDisplay,
+          },
           {
             type: "message",
             sender: "agent",
@@ -115,11 +176,7 @@ export function turnBody(
               type: "execute_evm",
               transactions: [
                 {
-                  chain_id: 84532,
-                  from: transactionFrom,
-                  to: "0x000000000000000000000000000000000000dEaD",
-                  value: "1",
-                  data: "0x",
+                  ...transfer,
                   label: "Send 1 wei",
                   kind: "transfer",
                   broadcaster: "wallet",
@@ -158,6 +215,7 @@ export function turnBody(
         ],
         terminal: "awaiting_action",
       };
+    }
     case "slow":
       return {
         events: [
@@ -168,6 +226,7 @@ export function turnBody(
             call_id: `call-${turn}`,
             tool_name: "get_balance",
             result: { status: "working" },
+            display: balanceRunningDisplay,
           },
         ],
         terminal: null,

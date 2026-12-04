@@ -90,7 +90,7 @@ function useCardFace(tx: ActivityTransaction) {
       : tx.kind === "signature"
         ? SignatureIcon
         : StackIcon;
-  return { title, label: tx.label || title, Icon };
+  return { title, label: tx.label || title, Icon, mark: icon ?? tx.kind };
 }
 
 /** A To sign row's height (`TransactionCard` animates to it). */
@@ -231,7 +231,7 @@ export function TransactionCard({
   current: boolean;
 }) {
   const reduceMotion = useReducedMotion();
-  const { title, label, Icon } = useCardFace(tx);
+  const { title, label, Icon, mark } = useCardFace(tx);
   const Chain = useMemo(
     () =>
       tx.family === "svm"
@@ -298,7 +298,9 @@ export function TransactionCard({
     >
       <div>
         <div className="flex items-center gap-2">
-          <Icon className="text-aomi-muted size-4 shrink-0" />
+          <span data-card-mark={mark} className="contents">
+            <Icon className="text-aomi-muted size-4 shrink-0" />
+          </span>
           <span
             data-card-title
             className="type-control min-w-0 flex-1 truncate font-medium"
@@ -392,7 +394,7 @@ export function HistoryRow({
 }: {
   transaction: ActivityTransaction;
 }) {
-  const { title, label, Icon } = useCardFace(tx);
+  const { title, label, Icon, mark } = useCardFace(tx);
   const Chain =
     tx.family === "svm"
       ? SolanaIcon
@@ -444,7 +446,9 @@ export function HistoryRow({
   );
   const body = (
     <>
-      <Icon className="text-aomi-muted size-4 shrink-0" />
+      <span data-card-mark={mark} className="contents">
+        <Icon className="text-aomi-muted size-4 shrink-0" />
+      </span>
       <span
         data-card-title
         className="type-control min-w-0 flex-1 truncate font-medium"

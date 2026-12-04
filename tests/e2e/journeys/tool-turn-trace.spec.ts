@@ -9,6 +9,25 @@ test("a tool turn keeps its trace beside the final answer", async ({
   const step = widget.trace.getByTestId(testIds.traceStep).first();
   await expect(step).toBeVisible();
   // The row is the host's display, as given.
-  await expect(step).toHaveText("Checked ETH balance");
+  await expect(
+    step.getByText("Checked ETH balance", { exact: true }),
+  ).toBeVisible();
   await expect(widget.trace.getByText("1.5 ETH")).toBeVisible();
+});
+
+test("a call the host is still working on reads as running", async ({
+  widget,
+}) => {
+  // The fake host holds the turn after the call's progress update.
+  await widget.submit("[slow] balance");
+  await expect(widget.stop).toBeVisible();
+  const step = widget.trace.getByTestId(testIds.traceStep).first();
+  await expect(
+    step.getByText("Checking ETH balance", { exact: true }),
+  ).toBeVisible();
+  await expect(step).toContainText("Running");
+  await expect(widget.trace.getByText("Checked ETH balance")).toHaveCount(0);
+  await expect(widget.trace.getByText("1.5 ETH")).toHaveCount(0);
+  await widget.stop.click();
+  await expect(widget.stop).toBeHidden();
 });
