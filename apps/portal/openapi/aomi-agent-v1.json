@@ -9809,7 +9809,7 @@
         }
       },
       "DisplayChip": {
-        "description": "One typed chip. Token text always comes from the host's token registry: a vouched token shows its ticker and logo, any other its short address in the warning style. An amount of exactly nothing never shows.",
+        "description": "One typed chip. Every address-like value goes through one resolver: a token the registry vouches for (ticker and mark), a contract of a package active in the thread (package logo and name), one of the person's wallets (its name and logo), a token by the symbol it claims on chain (generic mark, never vouched; a claim copying a vouched ticker shows the address with `lookalike`), else the short address (only as a target or a party). An amount of exactly nothing shows only as a balance answer of a token known by its symbol.",
         "oneOf": [
           {
             "type": "object",
@@ -9823,6 +9823,10 @@
               "icon": {
                 "type": "string",
                 "description": "Icon key: `glyph:<name>`, `package:<id>`, `wallet:<brand>`, `chain:<caip2>` or `token:<id>`."
+              },
+              "to": {
+                "type": "string",
+                "description": "A route's destination (CAIP-2); the label then reads `Base → Solana` and `chain` is the source."
               },
               "kind": {
                 "const": "chain"
@@ -9848,22 +9852,28 @@
               },
               "amount": {
                 "type": "string",
-                "description": "As shown, sized by space: about four significant digits with thousands separators, abbreviated only from 100M (`3.21`, `0.000347`, `50,000`, `123.5M`), dust as `<0.00000001`; whole tokens when `whole` is present, base units when only `units` is (the label then says `raw`); `all` for a uint's largest value. The exact value is `whole` (else `units`)."
+                "description": "As shown, sized by space: about four significant digits with thousands separators, abbreviated from 1M (`3.21`, `0.000347`, `50,000`, `16.86M`), dust as `<0.00000001`; an allowance rounds up and keeps its precision's zeros (`54.80`); whole tokens when `whole` is present, base units when only `units` is (the label then says `raw`); `all` for a uint's largest value. The exact value is `whole` (else `units`)."
               },
               "icon": {
                 "type": "string",
-                "description": "The token's round icon key: `token:<id>`, or `token:generic` (the round generic coin) when it has no mark."
+                "description": "The token's icon key: `token:<id>`, or `token:generic` (the generic token mark: a neutral disc with up to three characters of `symbol`, `?` without one) when it has no mark of its own."
               },
               "badge": {
                 "type": "string",
                 "description": "A token that stands for another (a receipt, a bridged copy) carries its own mark here, drawn in the corner of `icon` (the underlying's mark): `token:<id>`, or `package:<id>` (served at /api/packages/<id>/icon) for a protocol receipt without a mark of its own. Absent otherwise."
               },
               "vouched": {
-                "type": "boolean"
+                "type": "boolean",
+                "description": "The registry names the token; otherwise the chip takes the warning style."
               },
               "symbol": {
                 "type": "string",
-                "description": "The vouched ticker alone (what sums of one token name); absent when unvouched."
+                "description": "The ticker alone: vouched, else the one the token claims on chain (what the generic mark shows and sums of one token name); absent when neither."
+              },
+              "direction": {
+                "type": "string",
+                "enum": ["in", "out"],
+                "description": "Money arriving (`in`, label `+…`) or leaving (`out`, label `−…`): a simulation's or receipt's effect, or what a prepared call sends."
               },
               "units": {
                 "type": "string",
@@ -9963,11 +9973,19 @@
               },
               "icon": {
                 "type": "string",
-                "description": "The token's round icon key: `token:<id>`, or `token:generic` (the round generic coin) when it has no mark."
+                "description": "The token's icon key: `token:<id>`, or `token:generic` (the generic token mark: a neutral disc with up to three characters of `symbol`, `?` without one) when it has no mark of its own."
               },
               "badge": {
                 "type": "string",
                 "description": "A token that stands for another (a receipt, a bridged copy) carries its own mark here, drawn in the corner of `icon` (the underlying's mark): `token:<id>`, or `package:<id>` (served at /api/packages/<id>/icon) for a protocol receipt without a mark of its own. Absent otherwise."
+              },
+              "vouched": {
+                "type": "boolean",
+                "description": "Absent means true. `false`: the label is the symbol the token claims on chain, drawn with `token:generic`."
+              },
+              "lookalike": {
+                "type": "boolean",
+                "description": "Its claimed symbol copies a vouched ticker: the label is its short address; show a warning."
               },
               "kind": {
                 "const": "token"
@@ -9989,11 +10007,11 @@
               },
               "address": {
                 "type": "string",
-                "description": "A token the host does not vouch for."
+                "description": "An address nothing names (no token, package contract or wallet of the person's): a target, holder, recipient or spender."
               },
               "icon": {
                 "type": "string",
-                "description": "The token's round icon key: `token:<id>`, or `token:generic` (the round generic coin) when it has no mark."
+                "description": "`glyph:contract`."
               },
               "kind": {
                 "const": "address"
@@ -10018,7 +10036,11 @@
               },
               "icon": {
                 "type": "string",
-                "description": "Icon key: `glyph:<name>`, `package:<id>`, `wallet:<brand>`, `chain:<caip2>` or `token:<id>`."
+                "description": "`package:<id>`: the declaring package's logo."
+              },
+              "name": {
+                "type": "string",
+                "description": "The contract's own name (`Aave data provider`), for hover and details; the label is the package's display name."
               },
               "kind": {
                 "const": "contract"
@@ -10062,6 +10084,30 @@
               "of": {
                 "type": "string"
               },
+              "marks": {
+                "type": "array",
+                "maxItems": 3,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["icon"],
+                  "properties": {
+                    "icon": {
+                      "type": "string",
+                      "description": "The token's icon key: `token:<id>`, or `token:generic` (the generic token mark: a neutral disc with up to three characters of `symbol`, `?` without one) when it has no mark of its own."
+                    },
+                    "badge": {
+                      "type": "string",
+                      "description": "A token that stands for another (a receipt, a bridged copy) carries its own mark here, drawn in the corner of `icon` (the underlying's mark): `token:<id>`, or `package:<id>` (served at /api/packages/<id>/icon) for a protocol receipt without a mark of its own. Absent otherwise."
+                    },
+                    "symbol": {
+                      "type": "string",
+                      "description": "For `token:generic`: the symbol the token claims on chain, whose first characters the mark shows."
+                    }
+                  }
+                },
+                "description": "A pile of tokens: up to three of their marks, drawn overlapping before the label (`3 tokens`)."
+              },
               "kind": {
                 "const": "count"
               },
@@ -10088,7 +10134,8 @@
                   "signed",
                   "confirmed",
                   "done"
-                ]
+                ],
+                "description": "Sent only when it informs: failed, not sent, refused, awaiting a signature or approval, in flight (`pending`, `signed`)."
               },
               "icon": {
                 "type": "string",
@@ -10129,16 +10176,31 @@
       "Display": {
         "type": "object",
         "additionalProperties": false,
-        "description": "How a person sees a tool step or a commit card. The title is the model's: a step's `topic`, a card's staged `description` (fitted to one row); without one, the package contract's or package's name, else the tool's name. Failure shows in the status chip, never in the title. Chips name what the call executed: its result's chain, holder and token.",
+        "description": "How a person sees a tool step or a commit card. The title is the model's: a step's `topic`, a card's staged `description` (fitted to one row); without one, the package contract's or package's name, else the tool's name. Failure shows in the status chip, never in the title. Chips name what the call executed: its result's chain, target, holder and token.",
         "required": ["icon", "title", "phrase", "tier", "chips"],
         "properties": {
           "icon": {
             "type": "string",
-            "description": "Icon key: `glyph:<name>`, `package:<id>`, `wallet:<brand>`, `chain:<caip2>` or `token:<id>`."
-          },
-          "badge": {
-            "type": "string",
-            "description": "The corner badge on `icon` for a row led by a token that stands for another (USDC.e's bridge on USDC's mark): `token:<id>` or `package:<id>`, as the token's chips carry it. Absent otherwise."
+            "enum": [
+              "glyph:contract-read",
+              "glyph:coins",
+              "glyph:search",
+              "glyph:quote",
+              "glyph:prepare",
+              "glyph:stage",
+              "glyph:simulate",
+              "glyph:sign",
+              "glyph:approve",
+              "glyph:package",
+              "glyph:globe",
+              "glyph:wallet",
+              "glyph:clock",
+              "glyph:agent",
+              "glyph:network",
+              "glyph:prohibit",
+              "glyph:tool"
+            ],
+            "description": "The kind of action: read, balance, search/lookup, quote, prepare, stage, simulate, sign/commit, approve, package (activation, skills), web, wallet management, schedule, agent, network context, discard, any other tool. Brands only ever show inside chips."
           },
           "title": {
             "type": "object",
@@ -10194,16 +10256,36 @@
           },
           "chips": {
             "type": "array",
-            "minItems": 1,
+            "description": "Only chips that inform, in one order: chain (a route is one chip), target (what the call hits), subject (whose address or which asset: one, the person's wallet before a token before a contract before a stranger), answer or amounts (real quantities only) and counts, at most four in all; then a status that informs. A context step may have none.",
             "items": {
               "$ref": "#/components/schemas/DisplayChip"
+            }
+          },
+          "details": {
+            "type": "array",
+            "description": "What the expanded step shows decoded: the function, each typed result field by name (an address as a chip named by the same resolver), the staged call, setup instructions, other subjects, a card's approved spenders (`Spender`).",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["label"],
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                },
+                "chip": {
+                  "$ref": "#/components/schemas/DisplayChip"
+                }
+              }
             }
           },
           "result": {
             "type": "object",
             "additionalProperties": false,
             "required": ["kind", "chip"],
-            "description": "This step's part of its burst header's Result chip.",
+            "description": "This step's part of its burst header's Result chip. A passed simulation's moved result belongs to the steps it folds into.",
             "properties": {
               "kind": {
                 "type": "string",
@@ -10211,6 +10293,10 @@
               },
               "chip": {
                 "$ref": "#/components/schemas/DisplayChip"
+              },
+              "received": {
+                "$ref": "#/components/schemas/DisplayChip",
+                "description": "For `moved`: what arrives, shown after `chip` (what leaves): `−54.79 USDT → +54.51 USDC`."
               }
             }
           },
@@ -10218,7 +10304,7 @@
             "type": "object",
             "additionalProperties": false,
             "required": ["key", "running", "done"],
-            "description": "Three or more steps of one burst sharing `key` fold into one row, titled by this step's title with ` ×{n}`. Only on successful reads.",
+            "description": "Identical consecutive rows (same tool, target and title) fold into one row, titled by this step's title with ` ×{n}`; opened, each item shows its own subject and amount. Only on successful reads.",
             "properties": {
               "key": {
                 "type": "string",
@@ -10236,7 +10322,7 @@
             "type": "object",
             "additionalProperties": false,
             "required": ["kind", "into"],
-            "description": "The step folds into another step of its burst whose `refs` hold one of `into`: an approval into the staged call to its spender, a passed simulation into the calls it simulated. Never on a failed step.",
+            "description": "The step folds into another step of its burst whose `refs` hold one of `into`: an approval into the staged call to its spender, a passed simulation into the calls it simulated (its `result` then shows on that step). Never on a failed step.",
             "properties": {
               "kind": {
                 "type": "string",

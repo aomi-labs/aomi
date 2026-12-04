@@ -28,7 +28,8 @@ export const groupedExact = (text: string): string =>
 export type Rounding = "nearest" | "up" | "down";
 
 /** `integer.fraction` rounded to `decimals` places by `round`, trailing
- * zeros dropped. */
+ * zeros dropped, except where an inexact amount rounded up keeps them, so a
+ * cap shows the precision it was cut at (54.790992 reads "54.80"). */
 function rounded(
   integer: string,
   fraction: string,
@@ -47,8 +48,9 @@ function rounded(
     .toString()
     .padStart(decimals + 1, "0");
   const whole = value.slice(0, value.length - decimals);
-  const cut = value.slice(value.length - decimals).replace(/0+$/, "");
-  return { whole, cut };
+  const digits = value.slice(value.length - decimals);
+  const kept = round === "up" && /[1-9]/.test(rest);
+  return { whole, cut: kept ? digits : digits.replace(/0+$/, "") };
 }
 
 /**

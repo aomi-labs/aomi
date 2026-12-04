@@ -536,7 +536,7 @@ describe("active transaction presentation", () => {
           view={stepView(
             "activate_package",
             {
-              icon: "package:aomi/hoodit",
+              icon: "glyph:package",
               title: {
                 running: "Activating Hoodit",
                 done: "Activated Hoodit",
@@ -546,7 +546,7 @@ describe("active transaction presentation", () => {
               tier: 4,
               quiet: true,
               chips: [
-                { kind: "text", icon: "glyph:globe", label: "off-chain" },
+                { kind: "text", icon: "package:aomi/hoodit", label: "Hoodit" },
               ],
             },
             true,
@@ -563,8 +563,13 @@ describe("active transaction presentation", () => {
     expect(
       sidebarBadge?.querySelector('[data-testid="hoodit-mark"]'),
     ).not.toBeNull();
-    const row = screen.getByText("Activated Hoodit").closest("button")!;
-    expect(row.querySelector('[data-testid="hoodit-mark"]')).not.toBeNull();
+    // The row leads with the package glyph; the Library icon is in its chip.
+    const row = screen
+      .getByText("Activated Hoodit")
+      .closest(".aui-working-step")!;
+    expect(
+      row.querySelector('[data-chip="text"] [data-testid="hoodit-mark"]'),
+    ).not.toBeNull();
     expect(screen.getByTitle("LI.FI")).toHaveTextContent("LI.FI");
   });
 

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { traceIcon } from "./trace-icons";
 
 const mark = (key: string, badge?: string) => {
-  const Icon = traceIcon(key, undefined, badge);
+  const Icon = traceIcon(key, undefined, { badge });
   return render(
     <Icon className="size-4" />,
   ).container.querySelector<HTMLElement>("[data-token-mark]");
@@ -40,9 +40,19 @@ describe("token icon keys", () => {
     );
   });
 
-  it("draws the plain ring for token:generic and for a token whose icon fails", async () => {
-    expect(mark("token:generic")?.dataset.tokenMark).toBe("default");
-    // The host answers 404 for an unknown token: the image fails to load.
+  it("draws an unknown token as a neutral disc with up to three characters of its symbol", async () => {
+    const generic = (symbol?: string) => {
+      const Icon = traceIcon("token:generic", undefined, { symbol });
+      return render(<Icon className="size-4" />).container.querySelector(
+        "[data-token-mark]",
+      );
+    };
+    const abasusdc = generic("aBasUSDC");
+    expect(abasusdc?.getAttribute("data-token-mark")).toBe("generic");
+    expect(abasusdc).toHaveClass("size-4");
+    expect(abasusdc?.getAttribute("data-token-symbol")).toBe("aBa");
+    expect(generic()?.getAttribute("data-token-symbol")).toBe("?");
+    // A token whose icon fails to load (the host's 404) draws the same disc.
     vi.stubGlobal(
       "Image",
       class {
@@ -52,13 +62,14 @@ describe("token icon keys", () => {
         }
       },
     );
-    const Icon = traceIcon("token:not-a-token");
+    const Icon = traceIcon("token:not-a-token", undefined, { symbol: "NAT" });
     const { container } = render(<Icon className="size-4" />);
     await waitFor(() =>
       expect(
-        container.querySelector<HTMLElement>("[data-token-mark]")?.dataset
-          .tokenMark,
-      ).toBe("default"),
+        container
+          .querySelector("[data-token-mark]")
+          ?.getAttribute("data-token-symbol"),
+      ).toBe("NAT"),
     );
   });
 });

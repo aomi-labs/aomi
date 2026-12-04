@@ -239,7 +239,7 @@ describe("WorkingTrace", () => {
     }
   });
 
-  it("shows the host's first three chips in order and a waiting marker", () => {
+  it("shows every chip the host sends, in its order, and a waiting marker", () => {
     const { getByText, queryByText, container } = render(
       <ToolStepRow
         view={view({
@@ -253,14 +253,13 @@ describe("WorkingTrace", () => {
               label: "Awaiting signature",
               icon: "glyph:pending",
             },
-            text("glyph:wallet", "hidden"),
+            text("glyph:wallet", "Rabby"),
           ],
         })}
         active={false}
         animate={false}
       />,
     );
-    expect(queryByText("hidden")).not.toBeInTheDocument();
     expect(queryByText(/more/)).not.toBeInTheDocument();
     expect(getByText("Asked you to sign 1 transaction")).toBeInTheDocument();
     expect(hasIcon(container, ClockIcon)).toBe(true);
@@ -269,32 +268,7 @@ describe("WorkingTrace", () => {
         container.querySelector(".aui-working-step-chips")!.children,
         (chip) => chip.textContent,
       ),
-    ).toEqual(["Arc", "1 transaction", "Awaiting signature"]);
-  });
-
-  it("draws a bridged balance row's badge on its token mark", () => {
-    const display: Display = {
-      icon: "token:usdc",
-      badge: "token:usdc-e",
-      title: {
-        running: "Checking",
-        done: "Checked USDC.e balance",
-        source: "host",
-      },
-      phrase: { verb: "Checked", noun: "USDC.e balance" },
-      tier: 3,
-      chips: [text("glyph:network", "Base")],
-    };
-    const { container } = render(
-      <ToolStepRow
-        view={stepView("balance", display, true)}
-        active={false}
-        animate={false}
-      />,
-    );
-    const mark = container.querySelector<HTMLElement>("[data-token-mark]");
-    expect(mark?.dataset.tokenMark).toBe("/api/tokens/usdc/icon");
-    expect(mark?.dataset.tokenBadge).toBe("/api/tokens/usdc-e/icon");
+    ).toEqual(["Arc", "1 transaction", "Awaiting signature", "Rabby"]);
   });
 
   it("shows a cut chip amount exact and grouped on tap, hover-only in a header (G9 D2-9)", () => {
@@ -302,7 +276,7 @@ describe("WorkingTrace", () => {
       whole: "16857679.464198",
     });
     const display: Display = {
-      icon: "token:usdc",
+      icon: "glyph:coins",
       title: { running: "Checking", done: "Checked supply", source: "host" },
       phrase: { verb: "Checked", noun: "supply" },
       tier: 3,
@@ -1044,7 +1018,7 @@ describe("reading a shortened output", () => {
     const shown = (part: ReturnType<typeof read>) => ({
       ...part,
       display: {
-        icon: "glyph:receipt",
+        icon: "glyph:search" as const,
         title: {
           running: "Reading saved result",
           done: "Read saved result",

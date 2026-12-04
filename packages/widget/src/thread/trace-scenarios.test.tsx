@@ -106,7 +106,7 @@ describe("the playground scenarios, rendered from display", () => {
     expect(group.getByText("Checked USDT balance ×9")).toBeTruthy();
     expect(
       [...rows[0]!.querySelectorAll("[data-chip]")].map((c) => c.textContent),
-    ).toEqual(["3 chains", "0.4593 USDT", "8 empty"]);
+    ).toEqual(["0.4593 USDT"]);
     expect(rows[1]).toHaveAttribute("data-quiet", "true");
     fireEvent.click(group.getByText("Checked USDT balance ×9"));
     const members = bursts[0]!.querySelector(
@@ -134,13 +134,6 @@ describe("the playground scenarios, rendered from display", () => {
     const chip = row.querySelector('[data-chip="contract"]')!;
     expect(chip).toHaveTextContent("Uniswap router");
     expect(chip).toHaveAttribute("title", "Uniswap router · 0x2626…e481");
-  });
-
-  it("leads a package's burst with its Library icon", () => {
-    const { bursts } = renderScenario(SCENARIOS[1]!);
-    expect(
-      lineOf(bursts[1]!).querySelector('[data-testid="morpho-mark"]'),
-    ).not.toBeNull();
   });
 
   it("shows Solana chains and a wallet waiting to sign", () => {
@@ -259,7 +252,7 @@ describe("review scenarios, rendered", () => {
       />,
     );
   const balance = step("Checked", "ETH balance", {
-    icon: "token:eth",
+    icon: "glyph:coins",
     chips: [BASE, wallet("rabby", "Rabby")],
   });
 
@@ -308,8 +301,8 @@ describe("review scenarios, rendered", () => {
     const members = container.querySelector(
       '[data-testid="trace-group-members"]',
     )!;
-    expect(members.children[0]).toHaveTextContent("ABase6 tokens");
-    expect(members.children[2]).toHaveTextContent("Checked holdingsBase5 USDC");
+    expect(members.children[0]).toHaveTextContent("A6 tokens");
+    expect(members.children[2]).toHaveTextContent("Checked holdings5 USDC");
     expect(members.children[2]!.textContent!.match(/5 USDC/g)).toHaveLength(1);
   });
 
@@ -364,35 +357,16 @@ describe("review scenarios, rendered", () => {
     expect(container.textContent).not.toMatch(/mainnet|devnet|unknown/i);
   });
 
-  it("B9: a contract chip drops a logo the lead already shows, keeps a distinct one", () => {
-    const own = contract(BASE, "aomi/aave", "Aave pool", "0xpool");
-    const other = contract(BASE, "aomi/uniswap", "Uniswap router", "0xrouter");
-    const read = (chip: DisplayChip) =>
-      step("Read", "pool", {
-        owner: "Aave",
-        tier: 2,
-        icon: "package:aomi/aave",
-        chips: [BASE, chip],
-      });
-    const { container } = renderParts([part("1", read(own))]);
-    const chip = container.querySelector('[data-chip="contract"]')!;
-    expect(chip.querySelector("svg, [data-package-mark]")).toBeNull();
-    expect(chip).toHaveTextContent("Aave pool");
-    expect(chip).toHaveAttribute("title", "Aave pool · 0xpool");
-    const second = renderParts([part("2", read(other))]);
-    expect(
-      second.container
-        .querySelector('[data-chip="contract"]')!
-        .querySelector("svg, span[style], [data-package-mark]"),
-    ).not.toBeNull();
-  });
-
-  it("B9: a failed package row keeps its logo; the failure is a muted mark", () => {
+  it("B9: a failed package row keeps its kind mark and logo chip; the failure is a muted mark", () => {
     const failed = step("Read", "pool", {
       owner: "Morpho",
       tier: 2,
-      icon: "package:aomi/morpho",
-      chips: [BASE, status("failed", "Failed")],
+      icon: "glyph:contract-read",
+      chips: [
+        BASE,
+        contract(BASE, "aomi/morpho", "Morpho", "0xvault"),
+        status("failed", "Failed"),
+      ],
       ...problem("Rpc unavailable"),
     });
     const { container } = render(
@@ -409,10 +383,8 @@ describe("review scenarios, rendered", () => {
         />
       </TraceAttributionContext.Provider>,
     );
-    const marker = container.querySelector(
-      ".aui-working-step-header > span:first-child",
-    )!;
-    expect(marker.querySelector('[data-testid="morpho-mark"]')).not.toBeNull();
+    const chip = container.querySelector('[data-chip="contract"]')!;
+    expect(chip.querySelector('[data-testid="morpho-mark"]')).not.toBeNull();
     expect(container.querySelector('[data-status="failed"]')).toHaveClass(
       "text-aomi-muted",
     );

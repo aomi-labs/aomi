@@ -5,7 +5,7 @@ import type { Action, CommitView, Display, Event } from "@aomi-labs/client";
 import { selectActivity, type ActivityTransaction } from "./model";
 import { HistoryRow, ToSignWell, TransactionCard } from "./transactions";
 import { balanceChangeNetwork } from "./presentation";
-import { CircleIcon, PaperPlaneTiltIcon, StackIcon } from "@/icons/ui-icons";
+import { CircleIcon, SignatureIcon, StackIcon } from "@/icons/ui-icons";
 import { hasIcon } from "@/test/icon-glyph";
 
 function renderTransaction(overrides: Partial<ActivityTransaction>) {
@@ -181,7 +181,10 @@ describe("card headings from the host's display", () => {
     event_id: `e-${sequence}`,
     occurred_at: sequence,
   });
-  const shownAs = (title: string, icon = "glyph:send"): Display => ({
+  const shownAs = (
+    title: string,
+    icon: Display["icon"] = "glyph:sign",
+  ): Display => ({
     icon,
     title: { running: title, done: title, source: "host" },
     phrase: { verb: "Prepared", noun: title },
@@ -406,7 +409,7 @@ describe("card headings from the host's display", () => {
             },
           ],
         },
-        shownAs(description, id === 1 ? "glyph:approve" : "glyph:swap"),
+        shownAs(description, id === 1 ? "glyph:approve" : "glyph:prepare"),
       );
     const wallet: Event = {
       ...meta(3),
@@ -447,10 +450,10 @@ describe("card headings from the host's display", () => {
     const assembled = selectActivity(
       [ix(1, "Approve delegate", "AQ=="), ix(2, "Swap SOL", "Ag=="), wallet],
       [],
-      [commit({ display: shownAs("Swap SOL for USDC", "glyph:swap") })],
+      [commit({ display: shownAs("Swap SOL for USDC", "glyph:prepare") })],
     );
     expect(assembled.transactions.map((tx) => tx.face)).toEqual([
-      { title: "Swap SOL for USDC", icon: "glyph:swap" },
+      { title: "Swap SOL for USDC", icon: "glyph:prepare" },
     ]);
   });
 
@@ -478,7 +481,7 @@ describe("card headings from the host's display", () => {
       />,
     );
     expect(headings(card.container)).toEqual(["Send 1 wei"]);
-    expect(hasIcon(card.container, PaperPlaneTiltIcon)).toBe(true);
+    expect(hasIcon(card.container, SignatureIcon)).toBe(true);
     card.unmount();
 
     const committed = selectActivity(
@@ -489,7 +492,7 @@ describe("card headings from the host's display", () => {
           stage_id: "evm:1",
           chain_family: "evm",
           chain_ref: "8453",
-          display: shownAs("Send 1 wei to Alice", "glyph:send"),
+          display: shownAs("Send 1 wei to Alice", "glyph:sign"),
         }),
       ],
     );

@@ -5,6 +5,7 @@ import {
   type StepOutcome,
 } from "@aomi-labs/client/trace";
 import { groupedExact, shownAmount } from "@/lib/amount";
+import type { TokenMark } from "./trace-icons";
 
 /**
  * How the trace shows the host's `display`: one row per step, steps sharing a
@@ -13,12 +14,13 @@ import { groupedExact, shownAmount } from "@/lib/amount";
  * and adds up only what the host's chips prove can be added.
  */
 
+/** What a step moved: what leaves (`chip`) and what arrives (`received`). */
+export type Moved = { chip: DisplayChip; received?: DisplayChip };
+
 /** One step as its row shows it. */
 export type StepView = {
-  /** Icon key: `glyph:`, `package:`, `wallet:`, `chain:` or `token:`. */
+  /** Icon key: the host's kind of action (`glyph:`), or the trace's own. */
   icon: string;
-  /** The corner badge on `icon` (USDC.e's bridge on USDC's mark). */
-  badge?: string;
   title: string;
   chips: readonly DisplayChip[];
   quiet: boolean;
@@ -26,6 +28,8 @@ export type StepView = {
   outcome: StepOutcome;
   /** Absent for an event the host sent without one: a plain row. */
   display?: Display;
+  /** The money a passed simulation folded into this step moves. */
+  moved?: Moved;
 };
 
 type Chip<K extends DisplayChip["kind"]> = Extract<DisplayChip, { kind: K }>;
@@ -49,7 +53,6 @@ export function stepView(
     };
   return {
     icon: display.icon,
-    ...(display.badge ? { badge: display.badge } : {}),
     title: done ? display.title.done : display.title.running,
     chips: display.chips,
     quiet: display.quiet === true,
@@ -59,25 +62,33 @@ export function stepView(
   };
 }
 
-/** The icon a chip draws: its own, else (kinds the host sends without one)
- * what the kind stands for. */
-export function chipIcon(chip: DisplayChip): string {
+/** The icon a chip draws: its own, the warning for a token whose claimed
+ * symbol copies a vouched one, coins for an unbound amount; none for a count
+ * (a pile of tokens draws its marks instead). */
+export function chipIcon(chip: DisplayChip): string | undefined {
   switch (chip.kind) {
     case "unbound":
       return "glyph:coins";
     case "count":
-      return "glyph:stack";
+      return undefined;
+    case "token":
+      return chip.lookalike ? "glyph:warning" : chip.icon;
     default:
       return chip.icon;
   }
 }
 
-/** The badge a chip's token mark carries (a receipt or bridged copy's own
- * mark beside the underlying's): only where it draws a vouched token. */
-export function chipBadge(chip: DisplayChip): string | undefined {
-  return chip.kind === "token" || (chip.kind === "amount" && chip.vouched)
-    ? chip.badge
-    : undefined;
+/** What a chip's token mark draws besides its key: a vouched token's badge
+ * (a receipt or bridged copy's own mark beside the underlying's), else the
+ * symbol the token claims on chain, for the generic disc. */
+export function chipMark(chip: DisplayChip): TokenMark {
+  if (chip.kind === "token")
+    return chip.vouched === false
+      ? { symbol: chip.lookalike ? undefined : chip.label }
+      : { badge: chip.badge };
+  if (chip.kind === "amount")
+    return chip.vouched ? { badge: chip.badge } : { symbol: chip.symbol };
+  return {};
 }
 
 /** The chip's text: the host's label, and how many values hold it. The one
@@ -99,13 +110,32 @@ export function chipExact(chip: DisplayChip): string | undefined {
   return groupedExact([value, symbol, count].filter(Boolean).join(" "));
 }
 
-/** The chip's hover: its exact value (else its label), then the address it
- * stands for. */
+/** The chip's hover: its exact value (else its label), the contract's own
+ * name, then the address it stands for. */
 export function chipTitle(chip: DisplayChip): string {
-  const exact = chipExact(chip) ?? chipLabel(chip);
-  const address = "address" in chip ? chip.address : undefined;
-  return address ? `${exact} · ${address}` : exact;
+  return [
+    chipExact(chip) ?? chipLabel(chip),
+    chip.kind === "contract" ? chip.name : undefined,
+    "address" in chip ? chip.address : undefined,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
+
+const EVM_ADDRESS = /^0x[0-9a-f]{40}$/i;
+
+/** What a chip names (kind, label, chain, address): equal keys, same chip.
+ * An EVM address in one case (the host keeps a supplied spelling), Solana's
+ * as written. */
+export const chipKey = (chip: DisplayChip): string => {
+  const address = "address" in chip ? (chip.address ?? "") : "";
+  return [
+    chip.kind,
+    chip.label,
+    "chain" in chip ? chip.chain : "",
+    EVM_ADDRESS.test(address) ? address.toLowerCase() : address,
+  ].join("|");
+};
 
 /** A step's status in the host's words ("Not sent", "Reverted"), if any. */
 export const statusLabel = (view: StepView): string | undefined =>
@@ -209,25 +239,21 @@ export function sumChips(
   };
 }
 
-const EVM_ADDRESS = /^0x[0-9a-f]{40}$/i;
+/** A quantity or a status: what a row found, not what it was about. */
+const isFound = (chip: DisplayChip) =>
+  chip.kind === "amount" || chip.kind === "unbound" || chip.kind === "status";
 
-/** The wallet a read answered for, by address: EVM in one case (the host
- * keeps a supplied address's spelling), Solana as written. */
-const holderOf = (view: StepView): string | undefined => {
-  const address = view.chips.find(
-    (chip): chip is Chip<"wallet"> => chip.kind === "wallet",
-  )?.address;
-  return address && EVM_ADDRESS.test(address) ? address.toLowerCase() : address;
-};
+/** What a read was about (its chain, target and subject), as one key. */
+const subjectOf = (view: StepView): string =>
+  view.chips
+    .filter((chip) => !isFound(chip))
+    .map(chipKey)
+    .join("\u0000");
 
-/** Every view names its own holder, and no holder twice. */
-const distinctHolders = (views: readonly StepView[]): boolean => {
-  const holders = views.map(holderOf);
-  return (
-    holders.every((holder) => holder !== undefined) &&
-    new Set(holders).size === holders.length
-  );
-};
+/** No two views are about the same thing, so their answers never count one
+ * holding twice. */
+const distinctSubjects = (views: readonly StepView[]): boolean =>
+  new Set(views.map(subjectOf)).size === views.length;
 
 /** What non-empty amounts add up to: one passes as is, more must sum. */
 const totalOf = (chips: readonly DisplayChip[]): DisplayChip | undefined => {
@@ -246,7 +272,7 @@ const sumAnswers = (
   const key = views[0]?.display?.group?.key;
   if (!key || views.some((view) => view.display?.group?.key !== key))
     return undefined;
-  if (!distinctHolders(views)) return undefined;
+  if (!distinctSubjects(views)) return undefined;
   return totalOf(answers.map((answer) => answer.chip));
 };
 
@@ -260,46 +286,40 @@ export type TraceRow<S> =
 
 type Groupable = { view: StepView; groupable: boolean };
 
-const GROUP_MIN = 3;
+/** Identical rows from two on fold. */
+const GROUP_MIN = 2;
 /** Package reads, host reads and context; writes and signing stay apart. */
 const READ_TIER = 2;
 
 const amountOf = (view: StepView): Chip<"amount"> | undefined =>
   view.chips.find((chip): chip is Chip<"amount"> => chip.kind === "amount");
 
-/** A group row's chips: its chains (a count from three on), and, when the
- * members are different wallets, what they hold of one asset and how many
- * hold nothing. */
+/** A group row's chips: what every member shares (chain, target), and what
+ * they hold of one token when each is about a different subject. */
 function groupChips(views: readonly StepView[]): DisplayChip[] {
-  const chains = new Map<string, DisplayChip>();
-  for (const view of views)
-    for (const chip of view.chips)
-      if (chip.kind === "chain" && !chains.has(chip.chain))
-        chains.set(chip.chain, chip);
-  const chips: DisplayChip[] =
-    chains.size >= 3
-      ? [
-          {
-            kind: "text",
-            icon: "glyph:network",
-            label: `${chains.size} chains`,
-          },
-        ]
-      : [...chains.values()];
+  const shared = views[0]!.chips.filter(
+    (chip) =>
+      !isFound(chip) &&
+      views.every((view) =>
+        view.chips.some((other) => chipKey(other) === chipKey(chip)),
+      ),
+  );
   const amounts = views.flatMap((view) => amountOf(view) ?? []);
-  if (amounts.length === views.length && distinctHolders(views)) {
-    const total = totalOf(amounts);
-    if (total) chips.push(total);
-    const empty = amounts.filter(isEmptyAmount).length;
-    if (empty > 0)
-      chips.push({
-        kind: "text",
-        icon: "glyph:wallet",
-        label: `${empty} empty`,
-      });
-  }
-  return chips.slice(0, 3);
+  const total =
+    amounts.length === views.length && distinctSubjects(views)
+      ? totalOf(amounts)
+      : undefined;
+  return total ? [...shared, total] : shared;
 }
+
+/** A member's own chips: what the group row's shared chips do not already
+ * say (its subject and amount). */
+export const memberChips = (member: StepView, group: StepView) => {
+  const said = new Set(
+    group.chips.filter((chip) => !isFound(chip)).map(chipKey),
+  );
+  return member.chips.filter((chip) => !said.has(chipKey(chip)));
+};
 
 /** A group's members, the ones that found something first. */
 export function groupMembers<S extends { view: StepView }>(
@@ -312,9 +332,36 @@ export function groupMembers<S extends { view: StepView }>(
   return [...steps.filter((step) => !empty(step)), ...steps.filter(empty)];
 }
 
+/** The row a run of identical steps folds to: the host's group title. */
+function groupOf<S extends Groupable>(
+  key: string,
+  steps: S[],
+): Extract<TraceRow<S>, { kind: "group" }> {
+  const views = steps.map((step) => step.view);
+  const first = views[0]!;
+  const done = views.every((view) => view.done);
+  const template = done
+    ? first.display!.group!.done
+    : first.display!.group!.running;
+  return {
+    kind: "group",
+    key,
+    steps,
+    view: {
+      icon: first.icon,
+      title: template.replaceAll("{n}", String(views.length)),
+      chips: groupChips(views),
+      quiet: views.every((view) => view.quiet),
+      done,
+      outcome: "success",
+      display: first.display,
+    },
+  };
+}
+
 /**
- * Successful reads of one burst that share a group key fold into one row
- * (three or more), at the place of the first. Writes, failures and steps
+ * Consecutive successful reads of one burst with the same group key (same
+ * tool, target and title) fold into one row "×n". Writes, failures and steps
  * waiting on someone stay their own rows.
  */
 export function groupRows<S extends Groupable>(
@@ -326,49 +373,24 @@ export function groupRows<S extends Groupable>(
     (step.view.display?.tier ?? 0) >= READ_TIER
       ? step.view.display?.group?.key
       : undefined;
-  const sizes = new Map<string, number>();
-  for (const step of steps) {
-    const key = keyOf(step);
-    if (key) sizes.set(key, (sizes.get(key) ?? 0) + 1);
-  }
   const rows: TraceRow<S>[] = [];
-  const groups = new Map<string, Extract<TraceRow<S>, { kind: "group" }>>();
+  let run: S[] = [];
+  let runKey: string | undefined;
+  const flush = () => {
+    if (runKey && run.length >= GROUP_MIN) rows.push(groupOf(runKey, run));
+    else rows.push(...run.map((step) => ({ kind: "step" as const, step })));
+  };
   for (const step of steps) {
     const key = keyOf(step);
-    if (!key || (sizes.get(key) ?? 0) < GROUP_MIN) {
-      rows.push({ kind: "step", step });
+    if (key && key === runKey) {
+      run.push(step);
       continue;
     }
-    const group = groups.get(key);
-    if (group) group.steps.push(step);
-    else {
-      const row = {
-        kind: "group" as const,
-        key,
-        steps: [step],
-        view: step.view,
-      };
-      groups.set(key, row);
-      rows.push(row);
-    }
+    flush();
+    run = [step];
+    runKey = key;
   }
-  for (const group of groups.values()) {
-    const views = group.steps.map((step) => step.view);
-    const first = views[0]!;
-    const done = views.every((view) => view.done);
-    const template = done
-      ? first.display!.group!.done
-      : first.display!.group!.running;
-    group.view = {
-      icon: first.icon,
-      title: template.replaceAll("{n}", String(views.length)),
-      chips: groupChips(views),
-      quiet: views.every((view) => view.quiet),
-      done,
-      outcome: "success",
-      display: first.display,
-    };
-  }
+  flush();
   return rows;
 }
 
@@ -397,6 +419,39 @@ function absorbedViews(views: readonly StepView[]): Set<StepView> {
       );
     }),
   );
+}
+
+/**
+ * Each step a passed simulation folds into takes the simulation's moved
+ * result (`−54.79 USDT → +54.51 USDC`): the prepared or staged call is where
+ * the money moves, and the simulation is what says how much.
+ */
+export function foldMoved<S extends { view: StepView }>(
+  steps: readonly S[],
+): S[] {
+  const absorbed = absorbedViews(steps.map((step) => step.view));
+  const simulations = [...absorbed].filter(
+    (view) =>
+      view.display?.absorb?.kind === "simulate" &&
+      view.display.result?.kind === "moved",
+  );
+  return steps.map((step) => {
+    const refs = step.view.display?.refs ?? [];
+    const simulation = simulations.find(
+      (view) =>
+        view !== step.view &&
+        view.display!.absorb!.into.some((ref) => refs.includes(ref)),
+    );
+    if (!simulation) return step;
+    const { chip, received } = simulation.display!.result!;
+    return {
+      ...step,
+      view: {
+        ...step.view,
+        moved: { chip, ...(received ? { received } : {}) },
+      },
+    };
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -681,28 +736,40 @@ export function burstHeading<S extends { view: StepView }>(
 }
 
 /**
- * The one chip a folded burst shows: a problem first (from any step, folded
- * or not), then money that moves, then the answer to the question. What does
- * not provably add up shows none.
+ * What a folded burst shows as its result: a problem first (from any step,
+ * folded or not), then money that moves (a passed simulation's, over the
+ * calls it folds into), then the answer to the question. What does not
+ * provably add up shows none.
  */
-export function resultChip<S extends { view: StepView }>(
+export function burstResult<S extends { view: StepView }>(
   rows: readonly TraceRow<S>[],
-): DisplayChip | undefined {
+): Moved | undefined {
   const views = rows.flatMap(rowViews);
   const problem = views.find(
     (view) => view.display?.result?.kind === "problem",
   );
-  if (problem) return problem.display!.result!.chip;
+  if (problem) return { chip: problem.display!.result!.chip };
   const absorbed = absorbedViews(views);
-  const results = views.flatMap((view) =>
-    view.display?.result && !absorbed.has(view)
-      ? [{ view, ...view.display.result }]
-      : [],
-  );
+  const results = views.flatMap((view) => {
+    const result = view.display?.result;
+    const folded =
+      absorbed.has(view) &&
+      !(view.display?.absorb?.kind === "simulate" && result?.kind === "moved");
+    return result && !folded && !view.moved ? [{ view, ...result }] : [];
+  });
   const moved = results.filter((result) => result.kind === "moved");
-  if (moved.length)
-    return moved.length === 1
-      ? moved[0]!.chip
+  if (moved.length === 1) {
+    const { chip, received } = moved[0]!;
+    return { chip, ...(received ? { received } : {}) };
+  }
+  if (moved.length) {
+    const total = moved.some((result) => result.received)
+      ? undefined
       : sumChips(moved.map((result) => result.chip));
-  return sumAnswers(results.filter((result) => result.kind === "answer"));
+    return total && { chip: total };
+  }
+  const answer = sumAnswers(
+    results.filter((result) => result.kind === "answer"),
+  );
+  return answer && { chip: answer };
 }

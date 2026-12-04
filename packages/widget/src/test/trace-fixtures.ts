@@ -192,7 +192,7 @@ export const balance = (
   extra: StepOptions = {},
 ) =>
   step("Checked", `${symbol} balance`, {
-    icon: `token:${symbol.toLowerCase()}`,
+    icon: "glyph:coins",
     chips: [on, amount(on, value, symbol), wallet("rabby", name)],
     ...answer(amount(on, value, symbol)),
     ...extra,
@@ -239,7 +239,7 @@ const askedToSign = (
 ) =>
   step("Asked you to sign", `${n} transactions`, {
     tier: 0,
-    icon: `wallet:${brand}`,
+    icon: "glyph:sign",
     chips: [
       wallet(brand, name),
       on,
@@ -248,14 +248,14 @@ const askedToSign = (
   });
 
 /** A package read. */
-const read = (noun: string, owner: string, pkg: string, chips: DisplayChip[]) =>
-  step("Checked", noun, { owner, tier: 2, icon: `package:${pkg}`, chips });
+const read = (noun: string, owner: string, chips: DisplayChip[]) =>
+  step("Checked", noun, { owner, tier: 2, icon: "glyph:contract-read", chips });
 
 /** A staged package write: its amount moves, `refs` name its call. */
 const prepared = (
   noun: string,
   owner: string | undefined,
-  icon: string,
+  icon: Display["icon"],
   value: Chip<"amount">,
   refs: string[],
   title?: string,
@@ -302,7 +302,7 @@ export const SCENARIOS: Scenario[] = [
     parts: [
       {
         steps: [
-          { ...quiet("Activated", "Swap"), icon: "package:aomi/swap" },
+          { ...quiet("Activated", "Swap"), icon: "glyph:package" },
           balance(BASE, "0.4593", "USDT"),
           balance(BASE, "0.00014", "ETH"),
           step("Found", "USDC", {
@@ -322,7 +322,7 @@ export const SCENARIOS: Scenario[] = [
           prepared(
             "USDT → USDC swap",
             undefined,
-            "package:aomi/swap",
+            "glyph:prepare",
             amount(BASE, "0.4593", "USDT"),
             ["call:2", UNISWAP],
           ),
@@ -339,30 +339,15 @@ export const SCENARIOS: Scenario[] = [
     parts: [
       {
         steps: [
-          read("vault asset", "Morpho", "aomi/morpho", [
-            BASE,
-            token(BASE, "USDC", USDC_BASE),
-          ]),
-          read("exit limit", "Morpho", "aomi/morpho", [
-            BASE,
-            amount(BASE, "1204.5", "USDC"),
-          ]),
-          read("USDC position", "Aave", "aomi/aave", [
-            BASE,
-            amount(BASE, "850", "USDC"),
-          ]),
-          read("collateral and debt", "Aave", "aomi/aave", [
-            BASE,
-            wallet("rabby", "Rabby"),
-          ]),
-          read("USDC liquidity", "Aave", "aomi/aave", [
+          read("vault asset", "Morpho", [BASE, token(BASE, "USDC", USDC_BASE)]),
+          read("exit limit", "Morpho", [BASE, amount(BASE, "1204.5", "USDC")]),
+          read("USDC position", "Aave", [BASE, amount(BASE, "850", "USDC")]),
+          read("collateral and debt", "Aave", [BASE, wallet("rabby", "Rabby")]),
+          read("USDC liquidity", "Aave", [
             BASE,
             amount(BASE, "4120388", "USDC"),
           ]),
-          read("USDC reserve", "Aave", "aomi/aave", [
-            BASE,
-            token(BASE, "USDC", USDC_BASE),
-          ]),
+          read("USDC reserve", "Aave", [BASE, token(BASE, "USDC", USDC_BASE)]),
           step("Checked", "withdrawal status", {
             source: "model",
             icon: "glyph:contract-read",
@@ -376,21 +361,21 @@ export const SCENARIOS: Scenario[] = [
           prepared(
             "withdrawal",
             "Morpho",
-            "package:aomi/morpho",
+            "glyph:prepare",
             amount(BASE, "1204.5", "USDC"),
             ["call:1"],
           ),
           prepared(
             "withdrawal",
             "Aave",
-            "package:aomi/aave",
+            "glyph:prepare",
             amount(BASE, "850", "USDC"),
             ["call:2"],
           ),
           prepared(
             "withdrawal",
             "Spark",
-            "glyph:arrow-up-right",
+            "glyph:prepare",
             amount(BASE, "312.08", "USDC"),
             ["call:3"],
           ),
@@ -438,7 +423,7 @@ export const SCENARIOS: Scenario[] = [
         steps: [
           {
             ...quiet("Activated", "Jupiter and Marinade", SOLANA),
-            icon: "package:aomi/swap",
+            icon: "glyph:package",
           },
           quiet("Checked", "Solana cluster", SOLANA),
           balance(SOLANA, "4.21", "SOL", "Phantom"),
@@ -446,7 +431,7 @@ export const SCENARIOS: Scenario[] = [
             owner: "Jupiter",
             title: "Quoted SOL → USDC swap",
             tier: 2,
-            icon: "package:aomi/jupiter",
+            icon: "glyph:quote",
             chips: [
               SOLANA,
               amount(SOLANA, "1.5", "SOL"),
@@ -456,7 +441,7 @@ export const SCENARIOS: Scenario[] = [
           prepared(
             "swap",
             "Jupiter",
-            "package:aomi/jupiter",
+            "glyph:prepare",
             amount(SOLANA, "1.5", "SOL"),
             ["ix:1"],
             "Prepared SOL → USDC swap",
@@ -464,7 +449,7 @@ export const SCENARIOS: Scenario[] = [
           prepared(
             "stake",
             "Marinade",
-            "package:aomi/marinade",
+            "glyph:prepare",
             amount(SOLANA, "2", "SOL"),
             ["ix:2"],
             "Prepared SOL stake",
@@ -517,10 +502,7 @@ export const SCENARIOS: Scenario[] = [
       { note: "You owe 120 USDC on Aave (Base)." },
       {
         steps: [
-          read("USDC debt", "Aave", "aomi/aave", [
-            BASE,
-            amount(BASE, "120", "USDC"),
-          ]),
+          read("USDC debt", "Aave", [BASE, amount(BASE, "120", "USDC")]),
           approval(
             "Approve USDC",
             "USDC",
@@ -530,21 +512,21 @@ export const SCENARIOS: Scenario[] = [
           prepared(
             "repayment",
             "Aave",
-            "package:aomi/aave",
+            "glyph:prepare",
             amount(BASE, "120", "USDC"),
             ["call:2", "eip155:8453:0xaave"],
           ),
           prepared(
             "USDC transfer",
             undefined,
-            "glyph:send",
+            "glyph:prepare",
             amount(BASE, "5", "USDC"),
             ["call:3"],
           ),
           prepared(
             "ETH swap",
             undefined,
-            "package:aomi/swap",
+            "glyph:prepare",
             amount(BASE, "10", "USDC"),
             ["call:4"],
             "Prepared USDC → ETH swap",

@@ -4,14 +4,14 @@ import type { Display } from "@aomi-labs/client";
 import {
   burstHeading,
   burstLine,
-  chipBadge,
+  burstResult,
   chipIcon,
+  chipMark,
   chipLabel,
   chipTitle,
   failedTally,
   groupMembers,
   groupRows,
-  resultChip,
   stepView,
   sumChips,
 } from "./trace-display";
@@ -32,6 +32,7 @@ import {
   STAGED,
   status,
   step,
+  token,
   wallet,
 } from "@/test/trace-fixtures";
 
@@ -43,13 +44,13 @@ const steps = (displays: Display[], done = true) =>
 const line = (displays: Display[]) =>
   burstLine(groupRows(steps(displays)))?.text;
 const result = (displays: Display[]) =>
-  resultChip(groupRows(steps(displays)))?.label;
+  burstResult(groupRows(steps(displays)))?.chip.label;
 
 const write = (noun: string, owner?: string, extra = {}) =>
   step("Prepared", noun, {
     owner,
     tier: 1,
-    icon: owner ? `package:aomi/${owner.toLowerCase()}` : "glyph:send",
+    icon: "glyph:prepare",
     chips: [BASE, STAGED],
     ...extra,
   });
@@ -128,7 +129,7 @@ describe("the burst line", () => {
     });
     expect(burstLine(groupRows(steps([activated, approve, swap])))).toEqual({
       text: "Prepared USDT swap",
-      icon: "package:aomi/swap",
+      icon: "glyph:prepare",
     });
     expect(burstLine(groupRows(steps([activated])))).toBeNull();
   });
@@ -299,13 +300,13 @@ describe("grouping inside the dropdown", () => {
   const usdt = (on: typeof BASE, value: string, name: string, extra = {}) =>
     balance(on, value, "USDT", name, { ...usdtGroup, ...extra });
 
-  it("folds three or more successful reads of one key at the first's place", () => {
+  it("folds identical consecutive reads from two on: shared chips and the sum", () => {
     const rows = groupRows(
       steps([
         usdt(BASE, "0", "A"),
+        usdt(BASE, "2.5", "B"),
+        usdt(BASE, "0", "C"),
         quiet("Checked", "network"),
-        usdt(ARBITRUM, "2.5", "B"),
-        usdt(ETHEREUM, "0", "C"),
       ]),
     );
     expect(rows.map((row) => row.kind)).toEqual(["group", "step"]);
@@ -313,9 +314,8 @@ describe("grouping inside the dropdown", () => {
     if (folded.kind !== "group") throw new Error("not a group");
     expect(folded.view.title).toBe("Checked USDT balance ×3");
     expect(folded.view.chips.map((chip) => chip.label)).toEqual([
-      "3 chains",
+      "Base",
       "2.5 USDT",
-      "2 empty",
     ]);
     expect(
       groupMembers(folded.steps).map((step) => step.view.chips[2]!.label),
@@ -329,30 +329,20 @@ describe("grouping inside the dropdown", () => {
     ).toBe("Checked USDT balance ×3");
   });
 
-  it("keeps two alike, failed, write and differently keyed steps apart", () => {
+  it("keeps failed, write, differently keyed and interrupted steps apart", () => {
     const kinds = (displays: Display[]) =>
       groupRows(steps(displays)).map((row) => row.kind);
-    expect(kinds([usdt(BASE, "1", "A"), usdt(BASE, "1", "B")])).toEqual([
-      "step",
-      "step",
-    ]);
     const failed = usdt(BASE, "0", "C", problem("Rpc unavailable"));
-    expect(kinds([usdt(BASE, "1", "A"), usdt(BASE, "1", "B"), failed])).toEqual(
-      ["step", "step", "step"],
-    );
+    expect(kinds([usdt(BASE, "1", "A"), failed])).toEqual(["step", "step"]);
     const deposit = write("USDC", "Vault", group("g:7c4f19a0e2b85d36", "x"));
-    expect(kinds([deposit, deposit, deposit])).toEqual([
-      "step",
-      "step",
-      "step",
-    ]);
+    expect(kinds([deposit, deposit])).toEqual(["step", "step"]);
     // Keys are opaque: another case is another key.
     const other = usdt(BASE, "1", "D", group("G:5A1C0E9D2B7F4386", "x"));
-    expect(kinds([usdt(BASE, "1", "A"), other, usdt(BASE, "1", "B")])).toEqual([
-      "step",
-      "step",
-      "step",
-    ]);
+    expect(kinds([usdt(BASE, "1", "A"), other])).toEqual(["step", "step"]);
+    // Only consecutive rows fold.
+    expect(
+      kinds([usdt(BASE, "1", "A"), check("network"), usdt(BASE, "1", "B")]),
+    ).toEqual(["step", "step", "step"]);
   });
 
   it("counts up while it runs", () => {
@@ -373,7 +363,7 @@ describe("grouping inside the dropdown", () => {
     )[0]!;
     expect(
       same.kind === "group" && same.view.chips.map((c) => c.label),
-    ).toEqual(["Base"]);
+    ).toEqual(["Base", "Rabby"]);
     const sol = (chip: ReturnType<typeof amount>, name: string) =>
       balance(SOLANA, "0", "SOL", name, {
         chips: [SOLANA, chip, wallet("phantom", name)],
@@ -393,7 +383,7 @@ describe("grouping inside the dropdown", () => {
     )[0]!;
     expect(
       mixed.kind === "group" && mixed.view.chips.map((c) => c.label),
-    ).toEqual(["Solana", "2 SOL", "1 empty"]);
+    ).toEqual(["Solana", "2 SOL"]);
     // The label is rounded; the exact total rides along for the hover.
     expect(mixed.kind === "group" && mixed.view.chips[1]).toMatchObject({
       whole: "2.000000001",
@@ -402,19 +392,31 @@ describe("grouping inside the dropdown", () => {
 });
 
 describe("chips and plain rows", () => {
-  it("draws the icon the host sends; counts and unbound amounts get a glyph", () => {
+  it("draws the icon the host sends; a pile of tokens draws its marks, a lookalike warns", () => {
     expect(chipIcon({ ...amount(BASE, "1", "PEPE"), vouched: false })).toBe(
       "token:pepe",
     );
-    expect(chipIcon(address(BASE, "0x69", "0x69"))).toBe("token:generic");
-    expect(chipIcon(count(3, "tokens"))).toBe("glyph:stack");
+    expect(chipIcon(count(3, "tokens"))).toBeUndefined();
+    const claimed = {
+      ...token(BASE, "aBasUSDC", "0x4e65"),
+      icon: "token:generic",
+      vouched: false,
+    };
+    expect(chipIcon(claimed)).toBe("token:generic");
+    expect(
+      chipIcon({ ...claimed, label: "0x4e65…c0ab", lookalike: true }),
+    ).toBe("glyph:warning");
   });
 
-  it("badges a derivative's token mark with where it comes from, never a warning", () => {
+  it("marks a token: a derivative's badge, else the symbol it claims for the generic disc", () => {
     const bridged = { ...amount(BASE, "1", "USDC.e"), badge: "token:usdc-e" };
-    expect(chipBadge(bridged)).toBe("token:usdc-e");
-    expect(chipBadge({ ...bridged, vouched: false })).toBeUndefined();
-    expect(chipBadge(amount(BASE, "1", "USDC"))).toBeUndefined();
+    expect(chipMark(bridged)).toEqual({ badge: "token:usdc-e" });
+    expect(
+      chipMark({ ...amount(BASE, "3", "aBasUSDC"), vouched: false }),
+    ).toEqual({ symbol: "aBasUSDC" });
+    expect(
+      chipMark({ ...token(BASE, "aBasUSDC", "0x4e65"), vouched: false }),
+    ).toEqual({ symbol: "aBasUSDC" });
   });
 
   it("puts an amount's exact value on hover: whole tokens, else base units", () => {

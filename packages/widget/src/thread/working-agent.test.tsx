@@ -8,13 +8,7 @@ vi.mock("./markdown-text", () => ({
   MarkdownText: () => null,
 }));
 
-import {
-  amount,
-  BASE,
-  status,
-  step,
-  wallet,
-} from "@/test/trace-fixtures";
+import { amount, BASE, status, step, wallet } from "@/test/trace-fixtures";
 import { visibleAgentSteps, WorkingAgent } from "./working-agent";
 
 const makeRun = (over: Partial<TaskRunState> = {}): TaskRunState => ({
@@ -378,11 +372,11 @@ describe("WorkingAgent", () => {
   it("renders a child step's own display: icon, done title and chips", () => {
     // task_activity (kind tool_call) carries the child's display (TD-HOST4).
     const balance = step("Checked", "USDC balance", {
-      icon: "token:usdc",
+      icon: "glyph:coins",
       chips: [BASE, amount(BASE, "0.4593", "USDC"), wallet("rabby", "Rabby")],
     });
     const failedRead = step("Checked", "transaction", {
-      icon: "glyph:receipt",
+      icon: "glyph:search",
       chips: [BASE, status("failed", "Failed")],
     });
     const run = makeRun({
@@ -414,7 +408,9 @@ describe("WorkingAgent", () => {
     )!;
     if (header.getAttribute("aria-expanded") !== "true")
       fireEvent.click(header);
-    const rows = [...container.querySelectorAll<HTMLElement>(".aui-working-step")];
+    const rows = [
+      ...container.querySelectorAll<HTMLElement>(".aui-working-step"),
+    ];
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveTextContent("Checked USDC balance");
     expect(rows[0]).not.toHaveTextContent("evm_get_token_balance");
@@ -465,9 +461,7 @@ describe("WorkingAgent", () => {
     if (header.getAttribute("aria-expanded") !== "true")
       fireEvent.click(header);
     const rows = [...container.querySelectorAll(".aui-working-step")];
-    expect(rows.map((row) => row.textContent)).toEqual([
-      "evm_get_blockFailed",
-    ]);
+    expect(rows.map((row) => row.textContent)).toEqual(["evm_get_blockFailed"]);
   });
 
   it("renders child steps behind the rail and counts them", () => {

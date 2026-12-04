@@ -5,13 +5,14 @@ import type { FC } from "react";
 import type { DisplayChip } from "@aomi-labs/client";
 import { ExactAmount } from "@/ui/exact-amount";
 import {
-  chipBadge,
   chipExact,
   chipIcon,
   chipLabel,
+  chipMark,
   chipTitle,
+  type Moved,
 } from "./trace-display";
-import { traceIcon } from "./trace-icons";
+import { traceIcon, type TracePackageIcon } from "./trace-icons";
 import { useTraceAttribution } from "./trace-attribution";
 
 /** Base + per-chip stagger for the left-to-right chip cascade (ms). */
@@ -20,6 +21,32 @@ const CHIP_STEP_DELAY_MS = 25;
 
 export const chipAnimationDelay = (index: number): string =>
   `${CHIP_BASE_DELAY_MS + index * CHIP_STEP_DELAY_MS}ms`;
+
+type Marks = NonNullable<Extract<DisplayChip, { kind: "count" }>["marks"]>;
+
+/** A pile of tokens: their actual marks (up to three), overlapping. */
+const TokenPile: FC<{
+  marks: Marks;
+  packages?: readonly TracePackageIcon[];
+  className: string;
+}> = ({ marks, packages, className }) => (
+  <span data-token-pile className="flex shrink-0 items-center">
+    {marks.slice(0, 3).map(({ icon, badge, symbol }, index) => {
+      const Mark = traceIcon(icon, packages, { badge, symbol });
+      return (
+        <span
+          key={index}
+          className={cn(
+            "bg-aomi-surface-2 ring-aomi-surface-2 flex rounded-full ring-1",
+            index > 0 && "-ml-1",
+          )}
+        >
+          <Mark className={className} />
+        </span>
+      );
+    })}
+  </span>
+);
 
 /** One typed chip: its icon in the text colour and its label on one line. A
  * cut amount shows its exact value on hover, and on tap unless the chip sits
@@ -31,19 +58,15 @@ export const ToolChipView: FC<{
   animate?: boolean;
   /** Beside a line of text. */
   compact?: boolean;
-  /** Name only: the row's lead mark already draws this icon. */
-  bare?: boolean;
   inControl?: boolean;
-}> = ({
-  chip,
-  index = 0,
-  animate = false,
-  compact = false,
-  bare = false,
-  inControl = false,
-}) => {
+}> = ({ chip, index = 0, animate = false, compact = false, inControl }) => {
   const { packages } = useTraceAttribution();
-  const Glyph = traceIcon(chipIcon(chip), packages, chipBadge(chip));
+  const icon = chipIcon(chip);
+  const Glyph = icon && traceIcon(icon, packages, chipMark(chip));
+  const markClass = cn(
+    "text-aomi-fg shrink-0",
+    compact ? "size-3" : "size-3.5",
+  );
   return (
     <span
       title={chipTitle(chip)}
@@ -62,13 +85,14 @@ export const ToolChipView: FC<{
           : undefined
       }
     >
-      {!bare && (
-        <Glyph
-          className={cn(
-            "text-aomi-fg shrink-0",
-            compact ? "size-3" : "size-3.5",
-          )}
+      {chip.kind === "count" && chip.marks?.length ? (
+        <TokenPile
+          marks={chip.marks}
+          packages={packages}
+          className={markClass}
         />
+      ) : (
+        Glyph && <Glyph className={markClass} />
       )}
       <ExactAmount
         shown={chipLabel(chip)}
@@ -78,3 +102,30 @@ export const ToolChipView: FC<{
     </span>
   );
 };
+
+/** Money that moves: what leaves, then what arrives (`−54.79 USDT →
+ * +54.51 USDC`). */
+export const MovedChips: FC<{
+  moved: Moved;
+  compact?: boolean;
+  inControl?: boolean;
+}> = ({ moved, compact, inControl }) => (
+  <span data-moved className="flex min-w-0 items-center gap-1">
+    <ToolChipView chip={moved.chip} compact={compact} inControl={inControl} />
+    {moved.received && (
+      <>
+        <span
+          aria-hidden="true"
+          className="text-aomi-muted type-label shrink-0"
+        >
+          →
+        </span>
+        <ToolChipView
+          chip={moved.received}
+          compact={compact}
+          inControl={inControl}
+        />
+      </>
+    )}
+  </span>
+);

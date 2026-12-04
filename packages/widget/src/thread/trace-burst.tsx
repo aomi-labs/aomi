@@ -14,15 +14,16 @@ import {
 } from "@aomi-labs/client/trace";
 
 import { cn } from "@/lib/cn";
-import { ToolChipView } from "./tool-chip";
+import { MovedChips } from "./tool-chip";
 import { useTraceAttribution } from "./trace-attribution";
 import { traceIcon } from "./trace-icons";
 import {
   burstHeading,
+  burstResult,
   failedTally,
+  foldMoved,
   groupMembers,
   groupRows,
-  resultChip,
   stepView,
   type StepView,
   type TraceRow,
@@ -209,7 +210,7 @@ export const TraceBurst: FC<{
   /** The reader opened or closed this line. */
   onTouch?: () => void;
 }> = ({ viewKey, items, live, animate, onTouch }) => {
-  const steps = useMemo(() => items.map(toStep), [items]);
+  const steps = useMemo(() => foldMoved(items.map(toStep)), [items]);
   const { packages } = useTraceAttribution();
   const [open, setOpen] = useChatViewFlag(`${viewKey}:line`, false);
   const [all, setAll] = useChatViewFlag(`${viewKey}:all`, false);
@@ -241,7 +242,7 @@ export const TraceBurst: FC<{
   const line = running
     ? { text: running.view.title, icon: running.view.icon }
     : burstHeading(partRows);
-  const result = open ? undefined : resultChip(partRows);
+  const result = open ? undefined : burstResult(partRows);
   const Icon = traceIcon(line.icon, packages);
   const count = shown.reduce(
     (total, { item }) =>
@@ -253,7 +254,13 @@ export const TraceBurst: FC<{
   const fit = useFit<HTMLButtonElement>(
     line.text,
     // What else sets the line's width.
-    [line.icon, result?.label ?? "", count, failed ?? ""].join("\u0000"),
+    [
+      line.icon,
+      result?.chip.label ?? "",
+      result?.received?.label ?? "",
+      count,
+      failed ?? "",
+    ].join("\u0000"),
   );
   const flip = useFlip<HTMLButtonElement>();
 
@@ -286,11 +293,11 @@ export const TraceBurst: FC<{
           <span data-fit-box className="flex shrink-0 gap-1.5">
             <span
               data-fit
-              data-flip={`pill:${result.label}`}
+              data-flip={`pill:${result.chip.label}`}
               data-testid="trace-result-chip"
               className="flex shrink-0"
             >
-              <ToolChipView chip={result} compact inControl />
+              <MovedChips moved={result} compact inControl />
             </span>
           </span>
         )}
@@ -343,7 +350,9 @@ export const TraceBurst: FC<{
             {rows.map((row, index) => (
               <Grow
                 key={
-                  row.kind === "group" ? `group:${row.key}` : row.step.item.key
+                  row.kind === "group"
+                    ? `group:${row.steps[0]!.item.key}`
+                    : row.step.item.key
                 }
                 animate={
                   animate &&

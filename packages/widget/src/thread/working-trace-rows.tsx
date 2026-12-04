@@ -9,12 +9,16 @@ import { useChatViewFlag } from "@aomi-labs/react";
 import { MarkdownText } from "./markdown-text";
 import { useTraceAttribution } from "./trace-attribution";
 import { traceIcon } from "./trace-icons";
-import { ToolChipView } from "./tool-chip";
-import type { DisplayChip } from "@aomi-labs/client";
+import { MovedChips, ToolChipView } from "./tool-chip";
+import type { Display, DisplayChip } from "@aomi-labs/client";
 import {
+  chipIcon,
+  chipKey,
   chipLabel,
+  chipMark,
   chipTitle,
   isEmptyAmount,
+  memberChips,
   statusLabel,
   type StepView,
 } from "./trace-display";
@@ -47,19 +51,12 @@ export const toDetailString = (result: unknown): string =>
 export const DETAIL_BOX_CLASS =
   "border-aomi-border bg-aomi-surface text-aomi-muted max-h-[26rem] overflow-auto whitespace-pre-wrap break-words rounded-control border p-2 type-address leading-relaxed";
 
-const MAX_VISIBLE_CHIPS = 3;
-
-/** A key per chip that survives reordering: what it names (kind, label,
- * chain, address), and an occurrence number for exact repeats. */
+/** A key per chip that survives reordering: what it names, and an
+ * occurrence number for exact repeats. */
 const chipKeysOf = (chips: readonly DisplayChip[]): string[] => {
   const seen = new Map<string, number>();
   return chips.map((chip) => {
-    const key = [
-      chip.kind,
-      chip.label,
-      "chain" in chip ? chip.chain : "",
-      "address" in chip ? chip.address : "",
-    ].join("|");
+    const key = chipKey(chip);
     const n = seen.get(key) ?? 0;
     seen.set(key, n + 1);
     return n ? `${key}#${n}` : key;
@@ -101,18 +98,54 @@ const StatusMark: FC<{ view: StepView }> = ({ view }) => {
   );
 };
 
-/** A row's raw detail: the call's args and result. */
-const Detail: FC<{ argsText?: string; detailText?: string }> = ({
-  argsText,
-  detailText,
-}) => (
-  <>
-    {argsText && <pre className={DETAIL_BOX_CLASS}>{argsText}</pre>}
-    {detailText !== undefined && (
-      <pre className={DETAIL_BOX_CLASS}>{detailText}</pre>
-    )}
-  </>
+type Details = NonNullable<Display["details"]>;
+
+/** What the host decoded: the function, each typed result field by name (an
+ * address as the chip that names it), the staged call, setup. */
+const DecodedDetails: FC<{ details: Details }> = ({ details }) => (
+  <dl
+    data-testid="trace-details"
+    className="border-aomi-border bg-aomi-surface rounded-control type-label grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 border p-2"
+  >
+    {details.map(({ label, value, chip }, index) => (
+      <div key={index} className="contents">
+        <dt className="text-aomi-muted min-w-0 max-w-[12rem] truncate whitespace-nowrap">
+          {label}
+        </dt>
+        <dd className="flex min-w-0 justify-start">
+          {chip ? (
+            <ToolChipView chip={chip} compact />
+          ) : (
+            <span
+              title={value}
+              className="type-address text-aomi-fg min-w-0 truncate whitespace-nowrap"
+            >
+              {value}
+            </span>
+          )}
+        </dd>
+      </div>
+    ))}
+  </dl>
 );
+
+/** A row's detail: what the host decoded, else the call's raw args and
+ * result. */
+const Detail: FC<{
+  details?: Details;
+  argsText?: string;
+  detailText?: string;
+}> = ({ details, argsText, detailText }) =>
+  details?.length ? (
+    <DecodedDetails details={details} />
+  ) : (
+    <>
+      {argsText && <pre className={DETAIL_BOX_CLASS}>{argsText}</pre>}
+      {detailText !== undefined && (
+        <pre className={DETAIL_BOX_CLASS}>{detailText}</pre>
+      )}
+    </>
+  );
 
 /** One member of a group row, with the raw detail behind its own toggle. */
 export type GroupMember = {
@@ -156,11 +189,16 @@ export const ToolStepRow: FC<{
     `step:${viewKey ?? view.title + (argsText ?? "")}`,
     false,
   );
+  const details = view.display?.details;
   const hasDetail =
-    members !== undefined || detailText !== undefined || argsText !== undefined;
+    members !== undefined ||
+    !!details?.length ||
+    detailText !== undefined ||
+    argsText !== undefined;
   const { packages } = useTraceAttribution();
-  const Icon = traceIcon(view.icon, packages, view.badge);
-  const shownChips = view.chips.slice(0, MAX_VISIBLE_CHIPS);
+  const Icon = traceIcon(view.icon, packages);
+  // The host sends at most four chips and a status, in its order.
+  const shownChips = view.chips;
   const chipKeys = chipKeysOf(shownChips);
   const seenChipKeys = useRef(new Set(animate ? [] : chipKeys));
   useEffect(() => {
@@ -218,14 +256,12 @@ export const ToolStepRow: FC<{
         )}
       </button>
 
-      {shownChips.length > 0 && (
+      {(shownChips.length > 0 || view.moved) && (
         <div className="aui-working-step-chips ml-[26px] mt-2 flex min-w-0 max-w-full items-center gap-1.5 overflow-hidden">
           {shownChips.map((chip, i) => (
             <ToolChipView
               key={chipKeys[i]}
               chip={chip}
-              // The lead mark already shows this package's logo.
-              bare={chip.kind === "contract" && chip.icon === view.icon}
               index={i}
               animate={
                 animate ||
@@ -233,6 +269,7 @@ export const ToolStepRow: FC<{
               }
             />
           ))}
+          {view.moved && <MovedChips moved={view.moved} />}
         </div>
       )}
 
@@ -244,11 +281,15 @@ export const ToolStepRow: FC<{
               className="border-aomi-border bg-aomi-surface rounded-control divide-aomi-border-soft divide-y border px-2"
             >
               {members.map((member) => (
-                <GroupMemberRow key={member.key} member={member} />
+                <GroupMemberRow key={member.key} member={member} group={view} />
               ))}
             </div>
           ) : (
-            <Detail argsText={argsText} detailText={detailText} />
+            <Detail
+              details={details}
+              argsText={argsText}
+              detailText={detailText}
+            />
           )}
         </div>
       )}
@@ -256,19 +297,39 @@ export const ToolStepRow: FC<{
   );
 };
 
-/** A group's step on one line: who (wallet, else the step's title), where
- * (chain) and its other chips; it opens its raw detail. */
-const GroupMemberRow: FC<{ member: GroupMember }> = ({ member }) => {
+/** Who or what a member is about, first match: the person's wallet, a
+ * token, a package contract, a stranger, then where it ran. */
+const SUBJECTS: readonly DisplayChip["kind"][] = [
+  "wallet",
+  "token",
+  "contract",
+  "address",
+  "text",
+  "chain",
+];
+
+/** A group's step on one line: what it alone is about (its subject, else
+ * its title) and what it found; it opens its own detail. */
+const GroupMemberRow: FC<{ member: GroupMember; group: StepView }> = ({
+  member,
+  group,
+}) => {
   const { packages } = useTraceAttribution();
   const [open, setOpen] = useChatViewFlag(`member:${member.key}`, false);
   const { view, argsText, detailText } = member;
-  const who = view.chips.find((chip) => chip.kind === "wallet");
-  const chain = view.chips.find((chip) => chip.kind === "chain");
-  const rest = view.chips.filter((chip) => chip !== who && chip !== chain);
+  const own = memberChips(view, group);
+  const subject = SUBJECTS.flatMap(
+    (kind) => own.find((chip) => chip.kind === kind) ?? [],
+  )[0];
+  const rest = own.filter((chip) => chip !== subject);
   const amount = rest.find((chip) => chip.kind === "amount");
-  const Who = traceIcon(who?.icon ?? view.icon, packages);
-  const Chain = chain && traceIcon(chain.icon, packages);
-  const hasDetail = argsText !== undefined || detailText !== undefined;
+  const icon = subject && chipIcon(subject);
+  const Who = icon
+    ? traceIcon(icon, packages, chipMark(subject))
+    : traceIcon(view.icon, packages);
+  const details = view.display?.details;
+  const hasDetail =
+    !!details?.length || argsText !== undefined || detailText !== undefined;
   return (
     <div>
       <button
@@ -282,15 +343,12 @@ const GroupMemberRow: FC<{ member: GroupMember }> = ({ member }) => {
         )}
       >
         <Who className="size-3.5 shrink-0" />
-        <span className="min-w-0 flex-1 truncate">
-          {who?.label ?? view.title}
+        <span
+          title={subject && chipTitle(subject)}
+          className="min-w-0 flex-1 truncate whitespace-nowrap"
+        >
+          {subject ? chipLabel(subject) : view.title}
         </span>
-        {chain && Chain && (
-          <span className="text-aomi-muted inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
-            <Chain className="size-3.5" />
-            {chain.label}
-          </span>
-        )}
         {rest.slice(0, 2).map((chip, index) => (
           <span
             key={index}
@@ -314,7 +372,11 @@ const GroupMemberRow: FC<{ member: GroupMember }> = ({ member }) => {
       </button>
       {open && hasDetail && (
         <div className="flex flex-col gap-1.5 pb-2">
-          <Detail argsText={argsText} detailText={detailText} />
+          <Detail
+            details={details}
+            argsText={argsText}
+            detailText={detailText}
+          />
         </div>
       )}
     </div>

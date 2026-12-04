@@ -6,6 +6,7 @@ import { useState } from "react";
 import { ExactAmount } from "@/ui/exact-amount";
 import type {
   ActionRequest,
+  Display,
   MessageReview,
   MessageReviewRow,
 } from "@aomi-labs/client";
@@ -92,6 +93,7 @@ export function ImpactPanel({
   request,
   balanceChanges,
   approvals,
+  details,
   message,
   supportedChains,
   showNetwork,
@@ -100,6 +102,8 @@ export function ImpactPanel({
   request: ActionRequest;
   balanceChanges: Simulation["balanceChanges"];
   approvals: Simulation["approvals"];
+  /** The commit card's decoded details, which name approved spenders. */
+  details?: Display["details"];
   /** A message commit's decoded rows, in place of simulated changes. */
   message?: MessageReview;
   supportedChains?: readonly SupportedChain[];
@@ -179,6 +183,7 @@ export function ImpactPanel({
               approval={entry.value}
               request={request}
               supportedChains={supportedChains}
+              spender={spenderName(details, entry.value.spender)}
             />
           ) : (
             <MessageEffect
@@ -282,6 +287,7 @@ function AssetChange({
         standard={change.standard}
         icon={change.icon}
         badge={change.badge}
+        symbol={symbol}
       />
       {!change.tokenId &&
       change.standard !== "erc721" &&
@@ -369,17 +375,19 @@ function AssetChange({
  * The asset's mark, in neutral ink whichever way it moves (the amount carries
  * the direction's colour): the token's mark framed as a Library row frames a
  * package's (the host's logo when it vouches for the token, with where a
- * derivative comes from in its corner; else the plain ring), or a diamond for
- * an NFT.
+ * derivative comes from in its corner; else the generic disc with its
+ * symbol), or a diamond for an NFT.
  */
 function AssetMark({
   standard,
   icon,
   badge,
+  symbol,
 }: {
   standard?: BalanceChange["standard"];
   icon?: string;
   badge?: string;
+  symbol?: string;
 }) {
   if (standard === "erc721" || standard === "erc1155")
     return (
@@ -391,7 +399,7 @@ function AssetMark({
         <DiamondIcon className="size-4" />
       </span>
     );
-  const Mark = traceIcon(icon ?? "token:generic", undefined, badge);
+  const Mark = traceIcon(icon ?? "token:generic", undefined, { badge, symbol });
   return (
     <span
       aria-hidden="true"
@@ -404,14 +412,30 @@ function AssetMark({
   );
 }
 
+/** The name the card's details give an approved spender ("LI.FI Diamond"). */
+function spenderName(
+  details: Display["details"],
+  spender: string,
+): string | undefined {
+  return details?.find(
+    ({ label, chip }) =>
+      label === "Spender" &&
+      chip &&
+      "address" in chip &&
+      chip.address?.toLowerCase() === spender.toLowerCase(),
+  )?.chip?.label;
+}
+
 function ApprovalEffect({
   approval,
   request,
   supportedChains,
+  spender,
 }: {
   approval: ApprovalChange;
   request: ActionRequest;
   supportedChains?: readonly SupportedChain[];
+  spender?: string;
 }) {
   const revoked = isRevokedApproval(approval);
   const symbol =
@@ -480,8 +504,12 @@ function ApprovalEffect({
         >
           <ExactAmount shown={title} exact={exactTitle} />
         </p>
-        <p className="type-meta text-aomi-muted truncate">
-          {scope} · To {shortAddress(approval.spender, { head: 8, tail: 6 })}
+        <p
+          className="type-meta text-aomi-muted truncate"
+          title={approval.spender}
+        >
+          {scope} · To{" "}
+          {spender ?? shortAddress(approval.spender, { head: 8, tail: 6 })}
         </p>
       </div>
     </div>

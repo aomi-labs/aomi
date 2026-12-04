@@ -1,7 +1,12 @@
 "use client";
 import { cn } from "@/lib/cn";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import type { Action, ActionRequest, MessageReview } from "@aomi-labs/client";
+import type {
+  Action,
+  ActionRequest,
+  Display,
+  MessageReview,
+} from "@aomi-labs/client";
 import {
   isMessageReview,
   reviewEligibility,
@@ -70,6 +75,9 @@ export type ConnectAction = {
 
 export type TransactionReviewData = Pick<Action, "id" | "revision"> & {
   request: ActionRequest;
+  /** The commit card's decoded details: the host names each approved
+   * spender (`Spender`). */
+  details?: Display["details"];
 };
 
 type StatusLink = { label: string; href: string };
@@ -235,6 +243,7 @@ export function TransactionReview({
           request={request}
           balanceChanges={ownChanges}
           approvals={simulation?.approvals ?? []}
+          details={review.details}
           message={messageReview}
           supportedChains={supportedChains}
           showNetwork

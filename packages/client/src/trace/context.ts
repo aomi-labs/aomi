@@ -94,12 +94,13 @@ const seconds = (ms: number): string => `${(ms / 1_000).toFixed(1)} s`;
 /** A context step as the trace shows it: a quiet row of the host's shape. */
 export const contextDisplay = (step: ContextStep): Display => {
   const row = (
-    icon: string,
+    icon: "glyph:trim" | "glyph:archive",
     [verb, noun]: [string, string],
     running: string,
     label: string,
   ): Display => ({
-    icon,
+    // The trace's own context glyphs, beside the host's kinds of action.
+    icon: icon as Display["icon"],
     title: { running, done: `${verb} ${noun}`, source: "host" },
     phrase: { verb, noun },
     tier: 4,

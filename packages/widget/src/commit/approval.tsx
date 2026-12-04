@@ -145,6 +145,7 @@ export function ParkedReview({ commit }: { commit: CommitView }) {
         id,
         revision: commit.review?.revision ?? commit.version,
         request,
+        details: commit.display?.details,
       }}
       supportedChains={supportedChains}
       approving={busy}
@@ -276,6 +277,7 @@ export function CommitApprovePanel({
         id: view.commit_id,
         revision: view.review?.revision ?? view.version,
         request: review,
+        details: view.display?.details,
       }}
       supportedChains={supportedChains}
       approving={busy || signing}

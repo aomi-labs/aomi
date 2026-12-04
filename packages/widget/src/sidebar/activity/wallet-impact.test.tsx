@@ -208,14 +208,13 @@ describe("sidebar wallet disclosures", () => {
       expect(logo).not.toHaveClass("rounded-full");
       expect(mark).toHaveClass("text-aomi-fg", "size-8");
       expect(mark.className).not.toMatch(/text-aomi-(danger|success)/);
-      // No icon key: the plain ring.
+      // No icon key: the generic disc with the symbol's first characters.
       const generic =
         unvouched!.querySelector<HTMLElement>("[data-asset-icon]")!;
       expect(generic.dataset.assetIcon).toBe("default");
-      expect(
-        generic.querySelector<HTMLElement>("[data-token-mark]")?.dataset
-          .tokenMark,
-      ).toBe("default");
+      const disc = generic.querySelector<HTMLElement>("[data-token-mark]")!;
+      expect(disc.dataset.tokenMark).toBe("generic");
+      expect(disc.dataset.tokenSymbol).toBe("PEP");
       fireEvent.click(
         screen.getByRole("button", { name: "Next wallet impact page" }),
       );
