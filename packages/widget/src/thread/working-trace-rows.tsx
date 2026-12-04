@@ -136,8 +136,9 @@ const DecodedDetails: FC<{ details: Details }> = ({ details }) => (
   </dl>
 );
 
-/** A row's detail: what the host decoded, else the call's raw args and
- * result. */
+/** A row's detail: what the host decoded (every built-in step), else the
+ * call's raw args and result (a package or unknown tool that decodes
+ * nothing). */
 const Detail: FC<DetailProps> = ({ details, argsText, detailText }) =>
   details?.length ? (
     <DecodedDetails details={details} />
@@ -150,7 +151,7 @@ const Detail: FC<DetailProps> = ({ details, argsText, detailText }) =>
     </>
   );
 
-/** One member of a group row, with the raw detail behind its own toggle. */
+/** One member of a group row, with its detail behind its own toggle. */
 export type GroupMember = {
   /** The original call's key. */
   key: string;
@@ -161,7 +162,8 @@ export type GroupMember = {
 
 /**
  * One step, as a flat row: marker · title · chips, with an optional
- * click-to-open detail holding the raw args/result, or a group's members.
+ * click-to-open detail (decoded fields, else raw args/result), or a group's
+ * members.
  * The title is one line; what does not fit is cut off.
  *
  * `active` is the single live signal: the title shimmers while it is set.

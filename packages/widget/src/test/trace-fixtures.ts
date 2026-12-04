@@ -183,7 +183,8 @@ export const answer = (chip: DisplayChip) =>
 export const problem = (label: string) =>
   ({ result: { kind: "problem", chip: status("failed", label) } }) as const;
 
-/** A wallet's balance read; its amount is the read's answer. */
+/** A wallet's balance read; its amount is the read's answer. Like every
+ * built-in step, it names its chips as details. */
 export const balance = (
   on: Chip<"chain">,
   value: string,
@@ -194,6 +195,10 @@ export const balance = (
   step("Checked", `${symbol} balance`, {
     icon: "glyph:coins",
     chips: [on, amount(on, value, symbol), wallet("rabby", name)],
+    details: [
+      { label: "Amount", chip: amount(on, value, symbol) },
+      { label: "Account", chip: wallet("rabby", name) },
+    ],
     ...answer(amount(on, value, symbol)),
     ...extra,
   });

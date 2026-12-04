@@ -118,12 +118,18 @@ describe("the playground scenarios, rendered from display", () => {
     expect(members.children[1]!.querySelector("button")).toHaveClass(
       "text-aomi-muted",
     );
-    // Each member opens its own call's raw detail.
+    // Each member opens its own call's named fields, never its raw JSON.
     const first = members.children[0]!.querySelector("button")!;
     expect(first).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(first);
-    expect(members.children[0]!.querySelectorAll("pre")).toHaveLength(2);
-    expect(members.children[1]!.querySelectorAll("pre")).toHaveLength(0);
+    const fields = members.children[0]!.querySelector(
+      '[data-testid="trace-details"]',
+    );
+    expect(fields).toHaveTextContent("Amount0.4593 USDTAccountRabby");
+    expect(members.querySelector("pre")).toBeNull();
+    expect(
+      members.children[1]!.querySelector('[data-testid="trace-details"]'),
+    ).toBeNull();
   });
 
   it("shows a counterparty contract with its package and address", () => {
@@ -431,5 +437,36 @@ describe("review scenarios, rendered", () => {
     expect(container.querySelector('[data-status="failed"]')).toHaveClass(
       "text-aomi-muted",
     );
+  });
+
+  it("G10 D2: a failed read shows its Failed pill and opens to its reason, not its raw result", () => {
+    const failed = step("Checked", "Aave reserve", {
+      icon: "glyph:contract-read",
+      chips: [BASE, status("failed", "Failed")],
+      details: [
+        { label: "Function", value: "getReserveData" },
+        { label: "Reason", value: "eth_call execution failed" },
+      ],
+      ...problem("Failed"),
+    });
+    const { container } = render(
+      <WorkingTrace
+        running={false}
+        outcome="complete"
+        items={buildTraceItems(
+          [part("1", failed, { result: { success: false } })],
+          [],
+        )}
+        revealed={1}
+      />,
+    );
+    expect(container.querySelector('[data-chip="status"]')).toHaveTextContent(
+      "Failed",
+    );
+    fireEvent.click(container.querySelector(".aui-working-step-header")!);
+    expect(
+      container.querySelector('[data-testid="trace-details"]'),
+    ).toHaveTextContent("Reasoneth_call execution failed");
+    expect(container.querySelector("pre")).toBeNull();
   });
 });
