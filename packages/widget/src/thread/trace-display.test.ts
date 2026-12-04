@@ -494,8 +494,15 @@ describe("review scenarios", () => {
       result([ethBalance(ETHEREUM, "1"), ethBalance(SEPOLIA, "2", "Other")]),
     ).toBeUndefined();
     expect(result([1, 2, 3].map(() => ethBalance(BASE, "5")))).toBeUndefined();
+    // Alike measurements (one host group key) of different wallets add up.
+    const alike = {
+      group: { key: "balance:native", running: "", done: "" },
+    };
     expect(
-      result([ethBalance(BASE, "5", "A"), ethBalance(BASE, "5", "B")]),
+      result([
+        ethBalance(BASE, "5", "A", alike),
+        ethBalance(BASE, "5", "B", alike),
+      ]),
     ).toBe("10 ETH");
   });
 
@@ -607,5 +614,115 @@ describe("review scenarios", () => {
       "step",
       "step",
     ]);
+  });
+});
+
+describe("RV-WIDGET2", () => {
+  const usdc = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
+  const usdcAmount = (value: string) =>
+    amount(BASE, value, "USDC", { address: usdc });
+  const balanceGroup = {
+    key: `erc20_balance|Check USDC balance|eip155:8453|${usdc}`,
+    running: "Checking {n} USDC balances",
+    done: "Checked {n} USDC balances",
+  };
+  const usdcBalance = (value: string, holder: string) =>
+    shown(
+      "Checked USDC balance",
+      { verb: "Checked", noun: "USDC balance" },
+      3,
+      "token:usdc",
+      [BASE, usdcAmount(value), wallet("user", "0x…ab", holder)],
+      {
+        result: { kind: "answer", chip: usdcAmount(value) },
+        group: balanceGroup,
+      },
+    );
+  const usdcAllowance = (value: string, owner: string) =>
+    shown(
+      "Checked USDC allowance",
+      { verb: "Checked", noun: "USDC allowance" },
+      3,
+      "token:usdc",
+      [BASE, usdcAmount(value), wallet("user", "0x…cd", owner)],
+      { result: { kind: "answer", chip: usdcAmount(value) } },
+    );
+  const holderLower = "0x00000000000000000000000000000000000000ab";
+
+  it("A2: an approval whose spender is its own token stays visible", () => {
+    const approve = shown(
+      "Approve USDC",
+      { verb: "Prepared", noun: "USDC approval" },
+      1,
+      "glyph:approve",
+      [BASE, STAGED],
+      {
+        absorb: { kind: "approve", into: [`eip155:8453:${usdc}`] },
+        refs: ["call:1", `eip155:8453:${usdc}`],
+      },
+    );
+    expect(line([usdcBalance("5", holderLower), approve])).toBe(
+      "Prepared USDC approval",
+    );
+  });
+
+  it("A3: one EVM holder spelled in two cases is one holder", () => {
+    expect(
+      result([
+        usdcBalance("5", holderLower),
+        usdcBalance("5", holderLower.toUpperCase().replace("0X", "0x")),
+      ]),
+    ).toBeUndefined();
+    const group = groupRows(
+      steps([
+        usdcBalance("5", holderLower),
+        usdcBalance("5", holderLower.toUpperCase().replace("0X", "0x")),
+        usdcBalance("5", "0x00000000000000000000000000000000000000cd"),
+      ]),
+    )[0]!;
+    expect(
+      group.kind === "group" && group.view.chips.map((c) => c.label),
+    ).toEqual(["Base"]);
+  });
+
+  it("A3: Solana holders keep their case", () => {
+    const sol = (holder: string) =>
+      shown(
+        "Checked SOL balance",
+        { verb: "Checked", noun: "SOL balance" },
+        3,
+        "token:sol",
+        [SOLANA, amount(SOLANA, "1", "SOL"), wallet("phantom", "x", holder)],
+        {
+          result: { kind: "answer", chip: amount(SOLANA, "1", "SOL") },
+          group: { key: "sol", running: "", done: "" },
+        },
+      );
+    expect(result([sol("AbcD"), sol("abcd")])).toBe("2 SOL");
+  });
+
+  it("A3: a balance and another owner's allowance never add up", () => {
+    expect(
+      result([
+        usdcBalance("5", holderLower),
+        usdcAllowance("3", "0x00000000000000000000000000000000000000cd"),
+      ]),
+    ).toBeUndefined();
+  });
+
+  it("B1: a display from before absorb targets renders unabsorbed", () => {
+    const old = (absorb: string) =>
+      shown(
+        "Simulated 2 transactions",
+        { verb: "Simulated", noun: "2 transactions" },
+        1,
+        "glyph:simulate",
+        [BASE],
+        { absorb: absorb as unknown as Display["absorb"] },
+      );
+    const rows = groupRows(steps([old("simulate"), old("approve")]));
+    expect(() => burstHeading(rows)).not.toThrow();
+    expect(burstHeading(rows).text).toBe("Simulated 2 transactions +1");
+    expect(() => resultChip(rows)).not.toThrow();
   });
 });

@@ -201,10 +201,18 @@ const shownAmount = (whole: string): string => {
   return cut ? `${integer}.${cut}` : integer!;
 };
 
-/** The wallet a read answered for, by address. */
-const holderOf = (view: StepView): string | undefined =>
-  view.chips.find((chip): chip is Chip<"wallet"> => chip.kind === "wallet")
-    ?.address;
+const EVM_ADDRESS = /^0x[0-9a-f]{40}$/i;
+
+/** The wallet a read answered for, by address: EVM in one case (the host
+ * keeps a supplied address's spelling), Solana as written. */
+const holderOf = (view: StepView): string | undefined => {
+  const address = view.chips.find(
+    (chip): chip is Chip<"wallet"> => chip.kind === "wallet",
+  )?.address;
+  return address && EVM_ADDRESS.test(address)
+    ? address.toLowerCase()
+    : address;
+};
 
 /** Every view names its own holder, and no holder twice. */
 const distinctHolders = (views: readonly StepView[]): boolean => {
@@ -216,12 +224,17 @@ const distinctHolders = (views: readonly StepView[]): boolean => {
 };
 
 /** What reads found, added up: only exact amounts of one asset held by
- * different wallets. Empty answers add nothing and need no asset match. */
+ * different wallets, measured alike (one host group key: a balance and an
+ * allowance never add). Empty answers add nothing and need no asset match. */
 const sumAnswers = (
   answers: readonly { view: StepView; chip: DisplayChip }[],
 ): DisplayChip | undefined => {
   if (answers.length === 1) return answers[0]!.chip;
-  if (!distinctHolders(answers.map((answer) => answer.view))) return undefined;
+  const views = answers.map((answer) => answer.view);
+  const key = views[0]?.display?.group?.key;
+  if (!key || views.some((view) => view.display?.group?.key !== key))
+    return undefined;
+  if (!distinctHolders(views)) return undefined;
   const found = answers
     .map((answer) => answer.chip)
     .filter((chip) => !isEmptyAmount(chip));
@@ -354,19 +367,33 @@ export function groupRows<S extends Groupable>(
 const rowViews = <S extends { view: StepView }>(row: TraceRow<S>) =>
   row.kind === "group" ? row.steps.map((step) => step.view) : [row.step.view];
 
+/** A display's refs; a payload from before refs has none. */
+const refsOf = (view: StepView): readonly string[] => {
+  const refs = view.display?.refs;
+  return Array.isArray(refs) ? refs : [];
+};
+
 /**
  * The views that fold into another step of the burst: an approval or a passed
- * simulation whose `absorb.into` names a step's `refs`. Never a failure, and
- * never by position: with nothing to fold into, the step stands on its own.
+ * simulation whose `absorb.into` names another step's `refs` (never its own:
+ * an approval of a token to itself names its own target). Never a failure,
+ * and never by position: with nothing to fold into, the step stands on its
+ * own. A payload from before typed targets (`absorb: "simulate"`) folds
+ * nowhere.
  */
 function absorbedViews(views: readonly StepView[]): Set<StepView> {
-  const refs = new Set(views.flatMap((view) => view.display?.refs ?? []));
   return new Set(
-    views.filter(
-      (view) =>
+    views.filter((view) => {
+      const into = view.display?.absorb?.into;
+      return (
         view.outcome !== "failed" &&
-        view.display?.absorb?.into.some((ref) => refs.has(ref)),
-    ),
+        Array.isArray(into) &&
+        views.some(
+          (other) =>
+            other !== view && refsOf(other).some((ref) => into.includes(ref)),
+        )
+      );
+    }),
   );
 }
 
