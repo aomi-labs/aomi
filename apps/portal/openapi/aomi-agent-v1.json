@@ -162,6 +162,11 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 50
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Skip this many tools; page while `returned` < `total`."
           }
         },
         "additionalProperties": false
@@ -2991,7 +2996,8 @@
     "/v1/run": {
       "post": {
         "operationId": "run",
-        "description": "Public. A signed-in run needs Idempotency-Key and its Builds belong to the account; an anonymous run is rate-limited per caller and its Builds open only with the returned cap.",
+        "summary": "Run a program in simulation",
+        "description": "Public. A signed-in run needs Idempotency-Key and its Builds belong to the account; an anonymous run is rate-limited per caller and its Builds open only with the returned cap. An anonymous retry with the same Idempotency-Key replays the run only with its cap (Authorization: Bearer cap_…, or `cap` in the body); a key reused for a different request is 409 idempotency_conflict.",
         "parameters": [
           {
             "in": "header",
@@ -3023,6 +3029,10 @@
                     "items": {
                       "type": "string"
                     }
+                  },
+                  "cap": {
+                    "type": "string",
+                    "description": "Anonymous retries only: the cap of the first reply."
                   },
                   "transactionSafetyMode": {
                     "$ref": "#/components/schemas/TransactionSafetyMode"
@@ -3071,16 +3081,16 @@
             }
           },
           "default": {
-            "$ref": "#/components/responses/Error"
+            "$ref": "#/components/responses/ToolError"
           }
-        },
-        "summary": "Run a program in simulation"
+        }
       }
     },
     "/v1/builds/{id}": {
       "get": {
         "operationId": "readBuild",
-        "description": "Authorization: an account token, or Bearer cap_… from the run.",
+        "summary": "Read a Build or a session",
+        "description": "Authorization: an account token, Bearer cap_… from the run, or Bearer rcap_… from the Build's review link.",
         "parameters": [
           {
             "in": "path",
@@ -3119,10 +3129,9 @@
             "$ref": "#/components/responses/Error"
           },
           "default": {
-            "$ref": "#/components/responses/Error"
+            "$ref": "#/components/responses/ToolError"
           }
         },
-        "summary": "Read a Build or a session",
         "security": [
           {
             "aomiOAuth": ["aomi:read"]
@@ -3214,7 +3223,7 @@
             "$ref": "#/components/responses/Error"
           },
           "default": {
-            "$ref": "#/components/responses/Error"
+            "$ref": "#/components/responses/ToolError"
           }
         },
         "summary": "Pay once and take the transactions",
@@ -3280,7 +3289,7 @@
             "$ref": "#/components/responses/Error"
           },
           "default": {
-            "$ref": "#/components/responses/Error"
+            "$ref": "#/components/responses/ToolError"
           }
         },
         "summary": "Pay once and have Aomi sign",
@@ -3301,6 +3310,38 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "type": "string",
+              "enum": ["all", "packages", "tools"]
+            }
+          },
+          {
+            "in": "query",
+            "name": "package",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
           }
         ],
         "responses": {
@@ -3308,7 +3349,7 @@
             "description": "Matches"
           },
           "default": {
-            "$ref": "#/components/responses/Error"
+            "$ref": "#/components/responses/ToolError"
           }
         },
         "summary": "Search or describe the catalog"
@@ -3333,7 +3374,7 @@
             "description": "The entry"
           },
           "default": {
-            "$ref": "#/components/responses/Error"
+            "$ref": "#/components/responses/ToolError"
           }
         }
       }
@@ -3365,7 +3406,7 @@
             "description": "The package"
           },
           "default": {
-            "$ref": "#/components/responses/Error"
+            "$ref": "#/components/responses/ToolError"
           }
         }
       }
@@ -5549,13 +5590,13 @@
         }
       },
       "IdempotencyKey": {
-        "name": "Idempotency-Key",
         "in": "header",
+        "name": "Idempotency-Key",
         "required": true,
         "schema": {
-          "type": "string",
+          "maxLength": 160,
           "minLength": 1,
-          "maxLength": 160
+          "type": "string"
         }
       },
       "PipelineOperation": {
@@ -5633,14 +5674,14 @@
     },
     "responses": {
       "Error": {
-        "description": "Stable public error",
         "content": {
           "application/json": {
             "schema": {
               "$ref": "#/components/schemas/ErrorEnvelope"
             }
           }
-        }
+        },
+        "description": "Stable public error"
       },
       "PipelineDirectory": {
         "description": "Filesystem-like capability directory",
@@ -5658,6 +5699,16 @@
           "application/json": {
             "schema": {
               "$ref": "#/components/schemas/PipelineOperationDescriptor"
+            }
+          }
+        }
+      },
+      "ToolError": {
+        "description": "{code, reason, fix, retryable, next}",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ToolError"
             }
           }
         }
@@ -7972,11 +8023,11 @@
         }
       },
       "ErrorEnvelope": {
-        "type": "object",
-        "required": ["error"],
         "properties": {
           "error": {}
-        }
+        },
+        "required": ["error"],
+        "type": "object"
       },
       "PipelineEvmAccountRequest": {
         "type": "object",
@@ -9280,6 +9331,31 @@
           }
         }
       },
+      "ToolError": {
+        "type": "object",
+        "required": ["code", "reason", "fix", "retryable", "next"],
+        "description": "The One Aomi error, the same on HTTP and as an MCP tool result.",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "fix": {
+            "type": "string"
+          },
+          "retryable": {
+            "type": "boolean"
+          },
+          "next": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        }
+      },
       "BuildPreview": {
         "type": "object",
         "required": [
@@ -9366,7 +9442,8 @@
           },
           "review_url": {
             "type": "string",
-            "format": "uri"
+            "format": "uri",
+            "description": "Anonymous Builds only: the review page, with this Build's review capability (rcap_…) as its fragment."
           },
           "commit": {
             "type": "object"

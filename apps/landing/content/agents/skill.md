@@ -34,9 +34,10 @@ Two ways in, same steps and same reply shapes:
 ### Search
 
 ```http
-GET /v1/catalog?q=swap
-GET /v1/catalog/{publisher}/{name}
-GET /v1/catalog/dsl
+GET /v1/catalog?q=swap                  packages and tools; page tools with limit and offset
+GET /v1/catalog/{tool}                  one tool's input_schema
+GET /v1/catalog/{publisher}/{name}      one package and its instructions
+GET /v1/catalog/dsl                     the program guide
 ```
 
 ### Run (public and free; anonymous callers are rate-limited)
@@ -46,13 +47,15 @@ POST /v1/run
 Content-Type: application/json
 
 {
-  "program": "q=$(khalani_quote from=USDC to=ETH amount=1000)\nkhalani_swap quote_id=$q.quote_id min_out=$q.amount_out",
+  "program": "s=$(swap_prepare chain_id=8453 from_token=USDC to_token=ETH amount=1)\nevm_simulate steps=$s.steps",
   "sender": "0xYourAddress"
 }
 ```
 
 The program language is a small bash-like subset. `GET /v1/catalog/dsl` explains it, and the
-catalog gives the tool names. The reply has this shape:
+catalog gives the tool names. Every staging tool returns `steps`; end the program with
+`evm_simulate` or `svm_simulate` over all of them, or the Build has no effects and cannot be
+finished. The reply has this shape:
 
 ```json
 {
@@ -63,13 +66,15 @@ catalog gives the tool names. The reply has this shape:
     "digest": "<64 hex>",
     "state": "ready",
     "expires_at": 1767225600,
-    "txs": [{ "summary": "Swap 1000 USDC → ETH", "effects": ["…"], "fees": ["…"] }],
+    "txs": [{ "id": 1, "summary": "Swap 1 USDC → ETH", "kind": "…" }],
+    "effects": { "balances": ["…"], "approvals": ["…"] },
+    "fees": { "fees": ["…"], "gas": "…" },
     "price": { "asset": "USDC", "amount_atomic": "12000", "unit": "gas", "quantity": "…", "rate": "…" },
     "policy": null,
     "review_url": "https://aomi.dev/b/bld_3f9a…#rcap_…"
   }],
   "cap": "cap_…",
-  "next": [{ "method": "POST /v1/builds/bld_3f9a…/retrieve", "why": "…" }]
+  "next": [{ "tool": "aomi_retrieve", "args": { "build": "bld_3f9a…", "digest": "…" }, "why": "…" }]
 }
 ```
 
@@ -147,7 +152,7 @@ by putting the proof in `_meta["x402/payment"]`. The challenge arrives in the re
 
 ## Rules for every reply
 
-- **Follow `next`.** A successful reply lists the useful next calls as `next: [{ tool | method, args?, why }]`.
+- **Follow `next`.** A successful reply lists the useful next calls as `next: [{ tool, args?, why }]`. `tool` is the MCP name; the table above gives its HTTP route.
 - **Errors** look like `{ code, reason, fix, retryable, next }`. Apply `fix`. Retry only when `retryable` is true.
   On MCP an error is a tool result with `isError: true` and the same `structuredContent`.
 - **`payment_required`**: the error's `next` holds the `review_url`, a `topup_url` (accounts only)
