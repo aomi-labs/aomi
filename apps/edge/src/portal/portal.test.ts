@@ -1102,6 +1102,86 @@ describe("portal surface: per-tool scopes on the one Aomi MCP", () => {
   });
 });
 
+describe("portal surface: aomi_run admission on MCP", () => {
+  /** A Workers rate limiter that admits `allow` calls per key and records every key. */
+  const limiter = (allow: number) => {
+    const keys: string[] = [];
+    return {
+      keys,
+      limit: async ({ key }: { key: string }) => {
+        keys.push(key);
+        return { success: keys.filter((seen) => seen === key).length <= allow };
+      },
+    };
+  };
+  const call = (name: string, init: { token?: string; ip?: string; env: Partial<EdgeEnv> }) =>
+    portal("/v1/mcp", {
+      method: "POST",
+      env: init.env,
+      headers: {
+        ...(init.token ? { authorization: `Bearer ${init.token}` } : {}),
+        ...(init.ip ? { "cf-connecting-ip": init.ip } : {}),
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 9, method: "tools/call", params: { name, arguments: { prompt: "secret" } } }),
+    });
+  /** The refusal reaches the model: a 200 JSON-RPC tool error, with Retry-After. */
+  const refusedWith = async (response: Response) => {
+    expect(response.status).toBe(200);
+    expect(response.headers.get("retry-after")).toBe("60");
+    const body = await response.json();
+    expect(body).toMatchObject({ jsonrpc: "2.0", id: 9, result: { isError: true } });
+    expect(JSON.parse(body.result.content[0].text)).toEqual(body.result.structuredContent);
+    expect(body.result.structuredContent).toMatchObject({ code: "rate_limited", retryable: true });
+    return body.result.structuredContent;
+  };
+
+  it("counts a tokenless aomi_run by client IP and refuses with api-server's rate_limited tool error", async () => {
+    const anonymous = limiter(1);
+    const limits = { RUN_LIMIT_ANONYMOUS: anonymous, RUN_LIMIT_SIGNED_IN: limiter(1) };
+    expect((await call("aomi_run", { ip: "203.0.113.7", env: limits })).status).toBe(200);
+    const error = await refusedWith(await call("aomi_run", { ip: "203.0.113.7", env: limits }));
+    expect(error.next).toEqual([
+      { tool: "aomi_run", why: "Retry the same call after Retry-After." },
+      {
+        method: `GET ${PORTAL}/.well-known/oauth-protected-resource/v1/mcp`,
+        why: "Sign in with OAuth; signed-in callers may start 20 runs a minute.",
+      },
+    ]);
+    // Another address has its own budget; other tools are never counted.
+    await call("aomi_run", { ip: "203.0.113.8", env: limits });
+    await call("aomi_search", { ip: "203.0.113.7", env: limits });
+    expect(anonymous.keys).toEqual(["default:ip:203.0.113.7", "default:ip:203.0.113.7", "default:ip:203.0.113.8"]);
+    expect(seen).toHaveLength(3);
+  });
+
+  it("counts a signed-in aomi_run by the verified account, not the IP", async () => {
+    const signedIn = limiter(1);
+    const limits = { RUN_LIMIT_ANONYMOUS: limiter(1), RUN_LIMIT_SIGNED_IN: signedIn };
+    const token = await oauthToken({ sub: "user", scope: "mcp", aud: `${PORTAL}/v1/mcp` });
+    expect((await call("aomi_run", { token, ip: "203.0.113.7", env: limits })).status).toBe(200);
+    expect((await refusedWith(await call("aomi_run", { token, ip: "203.0.113.9", env: limits }))).next).toHaveLength(1);
+    expect(signedIn.keys).toEqual(["default:account:acct-user", "default:account:acct-user"]);
+    // A tokenless run from the same address still has its own budget.
+    expect((await call("aomi_run", { ip: "203.0.113.7", env: limits })).status).toBe(200);
+    expect(seen).toHaveLength(2);
+  });
+
+  it("counts a guest's aomi_run by IP on the anonymous limit", async () => {
+    const anonymous = limiter(1);
+    const limits = { RUN_LIMIT_ANONYMOUS: anonymous, RUN_LIMIT_SIGNED_IN: limiter(1) };
+    const token = await oauthToken({ sub: "guest", guest: true, scope: "mcp", aud: `${PORTAL}/v1/mcp` });
+    expect((await call("aomi_run", { ip: "203.0.113.7", env: limits })).status).toBe(200);
+    await refusedWith(await call("aomi_run", { token, ip: "203.0.113.7", env: limits }));
+    expect(anonymous.keys).toEqual(["default:ip:203.0.113.7", "default:ip:203.0.113.7"]);
+  });
+
+  it("admits every run when no limiter is bound", async () => {
+    for (let i = 0; i < 12; i += 1) expect((await call("aomi_run", { ip: "203.0.113.7", env: {} })).status).toBe(200);
+    expect(seen).toHaveLength(12);
+  });
+});
+
 describe("portal surface: backend /api allowlist, payment and public routes", () => {
   it("sends the manager's control-plane routes to MANAGER_ORIGIN, still as the signed-in account", async () => {
     const withManager = { ...env, MANAGER_ORIGIN: MANAGER };

@@ -77,6 +77,11 @@ there; `Authorization` (an account token, `Bearer cap_…` or `Bearer rcap_…`)
 `POST /v1/builds/{id}/retrieve` as the paid resource. There are no Task
 routes, Task discovery documents or `/openapi.json` on the api host.
 
+The Edge rate-limits `POST /v1/run` and MCP `aomi_run` per Cloudflare
+location, approximately, before api-server sees them; the keys, limits and
+refusal shapes are in
+[`apps/edge/src/kernel/run-limit.ts`](../../../../apps/edge/src/kernel/run-limit.ts).
+
 ## Project and channel reads
 
 Build's `/api/build/deployments/projects` lists the caller's projects or reads
