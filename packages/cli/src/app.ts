@@ -805,6 +805,7 @@ const commands = {
       {
         ...json,
         ...building,
+        ...tokenFlags,
         root: rootFlag,
         package: many("Only this package (repeatable)", "name"),
         case: many("Only this fixture file stem (repeatable)", "stem"),
