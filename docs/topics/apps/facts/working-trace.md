@@ -44,7 +44,7 @@ The delegated agent row is monochrome and its name shrinks before the count.
 Icon keys resolve to monochrome marks in the text colour: `glyph:<name>`
 (Phosphor), `chain:<caip2>`, `wallet:<brand>`, `package:<id>` (the Library's
 icon, else `/api/packages/<id>/icon`) and `token:<id>` (`/api/tokens/<id>/icon`
-as a mask, the default coin until it loads or when there is none). A token the
+as a mask; the default coin when there is none or it fails to load). A token the
 host does not vouch for (`address` chip, unvouched `amount`) shows a warning
 glyph, never a logo. Labels never wrap.
 

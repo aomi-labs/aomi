@@ -118,10 +118,10 @@ export type TracePackageIcon = {
 
 /**
  * The icon an icon key stands for: `glyph:<name>`, `chain:<caip2>`,
- * `wallet:<brand>`, `token:<id>` (the default coin until its logo loads, or
- * when it has none), `package:<id>` (the Library's icon when the package is
- * there), `agent:<brand>` or `skill:<id>` (a built-in skill). Every one draws
- * in `currentColor`.
+ * `wallet:<brand>`, `token:<id>` (its logo; the default coin when the route has
+ * none or it fails to load), `package:<id>` (the Library's icon when the
+ * package is there), `agent:<brand>` or `skill:<id>` (a built-in skill).
+ * Every one draws in `currentColor`.
  */
 export function traceIcon(
   key: string,
