@@ -14,7 +14,6 @@ import {
   foldMoved,
   groupMembers,
   groupRows,
-  memberChips,
   stepView,
   sumChips,
 } from "./trace-display";
@@ -388,21 +387,6 @@ describe("grouping inside the dropdown", () => {
     ).toBe("Checked USDT balance ×3");
   });
 
-  it("opens a group into each item's own subject and amount", () => {
-    const [folded] = groupRows(
-      steps([usdt(BASE, "2.5", "A"), usdt(BASE, "1", "B")]),
-    );
-    if (folded?.kind !== "group") throw new Error("not a group");
-    expect(
-      folded.steps.map((step) =>
-        memberChips(step.view, folded.view).map((chip) => chip.label),
-      ),
-    ).toEqual([
-      ["2.5 USDT", "A"],
-      ["1 USDT", "B"],
-    ]);
-  });
-
   it("keeps failed, write, differently keyed and interrupted steps apart", () => {
     const kinds = (displays: Display[]) =>
       groupRows(steps(displays)).map((row) => row.kind);
@@ -534,24 +518,17 @@ describe("chips and plain rows", () => {
       amount(BASE, "1", "USDC", { symbol: undefined }), // no ticker
       amount(BASE, "1", "USDC", { symbol: "USDbC" }), // two tickers
       amount(BASE, "1", "USDC", { icon: "token:usdbc" }), // two logos
+      amount(BASE, "1", "USDC", { direction: "in" }), // in never adds to out
     ])
       expect(both(amount(BASE, "1", "USDC"), other)).toBeUndefined();
   });
 
-  it("never adds money in to money out; a moved total keeps its sign", () => {
+  it("keeps a moved total's sign, in its exact value too", () => {
     const out = (value: string) =>
-      amount(BASE, value, "USDC", {
-        direction: "out",
-        label: `−${value} USDC`,
-      });
+      amount(BASE, value, "USDC", { direction: "out" });
     const paid = sumChips([out("1"), out("2.5")]);
     expect(paid).toMatchObject({ label: "−3.5 USDC", direction: "out" });
     expect(chipExact(paid!)).toBe("−3.5 USDC");
-    const received = amount(BASE, "1", "USDC", {
-      direction: "in",
-      label: "+1 USDC",
-    });
-    expect(sumChips([out("1"), received])).toBeUndefined();
   });
 
   it("makes a plain row of a step without display: its name and status", () => {

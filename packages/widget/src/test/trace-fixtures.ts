@@ -141,7 +141,7 @@ export const status = (
   icon: STATUS_ICON[value] ?? "glyph:success",
 });
 export const STAGED = status("staged", "Staged");
-export const PASSED = status("passed", "Simulated");
+const PASSED = status("passed", "Simulated");
 
 type StepOptions = Partial<Omit<Display, "title" | "phrase">> & {
   owner?: string;
@@ -274,10 +274,10 @@ const prepared = (
     refs,
   });
 
-export const USDC_BASE = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
+const USDC_BASE = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
 
 /** A burst of steps, or the agent's words between bursts. */
-export type ScenarioPart = { steps: Display[] } | { note: string };
+type ScenarioPart = { steps: Display[] } | { note: string };
 
 export type Scenario = {
   name: string;

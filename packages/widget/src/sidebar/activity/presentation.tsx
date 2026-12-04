@@ -138,18 +138,9 @@ export function assetChangePresentation(
   };
 }
 
-/** Only the backend's `unlimited` flag reads unlimited; a finite cap, however
- * large, shows its number. */
-export function isUnlimited({
-  unlimited,
-}: {
-  unlimited?: boolean | null;
-}): boolean {
-  return Boolean(unlimited);
-}
-
 /** `exact`: the full amount, for the hover; the row shows it cut like chips,
- * rounded up since it is a cap. */
+ * rounded up since it is a cap. Only the backend's `unlimited` flag reads
+ * unlimited; a finite cap, however large, shows its number. */
 export function approvalTitle(
   approval: ApprovalChange,
   symbol: string,
@@ -158,7 +149,7 @@ export function approvalTitle(
   const revoked = isRevokedApproval(approval);
   if (approval.kind === "allowance") {
     if (revoked) return `Revoke ${symbol} spending`;
-    if (isUnlimited(approval)) return `Unlimited ${symbol} spending`;
+    if (approval.unlimited) return `Unlimited ${symbol} spending`;
     const amount = formatAssetAmount(
       approval.amount ?? "0",
       approval.decimals ?? undefined,
@@ -183,7 +174,7 @@ export function approvalScope(approval: ApprovalChange): string {
   }
   if (approval.kind === "operator") return "Entire collection";
   if (approval.kind === "token") return "One NFT";
-  if (isUnlimited(approval)) return "No spending limit";
+  if (approval.unlimited) return "No spending limit";
   return "Spending limit";
 }
 

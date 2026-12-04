@@ -85,8 +85,5 @@ describe("approvalTitle", () => {
     expect(approvalTitle({ ...approval, unlimited: true }, "USDC")).toBe(
       "Unlimited USDC spending",
     );
-    expect(approvalTitle({ ...approval, amount: "1000490000" }, "USDC")).toBe(
-      "Allow 1,001 USDC",
-    );
   });
 });

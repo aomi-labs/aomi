@@ -112,9 +112,7 @@ export function chipExact(chip: DisplayChip): string | undefined {
   const symbol = chip.kind === "amount" ? chip.symbol : undefined;
   const sign = chip.kind === "amount" ? signOf(chip) : "";
   const count = chip.count && chip.count > 1 ? `×${chip.count}` : undefined;
-  return groupedExact(
-    [sign + value, symbol, count].filter(Boolean).join(" "),
-  );
+  return groupedExact([sign + value, symbol, count].filter(Boolean).join(" "));
 }
 
 /** The chip's hover: its exact value (else its label), the contract's own
@@ -412,6 +410,14 @@ export function groupRows<S extends Groupable>(
 const rowViews = <S extends { view: StepView }>(row: TraceRow<S>) =>
   row.kind === "group" ? row.steps.map((step) => step.view) : [row.step.view];
 
+/** The step answers to one of `into`'s references. */
+const foldsInto = (view: StepView, into: readonly string[]) =>
+  (view.display?.refs ?? []).some((ref) => into.includes(ref));
+
+/** What moved, without an absent `received`. */
+const movedOf = ({ chip, received }: Moved): Moved =>
+  received ? { chip, received } : { chip };
+
 /**
  * The views that fold into another step of the burst: an approval or a passed
  * simulation whose `absorb.into` names another step's `refs` (never its own:
@@ -426,11 +432,7 @@ function absorbedViews(views: readonly StepView[]): Set<StepView> {
       return (
         view.outcome !== "failed" &&
         !!into &&
-        views.some(
-          (other) =>
-            other !== view &&
-            (other.display?.refs ?? []).some((ref) => into.includes(ref)),
-        )
+        views.some((other) => other !== view && foldsInto(other, into))
       );
     }),
   );
@@ -454,21 +456,15 @@ export function foldMoved<S extends { view: StepView }>(
       ({ view }) =>
         view !== simulation &&
         view.display?.absorb?.kind !== "approve" &&
-        (view.display?.refs ?? []).some((ref) => absorb.into.includes(ref)),
+        foldsInto(view, absorb.into),
     );
     if (row) shown.set(row.view, simulation);
   }
   return steps.map((step) => {
     const simulation = shown.get(step.view);
     if (!simulation) return step;
-    const { chip, received } = simulation.display!.result!;
-    return {
-      ...step,
-      view: {
-        ...step.view,
-        moved: { chip, ...(received ? { received } : {}) },
-      },
-    };
+    const moved = movedOf(simulation.display!.result!);
+    return { ...step, view: { ...step.view, moved } };
   });
 }
 
@@ -818,10 +814,7 @@ export function burstResult<S extends { view: StepView }>(
   });
   const moved = movedOnce(results.filter((result) => result.kind === "moved"));
   if (!moved) return undefined;
-  if (moved.length === 1) {
-    const { chip, received } = moved[0]!;
-    return { chip, ...(received ? { received } : {}) };
-  }
+  if (moved.length === 1) return movedOf(moved[0]!);
   if (moved.length) {
     const total = moved.some((result) => result.received)
       ? undefined

@@ -232,15 +232,9 @@ export async function publish(flags: PublishFlags): Promise<void> {
     for (const { name, dir } of packages) {
       await release("package", name!, async (id, at) => {
         const file = join(bundles, `${name}.tar`);
-        await bundle(
-          { dir, name: name! },
-          flags,
-          file,
-          tokens,
-          at,
-        );
+        await bundle({ dir, name: name! }, flags, file, tokens, at);
         at("upload");
-        const published = await refused(
+        return refused(
           client.publishPackage({
             name: id,
             bundle: readFileSync(file),
@@ -248,7 +242,6 @@ export async function publish(flags: PublishFlags): Promise<void> {
             sourceCommit: process.env.GITHUB_SHA,
           }),
         );
-        return published;
       });
     }
 

@@ -20,6 +20,19 @@ const simulation = (): Simulation => ({
   warnings: [],
 });
 
+/** One call on Base, and what its simulation found. */
+const baseCall = (
+  to: string,
+  kind: "call" | "approval",
+  found: Partial<Simulation>,
+): Action["request"] => ({
+  type: "execute_evm",
+  transactions: [
+    { chain_id: 8453, from: account, to, data: "0x", kind, label: kind },
+  ],
+  simulation: { ...simulation(), ...found },
+});
+
 /** The review card; `backendUrl` is the Aomi origin an embedded widget is
  * configured with ("" on the Portal, which is that origin). */
 function review(
@@ -46,20 +59,8 @@ function review(
 describe("sidebar wallet disclosures", () => {
   it("names an unknown token and its amount by the host's on-chain symbol and decimals", () => {
     const aBasUSDC = "0x4e65fe4dba92790696d040ac24aa414708f5c0ab";
-    review({
-      type: "execute_evm",
-      transactions: [
-        {
-          chain_id: 8453,
-          from: account,
-          to: aBasUSDC,
-          data: "0x",
-          kind: "call",
-          label: "Withdraw",
-        },
-      ],
-      simulation: {
-        ...simulation(),
+    review(
+      baseCall(aBasUSDC, "call", {
         balanceChanges: [
           {
             account,
@@ -72,50 +73,33 @@ describe("sidebar wallet disclosures", () => {
             chainId: 8453,
           },
         ],
-      },
-    });
+      }),
+    );
     const row = screen.getByTestId("asset-effect");
     expect(row).toHaveTextContent("aBasUSDC");
     expect(row).toHaveTextContent("−3");
     expect(row).not.toHaveTextContent("Amount unavailable");
-    expect(
-      row.querySelector<HTMLElement>("[data-token-mark]")?.dataset.tokenSymbol,
-    ).toBe("aBa");
   });
 
   it("names an approved spender from the card's details", () => {
     review(
-      {
-        type: "execute_evm",
-        transactions: [
+      baseCall(asset, "approval", {
+        approvals: [
           {
-            chain_id: 8453,
-            from: account,
-            to: asset,
-            data: "0x",
-            kind: "approval",
-            label: "Approve",
+            account,
+            spender,
+            asset,
+            kind: "allowance",
+            standard: "erc20",
+            amount: "54790992",
+            symbol: "USDT",
+            decimals: 6,
+            approved: true,
+            unlimited: false,
+            chainId: 8453,
           },
         ],
-        simulation: {
-          ...simulation(),
-          approvals: [
-            {
-              account,
-              spender,
-              asset,
-              kind: "allowance",
-              standard: "erc20",
-              amount: "54790992",
-              symbol: "USDT",
-              decimals: 6,
-              approved: true,
-              unlimited: false,
-              chainId: 8453,
-            },
-          ],
-        },
-      },
+      }),
       "",
       [
         {

@@ -1,6 +1,5 @@
-import type { CSSProperties } from "react";
 import { cn } from "@/lib/cn";
-import { useIcon } from "./package-mark";
+import { maskStyle, useIcon } from "./package-mark";
 
 /** Type size in the 24-unit box by how many characters the disc holds. */
 const GENERIC_SIZE = [13, 13, 10, 8] as const;
@@ -33,7 +32,7 @@ function GenericMark({
       data-token-mark="generic"
       data-token-symbol={text}
       className={cn("inline-block shrink-0 bg-current", className)}
-      style={mask(genericMark(text))}
+      style={maskStyle(genericMark(text))}
     />
   );
 }
@@ -44,19 +43,13 @@ function GenericMark({
 const BADGE = "40%";
 const GAP = "radial-gradient(27% 27% at 80% 80%, transparent 98%, #000 100%)";
 
-const mask = (url: string): CSSProperties => ({
-  maskImage: `url(${JSON.stringify(url)})`,
-  maskSize: "contain",
-  maskRepeat: "no-repeat",
-  maskPosition: "center",
-});
-
 /**
  * A token's mark, drawn the way a package's is (`PackageMark`): its
  * monochrome SVG as a CSS mask in `currentColor`, no frame; the generic disc
- * with its `symbol`'s first characters when it has none or it fails to load. A derivative (USDC.e, aUSDC) also passes
- * `badgeUrl`, the mark of where it comes from (its bridge or protocol): it
- * sits small at the bottom-right, with a gap cut out of the main mark.
+ * with its `symbol`'s first characters when it has none or it fails to load.
+ * A derivative (USDC.e, aUSDC) also passes `badgeUrl`, the mark of where it
+ * comes from (its bridge or protocol): it sits small at the bottom-right,
+ * with a gap cut out of the main mark.
  */
 export function TokenIcon({
   iconUrl,
@@ -72,7 +65,7 @@ export function TokenIcon({
   const url = useIcon(iconUrl);
   const badge = useIcon(badgeUrl);
   if (!url) return <GenericMark symbol={symbol} className={className} />;
-  const main = mask(url);
+  const main = maskStyle(url);
   return (
     <span
       aria-hidden="true"
@@ -96,7 +89,7 @@ export function TokenIcon({
       {badge ? (
         <span
           className="absolute bottom-0 right-0 bg-current"
-          style={{ ...mask(badge), width: BADGE, height: BADGE }}
+          style={{ ...maskStyle(badge), width: BADGE, height: BADGE }}
         />
       ) : null}
     </span>

@@ -34,7 +34,6 @@ import {
   shownAssetAmount,
   approvalTitle,
   approvalScope,
-  isUnlimited,
   focusRing,
 } from "./presentation";
 import { shortAddress } from "@aomi-labs/client";
@@ -257,6 +256,8 @@ function AssetChange({
       : undefined);
   const network = balanceChangeNetwork(change, request, supportedChains);
   const presentation = assetChangePresentation(change, symbol, decimals);
+  const unscaled = decimals == null && /^\d+$/.test(change.amount);
+  const amount = shownAssetAmount(change, decimals);
   const assetName =
     change.asset !== "native" &&
     !change.tokenId &&
@@ -301,12 +302,12 @@ function AssetChange({
                   : "text-aomi-fg",
             )}
             aria-label={
-              decimals == null && /^\d+$/.test(change.amount)
+              unscaled
                 ? `${change.amount} raw units; token decimals unavailable`
                 : presentation.value
             }
           >
-            {decimals == null && /^\d+$/.test(change.amount) ? (
+            {unscaled ? (
               <span className="text-aomi-muted font-normal">
                 Amount unavailable
               </span>
@@ -314,8 +315,8 @@ function AssetChange({
               <span>
                 <ExactAmount
                   sign={incoming ? "+" : outgoing ? "−" : ""}
-                  shown={shownAssetAmount(change, decimals).shown}
-                  exact={shownAssetAmount(change, decimals).raw}
+                  shown={amount.shown}
+                  exact={amount.raw}
                 />
                 <span className="sr-only"> {symbol}</span>
               </span>
@@ -452,7 +453,7 @@ function ApprovalEffect({
           "relative flex size-8 shrink-0 items-center justify-center rounded-full border",
           revoked
             ? "border-aomi-success-line bg-aomi-success-tint text-aomi-success"
-            : isUnlimited(approval)
+            : approval.unlimited
               ? "border-aomi-warning-line bg-aomi-warning-tint text-aomi-warning"
               : "border-aomi-accent-outline bg-aomi-accent-subtle text-aomi-accent-strong",
         )}
@@ -484,7 +485,7 @@ function ApprovalEffect({
         <p
           className={cn(
             "type-control truncate font-medium",
-            isUnlimited(approval) && !revoked
+            approval.unlimited && !revoked
               ? "text-aomi-warning"
               : "text-aomi-fg",
           )}
@@ -607,7 +608,7 @@ function MessageEffect({
   }
   // A cap rounds up, never promising less than the signature allows.
   const cap =
-    row.kind === "allowance" && !isUnlimited(row)
+    row.kind === "allowance" && !row.unlimited
       ? (round: Rounding | "exact") =>
           `≤ ${messageAmount(tokens, row.token, row.amount, round)}`
       : undefined;

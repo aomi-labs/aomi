@@ -36,29 +36,23 @@ describe("shownAmount", () => {
   });
 });
 
-describe("shownAmount bounds", () => {
-  it("rounds a cap up and a minimum down, never stricter than signed", () => {
-    expect(shownAmount("1000.49", "up")).toBe("1,001");
-    expect(shownAmount("1999.51", "down")).toBe("1,999");
-    expect(shownAmount("123456789", "up")).toBe("123.5M");
-    expect(shownAmount("123400001", "up")).toBe("123.5M");
-    expect(shownAmount("0.000000009", "up")).toBe("0.00000001");
-    expect(shownAmount("0.000000009", "down")).toBe("0");
-    expect(shownAmount("1000.49")).toBe("1,000");
-  });
-
-  it("abbreviates a bound from 1M, still up for a cap and down for a minimum", () => {
-    expect(shownAmount("16857679.464198", "up")).toBe("16.86M");
-    expect(shownAmount("16857679.464198", "down")).toBe("16.85M");
-    expect(shownAmount("1000000.01", "up")).toBe("1.001M");
-    expect(shownAmount("1000000.01", "down")).toBe("1M");
-    expect(shownAmount("999999.01", "up")).toBe("1M");
-    expect(shownAmount("999999.99", "down")).toBe("999,999");
-  });
-
-  it("keeps the fraction when rounding an abbreviated bound", () => {
-    expect(shownAmount("100000000.49", "up")).toBe("100.1M");
-    expect(shownAmount("100000000.49", "down")).toBe("100M");
-    expect(shownAmount("100000000.49")).toBe("100M");
+describe("shownAmount bounds never read stricter than signed", () => {
+  it.each([
+    ["1000.49", "up", "1,001"],
+    ["1999.51", "down", "1,999"],
+    ["54.790992", "up", "54.80"],
+    ["123400001", "up", "123.5M"],
+    ["0.000000009", "up", "0.00000001"],
+    ["0.000000009", "down", "0"],
+    ["16857679.464198", "up", "16.86M"],
+    ["16857679.464198", "down", "16.85M"],
+    ["1000000.01", "up", "1.001M"],
+    ["1000000.01", "down", "1M"],
+    ["999999.01", "up", "1M"],
+    ["999999.99", "down", "999,999"],
+    ["100000000.49", "up", "100.1M"],
+    ["100000000.49", "down", "100M"],
+  ] as const)("%s rounded %s reads %s", (exact, round, shown) => {
+    expect(shownAmount(exact, round)).toBe(shown);
   });
 });

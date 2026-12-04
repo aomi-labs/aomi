@@ -9,13 +9,11 @@ import { useChatViewFlag } from "@aomi-labs/react";
 import { MarkdownText } from "./markdown-text";
 import { useTraceAttribution } from "./trace-attribution";
 import { traceIcon } from "./trace-icons";
-import { MovedChips, ToolChipView } from "./tool-chip";
+import { chipGlyph, MovedChips, ToolChipView } from "./tool-chip";
 import type { Display, DisplayChip } from "@aomi-labs/client";
 import {
-  chipIcon,
   chipKey,
   chipLabel,
-  chipMark,
   chipTitle,
   isEmptyAmount,
   memberChips,
@@ -99,6 +97,15 @@ const StatusMark: FC<{ view: StepView }> = ({ view }) => {
 };
 
 type Details = NonNullable<Display["details"]>;
+type DetailProps = {
+  details?: Details;
+  argsText?: string;
+  detailText?: string;
+};
+
+/** A row has something to open: decoded details or raw args/result. */
+const hasDetailOf = ({ details, argsText, detailText }: DetailProps) =>
+  !!details?.length || argsText !== undefined || detailText !== undefined;
 
 /** What the host decoded: the function, each typed result field by name (an
  * address as the chip that names it), the staged call, setup. */
@@ -131,11 +138,7 @@ const DecodedDetails: FC<{ details: Details }> = ({ details }) => (
 
 /** A row's detail: what the host decoded, else the call's raw args and
  * result. */
-const Detail: FC<{
-  details?: Details;
-  argsText?: string;
-  detailText?: string;
-}> = ({ details, argsText, detailText }) =>
+const Detail: FC<DetailProps> = ({ details, argsText, detailText }) =>
   details?.length ? (
     <DecodedDetails details={details} />
   ) : (
@@ -191,15 +194,11 @@ export const ToolStepRow: FC<{
   );
   const details = view.display?.details;
   const hasDetail =
-    members !== undefined ||
-    !!details?.length ||
-    detailText !== undefined ||
-    argsText !== undefined;
+    members !== undefined || hasDetailOf({ details, argsText, detailText });
   const { packages } = useTraceAttribution();
   const Icon = traceIcon(view.icon, packages);
   // The host sends at most four chips and a status, in its order.
-  const shownChips = view.chips;
-  const chipKeys = chipKeysOf(shownChips);
+  const chipKeys = chipKeysOf(view.chips);
   const seenChipKeys = useRef(new Set(animate ? [] : chipKeys));
   useEffect(() => {
     chipKeys.forEach((key) => seenChipKeys.current.add(key));
@@ -256,9 +255,9 @@ export const ToolStepRow: FC<{
         )}
       </button>
 
-      {(shownChips.length > 0 || view.moved) && (
+      {(view.chips.length > 0 || view.moved) && (
         <div className="aui-working-step-chips ml-[26px] mt-2 flex min-w-0 max-w-full items-center gap-1.5 overflow-hidden">
-          {shownChips.map((chip, i) => (
+          {view.chips.map((chip, i) => (
             <ToolChipView
               key={chipKeys[i]}
               chip={chip}
@@ -323,13 +322,10 @@ const GroupMemberRow: FC<{ member: GroupMember; group: StepView }> = ({
   )[0];
   const rest = own.filter((chip) => chip !== subject);
   const amount = rest.find((chip) => chip.kind === "amount");
-  const icon = subject && chipIcon(subject);
-  const Who = icon
-    ? traceIcon(icon, packages, chipMark(subject))
-    : traceIcon(view.icon, packages);
+  const Who =
+    (subject && chipGlyph(subject, packages)) ?? traceIcon(view.icon, packages);
   const details = view.display?.details;
-  const hasDetail =
-    !!details?.length || argsText !== undefined || detailText !== undefined;
+  const hasDetail = hasDetailOf({ details, argsText, detailText });
   return (
     <div>
       <button

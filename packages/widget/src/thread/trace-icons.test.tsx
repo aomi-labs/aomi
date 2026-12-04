@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Display } from "@aomi-labs/client";
 import { WrenchIcon } from "@/icons/ui-icons";
+import { RabbyIcon } from "@/icons/wallet-icons";
 import { glyph } from "@/test/icon-glyph";
 import { traceIcon } from "./trace-icons";
 
@@ -35,6 +36,11 @@ describe("token icon keys", () => {
     const bridged = mark("token:usdc", "token:usdc-e");
     expect(bridged?.dataset.tokenMark).toBe("/api/tokens/usdc/icon");
     expect(bridged?.dataset.tokenBadge).toBe("/api/tokens/usdc-e/icon");
+    // A 40% badge with a ~1px ring cut keeps the main mark readable at 14px.
+    const [main, badge] =
+      bridged!.querySelectorAll<HTMLElement>(":scope > span");
+    expect(badge!.style.width).toBe("40%");
+    expect(main!.style.maskImage).toContain("27% 27% at 80% 80%");
     const receipt = mark("token:usdc", "package:aomi/aave");
     expect(receipt?.dataset.tokenBadge).toBe("/api/packages/aomi%2Faave/icon");
     // A badge key that names no mark draws the token alone.
@@ -78,6 +84,10 @@ describe("token icon keys", () => {
 });
 
 describe("kind-of-action glyphs", () => {
+  it("draws a wallet key as its provider's logo", () => {
+    expect(glyph(traceIcon("wallet:rabby"))).toBe(glyph(RabbyIcon));
+  });
+
   it("draws its own glyph for every kind of action the host sends", () => {
     const kinds: Display["icon"][] = [
       "glyph:contract-read",

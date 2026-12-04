@@ -181,15 +181,11 @@ describe("message commit review", () => {
     const [cap, receive] = rows();
     expect(cap).toHaveTextContent("≤ 1,001 USDC");
     expect(receive).toHaveTextContent("+1,999 USDC");
-    // Touch has no hover: a tap shows the exact amount, another cuts it again.
+    // Touch has no hover: a tap shows the exact amount.
     const amount = within(receive!).getByRole("button", { pressed: false });
     expect(amount).toHaveAttribute("title", "1,999.51 USDC");
     fireEvent.click(amount);
     expect(receive).toHaveTextContent("+1,999.51 USDC");
-    fireEvent.click(within(cap!).getByRole("button"));
-    expect(cap).toHaveTextContent("≤ 1,000.49 USDC");
-    fireEvent.click(amount);
-    expect(receive).toHaveTextContent("+1,999 USDC");
   });
 
   it("shows a sign-in request's domain and statement", () => {

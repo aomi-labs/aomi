@@ -48,6 +48,15 @@ const TokenPile: FC<{
   </span>
 );
 
+/** The icon a chip draws with its token mark; none for a count. */
+export const chipGlyph = (
+  chip: DisplayChip,
+  packages?: readonly TracePackageIcon[],
+) => {
+  const icon = chipIcon(chip);
+  return icon ? traceIcon(icon, packages, chipMark(chip)) : undefined;
+};
+
 /** One typed chip: its icon in the text colour and its label on one line. A
  * cut amount shows its exact value on hover, and on tap unless the chip sits
  * inside another control (`inControl`, a burst header) where a nested button
@@ -61,8 +70,7 @@ export const ToolChipView: FC<{
   inControl?: boolean;
 }> = ({ chip, index = 0, animate = false, compact = false, inControl }) => {
   const { packages } = useTraceAttribution();
-  const icon = chipIcon(chip);
-  const Glyph = icon && traceIcon(icon, packages, chipMark(chip));
+  const Glyph = chipGlyph(chip, packages);
   const markClass = cn(
     "text-aomi-fg shrink-0",
     compact ? "size-3" : "size-3.5",

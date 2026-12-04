@@ -37,10 +37,8 @@ function rounded(
   round: Rounding,
 ) {
   const rest = fraction.slice(decimals);
-  const carry =
-    round === "nearest"
-      ? (rest[0] ?? "0") >= "5"
-      : round === "up" && /[1-9]/.test(rest);
+  const inexactUp = round === "up" && /[1-9]/.test(rest);
+  const carry = round === "nearest" ? (rest[0] ?? "0") >= "5" : inexactUp;
   const value = (
     BigInt(`${integer}${fraction.padEnd(decimals, "0").slice(0, decimals)}`) +
     BigInt(carry ? 1 : 0)
@@ -49,8 +47,7 @@ function rounded(
     .padStart(decimals + 1, "0");
   const whole = value.slice(0, value.length - decimals);
   const digits = value.slice(value.length - decimals);
-  const kept = round === "up" && /[1-9]/.test(rest);
-  return { whole, cut: kept ? digits : digits.replace(/0+$/, "") };
+  return { whole, cut: inexactUp ? digits : digits.replace(/0+$/, "") };
 }
 
 /**

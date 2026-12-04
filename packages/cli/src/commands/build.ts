@@ -368,8 +368,6 @@ function printVersion(release: CoreRelease) {
     );
 }
 
-type Checked = { release: CoreRelease };
-
 /**
  * `aomi build check`: a folder or bundle with `[onchain]` token entries is
  * checked against the registry (`--tokens`, else the Build API's, fetched
@@ -386,7 +384,7 @@ export async function check(
     ...(flags.wasm ? ["--wasm", resolve(flags.wasm)] : []),
   ];
   await withTokens(flags, async (tokens) => {
-    const reply = await tokens.reply<Checked>(args);
+    const reply = await tokens.reply<{ release: CoreRelease }>(args);
     if (flags.json) json(reply);
     if ("error" in reply)
       throw new CliError(`${reply.error.code}: ${reply.error.message}`);

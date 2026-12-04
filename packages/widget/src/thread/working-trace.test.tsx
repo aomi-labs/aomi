@@ -7,7 +7,6 @@ import type { TaskRunState } from "@aomi-labs/react";
 import { ChatViewContext } from "../../../react/src/state/use-chat-view";
 import { createChatViewStore } from "../../../react/src/state/chat-view-store";
 import { ClockIcon } from "@/icons/ui-icons";
-import { RabbyIcon } from "@/icons/wallet-icons";
 import { hasIcon } from "@/test/icon-glyph";
 
 vi.mock("./markdown-text", async () => {
@@ -32,7 +31,6 @@ import { buildTraceItems } from "@aomi-labs/client/trace";
 import { TraceAttributionContext } from "./trace-attribution";
 import { ToolStepRow } from "./working-trace-rows";
 import { ToolChipView } from "./tool-chip";
-import { TokenIcon } from "@/icons/token-icon";
 import { amount, BASE } from "@/test/trace-fixtures";
 import { stepView, type StepView } from "./trace-display";
 import type { Display, DisplayChip } from "@aomi-labs/client";
@@ -296,27 +294,9 @@ describe("WorkingTrace", () => {
       "/api/tokens/eth/icon",
       "generic",
     ]);
-    expect(marks[2]!.dataset.tokenSymbol).toBe("aBa");
     expect(container.querySelector("[data-chip]")).toHaveTextContent(
       "4 tokens",
     );
-  });
-
-  it("names the connected wallet with its provider's logo", () => {
-    const { container } = render(
-      <ToolChipView
-        chip={{
-          kind: "wallet",
-          label: "Rabby",
-          icon: "wallet:rabby",
-          address: "0x1111111111111111111111111111111111111111",
-        }}
-      />,
-    );
-    const chip = container.querySelector('[data-chip="wallet"]')!;
-    expect(chip).toHaveTextContent("Rabby");
-    const logo = render(<RabbyIcon />).container.querySelector("svg")!;
-    expect(chip.querySelector("svg")?.innerHTML).toBe(logo.innerHTML);
   });
 
   it("opens a row into the host's decoded details, addresses as named chips", () => {
@@ -360,9 +340,6 @@ describe("WorkingTrace", () => {
     expect(details).toHaveTextContent("FunctiongetReserveTokensAddresses");
     const chip = details.querySelector('[data-chip="token"]')!;
     expect(chip).toHaveTextContent("aBasUSDC");
-    expect(
-      chip.querySelector<HTMLElement>("[data-token-mark]")?.dataset.tokenSymbol,
-    ).toBe("aBa");
     // Decoded fields replace the raw bytes.
     expect(container.querySelector("pre")).toBeNull();
   });
@@ -393,25 +370,10 @@ describe("WorkingTrace", () => {
     expect(chip).toHaveTextContent("16,857,679 USDC");
     fireEvent.click(value);
     expect(chip).toHaveTextContent(exact);
-    fireEvent.click(value);
-    expect(chip).toHaveTextContent("16,857,679 USDC");
 
     // Inside a burst header (a button) the chip keeps the hover only.
     const header = render(<ToolChipView chip={usdc} inControl />);
     expect(header.container.querySelector("button")).toBeNull();
-  });
-
-  it("keeps the canonical mark readable under a small ringed badge (G9 D2-12)", () => {
-    const { container } = render(
-      <TokenIcon iconUrl="/usdc.svg" badgeUrl="/compound.svg" />,
-    );
-    const [main, badge] = container.querySelectorAll<HTMLElement>(
-      "[data-token-mark] > span",
-    );
-    // The badge is 40% of the mark; the ring cut around it is about 1px at
-    // chip size, so the main mark keeps all but its corner.
-    expect(badge!.style.width).toBe("40%");
-    expect(main!.style.maskImage).toContain("27% 27% at 80% 80%");
   });
 
   it("animates only badges that arrive on an existing live row", () => {

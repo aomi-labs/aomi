@@ -1,10 +1,18 @@
-import { useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useState } from "react";
 import { PackageIcon } from "@/icons/ui-icons";
 
 import { cn } from "@/lib/cn";
 import { useHostAsset } from "@/lib/widget-storage";
 
 const failed = new Set<string>();
+
+/** An SVG url drawn as a CSS mask, so it paints in `currentColor`. */
+export const maskStyle = (url: string): CSSProperties => ({
+  maskImage: `url(${JSON.stringify(url)})`,
+  maskSize: "contain",
+  maskRepeat: "no-repeat",
+  maskPosition: "center",
+});
 
 /**
  * The icon url, on the Aomi origin when it is a host path, once it is known to
@@ -35,8 +43,8 @@ export function useIcon(icon?: string | null): string | null {
 /**
  * A package's icon: the SVG its bundle ships (`icon_url`), drawn as a CSS mask
  * in `currentColor`, else the generic package glyph. The one way the UI draws
- * a package (a token's `TokenIcon` draws the same way); the release check holds the SVG to a square shape in
- * `currentColor`, so only its silhouette matters here. It has no colour of its
+ * a package (a token's `TokenIcon` draws the same way); the release check
+ * holds the SVG to a square shape in `currentColor`, so only its silhouette matters here. It has no colour of its
  * own: the surface around it decides, as the curated marks did (accent in the
  * Library tile and a sent tag, muted in the picker, grey in trace chips).
  */
@@ -58,12 +66,7 @@ export function PackageMark({
       aria-hidden="true"
       data-package-icon={url}
       className={cn("inline-block shrink-0 bg-current", className)}
-      style={{
-        maskImage: `url(${JSON.stringify(url)})`,
-        maskSize: "contain",
-        maskRepeat: "no-repeat",
-        maskPosition: "center",
-      }}
+      style={maskStyle(url)}
     />
   );
 }
