@@ -55,16 +55,22 @@ when the core asks for it, also for entries in a file `aomi.toml` includes).
 the core's title coverage (`Titles  all titled` / `Titles  no title: …`;
 `--json`: `coverage`); `test` does not, as the core's fixture report has none. The
 platform packages carry `aomi-build-core` 2.1.0 (aomi-sdk db83a53). The
-widget renders display as given: titles, typed chips with monochrome token
-logos and multiplicity (`5 USDC ×2`), burst lines joined from phrases (three
-names, then `+N`), a Result chip on the folded line that only adds exact
-amounts of one asset, and group rows of successful reads inside the dropdown;
-sidebar cards take their icon and heading from the source each card stands for.
+widget renders display as given: titles, typed chips with multiplicity
+(`5 USDC ×2`), burst lines joined from phrases (three names, then `+N`) in one
+style, a Result chip on the folded line that only adds exact amounts of one
+asset, and group rows of successful reads inside the dropdown. A burst of one
+step folds like a longer one: the same line, Result chip and dropdown.
+Every token draws as the same round coin, its monochrome mark knocked out
+(the generic coin when the host has none), in chips, rows and the review
+card's balance and permission rows; balance marks are neutral and only the
+amount is red (out) or green (in). Amounts in the trace and review card follow
+one rule: four significant digits with thousands separators, at most six
+decimals, abbreviated from 100M (`3.21`, `0.000347`, `50,000`, `123.5M`), the
+exact value on hover. Sidebar cards take their icon and heading from the
+source each card stands for.
 A failed step's `step_discarded` drafts leave To sign, and History reads
 "Unresolved" for an expired commit whose wallet request went out.
-Child-agent steps show the child's own display; the review card's balance rows
-draw the host's token logo (approval rows in the corner badge).
-`PackageMark` takes a `fallback` icon.
+Child-agent steps show the child's own display.
 
 `@aomi-labs/react`: projected tool-call parts carry `running` (the host said
 the call is still working) beside `display`; a task run's tool steps
