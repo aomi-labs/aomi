@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   authorize,
+  mcpGrantBudget,
   MCP_SCOPES,
   MCP_TOOL_SCOPES,
   resourcePolicies,
@@ -46,5 +47,13 @@ describe("the one Aomi MCP scope table", () => {
     expect(can("mcp aomi:act", "aomi_commit")).toBe(false);
     expect(can("mcp aomi:read", "aomi_retrieve")).toBe(false);
     expect(can("aomi:execute", "aomi_read")).toBe(false);
+  });
+});
+
+describe("an MCP grant's budget", () => {
+  it("is $20 per UTC day for a grant that may spend, and none for a read-only grant", () => {
+    expect(mcpGrantBudget(["mcp", "aomi:act"])).toEqual({ microusd: 20_000_000, period: "day" });
+    expect(mcpGrantBudget(["mcp", "aomi:execute"])).toEqual({ microusd: 20_000_000, period: "day" });
+    expect(mcpGrantBudget(["mcp", "aomi:read"])).toBeUndefined();
   });
 });
