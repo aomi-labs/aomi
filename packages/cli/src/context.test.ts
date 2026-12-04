@@ -1,6 +1,5 @@
 // @vitest-environment node
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { CHAIN_WORDS } from "./context";
 import { join } from "node:path";
 import bs58 from "bs58";
 import { HttpRequestError, keccak256, RpcRequestError } from "viem";
@@ -62,7 +61,7 @@ vi.mock("viem", async (original) => {
   };
 });
 
-import type { CommitRefView } from "@aomi-labs/client";
+import { PACKAGE_EVM_CHAINS, type CommitRefView } from "@aomi-labs/client";
 import { connect, policySigner, rpcReady, turnOptions } from "./context";
 
 const CHECKED =
@@ -407,7 +406,7 @@ it("checks a custom Solana RPC knows a v1 transaction's block before broadcastin
 });
 
 it("pins the package vocabulary's EVM words to their chain IDs", () => {
-  expect(Object.fromEntries(CHAIN_WORDS)).toEqual({
+  expect(Object.fromEntries(PACKAGE_EVM_CHAINS)).toEqual({
     ethereum: 1,
     sepolia: 11155111,
     arbitrum: 42161,

@@ -224,6 +224,19 @@ export {
   AomiGuard,
 } from "./sdk/account";
 export type { AomiAccountStatement } from "./sdk/account";
+export {
+  asksConsent,
+  isPackageCapabilities,
+  capabilityLines,
+  credentialLine,
+  packageReview,
+  packageScope,
+  preparesTitle,
+  signatureLines,
+  unreadableScope,
+  unverifiedPackageWarning,
+} from "./package-capabilities";
+export type { PackageReview, PackageScope } from "./package-capabilities";
 export { AomiError, isAomiError } from "./api-error";
 export {
   COMMIT_REF_ERROR_CODES,
@@ -301,6 +314,12 @@ export type {
   AomiAccountResponse,
   AomiPackage,
   AomiPublicPackage,
+  AomiBuiltWith,
+  AomiPackageCapabilities,
+  AomiPackageCredential,
+  AomiPackageListing,
+  AomiReleaseVersion,
+  AomiAgentPackageResolution,
   AomiPackageCatalog,
   AomiPackageChecks,
   AomiPackageEnvelope,
@@ -415,6 +434,14 @@ export {
   megaeth,
   robinhood,
 } from "./chains";
+export {
+  PACKAGE_EVM_CHAINS,
+  matchesPackageChain,
+  packageChainFamily,
+  packageChainKey,
+  packageChainLabel,
+  wildcardFamily,
+} from "./package-chains";
 export type { ChainInfo } from "./chains";
 
 // ======================================================================// Wallet Execution (native wallet only — AA executes server-side)

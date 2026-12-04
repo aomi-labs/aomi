@@ -32,8 +32,7 @@ for (const directory of packages) {
   }
   for (const [entry, condition] of Object.entries(manifest.exports ?? {})) {
     const path = typePath(condition);
-    if (path)
-      entries.set(entry, join(folder, path));
+    if (path) entries.set(entry, join(folder, path));
   }
   if (!entries.size && manifest.types)
     entries.set(".", join(folder, manifest.types));
@@ -100,8 +99,24 @@ for (const directory of packages) {
       localBuild: update,
       showVerboseMessages: false,
     });
-    if (!result.succeeded)
+    if (!result.succeeded) {
+      // Show what changed, so a report that differs only on CI can be read from its log.
+      const report = `${name}.api.md`;
+      try {
+        execFileSync(
+          "git",
+          [
+            "diff",
+            "--no-index",
+            "--",
+            join(reports, report),
+            join(temporary, report),
+          ],
+          { cwd: root, stdio: "inherit" },
+        );
+      } catch {}
       throw new Error(`Public API report failed: ${manifest.name}${entry}`);
+    }
   }
   if (directory === widget) {
     const budgets = {
@@ -140,9 +155,7 @@ for (const directory of packages) {
         gzipBytes <= budget,
         `${manifest.name}${entry} has ${gzipBytes} gzip bytes; budget ${budget}`,
       );
-      if (
-        [".", "./frame", "./host-composition"].includes(entry)
-      ) {
+      if ([".", "./frame", "./host-composition"].includes(entry)) {
         assert.equal(
           [...externals].some((name) => /^@(privy-io|getpara)\//.test(name)),
           false,

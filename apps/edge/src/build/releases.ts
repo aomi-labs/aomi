@@ -93,6 +93,7 @@ export const RELEASE_ROUTES: readonly BuildRoute[] = [
   route("package.detail", "GET", /^\/api\/build\/packages\/[^/]+$/, null, "deployment:read"),
   route("package.secret.set", "PUT", PACKAGE_SECRET, "package:secrets", "deploy"),
   route("package.secret.delete", "DELETE", PACKAGE_SECRET, "package:secrets", "deploy"),
+  route("package.listing", "PUT", /^\/api\/build\/packages\/[^/]+\/listing$/, "package:publish", "deploy"),
   route("package.publish", "POST", PACKAGE_RELEASES, "package:publish", "deploy"),
   route("package.releases", "GET", PACKAGE_RELEASES, null, "deployment:read"),
   route("package.promote", "POST", /^\/api\/build\/packages\/[^/]+\/promote$/, "package:promote", "activate"),

@@ -1,8 +1,8 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { BaseIcon, SolanaIcon } from "@/icons/chain-icons";
 import type { ActivityTransaction } from "./model";
-import { TransactionCard } from "./transactions";
+import { ToSignWell, TransactionCard } from "./transactions";
 import { balanceChangeNetwork } from "./presentation";
 import { CircleIcon } from "@/icons/ui-icons";
 import { hasIcon } from "@/test/icon-glyph";
@@ -107,5 +107,68 @@ describe("transaction card title", () => {
     const heading = screen.getByTitle(/^Aave supply/);
     expect(heading.title).toBe(label);
     expect(heading).toHaveTextContent(/^Aave supply$/);
+  });
+});
+
+describe("ToSignWell cap", () => {
+  afterEach(() => vi.restoreAllMocks());
+  const cards = (count: number) =>
+    Array.from({ length: count }, (_, index) => (
+      <TransactionCard
+        key={index}
+        transaction={{
+          id: `tx-${index}`,
+          turnId: "turn",
+          family: "evm",
+          chainId: 8453,
+          label: "Transfer ETH to self",
+          kind: "transfer",
+          raw: {},
+          stage: "simulated",
+        }}
+        executing={false}
+        current
+      />
+    ));
+
+  it("lists up to the cap in place, with no scroll box or hint", () => {
+    render(<ToSignWell max={3}>{cards(3)}</ToSignWell>);
+    const well = screen.getByRole("region", {
+      name: "Transactions to sign, in signing order",
+    });
+    expect(well).not.toHaveAttribute("tabindex");
+    expect(well.style.maxHeight).toBe("");
+    expect(screen.getAllByTestId("activity-transaction")).toHaveLength(3);
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("past the cap, scrolls the rest inside a focusable box and says how many are below", () => {
+    // jsdom has no layout: 5 rows of 84 px in a 280 px box, at the top.
+    vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(420);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(280);
+    render(<ToSignWell max={3}>{cards(5)}</ToSignWell>);
+    const well = screen.getByRole("region", {
+      name: "Transactions to sign, in signing order: 5, 3 shown at a time",
+    });
+    expect(well).toHaveAttribute("tabindex", "0");
+    expect(well.className).toMatch(/\boverflow-y-auto\b/);
+    // Three rows and a peek of the fourth; the box never grows past that.
+    expect(well.style.maxHeight).toBe(`${3 * 84 + 28}px`);
+    expect(screen.getAllByTestId("activity-transaction")).toHaveLength(5);
+    expect(
+      screen.getByRole("button", { name: "+2 more to sign" }),
+    ).toBeInTheDocument();
+    const fade = well.parentElement!.querySelector(
+      '[data-scroll-fade="bottom"]',
+    )!;
+    expect(fade.className).toContain("opacity-100");
+
+    // Scrolled to the end: the hint offers the way back, the fade goes.
+    well.scrollTop = 140;
+    fireEvent.scroll(well);
+    expect(
+      screen.getByRole("button", { name: "All 5 shown · back to top" }),
+    ).toBeInTheDocument();
+    expect(fade.className).toContain("opacity-0");
   });
 });

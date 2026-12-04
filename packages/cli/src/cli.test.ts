@@ -262,6 +262,11 @@ describe("help", () => {
     [["build", "secret", "clear"]],
     [["build", "secret", "list"]],
     [["build", "whoami"]],
+    [["build", "list"]],
+    [["build", "unlist"]],
+    [["build", "publish"]],
+    [["build", "check"]],
+    [["build", "promote"]],
   ])("prints %j --help", async (route) => {
     const { code, stdout } = await cli(...route, "--help");
     expect(code).toBe(0);
@@ -1227,6 +1232,7 @@ describe("aomi library", () => {
     skills: [],
     live: { release: 1, digest: "d" },
     verified: true,
+    readable: true,
     listed: true,
     agent_listed: false,
     removable: false,
@@ -1246,6 +1252,35 @@ describe("aomi library", () => {
     prepares: ["evm"],
     ...more,
   });
+  // The host summary lists unserved chains and misses `[onchain]` writes;
+  // the CLI reads the row as the Library panel does.
+  const vaultScope = {
+    hash: "sha256:vault",
+    sites: ["api.acme.dev"],
+    // As the host sends it: served chains only, the families it prepares.
+    chains: ["solana"],
+    transactions: ["evm", "svm"],
+    signatures: [
+      {
+        kind: "evm-typed-data",
+        chains: ["base"],
+        contracts: ["0xabc"],
+        domains: [
+          { chain_id: 8453, verifying_contract: "0xabc", name: "Vault", version: "1" },
+        ],
+        primary_types: ["Order"],
+      },
+      { kind: "svm-message", chains: [], contracts: [], domains: [], primary_types: [] },
+    ],
+    secrets: [
+      {
+        name: "VAULT_KEY",
+        owner: "person",
+        use: { header: "x-api-key" },
+        hosts: ["api.acme.dev"],
+      },
+    ],
+  };
   const packages = [
     row(1, "swap", {
       enabled: true,
@@ -1271,6 +1306,7 @@ describe("aomi library", () => {
       skills: [{ id: "lend", description: "How to lend" }],
     }),
     row(4, "vault", {
+      capabilities: vaultScope,
       display_name: "Vault\u001b[2K",
       chains: ["solana"],
       verified: false,
@@ -1309,46 +1345,176 @@ describe("aomi library", () => {
     const { code, stdout } = await cli("library", "--private-key", KEY);
     expect(code).toBe(0);
     expect(stdout.split("\n")).toEqual([
-      "acme/swap  on (on by default)  verified  ethereum+base  needs API_KEY",
-      "acme/core  on (the agent lists it)  verified  ethereum+base",
-      "acme/lend  off (off by default)  verified  ethereum+base",
-      "acme/vault  off (off by default)  unverified  solana",
+      "acme/swap  on (on by default)  verified  Ethereum+Base  needs API_KEY",
+      "acme/core  on (the agent lists it)  verified  Ethereum+Base",
+      "acme/lend  off (off by default)  verified  Ethereum+Base",
+      "acme/vault  off (off by default)  unverified  Solana",
       "",
     ]);
   });
 
   it("shows the notice and turns nothing on without --yes", async () => {
-    const { code, stdout, stderr } = await cli(
+    const { code, stderr } = await cli(
       "library",
       "on",
-      "acme/lend",
+      "acme/vault",
       "--private-key",
       KEY,
     );
-    expect(code).toBe(2);
-    expect(stdout).toContain("reach api.acme.dev");
-    // A text-only package has no transactions of its own, and still prepares.
-    expect(stdout).toContain("prepare EVM transactions\n");
-    expect(stdout).toContain(
-      "checked: borrow, supply on 2 contracts; other calls are partly covered",
+    expect(code).toBe(1);
+    expect(stderr).toContain("Calls: api.acme.dev\nChains: Solana\n");
+    expect(stderr).toContain("Prepares EVM and Solana transactions");
+    expect(stderr).toContain(
+      'Asks you to sign "Order" for "Vault" on Base at "0xabc" (version "1")\nAsks you to sign a Solana message\nSends your VAULT_KEY key to api.acme.dev in the x-api-key header\n',
     );
-    expect(stderr).toContain("--yes");
+    expect(stderr).not.toMatch(/ no |none|arbitrum/i);
+    expect(stderr).toContain(
+      "acme/vault is not verified by Aomi. To accept what is printed above and turn it on, run again with --yes",
+    );
     expect(requests.some((r) => r.key.startsWith("PUT"))).toBe(false);
   });
 
-  it("turns a package on with --yes", async () => {
-    const { code, stdout } = await cli(
+  it("accepts the printed warning with --yes", async () => {
+    const { code } = await cli(
       "library",
       "on",
-      "acme/lend",
+      "acme/vault",
       "--yes",
       "--private-key",
       KEY,
     );
     expect(code).toBe(0);
-    expect(stdout).toBe("acme/lend is on\n");
-    const sent = requests.find((r) => r.key.startsWith("PUT"));
-    expect(sent?.body).toBe('{"enabled":true}');
+    expect(
+      JSON.parse(requests.find((r) => r.key.startsWith("PUT"))!.body),
+    ).toEqual({
+      enabled: true,
+      accept: true,
+    });
+  });
+
+  it("asks nothing of an agent default that runs a release needing no consent", async () => {
+    // Live 1.1 is unreadable here; the agent's 1.0 is what turning on runs.
+    routes["GET /api/account/packages"] = {
+      packages: [
+        {
+          ...packages[3],
+          reason: "off_by_default",
+          needs_consent: false,
+          readable: false,
+        },
+      ],
+    };
+    const { code, stderr } = await cli(
+      "library",
+      "on",
+      "acme/vault",
+      "--private-key",
+      KEY,
+    );
+    expect(code).toBe(0);
+    expect(stderr).toBe("");
+    expect(requests.find((r) => r.key.startsWith("PUT"))?.body).toBe(
+      '{"enabled":true}',
+    );
+  });
+
+  it("turns a verified package on without a flag", async () => {
+    const { code } = await cli(
+      "library",
+      "on",
+      "acme/lend",
+      "--private-key",
+      KEY,
+    );
+    expect(code).toBe(0);
+    expect(requests.find((r) => r.key.startsWith("PUT"))?.body).toBe(
+      '{"enabled":true}',
+    );
+  });
+
+  it("shows a package Aomi removed", async () => {
+    routes["GET /api/account/packages"] = {
+      packages: [
+        { ...packages[3], enabled: true, reason: "chosen_on", listing: "delisted" },
+      ],
+    };
+    const show = await cli("library", "show", "4", "--private-key", KEY);
+    expect(show.stdout).toContain("on (you turned it on) · removed by Aomi");
+  });
+
+  it("says nothing runs while a release waits for consent", async () => {
+    routes["GET /api/account/packages"] = {
+      packages: [
+        {
+          ...packages[3],
+          running: { release: null, version: null, why: "needs_consent" },
+        },
+      ],
+    };
+    const { stdout } = await cli("library", "show", "4", "--private-key", KEY);
+    expect(stdout).toContain(
+      "\nRuns nothing until you accept what it may do\n",
+    );
+    expect(stdout).not.toContain("host");
+  });
+
+  it("asks in the same run in a terminal, and accepts what it printed", async () => {
+    const stdin = Object.getOwnPropertyDescriptor(process, "stdin");
+    Object.defineProperty(process, "stdin", {
+      value: Object.assign(Readable.from(["y\n"]), { isTTY: true }),
+      configurable: true,
+    });
+    try {
+      const { code, stderr } = await cli(
+        "library",
+        "on",
+        "acme/vault",
+        "--private-key",
+        KEY,
+      );
+      expect(code).toBe(0);
+      expect(stderr).toContain("Accept and turn on acme/vault? [y/N]");
+    } finally {
+      Object.defineProperty(process, "stdin", stdin!);
+    }
+    expect(
+      JSON.parse(requests.find((r) => r.key.startsWith("PUT"))!.body).accept,
+    ).toBe(true);
+  });
+
+  it("refuses what does not read whole", async () => {
+    const { secrets: _, ...partial } = vaultScope;
+    for (const shown of [
+      { ...packages[3], capabilities: partial },
+      { ...packages[3], readable: undefined },
+    ]) {
+      routes["GET /api/account/packages"] = { packages: [shown] };
+      const { code, stderr } = await cli(
+        "library",
+        "on",
+        "acme/vault",
+        "--yes",
+        "--private-key",
+        KEY,
+      );
+      expect(code).toBe(1);
+      expect(stderr).toContain(
+        "acme/vault: Can't read everything this release may do, so it can't be accepted.",
+      );
+    }
+    expect(requests.some((r) => r.key.startsWith("PUT"))).toBe(false);
+  });
+
+  it("lists and shows family wildcards, including stored family words", async () => {
+    routes["GET /api/account/packages"] = {
+      packages: [row(3, "lend", { chains: ["evm:*", "svm"] })],
+    };
+    for (const chain of ["katana", "solana", "svm:*"]) {
+      const result = await cli("library", "list", "--chain", chain, "--private-key", KEY);
+      expect(result.stdout).toContain("All EVM chains+All Solana chains");
+    }
+    const result = await cli("library", "show", "3", "--private-key", KEY);
+    expect(result.stdout).toContain("Chains  All EVM chains, All Solana chains");
   });
 
   it("filters by search, chain, tag and state", async () => {
@@ -1382,15 +1548,15 @@ describe("aomi library", () => {
     expect(lend.stdout).toContain("Tools\n  get_rates  Rates now");
     expect(lend.stdout).toContain("Instructions\n  lend  How to lend");
     const vault = await cli("library", "show", "4", "--private-key", KEY);
-    expect(vault.stdout).toContain("EVM and Solana transactions");
-    expect(vault.stdout).toContain("no check of its own");
+    expect(vault.stdout).toContain("Prepares EVM and Solana transactions");
+    expect(vault.stdout).toContain("Its own checks don't count");
     expect(vault.stdout).toContain("Not verified by Aomi.");
     expect(vault.stdout).not.toContain("\u001b");
   });
 
   it("switches a package in the named thread", async () => {
     const thread = ["--thread", "t 1", "--private-key", KEY];
-    await cli("library", "on", "acme/lend", "--yes", ...thread);
+    await cli("library", "on", "acme/lend", ...thread);
     const sent = requests.filter((r) => r.key.includes("/packages"));
     expect(sent.map((r) => new URL(r.url).search)).toEqual([
       "?thread_id=t%201",
@@ -1477,7 +1643,20 @@ describe("aomi library", () => {
       KEY,
     );
     expect(stdout).not.toContain("checked");
-    expect(stdout).toContain("no check of its own");
+    expect(stdout).toContain("Its own checks don't count");
+  });
+
+  it("says a verified release without checks of its own is partly covered", async () => {
+    const { stdout } = await cli(
+      "library",
+      "show",
+      "acme/swap",
+      "--private-key",
+      KEY,
+    );
+    expect(stdout).toContain(
+      "no check of its own: what it prepares is partly covered",
+    );
   });
 
   it("takes no code on the command line", async () => {
@@ -1486,9 +1665,9 @@ describe("aomi library", () => {
 
   it("adds an unverified package off until its notice is accepted", async () => {
     const asked = await typed(" code \n", "library", "activate");
-    expect(asked.code).toBe(2);
+    expect(asked.code).toBe(1);
     expect(asked.stderr).toContain("acme/vault is added, but off");
-    expect(asked.stdout).toContain("Not verified by Aomi.");
+    expect(asked.stderr).toContain("Not verified by Aomi.");
     expect(requests.some((r) => r.key.startsWith("PUT"))).toBe(false);
     expect(requests.find((r) => r.key.endsWith("activate"))?.body).toBe(
       '{"code":"code"}',

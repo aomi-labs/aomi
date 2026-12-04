@@ -8,7 +8,10 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import type { AomiPackage } from "@aomi-labs/client";
+import {
+  unreadableScope,
+  type AomiPackage,
+} from "@aomi-labs/client";
 import { useAomiDisplayCache } from "@aomi-labs/react";
 import { usePackagePickerItems } from "@/composer/capability-composer/catalog";
 import { onCapabilityMentionRequest } from "@/composer/capability-composer/model";
@@ -136,6 +139,7 @@ function installBackend(
         const enabled = (body as { enabled: boolean }).enabled;
         return Response.json(
           update(id, {
+            ...(body.accept && { needs_consent: false, running: undefined }),
             choice: enabled,
             enabled,
             reason: enabled ? "chosen_on" : "chosen_off",
@@ -425,14 +429,42 @@ describe("packages modal", () => {
     await waitFor(() => expect(offered()).toBe(""));
   });
 
-  it("shows the notice once per device and again for a wider envelope", async () => {
-    const backend = installBackend([NOT_VERIFIED]);
+  it("uses server consent and asks no more once accepted", async () => {
+    const backend = installBackend([
+      {
+        ...NOT_VERIFIED,
+        needs_consent: true,
+        // The row's own chains and `prepares` say otherwise; the notice shows
+        // only what the confirmed hash covers.
+        capabilities: {
+          hash: "sha256:scope",
+          sites: ["api.gmgn.ai"],
+          chains: ["robinhood", "base"],
+          transactions: [],
+          signatures: [
+            {
+              kind: "evm-typed-data",
+              chains: ["base"],
+              contracts: ["0xabc"],
+              domains: [{ chain_id: 8453, verifying_contract: "0xabc" }],
+              primary_types: ["Order"],
+            },
+          ],
+          secrets: [],
+        },
+      },
+    ]);
     await renderModal();
     actOn("Hoodit trade", "Turn on");
-    const notice = await screen.findByRole("alertdialog");
-    expect(within(notice).getByText("Talks to: api.gmgn.ai")).toBeTruthy();
-    expect(within(notice).getByText("Prepares EVM transactions")).toBeTruthy();
-    fireEvent.click(within(notice).getByRole("button", { name: "Cancel" }));
+    const notice = within(await screen.findByRole("alertdialog"));
+    expect(notice.getByText("Robinhood Chain")).toBeTruthy();
+    expect(notice.getByText("Base")).toBeTruthy();
+    expect(notice.queryByText("Prepares EVM transactions")).toBeNull();
+    expect(
+      notice.getByText('Asks you to sign "Order" for any name on Base at "0xabc" (any version)'),
+    ).toBeTruthy();
+    expect(notice.getByText("api.gmgn.ai")).toBeTruthy();
+    fireEvent.click(notice.getByRole("button", { name: "Cancel" }));
     expect(backend.writes()).toEqual([]);
 
     actOn("Hoodit trade", "Turn on");
@@ -446,7 +478,10 @@ describe("packages modal", () => {
       {
         method: "PUT",
         path: "/api/account/packages/9010/choice",
-        body: { enabled: true },
+        body: {
+          enabled: true,
+          accept: true,
+        },
       },
     ]);
     const readsAfterOn = backend.reads();
@@ -458,34 +493,152 @@ describe("packages modal", () => {
     actOn("Hoodit trade", "Turn on");
     expect(screen.queryByRole("alertdialog")).toBeNull();
     await footerAction("Hoodit trade", "Turn off");
-
-    // A release with a wider envelope asks again.
-    cleanup();
-    backend.setRows([
-      {
-        ...NOT_VERIFIED,
-        envelope: { ...NOT_VERIFIED.envelope, hash: "sha256:wider" },
-      },
-    ]);
-    await renderModal();
-    actOn("Hoodit trade", "Turn on");
-    expect(await screen.findByRole("alertdialog")).toBeTruthy();
   });
 
-  it("asks about a package that declares nothing without promising anything", async () => {
+  it("says only what a package can do, never what it cannot", async () => {
     installBackend([
       {
         ...NOT_VERIFIED,
         prepares: [],
         envelope: { ...NOT_VERIFIED.envelope, hosts: [], signatures: [] },
+        capabilities: {
+          ...NOT_VERIFIED.capabilities!,
+          sites: [],
+          transactions: [],
+          signatures: [],
+        },
       },
     ]);
     await renderModal();
     actOn("Hoodit trade", "Turn on");
+    const dialog = await screen.findByRole("alertdialog");
+    const notice = within(dialog);
+    expect(notice.getByText("Unverified")).toBeTruthy();
+    expect(notice.getByText("Robinhood Chain")).toBeTruthy();
+    expect(notice.queryByText("Wallet")).toBeNull();
+    expect(notice.queryByText("Connects to")).toBeNull();
+    expect(dialog.textContent).not.toMatch(/ no |none|declares/i);
+  });
+
+  describe("what does not read whole can't be confirmed, and says why", () => {
+    const unreadable = async (confirm: string) => {
+      const notice = within(await screen.findByRole("alertdialog"));
+      expect(notice.getByText(unreadableScope)).toBeTruthy();
+      expect(notice.getByRole("button", { name: confirm })).toBeDisabled();
+      fireEvent.click(notice.getByRole("button", { name: "Cancel" }));
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    };
+
+    it("from the list and from an added package", async () => {
+      const partial = {
+        ...NOT_VERIFIED,
+        capabilities: { ...NOT_VERIFIED.capabilities, secrets: undefined },
+      } as unknown as AomiPackage;
+      const backend = installBackend([partial], {
+        ...PRIVATE,
+        readable: false,
+      });
+      await renderModal();
+      actOn("Hoodit trade", "Turn on");
+      await unreadable("Turn on");
+      addWithCode("good-code");
+      await unreadable("Turn on");
+      expect(backend.writes().map((call) => call.path)).toEqual([
+        "/api/account/packages/activate",
+      ]);
+    });
+  });
+
+  it("offers Turn on, not Use in chat, for a package on but not yet accepted", async () => {
+    const backend = installBackend([
+      {
+        ...NOT_VERIFIED,
+        choice: true,
+        enabled: true,
+        reason: "chosen_on",
+        needs_consent: true,
+        running: { release: null, version: null, why: "needs_consent" },
+      },
+    ]);
+    await renderModal();
+    expect(
+      rowOf("Hoodit trade").getByRole("button", { name: "Turn on Hoodit trade" }),
+    ).toBeTruthy();
+    expect(
+      rowOf("Hoodit trade").queryByRole("button", {
+        name: "Use in chat: Hoodit trade",
+      }),
+    ).toBeNull();
+    actOn("Hoodit trade", "Turn on");
+    fireEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: "Turn on",
+      }),
+    );
+    await footerAction("Hoodit trade", "Use in chat");
+    expect(backend.writes()).toEqual([
+      {
+        method: "PUT",
+        path: "/api/account/packages/9010/choice",
+        body: { enabled: true, accept: true },
+      },
+    ]);
+  });
+
+  it("opens the warning from the row a consent refusal sends", async () => {
+    const backend = installBackend([{ ...NOT_VERIFIED, needs_consent: false }]);
+    const answer = vi.mocked(fetch).getMockImplementation()!;
+    let refused = false;
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      if (init?.method === "PUT" && !refused) {
+        refused = true;
+        return Response.json(
+          {
+            error: "consent_required",
+            message: "review what it may do and accept to turn it on",
+            package: { ...NOT_VERIFIED, needs_consent: true },
+          },
+          { status: 409 },
+        );
+      }
+      return answer(input, init);
+    });
+    await renderModal();
+    const reads = backend.reads();
+    actOn("Hoodit trade", "Turn on");
     const notice = within(await screen.findByRole("alertdialog"));
-    expect(notice.getByText("Not verified")).toBeTruthy();
-    expect(notice.queryByRole("list")).toBeNull();
-    expect(notice.queryByText(/asks for no|no outside/)).toBeNull();
+    expect(notice.getByText("api.gmgn.ai")).toBeTruthy();
+    expect(
+      screen.queryByText("Review what it may do, then turn it on again."),
+    ).toBeNull();
+    expect(backend.reads()).toBe(reads);
+    fireEvent.click(notice.getByRole("button", { name: "Turn on" }));
+    await footerAction("Hoodit trade", "Turn off");
+    // The refused PUT never reached the fake backend; the accepted one did.
+    expect(refused).toBe(true);
+    expect(backend.writes().map((call) => call.body)).toEqual([
+      { enabled: true, accept: true },
+    ]);
+  });
+
+  it("reads the rows again when a consent refusal sends no row", async () => {
+    const backend = installBackend([{ ...NOT_VERIFIED, needs_consent: false }]);
+    const answer = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (input, init) =>
+      init?.method === "PUT"
+        ? Response.json({ error: "consent_required" }, { status: 409 })
+        : answer(input, init),
+    );
+    await renderModal();
+    const reads = backend.reads();
+    backend.setRows([NOT_VERIFIED]);
+    actOn("Hoodit trade", "Turn on");
+    expect(
+      await screen.findByText("Review what it may do, then turn it on again."),
+    ).toBeTruthy();
+    await waitFor(() => expect(backend.reads()).toBeGreaterThan(reads));
+    actOn("Hoodit trade", "Turn on");
+    expect(await screen.findByRole("alertdialog")).toBeTruthy();
   });
 
   describe("when the account changes", () => {
@@ -945,6 +1098,21 @@ describe("packages modal", () => {
   it("asks before a not verified package only, and calls optional keys optional", async () => {
     const binance: AomiPackage = {
       ...NOT_VERIFIED,
+      capabilities: {
+        hash: "sha256:binance",
+        sites: ["api.binance.com"],
+        chains: ["robinhood"],
+        transactions: [],
+        signatures: [],
+        secrets: [
+          {
+            name: "BINANCE_API_KEY",
+            owner: "person",
+            use: { header: "x-mbx-apikey" },
+            hosts: ["api.binance.com"],
+          },
+        ],
+      },
       slots: [
         {
           name: "BINANCE_API_KEY",
@@ -969,9 +1137,10 @@ describe("packages modal", () => {
     actOn("Hoodit trade", "Turn on");
     const notice = await screen.findByRole("alertdialog");
     expect(
-      within(notice).getByText("Add your own secret: BINANCE_API_KEY · optional"),
+      within(notice).getByText(
+        "Sends your BINANCE_API_KEY key to api.binance.com in the x-mbx-apikey header · optional",
+      ),
     ).toBeTruthy();
-    expect(within(notice).queryByText(/Needs your secret/)).toBeNull();
   });
 
   it("shows a refused change in place", async () => {

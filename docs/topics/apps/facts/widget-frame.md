@@ -43,8 +43,9 @@ React chat widget and for first-party host composition.
   account changes, and each write first reads `/api/account` and is not sent
   unless the account that started it is still signed in. Every change invalidates all of the account's
   `account-packages` reads, so "@" in any chat follows without a reload.
-  Turning on a not verified package first shows its capability envelope once
-  per device, keyed by backend, account, package id and envelope hash. The
+  Turning on an unverified package shows the sites, chains, transactions and signatures
+  the release requests. The server records that the account accepted it, and the
+  package stays on. The
   Wallet section names checked calls (`checked`) only for a verified package,
   and is left out for a package that declares nothing, which is no promise. Person keys are entered there; builder
   keys are only explained. "Add with code" (signed-in accounts;

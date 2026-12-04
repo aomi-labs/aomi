@@ -6,6 +6,11 @@
  * everything else is JSON. The manager parses and checks every upload; these
  * rows only shape the request and type the answer.
  */
+import type {
+  AomiAgentPackageResolution,
+  AomiPackageListing,
+  AomiReleaseVersion,
+} from "@aomi-labs/client";
 import { BackendError, DeployError } from "@aomi-labs/deploy";
 
 import type { ManagerRequest, Raw } from "./endpoints";
@@ -15,31 +20,37 @@ export const RELEASE_MAX_BYTES = 10 * 1024 * 1024;
 
 export type ReleaseKind = "package" | "agent";
 
-export type PackageRelease = {
+export type PackageRelease = AomiReleaseVersion & {
   number: number;
   digest: string;
   size: number;
-  contract: number;
   envelope_hash: string;
   tools: string[];
   status: string;
   created_at: string;
 };
 
-export type AgentRelease = { number: number; digest: string; created_at: string };
+/** `digest` is null for a config migrated in without a file (the cut's config #1). */
+export type AgentRelease = { number: number; digest: string | null; created_at: string };
+
+type ListingState = {
+  listing?: AomiPackageListing;
+  delisted?: { at: string; reason: string } | null;
+};
 
 /** A publish answer: the id (`publisher/name`), the release it stored and the live number. */
-export type Published = {
+export type Published = ListingState & {
   id: string;
   release: PackageRelease | AgentRelease;
   live: number | null;
   verified?: boolean;
+  warnings?: string[];
 };
 
 /** Every release of one package or agent, newest first. */
 export type Releases = { id: string; live: number | null; releases: (PackageRelease | AgentRelease)[] };
 
-export type Promoted = { id: string; live: number };
+export type Promoted = { id: string; live: number | null; version?: string; line?: number };
 
 /** Why the manager refused a release call: `bundle_invalid`, `live_changed`, `too_large`, … */
 export type Rejection = { status: number; code: string; message: string; live?: number | null };
@@ -68,17 +79,24 @@ export type AgentStatus = "active" | "inactive" | "needs_rebuild" | "retired";
 export type Publisher = {
   publisher: string;
   capabilities: string[];
-  agents: { id: string; display_name: string; status: AgentStatus; live_release: number | null }[];
-  packages: {
+  agents: {
+    includes_unverified?: boolean;
+    id: string;
+    display_name: string;
+    status: AgentStatus;
+    live_release: number | null;
+  }[];
+  packages: (ListingState & {
     id: string;
     display_name: string;
     /** The live release's icon route, or null when it sets no `[package] icon`. */
     icon_url: string | null;
     live_release: number | null;
+    live_version?: string | null;
     verified: boolean;
     listed: boolean;
     active: boolean;
-  }[];
+  })[];
 };
 
 /** Where a live release or config came from; a publish without provenance records neither. */
@@ -95,6 +113,7 @@ export type AgentConfig = {
   packages: string[];
   /** Optional packages enabled by default, resolved at publish alongside the required ones. */
   defaults?: string[];
+  versions?: Record<string, string>;
   exclude: string[];
   read_only: boolean;
   /** `publisher/name@number`: the agent config this one started from, pinned. */
@@ -105,7 +124,7 @@ export type AgentConfig = {
   allowed_origins: string[];
   wallet_rules: {
     default: "ask" | "instant";
-    families: ("evm" | "svm")[];
+    families?: ("evm" | "svm")[];
     agent: boolean;
     others?: boolean;
     create?: boolean;
@@ -119,8 +138,14 @@ export type AgentConfig = {
 export type Channel = { id: string; kind: string; external_bot_id: string; live: boolean };
 
 export type Agent = {
-  agent: { id: string; display_name: string; status: AgentStatus };
-  live: (Source & { number: number; digest: string; manifest: AgentConfig }) | null;
+  agent: {
+    includes_unverified?: boolean;
+    id: string;
+    display_name: string;
+    status: AgentStatus;
+  };
+  /** `digest` is null for a config migrated in without a file. */
+  live: (Source & { number: number; digest: string | null; manifest: AgentConfig; packages?: AomiAgentPackageResolution[] }) | null;
   /** The agent the live config extends: the config it pinned and the one live now. */
   base: { agent: string; pinned: number | null; live: number | null } | null;
   channels: Channel[];
@@ -138,7 +163,7 @@ export type SecretSlot = {
 };
 
 export type Package = {
-  package: {
+  package: ListingState & {
     id: string;
     display_name: string;
     description: string;
@@ -147,9 +172,10 @@ export type Package = {
     active: boolean;
   };
   live:
-    | (Source & {
+    | (Source & AomiReleaseVersion & {
         release: number;
         digest: string;
+        chains?: string[];
         tools: { name: string; description: string; audience: string }[];
         skills: { id: string; description: string }[];
         envelope: { hash: string; hosts: string[]; transactions: unknown; signatures: unknown };
@@ -253,10 +279,13 @@ export type PublishAgentInput = {
 export type PromoteReleaseInput = {
   kind: ReleaseKind;
   name: string;
-  number: number;
   /** The live number the caller last read; null before the first promote. */
   expectedLive: number | null;
-};
+} & (
+  | { number: number }
+  /** A package version; `keepLive` promotes its major line without moving live. */
+  | { kind: "package"; version: string; keepLive?: boolean }
+);
 
 export const RELEASE_ENDPOINTS = {
   getPublisher: (): ManagerRequest<Publisher> => ({
@@ -275,6 +304,25 @@ export const RELEASE_ENDPOINTS = {
     op: "get_package",
     path: `/api/packages/${named(input.name)}`,
     read: (raw) => ({ package: raw.package, live: raw.live ?? null, verified: raw.verified === true, slots: raw.slots ?? [], calls: raw.calls ?? null }),
+  }),
+
+  setListing: (input: {
+    name: string;
+    listed: boolean;
+  }): ManagerRequest<{
+    package: string;
+    listing: AomiPackageListing;
+    listed: boolean;
+  }> => ({
+    op: "set_package_listing",
+    method: "PUT",
+    path: `/api/packages/${named(input.name)}/listing`,
+    body: { listed: input.listed },
+    read: (raw) => ({
+      package: raw.package,
+      listing: raw.listing,
+      listed: raw.listed,
+    }),
   }),
 
   /** Set a builder slot's value. The value is never read back. */
@@ -310,7 +358,7 @@ export const RELEASE_ENDPOINTS = {
     method: "POST",
     path: path("agent", input.name, "list"),
     body: { root: input.root, files: input.files },
-    read: (raw) => ({ id: idOf("agent", raw), release: raw.release, live: raw.live ?? null }),
+    read: (raw) => ({ id: idOf("agent", raw), release: raw.release, live: raw.live ?? null, ...(raw.warnings && { warnings: raw.warnings }) }),
   }),
 
   listReleases: (input: { kind: ReleaseKind; name: string }): ManagerRequest<Releases> => ({
@@ -358,7 +406,12 @@ export const RELEASE_ENDPOINTS = {
     op: "promote_release",
     method: "POST",
     path: path(input.kind, input.name, "promote"),
-    body: { [input.kind === "package" ? "release" : "config"]: input.number, expected_live: input.expectedLive },
-    read: (raw) => ({ id: idOf(input.kind, raw), live: Number(raw.live) }),
+    body: {
+      ...("version" in input
+        ? { version: input.version, ...(input.keepLive && { keep_live: true }) }
+        : { [input.kind === "package" ? "release" : "config"]: input.number }),
+      expected_live: input.expectedLive,
+    },
+    read: (raw) => ({ id: idOf(input.kind, raw), live: raw.live ?? null, version: raw.version, line: raw.line }),
   }),
 };

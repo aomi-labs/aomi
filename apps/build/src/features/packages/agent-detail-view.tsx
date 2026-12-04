@@ -2,6 +2,7 @@ import {
   DetailRow,
   ListRow,
   StatusPill,
+  UnverifiedAgentMark,
 } from "@aomi-labs/widget/host-composition";
 import { ListPanel } from "@/components/control-plane/list-panel";
 import { useChannelUsernames } from "@/features/operate/channel-names";
@@ -140,9 +141,6 @@ function Rules({ config }: { config: Config }) {
             ? "A wallet made for this agent"
             : "The person's own wallets"}
         </Field>
-        <Field label="Families">
-          {rules.families.join(", ").toUpperCase()}
-        </Field>
         <Field label="Approval" hint="When the agent must ask">
           {rules.ask_only || rules.default === "ask"
             ? "Ask every time"
@@ -276,15 +274,25 @@ export function AgentDetailView({ name }: { name: string }) {
         leading={<AgentMark size={48} />}
         title={data.agent.display_name}
         badges={
-          <StatusPill tone={status.tone} dot={status.tone === "success"}>
-            {status.label}
-          </StatusPill>
+          <>
+            {data.agent.includes_unverified && (
+              <UnverifiedAgentMark />
+            )}
+            <StatusPill tone={status.tone} dot={status.tone === "success"}>
+              {status.label}
+            </StatusPill>
+          </>
         }
         description={
           live ? (
             <>
               <p>
-                {manifest && <>{plural(ids.length, "package")} · {manifest.packages.length} always on · </>}
+                {manifest && (
+                  <>
+                    {plural(ids.length, "package")} · {manifest.packages.length}{" "}
+                    always on ·{" "}
+                  </>
+                )}
                 {plural(data.channels.length, "channel")} · release{" "}
                 <Mono>{releaseLabel(live)}</Mono> live since{" "}
                 {formatTime(live.created_at)}
@@ -309,6 +317,7 @@ export function AgentDetailView({ name }: { name: string }) {
                     manifest.packages,
                     publisher.data?.packages ?? [],
                     catalog.data,
+                    live?.packages,
                   )}
                   base={data.base?.agent}
                 />

@@ -52,6 +52,8 @@ const int = (brief: string): Flag =>
   text(brief, { parse: Number, placeholder: "n" });
 
 const json = { json: yes("Print JSON lines") };
+/** Turning on an unverified package without the question. */
+const accepts = yes("Accept what an unverified package may do without asking");
 const cluster = text("Solana cluster: mainnet, devnet or testnet", {
   parse: parseCluster,
   placeholder: "name",
@@ -611,7 +613,7 @@ const commands = {
       ),
       on: command(
         "Turn a package on",
-        { ...json, ...conn, ...inThread, yes: yes("Skip the confirmation") },
+        { ...json, ...conn, ...inThread, yes: accepts },
         [packageArg],
         packages.on,
       ),
@@ -629,7 +631,7 @@ const commands = {
       ),
       activate: command(
         "Activate a private package with a code and turn it on",
-        { ...json, ...conn, yes: yes("Skip the confirmation") },
+        { ...json, ...conn, yes: accepts },
         [],
         packages.activate,
       ),
@@ -774,6 +776,12 @@ const commands = {
       [],
       build.gen,
     ),
+    check: command(
+      "Check a package folder or bundle and show its version and provenance",
+      { ...json, wasm: text("Built component for a package folder", { placeholder: "path" }) },
+      [arg("Package folder or tar bundle (default .)", "path", true)],
+      build.check,
+    ),
     doctor: command(
       "Run publish's checks without building",
       {
@@ -818,18 +826,31 @@ const commands = {
         root: rootFlag,
         package: many("Only this package (repeatable)", "name"),
         agent: many("Only this agent (repeatable)", "name"),
+        list: yes("List each published package in the Library"),
         promote: yes("Make each new release live"),
       },
       [],
       release.publish,
     ),
-    promote: command(
-      "Make a release live",
+    list: command(
+      "List a package in the public Library",
       builder,
+      [arg("Package name", "package")],
+      (flags, name) => release.setListing(flags, name, true),
+    ),
+    unlist: command(
+      "Remove a package from the public Library",
+      builder,
+      [arg("Package name", "package")],
+      (flags, name) => release.setListing(flags, name, false),
+    ),
+    promote: command(
+      "Promote a package version or release, or an agent config",
+      { ...builder, keepLive: yes("Promote the package version without moving live") },
       [
-        arg("package or agent", "kind"),
-        arg("Name", "name"),
-        arg("Release", "number"),
+        arg("Package name, or explicit kind (package or agent)", "package-or-kind"),
+        arg("Release number or version, or name after an explicit kind", "release-or-name"),
+        arg("Release number or package version after an explicit kind", "release", true),
       ],
       release.promote,
     ),

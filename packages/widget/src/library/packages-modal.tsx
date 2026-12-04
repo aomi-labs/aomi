@@ -2,6 +2,9 @@
 
 import {
   AomiError,
+  asksConsent,
+  isAomiError,
+  matchesPackageChain,
   type AomiPackage,
   type AomiPublicPackage,
 } from "@aomi-labs/client";
@@ -38,14 +41,13 @@ import {
   GUEST_VIEWS,
   GROUP_TITLES,
   NAV_ITEMS,
+  consentRequiredRow,
   explainActivateError,
   explainMutationError,
   groupPackages,
   inView,
-  markNoticeSeen,
   matches,
   networkItems,
-  noticeSeen,
   personSlots,
   tagItems,
   type FilterItem,
@@ -112,10 +114,6 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
     () => current.current === accountUserId,
     [accountUserId],
   );
-  const noticeOwner = {
-    backendUrl: cache?.scope.backendUrl ?? transport.baseUrl,
-    account: accountUserId,
-  };
   const desktop = useDesktopLayout();
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -162,7 +160,16 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
         await refetch();
         return mine();
       } catch (cause) {
-        if (mine()) setActionError(explainMutationError(cause, agent));
+        if (mine()) {
+          // The host asks for the warning first: open it from the row it sent.
+          const fresh = consentRequiredRow(cause);
+          if (fresh) setNoticeRow(fresh);
+          else {
+            setActionError(explainMutationError(cause, agent));
+            // Without a row, the next Turn on shows the warning after a read.
+            if (isAomiError(cause, "consent_required")) void refetch();
+          }
+        }
         return false;
       } finally {
         if (mine())
@@ -172,20 +179,20 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
     [agent, busy, mine, refetch],
   );
 
-  const setChoice = (row: AomiPackage, enabled: boolean) =>
+  /** `accept`: the person accepted the notice for `row`. */
+  const setChoice = (row: AomiPackage, enabled: boolean, accept?: boolean) =>
     void mutate(row, () =>
       write((as) =>
         aomi.account.packages.setChoice(row.package_id, enabled, {
           threadId,
           ...as,
+          accept,
         }),
       ),
     );
-  /** A not verified package shows its notice before it first turns on. */
   const toggle = (row: AomiPackage, enabled: boolean) => {
     if (!enabled) setAddedId(null);
-    if (enabled && !row.verified && !noticeSeen(row, noticeOwner))
-      setNoticeRow(row);
+    if (enabled && asksConsent(row)) setNoticeRow(row);
     else setChoice(row, enabled);
   };
   const saveKeys = (row: AomiPackage, values: [string, string][]) =>
@@ -319,7 +326,7 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
           items={networkItems(rows)}
           active={chain}
           onPick={(id) => pick(() => setChain(id))}
-          count={(id) => count((row) => row.chains.includes(id))}
+          count={(id) => count((row) => matchesPackageChain(row.chains, id))}
         />
         <FilterNav
           title="Tags"
@@ -479,9 +486,8 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
         row={noticeRow}
         onCancel={() => setNoticeRow(null)}
         onConfirm={(row) => {
-          markNoticeSeen(row, noticeOwner);
           setNoticeRow(null);
-          setChoice(row, true);
+          setChoice(row, true, true);
         }}
       />
     </ModalShell>

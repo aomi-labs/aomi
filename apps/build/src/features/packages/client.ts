@@ -5,15 +5,15 @@
 import type {
   ActivationCode,
   Agent,
-  AgentRelease,
+  BuilderKey,
   IssuedCode,
   Package,
-  PackageRelease,
   Publisher,
+  Release,
   ReleaseKind,
+  ReleaseList,
   SlotStatus,
-  Source,
-} from "@aomi-labs/internal/manager";
+} from "./types";
 
 import { API_PATHS } from "@/lib/api-paths";
 import { HttpRequestError, readJsonResponse } from "@/lib/request-retry";
@@ -23,15 +23,15 @@ export type {
   ActivationCode,
   Agent,
   AgentRelease,
+  BuilderKey,
   Package,
   PackageRelease,
   Publisher,
+  Release,
   ReleaseKind,
+  ReleaseList,
   Source,
-};
-
-export type Release = PackageRelease | AgentRelease;
-export type ReleaseList = { live: number | null; releases: Release[] };
+} from "./types";
 
 const paths = API_PATHS.build;
 
@@ -40,7 +40,20 @@ async function json<T>(
   label: string,
   init?: RequestInit,
 ): Promise<T> {
-  return readJsonResponse<T>(await buildFetch(url, init), `${label} failed`);
+  try {
+    return await readJsonResponse<T>(await buildFetch(url, init), `${label} failed`);
+  } catch (error) {
+    if (!(error instanceof HttpRequestError)) throw error;
+    const body = error.body as {
+      code?: string;
+      error?: string;
+      message?: string;
+    } | null;
+    if (!body?.message) throw error;
+    const code = body.code ?? body.error;
+    const message = code ? `${code}: ${body.message}` : body.message;
+    throw new HttpRequestError(message, error);
+  }
 }
 
 function send(method: "POST" | "PUT" | "DELETE", body?: unknown): RequestInit {
@@ -70,11 +83,12 @@ export function agentsUsingPackage(agents: (Agent | undefined)[], id: string): s
   });
 }
 
-/** `#14 · a3f9c1`: a release number and the first six hex digits of its digest. */
-/** A release digest's first six hex digits. */
+/** A release digest's first six hex digits; "—" when there is none (an agent
+ * config migrated in without a file). */
 export const digestLabel = (digest: string | null | undefined) =>
   digest ? digest.replace(/^sha256:/, "").slice(0, 6) : "—";
 
+/** `#14 · a3f9c1`: a release number and its digest label; just `#1` without a digest. */
 export function releaseLabel(release: {
   number: number;
   digest: string | null | undefined;
@@ -148,13 +162,16 @@ export async function promote(input: {
       refusal?.code === "live_changed"
     )
       throw new LiveChanged(refusal.live ?? null);
-    if (refusal?.message)
-      throw new HttpRequestError(refusal.message, {
-        status: (error as HttpRequestError).status,
-      });
     throw error;
   }
 }
+
+export const setListing = (name: string, listed: boolean) =>
+  json<{ listed: boolean }>(
+    paths.packageListing(name),
+    "Listing",
+    send("PUT", { listed }),
+  );
 
 export const setSecret = (name: string, slot: string, value: string) =>
   json<{ slot: string; status: SlotStatus }>(
@@ -162,19 +179,6 @@ export const setSecret = (name: string, slot: string, value: string) =>
     "Secret",
     send("PUT", { value }),
   );
-
-/** A builder key as the Edge lists it. Times are unix seconds. */
-export type BuilderKey = {
-  id: number;
-  prefix: string;
-  label: string | null;
-  capabilities: string[];
-  /** The publisher a `publisher:observe` key reads. */
-  publisher: string | null;
-  createdAt: number;
-  lastUsedAt: number | null;
-  revokedAt: number | null;
-};
 
 export const fetchKeys = () => json<{ keys: BuilderKey[] }>(paths.keys, "Keys");
 

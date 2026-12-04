@@ -361,6 +361,34 @@ export type AomiPackageReason =
 /** A chain family a package works on. */
 export type AomiPackageFamily = "evm" | "svm";
 
+export type AomiPackageListing = "unlisted" | "listed" | "delisted";
+
+/** Server-derived scope of a release, including the constraints on each signature. */
+export interface AomiPackageCapabilities {
+  hash: string;
+  sites: string[];
+  chains: string[];
+  transactions: AomiPackageFamily[];
+  /** Each signature whole; `chains` and `contracts` summarize its domains. */
+  signatures: (AomiPackageSignature & {
+    chains: string[];
+    contracts: string[];
+  })[];
+  secrets: AomiPackageCredential[];
+}
+
+/** Where a credential slot's value goes: each site, and how it reaches the call. */
+export interface AomiPackageCredential {
+  name: string;
+  owner: "person" | "builder";
+  use:
+    | { header: string; format?: string | null }
+    | { query: string }
+    | { hmac: "utf8" | "base64" }
+    | { reveal: boolean };
+  hosts: string[];
+}
+
 /** A secret slot of the live release: its owner and whether it holds a value. Never the value. */
 export interface AomiPackageSlot {
   name: string;
@@ -374,7 +402,13 @@ export interface AomiPackageSlot {
 /** A typed-data or message signature the package may ask for. */
 export interface AomiPackageSignature {
   kind: "evm-typed-data" | "evm-message" | "svm-message";
-  domains: { chain_id: number; verifying_contract: string }[];
+  /** Each domain whole; a field left out matches any. */
+  domains: {
+    chain_id?: number;
+    verifying_contract?: string;
+    name?: string;
+    version?: string;
+  }[];
   primary_types: string[];
 }
 
@@ -398,10 +432,14 @@ export interface AomiPublicPackage {
   display_name: string;
   description: string;
   icon_url: string | null;
-  /** Declared chains this backend serves, as chain names (`base`, `solana`); empty for a chain-neutral package. */
+  /** Chain names or family wildcards (`evm:*`, `svm:*`). Older releases may use `evm` or `svm`. */
   chains: string[];
   /** Words from the fixed tag list, e.g. `lending`. */
   tags: string[];
+  capabilities?: AomiPackageCapabilities;
+  /** `false` when the live release's capabilities do not read: what it may do
+   * can't be shown or accepted (older hosts omit it). */
+  readable?: boolean;
   tool_count: number;
   skills: { id: string; description: string }[];
   /** The live envelope is within the approved one. */
@@ -420,11 +458,50 @@ export interface AomiPackageChecks {
   evaluator?: string;
 }
 
+/** Toolchain and component imports recorded by build-core when it packed a release. */
+export interface AomiBuiltWith {
+  bundle_format: number;
+  build_core: string;
+  build_core_rev?: string | null;
+  sdk?: string | null;
+  interfaces: string[];
+}
+
+/** Older hosts omit these fields. A release published before versioning has null provenance. */
+export interface AomiReleaseVersion {
+  version?: string;
+  engine?: string;
+  built_with?: AomiBuiltWith | null;
+}
+
+export interface AomiAgentPackageResolution {
+  id: string;
+  range: string;
+  release: number | null;
+  version: string | null;
+  verified: boolean;
+}
+
 /** One Library row: a package with a live release and this account's effective state. */
 export interface AomiPackage extends AomiPublicPackage {
   package_id: number;
+  listing?: AomiPackageListing;
+  running?: {
+    release: number | null;
+    version: string | null;
+    why:
+      | "live"
+      | "range"
+      | "last_verified"
+      | "needs_consent"
+      | "no_match";
+  } | null;
+  /** Set once this person accepted the package's warning; it stays accepted across releases. */
+  consent?: { accepted_at: string } | null;
+  /** Not verified, not accepted by this person, and not run by the agent: turning it on asks first. */
+  needs_consent?: boolean;
   /** A host package has no release; its digest is the server build's. */
-  live: { release: number | null; digest: string };
+  live: AomiReleaseVersion & { release: number | null; digest: string };
   listed: boolean;
   /** The agent lists it: always on, the switch is disabled. */
   agent_listed: boolean;
@@ -449,7 +526,7 @@ export interface AomiPackage extends AomiPublicPackage {
 
 /** `GET /api/account/packages`: the thread's agent and every package row. */
 export interface AomiPackageCatalog {
-  agent: { id: string; display_name: string };
+  agent: { id: string; display_name: string; includes_unverified?: boolean };
   packages: AomiPackage[];
 }
 
@@ -461,6 +538,7 @@ export interface AomiPackageSecretStatus {
 
 /** The one live hosted agent resolved by an agent key. */
 export interface AgentCard {
+  includes_unverified?: boolean;
   agent_id: number;
   agent: string;
   display_name: string;

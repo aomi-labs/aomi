@@ -649,6 +649,9 @@ export function ProductSwitcher(input: {
 }): JSX.Element;
 
 // @public
+export const RemovedMark: () => JSX.Element;
+
+// @public
 export function requestSettingsOpen(tab: SettingsTab): void;
 
 // @public
@@ -879,6 +882,9 @@ export const testIds: {
     readonly paygate: "aomi-paygate";
 };
 
+// @public
+export const UnverifiedAgentMark: () => JSX.Element;
+
 // @public (undocumented)
 export function usd(n: number): string;
 
@@ -958,6 +964,11 @@ export function useSvmWalletBinding(): {
 
 // @public (undocumented)
 export function useWalletPicker(): WalletPickerContextValue;
+
+// @public
+export function VerificationMark(input: {
+    verified: boolean;
+}): JSX.Element;
 
 // @public
 export type WalletAccountMenuOptions = {

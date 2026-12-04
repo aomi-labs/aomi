@@ -41,11 +41,12 @@ code of its own.
 
 - `aomi library` (`src/commands/packages.ts`) drives `aomi.account.packages`
   on `/v1/account/packages` after device sign-in and `/api/account/packages` for first-party sessions. `list [--thread <id>]` prints each package as
-  `publisher/name`, on or off with the reason, verified, families and missing
+  `publisher/name`, on or off with the reason, verification, supported chains and missing
   slots. A package is named by `publisher/name` or its numeric id.
-- `on <id>` prints the live envelope's notice (hosts, transaction families,
-  signatures) and asks to confirm unless `--yes`; outside a terminal it needs
-  `--yes`. `off <id>` on an agent-listed package prints the reason and exits 1
+- Family wildcards display as “All EVM chains” or “All Solana chains”. A named chain filter includes packages that support its whole family. JSON retains the chain strings supplied by the host.
+- `on <id>` enables verified packages immediately. For an unverified release it
+  prints the live capabilities and asks, or takes `--yes`, before turning it on.
+  `show` includes the running release. `off <id>` on an agent-listed package prints the reason and exits 1
   without calling the backend. `reset <id>` clears the choice.
 - `connect <id> <slot>` reads the value from stdin or a hidden prompt, never
   an argument, and never prints it; `disconnect <id> <slot>` clears it.
@@ -53,6 +54,10 @@ code of its own.
 - Device sign-in asks for `account:packages:read` and `account:packages:write`.
 
 ## Releases
+
+`aomi build list <name>` and `unlist <name>` change the public Library listing.
+`build publish --list` lists each successfully published package. Listing and
+verification are independent.
 
 - Every author command is under `aomi build` (`src/commands/build.ts`,
   `release.ts`). Anything about a package or agent runs in `aomi-build-core`
@@ -75,8 +80,11 @@ code of its own.
   agent's root text and voice file. `--package` and `--agent` select;
   `--promote` promotes each new release with the live number the upload
   answered.
-- `aomi build promote <package|agent> <name> <number>` reads the release list first and sends its live number as `expected_live`. Promote an earlier release to roll back.
-- `build secret set|clear|list` manages builder secret slots. `build whoami` reports the publisher, key capabilities, packages and agents.
+- `aomi build check [folder-or-bundle]` shows the package version, build-core and SDK versions, and engine requirement. With a version-aware build-core, `init` and `new package` scaffold version `0.1.0` and engine `^1.0`.
+- Publish qualifies package and agent names with the root manifest’s `[project] publisher`, including promotion and listing after upload. Standalone `releases`, `promote`, and `rollback` use the current directory’s project publisher for bare names. Explicit `publisher/name` arguments pass through, and a bare name without a project publisher uses the builder key’s publisher.
+- `build publish`, `releases`, and `test` display package provenance. JSON preserves the recorded bundle format, revision, SDK and interface list when supplied. A release from before versioning is identified by its backfilled version and “published before versioning”.
+- `aomi build promote <name> <release-or-version>` reads the release list first and sends its live number as `expected_live`. Add `--keep-live` to make that version available to matching agents while keeping the current live pointer. The explicit `promote package <name> <target>` and `promote agent <name> <number>` forms also work.
+- `build secret set|clear|list` manages builder secret slots. `build whoami` reports the publisher, key capabilities, packages and agents, with each package's live version when the host supplies it.
 - They call the Build edge's `/api/build/{packages,agents}/*` (default
   `https://aomi.build`, `AOMI_BUILD_URL`) through `ManagerClient` from
   `@aomi-labs/internal` with a builder API key from `AOMI_BUILDER_KEY` or

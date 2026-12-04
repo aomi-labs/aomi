@@ -2,6 +2,7 @@
 // model hint a send carries. The widget and the CLI share all of it.
 
 import { isAgentSlug } from "./agent-card";
+import { isPackageCapabilities } from "./package-capabilities";
 import type { AomiPublicPackage } from "./types";
 
 const HINTS_START = "<AOMI_UI_CAPABILITY_HINTS>";
@@ -406,6 +407,9 @@ function parsePublicPackage(value: unknown): AomiPublicPackage | null {
             : [],
         )
       : [],
+    ...(isPackageCapabilities(row.capabilities) && {
+      capabilities: row.capabilities,
+    }),
     verified: row.verified === true,
     source: row.source === "host" ? "host" : "registry",
   };

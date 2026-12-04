@@ -1,7 +1,15 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { createElement, useMemo, type ReactNode } from "react";
+import {
+  Children,
+  createElement,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import {
   ArrowUpRightIcon,
@@ -71,17 +79,118 @@ export function transactionProgress(tx: ActivityTransaction) {
   return { step, signed, rejected, failed, terminal };
 }
 
+/** A To sign row's height (`TransactionCard` animates to it). */
+const ROW_HEIGHT = 84;
+/** How much of the first hidden row shows under a capped well. */
+const ROW_PEEK = 28;
+
 /** The To sign well: one borderless fill holding a request's transaction
  * rows (`TransactionCard row`), in signing order. The panel and the sign page
- * both draw it. */
-export function ToSignWell({ children }: { children: ReactNode }) {
-  return (
-    <div
-      role="region"
-      aria-label="Transactions to sign, in signing order"
-      className="aui-current-transactions bg-aomi-surface rounded-control divide-aomi-border-soft divide-y overflow-hidden"
-    >
+ * both draw it. With `max`, it shows that many rows and a peek of the next;
+ * the rest scroll inside it, with an edge fade and a "+n more" line below. */
+export function ToSignWell({
+  children,
+  max,
+}: {
+  children: ReactNode;
+  max?: number;
+}) {
+  const count = Children.count(children);
+  const capped = max !== undefined && count > max;
+  const scroller = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState({ top: 0, bottom: 0 });
+  const measure = () => {
+    const el = scroller.current;
+    if (!el) return;
+    setView({
+      top: el.scrollTop,
+      bottom: el.scrollHeight - el.clientHeight - el.scrollTop,
+    });
+  };
+  useEffect(() => {
+    const el = scroller.current;
+    if (!capped || !el) return;
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    // Rows fold open and shut, so the content's height moves on its own.
+    const observer = new ResizeObserver(measure);
+    if (el.firstElementChild) observer.observe(el.firstElementChild);
+    return () => observer.disconnect();
+  }, [capped]);
+  const below = capped
+    ? Math.max(0, Math.ceil((view.bottom - 2) / ROW_HEIGHT))
+    : 0;
+  const scrollBy = (rows: number) =>
+    scroller.current?.scrollBy({
+      top: rows * ROW_HEIGHT,
+      behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
+    });
+  const rows = (
+    <div className="divide-aomi-border-soft divide-y">
       <AnimatePresence initial={false}>{children}</AnimatePresence>
+    </div>
+  );
+  if (!capped)
+    return (
+      <div
+        role="region"
+        aria-label="Transactions to sign, in signing order"
+        className="aui-current-transactions bg-aomi-surface rounded-control overflow-hidden"
+      >
+        {rows}
+      </div>
+    );
+  return (
+    <div>
+      <div className="relative">
+        <div
+          ref={scroller}
+          role="region"
+          // Scrollable, so it takes focus: arrow keys and Page Down scroll it.
+          tabIndex={0}
+          aria-label={`Transactions to sign, in signing order: ${count}, ${max} shown at a time`}
+          onScroll={measure}
+          data-scroll
+          style={{ maxHeight: max * ROW_HEIGHT + ROW_PEEK }}
+          className={cn(
+            focusRing,
+            "aui-current-transactions bg-aomi-surface rounded-control overflow-y-auto overscroll-contain [overflow-anchor:none]",
+          )}
+        >
+          {rows}
+        </div>
+        <div
+          aria-hidden="true"
+          data-scroll-fade="top"
+          className={cn(
+            "from-aomi-surface rounded-t-control duration-base pointer-events-none absolute inset-x-0 top-0 h-6 bg-gradient-to-b to-transparent transition-opacity motion-reduce:transition-none",
+            view.top > 2 ? "opacity-100" : "opacity-0",
+          )}
+        />
+        <div
+          aria-hidden="true"
+          data-scroll-fade="bottom"
+          className={cn(
+            "from-aomi-surface rounded-b-control duration-base pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t to-transparent transition-opacity motion-reduce:transition-none",
+            below ? "opacity-100" : "opacity-0",
+          )}
+        />
+      </div>
+      {/* Always there while capped, so the section never jumps as the list
+          scrolls; it names what is out of view and scrolls to it. */}
+      <button
+        type="button"
+        onClick={() => (below ? scrollBy(1) : scrollBy(-count))}
+        className={cn(
+          focusRing,
+          "type-meta text-aomi-muted hover:text-aomi-fg rounded-control mt-2 flex items-center gap-2 px-1.5 py-1 transition-colors motion-reduce:transition-none",
+        )}
+      >
+        <span aria-hidden="true">⋯</span>
+        {below ? `+${below} more to sign` : `All ${count} shown · back to top`}
+      </button>
     </div>
   );
 }

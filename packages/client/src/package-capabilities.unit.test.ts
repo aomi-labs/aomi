@@ -1,0 +1,297 @@
+import { describe, expect, it } from "vitest";
+import {
+  asksConsent,
+  capabilityLines,
+  packageReview,
+  signatureLines,
+  unreadableScope,
+} from "./package-capabilities";
+import type { AomiPackage, AomiPackageCapabilities } from "./types";
+
+const none: AomiPackageCapabilities = {
+  hash: "sha256:diff",
+  sites: [],
+  chains: [],
+  transactions: [],
+  signatures: [],
+  secrets: [],
+};
+
+const row = (more: Partial<AomiPackage> = {}): AomiPackage =>
+  ({
+    package_id: 7,
+    id: "acme/quotes",
+    display_name: "Quotes",
+    slots: [],
+    chains: ["base"],
+    prepares: [],
+    enabled: false,
+    reason: "off_by_default",
+    needs_consent: true,
+    readable: true,
+    live: { release: 4, digest: "d", version: "1.1.0" },
+    capabilities: { ...none, hash: "sha256:live" },
+    envelope: { hash: "e", hosts: [], transactions: [], signatures: [] },
+    ...more,
+  }) as AomiPackage;
+
+/** What the turn-on review says of a release that can do only `can`. */
+const additions = (can: Partial<AomiPackageCapabilities>) =>
+  capabilityLines(
+    packageReview(row({ capabilities: { ...none, ...can } })).scope!,
+  );
+
+describe("capabilityLines", () => {
+  it("names each site a slot goes to and how, when a slot is all it has", () => {
+    expect(
+      additions({
+        secrets: [
+          {
+            name: "QUOTES_KEY",
+            owner: "person",
+            use: { header: "x-api-key" },
+            hosts: ["api.quotes.dev", "pro.quotes.dev"],
+          },
+        ],
+      }),
+    ).toEqual([
+      "Sends your QUOTES_KEY key to api.quotes.dev, pro.quotes.dev in the x-api-key header",
+    ]);
+  });
+
+  it("says what each kind of slot lets the package do with the key", () => {
+    const slot = { name: "K", owner: "builder" as const, hosts: ["a.dev"] };
+    expect(
+      additions({
+        secrets: [
+          { ...slot, use: { query: "key" } },
+          { ...slot, owner: "person", use: { hmac: "base64" } },
+          { ...slot, use: { reveal: true } },
+        ],
+      }),
+    ).toEqual([
+      "Sends the publisher's K key to a.dev in the key query parameter",
+      "Lets the package sign any bytes with your K key (HMAC, base64 key), with no check on where they go",
+      "Gives the package the publisher's K key, to send to any site it calls",
+    ]);
+  });
+
+  it("tells header formats apart: a header template that carries the key sends it", () => {
+    const header = (use: { header: string; format?: string | null }) =>
+      additions({
+        secrets: [{ name: "K", owner: "person", use, hosts: ["a.dev"] }],
+      });
+    expect(header({ header: "x-client", format: "web" })).toEqual([
+      'Sets the x-client header to "web" on calls to a.dev, without your K key',
+    ]);
+    expect(header({ header: "x-client", format: "web {}" })).toEqual([
+      'Sends your K key to a.dev in the x-client header as "web <K>"',
+    ]);
+    expect(header({ header: "x-client", format: null })).toEqual([
+      "Sends your K key to a.dev in the x-client header",
+    ]);
+    expect(header({ header: "x-client" })).toEqual([
+      "Sends your K key to a.dev in the x-client header",
+    ]);
+    // An empty template sends an empty header, not the key.
+    expect(header({ header: "x-client", format: "" })).toEqual([
+      'Sets the x-client header to "" on calls to a.dev, without your K key',
+    ]);
+    const hmac = (encoding: "utf8" | "base64") =>
+      additions({
+        secrets: [
+          { name: "K", owner: "person", use: { hmac: encoding }, hosts: [] },
+        ],
+      });
+    expect(hmac("utf8")).not.toEqual(hmac("base64"));
+  });
+
+  it("names the primary type, domain, chain and contract of a typed-data domain", () => {
+    expect(
+      additions({
+        signatures: [
+          {
+            kind: "evm-typed-data",
+            chains: ["base", "ethereum"],
+            contracts: ["0xabc"],
+            domains: [
+              {
+                chain_id: 8453,
+                verifying_contract: "0xabc",
+                name: "Seaport",
+                version: "1.6",
+              },
+              { chain_id: 1, name: "Seaport" },
+            ],
+            primary_types: ["OrderComponents"],
+          },
+        ],
+      }),
+    ).toEqual([
+      'Asks you to sign "OrderComponents" for "Seaport" on Base at "0xabc" (version "1.6")',
+      'Asks you to sign "OrderComponents" for "Seaport" on Ethereum (any version)',
+    ]);
+  });
+
+  it("names EVM and Solana messages apart", () => {
+    const message = { chains: [], contracts: [], primary_types: [] };
+    expect(
+      additions({
+        signatures: [
+          { ...message, kind: "evm-message", domains: [{ chain_id: 8453 }] },
+          { ...message, kind: "svm-message", domains: [] },
+          { ...message, kind: "evm-typed-data", domains: [] },
+        ],
+      }),
+    ).toEqual([
+      "Asks you to sign an EVM message for any name on Base (any version)",
+      "Asks you to sign a Solana message",
+      "Asks you to sign typed data",
+    ]);
+  });
+});
+
+describe("signatureLines", () => {
+  it("tells a version-only change apart, with or without a name", () => {
+    const signs = (version?: string) =>
+      additions({
+        signatures: [
+          {
+            kind: "evm-typed-data",
+            chains: ["base"],
+            contracts: ["0xabc"],
+            domains: [{ chain_id: 8453, verifying_contract: "0xabc", version }],
+            primary_types: ["Permit"],
+          },
+        ],
+      });
+    expect(signs("1")).toEqual([
+      'Asks you to sign "Permit" for any name on Base at "0xabc" (version "1")',
+    ]);
+    expect(signs("2")).toEqual([
+      'Asks you to sign "Permit" for any name on Base at "0xabc" (version "2")',
+    ]);
+    expect(signs()).toEqual([
+      'Asks you to sign "Permit" for any name on Base at "0xabc" (any version)',
+    ]);
+  });
+
+  it("says an empty version binds exactly, and an omitted one binds per domain", () => {
+    const signs = (version?: string, chain_id?: number) =>
+      signatureLines([
+        {
+          kind: "evm-typed-data",
+          chains: [],
+          contracts: ["0xabc"],
+          domains: [{ chain_id, verifying_contract: "0xabc", version }],
+          primary_types: ["Permit"],
+        },
+      ]);
+    expect(signs("", 8453)).toEqual([
+      'Asks you to sign "Permit" for any name on Base at "0xabc" (empty version)',
+    ]);
+    expect(signs(undefined, 8453)).toEqual([
+      'Asks you to sign "Permit" for any name on Base at "0xabc" (any version)',
+    ]);
+    // Without a chain the host matches the domain exactly: no version field.
+    expect(signs()).toEqual([
+      'Asks you to sign "Permit" with no name at "0xabc" (no version)',
+    ]);
+    expect(signs("")).toEqual([
+      'Asks you to sign "Permit" with no name at "0xabc" (empty version)',
+    ]);
+  });
+  it("says an empty name binds exactly, and an omitted one binds per domain", () => {
+    const signs = (name?: string, chain_id?: number) =>
+      signatureLines([
+        {
+          kind: "evm-typed-data",
+          chains: [],
+          contracts: ["0xabc"],
+          domains: [
+            { chain_id, verifying_contract: "0xabc", name, version: "1" },
+          ],
+          primary_types: ["Permit"],
+        },
+      ]);
+    expect(signs("", 8453)).toEqual([
+      'Asks you to sign "Permit" for an empty name on Base at "0xabc" (version "1")',
+    ]);
+    expect(signs(undefined, 8453)).toEqual([
+      'Asks you to sign "Permit" for any name on Base at "0xabc" (version "1")',
+    ]);
+    // Without a chain the host matches the domain exactly: no name field.
+    expect(signs()).toEqual([
+      'Asks you to sign "Permit" with no name at "0xabc" (version "1")',
+    ]);
+    expect(signs("")).toEqual([
+      'Asks you to sign "Permit" for an empty name at "0xabc" (version "1")',
+    ]);
+  });
+  it("quotes every literal, so none reads as an omitted or empty one", () => {
+    const line = (
+      domain: Record<string, unknown>,
+      primary_types = ["Permit"],
+    ) =>
+      signatureLines([
+        {
+          kind: "evm-typed-data",
+          chains: [],
+          contracts: [],
+          domains: [domain],
+          primary_types,
+        },
+      ])[0];
+    const base = { chain_id: 8453, verifying_contract: "0xabc", version: "1" };
+    expect(line({ ...base, name: "any name" })).toBe(
+      'Asks you to sign "Permit" for "any name" on Base at "0xabc" (version "1")',
+    );
+    expect(line({ ...base, name: "any name" })).not.toBe(line(base));
+    expect(line({ ...base, name: "an empty name" })).not.toBe(
+      line({ ...base, name: "" }),
+    );
+    expect(line({ verifying_contract: "0xabc", name: "no name" })).not.toBe(
+      line({ verifying_contract: "0xabc" }),
+    );
+    expect(line({ ...base, version: "" })).not.toBe(
+      line({ ...base, version: "empty" }),
+    );
+    // A quote inside a literal is escaped, so it can't close the quotes.
+    expect(line({ ...base, name: 'A" or "B' })).toContain('for "A\\" or \\"B"');
+    expect(line(base, ["typed data"])).not.toBe(line(base, []));
+  });
+});
+
+describe("packageReview", () => {
+  it("can't be confirmed when what it shows does not read whole", () => {
+    const partial = { ...none, secrets: undefined } as never;
+    const slot = { name: "K", owner: "person", hosts: ["a.dev"] };
+    for (const shown of [
+      row({ readable: false }),
+      // Only an explicit `readable: true` reads: a row without the flag can't be confirmed.
+      row({ readable: undefined }),
+      row({ capabilities: partial }),
+      row({
+        capabilities: { ...none, secrets: [{ ...slot, use: {} }] } as never,
+      }),
+    ])
+      expect(packageReview(shown)).toEqual({ unreadable: unreadableScope });
+  });
+
+  it("shows only the validated scope the hash covers, never the row's own lists", () => {
+    const capabilities = { ...none, hash: "sha256:live", chains: ["base"] };
+    const full = packageReview(
+      row({ chains: [], prepares: ["svm"], capabilities }),
+    );
+    expect(full.scope).toMatchObject({ chains: ["base"], prepares: [] });
+  });
+});
+
+describe("asksConsent", () => {
+  it("asks only for an unverified row the host says needs consent", () => {
+    expect(asksConsent(row())).toBe(true);
+    // Accepted before, or run by the agent: the host says it needs none.
+    expect(asksConsent(row({ needs_consent: false }))).toBe(false);
+    expect(asksConsent(row({ verified: true }))).toBe(false);
+  });
+});

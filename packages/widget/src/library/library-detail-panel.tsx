@@ -1,5 +1,9 @@
 "use client";
-import type { AomiPackage, AomiPublicPackage } from "@aomi-labs/client";
+import type {
+  AomiPackage,
+  AomiPublicPackage,
+  PackageScope,
+} from "@aomi-labs/client";
 import { useState, type ReactNode } from "react";
 import {
   ChatCircleIcon,
@@ -16,7 +20,11 @@ import { AomiButton } from "@/ui/aomi/button";
 import { SectionHeader } from "@/ui/aomi/section-header";
 import { PackageTile } from "@/icons/package-mark";
 import { packageIconUrl } from "@/icons/preview-package-icons";
-import { Publisher, type PackageActions } from "./catalog-row";
+import {
+  Publisher,
+  RemovedMark,
+  type PackageActions,
+} from "./catalog-row";
 import { ToolList } from "./tool-list";
 import {
   chainItem,
@@ -83,8 +91,79 @@ function Lines({
   );
 }
 
-function WalletSection({ row }: { row: AomiPackage }) {
-  const lines = walletLines(row);
+/** The chains it works on, as chips with their marks. */
+export function ChainsSection({ chains }: { chains: readonly string[] }) {
+  if (chains.length === 0) return null;
+  return (
+    <Section
+      title="Chains"
+      count={chains.length > 1 ? chains.length : undefined}
+    >
+      <ul className="flex flex-wrap gap-1.5">
+        {chains.map(chainItem).map(({ id, label, icon: Icon }) => (
+          <li
+            key={id}
+            className="bg-aomi-surface-2 type-meta inline-flex h-[26px] items-center gap-1.5 rounded-full px-2.5"
+          >
+            {Icon ? <Icon className="size-3.5 shrink-0" /> : null}
+            {label}
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
+/** The sites it calls, where its keys go, and whether the publisher holds the secret. */
+export function SitesSection({
+  hosts,
+  keys = [],
+  publisherKey = false,
+}: {
+  hosts: readonly string[];
+  keys?: readonly string[];
+  publisherKey?: boolean;
+}) {
+  if (hosts.length === 0 && keys.length === 0 && !publisherKey) return null;
+  return (
+    <Section
+      title="Connects to"
+      count={hosts.length > 1 ? hosts.length : undefined}
+    >
+      {hosts.length > 0 ? (
+        <ul className="text-aomi-muted type-address leading-5">
+          {hosts.map((host) => (
+            <li key={host} className="[overflow-wrap:anywhere]">
+              {host}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {keys.map((line) => (
+        <p
+          key={line}
+          className="type-meta text-aomi-muted [overflow-wrap:anywhere]"
+        >
+          {line}
+        </p>
+      ))}
+      {publisherKey ? (
+        <p className="type-meta text-aomi-muted">
+          The publisher provides the secret.
+        </p>
+      ) : null}
+    </Section>
+  );
+}
+
+export function WalletSection({
+  row,
+  scope,
+}: {
+  row: AomiPackage;
+  scope?: PackageScope;
+}) {
+  const lines = walletLines(row, scope);
   if (lines.length === 0) return null;
   return (
     <Section title="Wallet">
@@ -97,7 +176,9 @@ function WalletSection({ row }: { row: AomiPackage }) {
             )}
           />
           <span className="flex min-w-0 flex-col">
-            <span className="type-control">{title}</span>
+            <span className="type-control [overflow-wrap:anywhere]">
+              {title}
+            </span>
             <span className="type-meta text-aomi-muted">{detail}</span>
           </span>
         </div>
@@ -220,8 +301,6 @@ export function LibraryDetailPanel({
 } & PackageActions) {
   const account = isAccountRow(row) ? row : null;
   const keys = account ? personSlots(account) : [];
-  const chains = row.chains.map(chainItem);
-  const hosts = account?.envelope.hosts ?? [];
   const publisherKey = account?.slots.some((slot) => slot.owner === "builder");
   const [scrolled, setScrolled] = useState(false);
   return (
@@ -249,6 +328,7 @@ export function LibraryDetailPanel({
                   {row.display_name}
                 </h2>
                 <Publisher row={row} />
+                {account?.listing === "delisted" && <RemovedMark />}
               </div>
             </div>
             <p className="type-control text-aomi-muted mt-3">
@@ -292,34 +372,14 @@ export function LibraryDetailPanel({
             </Section>
           ) : null}
 
-          {chains.length > 0 ? (
-            <Section
-              title="Chains"
-              count={chains.length > 1 ? chains.length : undefined}
-            >
-              <ul className="flex flex-wrap gap-1.5">
-                {chains.map(({ id, label, icon: Icon }) => (
-                  <li
-                    key={id}
-                    className="bg-aomi-surface-2 type-meta inline-flex h-[26px] items-center gap-1.5 rounded-full px-2.5"
-                  >
-                    {Icon ? <Icon className="size-3.5 shrink-0" /> : null}
-                    {label}
-                  </li>
-                ))}
-              </ul>
-            </Section>
-          ) : null}
+          <ChainsSection chains={row.chains} />
 
           {account ? <WalletSection row={account} /> : null}
 
           {row.skills.length > 0 ? (
             <Section title="Instructions" count={row.skills.length}>
               {row.skills.map((skill) => (
-                <div
-                  key={skill.id}
-                  className="flex gap-2.5 py-0.5 type-meta"
-                >
+                <div key={skill.id} className="type-meta flex gap-2.5 py-0.5">
                   <span className="text-aomi-muted flex h-[18px] w-4 shrink-0 items-center justify-center">
                     <FileTextIcon className="size-4" />
                   </span>
@@ -341,27 +401,10 @@ export function LibraryDetailPanel({
 
           {row.tool_count > 0 ? <ToolsSection row={row} /> : null}
 
-          {hosts.length > 0 || publisherKey ? (
-            <Section
-              title="Connects to"
-              count={hosts.length > 1 ? hosts.length : undefined}
-            >
-              {hosts.length > 0 ? (
-                <ul className="text-aomi-muted type-address leading-5">
-                  {hosts.map((host) => (
-                    <li key={host} className="[overflow-wrap:anywhere]">
-                      {host}
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-              {publisherKey ? (
-                <p className="type-meta text-aomi-muted">
-                  The publisher provides the secret.
-                </p>
-              ) : null}
-            </Section>
-          ) : null}
+          <SitesSection
+            hosts={account?.envelope.hosts ?? []}
+            publisherKey={publisherKey}
+          />
 
           {account?.live.release != null ? (
             <p className="type-meta text-aomi-muted mt-auto">

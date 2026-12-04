@@ -1,5 +1,10 @@
 # @aomi-labs/widget
 
+## 6.0.2
+
+- Show release verification and what an unverified package can do before it turns on in the Library.
+- Show family-wide package support and include those packages in each matching network filter.
+
 ## 6.0.1
 
 - Show persistent agent refusal notices in embedded chats.

@@ -17,6 +17,8 @@ export default defineConfig({
     video: "retain-on-failure",
   },
   projects: [
+    { name: "library-consent", testMatch: /library-consent\.spec\.ts/ },
+    { name: "build-versioning", testMatch: /build-versioning\.spec\.ts/ },
     { name: "preview", testMatch: /preview-smoke\.spec\.ts/ },
     {
       // Started by scripts/test-browser-contracts.mjs.

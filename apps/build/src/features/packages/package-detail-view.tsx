@@ -1,3 +1,4 @@
+import { buildDescription, packageVersion } from "@aomi-labs/internal/release-format";
 import { NavigationTab } from "@aomi-labs/widget/controls";
 import {
   aomiButton,
@@ -5,6 +6,7 @@ import {
   PackageTile,
   StatusPill,
   Tag,
+  VerificationMark,
   type StatusTone,
 } from "@aomi-labs/widget/host-composition";
 import {
@@ -23,7 +25,8 @@ import {
 } from "@/components/control-plane/state-panels";
 
 import { releaseLabel, shortName, type Package } from "./client";
-import { usePackage, useSecret } from "./hooks";
+import { Chains } from "./chains";
+import { usePackageCatalog, useListing, usePackage, useSecret } from "./hooks";
 import { IconCard } from "./icon-card";
 import { ReleaseHistory } from "./release-history";
 import {
@@ -36,7 +39,6 @@ import {
   Mono,
   Notice,
   Row,
-  VerifiedCheck,
   formatTime,
   packageKind,
   repoUrl,
@@ -138,6 +140,7 @@ function ReleaseStrip({ live }: { live: NonNullable<Package["live"]> }) {
   const dot = <span className="text-aomi-muted-soft">·</span>;
   return (
     <div className="border-aomi-border bg-aomi-surface rounded-card flex flex-wrap items-center gap-x-2 gap-y-1 border px-3.5 py-2.5 type-meta">
+      <span className="w-full">{packageVersion(live, live.release)} · {buildDescription(live)}</span>
       <GithubLogoIcon className="text-aomi-muted size-4 shrink-0" aria-hidden />
       {live.source_repo ? (
         <span className="font-medium">{live.source_repo}</span>
@@ -285,10 +288,13 @@ function SecretsCard({ data, name }: { data: Package; name: string }) {
 
 export function PackageDetailView({ name }: { name: string }) {
   const { data, error, isPending } = usePackage(name);
+  const catalog = usePackageCatalog();
+  const listing = useListing(name);
   const [tab, setTab] = useState<Tab>("Overview");
   if (isPending) return <LoadingPanel label="Loading package…" />;
   if (error) return <ErrorPanel message={error.message} />;
   const { live } = data;
+  const chains = live?.chains ?? catalog.data?.get(data.package.id)?.chains;
   const publisher = data.package.id.slice(0, data.package.id.indexOf("/"));
   const count: Partial<Record<Tab, number>> = live
     ? { Skills: live.skills.length, Tools: live.tools.length }
@@ -300,7 +306,9 @@ export function PackageDetailView({ name }: { name: string }) {
         title={shortName(data.package.id)}
         badges={
           <>
-            {data.verified ? <VerifiedCheck /> : null}
+            {data.verified || live ? (
+              <VerificationMark verified={data.verified} />
+            ) : null}
             {live ? (
               <StatusPill tone="success" dot>
                 Live
@@ -308,6 +316,7 @@ export function PackageDetailView({ name }: { name: string }) {
             ) : (
               <StatusPill>No release live</StatusPill>
             )}
+            {chains?.length ? <Chains chains={chains} /> : null}
             {live ? <Tag>{packageKind(live.tools.length)}</Tag> : null}
           </>
         }
@@ -373,6 +382,7 @@ export function PackageDetailView({ name }: { name: string }) {
                         {releaseLabel({ number: live.release, digest: live.digest })}
                       </Mono>
                     </Field>
+                    {live.engine && <Field label="Engine"><Mono>{live.engine}</Mono></Field>}
                     <Field label="Uploaded">{formatTime(live.created_at)}</Field>
                     <Field label="Runs in">Sandbox</Field>
                   </Card>
@@ -382,19 +392,28 @@ export function PackageDetailView({ name }: { name: string }) {
               <IconCard iconUrl={data.package.icon_url} />
               <section className="flex flex-col gap-2">
                 <SectionHeader as="h2" size="page" title="Access" />
-                <div className="border-aomi-border bg-aomi-raised rounded-card flex flex-col items-start gap-2 border px-3.5 py-3 type-meta">
-                  <StatusPill tone={data.verified ? "accent" : "neutral"}>
-                    {data.verified ? "Verified" : "Not verified"}
-                  </StatusPill>
+                <div className="border-aomi-border bg-aomi-raised rounded-card type-meta flex flex-col items-start gap-2 border px-3.5 py-3">
                   <span>
-                    {data.package.listed
-                      ? "People turn it on in the Library."
-                      : "Private: only you can use it."}
+                    {data.package.listing === "delisted"
+                      ? "Removed by Aomi"
+                      : data.package.listed
+                        ? "Listed in the Library"
+                        : "Unlisted"}
                   </span>
-                  <span>
-                    {data.package.listed ? "Listed in the Library" : "Private"}
-                    <span className="text-aomi-muted"> · from the repo</span>
-                  </span>
+                  {data.package.delisted && (
+                    <span>{data.package.delisted.reason}</span>
+                  )}
+                  <button
+                    type="button"
+                    className={aomiButton({ size: "sm" })}
+                    disabled={
+                      listing.isPending || data.package.listing === "delisted"
+                    }
+                    onClick={() => listing.mutate(!data.package.listed)}
+                  >
+                    {data.package.listed ? "Unlist" : "List publicly"}
+                  </button>
+                  {listing.error && <p role="alert">{listing.error.message}</p>}
                   {data.package.active ? null : (
                     <StatusPill tone="warning">Off</StatusPill>
                   )}

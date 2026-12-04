@@ -73,7 +73,7 @@ it("lists the publisher's agents and packages apart", async () => {
 
   renderWithQueries(<InventoryView only="packages" />);
   expect(
-    await screen.findByRole("link", { name: /trade$/ }),
+    await screen.findByRole("link", { name: /trade.*Unverified/i }),
   ).toHaveAttribute("href", "/packages/trade");
   expect(screen.getByText("No release live")).toBeInTheDocument();
   expect(
@@ -149,8 +149,10 @@ it("lists every release in one scroll area and drops Source when no release show
   expect(within(list).getAllByRole("listitem").length).toBeGreaterThan(0);
   expect(screen.getByRole("region", { name: "Releases list" }).className).toMatch(/max-h-/);
   expect(screen.queryByText("Source")).not.toBeInTheDocument();
+  expect(screen.getByText("Version")).toBeInTheDocument();
+  expect(screen.getByText(/published before versioning/)).toBeInTheDocument();
   expect(screen.getByText("Uploaded")).toBeInTheDocument();
-  expect(screen.getByRole("textbox", { name: "Search by number or digest" })).toBeInTheDocument();
+  expect(screen.getByRole("textbox", { name: "Search by version, number or digest" })).toBeInTheDocument();
 });
 
 async function renderAgentWithPackages() {
@@ -200,6 +202,8 @@ it("lists every agent package as a Library row in one scroll area, always-on fir
   expect(rows.map((row) => row.firstElementChild?.getAttribute("title"))).toEqual([
     "arixoneth/trade", "aomi/wallets", "aomi/zeta", "aomi/swap", "aomi/alpha", "aomi/notes",
   ]);
+  expect(within(rows[0]).getByText("^1 → 1.5.0")).toBeInTheDocument();
+  expect(within(rows[3]).getByText("^2 → no match")).toHaveClass("text-aomi-danger");
   // One quiet word marks the always-on packages; optional rows carry none.
   expect(screen.getAllByText("Always on", { selector: "li span" })).toHaveLength(2);
   expect(within(rows[0]).getByText("Always on")).toBeInTheDocument();
@@ -303,6 +307,34 @@ it("tells the builder an agent carried over from an earlier deployment needs a r
   expect(within(releases).getByText("37be02")).toBeInTheDocument();
 });
 
+it("shows a migrated agent config, which has no digest, as #1", async () => {
+  // The cut migrated every app in as agent config #1 without a file digest.
+  const migrated = { number: 1, digest: null, created_at: "2026-11-11T14:02:00Z" };
+  routes["GET /api/build/agents/hoodit"] = {
+    body: { ...agentFixture, live: { ...agentFixture.live!, ...migrated } },
+  };
+  routes["GET /api/build/agents/hoodit/releases"] = {
+    body: { agent: "arixoneth/hoodit", live: 1, releases: [migrated] },
+  };
+  const detail = renderWithQueries(<AgentDetailView name="hoodit" />);
+  expect(await screen.findByText("#1")).toBeInTheDocument();
+  const releases = await screen.findByRole("list", { name: "Releases" });
+  expect(within(releases).getByText("Release #1")).toBeInTheDocument();
+  expect(within(releases).getByText("—")).toBeInTheDocument();
+  detail.unmount();
+
+  routes["GET /api/build/packages/token-notes/releases"] = { body: { live: null, releases: [] } };
+  routes["GET /api/build/agents/dottie"] = { body: { ...needsRebuildAgentFixture, live: null } };
+  renderWithQueries(<ReleasesView />);
+  const list = await screen.findByRole("list", { name: "Releases" });
+  expect(within(list).getByText("release #1")).toBeInTheDocument();
+  fireEvent.change(screen.getByRole("textbox", { name: "Search by version, number or digest" }), {
+    target: { value: "37be" },
+  });
+  expect(screen.getByText("release #3 · 37be02")).toBeInTheDocument();
+  expect(screen.queryByText("release #1")).not.toBeInTheDocument();
+});
+
 it("offers a republish when the agent it extends has moved on", async () => {
   routes["GET /api/build/agents/dottie"] = {
     body: {
@@ -322,6 +354,51 @@ it("offers a republish when the agent it extends has moved on", async () => {
   ).toBeInTheDocument();
 });
 
+it("lists and unlists a package, then shows an operator removal reason", async () => {
+  const path = "/api/build/packages/trade";
+  const setState = (listing: string) => {
+    routes[`GET ${path}`] = {
+      body: {
+        ...packageFixture,
+        verified: false,
+        package: {
+          ...packageFixture.package,
+          listing,
+          listed: listing === "listed",
+          delisted:
+            listing === "delisted"
+              ? { reason: "Withdrawn release", at: "today" }
+              : null,
+        },
+      },
+    };
+  };
+  setState("unlisted");
+  routes[`PUT ${path}/listing`] = { body: { listed: true } };
+  renderWithQueries(<PackageDetailView name="trade" />);
+  const list = await screen.findByRole("button", { name: "List publicly" });
+  expect(screen.getByText("Unverified")).toBeVisible();
+  setState("listed");
+  fireEvent.click(list);
+  const unlist = await screen.findByRole("button", { name: "Unlist" });
+  expect(fetchMock).toHaveBeenCalledWith(
+    `${path}/listing`,
+    expect.objectContaining({ method: "PUT", body: '{"listed":true}' }),
+  );
+  setState("delisted");
+  routes[`PUT ${path}/listing`] = {
+    status: 409,
+    body: { error: "package_delisted", message: "Withdrawn" },
+  };
+  fireEvent.click(unlist);
+  expect(await screen.findByText("Removed by Aomi")).toBeVisible();
+  expect(screen.getByText("Withdrawn release")).toBeVisible();
+  expect(screen.getByRole("button", { name: "List publicly" })).toBeDisabled();
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "package_delisted: Withdrawn",
+  );
+});
+
 it("names no source when the live release was published without one", async () => {
   routes["GET /api/build/packages/trade"] = {
     body: {
@@ -330,10 +407,33 @@ it("names no source when the live release was published without one", async () =
     },
   };
   renderWithQueries(<PackageDetailView name="trade" />);
+  expect(await screen.findByText("1.5.0 · built with build-core 8.0.0 · SDK 8.0.0 · needs engine ^1.0")).toBeInTheDocument();
+  expect(screen.getByText("^1.0")).toBeInTheDocument();
   expect(await screen.findByText(/no source recorded/)).toBeInTheDocument();
   expect(
     screen.queryByRole("link", { name: "Edit in GitHub" }),
   ).not.toBeInTheDocument();
+});
+
+it("reads a live package from a host that omits all version fields", async () => {
+  routes["GET /api/build/packages/trade"] = {
+    body: { ...packageFixture, live: { ...packageFixture.live, version: undefined, engine: undefined, built_with: undefined } },
+  };
+  renderWithQueries(<PackageDetailView name="trade" />);
+  expect(await screen.findByText("0.0.5 · published before versioning")).toBeInTheDocument();
+});
+
+it.each([
+  ["version_exists", "arixoneth/trade 1.5.0 is release 5 already; bump [package] version to publish different content"],
+  ["version_invalid", '[package] version is required: write version = "1.0.0"'],
+  ["engine_invalid", '[package] engine is required: write engine = "^1.0"'],
+  ["engine_mismatch", "the component imports aomi:package/types@1.0.0, which engine ^1.1 does not allow"],
+  ["engine_unsupported", "engine ^2.0: this host serves aomi:package 1.0.0"],
+  ["provenance_invalid", "the bundle has no provenance.json; pack it with aomi-build-core 8 or later"],
+])("shows the manager's %s refusal verbatim", async (code, message) => {
+  routes["GET /api/build/packages/trade"] = { status: code === "version_exists" ? 409 : 422, body: { code, message } };
+  renderWithQueries(<PackageDetailView name="trade" />);
+  expect(await screen.findByText(`${code}: ${message}`)).toBeInTheDocument();
 });
 
 it("says so when the live release moved before a promote", async () => {
@@ -347,7 +447,9 @@ it("says so when the live release moved before a promote", async () => {
       await screen.findByRole("navigation", { name: "Package sections" }),
     ).getByRole("button", { name: "Releases" }),
   );
-  await screen.findByText("Release #6");
+  await screen.findByText("1.6.0");
+  expect(screen.getByText("0.0.4")).toBeInTheDocument();
+  expect(screen.getByText("published before versioning")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Promote" }));
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "The live release moved to #6 since this page loaded. Nothing was promoted",

@@ -14,6 +14,7 @@ export function packageRow(overrides: Partial<AomiPackage> = {}): AomiPackage {
     skills: [{ id: "jupiter", description: "Quote and swap on Jupiter." }],
     live: { release: 3, digest: "sha256:aa" },
     verified: true,
+    readable: true,
     source: "registry",
     listed: true,
     agent_listed: false,
@@ -74,6 +75,22 @@ export const NOT_VERIFIED = packageRow({
         primary_types: ["Order"],
       },
     ],
+  },
+  capabilities: {
+    hash: "sha256:cap9",
+    sites: ["api.gmgn.ai"],
+    chains: ["robinhood"],
+    transactions: ["evm"],
+    signatures: [
+      {
+        kind: "evm-typed-data",
+        domains: [{ chain_id: 8453, verifying_contract: "0xabc" }],
+        primary_types: ["Order"],
+        chains: ["base"],
+        contracts: ["0xabc"],
+      },
+    ],
+    secrets: [],
   },
 });
 

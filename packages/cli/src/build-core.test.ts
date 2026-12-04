@@ -1,4 +1,7 @@
 // @vitest-environment node
+import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { core } from "./build-core";
 
@@ -24,5 +27,18 @@ it.each([
   runOn(platform, arch);
   expect(() => core(["manifest"])).toThrow(
     `aomi build runs on linux-x64 and darwin-arm64, not ${platform}-${arch}: set AOMI_BUILD_CORE`,
+  );
+});
+
+it("asks for a newer core when an old one cannot read a versioned manifest", () => {
+  const old = join(mkdtempSync(join(tmpdir(), "core-")), "aomi-build-core");
+  writeFileSync(
+    old,
+    `#!/bin/sh\necho '{"findings":[{"level":"error","message":"[manifest_invalid] aomi.toml: missing field \`world\`"}],"ok":false}'\nexit 1\n`,
+  );
+  chmodSync(old, 0o755);
+  process.env.AOMI_BUILD_CORE = old;
+  expect(() => core(["doctor", "."])).toThrow(
+    "This manifest needs aomi-build-core 2.0.2 or later (package versions and engine): AOMI_BUILD_CORE points at an older one",
   );
 });

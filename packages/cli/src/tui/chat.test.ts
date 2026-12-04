@@ -449,12 +449,23 @@ describe("packages and agents", () => {
     available: true,
     enabled: false,
     removable: true,
+    prepares: [],
+    readable: true,
+    live: { release: 3 },
+    capabilities: {
+      hash: "sha256:vault",
+      sites: [],
+      chains: [],
+      transactions: [],
+      signatures: [],
+      secrets: [],
+    },
   };
 
-  async function open() {
+  async function open(listed: object = vault) {
     const store = {
       list: vi.fn(async () => ({
-        packages: [vault, { ...vault, package_id: 1, id: "acme/other" }],
+        packages: [listed, { ...vault, package_id: 1, id: "acme/other" }],
       })),
       activate: vi.fn(async () => vault),
       setChoice: vi.fn(async () => vault),
@@ -512,7 +523,36 @@ describe("packages and agents", () => {
     expect(store.setChoice).not.toHaveBeenCalled();
     await choose("yes");
     await vi.waitFor(() => expect(drawn()).toContain("acme/vault is on"));
-    expect(store.setChoice).toHaveBeenCalledWith(9, true, {});
+    expect(store.setChoice).toHaveBeenCalledWith(9, true, {
+      accept: true,
+    });
+    await close();
+  });
+
+  it("turns on an agent default that runs a release asking no consent, with no live notice", async () => {
+    // Live 1.1 reaches a site and asks for consent; the agent runs its own
+    // release, so turning on shows and asks nothing, as the widget and CLI do.
+    const { store, slash, choose, drawn, close } = await open({
+      ...vault,
+      reason: "off_by_default",
+      needs_consent: false,
+      live: { release: 4, version: "1.1.0" },
+      capabilities: { ...vault.capabilities, sites: ["api.vault.dev"] },
+    });
+    slash("/library vault");
+    await choose("acme/vault");
+    await choose("Turn on");
+    await vi.waitFor(() => expect(drawn()).toContain("acme/vault is on"));
+    expect(drawn()).not.toContain("1.1.0");
+    expect(drawn()).not.toContain("api.vault.dev");
+    expect(drawn()).not.toContain("can't be accepted");
+    expect(screen.list?.items.map((item) => item.value)).not.toContain("yes");
+    expect(store.setChoice).toHaveBeenCalledTimes(1);
+    expect(store.setChoice.mock.calls[0]).toEqual([
+      9,
+      true,
+      { threadId: undefined },
+    ]);
     await close();
   });
 
@@ -530,6 +570,31 @@ describe("packages and agents", () => {
     await choose("yes");
     await vi.waitFor(() => expect(drawn()).toContain("acme/vault is removed"));
     expect(store.remove).toHaveBeenCalledWith(9);
+    await close();
+  });
+
+  it("re-adding a code for a package switched off writes nothing until Turn on", async () => {
+    // The host keeps the person's off choice on a repeat code; only an
+    // explicit Turn on may write an enable, even for a row asking no consent.
+    const off = { ...vault, needs_consent: false, verified: true };
+    const { store, slash, choose, drawn, close } = await open();
+    store.activate.mockResolvedValue(off);
+    slash("/library activate s3cret");
+    await vi.waitFor(() =>
+      expect(drawn()).toContain("acme/vault is added, but off"),
+    );
+    expect(screen.list!.items[0]!.label).toBe("Cancel");
+    expect(store.setChoice).not.toHaveBeenCalled();
+    await choose("no");
+    expect(store.setChoice).not.toHaveBeenCalled();
+    slash("/library activate s3cret");
+    await vi.waitFor(() => expect(store.activate).toHaveBeenCalledTimes(2));
+    await choose("yes");
+    await vi.waitFor(() => expect(drawn()).toContain("acme/vault is on"));
+    expect(drawn()).not.toContain("acme/vault may:");
+    expect(store.setChoice.mock.calls).toEqual([
+      [9, true, { threadId: undefined }],
+    ]);
     await close();
   });
 

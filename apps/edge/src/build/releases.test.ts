@@ -113,6 +113,25 @@ describe("release routes", () => {
     });
   });
 
+  it("requires package:publish for listing changes", async () => {
+    const listing = (key: string) =>
+      build("/api/build/packages/price/listing", {
+        method: "PUT",
+        headers: {
+          authorization: `Bearer ${key}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ listed: true }),
+      });
+    expect((await listing(OBSERVE_KEY)).status).toBe(403);
+    expect(seen).toHaveLength(0);
+    await listing(PUBLISH_KEY);
+    expect(seen[0].url).toBe(`${MANAGER}/api/packages/price/listing`);
+    expect(JSON.parse(new TextDecoder().decode(seen[0].body))).toEqual({
+      listed: true,
+    });
+  });
+
   it("refuses a key without the route's capability before any upstream call", async () => {
     const promote = await build("/api/build/packages/price/promote", {
       method: "POST",

@@ -1,4 +1,16 @@
-import { isAomiError, type Aomi, type AomiPackage } from "@aomi-labs/client";
+import {
+  asksConsent,
+  packageChainLabel,
+  capabilityLines,
+  packageReview,
+  packageScope,
+  matchesPackageChain,
+  unverifiedPackageWarning,
+  isAomiError,
+  type Aomi,
+  type AomiPackage,
+  type PackageScope,
+} from "@aomi-labs/client";
 import {
   CliError,
   confirm,
@@ -32,11 +44,12 @@ const REASONS: Record<AomiPackage["reason"], string> = {
   off_by_default: "off by default",
 };
 
-const FAMILIES = { evm: "EVM", svm: "Solana" };
-
-/** `on (the agent lists it)`. */
-export const packageState = (row: AomiPackage) =>
-  `${row.enabled ? "on" : "off"} (${REASONS[row.reason]})`;
+/** State shown in both the Library list and package detail. */
+export function packageState(row: AomiPackage): string {
+  const state = [`${row.enabled ? "on" : "off"} (${REASONS[row.reason]})`];
+  if (row.listing === "delisted") state.push("removed by Aomi");
+  return state.join(" · ");
+}
 
 /** What its guards check, never more than they do; none when nothing is. */
 function checkedLine({ checked, verified }: AomiPackage): string | undefined {
@@ -47,25 +60,19 @@ function checkedLine({ checked, verified }: AomiPackage): string | undefined {
 }
 
 /** What the live release may reach, in the words the person approves. */
-export function notice(row: AomiPackage): string[] {
-  const { hosts, signatures } = row.envelope;
+export function notice(
+  row: AomiPackage,
+  scope: PackageScope = packageScope(row),
+): string[] {
   const lines = [
-    `${row.display_name} (${row.id}) may:`,
-    hosts.length ? `  reach ${hosts.join(", ")}` : "  reach no outside hosts",
+    `${row.display_name} (${row.id})${row.live.version ? ` · ${row.live.version}` : ""}`,
+    ...capabilityLines(scope),
   ];
-  if (row.prepares.length)
-    lines.push(
-      `  prepare ${row.prepares.map((family) => FAMILIES[family]).join(" and ")} transactions`,
-    );
-  for (const signature of signatures)
-    lines.push(
-      `  ask for ${signature.kind} signatures${signature.primary_types.length ? ` (${signature.primary_types.join(", ")})` : ""}`,
-    );
   const checked = checkedLine(row);
-  if (checked) lines.push(`  ${checked}; other calls are partly covered`);
-  else if (row.prepares.length || signatures.length)
-    lines.push("  no check of its own: what it prepares is partly covered");
-  if (!row.verified) lines.push("Not verified by Aomi.");
+  if (checked) lines.push(`${checked}; other calls are partly covered`);
+  else if (!row.verified) lines.push(unverifiedPackageWarning);
+  else if (row.prepares.length || row.envelope.signatures.length)
+    lines.push("no check of its own: what it prepares is partly covered");
   return lines.map(plain);
 }
 
@@ -76,7 +83,8 @@ export function keeps(
 ): boolean {
   const needle = filter.search?.trim().toLowerCase();
   return (
-    (!filter.chain || row.chains.includes(filter.chain.toLowerCase())) &&
+    (!filter.chain ||
+      matchesPackageChain(row.chains, filter.chain.toLowerCase())) &&
     (!filter.tag || row.tags.includes(filter.tag.toLowerCase())) &&
     (!filter.on || row.enabled) &&
     (!needle ||
@@ -133,9 +141,25 @@ export async function list(
   for (const row of rows) {
     const missing = row.slots.filter((slot) => slot.status === "missing");
     out(
-      `${row.id}  ${packageState(row)}  ${row.verified ? "verified" : "unverified"}  ${row.chains.join("+") || "-"}${missing.length ? `  needs ${missing.map((slot) => slot.name).join(", ")}` : ""}`,
+      `${row.id}  ${packageState(row)}  ${row.verified ? "verified" : "unverified"}  ${row.chains.map(packageChainLabel).join("+") || "-"}${missing.length ? `  needs ${missing.map((slot) => slot.name).join(", ")}` : ""}`,
     );
   }
+}
+
+const IDLE: Partial<
+  Record<NonNullable<AomiPackage["running"]>["why"], string>
+> = {
+  needs_consent: "Runs nothing until you accept what it may do",
+  no_match: "Runs nothing: no release matches the agent's range",
+};
+
+/** Which release runs for this agent; nothing for a package that is part of Aomi. */
+function runningLine({ running, live }: AomiPackage): string[] {
+  if (!running || live.release === null) return [];
+  if (running.release === null) return [IDLE[running.why] ?? "Runs no release"];
+  return [
+    `Running release ${running.release} · ${running.version ?? running.why}`,
+  ];
 }
 
 /** One package: what it is, may do and checks, and what is in its release. */
@@ -153,9 +177,10 @@ export function packageLines(row: AomiPackage): string[] {
     `${row.display_name}  ${row.id}`,
     ...(row.description ? [row.description] : []),
     `${packageState(row)} · ${row.verified ? "verified" : "unverified"} · ${row.live.release === null ? "part of Aomi" : `release ${row.live.release}`}`,
-    `Chains  ${row.chains.join(", ") || "any"}${row.tags.length ? `  Tags  ${row.tags.join(", ")}` : ""}`,
+    `Chains  ${row.chains.map(packageChainLabel).join(", ") || "any"}${row.tags.length ? `  Tags  ${row.tags.join(", ")}` : ""}`,
     "",
     ...notice(row),
+    ...runningLine(row),
     ...section("Tools", row.tools.map(named)),
     ...section(
       "Instructions",
@@ -190,19 +215,31 @@ export async function show(
   packageLines(row).forEach((line) => out(line));
 }
 
-/** Turn `row` on once the person accepts what it may do. */
+/** Turn `row` on. An unverified one prints what it may do first, and turns on
+ * only once the person confirms it, here or with `--yes`. */
 async function turnOn(
   aomi: Aomi,
   flags: Flags & { yes?: boolean },
   row: AomiPackage,
 ): Promise<void> {
-  if (!flags.yes) {
-    for (const line of notice(row)) out(line);
-    if (!(await confirm(`Turn on ${row.id}?`)))
-      throw new CliError("Not turned on");
+  let accept: true | undefined;
+  if (asksConsent(row)) {
+    const review = packageReview(row);
+    if (review.unreadable) throw new CliError(`${row.id}: ${review.unreadable}`);
+    for (const line of notice(row, review.scope)) err(line);
+    if (!flags.yes) {
+      if (!process.stdin.isTTY)
+        throw new CliError(
+          `${row.id} is not verified by Aomi. To accept what is printed above and turn it on, run again with --yes`,
+        );
+      if (!(await confirm(`Accept and turn on ${row.id}?`)))
+        throw new CliError("Nothing changed");
+    }
+    accept = true;
   }
   const result = await aomi.account.packages.setChoice(row.package_id, true, {
     threadId: flags.thread,
+    accept,
   });
   if (flags.json) return json(result);
   out(`${result.id} is on`);
@@ -217,9 +254,7 @@ export async function on(
 }
 
 /** Add a private package with its code. An unverified one asks before it turns on. */
-export async function activate(
-  flags: Flags & { yes?: boolean },
-): Promise<void> {
+export async function activate(flags: Flags & { yes?: boolean }): Promise<void> {
   const code = (await readSecret("Code: ")).trim();
   const aomi = await connect(flags);
   const row = await aomi.account.packages

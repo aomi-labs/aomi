@@ -6,6 +6,8 @@ import {
   Aomi,
   AomiError,
   AomiPolicySentError,
+  PACKAGE_EVM_CHAINS,
+  wildcardFamily,
   CLIENT_TYPE_TS_CLI,
   createGuestSessionProvider,
   isMessageCommit,
@@ -715,38 +717,11 @@ export function clientIdOf(state = loadState()): string {
   return clientId;
 }
 
-/** EVM chain words from the package vocabulary. */
-export const CHAIN_WORDS = new Map<string, number>([
-  ["ethereum", 1],
-  ["sepolia", 11155111],
-  ["arbitrum", 42161],
-  ["optimism", 10],
-  ["polygon", 137],
-  ["base", 8453],
-  ["megaeth", 4326],
-  ["robinhood", 4663],
-  ["robinhood-testnet", 46630],
-  ["monad", 143],
-  ["monad-testnet", 10143],
-  ["arc", 5042],
-  ["arc-testnet", 5042002],
-  ["unifi-testnet", 2092151908],
-  ["bsc", 56],
-  ["gnosis", 100],
-  ["unichain", 130],
-  ["zksync-era", 324],
-  ["worldchain", 480],
-  ["stable", 988],
-  ["hyperevm", 999],
-  ["tempo", 4217],
-  ["avalanche", 43114],
-  ["katana", 747474],
-]);
-
 export function parseChain(value: string): number | "solana" {
   const word = value.trim().toLowerCase();
   if (word === "solana") return word;
-  const id = CHAIN_WORDS.get(word) ?? (/^\d+$/.test(word) ? Number(word) : NaN);
+  const id =
+    PACKAGE_EVM_CHAINS.get(word) ?? (/^\d+$/.test(word) ? Number(word) : NaN);
   if (!Number.isSafeInteger(id))
     throw usage(
       `Unknown chain ${value}; use a word such as base or an id such as 8453`,
@@ -756,10 +731,11 @@ export function parseChain(value: string): number | "solana" {
 
 export function libraryChain(value: string): string {
   const word = value.trim().toLowerCase();
-  if (["evm", "svm"].includes(word)) return word;
+  if (wildcardFamily(word) || word.startsWith("solana:")) return word;
   const id = parseChain(word);
   return (
-    [...CHAIN_WORDS].find(([, chainId]) => chainId === id)?.[0] ?? String(id)
+    [...PACKAGE_EVM_CHAINS].find(([, chainId]) => chainId === id)?.[0] ??
+    String(id)
   );
 }
 
