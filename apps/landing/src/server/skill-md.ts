@@ -15,7 +15,8 @@ const expectedBackends: Readonly<Record<string, string>> = {
 export async function GET(request: Request) {
   const site = new URL(request.url).origin;
   const configured = process.env.BACKEND_URL;
-  const api = expectedBackends[site] ?? (configured && URL.parse(configured)?.origin);
+  const api =
+    expectedBackends[site] ?? (configured && URL.parse(configured)?.origin);
   if (!api) {
     return new Response(
       "Landing BACKEND_URL is missing or invalid for this site.",

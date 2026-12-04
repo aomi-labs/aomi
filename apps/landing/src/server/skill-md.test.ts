@@ -26,7 +26,9 @@ describe("GET /skill.md", () => {
       vi.stubEnv("BACKEND_URL", backend);
       const response = await GET(new Request("https://staging.aomi.dev/skill"));
       expect(response.status).toBe(200);
-      expect(await response.text()).toContain("API=https://api-staging.aomi.dev");
+      expect(await response.text()).toContain(
+        "API=https://api-staging.aomi.dev",
+      );
     },
   );
 
