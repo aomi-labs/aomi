@@ -445,4 +445,13 @@ describe("isFailedResult", () => {
     expect(isFailedResult("error: plain text")).toBe(false);
     expect(isFailedResult(undefined)).toBe(false);
   });
+
+  it("RV-WIDGET2 A10: a clipped preview with a spaced null or false is no error", () => {
+    expect(isFailedResult('{"is_error": false,"data":"abc')).toBe(false);
+    expect(isFailedResult('{"error": null,"data":"abc')).toBe(false);
+    expect(isFailedResult('{"error" :  false,"data":"abc')).toBe(false);
+    expect(isFailedResult('{"is_error": "no","data":"abc')).toBe(false);
+    expect(isFailedResult('{"is_error": true,"data":"abc')).toBe(true);
+    expect(isFailedResult('{"error": "rpc down","data":"abc')).toBe(true);
+  });
 });
