@@ -51,10 +51,9 @@ token entries against the `aomi/tokens` registry: `--tokens <folder or bundle>`,
 else the Build API's tar bundle (fetched once per run with the builder key —
 `AOMI_BUILDER_KEY` or the new `--key-file` on `check`, `test` and `pack` —
 when the core asks for it, also for entries in a file `aomi.toml` includes).
-`check`, `pack` and `publish` print
-the core's title coverage (`Titles  all titled` / `Titles  no title: …`;
-`--json`: `coverage`); `test` does not, as the core's fixture report has none. The
-platform packages carry `aomi-build-core` 2.1.0 (aomi-sdk db83a53). The
+The platform packages carry `aomi-build-core` 2.1.0 (aomi-sdk fdc299e: the
+model words titles, so packages declare none and `check` reports no title
+coverage). The
 widget renders display as given: titles, typed chips with multiplicity
 (`5 USDC ×2`), burst lines joined from phrases (three names, then `+N`) in one
 style, a Result chip on the folded line that only adds exact amounts of one
@@ -65,10 +64,13 @@ it (a plain ring when the host has none), in chips, rows and the review
 card's balance and permission rows. A derivative carries where it comes
 from in its corner: the host's optional `badge` icon key beside the token's
 `icon` (USDC.e: its bridge; aUSDC: Aave). Balance marks are neutral and only
-the amount is red (out) or green (in). Amounts in the trace and review card follow
-one rule: four significant digits with thousands separators, at most six
-decimals, abbreviated from 100M (`3.21`, `0.000347`, `50,000`, `123.5M`), the
-exact value on hover. Sidebar cards take their icon and heading from the
+the amount is red (out) or green (in). Amounts follow the host's one rule: chips
+arrive formatted, and the widget formats only what it adds up or decodes
+itself (trace sums, the review card) the same way: four significant digits
+with thousands separators, at most eight decimals, abbreviated from 100M
+(`3.21`, `0.000347`, `50,000`, `123.5M`), the exact value on hover. Chips
+draw the icon the host sends (`token:generic`: the plain ring), and a group
+row's title is the host's (`Checked USDT balance ×9`). Sidebar cards take their icon and heading from the
 source each card stands for.
 A failed step's `step_discarded` drafts leave To sign, and History reads
 "Unresolved" for an expired commit whose wallet request went out.

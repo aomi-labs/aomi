@@ -2,7 +2,7 @@
 
 ## 2.1.0
 
-- `aomi-build-core` built from aomi-sdk db83a53 (Display 1.1): `check --tokens <aomi/tokens folder or bundle>` and `test --tokens` hold `[onchain]` token entries against that registry (`test` without it now refuses a package that has token entries, as `check` does), and `check` replies with `untitled` and a one-line `coverage` (`all titled` / `no title: …`), counting every compiled tool. A Rust package folder without its component (`--wasm` or `package.wasm`) is refused (`component_missing`) by `check`, `pack` and `test`, and an explicit `--tokens` registry that owns no token deployments is refused.
+- `aomi-build-core` built from aomi-sdk fdc299e (model-first titles: packages declare no titles): `check --tokens <aomi/tokens folder or bundle>` and `test --tokens` hold `[onchain]` token entries against that registry (`test` without it now refuses a package that has token entries, as `check` does). A Rust package folder without its component (`--wasm` or `package.wasm`) is refused (`component_missing`) by `check`, `pack` and `test`, and an explicit `--tokens` registry that owns no token deployments is refused.
 
 ## 2.0.2
 

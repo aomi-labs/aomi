@@ -217,7 +217,7 @@ if (args.includes("--tokens")) {
 const cans = fs.existsSync(__dirname + "/canned.json")
   ? JSON.parse(fs.readFileSync(__dirname + "/canned.json", "utf8"))
   : {};
-// Like build-core 597f55c (and db83a53): \`check\` and \`test\` refuse a package with token
+// Like build-core 597f55c (and fdc299e): \`check\` and \`test\` refuse a package with token
 // entries (in aomi.toml or a file it includes, or in a packed bundle) when
 // no --tokens is given. Pack does not read the registry.
 const hasTokens = (target) => {
@@ -1163,15 +1163,14 @@ answer({});
         `packages/${name}/aomi.toml`,
         `[package]\nname = "${name}"\n\n[onchain.msol]\naddress = { solana = "mSoL" }\ntoken = "aomi/tokens"\n`,
       );
-    const checked = (coverage: string) => ({
+    const checked = {
       release: {
         package: "price",
         version: "1.4.0",
         engine: "^1.0",
         provenance: builtWith,
       },
-      coverage,
-    });
+    };
     const tokenFetches = () =>
       sent.filter((call) => call.path === `${BUILD}/api/build/tokens`);
 
@@ -1181,15 +1180,14 @@ answer({});
       });
     });
 
-    it("check fetches the registry from Build for a folder with token entries and prints the title coverage", async () => {
+    it("check fetches the registry from Build for a folder with token entries", async () => {
       withTokens("price");
-      write("canned.json", JSON.stringify({ check: checked("all titled") }));
+      write("canned.json", JSON.stringify({ check: checked }));
       const result = await cli("build", "check", join(root, "packages/price"));
       expect(result.code).toBe(0);
       expect(result.stdout.split("\n")).toEqual([
         "price",
         `1.4.0 · ${builtLine}`,
-        "Titles  all titled",
         "",
       ]);
       expect(tokenFetches()).toHaveLength(1);
@@ -1202,12 +1200,13 @@ answer({});
       ]);
     });
 
-    it("check passes --tokens through and never fetches", async () => {
+    it("check passes --tokens through, and leaves a folder without token entries alone", async () => {
       write("my-tokens.tar", "local tokens");
-      write(
-        "canned.json",
-        JSON.stringify({ check: checked("no title: price, quote") }),
-      );
+      write("canned.json", JSON.stringify({ check: checked }));
+      expect(
+        (await cli("build", "check", join(root, "packages/price"))).code,
+      ).toBe(0);
+      expect(log()[0]).not.toContain("--tokens");
       const result = await cli(
         "build",
         "check",
@@ -1215,18 +1214,9 @@ answer({});
         "--tokens",
         join(root, "my-tokens.tar"),
       );
-      expect(result.stdout).toContain("Titles  no title: price, quote\n");
+      expect(result.code).toBe(0);
       expect(tokenFetches()).toHaveLength(0);
       expect(tokensLog()).toEqual(["local tokens"]);
-    });
-
-    it("check leaves a folder without token entries alone", async () => {
-      write("canned.json", JSON.stringify({ check: checked("all titled") }));
-      expect(
-        (await cli("build", "check", join(root, "packages/price"))).code,
-      ).toBe(0);
-      expect(tokenFetches()).toHaveLength(0);
-      expect(log()[0]).not.toContain("--tokens");
     });
 
     it("check fetches the registry for a bundle when the core asks for it", async () => {
@@ -1240,12 +1230,12 @@ answer({});
                 "[onchain] token entries are checked against the aomi/tokens registry, and none was given: `aomi build` fetches it from the Build API; offline, pass --tokens <aomi/tokens folder or bundle file>",
             },
           },
-          check: checked("all titled"),
+          check: checked,
         }),
       );
       const result = await cli("build", "check", "price.tar", "--json");
       expect(result.code).toBe(0);
-      expect(lines(result.stdout)).toEqual([checked("all titled")]);
+      expect(lines(result.stdout)).toEqual([checked]);
       expect(log().map((call) => call.includes("--tokens"))).toEqual([
         false,
         true,
@@ -1255,7 +1245,7 @@ answer({});
 
     it("check saves the served tar bundle byte for byte, sends the builder key, and removes it after the run", async () => {
       withTokens("price");
-      write("canned.json", JSON.stringify({ check: checked("all titled") }));
+      write("canned.json", JSON.stringify({ check: checked }));
       // A ustar-shaped body: NUL padding and bytes that are not UTF-8.
       const tar = new Uint8Array(1536).map((_, index) =>
         index < 512 ? (index * 31) % 256 : 0,
@@ -1286,7 +1276,7 @@ answer({});
       withTokens("price");
       delete process.env.AOMI_BUILDER_KEY;
       write("key.txt", "aomi_key_from_file\n");
-      write("canned.json", JSON.stringify({ check: checked("all titled") }));
+      write("canned.json", JSON.stringify({ check: checked }));
       const result = await cli(
         "build",
         "check",
@@ -1300,7 +1290,7 @@ answer({});
 
     it("check never prints a malformed builder key, from the file or the environment", async () => {
       withTokens("price");
-      write("canned.json", JSON.stringify({ check: checked("all titled") }));
+      write("canned.json", JSON.stringify({ check: checked }));
       const secret = "aomi_key_SECRET_9f3a";
       const malformed = [
         `${secret}\nsecond line`,
@@ -1374,7 +1364,7 @@ answer({});
       expect(log()[0]).not.toContain("--tokens");
     });
 
-    it("pack fetches the registry once per run, checks each package with token entries against it, and prints coverage", async () => {
+    it("pack fetches the registry once per run and checks each package with token entries against it", async () => {
       write(
         "aomi.toml",
         ["price", "quote", "plain"]
@@ -1386,18 +1376,15 @@ answer({});
       write("packages/plain/aomi.toml", '[package]\nname = "plain"\n');
       write(
         "canned.json",
-        JSON.stringify({ check: { coverage: "all titled" } }),
+        JSON.stringify({ check: {} }),
       );
       const out = join(root, "dist");
       const result = await cli("build", "pack", "--root", root, "--out", out);
       expect(result.code).toBe(0);
       expect(result.stdout.split("\n")).toEqual([
         `price  ${join(out, "price.tar")}  sha256:b`,
-        "Titles  all titled",
         `quote  ${join(out, "quote.tar")}  sha256:b`,
-        "Titles  all titled",
         `plain  ${join(out, "plain.tar")}  sha256:b`,
-        "Titles  all titled",
         "",
       ]);
       expect(tokenFetches()).toHaveLength(1);
@@ -1427,7 +1414,6 @@ answer({});
           package: "plain",
           out: join(out, "plain.tar"),
           digest: "sha256:b",
-          coverage: "all titled",
         },
       ]);
     });
@@ -1438,7 +1424,6 @@ answer({});
       engine: "^1.0",
       provenance: builtWith,
       digest: "sha256:b",
-      coverage: "no title: price",
       passed: 0,
       failed: 0,
       cases: [],
@@ -1456,15 +1441,14 @@ answer({});
         ...extra,
       );
 
-    it("test hands the core the registry it asks for, and prints a coverage the core reports", async () => {
+    it("test hands the core the registry it asks for", async () => {
       withTokens("price");
       write("canned.json", JSON.stringify({ test: report }));
       const result = await runTest();
       expect(result.code).toBe(0);
-      expect(result.stdout.split("\n").slice(0, 3)).toEqual([
+      expect(result.stdout.split("\n").slice(0, 2)).toEqual([
         "price  0 passed, 0 failed",
         `1.4.0 · ${builtLine}`,
-        "Titles  no title: price",
       ]);
       expect(tokenFetches()).toHaveLength(1);
       const tests = log().filter((call) => call[0] === "test");
@@ -1532,7 +1516,7 @@ answer({});
       );
       write(
         "canned.json",
-        JSON.stringify({ check: { coverage: "all titled" } }),
+        JSON.stringify({ check: {} }),
       );
       const packed = await cli(
         "build",
@@ -1567,17 +1551,13 @@ answer({});
       );
       expect(published.stderr).toBe("");
       expect(published.code).toBe(0);
-      expect(published.stdout).toContain("Titles  all titled\n");
       expect(tokenFetches()).toHaveLength(1);
       expect(tokensLog()).toEqual([registry]);
     });
 
-    it("publish reports its registry and coverage per package, a failed fetch at check", async () => {
+    it("publish reports per package, a failed fetch at check", async () => {
       withTokens("price");
-      write(
-        "canned.json",
-        JSON.stringify({ check: { coverage: "no title: price" } }),
-      );
+      write("canned.json", JSON.stringify({ check: {} }));
       answers["POST /api/build/packages/alice%2Fprice/releases"] =
         Response.json({
           package: "alice/price",
@@ -1596,10 +1576,7 @@ answer({});
       );
       expect(published.code).toBe(0);
       expect(lines(published.stdout)).toEqual([
-        expect.objectContaining({
-          package: "alice/price",
-          coverage: "no title: price",
-        }),
+        expect.objectContaining({ package: "alice/price" }),
       ]);
 
       answers["GET /api/build/tokens"] = new Response("", { status: 503 });
@@ -1655,7 +1632,7 @@ answer({});
       );
       write(
         "canned.json",
-        JSON.stringify({ check: { coverage: "all titled" } }),
+        JSON.stringify({ check: {} }),
       );
       const packed = await cli(
         "build",

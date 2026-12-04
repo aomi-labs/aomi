@@ -77,7 +77,7 @@ export const builderKeyOf = (flags: { keyFile?: string }): string | undefined =>
     "The builder key",
   );
 
-type Packed = { digest: string; coverage?: string };
+type Packed = { digest: string };
 
 /** The Build edge: `--build-url`, else `AOMI_BUILD_URL`, else aomi.build. */
 export const buildOrigin = (flags: { buildUrl?: string }) =>
@@ -188,12 +188,6 @@ async function withTokens<T>(
   } finally {
     tokens.close();
   }
-}
-
-/** The core's one-line title coverage (`all titled` / `no title: …`). */
-function printCoverage(reply: { coverage?: unknown }) {
-  if (typeof reply.coverage === "string" && reply.coverage)
-    out(`Titles  ${reply.coverage}`);
 }
 
 /** The root's packages, each with its folder and name. */
@@ -308,11 +302,9 @@ export async function bundle(
       partial,
     ]);
     at("check");
-    const { coverage } = refusedBy(
-      await tokens.reply<{ coverage?: string }>(["check", partial]),
-    );
+    refusedBy(await tokens.reply<object>(["check", partial]));
     renameSync(partial, out);
-    return { ...packed, coverage };
+    return packed;
   } finally {
     rmSync(stage, { recursive: true, force: true });
   }
@@ -362,13 +354,9 @@ export async function pack(
   await withTokens(flags, (tokens) =>
     each(flags, async (entry) => {
       const path = join(dir, `${entry.name}.tar`);
-      const { digest, coverage } = await bundle(entry, flags, path, tokens);
-      if (flags.json)
-        json({ package: entry.name, out: path, digest, coverage });
-      else {
-        out([entry.name, path, digest].join("  "));
-        printCoverage({ coverage });
-      }
+      const { digest } = await bundle(entry, flags, path, tokens);
+      if (flags.json) json({ package: entry.name, out: path, digest });
+      else out([entry.name, path, digest].join("  "));
     }),
   );
 }
@@ -380,7 +368,7 @@ function printVersion(release: CoreRelease) {
     );
 }
 
-type Checked = { release: CoreRelease; coverage?: string };
+type Checked = { release: CoreRelease };
 
 /**
  * `aomi build check`: a folder or bundle with `[onchain]` token entries is
@@ -410,14 +398,12 @@ export async function check(
         reply.release.envelope?.onchain?.chains;
       if (chains?.length)
         out(`Chains  ${chains.map(packageChainLabel).join(", ")}`);
-      printCoverage(reply);
     }
   });
 }
 
 type FixtureReport = CoreRelease & {
   digest: string;
-  coverage?: string;
   passed: number;
   failed: number;
   cases: {
@@ -439,7 +425,6 @@ type FixtureReport = CoreRelease & {
 function printFixtures(report: FixtureReport) {
   out(`${report.package}  ${report.passed} passed, ${report.failed} failed`);
   printVersion(report);
-  printCoverage(report);
   const counts = { pass: 0, fail: 0, host: 0 };
   for (const fixture of report.cases) {
     out(

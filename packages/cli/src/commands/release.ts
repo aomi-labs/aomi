@@ -120,17 +120,13 @@ function inside(dir: string, path: string): string {
   return clean;
 }
 
-/** A published release, and for a package the core's title coverage. */
-type Released = Published & { coverage?: string };
-
-function print(kind: ReleaseKind, result: Released): void {
+function print(kind: ReleaseKind, result: Published): void {
   const { release } = result;
   if (kind === "package" && "size" in release) {
     out(
       `published ${result.id} ${packageVersion(release, release.number)} (release ${release.number}, ${release.digest}) · live ${result.live ?? "-"}`,
     );
     out(buildDescription(release));
-    if (result.coverage) out(`Titles  ${result.coverage}`);
   } else {
     out(
       `${kind} ${result.id}  release ${release.number}  ${release.digest ?? "migrated"}  live ${result.live ?? "-"}`,
@@ -193,7 +189,7 @@ export async function publish(flags: PublishFlags): Promise<void> {
   const release = async (
     kind: ReleaseKind,
     name: string,
-    upload: (id: string, at: (phase: Phase) => void) => Promise<Released>,
+    upload: (id: string, at: (phase: Phase) => void) => Promise<Published>,
   ) => {
     let phase: Phase = "upload";
     try {
@@ -236,7 +232,7 @@ export async function publish(flags: PublishFlags): Promise<void> {
     for (const { name, dir } of packages) {
       await release("package", name!, async (id, at) => {
         const file = join(bundles, `${name}.tar`);
-        const { coverage } = await bundle(
+        await bundle(
           { dir, name: name! },
           flags,
           file,
@@ -252,7 +248,7 @@ export async function publish(flags: PublishFlags): Promise<void> {
             sourceCommit: process.env.GITHUB_SHA,
           }),
         );
-        return coverage ? { ...published, coverage } : published;
+        return published;
       });
     }
 
