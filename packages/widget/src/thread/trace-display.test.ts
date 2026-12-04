@@ -8,6 +8,7 @@ import {
   chipIcon,
   chipLabel,
   chipTitle,
+  failedTally,
   groupMembers,
   groupRows,
   resultChip,
@@ -29,6 +30,7 @@ import {
   quiet,
   SOLANA,
   STAGED,
+  status,
   step,
   wallet,
 } from "@/test/trace-fixtures";
@@ -55,7 +57,11 @@ const withdrawal = (owner: string) => write("withdrawal", owner);
 const check = (noun: string, owner?: string, tier = 3) =>
   step("Checked", noun, { owner, tier });
 const group = (key: string, noun: string) => ({
-  group: { key, running: `Checking ${noun} ×{n}`, done: `Checked ${noun} ×{n}` },
+  group: {
+    key,
+    running: `Checking ${noun} ×{n}`,
+    done: `Checked ${noun} ×{n}`,
+  },
 });
 
 describe("the burst line", () => {
@@ -159,7 +165,7 @@ describe("the burst line", () => {
   it("names the owner of an empty noun, never a stray comma (G7)", () => {
     const jupiter = write("", "Jupiter");
     const text = line([jupiter, write("Prepare transaction"), jupiter]);
-    expect(text).toBe("Prepared Jupiter, Prepare transaction +1");
+    expect(text).toBe("Prepared Jupiter ×2 and Prepare transaction");
     expect(line([write("", "Swap"), jupiter])).toBe(
       "Prepared Swap and Jupiter",
     );
@@ -175,7 +181,25 @@ describe("the burst line", () => {
       "Discarded 16 transactions",
     );
     const sent = (n: number) => step("Sent", `${n} transactions`, { tier: 0 });
-    expect(line([sent(2), sent(2)])).toBe("Sent 2 transactions +1");
+    expect(line([sent(2), sent(2)])).toBe("Sent 2 transactions ×2");
+  });
+
+  it("joins with one rule: “and”, a lowercase verb, a thing said once (G9 D2-5)", () => {
+    // s1: two verbs of one thing name it once.
+    const simulated = step("Simulated", "Base USDT swap", { tier: 1 });
+    expect(line([write("Base USDT swap"), simulated])).toBe(
+      "Prepared and simulated Base USDT swap",
+    );
+    // s6: a verb-less title after "and" keeps the host's words, one space.
+    const requested = step("", "Requested Base USDC swap", { tier: 1 });
+    expect(line([simulated, requested])).toBe(
+      "Simulated Base USDT swap and Requested Base USDC swap",
+    );
+    // s5: a retried write reads ×2 and joins with "and", never a comma.
+    const swap = write("Jupiter SOL swap");
+    expect(line([swap, write("Marinade SOL stake"), swap])).toBe(
+      "Prepared Jupiter SOL swap ×2 and Marinade SOL stake",
+    );
   });
 
   it("keeps an approval whose spender is its own token", () => {
@@ -187,6 +211,25 @@ describe("the burst line", () => {
     expect(line([check("USDC balance"), approve])).toBe(
       "Prepared USDC approval",
     );
+  });
+});
+
+describe("the failed tally", () => {
+  it("counts a commit that never reached the wallet in the host's words (G9 D2-1)", () => {
+    const views = (...labels: string[]) =>
+      labels.map((label) =>
+        stepView(
+          "commit",
+          step("Requested", "swap", {
+            chips: [status("failed", label)],
+          }),
+          true,
+        ),
+      );
+    expect(failedTally(views("Not sent"))).toBe("1 not sent");
+    expect(failedTally(views("Not sent", "Not sent"))).toBe("2 not sent");
+    expect(failedTally(views("Not sent", "Reverted"))).toBe("2 failed");
+    expect(failedTally(views())).toBeUndefined();
   });
 });
 
@@ -378,7 +421,7 @@ describe("chips and plain rows", () => {
     const chip = amount(BASE, "3", "USDC", { whole: "3.000424" });
     expect(chipTitle(chip)).toBe(`3.000424 USDC · ${chip.address}`);
     const raw = amount(BASE, "1,235 raw", "USDC", { units: "1234567" });
-    expect(chipTitle(raw)).toBe(`1234567 raw USDC · ${raw.address}`);
+    expect(chipTitle(raw)).toBe(`1,234,567 raw USDC · ${raw.address}`);
   });
 
   it("sums only exact amounts of one vouched asset, in any order", () => {

@@ -3,6 +3,7 @@ import { cn } from "@/lib/cn";
 import { useTokenMetadata } from "./token-metadata";
 import { LoadingLine } from "@/ui/aomi/loading-pane";
 import { useState } from "react";
+import { ExactAmount } from "@/ui/exact-amount";
 import type {
   ActionRequest,
   MessageReview,
@@ -39,39 +40,8 @@ import {
 } from "./presentation";
 import { shortAddress } from "@aomi-labs/client";
 import { traceIcon } from "@/thread/trace-icons";
-import { type Rounding, shownAmount } from "@/lib/amount";
+import { type Rounding, groupedExact, shownAmount } from "@/lib/amount";
 const REVIEW_PAGE_SIZE = 2;
-
-/** A cut amount whose exact value shows on hover, and on tap or from the
- * keyboard, since touch has no hover; `sign` stays either way. Plain text
- * when nothing is cut. */
-function ExactAmount({
-  shown,
-  exact,
-  sign = "",
-}: {
-  shown: string;
-  exact?: string;
-  sign?: string;
-}) {
-  const [open, setOpen] = useState(false);
-  if (!exact || exact === shown) return <>{`${sign}${shown}`}</>;
-  return (
-    <button
-      type="button"
-      title={exact}
-      aria-pressed={open}
-      onClick={() => setOpen((value) => !value)}
-      className={cn(
-        focusRing,
-        "rounded-control inline cursor-pointer appearance-none bg-transparent p-0 text-inherit [font:inherit]",
-      )}
-    >
-      {sign}
-      {open ? exact : shown}
-    </button>
-  );
-}
 
 function ReviewPager({
   current,
@@ -506,7 +476,7 @@ function ApprovalEffect({
               ? "text-aomi-warning"
               : "text-aomi-fg",
           )}
-          title={exactTitle}
+          title={groupedExact(exactTitle)}
         >
           <ExactAmount shown={title} exact={exactTitle} />
         </p>
@@ -608,7 +578,7 @@ function MessageEffect({
             "type-meta max-w-[60%] truncate whitespace-nowrap text-right font-medium tabular-nums",
             incoming ? "text-aomi-success" : "text-aomi-danger",
           )}
-          title={exact}
+          title={groupedExact(exact)}
         >
           <ExactAmount
             sign={incoming ? "+" : "−"}
@@ -675,7 +645,7 @@ function MessageEffect({
             row.kind === "text" ? "line-clamp-4 break-words" : "truncate",
             tone === "warning" ? "text-aomi-warning" : "text-aomi-fg",
           )}
-          title={cap?.("exact") ?? title}
+          title={groupedExact(cap?.("exact") ?? title)}
         >
           <ExactAmount shown={title} exact={cap?.("exact")} />
         </p>

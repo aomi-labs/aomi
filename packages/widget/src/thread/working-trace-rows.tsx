@@ -11,7 +11,13 @@ import { useTraceAttribution } from "./trace-attribution";
 import { traceIcon } from "./trace-icons";
 import { ToolChipView } from "./tool-chip";
 import type { DisplayChip } from "@aomi-labs/client";
-import { chipLabel, isEmptyAmount, type StepView } from "./trace-display";
+import {
+  chipLabel,
+  chipTitle,
+  isEmptyAmount,
+  statusLabel,
+  type StepView,
+} from "./trace-display";
 import { testIds } from "@/test-ids";
 
 /**
@@ -60,12 +66,13 @@ const chipKeysOf = (chips: readonly DisplayChip[]): string[] => {
   });
 };
 
-/** How a step stands, for screen readers and the status mark. */
+/** How a step stands, for screen readers and the status mark; a failed one
+ * in the host's words ("Not sent"). */
 const statusText = (view: StepView): string =>
   !view.done
     ? "Running"
     : view.outcome === "failed"
-      ? "Failed"
+      ? (statusLabel(view) ?? "Failed")
       : view.outcome === "waiting"
         ? "Waiting"
         : view.outcome === "unknown"
@@ -288,6 +295,7 @@ const GroupMemberRow: FC<{ member: GroupMember }> = ({ member }) => {
           <span
             key={index}
             data-member-chip={chip.kind}
+            title={chipTitle(chip)}
             className="min-w-0 max-w-[45%] shrink truncate whitespace-nowrap text-right tabular-nums"
           >
             {chipLabel(chip)}

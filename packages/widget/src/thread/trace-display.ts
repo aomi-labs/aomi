@@ -4,7 +4,7 @@ import {
   stepOutcome,
   type StepOutcome,
 } from "@aomi-labs/client/trace";
-import { shownAmount } from "@/lib/amount";
+import { groupedExact, shownAmount } from "@/lib/amount";
 
 /**
  * How the trace shows the host's `display`: one row per step, steps sharing a
@@ -88,19 +88,39 @@ export function chipLabel(chip: DisplayChip): string {
   return chipText(chip);
 }
 
-/** The chip's hover: an amount's exact value (whole tokens, else base
- * units), then the address it stands for. */
-export function chipTitle(chip: DisplayChip): string {
-  const value =
-    chip.kind === "amount" || chip.kind === "unbound"
-      ? (chip.whole ?? (chip.units && `${chip.units} raw`))
-      : undefined;
+/** An amount chip's exact value, grouped (whole tokens, else base units),
+ * with its count; a tap on the chip shows it. Absent for other kinds. */
+export function chipExact(chip: DisplayChip): string | undefined {
+  if (chip.kind !== "amount" && chip.kind !== "unbound") return undefined;
+  const value = chip.whole ?? (chip.units && `${chip.units} raw`);
+  if (!value) return undefined;
   const symbol = chip.kind === "amount" ? chip.symbol : undefined;
-  const exact = value
-    ? [value, symbol].filter(Boolean).join(" ")
-    : chipLabel(chip);
+  const count = chip.count && chip.count > 1 ? `×${chip.count}` : undefined;
+  return groupedExact([value, symbol, count].filter(Boolean).join(" "));
+}
+
+/** The chip's hover: its exact value (else its label), then the address it
+ * stands for. */
+export function chipTitle(chip: DisplayChip): string {
+  const exact = chipExact(chip) ?? chipLabel(chip);
   const address = "address" in chip ? chip.address : undefined;
   return address ? `${exact} · ${address}` : exact;
+}
+
+/** A step's status in the host's words ("Not sent", "Reverted"), if any. */
+export const statusLabel = (view: StepView): string | undefined =>
+  view.chips.find((chip) => chip.kind === "status")?.label;
+
+/** A burst's failed steps counted: "2 failed", or the host's own word when
+ * every one says the same ("1 not sent"), so a commit that never reached the
+ * wallet is not called failed. */
+export function failedTally(views: readonly StepView[]): string | undefined {
+  const failed = views.filter((view) => view.outcome === "failed");
+  if (!failed.length) return undefined;
+  const labels = new Set(failed.map(statusLabel));
+  const [label] = labels;
+  const word = labels.size === 1 && label ? label.toLowerCase() : "failed";
+  return `${failed.length} ${word}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -487,7 +507,8 @@ const saysOwner = ({ verb, noun, owner }: Phrase): boolean =>
 
 /** What follows a clause's verb. `force` names one thing and counts the
  * rest; `named` owners the line already said are not repeated. Every phrase
- * is either named or counted, so the line never hides a step. */
+ * is either named (a repeat as "×N") or counted, so the line never hides a
+ * step. */
 const clauseBody = (
   clause: Clause,
   force: boolean,
@@ -549,7 +570,9 @@ const clauseBody = (
     };
   // Different things: "Aave withdrawal and USDT swap"; an owner once. A
   // phrase with no noun of its own is its owner's ("Prepared Jupiter").
-  const items: string[] = [];
+  // How often each name comes: a write repeated reads "×2", never hidden.
+  const items = new Map<string, number>();
+  let unnamed = 0;
   let previous: string | undefined;
   for (const phrase of phrases) {
     const item =
@@ -560,30 +583,46 @@ const clauseBody = (
         phrase.owner ||
         "");
     if (phrase.owner) previous = phrase.owner;
-    if (item && !items.includes(item)) items.push(item);
+    if (!item) unnamed += 1;
+    else items.set(item, (items.get(item) ?? 0) + 1);
   }
-  if (!items.length) return { text: "", listed: false };
-  if (phrases.length === 1) return { text: items[0]!, listed: false };
-  if (!force && items.length === phrases.length && items.length <= MAX_NAMES)
-    return { text: list(items), listed: true };
+  const names = [...items].map(([name, n]) => (n > 1 ? `${name} ×${n}` : name));
+  if (!names.length) return { text: "", listed: false };
+  if (phrases.length === 1) return { text: names[0]!, listed: false };
+  if (!force && !unnamed && names.length <= MAX_NAMES)
+    return { text: list(names), listed: true };
+  const distinct = [...items.keys()];
   return {
-    text: overflow(items, shown(items), phrases.length),
+    text: overflow(distinct, shown(distinct), phrases.length),
     listed: true,
   };
 };
 
 const buildLine = (clauses: readonly Clause[], force: boolean): string => {
   const named = new Set<string>();
-  return [...clauses]
-    .sort((a, b) => a.at - b.at)
-    .map((clause, index) => {
-      const body = clauseBody(clause, force, index ? named : new Set());
-      for (const phrase of clause.phrases)
-        if (phrase.owner && body.text.includes(phrase.owner))
-          named.add(phrase.owner);
-      const verb = index ? `and ${lowerFirst(clause.verb)}` : clause.verb;
-      return body.text ? `${verb} ${body.text}` : verb;
-    })
+  const parts: { verb: string; body: string }[] = [];
+  for (const clause of [...clauses].sort((a, b) => a.at - b.at)) {
+    const { text } = clauseBody(
+      clause,
+      force,
+      parts.length ? named : new Set(),
+    );
+    for (const phrase of clause.phrases)
+      if (phrase.owner && text.includes(phrase.owner)) named.add(phrase.owner);
+    const previous = parts.at(-1);
+    // Two verbs of one thing name it once: "Prepared and simulated USDT swap".
+    if (previous?.verb && clause.verb && text && previous.body === text)
+      previous.verb += ` and ${lowerFirst(clause.verb)}`;
+    else parts.push({ verb: clause.verb, body: text });
+  }
+  // One join: "and", then the next verb in lower case.
+  return parts
+    .map(({ verb, body }, index) =>
+      [index ? `and ${lowerFirst(verb)}` : verb, body]
+        .filter((word) => word.trim())
+        .join(" ")
+        .replace(/ +/g, " "),
+    )
     .join(" ");
 };
 

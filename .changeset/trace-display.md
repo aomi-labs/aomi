@@ -68,13 +68,20 @@ from in its corner: the host's optional `badge` icon key beside the token's
 the amount is red (out) or green (in). Amounts follow the host's one rule: chips
 arrive formatted, and the widget formats only what it adds up or decodes
 itself (trace sums, the review card) the same way: four significant digits
-with thousands separators, at most eight decimals, abbreviated from 100M
-(`3.21`, `0.000347`, `50,000`, `123.5M`), the exact value on hover. Chips
+with thousands separators, at most eight decimals, abbreviated from 1M
+(`3.21`, `0.000347`, `50,000`, `16.86M`), caps rounded up and minimums down.
+The exact value, with thousands separators, shows on hover and on tap
+(chips and the review card). Chips
 draw the icon the host sends (`token:generic`: the plain ring), and a group
 row's title is the host's (`Checked USDT balance ×9`). Sidebar cards take their icon and heading from the
 source each card stands for.
 A failed step's `step_discarded` drafts leave To sign, and History reads
-"Unresolved" for an expired commit whose wallet request went out.
+"Unresolved" for an expired commit whose wallet request went out, and "Not
+sent" for one that failed only because the commit it depended on did. A
+burst counts failed steps in the host's word when they share one ("1 not
+sent"). Burst lines join with "and" and a lowercase verb, name a thing once
+for two verbs ("Prepared and simulated USDT swap") and a repeated write as
+`×2`.
 Child-agent steps show the child's own display.
 
 `@aomi-labs/react`: projected tool-call parts carry `running` (the host said

@@ -19,6 +19,7 @@ import { useTraceAttribution } from "./trace-attribution";
 import { traceIcon } from "./trace-icons";
 import {
   burstHeading,
+  failedTally,
   groupMembers,
   groupRows,
   resultChip,
@@ -247,14 +248,12 @@ export const TraceBurst: FC<{
       total + 1 + (item.kind === "agent" ? agentStepCount(item.run) : 0),
     0,
   );
-  const failed = live
-    ? 0
-    : steps.filter((step) => step.view.outcome === "failed").length;
+  const failed = live ? undefined : failedTally(steps.map((step) => step.view));
   // Fit first, so what slides starts from the final layout.
   const fit = useFit<HTMLButtonElement>(
     line.text,
     // What else sets the line's width.
-    [line.icon, result?.label ?? "", count, failed].join("\u0000"),
+    [line.icon, result?.label ?? "", count, failed ?? ""].join("\u0000"),
   );
   const flip = useFlip<HTMLButtonElement>();
 
@@ -291,7 +290,7 @@ export const TraceBurst: FC<{
               data-testid="trace-result-chip"
               className="flex shrink-0"
             >
-              <ToolChipView chip={result} compact />
+              <ToolChipView chip={result} compact inControl />
             </span>
           </span>
         )}
@@ -303,12 +302,12 @@ export const TraceBurst: FC<{
             {count} steps
           </span>
         )}
-        {failed > 0 && (
+        {failed && (
           <span
             data-flip="failed"
             className="text-aomi-muted type-meta shrink-0 whitespace-nowrap"
           >
-            {failed} failed
+            {failed}
           </span>
         )}
         <span data-flip="arrow" className="shrink-0">

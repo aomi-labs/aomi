@@ -30,6 +30,9 @@ import {
 import { buildTraceItems } from "@aomi-labs/client/trace";
 import { TraceAttributionContext } from "./trace-attribution";
 import { ToolStepRow } from "./working-trace-rows";
+import { ToolChipView } from "./tool-chip";
+import { TokenIcon } from "@/icons/token-icon";
+import { amount, BASE } from "@/test/trace-fixtures";
 import { stepView, type StepView } from "./trace-display";
 import type { Display, DisplayChip } from "@aomi-labs/client";
 
@@ -292,6 +295,53 @@ describe("WorkingTrace", () => {
     const mark = container.querySelector<HTMLElement>("[data-token-mark]");
     expect(mark?.dataset.tokenMark).toBe("/api/tokens/usdc/icon");
     expect(mark?.dataset.tokenBadge).toBe("/api/tokens/usdc-e/icon");
+  });
+
+  it("shows a cut chip amount exact and grouped on tap, hover-only in a header (G9 D2-9)", () => {
+    const usdc = amount(BASE, "16,857,679", "USDC", {
+      whole: "16857679.464198",
+    });
+    const display: Display = {
+      icon: "token:usdc",
+      title: { running: "Checking", done: "Checked supply", source: "host" },
+      phrase: { verb: "Checked", noun: "supply" },
+      tier: 3,
+      chips: [usdc],
+    };
+    const { container } = render(
+      <ToolStepRow
+        view={stepView("supply", display, true)}
+        active={false}
+        animate={false}
+      />,
+    );
+    const chip = container.querySelector<HTMLElement>('[data-chip="amount"]')!;
+    const exact = "16,857,679.464198 USDC";
+    expect(chip.title).toBe(`${exact} · ${usdc.address}`);
+    const value = within(chip).getByRole("button", { pressed: false });
+    expect(value).toHaveAttribute("title", exact);
+    expect(chip).toHaveTextContent("16,857,679 USDC");
+    fireEvent.click(value);
+    expect(chip).toHaveTextContent(exact);
+    fireEvent.click(value);
+    expect(chip).toHaveTextContent("16,857,679 USDC");
+
+    // Inside a burst header (a button) the chip keeps the hover only.
+    const header = render(<ToolChipView chip={usdc} inControl />);
+    expect(header.container.querySelector("button")).toBeNull();
+  });
+
+  it("keeps the canonical mark readable under a small ringed badge (G9 D2-12)", () => {
+    const { container } = render(
+      <TokenIcon iconUrl="/usdc.svg" badgeUrl="/compound.svg" />,
+    );
+    const [main, badge] = container.querySelectorAll<HTMLElement>(
+      "[data-token-mark] > span",
+    );
+    // The badge is 40% of the mark; the ring cut around it is about 1px at
+    // chip size, so the main mark keeps all but its corner.
+    expect(badge!.style.width).toBe("40%");
+    expect(main!.style.maskImage).toContain("27% 27% at 80% 80%");
   });
 
   it("animates only badges that arrive on an existing live row", () => {

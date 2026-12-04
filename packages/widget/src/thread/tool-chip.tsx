@@ -3,7 +3,14 @@
 import { cn } from "@/lib/cn";
 import type { FC } from "react";
 import type { DisplayChip } from "@aomi-labs/client";
-import { chipBadge, chipIcon, chipLabel, chipTitle } from "./trace-display";
+import { ExactAmount } from "@/ui/exact-amount";
+import {
+  chipBadge,
+  chipExact,
+  chipIcon,
+  chipLabel,
+  chipTitle,
+} from "./trace-display";
 import { traceIcon } from "./trace-icons";
 import { useTraceAttribution } from "./trace-attribution";
 
@@ -14,7 +21,10 @@ const CHIP_STEP_DELAY_MS = 25;
 export const chipAnimationDelay = (index: number): string =>
   `${CHIP_BASE_DELAY_MS + index * CHIP_STEP_DELAY_MS}ms`;
 
-/** One typed chip: its icon in the text colour and its label on one line. */
+/** One typed chip: its icon in the text colour and its label on one line. A
+ * cut amount shows its exact value on hover, and on tap unless the chip sits
+ * inside another control (`inControl`, a burst header) where a nested button
+ * can't go. */
 export const ToolChipView: FC<{
   chip: DisplayChip;
   index?: number;
@@ -23,7 +33,15 @@ export const ToolChipView: FC<{
   compact?: boolean;
   /** Name only: the row's lead mark already draws this icon. */
   bare?: boolean;
-}> = ({ chip, index = 0, animate = false, compact = false, bare = false }) => {
+  inControl?: boolean;
+}> = ({
+  chip,
+  index = 0,
+  animate = false,
+  compact = false,
+  bare = false,
+  inControl = false,
+}) => {
   const { packages } = useTraceAttribution();
   const Glyph = traceIcon(chipIcon(chip), packages, chipBadge(chip));
   return (
@@ -52,7 +70,11 @@ export const ToolChipView: FC<{
           )}
         />
       )}
-      <span className="truncate leading-4">{chipLabel(chip)}</span>
+      <ExactAmount
+        shown={chipLabel(chip)}
+        exact={inControl ? undefined : chipExact(chip)}
+        className="min-w-0 truncate leading-4"
+      />
     </span>
   );
 };

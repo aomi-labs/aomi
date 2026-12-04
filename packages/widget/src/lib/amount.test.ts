@@ -13,9 +13,14 @@ describe("shownAmount", () => {
     ["0.000000", "0"],
     ["50000", "50,000"],
     ["79700.1234567", "79,700"],
-    ["17099677.253858", "17,099,677"],
-    ["99999999.9", "100,000,000"],
+    ["999999", "999,999"],
+    ["999999.9", "1M"],
+    ["1000000", "1M"],
+    ["16857679.464198", "16.86M"],
+    ["17099677.253858", "17.1M"],
+    ["99999999.9", "100M"],
     ["123456789", "123.5M"],
+    ["999960000", "1B"],
     ["1234567890.5", "1.235B"],
     ["2500000000000", "2.5T"],
     [
@@ -40,6 +45,15 @@ describe("shownAmount bounds", () => {
     expect(shownAmount("0.000000009", "up")).toBe("0.00000001");
     expect(shownAmount("0.000000009", "down")).toBe("0");
     expect(shownAmount("1000.49")).toBe("1,000");
+  });
+
+  it("abbreviates a bound from 1M, still up for a cap and down for a minimum", () => {
+    expect(shownAmount("16857679.464198", "up")).toBe("16.86M");
+    expect(shownAmount("16857679.464198", "down")).toBe("16.85M");
+    expect(shownAmount("1000000.01", "up")).toBe("1.001M");
+    expect(shownAmount("1000000.01", "down")).toBe("1M");
+    expect(shownAmount("999999.01", "up")).toBe("1M");
+    expect(shownAmount("999999.99", "down")).toBe("999,999");
   });
 
   it("keeps the fraction when rounding an abbreviated bound", () => {

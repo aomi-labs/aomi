@@ -322,6 +322,29 @@ describe("card headings from the host's display", () => {
     expect(failed).toHaveTextContent("Failed");
   });
 
+  it("G9: a commit failed only by its expired dependency reads Not sent", () => {
+    const { container } = render(
+      <HistoryRow
+        transaction={{
+          id: "swap",
+          turnId: "turn",
+          family: "svm",
+          label: "Swap SOL",
+          kind: "swap",
+          raw: {},
+          stage: "committed",
+          commit: commit({
+            state: "failed",
+            failure_code: "commit_dependency_failed",
+          }),
+        }}
+      />,
+    );
+    expect(container).toHaveTextContent("Not sent");
+    expect(container).not.toHaveTextContent("Failed");
+    expect(container.querySelector(".text-aomi-danger")).toBeNull();
+  });
+
   it("an expired commit whose wallet request is open reads Unresolved, not Not sent", () => {
     const { container } = render(
       <HistoryRow

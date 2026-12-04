@@ -183,11 +183,11 @@ describe("message commit review", () => {
     expect(receive).toHaveTextContent("+1,999 USDC");
     // Touch has no hover: a tap shows the exact amount, another cuts it again.
     const amount = within(receive!).getByRole("button", { pressed: false });
-    expect(amount).toHaveAttribute("title", "1999.51 USDC");
+    expect(amount).toHaveAttribute("title", "1,999.51 USDC");
     fireEvent.click(amount);
-    expect(receive).toHaveTextContent("+1999.51 USDC");
+    expect(receive).toHaveTextContent("+1,999.51 USDC");
     fireEvent.click(within(cap!).getByRole("button"));
-    expect(cap).toHaveTextContent("≤ 1000.49 USDC");
+    expect(cap).toHaveTextContent("≤ 1,000.49 USDC");
     fireEvent.click(amount);
     expect(receive).toHaveTextContent("+1,999 USDC");
   });
