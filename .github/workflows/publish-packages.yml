@@ -39,7 +39,7 @@ on:
       cli-version:
         description: The exact @aomi-labs/cli version to run
         type: string
-        default: 2.0.1
+        default: 2.0.2
       rust-toolchain:
         description: The Rust toolchain when the repository has no rust-toolchain.toml
         type: string
