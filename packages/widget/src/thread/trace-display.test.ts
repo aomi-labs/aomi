@@ -13,6 +13,7 @@ import {
   sumChips,
 } from "./trace-display";
 import {
+  allowance,
   amount,
   ARBITRUM,
   BASE,
@@ -250,7 +251,7 @@ describe("the Result chip", () => {
 
 describe("grouping inside the dropdown", () => {
   const group = {
-    key: "balance:usdt",
+    key: "g:5a1c0e9d2b7f4386",
     running: "Checking {n} USDT balances",
     done: "Checked {n} USDT balances",
   };
@@ -549,7 +550,7 @@ describe("review scenarios", () => {
     expect(result([1, 2, 3].map(() => ethBalance(BASE, "5")))).toBeUndefined();
     // Alike measurements (one host group key) of different wallets add up.
     const alike = {
-      group: { key: "balance:native", running: "", done: "" },
+      group: { key: "g:0d3e8b1f6a29c475", running: "", done: "" },
     };
     expect(
       result([
@@ -562,7 +563,7 @@ describe("review scenarios", () => {
   it("B3: groups total only distinct holders of one asset, empties by exact units", () => {
     const g = {
       group: {
-        key: "balance:native",
+        key: "g:0d3e8b1f6a29c475",
         running: "Checking {n} ETH balances",
         done: "Checked {n} ETH balances",
       },
@@ -656,7 +657,7 @@ describe("review scenarios", () => {
       [BASE, STAGED],
       {
         group: {
-          key: "deposit",
+          key: "g:7c4f19a0e2b85d36",
           running: "Depositing ×{n}",
           done: "Deposited ×{n}",
         },
@@ -675,7 +676,7 @@ describe("RV-WIDGET2", () => {
   const usdcAmount = (value: string) =>
     amount(BASE, value, "USDC", { address: usdc });
   const balanceGroup = {
-    key: `erc20_balance|Check USDC balance|eip155:8453|${usdc}`,
+    key: "g:9f2c4e1a7b3d6058",
     running: "Checking {n} USDC balances",
     done: "Checked {n} USDC balances",
   };
@@ -748,7 +749,7 @@ describe("RV-WIDGET2", () => {
         [SOLANA, amount(SOLANA, "1", "SOL"), wallet("phantom", "x", holder)],
         {
           result: { kind: "answer", chip: amount(SOLANA, "1", "SOL") },
-          group: { key: "sol", running: "", done: "" },
+          group: { key: "g:e91b6d07c3a2f458", running: "", done: "" },
         },
       );
     expect(result([sol("AbcD"), sol("abcd")])).toBe("2 SOL");
@@ -777,5 +778,17 @@ describe("RV-WIDGET2", () => {
     expect(() => burstHeading(rows)).not.toThrow();
     expect(burstHeading(rows).text).toBe("Simulated 2 transactions +1");
     expect(() => resultChip(rows)).not.toThrow();
+  });
+});
+
+describe("TD-HOST5 allowance chips", () => {
+  it("an `all` allowance never adds; a numeric one adds like any amount", () => {
+    expect(
+      sumChips([allowance(BASE, "USDC"), amount(BASE, "5", "USDC")]),
+    ).toBeUndefined();
+    expect(
+      sumChips([allowance(BASE, "USDC", "5"), amount(BASE, "2", "USDC")])
+        ?.label,
+    ).toBe("7 USDC");
   });
 });

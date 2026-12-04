@@ -44,6 +44,21 @@ export const amount = (
   ...extra,
 });
 
+/** An approval's allowance chip as the host labels it: the largest uint is
+ * `all <ticker>`, never a number. */
+export const allowance = (
+  on: Chip<"chain">,
+  symbol: string,
+  value = "all",
+): Chip<"amount"> =>
+  value === "all"
+    ? amount(on, "all", symbol, {
+        all: true,
+        units: (BigInt(2) ** BigInt(256) - BigInt(1)).toString(),
+        decimals: 6,
+      })
+    : amount(on, value, symbol);
+
 export const token = (
   on: Chip<"chain">,
   symbol: string,
@@ -598,7 +613,7 @@ export const SCENARIOS: Scenario[] = [
             { verb: "Prepared", noun: "USDC approval" },
             1,
             "glyph:approve",
-            [BASE, token(BASE, "USDC", USDC_BASE), STAGED],
+            [BASE, allowance(BASE, "USDC"), STAGED],
             approves("eip155:8453:0xaave"),
           ),
           prepared(

@@ -7,6 +7,7 @@ import { hasIcon } from "@/test/icon-glyph";
 import { TraceAttributionContext } from "./trace-attribution";
 import type { Display, DisplayChip } from "@aomi-labs/client";
 import {
+  allowance,
   amount,
   BASE,
   contract,
@@ -283,7 +284,7 @@ describe("review scenarios, rendered", () => {
 
   it("B6: a member keeps its own chips, and an amount shows once", () => {
     const group = {
-      key: "holdings",
+      key: "g:3b8f2a6c1d09e754",
       running: "Checking holdings ×{n}",
       done: "Checked holdings ×{n}",
     };
@@ -309,6 +310,59 @@ describe("review scenarios, rendered", () => {
     expect(members.children[0]).toHaveTextContent("ABase6 tokens");
     expect(members.children[2]).toHaveTextContent("Checked holdingsBase5 USDC");
     expect(members.children[2]!.textContent!.match(/5 USDC/g)).toHaveLength(1);
+  });
+
+  it("TD-HOST5: an approve row shows the allowance after the chain, on one line", () => {
+    const approve = (chip: DisplayChip) =>
+      shown(
+        "Approve USDC for Aave pool",
+        { verb: "Prepared", noun: "USDC approval" },
+        1,
+        "glyph:approve",
+        [BASE, chip, contract(BASE, "aomi/aave", "Aave pool", "0xpool")],
+      );
+    for (const [chip, label] of [
+      [allowance(BASE, "USDC"), "all USDC"],
+      [allowance(BASE, "USDC", "5"), "5 USDC"],
+    ] as const) {
+      const { container, unmount } = renderParts([part("a", approve(chip))]);
+      const chips = [...container.querySelectorAll<HTMLElement>("[data-chip]")];
+      expect(chips.map((node) => node.textContent)).toEqual([
+        "Base",
+        label,
+        "Aave pool",
+      ]);
+      expect(chips[1]).toHaveClass("whitespace-nowrap");
+      expect(chips[1]!.lastElementChild).toHaveClass("truncate");
+      unmount();
+    }
+  });
+
+  it("TD-HOST5: group keys are opaque: equal keys fold, anything else stays apart", () => {
+    const read = (key: string, name: string) =>
+      shown(
+        "Checked holdings",
+        { verb: "Checked", noun: "holdings" },
+        3,
+        "glyph:coins",
+        [BASE, count(2, "tokens"), wallet("rabby", name)],
+        {
+          group: {
+            key,
+            running: "Checking holdings ×{n}",
+            done: "Checked holdings ×{n}",
+          },
+        },
+      );
+    const { container, queryByText } = renderParts([
+      part("a", read("g:00000000000000a1", "A")),
+      part("b", read("g:00000000000000a1", "B")),
+      part("c", read("g:00000000000000A1", "C")),
+      part("d", read("g:00000000000000a1", "D")),
+    ]);
+    fireEvent.click(lineOf(container.querySelector(".aui-trace-burst")!)!);
+    expect(queryByText("Checked holdings ×3")).toBeTruthy();
+    expect(queryByText("Checked holdings ×4")).toBeNull();
   });
 
   it("B9: a contract chip drops a logo the lead already shows, keeps a distinct one", () => {
