@@ -240,13 +240,18 @@ export const TraceBurst: FC<{
 
   const shown = steps.slice(0, Math.max(1, beat.to));
   const plain = live && !open;
-  const part = plain
-    ? steps.slice(beat.from, Math.max(beat.from + 1, beat.to))
-    : shown;
+  const [from, to] = plain
+    ? [beat.from, Math.max(beat.from + 1, beat.to)]
+    : [0, Math.max(1, beat.to)];
+  const part = plain ? steps.slice(from, to) : shown;
   const rows = useMemo(() => groupRows(steps), [steps]);
+  // The visible slice's rows: the whole burst's when nothing is cut off.
   const partRows = useMemo(
-    () => (part.length === steps.length ? rows : groupRows(part)),
-    [part, steps, rows],
+    () =>
+      from === 0 && to >= steps.length
+        ? rows
+        : groupRows(steps.slice(from, to)),
+    [from, to, steps, rows],
   );
   // While it runs, the line says what is happening now; context never leads.
   const running = plain
