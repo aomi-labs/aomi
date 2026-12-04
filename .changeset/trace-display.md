@@ -47,8 +47,9 @@ error is `status: "unknown"`, one whose result is an error `"failed"`).
 `aomi build check`, `test`, `pack` and `publish` hold a package's `[onchain]`
 token entries against the `aomi/tokens` registry: `--tokens <folder or bundle>`,
 else the Build API's (fetched once per run when the core asks for it, also for
-entries in a file `aomi.toml` includes), and print the core's title coverage
-(`Titles  all titled` / `Titles  no title: …`; `--json`: `coverage`). The
+entries in a file `aomi.toml` includes). `check`, `pack` and `publish` print
+the core's title coverage (`Titles  all titled` / `Titles  no title: …`;
+`--json`: `coverage`); `test` does not, as the core's fixture report has none. The
 platform packages carry `aomi-build-core` 2.1.0 (aomi-sdk 597f55c). The
 widget renders display as given: titles, typed chips with monochrome token
 logos and multiplicity (`5 USDC ×2`), burst lines joined from phrases (three
