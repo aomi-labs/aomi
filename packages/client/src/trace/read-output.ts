@@ -1,11 +1,15 @@
-import { coreToolTitle, toolIdentity } from "./identity";
-import type { InterpretedToolStep, ToolChip, TraceToolPart } from "./types";
+import type { TraceToolPart } from "./types";
 
 /** The host tool that pages through a tool output it shortened for the model. */
 export const READ_OUTPUT_TOOL = "read_tool_output";
 
+/** Its name alone, or with an agent or namespace prefix. */
 export const isReadOutputTool = (toolName: string): boolean =>
-  toolIdentity(toolName) === READ_OUTPUT_TOOL;
+  toolName
+    .toLowerCase()
+    .split(/::|[.:/]/)
+    .at(-1)
+    ?.trim() === READ_OUTPUT_TOOL;
 
 type Json = Record<string, unknown>;
 
@@ -75,118 +79,6 @@ const toPage = (part: TraceToolPart): Page | null => {
 };
 
 const viewOf = (page: Page) => `${page.pointer ?? ""}\u0000${page.grep ?? ""}`;
-
-/** "71k", "6k", "820" */
-const compact = (count: number): string =>
-  count >= 1_000 ? `${Math.round(count / 1_000)}k` : String(count);
-
-const ERRORS: Record<string, string> = {
-  expired: "Output expired",
-  pointer_not_found: "Path not found",
-  not_json: "Not JSON",
-  truncated_at_intake: "Text only",
-  unavailable: "Unavailable",
-};
-
-/** Union of the [offset, end) spans the pages covered. */
-const covered = (pages: Page[]): number => {
-  const spans = pages
-    .map(
-      (page) => [page.offset, page.next ?? page.total ?? page.offset] as const,
-    )
-    .sort((a, b) => a[0] - b[0]);
-  let total = 0;
-  let reach = 0;
-  for (const [from, to] of spans) {
-    const start = Math.max(from, reach);
-    if (to > start) total += to - start;
-    reach = Math.max(reach, to);
-  }
-  return total;
-};
-
-const coverageChip = (pages: Page[]): ToolChip | null => {
-  const last = pages[pages.length - 1];
-  if (last.unit === "value")
-    return { label: "Value", icon: "layers", essential: true };
-  const total = last.total ?? 0;
-  const read = covered(pages);
-  const all = read >= total;
-  if (last.unit === "chars") {
-    return {
-      label: all
-        ? `All ${compact(total)} chars`
-        : `${Math.min(99, Math.round((read / Math.max(total, 1)) * 100))}% of ${compact(total)} chars`,
-      icon: "layers",
-      essential: true,
-    };
-  }
-  if (total === 0)
-    return { label: "No matches", icon: "layers", essential: true };
-  const first = Math.min(...pages.map((page) => page.offset));
-  const end = Math.max(...pages.map((page) => page.next ?? total));
-  return {
-    label: all ? `All ${total} items` : `Items ${first + 1}–${end} of ${total}`,
-    icon: "layers",
-    essential: true,
-  };
-};
-
-const sourceLabel = (tool: string | undefined): string | undefined => {
-  if (!tool) return undefined;
-  const title = coreToolTitle(tool) ?? toolIdentity(tool).replace(/_/g, " ");
-  return title.charAt(0).toLowerCase() + title.slice(1);
-};
-
-export const interpretReadOutput = (
-  parts: readonly TraceToolPart[],
-  sourceTool?: string,
-): InterpretedToolStep => {
-  const pages = parts.map(toPage).filter((page): page is Page => page !== null);
-  const answered = pages.filter((page) => !page.error);
-  const source = sourceLabel(sourceTool);
-  const lastArgs = readArgs(parts[parts.length - 1]);
-  const searching = Boolean(str(lastArgs.grep));
-  const title = `${searching ? "Searched" : "Read"} ${source ? `${source} output` : "saved tool output"}`;
-
-  // Every page failed: say why instead of pretending something was read.
-  if (pages.length > 0 && answered.length === 0) {
-    const error = pages[pages.length - 1].error ?? "";
-    return {
-      icon: "read",
-      title,
-      chips: [
-        {
-          label: ERRORS[error] ?? error.replace(/_/g, " "),
-          icon: "warning",
-          essential: true,
-        },
-      ],
-      confidence: "high",
-      rawLabel: READ_OUTPUT_TOOL,
-      failed: true,
-    };
-  }
-
-  const chips: ToolChip[] = [];
-  const latest = answered[answered.length - 1];
-  if (latest) {
-    const view = answered.filter((page) => viewOf(page) === viewOf(latest));
-    const coverage = coverageChip(view);
-    if (coverage) chips.push(coverage);
-  }
-  if (parts.length > 1) {
-    chips.push({ label: `${parts.length} reads`, icon: "copies" });
-  }
-  return {
-    icon: "read",
-    title,
-    chips,
-    confidence: "high",
-    rawLabel: READ_OUTPUT_TOOL,
-    failed: false,
-  };
-};
 
 /**
  * Re-indents JSON text that may be cut off mid-way, as a partial page is.
@@ -277,7 +169,7 @@ export const readOutputDetail = (
   }
   if (views.size === 0) {
     const last = pages[pages.length - 1];
-    return last.hint ?? ERRORS[last.error ?? ""] ?? last.error;
+    return last.hint ?? last.error;
   }
   return [...views.values()]
     .map((view) => {

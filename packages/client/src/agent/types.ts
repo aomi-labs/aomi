@@ -8,6 +8,9 @@ export type EventPage = Schemas["EventPage"];
 export type TurnStateChangedEvent = Schemas["TurnStateChangedEvent"];
 export type ToolUpdateEvent = Schemas["ToolUpdateEvent"];
 export type ToolCompleteEvent = Schemas["ToolCompleteEvent"];
+/** How a person sees a tool step or a commit card, as the host renders it. */
+export type Display = Schemas["Display"];
+export type DisplayChip = Schemas["DisplayChip"];
 export type TaskStartedEvent = Schemas["TaskStartedEvent"];
 export type TaskPhaseEvent = Schemas["TaskPhaseEvent"];
 export type TaskActivityEvent = Schemas["TaskActivityEvent"];

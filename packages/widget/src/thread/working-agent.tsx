@@ -16,8 +16,7 @@ import {
   type TaskRunStatus,
   type TaskRunStep,
 } from "@aomi-labs/react";
-import { useTraceAttribution } from "./trace-attribution";
-import { interpretToolStep } from "./attribution";
+import { stepView } from "./trace-display";
 import {
   prefersReducedMotion,
   ToolStepRow,
@@ -43,8 +42,13 @@ import {
  * the only marker of whose steps you are reading.
  */
 
-/** Identity colors, cycled by order of appearance within the turn. */
-const AGENT_COLORS = ["var(--aomi-accent)", "var(--aomi-pink)"];
+const STATUS_TEXT: Record<TaskRunStatus, string> = {
+  running: "Running",
+  completed: "Done",
+  failed: "Failed",
+  stalled: "Stalled",
+  cancelled: "Cancelled",
+};
 
 /** Beat after completion before an untouched row folds (lets the check land). */
 const FOLD_DELAY_MS = 900;
@@ -270,11 +274,7 @@ const argsTextOf = (step: Extract<TaskRunStep, { kind: "tool_call" }>) =>
 const titleOf = (step: TaskRunStep): string =>
   step.kind === "note"
     ? step.text
-    : interpretToolStep({
-        toolName: step.toolName,
-        argsText: argsTextOf(step),
-        result: step.resultPreview,
-      }).title;
+    : (step.display?.title.done ?? step.toolName);
 
 const formatCounter = (steps: number, seconds: number | null): string =>
   [
@@ -306,8 +306,6 @@ export type WorkingAgentProps = {
   run?: TaskRunState;
   /** The mother's `task` tool-call part, once the delegation has landed. */
   tool?: ToolCallMessagePart;
-  /** Appearance order within the turn — picks the identity color. */
-  order: number;
   /** This row holds the trace's single live signal (it is the newest item). */
   active: boolean;
   /** Play the entrance animation (false for scrollback / reloaded turns). */
@@ -318,11 +316,9 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
   agentId,
   run,
   tool,
-  order,
   active,
   animate,
 }) => {
-  const attribution = useTraceAttribution();
   const args = readArgs(tool, agentId, run);
   const result = asRecord(tool?.result);
 
@@ -417,22 +413,25 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
             // a tool row's icon (identity while running, check when done), and
             // the one glyph that says "a subagent is doing this" at a glance.
             <RobotIcon
-              className="aui-working-agent-bot size-3.5 animate-pulse motion-reduce:animate-none"
-              style={{ color: AGENT_COLORS[order % AGENT_COLORS.length] }}
+              className="aui-working-agent-bot text-aomi-muted size-3.5 animate-pulse motion-reduce:animate-none"
               aria-hidden="true"
             />
           ) : status === "completed" ? (
-            <CheckIcon className="text-aomi-success size-3.5" />
+            <CheckIcon
+              className="text-aomi-muted size-3.5"
+              aria-hidden="true"
+            />
           ) : (
-            <XIcon className="text-aomi-danger size-3.5" />
+            <XIcon className="text-aomi-muted size-3.5" aria-hidden="true" />
           )}
+          <span className="sr-only">{STATUS_TEXT[status]}</span>
         </span>
-        <span className="aui-working-agent-label text-aomi-fg shrink-0 type-meta font-medium">
+        <span className="aui-working-agent-label text-aomi-fg type-meta min-w-0 max-w-[60%] shrink truncate whitespace-nowrap font-medium">
           {label}
         </span>
         <span
           className={cn(
-            "aui-working-agent-summary flex min-w-0 flex-1 items-center gap-1.5 type-meta",
+            "aui-working-agent-summary type-meta flex min-w-0 flex-1 items-center gap-1.5",
             summaryShimmers
               ? "aui-working-shimmer font-medium"
               : "text-aomi-muted",
@@ -446,7 +445,7 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
           )}
           <span className="truncate">{summary}</span>
         </span>
-        <span className="aui-working-agent-count text-aomi-muted shrink-0 type-label tabular-nums">
+        <span className="aui-working-agent-count text-aomi-muted type-label shrink-0 tabular-nums">
           {formatCounter(stepCount, seconds)}
         </span>
         <CaretRightIcon
@@ -466,7 +465,7 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
           stretch the trace's scroll height, which then follows into blank. */}
       <div
         className={cn(
-          "grid transition-[grid-template-rows,opacity] duration-slow ease-aomi motion-reduce:transition-none",
+          "duration-slow ease-aomi grid transition-[grid-template-rows,opacity] motion-reduce:transition-none",
           open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
         )}
       >
@@ -491,22 +490,16 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
               return (
                 <ToolStepRow
                   key={stepKey(step, i)}
-                  interpretation={interpretToolStep({
-                    attribution,
-                    toolName: step.toolName,
-                    argsText,
-                    result: step.resultPreview,
-                    relatedResults: steps
-                      .slice(0, i)
-                      .flatMap((previous) =>
-                        previous.kind === "tool_call"
-                          ? [previous.resultPreview]
-                          : [],
-                      ),
-                  })}
+                  // The host pushes a child's tool row only once the call
+                  // has finished, so every one is complete.
+                  view={stepView(
+                    step.toolName,
+                    step.display,
+                    true,
+                    step.resultPreview,
+                  )}
                   argsText={argsText}
                   detailText={step.resultPreview}
-                  done={!newest || !live}
                   active={childActive}
                   animate={childAnimate}
                 />

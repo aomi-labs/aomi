@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import type { Event } from "../agent/types";
-import { buildTraceItems, traceFromEvents } from "./items";
+import {
+  buildTraceItems,
+  isFailedResult,
+  isFinished,
+  traceFromEvents,
+} from "./items";
 import { readOutputDetail } from "./read-output";
 import type { TraceToolPart } from "./types";
 
@@ -320,5 +325,133 @@ describe("traceFromEvents", () => {
       kind: "tool",
       tool: { toolCallId: "call-a", result: { balance: "1" } },
     });
+  });
+
+  it("carries the host's display, kept when a re-delivery has none", () => {
+    const base = { turn_id: "turn-1", occurred_at: 1 };
+    const display = {
+      icon: "token:usdc",
+      title: {
+        running: "Checking USDC balance",
+        done: "Checked USDC balance",
+        source: "host",
+      },
+      phrase: { verb: "Checked", noun: "USDC balance" },
+      tier: 3,
+      chips: [
+        {
+          kind: "chain",
+          chain: "eip155:8453",
+          label: "Base",
+          icon: "chain:eip155:8453",
+        },
+      ],
+    };
+    const events = [
+      {
+        ...base,
+        type: "tool_update",
+        id: "u1",
+        event_id: "e1",
+        sequence: 1,
+        call_id: "call-a",
+        tool_name: "evm_get_token_balance",
+        display,
+      },
+      {
+        ...base,
+        type: "message",
+        sender: "agent",
+        event_id: "e2",
+        sequence: 2,
+        content: "",
+        tool_call_id: "call-a",
+        tool_name: "evm_get_token_balance",
+        tool_result: ["evm_get_token_balance", '{"balance":"1"}'],
+      },
+      {
+        ...base,
+        type: "message",
+        sender: "agent",
+        event_id: "e3",
+        sequence: 3,
+        content: "",
+        tool_call_id: "call-b",
+        tool_name: "evm_get_token_balance",
+        tool_result: ["evm_get_token_balance", '{"balance":"2"}'],
+        display,
+      },
+    ] as unknown as Event[];
+
+    const tools = traceFromEvents(events).map((item) =>
+      item.kind === "tool" ? item.tool : undefined,
+    );
+    expect(tools).toEqual([
+      expect.objectContaining({ toolCallId: "call-a", display }),
+      expect.objectContaining({ toolCallId: "call-b", display }),
+    ]);
+  });
+
+  it("keeps a call running until it completes, also when paging a saved output", () => {
+    const base = { turn_id: "turn-1", occurred_at: 1 };
+    const update = (call: string, tool: string, sequence: number) => ({
+      ...base,
+      type: "tool_update",
+      id: `u-${sequence}`,
+      event_id: `e-${sequence}`,
+      sequence,
+      call_id: call,
+      tool_name: tool,
+      result: { status: "working" },
+    });
+    const complete = (call: string, tool: string, sequence: number) => ({
+      ...update(call, tool, sequence),
+      type: "tool_complete",
+      result: { balance: "1" },
+    });
+    const updated = [
+      update("call-a", "evm_get_account_info", 1),
+      update("call-r", "read_tool_output", 2),
+    ] as unknown as Event[];
+    const running = traceFromEvents(updated);
+    expect(running[0]).toMatchObject({ tool: { running: true } });
+    expect(isFinished((running[0] as { tool: TraceToolPart }).tool)).toBe(
+      false,
+    );
+    expect(
+      (running[1] as { parts: TraceToolPart[] }).parts.every(isFinished),
+    ).toBe(false);
+
+    const done = traceFromEvents([
+      ...updated,
+      complete("call-a", "evm_get_account_info", 3),
+      complete("call-r", "read_tool_output", 4),
+    ] as unknown as Event[]);
+    expect(isFinished((done[0] as { tool: TraceToolPart }).tool)).toBe(true);
+    expect(
+      (done[1] as { parts: TraceToolPart[] }).parts.every(isFinished),
+    ).toBe(true);
+  });
+});
+
+describe("isFailedResult", () => {
+  it("reads an error object, also serialized or clipped", () => {
+    expect(isFailedResult({ error: "unavailable" })).toBe(true);
+    expect(isFailedResult({ is_error: true })).toBe(true);
+    expect(isFailedResult('{"error":"unavailable"}')).toBe(true);
+    expect(isFailedResult('{"error":"unavail')).toBe(true);
+    expect(isFailedResult({ ok: true, error: null })).toBe(false);
+    expect(isFailedResult('{"error":null,"logs":[]}')).toBe(false);
+    expect(isFailedResult("error: plain text")).toBe(false);
+    expect(isFailedResult(undefined)).toBe(false);
+  });
+
+  it("RV-WIDGET2 A10: a clipped preview with a spaced null or false is no error", () => {
+    expect(isFailedResult('{"is_error": false,"data":"abc')).toBe(false);
+    expect(isFailedResult('{"error": null,"data":"abc')).toBe(false);
+    expect(isFailedResult('{"error" :  false,"data":"abc')).toBe(false);
+    expect(isFailedResult('{"is_error": "no","data":"abc')).toBe(false);
+    expect(isFailedResult('{"is_error": true,"data":"abc')).toBe(true);
+    expect(isFailedResult('{"error": "rpc down","data":"abc')).toBe(true);
   });
 });

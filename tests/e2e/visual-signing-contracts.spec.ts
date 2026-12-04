@@ -107,11 +107,20 @@ test("wallet handoff failure, rejection, replay, and reload preserve one durable
   const sidebar = page.getByRole("complementary", { name: "Chat activity" });
   const review = sidebar.getByTestId(testIds.txReview);
   await expect(review).toBeVisible({ timeout: 30_000 });
-  await expect(review).toContainText("0.000000000000000001 ETH");
+  await expect(review).toContainText("−<0.000001 ETH");
   await expect(
     review.getByRole("button", { name: "Send transaction" }),
   ).toBeEnabled();
   await assertSidebarDoesNotCoverComposer(page, sidebar);
+  // One card, titled and marked by the stage step's display.
+  const card = async (where = sidebar) => {
+    await expect(where.locator("[data-card-title]")).toHaveText(["Send 1 wei"]);
+    await expect(where.locator("[data-card-mark]")).toHaveAttribute(
+      "data-card-mark",
+      "glyph:send",
+    );
+  };
+  await card();
   await settleVisuals(page);
   await expect(sidebar).toHaveScreenshot(
     "pending-wallet-review.png",
@@ -138,6 +147,7 @@ test("wallet handoff failure, rejection, replay, and reload preserve one durable
   await expect(page.getByTestId(testIds.txReview)).toBeVisible({
     timeout: 30_000,
   });
+  await card();
 
   const resultResponse = page.waitForResponse(
     (response) =>
@@ -166,6 +176,7 @@ test("wallet handoff failure, rejection, replay, and reload preserve one durable
     .getByTestId("activity-history-row")
     .filter({ hasText: "Rejected" });
   await expect(rejected).toHaveCount(1);
+  await card();
   await settleVisuals(page);
   await expect(sidebar).toHaveScreenshot(
     "rejected-wallet-history.png",
@@ -223,6 +234,8 @@ test("wallet handoff failure, rejection, replay, and reload preserve one durable
   await expect(rejected).toHaveCount(1);
   await expect(page.getByTestId("activity-transaction")).toHaveCount(0);
   await expect(page.getByTestId("activity-history-row")).toHaveCount(1);
+  // The History line keeps the stage display's heading and mark.
+  await card();
 });
 
 test("controlled delayed child activity follows inner layout growth without moving the outer reader", async ({
@@ -393,17 +406,15 @@ test("controlled delayed child activity follows inner layout growth without movi
       .filter({ hasText: "Controlled progress" }),
   ).toHaveCount(0);
   gates[0]!.release();
-  await expect(trace).toContainText("Get chain context");
-  // While the turn runs, the header shows Working and its time; the step
-  // count sits on the burst line (the agent row and its child step).
+  // Child steps carry no host display yet: plain rows with the tool's name.
+  await expect(trace).toContainText("get_chain_context");
+  // While the turn runs, the header shows Working and its time. A one-step
+  // burst is the row alone: the agent row counts its child steps.
   const header = trace.locator(".aui-working-trace-header");
   await expect(header.getByLabel("Working time")).toBeVisible();
   await expect(header).not.toContainText("steps");
-  const burst = trace
-    .locator(".aui-trace-burst")
-    .last()
-    .locator('[data-flip="count"]');
-  await expect(burst).toHaveText("2 steps");
+  const burst = trace.getByRole("button", { name: /Controlled child/ });
+  await expect(burst).toContainText("1 step ·");
 
   const viewport = page.locator(".aui-thread-viewport");
   await expect
@@ -431,7 +442,7 @@ test("controlled delayed child activity follows inner layout growth without movi
       element.textContent = `Controlled progress stays visible while the child works. ${"Growing streamed paragraph with wrapped lines. ".repeat(100)} Last streamed line is visible.`;
     });
   await expect(trace).toContainText("Last streamed line is visible.");
-  await expect(burst).toHaveText("2 steps");
+  await expect(burst).toContainText("1 step ·");
   // Since 3aa160d5a the trace has no inner scrolling viewport: the note grows
   // in place and only a burst of more than five steps scrolls in its own
   // window, which two child steps do not reach.
@@ -445,8 +456,8 @@ test("controlled delayed child activity follows inner layout growth without movi
   ).toBeLessThan(4);
 
   gates[1]!.release();
-  await expect(trace).toContainText("Estimate fee");
-  await expect(burst).toHaveText("3 steps");
+  await expect(trace).toContainText("estimate_fee");
+  await expect(burst).toContainText("2 steps ·");
   await expect(header).not.toContainText("steps");
   await expect(trace).toContainText("Controlled progress stays visible");
   const after = await viewport.evaluate((element) => element.scrollTop);

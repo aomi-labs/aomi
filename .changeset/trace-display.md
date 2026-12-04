@@ -1,0 +1,71 @@
+---
+"@aomi-labs/client": major
+"@aomi-labs/cli": minor
+"@aomi-labs/widget": minor
+"@aomi-labs/react": patch
+---
+
+The trace shows the host's `display`. Tool parts (`TraceToolPart.display`) and
+`ToolStep.display` carry it, and `Display` / `DisplayChip` are exported.
+
+**Breaking (client).** The client no longer decodes tool steps:
+
+- The `decode` option of `Turn.steps()` and `Thread.history()` (both
+  overloads), the `decode` export and the `StepDecoder` type are removed. `ThreadHistory` and
+  `ThreadHistoryTurn` lose their generic parameter: `steps` is `ToolStep[]`.
+  A JavaScript caller that still passes a decoder gets raw steps.
+- `@aomi-labs/client/trace` keeps turn assembly only: `interpretContextStep`
+  (now `contextDisplay`), `interpretReadOutput`, `unwrapToolStep`,
+  `messageChainId`, `packageOf`, `STAGED_ACTION_ICON_REGISTRY`, the
+  `InterpretedToolStep` / `ToolChip` / `TraceIcon` types and a read item's
+  `sourceTool` are gone.
+- New: `TraceToolPart.running` (a `tool_update` is a running call, not an
+  answer), `isFinished(part)`, `isFailedResult(result)`, and
+  `stepOutcome(display, result)` / `chipText(chip)`, the status and chip text
+  the CLI and widget share.
+
+Migration: read `step.display` instead of a decoded step.
+
+```ts
+// before
+for await (const step of turn.steps({ decode })) show(step.title, step.chips);
+// after
+for await (const step of turn.steps())
+  show(step.display?.title.done ?? step.name, step.display?.chips ?? []);
+```
+
+If you need your own wording, map `ToolStep` (`name`, `args`, `result`) in
+your code. `display` is absent only for events from hosts older than the
+display contract: show the tool name and do not assume success.
+
+Release decision: a deliberate major for `@aomi-labs/client` (callers of 2.0.x
+that decode steps migrate as above). Per
+`docs/topics/development/facts/frontend-invariants.md`, the code owner approves
+this breaking release on the release PR before it ships.
+
+The CLI prints each step's host title and chips (`--json`: `icon` is the
+host's icon key, `tool` the exact tool name; a step without display and no
+error is `status: "unknown"`, one whose result is an error `"failed"`).
+`aomi build check`, `test`, `pack` and `publish` hold a package's `[onchain]`
+token entries against the `aomi/tokens` registry: `--tokens <folder or bundle>`,
+else the Build API's tar bundle (fetched once per run with the builder key —
+`AOMI_BUILDER_KEY` or the new `--key-file` on `check`, `test` and `pack` —
+when the core asks for it, also for entries in a file `aomi.toml` includes).
+`check`, `pack` and `publish` print
+the core's title coverage (`Titles  all titled` / `Titles  no title: …`;
+`--json`: `coverage`); `test` does not, as the core's fixture report has none. The
+platform packages carry `aomi-build-core` 2.1.0 (aomi-sdk db83a53). The
+widget renders display as given: titles, typed chips with monochrome token
+logos and multiplicity (`5 USDC ×2`), burst lines joined from phrases (three
+names, then `+N`), a Result chip on the folded line that only adds exact
+amounts of one asset, and group rows of successful reads inside the dropdown;
+sidebar cards take their icon and heading from the source each card stands for.
+A failed step's `step_discarded` drafts leave To sign, and History reads
+"Unresolved" for an expired commit whose wallet request went out.
+Child-agent steps show the child's own display; the review card's balance rows
+draw the host's token logo (approval rows in the corner badge).
+`PackageMark` takes a `fallback` icon.
+
+`@aomi-labs/react`: projected tool-call parts carry `running` (the host said
+the call is still working) beside `display`; a task run's tool steps
+(`TaskRunStep`) carry the child's `display`.

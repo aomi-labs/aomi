@@ -80,6 +80,7 @@ verification are independent.
   agent's root text and voice file. `--package` and `--agent` select;
   `--promote` promotes each new release with the live number the upload
   answered.
+- `[onchain]` token entries (in `aomi.toml` or a file it includes) are checked against the `aomi/tokens` registry by `check`, `test`, `pack` and `publish`: `--tokens <folder or bundle>`, else the bundle (a tar) at `<build>/api/build/tokens`, fetched once per run with the builder key (`AOMI_BUILDER_KEY` or `--key-file`; never across a redirect) when the core first refuses for want of it, saved to a temp file for the run and removed after. A `404 no_token_registry` says no verified release is live; a 401 asks for the key. Offline, pass `--tokens`. The CLI never parses a manifest to decide. `check`, `pack` and `publish` print the core's `Titles  <coverage>` line from its `check` (`--json`: `coverage`); `test` prints none, as the pinned core's fixture report (db83a53) has no coverage; a failed registry fetch is a `check` phase failure in `publish`, before any upload.
 - `aomi build check [folder-or-bundle]` shows the package version, build-core and SDK versions, and engine requirement. With a version-aware build-core, `init` and `new package` scaffold version `0.1.0` and engine `^1.0`.
 - Publish qualifies package and agent names with the root manifest’s `[project] publisher`, including promotion and listing after upload. Standalone `releases`, `promote`, and `rollback` use the current directory’s project publisher for bare names. Explicit `publisher/name` arguments pass through, and a bare name without a project publisher uses the builder key’s publisher.
 - `build publish`, `releases`, and `test` display package provenance. JSON preserves the recorded bundle format, revision, SDK and interface list when supplied. A release from before versioning is identified by its backfilled version and “published before versioning”.
@@ -102,8 +103,11 @@ verification are independent.
 
 ## Output
 
-- One-shot: the reply on stdout, the trace on stderr (one line per step from
-  `@aomi-labs/client/trace` `decode`, status glyphs), `--json` NDJSON.
+- One-shot: the reply on stdout, the trace on stderr (one line per step: the
+  host's `display` title and chip labels, a status glyph; a step without
+  display shows its tool name and `·`, or `✗` when its result is an error),
+  `--json` NDJSON (`step` lines carry `tool`, `status`
+  success/waiting/failed/unknown, `icon`, `title`, `chips`).
 - Exit codes: 0 ok, 1 error, 2 usage, 3 approval, signature or sign-in needed.
 - The chat screen is pi-tui (`src/tui/chat.ts`): turns, folded steps, a
   commit box (a approve or s sign with the local key, r, o, d), slash

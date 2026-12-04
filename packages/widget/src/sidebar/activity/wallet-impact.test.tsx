@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { testIds } from "@/test-ids";
+import { WidgetStorageProvider } from "@/lib/widget-storage";
 import type { Action } from "@aomi-labs/client";
 import { TransactionReview } from "./transaction-review";
 import type { ApprovalChange, Simulation } from "./presentation";
@@ -19,17 +20,21 @@ const simulation = (): Simulation => ({
   warnings: [],
 });
 
-function review(request: Action["request"]) {
+/** The review card; `backendUrl` is the Aomi origin an embedded widget is
+ * configured with ("" on the Portal, which is that origin). */
+function review(request: Action["request"], backendUrl = "") {
   return render(
-    <TransactionReview
-      review={{
-        id: "action",
-        revision: 1,
-        request,
-      }}
-      onApprove={() => undefined}
-      onReject={() => undefined}
-    />,
+    <WidgetStorageProvider scope={{ backendUrl }}>
+      <TransactionReview
+        review={{
+          id: "action",
+          revision: 1,
+          request,
+        }}
+        onApprove={() => undefined}
+        onReject={() => undefined}
+      />
+    </WidgetStorageProvider>,
   );
 }
 
@@ -108,6 +113,116 @@ describe("sidebar wallet disclosures", () => {
     },
   );
 
+  it.each([
+    ["the Portal", "", ""],
+    [
+      "an embed on a partner page",
+      "http://localhost:3000/",
+      "http://localhost:3000",
+    ],
+  ])(
+    "draws the host's token logos on vouched balance and permission rows, on %s",
+    (_, backendUrl, origin) => {
+      const usdc = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
+      review(
+        {
+          type: "execute_evm",
+          transactions: [
+            {
+              chain_id: 8453,
+              from: account,
+              to: usdc,
+              data: "0x",
+              kind: "swap",
+              label: "Swap",
+            },
+          ],
+          simulation: {
+            ...simulation(),
+            // Shapes as the host serves them (PipelineBalanceChange.icon, TD-HOST4).
+            balanceChanges: [
+              {
+                account,
+                asset: usdc,
+                amount: "1000000",
+                direction: "out",
+                standard: "erc20",
+                symbol: "USDC",
+                decimals: 6,
+                chainId: 8453,
+                icon: "token:usdc",
+              },
+              {
+                account,
+                asset: "0x4444444444444444444444444444444444444444",
+                amount: "5",
+                direction: "in",
+                standard: "erc20",
+                symbol: "PEPE",
+                decimals: 0,
+                chainId: 8453,
+              },
+            ],
+            approvals: [
+              {
+                account,
+                spender,
+                asset: usdc,
+                kind: "allowance",
+                standard: "erc20",
+                amount: "1000000",
+                symbol: "USDC",
+                decimals: 6,
+                approved: true,
+                unlimited: false,
+                chainId: 8453,
+                icon: "token:usdc-r0123456789ab",
+              },
+            ],
+          },
+        },
+        backendUrl,
+      );
+      const [vouched, unvouched] = screen.getAllByTestId("asset-effect");
+      const mark = vouched!.querySelector<HTMLElement>("[data-asset-icon]")!;
+      expect(mark.dataset.assetIcon).toBe("token");
+      expect(mark.dataset.tokenIcon).toBe("token:usdc");
+      // Monochrome in neutral ink, 24px in the 32px slot; only the direction
+      // arrow carries the row's colour.
+      const logo = mark.querySelector<HTMLElement>("[data-package-icon]")!;
+      expect(logo.dataset.packageIcon).toBe(`${origin}/api/tokens/usdc/icon`);
+      expect(mark).toHaveClass("size-8");
+      expect(logo).toHaveClass("bg-current", "size-6", "text-aomi-fg");
+      expect(mark.className).not.toMatch(/text-aomi-(danger|success)/);
+      expect(mark.querySelector("[data-asset-direction]")).toHaveClass(
+        "text-aomi-danger",
+      );
+      // No icon key: today's generic coins.
+      expect(
+        unvouched!.querySelector<HTMLElement>("[data-asset-icon]")?.dataset
+          .assetIcon,
+      ).toBe("coin");
+      expect(unvouched!.querySelector("[data-package-icon]")).toBeNull();
+
+      fireEvent.click(
+        screen.getByRole("button", { name: "Next wallet impact page" }),
+      );
+      const badge = screen
+        .getByTestId("approval-effect")
+        .querySelector<HTMLElement>("[data-token-icon]");
+      expect(badge?.dataset.tokenIcon).toBe("token:usdc-r0123456789ab");
+      const badgeLogo = badge!.querySelector<HTMLElement>(
+        "[data-package-icon]",
+      )!;
+      expect(badgeLogo.dataset.packageIcon).toBe(
+        `${origin}/api/tokens/usdc-r0123456789ab/icon`,
+      );
+      // The token in neutral ink; the permission glyph keeps its colour.
+      expect(badgeLogo).toHaveClass("text-aomi-fg");
+      expect(badge!.parentElement).toHaveClass("text-aomi-accent-strong");
+    },
+  );
+
   it("keeps additional permissions reachable through the existing pager", () => {
     review({
       type: "execute_evm",
@@ -144,6 +259,79 @@ describe("sidebar wallet disclosures", () => {
     expect(screen.getByTestId("approval-effect")).toHaveTextContent(
       "Allow 3 TEST",
     );
+  });
+
+  it("cuts long amounts to six decimals like chips, exact on hover, never clipped (G7 s4)", () => {
+    const weth = "0x4200000000000000000000000000000000000006";
+    review({
+      type: "execute_evm",
+      transactions: [
+        {
+          chain_id: 8453,
+          from: account,
+          to: weth,
+          data: "0x",
+          kind: "bridge",
+          label: "Bridge",
+        },
+      ],
+      simulation: {
+        ...simulation(),
+        balanceChanges: [
+          {
+            account,
+            asset: weth,
+            amount: "8628513992210969",
+            direction: "out",
+            standard: "erc20",
+            symbol: "WETH",
+            decimals: 18,
+            chainId: 8453,
+          },
+          {
+            account,
+            asset: "native",
+            amount: "6436286795822990",
+            direction: "in",
+            symbol: "ETH",
+            decimals: 18,
+            chainId: 8453,
+          },
+        ],
+        approvals: [
+          {
+            account,
+            spender,
+            asset: weth,
+            kind: "allowance",
+            standard: "erc20",
+            amount: "8628513992210969",
+            symbol: "WETH",
+            decimals: 18,
+            approved: true,
+            unlimited: false,
+            chainId: 8453,
+          },
+        ],
+      },
+    });
+    const [out, into] = screen.getAllByTestId("asset-effect");
+    const outAmount = out!.querySelector<HTMLElement>("span[title]")!;
+    expect(outAmount).toHaveTextContent(/^−0\.008628 WETH$/);
+    expect(outAmount).toHaveAttribute("title", "0.008628513992210969");
+    expect(outAmount.parentElement).toHaveClass(
+      "truncate",
+      "whitespace-nowrap",
+    );
+    expect(into).toHaveTextContent("+0.006436");
+    expect(into).not.toHaveTextContent("0.0064362");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Next wallet impact page" }),
+    );
+    const title = screen.getByText("Allow 0.008628 WETH");
+    expect(title).toHaveAttribute("title", "Allow 0.008628513992210969 WETH");
+    expect(title).toHaveClass("truncate");
   });
 
   it("does not turn missing Solana effect decoding into a no-change assurance", () => {

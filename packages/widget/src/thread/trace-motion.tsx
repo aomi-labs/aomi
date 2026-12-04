@@ -88,7 +88,7 @@ export const Swap: FC<{
     >
       <span
         ref={body}
-        className="block truncate max-sm:line-clamp-2 max-sm:whitespace-normal"
+        className="block truncate"
       >
         {children}
       </span>

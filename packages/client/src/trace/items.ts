@@ -34,8 +34,6 @@ export type TraceItem<
       /** Saved-output id every read in this run pages through. */
       id?: string;
       parts: T[];
-      /** The tool whose output was shortened, when its trim is in this turn. */
-      sourceTool?: string;
       key: string;
     }
   | {
@@ -45,7 +43,7 @@ export type TraceItem<
       tool?: T;
       /** Present while the live sidecar knows about the run. */
       run?: R;
-      /** Appearance order within the turn — picks the row's identity color. */
+      /** Appearance order within the turn. */
       order: number;
       key: string;
     };
@@ -75,6 +73,10 @@ const taskResultAgentIds = (result: unknown): string[] => {
     ),
   ];
 };
+
+/** A call the host answered: a result that is not a progress update. */
+export const isFinished = (part: TraceToolPart): boolean =>
+  part.result !== undefined && part.running !== true;
 
 /**
  * Reconcile the ordered transcript with the live delegation sidecar.
@@ -109,19 +111,13 @@ export const buildTraceItems = <
   const invocationKey = (callId: string, agentId: string) =>
     `agent-${JSON.stringify([callId, agentId])}`;
   let agentOrder = 0;
-  // Saved-output id -> the tool that produced it, from this turn's trims.
-  const trimmedSources = new Map<string, string>();
 
   content.forEach((part, i) => {
     if (part.type === "tool-call") {
       if (part.toolName === CONTEXT_STEP_TOOL) {
         const step = part.args as unknown as ContextStep;
-        // Shortening a large output is bookkeeping, not a step: the reads
-        // that page it back in carry the source tool's name instead.
-        if (step.kind === "trimmed") {
-          if (step.id) trimmedSources.set(step.id, step.tool);
-          return;
-        }
+        // Shortening a large output is bookkeeping, not a step.
+        if (step.kind === "trimmed") return;
         items.push({
           kind: "context",
           step,
@@ -173,17 +169,15 @@ export const buildTraceItems = <
         // Paging one output is one step. A read still streaming its args most
         // likely continues the run before it; a finished one without an id
         // stands alone.
-        const streaming = id === undefined && part.result === undefined;
+        const streaming = id === undefined && !isFinished(part);
         if (prev?.kind === "read" && (streaming || (id && id === prev.id))) {
           prev.parts.push(part);
           prev.id ??= id;
-          prev.sourceTool ??= id ? trimmedSources.get(id) : undefined;
         } else {
           items.push({
             kind: "read",
             id,
             parts: [part],
-            sourceTool: id ? trimmedSources.get(id) : undefined,
             key: part.toolCallId ?? `read-${i}`,
           });
         }
@@ -218,6 +212,34 @@ export const buildTraceItems = <
   return items;
 };
 
+/** A clipped serialized answer that opens with `"is_error": true` or an
+ * `"error"` that is not null, false or empty. */
+const CLIPPED_FAILURE =
+  /^\{\s*"(?:is_error"\s*:\s*true\b|error"\s*:(?!\s*(?:null\b|false\b|""|$)))/;
+
+/**
+ * Whether a tool's answer reports an error: `{error}` or `{is_error: true}`,
+ * also as serialized JSON (a delegated agent's result preview).
+ */
+export function isFailedResult(result: unknown): boolean {
+  if (typeof result === "string") {
+    const text = result.trimStart();
+    if (!text.startsWith("{")) return false;
+    try {
+      return isFailedResult(JSON.parse(text));
+    } catch {
+      // A clipped preview: its opening key still says what it is. The
+      // lookahead takes the spaces too, so `"error": null` cannot slip past
+      // by matching fewer of them.
+      return CLIPPED_FAILURE.test(text);
+    }
+  }
+  if (!result || typeof result !== "object") return false;
+  const record = result as Record<string, unknown>;
+  return record.is_error === true || Boolean(record.error);
+}
+
+/** A progress update is a running call; only completion is its answer. */
 const toolPart = (
   event: ToolUpdateEvent | ToolCompleteEvent,
 ): TraceToolPart => ({
@@ -226,6 +248,8 @@ const toolPart = (
   toolName: event.tool_name,
   args: undefined,
   result: event.result,
+  running: event.type === "tool_update",
+  ...(event.display && { display: event.display }),
 });
 
 /**
@@ -250,6 +274,7 @@ const inlineToolResult = (event: MessageEvent) => {
         ? event.tool_name
         : topic,
     args: event.tool_arguments,
+    display: event.display,
   };
 };
 
@@ -270,6 +295,8 @@ const inlineToolPart = (
     toolName: tool.toolName,
     args: tool.args,
     result,
+    running: false,
+    ...(tool.display && { display: tool.display }),
   };
 };
 
@@ -305,13 +332,19 @@ export const tracePart = (
   return null;
 };
 
-/** A re-delivered tool part keeps the arguments an earlier delivery carried. */
+/** A re-delivered tool part keeps the arguments and display an earlier
+ * delivery carried; whether it still runs is the newest delivery's word. */
 export const mergeTracePart = (
   previous: TracePart | undefined,
   part: TracePart,
 ): TracePart =>
   previous?.type === "tool-call" && part.type === "tool-call"
-    ? { ...previous, ...part, args: part.args ?? previous.args }
+    ? {
+        ...previous,
+        ...part,
+        args: part.args ?? previous.args,
+        display: part.display ?? previous.display,
+      }
     : part;
 
 /** One turn's events as trace rows, joined with its live delegated runs. */

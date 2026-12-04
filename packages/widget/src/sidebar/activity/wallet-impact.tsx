@@ -41,6 +41,8 @@ import {
   focusRing,
 } from "./presentation";
 import { shortAddress } from "@aomi-labs/client";
+import { traceIcon } from "@/thread/trace-icons";
+import { shownAmount } from "@/lib/amount";
 const REVIEW_PAGE_SIZE = 2;
 
 function ReviewPager({
@@ -70,7 +72,7 @@ function ReviewPager({
       >
         <CaretLeftIcon className="size-3" />
       </button>
-      <span className="text-aomi-muted min-w-[66px] text-center type-label tabular-nums">
+      <span className="text-aomi-muted type-label min-w-[66px] text-center tabular-nums">
         {label || `${current + 1} of ${total}`}
       </span>
       <button
@@ -282,6 +284,7 @@ function AssetChange({
         standard={change.standard}
         symbol={symbol}
         incoming={incoming}
+        icon={change.icon}
       />
       {!change.tokenId &&
       change.standard !== "erc721" &&
@@ -297,7 +300,7 @@ function AssetChange({
           </div>
           <p
             className={cn(
-              "type-meta max-w-[60%] whitespace-nowrap text-right font-medium tabular-nums",
+              "type-meta max-w-[60%] truncate whitespace-nowrap text-right font-medium tabular-nums",
               incoming
                 ? "text-aomi-success"
                 : outgoing
@@ -362,39 +365,61 @@ function AssetChange({
   );
 }
 
+/**
+ * The asset's mark: the host's token logo when it vouches for the token
+ * (`icon`, a `token:<id>` key; default coin while it loads or when the route
+ * has none), 24px in neutral ink, else ETH, NFT or the generic coins in the
+ * direction's colour. The direction arrow always carries that colour.
+ */
 function AssetMark({
   standard,
   symbol,
   incoming,
+  icon,
 }: {
   standard?: BalanceChange["standard"];
   symbol: string;
   incoming: boolean;
+  icon?: string;
 }) {
   const Direction = incoming ? ArrowDownLeftIcon : ArrowUpRightIcon;
+  const nft = standard === "erc721" || standard === "erc1155";
+  const Logo = icon && !nft ? traceIcon(icon) : undefined;
+  const tone = incoming ? "text-aomi-success" : "text-aomi-danger";
   return (
     <span
       aria-hidden="true"
       data-asset-icon={
-        standard === "native" && symbol.toUpperCase() === "ETH"
-          ? "eth"
-          : standard === "erc721" || standard === "erc1155"
-            ? "nft"
-            : "coin"
+        Logo
+          ? "token"
+          : standard === "native" && symbol.toUpperCase() === "ETH"
+            ? "eth"
+            : nft
+              ? "nft"
+              : "coin"
       }
+      data-token-icon={Logo ? icon : undefined}
       className={cn(
         "border-aomi-border-soft bg-aomi-raised relative flex size-8 shrink-0 items-center justify-center rounded-full border",
-        incoming ? "text-aomi-success" : "text-aomi-danger",
+        !Logo && tone,
       )}
     >
-      {standard === "native" && symbol.toUpperCase() === "ETH" ? (
+      {Logo ? (
+        <Logo className="text-aomi-fg size-6" />
+      ) : standard === "native" && symbol.toUpperCase() === "ETH" ? (
         <EthereumAssetIcon className="size-4.5" />
-      ) : standard === "erc721" || standard === "erc1155" ? (
+      ) : nft ? (
         <DiamondIcon className="size-4" />
       ) : (
         <CoinsIcon className="size-4" />
       )}
-      <span className="bg-aomi-raised ring-aomi-raised absolute -bottom-0.5 -right-0.5 flex size-3.5 items-center justify-center rounded-full ring-1">
+      <span
+        data-asset-direction
+        className={cn(
+          "bg-aomi-raised ring-aomi-raised absolute -bottom-0.5 -right-0.5 flex size-3.5 items-center justify-center rounded-full ring-1",
+          tone,
+        )}
+      >
         <Direction className="size-2.5" />
       </span>
     </span>
@@ -437,7 +462,9 @@ function ApprovalEffect({
         supportedChains,
       );
   const title = approvalTitle(approval, symbol);
+  const exactTitle = approvalTitle(approval, symbol, true);
   const scope = approvalScope(approval);
+  const Logo = approval.icon ? traceIcon(approval.icon) : undefined;
 
   return (
     <div
@@ -447,7 +474,7 @@ function ApprovalEffect({
       <span
         aria-hidden="true"
         className={cn(
-          "flex size-8 shrink-0 items-center justify-center rounded-full border",
+          "relative flex size-8 shrink-0 items-center justify-center rounded-full border",
           revoked
             ? "border-aomi-success-line bg-aomi-success-tint text-aomi-success"
             : approval.unlimited
@@ -460,6 +487,15 @@ function ApprovalEffect({
         ) : (
           <KeyIcon className="size-3.5" />
         )}
+        {Logo ? (
+          // The token the permission is for, as the asset rows draw it.
+          <span
+            data-token-icon={approval.icon}
+            className="bg-aomi-raised ring-aomi-raised absolute -bottom-0.5 -right-0.5 flex size-3.5 items-center justify-center rounded-full ring-1"
+          >
+            <Logo className="text-aomi-fg size-2.5" />
+          </span>
+        ) : null}
       </span>
       <div className="min-w-0 flex-1">
         <p className="type-eyebrow text-aomi-muted">
@@ -477,7 +513,7 @@ function ApprovalEffect({
               ? "text-aomi-warning"
               : "text-aomi-fg",
           )}
-          title={title}
+          title={exactTitle}
         >
           {title}
         </p>
@@ -510,17 +546,18 @@ function tokenOf(tokens: MessageReview["tokens"], token: string) {
   )?.[1];
 }
 
-/** A token the map names with decimals reads as "500 USDC"; otherwise its
- * raw amount and short address. */
+/** A token the map names with decimals reads as "500 USDC" (cut like chips
+ * unless `exact`); otherwise its raw amount and short address. */
 function messageAmount(
   tokens: MessageReview["tokens"],
   token: string,
   amount: string,
+  exact = false,
 ): string {
   const known = tokenOf(tokens, token);
-  return known?.decimals == null
-    ? `${amount} ${assetFallback(token)}`
-    : `${formatAssetAmount(amount, known.decimals)} ${known.symbol?.trim() || assetFallback(token)}`;
+  if (known?.decimals == null) return `${amount} ${assetFallback(token)}`;
+  const value = formatAssetAmount(amount, known.decimals);
+  return `${exact ? value : shownAmount(value)} ${known.symbol?.trim() || assetFallback(token)}`;
 }
 
 const untilFormat = new Intl.DateTimeFormat("en", {
@@ -549,6 +586,7 @@ function MessageEffect({
   if (row.kind === "sell" || row.kind === "receive") {
     const incoming = row.kind === "receive";
     const value = messageAmount(tokens, row.token, row.amount);
+    const exact = messageAmount(tokens, row.token, row.amount, true);
     return (
       <div
         data-testid="message-effect"
@@ -573,7 +611,7 @@ function MessageEffect({
             "type-meta max-w-[60%] truncate whitespace-nowrap text-right font-medium tabular-nums",
             incoming ? "text-aomi-success" : "text-aomi-danger",
           )}
-          title={value}
+          title={exact}
         >
           {incoming ? "+" : "−"}
           {value}

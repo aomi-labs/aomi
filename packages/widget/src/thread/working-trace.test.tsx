@@ -30,6 +30,25 @@ import {
 import { buildTraceItems } from "@aomi-labs/client/trace";
 import { TraceAttributionContext } from "./trace-attribution";
 import { ToolStepRow } from "./working-trace-rows";
+import type { StepView } from "./trace-display";
+import type { DisplayChip } from "@aomi-labs/client";
+
+const text = (icon: string, label: string): DisplayChip => ({
+  kind: "text",
+  icon,
+  label,
+});
+
+/** A row as the host's display makes it. */
+const view = (patch: Partial<StepView> = {}): StepView => ({
+  icon: "glyph:tool",
+  title: "Checked USDC balance",
+  chips: [],
+  quiet: false,
+  done: true,
+  outcome: "success",
+  ...patch,
+});
 
 const resizeCallbacks = new Map<Element, ResizeObserverCallback>();
 beforeEach(() => {
@@ -217,168 +236,65 @@ describe("WorkingTrace", () => {
     }
   });
 
-  it("keeps ownership and transaction facts without an overflow bubble", () => {
+  it("shows the host's first three chips in order and a waiting marker", () => {
     const { getByText, queryByText, container } = render(
       <ToolStepRow
-        interpretation={{
-          icon: "tool",
-          title: "Commit transactions",
-          confidence: "high",
-          rawLabel: "evm_commit_txs",
-          failed: false,
-          outcome: "waiting",
+        view={view({
+          title: "Asked you to sign 1 transaction",
           chips: [
+            text("glyph:network", "Arc"),
+            text("glyph:stack", "1 transaction"),
             {
-              id: "agent:hoodit",
-              attribution: "agent",
-              label: "Hoodit",
-              icon: "agent",
+              kind: "status",
+              status: "awaiting_signature",
+              label: "Awaiting signature",
+              icon: "glyph:pending",
             },
-            {
-              id: "skill:portfolio",
-              attribution: "agent",
-              label: "Portfolio",
-              icon: "skill:portfolio",
-            },
-            { label: "Arc", icon: "block", essential: true },
-            { label: "1 tx", icon: "receipt", essential: true },
-            { label: "Pending confirmation", icon: "pending", essential: true },
-            { label: "extra", icon: "gas" },
-            { label: "hidden", icon: "gas" },
-            { label: "iconless" },
+            text("glyph:wallet", "hidden"),
           ],
-        }}
-        done
+        })}
         active={false}
         animate={false}
       />,
     );
-    for (const label of [
-      "Hoodit",
-      "Portfolio",
-      "Arc",
-      "1 tx",
-      "Pending confirmation",
-      "extra",
-    ]) {
-      expect(getByText(label)).toBeInTheDocument();
-    }
     expect(queryByText("hidden")).not.toBeInTheDocument();
-    expect(queryByText("iconless")).not.toBeInTheDocument();
     expect(queryByText(/more/)).not.toBeInTheDocument();
+    expect(getByText("Asked you to sign 1 transaction")).toBeInTheDocument();
     expect(hasIcon(container, ClockIcon)).toBe(true);
     expect(
       Array.from(
         container.querySelector(".aui-working-step-chips")!.children,
         (chip) => chip.textContent,
       ),
-    ).toEqual([
-      "Arc",
-      "1 tx",
-      "Pending confirmation",
-      "extra",
-      "Hoodit",
-      "Portfolio",
-    ]);
+    ).toEqual(["Arc", "1 transaction", "Awaiting signature"]);
   });
 
   it("animates only badges that arrive on an existing live row", () => {
-    const base = {
-      icon: "tool" as const,
-      title: "Commit transactions",
-      confidence: "high" as const,
-      rawLabel: "evm_commit_txs",
-      failed: false,
-    };
-    const { getByText, rerender } = render(
+    const row = (chips: DisplayChip[], done = true) => (
       <ToolStepRow
-        interpretation={{
-          ...base,
-          chips: [{ label: "Pending", icon: "pending" }],
-        }}
-        done={false}
-        active
+        view={view({ chips, done })}
+        active={!done}
         animate={false}
         animateUpdates
-      />,
+      />
     );
-
+    const pending = text("glyph:pending", "Pending");
+    const base = text("glyph:network", "Base");
+    const success = text("glyph:success", "Success");
+    const { getByText, rerender } = render(row([pending], false));
     expect(getByText("Pending").parentElement).not.toHaveClass("animate-in");
 
-    rerender(
-      <ToolStepRow
-        interpretation={{
-          ...base,
-          chips: [
-            { label: "Base", icon: "block" },
-            { label: "Pending", icon: "pending" },
-          ],
-        }}
-        done
-        active={false}
-        animate={false}
-        animateUpdates
-      />,
-    );
-
+    rerender(row([base, pending]));
     expect(getByText("Base").parentElement).toHaveClass("animate-in");
     expect(getByText("Pending").parentElement).not.toHaveClass("animate-in");
 
-    rerender(
-      <ToolStepRow
-        interpretation={{
-          ...base,
-          chips: [
-            { label: "Base", icon: "block" },
-            { label: "Success", icon: "success" },
-          ],
-        }}
-        done
-        active={false}
-        animate={false}
-        animateUpdates
-      />,
-    );
-
+    rerender(row([base, success]));
     expect(getByText("Base").parentElement).not.toHaveClass("animate-in");
     expect(getByText("Success").parentElement).toHaveClass("animate-in");
 
-    rerender(
-      <ToolStepRow
-        interpretation={{
-          ...base,
-          chips: [
-            { label: "Base", icon: "block" },
-            { label: "Success", icon: "success" },
-          ],
-        }}
-        done
-        active={false}
-        animate={false}
-        animateUpdates
-      />,
-    );
-
+    rerender(row([base, success]));
     expect(getByText("Base").parentElement).not.toHaveClass("animate-in");
     expect(getByText("Success").parentElement).not.toHaveClass("animate-in");
-
-    rerender(
-      <ToolStepRow
-        interpretation={{
-          ...base,
-          chips: [
-            { label: "Base", icon: "block" },
-            { label: "21,000 gas", icon: "gas" },
-            { label: "Success", icon: "success" },
-          ],
-        }}
-        done
-        active={false}
-        animate={false}
-      />,
-    );
-
-    expect(getByText("21,000 gas").parentElement).not.toHaveClass("animate-in");
   });
 
   it("shows Working and its timer before the first step arrives", () => {
@@ -636,49 +552,6 @@ describe("WorkingTrace", () => {
   });
 });
 
-it("keeps ownership badges visible in the mother and delegated trace", () => {
-  // A row hides a badge its own label already names, so the tool's title must
-  // not mention its owner.
-  const attribution = {
-    agents: [
-      {
-        agent_id: 7,
-        agent: "acme/lifi",
-        display_name: "LI.FI",
-        metadata: { tool_names: ["get_route"] },
-      },
-    ],
-  };
-  const child = run([
-    {
-      kind: "tool_call",
-      toolName: "get_route",
-      args: {},
-      resultPreview: JSON.stringify({ error: "Unavailable" }),
-      childSeq: 1,
-    },
-  ]);
-  const { container, getAllByText } = render(
-    <TraceAttributionContext.Provider value={attribution}>
-      <WorkingTrace
-        running
-        items={buildTraceItems(
-          [tool("route", "get_route", { error: "Unavailable" })],
-          [child],
-        )}
-        revealed={2}
-      />
-    </TraceAttributionContext.Provider>,
-  );
-  fireEvent.click(
-    container.querySelector<HTMLButtonElement>(".aui-trace-burst > button")!,
-  );
-  const badges = getAllByText("LI.FI");
-  expect(badges).toHaveLength(2);
-  for (const badge of badges)
-    expect(badge.closest("[aria-hidden='true']")).toBeNull();
-});
-
 describe("step window", () => {
   // jsdom has no layout. Each row is `rowPx` tall (an agent row grows with its
   // child steps), and the window scrolls within its max-height.
@@ -860,7 +733,7 @@ describe("step window", () => {
     frames();
     expect(viewport.scrollTop).toBe(bottom(viewport));
     expect(viewport.lastElementChild?.lastElementChild).toHaveTextContent(
-      /block number/i,
+      "get_block_number",
     );
 
     rerender(
@@ -1092,10 +965,25 @@ describe("reading a shortened output", () => {
   };
   const reads = [read(1, 0, 15), read(2, 15, 15), read(3, 30, 15)];
 
-  it("fold consecutive pages into one row named after the source tool", () => {
-    const items = buildTraceItems([trimmed, ...reads], []);
+  it("fold consecutive pages into one row with the host's title and the text read", () => {
+    const shown = (part: ReturnType<typeof read>) => ({
+      ...part,
+      display: {
+        icon: "glyph:receipt",
+        title: {
+          running: "Reading saved result",
+          done: "Read saved result",
+          source: "host" as const,
+        },
+        phrase: { verb: "Read", noun: "saved result" },
+        tier: 4,
+        quiet: true,
+        chips: [text("glyph:receipt", "earlier step")],
+      },
+    });
+    const items = buildTraceItems([trimmed, ...reads.map(shown)], []);
     expect(items.map((item) => item.kind)).toEqual(["read"]);
-    const { getByText } = render(
+    const { getByText, container } = render(
       <WorkingTrace
         running={false}
         outcome="complete"
@@ -1103,29 +991,23 @@ describe("reading a shortened output", () => {
         revealed={1}
       />,
     );
-    expect(getByText("Read commit transactions output")).toBeTruthy();
-    expect(getByText(`All ${output.length} chars`)).toBeTruthy();
-    expect(getByText("3 reads")).toBeTruthy();
+    expect(getByText("Read saved result")).toBeTruthy();
+    expect(getByText("earlier step")).toBeTruthy();
+    fireEvent.click(getByText("Read saved result"));
+    expect(container.querySelector("pre")?.textContent).toBe(
+      JSON.stringify(JSON.parse(output), null, 2),
+    );
   });
 
-  it("report a partial read and an expired output", () => {
-    const expired = {
-      ...read(4, 0, 20),
-      toolCallId: "read-x",
-      args: { id: "t_gone" },
-      argsText: '{"id":"t_gone"}',
-      result: { error: "expired", id: "t_gone" },
-    } satisfies ToolCallMessagePart;
+  it("show a page the host sent no display for as its tool name", () => {
     const { getByText } = render(
       <WorkingTrace
         running={false}
         outcome="complete"
-        items={buildTraceItems([trimmed, reads[0], expired], [])}
-        revealed={2}
+        items={buildTraceItems([trimmed, reads[0]], [])}
+        revealed={1}
       />,
     );
-    expect(getByText("43% of 35 chars")).toBeTruthy();
-    expect(getByText("Read saved tool output")).toBeTruthy();
-    expect(getByText("Output expired")).toBeTruthy();
+    expect(getByText("read_tool_output")).toBeTruthy();
   });
 });

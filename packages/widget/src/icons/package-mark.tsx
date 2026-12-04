@@ -1,12 +1,18 @@
 import { useEffect, useState } from "react";
+import type { FC, SVGProps } from "react";
 import { PackageIcon } from "@/icons/ui-icons";
 
 import { cn } from "@/lib/cn";
+import { useHostAsset } from "@/lib/widget-storage";
 
 const failed = new Set<string>();
 
-/** The icon url once it is known to load; null while unknown-bad or failed. */
-function useIcon(iconUrl?: string | null): string | null {
+/**
+ * The icon url, on the Aomi origin when it is a host path, once it is known to
+ * load; null while unknown-bad or failed.
+ */
+function useIcon(icon?: string | null): string | null {
+  const iconUrl = useHostAsset(icon);
   const [bad, setBad] = useState(() => !!iconUrl && failed.has(iconUrl));
   useEffect(() => {
     if (!iconUrl || failed.has(iconUrl)) {
@@ -15,6 +21,9 @@ function useIcon(iconUrl?: string | null): string | null {
     }
     setBad(false);
     const img = new Image();
+    // A mask image loads in CORS mode; probe the same way, so an origin that
+    // does not allow it shows the fallback rather than an empty mask.
+    img.crossOrigin = "anonymous";
     img.onerror = () => {
       failed.add(iconUrl);
       setBad(true);
@@ -26,7 +35,8 @@ function useIcon(iconUrl?: string | null): string | null {
 
 /**
  * A package's icon: the SVG its bundle ships (`icon_url`), drawn as a CSS mask
- * in `currentColor`, else the generic package glyph. The one way the UI draws
+ * in `currentColor`, else the generic package glyph (or `fallback`). Token
+ * logos draw the same way. The one way the UI draws
  * a package; the release check holds the SVG to a square shape in
  * `currentColor`, so only its silhouette matters here. It has no colour of its
  * own: the surface around it decides, as the curated marks did (accent in the
@@ -35,14 +45,16 @@ function useIcon(iconUrl?: string | null): string | null {
 export function PackageMark({
   iconUrl,
   className,
+  fallback: Fallback = PackageIcon,
 }: {
   iconUrl?: string | null;
   className?: string;
+  fallback?: FC<SVGProps<SVGSVGElement>>;
 }) {
   const url = useIcon(iconUrl);
   if (!url) {
     return (
-      <PackageIcon aria-hidden="true" className={cn("shrink-0", className)} />
+      <Fallback aria-hidden="true" className={cn("shrink-0", className)} />
     );
   }
   return (
@@ -72,7 +84,6 @@ export function PackageTile({
   size?: "row" | "detail";
 }) {
   const detail = size === "detail";
-  const url = useIcon(iconUrl);
   return (
     <span
       className={cn(
@@ -80,7 +91,10 @@ export function PackageTile({
         detail ? "size-12" : "size-8",
       )}
     >
-      <PackageMark iconUrl={url} className={detail ? "size-10" : "size-6"} />
+      <PackageMark
+        iconUrl={iconUrl}
+        className={detail ? "size-10" : "size-6"}
+      />
     </span>
   );
 }

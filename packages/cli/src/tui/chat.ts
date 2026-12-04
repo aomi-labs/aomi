@@ -33,9 +33,9 @@ import {
   type CommitHandle,
   type CommitRefView,
   type MentionItem,
+  type ToolStep,
   type TransactionSafetyMode,
 } from "@aomi-labs/client";
-import { decode, type InterpretedToolStep } from "@aomi-labs/client/trace";
 import { MentionAutocomplete, mentionCatalog, walletGroups } from "./mentions";
 import packageJson from "../../package.json";
 import type { ChatFlags } from "../commands/chat";
@@ -59,7 +59,7 @@ import {
 import { Card } from "../review";
 import { loadState, updateState } from "../state";
 import {
-  GLYPHS,
+  statusGlyph,
   chipsOf,
   paint,
   plain,
@@ -73,7 +73,7 @@ type TurnView = {
   note?: string;
   /** A turn from the thread's history: its text and reply only. */
   past?: boolean;
-  steps: InterpretedToolStep[];
+  steps: ToolStep[];
   started: number;
   ms?: number;
   reply?: string;
@@ -311,15 +311,8 @@ export async function runTui(flags: ChatFlags): Promise<void> {
     );
     if (open)
       for (const step of turn.steps) {
-        const status = statusOf(step);
-        const glyph =
-          status === "success"
-            ? paint.green(GLYPHS.success)
-            : status === "waiting"
-              ? paint.yellow(GLYPHS.waiting)
-              : paint.red(GLYPHS.failed);
         lines.push(
-          `  ${glyph} ${titleOf(step).padEnd(22)} ${paint.dim(chipsOf(step))}`,
+          `  ${statusGlyph(statusOf(step))} ${titleOf(step).padEnd(22)} ${paint.dim(chipsOf(step))}`,
         );
       }
     if (turn.reply) lines.push("", ...replyLines(turn, width));
@@ -562,7 +555,7 @@ export async function runTui(flags: ChatFlags): Promise<void> {
       running = aomi.agent
         .thread(thread)
         .send(flags.agent ? text : hinted, options);
-      for await (const step of running.steps({ decode })) {
+      for await (const step of running.steps()) {
         signing = undefined;
         view.steps.push(step);
         tui.requestRender();
@@ -868,7 +861,10 @@ export async function runTui(flags: ChatFlags): Promise<void> {
     if (!text) return;
     const command = text.startsWith("/") && text.slice(1).trim().split(/\s+/);
     // A code or an RPC's key stays out of recall.
-    if (!command || !/^(library (?:activate|add)|rpc)\b/u.test(command.join(" ")))
+    if (
+      !command ||
+      !/^(library (?:activate|add)|rpc)\b/u.test(command.join(" "))
+    )
       editor.addToHistory?.(text);
     if (command) {
       if (commandRunning) return note("A command is still working");
@@ -932,7 +928,7 @@ export async function runTui(flags: ChatFlags): Promise<void> {
     tui.requestRender();
     const history = await aomi.agent
       .thread(thread)
-      .history({ decode })
+      .history()
       .catch(() => undefined);
     if (own !== revision || closing.signal.aborted) return;
     loadingThread = false;

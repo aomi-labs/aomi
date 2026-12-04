@@ -1168,6 +1168,7 @@ describe("projectAssistantMessages", () => {
         toolName: "quote",
         args: undefined,
         result: { price: "new" },
+        running: false,
       },
     ]);
   });
@@ -1285,6 +1286,7 @@ describe("projectAssistantMessages", () => {
         toolName: "get_balance",
         args: undefined,
         result: { balance_eth: "6.64" },
+        running: false,
       },
       { type: "text", text: "Done" },
     ]);
