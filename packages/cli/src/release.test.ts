@@ -217,7 +217,7 @@ if (args.includes("--tokens")) {
 const cans = fs.existsSync(__dirname + "/canned.json")
   ? JSON.parse(fs.readFileSync(__dirname + "/canned.json", "utf8"))
   : {};
-// Like build-core 597f55c: \`check\` and \`test\` refuse a package with token
+// Like build-core 597f55c (and 55b83f7): \`check\` and \`test\` refuse a package with token
 // entries (in aomi.toml or a file it includes, or in a packed bundle) when
 // no --tokens is given. Pack does not read the registry.
 const hasTokens = (target) => {
@@ -1273,9 +1273,9 @@ answer({});
       expect(tokenFetches()).toHaveLength(1);
       expect(tokenFetches()[0]!.auth).toBe(`Bearer ${KEY}`);
       expect(tokenFetches()[0]!.redirect).toBe("error");
-      expect(
-        new Uint8Array(readFileSync(join(root, "tokens.bin"))),
-      ).toEqual(tar);
+      expect(new Uint8Array(readFileSync(join(root, "tokens.bin")))).toEqual(
+        tar,
+      );
       const passed = log().find((call) => call.includes("--tokens"))!;
       const file = passed[passed.indexOf("--tokens") + 1]!;
       expect(file).toMatch(/aomi-tokens-[^/]+\/tokens\.tar$/);
@@ -1302,7 +1302,11 @@ answer({});
       withTokens("price");
       write("canned.json", JSON.stringify({ check: checked("all titled") }));
       const secret = "aomi_key_SECRET_9f3a";
-      const malformed = [`${secret}\nsecond line`, `${secret} trailing`, `${secret}\u00e9`];
+      const malformed = [
+        `${secret}\nsecond line`,
+        `${secret} trailing`,
+        `${secret}\u00e9`,
+      ];
       for (const value of malformed) {
         delete process.env.AOMI_BUILDER_KEY;
         write("key.txt", value);
@@ -1314,7 +1318,11 @@ answer({});
           join(root, "key.txt"),
         );
         process.env.AOMI_BUILDER_KEY = value;
-        const viaEnv = await cli("build", "check", join(root, "packages/price"));
+        const viaEnv = await cli(
+          "build",
+          "check",
+          join(root, "packages/price"),
+        );
         for (const result of [viaFile, viaEnv]) {
           expect(result.code).not.toBe(0);
           expect(result.stdout + result.stderr).not.toContain(secret);
