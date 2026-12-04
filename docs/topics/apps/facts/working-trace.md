@@ -107,8 +107,10 @@ else the card's own label (each leg of a shared commit keeps its own heading);
 else the display of the stage step that staged just that record. The full
 label shows on hover. Trace token logos come from `/api/tokens/<id>/icon`,
 which the edge proxies on Portal and Build like package icons. The wallet
-review card's balance and approval rows still pick their glyph locally (ETH,
-NFT or coin) until the host sends `token:<id>` icon keys on them.
+review card's balance rows draw the simulation's `icon` (`token:<id>`, vouched
+tokens only) as the asset mark in the direction colour; approval rows keep the
+key or prohibit mark and show the token logo in its corner badge. Without a key
+the rows keep the local glyph (ETH, NFT or coin).
 
 ## Verification
 

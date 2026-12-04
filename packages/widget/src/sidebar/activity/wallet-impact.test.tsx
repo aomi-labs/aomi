@@ -108,6 +108,95 @@ describe("sidebar wallet disclosures", () => {
     },
   );
 
+  it("draws the host's token logos on vouched balance and permission rows", () => {
+    const usdc = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
+    review({
+      type: "execute_evm",
+      transactions: [
+        {
+          chain_id: 8453,
+          from: account,
+          to: usdc,
+          data: "0x",
+          kind: "swap",
+          label: "Swap",
+        },
+      ],
+      simulation: {
+        ...simulation(),
+        // Shapes as the host serves them (PipelineBalanceChange.icon, TD-HOST4).
+        balanceChanges: [
+          {
+            account,
+            asset: usdc,
+            amount: "1000000",
+            direction: "out",
+            standard: "erc20",
+            symbol: "USDC",
+            decimals: 6,
+            chainId: 8453,
+            icon: "token:usdc",
+          },
+          {
+            account,
+            asset: "0x4444444444444444444444444444444444444444",
+            amount: "5",
+            direction: "in",
+            standard: "erc20",
+            symbol: "PEPE",
+            decimals: 0,
+            chainId: 8453,
+          },
+        ],
+        approvals: [
+          {
+            account,
+            spender,
+            asset: usdc,
+            kind: "allowance",
+            standard: "erc20",
+            amount: "1000000",
+            symbol: "USDC",
+            decimals: 6,
+            approved: true,
+            unlimited: false,
+            chainId: 8453,
+            icon: "token:usdc-r0123456789ab",
+          },
+        ],
+      },
+    });
+    const [vouched, unvouched] = screen.getAllByTestId("asset-effect");
+    const mark = vouched!.querySelector<HTMLElement>("[data-asset-icon]")!;
+    expect(mark.dataset.assetIcon).toBe("token");
+    expect(mark.dataset.tokenIcon).toBe("token:usdc");
+    // Monochrome: the logo is a mask in the row's direction colour.
+    expect(mark).toHaveClass("text-aomi-danger");
+    expect(
+      mark.querySelector<HTMLElement>("[data-package-icon]")?.dataset
+        .packageIcon,
+    ).toBe("/api/tokens/usdc/icon");
+    expect(mark.querySelector("[data-package-icon]")).toHaveClass("bg-current");
+    // No icon key: today's generic coins.
+    expect(
+      unvouched!.querySelector<HTMLElement>("[data-asset-icon]")?.dataset
+        .assetIcon,
+    ).toBe("coin");
+    expect(unvouched!.querySelector("[data-package-icon]")).toBeNull();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Next wallet impact page" }),
+    );
+    const badge = screen
+      .getByTestId("approval-effect")
+      .querySelector<HTMLElement>("[data-token-icon]");
+    expect(badge?.dataset.tokenIcon).toBe("token:usdc-r0123456789ab");
+    expect(
+      badge?.querySelector<HTMLElement>("[data-package-icon]")?.dataset
+        .packageIcon,
+    ).toBe("/api/tokens/usdc-r0123456789ab/icon");
+  });
+
   it("keeps additional permissions reachable through the existing pager", () => {
     review({
       type: "execute_evm",

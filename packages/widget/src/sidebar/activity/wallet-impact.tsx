@@ -41,6 +41,7 @@ import {
   focusRing,
 } from "./presentation";
 import { shortAddress } from "@aomi-labs/client";
+import { traceIcon } from "@/thread/trace-icons";
 const REVIEW_PAGE_SIZE = 2;
 
 function ReviewPager({
@@ -282,6 +283,7 @@ function AssetChange({
         standard={change.standard}
         symbol={symbol}
         incoming={incoming}
+        icon={change.icon}
       />
       {!change.tokenId &&
       change.standard !== "erc721" &&
@@ -362,34 +364,48 @@ function AssetChange({
   );
 }
 
+/**
+ * The asset's mark in the direction's colour: the host's token logo when it
+ * vouches for the token (`icon`, a `token:<id>` key; default coin while it
+ * loads or when the route has none), else ETH, NFT or the generic coins.
+ */
 function AssetMark({
   standard,
   symbol,
   incoming,
+  icon,
 }: {
   standard?: BalanceChange["standard"];
   symbol: string;
   incoming: boolean;
+  icon?: string;
 }) {
   const Direction = incoming ? ArrowDownLeftIcon : ArrowUpRightIcon;
+  const nft = standard === "erc721" || standard === "erc1155";
+  const Logo = icon && !nft ? traceIcon(icon) : undefined;
   return (
     <span
       aria-hidden="true"
       data-asset-icon={
-        standard === "native" && symbol.toUpperCase() === "ETH"
-          ? "eth"
-          : standard === "erc721" || standard === "erc1155"
-            ? "nft"
-            : "coin"
+        Logo
+          ? "token"
+          : standard === "native" && symbol.toUpperCase() === "ETH"
+            ? "eth"
+            : nft
+              ? "nft"
+              : "coin"
       }
+      data-token-icon={Logo ? icon : undefined}
       className={cn(
         "border-aomi-border-soft bg-aomi-raised relative flex size-8 shrink-0 items-center justify-center rounded-full border",
         incoming ? "text-aomi-success" : "text-aomi-danger",
       )}
     >
-      {standard === "native" && symbol.toUpperCase() === "ETH" ? (
+      {Logo ? (
+        <Logo className="size-4" />
+      ) : standard === "native" && symbol.toUpperCase() === "ETH" ? (
         <EthereumAssetIcon className="size-4.5" />
-      ) : standard === "erc721" || standard === "erc1155" ? (
+      ) : nft ? (
         <DiamondIcon className="size-4" />
       ) : (
         <CoinsIcon className="size-4" />
@@ -438,6 +454,7 @@ function ApprovalEffect({
       );
   const title = approvalTitle(approval, symbol);
   const scope = approvalScope(approval);
+  const Logo = approval.icon ? traceIcon(approval.icon) : undefined;
 
   return (
     <div
@@ -447,7 +464,7 @@ function ApprovalEffect({
       <span
         aria-hidden="true"
         className={cn(
-          "flex size-8 shrink-0 items-center justify-center rounded-full border",
+          "relative flex size-8 shrink-0 items-center justify-center rounded-full border",
           revoked
             ? "border-aomi-success-line bg-aomi-success-tint text-aomi-success"
             : approval.unlimited
@@ -460,6 +477,15 @@ function ApprovalEffect({
         ) : (
           <KeyIcon className="size-3.5" />
         )}
+        {Logo ? (
+          // The token the permission is for, as the asset rows draw it.
+          <span
+            data-token-icon={approval.icon}
+            className="bg-aomi-raised ring-aomi-raised absolute -bottom-0.5 -right-0.5 flex size-3.5 items-center justify-center rounded-full ring-1"
+          >
+            <Logo className="size-2.5" />
+          </span>
+        ) : null}
       </span>
       <div className="min-w-0 flex-1">
         <p className="type-eyebrow text-aomi-muted">
