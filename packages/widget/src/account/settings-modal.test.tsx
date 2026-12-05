@@ -114,7 +114,7 @@ describe("SettingsModal directory shell", () => {
       "type-title-page",
     );
     expect(screen.getByRole("button", { name: "General" })).toHaveClass(
-      "type-control",
+      "type-row",
     );
     expect(screen.getByRole("heading", { name: "General" })).toHaveClass(
       "type-title-page",
