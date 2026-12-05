@@ -9,7 +9,7 @@ import { useChatViewFlag } from "@aomi-labs/react";
 import { MarkdownText } from "./markdown-text";
 import { useTraceAttribution } from "./trace-attribution";
 import { traceIcon } from "./trace-icons";
-import { chipGlyph, MovedChips, ToolChipView } from "./tool-chip";
+import { chipGlyph, ToolChipView } from "./tool-chip";
 import type { Display, DisplayChip } from "@aomi-labs/client";
 import {
   chipKey,
@@ -257,7 +257,7 @@ export const ToolStepRow: FC<{
         )}
       </button>
 
-      {(view.chips.length > 0 || view.moved) && (
+      {view.chips.length > 0 && (
         <div className="aui-working-step-chips ml-[26px] mt-2 flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
           {view.chips.map((chip, i) => (
             <ToolChipView
@@ -270,7 +270,6 @@ export const ToolStepRow: FC<{
               }
             />
           ))}
-          {view.moved && <MovedChips moved={view.moved} />}
         </div>
       )}
 

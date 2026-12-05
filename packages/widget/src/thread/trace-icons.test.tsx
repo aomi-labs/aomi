@@ -2,7 +2,7 @@ import { render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Display } from "@aomi-labs/client";
-import { WrenchIcon } from "@/icons/ui-icons";
+import { StackIcon, WrenchIcon } from "@/icons/ui-icons";
 import { RabbyIcon } from "@/icons/wallet-icons";
 import { glyph } from "@/test/icon-glyph";
 import { traceIcon } from "./trace-icons";
@@ -92,6 +92,12 @@ describe("kind-of-action glyphs", () => {
     const address = glyph(traceIcon("glyph:address"));
     expect(address).not.toBe(glyph(WrenchIcon));
     expect(address).not.toBe(glyph(traceIcon("glyph:contract")));
+  });
+
+  it("draws a transaction count with the sidebar's transaction mark", () => {
+    const transaction = glyph(StackIcon);
+    expect(glyph(traceIcon("glyph:transaction"))).toBe(transaction);
+    expect(glyph(traceIcon("glyph:receipt"))).toBe(transaction);
   });
 
   it("draws its own glyph for every kind of action the host sends", () => {

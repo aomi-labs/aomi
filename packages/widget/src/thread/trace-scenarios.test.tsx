@@ -1,4 +1,4 @@
-import { fireEvent, render, within } from "@testing-library/react";
+import { act, fireEvent, render, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { buildTraceItems } from "@aomi-labs/client/trace";
 
@@ -6,6 +6,7 @@ import { NetworkIcon } from "@/icons/ui-icons";
 import { ClockIcon } from "@/icons/ui-icons";
 import { hasIcon } from "@/test/icon-glyph";
 import { TraceAttributionContext } from "./trace-attribution";
+import { chipLabel } from "./trace-display";
 import type { Display, DisplayChip } from "@aomi-labs/client";
 import {
   address,
@@ -62,9 +63,20 @@ function renderScenario(scenario: Scenario) {
   return { ...view, bursts };
 }
 
-/** A burst's folding line: every burst has one, one step or many. */
+/** A burst's header: every burst has one, one step or many. */
 const lineOf = (burst: HTMLElement) =>
   burst.querySelector<HTMLButtonElement>(":scope > button[aria-expanded]")!;
+
+const titleOf = (header: Element) =>
+  header.querySelector('[data-testid="trace-burst-title"]')!;
+
+const pillsOf = (node: Element) =>
+  [...node.querySelectorAll("[data-chip]")].map((chip) => chip.textContent);
+
+/** The chips of the page's step rows, not the closed headers'. */
+const rowChips = (container: Element) => [
+  ...container.querySelectorAll<HTMLElement>(".aui-working-step [data-chip]"),
+];
 
 /** The first step row of the page: the open burst's, below its line. */
 const firstRow = (container: HTMLElement) =>
@@ -74,20 +86,19 @@ describe("the playground scenarios, rendered from display", () => {
   for (const scenario of SCENARIOS) {
     it(scenario.name, () => {
       const { bursts } = renderScenario(scenario);
-      expect(bursts).toHaveLength(scenario.lines.length);
+      const newest = scenario.parts.flatMap((part) =>
+        "steps" in part ? [part.steps.at(-1)!] : [],
+      );
+      expect(bursts).toHaveLength(newest.length);
       bursts.forEach((burst, index) => {
+        // Closed, the header is the newest step's own row, never a join.
         const line = lineOf(burst);
-        expect(line.querySelector("[data-fit-text]")).toHaveTextContent(
-          scenario.lines[index]!,
-        );
-        const chip = line.querySelector('[data-testid="trace-result-chip"]');
-        if (scenario.results[index] === undefined) expect(chip).toBeNull();
-        else expect(chip).toHaveTextContent(scenario.results[index]!);
-        // The Result chip is for the folded line only.
+        const { title, chips } = newest[index]!;
+        expect(titleOf(line)).toHaveTextContent(title.done);
+        expect(pillsOf(line)).toEqual(chips.map(chipLabel));
+        // Open, the list below shows the pills.
         fireEvent.click(line);
-        expect(
-          line.querySelector('[data-testid="trace-result-chip"]'),
-        ).toBeNull();
+        expect(pillsOf(line)).toEqual([]);
       });
     });
   }
@@ -104,12 +115,12 @@ describe("the playground scenarios, rendered from display", () => {
     // The 9 lookups fold into one row; the quiet cluster check stays apart.
     expect(rows).toHaveLength(2);
     const group = within(rows[0] as HTMLElement);
-    expect(group.getByText("Checked USDT balance ×9")).toBeTruthy();
+    expect(group.getByText("Checked USDT balance")).toBeTruthy();
     expect(
       [...rows[0]!.querySelectorAll("[data-chip]")].map((c) => c.textContent),
     ).toEqual(["0.4593 USDT"]);
     expect(rows[1]).toHaveAttribute("data-quiet", "true");
-    fireEvent.click(group.getByText("Checked USDT balance ×9"));
+    fireEvent.click(group.getByText("Checked USDT balance"));
     const members = bursts[0]!.querySelector(
       '[data-testid="trace-group-members"]',
     )!;
@@ -195,19 +206,18 @@ describe("the playground scenarios, rendered from display", () => {
           ],
         },
       ],
-      lines: [],
-      results: [],
     });
-    const line = lineOf(bursts[0]!);
-    expect(
-      line.querySelector('[data-testid="trace-result-chip"]'),
-    ).toHaveTextContent("−54.79 USDT→+54.51 USDC");
-    fireEvent.click(line);
+    fireEvent.click(lineOf(bursts[0]!));
     const rows = bursts[0]!.querySelectorAll(".aui-working-step");
+    // Side by side, like the simulation's own row: no arrow between them.
     expect(rows[0]).toHaveTextContent("Prepared USDT swap");
-    expect(rows[0]!.querySelector("[data-moved]")).toHaveTextContent(
-      "−54.79 USDT→+54.51 USDC",
-    );
+    expect(pillsOf(rows[0]!)).toEqual([
+      "Base",
+      "Swap",
+      "−54.79 USDT",
+      "+54.51 USDC",
+    ]);
+    expect(rows[0]!.textContent).not.toContain("→");
   });
 
   it("keeps every label on one line at any width", () => {
@@ -222,13 +232,18 @@ describe("the playground scenarios, rendered from display", () => {
     }
     for (const chip of container.querySelectorAll("[data-chip]"))
       expect(chip).toHaveClass("whitespace-nowrap");
-    for (const line of container.querySelectorAll("[data-fit-text] > span")) {
-      expect(line).toHaveClass("truncate");
-      expect(line.className).not.toMatch(/line-clamp|whitespace-normal/);
-    }
-    expect(lineOf(bursts[1]!).querySelector('[data-flip="count"]')).toHaveClass(
+    const header = lineOf(bursts[0]!);
+    expect(titleOf(header).parentElement).toHaveClass("truncate");
+    expect(titleOf(header).className).not.toMatch(
+      /line-clamp|whitespace-normal/,
+    );
+    expect(header.querySelector('[data-flip="count"]')).toHaveClass(
       "whitespace-nowrap",
     );
+    // Pills wrap whole onto another row (D6).
+    expect(
+      header.querySelector('[data-testid="trace-burst-chips"]'),
+    ).toHaveClass("flex-wrap");
   });
 });
 
@@ -265,10 +280,9 @@ describe("a step the host sent no display for", () => {
         (row) => row.textContent,
       ),
     ).toEqual(["evm_get_blockFailed", "evm_get_logsFinished"]);
-    // With no phrase to join, the line counts the steps.
-    expect(container.querySelector("[data-fit-text]")).toHaveTextContent(
-      "2 steps",
-    );
+    expect(
+      container.querySelector(".aui-trace-burst > button"),
+    ).toHaveTextContent("evm_get_logs2 steps");
     expect(container.querySelectorAll("[data-chip]")).toHaveLength(0);
     expect(container.querySelector('[data-status="failed"]')).toHaveClass(
       "text-aomi-muted",
@@ -329,6 +343,36 @@ describe("review scenarios, rendered", () => {
     ).toBeTruthy();
   });
 
+  it("P7: the closed header is the newest step's own row, each new step rolling in", () => {
+    vi.useFakeTimers();
+    try {
+      const found = step("Found", "USDC", {
+        icon: "glyph:search",
+        chips: [BASE, text("glyph:search", "USDC")],
+      });
+      const first = [part("1", balance)];
+      const view = renderParts(first, true);
+      const header = () =>
+        view.container.querySelector<HTMLElement>(".aui-trace-burst > button")!;
+      expect(titleOf(header())).toHaveTextContent("Checked ETH balance");
+      expect(pillsOf(header())).toEqual(["Base", "Rabby"]);
+      view.rerender(
+        <WorkingTrace
+          running
+          items={buildTraceItems([...first, part("2", found)], [])}
+          revealed={2}
+        />,
+      );
+      act(() => vi.advanceTimersByTime(1_000));
+      expect(titleOf(header())).toHaveTextContent("Found USDC");
+      expect(pillsOf(header())).toEqual(["Base", "USDC"]);
+      expect(header()).toHaveTextContent("2 steps");
+      expect(header().querySelector("[data-chip]")).toHaveClass("animate-in");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("B6: a member keeps its own chips, and an amount shows once", () => {
     const group = {
       key: "g:3b8f2a6c1d09e754",
@@ -347,7 +391,7 @@ describe("review scenarios, rendered", () => {
       part("c", holdings("C", amount(BASE, "5", "USDC"), false)),
     ]);
     fireEvent.click(lineOf(container.querySelector(".aui-trace-burst")!));
-    fireEvent.click(firstRow(container).getByText("Checked holdings ×3"));
+    fireEvent.click(firstRow(container).getByText("Checked holdings"));
     const members = container.querySelector(
       '[data-testid="trace-group-members"]',
     )!;
@@ -369,7 +413,7 @@ describe("review scenarios, rendered", () => {
       [allowance(BASE, "USDC", "5"), "5 USDC"],
     ] as const) {
       const { container, unmount } = renderParts([part("a", approve(chip))]);
-      const chips = [...container.querySelectorAll<HTMLElement>("[data-chip]")];
+      const chips = rowChips(container);
       expect(chips.map((node) => node.textContent)).toEqual([
         "Base",
         label,
@@ -391,7 +435,7 @@ describe("review scenarios, rendered", () => {
         }),
       ),
     ]);
-    const chips = [...container.querySelectorAll<HTMLElement>("[data-chip]")];
+    const chips = rowChips(container);
     expect(chips.map((node) => node.textContent)).toEqual([
       "Solana",
       "EPjF…Dt1v",

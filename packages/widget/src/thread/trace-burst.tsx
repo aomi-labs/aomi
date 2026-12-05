@@ -14,13 +14,10 @@ import {
 } from "@aomi-labs/client/trace";
 
 import { cn } from "@/lib/cn";
-import { MovedChips } from "./tool-chip";
+import { ToolChipView } from "./tool-chip";
 import { useTraceAttribution } from "./trace-attribution";
 import { traceIcon } from "./trace-icons";
 import {
-  burstHeading,
-  burstResult,
-  failedTally,
   foldMoved,
   groupMembers,
   groupRows,
@@ -28,15 +25,7 @@ import {
   type StepView,
   type TraceRow,
 } from "./trace-display";
-import {
-  Arrive,
-  Fold,
-  Grow,
-  StepWindow,
-  Swap,
-  useFit,
-  useFlip,
-} from "./trace-motion";
+import { Arrive, Fold, Grow, StepWindow, Swap, useFlip } from "./trace-motion";
 import { agentStepCount, WorkingAgent } from "./working-agent";
 import { toDetailString, ToolStepRow } from "./working-trace-rows";
 
@@ -53,44 +42,25 @@ type Step = {
   detailText?: string;
 };
 
-/** A line stays this long before it may change again. */
+/** A header stays this long before the next step rolls in. */
 const DWELL_MS = 900;
 /** Calls that arrive together settle into one change. */
 const SETTLE_MS = 160;
 
-/** How many steps the line speaks for, in calm beats. */
-function useBeat(count: number, live: boolean): { from: number; to: number } {
-  const [beat, setBeat] = useState({
-    from: 0,
-    to: live ? Math.min(count, 1) : count,
-  });
+/** How many steps have rolled into the header, in calm beats. */
+function useBeat(count: number, live: boolean): number {
+  const [beat, setBeat] = useState(live ? Math.min(count, 1) : count);
   const changed = useRef(0);
-  const started = useRef(false);
   useEffect(() => {
-    if (!live) {
-      setBeat({ from: 0, to: count });
-      return;
-    }
-    if (count === beat.to) return;
+    if (!live || count === beat) return;
     const wait = Math.max(SETTLE_MS, changed.current + DWELL_MS - Date.now());
     const timer = setTimeout(() => {
       changed.current = Date.now();
-      // The first call of a batch shows at once; its batch keeps it.
-      const first = !started.current;
-      started.current = true;
-      setBeat((before) => ({
-        from: first ? 0 : Math.min(before.to, count - 1),
-        to: count,
-      }));
+      setBeat(count);
     }, wait);
     return () => clearTimeout(timer);
-  }, [count, live, beat.to]);
-  return live
-    ? {
-        from: Math.min(beat.from, Math.max(0, count - 1)),
-        to: Math.min(beat.to, count),
-      }
-    : { from: 0, to: count };
+  }, [count, live, beat]);
+  return live ? Math.min(beat, count) : count;
 }
 
 const argsTextOf = (tool: DisplayToolPart) =>
@@ -150,6 +120,12 @@ function toStep(item: TraceItem): Step {
   }
 }
 
+const rowKey = (row: TraceRow<Step>) =>
+  row.kind === "group" ? `group:${row.steps[0]!.item.key}` : row.step.item.key;
+
+const rowView = (row: TraceRow<Step>) =>
+  row.kind === "group" ? row.view : row.step.view;
+
 /** One open row: a step, an agent, or a group whose members open beneath it. */
 const RowView: FC<{ row: TraceRow<Step>; active: boolean; live: boolean }> = ({
   row,
@@ -159,7 +135,7 @@ const RowView: FC<{ row: TraceRow<Step>; active: boolean; live: boolean }> = ({
   if (row.kind === "group")
     return (
       <ToolStepRow
-        viewKey={`group:${row.steps[0]!.item.key}`}
+        viewKey={rowKey(row)}
         view={row.view}
         members={groupMembers(row.steps).map((step) => ({
           key: step.item.key,
@@ -198,8 +174,9 @@ const RowView: FC<{ row: TraceRow<Step>; active: boolean; live: boolean }> = ({
   );
 };
 
-/** One burst of tool calls, one step or many: a line that opens into its
- * steps. */
+/** One burst of tool calls, one step or many: a header that opens into its
+ * steps. Closed, it shows the newest step's own row (icon, title, pills),
+ * each new step rolling in, and how many steps there are. */
 export const TraceBurst: FC<{
   viewKey: string;
   items: readonly TraceItem[];
@@ -220,111 +197,81 @@ export const TraceBurst: FC<{
     mounted.current = steps.length;
   });
 
-  const shown = steps.slice(0, Math.max(1, beat.to));
-  const plain = live && !open;
-  const [from, to] = plain
-    ? [beat.from, Math.max(beat.from + 1, beat.to)]
-    : [0, Math.max(1, beat.to)];
-  const part = plain ? steps.slice(from, to) : shown;
   const rows = useMemo(() => groupRows(steps), [steps]);
-  // The visible slice's rows: the whole burst's when nothing is cut off.
-  const partRows = useMemo(
-    () =>
-      from === 0 && to >= steps.length
-        ? rows
-        : groupRows(steps.slice(from, to)),
-    [from, to, steps, rows],
-  );
-  // While it runs, the line says what is happening now; context never leads.
-  const running = plain
-    ? part.findLast((step) => !step.view.done && !step.view.quiet)
-    : undefined;
-  const line = running
-    ? { text: running.view.title, icon: running.view.icon }
-    : burstHeading(partRows);
-  const result = open ? undefined : burstResult(partRows);
-  const Icon = traceIcon(line.icon, packages);
+  const shown = steps.slice(0, Math.max(1, beat));
+  const latest =
+    shown.length === steps.length ? rows.at(-1)! : groupRows(shown).at(-1)!;
+  const key = rowKey(latest);
+  const view = rowView(latest);
+  const Icon = traceIcon(view.icon, packages);
+  const firstKey = useRef(key);
   const count = shown.reduce(
     (total, { item }) =>
       total + 1 + (item.kind === "agent" ? agentStepCount(item.run) : 0),
     0,
-  );
-  const failed = live ? undefined : failedTally(steps.map((step) => step.view));
-  // Fit first, so what slides starts from the final layout.
-  const fit = useFit<HTMLButtonElement>(
-    line.text,
-    // What else sets the line's width.
-    [
-      line.icon,
-      result?.chip.label ?? "",
-      result?.received?.label ?? "",
-      count,
-      failed ?? "",
-    ].join("\u0000"),
   );
   const flip = useFlip<HTMLButtonElement>();
 
   return (
     <Arrive animate={animate} className="aui-trace-burst -ml-[1.5px]">
       <button
-        ref={(node) => {
-          fit.current = node;
-          flip.current = node;
-        }}
+        ref={flip}
         type="button"
         aria-expanded={open}
         onClick={() => {
           onTouch?.();
           setOpen((value) => !value);
         }}
-        className="group/line focus-visible:outline-aomi-accent rounded-control type-row relative flex min-h-7 w-fit max-w-full items-center gap-2.5 text-left font-normal outline-offset-[3px] focus-visible:outline-2"
+        className="group/line focus-visible:outline-aomi-accent rounded-control type-row relative flex w-fit max-w-full flex-col items-start text-left font-normal outline-offset-[3px] focus-visible:outline-2"
       >
-        <span className="text-aomi-muted group-hover/line:text-aomi-fg flex w-4 shrink-0 justify-center transition-colors">
-          <Swap id={line.icon}>
-            <span className="flex size-4 items-center justify-center">
-              <Icon className="block size-4 shrink-0" />
+        <span className="flex min-h-7 max-w-full items-center gap-2.5">
+          <span className="text-aomi-muted group-hover/line:text-aomi-fg flex w-4 shrink-0 justify-center transition-colors">
+            <Swap id={key}>
+              <span className="flex size-4 items-center justify-center">
+                <Icon className="block size-4 shrink-0" />
+              </span>
+            </Swap>
+          </span>
+          <Swap id={key}>
+            <span data-testid="trace-burst-title" className="text-aomi-fg">
+              {view.title}
             </span>
           </Swap>
-        </span>
-        <Swap id={line.text} fitText>
-          <span className="text-aomi-fg">{line.text}</span>
-        </Swap>
-        {result && (
-          <span data-fit-box className="flex shrink-0 gap-1.5">
+          {count > 1 && (
             <span
-              data-fit
-              data-flip={`pill:${result.chip.label}`}
-              data-testid="trace-result-chip"
-              className="flex shrink-0"
+              data-flip="count"
+              className="text-aomi-muted type-meta shrink-0 whitespace-nowrap tabular-nums"
             >
-              <MovedChips moved={result} compact inControl />
+              {count} steps
             </span>
+          )}
+          <span data-flip="arrow" className="shrink-0">
+            <CaretRightIcon
+              className={cn(
+                "text-aomi-muted group-hover/line:text-aomi-fg duration-slow size-3 opacity-75 transition-[rotate,opacity,color] group-hover/line:opacity-100",
+                open && "rotate-90",
+              )}
+            />
           </span>
-        )}
-        {count > 1 && !("neutral" in line) && (
-          <span
-            data-flip="count"
-            className="text-aomi-muted type-meta shrink-0 whitespace-nowrap tabular-nums"
-          >
-            {count} steps
-          </span>
-        )}
-        {failed && (
-          <span
-            data-flip="failed"
-            className="text-aomi-muted type-meta shrink-0 whitespace-nowrap"
-          >
-            {failed}
-          </span>
-        )}
-        <span data-flip="arrow" className="shrink-0">
-          <CaretRightIcon
-            className={cn(
-              "text-aomi-muted group-hover/line:text-aomi-fg duration-slow size-3 opacity-75 transition-[rotate,opacity,color] group-hover/line:opacity-100",
-              open && "rotate-90",
-            )}
-          />
         </span>
+        {/* Open, the list below shows the pills. */}
+        {!open && view.chips.length > 0 && (
+          <span
+            key={key}
+            data-testid="trace-burst-chips"
+            className="mb-1 ml-[26px] mt-1 flex min-w-0 max-w-full flex-wrap items-center gap-1.5"
+          >
+            {view.chips.map((chip, index) => (
+              <ToolChipView
+                key={index}
+                chip={chip}
+                index={index}
+                inControl
+                animate={animate && key !== firstKey.current}
+              />
+            ))}
+          </span>
+        )}
       </button>
       <Fold open={open}>
         <div className="pb-1 pt-1.5">
@@ -349,11 +296,7 @@ export const TraceBurst: FC<{
           >
             {rows.map((row, index) => (
               <Grow
-                key={
-                  row.kind === "group"
-                    ? `group:${row.steps[0]!.item.key}`
-                    : row.step.item.key
-                }
+                key={rowKey(row)}
                 animate={
                   animate &&
                   open &&

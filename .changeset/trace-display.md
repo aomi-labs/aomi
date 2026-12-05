@@ -56,10 +56,10 @@ The model supplies titles, and `check` no longer reports title coverage.
 Repacking 1.0 packages preserves their descriptor titles.
 
 The widget renders display as given: titles, typed chips with multiplicity
-(`5 USDC ×2`), burst lines joined from phrases (three names, then `+N`) in one
-style, a Result chip on the folded line that only adds exact amounts of one
-asset, and group rows of successful reads inside the dropdown. A burst of one
-step folds like a longer one: the same line, Result chip and dropdown.
+(`5 USDC ×2`), and group rows of successful reads inside the dropdown. A
+closed burst shows its newest step's own row (icon, title, pills), each new
+step rolling in, and a muted step count; no header is joined from phrases. A
+burst of one step folds like a longer one.
 Tokens draw their monochrome mark the way packages do, with no coin behind
 it (a neutral disc with up to three characters of the ticker the host
 sends when it has no mark, `?` only without one), in chips, rows and the review
@@ -76,22 +76,20 @@ The exact value, with thousands separators, shows on hover and on tap
 the host's kind-of-action glyph and show every chip in the host's order (at
 narrow widths whole chips wrap onto a second line; amounts and counts never
 ellipsize, a name only when its chip alone is wider than the row); a
-holdings count draws a pile of up to three token marks; a passed simulation's
-moved result (`−54.79 USDT → +54.51 USDC`) shows on the row it folds into;
+holdings count draws a pile of up to three token marks, and a count draws
+the glyph the host sends (`glyph:transaction`); a passed simulation's
+moved result (`−54.79 USDT`, `+54.51 USDC`, side by side) shows on the row it
+folds into;
 opened rows show the host's decoded `details`. Identical consecutive reads fold
-from two into one row (`Checked USDT balance ×2`) that opens to each item's
-subject and amount. The review card takes unknown tokens' symbol and decimals
+from two into one row under the steps' own title (no count) that opens to
+each item's subject and amount. The review card takes unknown tokens' symbol and decimals
 from the host only (no RPC reads of its own), names approved spenders, and
 names a plain send's recipient on its outgoing row (`To 0xF977…aceC`). An
 address nothing names draws a neutral glyph. Sidebar cards take their icon and heading from the
 source each card stands for.
 A failed step's `step_discarded` drafts leave To sign, and History reads
 "Unresolved" for an expired commit whose wallet request went out, and "Not
-sent" for one that failed only because the commit it depended on did. A
-burst counts failed steps in the host's word when they share one ("1 not
-sent"). Burst lines join with "and" and a lowercase verb, name a thing once
-for two verbs ("Prepared and simulated USDT swap") and a repeated write as
-`×2`.
+sent" for one that failed only because the commit it depended on did.
 Child-agent steps show the child's own display.
 
 `@aomi-labs/react`: projected tool-call parts carry `running` (the host said

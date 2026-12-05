@@ -10,7 +10,6 @@ import {
   chipLabel,
   chipMark,
   chipTitle,
-  type Moved,
 } from "./trace-display";
 import { traceIcon, type TracePackageIcon } from "./trace-icons";
 import { useTraceAttribution } from "./trace-attribution";
@@ -114,30 +113,3 @@ export const ToolChipView: FC<{
     </span>
   );
 };
-
-/** Money that moves: what leaves, then what arrives (`−54.79 USDT →
- * +54.51 USDC`). */
-export const MovedChips: FC<{
-  moved: Moved;
-  compact?: boolean;
-  inControl?: boolean;
-}> = ({ moved, compact, inControl }) => (
-  <span data-moved className="flex max-w-full flex-wrap items-center gap-1">
-    <ToolChipView chip={moved.chip} compact={compact} inControl={inControl} />
-    {moved.received && (
-      <>
-        <span
-          aria-hidden="true"
-          className="text-aomi-muted type-label shrink-0"
-        >
-          →
-        </span>
-        <ToolChipView
-          chip={moved.received}
-          compact={compact}
-          inControl={inControl}
-        />
-      </>
-    )}
-  </span>
-);

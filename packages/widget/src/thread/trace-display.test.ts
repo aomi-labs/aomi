@@ -2,15 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { Display } from "@aomi-labs/client";
 
 import {
-  burstHeading,
-  burstLine,
-  burstResult,
   chipExact,
   chipIcon,
   chipMark,
   chipLabel,
   chipTitle,
-  failedTally,
   foldMoved,
   groupMembers,
   groupRows,
@@ -18,21 +14,16 @@ import {
   sumChips,
 } from "./trace-display";
 import {
-  address,
   allowance,
   amount,
-  answer,
   ARBITRUM,
   balance,
   BASE,
   count,
-  ETHEREUM,
-  moved,
   problem,
   quiet,
   SOLANA,
   STAGED,
-  status,
   step,
   token,
   wallet,
@@ -43,11 +34,6 @@ const steps = (displays: Display[], done = true) =>
     view: stepView(`tool_${index}`, display, done),
     groupable: true,
   }));
-const line = (displays: Display[]) =>
-  burstLine(groupRows(steps(displays)))?.text;
-const result = (displays: Display[]) =>
-  burstResult(groupRows(steps(displays)))?.chip.label;
-
 const write = (noun: string, owner?: string, extra = {}) =>
   step("Prepared", noun, {
     owner,
@@ -56,7 +42,6 @@ const write = (noun: string, owner?: string, extra = {}) =>
     chips: [BASE, STAGED],
     ...extra,
   });
-const withdrawal = (owner: string) => write("withdrawal", owner);
 const check = (noun: string, owner?: string, tier = 3) =>
   step("Checked", noun, { owner, tier });
 const group = (key: string, noun: string) => ({
@@ -65,236 +50,6 @@ const group = (key: string, noun: string) => ({
     running: `Checking ${noun} ×{n}`,
     done: `Checked ${noun} ×{n}`,
   },
-});
-
-describe("the burst line", () => {
-  it("names up to three owners of one thing, then +N, no comma before and", () => {
-    expect(line([withdrawal("Morpho"), withdrawal("Aave")])).toBe(
-      "Prepared Morpho and Aave withdrawals",
-    );
-    expect(line(["Morpho", "Aave", "Spark"].map(withdrawal))).toBe(
-      "Prepared Morpho, Aave and Spark withdrawals",
-    );
-    expect(line(["Morpho", "Aave", "Spark", "Euler"].map(withdrawal))).toBe(
-      "Prepared Morpho, Aave, Spark +1 withdrawals",
-    );
-  });
-
-  it("says the verb once for different things, then +N", () => {
-    expect(line([write("USDC transfer"), write("ETH swap")])).toBe(
-      "Prepared USDC transfer and ETH swap",
-    );
-    expect(
-      line(
-        ["USDC balance", "USDT balance", "DAI balance", "ETH balance"].map(
-          (noun) => check(noun),
-        ),
-      ),
-    ).toBe("Checked USDC balance, USDT balance, DAI balance +1");
-  });
-
-  it("adds a read of the same owner, in time order, naming the owner once", () => {
-    expect(line([check("liquidity", "Aave", 2), withdrawal("Aave")])).toBe(
-      "Checked Aave liquidity and prepared withdrawal",
-    );
-    // Another owner's read stays out.
-    expect(line([check("liquidity", "Morpho", 2), withdrawal("Aave")])).toBe(
-      "Prepared Aave withdrawal",
-    );
-  });
-
-  it("joins two verbs of one tier, never a third, even with “and” in a phrase", () => {
-    const found = step("Found", "JUP");
-    expect(line([check("holdings"), found, step("Searched", "docs")])).toBe(
-      "Checked holdings and found JUP",
-    );
-    expect(line([check("balance and history"), found])).toBe(
-      "Checked balance and history and found JUP",
-    );
-  });
-
-  it("gives up detail past 56 characters", () => {
-    const long = (owner: string) =>
-      write("concentrated liquidity withdrawal", owner);
-    expect(line([long("Uniswap"), long("Aerodrome"), long("Balancer")])).toBe(
-      "Prepared Uniswap +2 concentrated liquidity withdrawals",
-    );
-  });
-
-  it("leads with the first lead step's icon, never a context step or an absorbed approval", () => {
-    const activated = quiet("Activated", "Swap");
-    const approve = write("USDT approval", undefined, {
-      absorb: { kind: "approve", into: ["eip155:8453:0xrouter"] },
-    });
-    const swap = write("USDT swap", "Swap", {
-      refs: ["call:2", "eip155:8453:0xrouter"],
-    });
-    expect(burstLine(groupRows(steps([activated, approve, swap])))).toEqual({
-      text: "Prepared USDT swap",
-      icon: "glyph:prepare",
-    });
-    expect(burstLine(groupRows(steps([activated])))).toBeNull();
-  });
-
-  it("falls back to the one step's title, else a neutral count", () => {
-    const network = quiet("Checked", "network");
-    expect(burstHeading(groupRows(steps([network])))).toEqual({
-      text: "Checked network",
-      icon: "glyph:network",
-    });
-    expect(burstHeading(groupRows(steps([network, network])))).toMatchObject({
-      text: "2 steps",
-      icon: "glyph:stack",
-    });
-  });
-
-  it("never repeats an owner the phrase already says (G7)", () => {
-    // s1: the noun names the package; s4: the verb is the package's own.
-    expect(line([write("0xfde4…9bb2 swap to USDC", "Swap")])).toBe(
-      "Prepared 0xfde4…9bb2 swap to USDC",
-    );
-    expect(
-      line([step("Bridged", "0.008628 WETH", { owner: "Bridge", tier: 1 })]),
-    ).toBe("Bridged 0.008628 WETH");
-    // s5: "read SPL Token SPL Token program".
-    expect(
-      line([
-        check("ETH balance"),
-        step("Read", "SPL Token program", { owner: "SPL Token" }),
-      ]),
-    ).toBe("Checked ETH balance and read SPL Token program");
-  });
-
-  it("names the owner of an empty noun, never a stray comma (G7)", () => {
-    const jupiter = write("", "Jupiter");
-    const text = line([jupiter, write("Prepare transaction"), jupiter]);
-    expect(text).toBe("Prepared Jupiter ×2 and Prepare transaction");
-    expect(line([write("", "Swap"), jupiter])).toBe(
-      "Prepared Swap and Jupiter",
-    );
-  });
-
-  it("adds typed counts of one verb, never invents one", () => {
-    const discarded = (n: number) =>
-      step("Discarded", `${n} transactions`, {
-        tier: 1,
-        chips: [SOLANA, count(n, "transactions")],
-      });
-    expect(line([discarded(9), discarded(7)])).toBe(
-      "Discarded 16 transactions",
-    );
-    const sent = (n: number) => step("Sent", `${n} transactions`, { tier: 0 });
-    expect(line([sent(2), sent(2)])).toBe("Sent 2 transactions ×2");
-  });
-
-  it("joins with one rule: “and”, a lowercase verb, a thing said once (G9 D2-5)", () => {
-    // s1: two verbs of one thing name it once.
-    const simulated = step("Simulated", "Base USDT swap", { tier: 1 });
-    expect(line([write("Base USDT swap"), simulated])).toBe(
-      "Prepared and simulated Base USDT swap",
-    );
-    // s6: a verb-less title after "and" keeps the host's words, one space.
-    const requested = step("", "Requested Base USDC swap", { tier: 1 });
-    expect(line([simulated, requested])).toBe(
-      "Simulated Base USDT swap and Requested Base USDC swap",
-    );
-    // s5: a retried write reads ×2 and joins with "and", never a comma.
-    const swap = write("Jupiter SOL swap");
-    expect(line([swap, write("Marinade SOL stake"), swap])).toBe(
-      "Prepared Jupiter SOL swap ×2 and Marinade SOL stake",
-    );
-  });
-
-  it("keeps an approval whose spender is its own token", () => {
-    const usdc = `eip155:8453:${amount(BASE, "1", "USDC").address}`;
-    const approve = write("USDC approval", undefined, {
-      absorb: { kind: "approve", into: [usdc] },
-      refs: ["call:1", usdc],
-    });
-    expect(line([check("USDC balance"), approve])).toBe(
-      "Prepared USDC approval",
-    );
-  });
-});
-
-describe("the failed tally", () => {
-  it("counts a commit that never reached the wallet in the host's words (G9 D2-1)", () => {
-    const views = (...labels: string[]) =>
-      labels.map((label) =>
-        stepView(
-          "commit",
-          step("Requested", "swap", {
-            chips: [status("failed", label)],
-          }),
-          true,
-        ),
-      );
-    expect(failedTally(views("Not sent"))).toBe("1 not sent");
-    expect(failedTally(views("Not sent", "Not sent"))).toBe("2 not sent");
-    expect(failedTally(views("Not sent", "Reverted"))).toBe("2 failed");
-    expect(failedTally(views())).toBeUndefined();
-  });
-});
-
-describe("the Result chip", () => {
-  it("shows a problem first, even of an absorbed simulation", () => {
-    const failed = step("Simulated", "2 transactions", {
-      tier: 1,
-      absorb: { kind: "simulate", into: ["call:1"] },
-      ...problem("Rpc unavailable"),
-    });
-    const swap = write("swap", undefined, {
-      refs: ["call:1"],
-      ...moved(amount(BASE, "5", "USDC")),
-    });
-    expect(result([swap, failed])).toBe("Rpc unavailable");
-  });
-
-  it("sums money that moves in one token, and shows none for several", () => {
-    const send = (value: string, symbol: string) =>
-      write("transfer", undefined, moved(amount(BASE, value, symbol)));
-    expect(result([send("0.1", "USDC"), send("0.25", "USDC")])).toBe(
-      "0.35 USDC",
-    );
-    expect(result([send("1", "USDC"), send("1", "USDT")])).toBeUndefined();
-  });
-
-  it("answers with what reads found: one asset, distinct holders, one measure", () => {
-    const holdings = (n: number) =>
-      step("Checked", "holdings", answer(count(n, "tokens")));
-    expect(result([holdings(4)])).toBe("4 tokens");
-    // Two holdings reads may count the same token twice: no total.
-    expect(result([holdings(4), holdings(6)])).toBeUndefined();
-    expect(result([check("USDC balance")])).toBeUndefined();
-
-    const alike = group("g:0d3e8b1f6a29c475", "ETH balances");
-    const eth = (on: typeof BASE, name: string, extra = {}) =>
-      balance(on, "5", "ETH", name, extra);
-    expect(result([eth(BASE, "A", alike), eth(BASE, "B", alike)])).toBe(
-      "10 ETH",
-    );
-    // Not alike (no shared key), another chain, or one wallet twice: none.
-    expect(result([eth(BASE, "A"), eth(BASE, "B")])).toBeUndefined();
-    expect(
-      result([eth(ETHEREUM, "A", alike), eth(ARBITRUM, "B", alike)]),
-    ).toBeUndefined();
-    expect(
-      result([eth(BASE, "A", alike), eth(BASE, "A", alike)]),
-    ).toBeUndefined();
-    // One EVM holder in two cases is one holder; Solana keeps its case.
-    const holder = "0x00000000000000000000000000000000000000ab";
-    const at = (address: string, on = BASE) => {
-      const symbol = on === SOLANA ? "SOL" : "USDC";
-      return balance(on, "5", symbol, "x", {
-        chips: [on, amount(on, "5", symbol), wallet("rabby", "x", address)],
-        ...alike,
-      });
-    };
-    expect(
-      result([at(holder), at(holder.replace(/ab$/, "AB"))]),
-    ).toBeUndefined();
-    expect(result([at("AbcD", SOLANA), at("abcd", SOLANA)])).toBe("10 SOL");
-  });
 });
 
 describe("a simulation's moved result", () => {
@@ -311,7 +66,7 @@ describe("a simulation's moved result", () => {
       result: { kind: "moved", chip, ...extra },
     });
 
-  it("shows on the swap's row only, never on the approval before it", () => {
+  it("shows on the swap's row only, after its pills with no arrow, never on the approval before it", () => {
     const approval = step("Staged", "USDC approval", {
       tier: 1,
       refs: ["call:1", "eip155:8453:0xusdc"],
@@ -328,28 +83,11 @@ describe("a simulation's moved result", () => {
         simulated(["call:1", "call:2"], out, { received }),
       ]),
     );
-    expect(folded.map((s) => s.view.moved?.received?.label)).toEqual([
-      undefined,
-      "+4.99 USDT",
-      undefined,
+    expect(folded.map((s) => s.view.chips.map((chip) => chip.label))).toEqual([
+      ["Base"],
+      ["Base", "−5 USDC", "+4.99 USDT"],
+      ["Base"],
     ]);
-  });
-
-  it("counts one send once in the Result, simulated twice or then confirmed", () => {
-    const send = step("Staged", "USDC transfer", { tier: 1, refs: ["call:1"] });
-    const twice = [send, simulated(["call:1"]), simulated(["call:1"])];
-    expect(burstResult(groupRows(foldMoved(steps(twice))))?.chip.label).toBe(
-      "−5 USDC",
-    );
-    const receipt = step("Signed", "transaction", {
-      tier: 0,
-      icon: "glyph:sign",
-      ...moved(out),
-    });
-    const confirmed = [send, simulated(["call:1"]), receipt];
-    expect(
-      burstResult(groupRows(foldMoved(steps(confirmed))))?.chip.label,
-    ).toBe("−5 USDC");
   });
 });
 
@@ -370,7 +108,8 @@ describe("grouping inside the dropdown", () => {
     expect(rows.map((row) => row.kind)).toEqual(["group", "step"]);
     const folded = rows[0]!;
     if (folded.kind !== "group") throw new Error("not a group");
-    expect(folded.view.title).toBe("Checked USDT balance ×3");
+    // A repeat folds silently: the steps' own title, no count.
+    expect(folded.view.title).toBe("Checked USDT balance");
     expect(folded.view.chips.map((chip) => chip.label)).toEqual([
       "Base",
       "2.5 USDT",
@@ -378,13 +117,6 @@ describe("grouping inside the dropdown", () => {
     expect(
       groupMembers(folded.steps).map((step) => step.view.chips[2]!.label),
     ).toEqual(["B", "A", "C"]);
-    expect(
-      line([
-        usdt(BASE, "1", "A"),
-        usdt(BASE, "1", "B"),
-        usdt(SOLANA, "1", "C"),
-      ]),
-    ).toBe("Checked USDT balance ×3");
   });
 
   it("keeps failed, write, differently keyed and interrupted steps apart", () => {
@@ -403,7 +135,7 @@ describe("grouping inside the dropdown", () => {
     ).toEqual(["step", "step", "step"]);
   });
 
-  it("counts up while it runs", () => {
+  it("says the running title while it runs", () => {
     const rows = groupRows(
       steps(
         ["A", "B", "C"].map((name) => usdt(BASE, "1", name)),
@@ -411,7 +143,7 @@ describe("grouping inside the dropdown", () => {
       ),
     );
     expect(rows[0]!.kind === "group" && rows[0]!.view.title).toBe(
-      "Checking USDT balance ×3",
+      "Checked USDT balance…",
     );
   });
 
@@ -451,6 +183,9 @@ describe("grouping inside the dropdown", () => {
 
 describe("chips and plain rows", () => {
   it("draws the icon the host sends; a pile of tokens draws its marks, a lookalike warns", () => {
+    // A count draws the host's glyph when it sends one ("1 transaction").
+    const sent = { ...count(1, "transaction"), icon: "glyph:transaction" };
+    expect(chipIcon(sent)).toBe("glyph:transaction");
     expect(chipIcon({ ...amount(BASE, "1", "PEPE"), vouched: false })).toBe(
       "token:pepe",
     );

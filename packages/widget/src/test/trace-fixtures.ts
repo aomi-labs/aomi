@@ -287,10 +287,6 @@ type ScenarioPart = { steps: Display[] } | { note: string };
 export type Scenario = {
   name: string;
   parts: ScenarioPart[];
-  /** Per burst: its folded line. */
-  lines: string[];
-  /** Per burst: the Result chip's label (undefined: none). */
-  results: (string | undefined)[];
 };
 
 const USDT_GROUP: Display["group"] = {
@@ -336,8 +332,6 @@ export const SCENARIOS: Scenario[] = [
       { note: "I staged the approval and the swap." },
       { steps: [askedToSign(2, "rabby", "Rabby", BASE)] },
     ],
-    lines: ["Prepared USDT → USDC swap", "Asked you to sign 2 transactions"],
-    results: ["0.4593 USDT", undefined],
   },
   {
     name: "2 · Withdraw from Morpho, Aave, Spark",
@@ -388,11 +382,6 @@ export const SCENARIOS: Scenario[] = [
         ],
       },
     ],
-    lines: [
-      "Checked Morpho vault asset +5",
-      "Prepared Morpho, Aave and Spark withdrawals",
-    ],
-    results: [undefined, "2,367 USDC"],
   },
   {
     name: "3 · Find USDT across 9 wallets",
@@ -418,8 +407,6 @@ export const SCENARIOS: Scenario[] = [
         ],
       },
     ],
-    lines: ["Checked USDT balance ×9"],
-    results: ["0.4593 USDT"],
   },
   {
     name: "4 · Solana: Jupiter swap + Marinade",
@@ -465,11 +452,6 @@ export const SCENARIOS: Scenario[] = [
       { note: "I staged the swap and the Marinade stake." },
       { steps: [askedToSign(2, "phantom", "Phantom", SOLANA)] },
     ],
-    lines: [
-      "Prepared Jupiter swap and Marinade stake",
-      "Asked you to sign 2 transactions",
-    ],
-    results: ["3.5 SOL", undefined],
   },
   {
     name: "5 · Mixed burst (joining rules)",
@@ -540,11 +522,6 @@ export const SCENARIOS: Scenario[] = [
         ],
       },
     ],
-    lines: [
-      "Checked holdings and found JUP",
-      "Prepared Aave repayment, USDC transfer and ETH swap",
-    ],
-    results: [undefined, "135 USDC"],
   },
 ];
 
