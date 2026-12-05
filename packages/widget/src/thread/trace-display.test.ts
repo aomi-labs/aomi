@@ -466,15 +466,21 @@ describe("chips and plain rows", () => {
     ).toBe("glyph:warning");
   });
 
-  it("marks a token: a derivative's badge, else the symbol it claims for the generic disc", () => {
+  it("marks a token: a derivative's badge, and the host's ticker for the generic disc, vouched or not", () => {
     const bridged = { ...amount(BASE, "1", "USDC.e"), badge: "token:usdc-e" };
-    expect(chipMark(bridged)).toEqual({ badge: "token:usdc-e" });
+    expect(chipMark(bridged)).toEqual({
+      badge: "token:usdc-e",
+      symbol: "USDC.e",
+    });
+    // A verified token without an icon still shows its ticker, not "?".
+    expect(chipMark(amount(BASE, "1", "VVV"))).toEqual({ symbol: "VVV" });
+    expect(chipMark(token(BASE, "VVV", "0x4e65"))).toEqual({ symbol: "VVV" });
     expect(
       chipMark({ ...amount(BASE, "3", "aBasUSDC"), vouched: false }),
     ).toEqual({ symbol: "aBasUSDC" });
     expect(
-      chipMark({ ...token(BASE, "aBasUSDC", "0x4e65"), vouched: false }),
-    ).toEqual({ symbol: "aBasUSDC" });
+      chipMark({ ...token(BASE, "USDC", "0x4e65"), lookalike: true }),
+    ).toEqual({});
   });
 
   it("puts an amount's exact value on hover: whole tokens, else base units", () => {

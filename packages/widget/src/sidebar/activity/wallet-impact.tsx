@@ -5,6 +5,7 @@ import { ExactAmount } from "@/ui/exact-amount";
 import type {
   ActionRequest,
   Display,
+  DisplayChip,
   MessageReview,
   MessageReviewRow,
 } from "@aomi-labs/client";
@@ -99,7 +100,8 @@ export function ImpactPanel({
   request: ActionRequest;
   balanceChanges: Simulation["balanceChanges"];
   approvals: Simulation["approvals"];
-  /** The commit card's decoded details, which name approved spenders. */
+  /** The commit card's decoded details, which name approved spenders and a
+   * plain send's recipient. */
   details?: Display["details"];
   /** A message commit's decoded rows, in place of simulated changes. */
   message?: MessageReview;
@@ -136,6 +138,7 @@ export function ImpactPanel({
         : approvals.length
           ? "Permission changes"
           : "Wallet changes";
+  const recipient = details?.find(({ label }) => label === "Recipient")?.chip;
   const move = (direction: -1 | 1) =>
     setPage((current) => (current + direction + pages) % pages);
 
@@ -164,6 +167,15 @@ export function ImpactPanel({
           />
         ) : null}
       </div>
+      {recipient &&
+      !balanceChanges.some((change) => change.direction === "out") ? (
+        <p
+          className="type-meta text-aomi-muted -mt-1 mb-2 truncate px-1"
+          title={addressOf(recipient)}
+        >
+          To {chipName(recipient)}
+        </p>
+      ) : null}
       <div className={cn(failed && "opacity-50")}>
         {shown.map((entry, index) =>
           entry.type === "balance" ? (
@@ -173,6 +185,9 @@ export function ImpactPanel({
               request={request}
               supportedChains={supportedChains}
               showNetwork={showNetwork}
+              recipient={
+                entry.value.direction === "out" ? recipient : undefined
+              }
             />
           ) : entry.type === "approval" ? (
             <ApprovalEffect
@@ -225,11 +240,14 @@ function AssetChange({
   request,
   supportedChains,
   showNetwork,
+  recipient,
 }: {
   change: BalanceChange;
   request: ActionRequest;
   supportedChains?: readonly SupportedChain[];
   showNetwork: boolean;
+  /** Who an outgoing change pays, from the card's `Recipient` detail. */
+  recipient?: DisplayChip;
 }) {
   const incoming = change.direction === "in";
   const outgoing = change.direction === "out";
@@ -265,7 +283,11 @@ function AssetChange({
     change.name.trim().toLocaleLowerCase() !== symbol.toLocaleLowerCase()
       ? change.name.trim()
       : undefined;
-  const context = [assetName, showNetwork ? network : undefined]
+  const context = [
+    assetName,
+    showNetwork ? network : undefined,
+    recipient && `To ${chipName(recipient)}`,
+  ]
     .filter((value): value is string => Boolean(value))
     .join(" · ");
 
@@ -288,7 +310,10 @@ function AssetChange({
             <p className="type-control truncate font-medium" title={symbol}>
               {symbol}
             </p>
-            <p className="type-meta text-aomi-muted mt-0.5 truncate">
+            <p
+              className="type-meta text-aomi-muted mt-0.5 truncate"
+              title={recipient && addressOf(recipient)}
+            >
               {context || presentation.verb}
             </p>
           </div>
@@ -399,8 +424,15 @@ function AssetMark({
   );
 }
 
-/** The name the card's details give an approved spender: a package
- * contract's own name ("LI.FI Diamond"), else the chip's label. */
+/** A card party's name: a package contract's own name ("LI.FI Diamond"),
+ * else the chip's label. */
+const chipName = (chip: DisplayChip) =>
+  (chip.kind === "contract" && chip.name) || chip.label;
+
+const addressOf = (chip: DisplayChip) =>
+  "address" in chip ? chip.address : undefined;
+
+/** The name the card's details give an approved spender. */
 function spenderName(
   details: Display["details"],
   spender: string,
@@ -412,7 +444,7 @@ function spenderName(
       "address" in chip &&
       chip.address?.toLowerCase() === spender.toLowerCase(),
   )?.chip;
-  return chip && ((chip.kind === "contract" && chip.name) || chip.label);
+  return chip && chipName(chip);
 }
 
 function ApprovalEffect({

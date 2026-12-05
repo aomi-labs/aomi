@@ -88,6 +88,12 @@ describe("kind-of-action glyphs", () => {
     expect(glyph(traceIcon("wallet:rabby"))).toBe(glyph(RabbyIcon));
   });
 
+  it("draws an address nothing names with the neutral glyph, not the wrench", () => {
+    const address = glyph(traceIcon("glyph:address"));
+    expect(address).not.toBe(glyph(WrenchIcon));
+    expect(address).not.toBe(glyph(traceIcon("glyph:contract")));
+  });
+
   it("draws its own glyph for every kind of action the host sends", () => {
     const kinds: Display["icon"][] = [
       "glyph:contract-read",

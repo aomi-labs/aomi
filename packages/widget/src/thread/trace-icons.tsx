@@ -13,6 +13,7 @@ import {
   FileMagnifyingGlassIcon,
   FlaskIcon,
   GlobeIcon,
+  HashIcon,
   MagnifyingGlassIcon,
   ListChecksIcon,
   NetworkIcon,
@@ -48,6 +49,7 @@ export type TraceIconComponent = FC<SVGProps<SVGSVGElement>>;
 
 /** The host's glyph names, plus the trace's own context steps. */
 const GLYPHS: Record<string, TraceIconComponent> = {
+  address: HashIcon,
   agent: RobotIcon,
   approve: PencilSimpleLineIcon,
   archive: ArchiveIcon,

@@ -2534,7 +2534,7 @@
       },
       "post": {
         "operationId": "simulateEvmCall",
-        "description": "Encode calldata from a function signature and simulate the contract call in one step. Simulation only \u2014 nothing is signed or broadcast.",
+        "description": "Encode calldata from a function signature and simulate the contract call in one step. Simulation only — nothing is signed or broadcast.",
         "requestBody": {
           "required": true,
           "content": {
@@ -2959,7 +2959,7 @@
           }
         ],
         "summary": "Read one Build; long-polls with wait_ms",
-        "description": "Authorization: an account token, or Bearer cap_\u2026 from the run.",
+        "description": "Authorization: an account token, or Bearer cap_… from the run.",
         "parameters": [
           {
             "in": "path",
@@ -9561,7 +9561,7 @@
         }
       },
       "DisplayChip": {
-        "description": "One typed chip. Every address-like value goes through one resolver: a token the registry vouches for (ticker and mark), a contract of a package active in the thread (package logo and name), one of the person's wallets (its name and logo), a token by the symbol it claims on chain (generic mark, never vouched; a claim copying a vouched ticker shows the address with `lookalike`), else the short address (only as a target or a party). An amount of exactly nothing shows only as a balance answer of a token known by its symbol.",
+        "description": "One typed chip. Every address-like value goes through one resolver: a token the registry vouches for (ticker and mark), a contract of a package active in the thread (package logo and name), one of the person's wallets (its name and logo), a token by the symbol it claims on chain (generic mark, never vouched; a claim copying a vouched ticker shows the address with `lookalike`), else, only as a target or a party, a native Solana program by the host program registry's name (a `contract` chip with `glyph:contract`) or the short address. An amount of exactly nothing shows only as a balance answer of a token known by its symbol.",
         "oneOf": [
           {
             "type": "object",
@@ -9578,7 +9578,7 @@
               },
               "to": {
                 "type": "string",
-                "description": "A route's destination (CAIP-2); the label then reads `Base \u2192 Solana` and `chain` is the source."
+                "description": "A route's destination (CAIP-2); the label then reads `Base → Solana` and `chain` is the source."
               },
               "kind": {
                 "const": "chain"
@@ -9625,7 +9625,7 @@
               "direction": {
                 "type": "string",
                 "enum": ["in", "out"],
-                "description": "Money arriving (`in`, label `+\u2026`) or leaving (`out`, label `\u2212\u2026`): a simulation's or receipt's effect, or what a prepared call sends."
+                "description": "Money arriving (`in`, label `+…`) or leaving (`out`, label `−…`): a simulation's or receipt's effect, or what a prepared call sends."
               },
               "units": {
                 "type": "string",
@@ -9763,7 +9763,7 @@
               },
               "icon": {
                 "type": "string",
-                "description": "`glyph:contract`."
+                "description": "`glyph:address` (neutral: it may be an account or a contract)."
               },
               "kind": {
                 "const": "address"
@@ -9788,7 +9788,7 @@
               },
               "icon": {
                 "type": "string",
-                "description": "`package:<id>`: the declaring package's logo."
+                "description": "`package:<id>`: the declaring package's logo; `glyph:contract` for a signing card's party (labelled by the contract's own name) or a native Solana program (labelled by the host program registry)."
               },
               "name": {
                 "type": "string",
@@ -9854,7 +9854,7 @@
                     },
                     "symbol": {
                       "type": "string",
-                      "description": "For `token:generic`: the symbol the token claims on chain, whose first characters the mark shows."
+                      "description": "For `token:generic`: the token's ticker (vouched, else the symbol it claims on chain), whose first characters the mark shows."
                     }
                   }
                 },
@@ -10015,7 +10015,7 @@
           },
           "details": {
             "type": "array",
-            "description": "What the expanded step shows decoded, never raw arguments or results: the function, each typed result field by name (an address as a chip named by the same resolver), a failed read's `Reason`, each held token's `Balance`, the staged call, setup instructions, other subjects, a card's approved spenders (`Spender`, named through the packages its review held); a built-in step that decodes nothing more names its chips (`Token`, `Contract`, `Account`, `Amount`, `Sent`, `Received`, `Result`).",
+            "description": "What the expanded step shows decoded, never raw arguments or results: the function, each typed result field by name (an address as a chip named by the same resolver), a failed read's `Reason`, each held token's `Balance`, the staged call, setup instructions, other subjects, a card's approved spenders (`Spender`, named through the packages its review held) and a plain native send's payee (`Recipient`, named the same way); a built-in step that decodes nothing more names its chips (`Token`, `Contract`, `Account`, `Amount`, `Sent`, `Received`, `Result`).",
             "items": {
               "type": "object",
               "additionalProperties": false,
@@ -10048,7 +10048,7 @@
               },
               "received": {
                 "$ref": "#/components/schemas/DisplayChip",
-                "description": "For `moved`: what arrives, shown after `chip` (what leaves): `\u221254.79 USDT \u2192 +54.51 USDC`."
+                "description": "For `moved`: what arrives, shown after `chip` (what leaves): `−54.79 USDT → +54.51 USDC`."
               }
             }
           },
@@ -10056,7 +10056,7 @@
             "type": "object",
             "additionalProperties": false,
             "required": ["key", "running", "done"],
-            "description": "Identical consecutive rows (same tool, target and title) fold into one row, titled by this step's title with ` \u00d7{n}`; opened, each item shows its own subject and amount. Only on successful reads.",
+            "description": "Identical consecutive rows (same tool, target and title) fold into one row, titled by this step's title with ` ×{n}`; opened, each item shows its own subject and amount. Only on successful reads.",
             "properties": {
               "key": {
                 "type": "string",
@@ -10093,7 +10093,7 @@
             "items": {
               "type": "string"
             },
-            "description": "What other steps name this one by: its staged step ids (`call:3`, `ix:4`) and the address it calls (`eip155:8453:0x\u2026`, `solana:mainnet-beta:<key>`)."
+            "description": "What other steps name this one by: its staged step ids (`call:3`, `ix:4`) and the address it calls (`eip155:8453:0x…`, `solana:mainnet-beta:<key>`)."
           }
         }
       },

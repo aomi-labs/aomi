@@ -99,7 +99,7 @@ export const contract = (
   icon: `package:${pkg}`,
 });
 
-/** An address nothing names: its short address and the contract glyph. */
+/** An address nothing names: its short address and the neutral glyph. */
 export const address = (
   on: Chip<"chain">,
   full: string,
@@ -109,7 +109,7 @@ export const address = (
   chain: on.chain,
   address: full,
   label,
-  icon: "glyph:contract",
+  icon: "glyph:address",
 });
 
 export const text = (icon: string, label: string): Chip<"text"> => ({

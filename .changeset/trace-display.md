@@ -61,8 +61,8 @@ style, a Result chip on the folded line that only adds exact amounts of one
 asset, and group rows of successful reads inside the dropdown. A burst of one
 step folds like a longer one: the same line, Result chip and dropdown.
 Tokens draw their monochrome mark the way packages do, with no coin behind
-it (a neutral disc with up to three characters of the token's on-chain symbol
-when the host has none), in chips, rows and the review
+it (a neutral disc with up to three characters of the ticker the host
+sends when it has no mark, `?` only without one), in chips, rows and the review
 card's balance and permission rows. A derivative carries where it comes
 from in its corner: the host's optional `badge` icon key beside the token's
 `icon` (USDC.e: its bridge; aUSDC: Aave). Balance marks are neutral and only
@@ -81,7 +81,9 @@ moved result (`−54.79 USDT → +54.51 USDC`) shows on the row it folds into;
 opened rows show the host's decoded `details`. Identical consecutive reads fold
 from two into one row (`Checked USDT balance ×2`) that opens to each item's
 subject and amount. The review card takes unknown tokens' symbol and decimals
-from the host only (no RPC reads of its own) and names approved spenders. Sidebar cards take their icon and heading from the
+from the host only (no RPC reads of its own), names approved spenders, and
+names a plain send's recipient on its outgoing row (`To 0xF977…aceC`). An
+address nothing names draws a neutral glyph. Sidebar cards take their icon and heading from the
 source each card stands for.
 A failed step's `step_discarded` drafts leave To sign, and History reads
 "Unresolved" for an expired commit whose wallet request went out, and "Not

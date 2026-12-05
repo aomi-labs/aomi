@@ -79,15 +79,20 @@ export function chipIcon(chip: DisplayChip): string | undefined {
 }
 
 /** What a chip's token mark draws besides its key: a vouched token's badge
- * (a receipt or bridged copy's own mark beside the underlying's), else the
- * symbol the token claims on chain, for the generic disc. */
+ * (a receipt or bridged copy's own mark beside the underlying's), and the
+ * ticker the host sends, which the generic disc shows when there is no mark
+ * (never a lookalike's copied ticker). */
 export function chipMark(chip: DisplayChip): TokenMark {
   if (chip.kind === "token")
-    return chip.vouched === false
-      ? { symbol: chip.lookalike ? undefined : chip.label }
-      : { badge: chip.badge };
+    return {
+      badge: chip.badge,
+      symbol: chip.lookalike ? undefined : chip.label,
+    };
   if (chip.kind === "amount")
-    return chip.vouched ? { badge: chip.badge } : { symbol: chip.symbol };
+    return {
+      badge: chip.vouched ? chip.badge : undefined,
+      symbol: chip.symbol,
+    };
   return {};
 }
 

@@ -121,6 +121,40 @@ describe("sidebar wallet disclosures", () => {
     expect(effect).toHaveTextContent("Allow 54.80 USDT");
   });
 
+  it("names a plain send's recipient on its outgoing change from the card's details", () => {
+    const payee = "0xF977814e90dA44bFA03b6295A0616a897441aceC";
+    review(
+      baseCall(payee, "call", {
+        balanceChanges: [
+          {
+            account,
+            asset: "native",
+            amount: "1000000000000000000",
+            direction: "out",
+            chainId: 8453,
+          },
+        ],
+      }),
+      "",
+      [
+        {
+          label: "Recipient",
+          chip: {
+            kind: "address",
+            chain: "eip155:8453",
+            address: payee,
+            label: "0xF977…aceC",
+            icon: "glyph:address",
+          },
+        },
+      ],
+    );
+    const meta = screen.getByText(/To 0xF977…aceC/);
+    expect(meta).toHaveTextContent(/^Chain 8453 · To 0xF977…aceC$/);
+    expect(meta).toHaveAttribute("title", payee);
+    expect(meta).toHaveClass("truncate");
+  });
+
   it.each([
     {
       kind: "allowance",
