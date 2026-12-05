@@ -414,7 +414,12 @@ function sanitizeSponsorshipPaymasterServiceContext(
   return Object.keys(filteredContext).length > 0 ? filteredContext : undefined;
 }
 
-type ErrorLink = { code?: unknown; cause?: unknown; callsId?: unknown };
+type ErrorLink = {
+  code?: unknown;
+  message?: unknown;
+  cause?: unknown;
+  callsId?: unknown;
+};
 
 /** `error` and every cause under it, outermost first. */
 export function errorChain(error: unknown): ErrorLink[] {
@@ -434,14 +439,16 @@ export const callsAccepted = (error: unknown): boolean =>
   errorChain(error).some((link) => link.callsId !== undefined);
 
 /** EIP-5792 / EIP-1193 codes for a bundle refused before anything was sent:
- * an unsupported capability (5700), no atomic execution (5760), or no such
- * method (-32601, 4200). */
-const BATCH_REFUSALS = new Set<unknown>([5700, 5760, -32601, 4200]);
+ * an unsupported capability (5700), chain (5710) or upgrade (5750), no atomic
+ * execution (5760), or no such method (-32601, 4200). */
+export const BATCH_REFUSALS = new Set<unknown>([
+  5700, 5710, 5750, 5760, -32601, 4200,
+]);
 
 /** Only a clean refusal sends the calls again one by one: no call id
- * anywhere in the chain, and every code in it a refusal. A 4001 rejection,
- * a 5750 declined upgrade or any other code blocks it, as does a timeout,
- * which carries no refusal code. */
+ * anywhere in the chain, and every code in it a refusal, or MetaMask's
+ * refusal for an account upgraded to another wallet's EIP-7702 contract. A
+ * 4001 rejection or any other code blocks it, as does a timeout. */
 function canFallbackToSequentialWalletSends(
   error: unknown,
   requiresSponsoredSendCalls: boolean,
@@ -452,8 +459,10 @@ function canFallbackToSequentialWalletSends(
   return (
     !requiresSponsoredSendCalls &&
     !callsAccepted(error) &&
-    codes.length > 0 &&
-    codes.every((code) => BATCH_REFUSALS.has(code))
+    ((codes.length > 0 && codes.every((code) => BATCH_REFUSALS.has(code))) ||
+      errorChain(error).some(({ message }) =>
+        /upgraded to unsupported contract/i.test(String(message)),
+      ))
   );
 }
 

@@ -13,6 +13,7 @@ import {
 } from "./generated/agent-v1/schemas";
 import { isMessageReview, reviewEligibility } from "./commit-lifecycle";
 import {
+  BATCH_REFUSALS,
   callsAccepted,
   errorChain,
   partialWalletExecution,
@@ -80,6 +81,8 @@ export type CommitSubmissionPhase =
   | "preparing"
   | "switching_chain"
   | "awaiting_wallet"
+  /** The wallet can't batch; each call is approved on its own. */
+  | "one_by_one"
   | "submitting";
 /** What the chain's own receipt said about the sent transactions. Display
  * only: Commit Service settles the commit and its state replaces this. */
@@ -349,6 +352,24 @@ function isExplicitWalletRejection(error: unknown): boolean {
   return (
     !callsAccepted(error) &&
     errorChain(error).some(({ code }) => code === 4001 || code === "4001")
+  );
+}
+
+/** No call id and only codes a wallet raises before sending anything:
+ * EIP-5792 refusals, bad params, unauthorized, unknown chain. A disconnect
+ * (4900, 4901) can arrive after the wallet broadcast, so it stays ambiguous. */
+function nothingSent(error: unknown): boolean {
+  const codes = errorChain(error).flatMap(({ code }) =>
+    code === undefined ? [] : [code],
+  );
+  return (
+    !callsAccepted(error) &&
+    codes.length > 0 &&
+    codes.every(
+      (code) =>
+        BATCH_REFUSALS.has(code) ||
+        [-32602, 4100, 4902].includes(code as number),
+    )
   );
 }
 
@@ -1496,6 +1517,11 @@ export class CommitController {
           : undefined;
       if (landed) transactionIds = landed;
       else {
+        // Fail the commit now instead of at its deadline.
+        if (nothingSent(error))
+          await this.reportWalletOutcome(view.commit_id, attempt.attempt_id, {
+            kind: "not_submitted",
+          }).catch(() => undefined);
         if (!isExplicitWalletRejection(error)) throw error;
         const rejection = walletRejection(rejectionPhase);
         record = { ...record, rejected: true, rejection };
