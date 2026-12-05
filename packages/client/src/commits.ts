@@ -81,7 +81,6 @@ export type CommitSubmissionPhase =
   | "preparing"
   | "switching_chain"
   | "awaiting_wallet"
-  /** The wallet can't batch; each call is approved on its own. */
   | "one_by_one"
   | "submitting";
 /** What the chain's own receipt said about the sent transactions. Display
