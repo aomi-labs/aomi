@@ -9,16 +9,10 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { IconProps } from "@phosphor-icons/react";
-import { IconContext } from "@phosphor-icons/react/dist/lib/context";
-
-/** Bold reads like the 2px strokes production shipped with. */
-const iconDefaults: IconProps = { weight: "bold" };
-
 const WidgetOverlayContext = createContext<HTMLElement | null>(null);
 export const useWidgetOverlay = () => useContext(WidgetOverlayContext);
 
-/** Each frame owns its theme, icon weight and overlay targets, including in composed hosts. */
+/** Each frame owns its theme and overlay targets, including in composed hosts. */
 export function WidgetScope({
   children,
   className,
@@ -50,12 +44,10 @@ export function WidgetScope({
       data-aomi-widget={id}
       style={{ display: "contents" }}
     >
-      <IconContext.Provider value={iconDefaults}>
-        <WidgetOverlayContext.Provider value={container}>
-          {children}
-          <div ref={slot} style={{ display: "contents" }} />
-        </WidgetOverlayContext.Provider>
-      </IconContext.Provider>
+      <WidgetOverlayContext.Provider value={container}>
+        {children}
+        <div ref={slot} style={{ display: "contents" }} />
+      </WidgetOverlayContext.Provider>
     </div>
   );
 }

@@ -17,7 +17,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { ArrowLeftIcon, BooksIcon, PlusIcon } from "@/icons/ui-icons";
+import { ArrowLeftIcon, PlusIcon } from "@/icons/ui-icons";
 import { useShellTransport } from "@/account/transport";
 import { useAccountOverview } from "@/account/account-overview";
 import { requestCapabilityMention } from "@/composer/capability-composer/model";
@@ -303,7 +303,6 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
       <ModalSidebar
         title="Library"
         titleId="library-title"
-        icon={BooksIcon}
         className={mobileDetailOpen ? "max-md:hidden" : undefined}
       >
         <ModalNav label="Library sections" className="mt-2 md:mt-[17px]">

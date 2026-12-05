@@ -357,7 +357,7 @@ export const ThreadOriginBadge: FC<{ origin?: ThreadOrigin }> = ({
       aria-label={badge.label}
       data-origin={origin}
       className={cn(
-        "aui-thread-origin text-aomi-muted size-3.5 shrink-0",
+        "aui-thread-origin text-aomi-fg size-3.5 shrink-0",
         badge.className,
       )}
     >

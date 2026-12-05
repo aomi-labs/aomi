@@ -255,7 +255,10 @@ describe("ThreadOriginBadge", () => {
     ["sdk", "Started from the SDK"],
   ] as const)("marks %s as %s", (origin, label) => {
     render(<ThreadOriginBadge origin={origin} />);
-    expect(screen.getByRole("img", { name: label })).toBeTruthy();
+    // Origin marks share the one icon ink, not the muted text colour.
+    expect(screen.getByRole("img", { name: label })).toHaveClass(
+      "text-aomi-fg",
+    );
   });
 
   it.each(["portal", "widget", undefined] as const)(
