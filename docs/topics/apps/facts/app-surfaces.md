@@ -33,7 +33,7 @@ Build has two shared layouts. Every list that can grow sits in `ListPanel` (`app
 ## Agent transaction guide
 
 Landing serves the HTTP transaction guide at `/skill.md` and `/skill`.
-The guide uses the public API for the canonical staging or production site. Other hosts use `BACKEND_URL`. The frontmatter identifies the guide by name and description. The guide names an MCP endpoint only for a recognized public API origin.
+The guide uses the public API for the canonical staging or production site. Other hosts use `BACKEND_URL`. The guide is HTTP first: it mentions MCP and the CLI but gives no endpoint or install detail for them.
 
 ## Build review page
 
