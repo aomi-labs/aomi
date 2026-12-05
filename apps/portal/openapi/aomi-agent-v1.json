@@ -6211,6 +6211,17 @@
           {
             "type": "object",
             "additionalProperties": false,
+            "required": ["kind"],
+            "description": "The wallet refused before sending anything: no hash, no call id. The commit fails as wallet_not_submitted.",
+            "properties": {
+              "kind": {
+                "const": "not_submitted"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
             "required": ["kind", "calls_id"],
             "description": "Only EIP-5792 status 400 for the matched bundle: not included on chain and wallet will not retry. Never an unknown error.",
             "properties": {
