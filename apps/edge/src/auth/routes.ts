@@ -93,7 +93,12 @@ export const HANDLERS: Record<string, Handler> = {
   "account.merge": accountRoute({ POST: account.mergeAccount }),
   "account.merge_switch": accountRoute({ POST: account.switchToMergeSource }),
   "provider.link": accountRoute({ POST: account.linkProvider }),
-  guest: signIn(widgetAuth.signInGuest, WIDGET_BUDGETS.guest),
+  guest: signIn(
+    async (call) =>
+      (await consumeWidgetBudget(call.request, WIDGET_BUDGETS.guestDaily)) ??
+      widgetAuth.signInGuest(call),
+    WIDGET_BUDGETS.guest,
+  ),
   "widget.provider.exchange": signIn(widgetAuth.exchangeProvider),
   "widget.siwe.nonce": signIn(widgetAuth.siweNonce),
   "widget.siwe.verify": signIn(widgetAuth.siweVerify),
