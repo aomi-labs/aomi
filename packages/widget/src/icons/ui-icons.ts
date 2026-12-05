@@ -1,4 +1,9 @@
-// Widget interface glyphs use Phosphor Regular. Import individual modules to keep builds small.
+// Widget interface glyphs use Phosphor, drawn Bold through `uiIconDefaults`
+// (WidgetScope provides it). Import individual modules to keep builds small.
+import type { IconProps } from "@phosphor-icons/react";
+export { IconContext } from "@phosphor-icons/react/dist/lib/context";
+/** Bold reads like the 2px strokes production shipped with. */
+export const uiIconDefaults: IconProps = { weight: "bold" };
 export { AppWindowIcon } from "@phosphor-icons/react/dist/icons/AppWindow";
 export { ArchiveIcon } from "@phosphor-icons/react/dist/icons/Archive";
 export { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/icons/ArrowCounterClockwise";

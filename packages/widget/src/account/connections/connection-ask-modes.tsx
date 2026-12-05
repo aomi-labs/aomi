@@ -78,7 +78,8 @@ export function ConnectionAskModes({
     <section className="flex flex-col gap-2">
       <SectionHeader
         title="Who can use it"
-        count={rows.length}
+        size="page"
+        count={<span className="normal-nums">{rows.length}</span>}
         action={
           rows.length > PAGE_SIZE ? (
             <Pager

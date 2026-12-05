@@ -163,7 +163,7 @@ export const SafetySelect: FC<SafetySelectProps> = ({ className }) => {
         title={signedIn ? undefined : "Sign in to change the guard policy"}
         className={cn(
           controlSelectTriggerClass,
-          "hover:text-aomi-muted w-auto cursor-default justify-start hover:bg-transparent",
+          "w-auto cursor-default justify-start hover:bg-transparent",
           !signedIn && "opacity-60",
           level.danger && "text-aomi-danger hover:text-aomi-danger",
           className,

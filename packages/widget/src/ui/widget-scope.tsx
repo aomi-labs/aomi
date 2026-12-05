@@ -9,11 +9,12 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { IconContext, uiIconDefaults } from "@/icons/ui-icons";
 
 const WidgetOverlayContext = createContext<HTMLElement | null>(null);
 export const useWidgetOverlay = () => useContext(WidgetOverlayContext);
 
-/** Each frame owns its theme and overlay targets, including in composed hosts. */
+/** Each frame owns its theme, icon weight and overlay targets, including in composed hosts. */
 export function WidgetScope({
   children,
   className,
@@ -45,10 +46,12 @@ export function WidgetScope({
       data-aomi-widget={id}
       style={{ display: "contents" }}
     >
-      <WidgetOverlayContext.Provider value={container}>
-        {children}
-        <div ref={slot} style={{ display: "contents" }} />
-      </WidgetOverlayContext.Provider>
+      <IconContext.Provider value={uiIconDefaults}>
+        <WidgetOverlayContext.Provider value={container}>
+          {children}
+          <div ref={slot} style={{ display: "contents" }} />
+        </WidgetOverlayContext.Provider>
+      </IconContext.Provider>
     </div>
   );
 }

@@ -125,7 +125,7 @@ export function AccountManagement({
       ) : null}
 
       <section className="aomi-section-body">
-        <SectionHeader title="Profile" />
+        <SectionHeader title="Profile" size="page" />
         <ListGroup>
           <ListRow
             leading={<AccountAvatar seed={user?.id} size={32} />}
@@ -148,6 +148,7 @@ export function AccountManagement({
       <section className="aomi-section-body [&_h3]:shrink-0">
         <SectionHeader
           title="Wallets & access"
+          size="page"
           className="flex-wrap sm:flex-nowrap"
           detail={walletSummary}
           action={
@@ -209,7 +210,7 @@ export function AccountManagement({
 
       {onSignOut || onDeleteAccount ? (
         <section className="aomi-section-body">
-          <SectionHeader title="Session" detail="This device" />
+          <SectionHeader title="Session" size="page" detail="This device" />
           <ListGroup>
             {onSignOut ? (
               <ListRow
@@ -270,7 +271,7 @@ function RowIcon({
       className={`flex size-8 shrink-0 items-center justify-center rounded-full ${
         danger
           ? "bg-aomi-danger-tint text-aomi-danger"
-          : "bg-aomi-surface-2 text-aomi-muted"
+          : "bg-aomi-surface-2 text-aomi-fg"
       }`}
     >
       {children}

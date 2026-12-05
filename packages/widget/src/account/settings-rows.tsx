@@ -27,6 +27,7 @@ export function SettingsSectionHeading({
   return (
     <SectionHeader
       title={title}
+      size="page"
       detail={detail}
       help={hint}
       action={action}

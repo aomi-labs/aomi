@@ -488,7 +488,7 @@
   /* surfaces */
   --aomi-bg: var(--aomi-paper);
   --aomi-raised: var(--aomi-panel); /* menus, modals, panels */
-  --aomi-surface: var(--aomi-g0); /* wells, the composer, recessed areas */
+  --aomi-surface: var(--aomi-g1); /* wells, the composer, recessed areas, bands */
   --aomi-surface-2: var(--aomi-g1); /* fills that sit on a panel */
   --aomi-border: var(--aomi-line); /* hairlines: never a fill grey */
   /* a quieter hairline: dividers inside a menu, card or table */
@@ -511,7 +511,7 @@
   --aomi-accent-outline: color-mix(in srgb, var(--aomi-accent) 45%, transparent);
 
   /* state */
-  --aomi-hover: var(--aomi-g1-soft); /* the hover fill on rows and icon buttons */
+  --aomi-hover: var(--aomi-g2); /* the hover fill on rows and icon buttons */
   --aomi-fill-hover: var(--aomi-g2); /* the hover on something already filled g1 */
   --aomi-ring: var(--aomi-accent); /* one focus ring for the whole system */
 

@@ -22,7 +22,7 @@
   --aomi-g1-soft: #f4f4f5; /* the light hover on rows and icon buttons */
   --aomi-g2: #e6e6e9;
   --aomi-line: #e4e4e7;
-  --aomi-g3: #5d5d67;
+  --aomi-g3: #44444d;
   --aomi-g4: #27272a;
   --aomi-g4-hover: #3a3a3f;
   /* The selected segment on its g1 track: white in light; in dark one clear
@@ -49,13 +49,13 @@
   --aomi-r3: #b8394a;
   --aomi-pink: #df5d90; /* decorative only */
 
-  /* Corners, "softer": check 4, chip 8, control 10, card 14, shell 20, pill. */
+  /* Corners, "softer": check 4, chip 8, control 10, card 16, shell 24, pill. */
   --aomi-radius-check: 4px; /* checkboxes: chip would be near round at 16 px */
   --aomi-radius-chip: 8px;
   --aomi-radius-control: 10px;
   --aomi-radius-segment: calc(var(--aomi-radius-control) - 3px);
-  --aomi-radius-card: 14px;
-  --aomi-radius-shell: 20px;
+  --aomi-radius-card: 16px;
+  --aomi-radius-shell: 24px;
   --aomi-radius-pill: 9999px;
 
   /* Elevation: lift (resting controls), popover (menus), modal (sheets). */
@@ -142,7 +142,7 @@
   --aomi-g1-soft: #27272b;
   --aomi-g2: #4a4a52;
   --aomi-line: #3f3f46;
-  --aomi-g3: #adadb7;
+  --aomi-g3: #c1c1ca;
   --aomi-g4: #e4e4e7;
   --aomi-g4-hover: #d4d4d6;
   --aomi-segment-fill: #5a5a63;
