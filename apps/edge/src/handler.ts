@@ -10,6 +10,7 @@ import { withSecurityHeaders } from "./kernel/cors";
 import { config } from "./kernel/config";
 import { EdgeError, errorResponse } from "./kernel/errors";
 import { wait, type FetchLike, type WaitLike } from "./kernel/proxy";
+import { startTrace } from "./kernel/trace";
 import { handleLandingRequest, isLandingHost } from "./landing";
 import { portalContext } from "./portal/context";
 import { handlePortalRequest } from "./portal/routes";
@@ -22,12 +23,13 @@ export type { EdgeEnv } from "./env";
  * and speaks the one inside shape the Rust services expect.
  */
 export async function handleRequest(
-  request: Request,
+  incoming: Request,
   env: EdgeEnv,
   fetchImpl: FetchLike = (input, init) => fetch(input, init),
   waitImpl: WaitLike = wait,
   waitUntil?: (promise: Promise<unknown>) => void,
 ): Promise<Response> {
+  const request = startTrace(incoming);
   const requestUrl = new URL(request.url);
   const redirect = config(env).portal.redirects.get(requestUrl.host.toLowerCase());
   if (redirect)
