@@ -61,16 +61,13 @@ describe("a simulation's moved result", () => {
       result: { kind: "moved", chip, ...extra },
     });
 
-  it("shows on the swap's row only, after its pills with no arrow, never on the approval before it", () => {
+  it("shows on the one step that staged every call it simulated, whose row it leaves", () => {
     const approval = step("Staged", "USDC approval", {
       tier: 1,
       refs: ["call:1", "eip155:8453:0xusdc"],
       absorb: { kind: "approve", into: ["eip155:8453:0xrouter"] },
     });
-    const swap = step("Staged", "swap", {
-      tier: 1,
-      refs: ["call:2", "eip155:8453:0xrouter"],
-    });
+    const swap = write("swap", { refs: ["call:1", "call:2"] });
     const folded = foldMoved(
       steps([
         approval,
@@ -78,14 +75,14 @@ describe("a simulation's moved result", () => {
         simulated(["call:1", "call:2"], out, { received }),
       ]),
     );
-    // The simulation's own row goes: its amounts show once, on the swap.
+    // Its amounts show once, after the swap's pills, never on the approval.
     expect(folded.map((s) => s.view.chips.map((chip) => chip.label))).toEqual([
       ["Base"],
-      ["Base", "−5 USDC", "+4.99 USDT"],
+      ["Base", "−5 USDC", "+4.99 USDT", "Staged"],
     ]);
   });
 
-  it("stays on the simulation when its ids belong to two actions or one no step holds", () => {
+  it("stays on the simulation when its calls are several steps' or none's", () => {
     const withdraw = write("Morpho vault withdrawal", { refs: ["tx-1"] });
     const swap = write("USDT to USDC swap", { refs: ["tx-2"] });
     const labels = (displays: Display[]) =>
@@ -99,6 +96,17 @@ describe("a simulation's moved result", () => {
       ["Base"],
     ]);
     expect(labels([swap, both])).toEqual([["Base", "Staged"], ["Base"]]);
+    // An approval staged apart is another step's call too.
+    const approval = step("Staged", "USDC approval", {
+      tier: 1,
+      refs: ["tx-1"],
+      absorb: { kind: "approve", into: ["eip155:8453:0xrouter"] },
+    });
+    expect(labels([approval, swap, both])).toEqual([
+      ["Base"],
+      ["Base", "Staged"],
+      ["Base"],
+    ]);
   });
 
   it("goes before the row's counts and status, within four pills", () => {

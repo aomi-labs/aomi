@@ -416,9 +416,9 @@ export function groupRows<S extends Groupable>(
   return rows;
 }
 
-/** The step answers to one of `into`'s references. */
-const foldsInto = (view: StepView, into: readonly string[]) =>
-  (view.display?.refs ?? []).some((ref) => into.includes(ref));
+/** The step answers to every one of `into`'s references. */
+const holds = (view: StepView, into: readonly string[]) =>
+  into.length > 0 && into.every((ref) => view.display?.refs?.includes(ref));
 
 /** Pills a row shows before its status (the host's cap). */
 const CHIPS = 4;
@@ -446,11 +446,11 @@ function withMoved(
 }
 
 /**
- * A passed simulation folds into the one action its staged ids belong to:
- * that row shows what moved (`−54.79 USDT`, `+54.51 USDC`) and the
- * simulation's own row goes. Approvals among those ids only grant. When the
- * ids belong to two actions, or one no step of the burst holds, nothing says
- * which moved what: the simulation keeps its row and its amounts.
+ * A passed simulation folds into the one step of the burst that staged every
+ * call it simulated (never an approval: it only grants): that row shows what
+ * moved (`−54.79 USDT`, `+54.51 USDC`) and the simulation's own row goes.
+ * When its calls are several steps', nothing says which moved what: the
+ * simulation keeps its row and its amounts.
  */
 export function foldMoved<S extends { view: StepView }>(
   steps: readonly S[],
@@ -462,19 +462,16 @@ export function foldMoved<S extends { view: StepView }>(
     const { absorb, result } = simulation.display ?? {};
     if (absorb?.kind !== "simulate" || simulation.outcome === "failed")
       continue;
-    const holders = views.filter(
-      (view) => view !== simulation && foldsInto(view, absorb.into),
+    const [into, ...more] = views.filter(
+      (view) =>
+        view !== simulation &&
+        view.display?.absorb?.kind !== "approve" &&
+        holds(view, absorb.into),
     );
-    const actions = holders.filter(
-      (view) => view.display?.absorb?.kind !== "approve",
-    );
-    const held = absorb.into.every((id) =>
-      holders.some((view) => view.display?.refs?.includes(id)),
-    );
-    if (actions.length !== 1 || !held) continue;
+    if (!into || more.length) continue;
     absorbed.add(simulation);
     if (result?.kind === "moved")
-      moved.set(actions[0]!, [
+      moved.set(into, [
         result.chip,
         ...(result.received ? [result.received] : []),
       ]);
