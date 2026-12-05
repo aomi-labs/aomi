@@ -14,9 +14,8 @@ import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import {
   ArrowUpRightIcon,
   CircleIcon,
-  PencilSimpleLineIcon,
+  ListChecksIcon,
   SignatureIcon,
-  StackIcon,
 } from "@/icons/ui-icons";
 import { getChainInfo } from "@aomi-labs/react";
 import { getChainIcon } from "@/icons/chain-map";
@@ -88,11 +87,9 @@ function useCardFace(tx: ActivityTransaction) {
   const { icon, title } = tx.face ?? faceOf(tx, false);
   const Icon = icon
     ? traceIcon(icon, packages)
-    : tx.kind === "message"
-      ? PencilSimpleLineIcon
-      : tx.kind === "signature"
-        ? SignatureIcon
-        : StackIcon;
+    : tx.kind === "message" || tx.kind === "signature"
+      ? SignatureIcon
+      : ListChecksIcon;
   return { title, label: tx.label || title, Icon, mark: icon ?? tx.kind };
 }
 

@@ -375,6 +375,7 @@ export function CommitSignPanel({ handle, onClose }: CommitSignPanelProps) {
               revision: handle.view.review?.revision ?? handle.view.version,
               request: review,
               details: handle.view.display?.details,
+              chips: handle.view.display?.chips,
             }}
             supportedChains={wallet.supportedChains}
             approving={

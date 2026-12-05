@@ -961,13 +961,10 @@ describe("WalletReview", () => {
 
     render(<ActivitySidebar />);
 
-    const [exact, unlimited] = screen.getAllByTestId("approval-effect");
+    const [exact, unlimited, revoked, ...rest] =
+      screen.getAllByTestId("approval-effect");
     expect(exact).toHaveTextContent(/^USDC.*0\.0075$/);
     expect(unlimited).toHaveTextContent(/^WETH.*Unlimited$/);
-    fireEvent.click(
-      screen.getByRole("button", { name: "Next wallet impact page" }),
-    );
-    const [revoked, ...rest] = screen.getAllByTestId("approval-effect");
     expect(revoked).toHaveTextContent(/^DAI.*Revoked$/);
     expect(rest).toHaveLength(0);
   });
@@ -1034,9 +1031,6 @@ describe("WalletReview", () => {
     expect(screen.getByText("Aomi Founders #42")).toBeInTheDocument();
     expect(screen.getByText("Collectible minted")).toBeInTheDocument();
     expect(screen.getByText("+3 × Aomi Pass #7")).toBeInTheDocument();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Next wallet impact page" }),
-    );
     expect(screen.getByTestId("approval-effect")).toHaveTextContent(
       /^Aomi Pass\s*Entire collection · to .* · .*Allowed$/,
     );

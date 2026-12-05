@@ -382,7 +382,8 @@ describe("sidebar wallet disclosures", () => {
         },
         backendUrl,
       );
-      const [vouched, unvouched] = screen.getAllByTestId("asset-effect");
+      const [vouched, unvouched, receipt] =
+        screen.getAllByTestId("asset-effect");
       const mark = vouched!.querySelector<HTMLElement>("[data-asset-icon]")!;
       expect(mark.dataset.assetIcon).toBe("token");
       expect(mark.dataset.tokenIcon).toBe("token:usdc");
@@ -400,14 +401,9 @@ describe("sidebar wallet disclosures", () => {
       expect(generic.dataset.assetIcon).toBe("default");
       const disc = generic.querySelector<HTMLElement>("[data-token-mark]")!;
       expect(disc.dataset.tokenMark).toBe("generic");
-      expect(disc.dataset.tokenSymbol).toBe("PEP");
-      fireEvent.click(
-        screen.getByRole("button", { name: "Next wallet impact page" }),
-      );
+      expect(disc.dataset.tokenSymbol).toBe("PE");
       // A receipt: the underlying's logo with its protocol in the corner.
-      const badged = screen
-        .getByTestId("asset-effect")
-        .querySelector<HTMLElement>("[data-token-mark]")!;
+      const badged = receipt!.querySelector<HTMLElement>("[data-token-mark]")!;
       expect(badged.dataset.tokenMark).toBe(`${origin}/api/tokens/usdc/icon`);
       expect(badged.dataset.tokenBadge).toBe(
         `${origin}/api/packages/aomi%2Faave/icon`,
@@ -440,7 +436,7 @@ describe("sidebar wallet disclosures", () => {
       ],
       simulation: {
         ...simulation(),
-        approvals: [1, 2, 3].map((amount) => ({
+        approvals: [1, 2, 3, 4, 5].map((amount) => ({
           account,
           spender,
           asset,
@@ -454,11 +450,11 @@ describe("sidebar wallet disclosures", () => {
         })),
       },
     });
-    expect(screen.getAllByTestId("approval-effect")).toHaveLength(2);
+    expect(screen.getAllByTestId("approval-effect")).toHaveLength(4);
     fireEvent.click(
       screen.getByRole("button", { name: "Next wallet impact page" }),
     );
-    expect(rowText(screen.getByTestId("approval-effect"))[2]).toBe("3");
+    expect(rowText(screen.getByTestId("approval-effect"))[2]).toBe("5");
   });
 
   it("rounds long amounts like chips, exact on hover, never clipped (G7 s4)", () => {
@@ -523,9 +519,7 @@ describe("sidebar wallet disclosures", () => {
     expect(into).toHaveTextContent("+0.006436");
     expect(into).not.toHaveTextContent("0.0064362");
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "Next wallet impact page" }),
-    );
+    // One page: the permission shows with the balance changes.
     const limit = screen
       .getByTestId("approval-effect")
       .querySelector<HTMLElement>("button[title]")!;

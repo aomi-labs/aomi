@@ -126,6 +126,34 @@ describe("TransactionReview labels", () => {
     expect(fee).toHaveClass("truncate");
   });
 
+  it("names the signing wallet as the trace's pill does, then the fee", () => {
+    const request = {
+      ...transactions(1),
+      simulation: { ...simulation(), networkFee: "0.0000014 ETH (< $0.01)" },
+    } as ActionRequest;
+    show(request, {
+      review: {
+        id: "review",
+        revision: 1,
+        request,
+        chips: [
+          {
+            kind: "wallet",
+            label: "Rabby",
+            icon: "wallet:rabby",
+            address: SIGNER.toUpperCase().replace("0X", "0x"),
+          },
+        ],
+      },
+    });
+    const line = screen.getByLabelText(
+      `Signing wallet ${SIGNER}`,
+    ).parentElement!;
+    expect(line).toHaveTextContent(
+      "Rabby · 0x1111…1111· Fee ≈ 0.0000014 ETH (< $0.01)",
+    );
+  });
+
   it("limited_coverage_reason_shown_beside_approve", () => {
     const request = transactions(1);
     show({

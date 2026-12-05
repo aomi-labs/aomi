@@ -2,7 +2,7 @@ import { render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Display } from "@aomi-labs/client";
-import { StackIcon, WrenchIcon } from "@/icons/ui-icons";
+import { KeyIcon, StackIcon, WrenchIcon } from "@/icons/ui-icons";
 import { RabbyIcon } from "@/icons/wallet-icons";
 import { glyph } from "@/test/icon-glyph";
 import { traceIcon } from "./trace-icons";
@@ -49,7 +49,7 @@ describe("token icon keys", () => {
     );
   });
 
-  it("draws an unknown token as a neutral disc with up to three characters of its symbol", async () => {
+  it("draws an unknown token as a neutral disc with the first two characters of its symbol", async () => {
     const generic = (symbol?: string) => {
       const Icon = traceIcon("token:generic", undefined, { symbol });
       return render(<Icon className="size-4" />).container.querySelector(
@@ -59,7 +59,7 @@ describe("token icon keys", () => {
     const abasusdc = generic("aBasUSDC");
     expect(abasusdc?.getAttribute("data-token-mark")).toBe("generic");
     expect(abasusdc).toHaveClass("size-4");
-    expect(abasusdc?.getAttribute("data-token-symbol")).toBe("aBa");
+    expect(abasusdc?.getAttribute("data-token-symbol")).toBe("aB");
     expect(generic()?.getAttribute("data-token-symbol")).toBe("?");
     // A token whose icon fails to load (the host's 404) draws the same disc.
     vi.stubGlobal(
@@ -78,7 +78,7 @@ describe("token icon keys", () => {
         container
           .querySelector("[data-token-mark]")
           ?.getAttribute("data-token-symbol"),
-      ).toBe("NAT"),
+      ).toBe("NA"),
     );
   });
 });
@@ -98,6 +98,13 @@ describe("kind-of-action glyphs", () => {
     expect(glyph(traceIcon("glyph:receipt"))).toBe(glyph(StackIcon));
   });
 
+  it("draws prepared and staged alike, and keeps the pile for counts", () => {
+    const prepared = glyph(traceIcon("glyph:prepare"));
+    expect(glyph(traceIcon("glyph:stage"))).toBe(prepared);
+    expect(prepared).not.toBe(glyph(StackIcon));
+    expect(glyph(traceIcon("glyph:approve"))).toBe(glyph(KeyIcon));
+  });
+
   it("draws its own glyph for every kind of action the host sends", () => {
     const kinds: Display["icon"][] = [
       "glyph:contract-read",
@@ -105,7 +112,6 @@ describe("kind-of-action glyphs", () => {
       "glyph:search",
       "glyph:quote",
       "glyph:prepare",
-      "glyph:stage",
       "glyph:simulate",
       "glyph:sign",
       "glyph:approve",

@@ -16,8 +16,8 @@ import {
   DiamondIcon,
   InfoIcon,
   KeyIcon,
-  PencilSimpleLineIcon,
   ProhibitIcon,
+  SignatureIcon,
   SignInIcon,
 } from "@/icons/ui-icons";
 import {
@@ -40,7 +40,8 @@ import {
 import { shortAddress } from "@aomi-labs/client";
 import { traceIcon } from "@/thread/trace-icons";
 import { type Rounding, groupedExact, shownAmount } from "@/lib/amount";
-const REVIEW_PAGE_SIZE = 2;
+/** Four rows a page: a swap's balance changes and its permission together. */
+const REVIEW_PAGE_SIZE = 4;
 
 function ReviewPager({
   current,
@@ -687,7 +688,7 @@ function MessageEffect({
             row.statement,
             "accent",
           ]
-        : [PencilSimpleLineIcon, "Message", row.text, undefined, "neutral"];
+        : [SignatureIcon, "Message", row.text, undefined, "neutral"];
   return (
     <div
       data-testid="message-effect"

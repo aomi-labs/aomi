@@ -23,6 +23,7 @@ import {
 } from "@/icons/ui-icons";
 import { AomiButton, aomiButton } from "@/ui/aomi/button";
 import { testIds } from "@/test-ids";
+import { traceIcon } from "@/thread/trace-icons";
 import { ImpactPanel } from "./wallet-impact";
 import {
   type SupportedChain,
@@ -78,7 +79,15 @@ export type TransactionReviewData = Pick<Action, "id" | "revision"> & {
   /** The commit card's decoded details: the host names each approved
    * spender (`Spender`). */
   details?: Display["details"];
+  /** The commit card's pills: its wallet pill names the signer. */
+  chips?: Display["chips"];
 };
+
+type WalletChip = Extract<Display["chips"][number], { kind: "wallet" }>;
+
+/** One account by its chain's rules: an EVM address in any case. */
+const sameAccount = (a: string, b: string) =>
+  a.startsWith("0x") ? a.toLowerCase() === b.toLowerCase() : a === b;
 
 type StatusLink = { label: string; href: string };
 
@@ -214,11 +223,7 @@ export function TransactionReview({
   const ownChanges = (simulation?.balanceChanges ?? []).filter(
     (change) =>
       !change.account ||
-      signers.some((signer) =>
-        signer?.startsWith("0x")
-          ? signer.toLowerCase() === change.account!.toLowerCase()
-          : signer === change.account,
-      ),
+      signers.some((signer) => signer && sameAccount(signer, change.account!)),
   );
   return (
     <section
@@ -254,6 +259,9 @@ export function TransactionReview({
         ) : null}
         <ReviewFacts
           signers={[...new Set(signers)].filter(Boolean) as string[]}
+          wallets={review.chips?.filter(
+            (chip): chip is WalletChip => chip.kind === "wallet",
+          )}
           signatures={!failed && prompts > 1 ? prompts : 0}
           check={
             message && eligibility?.state === "eligible"
@@ -467,6 +475,7 @@ function SigningRequestMetadata({
  */
 function ReviewFacts({
   signers,
+  wallets = [],
   signatures,
   check,
   coverage,
@@ -476,6 +485,8 @@ function ReviewFacts({
   fee,
 }: {
   signers: string[];
+  /** The person's wallets as the trace names them ("Rabby"). */
+  wallets?: readonly WalletChip[];
   /** Wallet prompts when more than one; 0 hides the note. */
   signatures: number;
   check?: "passed" | "unavailable" | "check";
@@ -513,27 +524,40 @@ function ReviewFacts({
   const checksName =
     [checkLabel?.[0], guardLabel?.[0]].filter(Boolean).join(" · ") || "Details";
   const signaturesLabel = `${signatures} signatures`;
+  const walletOf = (signer: string) =>
+    wallets.find(({ address }) => address && sameAccount(address, signer));
+  const one = signers.length === 1 ? walletOf(signers[0]!) : undefined;
+  const SignerIcon = one ? traceIcon(one.icon) : WalletIcon;
   return (
     <div className="type-meta flex min-w-0 flex-col gap-2">
       {signers.length > 0 || signatures > 1 ? (
         // One line: the fee gives way first, then the addresses (shorter,
         // then an ellipsis); the signature count never does.
         <p className="flex min-w-0 items-center gap-1.5 whitespace-nowrap">
-          <WalletIcon className="text-aomi-muted size-3.5 shrink-0" />
-          {signers.map((signer, index) => (
-            <span
-              key={signer}
-              title={signer}
-              aria-label={`Signing wallet ${signer}`}
-              className="type-address flex min-w-0 truncate"
-            >
-              {index ? ", " : ""}
-              <Fit
-                full={shortAddress(signer, { head: 8, tail: 6 })}
-                short={shortAddress(signer, { head: 6, tail: 4 })}
-              />
-            </span>
-          ))}
+          <SignerIcon className="text-aomi-muted size-3.5 shrink-0" />
+          {signers.map((signer, index) => {
+            const wallet = walletOf(signer);
+            const short = shortAddress(signer, { head: 6, tail: 4 });
+            return (
+              <span
+                key={signer}
+                title={signer}
+                aria-label={`Signing wallet ${signer}`}
+                className="type-address flex min-w-0 truncate"
+              >
+                {index ? ", " : ""}
+                {wallet ? (
+                  // As the trace's pill names it, without its own address.
+                  <Fit full={`${wallet.label.split(" · ")[0]} · ${short}`} />
+                ) : (
+                  <Fit
+                    full={shortAddress(signer, { head: 8, tail: 6 })}
+                    short={short}
+                  />
+                )}
+              </span>
+            );
+          })}
           {signatures > 1 ? (
             <span
               className="text-aomi-muted flex shrink-0 gap-1.5"

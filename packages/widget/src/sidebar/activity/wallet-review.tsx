@@ -394,6 +394,7 @@ export function WalletReview() {
           revision: liveCommit.review?.revision ?? liveCommit.version,
           request: commitReview,
           details: liveCommit.display?.details,
+          chips: liveCommit.display?.chips,
         }
       : undefined);
   // Parked for approval: Aomi signs after Approve, so no wallet step here.

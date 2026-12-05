@@ -5,7 +5,7 @@ import type { Action, CommitView, Display, Event } from "@aomi-labs/client";
 import { selectActivity, type ActivityTransaction } from "./model";
 import { HistoryRow, ToSignWell, TransactionCard } from "./transactions";
 import { balanceChangeNetwork } from "./presentation";
-import { CircleIcon, SignatureIcon, StackIcon } from "@/icons/ui-icons";
+import { CircleIcon, ListChecksIcon, SignatureIcon } from "@/icons/ui-icons";
 import { hasIcon } from "@/test/icon-glyph";
 
 function renderTransaction(overrides: Partial<ActivityTransaction>) {
@@ -547,6 +547,6 @@ describe("card headings from the host's display", () => {
         .querySelector("[data-card-mark]")
         ?.getAttribute("data-card-mark"),
     ).toBe("transfer");
-    expect(hasIcon(container, StackIcon)).toBe(true);
+    expect(hasIcon(container, ListChecksIcon)).toBe(true);
   });
 });
