@@ -44,7 +44,7 @@ describe("PackageMark", () => {
     const row = render(<PackageTile iconUrl={URL} />).container;
     expect(row.firstElementChild).toHaveClass(
       "size-8",
-      "text-aomi-accent-strong",
+      "text-aomi-fg",
     );
     expect(row.firstElementChild).not.toHaveClass("border");
     expect(row.querySelector("[data-package-icon]")).toHaveClass("size-6");

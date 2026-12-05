@@ -163,10 +163,10 @@ export const NetworkSelect: FC<NetworkSelectProps> = ({
                     !flat && index > 0 ? (open ? 1 : -3) : undefined,
                 }}
                 className={cn(
-                  "text-aomi-muted relative flex h-[18px] items-center justify-center rounded-full type-label font-semibold uppercase",
+                  "relative flex h-[18px] items-center justify-center rounded-full type-label font-semibold uppercase",
                   flat
-                    ? "w-4"
-                    : "bg-aomi-surface-2 ring-aomi-raised w-[18px] ring-2 transition-[margin] duration-slow ease-aomi motion-reduce:transition-none",
+                    ? "text-aomi-muted w-4"
+                    : "border-aomi-border-soft bg-aomi-raised text-aomi-fg w-[18px] border transition-[margin] duration-slow ease-aomi motion-reduce:transition-none",
                 )}
               >
                 {network.Icon ? (
@@ -196,7 +196,7 @@ export const NetworkSelect: FC<NetworkSelectProps> = ({
       >
         <div className="px-4 pb-3 pt-4">
           <p className="text-aomi-fg flex items-center gap-1.5 type-meta font-medium">
-            <SparkleIcon className="text-aomi-accent size-3.5" />
+            <SparkleIcon className="text-aomi-fg size-3.5" />
             Every network, no switching
           </p>
           <p className="text-aomi-muted mt-1 type-label">
@@ -213,7 +213,7 @@ export const NetworkSelect: FC<NetworkSelectProps> = ({
               key={network.key}
               title={`${network.name} · ${network.description}`}
               style={{ animationDelay: `${Math.min(index, 12) * 22}ms` }}
-              className="group/network border-aomi-border hover:border-aomi-muted-soft hover:bg-aomi-hover animate-in fade-in-0 zoom-in-95 fill-mode-both flex items-center gap-1.5 rounded-full border py-0.5 pl-1 pr-2.5 transition-colors duration-slow motion-reduce:animate-none motion-reduce:transition-none"
+              className="group/network border-aomi-border-soft hover:border-aomi-muted-soft hover:bg-aomi-hover animate-in fade-in-0 zoom-in-95 fill-mode-both flex items-center gap-1.5 rounded-full border py-0.5 pl-1 pr-2.5 transition-colors duration-slow motion-reduce:animate-none motion-reduce:transition-none"
             >
               <span className="text-aomi-muted type-label flex size-5 shrink-0 items-center justify-center font-semibold uppercase transition-transform duration-base ease-aomi group-hover/network:rotate-[-8deg] group-hover/network:scale-110 motion-reduce:transition-none">
                 {network.Icon ? (
@@ -229,7 +229,7 @@ export const NetworkSelect: FC<NetworkSelectProps> = ({
           ))}
         </ul>
         {testnetCount > 0 && mainnets.length > 0 && (
-          <p className="border-aomi-border text-aomi-muted border-t px-4 py-2 type-label">
+          <p className="border-aomi-border-soft text-aomi-muted border-t px-4 py-2 type-label">
             Plus {testnetCount} {testnetCount === 1 ? "testnet" : "testnets"}{" "}
             for trying things out.
           </p>

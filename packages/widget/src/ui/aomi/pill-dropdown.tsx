@@ -97,7 +97,7 @@ export function PillDropdown({
             <CheckIcon
               aria-hidden="true"
               className={cn(
-                "text-aomi-accent-strong shrink-0",
+                "text-aomi-fg shrink-0",
                 option.id !== value && "invisible",
               )}
               size={14}

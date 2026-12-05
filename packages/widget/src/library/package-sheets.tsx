@@ -114,7 +114,7 @@ export function AddWithCodeSheet({
     <SheetForm
       title="Add a private package"
       leading={
-        <span className="border-aomi-border bg-aomi-surface-2 text-aomi-accent rounded-control flex size-9 shrink-0 items-center justify-center border">
+        <span className="border-aomi-border bg-aomi-surface-2 text-aomi-fg rounded-control flex size-9 shrink-0 items-center justify-center border">
           <KeyIcon aria-hidden className="size-5" />
         </span>
       }

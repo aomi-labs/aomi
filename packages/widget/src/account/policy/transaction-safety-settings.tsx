@@ -179,7 +179,7 @@ export function TransactionSafetySettings() {
                   {selected && draft !== undefined ? (
                     <CircleNotchIcon className="text-aomi-muted size-4 animate-spin" />
                   ) : selected ? (
-                    <CheckIcon className="text-aomi-accent size-4" />
+                    <CheckIcon className="text-aomi-fg size-4" />
                   ) : null}
                 </span>
               </button>

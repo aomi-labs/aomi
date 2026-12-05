@@ -125,13 +125,13 @@ export function ModalSidebar({
   return (
     <aside
       className={cn(
-        "border-aomi-border bg-aomi-surface min-h-0 min-w-0 border-b px-0 pb-2.5 pt-1.5 md:overflow-y-auto md:border-b-0 md:border-r md:p-3",
+        "border-aomi-border bg-aomi-bg min-h-0 min-w-0 border-b px-0 pb-2.5 pt-1.5 md:overflow-y-auto md:border-b-0 md:border-r md:p-3",
         className,
       )}
     >
       <div className="flex items-center gap-2 px-4 py-3 pr-14 md:px-2.5 md:pr-2.5">
-        <Icon className="text-aomi-accent size-4 shrink-0" />
-        <h1 id={titleId} className="type-title max-md:type-section-page flex-1">
+        <Icon className="text-aomi-fg size-4 shrink-0" />
+        <h1 id={titleId} className="type-title-page max-md:type-section-page flex-1">
           {title}
         </h1>
       </div>
@@ -205,9 +205,8 @@ export function ModalNavItem({
         // The nav scrolls, so an offset outline would be clipped: draw the
         // keyboard ring inside the item instead, and none after a click.
         "focus-visible:ring-aomi-ring outline-none focus-visible:ring-2 focus-visible:ring-inset",
-        active
-          ? "text-aomi-fg font-medium"
-          : "text-aomi-muted hover:text-aomi-fg max-md:bg-aomi-surface",
+        "text-aomi-fg",
+        active ? "font-medium" : "max-md:bg-aomi-surface",
       )}
     >
       <Icon className="size-4 shrink-0" />
@@ -247,7 +246,7 @@ export function ModalHeader({
       )}
     >
       <div className="min-w-0 flex-1">
-        <h2 id={titleId} className="type-title">
+        <h2 id={titleId} className="type-title-page">
           {title}
         </h2>
         {description ? (

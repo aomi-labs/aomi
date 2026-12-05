@@ -111,13 +111,13 @@ describe("SettingsModal directory shell", () => {
       "true",
     );
     expect(screen.getByRole("heading", { name: "Settings" })).toHaveClass(
-      "type-title",
+      "type-title-page",
     );
     expect(screen.getByRole("button", { name: "General" })).toHaveClass(
       "type-control",
     );
     expect(screen.getByRole("heading", { name: "General" })).toHaveClass(
-      "type-title",
+      "type-title-page",
     );
     expect(dialog).toHaveClass("md:rounded-shell", "md:shadow-modal");
     expect(

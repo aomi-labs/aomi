@@ -27,7 +27,7 @@ export function VerificationMark({ verified }: { verified: boolean }) {
     <SealCheckIcon
       role="img"
       aria-label="Verified"
-      className="text-aomi-accent-strong inline size-3.5 shrink-0 align-[-2px]"
+      className="text-aomi-fg inline size-3.5 shrink-0 align-[-2px]"
     />
   ) : (
     <StatusPill tone="warning">Unverified</StatusPill>

@@ -79,8 +79,7 @@ export const ModelSelect: FC<ModelSelectProps> = ({
         className={cn(
           controlSelectTriggerClass,
           "w-auto justify-start",
-          !failed &&
-            "hover:text-aomi-muted cursor-default hover:bg-transparent",
+          !failed && "cursor-default hover:bg-transparent",
           className,
         )}
       >

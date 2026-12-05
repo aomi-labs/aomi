@@ -76,7 +76,7 @@ export function PackageTile({
   return (
     <span
       className={cn(
-        "text-aomi-accent-strong flex shrink-0 items-center justify-center",
+        "text-aomi-fg flex shrink-0 items-center justify-center",
         detail ? "size-12" : "size-8",
       )}
     >

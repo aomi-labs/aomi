@@ -48,7 +48,7 @@ export function BrandMark({
       ) : key ? (
         <WalletMark name={key} size={size} />
       ) : (
-        <WalletIcon size={Math.min(size, 16)} className="text-aomi-muted" />
+        <WalletIcon size={Math.min(size, 16)} className="text-aomi-fg" />
       )}
       {dot ? (
         <span

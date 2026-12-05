@@ -78,7 +78,6 @@ export function HeaderControls({
       {showNetwork ? (
         <>
           <NetworkSelect
-            flat
             className="bg-aomi-surface-2 text-aomi-fg hover:bg-aomi-fill-hover hover:text-aomi-fg data-[state=open]:bg-aomi-fill-hover h-8 rounded-full border border-transparent pl-2 pr-2.5 type-meta font-medium focus-visible:ring-0 max-md:mr-1 max-md:h-9 max-md:[&>span.truncate]:sr-only"
           />
           {showLibrary || showSettings || showTheme || showActivity ? (
