@@ -6,12 +6,14 @@ import {
   chipIcon,
   chipMark,
   chipLabel,
+  chipRank,
   chipTitle,
   foldMoved,
   groupMembers,
   groupRows,
   stepView,
   sumChips,
+  withoutRepeats,
 } from "./trace-display";
 import {
   allowance,
@@ -25,6 +27,7 @@ import {
   SOLANA,
   STAGED,
   step,
+  text,
   token,
   wallet,
 } from "@/test/trace-fixtures";
@@ -75,11 +78,65 @@ describe("a simulation's moved result", () => {
         simulated(["call:1", "call:2"], out, { received }),
       ]),
     );
+    // The simulation's own row goes: its amounts show once, on the swap.
     expect(folded.map((s) => s.view.chips.map((chip) => chip.label))).toEqual([
       ["Base"],
       ["Base", "−5 USDC", "+4.99 USDT"],
+    ]);
+  });
+
+  it("stays on the simulation when its ids belong to two actions or one no step holds", () => {
+    const withdraw = write("Morpho vault withdrawal", { refs: ["tx-1"] });
+    const swap = write("USDT to USDC swap", { refs: ["tx-2"] });
+    const labels = (displays: Display[]) =>
+      foldMoved(steps(displays)).map((s) =>
+        s.view.chips.map((chip) => chip.label),
+      );
+    const both = simulated(["tx-1", "tx-2"], out, { received });
+    expect(labels([withdraw, swap, both])).toEqual([
+      ["Base", "Staged"],
+      ["Base", "Staged"],
       ["Base"],
     ]);
+    expect(labels([swap, both])).toEqual([["Base", "Staged"], ["Base"]]);
+  });
+
+  it("goes before the row's counts and status, within four pills", () => {
+    const swap = write("swap", {
+      refs: ["tx-1"],
+      chips: [
+        BASE,
+        text("package:aomi/swap", "Swap"),
+        count(1, "transaction"),
+        STAGED,
+      ],
+    });
+    const [row] = foldMoved(
+      steps([swap, simulated(["tx-1"], out, { received })]),
+    );
+    expect(row!.view.chips.map((chip) => chip.label)).toEqual([
+      "Base",
+      "Swap",
+      "−5 USDC",
+      "+4.99 USDT",
+      "Staged",
+    ]);
+  });
+});
+
+describe("a closed header's pills", () => {
+  it("drop the chain and wallet named above, unless none would be left", () => {
+    const rabby = wallet("rabby", "Rabby");
+    const swap = text("package:aomi/swap", "Swap");
+    expect(withoutRepeats([BASE, swap, rabby], [BASE, rabby])).toEqual([swap]);
+    expect(withoutRepeats([BASE, rabby], [BASE, rabby])).toEqual([BASE, rabby]);
+  });
+
+  it("rank a package target with tokens and targets, above counts and context", () => {
+    expect(chipRank(text("package:aomi/swap", "Swap"))).toBe(
+      chipRank(token(BASE, "USDC", "0xusdc")),
+    );
+    expect(chipRank(text("glyph:x", "note"))).toBe(chipRank(BASE));
   });
 });
 

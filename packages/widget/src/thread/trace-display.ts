@@ -141,7 +141,8 @@ export const chipKey = (chip: DisplayChip): string => {
 };
 
 /** How long a pill stays on a full header (higher stays longer): amounts,
- * status, what the step is about (token, target), counts, then context. */
+ * status, what the step is about (token, target: a package too), counts,
+ * then context. */
 export function chipRank(chip: DisplayChip): number {
   switch (chip.kind) {
     case "amount":
@@ -155,15 +156,16 @@ export function chipRank(chip: DisplayChip): number {
       return 2;
     case "count":
       return 1;
+    case "text":
+      return chip.icon.startsWith("package:") ? 2 : 0;
     case "chain":
     case "wallet":
-    case "text":
       return 0;
   }
 }
 
 /** A header's pills without the chain or wallet last named by the headers
- * `above` (their pills, oldest first). */
+ * `above` (their pills, oldest first); all of them when none would be left. */
 export const withoutRepeats = (
   chips: readonly DisplayChip[],
   above: readonly DisplayChip[],
@@ -174,7 +176,8 @@ export const withoutRepeats = (
       return last ? [chipKey(last)] : [];
     }),
   );
-  return said.size ? chips.filter((chip) => !said.has(chipKey(chip))) : chips;
+  const kept = chips.filter((chip) => !said.has(chipKey(chip)));
+  return kept.length ? kept : chips;
 };
 
 /** A step's status in the host's words ("Not sent", "Reverted"), if any. */
@@ -417,56 +420,74 @@ export function groupRows<S extends Groupable>(
 const foldsInto = (view: StepView, into: readonly string[]) =>
   (view.display?.refs ?? []).some((ref) => into.includes(ref));
 
-/**
- * The views that fold into another step of the burst: an approval or a passed
- * simulation whose `absorb.into` names another step's `refs` (never its own:
- * an approval of a token to itself names its own target). Never a failure,
- * and never by position: with nothing to fold into, the step stands on its
- * own.
- */
-function absorbedViews(views: readonly StepView[]): Set<StepView> {
-  return new Set(
-    views.filter((view) => {
-      const into = view.display?.absorb?.into;
-      return (
-        view.outcome !== "failed" &&
-        !!into &&
-        views.some((other) => other !== view && foldsInto(other, into))
-      );
-    }),
+/** Pills a row shows before its status (the host's cap). */
+const CHIPS = 4;
+
+/** A row's chips with `moved` where the host puts amounts: after what the
+ * row is about, before its own amounts and counts, within the cap. */
+function withMoved(
+  chips: readonly DisplayChip[],
+  moved: readonly DisplayChip[],
+): DisplayChip[] {
+  const status = chips.filter((chip) => chip.kind === "status");
+  const rest = chips.filter((chip) => chip.kind !== "status");
+  const said = new Set(rest.map(chipKey));
+  const found = rest.findIndex(
+    (chip) => isFound(chip) || chip.kind === "count",
   );
+  const at = found < 0 ? rest.length : found;
+  return [
+    ...rest.slice(0, at),
+    ...moved.filter((chip) => !said.has(chipKey(chip))),
+    ...rest.slice(at),
+  ]
+    .slice(0, CHIPS)
+    .concat(status);
 }
 
 /**
- * A passed simulation's moved result (`−54.79 USDT`, `+54.51 USDC`) shows on
- * one row, after its own pills: the last step it folds into that is not an
- * approval (an approval only grants; the money moves in the call after it).
- * With none, only the simulation's own row shows it.
+ * A passed simulation folds into the one action its staged ids belong to:
+ * that row shows what moved (`−54.79 USDT`, `+54.51 USDC`) and the
+ * simulation's own row goes. Approvals among those ids only grant. When the
+ * ids belong to two actions, or one no step of the burst holds, nothing says
+ * which moved what: the simulation keeps its row and its amounts.
  */
 export function foldMoved<S extends { view: StepView }>(
   steps: readonly S[],
 ): S[] {
-  const absorbed = absorbedViews(steps.map((step) => step.view));
-  const shown = new Map<StepView, DisplayChip[]>();
-  for (const simulation of absorbed) {
-    const { absorb, result } = simulation.display!;
-    if (absorb?.kind !== "simulate" || result?.kind !== "moved") continue;
-    const row = steps.findLast(
-      ({ view }) =>
-        view !== simulation &&
-        view.display?.absorb?.kind !== "approve" &&
-        foldsInto(view, absorb.into),
+  const views = steps.map((step) => step.view);
+  const moved = new Map<StepView, DisplayChip[]>();
+  const absorbed = new Set<StepView>();
+  for (const simulation of views) {
+    const { absorb, result } = simulation.display ?? {};
+    if (absorb?.kind !== "simulate" || simulation.outcome === "failed")
+      continue;
+    const holders = views.filter(
+      (view) => view !== simulation && foldsInto(view, absorb.into),
     );
-    if (row)
-      shown.set(row.view, [
+    const actions = holders.filter(
+      (view) => view.display?.absorb?.kind !== "approve",
+    );
+    const held = absorb.into.every((id) =>
+      holders.some((view) => view.display?.refs?.includes(id)),
+    );
+    if (actions.length !== 1 || !held) continue;
+    absorbed.add(simulation);
+    if (result?.kind === "moved")
+      moved.set(actions[0]!, [
         result.chip,
         ...(result.received ? [result.received] : []),
       ]);
   }
-  return steps.map((step) => {
-    const moved = shown.get(step.view);
-    if (!moved) return step;
-    const chips = [...step.view.chips, ...moved];
-    return { ...step, view: { ...step.view, chips } };
+  return steps.flatMap((step) => {
+    if (absorbed.has(step.view)) return [];
+    const chips = moved.get(step.view);
+    if (!chips) return [step];
+    return [
+      {
+        ...step,
+        view: { ...step.view, chips: withMoved(step.view.chips, chips) },
+      },
+    ];
   });
 }
