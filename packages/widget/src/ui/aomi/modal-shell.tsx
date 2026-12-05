@@ -130,7 +130,8 @@ export function ModalSidebar({
       )}
     >
       <div className="flex items-center gap-2 px-4 py-3 pr-14 md:px-2.5 md:pr-2.5">
-        <Icon className="text-aomi-fg size-4 shrink-0" />
+        {/* Sized so the glyph stands as tall as the title's capitals. */}
+        <Icon className="text-aomi-fg size-4 shrink-0 md:size-[1.375rem]" />
         <h1 id={titleId} className="type-title-page max-md:type-section-page flex-1">
           {title}
         </h1>
@@ -199,9 +200,9 @@ export function ModalNavItem({
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        "aomi-nav-row rounded-control type-control flex h-[34px] w-auto shrink-0 items-center gap-2.5 px-2.5 transition-colors md:w-full",
+        "aomi-nav-row rounded-control type-row flex h-[34px] w-auto shrink-0 items-center gap-2.5 px-2.5 transition-colors md:w-full",
         // Phone tabs are pills tall enough to hit with a thumb.
-        "max-md:h-9 max-md:gap-2 max-md:rounded-full max-md:px-3.5 max-md:type-row",
+        "max-md:h-9 max-md:gap-2 max-md:rounded-full max-md:px-3.5",
         // The nav scrolls, so an offset outline would be clipped: draw the
         // keyboard ring inside the item instead, and none after a click.
         "focus-visible:ring-aomi-ring outline-none focus-visible:ring-2 focus-visible:ring-inset",
@@ -209,12 +210,13 @@ export function ModalNavItem({
         active ? "font-medium" : "max-md:bg-aomi-surface",
       )}
     >
-      <Icon className="size-4 shrink-0" />
+      {/* 10% over the 16px glyph so icons hold up next to row-size labels. */}
+      <Icon className="size-[1.1rem] shrink-0" />
       <span className="min-w-0 flex-1 truncate text-left">{label}</span>
       {count === "loading" ? (
         <LoadingLine className="w-4" />
       ) : count !== undefined ? (
-        <span className="type-meta font-normal tabular-nums">{count}</span>
+        <span className="font-normal tabular-nums">{count}</span>
       ) : null}
     </button>
   );

@@ -530,7 +530,7 @@ function FilterNav({
   if (!items.length) return null;
   return (
     <div className="border-aomi-border mt-2 md:mt-5 md:border-t md:pt-4">
-      <span className="type-meta text-aomi-muted hidden px-2.5 font-medium md:block">
+      <span className="type-row text-aomi-muted hidden px-2.5 md:block">
         {title}
       </span>
       <ModalNav label={label} className="mt-2">
