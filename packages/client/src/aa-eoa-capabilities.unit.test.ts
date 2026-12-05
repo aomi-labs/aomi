@@ -702,6 +702,13 @@ describe("executeWalletCalls bundles", () => {
   it.each([
     ["a user rejection", refused(4001)],
     ["an internal error", refused(-32603)],
+    [
+      "a rejection under MetaMask's upgrade refusal",
+      Object.assign(new Error("Account upgraded to unsupported contract"), {
+        code: -32603,
+        cause: refused(4001),
+      }),
+    ],
     ["a timeout", new Error("Timed out while waiting for call bundle")],
     [
       "anything after a call id",

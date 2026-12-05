@@ -459,7 +459,8 @@ function canFallbackToSequentialWalletSends(
   return (
     !requiresSponsoredSendCalls &&
     !callsAccepted(error) &&
-    ((codes.length > 0 && codes.every((code) => BATCH_REFUSALS.has(code))) ||
+    codes.every((code) => BATCH_REFUSALS.has(code) || code === -32603) &&
+    (codes.some((code) => BATCH_REFUSALS.has(code)) ||
       errorChain(error).some(({ message }) =>
         /upgraded to unsupported contract/i.test(String(message)),
       ))
