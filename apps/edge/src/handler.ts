@@ -9,8 +9,8 @@ import { config } from "./kernel/config";
 import { EdgeError, errorResponse } from "./kernel/errors";
 import { wait, type FetchLike, type WaitLike } from "./kernel/proxy";
 import { handleLandingRequest, isLandingHost } from "./landing";
-import { portalContext } from "./portal/context";
-import { handlePortalRequest } from "./portal/routes";
+import { headlessContext, portalContext } from "./portal/context";
+import { handleHeadlessRequest, handlePortalRequest, isHeadlessRequest } from "./portal/routes";
 
 export type { EdgeEnv } from "./env";
 
@@ -49,6 +49,15 @@ export async function handleRequest(
   if (!portal && !build && isBuildHost(env, new URL(request.url).host)) {
     const error = new EdgeError(503, "build_unconfigured");
     return withSecurityHeaders(errorResponse(error, { surface: "build", operation: "context", request }));
+  }
+  // Headless clients use the API host for everything: guest sign-in and Agent REST beside run and builds.
+  if (!portal && !build && !isLandingHost(env, requestUrl.host) && isHeadlessRequest(request, env)) {
+    const headless = headlessContext(request, env, fetchImpl, waitImpl);
+    return withSecurityHeaders(
+      database
+        ? await withDatabase(database, () => handleHeadlessRequest(request, headless), waitUntil)
+        : await handleHeadlessRequest(request, headless),
+    );
   }
   const response = portal
     ? await handlePortalRequest(request, portal)

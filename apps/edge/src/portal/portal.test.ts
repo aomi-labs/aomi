@@ -463,6 +463,31 @@ describe("portal surface: sessions", () => {
   });
 });
 
+describe("api host: headless clients", () => {
+  it("authorizes a guest bearer on Agent REST like the portal, ignoring cookies", async () => {
+    const response = await handleRequest(
+      new Request("https://api.example/v1/agent/chat", {
+        method: "POST",
+        headers: { authorization: "Bearer guest", cookie: "session=user", "content-type": "application/json" },
+        body: '{"message":"hi"}',
+      }),
+      { ...env, BETTER_AUTH_URL: PORTAL },
+      world,
+    );
+    expect(response.status).toBe(200);
+    expect(seen[0].url).toBe(`${AGENT}/v1/agent/chat`);
+    expect(seen[0].headers.cookie).toBeUndefined();
+    expect((await upstreamBearer(seen[0])).payload).toMatchObject({
+      sub: "acct-guest",
+      aud: "aomi-api-server",
+      scope: "aomi:act",
+      resource: `${PORTAL}/v1/agent`,
+      auth_source: "cli_session",
+      principal_class: "guest",
+    });
+  });
+});
+
 describe("portal surface: widget sessions", () => {
   it("accepts a widget session from its bound origin and echoes that origin", async () => {
     const response = await portal("/v1/agent/chat", {

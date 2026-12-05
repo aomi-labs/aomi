@@ -61,6 +61,33 @@ export function portalContext(
   };
 }
 
+/**
+ * The API host's context for headless callers (curl, no browser): the portal's
+ * Better Auth and resources, no pages and no trusted origins, so a cookie never
+ * counts there.
+ */
+export function headlessContext(
+  request: Request,
+  env: EdgeEnv,
+  fetchImpl: FetchLike,
+  wait: WaitLike = sleep,
+  now: () => number = Date.now,
+): PortalContext {
+  const { origin } = new URL(request.url);
+  const issuerOrigin = env.BETTER_AUTH_URL ? new URL(env.BETTER_AUTH_URL).origin : origin;
+  return {
+    env,
+    portalOrigin: origin,
+    upstreamOrigin: null,
+    trustedOrigins: [],
+    auth: () => authServer(env, new URL(issuerOrigin).host),
+    resources: resourcesFor(issuerOrigin, env.AGENT_MCP_HOST),
+    fetchImpl,
+    wait,
+    now,
+  };
+}
+
 /** The policy of one protected resource this portal origin hosts (an agent-locked MCP path included). */
 export function policyFor(
   resource: string,

@@ -46,8 +46,8 @@ type Handle = (call: Call) => Promise<Response>;
 /** How the edge serves one account route of `ROUTES` (by its operation). */
 type Handler = {
   handle: Partial<Record<Method, Handle>>;
-  /** Fixed per-IP budget, checked before anything else. */
-  budget?: WidgetBudget;
+  /** Fixed per-IP budgets, checked in order before anything else. */
+  budgets?: readonly WidgetBudget[];
   /** The code an unexpected failure reports. */
   fallback?: string;
 };
@@ -58,10 +58,10 @@ const accountRoute = (handle: Handler["handle"]): Handler => ({
 });
 const signIn = (
   handle: Handle,
-  budget: WidgetBudget = WIDGET_BUDGETS.proof,
+  budgets: readonly WidgetBudget[] = [WIDGET_BUDGETS.proof],
 ): Handler => ({
   handle: { POST: handle },
-  budget,
+  budgets,
   fallback: "widget_auth_failed",
 });
 
@@ -93,17 +93,17 @@ export const HANDLERS: Record<string, Handler> = {
   "account.merge": accountRoute({ POST: account.mergeAccount }),
   "account.merge_switch": accountRoute({ POST: account.switchToMergeSource }),
   "provider.link": accountRoute({ POST: account.linkProvider }),
-  guest: signIn(widgetAuth.signInGuest, WIDGET_BUDGETS.guest),
+  guest: signIn(widgetAuth.signInGuest, [
+    WIDGET_BUDGETS.guest,
+    WIDGET_BUDGETS.guestDaily,
+  ]),
   "widget.provider.exchange": signIn(widgetAuth.exchangeProvider),
   "widget.siwe.nonce": signIn(widgetAuth.siweNonce),
   "widget.siwe.verify": signIn(widgetAuth.siweVerify),
   "widget.siws.nonce": signIn(widgetAuth.siwsNonce),
   "widget.siws.verify": signIn(widgetAuth.siwsVerify),
   "widget.session.revoke": accountRoute({ DELETE: widgetAuth.revokeSession }),
-  "widget.oauth_bootstrap.issue": {
-    ...signIn(widgetAuth.issueOAuthBootstrap),
-    budget: WIDGET_BUDGETS.proof,
-  },
+  "widget.oauth_bootstrap.issue": signIn(widgetAuth.issueOAuthBootstrap),
 };
 
 /** Identify, authorize, handle, map errors, apply CORS. */
@@ -129,9 +129,11 @@ async function serve(
       });
     else {
       const need = needOf(row, requirement, request, undefined);
+      let refusal: Response | null = null;
+      for (const budget of handler.budgets ?? [])
+        if ((refusal = await consumeWidgetBudget(request, budget))) break;
       response =
-        (handler.budget &&
-          (await consumeWidgetBudget(request, handler.budget))) ||
+        refusal ??
         (await handle({
           request,
           principal:

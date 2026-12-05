@@ -23,10 +23,12 @@ import { minted, unreachable } from "../kernel/errors";
 import { apiOrigins } from "../kernel/manager";
 import { rankedPool } from "../kernel/pool";
 import { passThrough, proxy, target } from "../kernel/proxy";
+import { rcOidcConfig } from "../api/rc-oidc";
 import { oauthDiscovery } from "../auth/well-known";
 import { handleAuthRequest } from "../auth/routes";
 import { PUBLIC_CATALOG, servePublicCatalog } from "./catalog";
 import { PACKAGE_ICON, packageIcon } from "../kernel/package-icon";
+import type { EdgeEnv } from "../env";
 import type { PortalContext } from "./context";
 import { portalError } from "./errors";
 import { callScopes, isRunCall, mcpBadRequest, passesWithoutToken, readMcpCall, spends, type McpCall } from "./mcp";
@@ -473,4 +475,35 @@ export async function handlePortalRequest(request: Request, ctx: PortalContext):
   const page = await passThrough(request, ctx.upstreamOrigin, ctx.fetchImpl, "portal", ctx.env.PORTAL_PAGES);
   // Build embeds the chat page in a project's Chat tab; no other page is framed.
   return pathname === "/" ? withFrameAncestors(page, config(ctx.env).build.hosts) : page;
+}
+
+const HEADLESS_GUEST = "/api/auth/guest";
+const HEADLESS_AGENT = /^\/v1\/agent(?:\/(?!mcp$).*)?$/;
+
+/**
+ * Whether the API host serves this request with the portal's account layer:
+ * headless clients use one host for guest sign-in and Agent REST. RC keeps
+ * its OIDC identity path, which passes the caller's bearer straight through.
+ */
+export function isHeadlessRequest(request: Request, env: EdgeEnv): boolean {
+  if (rcOidcConfig(env)) return false;
+  const { pathname } = new URL(request.url);
+  return pathname === HEADLESS_GUEST || (Boolean(config(env).apiServer) && HEADLESS_AGENT.test(pathname));
+}
+
+/**
+ * Guest sign-in for server callers (no Origin: the Better Auth bearer, as on
+ * the portal) and Agent REST authorized like the portal. Credentials travel in
+ * Authorization only; browsers, cookies and widgets stay on the portal host.
+ */
+export async function handleHeadlessRequest(request: Request, ctx: PortalContext): Promise<Response> {
+  const headers = new Headers(request.headers);
+  headers.delete("cookie");
+  const bare = new Request(request, { headers });
+  const { pathname } = new URL(request.url);
+  if (pathname !== HEADLESS_GUEST)
+    return served(ROUTES.filter((row) => row.operation === "agent.request"), bare, ctx);
+  if (request.headers.has("origin"))
+    return Response.json({ error: "not_found" }, { status: 404 });
+  return (await handleAuthRequest(bare, ctx))!;
 }
