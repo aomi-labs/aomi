@@ -98,10 +98,10 @@ describe("the playground scenarios, rendered from display", () => {
       bursts.forEach((burst, index) => {
         // Closed, the header is the newest non-quiet step's own row (a group
         // row shows its members' pills), never a join, without the chain or
-        // wallet the header above names.
+        // wallet the headers above last named.
         const line = lineOf(burst);
         const { title, chips, group } = newest[index]!;
-        const above = index > 0 ? newest[index - 1]!.chips : [];
+        const above = newest.slice(0, index).flatMap(({ chips }) => chips);
         expect(titleOf(line)).toHaveTextContent(title.done);
         if (!group)
           expect(pillsOf(line)).toEqual(
@@ -262,7 +262,7 @@ describe("the playground scenarios, rendered from display", () => {
     );
   });
 
-  it("Round 9: a header drops the chain and wallet the header above names", () => {
+  it("Round 9: a header drops the chain and wallet the headers above last named", () => {
     const { bursts } = renderScenario({
       name: "context",
       parts: [
@@ -294,8 +294,8 @@ describe("the playground scenarios, rendered from display", () => {
     expect(bursts.map((burst) => pillsOf(lineOf(burst)))).toEqual([
       ["Base", "3.648 USDC", "Rabby"],
       ["0.05 USDC", "2 transactions"],
-      // The header above shows no wallet, so this one does.
-      ["Rabby", "Not sent"],
+      // Rabby was last named two headers up, so it stays dropped.
+      ["Not sent"],
     ]);
     // Open, a step row shows every pill.
     fireEvent.click(lineOf(bursts[1]!));

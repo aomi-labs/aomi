@@ -92,7 +92,8 @@ runs and after. The header is never joined or composed from several steps,
 and adds no Result or failure count of its own. Open, the list below shows the
 pills, so the header keeps only the icon, title and count. The closed header
 is always one line: icon · title · pills · count · caret. It drops a chain or
-wallet pill the closed header of the burst before it (same message) names.
+wallet pill matching the chain or wallet the earlier closed headers of the same
+message last named.
 Pills that don't fit hide, context (chain, wallet) first, then counts,
 token/target, status, amounts last, measured on every resize and leaving no
 gap; the title ellipsizes only once every pill is hidden, and the count and

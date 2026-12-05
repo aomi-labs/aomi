@@ -162,15 +162,17 @@ export function chipRank(chip: DisplayChip): number {
   }
 }
 
-/** A header's pills without the chain or wallet the header `above` names. */
+/** A header's pills without the chain or wallet last named by the headers
+ * `above` (their pills, oldest first). */
 export const withoutRepeats = (
   chips: readonly DisplayChip[],
   above: readonly DisplayChip[],
 ): readonly DisplayChip[] => {
   const said = new Set(
-    above
-      .filter((chip) => chip.kind === "chain" || chip.kind === "wallet")
-      .map(chipKey),
+    (["chain", "wallet"] as const).flatMap((kind) => {
+      const last = above.findLast((chip) => chip.kind === kind);
+      return last ? [chipKey(last)] : [];
+    }),
   );
   return said.size ? chips.filter((chip) => !said.has(chipKey(chip))) : chips;
 };

@@ -58,7 +58,7 @@ Repacking 1.0 packages preserves their descriptor titles.
 The widget renders display as given: titles, typed chips with multiplicity
 (`5 USDC ×2`), and group rows of successful reads inside the dropdown. A
 closed burst shows its newest non-quiet step's own row on one line (icon,
-title, pills; no chain or wallet the header before it names; pills that
+title, pills; no chain or wallet the headers above last named; pills that
 don't fit hide, context first and amounts last, before the title ellipsizes),
 each new step
 rolling in, and a muted step count; no header is joined. A

@@ -190,9 +190,9 @@ const RowView: FC<{ row: TraceRow<Step>; active: boolean; live: boolean }> = ({
 export const TraceBurst: FC<{
   viewKey: string;
   items: readonly TraceItem[];
-  /** The burst before it in the same message: its header's chain and wallet
-   * are not repeated. */
-  above?: readonly TraceItem[];
+  /** The bursts before it in the same message: the chain and wallet their
+   * headers last named are not repeated. */
+  above?: readonly (readonly TraceItem[])[];
   /** The newest burst of a running turn. */
   live: boolean;
   /** The turn is still running, so new rows may animate. */
@@ -202,7 +202,10 @@ export const TraceBurst: FC<{
 }> = ({ viewKey, items, above, live, animate, onTouch }) => {
   const steps = useMemo(() => stepsOf(items), [items]);
   const said = useMemo(
-    () => (above ? rowView(leadOf(groupRows(stepsOf(above)))).chips : []),
+    () =>
+      (above ?? []).flatMap(
+        (items) => rowView(leadOf(groupRows(stepsOf(items)))).chips,
+      ),
     [above],
   );
   const { packages } = useTraceAttribution();
