@@ -52,8 +52,31 @@ export type BuildPreview = {
    * key). Only this wallet can sign the transactions it produced.
    */
   sender?: string | null;
+  /**
+   * Who signs for `sender`: `aomi` when Aomi holds its key (an Aomi-managed
+   * wallet, approved by the account that holds it), else `external`.
+   */
+  signer?: BuildSigner | null;
   review_url: string;
 };
+
+export type BuildSigner = {
+  address: string;
+  custody: "aomi" | "external";
+  /** Only for the account that holds an Aomi-managed sender. */
+  yours?: boolean;
+  label?: string | null;
+  /** Where the holding account signs in to approve an Aomi-managed sender. */
+  approve_url?: string;
+};
+
+/**
+ * The sender when Aomi holds its key. No browser wallet can sign for it,
+ * so the page never asks to connect one or to pay.
+ */
+export function managedSender(build: BuildPreview): BuildSigner | null {
+  return build.signer?.custody === "aomi" ? build.signer : null;
+}
 
 /** An unsigned EVM transaction: `value` in wei (decimal), `data` as 0x hex. */
 export type EvmUnsignedTx = { to: string; value?: string; data?: string };

@@ -17,6 +17,7 @@ import {
   isFree,
   isSolana,
   LINK_ERROR,
+  managedSender,
   parseReviewLink,
   ReviewError,
   withPriceGuard,
@@ -36,6 +37,7 @@ import {
   wrongWallet,
   type PayPhase,
 } from "./pay-and-sign";
+import { ManagedSenderNotice } from "./managed-sender";
 import { useBuild } from "./use-build";
 
 const API_BASE = process.env.NEXT_PUBLIC_BACKEND_URL ?? "";
@@ -138,6 +140,7 @@ function Loaded({
   const mismatch = connected ? senderMismatch(build, kit) : null;
   const free = isFree(build.price);
   const family = isSolana(build.chain) ? "Solana" : "EVM";
+  const managed = managedSender(build);
 
   const run = async () => {
     setActionError(null);
@@ -212,8 +215,8 @@ function Loaded({
       : mismatch
         ? "Switch wallet"
         : free
-        ? "Sign"
-        : "Pay and sign";
+          ? "Sign"
+          : "Pay and sign";
 
   const actions = done ? (
     <p className="type-row text-aomi-success">
@@ -227,7 +230,9 @@ function Loaded({
     <p className="type-meta text-aomi-muted">
       Aomi already signed and sent this Build.
     </p>
-  ) : blocked ? null : (
+  ) : blocked ? null : managed ? (
+    <ManagedSenderNotice signer={managed} />
+  ) : (
     <div className="flex flex-col gap-2">
       <AomiButton
         variant="primary"
