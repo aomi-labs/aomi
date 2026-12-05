@@ -961,14 +961,15 @@ describe("WalletReview", () => {
 
     render(<ActivitySidebar />);
 
-    expect(screen.getByText("Allow 0.0075 USDC")).toBeInTheDocument();
-    expect(screen.getByText("Unlimited WETH spending")).toBeInTheDocument();
-    expect(screen.getAllByTestId("approval-effect")).toHaveLength(2);
+    const [exact, unlimited] = screen.getAllByTestId("approval-effect");
+    expect(exact).toHaveTextContent(/^USDC.*0\.0075$/);
+    expect(unlimited).toHaveTextContent(/^WETH.*Unlimited$/);
     fireEvent.click(
       screen.getByRole("button", { name: "Next wallet impact page" }),
     );
-    expect(screen.getByText("Revoke DAI spending")).toBeInTheDocument();
-    expect(screen.getAllByTestId("approval-effect")).toHaveLength(1);
+    const [revoked, ...rest] = screen.getAllByTestId("approval-effect");
+    expect(revoked).toHaveTextContent(/^DAI.*Revoked$/);
+    expect(rest).toHaveLength(0);
   });
 
   it("describes NFT minting and collection-wide access", () => {
@@ -1036,9 +1037,9 @@ describe("WalletReview", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Next wallet impact page" }),
     );
-    expect(
-      screen.getByText("Allow access to all Aomi Pass"),
-    ).toBeInTheDocument();
+    expect(screen.getByTestId("approval-effect")).toHaveTextContent(
+      /^Aomi Pass\s*Entire collection · to .* · .*Allowed$/,
+    );
   });
 
   it("does not show a stale failure warning beside a passed verdict", () => {

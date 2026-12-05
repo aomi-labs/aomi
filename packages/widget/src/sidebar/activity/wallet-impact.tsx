@@ -1,6 +1,6 @@
 "use client";
 import { cn } from "@/lib/cn";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { ExactAmount } from "@/ui/exact-amount";
 import type {
   ActionRequest,
@@ -33,7 +33,7 @@ import {
   assetChangePresentation,
   formatAssetAmount,
   shownAssetAmount,
-  approvalTitle,
+  approvalLimit,
   approvalScope,
   focusRing,
 } from "./presentation";
@@ -291,94 +291,140 @@ function AssetChange({
     .filter((value): value is string => Boolean(value))
     .join(" · ");
 
+  const tone = incoming ? "in" : outgoing ? "out" : "neutral";
+  const mark = (
+    <AssetMark
+      standard={change.standard}
+      icon={change.icon}
+      badge={change.badge}
+      symbol={ticker}
+    />
+  );
+
+  if (
+    !change.tokenId &&
+    change.standard !== "erc721" &&
+    change.standard !== "erc1155"
+  )
+    return (
+      <ChangeRow
+        testId="asset-effect"
+        mark={mark}
+        title={symbol}
+        line={context || presentation.verb}
+        lineTitle={recipient && addressOf(recipient)}
+        tone={tone}
+        valueLabel={
+          unscaled
+            ? `${change.amount} raw units; token decimals unavailable`
+            : presentation.value
+        }
+      >
+        {unscaled ? (
+          <span className="text-aomi-muted font-normal">
+            Amount unavailable
+          </span>
+        ) : (
+          <span>
+            <ExactAmount
+              sign={incoming ? "+" : outgoing ? "−" : ""}
+              shown={amount.shown}
+              exact={amount.raw}
+            />
+            <span className="sr-only"> {symbol}</span>
+          </span>
+        )}
+      </ChangeRow>
+    );
+
   return (
     <div
       data-testid="asset-effect"
       className="flex min-w-0 items-center gap-3 px-1 py-3"
     >
-      <AssetMark
-        standard={change.standard}
-        icon={change.icon}
-        badge={change.badge}
-        symbol={ticker}
-      />
-      {!change.tokenId &&
-      change.standard !== "erc721" &&
-      change.standard !== "erc1155" ? (
-        <>
-          <div className="min-w-0 flex-1">
-            <p className="type-control truncate font-medium" title={symbol}>
-              {symbol}
-            </p>
-            <p
-              className="type-meta text-aomi-muted mt-0.5 truncate"
-              title={recipient && addressOf(recipient)}
-            >
-              {context || presentation.verb}
-            </p>
-          </div>
-          <p
-            className={cn(
-              "type-meta max-w-[60%] truncate whitespace-nowrap text-right font-medium tabular-nums",
-              incoming
-                ? "text-aomi-success"
-                : outgoing
-                  ? "text-aomi-danger"
-                  : "text-aomi-fg",
-            )}
-            aria-label={
-              unscaled
-                ? `${change.amount} raw units; token decimals unavailable`
-                : presentation.value
-            }
-          >
-            {unscaled ? (
-              <span className="text-aomi-muted font-normal">
-                Amount unavailable
-              </span>
-            ) : (
-              <span>
-                <ExactAmount
-                  sign={incoming ? "+" : outgoing ? "−" : ""}
-                  shown={amount.shown}
-                  exact={amount.raw}
-                />
-                <span className="sr-only"> {symbol}</span>
-              </span>
-            )}
+      {mark}
+      <div className="min-w-0 flex-1">
+        <p className="type-eyebrow text-aomi-muted">
+          {presentation.verb}
+          {context ? (
+            <span className="ml-1 normal-case tracking-normal">
+              · {context}
+            </span>
+          ) : null}
+        </p>
+        <p
+          className={cn(
+            "type-control truncate font-medium tabular-nums",
+            TONE[tone],
+          )}
+        >
+          {presentation.value}
+        </p>
+        {presentation.detail ? (
+          <p className="type-meta text-aomi-muted truncate">
+            {presentation.detail}
           </p>
-        </>
-      ) : (
-        <>
-          <div className="min-w-0 flex-1">
-            <p className="type-eyebrow text-aomi-muted">
-              {presentation.verb}
-              {context ? (
-                <span className="ml-1 normal-case tracking-normal">
-                  · {context}
-                </span>
-              ) : null}
-            </p>
-            <p
-              className={cn(
-                "type-control truncate font-medium tabular-nums",
-                incoming
-                  ? "text-aomi-success"
-                  : outgoing
-                    ? "text-aomi-danger"
-                    : "text-aomi-fg",
-              )}
-            >
-              {presentation.value}
-            </p>
-            {presentation.detail ? (
-              <p className="type-meta text-aomi-muted truncate">
-                {presentation.detail}
-              </p>
-            ) : null}
-          </div>
-        </>
-      )}
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/** The amount's colour: green in, red out, neutral for what moves nothing. */
+const TONE = {
+  in: "text-aomi-success",
+  out: "text-aomi-danger",
+  neutral: "text-aomi-fg",
+} as const;
+
+/** One Wallet changes row: the asset's mark, its title over one muted line
+ * (both ellipsize, never wrap), and its value at the end in `tone`'s colour.
+ * Balance changes and permissions share it. */
+function ChangeRow({
+  testId,
+  mark,
+  title,
+  line,
+  lineTitle,
+  tone,
+  valueLabel,
+  children,
+}: {
+  testId: string;
+  mark: ReactNode;
+  title: string;
+  line: string;
+  lineTitle?: string;
+  tone: keyof typeof TONE;
+  valueLabel?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      data-testid={testId}
+      className="flex min-w-0 items-center gap-3 px-1 py-3"
+    >
+      {mark}
+      <div className="min-w-0 flex-1">
+        <p className="type-control truncate font-medium" title={title}>
+          {title}
+        </p>
+        <p
+          className="type-meta text-aomi-muted mt-0.5 truncate"
+          title={lineTitle}
+        >
+          {line}
+        </p>
+      </div>
+      <p
+        className={cn(
+          "type-meta max-w-[60%] truncate whitespace-nowrap text-right font-medium tabular-nums",
+          TONE[tone],
+        )}
+        aria-label={valueLabel}
+      >
+        {children}
+      </p>
     </div>
   );
 }
@@ -388,18 +434,21 @@ function AssetChange({
  * the direction's colour): the token's mark framed as a Library row frames a
  * package's (the host's logo when it vouches for the token, with where a
  * derivative comes from in its corner; else the generic disc with its
- * symbol), or a diamond for an NFT.
+ * symbol), or a diamond for an NFT. A permission puts its glyph (`Corner`)
+ * in the corner.
  */
 function AssetMark({
   standard,
   icon,
   badge,
   symbol,
+  Corner,
 }: {
   standard?: BalanceChange["standard"];
   icon?: string;
   badge?: string;
   symbol?: string;
+  Corner?: typeof KeyIcon;
 }) {
   if (standard === "erc721" || standard === "erc1155")
     return (
@@ -417,9 +466,17 @@ function AssetMark({
       aria-hidden="true"
       data-asset-icon={icon ? "token" : "default"}
       data-token-icon={icon}
-      className="text-aomi-fg flex size-8 shrink-0 items-center justify-center"
+      className="text-aomi-fg relative flex size-8 shrink-0 items-center justify-center"
     >
       <Mark className="size-6" />
+      {Corner ? (
+        <span
+          data-mark-corner
+          className="bg-aomi-raised ring-aomi-raised absolute -bottom-0.5 -right-0.5 flex size-3.5 items-center justify-center rounded-full ring-1"
+        >
+          <Corner className="size-2.5" />
+        </span>
+      ) : null}
     </span>
   );
 }
@@ -447,6 +504,8 @@ function spenderName(
   return chip && chipName(chip);
 }
 
+/** A permission, as a Wallet changes row: the token, "Spending limit · to
+ * <spender> · <network>", and the limit in neutral ink (nothing moves yet). */
 function ApprovalEffect({
   approval,
   request,
@@ -458,7 +517,6 @@ function ApprovalEffect({
   supportedChains?: readonly SupportedChain[];
   spender?: string;
 }) {
-  const revoked = isRevokedApproval(approval);
   const symbol =
     approval.symbol ?? approval.name ?? assetFallback(approval.asset);
   const network = approval.chainId
@@ -469,71 +527,34 @@ function ApprovalEffect({
         request,
         supportedChains,
       );
-  const title = approvalTitle(approval, symbol);
-  const exactTitle = approvalTitle(approval, symbol, true);
-  const scope = approvalScope(approval);
-  const Logo = approval.icon ? traceIcon(approval.icon) : undefined;
+  const line = [
+    approvalScope(approval),
+    `to ${spender ?? shortAddress(approval.spender, { head: 8, tail: 6 })}`,
+    network,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
-    <div
-      data-testid="approval-effect"
-      className="flex min-w-0 items-center gap-3 px-1 py-3"
+    <ChangeRow
+      testId="approval-effect"
+      mark={
+        <AssetMark
+          icon={approval.icon}
+          symbol={approval.symbol ?? undefined}
+          Corner={isRevokedApproval(approval) ? ProhibitIcon : KeyIcon}
+        />
+      }
+      title={approval.tokenId ? `${symbol} #${approval.tokenId}` : symbol}
+      line={line}
+      lineTitle={approval.spender}
+      tone="neutral"
     >
-      <span
-        aria-hidden="true"
-        className={cn(
-          "relative flex size-8 shrink-0 items-center justify-center rounded-full border",
-          revoked
-            ? "border-aomi-success-line bg-aomi-success-tint text-aomi-success"
-            : approval.unlimited
-              ? "border-aomi-warning-line bg-aomi-warning-tint text-aomi-warning"
-              : "border-aomi-accent-outline bg-aomi-accent-subtle text-aomi-accent-strong",
-        )}
-      >
-        {revoked ? (
-          <ProhibitIcon className="size-3.5" />
-        ) : (
-          <KeyIcon className="size-3.5" />
-        )}
-        {Logo ? (
-          // The token the permission is for, as the asset rows draw it.
-          <span
-            data-token-icon={approval.icon}
-            className="bg-aomi-raised ring-aomi-raised absolute -bottom-0.5 -right-0.5 flex size-3.5 items-center justify-center rounded-full ring-1"
-          >
-            <Logo className="text-aomi-fg size-2.5" />
-          </span>
-        ) : null}
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="type-eyebrow text-aomi-muted">
-          {revoked ? "Permission removed" : "Permission requested"}
-          {network ? (
-            <span className="ml-1 normal-case tracking-normal">
-              · {network}
-            </span>
-          ) : null}
-        </p>
-        <p
-          className={cn(
-            "type-control truncate font-medium",
-            approval.unlimited && !revoked
-              ? "text-aomi-warning"
-              : "text-aomi-fg",
-          )}
-          title={groupedExact(exactTitle)}
-        >
-          <ExactAmount shown={title} exact={exactTitle} />
-        </p>
-        <p
-          className="type-meta text-aomi-muted truncate"
-          title={approval.spender}
-        >
-          {scope} · To{" "}
-          {spender ?? shortAddress(approval.spender, { head: 8, tail: 6 })}
-        </p>
-      </div>
-    </div>
+      <ExactAmount
+        shown={approvalLimit(approval)}
+        exact={approvalLimit(approval, true)}
+      />
+    </ChangeRow>
   );
 }
 

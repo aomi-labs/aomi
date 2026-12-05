@@ -56,6 +56,10 @@ function review(
   );
 }
 
+/** A Wallet changes row's title, line and value. */
+const rowText = (row: HTMLElement) =>
+  [...row.querySelectorAll("p")].map((line) => line.textContent);
+
 describe("sidebar wallet disclosures", () => {
   it("names an unknown token and its amount by the host's on-chain symbol and decimals", () => {
     const aBasUSDC = "0x4e65fe4dba92790696d040ac24aa414708f5c0ab";
@@ -115,10 +119,79 @@ describe("sidebar wallet disclosures", () => {
         },
       ],
     );
-    const effect = screen.getByTestId("approval-effect");
-    expect(effect).toHaveTextContent("To LI.FI Diamond");
     // A cap rounds up and keeps its precision's zeros.
-    expect(effect).toHaveTextContent("Allow 54.80 USDT");
+    expect(rowText(screen.getByTestId("approval-effect"))).toEqual([
+      "USDT",
+      "Spending limit · to LI.FI Diamond · Chain 8453",
+      "54.80",
+    ]);
+  });
+
+  it("draws a permission with the Wallet changes row's anatomy (Round 12)", () => {
+    const usdc = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
+    const vault = "0xe9ba4e0b4ff1a7bd1c3a1dc0d3a0bf6c0b2bd3a1";
+    review(
+      baseCall(vault, "approval", {
+        balanceChanges: [
+          {
+            account,
+            asset: vault,
+            amount: "178100000000000000",
+            direction: "in",
+            standard: "erc20",
+            // An unknown token, named by what it claims on chain.
+            symbol: "gtUSDCp",
+            name: "Gauntlet USDC Prime",
+            decimals: 18,
+            chainId: 8453,
+          },
+        ],
+        approvals: [
+          {
+            account,
+            spender,
+            asset: usdc,
+            kind: "allowance",
+            standard: "erc20",
+            amount: "1",
+            symbol: "USDC",
+            decimals: 6,
+            approved: true,
+            unlimited: true,
+            chainId: 8453,
+            icon: "token:usdc",
+          },
+        ],
+      }),
+    );
+    const change = screen.getByTestId("asset-effect");
+    const permission = screen.getByTestId("approval-effect");
+    expect(rowText(change)).toEqual([
+      "gtUSDCp",
+      expect.stringMatching(/^Gauntlet USDC Prime · /),
+      "+0.1781 gtUSDCp",
+    ]);
+    expect(rowText(permission)).toEqual([
+      "USDC",
+      "Spending limit · to 0x222222…222222 · Chain 8453",
+      "Unlimited",
+    ]);
+    // One anatomy: the same element and classes, line by line; the limit in
+    // neutral ink, since nothing moves yet.
+    const [title, line, value] = permission.querySelectorAll("p");
+    const [, , amount] = change.querySelectorAll("p");
+    expect(permission.className).toBe(change.className);
+    expect(title!.className).toBe(change.querySelector("p")!.className);
+    expect(line!.className).toBe(change.querySelectorAll("p")[1]!.className);
+    expect(line).toHaveClass("truncate");
+    expect(value!.className).toBe(
+      amount!.className.replace("text-aomi-success", "text-aomi-fg"),
+    );
+    // The token's own mark, a key in its corner; no permission disc.
+    const mark = permission.querySelector<HTMLElement>("[data-asset-icon]")!;
+    expect(mark.dataset.tokenIcon).toBe("token:usdc");
+    expect(mark.querySelector("[data-mark-corner] svg")).not.toBeNull();
+    expect(permission).not.toHaveTextContent(/permission/i);
   });
 
   it("names a plain send's recipient on its outgoing change from the card's details", () => {
@@ -162,14 +235,14 @@ describe("sidebar wallet disclosures", () => {
       amount: "42",
       decimals: 0,
       symbol: "TEST",
-      expected: "Allow 42 TEST",
+      expected: ["TEST", "Spending limit · to 0x222222…222222 · Chain 1", "42"],
     },
     {
       kind: "token",
       standard: "erc721",
       tokenId: "7",
       symbol: "NFT",
-      expected: "Approve NFT #7",
+      expected: ["NFT #7", "One NFT · to 0x222222…222222 · Chain 1", "Allowed"],
     },
   ] as const)(
     "preserves $kind permissions beside unrelated balance changes",
@@ -220,11 +293,8 @@ describe("sidebar wallet disclosures", () => {
           ],
         },
       });
-      expect(screen.getByTestId("approval-effect")).toHaveTextContent(
+      expect(rowText(screen.getByTestId("approval-effect"))).toEqual(
         permission.expected,
-      );
-      expect(screen.getByTestId("approval-effect")).toHaveTextContent(
-        "To 0x222222…222222",
       );
     },
   );
@@ -342,17 +412,16 @@ describe("sidebar wallet disclosures", () => {
       expect(badged.dataset.tokenBadge).toBe(
         `${origin}/api/packages/aomi%2Faave/icon`,
       );
-      const badge = screen
+      // A permission leads with its token's mark, a key in the corner.
+      const permission = screen
         .getByTestId("approval-effect")
-        .querySelector<HTMLElement>("[data-token-icon]");
-      expect(badge?.dataset.tokenIcon).toBe("token:usdc-r0123456789ab");
-      const badgeLogo = badge!.querySelector<HTMLElement>("[data-token-mark]")!;
-      expect(badgeLogo.dataset.tokenMark).toBe(
-        `${origin}/api/tokens/usdc-r0123456789ab/icon`,
-      );
-      // The token in neutral ink; the permission glyph keeps its colour.
-      expect(badgeLogo).toHaveClass("text-aomi-fg");
-      expect(badge!.parentElement).toHaveClass("text-aomi-accent-strong");
+        .querySelector<HTMLElement>("[data-asset-icon]")!;
+      expect(permission.dataset.tokenIcon).toBe("token:usdc-r0123456789ab");
+      expect(
+        permission.querySelector<HTMLElement>("[data-token-mark]")!.dataset
+          .tokenMark,
+      ).toBe(`${origin}/api/tokens/usdc-r0123456789ab/icon`);
+      expect(permission.querySelector("[data-mark-corner]")).not.toBeNull();
     },
   );
 
@@ -389,9 +458,7 @@ describe("sidebar wallet disclosures", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Next wallet impact page" }),
     );
-    expect(screen.getByTestId("approval-effect")).toHaveTextContent(
-      "Allow 3 TEST",
-    );
+    expect(rowText(screen.getByTestId("approval-effect"))[2]).toBe("3");
   });
 
   it("rounds long amounts like chips, exact on hover, never clipped (G7 s4)", () => {
@@ -459,9 +526,12 @@ describe("sidebar wallet disclosures", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Next wallet impact page" }),
     );
-    const title = screen.getByText("Allow 0.008629 WETH");
-    expect(title).toHaveAttribute("title", "Allow 0.008628513992210969 WETH");
-    expect(title.closest("p")).toHaveClass("truncate");
+    const limit = screen
+      .getByTestId("approval-effect")
+      .querySelector<HTMLElement>("button[title]")!;
+    expect(limit).toHaveTextContent(/^0\.008629$/);
+    expect(limit).toHaveAttribute("title", "0.008628513992210969");
+    expect(limit.closest("p")).toHaveClass("truncate", "whitespace-nowrap");
   });
 
   it("does not turn missing Solana effect decoding into a no-change assurance", () => {

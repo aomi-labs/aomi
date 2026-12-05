@@ -138,44 +138,26 @@ export function assetChangePresentation(
   };
 }
 
-/** `exact`: the full amount, for the hover; the row shows it cut like chips,
- * rounded up since it is a cap. Only the backend's `unlimited` flag reads
- * unlimited; a finite cap, however large, shows its number. */
-export function approvalTitle(
-  approval: ApprovalChange,
-  symbol: string,
-  exact = false,
-): string {
-  const revoked = isRevokedApproval(approval);
-  if (approval.kind === "allowance") {
-    if (revoked) return `Revoke ${symbol} spending`;
-    if (approval.unlimited) return `Unlimited ${symbol} spending`;
-    const amount = formatAssetAmount(
-      approval.amount ?? "0",
-      approval.decimals ?? undefined,
-    );
-    return `Allow ${exact ? amount : shownAmount(amount, "up")} ${symbol}`;
-  }
-
-  const token = approval.tokenId ? `${symbol} #${approval.tokenId}` : symbol;
-  if (approval.kind === "token") {
-    return revoked ? `Revoke ${token} approval` : `Approve ${token}`;
-  }
-  return revoked
-    ? `Revoke access to all ${symbol}`
-    : `Allow access to all ${symbol}`;
-}
-
+/** What a permission covers, the first part of its row's line. */
 export function approvalScope(approval: ApprovalChange): string {
-  if (isRevokedApproval(approval)) {
-    if (approval.kind === "operator") return "Collection access removed";
-    if (approval.kind === "token") return "NFT access removed";
-    return "Spending access removed";
-  }
   if (approval.kind === "operator") return "Entire collection";
   if (approval.kind === "token") return "One NFT";
-  if (approval.unlimited) return "No spending limit";
   return "Spending limit";
+}
+
+/** A permission's value at its row's end: the spending limit (rounded up
+ * like chips, since it is a cap; in full when `exact`), "Unlimited",
+ * "Revoked", or "Allowed" for NFT access. Only the backend's `unlimited`
+ * flag reads unlimited; a finite cap, however large, shows its number. */
+export function approvalLimit(approval: ApprovalChange, exact = false): string {
+  if (isRevokedApproval(approval)) return "Revoked";
+  if (approval.kind !== "allowance") return "Allowed";
+  if (approval.unlimited) return "Unlimited";
+  const amount = formatAssetAmount(
+    approval.amount ?? "0",
+    approval.decimals ?? undefined,
+  );
+  return exact ? amount : shownAmount(amount, "up");
 }
 
 export function isRevokedApproval(approval: ApprovalChange): boolean {
