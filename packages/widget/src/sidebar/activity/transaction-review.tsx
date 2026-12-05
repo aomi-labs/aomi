@@ -278,6 +278,7 @@ export function TransactionReview({
                 ? undefined
                 : "none"
           }
+          networkFee={simulation?.networkFee}
           gas={simulationCostSummary(simulation)}
           fee={
             simulation?.fees.length
@@ -459,9 +460,10 @@ function SigningRequestMetadata({
 
 /**
  * The facts under the balance changes, in two lines. Line 1: the signing
- * wallet and how it signs. Line 2: the checks (simulation, and the guard's
- * coverage beside it so a pass is never the only check shown); a click opens
- * the guard's reasons and the gas, with the simulated fee in full.
+ * wallet, how it signs and the network fee. Line 2: the checks (simulation,
+ * and the guard's coverage beside it so a pass is never the only check
+ * shown); a click opens the guard's reasons and the gas, with the simulated
+ * fee in full.
  */
 function ReviewFacts({
   signers,
@@ -469,6 +471,7 @@ function ReviewFacts({
   check,
   coverage,
   guard,
+  networkFee,
   gas,
   fee,
 }: {
@@ -480,6 +483,8 @@ function ReviewFacts({
   /** How much of the request the guards check; shown beside the simulation
    * so the reader always sees it, not only when it is limited. */
   guard?: "full" | "limited" | "none";
+  /** The host's network fee text (`0.0000014 ETH (< $0.01)`). */
+  networkFee?: string;
   gas: string;
   /** The simulated fee exactly; `gas` rounds it. */
   fee?: string;
@@ -511,8 +516,8 @@ function ReviewFacts({
   return (
     <div className="type-meta flex min-w-0 flex-col gap-2">
       {signers.length > 0 || signatures > 1 ? (
-        // One line: the addresses give way (shorter, then an ellipsis)
-        // before the signature count does.
+        // One line: the fee gives way first, then the addresses (shorter,
+        // then an ellipsis); the signature count never does.
         <p className="flex min-w-0 items-center gap-1.5 whitespace-nowrap">
           <WalletIcon className="text-aomi-muted size-3.5 shrink-0" />
           {signers.map((signer, index) => (
@@ -539,6 +544,14 @@ function ReviewFacts({
                 full={`${signaturesLabel}, in order`}
                 short={signaturesLabel}
               />
+            </span>
+          ) : null}
+          {networkFee ? (
+            <span
+              title={`Network fee ≈ ${networkFee}`}
+              className="text-aomi-muted min-w-0 shrink-[999] truncate"
+            >
+              <span aria-hidden="true">· </span>Fee ≈ {networkFee}
             </span>
           ) : null}
         </p>

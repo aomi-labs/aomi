@@ -8968,6 +8968,10 @@
             "items": {
               "$ref": "#/components/schemas/PipelineLog"
             }
+          },
+          "networkFee": {
+            "type": "string",
+            "description": "The network fee as a review shows it: the native amount to two significant digits, with its USD value when the coin has a price (`0.0000014 ETH (< $0.01)`); absent when the fee is unknown."
           }
         }
       },

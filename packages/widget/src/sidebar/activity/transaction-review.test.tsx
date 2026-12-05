@@ -112,6 +112,20 @@ describe("TransactionReview labels", () => {
     expect(screen.getByText("· simulated 0.012345 SOL")).toBeInTheDocument();
   });
 
+  it("shows the host's network fee after the signing wallet, on its line", () => {
+    const request = transactions(1);
+    show({
+      ...request,
+      simulation: { ...simulation(), networkFee: "0.0000014 ETH (< $0.01)" },
+    } as ActionRequest);
+    const fee = screen.getByTitle("Network fee ≈ 0.0000014 ETH (< $0.01)");
+    expect(fee).toHaveTextContent("· Fee ≈ 0.0000014 ETH (< $0.01)");
+    expect(fee.parentElement).toBe(
+      screen.getByLabelText(`Signing wallet ${SIGNER}`).parentElement,
+    );
+    expect(fee).toHaveClass("truncate");
+  });
+
   it("limited_coverage_reason_shown_beside_approve", () => {
     const request = transactions(1);
     show({
