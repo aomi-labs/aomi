@@ -331,8 +331,9 @@ export async function executeWalletKitTransaction({
 
 /**
  * Whether the connected wallet may be asked to bundle on `chainId`, and why:
- * unless its capabilities say atomic batching is `unsupported` there. An
- * empty or missing answer proves nothing; a wallet that can't batch refuses
+ * unless its capabilities say atomic batching is `unsupported` there, or the
+ * wallet answered without `atomic` for the chain (MetaMask's way of saying
+ * no). An unanswered probe proves nothing; a wallet that can't batch refuses
  * the bundle before sending anything, and the calls go one by one.
  */
 export function describeAtomicBatch(
@@ -344,12 +345,15 @@ export function describeAtomicBatch(
     | undefined;
   const entry = (record?.[`eip155:${chainId}`] ??
     record?.[String(chainId)] ??
-    record?.[`0x${chainId.toString(16)}`]) as
+    record?.[`0x${chainId.toString(16)}`] ??
+    record?.["0"]) as
     | (WalletCapabilities & { atomicBatch?: { supported?: boolean } })
     | undefined;
   const status = entry?.atomic?.status;
   if (status === "unsupported" && entry?.atomicBatch?.supported !== true)
     return { supported: false, reason: "atomic-unsupported", status };
+  if (record && !status && entry?.atomicBatch?.supported !== true)
+    return { supported: false, reason: "atomic-missing" };
   return { supported: true, reason: status ? "atomic" : "unknown", status };
 }
 
@@ -391,7 +395,9 @@ export async function sendWalletCallBundle({
 }: {
   calls: WalletExecutionCallList;
   state: WalletExecutionKitState;
-  onPhase?: (phase: "switching_chain" | "awaiting_wallet") => void;
+  onPhase?: (
+    phase: "switching_chain" | "awaiting_wallet" | "one_by_one",
+  ) => void;
   onRefused?: () => void;
 }): Promise<string[]> {
   const { sendTransactionAsync, sendCallsSyncAsync, switchChainAsync } = state;
@@ -415,8 +421,10 @@ export async function sendWalletCallBundle({
       // executeWalletKitTransaction does: later legs may depend on earlier ones.
       sendTransactionAsync: async (args) => {
         const previous = sent[sent.length - 1];
-        if (!previous) onRefused?.();
-        else {
+        if (!previous) {
+          onRefused?.();
+          onPhase?.("one_by_one");
+        } else {
           const receipt = await waitForReceipt(
             state,
             previous.chainId,

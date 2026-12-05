@@ -129,7 +129,20 @@ export function viemSigner(wallet: WalletClient): EvmWallet {
         throw error;
       }
       onPhase?.("submitting");
-      const { status, receipts = [] } = await wallet.waitForCallsStatus({ id });
+      // Accepted: whatever the status query answers, the calls may land.
+      const { status, receipts = [] } = await wallet
+        .waitForCallsStatus({ id })
+        .catch((cause: unknown) => {
+          throw Object.assign(
+            new Error(
+              "The wallet accepted the calls; their outcome is unknown",
+              {
+                cause,
+              },
+            ),
+            { callsId: id },
+          );
+        });
       if (status !== "success" || receipts.length === 0)
         throw new AomiError(
           "calls_failed",
