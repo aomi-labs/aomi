@@ -8,9 +8,9 @@ import {
   chipLabel,
   chipRank,
   chipTitle,
-  foldMoved,
   groupMembers,
   groupRows,
+  placeMoves,
   stepView,
   sumChips,
   withoutRepeats,
@@ -47,16 +47,141 @@ const write = (noun: string, extra = {}) =>
 const check = (noun: string) => step("Checked", noun);
 const group = (key: string) => ({ group: { key } });
 
-describe("a simulation's moved result", () => {
+describe("a simulation's moves", () => {
+  const usdcOut = amount(BASE, "0.1", "USDC", {
+    direction: "out",
+    label: "−0.1 USDC",
+  });
+  const aTokenIn = amount(BASE, "0.1", "aBasUSDC", {
+    direction: "in",
+    label: "+0.1 aBasUSDC",
+  });
+  const simulated = (
+    extra: Partial<Pick<Display, "absorb" | "chips" | "moves">> = {},
+  ) =>
+    step("Simulated", "2 transactions", {
+      tier: 1,
+      icon: "glyph:simulate",
+      chips: [BASE, count(2, "transactions")],
+      ...extra,
+    });
+  const approval = step("Prepared", "USDC approval", {
+    tier: 1,
+    icon: "glyph:approve",
+    chips: [BASE, allowance(BASE, "USDC", "0.1")],
+    refs: ["call:1", "eip155:8453:0xusdc"],
+    absorb: { kind: "approve", into: ["eip155:8453:0xpool"] },
+  });
+  const supply = write("Aave USDC supply", {
+    chips: [BASE, amount(BASE, "0.1", "USDC"), STAGED],
+    refs: ["call:2", "eip155:8453:0xpool"],
+  });
+  const labels = (displays: Display[]) =>
+    placeMoves(steps(displays)).map((s) =>
+      s.view.chips.map((chip) => chip.label),
+    );
+
+  it("go on the step that staged each transaction; the approval keeps its limit, the simulation folds", () => {
+    expect(
+      labels([
+        approval,
+        supply,
+        simulated({
+          absorb: { kind: "simulate", into: ["call:1", "call:2"] },
+          moves: [{ into: ["call:2"], chips: [usdcOut, aTokenIn] }],
+        }),
+      ]),
+    ).toEqual([
+      ["Base", "0.1 USDC"],
+      // After the step's own amount, before its status.
+      ["Base", "0.1 USDC", "−0.1 USDC", "+0.1 aBasUSDC", "Staged"],
+    ]);
+  });
+
+  it("give each of two prepares its own, with their details", () => {
+    const withdraw = write("Aave withdrawal", { refs: ["call:3"] });
+    const swap = write("USDC to USDT swap", {
+      refs: ["call:5"],
+      details: [{ label: "Route", value: "Uniswap" }],
+    });
+    const sent = { label: "Sent", chip: usdcOut };
+    const folded = placeMoves(
+      steps([
+        withdraw,
+        swap,
+        simulated({
+          absorb: { kind: "simulate", into: ["call:3", "call:5"] },
+          moves: [
+            { into: ["call:3"], chips: [aTokenIn] },
+            { into: ["call:5"], chips: [usdcOut], details: [sent] },
+          ],
+        }),
+      ]),
+    );
+    expect(folded.map((s) => s.view.chips.map((chip) => chip.label))).toEqual([
+      ["Base", "+0.1 aBasUSDC", "Staged"],
+      ["Base", "−0.1 USDC", "Staged"],
+    ]);
+    expect(folded[0]!.view.display?.details).toBeUndefined();
+    expect(folded[1]!.view.display?.details).toEqual([
+      { label: "Route", value: "Uniswap" },
+      sent,
+    ]);
+  });
+
+  it("stay on the simulation row when no step holds them, which then stays", () => {
+    const sent = { label: "Sent", chip: usdcOut };
+    const rows = placeMoves(
+      steps([
+        supply,
+        simulated({
+          absorb: { kind: "simulate", into: ["call:2", "call:9"] },
+          moves: [
+            { into: ["call:2"], chips: [aTokenIn] },
+            { into: ["call:9"], chips: [usdcOut], details: [sent] },
+          ],
+        }),
+      ]),
+    );
+    expect(rows.map((s) => s.view.chips.map((chip) => chip.label))).toEqual([
+      ["Base", "0.1 USDC", "+0.1 aBasUSDC", "Staged"],
+      ["Base", "−0.1 USDC", "2 transactions"],
+    ]);
+    expect(rows[1]!.view.display?.details).toEqual([sent]);
+  });
+
+  it("still place without `absorb`, and the row keeps the changes no transaction ran", () => {
+    const unplaced = amount(BASE, "1", "USDC", {
+      direction: "out",
+      label: "−1 USDC",
+    });
+    expect(
+      labels([
+        supply,
+        simulated({
+          chips: [BASE, unplaced, count(2, "transactions")],
+          moves: [{ into: ["call:2"], chips: [aTokenIn] }],
+        }),
+      ]),
+    ).toEqual([
+      ["Base", "0.1 USDC", "+0.1 aBasUSDC", "Staged"],
+      ["Base", "−1 USDC", "2 transactions"],
+    ]);
+  });
+});
+
+describe("a simulation stored before `moves`", () => {
   const out = amount(BASE, "5", "USDC", { direction: "out", label: "−5 USDC" });
   const received = amount(BASE, "4.99", "USDT", {
     direction: "in",
     label: "+4.99 USDT",
   });
-  const simulated = (into: string[], chip = out, extra = {}) =>
+  // Its amounts were its own chips too, and its `result`.
+  const simulated = (into: string[], chip = out, extra = { received }) =>
     step("Simulated", "transactions", {
       tier: 1,
       icon: "glyph:simulate",
+      chips: [BASE, chip, extra.received],
       absorb: { kind: "simulate", into },
       result: { kind: "moved", chip, ...extra },
     });
@@ -68,12 +193,8 @@ describe("a simulation's moved result", () => {
       absorb: { kind: "approve", into: ["eip155:8453:0xrouter"] },
     });
     const swap = write("swap", { refs: ["call:1", "call:2"] });
-    const folded = foldMoved(
-      steps([
-        approval,
-        swap,
-        simulated(["call:1", "call:2"], out, { received }),
-      ]),
+    const folded = placeMoves(
+      steps([approval, swap, simulated(["call:1", "call:2"])]),
     );
     // Its amounts show once, after the swap's pills, never on the approval.
     expect(folded.map((s) => s.view.chips.map((chip) => chip.label))).toEqual([
@@ -86,16 +207,17 @@ describe("a simulation's moved result", () => {
     const withdraw = write("Morpho vault withdrawal", { refs: ["tx-1"] });
     const swap = write("USDT to USDC swap", { refs: ["tx-2"] });
     const labels = (displays: Display[]) =>
-      foldMoved(steps(displays)).map((s) =>
+      placeMoves(steps(displays)).map((s) =>
         s.view.chips.map((chip) => chip.label),
       );
-    const both = simulated(["tx-1", "tx-2"], out, { received });
+    const both = simulated(["tx-1", "tx-2"]);
+    const kept = ["Base", "−5 USDC", "+4.99 USDT"];
     expect(labels([withdraw, swap, both])).toEqual([
       ["Base", "Staged"],
       ["Base", "Staged"],
-      ["Base"],
+      kept,
     ]);
-    expect(labels([swap, both])).toEqual([["Base", "Staged"], ["Base"]]);
+    expect(labels([swap, both])).toEqual([["Base", "Staged"], kept]);
     // An approval staged apart is another step's call too.
     const approval = step("Staged", "USDC approval", {
       tier: 1,
@@ -105,7 +227,7 @@ describe("a simulation's moved result", () => {
     expect(labels([approval, swap, both])).toEqual([
       ["Base"],
       ["Base", "Staged"],
-      ["Base"],
+      kept,
     ]);
   });
 
@@ -121,7 +243,7 @@ describe("a simulation's moved result", () => {
       absorb: { kind: "simulate", into: ["tx-1"] },
       chips: [BASE, out, usdt, received],
     });
-    const folded = foldMoved(steps([withdraw, several]));
+    const folded = placeMoves(steps([withdraw, several]));
     expect(folded.map((s) => s.view.chips.map((chip) => chip.label))).toEqual([
       ["Base", "−5 USDC", "−3 USDT", "+4.99 USDT", "Staged"],
     ]);
@@ -137,9 +259,7 @@ describe("a simulation's moved result", () => {
         STAGED,
       ],
     });
-    const [row] = foldMoved(
-      steps([swap, simulated(["tx-1"], out, { received })]),
-    );
+    const [row] = placeMoves(steps([swap, simulated(["tx-1"])]));
     expect(row!.view.chips.map((chip) => chip.label)).toEqual([
       "Base",
       "Swap",

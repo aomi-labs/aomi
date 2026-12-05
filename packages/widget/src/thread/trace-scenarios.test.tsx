@@ -578,6 +578,108 @@ describe("review scenarios, rendered", () => {
     }
   });
 
+  describe("P16: a passed simulation's moves", () => {
+    const staged = status("staged", "Staged");
+    const approve = step("Prepared", "USDC approval", {
+      tier: 1,
+      icon: "glyph:approve",
+      chips: [BASE, allowance(BASE, "USDC", "0.1")],
+      refs: ["call:1", "eip155:8453:0xusdc"],
+      absorb: { kind: "approve", into: ["eip155:8453:0xpool"] },
+    });
+    const supply = step("Prepared", "Aave USDC supply", {
+      tier: 1,
+      icon: "glyph:prepare",
+      chips: [BASE, amount(BASE, "0.1", "USDC"), staged],
+      refs: ["call:2", "eip155:8453:0xpool"],
+    });
+    const simulation = step("Simulated", "2 transactions", {
+      tier: 1,
+      icon: "glyph:simulate",
+      chips: [BASE, count(2, "transactions")],
+    });
+    const passed: Display = {
+      ...simulation,
+      absorb: { kind: "simulate", into: ["call:1", "call:2"] },
+      moves: [
+        {
+          into: ["call:2"],
+          chips: [
+            amount(BASE, "0.1", "USDC", {
+              direction: "out",
+              label: "−0.1 USDC",
+            }),
+            amount(BASE, "0.1", "aBasUSDC", {
+              direction: "in",
+              label: "+0.1 aBasUSDC",
+            }),
+          ],
+        },
+      ],
+    };
+    const moved = ["−0.1 USDC", "+0.1 aBasUSDC"];
+    const prepared = [part("1", approve), part("2", supply)];
+    const chipNamed = (root: Element, label: string) =>
+      [...root.querySelectorAll("[data-chip]")].find(
+        (chip) => chip.textContent === label,
+      )!;
+
+    it("pop into the prepare row live and stay; the closed header leads with it", () => {
+      vi.useFakeTimers();
+      try {
+        const running = part("3", simulation, {
+          result: { status: "working" },
+          running: true,
+        });
+        const view = renderParts([...prepared, running], true);
+        act(() => vi.advanceTimersByTime(3_000));
+        const burst =
+          view.container.querySelector<HTMLElement>(".aui-trace-burst")!;
+        fireEvent.click(lineOf(burst));
+        view.rerender(
+          <WorkingTrace
+            running
+            items={buildTraceItems([...prepared, part("3", passed)], [])}
+            revealed={3}
+          />,
+        );
+        // The pop survives the beat's next render.
+        act(() => vi.advanceTimersByTime(3_000));
+        const rows = burst.querySelectorAll(".aui-working-step");
+        // The simulation folded away; the approval keeps only its limit.
+        expect(rows).toHaveLength(2);
+        expect(pillsOf(rows[0]!)).toEqual(["Base", "0.1 USDC"]);
+        expect(pillsOf(rows[1]!)).toEqual([
+          "Base",
+          "0.1 USDC",
+          ...moved,
+          "Staged",
+        ]);
+        for (const label of moved)
+          expect(chipNamed(rows[1]!, label)).toHaveClass("animate-in");
+        expect(chipNamed(rows[1]!, "Staged")).not.toHaveClass("animate-in");
+        fireEvent.click(lineOf(burst));
+        expect(titleOf(lineOf(burst))).toHaveTextContent(
+          "Prepared Aave USDC supply",
+        );
+        expect(pillsOf(lineOf(burst))).toEqual(expect.arrayContaining(moved));
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("are already in place on replay, without animation", () => {
+      const view = renderParts([...prepared, part("3", passed)]);
+      const burst =
+        view.container.querySelector<HTMLElement>(".aui-trace-burst")!;
+      fireEvent.click(lineOf(burst));
+      const rows = burst.querySelectorAll(".aui-working-step");
+      expect(rows).toHaveLength(2);
+      for (const label of moved)
+        expect(chipNamed(rows[1]!, label)).not.toHaveClass("animate-in");
+    });
+  });
+
   it("B6: a member keeps its own chips, and an amount shows once", () => {
     const group = { key: "g:3b8f2a6c1d09e754" };
     const holdings = (name: string, chip: DisplayChip, who = true) =>

@@ -407,7 +407,7 @@ describe("WorkingTrace", () => {
     expect(header.container.querySelector("button")).toBeNull();
   });
 
-  it("animates only badges that arrive on an existing live row", () => {
+  it("animates only badges that arrive on an existing live row, and lets them finish", () => {
     const row = (chips: DisplayChip[], done = true) => (
       <ToolStepRow
         view={view({ chips, done })}
@@ -427,12 +427,15 @@ describe("WorkingTrace", () => {
     expect(getByText("Pending").parentElement).not.toHaveClass("animate-in");
 
     rerender(row([base, success]));
-    expect(getByText("Base").parentElement).not.toHaveClass("animate-in");
     expect(getByText("Success").parentElement).toHaveClass("animate-in");
 
+    // A later render keeps the arrival class (the pop isn't cut short); the
+    // badge the row mounted with never gets it.
     rerender(row([base, success]));
-    expect(getByText("Base").parentElement).not.toHaveClass("animate-in");
-    expect(getByText("Success").parentElement).not.toHaveClass("animate-in");
+    expect(getByText("Base").parentElement).toHaveClass("animate-in");
+    expect(getByText("Success").parentElement).toHaveClass("animate-in");
+    rerender(row([pending]));
+    expect(getByText("Pending").parentElement).not.toHaveClass("animate-in");
   });
 
   it("shows Working and its timer before the first step arrives", () => {

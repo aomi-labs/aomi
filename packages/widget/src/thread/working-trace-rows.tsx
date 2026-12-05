@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { type FC, memo, useEffect, useRef } from "react";
+import { type FC, memo, useRef } from "react";
 import { TextMessagePartProvider } from "@assistant-ui/react";
 import { CaretRightIcon, ClockIcon, XIcon } from "@/icons/ui-icons";
 
@@ -199,10 +199,9 @@ export const ToolStepRow: FC<{
   const Icon = traceIcon(view.icon, packages);
   // The host sends at most four chips and a status, in its order.
   const chipKeys = chipKeysOf(view.chips);
-  const seenChipKeys = useRef(new Set(animate ? [] : chipKeys));
-  useEffect(() => {
-    chipKeys.forEach((key) => seenChipKeys.current.add(key));
-  });
+  // A chip that arrives on a live row keeps its arrival class, so the next
+  // render can't cut the pop short; the ones the row mounted with never pop.
+  const mountedChipKeys = useRef(new Set(animate ? [] : chipKeys));
 
   return (
     <div
@@ -274,7 +273,7 @@ export const ToolStepRow: FC<{
               index={i}
               animate={
                 animate ||
-                (animateUpdates && !seenChipKeys.current.has(chipKeys[i]!))
+                (animateUpdates && !mountedChipKeys.current.has(chipKeys[i]!))
               }
             />
           ))}

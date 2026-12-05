@@ -423,8 +423,11 @@ const holds = (view: StepView, into: readonly string[]) =>
 /** Pills a row shows before its status (the host's cap). */
 const CHIPS = 4;
 
-/** A row's chips with `moved` where the host puts amounts: after what the
- * row is about, before its own amounts and counts, within the cap. */
+/** What one simulated transaction moved, for the step that staged `into`. */
+type Move = NonNullable<Display["moves"]>[number];
+
+/** A row's chips with `moved` after its own amounts, before its counts and
+ * status, within the cap. */
 function withMoved(
   chips: readonly DisplayChip[],
   moved: readonly DisplayChip[],
@@ -432,10 +435,11 @@ function withMoved(
   const status = chips.filter((chip) => chip.kind === "status");
   const rest = chips.filter((chip) => chip.kind !== "status");
   const said = new Set(rest.map(chipKey));
-  const found = rest.findIndex(
-    (chip) => isFound(chip) || chip.kind === "count",
+  const amounts = rest.findLastIndex(
+    (chip) => chip.kind === "amount" || chip.kind === "unbound",
   );
-  const at = found < 0 ? rest.length : found;
+  const counts = rest.findIndex((chip) => chip.kind === "count");
+  const at = amounts >= 0 ? amounts + 1 : counts >= 0 ? counts : rest.length;
   return [
     ...rest.slice(0, at),
     ...moved.filter((chip) => !said.has(chipKey(chip))),
@@ -445,51 +449,70 @@ function withMoved(
     .concat(status);
 }
 
+/** A view with `moves` shown on it: their chips placed, their details added. */
+function withMoves(view: StepView, moves: readonly Move[]): StepView {
+  const details = moves.flatMap((move) => move.details ?? []);
+  return {
+    ...view,
+    chips: withMoved(
+      view.chips,
+      moves.flatMap((move) => move.chips),
+    ),
+    display: details.length
+      ? {
+          ...view.display!,
+          details: [...(view.display!.details ?? []), ...details],
+        }
+      : view.display,
+  };
+}
+
+/** What a passed simulation moved, per transaction: the host's `moves`. A
+ * display stored before them folded whole into the step holding every call
+ * it simulated: one move of its moved result (else its amount chips). */
+function movesOf(view: StepView): readonly Move[] {
+  const { moves, absorb, result } = view.display ?? {};
+  if (moves) return moves;
+  if (absorb?.kind !== "simulate") return [];
+  const chips =
+    result?.kind === "moved"
+      ? [result.chip, ...(result.received ? [result.received] : [])]
+      : view.chips
+          .filter((chip) => chip.kind === "amount" && chip.direction)
+          .slice(0, CHIPS);
+  return [{ into: absorb.into, chips }];
+}
+
 /**
- * A passed simulation folds into the one step of the burst that staged every
- * call it simulated (never an approval: it only grants): that row shows what
- * moved (`−54.79 USDT`, `+54.51 USDC`, or with several one way its amount
- * chips) and the simulation's own row goes.
- * When its calls are several steps', nothing says which moved what: the
- * simulation keeps its row and its amounts.
+ * A passed simulation shows what each transaction moved on the one step of
+ * the burst that staged it (`−0.1 USDC · +0.1 aBasUSDC` on a supply; an
+ * approval moves nothing). A move no step holds stays on the simulation row.
+ * The row folds away when the host lets it (`absorb`: every change is in a
+ * move) and every move found its step.
  */
-export function foldMoved<S extends { view: StepView }>(
+export function placeMoves<S extends { view: StepView }>(
   steps: readonly S[],
 ): S[] {
   const views = steps.map((step) => step.view);
-  const moved = new Map<StepView, DisplayChip[]>();
+  const placed = new Map<StepView, Move[]>();
   const absorbed = new Set<StepView>();
   for (const simulation of views) {
-    const { absorb, result } = simulation.display ?? {};
-    if (absorb?.kind !== "simulate" || simulation.outcome === "failed")
-      continue;
-    const [into, ...more] = views.filter(
-      (view) =>
-        view !== simulation &&
-        view.display?.absorb?.kind !== "approve" &&
-        holds(view, absorb.into),
-    );
-    if (!into || more.length) continue;
-    absorbed.add(simulation);
-    // Two or more amounts one way come without a `result`: its amount chips.
-    moved.set(
-      into,
-      result?.kind === "moved"
-        ? [result.chip, ...(result.received ? [result.received] : [])]
-        : simulation.chips
-            .filter((chip) => chip.kind === "amount" && chip.direction)
-            .slice(0, CHIPS),
-    );
+    if (simulation.outcome === "failed") continue;
+    const left = movesOf(simulation).filter((move) => {
+      const [into, ...more] = views.filter(
+        (view) => view !== simulation && holds(view, move.into),
+      );
+      if (!into || more.length) return true;
+      placed.set(into, [...(placed.get(into) ?? []), move]);
+      return false;
+    });
+    if (simulation.display?.absorb?.kind === "simulate" && !left.length)
+      absorbed.add(simulation);
+    else if (left.length) placed.set(simulation, left);
   }
   return steps.flatMap((step) => {
     if (absorbed.has(step.view)) return [];
-    const chips = moved.get(step.view);
-    if (!chips) return [step];
-    return [
-      {
-        ...step,
-        view: { ...step.view, chips: withMoved(step.view.chips, chips) },
-      },
-    ];
+    const moves = placed.get(step.view);
+    return moves ? [{ ...step, view: withMoves(step.view, moves) }] : [step];
   });
 }

@@ -18,9 +18,9 @@ import { ToolChipView } from "./tool-chip";
 import { useTraceAttribution } from "./trace-attribution";
 import { traceIcon } from "./trace-icons";
 import {
-  foldMoved,
   groupMembers,
   groupRows,
+  placeMoves,
   stepView,
   type StepView,
   type TraceRow,
@@ -128,7 +128,7 @@ const rowKey = (row: TraceRow<Step>) =>
 const rowView = (row: TraceRow<Step>) =>
   row.kind === "group" ? row.view : row.step.view;
 
-const stepsOf = (items: readonly TraceItem[]) => foldMoved(items.map(toStep));
+const stepsOf = (items: readonly TraceItem[]) => placeMoves(items.map(toStep));
 
 /** The row a closed burst shows: a quiet (context) step never leads, so the
  * newest row that isn't, if any. */
