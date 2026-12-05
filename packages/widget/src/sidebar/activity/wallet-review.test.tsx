@@ -1212,9 +1212,6 @@ describe("ordered batch submission", () => {
     const execute = echo();
     controller(execute);
     const { rerender } = render(<WalletReview />);
-    expect(
-      screen.getByText("2 signatures, in order", { exact: false }),
-    ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Send all" })).toBeNull();
     fireEvent.click(
       screen.getByRole("button", { name: "Send 2 transactions" }),
@@ -1264,9 +1261,6 @@ describe("ordered batch submission", () => {
     const { rerender } = render(<WalletReview />);
     // The queue counts groups, not transactions.
     expect(screen.getByRole("button", { name: "Send 1 of 2" })).toBeEnabled();
-    expect(
-      screen.getByText("2 signatures, in order", { exact: false }),
-    ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Send all" }));
     await waitFor(() => expect(execute).toHaveBeenCalledWith("commit-1"));
 

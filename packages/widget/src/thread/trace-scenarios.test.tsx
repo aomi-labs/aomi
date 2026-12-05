@@ -419,7 +419,7 @@ describe("the playground scenarios, rendered from display", () => {
     ).toBeTruthy();
   });
 
-  it("open, every step row shows every pill, beside the title or wrapped under it", () => {
+  it("Round 8: open, the step rows keep the title line with every pill under it", () => {
     const { container, bursts } = renderScenario(SCENARIOS[1]!);
     fireEvent.click(lineOf(bursts[1]!));
     const steps = [
@@ -430,21 +430,25 @@ describe("the playground scenarios, rendered from display", () => {
     for (const step of steps) {
       const header = step.querySelector(".aui-working-step-header")!;
       expect(header.querySelector("[data-chip]")).toBeNull();
-      // The title never ellipsizes to keep a pill beside it.
-      expect(header.parentElement).toHaveClass("flex-wrap", "pl-[26px]");
-      expect(header).toHaveClass("-ml-[26px]");
-      const chips = header.nextElementSibling;
+      const chips = step.querySelector(":scope > .aui-working-step-chips");
       if (!chips) continue;
-      expect(chips).toHaveClass(
-        "aui-working-step-chips",
-        "flex-wrap",
-        "shrink-0",
-      );
+      expect(chips).toHaveClass("ml-[26px]", "flex-wrap");
       for (const chip of chips.querySelectorAll("[data-chip]")) {
         expect(chip).toHaveClass("h-[26px]", "type-label");
         expect(chip).not.toHaveStyle({ display: "none" });
       }
     }
+    // A click on a row's pills opens its details, as the title does.
+    const opens = steps.find(
+      (step) =>
+        step.querySelector(":scope > .aui-working-step-chips") &&
+        !step.querySelector<HTMLButtonElement>(".aui-working-step-header")!
+          .disabled,
+    )!;
+    fireEvent.click(
+      opens.querySelector(":scope > .aui-working-step-chips [data-chip]")!,
+    );
+    expect(opens.querySelector(".aui-working-step-detail")).toBeTruthy();
   });
 });
 

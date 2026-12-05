@@ -66,14 +66,6 @@ describe("TransactionReview labels", () => {
     expect(screen.getByRole("button", { name: "Signing…" })).toBeDisabled();
   });
 
-  it("says the wallet asks several times only when it really does", () => {
-    show(transactions(2), { prompts: 2 });
-    expect(screen.getByTitle("2 signatures, in order")).toBeInTheDocument();
-    cleanup();
-    show(transactions(2), { prompts: 1 });
-    expect(screen.queryByText(/signatures, in order/)).toBeNull();
-  });
-
   it("splits off Submit all only while idle", () => {
     const queued = {
       onApproveAll: vi.fn(),
@@ -112,24 +104,40 @@ describe("TransactionReview labels", () => {
     expect(screen.getByText("· simulated 0.012345 SOL")).toBeInTheDocument();
   });
 
-  it("shows the host's network fee after the signing wallet, on its line", () => {
+  it("shows the host's network fee after the signing wallet: USD when priced, else native", () => {
     const request = transactions(1);
     show({
       ...request,
-      simulation: { ...simulation(), networkFee: "0.0000014 ETH (< $0.01)" },
+      simulation: {
+        ...simulation(),
+        networkFee: "0.0000014 ETH",
+        networkFeeUsd: "< $0.01",
+      },
     } as ActionRequest);
     const fee = screen.getByTitle("Network fee ≈ 0.0000014 ETH (< $0.01)");
-    expect(fee).toHaveTextContent("· Fee ≈ 0.0000014 ETH (< $0.01)");
+    expect(fee).toHaveTextContent("Network fee< $0.01");
     expect(fee.parentElement).toBe(
       screen.getByLabelText(`Signing wallet ${SIGNER}`).parentElement,
     );
-    expect(fee).toHaveClass("truncate");
+    expect(fee).toHaveClass("shrink-0");
+    cleanup();
+    show({
+      ...request,
+      simulation: { ...simulation(), networkFee: "0.000005 SOL" },
+    } as ActionRequest);
+    expect(screen.getByTitle("Network fee ≈ 0.000005 SOL")).toHaveTextContent(
+      "Network fee0.000005 SOL",
+    );
   });
 
   it("names the signing wallet as the trace's pill does, then the fee", () => {
     const request = {
       ...transactions(1),
-      simulation: { ...simulation(), networkFee: "0.0000014 ETH (< $0.01)" },
+      simulation: {
+        ...simulation(),
+        networkFee: "0.0000014 ETH",
+        networkFeeUsd: "$0.03",
+      },
     } as ActionRequest;
     show(request, {
       review: {
@@ -149,9 +157,7 @@ describe("TransactionReview labels", () => {
     const line = screen.getByLabelText(
       `Signing wallet ${SIGNER}`,
     ).parentElement!;
-    expect(line).toHaveTextContent(
-      "Rabby · 0x1111…1111· Fee ≈ 0.0000014 ETH (< $0.01)",
-    );
+    expect(line).toHaveTextContent("Rabby · 0x1111…1111Network fee$0.03");
   });
 
   it("limited_coverage_reason_shown_beside_approve", () => {
@@ -225,7 +231,7 @@ describe("TransactionReview labels stay on one line", () => {
   afterEach(cleanup);
 
   it("has a short form for each label and never lets a button wrap", () => {
-    const { container } = show(transactions(3), { prompts: 3 });
+    const { container } = show(transactions(3));
     const send = screen.getByRole("button", { name: "Send 3 transactions" });
     expect(send).toHaveTextContent("Send 3 transactionsSend 3");
     expect(send.className).toMatch(/(^|\s)h-10(\s|$)/);
@@ -241,14 +247,13 @@ describe("TransactionReview labels stay on one line", () => {
     const short = within(send).getByText("Send 3");
     expect(short).toHaveAttribute("aria-hidden", "true");
     expect(short.className).toContain("@max-[17.5rem]/review:inline");
-    // The meta line: addresses shorten, then truncate; the count stays.
+    // The meta line: the address short (6…4), then truncated.
     const signer = screen.getByLabelText(`Signing wallet ${SIGNER}`);
-    expect(signer).toHaveTextContent("0x111111…111111");
+    expect(signer).toHaveTextContent("0x1111…1111");
+    expect(signer).toHaveClass("truncate");
     expect(signer.parentElement!.className).toMatch(/\bwhitespace-nowrap\b/);
     expect(signer.parentElement!.className).not.toMatch(/\bflex-wrap\b/);
-    expect(screen.getByTitle("3 signatures, in order")).toHaveTextContent(
-      "3 signatures",
-    );
+    expect(screen.queryByText(/signatures/)).toBeNull();
   });
 
   it("says Sending… while a send is out, whatever the caller calls it", () => {

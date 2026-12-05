@@ -94,9 +94,9 @@ function useCardFace(tx: ActivityTransaction) {
 }
 
 /** A To sign row's height (`TransactionCard` animates to it). */
-const ROW_HEIGHT = 84;
+export const ROW_HEIGHT = 84;
 /** How much of the first hidden row shows under a capped well. */
-const ROW_PEEK = 28;
+export const ROW_PEEK = 28;
 
 /** The To sign well: one borderless fill holding a request's transaction
  * rows (`TransactionCard row`), in signing order. The panel and the sign page

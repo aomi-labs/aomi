@@ -120,7 +120,6 @@ export function TransactionReview({
   approveAllDisabled = false,
   batchProgress,
   submitting = false,
-  prompts = 0,
   onReject,
 }: {
   review: TransactionReviewData;
@@ -152,8 +151,6 @@ export function TransactionReview({
   batchProgress?: { current: number; total: number };
   /** Groups are going out one after another. */
   submitting?: boolean;
-  /** Wallet prompts this group asks for. */
-  prompts?: number;
   onReject: () => void;
 }) {
   const reviewRef = useRef<HTMLElement>(null);
@@ -262,7 +259,6 @@ export function TransactionReview({
           wallets={review.chips?.filter(
             (chip): chip is WalletChip => chip.kind === "wallet",
           )}
-          signatures={!failed && prompts > 1 ? prompts : 0}
           check={
             message && eligibility?.state === "eligible"
               ? "check"
@@ -287,6 +283,7 @@ export function TransactionReview({
                 : "none"
           }
           networkFee={simulation?.networkFee}
+          networkFeeUsd={simulation?.networkFeeUsd}
           gas={simulationCostSummary(simulation)}
           fee={
             simulation?.fees.length
@@ -468,7 +465,7 @@ function SigningRequestMetadata({
 
 /**
  * The facts under the balance changes, in two lines. Line 1: the signing
- * wallet, how it signs and the network fee. Line 2: the checks (simulation,
+ * wallet and the network fee. Line 2: the checks (simulation,
  * and the guard's coverage beside it so a pass is never the only check
  * shown); a click opens the guard's reasons and the gas, with the simulated
  * fee in full.
@@ -476,26 +473,26 @@ function SigningRequestMetadata({
 function ReviewFacts({
   signers,
   wallets = [],
-  signatures,
   check,
   coverage,
   guard,
   networkFee,
+  networkFeeUsd,
   gas,
   fee,
 }: {
   signers: string[];
   /** The person's wallets as the trace names them ("Rabby"). */
   wallets?: readonly WalletChip[];
-  /** Wallet prompts when more than one; 0 hides the note. */
-  signatures: number;
   check?: "passed" | "unavailable" | "check";
   coverage?: string;
   /** How much of the request the guards check; shown beside the simulation
    * so the reader always sees it, not only when it is limited. */
   guard?: "full" | "limited" | "none";
-  /** The host's network fee text (`0.0000014 ETH (< $0.01)`). */
+  /** The host's network fee in the native coin (`0.0000014 ETH`), and in
+   * USD when the coin has a price (`< $0.01`). */
   networkFee?: string;
+  networkFeeUsd?: string;
   gas: string;
   /** The simulated fee exactly; `gas` rounds it. */
   fee?: string;
@@ -523,16 +520,15 @@ function ReviewFacts({
           : undefined;
   const checksName =
     [checkLabel?.[0], guardLabel?.[0]].filter(Boolean).join(" · ") || "Details";
-  const signaturesLabel = `${signatures} signatures`;
   const walletOf = (signer: string) =>
     wallets.find(({ address }) => address && sameAccount(address, signer));
   const one = signers.length === 1 ? walletOf(signers[0]!) : undefined;
   const SignerIcon = one ? traceIcon(one.icon) : WalletIcon;
   return (
     <div className="type-meta flex min-w-0 flex-col gap-2">
-      {signers.length > 0 || signatures > 1 ? (
-        // One line: the fee gives way first, then the addresses (shorter,
-        // then an ellipsis); the signature count never does.
+      {signers.length > 0 || networkFee ? (
+        // One line: the signing wallet, then the network fee (in USD when
+        // the coin has a price); the wallet ellipsizes, the fee never does.
         <p className="flex min-w-0 items-center gap-1.5 whitespace-nowrap">
           <SignerIcon className="text-aomi-muted size-3.5 shrink-0" />
           {signers.map((signer, index) => {
@@ -543,39 +539,22 @@ function ReviewFacts({
                 key={signer}
                 title={signer}
                 aria-label={`Signing wallet ${signer}`}
-                className="type-address flex min-w-0 truncate"
+                className="type-address min-w-0 truncate"
               >
                 {index ? ", " : ""}
-                {wallet ? (
-                  // As the trace's pill names it, without its own address.
-                  <Fit full={`${wallet.label.split(" · ")[0]} · ${short}`} />
-                ) : (
-                  <Fit
-                    full={shortAddress(signer, { head: 8, tail: 6 })}
-                    short={short}
-                  />
-                )}
+                {/* As the trace's pill names it, without its own address. */}
+                {wallet ? `${wallet.label.split(" · ")[0]} · ${short}` : short}
               </span>
             );
           })}
-          {signatures > 1 ? (
-            <span
-              className="text-aomi-muted flex shrink-0 gap-1.5"
-              title={`${signaturesLabel}, in order`}
-            >
-              {signers.length ? <span aria-hidden="true">·</span> : null}
-              <Fit
-                full={`${signaturesLabel}, in order`}
-                short={signaturesLabel}
-              />
-            </span>
-          ) : null}
           {networkFee ? (
             <span
-              title={`Network fee ≈ ${networkFee}`}
-              className="text-aomi-muted min-w-0 shrink-[999] truncate"
+              title={`Network fee ≈ ${networkFee}${networkFeeUsd ? ` (${networkFeeUsd})` : ""}`}
+              className="text-aomi-muted ml-1.5 flex shrink-0 items-center gap-1 tabular-nums"
             >
-              <span aria-hidden="true">· </span>Fee ≈ {networkFee}
+              <GasPumpIcon aria-hidden="true" className="size-3.5 shrink-0" />
+              <span className="sr-only">Network fee</span>
+              {networkFeeUsd ?? networkFee}
             </span>
           ) : null}
         </p>

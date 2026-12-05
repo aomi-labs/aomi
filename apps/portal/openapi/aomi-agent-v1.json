@@ -8971,7 +8971,11 @@
           },
           "networkFee": {
             "type": "string",
-            "description": "The network fee as a review shows it: the native amount to two significant digits, with its USD value when the coin has a price (`0.0000014 ETH (< $0.01)`); absent when the fee is unknown."
+            "description": "The network fee in the native coin, to two significant digits (`0.0000014 ETH`); absent when the fee is unknown."
+          },
+          "networkFeeUsd": {
+            "type": "string",
+            "description": "The network fee's USD value (`$0.03`, `< $0.01`); absent when the coin has no price."
           }
         }
       },
@@ -9565,7 +9569,7 @@
         }
       },
       "DisplayChip": {
-        "description": "One typed chip. Every address-like value goes through one resolver: a token the registry vouches for (ticker and mark), a contract of a package active in the thread (package logo and name), one of the person's wallets (its name and logo; `Rabby · 0xda65…` when the person has more than one of that provider), a token by the symbol it claims on chain (generic mark, never vouched; a claim copying a vouched ticker shows the address with `lookalike`), else, only as a target or a party, a native Solana program by the host program registry's name (a `contract` chip with `glyph:contract`) or the short address. An amount of exactly nothing shows only as a balance answer of a token known by its symbol.",
+        "description": "One typed chip. Every address-like value goes through one resolver: a contract of a package active in the thread (package logo and name), even where that contract also issues a token (a vault: its share stays the token of balances and amounts), a token the registry vouches for (ticker and mark; first for a value that is a token), one of the person's wallets (its name and logo; `Rabby · 0xda65…` when the person has more than one of that provider), a token by the symbol it claims on chain (generic mark, never vouched; a claim copying a vouched ticker shows the address with `lookalike`), else, only as a target or a party, a native Solana program by the host program registry's name (a `contract` chip with `glyph:contract`) or the short address. A signing card's spender or recipient is named only by the contract name its verified declarers agree on (a `contract` chip with `glyph:contract`), else its short address: never a token, a wallet's label or a claimed symbol. An amount of exactly nothing shows only as a balance answer of a token known by its symbol.",
         "oneOf": [
           {
             "type": "object",
@@ -9917,7 +9921,7 @@
             "properties": {
               "icon": {
                 "type": "string",
-                "description": "Icon key: `glyph:<name>`, `package:<id>`, `wallet:<brand>`, `chain:<caip2>` or `token:<id>`."
+                "description": "Icon key (as `icon` above). `package:<id>`: the chip is a package (its logo and display name), the target of its step: it ranks as a target (with `token` and `contract`), never as context."
               },
               "kind": {
                 "const": "text"
@@ -9960,7 +9964,7 @@
               "glyph:prohibit",
               "glyph:tool"
             ],
-            "description": "The kind of action: read, balance, search/lookup, quote, prepare, stage, simulate, sign/commit, approve, package (activation, skills), web, wallet management, schedule, agent, network context, discard, any other tool. It follows the tool, whatever the status: a package call that has not returned (running, failed) is the kind its name says. Brands only ever show inside chips."
+            "description": "The kind of action: read, balance, search/lookup, quote, prepare (a transaction prepared for signing, staged by a built-in tool or a package's; `glyph:stage` only on steps stored before), simulate, sign/commit, approve, package (activation, skills), web, wallet management, schedule, agent, network context, discard, any other tool. It follows the tool, whatever the status: a package call that has not returned (running, failed) is the kind its name says. Brands only ever show inside chips."
           },
           "title": {
             "type": "object",
@@ -9998,14 +10002,14 @@
           },
           "chips": {
             "type": "array",
-            "description": "Only chips that inform, in one order: chain (a route is one chip), target (what the call hits), subject (whose address or which asset: one, the person's wallet before a token before a contract before a stranger), answer or amounts (real quantities only) and counts, at most four in all; then a status that informs. A context step may have none.",
+            "description": "Only chips that inform, in one order: chain (a route is one chip), target (what the call hits), subject (whose address or which asset: one, the person's wallet before a token before a contract before a stranger), answer or amounts (real quantities only) and counts, at most four in all (the rest show in `details`); then a status that informs. A context step may have none.",
             "items": {
               "$ref": "#/components/schemas/DisplayChip"
             }
           },
           "details": {
             "type": "array",
-            "description": "What the expanded step shows decoded, never raw arguments or results: the function, each typed result field by name (an address as a chip named by the same resolver), a failed read's `Reason`, each held token's `Balance`, the staged call, setup instructions, other subjects, a card's approved spenders (`Spender`, named through the packages its review held) and a plain native send's payee (`Recipient`, named the same way); a built-in step that decodes nothing more names its chips (`Token`, `Contract`, `Account`, `Amount`, `Sent`, `Received`, `Result`).",
+            "description": "What the expanded step shows decoded, never raw arguments or results: the function, each typed result field by name (an address as a chip named by the same resolver; a one-word result holding an address the resolver names, such as `asset()`, as that chip), a failed read's `Reason`, each held token's `Balance`, the staged call, setup instructions, other subjects, a card's approved spenders (`Spender`, named through the packages its review held) and a plain native send's payee (`Recipient`, named the same way); a built-in step that decodes nothing more names its chips (`Token`, `Contract`, `Account`, `Amount`, `Sent`, `Received`, `Result`).",
             "items": {
               "type": "object",
               "additionalProperties": false,
@@ -10027,7 +10031,7 @@
             "type": "object",
             "additionalProperties": false,
             "required": ["kind", "chip"],
-            "description": "What the step came to: its answer, the money it moves, or its problem. A passed simulation's moved result belongs to the steps it folds into.",
+            "description": "What the step came to: its answer, the money it moves (only when that is at most one amount each way; more show as its amounts and details), or its problem. A passed simulation's moved result belongs to the step it folds into.",
             "properties": {
               "kind": {
                 "type": "string",
@@ -10058,7 +10062,7 @@
             "type": "object",
             "additionalProperties": false,
             "required": ["kind", "into"],
-            "description": "The step folds into another step of its burst whose `refs` hold one of `into`: an approval into the staged call to its spender, a passed simulation into the calls it simulated (its `result` then shows on that step). Never on a failed step.",
+            "description": "The step folds into another step of its burst whose `refs` hold every one of `into`: an approval into the staged call to its spender, a passed simulation into the one step that staged every call it simulated (its effects are then that step's alone, and its `result` shows there; a simulation of several steps' calls keeps its amounts). Never on a failed step.",
             "properties": {
               "kind": {
                 "type": "string",

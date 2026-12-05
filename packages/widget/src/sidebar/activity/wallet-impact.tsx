@@ -1,6 +1,6 @@
 "use client";
 import { cn } from "@/lib/cn";
-import { type ReactNode, useState } from "react";
+import { createContext, type ReactNode, useContext, useState } from "react";
 import { ExactAmount } from "@/ui/exact-amount";
 import type {
   ActionRequest,
@@ -40,8 +40,9 @@ import {
 import { shortAddress } from "@aomi-labs/client";
 import { traceIcon } from "@/thread/trace-icons";
 import { type Rounding, groupedExact, shownAmount } from "@/lib/amount";
-/** Four rows a page: a swap's balance changes and its permission together. */
-const REVIEW_PAGE_SIZE = 4;
+/** Rows a page: four, a swap's balance changes and its permission
+ * together; fewer where the panel is short (`usePanelFit`). */
+export const ReviewPageSize = createContext(4);
 
 function ReviewPager({
   current,
@@ -111,6 +112,7 @@ export function ImpactPanel({
   failed: boolean;
 }) {
   const [page, setPage] = useState(0);
+  const size = useContext(ReviewPageSize);
   const entries: Array<
     | { type: "balance"; value: BalanceChange }
     | { type: "approval"; value: ApprovalChange }
@@ -124,12 +126,9 @@ export function ImpactPanel({
         })),
         ...approvals.map((value) => ({ type: "approval" as const, value })),
       ];
-  const pages = Math.max(1, Math.ceil(entries.length / REVIEW_PAGE_SIZE));
+  const pages = Math.max(1, Math.ceil(entries.length / size));
   const safePage = Math.min(page, pages - 1);
-  const shown = entries.slice(
-    safePage * REVIEW_PAGE_SIZE,
-    safePage * REVIEW_PAGE_SIZE + REVIEW_PAGE_SIZE,
-  );
+  const shown = entries.slice(safePage * size, safePage * size + size);
   const heading = message
     ? messageHeading(message)
     : balanceChanges.length && approvals.length
@@ -159,7 +158,7 @@ export function ImpactPanel({
             current={safePage}
             total={pages}
             label={pageRangeLabel(
-              safePage * REVIEW_PAGE_SIZE,
+              safePage * size,
               shown.length,
               entries.length,
             )}
@@ -177,7 +176,10 @@ export function ImpactPanel({
           To {chipName(recipient)}
         </p>
       ) : null}
-      <div className={cn(failed && "opacity-50")}>
+      <div
+        data-impact-rows={entries.length}
+        className={cn(failed && "opacity-50")}
+      >
         {shown.map((entry, index) =>
           entry.type === "balance" ? (
             <AssetChange

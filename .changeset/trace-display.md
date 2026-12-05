@@ -88,8 +88,9 @@ from two into one row under the steps' own title (no count) that opens to
 each item's subject and amount. The review card takes unknown tokens' symbol and decimals
 from the host only (no RPC reads of its own), names approved spenders, and
 names a plain send's recipient on its outgoing row (`To 0xF977…aceC`), and
-shows the host's network fee after the signing wallet (`Fee ≈ 0.0000014 ETH
-(< $0.01)`; the client's `PipelineSimulation` gains `networkFee`). An
+shows the host's network fee after the signing wallet, behind a gas icon, in
+USD when the coin has a price (`$0.03`), else native (`0.000004 ETH`); the
+client's `PipelineSimulation` gains `networkFee` and `networkFeeUsd`. An
 address nothing names draws a neutral glyph. Sidebar cards take their icon and heading from the
 source each card stands for.
 A failed step's `step_discarded` drafts leave To sign, and History reads

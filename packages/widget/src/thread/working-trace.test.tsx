@@ -366,6 +366,10 @@ describe("WorkingTrace", () => {
     fireEvent.click(getByText("Checked Aave USDC reserve"));
     const details = container.querySelector('[data-testid="trace-details"]')!;
     expect(details).toHaveTextContent("FunctiongetReserveTokensAddresses");
+    // A long value wraps, never cut.
+    expect(
+      within(details as HTMLElement).getByText("getReserveTokensAddresses"),
+    ).not.toHaveClass("truncate");
     const chip = details.querySelector('[data-chip="token"]')!;
     expect(chip).toHaveTextContent("aBasUSDC");
     // Decoded fields replace the raw bytes.
