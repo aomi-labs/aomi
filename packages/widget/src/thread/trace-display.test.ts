@@ -109,6 +109,24 @@ describe("a simulation's moved result", () => {
     ]);
   });
 
+  it("moves the amount chips, in order, when several go one way (no result)", () => {
+    const withdraw = write("Morpho withdrawal", { refs: ["tx-1"] });
+    const usdt = amount(BASE, "3", "USDT", {
+      direction: "out",
+      label: "−3 USDT",
+    });
+    const several = step("Simulated", "transactions", {
+      tier: 1,
+      icon: "glyph:simulate",
+      absorb: { kind: "simulate", into: ["tx-1"] },
+      chips: [BASE, out, usdt, received],
+    });
+    const folded = foldMoved(steps([withdraw, several]));
+    expect(folded.map((s) => s.view.chips.map((chip) => chip.label))).toEqual([
+      ["Base", "−5 USDC", "−3 USDT", "+4.99 USDT", "Staged"],
+    ]);
+  });
+
   it("goes before the row's counts and status, within four pills", () => {
     const swap = write("swap", {
       refs: ["tx-1"],

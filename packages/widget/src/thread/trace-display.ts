@@ -448,7 +448,8 @@ function withMoved(
 /**
  * A passed simulation folds into the one step of the burst that staged every
  * call it simulated (never an approval: it only grants): that row shows what
- * moved (`−54.79 USDT`, `+54.51 USDC`) and the simulation's own row goes.
+ * moved (`−54.79 USDT`, `+54.51 USDC`, or with several one way its amount
+ * chips) and the simulation's own row goes.
  * When its calls are several steps', nothing says which moved what: the
  * simulation keeps its row and its amounts.
  */
@@ -470,11 +471,15 @@ export function foldMoved<S extends { view: StepView }>(
     );
     if (!into || more.length) continue;
     absorbed.add(simulation);
-    if (result?.kind === "moved")
-      moved.set(into, [
-        result.chip,
-        ...(result.received ? [result.received] : []),
-      ]);
+    // Two or more amounts one way come without a `result`: its amount chips.
+    moved.set(
+      into,
+      result?.kind === "moved"
+        ? [result.chip, ...(result.received ? [result.received] : [])]
+        : simulation.chips
+            .filter((chip) => chip.kind === "amount" && chip.direction)
+            .slice(0, CHIPS),
+    );
   }
   return steps.flatMap((step) => {
     if (absorbed.has(step.view)) return [];

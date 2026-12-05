@@ -419,7 +419,7 @@ describe("the playground scenarios, rendered from display", () => {
     ).toBeTruthy();
   });
 
-  it("Round 8: open, the step rows keep the title line with every pill under it", () => {
+  it("open, every step row shows every pill, beside the title or wrapped under it", () => {
     const { container, bursts } = renderScenario(SCENARIOS[1]!);
     fireEvent.click(lineOf(bursts[1]!));
     const steps = [
@@ -430,9 +430,16 @@ describe("the playground scenarios, rendered from display", () => {
     for (const step of steps) {
       const header = step.querySelector(".aui-working-step-header")!;
       expect(header.querySelector("[data-chip]")).toBeNull();
-      const chips = step.querySelector(":scope > .aui-working-step-chips");
+      // The title never ellipsizes to keep a pill beside it.
+      expect(header.parentElement).toHaveClass("flex-wrap", "pl-[26px]");
+      expect(header).toHaveClass("-ml-[26px]");
+      const chips = header.nextElementSibling;
       if (!chips) continue;
-      expect(chips).toHaveClass("ml-[26px]", "flex-wrap");
+      expect(chips).toHaveClass(
+        "aui-working-step-chips",
+        "flex-wrap",
+        "shrink-0",
+      );
       for (const chip of chips.querySelectorAll("[data-chip]")) {
         expect(chip).toHaveClass("h-[26px]", "type-label");
         expect(chip).not.toHaveStyle({ display: "none" });
