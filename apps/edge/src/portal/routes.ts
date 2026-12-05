@@ -24,6 +24,7 @@ import { apiOrigins } from "../kernel/manager";
 import { rankedPool } from "../kernel/pool";
 import { passThrough, proxy, target } from "../kernel/proxy";
 import { rcOidcConfig } from "../api/rc-oidc";
+import { AGENT_PATH } from "../api/routes";
 import { oauthDiscovery } from "../auth/well-known";
 import { handleAuthRequest } from "../auth/routes";
 import { PUBLIC_CATALOG, servePublicCatalog } from "./catalog";
@@ -478,7 +479,6 @@ export async function handlePortalRequest(request: Request, ctx: PortalContext):
 }
 
 const HEADLESS_GUEST = "/api/auth/guest";
-const HEADLESS_AGENT = /^\/v1\/agent(?:\/(?!mcp$).*)?$/;
 
 /**
  * Whether the API host serves this request with the portal's account layer:
@@ -488,7 +488,7 @@ const HEADLESS_AGENT = /^\/v1\/agent(?:\/(?!mcp$).*)?$/;
 export function isHeadlessRequest(request: Request, env: EdgeEnv): boolean {
   if (rcOidcConfig(env)) return false;
   const { pathname } = new URL(request.url);
-  return pathname === HEADLESS_GUEST || (Boolean(config(env).apiServer) && HEADLESS_AGENT.test(pathname));
+  return pathname === HEADLESS_GUEST || (Boolean(config(env).apiServer) && AGENT_PATH.test(pathname));
 }
 
 /**

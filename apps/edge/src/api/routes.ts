@@ -171,7 +171,7 @@ const AGENT_HEADERS: HeaderPolicy = {
     "x-aomi-run-budget-microusd",
   ]),
 };
-const AGENT_PATH = /^\/v1\/agent(?:\/(?!mcp$).*)?$/;
+export const AGENT_PATH = /^\/v1\/agent(?:\/(?!mcp$).*)?$/;
 
 // The same Payment process serves public account routes and private
 // accounting. Only these exact routes (and the signed Stripe webhook) are public.
