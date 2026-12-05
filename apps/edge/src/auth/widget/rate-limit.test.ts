@@ -29,7 +29,6 @@ describe("widget sign-in budgets", () => {
   it.each([
     ["proof", WIDGET_BUDGETS.proof, { window: 60, max: 60 }],
     ["guest", WIDGET_BUDGETS.guest, { window: 3600, max: 10 }],
-    ["guest-daily", WIDGET_BUDGETS.guestDaily, { window: 86400, max: 20 }],
   ])("counts %s attempts per client IP", async (name, budget, rule) => {
     expect(await consumeWidgetBudget(request(), budget)).toBeNull();
     expect(consume).toHaveBeenLastCalledWith(

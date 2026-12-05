@@ -39,48 +39,23 @@ export function portalContext(
   env: EdgeEnv,
   fetchImpl: FetchLike,
   wait: WaitLike = sleep,
+  /** The API host serving headless callers: no pages, no trusted origins. */
+  headless = false,
   now: () => number = Date.now,
 ): PortalContext | null {
   const url = new URL(request.url);
   const { portal } = config(env);
-  const dedicated = url.host === env.AGENT_MCP_HOST;
+  const dedicated = headless || url.host === env.AGENT_MCP_HOST;
   if (!dedicated && (!portal.hosts.has(url.host.toLowerCase()) || (!portal.upstream && !env.PORTAL_PAGES))) return null;
   const issuerOrigin = env.BETTER_AUTH_URL ? new URL(env.BETTER_AUTH_URL).origin : url.origin;
   return {
     env,
     portalOrigin: url.origin,
-    upstreamOrigin: portal.upstream,
-    trustedOrigins: [...new Set([url.origin, ...portal.trustedOrigins])],
+    upstreamOrigin: headless ? null : portal.upstream,
+    trustedOrigins: headless ? [] : [...new Set([url.origin, ...portal.trustedOrigins])],
     auth: () => authServer(env, dedicated ? new URL(issuerOrigin).host : url.host),
     // Host aliases share the canonical OAuth identity. Keep the request URL
     // unchanged: browser origin checks and DPoP still bind to the transport.
-    resources: resourcesFor(issuerOrigin, env.AGENT_MCP_HOST),
-    fetchImpl,
-    wait,
-    now,
-  };
-}
-
-/**
- * The API host's context for headless callers (curl, no browser): the portal's
- * Better Auth and resources, no pages and no trusted origins, so a cookie never
- * counts there.
- */
-export function headlessContext(
-  request: Request,
-  env: EdgeEnv,
-  fetchImpl: FetchLike,
-  wait: WaitLike = sleep,
-  now: () => number = Date.now,
-): PortalContext {
-  const { origin } = new URL(request.url);
-  const issuerOrigin = env.BETTER_AUTH_URL ? new URL(env.BETTER_AUTH_URL).origin : origin;
-  return {
-    env,
-    portalOrigin: origin,
-    upstreamOrigin: null,
-    trustedOrigins: [],
-    auth: () => authServer(env, new URL(issuerOrigin).host),
     resources: resourcesFor(issuerOrigin, env.AGENT_MCP_HOST),
     fetchImpl,
     wait,

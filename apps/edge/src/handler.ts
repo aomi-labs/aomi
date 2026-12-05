@@ -1,5 +1,7 @@
 import { withDatabase } from "@aomi-labs/account";
 
+import { rcOidcConfig } from "./api/rc-oidc";
+import { AGENT_PATH } from "./api/routes";
 import { handleApiRequest } from "./api/surface";
 import { buildContext, isBuildHost } from "./build/context";
 import { handleBuildRequest } from "./build/routes";
@@ -9,8 +11,8 @@ import { config } from "./kernel/config";
 import { EdgeError, errorResponse } from "./kernel/errors";
 import { wait, type FetchLike, type WaitLike } from "./kernel/proxy";
 import { handleLandingRequest, isLandingHost } from "./landing";
-import { headlessContext, portalContext } from "./portal/context";
-import { handleHeadlessRequest, handlePortalRequest, isHeadlessRequest } from "./portal/routes";
+import { portalContext } from "./portal/context";
+import { handlePortalRequest } from "./portal/routes";
 
 export type { EdgeEnv } from "./env";
 
@@ -50,13 +52,24 @@ export async function handleRequest(
     const error = new EdgeError(503, "build_unconfigured");
     return withSecurityHeaders(errorResponse(error, { surface: "build", operation: "context", request }));
   }
-  // Headless clients use the API host for everything: guest sign-in and Agent REST beside run and builds.
-  if (!portal && !build && !isLandingHost(env, requestUrl.host) && isHeadlessRequest(request, env)) {
-    const headless = headlessContext(request, env, fetchImpl, waitImpl);
+  // Headless clients sign in as a guest and call Agent REST on the API host,
+  // authorized like the portal by bearer only. RC keeps its OIDC identity path.
+  const { pathname } = requestUrl;
+  const guest = pathname === "/api/auth/guest";
+  if (
+    !portal && !build && !isLandingHost(env, requestUrl.host) && !rcOidcConfig(env) &&
+    (guest || (config(env).apiServer && AGENT_PATH.test(pathname)))
+  ) {
+    if (guest && request.headers.has("origin"))
+      return withSecurityHeaders(Response.json({ error: "not_found" }, { status: 404 }));
+    const headers = new Headers(request.headers);
+    headers.delete("cookie");
+    const bare = new Request(request, { headers });
+    const headless = portalContext(bare, env, fetchImpl, waitImpl, true)!;
     return withSecurityHeaders(
       database
-        ? await withDatabase(database, () => handleHeadlessRequest(request, headless), waitUntil)
-        : await handleHeadlessRequest(request, headless),
+        ? await withDatabase(database, () => handlePortalRequest(bare, headless), waitUntil)
+        : await handlePortalRequest(bare, headless),
     );
   }
   const response = portal
