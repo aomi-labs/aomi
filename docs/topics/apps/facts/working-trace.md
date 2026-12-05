@@ -91,10 +91,14 @@ slides in from below), paced so a row stays about 0.9 s; the same rule holds whi
 runs and after. The header is never joined or composed from several steps,
 and adds no Result or failure count of its own. Open, the list below shows the
 pills, so the header keeps only the icon, title and count. The closed header
-is one line: icon · title · pills · count, the title ellipsizing first and the
-pills never shrinking (a thread under 30rem puts them under the title). Open
-step rows keep the title line with every pill under it; titles stay on one
-line and pills wrap whole onto further rows.
+is always one line: icon · title · pills · count · caret. It drops a chain or
+wallet pill the closed header of the burst before it (same message) names.
+Pills that don't fit hide, context (chain, wallet) first, then counts,
+token/target, status, amounts last, measured on every resize and leaving no
+gap; the title ellipsizes only once every pill is hidden, and the count and
+caret always stay (`usePillFit`). Open step rows keep the title line with
+every pill under it; titles stay on one line and pills wrap whole onto
+further rows.
 
 ## Groups
 

@@ -1,0 +1,58 @@
+import { type RefObject, useRef } from "react";
+import type { DisplayChip } from "@aomi-labs/client";
+import { chipKey, chipRank } from "./trace-display";
+import { useIsomorphicLayoutEffect } from "./trace-motion";
+
+/**
+ * One line, icon · title · pills: the title keeps its whole text while a
+ * pill can still go. Pills that don't fit hide, lowest `chipRank` first (the
+ * later of equals first), leaving no gap; only with every pill hidden does
+ * the title ellipsize. Measured on layout and on every resize.
+ *
+ * `line` is the flex row and `id` the row it shows (a new one remounts its
+ * pills). The returned `title` ref goes on the truncating element and
+ * `pills` on the box that holds the pills and nothing else.
+ */
+export function usePillFit(
+  line: RefObject<HTMLElement | null>,
+  id: string,
+  title: string,
+  chips: readonly DisplayChip[],
+) {
+  const text = useRef<HTMLSpanElement>(null);
+  const box = useRef<HTMLSpanElement>(null);
+  const shape = [id, title, ...chips.map(chipKey)].join("\u0000");
+
+  useIsomorphicLayoutEffect(() => {
+    const row = line.current;
+    const name = text.current;
+    const pills = box.current;
+    if (!row || !name || !pills) return;
+    const items = [...pills.children] as HTMLElement[];
+    const order = items
+      .map((_, index) => index)
+      .sort((a, b) => chipRank(chips[a]!) - chipRank(chips[b]!) || b - a);
+    const fit = () => {
+      pills.style.display = "";
+      items.forEach((item) => (item.style.display = ""));
+      let hidden = 0;
+      for (const index of order) {
+        if (name.scrollWidth <= name.clientWidth) break;
+        items[index]!.style.display = "none";
+        hidden += 1;
+      }
+      // An empty box would still hold a gap.
+      if (hidden === items.length) pills.style.display = "none";
+    };
+    fit();
+    if (typeof ResizeObserver === "undefined") return;
+    // The parent too: a line that fits hugs its content and would not notice
+    // the room it gains back.
+    const observer = new ResizeObserver(fit);
+    observer.observe(row);
+    if (row.parentElement) observer.observe(row.parentElement);
+    return () => observer.disconnect();
+  }, [shape]);
+
+  return { title: text, pills: box };
+}

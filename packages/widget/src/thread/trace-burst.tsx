@@ -24,8 +24,10 @@ import {
   stepView,
   type StepView,
   type TraceRow,
+  withoutRepeats,
 } from "./trace-display";
 import { Arrive, Fold, Grow, StepWindow, Swap, useFlip } from "./trace-motion";
+import { usePillFit } from "./use-pill-fit";
 import { agentStepCount, WorkingAgent } from "./working-agent";
 import { toDetailString, ToolStepRow } from "./working-trace-rows";
 
@@ -126,6 +128,13 @@ const rowKey = (row: TraceRow<Step>) =>
 const rowView = (row: TraceRow<Step>) =>
   row.kind === "group" ? row.view : row.step.view;
 
+const stepsOf = (items: readonly TraceItem[]) => foldMoved(items.map(toStep));
+
+/** The row a closed burst shows: a quiet (context) step never leads, so the
+ * newest row that isn't, if any. */
+const leadOf = (rows: readonly TraceRow<Step>[]) =>
+  rows.findLast((row) => !rowView(row).quiet) ?? rows.at(-1)!;
+
 /** One open row: a step, an agent, or a group whose members open beneath it. */
 const RowView: FC<{ row: TraceRow<Step>; active: boolean; live: boolean }> = ({
   row,
@@ -175,19 +184,27 @@ const RowView: FC<{ row: TraceRow<Step>; active: boolean; live: boolean }> = ({
 };
 
 /** One burst of tool calls, one step or many: a header that opens into its
- * steps. Closed, it shows the newest non-quiet step's own row (icon, title,
- * pills), each new step rolling in, and how many steps there are. */
+ * steps. Closed, it shows the newest non-quiet step's own row on one line
+ * (icon, title, the pills that fit), each new step rolling in, and how many
+ * steps there are. */
 export const TraceBurst: FC<{
   viewKey: string;
   items: readonly TraceItem[];
+  /** The burst before it in the same message: its header's chain and wallet
+   * are not repeated. */
+  above?: readonly TraceItem[];
   /** The newest burst of a running turn. */
   live: boolean;
   /** The turn is still running, so new rows may animate. */
   animate: boolean;
   /** The reader opened or closed this line. */
   onTouch?: () => void;
-}> = ({ viewKey, items, live, animate, onTouch }) => {
-  const steps = useMemo(() => foldMoved(items.map(toStep)), [items]);
+}> = ({ viewKey, items, above, live, animate, onTouch }) => {
+  const steps = useMemo(() => stepsOf(items), [items]);
+  const said = useMemo(
+    () => (above ? rowView(leadOf(groupRows(stepsOf(above)))).chips : []),
+    [above],
+  );
   const { packages } = useTraceAttribution();
   const [open, setOpen] = useChatViewFlag(`${viewKey}:line`, false);
   const [all, setAll] = useChatViewFlag(`${viewKey}:all`, false);
@@ -200,9 +217,7 @@ export const TraceBurst: FC<{
   const rows = useMemo(() => groupRows(steps), [steps]);
   const shown = steps.slice(0, Math.max(1, beat));
   const shownRows = shown.length === steps.length ? rows : groupRows(shown);
-  // A quiet (context) step never leads: the newest row that isn't, if any.
-  const latest =
-    shownRows.findLast((row) => !rowView(row).quiet) ?? shownRows.at(-1)!;
+  const latest = leadOf(shownRows);
   const key = rowKey(latest);
   const view = rowView(latest);
   const Icon = traceIcon(view.icon, packages);
@@ -213,6 +228,9 @@ export const TraceBurst: FC<{
     0,
   );
   const flip = useFlip<HTMLButtonElement>();
+  // Open, the list below shows the pills.
+  const chips = open ? [] : withoutRepeats(view.chips, said);
+  const fit = usePillFit(flip, key, view.title, chips);
 
   return (
     <Arrive animate={animate} className="aui-trace-burst -ml-[1.5px]">
@@ -224,9 +242,7 @@ export const TraceBurst: FC<{
           onTouch?.();
           setOpen((value) => !value);
         }}
-        // Closed: icon · title · pills on one line; the title ellipsizes
-        // first, pills never shrink. A narrow thread puts them under it.
-        className="group/line focus-visible:outline-aomi-accent rounded-control type-row @max-[30rem]:flex-wrap relative flex min-h-7 w-fit max-w-full items-center gap-x-2.5 text-left font-normal outline-offset-[3px] focus-visible:outline-2"
+        className="group/line focus-visible:outline-aomi-accent rounded-control type-row relative flex min-h-7 w-fit max-w-full items-center gap-x-2.5 text-left font-normal outline-offset-[3px] focus-visible:outline-2"
       >
         <span className="text-aomi-muted group-hover/line:text-aomi-fg flex w-4 shrink-0 justify-center transition-colors">
           <Swap id={key}>
@@ -237,20 +253,21 @@ export const TraceBurst: FC<{
         </span>
         <Swap id={key}>
           <span
+            ref={fit.title}
             data-testid="trace-burst-title"
             className="text-aomi-fg block truncate"
           >
             {view.title}
           </span>
         </Swap>
-        {/* Open, the list below shows the pills. */}
-        {!open && view.chips.length > 0 && (
+        {chips.length > 0 && (
           <span
             key={key}
+            ref={fit.pills}
             data-testid="trace-burst-chips"
-            className="@max-[30rem]:order-last @max-[30rem]:mb-1 @max-[30rem]:mt-1 @max-[30rem]:basis-full @max-[30rem]:flex-wrap @max-[30rem]:pl-[26px] flex shrink-0 items-center gap-1.5"
+            className="flex shrink-0 items-center gap-1.5"
           >
-            {view.chips.map((chip, index) => (
+            {chips.map((chip, index) => (
               <ToolChipView
                 key={index}
                 chip={chip}

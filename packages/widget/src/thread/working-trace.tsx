@@ -107,6 +107,11 @@ type Segment =
   | { kind: "text"; key: string; text: string }
   | { kind: "burst"; key: string; items: TraceItem[] };
 
+/** The calls of the burst before `index`, past any words between them. */
+const burstBefore = (segments: readonly Segment[], index: number) =>
+  segments.slice(0, index).findLast((segment) => segment.kind === "burst")
+    ?.items;
+
 /** The story of a turn: the agent's words, and the calls between them. */
 function toSegments(items: readonly TraceItem[]): Segment[] {
   const segments: Segment[] = [];
@@ -470,6 +475,7 @@ export const WorkingTrace: FC<{
                       key={segment.key}
                       viewKey={`${viewKey}:${segment.key}`}
                       items={segment.items}
+                      above={burstBefore(segments, index)}
                       live={running && index === segments.length - 1}
                       animate={running}
                       onTouch={() => {

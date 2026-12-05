@@ -6,12 +6,13 @@ import { NetworkIcon } from "@/icons/ui-icons";
 import { ClockIcon } from "@/icons/ui-icons";
 import { hasIcon } from "@/test/icon-glyph";
 import { TraceAttributionContext } from "./trace-attribution";
-import { chipLabel } from "./trace-display";
+import { chipLabel, withoutRepeats } from "./trace-display";
 import type { Display, DisplayChip } from "@aomi-labs/client";
 import {
   address,
   allowance,
   amount,
+  balance,
   BASE,
   contract,
   count,
@@ -63,6 +64,8 @@ function renderScenario(scenario: Scenario) {
   return { ...view, bursts };
 }
 
+const NOT_SENT = status("pending", "Not sent");
+
 /** A burst's header: every burst has one, one step or many. */
 const lineOf = (burst: HTMLElement) =>
   burst.querySelector<HTMLButtonElement>(":scope > button[aria-expanded]")!;
@@ -94,11 +97,16 @@ describe("the playground scenarios, rendered from display", () => {
       expect(bursts).toHaveLength(newest.length);
       bursts.forEach((burst, index) => {
         // Closed, the header is the newest non-quiet step's own row (a group
-        // row shows its members' pills), never a join.
+        // row shows its members' pills), never a join, without the chain or
+        // wallet the header above names.
         const line = lineOf(burst);
         const { title, chips, group } = newest[index]!;
+        const above = index > 0 ? newest[index - 1]!.chips : [];
         expect(titleOf(line)).toHaveTextContent(title.done);
-        if (!group) expect(pillsOf(line)).toEqual(chips.map(chipLabel));
+        if (!group)
+          expect(pillsOf(line)).toEqual(
+            withoutRepeats(chips, above).map(chipLabel),
+          );
         // Open, the list below shows the pills.
         fireEvent.click(line);
         expect(pillsOf(line)).toEqual([]);
@@ -252,10 +260,138 @@ describe("the playground scenarios, rendered from display", () => {
     expect(header.querySelector('[data-flip="count"]')).toHaveClass(
       "whitespace-nowrap",
     );
-    // A narrow thread wraps the pills whole under the title (D6).
-    expect(
-      header.querySelector('[data-testid="trace-burst-chips"]'),
-    ).toHaveClass("@max-[30rem]:flex-wrap");
+  });
+
+  it("Round 9: a header drops the chain and wallet the header above names", () => {
+    const { bursts } = renderScenario({
+      name: "context",
+      parts: [
+        { steps: [balance(BASE, "3.648", "USDC")] },
+        { note: "I'll check the supply." },
+        {
+          steps: [
+            step("Simulated", "Aave USDC supply", {
+              icon: "glyph:simulate",
+              chips: [
+                BASE,
+                amount(BASE, "0.05", "USDC"),
+                count(2, "transactions"),
+              ],
+            }),
+          ],
+        },
+        { note: "The simulation passed." },
+        {
+          steps: [
+            step("Requested", "Aave USDC deposit", {
+              icon: "glyph:sign",
+              chips: [BASE, wallet("rabby", "Rabby"), NOT_SENT],
+            }),
+          ],
+        },
+      ],
+    });
+    expect(bursts.map((burst) => pillsOf(lineOf(burst)))).toEqual([
+      ["Base", "3.648 USDC", "Rabby"],
+      ["0.05 USDC", "2 transactions"],
+      // The header above shows no wallet, so this one does.
+      ["Rabby", "Not sent"],
+    ]);
+    // Open, a step row shows every pill.
+    fireEvent.click(lineOf(bursts[1]!));
+    expect(pillsOf(bursts[1]!.querySelector(".aui-working-step")!)).toEqual([
+      "Base",
+      "0.05 USDC",
+      "2 transactions",
+    ]);
+  });
+
+  it("Round 9: a full header hides the lowest pills before its title gives way", () => {
+    const PILL = 60;
+    const TITLE = 200;
+    let room = 0;
+    // A header title fits when the line's room, less its shown pills, holds
+    // it; other elements measure as fitting.
+    const pillsBeside = (el: HTMLElement) =>
+      el.dataset.testid === "trace-burst-title"
+        ? [
+            ...el
+              .closest("button")!
+              .querySelectorAll<HTMLElement>(
+                '[data-testid="trace-burst-chips"] [data-chip]',
+              ),
+          ].filter((chip) => chip.style.display !== "none").length
+        : undefined;
+    const client = vi
+      .spyOn(HTMLElement.prototype, "clientWidth", "get")
+      .mockImplementation(function (this: HTMLElement) {
+        const pills = pillsBeside(this);
+        return pills === undefined ? 0 : Math.min(TITLE, room - pills * PILL);
+      });
+    const scroll = vi
+      .spyOn(HTMLElement.prototype, "scrollWidth", "get")
+      .mockImplementation(function (this: HTMLElement) {
+        return pillsBeside(this) === undefined ? 0 : TITLE;
+      });
+    try {
+      const shown = (width: number) => {
+        room = width;
+        const { bursts, unmount } = renderScenario({
+          name: "fit",
+          parts: [
+            {
+              steps: [
+                step("Simulated", "Aave USDC supply", {
+                  icon: "glyph:simulate",
+                  chips: [
+                    BASE,
+                    wallet("rabby", "Rabby"),
+                    amount(BASE, "0.05", "USDC"),
+                    count(2, "transactions"),
+                    NOT_SENT,
+                  ],
+                }),
+              ],
+            },
+          ],
+        });
+        const header = lineOf(bursts[0]!);
+        const pills = [
+          ...header.querySelectorAll<HTMLElement>("[data-chip]"),
+        ].filter((chip) => chip.style.display !== "none");
+        const box = header.querySelector<HTMLElement>(
+          '[data-testid="trace-burst-chips"]',
+        )!;
+        const result = {
+          pills: pills.map((chip) => chip.textContent),
+          boxHidden: box.style.display === "none",
+        };
+        unmount();
+        return result;
+      };
+      expect(shown(TITLE + 5 * PILL).pills).toEqual([
+        "Base",
+        "Rabby",
+        "0.05 USDC",
+        "2 transactions",
+        "Not sent",
+      ]);
+      // Context goes first (the later of equals first), then counts, then
+      // the status; amounts stay longest.
+      expect(shown(TITLE + 4 * PILL).pills).toEqual([
+        "Base",
+        "0.05 USDC",
+        "2 transactions",
+        "Not sent",
+      ]);
+      expect(shown(TITLE + 2 * PILL).pills).toEqual(["0.05 USDC", "Not sent"]);
+      expect(shown(TITLE + PILL).pills).toEqual(["0.05 USDC"]);
+      // Only with every pill gone does the title ellipsize, leaving no gap.
+      expect(shown(TITLE - 40)).toEqual({ pills: [], boxHidden: true });
+    } finally {
+      client.mockRestore();
+      scroll.mockRestore();
+    }
   });
 
   it("Round 8: the closed header is one line: icon · title · pills · count", () => {
