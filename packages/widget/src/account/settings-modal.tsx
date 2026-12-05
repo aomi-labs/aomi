@@ -11,7 +11,6 @@ import {
 } from "react";
 import {
   CreditCardIcon,
-  GearSixIcon,
   PlugsIcon,
   ScrollIcon,
   ShieldCheckIcon,
@@ -292,7 +291,6 @@ export function SettingsModal({
       <ModalSidebar
         title="Settings"
         titleId="settings-title"
-        icon={GearSixIcon}
       >
         <ModalNav label="Settings sections" className="mt-2 md:mt-[17px]">
           {NAV.filter((item) => !accountOnly || item.id === "account").map(

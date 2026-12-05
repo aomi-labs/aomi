@@ -112,13 +112,11 @@ export function ModalCloseButton({
 export function ModalSidebar({
   title,
   titleId,
-  icon: Icon,
   className,
   children,
 }: {
   title: string;
   titleId: string;
-  icon: IconComponent;
   className?: string;
   children: ReactNode;
 }) {
@@ -129,13 +127,12 @@ export function ModalSidebar({
         className,
       )}
     >
-      <div className="flex items-center gap-2 px-4 py-3 pr-14 md:px-2.5 md:pr-2.5">
-        {/* Sized so the glyph stands as tall as the title's capitals. */}
-        <Icon className="text-aomi-fg size-4 shrink-0 md:size-[1.375rem]" />
-        <h1 id={titleId} className="type-title-page max-md:type-section-page flex-1">
-          {title}
-        </h1>
-      </div>
+      <h1
+        id={titleId}
+        className="type-title-page max-md:type-section-page px-4 py-3 pr-14 md:px-2.5 md:pr-2.5"
+      >
+        {title}
+      </h1>
       {children}
     </aside>
   );
