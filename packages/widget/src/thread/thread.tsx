@@ -386,7 +386,7 @@ const ThreadSuggestions: FC = () => {
                       className="aui-thread-welcome-suggestion text-aomi-muted hover:bg-aomi-surface-2 hover:text-aomi-fg flex items-center gap-2 whitespace-nowrap rounded-full border border-transparent px-3.5 py-[9px] type-control transition-colors"
                       aria-label={suggestedAction.action}
                     >
-                      <suggestedAction.icon className="text-aomi-accent size-4 shrink-0" />
+                      <suggestedAction.icon className="text-aomi-fg size-4 shrink-0" />
                       {suggestedAction.label}
                     </button>
                   </ThreadPrimitive.Suggestion>

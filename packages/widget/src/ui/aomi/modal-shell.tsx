@@ -130,7 +130,7 @@ export function ModalSidebar({
       )}
     >
       <div className="flex items-center gap-2 px-4 py-3 pr-14 md:px-2.5 md:pr-2.5">
-        <Icon className="text-aomi-accent size-4 shrink-0" />
+        <Icon className="text-aomi-fg size-4 shrink-0" />
         <h1 id={titleId} className="type-title-page max-md:type-section-page flex-1">
           {title}
         </h1>

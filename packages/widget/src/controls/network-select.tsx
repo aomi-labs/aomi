@@ -196,7 +196,7 @@ export const NetworkSelect: FC<NetworkSelectProps> = ({
       >
         <div className="px-4 pb-3 pt-4">
           <p className="text-aomi-fg flex items-center gap-1.5 type-meta font-medium">
-            <SparkleIcon className="text-aomi-accent size-3.5" />
+            <SparkleIcon className="text-aomi-fg size-3.5" />
             Every network, no switching
           </p>
           <p className="text-aomi-muted mt-1 type-label">

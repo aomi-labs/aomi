@@ -25,7 +25,7 @@ export const controlMenuItemClass =
 export const controlMenuIconClass =
   "text-aomi-muted flex size-6 shrink-0 items-center justify-center";
 
-export const controlMenuCheckClass = "text-aomi-accent size-4 shrink-0";
+export const controlMenuCheckClass = "text-aomi-fg size-4 shrink-0";
 
 export const ControlMenuCheck: FC<{ selected: boolean }> = ({ selected }) => (
   <span
