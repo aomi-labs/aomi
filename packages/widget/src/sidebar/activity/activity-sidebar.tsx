@@ -54,6 +54,7 @@ import { focusRing } from "./presentation";
 import { SubagentRow } from "./subagent-row";
 import {
   HistoryRow,
+  MORE_LINE,
   ROW_HEIGHT,
   ROW_PEEK,
   ToSignWell,
@@ -779,19 +780,22 @@ function usePanelFit(
     const measure = () => {
       // No layout (a test DOM): nothing to fit.
       if (!room.clientHeight) return;
-      const well = rail.querySelector<HTMLElement>(".aui-current-transactions");
+      const content = rail.firstElementChild as HTMLElement | null;
+      const well = rail.querySelector<HTMLElement>("[data-sign-well]");
       const rows = rail.querySelector<HTMLElement>("[data-impact-rows]");
       const entries = Number(rows?.dataset.impactRows ?? 0);
       const row = rows?.firstElementChild?.getBoundingClientRect().height || 56;
+      // The content's height, not the rail's: the rail stretches to the
+      // room, so its own height is the room's whatever it holds.
       const spare =
         room.clientHeight -
-        (rail.scrollHeight -
+        ((content?.offsetHeight ?? 0) -
           (well?.offsetHeight ?? 0) -
           (rows?.offsetHeight ?? 0));
       const height = (sign: number, changes: number) =>
         (well
           ? toSign > sign
-            ? sign * ROW_HEIGHT + ROW_PEEK
+            ? sign * ROW_HEIGHT + ROW_PEEK + MORE_LINE
             : toSign * ROW_HEIGHT
           : 0) +
         Math.min(changes, entries) * row;

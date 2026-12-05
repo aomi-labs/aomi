@@ -97,6 +97,8 @@ function useCardFace(tx: ActivityTransaction) {
 export const ROW_HEIGHT = 84;
 /** How much of the first hidden row shows under a capped well. */
 export const ROW_PEEK = 28;
+/** The "+n more to sign" line under a capped well, with its margin. */
+export const MORE_LINE = 36;
 
 /** The To sign well: one borderless fill holding a request's transaction
  * rows (`TransactionCard row`), in signing order. The panel and the sign page
@@ -151,13 +153,14 @@ export function ToSignWell({
       <div
         role="region"
         aria-label="Transactions to sign, in signing order"
+        data-sign-well
         className="aui-current-transactions bg-aomi-surface rounded-control overflow-hidden"
       >
         {rows}
       </div>
     );
   return (
-    <div>
+    <div data-sign-well>
       <div className="relative">
         <div
           ref={scroller}
