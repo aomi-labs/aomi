@@ -143,20 +143,18 @@ export const status = (
 export const STAGED = status("staged", "Staged");
 const PASSED = status("passed", "Simulated");
 
-type StepOptions = Partial<Omit<Display, "title" | "phrase">> & {
-  owner?: string;
+type StepOptions = Partial<Omit<Display, "title">> & {
   /** The done title, when it is not `verb noun`. */
   title?: string;
   source?: Display["title"]["source"];
 };
 
-/** One step's display: `verb noun` is its header phrase and, unless `title`
- * says otherwise, its done title. A host read on Base by default. */
+/** One step's display: `verb noun` is its done title unless `title` says
+ * otherwise. A host read on Base by default. */
 export function step(
   verb: string,
   noun: string,
   {
-    owner,
     title,
     source = "host",
     tier = 3,
@@ -169,7 +167,6 @@ export function step(
   return {
     icon,
     title: { running: `${done}…`, done, source },
-    phrase: { verb, noun, ...(owner && { owner }) },
     tier,
     chips,
     ...extra,
@@ -253,8 +250,8 @@ const askedToSign = (
   });
 
 /** A package read. */
-const read = (noun: string, owner: string, chips: DisplayChip[]) =>
-  step("Checked", noun, { owner, tier: 2, icon: "glyph:contract-read", chips });
+const read = (noun: string, chips: DisplayChip[]) =>
+  step("Checked", noun, { tier: 2, icon: "glyph:contract-read", chips });
 
 /** A staged package write: its amount moves, `refs` name its call. */
 const prepared = (
@@ -266,7 +263,6 @@ const prepared = (
   title?: string,
 ) =>
   step("Prepared", noun, {
-    owner,
     title: title ?? `Prepared ${[owner, noun].filter(Boolean).join(" ")}`,
     tier: 1,
     icon,
@@ -289,11 +285,7 @@ export type Scenario = {
   parts: ScenarioPart[];
 };
 
-const USDT_GROUP: Display["group"] = {
-  key: "balance:usdt",
-  running: "Checking USDT balance ×{n}",
-  done: "Checked USDT balance ×{n}",
-};
+const USDT_GROUP: Display["group"] = { key: "balance:usdt" };
 
 const UNISWAP = "eip155:8453:0x2626";
 
@@ -338,15 +330,12 @@ export const SCENARIOS: Scenario[] = [
     parts: [
       {
         steps: [
-          read("vault asset", "Morpho", [BASE, token(BASE, "USDC", USDC_BASE)]),
-          read("exit limit", "Morpho", [BASE, amount(BASE, "1204.5", "USDC")]),
-          read("USDC position", "Aave", [BASE, amount(BASE, "850", "USDC")]),
-          read("collateral and debt", "Aave", [BASE, wallet("rabby", "Rabby")]),
-          read("USDC liquidity", "Aave", [
-            BASE,
-            amount(BASE, "4120388", "USDC"),
-          ]),
-          read("USDC reserve", "Aave", [BASE, token(BASE, "USDC", USDC_BASE)]),
+          read("vault asset", [BASE, token(BASE, "USDC", USDC_BASE)]),
+          read("exit limit", [BASE, amount(BASE, "1204.5", "USDC")]),
+          read("USDC position", [BASE, amount(BASE, "850", "USDC")]),
+          read("collateral and debt", [BASE, wallet("rabby", "Rabby")]),
+          read("USDC liquidity", [BASE, amount(BASE, "4120388", "USDC")]),
+          read("USDC reserve", [BASE, token(BASE, "USDC", USDC_BASE)]),
           step("Checked", "withdrawal status", {
             source: "model",
             icon: "glyph:contract-read",
@@ -420,7 +409,6 @@ export const SCENARIOS: Scenario[] = [
           quiet("Checked", "Solana cluster", SOLANA),
           balance(SOLANA, "4.21", "SOL", "Phantom"),
           step("Quoted", "swap", {
-            owner: "Jupiter",
             title: "Quoted SOL → USDC swap",
             tier: 2,
             icon: "glyph:quote",
@@ -489,7 +477,7 @@ export const SCENARIOS: Scenario[] = [
       { note: "You owe 120 USDC on Aave (Base)." },
       {
         steps: [
-          read("USDC debt", "Aave", [BASE, amount(BASE, "120", "USDC")]),
+          read("USDC debt", [BASE, amount(BASE, "120", "USDC")]),
           approval(
             "Approve USDC",
             "USDC",

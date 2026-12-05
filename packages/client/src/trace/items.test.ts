@@ -336,7 +336,6 @@ describe("traceFromEvents", () => {
         done: "Checked USDC balance",
         source: "host",
       },
-      phrase: { verb: "Checked", noun: "USDC balance" },
       tier: 3,
       chips: [
         {

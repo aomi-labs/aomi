@@ -64,11 +64,6 @@ export function chipIcon(chip: DisplayChip): string | undefined {
   switch (chip.kind) {
     case "unbound":
       return "glyph:coins";
-    case "count":
-      // Read untyped until the host's count `icon` reaches the client types.
-      return "icon" in chip && typeof chip.icon === "string"
-        ? chip.icon
-        : undefined;
     case "token":
       return chip.lookalike ? "glyph:warning" : chip.icon;
     default:

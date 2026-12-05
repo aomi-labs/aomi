@@ -542,7 +542,6 @@ describe("active transaction presentation", () => {
                 done: "Activated Hoodit",
                 source: "host",
               },
-              phrase: { verb: "Activated", noun: "Hoodit" },
               tier: 4,
               quiet: true,
               chips: [

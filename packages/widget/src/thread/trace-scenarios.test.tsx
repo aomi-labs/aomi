@@ -87,21 +87,33 @@ describe("the playground scenarios, rendered from display", () => {
     it(scenario.name, () => {
       const { bursts } = renderScenario(scenario);
       const newest = scenario.parts.flatMap((part) =>
-        "steps" in part ? [part.steps.at(-1)!] : [],
+        "steps" in part
+          ? [part.steps.findLast((s) => !s.quiet) ?? part.steps.at(-1)!]
+          : [],
       );
       expect(bursts).toHaveLength(newest.length);
       bursts.forEach((burst, index) => {
-        // Closed, the header is the newest step's own row, never a join.
+        // Closed, the header is the newest non-quiet step's own row (a group
+        // row shows its members' pills), never a join.
         const line = lineOf(burst);
-        const { title, chips } = newest[index]!;
+        const { title, chips, group } = newest[index]!;
         expect(titleOf(line)).toHaveTextContent(title.done);
-        expect(pillsOf(line)).toEqual(chips.map(chipLabel));
+        if (!group) expect(pillsOf(line)).toEqual(chips.map(chipLabel));
         // Open, the list below shows the pills.
         fireEvent.click(line);
         expect(pillsOf(line)).toEqual([]);
       });
     });
   }
+
+  it("Round 7: the closed header skips a quiet step for the newest one that isn't", () => {
+    const { bursts } = renderScenario(SCENARIOS[2]!);
+    // The burst ends on the quiet cluster check, after the folded lookups.
+    const line = lineOf(bursts[0]!);
+    expect(titleOf(line)).toHaveTextContent("Checked USDT balance");
+    expect(line).not.toHaveTextContent("Solana cluster");
+    expect(pillsOf(line)).toEqual(["0.4593 USDT"]);
+  });
 
   it("counts every step, group members included, on the line", () => {
     const { bursts } = renderScenario(SCENARIOS[2]!);
@@ -374,11 +386,7 @@ describe("review scenarios, rendered", () => {
   });
 
   it("B6: a member keeps its own chips, and an amount shows once", () => {
-    const group = {
-      key: "g:3b8f2a6c1d09e754",
-      running: "Checking holdings ×{n}",
-      done: "Checked holdings ×{n}",
-    };
+    const group = { key: "g:3b8f2a6c1d09e754" };
     const holdings = (name: string, chip: DisplayChip, who = true) =>
       step("Checked", "holdings", {
         icon: "glyph:coins",
@@ -452,7 +460,6 @@ describe("review scenarios, rendered", () => {
 
   it("B9: a failed package row keeps its kind mark and logo chip; the failure is a muted mark", () => {
     const failed = step("Read", "pool", {
-      owner: "Morpho",
       tier: 2,
       icon: "glyph:contract-read",
       chips: [

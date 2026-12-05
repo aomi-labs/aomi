@@ -57,8 +57,8 @@ Repacking 1.0 packages preserves their descriptor titles.
 
 The widget renders display as given: titles, typed chips with multiplicity
 (`5 USDC ×2`), and group rows of successful reads inside the dropdown. A
-closed burst shows its newest step's own row (icon, title, pills), each new
-step rolling in, and a muted step count; no header is joined from phrases. A
+closed burst shows its newest non-quiet step's own row (icon, title, pills),
+each new step rolling in, and a muted step count; no header is joined. A
 burst of one step folds like a longer one.
 Tokens draw their monochrome mark the way packages do, with no coin behind
 it (a neutral disc with up to three characters of the ticker the host
@@ -77,7 +77,7 @@ the host's kind-of-action glyph and show every chip in the host's order (at
 narrow widths whole chips wrap onto a second line; amounts and counts never
 ellipsize, a name only when its chip alone is wider than the row); a
 holdings count draws a pile of up to three token marks, and a count draws
-the glyph the host sends (`glyph:transaction`); a passed simulation's
+the glyph the host sends (`glyph:receipt` on transactions); a passed simulation's
 moved result (`−54.79 USDT`, `+54.51 USDC`, side by side) shows on the row it
 folds into;
 opened rows show the host's decoded `details`. Identical consecutive reads fold

@@ -34,23 +34,15 @@ const steps = (displays: Display[], done = true) =>
     view: stepView(`tool_${index}`, display, done),
     groupable: true,
   }));
-const write = (noun: string, owner?: string, extra = {}) =>
+const write = (noun: string, extra = {}) =>
   step("Prepared", noun, {
-    owner,
     tier: 1,
     icon: "glyph:prepare",
     chips: [BASE, STAGED],
     ...extra,
   });
-const check = (noun: string, owner?: string, tier = 3) =>
-  step("Checked", noun, { owner, tier });
-const group = (key: string, noun: string) => ({
-  group: {
-    key,
-    running: `Checking ${noun} ×{n}`,
-    done: `Checked ${noun} ×{n}`,
-  },
-});
+const check = (noun: string) => step("Checked", noun);
+const group = (key: string) => ({ group: { key } });
 
 describe("a simulation's moved result", () => {
   const out = amount(BASE, "5", "USDC", { direction: "out", label: "−5 USDC" });
@@ -92,7 +84,7 @@ describe("a simulation's moved result", () => {
 });
 
 describe("grouping inside the dropdown", () => {
-  const usdtGroup = group("g:5a1c0e9d2b7f4386", "USDT balance");
+  const usdtGroup = group("g:5a1c0e9d2b7f4386");
   const usdt = (on: typeof BASE, value: string, name: string, extra = {}) =>
     balance(on, value, "USDT", name, { ...usdtGroup, ...extra });
 
@@ -124,10 +116,10 @@ describe("grouping inside the dropdown", () => {
       groupRows(steps(displays)).map((row) => row.kind);
     const failed = usdt(BASE, "0", "C", problem("Rpc unavailable"));
     expect(kinds([usdt(BASE, "1", "A"), failed])).toEqual(["step", "step"]);
-    const deposit = write("USDC", "Vault", group("g:7c4f19a0e2b85d36", "x"));
+    const deposit = write("USDC", group("g:7c4f19a0e2b85d36"));
     expect(kinds([deposit, deposit])).toEqual(["step", "step"]);
     // Keys are opaque: another case is another key.
-    const other = usdt(BASE, "1", "D", group("G:5A1C0E9D2B7F4386", "x"));
+    const other = usdt(BASE, "1", "D", group("G:5A1C0E9D2B7F4386"));
     expect(kinds([usdt(BASE, "1", "A"), other])).toEqual(["step", "step"]);
     // Only consecutive rows fold.
     expect(
@@ -184,8 +176,8 @@ describe("grouping inside the dropdown", () => {
 describe("chips and plain rows", () => {
   it("draws the icon the host sends; a pile of tokens draws its marks, a lookalike warns", () => {
     // A count draws the host's glyph when it sends one ("1 transaction").
-    const sent = { ...count(1, "transaction"), icon: "glyph:transaction" };
-    expect(chipIcon(sent)).toBe("glyph:transaction");
+    const sent = { ...count(1, "transaction"), icon: "glyph:receipt" };
+    expect(chipIcon(sent)).toBe("glyph:receipt");
     expect(chipIcon({ ...amount(BASE, "1", "PEPE"), vouched: false })).toBe(
       "token:pepe",
     );

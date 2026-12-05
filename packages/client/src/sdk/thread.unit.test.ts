@@ -11,7 +11,6 @@ const SIGN_DISPLAY = {
     done: "Asked you to sign 1 transaction",
     source: "host",
   },
-  phrase: { verb: "Asked you to sign", noun: "1 transaction" },
   tier: 0,
   chips: [
     {

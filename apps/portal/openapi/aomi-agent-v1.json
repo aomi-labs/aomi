@@ -9561,7 +9561,7 @@
         }
       },
       "DisplayChip": {
-        "description": "One typed chip. Every address-like value goes through one resolver: a token the registry vouches for (ticker and mark), a contract of a package active in the thread (package logo and name), one of the person's wallets (its name and logo), a token by the symbol it claims on chain (generic mark, never vouched; a claim copying a vouched ticker shows the address with `lookalike`), else, only as a target or a party, a native Solana program by the host program registry's name (a `contract` chip with `glyph:contract`) or the short address. An amount of exactly nothing shows only as a balance answer of a token known by its symbol.",
+        "description": "One typed chip. Every address-like value goes through one resolver: a token the registry vouches for (ticker and mark), a contract of a package active in the thread (package logo and name), one of the person's wallets (its name and logo; `Rabby · 0xda65…` when the person has more than one of that provider), a token by the symbol it claims on chain (generic mark, never vouched; a claim copying a vouched ticker shows the address with `lookalike`), else, only as a target or a party, a native Solana program by the host program registry's name (a `contract` chip with `glyph:contract`) or the short address. An amount of exactly nothing shows only as a balance answer of a token known by its symbol.",
         "oneOf": [
           {
             "type": "object",
@@ -9836,6 +9836,10 @@
               "of": {
                 "type": "string"
               },
+              "icon": {
+                "type": "string",
+                "description": "`glyph:receipt` on a count of transactions (`2 transactions`); absent otherwise."
+              },
               "marks": {
                 "type": "array",
                 "maxItems": 3,
@@ -9929,7 +9933,7 @@
         "type": "object",
         "additionalProperties": false,
         "description": "How a person sees a tool step or a commit card. The title is the model's: a step's `topic`, a card's staged `description` (fitted to one row); without one, the package contract's or package's name, else the tool's name. Failure shows in the status chip, never in the title. Chips name what the call executed: its result's chain, target, holder and token.",
-        "required": ["icon", "title", "phrase", "tier", "chips"],
+        "required": ["icon", "title", "tier", "chips"],
         "properties": {
           "icon": {
             "type": "string",
@@ -9978,33 +9982,15 @@
               }
             }
           },
-          "phrase": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["verb", "noun"],
-            "description": "The done title split for burst headers.",
-            "properties": {
-              "verb": {
-                "type": "string"
-              },
-              "noun": {
-                "type": "string"
-              },
-              "owner": {
-                "type": "string",
-                "description": "The package the step belongs to, by display name."
-              }
-            }
-          },
           "tier": {
             "type": "integer",
             "minimum": 0,
             "maximum": 4,
-            "description": "Header priority: 0 sign/send, 1 stage/simulate/package writes, 2 package reads, 3 host reads, 4 context."
+            "description": "What the step does: 0 sign/send, 1 stage/simulate/package writes, 2 package reads, 3 host reads, 4 context."
           },
           "quiet": {
             "type": "boolean",
-            "description": "A context step: greyed, never leads a header."
+            "description": "A context step: greyed."
           },
           "chips": {
             "type": "array",
@@ -10037,7 +10023,7 @@
             "type": "object",
             "additionalProperties": false,
             "required": ["kind", "chip"],
-            "description": "This step's part of its burst header's Result chip. A passed simulation's moved result belongs to the steps it folds into.",
+            "description": "What the step came to: its answer, the money it moves, or its problem. A passed simulation's moved result belongs to the steps it folds into.",
             "properties": {
               "kind": {
                 "type": "string",
@@ -10055,18 +10041,12 @@
           "group": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["key", "running", "done"],
-            "description": "Identical consecutive rows (same tool, target and title) fold into one row, titled by this step's title with ` ×{n}`; opened, each item shows its own subject and amount. Only on successful reads.",
+            "required": ["key"],
+            "description": "Identical consecutive rows (same tool, target and title) fold into one row, titled by the step's own title (no count); opened, each item shows its own subject and amount. Only on successful reads.",
             "properties": {
               "key": {
                 "type": "string",
                 "description": "Opaque (`g:` + 16 hex digits): compare for equality only."
-              },
-              "running": {
-                "type": "string"
-              },
-              "done": {
-                "type": "string"
               }
             }
           },

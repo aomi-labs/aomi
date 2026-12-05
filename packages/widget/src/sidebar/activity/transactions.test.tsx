@@ -187,7 +187,6 @@ describe("card headings from the host's display", () => {
   ): Display => ({
     icon,
     title: { running: title, done: title, source: "host" },
-    phrase: { verb: "Prepared", noun: title },
     tier: 1,
     chips: [{ kind: "text", icon: "glyph:x", label: "off-chain" }],
   });

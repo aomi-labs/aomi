@@ -67,7 +67,7 @@ const GLYPHS: Record<string, TraceIconComponent> = {
   prepare: ListChecksIcon,
   prohibit: ProhibitIcon,
   quote: TagIcon,
-  // The sidebar's transaction mark, also for a receipt.
+  // The sidebar's transaction mark: the host's glyph on a count of transactions.
   receipt: StackIcon,
   search: MagnifyingGlassIcon,
   send: PaperPlaneTiltIcon,
@@ -80,7 +80,6 @@ const GLYPHS: Record<string, TraceIconComponent> = {
   success: CheckCircleIcon,
   swap: ArrowsLeftRightIcon,
   tool: WrenchIcon,
-  transaction: StackIcon,
   trim: ScissorsIcon,
   user: UserIcon,
   wallet: WalletIcon,

@@ -175,8 +175,8 @@ const RowView: FC<{ row: TraceRow<Step>; active: boolean; live: boolean }> = ({
 };
 
 /** One burst of tool calls, one step or many: a header that opens into its
- * steps. Closed, it shows the newest step's own row (icon, title, pills),
- * each new step rolling in, and how many steps there are. */
+ * steps. Closed, it shows the newest non-quiet step's own row (icon, title,
+ * pills), each new step rolling in, and how many steps there are. */
 export const TraceBurst: FC<{
   viewKey: string;
   items: readonly TraceItem[];
@@ -199,8 +199,10 @@ export const TraceBurst: FC<{
 
   const rows = useMemo(() => groupRows(steps), [steps]);
   const shown = steps.slice(0, Math.max(1, beat));
+  const shownRows = shown.length === steps.length ? rows : groupRows(shown);
+  // A quiet (context) step never leads: the newest row that isn't, if any.
   const latest =
-    shown.length === steps.length ? rows.at(-1)! : groupRows(shown).at(-1)!;
+    shownRows.findLast((row) => !rowView(row).quiet) ?? shownRows.at(-1)!;
   const key = rowKey(latest);
   const view = rowView(latest);
   const Icon = traceIcon(view.icon, packages);

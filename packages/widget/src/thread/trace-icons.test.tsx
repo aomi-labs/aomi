@@ -95,9 +95,7 @@ describe("kind-of-action glyphs", () => {
   });
 
   it("draws a transaction count with the sidebar's transaction mark", () => {
-    const transaction = glyph(StackIcon);
-    expect(glyph(traceIcon("glyph:transaction"))).toBe(transaction);
-    expect(glyph(traceIcon("glyph:receipt"))).toBe(transaction);
+    expect(glyph(traceIcon("glyph:receipt"))).toBe(glyph(StackIcon));
   });
 
   it("draws its own glyph for every kind of action the host sends", () => {

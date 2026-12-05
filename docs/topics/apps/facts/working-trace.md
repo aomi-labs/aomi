@@ -46,7 +46,7 @@ step (`absorb.kind = simulate`, into another step's `refs`, the last one that
 is not an approval) shows its moved result on that step's row after its chips,
 side by side with no arrow: `−54.79 USDT` `+54.51 USDC` (`result.chip`,
 `result.received`). A count chip draws its host `icon` when it has one
-(`glyph:transaction` and `glyph:receipt` draw the sidebar's transaction mark),
+(`glyph:receipt`, on a count of transactions, draws the sidebar's transaction mark),
 a token pile its marks.
 Opened, a row shows the host's `details` (label, then value or a chip named by
 the host's resolver) instead of the raw args/result; without details, the raw
@@ -84,7 +84,8 @@ wrap.
 
 Steps between two pieces of the agent's prose form a burst. Closed, a burst
 shows its newest row (its icon, title and pills, as in the open list; a group
-row when the newest steps fold), then a muted "N steps" when there are more
+row when the newest steps fold), skipping quiet context steps unless all are
+quiet, then a muted "N steps" when there are more
 than one. Each new step rolls in (the old title fades up and out, the new row
 slides in from below), paced so a row stays about 0.9 s; the same rule holds while it
 runs and after. The header is never joined or composed from several steps,
@@ -97,8 +98,8 @@ line; pills wrap whole onto further rows.
 Two or more consecutive successful reads (tier 2 and up) sharing `group.key`
 (the host's tool + target + title; opaque, `g:` + 16 hex: compared for
 equality only, never parsed) fold silently into one row under the steps' own
-title (a running one's while any runs; the host's `group` title templates and
-their `{n}` are not shown, nor any `×n`); writes, failures and waiting steps stay their own rows, and a
+title (a running one's while any runs; no `×n`, though an amount chip keeps
+its multiplicity, `5 USDC ×2`); writes, failures and waiting steps stay their own rows, and a
 different step in between starts a new run. Its chips are the ones every
 member shares (chain, target) and, when every member is about a different
 subject, the exact total of one asset. Opening the row lists the members, the

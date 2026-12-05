@@ -336,7 +336,6 @@ describe("WorkingTrace", () => {
         done: "Checked Aave USDC reserve",
         source: "model",
       },
-      phrase: { verb: "Checked", noun: "Aave USDC reserve" },
       tier: 2,
       chips: [text("chain:eip155:8453", "Base")],
       details: [
@@ -380,7 +379,6 @@ describe("WorkingTrace", () => {
     const display: Display = {
       icon: "glyph:coins",
       title: { running: "Checking", done: "Checked supply", source: "host" },
-      phrase: { verb: "Checked", noun: "supply" },
       tier: 3,
       chips: [usdc],
     };
@@ -1111,7 +1109,6 @@ describe("reading a shortened output", () => {
           done: "Read saved result",
           source: "host" as const,
         },
-        phrase: { verb: "Read", noun: "saved result" },
         tier: 4,
         quiet: true,
         chips: [text("glyph:receipt", "earlier step")],

@@ -95,14 +95,13 @@ const seconds = (ms: number): string => `${(ms / 1_000).toFixed(1)} s`;
 export const contextDisplay = (step: ContextStep): Display => {
   const row = (
     icon: "glyph:trim" | "glyph:archive",
-    [verb, noun]: [string, string],
+    done: string,
     running: string,
     label: string,
   ): Display => ({
     // The trace's own context glyphs, beside the host's kinds of action.
     icon: icon as Display["icon"],
-    title: { running, done: `${verb} ${noun}`, source: "host" },
-    phrase: { verb, noun },
+    title: { running, done, source: "host" },
     tier: 4,
     quiet: true,
     chips: [{ kind: "text", icon, label }],
@@ -110,7 +109,7 @@ export const contextDisplay = (step: ContextStep): Display => {
   if (step.kind === "trimmed")
     return row(
       "glyph:trim",
-      ["Trimmed", `${step.tool} output`],
+      `Trimmed ${step.tool} output`,
       `Trimming ${step.tool} output`,
       `${size(step.bytes)} to ${tokens(step.tokens)} tokens`,
     );
@@ -118,13 +117,13 @@ export const contextDisplay = (step: ContextStep): Display => {
   if (step.kind === "compacted" && !step.published)
     return row(
       "glyph:archive",
-      ["Could not use", "the summary"],
+      "Could not use the summary",
       running,
       "Oldest messages left out",
     );
   return row(
     "glyph:archive",
-    ["Summarized", "earlier conversation"],
+    "Summarized earlier conversation",
     running,
     step.kind === "compacted"
       ? `${tokens(step.tokensBefore)} to ${tokens(step.tokensAfter)} tokens`
