@@ -140,42 +140,6 @@ export const chipKey = (chip: DisplayChip): string => {
   ].join("|");
 };
 
-/** How long a pill stays on a crowded row (higher stays longer): amounts,
- * status, what the step is about (token, target), counts, then context. */
-export function chipRank(chip: DisplayChip): number {
-  switch (chip.kind) {
-    case "amount":
-    case "unbound":
-      return 4;
-    case "status":
-      return 3;
-    case "token":
-    case "contract":
-    case "address":
-      return 2;
-    case "count":
-      return 1;
-    case "chain":
-    case "wallet":
-    case "text":
-      return 0;
-  }
-}
-
-/** A compact row's pills: a chain or wallet the row above shows is not
- * repeated. */
-export const withoutRepeats = (
-  chips: readonly DisplayChip[],
-  above: readonly DisplayChip[],
-): readonly DisplayChip[] => {
-  const said = new Set(
-    above
-      .filter((chip) => chip.kind === "chain" || chip.kind === "wallet")
-      .map(chipKey),
-  );
-  return said.size ? chips.filter((chip) => !said.has(chipKey(chip))) : chips;
-};
-
 /** A step's status in the host's words ("Not sent", "Reverted"), if any. */
 export const statusLabel = (view: StepView): string | undefined =>
   view.chips.find((chip) => chip.kind === "status")?.label;

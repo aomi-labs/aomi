@@ -12,8 +12,6 @@ import {
   address,
   allowance,
   amount,
-  ARBITRUM,
-  balance,
   BASE,
   contract,
   count,
@@ -179,7 +177,7 @@ describe("the playground scenarios, rendered from display", () => {
     ).toEqual(["Phantom", "Solana", "Awaiting signature"]);
     // The wallet stays the lead mark; waiting is a muted mark after the title.
     const marker = sign.querySelector(
-      '[data-testid="aomi-trace-step"] > span:first-child',
+      ".aui-working-step-header > span:first-child",
     )!;
     expect(hasIcon(marker as HTMLElement, ClockIcon)).toBe(false);
     expect(sign.querySelector('[data-status="waiting"]')).toHaveClass(
@@ -239,7 +237,7 @@ describe("the playground scenarios, rendered from display", () => {
     fireEvent.click(lineOf(bursts[1]!));
     container.style.width = "280px";
     for (const title of container.querySelectorAll(
-      '[data-testid="aomi-trace-step"] > span:nth-child(2)',
+      ".aui-working-step-header > span:nth-child(2)",
     )) {
       expect(title).toHaveClass("truncate");
       expect(title.className).not.toMatch(/line-clamp|whitespace-normal/);
@@ -254,43 +252,56 @@ describe("the playground scenarios, rendered from display", () => {
     expect(header.querySelector('[data-flip="count"]')).toHaveClass(
       "whitespace-nowrap",
     );
-    // Narrow, the pills wrap whole onto a second line (D6).
+    // A narrow thread wraps the pills whole under the title (D6).
     expect(
       header.querySelector('[data-testid="trace-burst-chips"]'),
     ).toHaveClass("@max-[30rem]:flex-wrap");
   });
 
-  it("Round 8: a compact row drops the chain and wallet the row above shows", () => {
-    const { bursts } = renderScenario({
-      name: "dedup",
-      parts: [
-        {
-          steps: [
-            balance(BASE, "0.05", "USDC"),
-            balance(BASE, "0.4593", "USDT", "Phantom"),
-            step("Simulated", "Aave USDC supply", {
-              tier: 1,
-              icon: "glyph:simulate",
-              chips: [BASE, amount(BASE, "0.05", "USDC")],
-            }),
-            step("Checked", "Arbitrum USDC", {
-              chips: [ARBITRUM, amount(ARBITRUM, "1", "USDC")],
-            }),
-          ],
-        },
-      ],
-    });
-    const header = lineOf(bursts[0]!);
-    // The closed header always shows its chain.
-    expect(pillsOf(header)).toEqual(["Arbitrum", "1 USDC"]);
-    fireEvent.click(header);
-    const rows = [...bursts[0]!.querySelectorAll(".aui-working-step")];
-    expect(rows.map(pillsOf)).toEqual([
-      ["Base", "0.05 USDC", "Rabby"],
-      ["0.4593 USDT", "Phantom"],
-      ["0.05 USDC"],
-      ["Arbitrum", "1 USDC"],
-    ]);
+  it("Round 8: the closed header is one line: icon · title · pills · count", () => {
+    const { bursts } = renderScenario(SCENARIOS[1]!);
+    const header = lineOf(bursts[1]!);
+    expect(header).not.toHaveClass("flex-col");
+    expect(header).toHaveClass("flex", "items-center");
+    const pills = header.querySelector('[data-testid="trace-burst-chips"]')!;
+    // Pills sit beside the title, never shrink, and keep their size; the
+    // title gives way.
+    expect(pills.parentElement).toBe(header);
+    expect(pills).toHaveClass("shrink-0");
+    expect(pills).not.toHaveClass("flex-wrap");
+    expect(titleOf(header)).toHaveClass("truncate");
+    expect(
+      titleOf(header).compareDocumentPosition(pills) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    for (const chip of pills.querySelectorAll("[data-chip]"))
+      expect(chip).toHaveClass("h-[26px]", "type-label");
+    expect(
+      pills.compareDocumentPosition(
+        header.querySelector('[data-flip="count"]')!,
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("Round 8: open, the step rows keep the title line with every pill under it", () => {
+    const { container, bursts } = renderScenario(SCENARIOS[1]!);
+    fireEvent.click(lineOf(bursts[1]!));
+    const steps = [
+      ...container.querySelectorAll<HTMLElement>(".aui-working-step"),
+    ];
+    expect(steps.length).toBeGreaterThan(1);
+    expect(rowChips(container).length).toBeGreaterThan(0);
+    for (const step of steps) {
+      const header = step.querySelector(".aui-working-step-header")!;
+      expect(header.querySelector("[data-chip]")).toBeNull();
+      const chips = step.querySelector(":scope > .aui-working-step-chips");
+      if (!chips) continue;
+      expect(chips).toHaveClass("ml-[26px]", "flex-wrap");
+      for (const chip of chips.querySelectorAll("[data-chip]")) {
+        expect(chip).toHaveClass("h-[26px]", "type-label");
+        expect(chip).not.toHaveStyle({ display: "none" });
+      }
+    }
   });
 });
 
@@ -549,9 +560,7 @@ describe("review scenarios, rendered", () => {
     expect(container.querySelector('[data-chip="status"]')).toHaveTextContent(
       "Failed",
     );
-    fireEvent.click(
-      container.querySelector('[data-testid="aomi-trace-step"]')!,
-    );
+    fireEvent.click(container.querySelector(".aui-working-step-header")!);
     expect(
       container.querySelector('[data-testid="trace-details"]'),
     ).toHaveTextContent("Reasoneth_call execution failed");

@@ -9,7 +9,6 @@ import {
   chipIcon,
   chipLabel,
   chipMark,
-  chipRank,
   chipTitle,
 } from "./trace-display";
 import { traceIcon, type TracePackageIcon } from "./trace-icons";
@@ -66,7 +65,7 @@ export const ToolChipView: FC<{
   chip: DisplayChip;
   index?: number;
   animate?: boolean;
-  /** Meta-size, beside a line of text: a trace row or a decoded field. */
+  /** Beside a line of text. */
   compact?: boolean;
   inControl?: boolean;
 }> = ({ chip, index = 0, animate = false, compact = false, inControl }) => {
@@ -82,13 +81,10 @@ export const ToolChipView: FC<{
     <span
       title={chipTitle(chip)}
       data-chip={chip.kind}
-      data-rank={chipRank(chip)}
       className={cn(
-        "bg-aomi-surface-2 text-aomi-muted inline-flex items-center whitespace-nowrap rounded-full tabular-nums leading-none",
+        "bg-aomi-surface-2 text-aomi-muted type-label inline-flex items-center gap-1.5 whitespace-nowrap rounded-full tabular-nums leading-none",
         quantity ? "shrink-0" : "min-w-0 max-w-full",
-        compact
-          ? "type-meta h-[22px] gap-1 px-2"
-          : "type-label h-[26px] gap-1.5 px-2.5",
+        compact ? "h-[22px] px-2" : "h-[26px] px-2.5",
         animate &&
           "animate-in fade-in-0 slide-in-from-bottom-1 fill-mode-both duration-base motion-reduce:animate-none",
       )}

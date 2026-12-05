@@ -2,7 +2,6 @@
 
 import { type FC, useEffect, useMemo, useRef, useState } from "react";
 import type { ToolCallMessagePart } from "@assistant-ui/react";
-import type { DisplayChip } from "@aomi-labs/client";
 import { CaretDownIcon, CaretRightIcon } from "@/icons/ui-icons";
 import { useChatViewFlag, type TaskRunState } from "@aomi-labs/react";
 import {
@@ -27,7 +26,6 @@ import {
   type TraceRow,
 } from "./trace-display";
 import { Arrive, Fold, Grow, StepWindow, Swap, useFlip } from "./trace-motion";
-import { useRowFit } from "./row-fit";
 import { agentStepCount, WorkingAgent } from "./working-agent";
 import { toDetailString, ToolStepRow } from "./working-trace-rows";
 
@@ -128,26 +126,17 @@ const rowKey = (row: TraceRow<Step>) =>
 const rowView = (row: TraceRow<Step>) =>
   row.kind === "group" ? row.view : row.step.view;
 
-/** The pills a row shows in the list; an agent's row shows none. */
-const rowChips = (row: TraceRow<Step>) =>
-  row.kind === "step" && row.step.item.kind === "agent"
-    ? []
-    : rowView(row).chips;
-
 /** One open row: a step, an agent, or a group whose members open beneath it. */
-const RowView: FC<{
-  row: TraceRow<Step>;
-  /** The pills of the row above, if any. */
-  above?: readonly DisplayChip[];
-  active: boolean;
-  live: boolean;
-}> = ({ row, above, active, live }) => {
+const RowView: FC<{ row: TraceRow<Step>; active: boolean; live: boolean }> = ({
+  row,
+  active,
+  live,
+}) => {
   if (row.kind === "group")
     return (
       <ToolStepRow
         viewKey={rowKey(row)}
         view={row.view}
-        above={above}
         members={groupMembers(row.steps).map((step) => ({
           key: step.item.key,
           view: step.view,
@@ -176,7 +165,6 @@ const RowView: FC<{
     <ToolStepRow
       viewKey={item.key}
       view={view}
-      above={above}
       argsText={argsText}
       detailText={detailText}
       active={active && !view.done}
@@ -187,9 +175,8 @@ const RowView: FC<{
 };
 
 /** One burst of tool calls, one step or many: a header that opens into its
- * steps. Closed, it shows the newest non-quiet step's own row on one line
- * (icon, title, every pill that fits), each new step rolling in, and how
- * many steps there are. */
+ * steps. Closed, it shows the newest non-quiet step's own row (icon, title,
+ * pills), each new step rolling in, and how many steps there are. */
 export const TraceBurst: FC<{
   viewKey: string;
   items: readonly TraceItem[];
@@ -226,8 +213,6 @@ export const TraceBurst: FC<{
     0,
   );
   const flip = useFlip<HTMLButtonElement>();
-  const chips = open ? [] : view.chips;
-  const fit = useRowFit(flip, view.title, chips, false);
 
   return (
     <Arrive animate={animate} className="aui-trace-burst -ml-[1.5px]">
@@ -239,10 +224,9 @@ export const TraceBurst: FC<{
           onTouch?.();
           setOpen((value) => !value);
         }}
-        className={cn(
-          "group/line focus-visible:outline-aomi-accent rounded-control type-row relative flex min-h-7 w-fit max-w-full items-center gap-x-2.5 gap-y-1 text-left font-normal outline-offset-[3px] focus-visible:outline-2",
-          fit.rowClass,
-        )}
+        // Closed: icon · title · pills on one line; the title ellipsizes
+        // first, pills never shrink. A narrow thread puts them under it.
+        className="group/line focus-visible:outline-aomi-accent rounded-control type-row @max-[30rem]:flex-wrap relative flex min-h-7 w-fit max-w-full items-center gap-x-2.5 text-left font-normal outline-offset-[3px] focus-visible:outline-2"
       >
         <span className="text-aomi-muted group-hover/line:text-aomi-fg flex w-4 shrink-0 justify-center transition-colors">
           <Swap id={key}>
@@ -253,7 +237,6 @@ export const TraceBurst: FC<{
         </span>
         <Swap id={key}>
           <span
-            ref={fit.title}
             data-testid="trace-burst-title"
             className="text-aomi-fg block truncate"
           >
@@ -261,19 +244,17 @@ export const TraceBurst: FC<{
           </span>
         </Swap>
         {/* Open, the list below shows the pills. */}
-        {chips.length > 0 && (
+        {!open && view.chips.length > 0 && (
           <span
-            ref={fit.chips}
+            key={key}
             data-testid="trace-burst-chips"
-            className={cn("flex shrink-0 items-center gap-1.5", fit.chipsClass)}
+            className="@max-[30rem]:order-last @max-[30rem]:mb-1 @max-[30rem]:mt-1 @max-[30rem]:basis-full @max-[30rem]:flex-wrap @max-[30rem]:pl-[26px] flex shrink-0 items-center gap-1.5"
           >
-            {chips.map((chip, index) => (
+            {view.chips.map((chip, index) => (
               <ToolChipView
-                // A new row's pills remount and cascade in.
-                key={`${key}:${index}`}
+                key={index}
                 chip={chip}
                 index={index}
-                compact
                 inControl
                 animate={animate && key !== firstKey.current}
               />
@@ -330,7 +311,6 @@ export const TraceBurst: FC<{
               >
                 <RowView
                   row={row}
-                  above={index > 0 ? rowChips(rows[index - 1]!) : undefined}
                   active={live && index === rows.length - 1}
                   live={live}
                 />
