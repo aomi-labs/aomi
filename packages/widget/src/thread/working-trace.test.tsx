@@ -31,8 +31,8 @@ import { buildTraceItems } from "@aomi-labs/client/trace";
 import { TraceAttributionContext } from "./trace-attribution";
 import { ToolStepRow } from "./working-trace-rows";
 import { ToolChipView } from "./tool-chip";
-import { amount, BASE } from "@/test/trace-fixtures";
-import { stepView, type StepView } from "./trace-display";
+import { amount, BASE, status, token, wallet } from "@/test/trace-fixtures";
+import { chipLabel, stepView, type StepView } from "./trace-display";
 import type { Display, DisplayChip } from "@aomi-labs/client";
 
 const text = (icon: string, label: string): DisplayChip => ({
@@ -270,33 +270,115 @@ describe("WorkingTrace", () => {
     ).toEqual(["Arc", "1 transaction", "Awaiting signature", "Rabby"]);
   });
 
-  it("wraps whole pills at narrow widths; only a name may ellipsize, never a quantity", () => {
-    const { container, getByText } = render(
-      <ToolStepRow
-        view={view({
-          chips: [
-            BASE,
-            text("token:generic", "aBasUSDC"),
-            amount(BASE, "18838608.679512", "USDC"),
-            { kind: "count", n: 1, of: "transactions", label: "1 transaction" },
-          ],
-        })}
-        active={false}
-        animate={false}
-      />,
-    );
-    expect(container.querySelector(".aui-working-step-chips")).toHaveClass(
-      "flex-wrap",
-    );
-    expect(container.querySelector(".aui-working-step-chips")).not.toHaveClass(
-      "overflow-hidden",
-    );
-    expect(getByText("aBasUSDC")).toHaveClass("truncate");
-    for (const kind of ["amount", "count"]) {
-      const chip = container.querySelector(`[data-chip="${kind}"]`)!;
-      expect(chip).toHaveClass("shrink-0");
-      expect(chip.querySelector(".truncate")).toBeNull();
-    }
+  describe("Round 8: one line per step", () => {
+    const TITLE = "Checked Aave USDC allowance";
+    const PILLS = [
+      BASE,
+      token(BASE, "USDC", "0xusdc"),
+      wallet("rabby", "Rabby"),
+      amount(BASE, "0", "USDC"),
+      status("awaiting_signature", "Awaiting signature"),
+    ];
+    const WIDTHS: Record<string, number> = {
+      Base: 60,
+      USDC: 60,
+      Rabby: 100,
+      "0 USDC": 70,
+      "Awaiting signature": 80,
+    };
+    /** A 400px row whose title wants 300px: room for 214px of pills. */
+    beforeEach(() => {
+      vi.spyOn(Element.prototype, "clientWidth", "get").mockImplementation(
+        function (this: Element) {
+          return this.classList.contains("aui-working-step-header") ? 400 : 0;
+        },
+      );
+      vi.spyOn(Element.prototype, "scrollWidth", "get").mockImplementation(
+        function (this: Element) {
+          return this.classList.contains("truncate") &&
+            this.textContent === TITLE
+            ? 300
+            : 0;
+        },
+      );
+      vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+        function (this: Element) {
+          const { chip, testid } = (this as HTMLElement).dataset ?? {};
+          const width = chip
+            ? (WIDTHS[this.textContent ?? ""] ?? 0)
+            : testid === "aomi-trace-step"
+              ? 26
+              : 0;
+          return { width } as DOMRect;
+        },
+      );
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    const row = (above: DisplayChip[] = []) =>
+      render(
+        <ToolStepRow
+          view={view({ title: TITLE, chips: PILLS })}
+          above={above}
+          argsText="{}"
+          active={false}
+          animate={false}
+        />,
+      );
+    const shown = (container: Element) =>
+      [...container.querySelectorAll<HTMLElement>("[data-chip]")]
+        .filter((chip) => chip.style.display !== "none")
+        .map((chip) => chip.textContent);
+
+    it("hides the lowest-priority pills that don't fit: context, then counts, then targets", () => {
+      const { container } = row();
+      // The title keeps 40%; Rabby and Base (context) go, last first.
+      expect(shown(container)).toEqual([
+        "USDC",
+        "0 USDC",
+        "Awaiting signature",
+      ]);
+      // Pills never shrink on the line: the title gives way.
+      expect(container.querySelector(".aui-working-step-chips")).toHaveClass(
+        "shrink-0",
+      );
+      expect(
+        container.querySelector('[data-chip="amount"] .truncate'),
+      ).toBeNull();
+    });
+
+    it("wraps every pill under the title on a narrow screen", () => {
+      const style = window.getComputedStyle;
+      vi.spyOn(window, "getComputedStyle").mockImplementation((el) =>
+        (el as Element).classList.contains("aui-working-step-header")
+          ? ({ ...style(el), flexWrap: "wrap" } as CSSStyleDeclaration)
+          : style(el),
+      );
+      const { container } = row();
+      expect(container.querySelector(".aui-working-step-header")).toHaveClass(
+        "@max-[30rem]:flex-wrap",
+      );
+      expect(container.querySelector(".aui-working-step-chips")).toHaveClass(
+        "@max-[30rem]:basis-full",
+        "@max-[30rem]:pl-[26px]",
+      );
+      expect(shown(container)).toEqual(PILLS.map(chipLabel));
+    });
+
+    it("shows every pill again once expanded, repeated context included", () => {
+      const { container, getByText } = row([BASE, wallet("rabby", "Rabby")]);
+      // Compact: Base and Rabby repeat the row above.
+      expect(shown(container)).toEqual([
+        "USDC",
+        "0 USDC",
+        "Awaiting signature",
+      ]);
+      fireEvent.click(getByText(TITLE));
+      expect(shown(container)).toEqual(PILLS.map(chipLabel));
+      expect(container.querySelector(".aui-working-step-chips")).toHaveClass(
+        "basis-full",
+      );
+    });
   });
 
   it("draws a pile of up to three token marks before the count", () => {

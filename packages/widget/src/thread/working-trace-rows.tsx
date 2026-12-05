@@ -19,7 +19,9 @@ import {
   memberChips,
   statusLabel,
   type StepView,
+  withoutRepeats,
 } from "./trace-display";
+import { useRowFit } from "./row-fit";
 import { testIds } from "@/test-ids";
 
 /**
@@ -161,16 +163,19 @@ export type GroupMember = {
 };
 
 /**
- * One step, as a flat row: marker · title · chips, with an optional
+ * One step, as one line: marker · title · pills (`useRowFit`: the title
+ * ellipsizes first, the lowest-ranked pills hide), with an optional
  * click-to-open detail (decoded fields, else raw args/result), or a group's
- * members.
- * The title is one line; what does not fit is cut off.
+ * members. A chain or wallet the row `above` shows is not repeated; opened,
+ * the row shows every pill again, wrapped under its title.
  *
  * `active` is the single live signal: the title shimmers while it is set.
  */
 export const ToolStepRow: FC<{
   viewKey?: string;
   view: StepView;
+  /** The pills of the row above it in the same burst. */
+  above?: readonly DisplayChip[];
   argsText?: string;
   detailText?: string;
   /** A group's own steps, listed when the row opens. */
@@ -182,6 +187,7 @@ export const ToolStepRow: FC<{
 }> = ({
   viewKey,
   view,
+  above = [],
   argsText,
   detailText,
   members,
@@ -199,79 +205,102 @@ export const ToolStepRow: FC<{
     members !== undefined || hasDetailOf({ details, argsText, detailText });
   const { packages } = useTraceAttribution();
   const Icon = traceIcon(view.icon, packages);
+  const chips = open ? view.chips : withoutRepeats(view.chips, above);
+  const row = useRef<HTMLDivElement>(null);
+  const fit = useRowFit(row, view.title, chips, open);
   // The host sends at most four chips and a status, in its order.
-  const chipKeys = chipKeysOf(view.chips);
+  const chipKeys = chipKeysOf(chips);
   const seenChipKeys = useRef(new Set(animate ? [] : chipKeys));
   useEffect(() => {
     chipKeys.forEach((key) => seenChipKeys.current.add(key));
   });
+  const toggle = () => setOpen((o) => !o);
 
   return (
     <div
       data-quiet={view.quiet || undefined}
       className={cn(
-        "aui-working-step py-[9px]",
+        "aui-working-step group/step py-[7px]",
         animate &&
           "animate-in fade-in-0 slide-in-from-bottom-1 duration-slow motion-reduce:animate-none",
         className,
       )}
     >
-      <button
-        type="button"
-        disabled={!hasDetail}
-        onClick={() => setOpen((o) => !o)}
-        data-testid={testIds.traceStep}
-        className="aui-working-step-header group/step flex w-full min-w-0 items-center gap-2.5 text-left disabled:cursor-default"
+      <div
+        ref={row}
+        className={cn(
+          "aui-working-step-header flex min-h-[22px] w-full min-w-0 items-center gap-x-2.5 gap-y-1.5",
+          fit.rowClass,
+        )}
       >
-        <span className="relative flex size-4 shrink-0 items-center justify-center">
-          <Icon
-            className={cn(
-              "text-aomi-muted",
-              view.done && !active ? "size-4" : "size-3.5",
-            )}
-          />
-        </span>
-        <span
-          className={cn(
-            "type-meta min-w-0 flex-1 truncate",
-            active
-              ? "aui-working-shimmer"
-              : view.quiet
-                ? "text-aomi-muted"
-                : "text-aomi-fg",
-          )}
+        {/* The pills sit outside the button: a cut amount taps open. */}
+        <button
+          type="button"
+          disabled={!hasDetail}
+          aria-expanded={hasDetail ? open : undefined}
+          onClick={toggle}
+          data-testid={testIds.traceStep}
+          className="flex min-w-0 items-center gap-2.5 text-left disabled:cursor-default"
         >
-          {view.title}
-        </span>
-        <StatusMark view={view} />
+          <span className="relative flex size-4 shrink-0 items-center justify-center">
+            <Icon
+              className={cn(
+                "text-aomi-muted",
+                view.done && !active ? "size-4" : "size-3.5",
+              )}
+            />
+          </span>
+          <span
+            ref={fit.title}
+            className={cn(
+              "type-meta min-w-0 truncate",
+              active
+                ? "aui-working-shimmer"
+                : view.quiet
+                  ? "text-aomi-muted"
+                  : "text-aomi-fg",
+            )}
+          >
+            {view.title}
+          </span>
+          <StatusMark view={view} />
+        </button>
+        {chips.length > 0 && (
+          <span
+            ref={fit.chips}
+            className={cn(
+              "aui-working-step-chips flex shrink-0 items-center gap-1.5",
+              fit.chipsClass,
+            )}
+          >
+            {chips.map((chip, i) => (
+              <ToolChipView
+                key={chipKeys[i]}
+                chip={chip}
+                index={i}
+                compact
+                animate={
+                  animate ||
+                  (animateUpdates && !seenChipKeys.current.has(chipKeys[i]!))
+                }
+              />
+            ))}
+          </span>
+        )}
         {/* Detail affordance stays quiet until the row is hovered (or open). */}
         {hasDetail && (
           <CaretRightIcon
+            aria-hidden="true"
+            onClick={toggle}
             className={cn(
-              "text-aomi-muted-soft size-3 shrink-0 transition-[transform,opacity]",
+              "text-aomi-muted-soft size-3 shrink-0 cursor-pointer transition-[transform,opacity]",
               open
                 ? "rotate-90 opacity-100"
                 : "opacity-0 group-hover/step:opacity-100",
             )}
           />
         )}
-      </button>
-
-      {view.chips.length > 0 && (
-        <div className="aui-working-step-chips ml-[26px] mt-2 flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
-          {view.chips.map((chip, i) => (
-            <ToolChipView
-              key={chipKeys[i]}
-              chip={chip}
-              index={i}
-              animate={
-                animate ||
-                (animateUpdates && !seenChipKeys.current.has(chipKeys[i]!))
-              }
-            />
-          ))}
-        </div>
-      )}
+      </div>
 
       {open && hasDetail && (
         <div className="aui-working-step-detail ml-[26px] mt-3 flex flex-col gap-1.5">

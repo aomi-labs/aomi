@@ -73,9 +73,13 @@ with thousands separators, at most eight decimals, abbreviated from 1M
 (`3.21`, `0.000347`, `50,000`, `16.86M`), caps rounded up and minimums down.
 The exact value, with thousands separators, shows on hover and on tap
 (chips and the review card). Rows lead with
-the host's kind-of-action glyph and show every chip in the host's order (at
-narrow widths whole chips wrap onto a second line; amounts and counts never
-ellipsize, a name only when its chip alone is wider than the row); a
+the host's kind-of-action glyph, then the title and the chips in the host's
+order as meta-size pills, all on one line. A chain or wallet the row above
+shows is not repeated (the first row and the closed header always show it).
+When the line is full the title ellipsizes first (keeping about 40%), pills
+never truncate, and the lowest-priority ones hide (amounts, then status,
+token/target, counts, context); an opened row shows every pill, wrapped
+under its title, and below about 480px pills wrap to a second line; a
 holdings count draws a pile of up to three token marks, and a count draws
 the glyph the host sends (`glyph:receipt` on transactions); a passed simulation's
 moved result (`−54.79 USDT`, `+54.51 USDC`, side by side) shows on the row it

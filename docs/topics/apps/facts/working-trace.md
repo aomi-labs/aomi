@@ -26,10 +26,17 @@ embedded widgets consume the same implementation.
 A step's row is `display.icon` (always a kind-of-action glyph: read, coins,
 search, quote, prepare, stage, simulate, sign, approve, package, web, wallet,
 clock, agent, network, prohibit, tool; brands only inside chips), then
-`display.title.running` while the call runs and `display.title.done` after, on
-one line cut with an ellipsis, then every chip of `display.chips` in the host's
-order (chain, target, subject, amounts, then a status that informs; a row may
-have none). A call runs until its
+`display.title.running` while the call runs and `display.title.done` after,
+then the chips of `display.chips` in the host's order (chain, target, subject,
+amounts, then a status that informs; a row may have none), all on one line as
+meta-size pills. A chain or wallet pill the row above (same burst) shows is
+dropped; the first row and the closed header always show theirs. When the
+line is full the title ellipsizes first, keeping about 40% of the row; pills
+never truncate, and the lowest-priority ones hide (amounts stay longest, then
+status, token/target, counts, context). Opened, a row shows every pill again,
+repeats included, wrapped under its title. Below about 480px (the thread's
+container width) pills always wrap to a second line aligned with the title.
+A call runs until its
 `tool_complete` (or transcript result): a `tool_update` is progress, never the
 answer (`TraceToolPart.running`, `isFinished`). A
 `quiet` step (context: activated package, chain context, saved output) is
@@ -90,8 +97,9 @@ than one. Each new step rolls in (the old title fades up and out, the new row
 slides in from below), paced so a row stays about 0.9 s; the same rule holds while it
 runs and after. The header is never joined or composed from several steps,
 and adds no Result or failure count of its own. Open, the list below shows the
-pills, so the header keeps only the icon, title and count. Titles stay on one
-line; pills wrap whole onto further rows.
+pills, so the header keeps only the icon, title and count. The closed header
+follows the row rules above (one line, title first to ellipsize, the
+lowest-priority pills hide, a second line below about 480px).
 
 ## Groups
 
