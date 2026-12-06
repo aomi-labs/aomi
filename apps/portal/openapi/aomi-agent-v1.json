@@ -9660,6 +9660,11 @@
                 "minimum": 1,
                 "description": "How many values of the call hold this amount (two legs of 5 USDC: 2)."
               },
+              "basis": {
+                "type": "string",
+                "enum": ["quoted", "reported"],
+                "description": "Only a package's word for the amount, never a chain read or simulation: `quoted` (a quote, the label starts with `≈`) or `reported` (what its venue reports done, the label ends with `reported`). Keep the marker when showing the exact value; never add it into a total."
+              },
               "kind": {
                 "const": "amount"
               },
@@ -9681,6 +9686,10 @@
               "amount": {
                 "type": "string",
                 "description": "An amount of no settled token, as the call holds it: base units (`units`, the label says `raw`) or whole tokens (`whole`)."
+              },
+              "symbol": {
+                "type": "string",
+                "description": "The ticker a package names it by (a plain symbol nothing vouches for); the label ends with it."
               },
               "units": {
                 "type": "string",
@@ -9706,6 +9715,11 @@
                 "type": "integer",
                 "minimum": 1,
                 "description": "How many values of the call hold this amount (two legs of 5 USDC: 2)."
+              },
+              "basis": {
+                "type": "string",
+                "enum": ["quoted", "reported"],
+                "description": "Only a package's word for the amount, never a chain read or simulation: `quoted` (a quote, the label starts with `≈`) or `reported` (what its venue reports done, the label ends with `reported`). Keep the marker when showing the exact value; never add it into a total."
               },
               "kind": {
                 "const": "unbound"
