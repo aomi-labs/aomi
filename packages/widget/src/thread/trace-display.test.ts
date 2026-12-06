@@ -129,6 +129,26 @@ describe("a simulation's moves", () => {
     ]);
   });
 
+  it("keep the row's lines within twelve, in order, the rest counted", () => {
+    const own = Array.from({ length: 11 }, (_, i) => ({
+      label: `n${i}`,
+      value: "1",
+    }));
+    const swap = write("USDC to USDT swap", { refs: ["call:5"], details: own });
+    const sent = { label: "Sent", chip: usdcOut };
+    const got = { label: "Received", chip: aTokenIn };
+    const [row] = placeMoves(
+      steps([
+        swap,
+        simulated({
+          absorb: { kind: "simulate", into: ["call:5"] },
+          moves: [{ into: ["call:5"], chips: [usdcOut], details: [sent, got] }],
+        }),
+      ]),
+    );
+    expect(row!.view.display?.details).toEqual([...own, { label: "+2 more" }]);
+  });
+
   it("stay on the simulation row when no step holds them, which then stays", () => {
     const sent = { label: "Sent", chip: usdcOut };
     const rows = placeMoves(

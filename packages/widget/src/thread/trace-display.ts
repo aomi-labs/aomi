@@ -458,7 +458,21 @@ function withMoved(
     .concat(status);
 }
 
-/** A view with `moves` shown on it: their chips placed, their details added. */
+/** Detail lines a row shows (the host's cap). */
+const LINES = 12;
+
+type Detail = NonNullable<Display["details"]>[number];
+
+/** `details` in their order within {@link LINES}, the rest counted in a
+ * last line. */
+function capLines(details: readonly Detail[]): Detail[] {
+  if (details.length <= LINES) return [...details];
+  const kept = details.slice(0, LINES - 1);
+  return [...kept, { label: `+${details.length - kept.length} more` }];
+}
+
+/** A view with `moves` shown on it: their chips placed, their details added
+ * after its own, within the cap. */
 function withMoves(view: StepView, moves: readonly Move[]): StepView {
   const details = moves.flatMap((move) => move.details ?? []);
   return {
@@ -470,7 +484,7 @@ function withMoves(view: StepView, moves: readonly Move[]): StepView {
     display: details.length
       ? {
           ...view.display!,
-          details: [...(view.display!.details ?? []), ...details],
+          details: capLines([...(view.display!.details ?? []), ...details]),
         }
       : view.display,
   };
