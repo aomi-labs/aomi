@@ -111,7 +111,7 @@ function ActionLabel({ children }: { children: string }) {
 
 /** Blue with white; on the selected row's blue fill it flips to white with blue. */
 const ROW_ACTION =
-  "gap-0 px-1.5 group-data-selected:bg-aomi-raised group-data-selected:text-aomi-action-accent group-data-selected:hover:bg-aomi-raised max-md:h-9 max-md:px-[11px]";
+  "gap-0 px-1.5 group-data-selected:bg-aomi-raised group-data-selected:text-aomi-action-primary group-data-selected:hover:bg-aomi-raised max-md:h-9 max-md:px-[11px]";
 
 function RowAction({
   row,
@@ -131,7 +131,6 @@ function RowAction({
     case "use":
       return (
         <AomiButton
-          variant="accent"
           size="sm"
           aria-label={`Use in chat: ${row.display_name}`}
           className={ROW_ACTION}
@@ -144,7 +143,6 @@ function RowAction({
     case "turn_on":
       return (
         <AomiButton
-          variant="accent"
           size="sm"
           aria-label={`Turn on ${row.display_name}`}
           className={ROW_ACTION}

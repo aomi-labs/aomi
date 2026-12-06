@@ -152,9 +152,6 @@
   --color-aomi-action-primary: var(--aomi-action-primary);
   --color-aomi-action-primary-hover: var(--aomi-action-primary-hover);
   --color-aomi-action-ink: var(--aomi-action-ink);
-  --color-aomi-action-accent: var(--aomi-action-accent);
-  --color-aomi-action-accent-hover: var(--aomi-action-accent-hover);
-  --color-aomi-action-accent-ink: var(--aomi-action-accent-ink);
   --color-aomi-action-danger-bg: var(--aomi-action-danger-bg);
   --color-aomi-action-danger-fg: var(--aomi-action-danger-fg);
   --color-aomi-action-danger-hover: var(--aomi-action-danger-hover);
@@ -536,15 +533,12 @@
   /* A whisper of green behind the active row (the wallet in use). */
   --aomi-success-wash: color-mix(in srgb, var(--aomi-success) 5%, transparent);
 
-  /* actions: the soft-black primary (Send, Sign, the composer arrow) and the
-     pale-pink Reject with red text */
-  --aomi-action-primary: var(--aomi-g4);
-  --aomi-action-primary-hover: var(--aomi-g4-hover);
-  --aomi-action-ink: var(--aomi-paper);
-  /* the blue action: white on brand blue (Library's Use in chat, Add with code) */
-  --aomi-action-accent: var(--aomi-brand-blue);
-  --aomi-action-accent-hover: color-mix(in srgb, var(--aomi-brand-blue) 85%, var(--aomi-black));
-  --aomi-action-accent-ink: var(--aomi-white);
+  /* actions: the blue primary, white on brand blue in both themes (Send,
+     Sign, the composer arrow, Use in chat), and the pale-pink Reject with
+     red text */
+  --aomi-action-primary: var(--aomi-brand-blue);
+  --aomi-action-primary-hover: color-mix(in srgb, var(--aomi-brand-blue) 85%, var(--aomi-black));
+  --aomi-action-ink: var(--aomi-white);
   --aomi-action-danger-bg: var(--aomi-r1);
   --aomi-action-danger-fg: var(--aomi-r3);
   --aomi-action-danger-hover: var(--aomi-r2);

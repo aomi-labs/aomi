@@ -352,7 +352,6 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
           </div>
           {signedIn ? (
             <AomiButton
-              variant="accent"
               className="h-9 pl-2.5"
               onClick={() => setCodeOpen(true)}
             >
