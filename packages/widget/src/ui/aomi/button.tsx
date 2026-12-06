@@ -3,10 +3,10 @@ import type { ComponentProps } from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 
 /**
- * The action colours, shared by buttons, links and slotted controls. Primary,
- * secondary and on-band share the blue fill (one filled weight); ghost
- * has no fill; then the quiet destructive (pale pink, red text) and the
- * committing destructive fill.
+ * The action colours, shared by buttons, links and slotted controls. Primary
+ * and secondary share the blue fill (one filled weight); on-band is white with
+ * black ink on a blue band; ghost has no fill; then the quiet destructive
+ * (pale pink, red text) and the committing destructive fill.
  * Built only from `aomi-*` tokens.
  */
 export const actionAppearance = {
@@ -15,7 +15,7 @@ export const actionAppearance = {
   secondary:
     "bg-aomi-action-primary text-aomi-action-ink hover:bg-aomi-action-primary-hover",
   "on-band":
-    "bg-aomi-action-primary text-aomi-action-ink hover:bg-aomi-action-primary-hover",
+    "bg-aomi-on-band text-aomi-on-band-ink hover:bg-[color-mix(in_srgb,var(--aomi-on-band)_88%,var(--aomi-on-band-ink))]",
   ghost:
     "text-aomi-control-ink hover:bg-aomi-hover active:bg-aomi-hover",
   /** Quiet destructive entry point (e.g. a row's "Remove", Reject). */
