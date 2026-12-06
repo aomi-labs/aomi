@@ -91,7 +91,7 @@ export function PackageTile({
       <PackageMark
         iconUrl={url}
         className={detail ? "size-10" : "size-6"}
-        weight={detail ? "thin" : undefined}
+        weight={detail ? "light" : undefined}
       />
     </span>
   );
