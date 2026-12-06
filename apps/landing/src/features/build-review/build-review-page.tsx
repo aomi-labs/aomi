@@ -76,7 +76,7 @@ export function BuildReviewPage({ id }: { id: string }) {
           <LandingWalletKitProvider>
             <WidgetScope>
               <WalletPickerProvider>
-                <Review api={api} />
+                <Review api={api} review={link!.cap} />
                 <WalletPicker />
               </WalletPickerProvider>
             </WidgetScope>
@@ -89,7 +89,7 @@ export function BuildReviewPage({ id }: { id: string }) {
   );
 }
 
-function Review({ api }: { api: BuildsApi }) {
+function Review({ api, review }: { api: BuildsApi; review: string }) {
   const { build, error } = useBuild(api);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -99,17 +99,28 @@ function Review({ api }: { api: BuildsApi }) {
 
   if (!build && error) return <ReviewErrorPanel error={error} />;
   if (!build) return <LoadingPane label="Loading the Build" className="h-64" />;
-  return <Loaded api={api} build={build} readError={error} now={now} />;
+  return (
+    <Loaded
+      api={api}
+      build={build}
+      review={review}
+      readError={error}
+      now={now}
+    />
+  );
 }
 
 function Loaded({
   api,
   build,
+  review,
   readError,
   now,
 }: {
   api: BuildsApi;
   build: BuildPreview;
+  /** The link's cap: an `rcap_` lets the wallet's account claim the Build. */
+  review: string;
   readError: ReviewError | null;
   now: number;
 }) {
@@ -233,7 +244,14 @@ function Loaded({
       Aomi already signed and sent this Build.
     </p>
   ) : blocked ? null : managed ? (
-    <ManagedSenderNotice signer={managed} />
+    <ManagedSenderNotice
+      signer={managed}
+      commit={
+        review.startsWith("rcap_")
+          ? { build: build.id, digest: build.digest, review }
+          : undefined
+      }
+    />
   ) : (
     <div className="flex flex-col gap-2">
       <AomiButton
