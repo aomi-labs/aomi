@@ -33,7 +33,7 @@
 
   /* Blues: b2 selection, b3 bands, sky for links/focus, brand blue for
      tooltips and active marks. */
-  --aomi-b2: #e5edf4;
+  --aomi-b2: #d0dff2;
   --aomi-b3: #56759f;
   --aomi-brand-blue: #416cac;
   --aomi-sky: #5288c2;
@@ -147,7 +147,7 @@
   --aomi-g4-hover: #d4d4d6;
   --aomi-segment-fill: #5a5a63;
 
-  --aomi-b2: #28354a;
+  --aomi-b2: #304361;
   --aomi-sky: #7facd6;
   --aomi-sky-strong: #5288c2;
 
