@@ -429,7 +429,7 @@ const ComposerBox: FC<{ placeholder: string }> = ({ placeholder }) => {
     <ComposerPrimitive.Root
       onSubmit={submit}
       data-testid={testIds.composer}
-      className="aui-composer-root bg-aomi-surface rounded-card relative flex w-full flex-col pt-3 shadow-lift transition-shadow duration-base ease-aomi focus-within:shadow-popover"
+      className="aui-composer-root border-aomi-border bg-(--aomi-g0) rounded-card border relative flex w-full flex-col pt-3 shadow-lift transition-shadow duration-base ease-aomi focus-within:shadow-popover"
     >
       <ComposerInput
         placeholder={placeholder}
