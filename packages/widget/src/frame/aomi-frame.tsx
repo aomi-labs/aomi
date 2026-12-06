@@ -280,7 +280,7 @@ const Header: FC<HeaderProps> = ({
   return (
     <header
       className={cn(
-        "border-aomi-border text-aomi-fg flex h-14 shrink-0 items-center gap-2 border-b px-3 md:px-4",
+        "border-aomi-border bg-aomi-bg text-aomi-fg flex h-14 shrink-0 items-center gap-2 border-b px-3 md:px-4",
         className,
       )}
     >
