@@ -511,9 +511,9 @@
   --aomi-accent-outline: color-mix(in srgb, var(--aomi-accent) 45%, transparent);
 
   /* state */
-  /* the hover fill on rows and icon buttons: halfway from g1 to g2, a touch
-     lighter than the g2 fill */
-  --aomi-hover: color-mix(in srgb, var(--aomi-g2) 50%, var(--aomi-g1));
+  /* the hover fill on rows and icon buttons: halfway from the panel to g1,
+     so g1 tiles inside a hovered row stay visible */
+  --aomi-hover: color-mix(in srgb, var(--aomi-g1) 50%, var(--aomi-panel));
   --aomi-fill-hover: var(--aomi-g2); /* the hover on something already filled g1 */
   --aomi-ring: var(--aomi-accent); /* one focus ring for the whole system */
 
