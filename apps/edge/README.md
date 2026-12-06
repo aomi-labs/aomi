@@ -122,6 +122,10 @@ The portal has no server code: every portal API path is served here. Build
 retains its sandbox and sidecar authentication; sidecar bearers still use the
 `aomi-sidecar` audience.
 
+## Tracing
+
+Edge is the trace boundary. Every request gets a new W3C root `traceparent` at entry (`src/kernel/trace.ts`), and any `traceparent`, `tracestate` or `baggage` the caller sent is dropped, so no client picks a trace id or turns sampling on. Edge makes the sampling decision once (`TRACE_SAMPLE_RATIO`, 100%) and the Rust services inherit it. The header allowlists toward Backend and the API Server pass `traceparent`. Edge exports no spans of its own: in Tempo the api-server or Backend server span is the first span of the trace, under Edge's injected parent id.
+
 ## Running
 
 The example below uses local backend bindings from `.dev.vars`.
