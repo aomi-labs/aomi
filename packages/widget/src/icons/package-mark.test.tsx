@@ -56,7 +56,7 @@ describe("PackageMark", () => {
     ).container;
     expect(detail.firstElementChild).toHaveClass(
       "size-12",
-      "text-aomi-accent-strong",
+      "text-aomi-fg",
     );
     expect(detail.querySelector("[data-package-icon]")).toHaveClass("size-10");
   });
