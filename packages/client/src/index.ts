@@ -274,16 +274,6 @@ export {
   handlePaymentChallenges,
   wrapFetchWithPaymentChallenges,
 } from "./payment";
-export {
-  createSvmPaymentScheme,
-  rpcBlockhash,
-  SOLANA_DEVNET,
-  SOLANA_MAINNET,
-  svmPayment,
-  svmPaymentTransaction,
-  withSvmPayment,
-} from "./payment-svm";
-export type { SvmPaymentTerms, SvmPaymentWallet } from "./payment-svm";
 export type {
   AccountBearerProviderOptions,
   AccountBearerProvider,

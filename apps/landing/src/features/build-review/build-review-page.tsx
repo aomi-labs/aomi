@@ -17,7 +17,6 @@ import {
   isFree,
   isSolana,
   LINK_ERROR,
-  managedSender,
   parseReviewLink,
   ReviewError,
   withPriceGuard,
@@ -72,11 +71,11 @@ export function BuildReviewPage({ id }: { id: string }) {
         <a href="/" aria-label="Aomi" className="w-fit text-[17px]">
           <AomiLogo />
         </a>
-        {api ? (
+        {api && link ? (
           <LandingWalletKitProvider>
             <WidgetScope>
               <WalletPickerProvider>
-                <Review api={api} review={link!.cap} />
+                <Review api={api} review={link.cap} />
                 <WalletPicker />
               </WalletPickerProvider>
             </WidgetScope>
@@ -119,7 +118,6 @@ function Loaded({
 }: {
   api: BuildsApi;
   build: BuildPreview;
-  /** The link's cap: an `rcap_` lets the wallet's account claim the Build. */
   review: string;
   readError: ReviewError | null;
   now: number;
@@ -152,7 +150,7 @@ function Loaded({
   const mismatch = connected ? senderMismatch(build, kit) : null;
   const free = isFree(build.price);
   const family = isSolana(build.chain) ? "Solana" : "EVM";
-  const managed = managedSender(build);
+  const managed = build.signer?.custody === "aomi" ? build.signer : null;
 
   const run = async () => {
     setActionError(null);
@@ -192,7 +190,7 @@ function Loaded({
             throw new ReviewError({
               code: "payment_wallet_required",
               reason:
-                "Paying needs a wallet that holds USDC on the payment network: an EVM wallet, or a Solana wallet for a Build paid on its own cluster.",
+                "Paying needs a wallet that holds USDC on the Build's payment network.",
               fix: "Connect a wallet that can pay, then choose Pay and sign again.",
               retryable: true,
             });
@@ -228,8 +226,8 @@ function Loaded({
       : mismatch
         ? "Switch wallet"
         : free
-          ? "Sign"
-          : "Pay and sign";
+        ? "Sign"
+        : "Pay and sign";
 
   const actions = done ? (
     <p className="type-row text-aomi-success">
@@ -244,14 +242,7 @@ function Loaded({
       Aomi already signed and sent this Build.
     </p>
   ) : blocked ? null : managed ? (
-    <ManagedSenderNotice
-      signer={managed}
-      commit={
-        review.startsWith("rcap_")
-          ? { build: build.id, digest: build.digest, review }
-          : undefined
-      }
-    />
+    <ManagedSenderNotice signer={managed} build={build} review={review} />
   ) : (
     <div className="flex flex-col gap-2">
       <AomiButton

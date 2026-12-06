@@ -1,4 +1,4 @@
-import { rpcBlockhash, withSvmPayment } from "@aomi-labs/client";
+import { withSvmPayment } from "@aomi-labs/client/solana";
 import type { AomiWalletKit } from "@aomi-labs/widget/host-composition";
 import {
   evmChainId,
@@ -23,42 +23,39 @@ export type ReviewWallet = Pick<
   | "sendSolanaTransaction"
 >;
 
-export type PayingWallet = Pick<
-  AomiWalletKit,
-  | "identity"
-  | "signTypedData"
-  | "switchChain"
-  | "signSolanaTransaction"
-  | "solanaRpcHttpUrl"
->;
-
 /**
- * The x402 client that pays for `build` from the connected wallet: its EVM
- * signer, plus a Solana signer pinned to the Build's own cluster. A Solana
- * challenge on any other cluster, asset or larger amount is never signed,
- * so a devnet payment can't stand in for a mainnet Build. Undefined when the
- * wallet can sign neither.
+ * The x402 client that pays for `build`: the EVM client, plus the Solana
+ * wallet pinned to the Build's own cluster and price.
  */
 export function paymentClient(
   build: BuildPreview,
-  wallet: PayingWallet,
+  wallet: Pick<
+    AomiWalletKit,
+    "identity" | "signSolanaTransaction" | "solanaRpcHttpUrl"
+  >,
   evm: Parameters<typeof withSvmPayment>[0],
 ): PaymentClient | undefined {
   const address = wallet.identity.svmAddress;
   const sign = wallet.signSolanaTransaction;
-  const network = build.network;
-  if (!address || !sign || !network?.startsWith("solana:")) return evm;
-  const rpc = wallet.solanaRpcHttpUrl;
+  if (!address || !sign || !build.network?.startsWith("solana:")) return evm;
   return withSvmPayment(
     evm,
     {
       address,
-      signTransaction: async (unsignedTx) =>
-        (await sign({ unsignedTx, cluster: network, description: "Pay for this Build in USDC" }))
-          .signedTx,
-      latestBlockhash: rpc ? () => rpcBlockhash(rpc) : undefined,
+      signTransaction: async ({ transactionBase64, cluster }) =>
+        (
+          await sign({
+            unsignedTx: transactionBase64,
+            cluster,
+            description: "Pay for this Build in USDC",
+          })
+        ).signedTx,
     },
-    { network, amount: build.price.amount_atomic },
+    {
+      network: build.network,
+      amount: build.price.amount_atomic,
+      rpcUrl: wallet.solanaRpcHttpUrl,
+    },
   );
 }
 
@@ -89,7 +86,9 @@ export function senderMismatch(
   const norm = (address?: string | null) =>
     isSolana(build.chain) ? address : address?.toLowerCase();
   const connected = norm(
-    isSolana(build.chain) ? wallet.identity.svmAddress : wallet.identity.address,
+    isSolana(build.chain)
+      ? wallet.identity.svmAddress
+      : wallet.identity.address,
   );
   return build.sender && connected && connected !== norm(build.sender)
     ? build.sender

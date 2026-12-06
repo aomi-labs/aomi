@@ -1,36 +1,27 @@
 import { useState } from "react";
-import type { BuildSigner } from "./build-review-api";
-
-/** What the holding account's agent sends to commit this Build. */
-export type ManagedCommit = { build: string; digest: string; review: string };
+import type { BuildPreview, BuildSigner } from "./build-review-api";
 
 /**
- * The `aomi_commit` call that claims this anonymous Build for the account
- * holding its managed sender and commits it there. The review cap alone
- * cannot commit: Aomi checks that the signed-in account holds the sender.
- */
-export function commitRequest(commit: ManagedCommit): string {
-  return `Commit this Aomi Build with aomi_commit ${JSON.stringify(commit)}`;
-}
-
-/**
- * The sender is an Aomi-managed wallet: its key stays in Aomi, so the page
- * explains who can approve it instead of asking for a browser wallet or a
- * payment that could never produce its signature. The account that holds it
- * commits through its own signed-in Aomi agent, which runs that wallet's
- * rules and asks for approval where they say so.
+ * Aomi holds this sender's key, so no browser wallet or payment here could
+ * produce its signature. Only the account that holds it can commit, through
+ * its own signed-in agent; Aomi refuses the `aomi_commit` from any other.
  */
 export function ManagedSenderNotice({
   signer,
-  commit,
+  build,
+  review,
 }: {
   signer: BuildSigner;
-  commit?: ManagedCommit;
+  build: BuildPreview;
+  /** The link's cap: only an `rcap_` lets the holding account claim the Build. */
+  review: string;
 }) {
   const [copied, setCopied] = useState(false);
-  const request = commit ? commitRequest(commit) : null;
+  const request = review.startsWith("rcap_")
+    ? `Commit this Aomi Build with aomi_commit ${JSON.stringify({ build: build.id, digest: build.digest, review })}`
+    : null;
   return (
-    <div className="flex flex-col gap-2" data-testid="managed-sender">
+    <div className="flex flex-col gap-2">
       <p className="type-row">
         This Build is signed by{" "}
         {signer.label ? `${signer.label} (${signer.address})` : signer.address},
@@ -49,14 +40,14 @@ export function ManagedSenderNotice({
             account is refused, and nothing is charged.
           </p>
           <code
-            className="type-meta break-all rounded-chip bg-aomi-surface-2 p-2"
+            className="rounded-chip bg-aomi-surface-2 p-2 type-meta break-all"
             data-testid="managed-commit-request"
           >
             {request}
           </code>
           <button
             type="button"
-            className="type-row h-10 w-full rounded-chip border border-aomi-border"
+            className="h-10 w-full rounded-chip border border-aomi-border type-row"
             onClick={() =>
               void navigator.clipboard
                 ?.writeText(request)
