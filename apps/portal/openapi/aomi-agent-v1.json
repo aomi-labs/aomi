@@ -9962,9 +9962,17 @@
               "glyph:agent",
               "glyph:network",
               "glyph:prohibit",
-              "glyph:tool"
+              "glyph:tool",
+              "glyph:send",
+              "glyph:price",
+              "glyph:yield",
+              "glyph:protocol",
+              "glyph:chart",
+              "glyph:vault",
+              "glyph:market",
+              "glyph:order"
             ],
-            "description": "The kind of action: read, balance, search/lookup, quote, prepare (a transaction prepared for signing, staged by a built-in tool or a package's; `glyph:stage` only on steps stored before), simulate, sign/commit, approve, package (activation, skills), web, wallet management, schedule, agent, network context, discard, any other tool. It follows the tool, whatever the status: a package call that has not returned (running, failed) is the kind its name says. Brands only ever show inside chips."
+            "description": "The kind of action: read, balance, search/lookup, quote, prepare (a transaction prepared for signing, staged by a built-in tool or a package's; `glyph:stage` only on steps stored before), simulate, sign/commit, approve, package (activation, skills), web, wallet management, schedule, agent, network context, discard, any other tool; `glyph:send` a package's off-chain write that went through (a placed order). A package read may lead with the glyph its trace names instead: `glyph:search`, `glyph:price`, `glyph:yield`, `glyph:protocol`, `glyph:chart`, `glyph:vault`, `glyph:market` or `glyph:order` (reads only; prepares, signatures and writes keep their kind). It follows the tool, whatever the status: a package call that has not returned (running, failed) is the kind its name says. Brands only ever show inside chips."
           },
           "title": {
             "type": "object",
