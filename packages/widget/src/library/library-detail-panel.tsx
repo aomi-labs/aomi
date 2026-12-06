@@ -217,7 +217,7 @@ function ActivationBar({
     return (
       <>
         <span className="text-aomi-muted">Sign in to turn it on</span>
-        <AomiButton variant="primary" className="ml-auto" onClick={onSignIn}>
+        <AomiButton variant="accent" className="ml-auto" onClick={onSignIn}>
           Sign in
         </AomiButton>
       </>
@@ -249,11 +249,11 @@ function ActivationBar({
             className="text-aomi-muted size-4 animate-spin"
           />
         ) : action === "connect" ? (
-          <AomiButton variant="primary" onClick={() => onConnect(row)}>
+          <AomiButton variant="accent" onClick={() => onConnect(row)}>
             <KeyIcon /> Connect
           </AomiButton>
         ) : action === "turn_on" ? (
-          <AomiButton variant="primary" onClick={() => onToggle(row, true)}>
+          <AomiButton variant="accent" onClick={() => onToggle(row, true)}>
             <PlusIcon /> Turn on
           </AomiButton>
         ) : (
@@ -263,7 +263,7 @@ function ActivationBar({
                 Turn off
               </AomiButton>
             )}
-            <AomiButton variant="primary" onClick={() => onUse(row)}>
+            <AomiButton variant="accent" onClick={() => onUse(row)}>
               <ChatCircleIcon /> Use in chat
             </AomiButton>
           </>

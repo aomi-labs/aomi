@@ -16,6 +16,9 @@ export const actionAppearance = {
     "bg-aomi-action-primary text-aomi-action-ink hover:bg-aomi-action-primary-hover",
   "on-band":
     "bg-aomi-action-primary text-aomi-action-ink hover:bg-aomi-action-primary-hover",
+  /** The blue action: white on brand blue. */
+  accent:
+    "bg-aomi-action-accent text-aomi-action-accent-ink hover:bg-aomi-action-accent-hover",
   ghost:
     "text-aomi-control-ink hover:bg-aomi-hover active:bg-aomi-hover",
   /** Quiet destructive entry point (e.g. a row's "Remove", Reject). */

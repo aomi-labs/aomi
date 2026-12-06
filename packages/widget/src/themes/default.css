@@ -152,6 +152,9 @@
   --color-aomi-action-primary: var(--aomi-action-primary);
   --color-aomi-action-primary-hover: var(--aomi-action-primary-hover);
   --color-aomi-action-ink: var(--aomi-action-ink);
+  --color-aomi-action-accent: var(--aomi-action-accent);
+  --color-aomi-action-accent-hover: var(--aomi-action-accent-hover);
+  --color-aomi-action-accent-ink: var(--aomi-action-accent-ink);
   --color-aomi-action-danger-bg: var(--aomi-action-danger-bg);
   --color-aomi-action-danger-fg: var(--aomi-action-danger-fg);
   --color-aomi-action-danger-hover: var(--aomi-action-danger-hover);
@@ -511,7 +514,9 @@
   --aomi-accent-outline: color-mix(in srgb, var(--aomi-accent) 45%, transparent);
 
   /* state */
-  --aomi-hover: var(--aomi-g2); /* the hover fill on rows and icon buttons */
+  /* the hover fill on rows and icon buttons: halfway from g1 to g2, a touch
+     lighter than the g2 fill */
+  --aomi-hover: color-mix(in srgb, var(--aomi-g2) 50%, var(--aomi-g1));
   --aomi-fill-hover: var(--aomi-g2); /* the hover on something already filled g1 */
   --aomi-ring: var(--aomi-accent); /* one focus ring for the whole system */
 
@@ -536,6 +541,10 @@
   --aomi-action-primary: var(--aomi-g4);
   --aomi-action-primary-hover: var(--aomi-g4-hover);
   --aomi-action-ink: var(--aomi-paper);
+  /* the blue action: white on brand blue (Library's Use in chat, Add with code) */
+  --aomi-action-accent: var(--aomi-brand-blue);
+  --aomi-action-accent-hover: color-mix(in srgb, var(--aomi-brand-blue) 85%, var(--aomi-black));
+  --aomi-action-accent-ink: var(--aomi-white);
   --aomi-action-danger-bg: var(--aomi-r1);
   --aomi-action-danger-fg: var(--aomi-r3);
   --aomi-action-danger-hover: var(--aomi-r2);
