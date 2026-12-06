@@ -127,4 +127,21 @@ describe("kind-of-action glyphs", () => {
     expect(shapes).not.toContain(glyph(WrenchIcon));
     expect(new Set(shapes).size).toBe(kinds.length);
   });
+
+  it("draws its own glyph for every name a package may lead its read or mark a tag with", () => {
+    const names = [
+      "search",
+      "price",
+      "yield",
+      "protocol",
+      "chart",
+      "vault",
+      "market",
+      "order",
+    ];
+    const shapes = names.map((name) => glyph(traceIcon(`glyph:${name}`)));
+    expect(shapes).not.toContain(glyph(WrenchIcon));
+    expect(shapes).not.toContain(glyph(traceIcon("glyph:quote")));
+    expect(new Set(shapes).size).toBe(names.length);
+  });
 });
