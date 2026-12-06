@@ -478,7 +478,7 @@ function SidebarInset({ className, ...props }: React.ComponentProps<"main">) {
     <main
       data-slot="sidebar-inset"
       className={cn(
-        "bg-background relative flex w-full flex-1 flex-col",
+        "bg-aomi-bg relative flex w-full flex-1 flex-col",
         className,
       )}
       {...props}
