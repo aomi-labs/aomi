@@ -152,6 +152,10 @@
   --color-aomi-action-primary: var(--aomi-action-primary);
   --color-aomi-action-primary-hover: var(--aomi-action-primary-hover);
   --color-aomi-action-ink: var(--aomi-action-ink);
+  --color-aomi-action-tonal: var(--aomi-action-tonal);
+  --color-aomi-action-tonal-hover: var(--aomi-action-tonal-hover);
+  --color-aomi-action-tonal-ink: var(--aomi-action-tonal-ink);
+  --color-aomi-action-ghost-hover: var(--aomi-action-ghost-hover);
   --color-aomi-action-danger-bg: var(--aomi-action-danger-bg);
   --color-aomi-action-danger-fg: var(--aomi-action-danger-fg);
   --color-aomi-action-danger-hover: var(--aomi-action-danger-hover);
@@ -506,14 +510,14 @@
   /* accent: sky is the interactive accent; brand blue marks what is active */
   --aomi-accent: var(--aomi-sky);
   --aomi-accent-strong: var(--aomi-sky-strong);
-  --aomi-accent-subtle: var(--aomi-b2); /* the selected row, everywhere */
+  --aomi-accent-subtle: var(--aomi-g2); /* the selected row, everywhere: neutral grey */
   --aomi-accent-tint: color-mix(in srgb, var(--aomi-accent) 10%, transparent);
   --aomi-accent-outline: color-mix(in srgb, var(--aomi-accent) 45%, transparent);
 
   /* state */
-  /* the hover fill on rows and icon buttons: halfway from the panel to g1,
+  /* the hover fill on rows and icon buttons: one step below the g1 fill,
      so g1 tiles inside a hovered row stay visible */
-  --aomi-hover: color-mix(in srgb, var(--aomi-g1) 50%, var(--aomi-panel));
+  --aomi-hover: var(--aomi-g1-soft);
   --aomi-fill-hover: var(--aomi-g2); /* the hover on something already filled g1 */
   --aomi-ring: var(--aomi-accent); /* one focus ring for the whole system */
 
@@ -533,12 +537,18 @@
   /* A whisper of green behind the active row (the wallet in use). */
   --aomi-success-wash: color-mix(in srgb, var(--aomi-success) 5%, transparent);
 
-  /* actions: the blue primary, white on brand blue in both themes (Send,
-     Sign, the composer arrow, Use in chat), and the pale-pink Reject with
-     red text */
-  --aomi-action-primary: var(--aomi-brand-blue);
-  --aomi-action-primary-hover: color-mix(in srgb, var(--aomi-brand-blue) 85%, var(--aomi-black));
-  --aomi-action-ink: var(--aomi-white);
+  /* actions, all neutral: primary is near-black with white ink (flips to
+     near-white with black ink in dark); tonal is the g1 fill with ink text
+     (add, open, manage); ghost has ink text and a g1 hover; then the
+     pale-pink Reject with red text. Blue is left for state: focus, switches,
+     progress. */
+  --aomi-action-primary: var(--aomi-g4);
+  --aomi-action-primary-hover: var(--aomi-g4-hover);
+  --aomi-action-ink: var(--aomi-paper);
+  --aomi-action-tonal: var(--aomi-g1);
+  --aomi-action-tonal-hover: var(--aomi-g2);
+  --aomi-action-tonal-ink: var(--aomi-fg);
+  --aomi-action-ghost-hover: var(--aomi-g1);
   --aomi-action-danger-bg: var(--aomi-r1);
   --aomi-action-danger-fg: var(--aomi-r3);
   --aomi-action-danger-hover: var(--aomi-r2);
