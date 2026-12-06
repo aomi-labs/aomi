@@ -33,11 +33,15 @@
 
   /* Blues: b2 selection, b3 bands, sky for links/focus, brand blue for
      tooltips and active marks. */
+  --aomi-b1: #e4ecf7; /* ghost hover */
   --aomi-b2: #d0dff2;
+  --aomi-b2-hover: #c2d5ee;
   --aomi-b3: #56759f;
+  --aomi-b-ink: #2f5590; /* deep blue text on b1/b2 */
   --aomi-brand-blue: #416cac;
   --aomi-sky: #5288c2;
   --aomi-sky-strong: #416cac;
+  --aomi-sky-strong-hover: #375c93;
 
   /* Status. r1/r2/r3 are the quiet destructive action: fill, hover, ink. */
   --aomi-success: #1f8558;
@@ -147,9 +151,13 @@
   --aomi-g4-hover: #d4d4d6;
   --aomi-segment-fill: #5a5a63;
 
+  --aomi-b1: #253247;
   --aomi-b2: #304361;
+  --aomi-b2-hover: #384d70;
+  --aomi-b-ink: #d6e4f6;
   --aomi-sky: #7facd6;
   --aomi-sky-strong: #5288c2;
+  --aomi-sky-strong-hover: #4878ad;
 
   --aomi-success: #35b37b;
   --aomi-danger: #e2687a;

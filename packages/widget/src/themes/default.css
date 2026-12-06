@@ -152,6 +152,10 @@
   --color-aomi-action-primary: var(--aomi-action-primary);
   --color-aomi-action-primary-hover: var(--aomi-action-primary-hover);
   --color-aomi-action-ink: var(--aomi-action-ink);
+  --color-aomi-action-tonal: var(--aomi-action-tonal);
+  --color-aomi-action-tonal-hover: var(--aomi-action-tonal-hover);
+  --color-aomi-action-tonal-ink: var(--aomi-action-tonal-ink);
+  --color-aomi-action-ghost-hover: var(--aomi-action-ghost-hover);
   --color-aomi-action-danger-bg: var(--aomi-action-danger-bg);
   --color-aomi-action-danger-fg: var(--aomi-action-danger-fg);
   --color-aomi-action-danger-hover: var(--aomi-action-danger-hover);
@@ -533,12 +537,17 @@
   /* A whisper of green behind the active row (the wallet in use). */
   --aomi-success-wash: color-mix(in srgb, var(--aomi-success) 5%, transparent);
 
-  /* actions: the blue primary, white on brand blue in both themes (Send,
-     Sign, the composer arrow, Use in chat), and the pale-pink Reject with
-     red text */
-  --aomi-action-primary: var(--aomi-brand-blue);
-  --aomi-action-primary-hover: color-mix(in srgb, var(--aomi-brand-blue) 85%, var(--aomi-black));
+  /* actions: primary is solid blue with white ink (Sign, Confirm, Use in
+     chat); tonal is the pale b2 blue with deep-blue ink (add, open, manage);
+     ghost has deep-blue ink and a b1 hover; then the pale-pink Reject with
+     red text. The composer send button is the one black exception. */
+  --aomi-action-primary: var(--aomi-sky-strong);
+  --aomi-action-primary-hover: var(--aomi-sky-strong-hover);
   --aomi-action-ink: var(--aomi-white);
+  --aomi-action-tonal: var(--aomi-b2);
+  --aomi-action-tonal-hover: var(--aomi-b2-hover);
+  --aomi-action-tonal-ink: var(--aomi-b-ink);
+  --aomi-action-ghost-hover: var(--aomi-b1);
   --aomi-action-danger-bg: var(--aomi-r1);
   --aomi-action-danger-fg: var(--aomi-r3);
   --aomi-action-danger-hover: var(--aomi-r2);

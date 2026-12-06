@@ -4,8 +4,9 @@ import { cva, type VariantProps } from "class-variance-authority";
 
 /**
  * The action colours, shared by buttons, links and slotted controls. Primary
- * and secondary share the blue fill (one filled weight); on-band is white with
- * black ink on a blue band; ghost has no fill; then the quiet destructive
+ * is solid blue with white ink; secondary is the tonal pale blue with
+ * deep-blue ink; on-band is white with black ink on a blue band; ghost has
+ * deep-blue ink and a pale-blue hover; then the quiet destructive
  * (pale pink, red text) and the committing destructive fill.
  * Built only from `aomi-*` tokens.
  */
@@ -13,11 +14,11 @@ export const actionAppearance = {
   primary:
     "bg-aomi-action-primary text-aomi-action-ink hover:bg-aomi-action-primary-hover",
   secondary:
-    "bg-aomi-action-primary text-aomi-action-ink hover:bg-aomi-action-primary-hover",
+    "bg-aomi-action-tonal text-aomi-action-tonal-ink hover:bg-aomi-action-tonal-hover",
   "on-band":
     "bg-aomi-on-band text-aomi-on-band-ink hover:bg-[color-mix(in_srgb,var(--aomi-on-band)_88%,var(--aomi-on-band-ink))]",
   ghost:
-    "text-aomi-control-ink hover:bg-aomi-hover active:bg-aomi-hover",
+    "text-aomi-action-tonal-ink hover:bg-aomi-action-ghost-hover active:bg-aomi-action-ghost-hover",
   /** Quiet destructive entry point (e.g. a row's "Remove", Reject). */
   danger:
     "bg-aomi-action-danger-bg text-aomi-action-danger-fg hover:bg-aomi-action-danger-hover",

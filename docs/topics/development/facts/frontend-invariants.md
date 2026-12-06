@@ -46,7 +46,7 @@ Frontend owners: @CeciliaZ030 and @arixoneth.
 
 ## Shared UI and host policy
 
-Widget and Portal action buttons use `AomiButton`. For links and slotted triggers inside the widget, use `aomiButton`. Primary and secondary actions use brand blue with white ink, ghost actions have no fill, and destructive actions use `danger` for entry and `danger-fill` for confirmation. Action buttons have an 8 px radius.
+Widget and Portal action buttons use `AomiButton`. For links and slotted triggers inside the widget, use `aomiButton`. Primary actions are solid blue with white ink. Secondary actions are tonal, pale blue with deep-blue ink. Ghost actions have no fill, deep-blue ink and a pale-blue hover. The composer send button is the one black exception, and destructive actions use `danger` for entry and `danger-fill` for confirmation. Action buttons have an 8 px radius.
 
 Dropdowns use the shared `PopoverContent` surface or `aomi-menu-panel` for inline pickers. Use `aomi-menu-row` for neutral hover and `aomi-wallet-choice` for default-wallet triggers and choices. Wallet choices show a blue selection check and a keyboard focus outline.
 
