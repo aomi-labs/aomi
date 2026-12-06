@@ -342,6 +342,28 @@ describe("grouping inside the dropdown", () => {
     );
   });
 
+  it("never totals quotes: two routes' quotes fold without a sum", () => {
+    const quote = (route: string, value: string) =>
+      step("Quoted", "USDC", {
+        chips: [
+          BASE,
+          text("glyph:search", route),
+          amount(BASE, value, "USDC", {
+            basis: "quoted",
+            label: `≈ ${value} USDC`,
+          }),
+        ],
+        ...group("g:0b1c2d3e4f5a6b7c"),
+      });
+    const [folded] = groupRows(
+      steps([quote("Route A", "10"), quote("Route B", "11")]),
+    );
+    expect(folded!.kind).toBe("group");
+    expect(
+      folded!.kind === "group" && folded!.view.chips.map((c) => c.label),
+    ).toEqual(["Base"]);
+  });
+
   it("totals only distinct holders of one asset, empties by exact units", () => {
     const same = groupRows(
       steps([1, 2, 3].map(() => usdt(BASE, "5", "Rabby"))),
@@ -455,8 +477,31 @@ describe("chips and plain rows", () => {
       amount(BASE, "1", "USDC", { symbol: "USDbC" }), // two tickers
       amount(BASE, "1", "USDC", { icon: "token:usdbc" }), // two logos
       amount(BASE, "1", "USDC", { direction: "in" }), // in never adds to out
+      amount(BASE, "1", "USDC", { basis: "quoted" }), // a quote never adds
+      amount(BASE, "1", "USDC", { basis: "reported" }), // nor a reported fill
     ])
       expect(both(amount(BASE, "1", "USDC"), other)).toBeUndefined();
+  });
+
+  it("keeps a package's quote or fill marker in the exact value", () => {
+    const quote = amount(BASE, "10", "USDC", {
+      basis: "quoted",
+      label: "≈ 10 USDC",
+      whole: "10.000001",
+    });
+    expect(chipExact(quote)).toBe("≈ 10.000001 USDC");
+    expect(chipExact({ ...quote, basis: "reported" })).toBe(
+      "10.000001 USDC reported",
+    );
+    const loose = {
+      kind: "unbound" as const,
+      amount: "1.235M",
+      label: "≈ 1.235M ZZZ",
+      whole: "1234567.5",
+      symbol: "ZZZ",
+      basis: "quoted" as const,
+    };
+    expect(chipExact(loose)).toBe("≈ 1,234,567.5 ZZZ");
   });
 
   it("keeps a moved total's sign, in its exact value too", () => {

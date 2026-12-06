@@ -102,15 +102,20 @@ const signOf = (chip: Chip<"amount">): string =>
   chip.direction === "in" ? "+" : chip.direction === "out" ? "−" : "";
 
 /** An amount chip's exact value, grouped (whole tokens, else base units),
- * with its count; a tap on the chip shows it. Absent for other kinds. */
+ * with its count, and the host's marker of a package's word for it (`≈` a
+ * quote, `reported` a venue's fill); a tap on the chip shows it. Absent for
+ * other kinds. */
 export function chipExact(chip: DisplayChip): string | undefined {
   if (chip.kind !== "amount" && chip.kind !== "unbound") return undefined;
   const value = chip.whole ?? (chip.units && `${chip.units} raw`);
   if (!value) return undefined;
-  const symbol = chip.kind === "amount" ? chip.symbol : undefined;
   const sign = chip.kind === "amount" ? signOf(chip) : "";
   const count = chip.count && chip.count > 1 ? `×${chip.count}` : undefined;
-  return groupedExact([sign + value, symbol, count].filter(Boolean).join(" "));
+  const exact = groupedExact(
+    [sign + value, chip.symbol, count].filter(Boolean).join(" "),
+  );
+  if (chip.basis === "quoted") return `≈ ${exact}`;
+  return chip.basis === "reported" ? `${exact} reported` : exact;
 }
 
 /** The chip's hover: its exact value (else its label), the contract's own
@@ -229,9 +234,10 @@ export const isEmptyAmount = (chip: DisplayChip): boolean => {
 
 /** One vouched token as the total names it: chain, address (none for the
  * native coin), ticker, logo and which way it moves (money in never adds to
- * money out). No ticker, no identity. */
+ * money out). No ticker, no identity; nor for a package's quote or reported
+ * fill, which never add up. */
 const tokenOf = (chip: DisplayChip) =>
-  chip.kind === "amount" && chip.vouched && chip.symbol
+  chip.kind === "amount" && chip.vouched && chip.symbol && !chip.basis
     ? JSON.stringify([
         chip.chain,
         chip.address ?? "",
@@ -315,8 +321,11 @@ const GROUP_MIN = 2;
 /** Package reads, host reads and context; writes and signing stay apart. */
 const READ_TIER = 2;
 
+/** A view's held amount: never a package's quote or reported fill. */
 const amountOf = (view: StepView): Chip<"amount"> | undefined =>
-  view.chips.find((chip): chip is Chip<"amount"> => chip.kind === "amount");
+  view.chips.find(
+    (chip): chip is Chip<"amount"> => chip.kind === "amount" && !chip.basis,
+  );
 
 /** A group row's chips: what every member shares (chain, target), and what
  * they hold of one token when each is about a different subject. */
