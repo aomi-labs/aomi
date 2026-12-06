@@ -279,7 +279,7 @@ function AccountSummaryCard({
               >
                 Add funds
               </AomiButton>
-              <AomiButton variant="secondary" size="sm" onClick={onViewBilling}>
+              <AomiButton variant="primary" size="sm" onClick={onViewBilling}>
                 Billing
                 <CaretRightIcon />
               </AomiButton>
