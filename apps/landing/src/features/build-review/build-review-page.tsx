@@ -32,6 +32,7 @@ import {
 import { CircleNotchIcon, WalletIcon } from "./icons";
 import {
   payAndSign,
+  paymentClient,
   senderMismatch,
   walletReady,
   wrongWallet,
@@ -172,15 +173,16 @@ function Loaded({
         onPhase: setPhase,
         onSent: (tx) => setSent((previous) => [...previous, tx]),
         pay: () => {
-          const client = createWidgetX402Client(kit);
+          const client = paymentClient(build, kit, createWidgetX402Client(kit));
           if (!client) {
             openPicker({
               purpose: { icon: <WalletIcon />, text: "To pay in USDC" },
             });
             throw new ReviewError({
               code: "payment_wallet_required",
-              reason: "Paying needs an EVM wallet that holds USDC.",
-              fix: "Connect an EVM wallet, then choose Pay and sign again.",
+              reason:
+                "Paying needs a wallet that holds USDC on the payment network: an EVM wallet, or a Solana wallet for a Build paid on its own cluster.",
+              fix: "Connect a wallet that can pay, then choose Pay and sign again.",
               retryable: true,
             });
           }

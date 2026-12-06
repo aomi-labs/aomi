@@ -1,3 +1,4 @@
+import { rpcBlockhash, withSvmPayment } from "@aomi-labs/client";
 import type { AomiWalletKit } from "@aomi-labs/widget/host-composition";
 import {
   evmChainId,
@@ -21,6 +22,45 @@ export type ReviewWallet = Pick<
   | "signAndSendSolanaTransaction"
   | "sendSolanaTransaction"
 >;
+
+export type PayingWallet = Pick<
+  AomiWalletKit,
+  | "identity"
+  | "signTypedData"
+  | "switchChain"
+  | "signSolanaTransaction"
+  | "solanaRpcHttpUrl"
+>;
+
+/**
+ * The x402 client that pays for `build` from the connected wallet: its EVM
+ * signer, plus a Solana signer pinned to the Build's own cluster. A Solana
+ * challenge on any other cluster, asset or larger amount is never signed,
+ * so a devnet payment can't stand in for a mainnet Build. Undefined when the
+ * wallet can sign neither.
+ */
+export function paymentClient(
+  build: BuildPreview,
+  wallet: PayingWallet,
+  evm: Parameters<typeof withSvmPayment>[0],
+): PaymentClient | undefined {
+  const address = wallet.identity.svmAddress;
+  const sign = wallet.signSolanaTransaction;
+  const network = build.network;
+  if (!address || !sign || !network?.startsWith("solana:")) return evm;
+  const rpc = wallet.solanaRpcHttpUrl;
+  return withSvmPayment(
+    evm,
+    {
+      address,
+      signTransaction: async (unsignedTx) =>
+        (await sign({ unsignedTx, cluster: network, description: "Pay for this Build in USDC" }))
+          .signedTx,
+      latestBlockhash: rpc ? () => rpcBlockhash(rpc) : undefined,
+    },
+    { network, amount: build.price.amount_atomic },
+  );
+}
 
 export type PayPhase =
   | { kind: "paying" }

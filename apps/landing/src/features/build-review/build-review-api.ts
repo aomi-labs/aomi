@@ -38,6 +38,11 @@ export type BuildPreview = {
   id: string;
   /** `evm:<chain id>` or `solana`. */
   chain: string;
+  /**
+   * The exact CAIP-2 network: a Solana cluster (mainnet and devnet differ)
+   * or `eip155:<id>`. Null when the cluster is unknown.
+   */
+  network?: string | null;
   digest: string;
   state: BuildState;
   /** Unix seconds. */
@@ -242,6 +247,21 @@ function paymentOrNetworkError(error: unknown): ReviewError {
       code: "price_changed",
       reason: "The amount requested differs from the price shown.",
       fix: "Reload the page to see the current price before paying.",
+      retryable: true,
+    });
+  if (/Payment terms changed/.test(message))
+    return new ReviewError({
+      code: "price_changed",
+      reason:
+        "The payment asked for differs from what this page shows: another amount, asset or network.",
+      fix: "Reload the page to see the current price and network before paying.",
+      retryable: true,
+    });
+  if (/wallet (changed|did not sign) the payment|payment transaction this page can't read/.test(message))
+    return new ReviewError({
+      code: "payment_signature_invalid",
+      reason: "Your wallet did not return a signed copy of the payment this page built, so nothing was sent.",
+      fix: "Choose Pay and sign again, or pay from another Solana wallet.",
       retryable: true,
     });
   if (/No network\/scheme registered|Unsupported x402/i.test(message))
