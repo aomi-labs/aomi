@@ -572,7 +572,7 @@ const ComposerAction: FC = () => {
               variant="default"
               size="icon"
               data-testid={testIds.send}
-              className="aui-composer-send mr-2 size-8 shrink-0 bg-aomi-action-primary text-aomi-action-ink hover:bg-aomi-action-primary-hover duration-fast rounded-full p-1 transition-colors md:mr-2.5"
+              className="aui-composer-send mr-2 size-8 shrink-0 bg-(--aomi-g4) text-(--aomi-paper) hover:bg-(--aomi-g4-hover) duration-fast rounded-full p-1 transition-colors md:mr-2.5"
               aria-label="Send message"
               // Focus stays in the input. Send swaps this button for Stop, and
               // removing the focused element restyles the page inside the click.
@@ -596,7 +596,7 @@ const ComposerAction: FC = () => {
               variant="default"
               size="icon"
               data-testid={testIds.stop}
-              className="aui-composer-cancel bg-aomi-action-primary text-aomi-action-ink hover:bg-aomi-action-primary-hover mr-2 size-8 shrink-0 rounded-full transition-colors md:mr-2.5"
+              className="aui-composer-cancel bg-(--aomi-g4) text-(--aomi-paper) hover:bg-(--aomi-g4-hover) mr-2 size-8 shrink-0 rounded-full transition-colors md:mr-2.5"
               aria-label={
                 aomiRuntime?.isStopping
                   ? "Stopping generation"
