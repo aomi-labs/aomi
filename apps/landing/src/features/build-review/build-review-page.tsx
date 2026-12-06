@@ -31,11 +31,13 @@ import {
 import { CircleNotchIcon, WalletIcon } from "./icons";
 import {
   payAndSign,
+  paymentClient,
   senderMismatch,
   walletReady,
   wrongWallet,
   type PayPhase,
 } from "./pay-and-sign";
+import { ManagedSenderNotice } from "./managed-sender";
 import { useBuild } from "./use-build";
 
 const API_BASE = process.env.NEXT_PUBLIC_BACKEND_URL ?? "";
@@ -69,11 +71,11 @@ export function BuildReviewPage({ id }: { id: string }) {
         <a href="/" aria-label="Aomi" className="w-fit text-[17px]">
           <AomiLogo />
         </a>
-        {api ? (
+        {api && link ? (
           <LandingWalletKitProvider>
             <WidgetScope>
               <WalletPickerProvider>
-                <Review api={api} />
+                <Review api={api} review={link.cap} />
                 <WalletPicker />
               </WalletPickerProvider>
             </WidgetScope>
@@ -86,7 +88,7 @@ export function BuildReviewPage({ id }: { id: string }) {
   );
 }
 
-function Review({ api }: { api: BuildsApi }) {
+function Review({ api, review }: { api: BuildsApi; review: string }) {
   const { build, error } = useBuild(api);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -96,17 +98,27 @@ function Review({ api }: { api: BuildsApi }) {
 
   if (!build && error) return <ReviewErrorPanel error={error} />;
   if (!build) return <LoadingPane label="Loading the Build" className="h-64" />;
-  return <Loaded api={api} build={build} readError={error} now={now} />;
+  return (
+    <Loaded
+      api={api}
+      build={build}
+      review={review}
+      readError={error}
+      now={now}
+    />
+  );
 }
 
 function Loaded({
   api,
   build,
+  review,
   readError,
   now,
 }: {
   api: BuildsApi;
   build: BuildPreview;
+  review: string;
   readError: ReviewError | null;
   now: number;
 }) {
@@ -138,6 +150,7 @@ function Loaded({
   const mismatch = connected ? senderMismatch(build, kit) : null;
   const free = isFree(build.price);
   const family = isSolana(build.chain) ? "Solana" : "EVM";
+  const managed = build.signer?.custody === "aomi" ? build.signer : null;
 
   const run = async () => {
     setActionError(null);
@@ -169,15 +182,16 @@ function Loaded({
         onPhase: setPhase,
         onSent: (tx) => setSent((previous) => [...previous, tx]),
         pay: () => {
-          const client = createWidgetX402Client(kit);
+          const client = paymentClient(build, kit, createWidgetX402Client(kit));
           if (!client) {
             openPicker({
               purpose: { icon: <WalletIcon />, text: "To pay in USDC" },
             });
             throw new ReviewError({
               code: "payment_wallet_required",
-              reason: "Paying needs an EVM wallet that holds USDC.",
-              fix: "Connect an EVM wallet, then choose Pay and sign again.",
+              reason:
+                "Paying needs a wallet that holds USDC on the Build's payment network.",
+              fix: "Connect a wallet that can pay, then choose Pay and sign again.",
               retryable: true,
             });
           }
@@ -227,7 +241,9 @@ function Loaded({
     <p className="type-meta text-aomi-muted">
       Aomi already signed and sent this Build.
     </p>
-  ) : blocked ? null : (
+  ) : blocked ? null : managed ? (
+    <ManagedSenderNotice signer={managed} build={build} review={review} />
+  ) : (
     <div className="flex flex-col gap-2">
       <AomiButton
         variant="primary"

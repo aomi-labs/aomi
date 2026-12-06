@@ -102,7 +102,10 @@ only when the corresponding REST credentials are configured.
 
 `aomi login` uses the OAuth device authorization flow and `/oauth/device`.
 The retired Privy/Para loopback handoff (`/device-auth` and
-`/v1/account/device-auth/*`) and its SDK grant method are removed. Provider
+`/v1/account/device-auth/*`) and its SDK grant method are removed. The
+Portal keeps a `/device-auth` page for CLI 0.x, which still opens that path:
+it says the login is retired, gives the upgrade command and links to
+`/oauth/device`. Provider
 sign-in and linking remain available through the browser account flow.
 
 The unused `/v1/account/session/cli` rotation endpoint is removed. OAuth

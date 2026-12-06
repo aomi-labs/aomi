@@ -1,3 +1,4 @@
+import { withSvmPayment } from "@aomi-labs/client/solana";
 import type { AomiWalletKit } from "@aomi-labs/widget/host-composition";
 import {
   evmChainId,
@@ -21,6 +22,42 @@ export type ReviewWallet = Pick<
   | "signAndSendSolanaTransaction"
   | "sendSolanaTransaction"
 >;
+
+/**
+ * The x402 client that pays for `build`: the EVM client, plus the Solana
+ * wallet pinned to the Build's own cluster and price.
+ */
+export function paymentClient(
+  build: BuildPreview,
+  wallet: Pick<
+    AomiWalletKit,
+    "identity" | "signSolanaTransaction" | "solanaRpcHttpUrl"
+  >,
+  evm: Parameters<typeof withSvmPayment>[0],
+): PaymentClient | undefined {
+  const address = wallet.identity.svmAddress;
+  const sign = wallet.signSolanaTransaction;
+  if (!address || !sign || !build.network?.startsWith("solana:")) return evm;
+  return withSvmPayment(
+    evm,
+    {
+      address,
+      signTransaction: async ({ transactionBase64, cluster }) =>
+        (
+          await sign({
+            unsignedTx: transactionBase64,
+            cluster,
+            description: "Pay for this Build in USDC",
+          })
+        ).signedTx,
+    },
+    {
+      network: build.network,
+      amount: build.price.amount_atomic,
+      rpcUrl: wallet.solanaRpcHttpUrl,
+    },
+  );
+}
 
 export type PayPhase =
   | { kind: "paying" }
@@ -49,7 +86,9 @@ export function senderMismatch(
   const norm = (address?: string | null) =>
     isSolana(build.chain) ? address : address?.toLowerCase();
   const connected = norm(
-    isSolana(build.chain) ? wallet.identity.svmAddress : wallet.identity.address,
+    isSolana(build.chain)
+      ? wallet.identity.svmAddress
+      : wallet.identity.address,
   );
   return build.sender && connected && connected !== norm(build.sender)
     ? build.sender

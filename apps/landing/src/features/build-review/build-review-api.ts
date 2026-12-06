@@ -38,6 +38,8 @@ export type BuildPreview = {
   id: string;
   /** `evm:<chain id>` or `solana`. */
   chain: string;
+  /** CAIP-2: Solana mainnet and devnet differ. Null when unknown. */
+  network?: string | null;
   digest: string;
   state: BuildState;
   /** Unix seconds. */
@@ -52,7 +54,17 @@ export type BuildPreview = {
    * key). Only this wallet can sign the transactions it produced.
    */
   sender?: string | null;
+  /** `custody: "aomi"` when Aomi holds the sender's key. */
+  signer?: BuildSigner | null;
   review_url: string;
+};
+
+export type BuildSigner = {
+  address: string;
+  custody: "aomi" | "external";
+  label?: string | null;
+  /** Where the holding account signs in to approve an Aomi-managed sender. */
+  approve_url?: string;
 };
 
 /** An unsigned EVM transaction: `value` in wei (decimal), `data` as 0x hex. */
@@ -214,11 +226,19 @@ function paymentOrNetworkError(error: unknown): ReviewError {
       fix: "Choose Pay and sign again and approve the signature.",
       retryable: true,
     });
-  if (/aborted: price_changed/.test(message))
+  if (/aborted: price_changed|Payment terms changed/.test(message))
     return new ReviewError({
       code: "price_changed",
-      reason: "The amount requested differs from the price shown.",
+      reason: "The payment asked for differs from the price or network shown.",
       fix: "Reload the page to see the current price before paying.",
+      retryable: true,
+    });
+  if (/wallet did not sign the payment/.test(message))
+    return new ReviewError({
+      code: "payment_signature_invalid",
+      reason:
+        "Your wallet did not return a signed copy of the payment this page built, so nothing was sent.",
+      fix: "Choose Pay and sign again, or pay from another Solana wallet.",
       retryable: true,
     });
   if (/No network\/scheme registered|Unsupported x402/i.test(message))

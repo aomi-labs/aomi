@@ -138,3 +138,5 @@ function signV1(bytes: Buffer, keypair: Keypair): Buffer {
   );
   return signed;
 }
+
+export { withSvmPayment } from "./payment-svm";
