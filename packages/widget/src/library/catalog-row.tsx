@@ -109,8 +109,9 @@ function ActionLabel({ children }: { children: string }) {
   );
 }
 
+/** Blue with white; on the selected row's blue fill it flips to white with blue. */
 const ROW_ACTION =
-  "gap-0 px-1.5 group-data-selected:bg-[color-mix(in_srgb,var(--aomi-fg)_8%,var(--aomi-surface-2))] group-data-selected:hover:bg-[color-mix(in_srgb,var(--aomi-fg)_13%,var(--aomi-surface-2))] max-md:h-9 max-md:px-[11px]";
+  "gap-0 px-1.5 group-data-selected:bg-aomi-action-ink group-data-selected:text-aomi-action-primary group-data-selected:hover:bg-aomi-action-ink max-md:h-9 max-md:px-[11px]";
 
 function RowAction({
   row,

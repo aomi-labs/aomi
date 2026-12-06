@@ -76,8 +76,9 @@ export function PackageTile({
   return (
     <span
       className={cn(
-        "text-aomi-fg flex shrink-0 items-center justify-center",
-        detail ? "size-12" : "size-8",
+        "flex shrink-0 items-center justify-center",
+        // The detail header's mark is blue; a row's stays ink.
+        detail ? "text-aomi-accent-strong size-12" : "text-aomi-fg size-8",
       )}
     >
       <PackageMark iconUrl={url} className={detail ? "size-10" : "size-6"} />
