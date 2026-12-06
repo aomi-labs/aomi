@@ -35,21 +35,14 @@ function useIcon(iconUrl?: string | null): string | null {
 export function PackageMark({
   iconUrl,
   className,
-  weight,
 }: {
   iconUrl?: string | null;
   className?: string;
-  /** Stroke of the fallback glyph; a shipped SVG keeps its own. */
-  weight?: "thin" | "light" | "regular";
 }) {
   const url = useIcon(iconUrl);
   if (!url) {
     return (
-      <PackageIcon
-        aria-hidden="true"
-        weight={weight}
-        className={cn("shrink-0", className)}
-      />
+      <PackageIcon aria-hidden="true" className={cn("shrink-0", className)} />
     );
   }
   return (
@@ -88,11 +81,7 @@ export function PackageTile({
         detail ? "text-aomi-accent-strong size-12" : "text-aomi-fg size-8",
       )}
     >
-      <PackageMark
-        iconUrl={url}
-        className={detail ? "size-10" : "size-6"}
-        weight={detail ? "light" : undefined}
-      />
+      <PackageMark iconUrl={url} className={detail ? "size-10" : "size-6"} />
     </span>
   );
 }
