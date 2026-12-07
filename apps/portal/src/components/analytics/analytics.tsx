@@ -1,7 +1,9 @@
 import { Link } from "@tanstack/react-router";
-import { useEffect } from "react";
 import { Button } from "@aomi-labs/widget/host-composition";
-import { useCookieConsent } from "@/hooks/use-cookie-consent";
+import {
+  useCookieConsent,
+  useProductAnalytics,
+} from "@aomi-labs/app-kit/analytics";
 
 export function CookieConsent() {
   const { showBanner, acceptCookies, declineCookies } = useCookieConsent();
@@ -49,34 +51,26 @@ export function CookieConsent() {
   );
 }
 
-const GA_MEASUREMENT_ID = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
+const POSTHOG_PROJECT_TOKEN = process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN;
 
-/** Loads gtag once consent is given, never on pages whose URL carries a code. */
-export function GoogleAnalytics() {
-  const { consent } = useCookieConsent();
-  useEffect(() => {
-    if (!GA_MEASUREMENT_ID || consent !== "accepted") return;
-    if (
-      window.location.pathname.startsWith("/link/") ||
-      new URLSearchParams(window.location.search).has("return_to")
-    )
-      return;
-    const script = document.createElement("script");
-    script.async = true;
-    script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(GA_MEASUREMENT_ID)}`;
-    document.head.appendChild(script);
-    const analytics = window as typeof window & {
-      dataLayer?: unknown[];
-      gtag?: (...args: unknown[]) => void;
-    };
-    analytics.dataLayer ??= [];
-    analytics.gtag = function () {
-      // gtag queues its `arguments` object, not an array.
-      analytics.dataLayer!.push(arguments);
-    };
-    analytics.gtag("js", new Date());
-    analytics.gtag("config", GA_MEASUREMENT_ID);
-    return () => script.remove();
-  }, [consent]);
+/**
+ * A page whose URL carries a code (Telegram link, OAuth return) is never
+ * captured.
+ */
+export function excludedFromAnalytics(location: Location): boolean {
+  return (
+    location.pathname.startsWith("/link/") ||
+    location.pathname.startsWith("/oauth/") ||
+    new URLSearchParams(location.search).has("return_to")
+  );
+}
+
+/** PostHog, once the visitor accepts cookies (see `@aomi-labs/app-kit/analytics`). */
+export function ProductAnalytics() {
+  useProductAnalytics({
+    token: POSTHOG_PROJECT_TOKEN,
+    app: "portal",
+    excluded: excludedFromAnalytics,
+  });
   return null;
 }

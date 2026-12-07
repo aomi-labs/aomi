@@ -126,6 +126,8 @@ retains its sandbox and sidecar authentication; sidecar bearers still use the
 
 Edge is the trace boundary. Every request gets a new W3C root `traceparent` at entry (`src/kernel/trace.ts`), and any `traceparent`, `tracestate` or `baggage` the caller sent is dropped, so no client picks a trace id or turns sampling on. Edge makes the sampling decision once (`TRACE_SAMPLE_RATIO`, 100%) and the Rust services inherit it. The header allowlists toward Backend and the API Server pass `traceparent`. Edge exports no spans of its own: in Tempo the api-server or Backend server span is the first span of the trace, under Edge's injected parent id.
 
+Edge sends account events to PostHog (`signed_up`, `signed_in`, `mcp_connected`, `cli_connected`, `$create_alias`) after the response when `POSTHOG_PROJECT_TOKEN` is set: see `docs/topics/apps/facts/product-analytics.md`.
+
 ## Running
 
 The example below uses local backend bindings from `.dev.vars`.

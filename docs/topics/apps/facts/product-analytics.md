@@ -1,0 +1,41 @@
+---
+title: Product Analytics
+owner: frontend
+status: authoritative
+area: apps
+review_after_days: 30
+sources_of_truth:
+  - packages/app-kit/src/analytics.ts
+  - packages/account/src/analytics.ts
+  - packages/account/src/better-auth/analytics-plugin.ts
+  - apps/edge/src/auth/oauth/grant-analytics.ts
+  - apps/edge/src/kernel/posthog.ts
+---
+
+# Product Analytics
+
+PostHog holds product analytics: the acquisition and activation funnels for Chat and for MCP/CLI. Each environment has its own PostHog project; its project token is public and per environment (`NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN` for Landing and Portal, the `POSTHOG_PROJECT_TOKEN` deploy var for Edge). Without a token nothing is sent. Google Analytics is gone.
+
+## Browser (Landing and Portal)
+
+- `@aomi-labs/app-kit/analytics` loads PostHog's browser bundle from its US asset host only after the visitor accepts cookies. Before that nothing is requested, stored or sent; declining later opts out and clears PostHog's storage. Landing (aomi.dev) and Portal (aomi.chat) are separate sites, so each asks for consent itself.
+- Collection is pageviews with UTM attribution: no autocapture, session recording, surveys, heatmaps or feature flags.
+- Every URL an event carries keeps only its origin, path and `utm_*` parameters.
+- Pages whose URL carries a capability or a code are never captured: Landing's Build review links (`/b/…`), and Portal's `/link/…`, `/oauth/…` and any `return_to` page.
+- Portal links the browser's anonymous visits to the signed-in account (`identifyAccount`) and resets on sign-out. That is the only place browser and account identities meet; Landing visits are not linked to accounts.
+
+## Server (Edge)
+
+Edge owns authentication events. They are keyed by the canonical account id, carry allowlisted properties only (no email, wallet address, IP or free text), and are sent after the response.
+
+| Event | When | Properties |
+| --- | --- | --- |
+| `signed_up` | A sign-in whose request created the canonical account or its Better Auth login | `method` |
+| `signed_in` | Every new session of a signed-in (not guest) user | `method` |
+| `mcp_connected` | A successful authorization-code grant to an MCP resource | `client`, `client_id_hash`, `resource_kind`, `principal_class` |
+| `cli_connected` | A successful device grant | same as `mcp_connected` |
+| `$create_alias` | A guest account merged into the account it signed in to | `alias` (the guest's account id) |
+
+`method` is one of `evm_wallet`, `solana_wallet`, `provider`, `social`, `device`, `other`. `client` is the CIMD client's host or the registered client name reduced to a lowercase `[a-z0-9._/-]` token of at most 64 characters.
+
+Each event's PostHog `uuid` is derived from its deduplication key (the session, the Better Auth user, the grant's token id, or the merged guest) and its timestamp is when the fact happened, so a replayed event is stored once. Backend task outcomes (`task_completed`) are product-mono's.
