@@ -58,9 +58,9 @@ jobs:
           sparse-checkout: .github/daytona
 
       # The shared ci-daytona 1Password Environment, through a Broker
-      # connection that admits only this workflow on main in the
-      # daytona-runners GitHub Environment. It loads both repositories'
-      # values as outputs; only the AOMI_ pair reaches a step.
+      # connection scoped to this repository, workflow name, and GitHub
+      # Environment. GitHub restricts daytona-runners to main. Both pairs
+      # load as outputs; only AOMI_ values reach steps.
       - name: Load the Daytona credentials
         id: op
         uses: 1password/load-secrets-action@70062d7a876d3eb6334754fa26efd2fbd90c32f2 # v5.0.1
