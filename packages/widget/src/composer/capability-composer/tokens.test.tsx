@@ -2,7 +2,6 @@ import { act, cleanup, render, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CapabilityPicker } from "./picker";
 import {
-  compactUsd,
   parseTokenSearch,
   tokenPickerItem,
   tokenSearchChain,
@@ -19,62 +18,63 @@ afterEach(() => {
 const FIXTURE = {
   results: [
     {
-      chain: "eip155:8453",
-      address: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
       symbol: "USDC",
       name: "USD Coin",
-      decimals: 6,
-      tier: "verified",
-      market_cap_usd: 61_200_000_000,
-      liquidity_usd: 9_000_000,
-      lookalike: false,
-      icon: null,
-      other_chains: [
+      icon: "token:usdc",
+      deployments: [
+        {
+          chain: "eip155:8453",
+          address: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+        },
+        {
+          chain: "solana:mainnet-beta",
+          address: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        },
         {
           chain: "eip155:1",
           address: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
         },
+        {
+          chain: "eip155:10",
+          address: "0x0b2c639c533813f4aa9d7837caf62653d097ff85",
+        },
+        {
+          chain: "eip155:137",
+          address: "0x3c499c542cef5e3811e1192ce70d8cc03d5c3359",
+        },
       ],
     },
     {
-      chain: "eip155:8453",
-      address: "0x9ded000000000000000000000000000000000001",
-      symbol: "SHIB",
-      name: "Shiba",
-      decimals: 18,
-      tier: "listed",
-      market_cap_usd: null,
-      liquidity_usd: null,
-      lookalike: false,
+      symbol: "USDT",
+      name: "Tether USD with a name long enough to truncate",
       icon: null,
-      other_chains: [],
+      deployments: [
+        {
+          chain: "eip155:1",
+          address: "0xdac17f958d2ee523a2206206994597c13d831ec7",
+        },
+      ],
     },
-    {
-      chain: "eip155:8453",
-      address: "0xbad0000000000000000000000000000000000002",
-      symbol: "USDC",
-      name: "USD Coin",
-      decimals: 6,
-      tier: "market",
-      market_cap_usd: 1200,
-      liquidity_usd: 10,
-      lookalike: true,
-      icon: null,
-      other_chains: [],
-    },
-    { chain: "eip155:8453", symbol: "NOADDR" },
+    { symbol: "NODEPLOY", deployments: [] },
   ],
 };
 
+const pickerProps = {
+  pickerId: "p",
+  pickerRef: { current: null },
+  highlighted: 0,
+  onHighlight: () => {},
+  onSelect: () => {},
+  agents: true,
+  trigger: "$" as const,
+  tokenStatus: "ready" as const,
+};
+
 describe("parseTokenSearch", () => {
-  it("reads the rows and drops one without an address", () => {
+  it("reads one row per asset and drops one without a deployment", () => {
     const rows = parseTokenSearch(FIXTURE);
-    expect(rows.map((row) => row.symbol)).toEqual(["USDC", "SHIB", "USDC"]);
-    expect(rows[0]).toMatchObject({
-      tier: "verified",
-      marketCapUsd: 61_200_000_000,
-      otherChains: [{ chain: "eip155:1" }],
-    });
+    expect(rows.map((row) => row.symbol)).toEqual(["USDC", "USDT"]);
+    expect(rows[0]!.deployments).toHaveLength(5);
     expect(parseTokenSearch({})).toEqual([]);
   });
 
@@ -91,70 +91,71 @@ describe("parseTokenSearch", () => {
     expect(tokenSearchChain([{ kind: "wallet", id: "w_1" }])).toBeUndefined();
   });
 
-  it("formats a market cap compactly", () => {
-    expect(compactUsd(1_234_000_000)).toBe("$1.2B");
+  it("keeps every deployment on the row for the hint", () => {
+    const [usdc] = parseTokenSearch(FIXTURE).map((row) => tokenPickerItem(row));
+    expect(usdc!.id).toBe(
+      "eip155:8453/0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+    );
+    expect(usdc!.deployments).toHaveLength(5);
+    expect(usdc!.ChainMark).toBeUndefined();
   });
 });
 
 describe("token picker rows", () => {
-  it("shows one row per token with its chain, short address and tier", () => {
-    const items = parseTokenSearch(FIXTURE).map(tokenPickerItem);
+  it("shows mark, symbol, name and up to three chain logos then +N", () => {
+    const items = parseTokenSearch(FIXTURE).map((row) => tokenPickerItem(row));
     const { container } = render(
       <CapabilityPicker
-        pickerId="p"
-        pickerRef={{ current: null }}
+        {...pickerProps}
         visibleGroups={[{ kind: "token", label: "Tokens", items }]}
-        highlighted={0}
-        onHighlight={() => {}}
-        onSelect={() => {}}
-        agents
-        trigger="$"
-        tokenStatus="ready"
       />,
     );
     const rows = [...container.querySelectorAll('[role="option"]')];
-    expect(rows).toHaveLength(3);
-    const tiers = rows.map(
-      (row) =>
-        row.querySelector<HTMLElement>("[data-token-tier]")?.dataset.tokenTier,
+    expect(rows).toHaveLength(2);
+    const usdc = rows[0]!;
+    expect(usdc.textContent).toBe("USDCUSD Coin+2");
+    const stack = usdc.querySelector("[aria-label^='On ']")!;
+    expect(stack.getAttribute("aria-label")).toBe(
+      "On Base, Solana, Ethereum, Optimism, Polygon",
     );
-    expect(tiers).toEqual(["verified", "listed", "lookalike"]);
+    expect(stack.querySelectorAll("svg")).toHaveLength(3);
+    // No address, badge or market cap.
+    expect(usdc.textContent).not.toContain("0x");
     expect(
-      rows.map((row) => row.querySelector("[data-token-tier]")?.textContent),
-    ).toEqual(["Verified", "Unverified", "Lookalike"]);
-    expect(rows[0]!.textContent).toContain("0x8335…2913");
-    expect(rows[0]!.textContent).toContain("Base");
-    expect(rows[0]!.textContent).toContain("$61.2B");
-    // A lookalike never shows the ticker it copies as its mark.
-    expect(rows[2]!.querySelector('[data-token-mark="generic"]')).toBeNull();
-    expect(container.textContent).toContain("Type to search tokens");
+      rows[1]!.querySelector('[data-token-mark="generic"]'),
+    ).not.toBeNull();
+    expect(container.textContent).toContain(
+      "Type a symbol or name to search tokens",
+    );
+  });
+
+  it("shows the tagged chain's chip and the short address when scoped", () => {
+    const [usdc] = parseTokenSearch(FIXTURE);
+    const scoped = tokenPickerItem(
+      { ...usdc!, deployments: usdc!.deployments.slice(0, 1) },
+      true,
+    );
+    const { container } = render(
+      <CapabilityPicker
+        {...pickerProps}
+        visibleGroups={[{ kind: "token", label: "Tokens", items: [scoped] }]}
+      />,
+    );
+    const row = container.querySelector('[role="option"]')!;
+    expect(row.textContent).toContain("0x8335…2913");
+    expect(row.querySelector('[data-chip="chain"]')?.textContent).toBe("Base");
+    expect(row.querySelector("[aria-label^='On ']")).toBeNull();
   });
 
   it("says when the search is still running or unavailable", () => {
-    const props = {
-      pickerId: "p",
-      pickerRef: { current: null },
-      visibleGroups: [],
-      highlighted: -1,
-      onHighlight: () => {},
-      onSelect: () => {},
-      agents: true,
-      trigger: "$" as const,
-    };
+    const props = { ...pickerProps, visibleGroups: [], highlighted: -1 };
     const view = render(<CapabilityPicker {...props} tokenStatus="loading" />);
     expect(view.getByRole("status").textContent).toBe("Searching tokens…");
     view.rerender(<CapabilityPicker {...props} tokenStatus="failed" />);
     expect(view.getByRole("status").textContent).toBe(
       "Token search unavailable",
     );
-    // A bare "$" the search has nothing for asks for a symbol.
     view.rerender(<CapabilityPicker {...props} tokenStatus="ready" />);
-    expect(view.getByRole("status").textContent).toBe(
-      "Type a token's symbol or address",
-    );
-    view.rerender(
-      <CapabilityPicker {...props} tokenStatus="ready" query="ZZZ" />,
-    );
     expect(view.getByRole("status").textContent).toBe("No matching tokens");
   });
 });
@@ -197,7 +198,7 @@ describe("useTokenResults", () => {
     expect(result.current.status).toBe("ready");
     expect(result.current.items.map((item) => item.label)).toEqual([
       "USDC",
-      "USDC",
+      "USDT",
     ]);
 
     // A slow request whose query moved on is cancelled and never lands.

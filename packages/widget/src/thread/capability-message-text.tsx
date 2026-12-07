@@ -19,22 +19,20 @@ import {
   walletPickerItems,
 } from "@/composer/capability-composer/catalog";
 import { tokenItemFromHint } from "@/composer/capability-composer/tokens";
-import type { TokenTier } from "@aomi-labs/client";
 
 type CapabilityHint = {
   kind: "agent" | "package" | "chain" | "wallet" | "token";
   id: string;
-  /** A token: its symbol and tier, from the sent hint. */
+  /** A token: its symbol and deployments, from the sent hint. */
   label?: string;
-  tier?: TokenTier;
-  lookalike?: boolean;
+  deployments?: string[];
 };
 
 export type RenderedCapability = CapabilityHint & {
   label: string;
   token: string;
   Icon: FC<{ className?: string }>;
-  /** A token's chain, drawn after its `$SYMBOL`. */
+  /** A token's chain, drawn after its `$SYMBOL` when a chain was tagged. */
   ChainMark?: FC<{ className?: string }>;
 };
 
@@ -174,7 +172,11 @@ export const CapabilityMessageText: TextMessagePartComponent = ({ text }) => {
       }
 
       if (hint.kind === "token") {
-        const item = tokenItemFromHint(hint);
+        // The message tagged a chain too: the search was scoped to it.
+        const item = tokenItemFromHint(
+          hint,
+          hints.some((other) => other.kind === "chain"),
+        );
         const token = `$${item.label}`;
         return [
           {

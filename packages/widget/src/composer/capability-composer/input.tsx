@@ -587,7 +587,6 @@ export const CapabilityMentionInput: FC<{
             agents={allowAgentMentions}
             trigger={trigger}
             tokenStatus={tokens.status}
-            query={query}
           />
         ) : null}
       </div>

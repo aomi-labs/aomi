@@ -2508,8 +2508,7 @@ export type CapabilityHint = {
     id: string;
     label?: string;
     agentName?: string;
-    tier?: TokenTier;
-    lookalike?: boolean;
+    deployments?: string[];
 };
 
 // @public
@@ -2531,8 +2530,7 @@ export type CapabilitySelection = {
     label?: string;
     agentName?: string;
     walletIds?: readonly string[];
-    tier?: TokenTier;
-    lookalike?: boolean;
+    deployments?: readonly string[];
 };
 
 // @public
@@ -4920,9 +4918,6 @@ export function toAAWalletCalls(payload: WalletTxPayload, defaultChainId?: numbe
 
 // @public
 export function toBaseUnits(human: string, decimals: number): string | null;
-
-// @public
-export type TokenTier = "verified" | "listed" | "market";
 
 // @public (undocumented)
 export type ToolCompleteEvent = Schemas$3["ToolCompleteEvent"];

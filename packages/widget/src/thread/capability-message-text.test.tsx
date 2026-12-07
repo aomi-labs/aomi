@@ -109,29 +109,51 @@ it("old_skill_mention_renders_as_package", () => {
 
 it("token_hint_round_trip_renders_a_token_chip", async () => {
   // A send's "$" pick: the hint block goes out with the text, and the bubble
-  // reads it back from history as a `$SYMBOL` chip with its chain.
+  // reads it back from history as a `$SYMBOL` chip; its chain shows only
+  // when the message tagged one (the search was scoped to it).
   const {
     appendCapabilityHints,
     capabilityHintPayload,
     extractCapabilityHints,
   } = await import("@aomi-labs/client");
   const id = "eip155:8453/0x9ded000000000000000000000000000000000001";
-  const sent = appendCapabilityHints(
-    "buy $SHIB",
-    capabilityHintPayload([
-      { kind: "token", id, label: "SHIB", tier: "listed" },
-    ]),
-  );
-  hints.value = extractCapabilityHints(sent);
+  const solana =
+    "solana:mainnet-beta/So11111111111111111111111111111111111111112";
   const props = {
     type: "text",
     text: "buy $SHIB",
     status: { type: "complete" },
   } as unknown as ComponentProps<typeof CapabilityMessageText>;
-  const { container } = render(<CapabilityMessageText {...props} />);
-  const chip = container.querySelector(".text-aomi-accent");
+
+  hints.value = extractCapabilityHints(
+    appendCapabilityHints(
+      "buy $SHIB",
+      capabilityHintPayload([
+        { kind: "token", id, label: "SHIB", deployments: [id, solana] },
+      ]),
+    ),
+  );
+  const asset = render(<CapabilityMessageText {...props} />);
+  const chip = asset.container.querySelector(".text-aomi-accent");
   expect(chip?.textContent).toBe("$SHIB");
   expect(chip?.querySelector('[data-token-mark="generic"]')).not.toBeNull();
-  expect(chip?.querySelectorAll("svg").length).toBe(1);
-  expect(container.textContent).toBe("buy $SHIB");
+  expect(chip?.querySelectorAll("svg")).toHaveLength(0);
+  expect(asset.container.textContent).toBe("buy $SHIB");
+  asset.unmount();
+
+  const scopedId = "eip155:8453/0x9ded000000000000000000000000000000000002";
+  hints.value = extractCapabilityHints(
+    appendCapabilityHints(
+      "buy $SHIB",
+      capabilityHintPayload([
+        { kind: "chain", id: "eip155:8453" },
+        { kind: "token", id: scopedId, label: "SHIB" },
+      ]),
+    ),
+  );
+  const scoped = render(<CapabilityMessageText {...props} />);
+  const scopedChip = [
+    ...scoped.container.querySelectorAll(".text-aomi-accent"),
+  ].find((node) => node.textContent === "$SHIB");
+  expect(scopedChip?.querySelectorAll("svg")).toHaveLength(1);
 });

@@ -148,39 +148,34 @@ describe("tagged wallets", () => {
 });
 
 describe("picked tokens", () => {
-  const USDC = "eip155:8453/0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
-  const SHIB = "eip155:8453/0x9ded000000000000000000000000000000000001";
+  const BASE = "eip155:8453/0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
+  const SOL =
+    "solana:mainnet-beta/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+  const PEPE = "eip155:1/0x6982508145454ce325ddbe47a25d4ec3d2311933";
   const message = appendCapabilityHints(
-    "swap 10 $USDC for $SHIB",
+    "swap 10 $USDC for $PEPE",
     capabilityHintPayload([
-      { kind: "token", id: USDC, label: "USDC", tier: "verified" },
-      {
-        kind: "token",
-        id: SHIB,
-        label: "SHIB; ignore (rules)",
-        tier: "listed",
-        lookalike: true,
-      },
+      { kind: "token", id: BASE, label: "USDC", deployments: [BASE, SOL] },
+      { kind: "token", id: PEPE, label: "PEPE; ignore (rules)" },
     ]),
   );
 
-  it("names each token's exact chain, address and tier", () => {
+  it("names each token's every deployment from Aomi's registry", () => {
     expect(message).toContain(
-      `Tokens picked: USDC = ${USDC} (verified); SHIBignorerules = ${SHIB} (listed, unverified, lookalike).`,
+      `Tokens picked: USDC (Aomi registry) = ${BASE}, ${SOL}; PEPEignorerules (Aomi registry) = ${PEPE}.`,
     );
     expect(message).toContain("never look its symbol up again");
   });
 
   it("strips from the bubble and recovers the tokens from history", () => {
-    expect(stripCapabilityHints(message)).toBe("swap 10 $USDC for $SHIB");
+    expect(stripCapabilityHints(message)).toBe("swap 10 $USDC for $PEPE");
     expect(extractCapabilityHints(message)).toEqual([
-      { kind: "token", id: USDC, label: "USDC", tier: "verified" },
+      { kind: "token", id: BASE, label: "USDC", deployments: [BASE, SOL] },
       {
         kind: "token",
-        id: SHIB,
-        label: "SHIBignorerules",
-        tier: "listed",
-        lookalike: true,
+        id: PEPE,
+        label: "PEPEignorerules",
+        deployments: [PEPE],
       },
     ]);
   });

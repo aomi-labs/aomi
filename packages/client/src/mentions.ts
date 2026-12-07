@@ -11,18 +11,13 @@ const HINTS_END = "</AOMI_UI_CAPABILITY_HINTS>";
 
 export type CapabilityKind = "agent" | "package" | "chain" | "wallet" | "token";
 
-/** How far Aomi vouches for a token: `verified` is the registry's; `listed`
- * and `market` (found on a list or a market) are unverified. */
-export type TokenTier = "verified" | "listed" | "market";
-
 export type CapabilityHint = {
   kind: CapabilityKind;
   id: string;
   label?: string;
   agentName?: string;
-  /** A token: its tier, and whether its symbol copies a vouched ticker. */
-  tier?: TokenTier;
-  lookalike?: boolean;
+  /** A token: every deployment picked, `<chain>/<address>`; `id` is the first. */
+  deployments?: string[];
 };
 
 type CapabilityHintEnvelope = {
@@ -33,10 +28,6 @@ type CapabilityHintEnvelope = {
 const SAFE_ID = /^[a-zA-Z0-9][a-zA-Z0-9:._/-]{0,127}$/u;
 /** A token's id: its CAIP-2 chain and its address, `eip155:8453/0x…`. */
 const TOKEN_ID = /^[a-z0-9-]+:[a-zA-Z0-9-]+\/[a-zA-Z0-9]+$/u;
-const TOKEN_TIERS: readonly TokenTier[] = ["verified", "listed", "market"];
-
-const isTokenTier = (value: unknown): value is TokenTier =>
-  TOKEN_TIERS.includes(value as TokenTier);
 
 /** A ticker as the hint line can carry it: no spaces or separators. */
 const tokenSymbol = (value: string) =>
@@ -74,8 +65,19 @@ function parseHint(raw: unknown): CapabilityHint | null {
       kind,
       id,
       ...(label ? { label } : {}),
-      tier: isTokenTier(candidate.tier) ? candidate.tier : "market",
-      ...(candidate.lookalike === true ? { lookalike: true } : {}),
+      deployments: [
+        ...new Set([
+          id,
+          ...(Array.isArray(candidate.deployments)
+            ? candidate.deployments.filter(
+                (entry): entry is string =>
+                  typeof entry === "string" &&
+                  SAFE_ID.test(entry) &&
+                  TOKEN_ID.test(entry),
+              )
+            : []),
+        ]),
+      ].slice(0, 16),
     };
   }
   const agentName =
@@ -201,7 +203,7 @@ export function appendCapabilityHints(text: string, raw: unknown): string {
   if (tokens.length > 0) {
     lines.push(
       `${TOKENS_PREFIX}${tokens.map(tokenHintText).join("; ")}.`,
-      "A picked token is exactly that chain and address: use it as given, never look its symbol up again. Before acting on an unverified token, say it is unverified; a lookalike copies a known ticker, so warn that it may not be the token the user means.",
+      "A picked token is that asset from Aomi's registry at exactly the addresses listed: use the one on the chain the request is for, and never look its symbol up again.",
     );
   }
   lines.push(
@@ -213,15 +215,9 @@ export function appendCapabilityHints(text: string, raw: unknown): string {
 
 const TOKENS_PREFIX = "Tokens picked: ";
 
-/** `SHIB = eip155:8453/0x9ded… (listed, unverified, lookalike)`. */
+/** `USDC (Aomi registry) = eip155:8453/0x833…, solana:mainnet-beta/EPjF…`. */
 function tokenHintText(hint: CapabilityHint): string {
-  const tier = hint.tier ?? "market";
-  const notes = [
-    tier,
-    ...(tier === "verified" ? [] : ["unverified"]),
-    ...(hint.lookalike ? ["lookalike"] : []),
-  ];
-  return `${hint.label || "?"} = ${hint.id} (${notes.join(", ")})`;
+  return `${hint.label || "?"} (Aomi registry) = ${(hint.deployments ?? [hint.id]).join(", ")}`;
 }
 
 /** The tokens a hint block's "Tokens picked" line names. */
@@ -232,15 +228,14 @@ function tokenHints(lines: readonly string[]): CapabilityHint[] {
     .slice(TOKENS_PREFIX.length, -1)
     .split("; ")
     .flatMap((entry) => {
-      const match = entry.match(/^(\S+) = (\S+) \(([^)]*)\)$/u);
+      const match = entry.match(/^(\S+) \(Aomi registry\) = (\S.*)$/u);
       if (!match) return [];
-      const notes = match[3]!.split(", ");
+      const [id, ...rest] = match[2]!.split(", ");
       const hint = parseHint({
         kind: "token",
-        id: match[2],
+        id,
         label: match[1] === "?" ? undefined : match[1],
-        tier: notes[0],
-        lookalike: notes.includes("lookalike"),
+        deployments: [id, ...rest],
       });
       return hint ? [hint] : [];
     })
@@ -425,8 +420,8 @@ export type CapabilitySelection = {
   agentName?: string;
   /** A wallet: the `w_N` id of each address, one hint apiece. */
   walletIds?: readonly string[];
-  tier?: TokenTier;
-  lookalike?: boolean;
+  /** A token: every deployment, `<chain>/<address>`. */
+  deployments?: readonly string[];
 };
 
 /** What a send's mentions become: the envelope `appendCapabilityHints` reads. */
@@ -448,7 +443,7 @@ export function capabilityHintPayload(
         }
       : {}),
     capabilities: selections.flatMap(
-      ({ kind, id, label, agentName, walletIds, tier, lookalike }) =>
+      ({ kind, id, label, agentName, walletIds, deployments }) =>
         (kind === "wallet" && walletIds?.length ? walletIds : [id]).map(
           (hintId) => ({
             kind,
@@ -459,7 +454,7 @@ export function capabilityHintPayload(
               : {}),
             ...(kind === "agent" && agentName ? { agentName } : {}),
             ...(kind === "token"
-              ? { tier: tier ?? "market", ...(lookalike ? { lookalike } : {}) }
+              ? { deployments: [...(deployments ?? [id])] }
               : {}),
           }),
         ),

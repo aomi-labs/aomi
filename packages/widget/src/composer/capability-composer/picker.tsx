@@ -1,53 +1,53 @@
 "use client";
 import type { RefObject } from "react";
 import { GlobeHemisphereWestIcon } from "@/icons/ui-icons";
+import type { FC } from "react";
 import { getChainInfo } from "@aomi-labs/react";
 import { getChainIcon } from "@/icons/chain-map";
 import { shortAddress } from "@aomi-labs/client";
-import { StatusPill } from "@/ui/aomi/status-pill";
 import { ToolChipView } from "@/thread/tool-chip";
+import { traceIcon } from "@/thread/trace-icons";
 import { MENTION_NOUN, type CapabilityKind, type PickerItem } from "./model";
 import type { TriggerChar } from "./editor-dom";
 import {
-  compactUsd,
-  tokenBadge,
   tokenChainLabel,
   type TokenResult,
   type TokenSearchState,
 } from "./tokens";
 import { usePickerPlacement } from "./use-picker-placement";
 
-export function SupportedChainStack({ chainIds }: { chainIds?: number[] }) {
-  const uniqueChainIds = [...new Set(chainIds ?? [])].filter(
-    (chainId) => Number.isSafeInteger(chainId) && chainId > 0,
-  );
-  if (uniqueChainIds.length === 0) return null;
+type ChainMark = {
+  key: string;
+  name: string;
+  Icon: FC<{ className?: string }>;
+};
 
-  const visibleChainIds = uniqueChainIds.slice(0, 3);
-  const remaining = uniqueChainIds.length - visibleChainIds.length;
-  const chainNames = uniqueChainIds.map(
-    (chainId) => getChainInfo(chainId)?.name ?? `Chain ${chainId}`,
-  );
-  const label = `Supported on ${chainNames.join(", ")}`;
-
+/** Up to three chain logos, overlapping, then "+N"; `label` names them all. */
+function ChainMarkStack({
+  chains,
+  label,
+}: {
+  chains: readonly ChainMark[];
+  label: string;
+}) {
+  if (chains.length === 0) return null;
+  const visible = chains.slice(0, 3);
+  const remaining = chains.length - visible.length;
   return (
     <span
       aria-label={label}
       title={label}
       className="flex shrink-0 items-center pl-1"
     >
-      {visibleChainIds.map((chainId, index) => {
-        const ChainIcon = getChainIcon(chainId) ?? GlobeHemisphereWestIcon;
-        return (
-          <span
-            key={chainId}
-            className={`border-aomi-raised bg-aomi-surface-2 text-aomi-muted flex size-5 items-center justify-center rounded-full border ${index > 0 ? "-ml-1" : ""}`}
-            style={{ zIndex: visibleChainIds.length - index }}
-          >
-            <ChainIcon className="size-3" />
-          </span>
-        );
-      })}
+      {visible.map(({ key, Icon }, index) => (
+        <span
+          key={key}
+          className={`border-aomi-raised bg-aomi-surface-2 text-aomi-muted flex size-5 items-center justify-center rounded-full border ${index > 0 ? "-ml-1" : ""}`}
+          style={{ zIndex: visible.length - index }}
+        >
+          <Icon className="size-3" />
+        </span>
+      ))}
       {remaining > 0 ? (
         <span className="bg-aomi-surface-2 text-aomi-muted type-label -ml-1 flex h-5 min-w-5 items-center justify-center rounded-full px-1">
           +{remaining}
@@ -57,10 +57,26 @@ export function SupportedChainStack({ chainIds }: { chainIds?: number[] }) {
   );
 }
 
+export function SupportedChainStack({ chainIds }: { chainIds?: number[] }) {
+  const chains = [...new Set(chainIds ?? [])]
+    .filter((chainId) => Number.isSafeInteger(chainId) && chainId > 0)
+    .map((chainId) => ({
+      key: String(chainId),
+      name: getChainInfo(chainId)?.name ?? `Chain ${chainId}`,
+      Icon: getChainIcon(chainId) ?? GlobeHemisphereWestIcon,
+    }));
+  return (
+    <ChainMarkStack
+      chains={chains}
+      label={`Supported on ${chains.map(({ name }) => name).join(", ")}`}
+    />
+  );
+}
+
 /**
- * A "$" row on one line: mark, symbol, short address, chain chip, market cap
- * and how far Aomi vouches for it. The address and market cap give way first;
- * a lookalike says so in the badge and its mark.
+ * A "$" row on one line: mark, symbol and muted name; on the right, the
+ * logos of the chains it is deployed on. Scoped to an "@chain" tag (the row
+ * has `ChainMark`): that chain's chip and the short address instead.
  */
 export function TokenRowBody({
   item,
@@ -69,53 +85,52 @@ export function TokenRowBody({
   item: PickerItem;
   token: TokenResult;
 }) {
-  const badge = tokenBadge(token);
-  const chain = tokenChainLabel(token.chain);
+  const scoped = item.ChainMark ? token.deployments[0] : undefined;
+  const chains = [...new Set(token.deployments.map(({ chain }) => chain))].map(
+    (chain) => ({
+      key: chain,
+      name: tokenChainLabel(chain),
+      Icon: traceIcon(`chain:${chain}`),
+    }),
+  );
   return (
     <>
-      <span
-        className={`flex size-7 shrink-0 items-center justify-center ${token.lookalike ? "text-aomi-danger" : "text-aomi-fg"}`}
-      >
+      <span className="text-aomi-fg flex size-7 shrink-0 items-center justify-center">
         <item.Icon className="size-4" />
       </span>
-      <span
-        title={[token.name, token.address].filter(Boolean).join(" · ")}
-        className="flex min-w-0 flex-1 items-baseline gap-2 whitespace-nowrap"
-      >
+      <span className="flex min-w-0 flex-1 items-baseline gap-2 whitespace-nowrap">
         <span className="type-meta shrink-0 font-medium">{token.symbol}</span>
-        <span className="text-aomi-muted type-label min-w-0 truncate tabular-nums">
-          {shortAddress(token.address)}
-        </span>
-      </span>
-      <span className="ml-2 flex min-w-0 shrink items-center gap-2 whitespace-nowrap">
-        <ToolChipView
-          compact
-          chip={{
-            kind: "chain",
-            chain: token.chain,
-            icon: `chain:${token.chain}`,
-            label: chain,
-          }}
-        />
-        {token.marketCapUsd !== null ? (
-          <span
-            title="Market cap"
-            className="text-aomi-muted type-label hidden shrink-0 tabular-nums sm:inline"
-          >
-            {compactUsd(token.marketCapUsd)}
+        {token.name ? (
+          <span className="text-aomi-muted type-label min-w-0 truncate">
+            {token.name}
           </span>
         ) : null}
-        <StatusPill
-          tone={badge.tone}
-          data-token-tier={token.lookalike ? "lookalike" : token.tier}
-          title={
-            token.lookalike
-              ? "Copies a known ticker: check the address"
-              : undefined
-          }
-        >
-          {badge.label}
-        </StatusPill>
+      </span>
+      <span className="ml-2 flex min-w-0 shrink-0 items-center gap-2 whitespace-nowrap">
+        {scoped ? (
+          <>
+            <span
+              title={scoped.address}
+              className="text-aomi-muted type-label tabular-nums"
+            >
+              {shortAddress(scoped.address)}
+            </span>
+            <ToolChipView
+              compact
+              chip={{
+                kind: "chain",
+                chain: scoped.chain,
+                icon: `chain:${scoped.chain}`,
+                label: tokenChainLabel(scoped.chain),
+              }}
+            />
+          </>
+        ) : (
+          <ChainMarkStack
+            chains={chains}
+            label={`On ${chains.map(({ name }) => name).join(", ")}`}
+          />
+        )}
       </span>
     </>
   );
@@ -138,7 +153,6 @@ export function CapabilityPicker({
   agents,
   trigger = "@",
   tokenStatus = "idle",
-  query = "",
 }: {
   pickerId: string;
   pickerRef: RefObject<HTMLDivElement | null>;
@@ -151,7 +165,6 @@ export function CapabilityPicker({
   /** "$" lists tokens from the search; "@" the catalog. */
   trigger?: TriggerChar;
   tokenStatus?: TokenSearchState["status"];
-  query?: string;
 }) {
   const { containerRef, above, height } = usePickerPlacement();
   const searched =
@@ -251,16 +264,18 @@ export function CapabilityPicker({
             role="status"
             className="text-aomi-muted type-meta px-3 py-7 text-center"
           >
-            {trigger !== "$"
-              ? "No matching capabilities"
-              : query || tokenStatus === "loading" || tokenStatus === "failed"
-                ? TOKEN_EMPTY[tokenStatus]
-                : "Type a token's symbol or address"}
+            {trigger === "$"
+              ? TOKEN_EMPTY[tokenStatus]
+              : "No matching capabilities"}
           </div>
         </div>
       )}
       <div className="border-aomi-border-soft text-aomi-muted type-label mt-1.5 flex min-h-8 shrink-0 items-center justify-between gap-3 border-t px-2.5 pb-0.5 pt-2">
-        <span className="truncate">Type to search {searched}</span>
+        <span className="truncate">
+          {trigger === "$"
+            ? "Type a symbol or name to search tokens"
+            : `Type to search ${searched}`}
+        </span>
         <span
           aria-hidden="true"
           className="type-label hidden shrink-0 items-center gap-2 sm:flex"
