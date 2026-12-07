@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { PoolClient } from "pg";
+import { recordAccountAnalytics } from "../analytics";
 import {
   deleteBetterAuthSessions,
   findSignalOwner,
@@ -149,6 +150,14 @@ export async function mergeGuestAccount(input: {
     );
     if (!guest || guest === input.accountUserId) return;
     await mergeInto(guest, input.accountUserId, db);
+    // The guest's analytics history (server-side task events) joins the account.
+    recordAccountAnalytics({
+      event: "$create_alias",
+      distinctId: input.accountUserId,
+      dedupKey: `alias:${guest}`,
+      timestamp: new Date(),
+      properties: { alias: guest },
+    });
   };
   if (input.db) return run(input.db);
   await withTransaction(run);

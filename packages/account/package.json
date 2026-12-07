@@ -1,6 +1,6 @@
 {
   "name": "@aomi-labs/account",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "description": "Server-only account graph and Better Auth: resolve-or-create the canonical user for the edge. Never bundle into a browser.",
   "type": "module",
   "main": "./src/index.ts",
@@ -16,6 +16,7 @@
     "./principal": "./src/principal.ts",
     "./providers": "./src/providers/index.ts",
     "./observability": "./src/observability.ts",
+    "./analytics": "./src/analytics.ts",
     "./widget-auth": "./src/widget-auth/index.ts",
     "./csrf": "./src/csrf.ts",
     "./rate-limit": "./src/rate-limit.ts",

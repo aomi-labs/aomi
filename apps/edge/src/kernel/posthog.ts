@@ -1,0 +1,72 @@
+import type { AccountAnalyticsEvent } from "@aomi-labs/account/analytics";
+
+import type { FetchLike } from "./proxy";
+
+/** PostHog's US ingestion host; every environment uses its own project token. */
+export const POSTHOG_HOST = "https://us.i.posthog.com";
+
+/**
+ * A stable UUID for a deduplication key: the first 16 bytes of its SHA-256,
+ * marked as a version 8 (custom) RFC 9562 UUID. PostHog keeps one event per
+ * uuid, so replaying the same fact sends the same uuid.
+ */
+export async function dedupUuid(key: string): Promise<string> {
+  const digest = new Uint8Array(
+    await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key)),
+  ).slice(0, 16);
+  digest[6] = (digest[6]! & 0x0f) | 0x80;
+  digest[8] = (digest[8]! & 0x3f) | 0x80;
+  const hex = Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+/** The PostHog batch body for account events: allowlisted fields, no IP or geo. */
+export async function posthogBatch(
+  token: string,
+  environment: string,
+  events: readonly AccountAnalyticsEvent[],
+): Promise<unknown> {
+  return {
+    api_key: token,
+    batch: await Promise.all(
+      events.map(async (event) => ({
+        event: event.event,
+        distinct_id: event.distinctId,
+        uuid: await dedupUuid(`${event.event}:${event.dedupKey}`),
+        timestamp: event.timestamp.toISOString(),
+        properties: {
+          ...event.properties,
+          environment,
+          $lib: "aomi-edge",
+          // The Worker's egress address is not the user's; never geolocate it.
+          $geoip_disable: true,
+          $ip: null,
+        },
+      })),
+    ),
+  };
+}
+
+/**
+ * Send account events to PostHog. Without a project token nothing is sent.
+ * Failures are swallowed: analytics never changes a response.
+ */
+export async function sendAccountAnalytics(
+  token: string | undefined,
+  environment: string,
+  events: readonly AccountAnalyticsEvent[],
+  fetchImpl: FetchLike,
+): Promise<void> {
+  if (!token || events.length === 0) return;
+  try {
+    await fetchImpl(
+      new Request(`${POSTHOG_HOST}/batch/`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(await posthogBatch(token, environment, events)),
+      }),
+    );
+  } catch {
+    // Best-effort.
+  }
+}

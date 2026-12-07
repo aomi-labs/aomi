@@ -12,9 +12,11 @@ import { config } from "../kernel/config";
 import { observedOrigin, openWidget, preflight, publicRead, withCors } from "../kernel/cors";
 import type { PortalContext } from "../portal/context";
 import { isManagedWidgetClientOrigin } from "../portal/principal";
+import { recordTokenGrant } from "./oauth/grant-analytics";
 import {
   enforceAomiOAuthRequestPolicy,
   oauthClientId,
+  oauthGrant,
 } from "./oauth/request-policy";
 
 const MANAGED_CLIENT_HEADERS = new Set([
@@ -126,6 +128,10 @@ export async function handleBetterAuth(request: Request, ctx: PortalContext): Pr
       }
     }
   }
+  const grant =
+    request.method === "POST" && path.endsWith("/oauth2/token")
+      ? await oauthGrant(request)
+      : undefined;
   let response =
     request.method === "POST" && /\/siw(?:e|s)\/(?:nonce|verify)$/.test(path)
       ? await handleWalletAuthRequest(auth, request)
@@ -157,6 +163,7 @@ export async function handleBetterAuth(request: Request, ctx: PortalContext): Pr
       },
       { status: response.status, headers: response.headers },
     );
+  if (grant) await recordTokenGrant(grant, response, ctx.resources);
   if (isObservedOAuthPath(path)) {
     console.info("better_auth_oauth_endpoint", {
       endpoint: path.slice(path.lastIndexOf("/api/auth") + "/api/auth".length),
