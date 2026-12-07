@@ -23,6 +23,8 @@ name: CI / Daytona Runners
 # Credential Broker (product-mono ci/daytona/README.md, Credentials). The
 # shared ci-daytona Environment also holds product-mono's pair, which this
 # provisioner job loads but never passes to a step; that exposure is accepted.
+# A fork PR's CI run triggers this workflow, but the job skips it before any
+# credential loads.
 # Rotate in the Infrastructure item "Daytona CI Runners (aomi)", then in
 # ci-daytona; the next run uses the new value.
 on:
@@ -40,7 +42,9 @@ jobs:
   provision:
     name: Provision
     # The same switch selects the Daytona label in ci-heavy.yml.
-    if: vars.DAYTONA_RUNNERS == 'on'
+    # A fork PR's CI run triggers this workflow too. Skip it here, before any
+    # credential loads; provision.py refuses such a run as well.
+    if: vars.DAYTONA_RUNNERS == 'on' && github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 60
     environment: daytona-runners
