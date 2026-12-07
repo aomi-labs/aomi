@@ -1084,6 +1084,13 @@ export class AomiClient {
     resolveAgentKey(agentKey: string, options?: {
         signal?: AbortSignal;
     }): Promise<AgentCard>;
+    searchTokens(params: {
+        q: string;
+        chain?: string;
+        limit?: number;
+    }, options?: {
+        signal?: AbortSignal;
+    }): Promise<unknown>;
     setModel(sessionId: string, rig: string, options?: {
         agent?: string;
         apiKey?: string;
@@ -2501,6 +2508,8 @@ export type CapabilityHint = {
     id: string;
     label?: string;
     agentName?: string;
+    tier?: TokenTier;
+    lookalike?: boolean;
 };
 
 // @public
@@ -2510,7 +2519,7 @@ export function capabilityHintPayload(selections: readonly CapabilitySelection[]
 } | undefined;
 
 // @public (undocumented)
-export type CapabilityKind = "agent" | "package" | "chain" | "wallet";
+export type CapabilityKind = "agent" | "package" | "chain" | "wallet" | "token";
 
 // @public
 export function capabilityLines(scope: PackageScope): string[];
@@ -2522,6 +2531,8 @@ export type CapabilitySelection = {
     label?: string;
     agentName?: string;
     walletIds?: readonly string[];
+    tier?: TokenTier;
+    lookalike?: boolean;
 };
 
 // @public
@@ -4909,6 +4920,9 @@ export function toAAWalletCalls(payload: WalletTxPayload, defaultChainId?: numbe
 
 // @public
 export function toBaseUnits(human: string, decimals: number): string | null;
+
+// @public
+export type TokenTier = "verified" | "listed" | "market";
 
 // @public (undocumented)
 export type ToolCompleteEvent = Schemas$3["ToolCompleteEvent"];

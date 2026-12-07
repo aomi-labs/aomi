@@ -106,3 +106,32 @@ it("old_skill_mention_renders_as_package", () => {
   expect(chip?.querySelector("svg")).not.toBeNull();
   expect(container.textContent).toBe("Aave supply 5 USDC");
 });
+
+it("token_hint_round_trip_renders_a_token_chip", async () => {
+  // A send's "$" pick: the hint block goes out with the text, and the bubble
+  // reads it back from history as a `$SYMBOL` chip with its chain.
+  const {
+    appendCapabilityHints,
+    capabilityHintPayload,
+    extractCapabilityHints,
+  } = await import("@aomi-labs/client");
+  const id = "eip155:8453/0x9ded000000000000000000000000000000000001";
+  const sent = appendCapabilityHints(
+    "buy $SHIB",
+    capabilityHintPayload([
+      { kind: "token", id, label: "SHIB", tier: "listed" },
+    ]),
+  );
+  hints.value = extractCapabilityHints(sent);
+  const props = {
+    type: "text",
+    text: "buy $SHIB",
+    status: { type: "complete" },
+  } as unknown as ComponentProps<typeof CapabilityMessageText>;
+  const { container } = render(<CapabilityMessageText {...props} />);
+  const chip = container.querySelector(".text-aomi-accent");
+  expect(chip?.textContent).toBe("$SHIB");
+  expect(chip?.querySelector('[data-token-mark="generic"]')).not.toBeNull();
+  expect(chip?.querySelectorAll("svg").length).toBe(1);
+  expect(container.textContent).toBe("buy $SHIB");
+});

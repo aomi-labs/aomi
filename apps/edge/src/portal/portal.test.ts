@@ -1328,6 +1328,14 @@ describe("portal surface: backend /api allowlist, payment and public routes", ()
     expect(seen[0].headers.authorization).toBeUndefined();
   });
 
+  it("passes the composer's token search to Backend, not the Manager", async () => {
+    const response = await portal("/api/tokens/search?q=usdc&chain=eip155%3A8453", {
+      env: { MANAGER_ORIGIN: MANAGER },
+    });
+    expect(response.status).toBe(200);
+    expect(seen[0].url).toBe(`${BACKEND}/api/tokens/search?q=usdc&chain=eip155%3A8453`);
+  });
+
   it("serves the keys vault under /v1/account from its backend route", async () => {
     const keys = await portal("/v1/account/keys?client_id=c1", {
       headers: { cookie: "session=user" },

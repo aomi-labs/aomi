@@ -2,8 +2,10 @@ import {
   mentionGroups,
   type CapabilityKind,
   type MentionGroup,
+  type TokenTier,
 } from "@aomi-labs/client";
 import type { FC } from "react";
+import type { TokenResult } from "./tokens";
 
 export type { CapabilityKind };
 
@@ -19,6 +21,9 @@ export type CapabilityMention = {
   chainTarget?:
     | { family: "evm"; chainId: number }
     | { family: "svm"; networkId: string };
+  /** A token: how far Aomi vouches for it, and whether it copies a ticker. */
+  tier?: TokenTier;
+  lookalike?: boolean;
 };
 
 /** A tag to insert. An agent's id is its `publisher/name`. */
@@ -59,6 +64,7 @@ export const MENTION_NOUN: Record<CapabilityKind, string> = {
   package: "Package",
   chain: "Chain",
   wallet: "Wallet",
+  token: "Token",
 };
 
 export type PickerItem = CapabilityMention & {
@@ -69,6 +75,9 @@ export type PickerItem = CapabilityMention & {
   chainIds?: number[];
   /** Test and local networks stay out of the picker until searched for. */
   testnet?: boolean;
+  /** A "$" row: the search result it shows, and its chain's mark. */
+  token?: TokenResult;
+  ChainMark?: FC<{ className?: string }>;
 };
 
 export type PickerGroup = MentionGroup<PickerItem>;

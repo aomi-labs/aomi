@@ -3,7 +3,18 @@ import type { RefObject } from "react";
 import { GlobeHemisphereWestIcon } from "@/icons/ui-icons";
 import { getChainInfo } from "@aomi-labs/react";
 import { getChainIcon } from "@/icons/chain-map";
+import { shortAddress } from "@aomi-labs/client";
+import { StatusPill } from "@/ui/aomi/status-pill";
+import { ToolChipView } from "@/thread/tool-chip";
 import { MENTION_NOUN, type CapabilityKind, type PickerItem } from "./model";
+import type { TriggerChar } from "./editor-dom";
+import {
+  compactUsd,
+  tokenBadge,
+  tokenChainLabel,
+  type TokenResult,
+  type TokenSearchState,
+} from "./tokens";
 import { usePickerPlacement } from "./use-picker-placement";
 
 export function SupportedChainStack({ chainIds }: { chainIds?: number[] }) {
@@ -38,13 +49,84 @@ export function SupportedChainStack({ chainIds }: { chainIds?: number[] }) {
         );
       })}
       {remaining > 0 ? (
-        <span className="bg-aomi-surface-2 text-aomi-muted -ml-1 flex h-5 min-w-5 items-center justify-center rounded-full px-1 type-label">
+        <span className="bg-aomi-surface-2 text-aomi-muted type-label -ml-1 flex h-5 min-w-5 items-center justify-center rounded-full px-1">
           +{remaining}
         </span>
       ) : null}
     </span>
   );
 }
+
+/**
+ * A "$" row on one line: mark, symbol, short address, chain chip, market cap
+ * and how far Aomi vouches for it. The address and market cap give way first;
+ * a lookalike says so in the badge and its mark.
+ */
+export function TokenRowBody({
+  item,
+  token,
+}: {
+  item: PickerItem;
+  token: TokenResult;
+}) {
+  const badge = tokenBadge(token);
+  const chain = tokenChainLabel(token.chain);
+  return (
+    <>
+      <span
+        className={`flex size-7 shrink-0 items-center justify-center ${token.lookalike ? "text-aomi-danger" : "text-aomi-fg"}`}
+      >
+        <item.Icon className="size-4" />
+      </span>
+      <span
+        title={[token.name, token.address].filter(Boolean).join(" · ")}
+        className="flex min-w-0 flex-1 items-baseline gap-2 whitespace-nowrap"
+      >
+        <span className="type-meta shrink-0 font-medium">{token.symbol}</span>
+        <span className="text-aomi-muted type-label min-w-0 truncate tabular-nums">
+          {shortAddress(token.address)}
+        </span>
+      </span>
+      <span className="ml-2 flex min-w-0 shrink items-center gap-2 whitespace-nowrap">
+        <ToolChipView
+          compact
+          chip={{
+            kind: "chain",
+            chain: token.chain,
+            icon: `chain:${token.chain}`,
+            label: chain,
+          }}
+        />
+        {token.marketCapUsd !== null ? (
+          <span
+            title="Market cap"
+            className="text-aomi-muted type-label hidden shrink-0 tabular-nums sm:inline"
+          >
+            {compactUsd(token.marketCapUsd)}
+          </span>
+        ) : null}
+        <StatusPill
+          tone={badge.tone}
+          data-token-tier={token.lookalike ? "lookalike" : token.tier}
+          title={
+            token.lookalike
+              ? "Copies a known ticker: check the address"
+              : undefined
+          }
+        >
+          {badge.label}
+        </StatusPill>
+      </span>
+    </>
+  );
+}
+
+const TOKEN_EMPTY: Record<TokenSearchState["status"], string> = {
+  idle: "No matching tokens",
+  ready: "No matching tokens",
+  loading: "Searching tokens…",
+  failed: "Token search unavailable",
+};
 
 export function CapabilityPicker({
   pickerId,
@@ -54,6 +136,8 @@ export function CapabilityPicker({
   onHighlight,
   onSelect,
   agents,
+  trigger = "@",
+  tokenStatus = "idle",
 }: {
   pickerId: string;
   pickerRef: RefObject<HTMLDivElement | null>;
@@ -63,9 +147,15 @@ export function CapabilityPicker({
   onSelect: (item: PickerItem) => void;
   /** Agent mentions are on: the hint names agents too. */
   agents: boolean;
+  /** "$" lists tokens from the search; "@" the catalog. */
+  trigger?: TriggerChar;
+  tokenStatus?: TokenSearchState["status"];
 }) {
   const { containerRef, above, height } = usePickerPlacement();
-  const searched = `${agents ? "agents, " : ""}packages, chains and wallets`;
+  const searched =
+    trigger === "$"
+      ? "tokens"
+      : `${agents ? "agents, " : ""}packages, chains and wallets`;
   const hasItems = visibleGroups.some((group) => group.items.length > 0);
   return (
     <div
@@ -87,7 +177,7 @@ export function CapabilityPicker({
               .reduce((count, prior) => count + prior.items.length, 0);
             return (
               <section key={group.kind} aria-label={group.label}>
-                <div className="text-aomi-muted px-2.5 pb-1 pt-2 type-eyebrow first:pt-1.5">
+                <div className="text-aomi-muted type-eyebrow px-2.5 pb-1 pt-2 first:pt-1.5">
                   {group.label}
                 </div>
                 <div className="flex flex-col gap-0.5">
@@ -106,32 +196,40 @@ export function CapabilityPicker({
                         onMouseDown={(event) => event.preventDefault()}
                         onPointerMove={() => onHighlight(index)}
                         onClick={() => onSelect(item)}
-                        className="hover:bg-aomi-hover aria-selected:bg-aomi-hover flex min-h-11 w-full items-center gap-2.5 rounded-control px-2.5 py-1.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+                        className="hover:bg-aomi-hover aria-selected:bg-aomi-hover rounded-control flex min-h-11 w-full items-center gap-2.5 px-2.5 py-1.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-40"
                       >
-                        <span className="text-aomi-muted flex size-7 shrink-0 items-center justify-center">
-                          <item.Icon className="size-3.5" />
-                        </span>
-                        <span className="min-w-0 flex-1 py-px">
-                          <span className="block truncate type-meta font-medium">
-                            {item.label}
-                          </span>
-                          {item.description ? (
-                            <span
-                              title={item.fullDescription ?? item.description}
-                              className="text-aomi-muted mt-px block truncate type-label"
-                            >
-                              {item.description}
+                        {item.token ? (
+                          <TokenRowBody item={item} token={item.token} />
+                        ) : (
+                          <>
+                            <span className="text-aomi-muted flex size-7 shrink-0 items-center justify-center">
+                              <item.Icon className="size-3.5" />
                             </span>
-                          ) : null}
-                        </span>
-                        <span className="ml-2 flex shrink-0 items-center gap-2">
-                          {item.kind !== "chain" ? (
-                            <SupportedChainStack chainIds={item.chainIds} />
-                          ) : null}
-                          <span className="bg-aomi-surface-2 text-aomi-muted min-w-12 rounded-full px-2 py-1 text-center type-label uppercase">
-                            {MENTION_NOUN[item.kind]}
-                          </span>
-                        </span>
+                            <span className="min-w-0 flex-1 py-px">
+                              <span className="type-meta block truncate font-medium">
+                                {item.label}
+                              </span>
+                              {item.description ? (
+                                <span
+                                  title={
+                                    item.fullDescription ?? item.description
+                                  }
+                                  className="text-aomi-muted type-label mt-px block truncate"
+                                >
+                                  {item.description}
+                                </span>
+                              ) : null}
+                            </span>
+                            <span className="ml-2 flex shrink-0 items-center gap-2">
+                              {item.kind !== "chain" ? (
+                                <SupportedChainStack chainIds={item.chainIds} />
+                              ) : null}
+                              <span className="bg-aomi-surface-2 text-aomi-muted type-label min-w-12 rounded-full px-2 py-1 text-center uppercase">
+                                {MENTION_NOUN[item.kind]}
+                              </span>
+                            </span>
+                          </>
+                        )}
                       </button>
                     );
                   })}
@@ -149,17 +247,19 @@ export function CapabilityPicker({
         >
           <div
             role="status"
-            className="text-aomi-muted px-3 py-7 text-center type-meta"
+            className="text-aomi-muted type-meta px-3 py-7 text-center"
           >
-            No matching capabilities
+            {trigger === "$"
+              ? TOKEN_EMPTY[tokenStatus]
+              : "No matching capabilities"}
           </div>
         </div>
       )}
-      <div className="border-aomi-border-soft text-aomi-muted mt-1.5 flex min-h-8 shrink-0 items-center justify-between gap-3 border-t px-2.5 pb-0.5 pt-2 type-label">
+      <div className="border-aomi-border-soft text-aomi-muted type-label mt-1.5 flex min-h-8 shrink-0 items-center justify-between gap-3 border-t px-2.5 pb-0.5 pt-2">
         <span className="truncate">Type to search {searched}</span>
         <span
           aria-hidden="true"
-          className="hidden shrink-0 items-center gap-2 type-label sm:flex"
+          className="type-label hidden shrink-0 items-center gap-2 sm:flex"
         >
           <span className="inline-flex items-center gap-1">
             <kbd className="font-sans">↑↓</kbd>

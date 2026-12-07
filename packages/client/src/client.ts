@@ -549,6 +549,21 @@ export class AomiClient {
     return (await response.json()) as T;
   }
 
+  /**
+   * `/api/tokens/search`: tokens matching `q` (a symbol, name or address),
+   * on `chain` (CAIP-2) when given. The raw JSON; the composer's "$" picker
+   * reads its `results`.
+   */
+  async searchTokens(
+    params: { q: string; chain?: string; limit?: number },
+    options: { signal?: AbortSignal } = {},
+  ): Promise<unknown> {
+    return this.request("GET", "/api/tokens/search", {
+      query: params,
+      signal: options.signal,
+    });
+  }
+
   // ===========================================================================
   // Control API
   // ===========================================================================

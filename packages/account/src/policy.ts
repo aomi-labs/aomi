@@ -760,6 +760,8 @@ export const ROUTES: readonly Route[] = [
   }),
   backend(/^\/api\/integrations\/github-app\/oauth\/start$/, { GET: chat }),
   backend(/^\/api\/agents\/resolve$/, { GET: "public" }),
+  // The composer's "$" token picker.
+  backend(/^\/api\/tokens\/search$/, { GET: chat }),
   backend(/^\/api\/thread\/catalog$/, { GET: signedIn }),
   backend(/^\/api\/thread\/models$/, { GET: "public" }),
   {
