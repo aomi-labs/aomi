@@ -173,9 +173,20 @@ function follow(
 ): CommitController {
   if (!client || !threadId || !commits?.length)
     throw new Error("Durable Pipeline continuation is unavailable");
+  // The controller keys views by id and trusts their batch links, so check
+  // both here: unique ids, one batch, and every member in its slot.
+  const ids = commits.map((view) => view.commit_id);
+  const batchId = commits.find((view) => view.batch)?.batch?.batch_id;
   if (
+    new Set(ids).size !== ids.length ||
     commits.some(
-      (view) => view.chain_family !== family || view.thread_id !== threadId,
+      ({ chain_family, thread_id, commit_id, batch }) =>
+        chain_family !== family ||
+        thread_id !== threadId ||
+        (batch &&
+          (batch.batch_id !== batchId ||
+            batch.ordered_commit_ids[batch.index] !== commit_id ||
+            batch.ordered_commit_ids.some((id) => !ids.includes(id)))),
     )
   )
     throw new Error("Pipeline cohort identity mismatch");

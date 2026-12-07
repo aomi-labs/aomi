@@ -135,7 +135,6 @@ describe("public Agent, Pipeline, and Account OpenAPI snapshot", () => {
         }),
       );
     }
-    // Both families commit through one result: the commits on the Build's thread.
     const commitResult = publicApi.components.schemas.PipelineCommitResult;
     expect(commitResult.required).toEqual([
       "family",

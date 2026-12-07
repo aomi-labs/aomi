@@ -123,6 +123,24 @@ describe("durable public Pipeline continuation", () => {
       commits: [{ ...view, thread_id: "another-owner-scope" }],
     },
     { ...preparation, commits: [{ ...view, chain_family: "svm" as const }] },
+    { ...preparation, commits: [view, view] },
+    {
+      ...preparation,
+      commits: [
+        {
+          ...view,
+          batch: {
+            batch_id: "batch-1",
+            index: 0,
+            ordered_stage_ids: [view.stage_id, "direct:original:1"],
+            ordered_commit_ids: [view.commit_id, "missing-member"],
+            sources: [],
+            predecessor_commit_id: null,
+            review_digest: "batch-digest",
+          },
+        },
+      ],
+    },
   ])(
     "fails closed before a wallet or request for an empty or foreign commit",
     (candidate) => {
