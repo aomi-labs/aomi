@@ -25,8 +25,8 @@ name: CI / Daytona Runners
 # provisioner job loads but never passes to a step; that exposure is accepted.
 # A fork PR's CI run triggers this workflow, but the job skips it before any
 # credential loads.
-# Rotate in the Infrastructure item "Daytona CI Runners (aomi)", then in
-# ci-daytona; the next run uses the new value.
+# Rotate the AOMI_ credentials in the Infrastructure item "Daytona CI",
+# then in ci-daytona. The next run uses the new value.
 on:
   workflow_run: # zizmor: ignore[dangerous-triggers] reads job metadata only; no code from the triggering run is checked out or run
     workflows: ["CI"]
