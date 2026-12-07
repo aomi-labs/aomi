@@ -192,6 +192,42 @@ function loadPostHog(token: string, config: Record<string, unknown>): Promise<Po
 
 let client: Promise<PostHogLike> | null = null;
 
+/** Query parameters that can carry a credential or a one-time code. */
+const CREDENTIAL_PARAMS = [
+  "code",
+  "state",
+  "token",
+  "access_token",
+  "id_token",
+  "ticket",
+  "session",
+  "key",
+  "signature",
+  "secret",
+  "password",
+  "email",
+  "return_to",
+  "redirect_uri",
+];
+
+/** Removes everything PostHog stored on this site (after a decline). */
+function clearPostHogStorage() {
+  for (const store of [localStorage, sessionStorage]) {
+    try {
+      const keys = Array.from({ length: store.length }, (_, index) => store.key(index));
+      for (const key of keys)
+        if (key?.startsWith("ph_") || key?.startsWith("__ph_")) store.removeItem(key);
+    } catch {
+      // Storage unavailable: nothing was stored there either.
+    }
+  }
+  for (const cookie of document.cookie.split(";")) {
+    const name = cookie.split("=")[0]!.trim();
+    if (name.startsWith("ph_"))
+      document.cookie = `${name}=; Max-Age=0; path=/`;
+  }
+}
+
 /**
  * Starts PostHog once consent is accepted, and stops it (clearing its
  * storage) when consent is declined. `token` is the environment's public
@@ -224,8 +260,15 @@ export function useProductAnalytics(input: {
         advanced_disable_flags: true,
         disable_external_dependency_loading: true,
         person_profiles: "identified_only",
-        persistence: "localStorage+cookie",
+        // No cookie: PostHog's state never rides along on requests to our
+        // own servers. It stays in this site's localStorage.
+        persistence: "localStorage",
         save_referrer: true,
+        // PostHog stores the first URL it sees before before_send runs;
+        // mask the parameters that can carry a credential and drop fragments.
+        disable_capture_url_hashes: true,
+        mask_personal_data_properties: true,
+        custom_personal_data_properties: CREDENTIAL_PARAMS,
         before_send: (capture: CaptureLike | null) =>
           sanitizeCapture(capture, excluded),
         loaded: (posthog: PostHogLike) => posthog.register({ app }),
@@ -236,10 +279,15 @@ export function useProductAnalytics(input: {
       });
       return;
     }
-    if (consent === "declined" && client)
+    if (consent !== "declined") return;
+    // Clear what an earlier visit stored even if PostHog is not loaded now.
+    clearPostHogStorage();
+    if (client)
       void client.then((posthog) => {
-        posthog.opt_out_capturing();
         posthog.reset();
+        clearPostHogStorage();
+        // Last, so the refusal itself is what stays: capture stops in this page.
+        posthog.opt_out_capturing();
       });
   }, [consent, token, app, excluded]);
 }

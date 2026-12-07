@@ -99,6 +99,15 @@ describe("loading PostHog", () => {
     expect(document.cookie).toBe("");
   });
 
+  it("clears what an earlier visit stored once consent is declined", async () => {
+    localStorage.setItem("ph_phc_test_posthog", "{}");
+    sessionStorage.setItem("ph_phc_test_window_id", "w");
+    await render("declined");
+    expect(localStorage.getItem("ph_phc_test_posthog")).toBeNull();
+    expect(sessionStorage.getItem("ph_phc_test_window_id")).toBeNull();
+    expect(localStorage.getItem("aomi-cookie-consent")).toBe("declined");
+  });
+
   it("requests nothing on an excluded page, even with consent", async () => {
     await render("accepted", "/link/telegram?code=secret");
     expect(scripts()).toEqual([]);
@@ -120,6 +129,10 @@ describe("loading PostHog", () => {
       advanced_disable_flags: true,
       disable_external_dependency_loading: true,
       person_profiles: "identified_only",
+      persistence: "localStorage",
+      disable_capture_url_hashes: true,
+      mask_personal_data_properties: true,
+      custom_personal_data_properties: expect.arrayContaining(["code", "state", "token", "return_to"]),
     });
   });
 });
