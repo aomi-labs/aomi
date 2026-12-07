@@ -50,6 +50,9 @@ export const AGENT_API_HEADERS: Required<HeaderPolicy> = {
     "mcp-protocol-version",
     "mcp-method",
     "mcp-name",
+    // api-server attributes a run to its client by MCP clientInfo, else by
+    // the User-Agent product token; without it every such run had no client.
+    "user-agent",
     "x-aomi-run-budget-microusd",
     "x-request-id",
   ]),

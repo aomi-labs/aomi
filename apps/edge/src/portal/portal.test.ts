@@ -888,6 +888,7 @@ describe("portal surface: MCP", () => {
         authorization: `Bearer ${token}`, "content-type": "application/json",
         "mcp-protocol-version": "2026-07-28", "mcp-method": method,
         ...(name ? { "mcp-name": name } : {}),
+        "user-agent": "claude-code/2.1.0 (cli)",
       },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params: {
         ...(name ? { name, arguments: {} } : {}),
@@ -898,6 +899,8 @@ describe("portal surface: MCP", () => {
     expect(seen[0].headers["mcp-method"]).toBe(method);
     expect(seen[0].headers["mcp-name"]).toBe(name);
     expect(seen[0].headers["mcp-protocol-version"]).toBe("2026-07-28");
+    // The client's User-Agent is api-server's attribution fallback.
+    expect(seen[0].headers["user-agent"]).toBe("claude-code/2.1.0 (cli)");
     expect((await upstreamBearer(seen[0])).payload.client_id).toBe("https://oauth-client.example/metadata/client.json");
   });
 
