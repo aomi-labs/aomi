@@ -7,8 +7,11 @@ import { TokenIcon } from "@/icons/token-icon";
 import { traceIcon } from "@/thread/trace-icons";
 import type { PickerItem } from "./model";
 
-/** Where an asset lives on one chain. */
+/** Where an asset lives on one chain; `address` is `NATIVE` for the chain's
+ * own coin (ETH, SOL), as the host writes it (`eip155:8453/native`). */
 export type TokenDeployment = { chain: string; address: string };
+
+export const NATIVE = "native";
 
 /** One `/api/tokens/search` row: an asset in Aomi's registry and its
  * deployments on the chains Aomi supports (only the tagged one when the

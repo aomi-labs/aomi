@@ -1,6 +1,7 @@
 import { act, cleanup, render, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CapabilityPicker } from "./picker";
+import { traceIcon } from "@/thread/trace-icons";
 import {
   parseTokenSearch,
   tokenPickerItem,
@@ -145,6 +146,34 @@ describe("token picker rows", () => {
     expect(row.textContent).toContain("0x8335…2913");
     expect(row.querySelector('[data-chip="chain"]')?.textContent).toBe("Base");
     expect(row.querySelector("[aria-label^='On ']")).toBeNull();
+  });
+
+  it("shows a native coin on a tagged chain as the chain chip alone", () => {
+    const [eth] = parseTokenSearch({
+      results: [
+        {
+          symbol: "ETH",
+          name: "Ether",
+          icon: "token:weth",
+          deployments: [{ chain: "eip155:8453", address: "native" }],
+        },
+      ],
+    });
+    const item = tokenPickerItem(eth!, true);
+    expect(item.id).toBe("eip155:8453/native");
+    // The icon key draws as a trace row draws ETH.
+    expect(item.Icon).toBe(
+      traceIcon("token:weth", undefined, { symbol: "ETH" }),
+    );
+    const { container } = render(
+      <CapabilityPicker
+        {...pickerProps}
+        visibleGroups={[{ kind: "token", label: "Tokens", items: [item] }]}
+      />,
+    );
+    const row = container.querySelector('[role="option"]')!;
+    expect(row.textContent).toBe("ETHEtherBase");
+    expect(row.textContent).not.toContain("native");
   });
 
   it("says when the search is still running or unavailable", () => {

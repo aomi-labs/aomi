@@ -10,6 +10,7 @@ import { traceIcon } from "@/thread/trace-icons";
 import { MENTION_NOUN, type CapabilityKind, type PickerItem } from "./model";
 import type { TriggerChar } from "./editor-dom";
 import {
+  NATIVE,
   tokenChainLabel,
   type TokenResult,
   type TokenSearchState,
@@ -76,7 +77,8 @@ export function SupportedChainStack({ chainIds }: { chainIds?: number[] }) {
 /**
  * A "$" row on one line: mark, symbol and muted name; on the right, the
  * logos of the chains it is deployed on. Scoped to an "@chain" tag (the row
- * has `ChainMark`): that chain's chip and the short address instead.
+ * has `ChainMark`): that chain's chip and the short address instead (a
+ * native coin has no address: the chip alone).
  */
 export function TokenRowBody({
   item,
@@ -109,12 +111,14 @@ export function TokenRowBody({
       <span className="ml-2 flex min-w-0 shrink-0 items-center gap-2 whitespace-nowrap">
         {scoped ? (
           <>
-            <span
-              title={scoped.address}
-              className="text-aomi-muted type-label tabular-nums"
-            >
-              {shortAddress(scoped.address)}
-            </span>
+            {scoped.address !== NATIVE ? (
+              <span
+                title={scoped.address}
+                className="text-aomi-muted type-label tabular-nums"
+              >
+                {shortAddress(scoped.address)}
+              </span>
+            ) : null}
             <ToolChipView
               compact
               chip={{

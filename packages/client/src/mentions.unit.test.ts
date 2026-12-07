@@ -180,6 +180,22 @@ describe("picked tokens", () => {
     ]);
   });
 
+  it("keeps a native coin as <chain>/native through the round trip", () => {
+    const ETH = ["eip155:1/native", "eip155:8453/native"];
+    const sent = appendCapabilityHints(
+      "send $ETH",
+      capabilityHintPayload([
+        { kind: "token", id: ETH[0]!, label: "ETH", deployments: ETH },
+      ]),
+    );
+    expect(sent).toContain(
+      "Tokens picked: ETH (Aomi registry) = eip155:1/native, eip155:8453/native.",
+    );
+    expect(extractCapabilityHints(sent)).toEqual([
+      { kind: "token", id: ETH[0], label: "ETH", deployments: ETH },
+    ]);
+  });
+
   it("drops a token whose id is not a chain and an address", () => {
     expect(
       appendCapabilityHints("hi", {
