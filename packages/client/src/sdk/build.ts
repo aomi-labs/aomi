@@ -27,7 +27,7 @@ export class EvmStaged {
     private readonly transport: EvmPipelineTransport,
   ) {}
 
-  get version(): 2 {
+  get version(): 4 {
     return this.raw.version;
   }
 
@@ -76,7 +76,7 @@ export class EvmBuild {
     private readonly transport: EvmPipelineTransport,
   ) {}
 
-  get version(): 2 {
+  get version(): 4 {
     return this.raw.version;
   }
 
@@ -140,7 +140,7 @@ export class SvmStaged {
     private readonly transport: SvmPipelineTransport,
   ) {}
 
-  get version(): 2 {
+  get version(): 4 {
     return this.raw.version;
   }
 
@@ -189,7 +189,7 @@ export class SvmBuild {
     private readonly transport: SvmPipelineTransport,
   ) {}
 
-  get version(): 2 {
+  get version(): 4 {
     return this.raw.version;
   }
 

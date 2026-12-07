@@ -135,22 +135,21 @@ describe("public Agent, Pipeline, and Account OpenAPI snapshot", () => {
         }),
       );
     }
-    expect(
-      publicApi.components.schemas.PipelineEvmCommitResult.properties,
-    ).toMatchObject({
-      actions: { items: { $ref: "#/components/schemas/Action" } },
+    // Both families commit through one result: the commits on the Build's thread.
+    const commitResult = publicApi.components.schemas.PipelineCommitResult;
+    expect(commitResult.required).toEqual([
+      "family",
+      "status",
+      "digest",
+      "result",
+      "thread_id",
+      "commits",
+    ]);
+    expect(commitResult.properties).toMatchObject({
+      family: { enum: ["evm", "svm"] },
       commits: { items: { $ref: "#/components/schemas/CommitView" } },
       thread_id: { type: "string" },
-      requests: { items: { $ref: "#/components/schemas/ActionRequest" } },
     });
-    for (const family of ["evm", "svm"] as const)
-      expect(
-        publicApi.components.schemas[
-          family === "evm"
-            ? "PipelineEvmCommitResult"
-            : "PipelineSvmCommitResult"
-        ].properties.family,
-      ).toMatchObject({ const: family });
   });
 
   it("defines one concrete Event stream with Action as an Event", () => {

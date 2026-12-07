@@ -1,7 +1,6 @@
 import type { components } from "../generated/agent-v1/types";
 import type { TransactionSafetyMode } from "../transaction-safety";
 import type { CommitView } from "../commits";
-import type { Action, ActionRequest } from "../agent/types";
 
 type Schemas = components["schemas"];
 
@@ -72,10 +71,12 @@ export type PipelineOperationBuildInput<
     | { operations: PipelineOperationInvocation<Arguments>[] }
   );
 
+/** Where a Build's actions were staged. Commit runs on that thread. */
 export interface PipelineBuildOrigin {
   agent: string;
+  /** A chat thread, or `run:<id>` for a stateless request. */
+  thread: string;
   packages?: string[];
-  operations: PipelineOperationInvocation[];
 }
 
 export interface PipelineMutationOptions {
@@ -162,14 +163,38 @@ export interface EvmDirectInput extends PipelineExecutionScope {
   description?: string;
 }
 
-export type EvmStagedAction = Schemas["AssembledEvmTransaction"];
+/** The fields every staged record carries, as the thread stores it. */
+interface StagedRecord {
+  kind: string;
+  protocol?: string;
+  prepared_by?: string;
+  failure_rules?: unknown[];
+  follow_up?: unknown;
+  expires_at?: number;
+  broadcaster?: "wallet" | "venue" | "hosted";
+  last_batch_status?: string;
+  current_lifecycle?: string;
+}
+
+/** An EVM staged record. A Build carries the thread's records unchanged. */
+export interface EvmStagedAction extends StagedRecord {
+  pending_tx_id: number;
+  chain_id: number;
+  from: string;
+  label: string;
+  to: string;
+  value: string;
+  data: string;
+  gas?: string;
+}
 export type EvmPresentedAction = EvmStagedAction & { chainFamily: "evm" };
 
 export interface EvmStagedBuild {
   /** Server-authored guard receipts sealed into the Build; preserve unchanged. */
   readonly guardEvidence?: Record<string, unknown>;
   transactionSafetyMode?: TransactionSafetyMode;
-  version: 2;
+  family: "evm";
+  version: 4;
   status: "staged";
   actions: EvmStagedAction[];
   origin: PipelineBuildOrigin;
@@ -182,7 +207,8 @@ export interface EvmSimulatedBuild {
   /** Server-authored guard receipts sealed into the Build; preserve unchanged. */
   readonly guardEvidence?: Record<string, unknown>;
   transactionSafetyMode?: TransactionSafetyMode;
-  version: 2;
+  family: "evm";
+  version: 4;
   status: "simulated";
   actions: EvmStagedAction[];
   origin: PipelineBuildOrigin;
@@ -193,23 +219,22 @@ export interface EvmSimulatedBuild {
   attestation: string;
 }
 
-export interface EvmCommitResult {
-  family: "evm";
+/** A committed Build: the Commit Service commits this call created, on the
+ * Build's thread. Sign, approve and follow them like any commit. */
+export interface PipelineCommitResult<
+  Family extends "evm" | "svm" = "evm" | "svm",
+> {
+  family: Family;
   status: "committed";
-  /** Explicit preparation outcome; status retains its legacy value for compatibility. */
-  preparation_status?: "prepared";
-  /** This preparation call does not invoke the provider; CommitViews retain actual lifecycle state. */
-  provider_invoked?: false;
-  next_required_action?: "submit_wallet_request" | "continue_commit_cohort";
   digest: string;
-  /** Legacy output slot; use the preparation fields to decide the next action. */
-  result: unknown;
-  /** Server-owned durable requests. Continue through Commit Service. */
-  requests: ActionRequest[];
-  thread_id?: string;
-  actions?: Action[];
-  commits?: CommitView[];
+  /** The commit tool's result: what was committed and where it is signed. */
+  result: Record<string, unknown>;
+  /** The Build's thread, which owns the commits. */
+  thread_id: string;
+  commits: CommitView[];
 }
+
+export type EvmCommitResult = PipelineCommitResult<"evm">;
 
 export type SvmAccountMeta =
   Schemas["AssembledSvmInstruction"]["accounts"][number];
@@ -266,24 +291,40 @@ export type SvmDirectInput = SvmStageInput;
 export type SvmAssembledAccountMeta = SvmAccountMeta;
 export type AssembledSvmInstruction = Schemas["AssembledSvmInstruction"];
 
-export type SvmStagedAction =
-  | {
-      lane: "instruction";
-      id: number;
-      instruction: Schemas["AssembledSvmInstruction"];
-    }
-  | {
-      lane: "transaction";
-      id: number;
-      transaction: Schemas["AssembledSvmTransaction"];
-    };
+/** A Solana staged record: one instruction (`pending_ix_id`), or a venue
+ * transaction (`pending_tx_id`). A Build carries the thread's records
+ * unchanged. */
+export type SvmStagedAction = StagedRecord & {
+  cluster: string;
+  payer: string;
+  description: string;
+} & (
+    | {
+        pending_ix_id: number;
+        program_id: string;
+        accounts: SvmAccountMeta[];
+        data_base64: string;
+        /** The bundle and assembly settings of its svm_stage_ix call. */
+        assembly?: Record<string, unknown>;
+      }
+    | {
+        pending_tx_id: number;
+        version: "legacy" | "v0";
+        instructions: AssembledSvmInstruction[];
+        address_lookup_tables: string[];
+        recent_blockhash?: string;
+        last_valid_block_height?: number;
+        preserve_blockhash?: boolean;
+      }
+  );
 
 export type SvmBuildAction = SvmStagedAction;
 export type SvmPresentedAction = SvmStagedAction & { chainFamily: "svm" };
 
 export interface SvmStagedBuild {
   transactionSafetyMode?: TransactionSafetyMode;
-  version: 2;
+  family: "svm";
+  version: 4;
   status: "staged";
   actions: SvmStagedAction[];
   origin: PipelineBuildOrigin;
@@ -294,7 +335,8 @@ export interface SvmStagedBuild {
 
 export interface SvmSimulatedBuild {
   transactionSafetyMode?: TransactionSafetyMode;
-  version: 2;
+  family: "svm";
+  version: 4;
   status: "simulated";
   actions: SvmStagedAction[];
   origin: PipelineBuildOrigin;
@@ -305,19 +347,5 @@ export interface SvmSimulatedBuild {
   attestation: string;
 }
 
-export interface SvmCommitResult {
-  family: "svm";
-  status: "committed";
-  /** Explicit preparation outcome; status retains its legacy value for compatibility. */
-  preparation_status?: "prepared";
-  provider_invoked?: false;
-  next_required_action?: "submit_wallet_request";
-  digest: string;
-  /** The commit operation's result: what was committed and where it is signed. */
-  result: unknown;
-  /** The thread that owns the commits. */
-  thread_id: string;
-  /** Commit Service commits, in order. Sign and follow them like any commit. */
-  commits: CommitView[];
-}
+export type SvmCommitResult = PipelineCommitResult<"svm">;
 export type PipelineErrorBody = Schemas["ErrorEnvelope"];
