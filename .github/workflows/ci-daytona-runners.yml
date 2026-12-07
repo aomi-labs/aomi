@@ -16,13 +16,15 @@ name: CI / Daytona Runners
 # workflow_run runs this file from main with main's secrets; it never checks
 # out or executes the triggering run's code. GitHub fires it for a run's first
 # attempt only, so reruns use GitHub's runners. The frontend App and Daytona
-# project are separate from product-mono's: they reach no backend seed,
-# private source or repository administration.
+# project are separate from product-mono's, so the job runners reach no
+# backend seed, private source or repository administration.
 #
 # Credentials: the Daytona key and App key load from 1Password through
-# Credential Broker (product-mono ci/daytona/README.md, Credentials). Rotate in
-# the Infrastructure item "Daytona CI Runners (aomi)", then in the
-# ci-aomi-daytona 1Password Environment; the next run uses the new value.
+# Credential Broker (product-mono ci/daytona/README.md, Credentials). The
+# shared ci-daytona Environment also holds product-mono's pair, which this
+# provisioner job loads but never passes to a step; that exposure is accepted.
+# Rotate in the Infrastructure item "Daytona CI Runners (aomi)", then in
+# ci-daytona; the next run uses the new value.
 on:
   workflow_run: # zizmor: ignore[dangerous-triggers] reads job metadata only; no code from the triggering run is checked out or run
     workflows: ["CI"]
@@ -51,11 +53,10 @@ jobs:
           persist-credentials: false
           sparse-checkout: .github/daytona
 
-      # The ci-aomi-daytona 1Password Environment, through a Broker connection
-      # that admits only this workflow on main in the daytona-runners GitHub
-      # Environment. It holds this repository's Daytona key and App key and
-      # nothing of product-mono or release. Outputs only: each value reaches
-      # just the step that names it.
+      # The shared ci-daytona 1Password Environment, through a Broker
+      # connection that admits only this workflow on main in the
+      # daytona-runners GitHub Environment. It loads both repositories'
+      # values as outputs; only the AOMI_ pair reaches a step.
       - name: Load the Daytona credentials
         id: op
         uses: 1password/load-secrets-action@70062d7a876d3eb6334754fa26efd2fbd90c32f2 # v5.0.1
@@ -69,14 +70,14 @@ jobs:
         uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
         with:
           client-id: ${{ vars.DAYTONA_RUNNER_APP_CLIENT_ID }}
-          private-key: ${{ steps.op.outputs.DAYTONA_RUNNER_APP_PRIVATE_KEY }}
+          private-key: ${{ steps.op.outputs.AOMI_DAYTONA_RUNNER_APP_PRIVATE_KEY }}
           permission-actions: read
           permission-organization-self-hosted-runners: write
 
       - name: Provision runners
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
-          DAYTONA_API_KEY: ${{ steps.op.outputs.DAYTONA_API_KEY }}
+          DAYTONA_API_KEY: ${{ steps.op.outputs.AOMI_DAYTONA_API_KEY }}
           RUN_ID: ${{ github.event.workflow_run.id }}
           ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
           RUNNER_GROUP: ${{ vars.DAYTONA_RUNNER_GROUP }}
