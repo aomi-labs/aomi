@@ -138,6 +138,7 @@ export function CapabilityPicker({
   agents,
   trigger = "@",
   tokenStatus = "idle",
+  query = "",
 }: {
   pickerId: string;
   pickerRef: RefObject<HTMLDivElement | null>;
@@ -150,6 +151,7 @@ export function CapabilityPicker({
   /** "$" lists tokens from the search; "@" the catalog. */
   trigger?: TriggerChar;
   tokenStatus?: TokenSearchState["status"];
+  query?: string;
 }) {
   const { containerRef, above, height } = usePickerPlacement();
   const searched =
@@ -249,9 +251,11 @@ export function CapabilityPicker({
             role="status"
             className="text-aomi-muted type-meta px-3 py-7 text-center"
           >
-            {trigger === "$"
-              ? TOKEN_EMPTY[tokenStatus]
-              : "No matching capabilities"}
+            {trigger !== "$"
+              ? "No matching capabilities"
+              : query || tokenStatus === "loading" || tokenStatus === "failed"
+                ? TOKEN_EMPTY[tokenStatus]
+                : "Type a token's symbol or address"}
           </div>
         </div>
       )}

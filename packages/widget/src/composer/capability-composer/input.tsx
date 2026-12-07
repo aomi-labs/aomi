@@ -28,7 +28,12 @@ import {
   type TriggerChar,
   type TriggerRange,
 } from "./editor-dom";
-import { knownTokenItems, rememberToken, useTokenSearch } from "./tokens";
+import {
+  knownTokenItems,
+  rememberToken,
+  tokenSearchChain,
+  useTokenSearch,
+} from "./tokens";
 import { splitCapabilityText } from "@/thread/capability-message-text";
 
 const MENTION_GLYPH: Record<PickerItem["kind"], string> = {
@@ -137,7 +142,7 @@ export const CapabilityMentionInput: FC<{
   } = useCapabilityComposer();
   const items = useCapabilityCatalog();
   // "$" searches the server, on the chain an "@chain" tag names.
-  const tokenChain = mentions.find((mention) => mention.kind === "chain")?.id;
+  const tokenChain = tokenSearchChain(mentions);
   const tokens = useTokenSearch(
     hintsEnabled && trigger === "$" ? query : null,
     tokenChain,
@@ -582,6 +587,7 @@ export const CapabilityMentionInput: FC<{
             agents={allowAgentMentions}
             trigger={trigger}
             tokenStatus={tokens.status}
+            query={query}
           />
         ) : null}
       </div>

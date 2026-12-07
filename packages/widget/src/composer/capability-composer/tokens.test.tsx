@@ -5,6 +5,7 @@ import {
   compactUsd,
   parseTokenSearch,
   tokenPickerItem,
+  tokenSearchChain,
   useTokenResults,
   type TokenSearch,
 } from "./tokens";
@@ -77,6 +78,19 @@ describe("parseTokenSearch", () => {
     expect(parseTokenSearch({})).toEqual([]);
   });
 
+  it("scopes the search to the tagged chain as the search names it", () => {
+    expect(tokenSearchChain([{ kind: "chain", id: "eip155:8453" }])).toBe(
+      "eip155:8453",
+    );
+    expect(
+      tokenSearchChain([{ kind: "chain", id: "solana:solana-mainnet" }]),
+    ).toBe("solana:mainnet");
+    expect(
+      tokenSearchChain([{ kind: "chain", id: "solana:solana-devnet" }]),
+    ).toBeUndefined();
+    expect(tokenSearchChain([{ kind: "wallet", id: "w_1" }])).toBeUndefined();
+  });
+
   it("formats a market cap compactly", () => {
     expect(compactUsd(1_234_000_000)).toBe("$1.2B");
   });
@@ -133,6 +147,15 @@ describe("token picker rows", () => {
     expect(view.getByRole("status").textContent).toBe(
       "Token search unavailable",
     );
+    // A bare "$" the search has nothing for asks for a symbol.
+    view.rerender(<CapabilityPicker {...props} tokenStatus="ready" />);
+    expect(view.getByRole("status").textContent).toBe(
+      "Type a token's symbol or address",
+    );
+    view.rerender(
+      <CapabilityPicker {...props} tokenStatus="ready" query="ZZZ" />,
+    );
+    expect(view.getByRole("status").textContent).toBe("No matching tokens");
   });
 });
 

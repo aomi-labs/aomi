@@ -77,6 +77,19 @@ export function parseTokenSearch(value: unknown): TokenResult[] {
   });
 }
 
+/**
+ * The chain an "@chain" tag scopes "$" to, as the search names it: an EVM
+ * tag's CAIP-2 as is; a Solana tag's network (`solana:solana-mainnet`) as
+ * `solana:mainnet`. Another Solana network searches every chain.
+ */
+export function tokenSearchChain(
+  mentions: readonly { kind: string; id: string }[],
+): string | undefined {
+  const chain = mentions.find((mention) => mention.kind === "chain")?.id;
+  if (!chain?.startsWith("solana:")) return chain;
+  return chain.includes("mainnet") ? "solana:mainnet" : undefined;
+}
+
 /** `eip155:8453` → "Base"; a Solana cluster → "Solana". */
 export function tokenChainLabel(chain: string): string {
   const [namespace, reference = ""] = chain.split(":");
