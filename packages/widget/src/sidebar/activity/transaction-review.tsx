@@ -1,6 +1,13 @@
 "use client";
 import { cn } from "@/lib/cn";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import type {
   Action,
   ActionRequest,
@@ -23,7 +30,15 @@ import {
 } from "@/icons/ui-icons";
 import { AomiButton, aomiButton } from "@/ui/aomi/button";
 import { testIds } from "@/test-ids";
-import { traceIcon } from "@/thread/trace-icons";
+import { useIsomorphicLayoutEffect } from "@/thread/trace-motion";
+import { useAomiWalletKit } from "@/wallet/context";
+import type { WalletRow } from "@/wallet/composer/wallet-state";
+import { resolveWalletBrandKey } from "@/wallet/wallet-brands";
+import { BrandMark } from "@/account/account-management/controls";
+import {
+  AGENT_WALLET,
+  walletName,
+} from "@/account/account-management/wallet-model";
 import { ImpactPanel } from "./wallet-impact";
 import {
   type SupportedChain,
@@ -463,6 +478,93 @@ function SigningRequestMetadata({
   );
 }
 
+/** An address as the trace's rows shorten it (EVM `0x2858…7a7d`, Solana
+ * `EPjF…Dt1v`), then with fewer head characters for a narrow line. */
+const addressForms = (address: string) =>
+  (address.startsWith("0x") ? [6, 4, 2] : [4, 2, 0]).map((head) =>
+    shortAddress(address, { head, tail: 4 }),
+  );
+
+/** The signer's wallet app as the wallet menu names it: the agent wallet,
+ * else the person's own wallet row, else the trace's pill. Only a brand with
+ * its own mark counts; anything else stays the generic glyph, unnamed. */
+function signerBrand(
+  signer: string,
+  rows: readonly WalletRow[],
+  chips: readonly WalletChip[],
+): string | undefined {
+  const row = rows.find((candidate) => sameAccount(candidate.address, signer));
+  if (row?.kind === "agent") return AGENT_WALLET;
+  const chip = chips.find(
+    ({ address }) => address && sameAccount(address, signer),
+  );
+  return [row && walletName(row), chip?.label.split(" · ")[0]].find(
+    (name) => name && resolveWalletBrandKey(name),
+  );
+}
+
+/** The longest address form that leaves `cut` (the name, else the address)
+ * whole; measured on layout and whenever the line resizes. */
+function useAddressFit(
+  box: RefObject<HTMLElement | null>,
+  cut: RefObject<HTMLElement | null>,
+  forms: readonly string[],
+) {
+  const [step, setStep] = useState(0);
+  const [epoch, setEpoch] = useState(0);
+  useIsomorphicLayoutEffect(() => {
+    const el = cut.current;
+    if (el && step < forms.length - 1 && el.scrollWidth > el.clientWidth)
+      setStep(step + 1);
+  }, [step, epoch, forms.join()]);
+  useIsomorphicLayoutEffect(() => {
+    const line = box.current?.parentElement;
+    if (!line || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      setStep(0);
+      setEpoch((value) => value + 1);
+    });
+    observer.observe(line);
+    return () => observer.disconnect();
+  }, []);
+  return forms[Math.min(step, forms.length - 1)]!;
+}
+
+/** The signing wallet: its app's mark and name (`Rabby`; `Aomi` for an agent
+ * wallet), then its address. */
+function Signer({ address, brand }: { address: string; brand?: string }) {
+  const box = useRef<HTMLSpanElement>(null);
+  const name = useRef<HTMLSpanElement>(null);
+  const shown = useRef<HTMLSpanElement>(null);
+  const label = brand === AGENT_WALLET ? "Aomi" : brand;
+  const forms = addressForms(address);
+  const form = useAddressFit(box, label ? name : shown, forms);
+  return (
+    <span
+      ref={box}
+      title={label ? `${label} · ${address}` : address}
+      className="flex min-w-0 items-center gap-1.5"
+    >
+      <BrandMark brand={brand ?? ""} size={14} box={14} />
+      {label ? (
+        <span ref={name} className="text-aomi-fg min-w-0 truncate font-medium">
+          {label}
+        </span>
+      ) : null}
+      <span
+        ref={shown}
+        aria-label={`Signing wallet ${address}`}
+        className={cn(
+          "tabular-nums",
+          label ? "text-aomi-muted shrink-0" : "min-w-0 truncate",
+        )}
+      >
+        {form}
+      </span>
+    </span>
+  );
+}
+
 /**
  * The facts under the balance changes, in two lines. Line 1: the signing
  * wallet and the network fee. Line 2: the checks (simulation,
@@ -520,33 +622,30 @@ function ReviewFacts({
           : undefined;
   const checksName =
     [checkLabel?.[0], guardLabel?.[0]].filter(Boolean).join(" · ") || "Details";
-  const walletOf = (signer: string) =>
-    wallets.find(({ address }) => address && sameAccount(address, signer));
-  const one = signers.length === 1 ? walletOf(signers[0]!) : undefined;
-  const SignerIcon = one ? traceIcon(one.icon) : WalletIcon;
+  const rows = useAomiWalletKit().wallets;
+  const one = signers.length === 1 ? signers[0]! : undefined;
+  const brand = one ? signerBrand(one, rows, wallets) : undefined;
   return (
     <div className="type-meta flex min-w-0 flex-col gap-2">
       {signers.length > 0 || networkFee ? (
-        // One line: the signing wallet, then the network fee (in USD when
-        // the coin has a price); the wallet ellipsizes, the fee never does.
+        // One line: the signing wallet (its app's mark and name, then the
+        // address), then the network fee. The fee never shrinks: the address
+        // drops characters first, then the name ellipsizes.
         <p className="flex min-w-0 items-center gap-1.5 whitespace-nowrap">
-          <SignerIcon className="text-aomi-muted size-3.5 shrink-0" />
-          {signers.map((signer, index) => {
-            const wallet = walletOf(signer);
-            const short = shortAddress(signer, { head: 6, tail: 4 });
-            return (
+          {one ? (
+            <Signer address={one} brand={brand} />
+          ) : signers.length ? (
+            <>
+              <WalletIcon className="text-aomi-muted size-3.5 shrink-0" />
               <span
-                key={signer}
-                title={signer}
-                aria-label={`Signing wallet ${signer}`}
-                className="type-address min-w-0 truncate"
+                title={signers.join(", ")}
+                aria-label={`Signing wallets ${signers.join(", ")}`}
+                className="min-w-0 truncate"
               >
-                {index ? ", " : ""}
-                {/* As the trace's pill names it, without its own address. */}
-                {wallet ? `${wallet.label.split(" · ")[0]} · ${short}` : short}
+                {signers.map((signer) => addressForms(signer)[0]).join(", ")}
               </span>
-            );
-          })}
+            </>
+          ) : null}
           {networkFee ? (
             <span
               title={`Network fee ≈ ${networkFee}${networkFeeUsd ? ` (${networkFeeUsd})` : ""}`}

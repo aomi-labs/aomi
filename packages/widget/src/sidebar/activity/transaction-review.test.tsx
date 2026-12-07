@@ -7,8 +7,21 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ActionRequest } from "@aomi-labs/client";
+import type { WalletRow } from "@/wallet/composer/wallet-state";
 import { TransactionReview } from "./transaction-review";
 import { simulation } from "./test-fixtures";
+
+const walletRows = vi.hoisted(() => ({ current: [] as unknown[] }));
+vi.mock("@/wallet/context", async (original) => {
+  const actual = await original<typeof import("@/wallet/context")>();
+  return {
+    ...actual,
+    useAomiWalletKit: () => ({
+      ...actual.AOMI_BOOTING_WALLET_KIT,
+      wallets: walletRows.current,
+    }),
+  };
+});
 
 const SIGNER = "0x1111111111111111111111111111111111111111";
 const transactions = (count: number): ActionRequest => ({
@@ -117,7 +130,7 @@ describe("TransactionReview labels", () => {
     const fee = screen.getByTitle("Network fee ≈ 0.0000014 ETH (< $0.01)");
     expect(fee).toHaveTextContent("Network fee< $0.01");
     expect(fee.parentElement).toBe(
-      screen.getByLabelText(`Signing wallet ${SIGNER}`).parentElement,
+      screen.getByLabelText(`Signing wallet ${SIGNER}`).closest("p"),
     );
     expect(fee).toHaveClass("shrink-0");
     cleanup();
@@ -154,10 +167,14 @@ describe("TransactionReview labels", () => {
         ],
       },
     });
-    const line = screen.getByLabelText(
-      `Signing wallet ${SIGNER}`,
-    ).parentElement!;
-    expect(line).toHaveTextContent("Rabby · 0x1111…1111Network fee$0.03");
+    const line = screen
+      .getByLabelText(`Signing wallet ${SIGNER}`)
+      .closest("p")!;
+    expect(line).toHaveTextContent("Rabby0x1111…1111Network fee$0.03");
+    expect(line.querySelector("[data-wallet-brand]")).toHaveAttribute(
+      "data-wallet-brand",
+      "rabby",
+    );
   });
 
   it("limited_coverage_reason_shown_beside_approve", () => {
@@ -251,8 +268,8 @@ describe("TransactionReview labels stay on one line", () => {
     const signer = screen.getByLabelText(`Signing wallet ${SIGNER}`);
     expect(signer).toHaveTextContent("0x1111…1111");
     expect(signer).toHaveClass("truncate");
-    expect(signer.parentElement!.className).toMatch(/\bwhitespace-nowrap\b/);
-    expect(signer.parentElement!.className).not.toMatch(/\bflex-wrap\b/);
+    expect(signer.closest("p")!.className).toMatch(/\bwhitespace-nowrap\b/);
+    expect(signer.closest("p")!.className).not.toMatch(/\bflex-wrap\b/);
     expect(screen.queryByText(/signatures/)).toBeNull();
   });
 
@@ -292,5 +309,112 @@ describe("TransactionReview labels stay on one line", () => {
       "aria-hidden",
       "true",
     );
+  });
+});
+
+describe("TransactionReview signing wallet", () => {
+  const row = (fields: Partial<WalletRow>) =>
+    ({
+      key: `evm:${SIGNER}`,
+      family: "evm",
+      address: SIGNER,
+      kind: "external",
+      state: "ready",
+      ...fields,
+    }) as WalletRow;
+  const priced = {
+    ...transactions(1),
+    simulation: {
+      ...simulation(),
+      networkFee: "0.0000014 ETH",
+      networkFeeUsd: "< $0.01",
+    },
+  } as ActionRequest;
+  const line = () =>
+    screen.getByLabelText(`Signing wallet ${SIGNER}`).closest("p")!;
+  const mark = () => line().querySelector("[data-wallet-brand]");
+
+  afterEach(() => {
+    cleanup();
+    walletRows.current = [];
+    vi.restoreAllMocks();
+  });
+
+  it("shows the connected wallet's mark, its name, then the address", () => {
+    walletRows.current = [row({ brand: "Rabby" })];
+    show(priced);
+    expect(mark()).toHaveAttribute("data-wallet-brand", "rabby");
+    expect(line()).toHaveTextContent("Rabby0x1111…1111Network fee< $0.01");
+    expect(screen.getByText("Rabby")).toHaveClass("truncate");
+  });
+
+  it("an agent wallet signs as Aomi, with the Aomi mark", () => {
+    walletRows.current = [row({ kind: "agent", label: "Trading bot" })];
+    show(priced);
+    expect(mark()).toHaveAttribute("data-wallet-brand", "agent");
+    expect(line()).toHaveTextContent("Aomi0x1111…1111");
+  });
+
+  it("an unknown wallet keeps the generic glyph and no name", () => {
+    walletRows.current = [row({ brand: "Some Wallet" })];
+    show(priced);
+    expect(mark()).toBeNull();
+    expect(line()).toHaveTextContent(/^0x1111…1111Network fee/);
+    cleanup();
+    walletRows.current = [];
+    show(priced);
+    expect(mark()).toBeNull();
+    expect(line()).toHaveTextContent(/^0x1111…1111Network fee/);
+  });
+
+  it("names a Solana wallet too, its address shortened as the trace does", () => {
+    const payer = "So11111111111111111111111111111111111111112";
+    walletRows.current = [
+      row({ family: "svm", address: payer, brand: "Phantom" }),
+    ];
+    show({
+      type: "execute_svm",
+      transactions: [
+        {
+          payer,
+          cluster: "mainnet-beta",
+          version: "legacy",
+          instructions: [],
+          description: "Send SOL",
+          kind: "transfer",
+        } as never,
+      ],
+      simulation: simulation(),
+    } as ActionRequest);
+    const signer = screen.getByLabelText(`Signing wallet ${payer}`);
+    expect(signer).toHaveTextContent("So11…1112");
+    expect(signer.parentElement).toHaveTextContent("Phantom");
+    expect(
+      signer.parentElement!.querySelector("[data-wallet-brand]"),
+    ).toHaveAttribute("data-wallet-brand", "phantom");
+  });
+
+  it("a narrow line drops address characters, then cuts the name; the fee stays", () => {
+    walletRows.current = [
+      row({ brand: "Coinbase Wallet with a very long name" }),
+    ];
+    // Every name overflows: the address steps down to its shortest form.
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(
+      function (this: HTMLElement) {
+        return this.classList.contains("font-medium") ? 200 : 0;
+      },
+    );
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(80);
+    show(priced);
+    const address = screen.getByLabelText(`Signing wallet ${SIGNER}`);
+    expect(address).toHaveTextContent(/^0x…1111$/);
+    expect(address).toHaveClass("shrink-0");
+    expect(
+      screen.getByText("Coinbase Wallet with a very long name"),
+    ).toHaveClass("min-w-0", "truncate");
+    const fee = screen.getByTitle("Network fee ≈ 0.0000014 ETH (< $0.01)");
+    expect(fee).toHaveClass("shrink-0");
+    expect(fee.parentElement).toBe(line());
+    expect(line().className).toMatch(/\bwhitespace-nowrap\b/);
   });
 });
