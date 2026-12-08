@@ -174,20 +174,23 @@ function follow(
   if (!client || !threadId || !commits?.length)
     throw new Error("Durable Pipeline continuation is unavailable");
   // The controller keys views by id and trusts their batch links, so check
-  // both here: unique ids, one batch with one order, every member in its slot.
+  // both here: unique ids and, if batched, one batch whose order is exactly
+  // these ids, with every view in it and in its slot.
   const ids = commits.map((view) => view.commit_id);
   const cohort = commits.find((view) => view.batch)?.batch;
-  const order = cohort?.ordered_commit_ids.join();
+  const order = cohort?.ordered_commit_ids;
   if (
     new Set(ids).size !== ids.length ||
-    cohort?.ordered_commit_ids.some((id) => !ids.includes(id)) ||
+    (order &&
+      (order.length !== ids.length || order.some((id) => !ids.includes(id)))) ||
     commits.some(
       ({ chain_family, thread_id, commit_id, batch }) =>
         chain_family !== family ||
         thread_id !== threadId ||
-        (batch &&
-          (batch.batch_id !== cohort?.batch_id ||
-            batch.ordered_commit_ids.join() !== order ||
+        (cohort &&
+          (!batch ||
+            batch.batch_id !== cohort.batch_id ||
+            batch.ordered_commit_ids.join() !== order?.join() ||
             batch.ordered_commit_ids[batch.index] !== commit_id)),
     )
   )

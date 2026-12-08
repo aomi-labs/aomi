@@ -146,6 +146,17 @@ describe("durable public Pipeline continuation", () => {
       ...preparation,
       commits: [member("A", 0, ["A"]), member("B", 1, ["A", "B"])],
     },
+    {
+      ...preparation,
+      commits: [
+        member("A", 0, ["A", "A", "B"]),
+        member("B", 2, ["A", "A", "B"]),
+      ],
+    },
+    {
+      ...preparation,
+      commits: [member("A", 0, ["A", "B"]), { ...view, commit_id: "B" }],
+    },
   ])(
     "fails closed before a wallet or request for an empty or foreign commit",
     (candidate) => {
@@ -161,6 +172,25 @@ describe("durable public Pipeline continuation", () => {
       expect(fetch).not.toHaveBeenCalled();
     },
   );
+
+  it("follows a complete batch whatever order its views arrive in", () => {
+    const client = new AomiClient({
+      baseUrl: "https://api.example",
+      guest: false,
+    });
+    const controller = new AomiPipeline(client.pipeline, client).evm.commits({
+      ...preparation,
+      commits: [member("B", 1, ["A", "B"]), member("A", 0, ["A", "B"])],
+    });
+    try {
+      expect(controller.all().map((view) => view.commit_id)).toEqual([
+        "B",
+        "A",
+      ]);
+    } finally {
+      controller.close();
+    }
+  });
 
   it("keeps raw-only construction compatible but requires an authenticated continuation client", () => {
     const client = new AomiClient({
