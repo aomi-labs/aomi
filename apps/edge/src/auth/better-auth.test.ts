@@ -48,6 +48,27 @@ beforeEach(() => {
   mocks.oauthRedirectFailureDiagnostics.mockReset();
 });
 
+describe("unexpected Better Auth failures", () => {
+  it("answers an empty 500 with an OAuth server_error body", async () => {
+    mocks.handler.mockResolvedValue(new Response(null, { status: 500 }));
+    vi.spyOn(console, "info").mockImplementation(() => {});
+
+    const response = await POST(
+      new Request("https://portal.example/api/auth/oauth2/token", {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code",
+      }),
+    );
+
+    expect(response.status).toBe(500);
+    expect(response.headers.get("content-type")).toContain("application/json");
+    await expect(response.json()).resolves.toMatchObject({
+      error: "server_error",
+    });
+  });
+});
+
 describe("OAuth redirect rejection diagnostics", () => {
   it("logs only safe diagnostics after Better Auth rejects a redirect", async () => {
     const diagnostics = {

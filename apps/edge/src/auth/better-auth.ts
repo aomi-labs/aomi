@@ -147,6 +147,16 @@ export async function handleBetterAuth(request: Request, ctx: PortalContext): Pr
   ) {
     await observeOAuthRedirectFailure(request, ctx.env.CF_VERSION_METADATA?.id ?? "local");
   }
+  // Better Auth answers an unexpected throw with an empty 500. Clients get
+  // RFC 6749's `server_error` instead; the cause is in the Worker log.
+  if (response.status >= 500 && response.body === null)
+    response = Response.json(
+      {
+        error: "server_error",
+        error_description: "The authorization server failed. Try again later.",
+      },
+      { status: response.status, headers: response.headers },
+    );
   if (isObservedOAuthPath(path)) {
     console.info("better_auth_oauth_endpoint", {
       endpoint: path.slice(path.lastIndexOf("/api/auth") + "/api/auth".length),
