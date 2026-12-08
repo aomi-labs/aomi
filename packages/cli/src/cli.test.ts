@@ -711,6 +711,52 @@ describe("aomi pipeline", () => {
     expect((await cli(...args, "--chain-family", "evm")).code).toBe(2);
   });
 
+  it("pays an x402 challenge only up to --max-pay (1 USDC by default)", async () => {
+    state({ guest: { baseUrl: BASE, token: "guest-token" }, evmKey: KEY });
+    const challenge = (amount: string) =>
+      new Response(null, {
+        status: 402,
+        headers: {
+          "payment-required": btoa(
+            JSON.stringify({
+              x402Version: 2,
+              resource: { url: `${BASE}/v1/pipeline/evm/build` },
+              accepts: [
+                {
+                  scheme: "exact",
+                  network: "eip155:8453",
+                  asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+                  amount,
+                  payTo: "0x00000000000000000000000000000000000000aa",
+                  maxTimeoutSeconds: 60,
+                  extra: { name: "USD Coin", version: "2" },
+                },
+              ],
+            }),
+          ),
+        },
+      });
+    const stage = (amount: string, ...flags: string[]) => {
+      routes["POST /v1/pipeline/evm/build"] = [challenge(amount), build];
+      return cli("pipeline", "stage", "stage_quote", "{}", "--package", "acme/feeds", ...flags);
+    };
+    const builds = () =>
+      requests.filter((r) => r.key === "POST /v1/pipeline/evm/build").length;
+
+    const refused = await stage("1000001");
+    expect(refused.code).not.toBe(0);
+    expect(refused.stderr).toContain("Payment terms changed");
+    expect(builds()).toBe(1);
+    requests = [];
+    expect((await stage("20000", "--max-pay", "0.01")).code).not.toBe(0);
+    expect(builds()).toBe(1);
+    requests = [];
+    const paid = await stage("20000", "--max-pay", "0.02");
+    expect(paid.code, paid.stderr).toBe(0);
+    expect(builds()).toBe(2);
+    expect((await cli("pipeline", "ops", "--max-pay", "1.0000001")).code).toBe(2);
+  });
+
   it("uses the main agent when none is named", async () => {
     routes["GET /v1/pipeline/operations"] = {
       kind: "directory",
