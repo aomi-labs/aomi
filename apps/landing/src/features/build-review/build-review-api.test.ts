@@ -1,4 +1,4 @@
-import { createEvmPaymentClient } from "@aomi-labs/client";
+import { createPaymentClient } from "@aomi-labs/client";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -138,13 +138,15 @@ function challenge(amount: string): Response {
 
 function payer(): PaymentClient {
   const account = privateKeyToAccount(generatePrivateKey());
-  const client = createEvmPaymentClient({
-    address: account.address,
-    chainId: 8453,
-    signTypedData: async ({ typedData }) =>
-      account.signTypedData(
-        typedData as Parameters<typeof account.signTypedData>[0],
-      ),
+  const client = createPaymentClient({
+    evm: {
+      address: account.address,
+      chainId: 8453,
+      signTypedData: async ({ typedData }) =>
+        account.signTypedData(
+          typedData as Parameters<typeof account.signTypedData>[0],
+        ),
+    },
   });
   if (!client) throw new Error("payment client");
   return withPriceGuard(client, PRICE);

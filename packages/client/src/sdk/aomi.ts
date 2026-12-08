@@ -25,7 +25,7 @@ import { AomiCommits } from "./commits";
 import { AomiWallets } from "./wallets";
 import type { TransactionSafetyTransport } from "../transaction-safety";
 import { AomiAccount } from "./account";
-import { createEvmPaymentClient } from "../payment";
+import { createPaymentClient } from "../payment";
 import { AccountCreditsTransport } from "../account/credits";
 
 /** `baseUrl` defaults to https://aomi.chat. */
@@ -114,10 +114,8 @@ export class Aomi {
     const paidClientOptions: AomiClientOptions = {
       ...clientOptions,
       fetch: fetchImpl,
-      // A signer pays with its EVM wallet; without one, the caller's x402 client.
-      x402: wallet?.evm
-        ? createEvmPaymentClient(wallet.evm)
-        : clientOptions.x402,
+      // A signer pays with its own wallets; without one, the caller's x402 client.
+      x402: (wallet && createPaymentClient(wallet)) ?? clientOptions.x402,
     };
 
     if (

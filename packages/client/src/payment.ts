@@ -1,53 +1,179 @@
 import type { x402Client, x402HTTPClient } from "@x402/core/client";
 import { x402Client as X402Client } from "@x402/core/client";
+import type { PaymentRequirements } from "@x402/core/types";
 import { ExactEvmScheme } from "@x402/evm/exact/client";
 import { wrapFetchWithPayment } from "@x402/fetch";
+import {
+  ExactSvmScheme,
+  SOLANA_DEVNET_CAIP2,
+  SOLANA_MAINNET_CAIP2,
+} from "@x402/svm";
+import {
+  address,
+  getBase64EncodedWireTransaction,
+  getBase64Encoder,
+  getTransactionDecoder,
+  type TransactionPartialSigner,
+} from "@solana/kit";
 import { getAddress, isAddress } from "viem";
-import type { EvmWallet } from "./wallet/types";
+import type { SvmWallet, Wallets } from "./wallet/types";
+import type { SvmCluster } from "./wallet-utils";
 
 const MAX_PAYMENT_CHALLENGES = 4;
 
-/** Build the canonical x402 signer from the EVM wallet already given to Aomi. */
-export function createEvmPaymentClient(
-  wallet: EvmWallet,
-  terms?: { amountMicrousd: number; network: string; asset: string; recipient: string },
+/**
+ * What the payer agreed to. `amount` is the most one payment may take, in the
+ * asset's atomic units; `network`, `asset` and `payTo` must match when given.
+ */
+export type PaymentTerms = {
+  amount: string;
+  network?: string;
+  asset?: string;
+  payTo?: string;
+};
+
+/**
+ * The x402 payer for an Aomi wallet: EVM through the official `exact` scheme
+ * (plain EIP-3009 and Circle Gateway), Solana through the official `exact`
+ * scheme on each cluster (`rpcUrls` for mint and blockhash reads). With
+ * `terms`, a challenge off those terms is refused before any wallet prompt.
+ */
+export function createPaymentClient(
+  wallet: Wallets & { rpcUrls?: Partial<Record<SvmCluster, string>> },
+  terms?: PaymentTerms,
 ): x402Client | undefined {
-  if (!isAddress(wallet.address) || !wallet.signTypedData) return undefined;
+  const { evm, svm } = wallet;
+  const canEvm = Boolean(evm?.signTypedData && isAddress(evm.address));
+  const canSvm = Boolean(svm?.signTransaction);
+  if (!canEvm && !canSvm) return undefined;
   const client = new X402Client();
-  client.register(
-    "eip155:*",
-    new ExactEvmScheme({
-      address: getAddress(wallet.address) as `0x${string}`,
+  // `terms` is the cap. 2.25's default spend controls would also cap every
+  // payment at $1 and drop any asset it doesn't list (Arc USDC).
+  client.setSpendControls(false);
+  if (canEvm) {
+    const scheme = new ExactEvmScheme({
+      address: getAddress(evm!.address) as `0x${string}`,
       signTypedData: async (typedData) => {
-        const result = await wallet.signTypedData!({
+        const result = await evm!.signTypedData!({
           typedData: typedData as Record<string, unknown>,
         });
         return (
           typeof result === "string" ? result : result.signature
         ) as `0x${string}`;
       },
-    }),
-  );
-  if (terms && "setSpendControls" in client && typeof client.setSpendControls === "function") {
-    client.setSpendControls({ maxAmountPerPayment: `$${(terms.amountMicrousd / 1_000_000).toFixed(2)}` });
+    });
+    client.register("eip155:*", {
+      scheme: "exact",
+      createPaymentPayload: (version, requirements) =>
+        scheme.createPaymentPayload(version, gateway(requirements)),
+    });
   }
+  if (canSvm)
+    for (const [network, cluster] of [
+      [SOLANA_MAINNET_CAIP2, "solana:mainnet"],
+      [SOLANA_DEVNET_CAIP2, "solana:devnet"],
+    ] as const)
+      client.register(
+        network,
+        new ExactSvmScheme(svmSigner(svm!, cluster), {
+          rpcUrl: wallet.rpcUrls?.[cluster],
+        }),
+      );
   client.onBeforePaymentCreation(async ({ selectedRequirements }) => {
-    if (terms && (selectedRequirements.network !== terms.network
-      || !("amount" in selectedRequirements) || selectedRequirements.amount !== String(terms.amountMicrousd)
-      || selectedRequirements.asset.toLowerCase() !== terms.asset.toLowerCase()
-      || selectedRequirements.payTo.toLowerCase() !== terms.recipient.toLowerCase())) {
-      throw new Error("Payment terms changed. Review the amount, network and treasury again.");
-    }
+    if (terms && !within(selectedRequirements, terms))
+      throw new Error(
+        "Payment terms changed. Review the amount, network and payee again.",
+      );
+    if (!selectedRequirements.network.startsWith("eip155:")) return;
     const chainId = paymentChainId(selectedRequirements.network);
-    const currentChainId =
-      typeof wallet.chainId === "function" ? wallet.chainId() : wallet.chainId;
-    if (currentChainId === chainId) return;
-    if (!wallet.switchChain) {
+    const current =
+      typeof evm!.chainId === "function" ? evm!.chainId() : evm!.chainId;
+    if (current === chainId) return;
+    if (!evm!.switchChain)
       throw new Error(`EVM wallet cannot switch to x402 chain ${chainId}`);
-    }
-    await wallet.switchChain(chainId);
+    await evm!.switchChain(chainId);
   });
   return client;
+}
+
+function within(requirements: PaymentRequirements, terms: PaymentTerms) {
+  // EVM addresses compare case-insensitively; Solana keys exactly.
+  const evm = requirements.network.startsWith("eip155:");
+  const same = (want: string | undefined, got: string) =>
+    want === undefined ||
+    (evm ? want.toLowerCase() === got.toLowerCase() : want === got);
+  return (
+    /^\d+$/.test(requirements.amount) &&
+    BigInt(requirements.amount) <= BigInt(terms.amount) &&
+    same(terms.network, requirements.network) &&
+    same(terms.asset, requirements.asset) &&
+    same(terms.payTo, requirements.payTo)
+  );
+}
+
+/**
+ * Circle Gateway (`GatewayWalletBatched`) takes the same EIP-3009 signature,
+ * but against its GatewayWallet contract and valid for `minValiditySeconds`.
+ * The scheme reads only the domain and the window from these two fields.
+ */
+function gateway(requirements: PaymentRequirements): PaymentRequirements {
+  const { extra } = requirements;
+  if (
+    extra?.name !== "GatewayWalletBatched" ||
+    typeof extra.verifyingContract !== "string"
+  )
+    return requirements;
+  return {
+    ...requirements,
+    asset: extra.verifyingContract,
+    maxTimeoutSeconds: Math.max(
+      requirements.maxTimeoutSeconds,
+      (Number(extra.minValiditySeconds) || 604_800) + 100,
+    ),
+  };
+}
+
+/**
+ * `wallet` as the x402 Solana signer: it signs the payment without sending
+ * it, and only its signature over the unchanged message is used.
+ */
+function svmSigner(
+  wallet: SvmWallet,
+  cluster: SvmCluster,
+): TransactionPartialSigner {
+  const payer = address(wallet.address);
+  return {
+    address: payer,
+    signTransactions: (transactions) =>
+      Promise.all(
+        transactions.map(async (transaction) => {
+          const reply = await wallet.signTransaction!({
+            transactionBase64: getBase64EncodedWireTransaction(transaction),
+            cluster,
+          });
+          const base64 =
+            typeof reply === "string" ? reply : reply.signedTransaction;
+          let signed;
+          try {
+            signed = getTransactionDecoder().decode(
+              getBase64Encoder().encode(base64 ?? ""),
+            );
+          } catch {}
+          const signature = signed?.signatures[payer];
+          if (
+            !signature?.some((byte) => byte !== 0) ||
+            signed!.messageBytes.length !== transaction.messageBytes.length ||
+            signed!.messageBytes.some(
+              (byte, i) => byte !== transaction.messageBytes[i],
+            )
+          )
+            throw new Error(
+              "The wallet did not sign the payment this client built.",
+            );
+          return { [payer]: signature };
+        }),
+      ),
+  };
 }
 
 function paymentChainId(network: string): number {

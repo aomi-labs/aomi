@@ -2865,14 +2865,6 @@ export function createAomiOAuthGrantManager(input: {
     now?: () => number;
 }): AomiOAuthGrantManager;
 
-// @public
-export function createEvmPaymentClient(wallet: EvmWallet, terms?: {
-    amountMicrousd: number;
-    network: string;
-    asset: string;
-    recipient: string;
-}): x402Client | undefined;
-
 // @public (undocumented)
 export function createGuestSessionProvider(input: {
     baseUrl: string;
@@ -2892,6 +2884,11 @@ export function createOAuthTokenProvider(input: {
     clear(): void;
     current(): AomiOAuthTokenSet | null;
 };
+
+// @public
+export function createPaymentClient(wallet: Wallets & {
+    rpcUrls?: Partial<Record<SvmCluster, string>>;
+}, terms?: PaymentTerms): x402Client | undefined;
 
 // @public (undocumented)
 export function createProviderCredentialAdapter(input: {
@@ -3807,6 +3804,14 @@ export class PartialWalletExecutionError extends Error {
     // (undocumented)
     readonly partial: PartialWalletExecution;
 }
+
+// @public
+export type PaymentTerms = {
+    amount: string;
+    network?: string;
+    asset?: string;
+    payTo?: string;
+};
 
 // @public
 export interface PipelineActionSummary {

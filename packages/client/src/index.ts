@@ -271,10 +271,11 @@ export type {
 export { buildSiwsMessage } from "./siws";
 export type { SiwsIntent } from "./siws";
 export {
-  createEvmPaymentClient,
+  createPaymentClient,
   handlePaymentChallenges,
   wrapFetchWithPaymentChallenges,
 } from "./payment";
+export type { PaymentTerms } from "./payment";
 export type {
   AccountBearerProviderOptions,
   AccountBearerProvider,
