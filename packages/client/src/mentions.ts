@@ -246,8 +246,10 @@ const MENTION_GROUPS = [
 /**
  * The picker's sections for an "@" query. A bare "@" previews a few of each
  * section so Chains isn't buried; typing searches everything. Test networks
- * appear only when searched for. A wallet matching the query comes first (a
- * typed name most likely means a wallet), else a chain named by the query.
+ * appear only when searched for. Within a section, an exact id comes first,
+ * then a name or id that starts with the query. A wallet matching the query
+ * comes first (a typed name most likely means a wallet), else a chain named
+ * by the query.
  */
 export function mentionGroups<T extends MentionItem>(
   items: readonly T[],
@@ -263,10 +265,21 @@ export function mentionGroups<T extends MentionItem>(
   );
   const named = (item: T) =>
     Boolean(needle) && item.label.toLowerCase().startsWith(needle);
+  // The id's last segment, so "aomi/lst" answers "@lst".
+  const leaf = (item: T) => item.id.toLowerCase().split("/").pop() ?? "";
+  // An exact id first, then a name or id that starts with the query.
+  const rank = (item: T) =>
+    !needle
+      ? 0
+      : leaf(item) === needle
+        ? 0
+        : named(item) || leaf(item).startsWith(needle)
+          ? 1
+          : 2;
   const groups = MENTION_GROUPS.map((group) => {
     const groupItems = matching
       .filter((item) => item.kind === group.kind)
-      .sort((a, b) => Number(named(b)) - Number(named(a)));
+      .sort((a, b) => rank(a) - rank(b));
     return {
       ...group,
       items: needle ? groupItems : groupItems.slice(0, BARE_MENTION_LIMIT),

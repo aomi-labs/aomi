@@ -230,6 +230,27 @@ describe("packageMentions", () => {
     expect(items[0]!.description).toBe("Token prices and TVL from DefiLlama");
     expect(mentionGroups(items, "pool yields")).toHaveLength(1);
   });
+
+  it("ranks a package's id ahead of a description that mentions it", () => {
+    const pkg = (id: string, label: string, description: string) => ({
+      kind: "package" as const,
+      id,
+      label,
+      searchText: `${id} ${description}`,
+    });
+    const items = [
+      pkg("aomi/eigenlayer", "EigenLayer", "Restake Ethereum LSTs"),
+      pkg("aomi/robinhood", "Robinhood Stock Tokens", "Stock tokens"),
+      pkg("aomi/lst", "Liquid Staking Tokens", "Compare LSTs"),
+      pkg("aomi/stocks", "Tokenized Stocks", "Tokenized stocks"),
+    ];
+    const ids = (query: string) =>
+      mentionGroups(items, query).flatMap((group) =>
+        group.items.map((item) => item.id),
+      );
+    expect(ids("lst")).toEqual(["aomi/lst", "aomi/eigenlayer"]);
+    expect(ids("stock")[0]).toBe("aomi/stocks");
+  });
 });
 
 describe("capabilityHintPayload", () => {
