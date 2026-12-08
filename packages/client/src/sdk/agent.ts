@@ -6,6 +6,7 @@ import {
   type CommitCapabilities,
   type CommitView,
 } from "../commits";
+import { agentWalletKeys, type AomiAgentWallet } from "../account/agent-wallets";
 import { TypedEventEmitter } from "../event";
 import { ClientSession } from "../session";
 import type { SendResult, SessionOptions } from "../session/types";
@@ -190,13 +191,30 @@ export class AomiAgent {
     };
   }
 
-  /** A new thread, or the thread `id` to continue. */
-  thread(id: string = crypto.randomUUID()): Thread {
+  /**
+   * A new thread, or the thread `id` to continue. With `wallet`, a new thread
+   * starts on that agent wallet's keys and keeps them; a thread already on
+   * another wallet keeps its own until `aomi.account.wallets.use()`.
+   */
+  thread(
+    id: string = crypto.randomUUID(),
+    options: { wallet?: AomiAgentWallet } = {},
+  ): Thread {
     const commits = new AomiCommits(this.client, this.commits);
+    const pick = options.wallet && agentWalletKeys(options.wallet);
     return new Thread(
       id,
-      (text, threadId, options) =>
-        this.run(text, { ...options, sessionId: threadId }),
+      (text, threadId, runOptions) =>
+        this.run(text, {
+          ...runOptions,
+          sessionId: threadId,
+          ...(pick && {
+            userState: {
+              ...(runOptions?.userState ?? this.defaultUserState()),
+              wallet_pick: pick,
+            },
+          }),
+        }),
       (ref) => commits.get(ref),
       this.raw,
     );

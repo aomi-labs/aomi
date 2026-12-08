@@ -10,7 +10,10 @@
  *   - `PATCH /v1/account/agent-wallets/:id`               -> `AomiAgentWallet`
  *   - `GET   /v1/account/agent-wallets/:id/balances`      -> `AomiAgentWalletBalances`
  *   - `POST  /v1/account/agent-wallets/:id/withdraw`      -> `{ ref }`
- * Writes are portal sessions only.
+ * The owner's portal session makes every write. An OAuth client holding
+ * `aomi:act` also creates, renames and archives, as the `aomi/wallets` chat
+ * tools do; its trades from a wallet it made still wait for the owner on
+ * Aomi until the owner sets the connection Instant.
  */
 import {
   asRecord,
@@ -19,6 +22,7 @@ import {
   stringValue,
 } from "../internal/record";
 import type { AomiWalletFamily } from "../types";
+import type { AomiActiveWallet } from "./wallets";
 import { askModeOf, type AomiAskMode } from "./ask-modes";
 
 /** The agent that created a wallet and stays linked to it. */
@@ -115,6 +119,13 @@ export type AomiAgentWalletWithdraw = {
   /** `amount` is a decimal string, or `max` (native keeps its gas). */
   assets: { token: string; amount: string }[];
 };
+
+/** The `w_` id of each of `wallet`'s keys, per family. */
+export function agentWalletKeys(wallet: AomiAgentWallet): AomiActiveWallet {
+  return Object.fromEntries(
+    wallet.addresses.map((key) => [key.family, key.wallet_id]),
+  );
+}
 
 export const agentWalletPaths = {
   list: "/v1/account/agent-wallets",

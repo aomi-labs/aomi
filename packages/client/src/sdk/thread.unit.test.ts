@@ -195,6 +195,35 @@ describe("aomi.agent threads and turns", () => {
     ).resolves.toMatchObject({ title: "Base swaps 2" });
   });
 
+  it("starts a thread on an agent wallet's keys", async () => {
+    const { aomi, fetch } = backend();
+    const thread = aomi.agent.thread("thread-1", {
+      wallet: {
+        id: "aw_1",
+        name: "Research bot",
+        paused: false,
+        archived_at: null,
+        agent: null,
+        last_used_at: null,
+        created_at: 1,
+        addresses: [
+          { family: "evm", address: "0x8f3a", wallet_id: "w_4" },
+          { family: "svm", address: "7piy", wallet_id: "w_5" },
+        ],
+        connections: [],
+      },
+    });
+    for (const open of (await thread.send("hi")).commits) open.close();
+    const start = fetch.mock.calls.find(
+      ([input, init]) =>
+        init?.method === "POST" &&
+        new URL(String(input)).pathname === "/v1/agent/chat",
+    );
+    expect(JSON.parse(String(start![1]!.body)).userState).toMatchObject({
+      wallet_pick: { evm: "w_4", svm: "w_5" },
+    });
+  });
+
   it("answers the reply from agent.run", async () => {
     const { aomi } = backend();
     const { reply } = await aomi.agent.run("ETH price?", {

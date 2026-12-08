@@ -1727,8 +1727,6 @@ describe("portal surface: the backend bearer says who is calling", () => {
 describe("portal surface: wallets, agent wallets and connection ask modes", () => {
   const READS = ["/v1/account/wallets", "/v1/account/agent-wallets", "/v1/account/agent-wallets/g-1/balances"];
   const WRITES = [
-    ["POST", "/v1/account/agent-wallets"],
-    ["PATCH", "/v1/account/agent-wallets/g-1"],
     ["POST", "/v1/account/agent-wallets/g-1/withdraw"],
     ["PUT", "/v1/account/pause-all"],
     ["PUT", "/v1/account/connection-settings/portal"],
@@ -1794,6 +1792,39 @@ describe("portal surface: wallets, agent wallets and connection ask modes", () =
       // An OAuth grant never reaches a portal-only write.
       expect((await call("OAuth user", method, path)).status).toBe(401);
       expect(seen).toHaveLength(1);
+    },
+  );
+
+  it.each([
+    ["POST", "/v1/account/agent-wallets"],
+    ["PATCH", "/v1/account/agent-wallets/g-1"],
+  ] as const)(
+    "lets a portal session or an aomi:act grant %s %s",
+    async (method, path) => {
+      for (const name of ["portal user", "OAuth user"])
+        expect((await call(name, method, path)).status).toBe(200);
+      expect(seen.map((record) => record.url)).toEqual(
+        Array(2).fill(`${BACKEND}${path}`),
+      );
+      for (const name of ["CLI session", "widget user", "portal guest"]) {
+        const refused = await call(name, method, path);
+        expect([name, refused.status]).toEqual([name, 403]);
+      }
+      const reader = await oauthToken({
+        sub: "user",
+        scope: "aomi:read",
+        aud: `${PORTAL}/v1/agent`,
+      });
+      const refused = await portal(path, {
+        method,
+        headers: {
+          authorization: `Bearer ${reader}`,
+          "content-type": "application/json",
+        },
+        body: "{}",
+      });
+      expect(refused.status).toBe(403);
+      expect(seen).toHaveLength(2);
     },
   );
 

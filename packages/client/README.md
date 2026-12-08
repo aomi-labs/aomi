@@ -260,6 +260,42 @@ adapter supplies, and the Commit service verifies signatures and transitions:
 | SVM transaction Commit     | `svm.signTransaction` signs the prepared base64 transaction; `svm.broadcastTransaction` submits when the broadcaster is Wallet. Venue submission needs an explicit `venueBroadcast` capability. |
 | Off-chain signature Action | `evm.signMessage`, `evm.signTypedData`, or `svm.signMessage`, according to the request.                                                                                                         |
 
+### One agent wallet per agent
+
+An integrator that runs several agents for one person can give each agent its
+own Aomi agent wallet. An OAuth client holding `aomi:act` (the default sign-in
+asks for it) creates, renames and archives agent wallets. Every trade from a
+wallet it made waits for the owner's approval on Aomi until the owner sets the
+connection Instant in Settings › Connections. Pause, resume, restore and
+withdraw stay with the owner's portal session.
+
+```ts
+import { Aomi, oauth } from "@aomi-labs/client";
+
+const aomi = new Aomi({ auth: oauth({ clientName: "My agents", onCode }) });
+
+// Once per agent: keep wallet.id next to your agent in your own database.
+const wallet = await aomi.account.wallets.createAgentWallet({
+  name: "Research bot",
+});
+
+// Later, find it again by that id.
+const { wallets } = await aomi.account.wallets.agentWallets();
+const mine = wallets.find((entry) => entry.id === storedWalletId)!;
+
+// A new thread starts on the wallet's EVM and Solana keys and keeps them.
+const thread = aomi.agent.thread(undefined, { wallet: mine });
+await thread.send("Swap 10 USDC to ETH on Base");
+
+// An existing thread moves over with one call.
+await aomi.account.wallets.use(mine, { thread: existingThreadId });
+```
+
+The thread's wallet is the one the agent trades from by default. When the
+account holds more than one wallet of a family, the agent names the wallet on
+each trade from the wallets it can see, which include the account's other
+wallets too.
+
 An agent or script signs in with its own key: `auth: wallet(signer)` uses SIWE
 for an EVM signer (a viem account) and SIWS for a Solana one
 (`solanaSigner(...)`), once per process and again after a 401. The session

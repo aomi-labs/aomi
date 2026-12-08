@@ -77,6 +77,51 @@ describe("aomi.account", () => {
     );
   });
 
+  it("creates an agent wallet and puts a thread on both of its keys", async () => {
+    const wallet = {
+      id: "aw_1",
+      name: "Research bot",
+      paused: false,
+      archived_at: null,
+      agent: null,
+      last_used_at: null,
+      created_at: 1,
+      addresses: [
+        { family: "evm", address: "0x8f3a", wallet_id: "w_4" },
+        { family: "svm", address: "7piy", wallet_id: "w_5" },
+      ],
+      connections: [],
+    };
+    const { aomi, calls } = backend({
+      "POST /v1/account/agent-wallets": () => Response.json(wallet),
+      "PUT /api/thread/wallet": (body) =>
+        Response.json({
+          active_wallet: (body as { id: string }).id === "w_4"
+            ? { evm: "w_4" }
+            : { evm: "w_4", svm: "w_5" },
+        }),
+    });
+
+    const made = await aomi.account.wallets.createAgentWallet({
+      name: "Research bot",
+    });
+    expect(calls[0]).toMatchObject({
+      method: "POST",
+      body: { name: "Research bot" },
+      csrf: true,
+    });
+    await expect(
+      aomi.account.wallets.use(made, { thread: "t1" }),
+    ).resolves.toEqual({ active_wallet: { evm: "w_4", svm: "w_5" } });
+    expect(calls.slice(1).map((call) => call.body)).toEqual([
+      { id: "w_4" },
+      { id: "w_5" },
+    ]);
+    await expect(
+      aomi.account.wallets.use({ ...made, addresses: [] }, { thread: "t1" }),
+    ).rejects.toMatchObject({ code: "agent_wallet_provisioning" });
+  });
+
   it("reads, switches and connects packages on the contract paths", async () => {
     const row = { package_id: 9003, id: "aomi/jupiter", enabled: true };
     const { aomi, calls } = backend({

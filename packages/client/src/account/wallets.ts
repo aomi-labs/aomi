@@ -131,8 +131,8 @@ export class AccountWalletsTransport {
 
   /**
    * Create an agent wallet with both families unless `families` narrows it.
-   * The connection that creates it (`connection_key`, else the portal) starts
-   * with its default ask mode on it.
+   * The portal session or an OAuth client with `aomi:act`; every connection,
+   * the one that made it included, starts in its default ask mode on it.
    */
   async createAgentWallet(
     input: AomiAgentWalletCreate,
@@ -143,8 +143,9 @@ export class AccountWalletsTransport {
   }
 
   /**
-   * Rename, pause or resume, archive or restore. Archiving a wallet with a
-   * trade in flight answers 409 `agent_wallet_busy`.
+   * Rename, pause or resume, archive or restore. An OAuth client with
+   * `aomi:act` only renames and archives; the rest is the portal session's.
+   * Archiving a wallet with a trade in flight answers 409 `agent_wallet_busy`.
    */
   async updateAgentWallet(
     id: string,
