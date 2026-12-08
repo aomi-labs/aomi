@@ -61,9 +61,9 @@ export function AccountAvatar({
   size = 28,
   className = "",
 }: AccountAvatarProps) {
-  // The radius ladder: a control-size avatar matches the tiles beside it.
-  const radius =
-    size >= 28 ? "var(--aomi-radius-control)" : "var(--aomi-radius-chip)";
+  // Nested in the account card (card radius 16 less its 8 px padding), so
+  // its corners are the chip radius, as the wallet tiles beside it.
+  const radius = "var(--aomi-radius-chip)";
   if (!seed) {
     return (
       <span

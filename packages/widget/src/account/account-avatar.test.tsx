@@ -51,17 +51,11 @@ describe("AccountAvatar", () => {
     expect(shape(16)).toBe(shape(40));
   });
 
-  it("takes its corners from the radius tokens, like the tiles beside it", () => {
+  it("takes the chip radius, nesting in the account card like the tiles beside it", () => {
     const radius = (markup: string) =>
       markup.match(/border-radius:([^;"]+)/)?.[1];
-    for (const [size, token] of [
-      [16, "chip"],
-      [20, "chip"],
-      [28, "control"],
-      [30, "control"],
-      [36, "control"],
-    ] as const) {
-      const corners = `var(--aomi-radius-${token})`;
+    for (const size of [16, 20, 28, 30, 36]) {
+      const corners = "var(--aomi-radius-chip)";
       expect(radius(render("account-a", size))).toBe(corners);
       expect(radius(renderToStaticMarkup(<AccountAvatar size={size} />))).toBe(
         corners,

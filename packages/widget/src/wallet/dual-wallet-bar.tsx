@@ -312,7 +312,7 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
                 </>
               ) : (
                 <>
-                  <LoadingLine className="size-[30px] shrink-0 rounded-control" />
+                  <LoadingLine className="size-[30px] shrink-0 rounded-chip" />
                   <span className="flex min-w-0 flex-1 flex-col gap-1.5">
                     <LoadingLine className="h-[11px] w-28" />
                     <LoadingLine className="h-[11px] w-16" />
@@ -410,7 +410,7 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
                 <AccountAvatar seed={accountId} size={AVATAR_SIZE} />
               ) : (
                 // Same footprint as the signed-in avatar so the card keeps its shape.
-                <span className="bg-aomi-surface-2 text-aomi-muted rounded-control flex size-[30px] shrink-0 items-center justify-center">
+                <span className="bg-aomi-surface-2 text-aomi-muted rounded-chip flex size-[30px] shrink-0 items-center justify-center">
                   <UserIcon className="size-4" />
                 </span>
               )}
