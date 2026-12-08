@@ -509,33 +509,42 @@ function movesOf(view: StepView): readonly Move[] {
 /**
  * A passed simulation shows what each transaction moved on the one step of
  * the burst that staged it (`−0.1 USDC · +0.1 aBasUSDC` on a supply; an
- * approval moves nothing). A move no step holds stays on the simulation row.
- * The row folds away when the host lets it (`absorb`: every change is in a
- * move) and every move found its step.
+ * approval moves nothing). A move no step holds stays on the simulation row,
+ * which itself always stays, so the trace still says it ran, without the
+ * chips it placed.
  */
 export function placeMoves<S extends { view: StepView }>(
   steps: readonly S[],
 ): S[] {
   const views = steps.map((step) => step.view);
   const placed = new Map<StepView, Move[]>();
-  const absorbed = new Set<StepView>();
+  const moved = new Map<StepView, Set<string>>();
   for (const simulation of views) {
     if (simulation.outcome === "failed") continue;
+    const gone = new Set<string>();
     const left = movesOf(simulation).filter((move) => {
       const [into, ...more] = views.filter(
         (view) => view !== simulation && holds(view, move.into),
       );
       if (!into || more.length) return true;
       placed.set(into, [...(placed.get(into) ?? []), move]);
+      for (const chip of move.chips) gone.add(chipKey(chip));
       return false;
     });
-    if (simulation.display?.absorb?.kind === "simulate" && !left.length)
-      absorbed.add(simulation);
-    else if (left.length) placed.set(simulation, left);
+    if (left.length) placed.set(simulation, left);
+    if (gone.size) moved.set(simulation, gone);
   }
-  return steps.flatMap((step) => {
-    if (absorbed.has(step.view)) return [];
+  return steps.map((step) => {
+    const gone = moved.get(step.view);
+    // A display stored before `moves` also had its amounts as chips.
+    const own = gone
+      ? {
+          ...step.view,
+          chips: step.view.chips.filter((chip) => !gone.has(chipKey(chip))),
+        }
+      : step.view;
     const moves = placed.get(step.view);
-    return moves ? [{ ...step, view: withMoves(step.view, moves) }] : [step];
+    if (!moves && own === step.view) return step;
+    return { ...step, view: moves ? withMoves(own, moves) : own };
   });
 }

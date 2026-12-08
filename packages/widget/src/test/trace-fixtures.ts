@@ -209,13 +209,12 @@ export const quiet = (verb: string, noun: string, on = BASE) =>
     quiet: true,
   });
 
-/** A passed simulation of the staged calls `into` names. */
-const simulated = (n: number, on: Chip<"chain">, into: string[]) =>
+/** A passed simulation of `n` staged calls; it keeps its own row. */
+const simulated = (n: number, on: Chip<"chain">) =>
   step("Simulated", `${n} transactions`, {
     tier: 1,
     icon: "glyph:simulate",
     chips: [on, count(n, "transactions"), PASSED],
-    absorb: { kind: "simulate", into },
   });
 
 /** An approval folding into the staged call to its spender. */
@@ -367,7 +366,7 @@ export const SCENARIOS: Scenario[] = [
             amount(BASE, "312.08", "USDC"),
             ["call:3"],
           ),
-          simulated(3, BASE, ["call:1", "call:2", "call:3"]),
+          simulated(3, BASE),
         ],
       },
     ],
@@ -434,7 +433,7 @@ export const SCENARIOS: Scenario[] = [
             ["ix:2"],
             "Prepared SOL stake",
           ),
-          simulated(2, SOLANA, ["ix:1", "ix:2"]),
+          simulated(2, SOLANA),
         ],
       },
       { note: "I staged the swap and the Marinade stake." },
@@ -506,7 +505,7 @@ export const SCENARIOS: Scenario[] = [
             ["call:4"],
             "Prepared USDC → ETH swap",
           ),
-          simulated(4, BASE, ["call:1", "call:2", "call:3", "call:4"]),
+          simulated(4, BASE),
         ],
       },
     ],
