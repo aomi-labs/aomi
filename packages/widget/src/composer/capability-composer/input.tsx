@@ -71,7 +71,7 @@ function createMention(item: PickerItem) {
   iconTarget.className =
     "mr-1 inline-flex size-3.5 items-center justify-center align-[-0.175em]";
   const label = document.createElement("span");
-  label.textContent = item.kind === "token" ? mentionToken(item) : item.label;
+  label.textContent = item.label;
   mention.append(iconTarget, label);
   const portals: IconPortal[] = [{ target: iconTarget, Icon: item.Icon }];
   if (item.ChainMark) {

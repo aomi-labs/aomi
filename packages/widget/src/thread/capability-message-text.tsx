@@ -181,7 +181,7 @@ export const CapabilityMessageText: TextMessagePartComponent = ({ text }) => {
         return [
           {
             ...hint,
-            label: token,
+            label: item.label,
             token,
             Icon: item.Icon,
             ChainMark: item.ChainMark,

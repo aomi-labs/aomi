@@ -135,10 +135,10 @@ it("token_hint_round_trip_renders_a_token_chip", async () => {
   );
   const asset = render(<CapabilityMessageText {...props} />);
   const chip = asset.container.querySelector(".text-aomi-accent");
-  expect(chip?.textContent).toBe("$SHIB");
+  expect(chip?.textContent).toBe("SHIB");
   expect(chip?.querySelector('[data-token-mark="generic"]')).not.toBeNull();
   expect(chip?.querySelectorAll("svg")).toHaveLength(0);
-  expect(asset.container.textContent).toBe("buy $SHIB");
+  expect(asset.container.textContent).toBe("buy SHIB");
   asset.unmount();
 
   const scopedId = "eip155:8453/0x9ded000000000000000000000000000000000002";
@@ -154,6 +154,6 @@ it("token_hint_round_trip_renders_a_token_chip", async () => {
   const scoped = render(<CapabilityMessageText {...props} />);
   const scopedChip = [
     ...scoped.container.querySelectorAll(".text-aomi-accent"),
-  ].find((node) => node.textContent === "$SHIB");
+  ].find((node) => node.textContent === "SHIB");
   expect(scopedChip?.querySelectorAll("svg")).toHaveLength(1);
 });
