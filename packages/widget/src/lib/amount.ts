@@ -30,7 +30,7 @@ export type Rounding = "nearest" | "up" | "down";
 /** `integer.fraction` rounded to `decimals` places by `round`, trailing
  * zeros dropped, except where an inexact amount rounded up keeps them, so a
  * cap shows the precision it was cut at (54.790992 reads "54.80"). */
-function rounded(
+function roundTo(
   integer: string,
   fraction: string,
   decimals: number,
@@ -91,6 +91,6 @@ function cutAmount(integer: string, fraction: string, round: Rounding) {
     integer === "0"
       ? Math.min(MAX_DECIMALS, zeros + SIGNIFICANT)
       : Math.max(0, SIGNIFICANT - integer.length);
-  const { whole, cut } = rounded(integer, fraction, decimals, round);
+  const { whole, cut } = roundTo(integer, fraction, decimals, round);
   return cut ? `${grouped(whole)}.${cut}` : grouped(whole);
 }
