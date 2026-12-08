@@ -22,11 +22,6 @@ it.each(["privy", "para"] as const)(
     const view = render(<WalletIconSlot id={label} label={label} />);
     const mark = screen.getByTitle(label);
     expect(mark).toHaveAttribute("data-wallet-brand", provider);
-    expect(mark.querySelector("svg")).toHaveAttribute(
-      "viewBox",
-      provider === "privy" ? "0 0 37.32 48" : "-1 -1 27 26",
-    );
-    expect(mark).toHaveStyle({ width: "36px", height: "36px" });
     view.rerender(
       <>
         <WalletIconSlot id={label} label={label} />

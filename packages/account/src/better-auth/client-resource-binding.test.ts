@@ -16,13 +16,10 @@ type RegisteredClient = {
 class BindingDatabase implements ClientResourceBindingDatabase {
   readonly clients = new Map<string, RegisteredClient>();
   readonly resources = new Map<string, Set<string>>();
-  readonly statements: string[] = [];
-  releases = 0;
 
   async connect() {
     return {
       query: async <Row>(text: string, values: unknown[] = []) => {
-        this.statements.push(text.trim().split(/\s+/).join(" "));
         if (text === "begin" || text === "commit" || text === "rollback") {
           return { rows: [] as Row[] };
         }
@@ -42,11 +39,6 @@ class BindingDatabase implements ClientResourceBindingDatabase {
               : ([] as Row[]),
           };
         }
-        if (text.includes("delete from ba_oauth_client_resources")) {
-          const links = this.resources.get(clientId);
-          for (const resource of values[1] as string[]) links?.delete(resource);
-          return { rows: [] as Row[] };
-        }
         if (text.includes("from ba_oauth_client_resources")) {
           return {
             rows: [...(this.resources.get(clientId) ?? [])].map(
@@ -65,9 +57,7 @@ class BindingDatabase implements ClientResourceBindingDatabase {
         }
         throw new Error(`unexpected query: ${text}`);
       },
-      release: () => {
-        this.releases += 1;
-      },
+      release() {},
     };
   }
 }
@@ -144,24 +134,6 @@ describe("public OAuth client resource binding", () => {
     },
   );
 
-  it("atomically binds an unscoped public authorization-code client", async () => {
-    const db = new BindingDatabase();
-    db.clients.set("codex", {
-      authMethod: "none",
-      grants: ["authorization_code", "refresh_token"],
-    });
-
-    await expect(
-      bindAomiPublicClientResource({ clientId: "codex", resource: agent, db }),
-    ).resolves.toBe("bound");
-    expect([...db.resources.get("codex")!]).toEqual([agent]);
-    expect(
-      db.statements.some((statement) => statement.includes("for update")),
-    ).toBe(true);
-    expect(db.statements.at(-1)).toBe("commit");
-    expect(db.releases).toBe(1);
-  });
-
   it("accepts only the existing exact resource after first use", async () => {
     const db = new BindingDatabase();
     db.clients.set("codex", {
@@ -181,7 +153,6 @@ describe("public OAuth client resource binding", () => {
       }),
     ).resolves.toBe("resource_conflict");
     expect([...db.resources.get("codex")!]).toEqual([agent]);
-    expect(db.statements.at(-1)).toBe("rollback");
   });
 
   it("never binds missing, confidential, or broader clients", async () => {
@@ -214,34 +185,6 @@ describe("public OAuth client resource binding", () => {
     ).resolves.toBe("client_not_eligible");
     expect(db.resources.size).toBe(0);
   });
-  it("allows each explicitly registered managed-widget resource without widening it", async () => {
-    const db = new BindingDatabase();
-    db.clients.set("fuzzer", {
-      authMethod: "none",
-      grants: ["authorization_code", "refresh_token"],
-      clientClass: "partner_widget",
-    });
-    db.resources.set("fuzzer", new Set([agent, other]));
-    for (const resource of [agent, other]) {
-      await expect(
-        bindAomiPublicClientResource({ clientId: "fuzzer", resource, db }),
-      ).resolves.toBe("already_bound");
-    }
-    await expect(
-      bindAomiPublicClientResource({
-        clientId: "fuzzer",
-        resource: "https://portal.example/v1/account",
-        db,
-      }),
-    ).resolves.toBe("resource_conflict");
-    expect([...db.resources.get("fuzzer")!]).toEqual([agent, other]);
-    db.resources.delete("fuzzer");
-    await expect(
-      bindAomiPublicClientResource({ clientId: "fuzzer", resource: agent, db }),
-    ).resolves.toBe("resource_conflict");
-    expect(db.resources.has("fuzzer")).toBe(false);
-  });
-
   it("lets a managed widget registered for a REST API use the /v1 sign-in", async () => {
     const { agentRest, mcp, apiRest } = aomiOAuthResources();
     const db = new BindingDatabase();

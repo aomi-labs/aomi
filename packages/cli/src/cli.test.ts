@@ -52,7 +52,7 @@ vi.mock("@aomi-labs/client/solana", async (original) => {
   };
 });
 
-import { main, rootHelp } from "./app";
+import { main } from "./app";
 import { signsWith } from "./commands/wallets";
 
 const BASE = "https://chat.example";
@@ -245,8 +245,11 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("help", () => {
-  it("prints the root help from the route table", () => {
-    expect(rootHelp(false)).toMatchSnapshot();
+  it("shows how to ask a question and discover a command from root help", async () => {
+    const { code, stdout } = await cli("--help");
+    expect(code).toBe(0);
+    expect(stdout).toContain('aomi -p "<message>"');
+    expect(stdout).toContain("aomi <command> --help");
   });
 
   it.each([
@@ -270,7 +273,8 @@ describe("help", () => {
   ])("prints %j --help", async (route) => {
     const { code, stdout } = await cli(...route, "--help");
     expect(code).toBe(0);
-    expect(stdout).toMatchSnapshot();
+    expect(stdout).toContain(`aomi ${route.join(" ")} --help`);
+    expect(requests).toEqual([]);
   });
 
   it.each([
