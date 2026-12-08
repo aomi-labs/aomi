@@ -7,6 +7,8 @@ import {
   ExactSvmScheme,
   SOLANA_DEVNET_CAIP2,
   SOLANA_MAINNET_CAIP2,
+  USDC_DEVNET_ADDRESS,
+  USDC_MAINNET_ADDRESS,
 } from "@x402/svm";
 import {
   address,
@@ -35,8 +37,9 @@ export type PaymentTerms = {
 /**
  * The x402 payer for an Aomi wallet: EVM through the official `exact` scheme
  * (plain EIP-3009 and Circle Gateway), Solana through the official `exact`
- * scheme on each cluster (`rpcUrls` for mint and blockhash reads). With
- * `terms`, a challenge off those terms is refused before any wallet prompt.
+ * scheme on each cluster in USDC only (`rpcUrls` for mint and blockhash
+ * reads). With `terms`, a challenge off those terms is refused before any
+ * wallet prompt.
  */
 export function createPaymentClient(
   wallet: Wallets & { rpcUrls?: Partial<Record<SvmCluster, string>> },
@@ -69,10 +72,7 @@ export function createPaymentClient(
     });
   }
   if (canSvm)
-    for (const [network, cluster] of [
-      [SOLANA_MAINNET_CAIP2, "solana:mainnet"],
-      [SOLANA_DEVNET_CAIP2, "solana:devnet"],
-    ] as const)
+    for (const [network, cluster] of SOLANA)
       client.register(
         network,
         new ExactSvmScheme(svmSigner(svm!, cluster), {
@@ -80,11 +80,17 @@ export function createPaymentClient(
         }),
       );
   client.onBeforePaymentCreation(async ({ selectedRequirements }) => {
-    if (terms && !within(selectedRequirements, terms))
+    const solana = SOLANA.find(
+      ([network]) => network === selectedRequirements.network,
+    );
+    if (
+      (solana && selectedRequirements.asset !== solana[2]) ||
+      (terms && !within(selectedRequirements, terms))
+    )
       throw new Error(
         "Payment terms changed. Review the amount, network and payee again.",
       );
-    if (!selectedRequirements.network.startsWith("eip155:")) return;
+    if (solana) return;
     const chainId = paymentChainId(selectedRequirements.network);
     const current =
       typeof evm!.chainId === "function" ? evm!.chainId() : evm!.chainId;
@@ -95,6 +101,12 @@ export function createPaymentClient(
   });
   return client;
 }
+
+/** Each Solana network, its cluster, and the only asset paid on it: USDC. */
+const SOLANA = [
+  [SOLANA_MAINNET_CAIP2, "solana:mainnet", USDC_MAINNET_ADDRESS],
+  [SOLANA_DEVNET_CAIP2, "solana:devnet", USDC_DEVNET_ADDRESS],
+] as const;
 
 function within(requirements: PaymentRequirements, terms: PaymentTerms) {
   // EVM addresses compare case-insensitively; Solana keys exactly.

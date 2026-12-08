@@ -6,7 +6,7 @@
 One x402 payer for both chains: `createPaymentClient({ evm, svm, rpcUrls }, terms)`.
 It pays EVM through `@x402/evm`'s `exact` scheme, both plain EIP-3009 and the
 Circle Gateway (`GatewayWalletBatched`) entry, and Solana through `@x402/svm`'s
-`exact` scheme on mainnet and devnet. A Solana wallet signs the payment without
+`exact` scheme on mainnet and devnet, in USDC only. A Solana wallet signs the payment without
 sending it, and only its signature over the unchanged message is used.
 `terms` (`amount` as the most one payment may take in atomic units, plus
 optional `network`, `asset` and `payTo`) refuses any other challenge before a

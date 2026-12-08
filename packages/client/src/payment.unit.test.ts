@@ -410,6 +410,17 @@ describe("createPaymentClient", () => {
     }
   });
 
+  it("pays Solana only in that cluster's USDC, even without terms", async () => {
+    const svm = { ...solanaSigner(payer), signTransaction: vi.fn() };
+    await expect(
+      pay(createPaymentClient({ svm }), {
+        ...svmEntry,
+        asset: Keypair.generate().publicKey.toBase58(),
+      }),
+    ).rejects.toThrow("Payment terms changed");
+    expect(svm.signTransaction).not.toHaveBeenCalled();
+  });
+
   it.each<[string, Partial<PaymentTerms>, Record<string, unknown>]>([
     ["network", {}, { network: "eip155:8453" }],
     ["asset", {}, { asset: GATEWAY }],
