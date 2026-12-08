@@ -96,7 +96,7 @@ export class AgentTransport {
       headers: threadHeaders(sessionId),
       query: {
         cursor: options.cursor,
-        wait: Math.min(Math.max(options.waitMs ?? 0, 0), 30_000),
+        wait: Math.min(Math.max(options.waitMs ?? 0, 0), 25_000),
       },
     });
   }

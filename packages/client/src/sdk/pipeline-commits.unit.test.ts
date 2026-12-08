@@ -30,6 +30,19 @@ const preparation: EvmCommitResult = {
   thread_id: view.thread_id,
   commits: [view],
 };
+const member = (id: string, index: number, order: string[]): CommitView => ({
+  ...view,
+  commit_id: id,
+  batch: {
+    batch_id: "batch-1",
+    index,
+    ordered_stage_ids: order,
+    ordered_commit_ids: order,
+    sources: [],
+    predecessor_commit_id: null,
+    review_digest: "batch-digest",
+  },
+});
 
 describe("durable public Pipeline continuation", () => {
   it("keeps Pipeline continuation and transaction safety on the Aomi facade", async () => {
@@ -124,22 +137,14 @@ describe("durable public Pipeline continuation", () => {
     },
     { ...preparation, commits: [{ ...view, chain_family: "svm" as const }] },
     { ...preparation, commits: [view, view] },
+    { ...preparation, commits: [member("A", 0, ["A", "missing-member"])] },
     {
       ...preparation,
-      commits: [
-        {
-          ...view,
-          batch: {
-            batch_id: "batch-1",
-            index: 0,
-            ordered_stage_ids: [view.stage_id, "direct:original:1"],
-            ordered_commit_ids: [view.commit_id, "missing-member"],
-            sources: [],
-            predecessor_commit_id: null,
-            review_digest: "batch-digest",
-          },
-        },
-      ],
+      commits: [member("A", 0, ["A", "B"]), member("B", 0, ["B", "A"])],
+    },
+    {
+      ...preparation,
+      commits: [member("A", 0, ["A"]), member("B", 1, ["A", "B"])],
     },
   ])(
     "fails closed before a wallet or request for an empty or foreign commit",
