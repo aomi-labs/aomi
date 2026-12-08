@@ -7,9 +7,20 @@ const PROJECT = { id: 0, repositoryLink: "example/agents" };
 describe("exampleStatement", () => {
   const statement = exampleStatement(PROJECT);
 
-  it("nets out: gross − fees − charges = net", () => {
-    const { grossRevenue, platformFees, serviceCharges, net } =
-      statement.summary;
+  it("reconciles the displayed totals with revenue, charges and daily entries", () => {
+    const { grossRevenue, platformFees, serviceCharges, net } = statement.summary;
+    expect(grossRevenue).toBeCloseTo(
+      statement.revenue.reduce((sum, row) => sum + row.gross, 0), 2,
+    );
+    expect(platformFees).toBeCloseTo(
+      statement.revenue.reduce((sum, row) => sum + row.platformFee, 0), 2,
+    );
+    expect(serviceCharges).toBeCloseTo(
+      statement.charges.reduce((sum, row) => sum + row.amount, 0), 2,
+    );
+    expect(net).toBeCloseTo(
+      statement.entries.reduce((sum, row) => sum + row.net, 0), 2,
+    );
     expect(grossRevenue - platformFees - serviceCharges).toBeCloseTo(net, 2);
   });
 
@@ -46,6 +57,10 @@ describe("withExampleTrends", () => {
     const { agents } = withExampleTrends([
       { agent: "playground-example", metrics: null },
       { agent: "goal-digger", metrics: null },
+    ]);
+    expect(agents.map((agent) => agent.agent)).toEqual([
+      "playground-example",
+      "goal-digger",
     ]);
     for (const agent of agents) {
       const fixture = FIXTURES.find((entry) => entry.meta.name === agent.agent);
