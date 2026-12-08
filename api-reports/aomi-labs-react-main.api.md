@@ -469,6 +469,8 @@ export function useActions(session: Session | undefined): {
                     data: string;
                     step?: number | null;
                 }[];
+                networkFee?: string;
+                networkFeeUsd?: string;
             };
             readonly commitStages?: string[];
             transactionSafety?: {
@@ -628,6 +630,8 @@ export function useActions(session: Session | undefined): {
                     data: string;
                     step?: number | null;
                 }[];
+                networkFee?: string;
+                networkFeeUsd?: string;
             };
             transactionSafety?: {
                 assessment: {

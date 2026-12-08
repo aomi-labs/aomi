@@ -125,6 +125,7 @@ import { SparkleIcon } from '@phosphor-icons/react/dist/icons/Sparkle';
 import { SquareIcon } from '@phosphor-icons/react/dist/icons/Square';
 import { SquaresFourIcon } from '@phosphor-icons/react/dist/icons/SquaresFour';
 import { StackIcon } from '@phosphor-icons/react/dist/icons/Stack';
+import { StorefrontIcon } from '@phosphor-icons/react/dist/icons/Storefront';
 import { SunIcon } from '@phosphor-icons/react/dist/icons/Sun';
 import { TagIcon } from '@phosphor-icons/react/dist/icons/Tag';
 import { TerminalIcon } from '@phosphor-icons/react/dist/icons/Terminal';
@@ -134,6 +135,7 @@ import { TrendUpIcon } from '@phosphor-icons/react/dist/icons/TrendUp';
 import { UserCheckIcon } from '@phosphor-icons/react/dist/icons/UserCheck';
 import { UserCircleIcon } from '@phosphor-icons/react/dist/icons/UserCircle';
 import { UserIcon } from '@phosphor-icons/react/dist/icons/User';
+import { VaultIcon } from '@phosphor-icons/react/dist/icons/Vault';
 import { WalletIcon } from '@phosphor-icons/react/dist/icons/Wallet';
 import { WarningCircleIcon } from '@phosphor-icons/react/dist/icons/WarningCircle';
 import { WarningIcon } from '@phosphor-icons/react/dist/icons/Warning';
@@ -383,6 +385,8 @@ export { SquaresFourIcon }
 
 export { StackIcon }
 
+export { StorefrontIcon }
+
 export { SunIcon }
 
 export { TagIcon }
@@ -400,6 +404,8 @@ export { UserCheckIcon }
 export { UserCircleIcon }
 
 export { UserIcon }
+
+export { VaultIcon }
 
 export { WalletIcon }
 

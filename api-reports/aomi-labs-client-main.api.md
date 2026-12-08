@@ -2795,7 +2795,7 @@ export class CommitStaleError extends AomiApiError {
 export type CommitState = CommitView["state"];
 
 // @public (undocumented)
-export type CommitSubmissionPhase = "preparing" | "switching_chain" | "awaiting_wallet" | "submitting";
+export type CommitSubmissionPhase = "preparing" | "switching_chain" | "awaiting_wallet" | "one_by_one" | "submitting";
 
 // @public (undocumented)
 export type CommitTransport = components["schemas"]["CommitTransport"];
@@ -3121,8 +3121,6 @@ export interface EvmStageActionInput {
     kind?: string;
     // (undocumented)
     protocol?: string;
-    // (undocumented)
-    routed_plan_id?: string;
     // (undocumented)
     to: string;
     // (undocumented)
