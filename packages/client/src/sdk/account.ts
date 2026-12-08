@@ -4,7 +4,10 @@ import type {
   AccountGraphLinkedAccount,
   AccountGraphResponse,
 } from "../account/graph";
-import type { AomiAgentWalletBalances } from "../account/agent-wallets";
+import type {
+  AomiAgentWallet,
+  AomiAgentWalletBalances,
+} from "../account/agent-wallets";
 import {
   AccountWalletsTransport,
   type AomiAccountWallet,
@@ -42,12 +45,18 @@ export class AomiAccountWallets extends AccountWalletsTransport {
   }
 
   /**
-   * Make `id` the wallet `thread` trades with, for its family. A thread that
-   * has not started yet takes its wallet from the first turn's
-   * `userState.wallet_pick` instead.
+   * Make `wallet` the one `thread` trades with: a `w_` id for its family, or
+   * an agent wallet for every family it has a key for, in one switch. For a
+   * thread that has not started yet, `aomi.agent.thread(id, { wallet })`.
    */
-  use(id: string, options: { thread: string }): Promise<AomiThreadWallet> {
-    return this.setThreadWallet(options.thread, id);
+  use(
+    wallet: string | AomiAgentWallet,
+    options: { thread: string },
+  ): Promise<AomiThreadWallet> {
+    return this.setThreadWallet(
+      options.thread,
+      typeof wallet === "string" ? wallet : { agent_wallet_id: wallet.id },
+    );
   }
 
   /** An agent wallet's balances per network (`id` from `list()`). */

@@ -525,7 +525,9 @@ const FUNDING = "\\/v1\\/account\\/credits\\/funding-events";
  * a platform account with a one-time code. Served by the backend under /v1.
  * Reads take the scope api-server asks of OAuth clients; writes are for a
  * portal session only, except wallet policies, which a CLI session also
- * changes, and a policy proposal, which an OAuth aomi:act client files.
+ * changes, and agent-wallet create and edit and a policy proposal, which an
+ * OAuth aomi:act client also makes (the backend lets it only rename and
+ * archive).
  */
 const wallets = (
   path: RegExp,
@@ -539,6 +541,12 @@ const wallets = (
   operation: "account.wallets",
   ...extra,
 });
+
+/** A portal session, or an OAuth client holding aomi:act. */
+const AGENT_WALLET_WRITE = {
+  capability: "portal_session",
+  oauthScope: "aomi:act",
+} as const;
 
 export const ROUTES: readonly Route[] = [
   {
@@ -637,9 +645,11 @@ export const ROUTES: readonly Route[] = [
   wallets(/^\/v1\/account\/wallets$/, { GET: "aomi:read" }),
   wallets(/^\/v1\/account\/agent-wallets$/, {
     GET: "aomi:read",
-    POST: PORTAL_SESSION,
+    POST: AGENT_WALLET_WRITE,
   }),
-  wallets(/^\/v1\/account\/agent-wallets\/[^/]+$/, { PATCH: PORTAL_SESSION }),
+  wallets(/^\/v1\/account\/agent-wallets\/[^/]+$/, {
+    PATCH: AGENT_WALLET_WRITE,
+  }),
   wallets(/^\/v1\/account\/agent-wallets\/[^/]+\/balances$/, {
     GET: "aomi:read",
   }),
