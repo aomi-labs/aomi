@@ -79,18 +79,27 @@ export function createPaymentClient(
           rpcUrl: wallet.rpcUrls?.[cluster],
         }),
       );
-  client.onBeforePaymentCreation(async ({ selectedRequirements }) => {
-    const solana = SOLANA.find(
-      ([network]) => network === selectedRequirements.network,
+  const solanaOf = (network: string) =>
+    SOLANA.find(([solana]) => solana === network);
+  // Solana pays only in that cluster's USDC; every payment within `terms`.
+  const fits = (requirements: PaymentRequirements) => {
+    const solana = solanaOf(requirements.network);
+    return (
+      (!solana || requirements.asset === solana[2]) &&
+      (!terms || within(requirements, terms))
     );
-    if (
-      (solana && selectedRequirements.asset !== solana[2]) ||
-      (terms && !within(selectedRequirements, terms))
-    )
+  };
+  // Pick among the offers that fit; with none, the check below refuses.
+  client.registerPolicy((_, offers) => {
+    const fitting = offers.filter(fits);
+    return fitting.length ? fitting : offers;
+  });
+  client.onBeforePaymentCreation(async ({ selectedRequirements }) => {
+    if (!fits(selectedRequirements))
       throw new Error(
         "Payment terms changed. Review the amount, network and payee again.",
       );
-    if (solana) return;
+    if (solanaOf(selectedRequirements.network)) return;
     const chainId = paymentChainId(selectedRequirements.network);
     const current =
       typeof evm!.chainId === "function" ? evm!.chainId() : evm!.chainId;

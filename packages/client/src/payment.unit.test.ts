@@ -410,6 +410,24 @@ describe("createPaymentClient", () => {
     }
   });
 
+  it("pays the offer that fits the terms, whatever order they come in", async () => {
+    const evm = evmWallet();
+    const svm = { ...solanaSigner(payer), signTransaction: vi.fn() };
+    const payload = await createPaymentClient(
+      { evm, svm },
+      { amount: "5000000", network: "eip155:84532" },
+    )!.createPaymentPayload({
+      x402Version: 2,
+      resource: { url: PAID_URL },
+      accepts: [
+        { maxTimeoutSeconds: 60, ...svmEntry },
+        { maxTimeoutSeconds: 60, ...evmEntry },
+      ] as never,
+    });
+    expect(payload.accepted.network).toBe("eip155:84532");
+    expect(svm.signTransaction).not.toHaveBeenCalled();
+  });
+
   it("pays Solana only in that cluster's USDC, even without terms", async () => {
     const svm = { ...solanaSigner(payer), signTransaction: vi.fn() };
     await expect(
