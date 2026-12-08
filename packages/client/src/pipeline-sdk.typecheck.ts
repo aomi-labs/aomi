@@ -1,5 +1,4 @@
 import type {
-  ActionRequest,
   AomiClient,
   CommitView,
   EvmCommitResult,
@@ -15,24 +14,26 @@ declare const evmStaged: EvmStagedBuild;
 declare const svmStaged: SvmStagedBuild;
 declare const svmBuild: SvmBuild;
 
-function svmActionsNarrowByLane() {
+function svmActionsNarrowByRecord() {
   for (const action of svmBuild.actions) {
-    if (action.lane === "instruction") {
-      const programId: string = action.instruction.program_id;
+    const payer: string = action.payer;
+    void payer;
+    if ("pending_ix_id" in action) {
+      const programId: string = action.program_id;
       void programId;
-      // @ts-expect-error the instruction lane carries no transaction record
-      void action.transaction;
+      // @ts-expect-error an instruction record carries no venue transaction
+      void action.instructions;
     } else {
-      const payer: string = action.transaction.payer;
-      void payer;
-      // @ts-expect-error the transaction lane carries no instruction record
-      void action.instruction;
+      const count: number = action.instructions.length;
+      void count;
+      // @ts-expect-error a venue transaction record carries no single program
+      void action.program_id;
     }
   }
   const title: string | undefined = svmBuild.summary?.title;
   void title;
 }
-void svmActionsNarrowByLane;
+void svmActionsNarrowByRecord;
 
 async function lifecycleTransitions() {
   const simulated = await client.pipeline.evm.simulate(evmStaged);
@@ -77,8 +78,7 @@ void instructions;
 void transaction;
 void mixedSvmInput;
 
-const walletIntents = (result: EvmCommitResult): ActionRequest[] =>
-  result.requests;
+const evmCommits = (result: EvmCommitResult): CommitView[] => result.commits;
 const svmCommits = (result: SvmCommitResult): CommitView[] => result.commits;
 void svmCommits;
 const invalidInstructions: SvmStageInput = {
@@ -96,4 +96,4 @@ const invalidInstructions: SvmStageInput = {
     },
   ],
 };
-void [walletIntents, invalidInstructions];
+void [evmCommits, invalidInstructions];

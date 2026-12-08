@@ -582,6 +582,10 @@
             "type": "string",
             "maxLength": 160,
             "description": "Caller-owned idempotency key: a retry with the same key returns the same result."
+          },
+          "review": {
+            "type": "string",
+            "description": "The review cap (rcap_…) of an anonymous Build whose sender is one of your Aomi-managed wallets, to commit it as that wallet's account. Over HTTP send it as the aomi-cap header."
           }
         },
         "required": ["build", "digest"],
@@ -696,7 +700,18 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 30000
+              "maximum": 25000
+            },
+            "description": "Milliseconds to hold the poll open until something new arrives (capped at 25000)."
+          },
+          {
+            "name": "wait_ms",
+            "in": "query",
+            "description": "Alias of wait, the name GET /v1/builds/{id} uses. Send one of them.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 25000
             }
           }
         ],
@@ -2007,7 +2022,7 @@
       },
       "post": {
         "operationId": "buildevmPipeline",
-        "description": "The complete portable Build moves by value. EVM commit revalidates and re-simulates, then publishes an owner-bound durable cohort without invoking a wallet. Continue through the returned thread and Commit Service references. SVM commit does the same through the agent's Solana commit: exact-byte simulation, sized compute budget, a safety assessment of those bytes under the Build's transactionSafetyMode, then Commit Service commits.",
+        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment under the Build's transactionSafetyMode, the wallet's custody rules, then Commit Service commits.",
         "parameters": [
           {
             "$ref": "#/components/parameters/PipelineAgent"
@@ -2065,7 +2080,7 @@
       },
       "post": {
         "operationId": "stageevmPipeline",
-        "description": "The complete portable Build moves by value. EVM commit revalidates and re-simulates, then publishes an owner-bound durable cohort without invoking a wallet. Continue through the returned thread and Commit Service references. SVM commit does the same through the agent's Solana commit: exact-byte simulation, sized compute budget, a safety assessment of those bytes under the Build's transactionSafetyMode, then Commit Service commits.",
+        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment under the Build's transactionSafetyMode, the wallet's custody rules, then Commit Service commits.",
         "parameters": [
           {
             "$ref": "#/components/parameters/PipelineAgent"
@@ -2123,7 +2138,7 @@
       },
       "post": {
         "operationId": "simulateevmPipeline",
-        "description": "The complete portable Build moves by value. EVM commit revalidates and re-simulates, then publishes an owner-bound durable cohort without invoking a wallet. Continue through the returned thread and Commit Service references. SVM commit does the same through the agent's Solana commit: exact-byte simulation, sized compute budget, a safety assessment of those bytes under the Build's transactionSafetyMode, then Commit Service commits.",
+        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment under the Build's transactionSafetyMode, the wallet's custody rules, then Commit Service commits.",
         "parameters": [
           {
             "$ref": "#/components/parameters/PipelineAgent"
@@ -2181,7 +2196,7 @@
       },
       "post": {
         "operationId": "commitevmPipeline",
-        "description": "The complete portable Build moves by value. EVM commit revalidates and re-simulates, then publishes an owner-bound durable cohort without invoking a wallet. Continue through the returned thread and Commit Service references. SVM commit does the same through the agent's Solana commit: exact-byte simulation, sized compute budget, a safety assessment of those bytes under the Build's transactionSafetyMode, then Commit Service commits.",
+        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment under the Build's transactionSafetyMode, the wallet's custody rules, then Commit Service commits.",
         "parameters": [
           {
             "$ref": "#/components/parameters/IdempotencyKey"
@@ -2206,7 +2221,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PipelineEvmCommitResult"
+                  "$ref": "#/components/schemas/PipelineCommitResult"
                 }
               }
             }
@@ -2242,7 +2257,7 @@
       },
       "post": {
         "operationId": "buildsvmPipeline",
-        "description": "The complete portable Build moves by value. EVM commit revalidates and re-simulates, then publishes an owner-bound durable cohort without invoking a wallet. Continue through the returned thread and Commit Service references. SVM commit does the same through the agent's Solana commit: exact-byte simulation, sized compute budget, a safety assessment of those bytes under the Build's transactionSafetyMode, then Commit Service commits.",
+        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment under the Build's transactionSafetyMode, the wallet's custody rules, then Commit Service commits.",
         "parameters": [
           {
             "$ref": "#/components/parameters/PipelineAgent"
@@ -2300,7 +2315,7 @@
       },
       "post": {
         "operationId": "stagesvmPipeline",
-        "description": "The complete portable Build moves by value. EVM commit revalidates and re-simulates, then publishes an owner-bound durable cohort without invoking a wallet. Continue through the returned thread and Commit Service references. SVM commit does the same through the agent's Solana commit: exact-byte simulation, sized compute budget, a safety assessment of those bytes under the Build's transactionSafetyMode, then Commit Service commits.",
+        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment under the Build's transactionSafetyMode, the wallet's custody rules, then Commit Service commits.",
         "parameters": [
           {
             "$ref": "#/components/parameters/PipelineAgent"
@@ -2358,7 +2373,7 @@
       },
       "post": {
         "operationId": "simulatesvmPipeline",
-        "description": "The complete portable Build moves by value. EVM commit revalidates and re-simulates, then publishes an owner-bound durable cohort without invoking a wallet. Continue through the returned thread and Commit Service references. SVM commit does the same through the agent's Solana commit: exact-byte simulation, sized compute budget, a safety assessment of those bytes under the Build's transactionSafetyMode, then Commit Service commits.",
+        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment under the Build's transactionSafetyMode, the wallet's custody rules, then Commit Service commits.",
         "parameters": [
           {
             "$ref": "#/components/parameters/PipelineAgent"
@@ -2416,7 +2431,7 @@
       },
       "post": {
         "operationId": "commitsvmPipeline",
-        "description": "The complete portable Build moves by value. EVM commit revalidates and re-simulates, then publishes an owner-bound durable cohort without invoking a wallet. Continue through the returned thread and Commit Service references. SVM commit does the same through the agent's Solana commit: exact-byte simulation, sized compute budget, a safety assessment of those bytes under the Build's transactionSafetyMode, then Commit Service commits.",
+        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment under the Build's transactionSafetyMode, the wallet's custody rules, then Commit Service commits.",
         "parameters": [
           {
             "$ref": "#/components/parameters/IdempotencyKey"
@@ -2441,7 +2456,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PipelineSvmCommitResult"
+                  "$ref": "#/components/schemas/PipelineCommitResult"
                 }
               }
             }
@@ -3091,7 +3106,7 @@
       "get": {
         "operationId": "readBuild",
         "summary": "Read a Build or a session",
-        "description": "Authorization: an account token, Bearer cap_… from the run, or Bearer rcap_… from the Build's review link.",
+        "description": "Authorization: an account token, Bearer cap_… from the run, or Bearer rcap_… from the Build's review link. A cap may instead go in its own Aomi-Cap header.",
         "parameters": [
           {
             "in": "path",
@@ -3100,6 +3115,13 @@
             "schema": {
               "type": "string",
               "pattern": "^bld_[0-9a-f]{32}$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Aomi-Cap",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -3153,6 +3175,14 @@
               "type": "string",
               "pattern": "^bld_[0-9a-f]{32}$"
             }
+          },
+          {
+            "in": "header",
+            "name": "Aomi-Cap",
+            "schema": {
+              "type": "string"
+            },
+            "description": "The Build cap from the run (cap_…); Authorization: Bearer cap_… also works."
           },
           {
             "in": "header",
@@ -3661,6 +3691,10 @@
                 "properties": {
                   "enabled": {
                     "type": "boolean"
+                  },
+                  "accept": {
+                    "type": "boolean",
+                    "description": "The person accepts the warning shown for a package Aomi has not verified."
                   }
                 }
               }
@@ -5784,7 +5818,7 @@
           "agent": {
             "type": ["string", "null"],
             "pattern": "^[^/ ]+/[^/ ]+$",
-            "description": "The agent a new session runs as, publisher/name. A session keeps its agent: naming another is refused with thread_agent_mismatch. Unknown is 404 agent_not_found. A browser Origin other than Aomi's portal that the agent's allowed_origins does not list is 403 origin_not_allowed."
+            "description": "The agent a new session runs as, publisher/name. A session keeps its agent: naming another is refused with thread_agent_mismatch. Unknown is 404 agent_not_found. A public agent (aomi/main, audience public) admits any browser Origin; for a signed-in or partner agent, a browser Origin other than Aomi's portal that its allowed_origins does not list is 403 origin_not_allowed."
           },
           "model": {
             "type": ["string", "null"]
@@ -5818,6 +5852,14 @@
             "type": ["string", "null"],
             "pattern": "^w_[1-9][0-9]*$",
             "description": "Switch the session's active wallet for that wallet's chain family to this account wallet before the turn runs, with the same checks as PUT /api/thread/wallet: 404 wallet_not_found for an id that is not the caller's, 409 wallet_switch_pending while the family has pending work, 422 wallet_switch_unavailable where the signer is fixed."
+          },
+          "session_id": {
+            "type": ["string", "null"],
+            "description": "Alias of sessionId, the name the chat reply uses. Send one of them."
+          },
+          "sender": {
+            "type": ["string", "null"],
+            "description": "The wallet a headless caller acts as: an EVM address or a Solana public key. Fills userState's address for that family when userState names none, so the agent can stage for it."
           }
         }
       },
@@ -6783,6 +6825,17 @@
           },
           "active_wallet": {
             "$ref": "#/components/schemas/ActiveWallet"
+          },
+          "builds": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "On the poll page that reports a turn complete: the Builds of what that turn staged and did not commit, as POST /v1/run previews them. Pay and take each with POST /v1/builds/{id}/retrieve."
+          },
+          "cap": {
+            "type": "string",
+            "description": "With builds, for a caller without an account: the run capability (cap_...) that owns them, sent as Authorization: Bearer to read and retrieve."
           }
         }
       },
@@ -8394,7 +8447,8 @@
                   "description": "screening (native/verified/flagged/unverified/unknown), registry_sources, provider assessments. Approval is not issuer identity; absence is not spam."
                 },
                 "symbol": {
-                  "type": ["string", "null"]
+                  "type": ["string", "null"],
+                  "description": "Set only for Aomi's curated tokens and the native coin; null for any other token: refer to it by token_address, never by a ticker it claims."
                 },
                 "name": {
                   "type": ["string", "null"]
@@ -8866,6 +8920,7 @@
       "PipelineBuild": {
         "type": "object",
         "required": [
+          "family",
           "version",
           "status",
           "actions",
@@ -8876,7 +8931,7 @@
         ],
         "properties": {
           "version": {
-            "const": 2
+            "const": 4
           },
           "status": {
             "enum": ["staged", "simulated"]
@@ -8886,8 +8941,8 @@
           },
           "origin": {
             "type": "object",
-            "description": "The agent, activated packages and operations that assembled the actions. A Build whose origin names no agent was staged before Builds named one: simulate and commit refuse it with 422 restage.",
-            "required": ["agent", "operations"],
+            "description": "Where the actions were staged: the agent, the thread (a chat thread, or run:<id> for a stateless run) and the packages active there. Commit runs on that thread.",
+            "required": ["agent", "thread"],
             "properties": {
               "agent": {
                 "type": "string"
@@ -8898,8 +8953,8 @@
                   "type": "string"
                 }
               },
-              "operations": {
-                "type": "array"
+              "thread": {
+                "type": "string"
               }
             }
           },
@@ -8928,72 +8983,10 @@
             "readOnly": true,
             "additionalProperties": true,
             "description": "Server-authored exact operation evidence carried unchanged with the sealed EVM Build."
-          }
-        }
-      },
-      "PipelineEvmCommitResult": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["family", "status", "digest", "result", "requests"],
-        "properties": {
+          },
           "family": {
-            "const": "evm",
-            "description": "The result's chain family; the commit results of both families are one union tagged by it."
-          },
-          "status": {
-            "const": "committed",
-            "description": "Legacy preparation response label; returned CommitViews describe the durable cohort, which may already be invoked on replay."
-          },
-          "preparation_status": {
-            "const": "prepared"
-          },
-          "provider_invoked": {
-            "const": false,
-            "description": "This preparation endpoint did not invoke a provider. Returned CommitViews own the current cohort lifecycle."
-          },
-          "next_required_action": {
-            "type": "string",
-            "enum": ["submit_wallet_request", "continue_commit_cohort"]
-          },
-          "digest": {
-            "type": "string",
-            "pattern": "^sha256:[0-9a-f]{64}$"
-          },
-          "result": {
-            "type": "object",
-            "required": ["provider_invoked", "next_required_action"],
-            "properties": {
-              "provider_invoked": {
-                "const": false,
-                "description": "This preparation endpoint did not invoke a provider. Returned CommitViews own the current cohort lifecycle."
-              },
-              "next_required_action": {
-                "type": "string",
-                "enum": ["submit_wallet_request", "continue_commit_cohort"]
-              }
-            }
-          },
-          "requests": {
-            "type": "array",
-            "description": "Durable Action requests with ordered commitStages. Continue through canonical CommitViews; replay may recover an already invoked cohort.",
-            "items": {
-              "$ref": "#/components/schemas/ActionRequest"
-            }
-          },
-          "thread_id": {
-            "type": "string"
-          },
-          "actions": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Action"
-            }
-          },
-          "commits": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CommitView"
-            }
+            "enum": ["evm", "svm"],
+            "description": "The chain family of every action. A family route refuses another family's Build."
           }
         }
       },
@@ -9057,56 +9050,6 @@
             }
           }
         ]
-      },
-      "PipelineSvmCommitResult": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "family",
-          "status",
-          "digest",
-          "result",
-          "thread_id",
-          "commits"
-        ],
-        "properties": {
-          "family": {
-            "const": "svm",
-            "description": "The result's chain family; the commit results of both families are one union tagged by it."
-          },
-          "status": {
-            "const": "committed",
-            "description": "Legacy preparation response label; returned CommitViews describe the durable commits."
-          },
-          "preparation_status": {
-            "const": "prepared"
-          },
-          "provider_invoked": {
-            "const": false,
-            "description": "This preparation endpoint did not invoke a provider. Returned CommitViews own the lifecycle."
-          },
-          "next_required_action": {
-            "const": "submit_wallet_request"
-          },
-          "digest": {
-            "type": "string",
-            "pattern": "^sha256:[0-9a-f]{64}$"
-          },
-          "result": {
-            "type": "object",
-            "description": "The commit operation's result: what was committed and where it is signed."
-          },
-          "thread_id": {
-            "type": "string"
-          },
-          "commits": {
-            "type": "array",
-            "description": "Commit Service commits, in order. Sign, approve and follow them through the commit routes; Commit Service resends until the blockhash expires.",
-            "items": {
-              "$ref": "#/components/schemas/CommitView"
-            }
-          }
-        }
       },
       "PipelineSimulation": {
         "type": "object",
@@ -10349,6 +10292,45 @@
         },
         "required": ["funding_event", "action"],
         "type": "object"
+      },
+      "PipelineCommitResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "family",
+          "status",
+          "digest",
+          "result",
+          "thread_id",
+          "commits"
+        ],
+        "properties": {
+          "family": {
+            "enum": ["evm", "svm"]
+          },
+          "status": {
+            "const": "committed"
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          },
+          "result": {
+            "type": "object",
+            "description": "The commit tool's result: what was committed and where it is signed."
+          },
+          "thread_id": {
+            "type": "string",
+            "description": "The Build's thread, which owns the commits."
+          },
+          "commits": {
+            "type": "array",
+            "description": "Commit Service commits, in order. Sign, approve and follow them through the commit routes.",
+            "items": {
+              "$ref": "#/components/schemas/CommitView"
+            }
+          }
+        }
       }
     },
     "securitySchemes": {

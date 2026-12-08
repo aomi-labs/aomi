@@ -2,37 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 import { AomiClient } from "../client";
 import { AomiPipeline } from "./pipeline";
 import { Aomi } from "./aomi";
-import type { Action, ActionRequest } from "../agent/types";
 import type { CommitView } from "../commits";
 import type { EvmCommitResult } from "../pipeline/types";
 
-const request: ActionRequest = {
-  type: "execute_evm",
-  commitStages: ["direct:original:0"],
-  transactions: [
-    {
-      chain_id: 1,
-      from: "0x1111111111111111111111111111111111111111",
-      to: "0x2222222222222222222222222222222222222222",
-      data: "0x",
-      label: "Exact native transfer",
-      kind: "transaction",
-    },
-  ],
-};
-const action: Action = {
-  type: "action",
-  event_id: "event",
-  sequence: 1,
-  turn_id: "turn",
-  occurred_at: 1,
-  id: "original-action",
-  revision: 1,
-  state: "pending",
-  request,
-  created_at: 1,
-  expires_at: null,
-};
 const view: CommitView = {
   version: 1,
   commit_id: "00000000-0000-0000-0000-000000000001",
@@ -55,11 +27,22 @@ const preparation: EvmCommitResult = {
   status: "committed",
   digest: "digest",
   result: {},
-  requests: [request],
-  actions: [action],
   thread_id: view.thread_id,
   commits: [view],
 };
+const member = (id: string, index: number, order: string[]): CommitView => ({
+  ...view,
+  commit_id: id,
+  batch: {
+    batch_id: "batch-1",
+    index,
+    ordered_stage_ids: order,
+    ordered_commit_ids: order,
+    sources: [],
+    predecessor_commit_id: null,
+    review_digest: "batch-digest",
+  },
+});
 
 describe("durable public Pipeline continuation", () => {
   it("keeps Pipeline continuation and transaction safety on the Aomi facade", async () => {
@@ -147,21 +130,35 @@ describe("durable public Pipeline continuation", () => {
   });
 
   it.each([
-    { ...preparation, commits: undefined },
-    { ...preparation, requests: [{ ...request, commitStages: [] }] },
+    { ...preparation, commits: [] },
     {
       ...preparation,
       commits: [{ ...view, thread_id: "another-owner-scope" }],
     },
-    { ...preparation, commits: [{ ...view, stage_id: "another-stage" }] },
+    { ...preparation, commits: [{ ...view, chain_family: "svm" as const }] },
+    { ...preparation, commits: [view, view] },
+    { ...preparation, commits: [member("A", 0, ["A", "missing-member"])] },
     {
       ...preparation,
-      actions: [
-        { ...action, request: { ...request, commitStages: ["another-stage"] } },
+      commits: [member("A", 0, ["A", "B"]), member("B", 0, ["B", "A"])],
+    },
+    {
+      ...preparation,
+      commits: [member("A", 0, ["A"]), member("B", 1, ["A", "B"])],
+    },
+    {
+      ...preparation,
+      commits: [
+        member("A", 0, ["A", "A", "B"]),
+        member("B", 2, ["A", "A", "B"]),
       ],
     },
+    {
+      ...preparation,
+      commits: [member("A", 0, ["A", "B"]), { ...view, commit_id: "B" }],
+    },
   ])(
-    "fails closed before a wallet or request for an incomplete/mismatched cohort",
+    "fails closed before a wallet or request for an empty or foreign commit",
     (candidate) => {
       const fetch = vi.fn();
       const client = new AomiClient({
@@ -176,42 +173,20 @@ describe("durable public Pipeline continuation", () => {
     },
   );
 
-  it("resolves the complete cohort by immutable stages rather than response array order", () => {
-    const refs = ["direct:original:0", "direct:original:1"];
-    const ids = [view.commit_id, "00000000-0000-0000-0000-000000000002"];
-    const groupRequest: ActionRequest = {
-      ...request,
-      commitStages: refs,
-      transactions: [...request.transactions, ...request.transactions],
-    };
-    const members = refs.map(
-      (stage_id, index): CommitView => ({
-        ...view,
-        commit_id: ids[index]!,
-        stage_id,
-        batch: {
-          batch_id: "batch",
-          index,
-          ordered_stage_ids: refs,
-          ordered_commit_ids: ids,
-          sources: [],
-          predecessor_commit_id: index ? ids[0]! : null,
-          review_digest: "cohort-review",
-        },
-      }),
-    );
+  it("follows a complete batch whatever order its views arrive in", () => {
     const client = new AomiClient({
       baseUrl: "https://api.example",
       guest: false,
     });
     const controller = new AomiPipeline(client.pipeline, client).evm.commits({
       ...preparation,
-      requests: [groupRequest],
-      actions: [{ ...action, request: groupRequest }],
-      commits: [...members].reverse(),
+      commits: [member("B", 1, ["A", "B"]), member("A", 0, ["A", "B"])],
     });
     try {
-      expect(controller.all().map((member) => member.commit_id)).toEqual(ids);
+      expect(controller.all().map((view) => view.commit_id)).toEqual([
+        "B",
+        "A",
+      ]);
     } finally {
       controller.close();
     }

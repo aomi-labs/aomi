@@ -14,6 +14,7 @@ import type {
   EvmStageInput,
   EvmStagedBuild,
   PipelineCommitOptions,
+  PipelineCommitResult,
   PipelineDirectory,
   PipelineInvokeOptions,
   PipelineMutationOptions,
@@ -35,76 +36,12 @@ export class AomiEvmPipeline {
     private readonly capabilities: CommitCapabilities = {},
   ) {}
 
-  /** Continue the exact prepared cohort through the durable Commit lifecycle. */
+  /** Follow an EVM commit's Commit Service commits. */
   commits(
     preparation: EvmCommitResult,
     capabilities = this.capabilities,
   ): CommitController {
-    if (
-      !this.client ||
-      !preparation.thread_id ||
-      !preparation.actions?.length ||
-      !preparation.commits?.length
-    )
-      throw new Error("Durable Pipeline continuation is unavailable");
-    const refs = preparation.requests.flatMap((request) => {
-      if (request.type !== "execute_evm" || !request.commitStages?.length)
-        throw new Error("Pipeline request has no durable commit stages");
-      if (request.commitStages.length !== request.transactions.length)
-        throw new Error("Pipeline cohort cardinality mismatch");
-      return request.commitStages;
-    });
-    if (
-      preparation.actions.length !== preparation.requests.length ||
-      new Set(preparation.actions.map((action) => action.id)).size !==
-        preparation.actions.length ||
-      preparation.actions.some(
-        (action, index) =>
-          !action.id ||
-          JSON.stringify(action.request) !==
-            JSON.stringify(preparation.requests[index]),
-      )
-    )
-      throw new Error("Pipeline Action identity mismatch");
-    const savedViews = preparation.commits;
-    const views = refs.map((stage) => {
-      const matches = savedViews.filter((view) => view.stage_id === stage);
-      if (matches.length !== 1)
-        throw new Error("Pipeline cohort identity mismatch");
-      return matches[0]!;
-    });
-    if (
-      new Set(refs).size !== refs.length ||
-      refs.length !== preparation.commits.length ||
-      new Set(views.map((view) => view.commit_id)).size !== views.length ||
-      views.some(
-        (view, index) =>
-          view.chain_family !== "evm" ||
-          view.thread_id !== preparation.thread_id ||
-          view.stage_id !== refs[index] ||
-          (views.length > 1 &&
-            (!view.batch ||
-              view.batch.index !== index ||
-              view.batch.batch_id !== views[0]?.batch?.batch_id ||
-              view.batch.ordered_stage_ids.length !== refs.length ||
-              view.batch.ordered_stage_ids.some(
-                (stage, position) => stage !== refs[position],
-              ) ||
-              view.batch.ordered_commit_ids.length !== views.length ||
-              view.batch.ordered_commit_ids.some(
-                (id, position) => id !== views[position]?.commit_id,
-              ))),
-      )
-    )
-      throw new Error("Pipeline cohort identity mismatch");
-    const controller = new CommitController(
-      this.client,
-      preparation.thread_id,
-      capabilities,
-      "pipeline",
-    );
-    for (const view of views) controller.ingest(view);
-    return controller;
+    return follow(this.client, preparation, "evm", capabilities);
   }
 
   async build(
@@ -180,23 +117,7 @@ export class AomiSvmPipeline {
     preparation: SvmCommitResult,
     capabilities = this.capabilities,
   ): CommitController {
-    const { thread_id: threadId, commits } = preparation;
-    if (!this.client || !threadId || !commits?.length)
-      throw new Error("Durable Pipeline continuation is unavailable");
-    if (
-      commits.some(
-        (view) => view.chain_family !== "svm" || view.thread_id !== threadId,
-      )
-    )
-      throw new Error("Pipeline cohort identity mismatch");
-    const controller = new CommitController(
-      this.client,
-      threadId,
-      capabilities,
-      "pipeline",
-    );
-    for (const view of commits) controller.ingest(view);
-    return controller;
+    return follow(this.client, preparation, "svm", capabilities);
   }
 
   async build(
@@ -241,6 +162,47 @@ export class AomiSvmPipeline {
       build instanceof SvmBuild ? build : new SvmBuild(build, this.raw);
     return value.commit(options);
   }
+}
+
+/** A controller over the commits a Build's commit created on its thread. */
+function follow(
+  client: AomiClient | undefined,
+  { thread_id: threadId, commits }: PipelineCommitResult,
+  family: "evm" | "svm",
+  capabilities: CommitCapabilities,
+): CommitController {
+  if (!client || !threadId || !commits?.length)
+    throw new Error("Durable Pipeline continuation is unavailable");
+  // The controller keys views by id and trusts their batch links, so check
+  // both here: unique ids and, if batched, one batch whose order is exactly
+  // these ids, with every view in it and in its slot.
+  const ids = commits.map((view) => view.commit_id);
+  const cohort = commits.find((view) => view.batch)?.batch;
+  const order = cohort?.ordered_commit_ids;
+  if (
+    new Set(ids).size !== ids.length ||
+    (order &&
+      (order.length !== ids.length || order.some((id) => !ids.includes(id)))) ||
+    commits.some(
+      ({ chain_family, thread_id, commit_id, batch }) =>
+        chain_family !== family ||
+        thread_id !== threadId ||
+        (cohort &&
+          (!batch ||
+            batch.batch_id !== cohort.batch_id ||
+            batch.ordered_commit_ids.join() !== order?.join() ||
+            batch.ordered_commit_ids[batch.index] !== commit_id)),
+    )
+  )
+    throw new Error("Pipeline cohort identity mismatch");
+  const controller = new CommitController(
+    client,
+    threadId,
+    capabilities,
+    "pipeline",
+  );
+  for (const view of commits) controller.ingest(view);
+  return controller;
 }
 
 export interface AomiOperationBuildOptions extends PipelineMutationOptions {

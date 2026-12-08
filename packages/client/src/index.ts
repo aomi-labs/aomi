@@ -54,6 +54,7 @@ export type {
   PipelineAssetStandard,
   PipelineBalanceChange,
   PipelineCommitOptions,
+  PipelineCommitResult,
   PipelineBuildOrigin,
   PipelineExecutionScope,
   PipelineDirectory,

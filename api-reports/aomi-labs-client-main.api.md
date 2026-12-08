@@ -2984,7 +2984,7 @@ export class EvmBuild {
     // (undocumented)
     toJSON(): EvmSimulatedBuild;
     // (undocumented)
-    get version(): 2;
+    get version(): 4;
 }
 
 // @public (undocumented)
@@ -3012,26 +3012,7 @@ export interface EvmCallInput {
 export type EvmCommitMessage = EvmMessageCommit["message"];
 
 // @public (undocumented)
-export interface EvmCommitResult {
-    // (undocumented)
-    actions?: Action[];
-    // (undocumented)
-    commits?: CommitView[];
-    // (undocumented)
-    digest: string;
-    // (undocumented)
-    family: "evm";
-    // (undocumented)
-    next_required_action?: "submit_wallet_request" | "continue_commit_cohort";
-    preparation_status?: "prepared";
-    provider_invoked?: false;
-    requests: ActionRequest[];
-    result: unknown;
-    // (undocumented)
-    status: "committed";
-    // (undocumented)
-    thread_id?: string;
-}
+export type EvmCommitResult = PipelineCommitResult<"evm">;
 
 // @public (undocumented)
 export type EvmCommitTransaction = Extract<SignableCommit, {
@@ -3071,6 +3052,8 @@ export interface EvmSimulatedBuild {
     digest: string;
     // (undocumented)
     expiresAt: number;
+    // (undocumented)
+    family: "evm";
     readonly guardEvidence?: Record<string, unknown>;
     // (undocumented)
     origin: PipelineBuildOrigin;
@@ -3083,7 +3066,7 @@ export interface EvmSimulatedBuild {
     // (undocumented)
     transactionSafetyMode?: TransactionSafetyMode;
     // (undocumented)
-    version: 2;
+    version: 4;
 }
 
 // @public
@@ -3134,11 +3117,28 @@ export class EvmStaged {
     // (undocumented)
     toJSON(): EvmStagedBuild;
     // (undocumented)
-    get version(): 2;
+    get version(): 4;
 }
 
-// @public (undocumented)
-export type EvmStagedAction = Schemas["AssembledEvmTransaction"];
+// @public
+export interface EvmStagedAction extends StagedRecord {
+    // (undocumented)
+    chain_id: number;
+    // (undocumented)
+    data: string;
+    // (undocumented)
+    from: string;
+    // (undocumented)
+    gas?: string;
+    // (undocumented)
+    label: string;
+    // (undocumented)
+    pending_tx_id: number;
+    // (undocumented)
+    to: string;
+    // (undocumented)
+    value: string;
+}
 
 // @public (undocumented)
 export interface EvmStagedBuild {
@@ -3150,6 +3150,8 @@ export interface EvmStagedBuild {
     digest: string;
     // (undocumented)
     expiresAt: number;
+    // (undocumented)
+    family: "evm";
     readonly guardEvidence?: Record<string, unknown>;
     // (undocumented)
     origin: PipelineBuildOrigin;
@@ -3158,7 +3160,7 @@ export interface EvmStagedBuild {
     // (undocumented)
     transactionSafetyMode?: TransactionSafetyMode;
     // (undocumented)
-    version: 2;
+    version: 4;
 }
 
 // @public (undocumented)
@@ -3855,19 +3857,32 @@ export type PipelineAssetStandard = NonNullable<PipelineBalanceChange["standard"
 // @public (undocumented)
 export type PipelineBalanceChange = Schemas["PipelineBalanceChange"];
 
-// @public (undocumented)
+// @public
 export interface PipelineBuildOrigin {
     // (undocumented)
     agent: string;
     // (undocumented)
-    operations: PipelineOperationInvocation[];
-    // (undocumented)
     packages?: string[];
+    thread: string;
 }
 
 // @public (undocumented)
 export interface PipelineCommitOptions extends PipelineMutationOptions {
     idempotencyKey?: string;
+}
+
+// @public
+export interface PipelineCommitResult<Family extends "evm" | "svm" = "evm" | "svm"> {
+    // (undocumented)
+    commits: CommitView[];
+    // (undocumented)
+    digest: string;
+    // (undocumented)
+    family: Family;
+    result: Record<string, unknown>;
+    // (undocumented)
+    status: "committed";
+    thread_id: string;
 }
 
 // @public (undocumented)
@@ -4587,7 +4602,7 @@ export class SvmBuild {
     // (undocumented)
     toJSON(): SvmSimulatedBuild;
     // (undocumented)
-    get version(): 2;
+    get version(): 4;
 }
 
 // @public (undocumented)
@@ -4597,22 +4612,7 @@ export type SvmBuildAction = SvmStagedAction;
 export type SvmCluster = "solana:mainnet" | "solana:devnet" | "solana:testnet";
 
 // @public (undocumented)
-export interface SvmCommitResult {
-    commits: CommitView[];
-    // (undocumented)
-    digest: string;
-    // (undocumented)
-    family: "svm";
-    // (undocumented)
-    next_required_action?: "submit_wallet_request";
-    preparation_status?: "prepared";
-    // (undocumented)
-    provider_invoked?: false;
-    result: unknown;
-    // (undocumented)
-    status: "committed";
-    thread_id: string;
-}
+export type SvmCommitResult = PipelineCommitResult<"svm">;
 
 // @public (undocumented)
 export type SvmDirectInput = SvmStageInput;
@@ -4678,6 +4678,8 @@ export interface SvmSimulatedBuild {
     // (undocumented)
     expiresAt: number;
     // (undocumented)
+    family: "svm";
+    // (undocumented)
     origin: PipelineBuildOrigin;
     // (undocumented)
     simulation: PipelineSimulation;
@@ -4688,7 +4690,7 @@ export interface SvmSimulatedBuild {
     // (undocumented)
     transactionSafetyMode?: TransactionSafetyMode;
     // (undocumented)
-    version: 2;
+    version: 4;
 }
 
 // @public (undocumented)
@@ -4713,19 +4715,29 @@ export class SvmStaged {
     // (undocumented)
     toJSON(): SvmStagedBuild;
     // (undocumented)
-    get version(): 2;
+    get version(): 4;
 }
 
-// @public (undocumented)
-export type SvmStagedAction = {
-    lane: "instruction";
-    id: number;
-    instruction: Schemas["AssembledSvmInstruction"];
+// @public
+export type SvmStagedAction = StagedRecord & {
+    cluster: string;
+    payer: string;
+    description: string;
+} & ({
+    pending_ix_id: number;
+    program_id: string;
+    accounts: SvmAccountMeta[];
+    data_base64: string;
+    assembly?: Record<string, unknown>;
 } | {
-    lane: "transaction";
-    id: number;
-    transaction: Schemas["AssembledSvmTransaction"];
-};
+    pending_tx_id: number;
+    version: "legacy" | "v0";
+    instructions: AssembledSvmInstruction[];
+    address_lookup_tables: string[];
+    recent_blockhash?: string;
+    last_valid_block_height?: number;
+    preserve_blockhash?: boolean;
+});
 
 // @public (undocumented)
 export interface SvmStagedBuild {
@@ -4738,13 +4750,15 @@ export interface SvmStagedBuild {
     // (undocumented)
     expiresAt: number;
     // (undocumented)
+    family: "svm";
+    // (undocumented)
     origin: PipelineBuildOrigin;
     // (undocumented)
     status: "staged";
     // (undocumented)
     transactionSafetyMode?: TransactionSafetyMode;
     // (undocumented)
-    version: 2;
+    version: 4;
 }
 
 // @public (undocumented)
