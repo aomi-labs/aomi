@@ -28,7 +28,7 @@ export const fakeTxFrom = "0x00000000000000000000000000000000000a0a0a";
 
 /** How the host shows the `[tool]` turn's balance read once it answered. */
 export const balanceDisplay = {
-  icon: "token:eth",
+  icon: "glyph:coins" as const,
   title: {
     running: "Checking ETH balance",
     done: "Checked ETH balance",
@@ -64,7 +64,7 @@ export const balanceRunningDisplay = {
 
 /** How the host shows the `[tx]` turn's staged transfer. */
 export const sendDisplay = {
-  icon: "glyph:send",
+  icon: "glyph:send" as const,
   title: {
     running: "Preparing transaction",
     done: "Send 1 wei",

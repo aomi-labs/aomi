@@ -12,7 +12,8 @@ test("a tool turn keeps its trace beside the final answer", async ({
   await expect(
     step.getByText("Checked ETH balance", { exact: true }),
   ).toBeVisible();
-  await expect(widget.trace.getByText("1.5 ETH")).toBeVisible();
+  // The amount chip shows on the row and again in its opened detail.
+  await expect(widget.trace.getByText("1.5 ETH").first()).toBeVisible();
 });
 
 test("a call the host is still working on reads as running", async ({
