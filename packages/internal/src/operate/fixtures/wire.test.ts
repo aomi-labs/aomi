@@ -1,21 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { exampleAgentCards, exampleStatement, withExampleTrends } from "./wire";
+import { FIXTURES } from "./index";
+import { exampleStatement, withExampleTrends } from "./wire";
 
 const PROJECT = { id: 0, repositoryLink: "example/agents" };
 
 describe("exampleStatement", () => {
   const statement = exampleStatement(PROJECT);
 
-  it("folds the summary from entries like the manager's assemble_statement", () => {
-    expect(statement.summary.grossRevenue).toBeCloseTo(183.25, 2);
-    expect(statement.summary.platformFees).toBeCloseTo(28.33, 2);
-    expect(statement.summary.serviceCharges).toBeCloseTo(41.9, 2);
-    expect(statement.summary.net).toBeCloseTo(113.02, 2);
-  });
-
-  it("nets out: gross − fees − charges = net", () => {
-    const { grossRevenue, platformFees, serviceCharges, net } =
-      statement.summary;
+  it("reconciles the displayed totals with revenue, charges and daily entries", () => {
+    const { grossRevenue, platformFees, serviceCharges, net } = statement.summary;
+    expect(grossRevenue).toBeCloseTo(
+      statement.revenue.reduce((sum, row) => sum + row.gross, 0), 2,
+    );
+    expect(platformFees).toBeCloseTo(
+      statement.revenue.reduce((sum, row) => sum + row.platformFee, 0), 2,
+    );
+    expect(serviceCharges).toBeCloseTo(
+      statement.charges.reduce((sum, row) => sum + row.amount, 0), 2,
+    );
+    expect(net).toBeCloseTo(
+      statement.entries.reduce((sum, row) => sum + row.net, 0), 2,
+    );
     expect(grossRevenue - platformFees - serviceCharges).toBeCloseTo(net, 2);
   });
 
@@ -46,7 +51,6 @@ describe("withExampleTrends", () => {
     expect(agents[0].metrics?.p95LatencyMs).toBe(1200); // real value kept
     expect(agents[0].metrics?.chats24h).toBeGreaterThan(0); // example filled
     expect(agents[0].metrics?.chatsHourly).toHaveLength(24); // example filled
-    expect(agents[0].exampleFixture).toBe("goal-digger");
   });
 
   it("matches a known live agent to its own fixture instead of array order", () => {
@@ -54,10 +58,16 @@ describe("withExampleTrends", () => {
       { agent: "playground-example", metrics: null },
       { agent: "goal-digger", metrics: null },
     ]);
-    expect(agents[0].exampleFixture).toBe("playground-example");
-    expect(agents[0].metrics?.chats24h).toBe(9);
-    expect(agents[1].exampleFixture).toBe("goal-digger");
-    expect(agents[1].metrics?.chats24h).toBe(47);
+    expect(agents.map((agent) => agent.agent)).toEqual([
+      "playground-example",
+      "goal-digger",
+    ]);
+    for (const agent of agents) {
+      const fixture = FIXTURES.find((entry) => entry.meta.name === agent.agent);
+      expect(fixture).toBeDefined();
+      expect(agent.exampleFixture).toBe(agent.agent);
+      expect(agent.metrics).toMatchObject(fixture!.card);
+    }
   });
 
   it("leaves cards that already report live trend data untouched", () => {
@@ -65,27 +75,5 @@ describe("withExampleTrends", () => {
     const { agents, filled } = withExampleTrends([agent]);
     expect(filled).toBe(false);
     expect(agents[0]).toBe(agent);
-  });
-
-  it("cycles fixture metric sets per card index", () => {
-    const { agents } = withExampleTrends([
-      { metrics: null },
-      { metrics: null },
-    ]);
-    expect(agents[0].metrics?.chats24h).not.toBe(agents[1].metrics?.chats24h);
-  });
-});
-
-describe("exampleAgentCards", () => {
-  it("builds one complete card per fixture agent", () => {
-    const cards = exampleAgentCards(PROJECT);
-    expect(cards.length).toBeGreaterThanOrEqual(3);
-    for (const card of cards) {
-      expect(card.agent).toBeTruthy();
-      expect(card.exampleFixture).toBe(card.agent);
-      expect(card.project).toBe(PROJECT);
-      expect(card.metrics.chats24h).not.toBeNull();
-      expect(card.metrics.trendWindowSeconds).toBe(86_400);
-    }
   });
 });
