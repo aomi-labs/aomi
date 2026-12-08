@@ -4,10 +4,9 @@ import type {
   AccountGraphLinkedAccount,
   AccountGraphResponse,
 } from "../account/graph";
-import {
-  agentWalletKeys,
-  type AomiAgentWallet,
-  type AomiAgentWalletBalances,
+import type {
+  AomiAgentWallet,
+  AomiAgentWalletBalances,
 } from "../account/agent-wallets";
 import {
   AccountWalletsTransport,
@@ -47,26 +46,17 @@ export class AomiAccountWallets extends AccountWalletsTransport {
 
   /**
    * Make `wallet` the one `thread` trades with: a `w_` id for its family, or
-   * an agent wallet for each family it has a key for. For a thread that has
-   * not started yet, `aomi.agent.thread(id, { wallet })` instead.
+   * an agent wallet for every family it has a key for, in one switch. For a
+   * thread that has not started yet, `aomi.agent.thread(id, { wallet })`.
    */
-  async use(
+  use(
     wallet: string | AomiAgentWallet,
     options: { thread: string },
   ): Promise<AomiThreadWallet> {
-    const ids =
-      typeof wallet === "string"
-        ? [wallet]
-        : Object.values(agentWalletKeys(wallet));
-    if (!ids.length)
-      throw new AomiError(
-        "agent_wallet_provisioning",
-        "The agent wallet has no key yet; list it again in a moment",
-      );
-    let switched: AomiThreadWallet = { active_wallet: {} };
-    for (const id of ids)
-      switched = await this.setThreadWallet(options.thread, id);
-    return switched;
+    return this.setThreadWallet(
+      options.thread,
+      typeof wallet === "string" ? wallet : { agent_wallet_id: wallet.id },
+    );
   }
 
   /** An agent wallet's balances per network (`id` from `list()`). */

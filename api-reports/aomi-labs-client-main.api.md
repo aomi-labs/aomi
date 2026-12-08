@@ -755,7 +755,7 @@ export class AomiAccountWallets extends AccountWalletsTransport {
     list(options?: {
         signal?: AbortSignal;
     }): Promise<AomiAccountWallet[]>;
-    use(id: string, options: {
+    use(wallet: string | AomiAgentWallet, options: {
         thread: string;
     }): Promise<AomiThreadWallet>;
 }
@@ -771,7 +771,9 @@ export class AomiAgent {
     readonly raw: AomiClient["agent"];
     // (undocumented)
     run(prompt: string, options?: AgentRunOptions): AgentRun;
-    thread(id?: string): Thread;
+    thread(id?: string, options?: {
+        wallet?: AomiAgentWallet;
+    }): Thread;
     readonly threads: {
         list(options?: {
             cursor?: string;

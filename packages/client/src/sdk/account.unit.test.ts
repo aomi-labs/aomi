@@ -94,12 +94,8 @@ describe("aomi.account", () => {
     };
     const { aomi, calls } = backend({
       "POST /v1/account/agent-wallets": () => Response.json(wallet),
-      "PUT /api/thread/wallet": (body) =>
-        Response.json({
-          active_wallet: (body as { id: string }).id === "w_4"
-            ? { evm: "w_4" }
-            : { evm: "w_4", svm: "w_5" },
-        }),
+      "PUT /api/thread/wallet": () =>
+        Response.json({ active_wallet: { evm: "w_4", svm: "w_5" } }),
     });
 
     const made = await aomi.account.wallets.createAgentWallet({
@@ -114,12 +110,8 @@ describe("aomi.account", () => {
       aomi.account.wallets.use(made, { thread: "t1" }),
     ).resolves.toEqual({ active_wallet: { evm: "w_4", svm: "w_5" } });
     expect(calls.slice(1).map((call) => call.body)).toEqual([
-      { id: "w_4" },
-      { id: "w_5" },
+      { agent_wallet_id: made.id },
     ]);
-    await expect(
-      aomi.account.wallets.use({ ...made, addresses: [] }, { thread: "t1" }),
-    ).rejects.toMatchObject({ code: "agent_wallet_provisioning" });
   });
 
   it("reads, switches and connects packages on the contract paths", async () => {

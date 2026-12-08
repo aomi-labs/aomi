@@ -211,15 +211,18 @@ export class AccountWalletsTransport {
     return { pause_all: record.pause_all };
   }
 
-  /** Make `id` the thread's active wallet for its family. */
+  /**
+   * Make a wallet the thread's active one: a `w_` id for its family, or
+   * `{ agent_wallet_id }` for every key of that agent wallet, all or none.
+   */
   async setThreadWallet(
     threadId: string,
-    id: string,
+    wallet: string | { agent_wallet_id: string },
   ): Promise<AomiThreadWallet> {
     const body = asRecord(
       await this.request("PUT", walletPaths.threadWallet, {
         sessionId: threadId,
-        body: { id },
+        body: typeof wallet === "string" ? { id: wallet } : wallet,
       }),
     );
     return { active_wallet: activeWalletOf(body?.active_wallet) ?? {} };
