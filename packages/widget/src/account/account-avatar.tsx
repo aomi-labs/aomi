@@ -61,7 +61,9 @@ export function AccountAvatar({
   size = 28,
   className = "",
 }: AccountAvatarProps) {
-  const radius = Math.round(size / 4);
+  // The radius ladder: a control-size avatar matches the tiles beside it.
+  const radius =
+    size >= 28 ? "var(--aomi-radius-control)" : "var(--aomi-radius-chip)";
   if (!seed) {
     return (
       <span
@@ -109,12 +111,12 @@ export function AccountAvatar({
       aria-hidden="true"
       focusable="false"
       data-account-avatar=""
-      className={`shrink-0 ${className}`}
+      className={`shrink-0 overflow-hidden ${className}`}
+      style={{ borderRadius: radius }}
     >
       <rect
         width="40"
         height="40"
-        rx="10"
         fill={HUES[draw(2) % HUES.length]}
         data-avatar-ground=""
       />
