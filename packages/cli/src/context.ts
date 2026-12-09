@@ -77,6 +77,8 @@ export type ConnectFlags = {
   cluster?: SvmCluster;
   rpcUrl?: string;
   chain?: number | "solana";
+  /** The most one x402 payment may take, in atomic USDC. */
+  maxPay?: string;
 };
 
 export const baseUrlOf = (flags: ConnectFlags, state = loadState()) =>
@@ -262,7 +264,10 @@ export async function connect(
     const aomi = new Aomi({
       baseUrl,
       apiKey: flags.apiKey ?? process.env.AOMI_API_KEY,
-      ...(signer.evm || signer.svm ? { signer } : {}),
+      ...(signer.evm || signer.svm
+        ? // At most 1 USDC per payment unless --max-pay says otherwise.
+          { signer, paymentTerms: { amount: flags.maxPay ?? "1000000" } }
+        : {}),
       ...as,
     });
     sending.set(aomi, { baseUrl, rpc });
@@ -715,6 +720,13 @@ export function clientIdOf(state = loadState()): string {
   const clientId = randomUUID();
   updateState({ clientId });
   return clientId;
+}
+
+/** `--max-pay 1.50` as atomic USDC (6 decimals). */
+export function parseUsdc(value: string): string {
+  const match = /^(\d+)(?:\.(\d{1,6}))?$/.exec(value.trim());
+  if (!match) throw usage(`--max-pay takes USDC such as 1.50, not ${value}`);
+  return BigInt(match[1] + (match[2] ?? "").padEnd(6, "0")).toString();
 }
 
 export function parseChain(value: string): number | "solana" {

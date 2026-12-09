@@ -25,7 +25,7 @@ import { AomiCommits } from "./commits";
 import { AomiWallets } from "./wallets";
 import type { TransactionSafetyTransport } from "../transaction-safety";
 import { AomiAccount } from "./account";
-import { createPaymentClient } from "../payment";
+import { createPaymentClient, type PaymentTerms } from "../payment";
 import { AccountCreditsTransport } from "../account/credits";
 
 /** `baseUrl` defaults to https://aomi.chat. */
@@ -49,12 +49,15 @@ type AomiExecutionOptions =
   | {
       /** What signs this process's commits: `viemSigner(...)`, `solanaSigner(...)`. */
       signer?: Wallets;
+      /** What the signer may pay per x402 challenge; any amount without it. */
+      paymentTerms?: PaymentTerms;
       actions?: never;
       commits?: CommitCapabilities;
     }
   | {
       actions?: ActionCapabilities;
       signer?: never;
+      paymentTerms?: never;
       commits?: CommitCapabilities;
     };
 
@@ -101,6 +104,7 @@ export class Aomi {
       actions,
       commits,
       signer,
+      paymentTerms,
       auth,
       cookieSession,
       ...unmanagedClientOptions
@@ -115,7 +119,9 @@ export class Aomi {
       ...clientOptions,
       fetch: fetchImpl,
       // A signer pays with its own wallets; without one, the caller's x402 client.
-      x402: (wallet && createPaymentClient(wallet)) ?? clientOptions.x402,
+      x402:
+        (wallet && createPaymentClient(wallet, paymentTerms)) ??
+        clientOptions.x402,
     };
 
     if (
