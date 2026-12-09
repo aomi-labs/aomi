@@ -42,7 +42,7 @@ export const rootMetadata: LandingMetadata = {
     siteName: "Aomi",
     images: [
       {
-        url: "/api/og",
+        url: "/og.png",
         width: 1200,
         height: 630,
         alt: "Aomi - Best Blockchain Harness for Agentic AI",
@@ -56,7 +56,7 @@ export const rootMetadata: LandingMetadata = {
     title: "Best Blockchain Harness for Agentic AI | Aomi",
     description:
       "Blockchain AI infrastructure for Web3 builders and enterprise. Embed AI features with our React SDK, transact with Skills. Universal Smart Contract support, human-in-the-loop, multi-chain.",
-    images: ["/api/og"],
+    images: ["/og.png"],
     creator: "@aomi_labs",
   },
 };

@@ -128,8 +128,9 @@ Its API and fresh-install checks use that job's widget build. A standalone
 The advisory PR smoke checks Cloudflare staging Chat and the immutable Build
 preview for the PR SHA. The required Portal browser contracts exercise the PR's
 Portal build. The nightly fallback smoke checks both canonical staging hosts.
-Production Chat's page Worker rolls back through `aomi-labs/release`'s Release /
-Rollback. The frontend Vercel rollback covers Build, Base and Landing.
+Chat and Landing ship as Cloudflare page Workers through `aomi-labs/release`
+(Release / Staging, RC, Promote) and roll back through its Release / Rollback.
+Vercel never builds Landing. The frontend Vercel rollback covers Build and Base.
 
 Lockfiles, root build configuration, shared source, selector changes, unknown
 paths, unavailable comparisons, and every production candidate default to the

@@ -1,6 +1,7 @@
 import { defineConfig, mergeConfig, type Plugin } from "vite";
 import mdx from "fumadocs-mdx/vite";
 import { appConfig, loadAppEnv } from "@aomi-labs/app-kit/vite";
+import { hosted } from "@aomi-labs/app-kit/platform";
 import { fileURLToPath } from "node:url";
 import { resolve, join } from "node:path";
 import { globSync, readdirSync, statSync } from "node:fs";
@@ -111,6 +112,9 @@ const docsRedirects = Object.fromEntries([
 ]);
 export default defineConfig(async ({ mode }) => {
   const env = loadAppEnv(root, mode);
+  // The review page and the prerendered /skill.md name this API.
+  if (hosted(env) && !env.NEXT_PUBLIC_BACKEND_URL)
+    throw new Error("A hosted Landing build needs NEXT_PUBLIC_BACKEND_URL");
   const docsMdx = await mdx(await import("./source.config.ts"));
   const transformMdx = docsMdx.transform;
   if (typeof transformMdx !== "function")
@@ -123,9 +127,7 @@ export default defineConfig(async ({ mode }) => {
   const base = appConfig({
     root,
     env,
-    publicEnv: {
-      NEXT_PUBLIC_BACKEND_URL: env.BACKEND_URL || "http://127.0.0.1:8080",
-    },
+    publicEnv: { NEXT_PUBLIC_BACKEND_URL: "http://127.0.0.1:8080" },
     plugins: [docsMdx, researchFiles],
     protect: ["**/apps/landing/src/**"],
     nitro: {
@@ -133,6 +135,10 @@ export default defineConfig(async ({ mode }) => {
       // the posts, docs examples and research data they link to. Redirects,
       // proxies, public files and per-request routes stay off the list.
       prerender: {
+        // A page that fails to render must fail the build, not ship as missing.
+        failOnError: true,
+        // /about is about.html: served at /about, never redirected to /about/.
+        autoSubfolderIndex: false,
         routes: [
           "/",
           "/about",
@@ -150,7 +156,6 @@ export default defineConfig(async ({ mode }) => {
           "/examples/polymarket",
           "/playground/configurator",
           "/skill.md",
-          "/skill",
           "/agents.md",
           "/agents/build.md",
           "/agents/transact.md",
@@ -178,6 +183,8 @@ export default defineConfig(async ({ mode }) => {
       },
       routeRules: {
         ...docsRedirects,
+        // Shared cards cached the old image URL.
+        "/api/og": { redirect: { to: "/og.png", status: 308 } },
         // Public files bypass Start; keep the registry handler's cache policy on existing assets.
         ...Object.fromEntries(
           globSync("**/*.json", { cwd: resolve(root, "public/r") }).map(

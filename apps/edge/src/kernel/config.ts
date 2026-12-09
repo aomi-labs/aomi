@@ -24,10 +24,7 @@ export type Config = {
     upstream: string | null;
     trustedOrigins: readonly string[];
   };
-  landing: {
-    hosts: ReadonlySet<string>;
-    upstream: string | null;
-  };
+  landing: { hosts: ReadonlySet<string> };
   build: {
     hosts: ReadonlySet<string>;
     upstream: string | null;
@@ -134,10 +131,7 @@ export function config(env: EdgeEnv): Config {
       upstream: origin(env.PORTAL_UPSTREAM_ORIGIN),
       trustedOrigins: list(env.PORTAL_TRUSTED_ORIGINS),
     },
-    landing: {
-      hosts: hosts(env.LANDING_HOSTS),
-      upstream: origin(env.LANDING_UPSTREAM_ORIGIN),
-    },
+    landing: { hosts: hosts(env.LANDING_HOSTS) },
     build: {
       hosts: hosts(env.BUILD_HOSTS),
       upstream: origin(env.BUILD_UPSTREAM_ORIGIN),
