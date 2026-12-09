@@ -32,7 +32,7 @@ arm64. Vercel recommends zstd compression for VCR pushes.
 # from the repo root (see vercel.com/docs/container-registry for login)
 docker buildx build \
   --platform linux/amd64 \
-  --build-arg AOMI_SDK_REF=<released aomi-sdk sha> \
+  --build-arg AOMI_SDK_REF=<aomi-sdk rev in product-mono aomi/Cargo.toml> \
   --build-arg AOMI_REF=<aomi sha with the smither package> \
   --secret id=gh_token,env=GH_TOKEN \
   --output "type=image,name=vcr.vercel.com/<team>/<project>/build-runner:v1,push=true,oci-mediatypes=true,compression=zstd,compression-level=3,force-compression=true" \
@@ -48,9 +48,13 @@ resolves base tooling again; warm builds reuse those layers until their inputs
 change or the builder evicts them. The SDK and Smither builds still use the
 explicit refs supplied by the caller.
 
-Rebuild on aomi-sdk releases (pin `AOMI_SDK_REF` to the release sha — image
-releases are the freshness mechanism; runs execute with
-`AOMI_ALLOW_STALE_SDK=1` and never `git fetch`).
+`AOMI_SDK_REF` has no default. It is the host's aomi-sdk pin in product-mono
+`aomi/Cargo.toml`, so the runner never builds a package the host cannot judge.
+product-mono CI reads it from there (`ci/images.py runner-sdk`) and labels the
+image `build.aomi.runner-sdk`. Release / Staging in aomi-labs/release rebuilds
+the runner when that label is not the deployed SHA's pin, so a pin bump in
+product-mono reaches the runner with no edit here. Runs execute with
+`AOMI_ALLOW_STALE_SDK=1` and never `git fetch`.
 
 ## Wiring the package (staging first)
 

@@ -11,7 +11,7 @@
 #
 # Build (see README.md for the VCR push flow):
 #   docker build -t build-runner \
-#     --build-arg AOMI_SDK_REF=<released sha> \
+#     --build-arg AOMI_SDK_REF=<host pin, product-mono aomi/Cargo.toml> \
 #     --build-arg AOMI_REF=<aomi repo sha> \
 #     --secret id=gh_token,env=GH_TOKEN \
 #     infra/build-runner
@@ -61,9 +61,12 @@ WORKDIR /workspace
 # of the build artifacts inside this same RUN so the layer stays small.
 # In-sandbox package compiles start colder for it — revisit if validate gets
 # slow enough to matter.
-ARG AOMI_SDK_REF=62a1a20b6da5545b74e179e3d625dd5b6c5fd9e5
+# No default: the caller passes the host's aomi-sdk pin (product-mono
+# ci/images.py runner-sdk), so this file never holds a copy that drifts.
+ARG AOMI_SDK_REF
 ENV AOMI_RUNNER_SDK_REVISION=${AOMI_SDK_REF}
 RUN --mount=type=secret,id=gh_token \
+    : "${AOMI_SDK_REF:?pass --build-arg AOMI_SDK_REF, the aomi-sdk rev in product-mono aomi/Cargo.toml}"; \
     GH_TOKEN=$(cat /run/secrets/gh_token 2>/dev/null || true); \
     git clone "https://${GH_TOKEN:+${GH_TOKEN}@}github.com/aomi-labs/aomi-sdk.git" aomi-sdk \
     && git -C aomi-sdk remote set-url origin https://github.com/aomi-labs/aomi-sdk.git \
