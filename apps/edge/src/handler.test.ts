@@ -241,7 +241,7 @@ describe("CORS", () => {
         headers: {
           Origin: "https://anyone.example",
           "Access-Control-Request-Method": "POST",
-          "Access-Control-Request-Headers": "authorization,content-type,payment-signature",
+          "Access-Control-Request-Headers": "authorization,aomi-cap,content-type,payment-signature",
         },
       }),
       env,
@@ -252,6 +252,7 @@ describe("CORS", () => {
     expect(response.headers.get("Access-Control-Allow-Credentials")).toBeNull();
     expect(response.headers.get("Access-Control-Allow-Headers")).toMatch(/Authorization/);
     expect(response.headers.get("Access-Control-Allow-Headers")).toMatch(/Payment-Signature/);
+    expect(response.headers.get("Access-Control-Allow-Headers")).toMatch(/Aomi-Cap/);
   });
 
   it("a bot's Mini App can ask for its user's wallet from any site, without credentials", async () => {
@@ -839,6 +840,43 @@ describe("One Aomi HTTP mirror", () => {
     expect(upstream.headers.get("cookie")).toBeNull();
     expect(upstream.headers.get("x-venue-trace")).toBeNull();
     expect(upstream.headers.get("x-real-ip")).toBe("203.0.113.10");
+  });
+
+  it("forwards a review cap only with the Build it names, beside the account token", async () => {
+    const log: Request[] = [];
+    for (const path of ["", "/commit"])
+      await handleRequest(
+        new Request(`${build}${path}`, {
+          method: path ? "POST" : "GET",
+          headers: { Authorization: "Bearer account-token", "Aomi-Cap": "rcap_one" },
+          ...(path ? { body: "{}" } : {}),
+        }),
+        env,
+        async (request) => {
+          log.push(request);
+          return Response.json({});
+        },
+      );
+    expect(log.map((request) => new URL(request.url).pathname)).toEqual([
+      "/v1/builds/bld_00000000000000000000000000000001",
+      "/v1/builds/bld_00000000000000000000000000000001/commit",
+    ]);
+    for (const upstream of log) {
+      expect(upstream.headers.get("aomi-cap")).toBe("rcap_one");
+      expect(upstream.headers.get("authorization")).toBe("Bearer account-token");
+    }
+    // Another path never carries it: it is no Build route.
+    expect(
+      (
+        await handleRequest(
+          new Request("https://api-staging.aomi.dev/v1/builds", {
+            headers: { "Aomi-Cap": "rcap_one" },
+          }),
+          env,
+          never,
+        )
+      ).status,
+    ).toBe(404);
   });
 
   it("hands back the 402 challenge and the receipt to any browser origin", async () => {

@@ -35,6 +35,7 @@ Omit `target` to use `aomi/main`, or select an agent with
 | Guest           | The operation is available without an account         | [`src/agent/guest.ts`](./src/agent/guest.ts) and [`src/pipeline/guest.ts`](./src/pipeline/guest.ts) |
 | OAuth           | A user authorizes a CLI, agent, or server process     | [`src/oauth/device.ts`](./src/oauth/device.ts) · `pnpm example:oauth`                               |
 | Account credits | A signed-in process reads or purchases durable credit | [`src/account/credits.ts`](./src/account/credits.ts) · `pnpm example:account:credits`               |
+| Agent wallet    | An OAuth agent trades from its own Aomi agent wallet  | [`src/oauth/agent-wallet.ts`](./src/oauth/agent-wallet.ts) · `pnpm example:oauth:agent-wallet`      |
 
 The OAuth example uses a provisioned public client and device login—never a
 client secret. Device clients are bound to one exact REST resource. The example
@@ -82,6 +83,25 @@ const aomi = new Aomi({
 Treat the stored value like a password: it contains rotating refresh tokens.
 Do not commit the local file or print the snapshot. Browser OAuth uses
 non-exportable DPoP keys and intentionally remains memory-only.
+
+## One agent wallet per agent
+
+[`src/oauth/agent-wallet.ts`](./src/oauth/agent-wallet.ts) signs in with device
+OAuth, finds or creates an agent wallet named `AOMI_AGENT_WALLET_NAME`, prints
+its deposit addresses and balances, starts a thread on it and sends
+`AOMI_PROMPT`. The OAuth client needs the `/v1/agent` resource and `aomi:act`.
+
+```sh
+AOMI_OAUTH_CLIENT_ID=<client_id> \
+AOMI_PROMPT="Swap 1 USDC to ETH on Base" \
+pnpm example:oauth:agent-wallet
+```
+
+The default prompt only reads. A trade waits for the owner to approve it on
+Aomi, because a new wallet starts every connection in Ask. The owner can set
+this connection to Instant on the wallet in Settings. Set `AOMI_WAIT=1` to wait
+for the commits to settle. Withdraw, pause and rule changes stay with the
+owner's portal session.
 
 ## Other useful examples
 

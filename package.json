@@ -18,6 +18,7 @@
     "example:pipeline:guest": "pnpm --filter @aomi-labs/example-headless-client pipeline:guest",
     "example:oauth": "pnpm --filter @aomi-labs/example-headless-client oauth",
     "example:oauth-token": "pnpm --filter @aomi-labs/example-headless-client oauth:token",
+    "example:oauth:agent-wallet": "pnpm --filter @aomi-labs/example-headless-client oauth:agent-wallet",
     "example:walkthrough": "pnpm --filter @aomi-labs/example-headless-client walkthrough",
     "example:wallet-terminal": "pnpm --filter @aomi-labs/example-headless-client wallet-terminal",
     "example:web-sign": "pnpm --filter @aomi-labs/example-web-sign dev",

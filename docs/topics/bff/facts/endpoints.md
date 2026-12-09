@@ -71,8 +71,9 @@ On the api host, the Edge forwards the One Aomi HTTP mirror to api-server:
 `GET /v1/catalog`, `/v1/catalog/dsl` and `/v1/catalog/{publisher}/{name}`,
 `POST /v1/run`, `GET /v1/builds/{bld_id}` and
 `POST /v1/builds/{bld_id}/retrieve` and `/commit`. It checks no credential
-there; `Authorization` (an account token, `Bearer cap_…` or `Bearer rcap_…`) and
-`Payment-Signature` pass through untouched, and `Payment-Required` and
+there; `Authorization` (an account token, `Bearer cap_…` or `Bearer rcap_…`),
+`Aomi-Cap` (a review cap sent beside an account token) and
+`Payment-Signature` pass through untouched, and any origin may send them. `Payment-Required` and
 `Payment-Response` come back. `/.well-known/x402` lists each operation with a
 Build price that a `cap` opens, with its Bazaar listing. `pnpm generate:contracts`
 writes it, `MCP_TOOL_SCOPES`, the SDK's `ROUTE_SCOPES` and the tool tables in
