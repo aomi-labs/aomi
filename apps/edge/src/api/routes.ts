@@ -77,12 +77,13 @@ export const CORS: Record<RouteName, CorsPolicy> = {
     maxAge: 1728000,
   },
   // The One Aomi HTTP mirror: credentials travel in Authorization (an account
-  // token or a Build `cap_`) and x402 headers, never in cookies, so any origin
-  // may call it, including the Build review page.
+  // token or a Build `cap_`), Aomi-Cap (a review cap beside an account token)
+  // and x402 headers, never in cookies, so any origin may call it, including
+  // the Build review page.
   builds: {
     origin: "any",
     methods: ["GET", "HEAD", "POST"],
-    headers: ["Authorization", "Content-Type", "Idempotency-Key", "Payment-Signature", "X-Request-Id"],
+    headers: ["Authorization", "Aomi-Cap", "Content-Type", "Idempotency-Key", "Payment-Signature", "X-Request-Id"],
     expose: ["Payment-Required", "Payment-Response", "Retry-After", "X-Request-Id"],
     maxAge: 1728000,
   },
@@ -139,13 +140,15 @@ const MIRROR_ROUTES: readonly [RegExp, readonly string[]][] = [
 
 /**
  * What the mirror forwards: the caller's own Authorization (an account token
- * or `Bearer cap_…`, untouched) and the x402 payment signature. Cookies and
+ * or `Bearer cap_…`, untouched), its `Aomi-Cap` review cap and the x402
+ * payment signature. Cookies and
  * router headers never reach the API Server; every response header comes
  * back, `Payment-Required` and `Payment-Response` included.
  */
 const MIRROR_HEADERS: HeaderPolicy = {
   request: new Set([
     "authorization",
+    "aomi-cap",
     "accept",
     "content-type",
     "content-length",
