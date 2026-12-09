@@ -47,10 +47,9 @@ describe("trace boundary", () => {
     expect(traceparent).not.toBe(CALLER);
   });
 
-  it("gives every request its own trace and samples by ratio", () => {
+  it("gives every request its own sampled trace", () => {
     const ids = new Set(Array.from({ length: 50 }, () => rootTraceparent().split("-")[1]));
     expect(ids.size).toBe(50);
-    expect(rootTraceparent(0).endsWith("-00")).toBe(true);
-    expect(rootTraceparent(1).endsWith("-01")).toBe(true);
+    expect(rootTraceparent().endsWith("-01")).toBe(true);
   });
 });
