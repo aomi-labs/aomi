@@ -29,22 +29,12 @@ Bearer, and device-authorization components. The exact resources and scope
 vocabulary live in `policy.ts` and `better-auth/oauth-policy.ts`. A
 dynamically registered client bound to the retired Agent or Pipeline MCP is
 rebound to the unified MCP on the same host at its next authorize; custom
-Aomi token, refresh, registration, PKCE, or revocation endpoints are not part
-of this architecture.
+Aomi token, refresh, registration, PKCE, or revocation implementations are not
+part of this architecture.
 
-Access tokens live five minutes. A refresh token lives 90 days on an MCP
-resource (the Aomi MCP and every agent MCP) and 30 days on the REST resources,
-set per resource in `auth.ts` and `oauth/agent-mcp-resource.ts`. The global
-`refreshTokenExpiresIn` is the 90-day ceiling, so a grant that names no
-resource (OIDC-only) also gets 90 days. Every refresh rotates the token and
-restarts its lifetime, so an agent signs in once per machine and stays
-connected while it is used. A refresh does not need the browser session it
-was granted from, which expires after 7 days unused. Signing out of a live
-session (`session.delete.before` in `auth.ts`) revokes the MCP refresh tokens
-that session granted. Better Auth's back-channel logout keeps every
-`offline_access` refresh token. A session deleted because it expired revokes
-nothing. Settings → Connections removes one client's consent and tokens
-across the account (`DELETE /v1/account/connections/oauth/:client_id`).
+MCP refresh tokens live 90 days and every refresh restarts that; REST resources
+keep 30 days. Signing out of a live session revokes the MCP refresh tokens it
+granted (`session.delete.before` in `auth.ts`).
 
 A client's declared `grant_types` are a request, not a contract: clients list
 every grant they can use with any authorization server. Both registration

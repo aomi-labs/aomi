@@ -6,7 +6,6 @@ import { cimd } from "@better-auth/cimd";
 import { oauthDeviceAuthorization } from "@better-auth/oauth-provider";
 import { accountRateLimitStorage } from "../rate-limit";
 import { currentPool } from "../db/pool";
-import { revokeSessionRefreshTokens } from "../db/queries";
 import {
   getOrCreateAomiUserForBetterAuthSession,
   linkAnonymousCanonicalAccount,
@@ -32,15 +31,6 @@ import { aomiWidgetOAuthBootstrapPlugin } from "./widget-bootstrap-plugin";
 import { observeBetterAuthFailure } from "./failure-observer";
 
 type Env = Record<string, string | undefined>;
-
-/**
- * How long an MCP grant lives without being used. The access token stays five
- * minutes; refresh rotation with reuse detection guards the refresh token.
- */
-const MCP_REFRESH_TOKEN_TTL = 90 * 24 * 60 * 60;
-
-const isMcpPolicy = (policy: { kind: string }) =>
-  policy.kind === "mcp" || policy.kind === "agentMcp";
 
 const DEVICE_CODE_FIELDS: Record<string, string> = {
   deviceCode: "device_code",
@@ -194,15 +184,15 @@ export function createAuth(input: Env) {
     databaseHooks: {
       session: {
         delete: {
-          // Signing out ends the MCP grants the session consented to. Their
-          // refresh tokens carry `offline_access`, which Better Auth's
-          // back-channel logout keeps (OIDC Back-Channel Logout 1.0 §2.7). A
-          // session deleted after it expired is cleanup, not a sign-out, so
-          // its agents stay connected. The token's `session_id` is cleared
-          // with the row, so this runs before the delete.
+          // Signing out ends the MCP grants the session gave: Better Auth keeps
+          // `offline_access` refresh tokens. An expired session's cleanup does not.
           before: async (session) => {
             if (new Date(session.expiresAt).getTime() <= Date.now()) return;
-            await revokeSessionRefreshTokens(session.id, isMcpAudience);
+            await currentPool.query(
+              `update ba_oauth_refresh_tokens set revoked = now()
+                where session_id = $1 and revoked is null and starts_with(resources->>0, $2)`,
+              [session.id, resources.mcp],
+            );
           },
         },
       },
@@ -343,9 +333,8 @@ export function createAuth(input: Env) {
                     identifier: policy.identifier,
                     allowedScopes: [...policy.grantableScopes],
                     accessTokenTtl: 5 * 60,
-                    refreshTokenTtl: isMcpPolicy(policy)
-                      ? MCP_REFRESH_TOKEN_TTL
-                      : 30 * 24 * 60 * 60,
+                    // MCP grants (and agent MCPs, unseeded) take the 90-day default.
+                    ...(policy.kind === "mcp" ? {} : { refreshTokenTtl: 30 * 24 * 60 * 60 }),
                     dpopBoundAccessTokensRequired:
                       policy.dpopBoundAccessTokensRequired,
                   }))
@@ -375,10 +364,8 @@ export function createAuth(input: Env) {
               allowUnauthenticatedClientRegistration: true,
               allowPublicClientPrelogin: true,
               accessTokenExpiresIn: 5 * 60,
-              // The ceiling every resource's refresh lifetime is capped at, so
-              // it is the MCP one. Each refresh rotates the token and restarts
-              // its lifetime, so an agent in use never signs in again.
-              refreshTokenExpiresIn: MCP_REFRESH_TOKEN_TTL,
+              // Every refresh rotates the token and restarts this lifetime.
+              refreshTokenExpiresIn: 90 * 24 * 60 * 60,
               // The signed login/consent request (and its code). Staging gives
               // a person time to find the link and sign with a wallet.
               codeExpiresIn: input.EDGE_TOPOLOGY === "staging" ? 30 * 60 : 10 * 60,

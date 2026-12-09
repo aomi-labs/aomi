@@ -27,10 +27,10 @@ export async function registerAgentMcpResource(
   // The agent MCP's policy, exactly as auth.ts seeds the fixed resources.
   await db.query(
     `insert into ba_oauth_resources
-       (id, identifier, name, access_token_ttl, refresh_token_ttl,
-        allowed_scopes, dpop_bound_access_tokens_required, disabled,
-        policy_version, created_at, updated_at)
-     values ($1, $2, $3, 300, 7776000, $4::jsonb, $5, false, 1, now(), now())
+       (id, identifier, name, access_token_ttl, allowed_scopes,
+        dpop_bound_access_tokens_required, disabled, policy_version,
+        created_at, updated_at)
+     values ($1, $2, $3, 300, $4::jsonb, $5, false, 1, now(), now())
      on conflict (identifier) do nothing`,
     [
       crypto.randomUUID(),
