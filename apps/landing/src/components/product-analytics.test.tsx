@@ -9,40 +9,31 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 const { ProductAnalytics } = await import("./product-analytics");
 
-const posthog = () =>
-  document.head.querySelectorAll('script[src*="posthog.com"]');
-
 afterEach(() => {
   cleanup();
   localStorage.clear();
-  document.head.innerHTML = "";
   window.history.replaceState(null, "", "/");
 });
 
 describe("Landing product analytics", () => {
-  it("renders nothing during SSR and loads nothing before consent", () => {
+  // Loading itself is covered by @aomi-labs/app-kit/analytics; this is the banner.
+  it("renders nothing during SSR, then asks for consent", () => {
     expect(renderToString(<ProductAnalytics />)).toBe("");
     render(<ProductAnalytics />);
     expect(screen.getByRole("button", { name: "Accept" })).toBeVisible();
-    expect(posthog()).toHaveLength(0);
   });
 
-  it("never shows the banner or loads on a Build review page", () => {
+  it("never shows the banner on a Build review page", () => {
     window.history.replaceState(null, "", "/b/bld_123#capability");
     render(<ProductAnalytics />);
     expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
-    expect(posthog()).toHaveLength(0);
   });
 
-  it("declining loads nothing; accepting loads PostHog once", () => {
-    const { unmount } = render(<ProductAnalytics />);
-    act(() => screen.getByRole("button", { name: "Decline" }).click());
-    expect(posthog()).toHaveLength(0);
-    expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
-    unmount();
-    localStorage.clear();
+  it("hides the banner once a choice is made", () => {
     render(<ProductAnalytics />);
-    act(() => screen.getByRole("button", { name: "Accept" }).click());
-    expect(posthog()).toHaveLength(1);
+    act(() => screen.getByRole("button", { name: "Decline" }).click());
+    expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
+    expect(localStorage.getItem("aomi-cookie-consent")).toBe("declined");
   });
+
 });

@@ -18,12 +18,12 @@ PostHog holds product analytics: the acquisition and activation funnels for Chat
 
 ## Browser (Landing and Portal)
 
-- `@aomi-labs/app-kit/analytics` loads PostHog's browser bundle from its US asset host only after the visitor accepts cookies. Before that nothing is requested, stored or sent; declining later opts out and clears PostHog's storage. Landing (aomi.dev) and Portal (aomi.chat) are separate sites, so each asks for consent itself.
+- `@aomi-labs/app-kit/analytics` starts the pinned `posthog-js` SDK only after the visitor accepts cookies. The SDK is a separate chunk served from the app's own origin and loads no further PostHog scripts. Before consent nothing is requested, stored or sent; declining later opts out and clears PostHog's storage, and accepting again lifts that opt-out. Landing (aomi.dev) and Portal (aomi.chat) are separate sites, so each asks for consent itself.
 - Collection is pageviews with UTM attribution: no autocapture, session recording, surveys, heatmaps or feature flags.
 - Every URL an event carries keeps only its origin, path and `utm_*` parameters. PostHog keeps its state in the site's localStorage, never in a cookie, and the first URL it stores has fragments dropped and credential-bearing parameters (`code`, `state`, `token`, `return_to` and similar) masked.
 - Declining clears every `ph_*` key PostHog stored, including from an earlier visit.
 - Pages whose URL carries a capability or a code are never captured: Landing's Build review links (`/b/…`), and Portal's `/link/…`, `/oauth/…` and any `return_to` page.
-- Portal links the browser's anonymous visits to the signed-in account (`identifyAccount`) and resets on sign-out. That is the only place browser and account identities meet; Landing visits are not linked to accounts.
+- Portal links the browser's anonymous visits to the signed-in canonical account (`identifyAccount`), also when the account loaded before PostHog did, and resets on sign-out. That is the only place browser and account identities meet; Landing visits are not linked to accounts.
 
 ## Server (Edge)
 

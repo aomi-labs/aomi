@@ -17,6 +17,9 @@
   "scripts": {
     "type-check": "tsc --noEmit"
   },
+  "dependencies": {
+    "posthog-js": "1.457.12"
+  },
   "peerDependencies": {
     "@tanstack/react-start": "1.168.61",
     "@vitejs/plugin-react": "5.2.0",

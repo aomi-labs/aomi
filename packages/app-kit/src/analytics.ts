@@ -5,15 +5,18 @@
  * consent; declining afterwards stops capture and clears PostHog's storage.
  *
  * Collection is deliberately small: pageviews with consent-aware UTM
- * attribution, and on Portal the canonical account id after sign-in. No
+ * attribution, and on Portal the canonical account id after sign-in. The
+ * pinned posthog-js SDK is a separate chunk, fetched from our own origin only
+ * after consent. No
  * autocapture (element text is free text), no session recording, no surveys,
  * no feature flags. Every URL leaves with its fragment removed and only its
  * `utm_*` query parameters kept.
  */
+import type { CaptureResult, PostHog } from "posthog-js";
 import { useCallback, useEffect, useState } from "react";
 
 /** PostHog's US ingestion host; each environment has its own project token. */
-export const POSTHOG_HOST = "https://us.i.posthog.com";
+const POSTHOG_HOST = "https://us.i.posthog.com";
 
 const CONSENT_KEY = "aomi-cookie-consent";
 // The native `storage` event only fires in other tabs; this one keeps every
@@ -107,14 +110,9 @@ const URL_PROPERTIES = new Set([
   "$prev_pageview_pathname",
 ]);
 
-type CaptureLike = {
-  event: string;
-  properties?: Record<string, unknown>;
-  $set?: Record<string, unknown>;
-  $set_once?: Record<string, unknown>;
-};
+type UrlProperties = Record<string, unknown> | undefined;
 
-function cleanUrls(properties: Record<string, unknown> | undefined) {
+function cleanUrls(properties: UrlProperties) {
   if (!properties) return;
   for (const key of Object.keys(properties)) {
     const value = properties[key];
@@ -129,15 +127,15 @@ function cleanUrls(properties: Record<string, unknown> | undefined) {
  * PostHog's `before_send`: drop the event on an excluded page, otherwise
  * strip every URL down to origin, path and `utm_*` parameters.
  */
-export function sanitizeCapture<T extends CaptureLike>(
-  capture: T | null,
+export function sanitizeCapture(
+  capture: CaptureResult | null,
   excluded: (location: Location) => boolean,
-): T | null {
+): CaptureResult | null {
   if (!capture) return null;
   if (excluded(window.location)) return null;
   cleanUrls(capture.properties);
-  cleanUrls(capture.$set);
-  cleanUrls(capture.$set_once);
+  cleanUrls(capture.$set as UrlProperties);
+  cleanUrls(capture.$set_once as UrlProperties);
   for (const nested of ["$set", "$set_once"] as const) {
     const inner = capture.properties?.[nested];
     if (inner && typeof inner === "object")
@@ -146,51 +144,18 @@ export function sanitizeCapture<T extends CaptureLike>(
   return capture;
 }
 
-/** The PostHog browser API this module uses. */
-export type PostHogLike = {
-  init(token: string, config: Record<string, unknown>): unknown;
-  register(properties: Record<string, unknown>): void;
-  identify(distinctId: string): void;
-  reset(): void;
-  opt_out_capturing(): void;
-  has_opted_out_capturing(): boolean;
-  get_distinct_id(): string;
-  get_property(name: string): unknown;
-};
+let client: Promise<PostHog> | null = null;
+// The identity Portal last asked for, applied once the client has loaded.
+let account: string | null = null;
 
-/** PostHog's own browser bundle, served by its US asset host. */
-export const POSTHOG_SCRIPT = "https://us-assets.i.posthog.com/static/array.js";
-
-/**
- * Loads PostHog's browser bundle the way its snippet does: a stub queues the
- * init call and the bundle replaces `window.posthog` with the client. The
- * script is only requested after consent; no npm dependency ships in the app.
- */
-function loadPostHog(token: string, config: Record<string, unknown>): Promise<PostHogLike> {
-  return new Promise((resolve, reject) => {
-    const host = window as typeof window & { posthog?: unknown };
-    const queued: unknown[][] = [[token, config, "posthog"]];
-    const stub = Object.assign([] as unknown[], {
-      _i: queued,
-      __SV: 1,
-      init: (...args: unknown[]) => queued.push(args),
-    });
-    host.posthog = stub;
-    const script = document.createElement("script");
-    script.async = true;
-    script.crossOrigin = "anonymous";
-    script.src = POSTHOG_SCRIPT;
-    script.onload = () => {
-      const posthog = host.posthog as PostHogLike | unknown[];
-      if (Array.isArray(posthog)) reject(new Error("posthog_not_initialized"));
-      else resolve(posthog);
-    };
-    script.onerror = () => reject(new Error("posthog_unavailable"));
-    document.head.appendChild(script);
-  });
+function applyIdentity(posthog: PostHog) {
+  if (posthog.has_opted_out_capturing()) return;
+  if (account === null) {
+    if (posthog.get_property("$user_state") === "identified") posthog.reset();
+    return;
+  }
+  if (posthog.get_distinct_id() !== account) posthog.identify(account);
 }
-
-let client: Promise<PostHogLike> | null = null;
 
 /** Query parameters that can carry a credential or a one-time code. */
 const CREDENTIAL_PARAMS = [
@@ -245,38 +210,49 @@ export function useProductAnalytics(input: {
     if (!token) return;
     if (consent === "accepted") {
       if (excluded(window.location)) return;
-      client ??= loadPostHog(token, {
-        api_host: POSTHOG_HOST,
-        defaults: "2025-05-24",
-        capture_pageview: "history_change",
-        capture_pageleave: false,
-        autocapture: false,
-        capture_dead_clicks: false,
-        capture_heatmaps: false,
-        capture_exceptions: false,
-        capture_performance: false,
-        disable_session_recording: true,
-        disable_surveys: true,
-        advanced_disable_flags: true,
-        disable_external_dependency_loading: true,
-        person_profiles: "identified_only",
-        // No cookie: PostHog's state never rides along on requests to our
-        // own servers. It stays in this site's localStorage.
-        persistence: "localStorage",
-        save_referrer: true,
-        // PostHog stores the first URL it sees before before_send runs;
-        // mask the parameters that can carry a credential and drop fragments.
-        disable_capture_url_hashes: true,
-        mask_personal_data_properties: true,
-        custom_personal_data_properties: CREDENTIAL_PARAMS,
-        before_send: (capture: CaptureLike | null) =>
-          sanitizeCapture(capture, excluded),
-        loaded: (posthog: PostHogLike) => posthog.register({ app }),
+      client ??= import("posthog-js").then(({ default: posthog }) => {
+        posthog.init(token, {
+          api_host: POSTHOG_HOST,
+          defaults: "2025-05-24",
+          capture_pageview: "history_change",
+          capture_pageleave: false,
+          autocapture: false,
+          capture_dead_clicks: false,
+          capture_heatmaps: false,
+          capture_exceptions: false,
+          capture_performance: false,
+          disable_session_recording: true,
+          disable_surveys: true,
+          advanced_disable_flags: true,
+          disable_external_dependency_loading: true,
+          person_profiles: "identified_only",
+          // No cookie: PostHog's state never rides along on requests to our
+          // own servers. It stays in this site's localStorage.
+          persistence: "localStorage",
+          save_referrer: true,
+          // PostHog stores the first URL it sees before before_send runs;
+          // mask the parameters that can carry a credential and drop fragments.
+          disable_capture_url_hashes: true,
+          mask_personal_data_properties: true,
+          custom_personal_data_properties: CREDENTIAL_PARAMS,
+          before_send: (capture) => sanitizeCapture(capture, excluded),
+        });
+        posthog.register({ app });
+        return posthog;
       });
-      client.catch(() => {
-        // Blocked or unreachable: analytics stays off and the page is unaffected.
-        client = null;
-      });
+      void client.then(
+        (posthog) => {
+          // A decline (in this page or an earlier visit) is persisted as an
+          // opt-out; accepting again is what lifts it.
+          if (posthog.has_opted_out_capturing())
+            posthog.opt_in_capturing({ captureEventName: false });
+          applyIdentity(posthog);
+        },
+        () => {
+          // Blocked or unreachable: analytics stays off and the page is unaffected.
+          client = null;
+        },
+      );
       return;
     }
     if (consent !== "declined") return;
@@ -294,17 +270,10 @@ export function useProductAnalytics(input: {
 
 /**
  * Links this browser's anonymous visits to the signed-in account. Portal is a
- * page we own, so this is the one place identities meet. Does nothing unless
- * analytics already started under consent. `null` signs out.
+ * page we own, so this is the one place identities meet. Applied when
+ * analytics runs under consent, including when it starts later. `null` signs out.
  */
 export function identifyAccount(accountId: string | null) {
-  if (!client) return;
-  void client.then((posthog) => {
-    if (posthog.has_opted_out_capturing()) return;
-    if (accountId === null) {
-      if (posthog.get_property("$user_state") === "identified") posthog.reset();
-      return;
-    }
-    if (posthog.get_distinct_id() !== accountId) posthog.identify(accountId);
-  });
+  account = accountId;
+  if (client) client.then(applyIdentity, () => {});
 }
