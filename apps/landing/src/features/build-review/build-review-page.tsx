@@ -19,7 +19,6 @@ import {
   LINK_ERROR,
   parseReviewLink,
   ReviewError,
-  withPriceGuard,
   type BuildPreview,
   type BuildsApi,
 } from "./build-review-api";
@@ -31,11 +30,13 @@ import {
 import { CircleNotchIcon, WalletIcon } from "./icons";
 import {
   payAndSign,
+  paymentTerms,
   senderMismatch,
   walletReady,
   wrongWallet,
   type PayPhase,
 } from "./pay-and-sign";
+import { ManagedSenderNotice } from "./managed-sender";
 import { useBuild } from "./use-build";
 
 const API_BASE = process.env.NEXT_PUBLIC_BACKEND_URL ?? "";
@@ -169,19 +170,19 @@ function Loaded({
         onPhase: setPhase,
         onSent: (tx) => setSent((previous) => [...previous, tx]),
         pay: () => {
-          const client = createWidgetX402Client(kit);
+          const client = createWidgetX402Client(kit, paymentTerms(build));
           if (!client) {
             openPicker({
               purpose: { icon: <WalletIcon />, text: "To pay in USDC" },
             });
             throw new ReviewError({
               code: "payment_wallet_required",
-              reason: "Paying needs an EVM wallet that holds USDC.",
-              fix: "Connect an EVM wallet, then choose Pay and sign again.",
+              reason: "Paying needs a wallet that holds USDC.",
+              fix: "Connect a wallet that can pay, then choose Pay and sign again.",
               retryable: true,
             });
           }
-          return withPriceGuard(client, build.price);
+          return client;
         },
       });
     } catch (error) {
@@ -212,8 +213,8 @@ function Loaded({
       : mismatch
         ? "Switch wallet"
         : free
-        ? "Sign"
-        : "Pay and sign";
+          ? "Sign"
+          : "Pay and sign";
 
   const actions = done ? (
     <p className="type-row text-aomi-success">
@@ -227,7 +228,13 @@ function Loaded({
     <p className="type-meta text-aomi-muted">
       Aomi already signed and sent this Build.
     </p>
-  ) : blocked ? null : (
+  ) : blocked ? null : build.signer?.custody === "aomi" ? (
+    <ManagedSenderNotice
+      signer={build.signer}
+      build={build}
+      review={api.link.cap}
+    />
+  ) : (
     <div className="flex flex-col gap-2">
       <AomiButton
         variant="primary"

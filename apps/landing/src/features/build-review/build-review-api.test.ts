@@ -6,7 +6,6 @@ import {
   formatAtomic,
   parseReviewLink,
   ReviewError,
-  withPriceGuard,
   type BuildPrice,
   type PaymentClient,
 } from "./build-review-api";
@@ -138,18 +137,21 @@ function challenge(amount: string): Response {
 
 function payer(): PaymentClient {
   const account = privateKeyToAccount(generatePrivateKey());
-  const client = createPaymentClient({
-    evm: {
-      address: account.address,
-      chainId: 8453,
-      signTypedData: async ({ typedData }) =>
-        account.signTypedData(
-          typedData as Parameters<typeof account.signTypedData>[0],
-        ),
+  const client = createPaymentClient(
+    {
+      evm: {
+        address: account.address,
+        chainId: 8453,
+        signTypedData: async ({ typedData }) =>
+          account.signTypedData(
+            typedData as Parameters<typeof account.signTypedData>[0],
+          ),
+      },
     },
-  });
+    { amount: PRICE.amount_atomic },
+  );
   if (!client) throw new Error("payment client");
-  return withPriceGuard(client, PRICE);
+  return client;
 }
 
 const TXS = [{ to: PAY_TO, value: "0", data: "0x" }];
