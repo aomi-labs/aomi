@@ -1,6 +1,6 @@
 import { betterAuth, type BetterAuthPlugin } from "better-auth";
-import { generateRandomString } from "better-auth/crypto";
-import { anonymous, bearer, jwt, siwe } from "better-auth/plugins";
+import { generateRandomString, symmetricDecrypt } from "better-auth/crypto";
+import { anonymous, bearer, jwt, siwe, type Jwk } from "better-auth/plugins";
 import { mcp } from "@better-auth/mcp";
 import { cimd } from "@better-auth/cimd";
 import { oauthDeviceAuthorization } from "@better-auth/oauth-provider";
@@ -240,6 +240,27 @@ export function createAuth(input: Env) {
         jwks: {
           rotationInterval: 30 * 24 * 60 * 60,
           gracePeriod: 31 * 24 * 60 * 60,
+        },
+        // A key the current secret can't decrypt (the secret changed under it) reads
+        // as expired since creation. The next token then mints a key under the new
+        // secret instead of failing, and the old public key stays published for the
+        // grace period.
+        adapter: {
+          async getJwks(ctx) {
+            const keys = await ctx.context.adapter.findMany<Jwk>({ model: "jwks" });
+            return Promise.all(
+              keys.map(async (key) => {
+                if (key.expiresAt && key.expiresAt <= new Date()) return key;
+                try {
+                  await symmetricDecrypt({ key: ctx.context.secretConfig, data: JSON.parse(key.privateKey) });
+                  return key;
+                } catch {
+                  return { ...key, expiresAt: key.createdAt };
+                }
+              }),
+            );
+          },
+          createJwk: (data, ctx) => ctx.context.adapter.create<Omit<Jwk, "id">, Jwk>({ model: "jwks", data }),
         },
         schema: {
           jwks: {
