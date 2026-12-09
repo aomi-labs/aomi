@@ -269,6 +269,8 @@ describe("createPaymentClient", () => {
       resource: { url: PAID_URL },
       accepts: [{ maxTimeoutSeconds: 60, ...requirement } as never],
     });
+  // Every payment here is at most 5 USDC.
+  const upTo = { amount: "5000000" };
   const evmEntry = {
     scheme: "exact",
     network: "eip155:84532",
@@ -318,7 +320,7 @@ describe("createPaymentClient", () => {
 
   it("signs plain EIP-3009 against the asset, above $1, on the challenge's chain", async () => {
     const evm = evmWallet();
-    await pay(createPaymentClient({ evm }), evmEntry);
+    await pay(createPaymentClient({ evm }, upTo), evmEntry);
     expect(evm.switchChain).toHaveBeenCalledWith(84532);
     const { typedData } = evm.signTypedData.mock.calls[0][0];
     expect(typedData).toMatchObject({
@@ -329,7 +331,7 @@ describe("createPaymentClient", () => {
 
   it("signs a Circle Gateway entry against the GatewayWallet for its whole validity", async () => {
     const evm = evmWallet();
-    const payload = await pay(createPaymentClient({ evm }), {
+    const payload = await pay(createPaymentClient({ evm }, upTo), {
       ...evmEntry,
       network: "eip155:5042002",
       maxTimeoutSeconds: 300,
@@ -358,7 +360,7 @@ describe("createPaymentClient", () => {
     mintRpc();
     try {
       const payload = await pay(
-        createPaymentClient({ svm: solanaSigner(payer) }),
+        createPaymentClient({ svm: solanaSigner(payer) }, upTo),
         svmEntry,
       );
       const tx = VersionedTransaction.deserialize(
@@ -402,7 +404,7 @@ describe("createPaymentClient", () => {
           return Buffer.from(tx.serialize()).toString("base64");
         },
       };
-      await expect(pay(createPaymentClient({ svm }), svmEntry)).rejects.toThrow(
+      await expect(pay(createPaymentClient({ svm }, upTo), svmEntry)).rejects.toThrow(
         "did not sign the payment",
       );
     } finally {
@@ -428,10 +430,10 @@ describe("createPaymentClient", () => {
     expect(svm.signTransaction).not.toHaveBeenCalled();
   });
 
-  it("pays Solana only in that cluster's USDC, even without terms", async () => {
+  it("pays Solana only in that cluster's USDC, whatever the terms", async () => {
     const svm = { ...solanaSigner(payer), signTransaction: vi.fn() };
     await expect(
-      pay(createPaymentClient({ svm }), {
+      pay(createPaymentClient({ svm }, upTo), {
         ...svmEntry,
         asset: Keypair.generate().publicKey.toBase58(),
       }),

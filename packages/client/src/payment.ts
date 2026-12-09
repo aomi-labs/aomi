@@ -38,12 +38,12 @@ export type PaymentTerms = {
  * The x402 payer for an Aomi wallet: EVM through the official `exact` scheme
  * (plain EIP-3009 and Circle Gateway), Solana through the official `exact`
  * scheme on each cluster in USDC only (`rpcUrls` for mint and blockhash
- * reads). With `terms`, a challenge off those terms is refused before any
- * wallet prompt.
+ * reads). A challenge off `terms` is refused before any wallet prompt, so a
+ * payer never signs past what its caller allowed.
  */
 export function createPaymentClient(
   wallet: Wallets & { rpcUrls?: Partial<Record<SvmCluster, string>> },
-  terms?: PaymentTerms,
+  terms: PaymentTerms,
 ): x402Client | undefined {
   const { evm, svm } = wallet;
   const canEvm = Boolean(evm?.signTypedData && isAddress(evm.address));
@@ -86,7 +86,7 @@ export function createPaymentClient(
     const solana = solanaOf(requirements.network);
     return (
       (!solana || requirements.asset === solana[2]) &&
-      (!terms || within(requirements, terms))
+      within(requirements, terms)
     );
   };
   // Pick among the offers that fit; with none, the check below refuses.
@@ -95,10 +95,12 @@ export function createPaymentClient(
     return fitting.length ? fitting : offers;
   });
   client.onBeforePaymentCreation(async ({ selectedRequirements }) => {
-    if (!fits(selectedRequirements))
+    if (!fits(selectedRequirements)) {
+      const { amount, network, payTo } = selectedRequirements;
       throw new Error(
-        "Payment terms changed. Review the amount, network and payee again.",
+        `Payment terms changed. Review the amount, network and payee again. (asks ${amount} on ${network} to ${payTo}; allowed at most ${terms.amount})`,
       );
+    }
     if (solanaOf(selectedRequirements.network)) return;
     const chainId = paymentChainId(selectedRequirements.network);
     const current =

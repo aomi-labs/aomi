@@ -2888,7 +2888,7 @@ export function createOAuthTokenProvider(input: {
 // @public
 export function createPaymentClient(wallet: Wallets & {
     rpcUrls?: Partial<Record<SvmCluster, string>>;
-}, terms?: PaymentTerms): x402Client | undefined;
+}, terms: PaymentTerms): x402Client | undefined;
 
 // @public (undocumented)
 export function createProviderCredentialAdapter(input: {

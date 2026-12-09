@@ -729,6 +729,13 @@ export function parseUsdc(value: string): string {
   return BigInt(match[1] + (match[2] ?? "").padEnd(6, "0")).toString();
 }
 
+/** Atomic USDC as `1.5`. */
+function usdc(atomic: string): string {
+  const padded = atomic.padStart(7, "0");
+  const fraction = padded.slice(-6).replace(/0+$/, "");
+  return padded.slice(0, -6) + (fraction ? `.${fraction}` : "");
+}
+
 export function parseChain(value: string): number | "solana" {
   const word = value.trim().toLowerCase();
   if (word === "solana") return word;
@@ -796,6 +803,10 @@ export function messageOf(error: unknown): string {
     );
   if (code === "commit_restage_needed")
     return "An earlier review was rejected, so this one is out of order. Ask again to prepare it fresh.";
+  // A price above --max-pay is refused before signing; raising it consents.
+  const asked = /asks (\d+) on .*; allowed at most (\d+)\)/.exec(error.message);
+  if (asked && BigInt(asked[1]) > BigInt(asked[2]))
+    return `This costs ${usdc(asked[1])} USDC, above --max-pay ${usdc(asked[2])}. Rerun with --max-pay ${usdc(asked[1])} to pay it.`;
   const reason = details?.error?.message;
   return plainText([error.message, reason, hint].filter(Boolean).join(": "));
 }

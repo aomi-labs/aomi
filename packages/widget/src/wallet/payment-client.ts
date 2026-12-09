@@ -2,7 +2,10 @@ import type { WalletEip712Payload } from "@aomi-labs/client";
 import { createPaymentClient, type PaymentTerms } from "@aomi-labs/client";
 import type { AomiWalletKit } from "./types";
 
-/** The connected wallets as one x402 payer; undefined when neither can sign. */
+/**
+ * The connected wallets as one x402 payer; undefined when neither can sign.
+ * It pays at most `terms`, 1 USDC per challenge unless the host says more.
+ */
 export function createWidgetX402Client(
   wallet: Pick<
     AomiWalletKit,
@@ -12,7 +15,7 @@ export function createWidgetX402Client(
     | "signSolanaTransaction"
     | "supportedNetworks"
   >,
-  terms?: PaymentTerms,
+  terms: PaymentTerms = { amount: "1000000" },
 ): ReturnType<typeof createPaymentClient> {
   const { address, svmAddress, chainId } = wallet.identity;
   const { signTypedData, signSolanaTransaction } = wallet;

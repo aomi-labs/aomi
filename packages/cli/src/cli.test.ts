@@ -745,7 +745,9 @@ describe("aomi pipeline", () => {
 
     const refused = await stage("1000001");
     expect(refused.code).not.toBe(0);
-    expect(refused.stderr).toContain("Payment terms changed");
+    expect(refused.stderr).toContain(
+      "This costs 1.000001 USDC, above --max-pay 1. Rerun with --max-pay 1.000001 to pay it.",
+    );
     expect(builds()).toBe(1);
     requests = [];
     expect((await stage("20000", "--max-pay", "0.01")).code).not.toBe(0);

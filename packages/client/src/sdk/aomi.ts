@@ -49,7 +49,7 @@ type AomiExecutionOptions =
   | {
       /** What signs this process's commits: `viemSigner(...)`, `solanaSigner(...)`. */
       signer?: Wallets;
-      /** What the signer may pay per x402 challenge; any amount without it. */
+      /** What the signer may pay per x402 challenge; without it the signer never pays. */
       paymentTerms?: PaymentTerms;
       actions?: never;
       commits?: CommitCapabilities;
@@ -118,9 +118,10 @@ export class Aomi {
     const paidClientOptions: AomiClientOptions = {
       ...clientOptions,
       fetch: fetchImpl,
-      // A signer pays with its own wallets; without one, the caller's x402 client.
+      // A signer pays with its own wallets, within its terms; otherwise the
+      // caller's x402 client.
       x402:
-        (wallet && createPaymentClient(wallet, paymentTerms)) ??
+        (wallet && paymentTerms && createPaymentClient(wallet, paymentTerms)) ??
         clientOptions.x402,
     };
 
