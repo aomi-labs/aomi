@@ -278,10 +278,36 @@ describePostgres("MCP grants keep a refresh token", () => {
           fetches: fetchMetadata.mock.calls.length,
         }),
       ).toBe(302);
-      const consentQuery = new URL(
+      let consentQuery = new URL(
         authorized.response.headers.get("location") ?? "",
         origin,
       );
+      expect(consentQuery.pathname).toBe("/oauth/consent");
+
+      // Allow clicked after the signed request expired is refused as
+      // `invalid_signature`; the consent page's Start again sends the same
+      // query back to authorize, which signs a fresh one.
+      vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 11 * 60_000 });
+      try {
+        const late = await jsonRequest(
+          "/oauth2/consent",
+          { accept: true, oauth_query: consentQuery.search.slice(1), scope },
+          sessionCookie,
+        );
+        expect(late.response.status).toBe(400);
+        expect(late.body).toMatchObject({ error: "invalid_signature" });
+        const restarted = await getRequest(
+          `/oauth2/authorize${consentQuery.search}`,
+          sessionCookie,
+        );
+        expect(restarted.response.status).toBe(302);
+        consentQuery = new URL(
+          restarted.response.headers.get("location") ?? "",
+          origin,
+        );
+      } finally {
+        vi.useRealTimers();
+      }
       expect(consentQuery.pathname).toBe("/oauth/consent");
 
       const consented = await jsonRequest(
@@ -337,12 +363,29 @@ describePostgres("MCP grants keep a refresh token", () => {
       expect(scopesOf(refreshed.body)).toEqual(scopesOf(token.body));
       // Rotation has to hand back a usable successor, or the next expiry ends
       // the session just as surely as no refresh token at all.
-      expect(requiredString(refreshed.body, "refresh_token")).not.toBe(
-        refreshToken,
-      );
+      const successor = requiredString(refreshed.body, "refresh_token");
+      expect(successor).not.toBe(refreshToken);
+      // Every Claude Code process on a box reads one credentials file, so a
+      // second one refreshes with the token the first just rotated. Inside the
+      // reuse window that replays the first answer; read as theft, it deleted
+      // the client's whole refresh family and signed every process out.
+      const replayed = await tokenRequest({
+        grant_type: "refresh_token",
+        refresh_token: refreshToken,
+        client_id: clientId,
+      });
+      expect(replayed.response.status, JSON.stringify(replayed.body)).toBe(200);
+      expect(requiredString(replayed.body, "refresh_token")).toBe(successor);
+      const next = await tokenRequest({
+        grant_type: "refresh_token",
+        refresh_token: successor,
+        client_id: clientId,
+      });
+      expect(next.response.status, JSON.stringify(next.body)).toBe(200);
+      const latest = requiredString(next.body, "refresh_token");
       const wrongAudience = await tokenRequest({
         grant_type: "refresh_token",
-        refresh_token: requiredString(refreshed.body, "refresh_token"),
+        refresh_token: latest,
         client_id: clientId,
         // Another resource this server hosts: a grant never moves to it. For
         // an agent's grant that includes the one Aomi MCP at the host root.
@@ -357,7 +400,7 @@ describePostgres("MCP grants keep a refresh token", () => {
       if (strategy === "cimd-jwt") {
         const unauthenticated = await formRequest("/oauth2/token", {
           grant_type: "refresh_token",
-          refresh_token: requiredString(refreshed.body, "refresh_token"),
+          refresh_token: latest,
           client_id: clientId,
         });
         expect(unauthenticated.response.status).not.toBe(200);

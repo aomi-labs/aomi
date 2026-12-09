@@ -128,6 +128,8 @@ export function ConsentSheet({ name }: { name: string }) {
   // Where to hand back once connected.
   const [connected, setConnected] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The signed request outlived its `exp`; only a fresh authorize can sign another.
+  const [expired, setExpired] = useState(false);
   // The grant went through but the wallet settings did not: where to go next.
   const [unsaved, setUnsaved] = useState<string | null>(null);
   const [note, setNote] = useState<string>();
@@ -157,11 +159,12 @@ export function ConsentSheet({ name }: { name: string }) {
         scope: scopes.join(" "),
       }),
     }).catch(() => null);
-    const redirect = oauthConsentRedirect(
-      await response?.json().catch(() => null),
-    );
+    const body: unknown = await response?.json().catch(() => null);
+    const redirect = oauthConsentRedirect(body);
     if (!response?.ok || !redirect) {
-      setError("That didn’t go through. Try again.");
+      if ((body as { error?: unknown } | null)?.error === "invalid_signature")
+        setExpired(true);
+      else setError("That didn’t go through. Try again.");
       setPending(false);
       return;
     }
@@ -188,6 +191,32 @@ export function ConsentSheet({ name }: { name: string }) {
     setConnected(redirect);
     if (!note) setTimeout(() => window.location.assign(redirect), 1200);
   };
+
+  if (expired)
+    return (
+      <AomiSheet backdrop={false}>
+        <SheetHeader
+          title="This link expired"
+          description={`Start again to connect ${name}.`}
+          onClose={() => window.close()}
+        />
+        <div className="flex flex-col gap-4 px-5 pb-5">
+          {/* The same request back to authorize, which signs a fresh one. */}
+          <AomiButton
+            variant="primary"
+            className="h-10 w-full"
+            onClick={() =>
+              window.location.assign(`/api/auth/oauth2/authorize?${oauthQuery}`)
+            }
+          >
+            Start again
+          </AomiButton>
+          <SheetFootnote>
+            If {name} stopped waiting, connect from {name} again.
+          </SheetFootnote>
+        </div>
+      </AomiSheet>
+    );
 
   if (unsaved)
     return (
