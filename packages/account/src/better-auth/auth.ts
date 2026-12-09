@@ -181,6 +181,22 @@ export function createAuth(input: Env) {
     onAPIError: {
       onError: observeBetterAuthFailure,
     },
+    databaseHooks: {
+      session: {
+        delete: {
+          // Signing out ends the MCP grants the session gave: Better Auth keeps
+          // `offline_access` refresh tokens. An expired session's cleanup does not.
+          before: async (session) => {
+            if (new Date(session.expiresAt).getTime() <= Date.now()) return;
+            await currentPool.query(
+              `update ba_oauth_refresh_tokens set revoked = now()
+                where session_id = $1 and revoked is null and starts_with(resources->>0, $2)`,
+              [session.id, resources.mcp],
+            );
+          },
+        },
+      },
+    },
     user: {
       modelName: "ba_users",
       fields: {
@@ -317,6 +333,8 @@ export function createAuth(input: Env) {
                     identifier: policy.identifier,
                     allowedScopes: [...policy.grantableScopes],
                     accessTokenTtl: 5 * 60,
+                    // MCP grants (and agent MCPs, unseeded) take the 90-day default.
+                    ...(policy.kind === "mcp" ? {} : { refreshTokenTtl: 30 * 24 * 60 * 60 }),
                     dpopBoundAccessTokensRequired:
                       policy.dpopBoundAccessTokensRequired,
                   }))
@@ -346,6 +364,8 @@ export function createAuth(input: Env) {
               allowUnauthenticatedClientRegistration: true,
               allowPublicClientPrelogin: true,
               accessTokenExpiresIn: 5 * 60,
+              // Every refresh rotates the token and restarts this lifetime.
+              refreshTokenExpiresIn: 90 * 24 * 60 * 60,
               // The signed login/consent request (and its code). Staging gives
               // a person time to find the link and sign with a wallet.
               codeExpiresIn: input.EDGE_TOPOLOGY === "staging" ? 30 * 60 : 10 * 60,

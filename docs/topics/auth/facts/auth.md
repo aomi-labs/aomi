@@ -32,6 +32,10 @@ rebound to the unified MCP on the same host at its next authorize; custom
 Aomi token, refresh, registration, PKCE, or revocation implementations are not
 part of this architecture.
 
+MCP refresh tokens live 90 days and every refresh restarts that; REST resources
+keep 30 days. Signing out of a live session revokes the MCP refresh tokens it
+granted (`session.delete.before` in `auth.ts`).
+
 A client's declared `grant_types` are a request, not a contract: clients list
 every grant they can use with any authorization server. Both registration
 routes keep the grants this server offers and ignore the rest. Dynamic

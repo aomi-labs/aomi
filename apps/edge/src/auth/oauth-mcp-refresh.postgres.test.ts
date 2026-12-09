@@ -407,6 +407,17 @@ describePostgres("MCP grants keep a refresh token", () => {
         expect(unauthenticated.body).toMatchObject({ error: "invalid_client" });
       }
 
+      // The grant refreshes past the old 30-day lifetime, and signing out of
+      // the session that granted it ends it.
+      const refresh = (refresh_token: string) =>
+        tokenRequest({ grant_type: "refresh_token", refresh_token, client_id: clientId });
+      vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 31 * 24 * 60 * 60_000 });
+      const late = await refresh(latest).finally(() => vi.useRealTimers());
+      expect(late.response.status, JSON.stringify(late.body)).toBe(200);
+      await jsonRequest("/sign-out", {}, sessionCookie);
+      const signedOut = await refresh(requiredString(late.body, "refresh_token"));
+      expect(signedOut.body).toMatchObject({ error: "invalid_grant" });
+
       async function tokenRequest(body: Record<string, string>) {
         const assertion =
           strategy === "cimd-jwt"
