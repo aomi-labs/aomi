@@ -28,6 +28,7 @@ const EVM_TXS: UnsignedTx[] = [
 
 function api(txs: UnsignedTx[]): BuildsApi {
   return {
+    link: { id: "bld_1", cap: "rcap_1" },
     read: vi.fn(),
     retrieve: vi.fn(async () => ({ txs, receipt: null })),
   };
@@ -82,7 +83,7 @@ describe("payAndSign", () => {
     const retrieve = vi.fn();
     await expect(
       payAndSign({
-        api: { read: vi.fn(), retrieve },
+        api: { ...api([]), retrieve },
         build: { ...BUILD, sender: "0x00000000000000000000000000000000000000c0" },
         wallet,
         clientRequestId: "req",

@@ -38,6 +38,8 @@ export type BuildPreview = {
   id: string;
   /** `evm:<chain id>` or `solana`. */
   chain: string;
+  /** CAIP-2: Solana mainnet and devnet differ. Null when unknown. */
+  network?: string | null;
   digest: string;
   state: BuildState;
   /** Unix seconds. */
@@ -52,7 +54,17 @@ export type BuildPreview = {
    * key). Only this wallet can sign the transactions it produced.
    */
   sender?: string | null;
+  /** `custody: "aomi"` when Aomi holds the sender's key. */
+  signer?: BuildSigner | null;
   review_url: string;
+};
+
+export type BuildSigner = {
+  address: string;
+  custody: "aomi" | "external";
+  label?: string | null;
+  /** Where the holding account signs in to approve an Aomi-managed sender. */
+  approve_url?: string;
 };
 
 /** An unsigned EVM transaction: `value` in wei (decimal), `data` as 0x hex. */
@@ -124,6 +136,7 @@ export const LINK_ERROR = new ReviewError({
 export const MAX_WAIT_MS = 25_000;
 
 export type BuildsApi = {
+  link: ReviewLink;
   /** Read the Build; `waitMs` long-polls until it changes. */
   read(waitMs: number, signal?: AbortSignal): Promise<BuildPreview>;
   /**
@@ -149,6 +162,7 @@ export function createBuildsApi(options: {
   const authorization = `Bearer ${options.link.cap}`;
 
   return {
+    link: options.link,
     async read(waitMs, signal) {
       const url = `${path}?wait_ms=${Math.max(0, Math.min(waitMs, MAX_WAIT_MS))}`;
       const response = await send(() =>
@@ -214,11 +228,19 @@ function paymentOrNetworkError(error: unknown): ReviewError {
       fix: "Choose Pay and sign again and approve the signature.",
       retryable: true,
     });
-  if (/aborted: price_changed/.test(message))
+  if (/Payment terms changed/.test(message))
     return new ReviewError({
       code: "price_changed",
-      reason: "The amount requested differs from the price shown.",
+      reason: "The payment asked for differs from the price or network shown.",
       fix: "Reload the page to see the current price before paying.",
+      retryable: true,
+    });
+  if (/wallet did not sign the payment/.test(message))
+    return new ReviewError({
+      code: "payment_signature_invalid",
+      reason:
+        "Your wallet did not return a signed copy of the payment, so nothing was sent.",
+      fix: "Choose Pay and sign again, or pay from another wallet.",
       retryable: true,
     });
   if (/No network\/scheme registered|Unsupported x402/i.test(message))
@@ -283,31 +305,6 @@ function statusError(status: number): ReviewError {
     fix: "Try again in a moment.",
     retryable: status >= 500 || status === 429,
   });
-}
-
-/**
- * Refuse to sign a challenge for more than the price the page shows: the
- * person agreed to that amount, not to whatever the 402 asks for.
- */
-export function withPriceGuard(
-  client: PaymentClient,
-  price: BuildPrice,
-): PaymentClient {
-  const hooks = client as {
-    onBeforePaymentCreation?: (
-      hook: (context: {
-        selectedRequirements: { amount?: string };
-      }) => Promise<void | { abort: true; reason: string }>,
-    ) => unknown;
-  };
-  hooks.onBeforePaymentCreation?.(async ({ selectedRequirements }) => {
-    if (
-      !/^\d+$/.test(selectedRequirements.amount ?? "") ||
-      BigInt(selectedRequirements.amount!) > BigInt(price.amount_atomic)
-    )
-      return { abort: true, reason: "price_changed" };
-  });
-  return client;
 }
 
 export function isEvmTx(tx: UnsignedTx): tx is EvmUnsignedTx {

@@ -284,10 +284,10 @@ export function CreditCheckoutDialog({
       x402:
         method === "wallet" && selected
           ? createWidgetX402Client(wallet, {
-              amountMicrousd: amount,
+              amount: String(amount),
               network,
               asset: selected.asset,
-              recipient: selected.recipient,
+              payTo: selected.recipient,
             })
           : undefined,
     });

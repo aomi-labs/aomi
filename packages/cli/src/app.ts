@@ -28,6 +28,7 @@ import {
   libraryChain,
   parseChain,
   parseCluster,
+  parseUsdc,
 } from "./context";
 
 type Run = (flags: never, ...args: never[]) => Promise<void>;
@@ -69,6 +70,10 @@ const conn = {
     { placeholder: "key" },
   ),
   cluster,
+  maxPay: text("Most USDC one x402 payment may take (default 1)", {
+    parse: parseUsdc,
+    placeholder: "usdc",
+  }),
   backendUrl: text("Aomi URL; env AOMI_BACKEND_URL", {
     hidden: true,
     placeholder: "url",

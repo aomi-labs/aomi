@@ -1,3 +1,4 @@
+import type { PaymentTerms } from "@aomi-labs/client";
 import type { AomiWalletKit } from "@aomi-labs/widget/host-composition";
 import {
   evmChainId,
@@ -21,6 +22,17 @@ export type ReviewWallet = Pick<
   | "signAndSendSolanaTransaction"
   | "sendSolanaTransaction"
 >;
+
+/**
+ * What paying for `build` may take: at most its price, and for a Solana
+ * Build only on its own cluster. An EVM Build pays on the payment chain.
+ */
+export function paymentTerms(build: BuildPreview): PaymentTerms {
+  return {
+    amount: build.price.amount_atomic,
+    network: build.network?.startsWith("solana:") ? build.network : undefined,
+  };
+}
 
 export type PayPhase =
   | { kind: "paying" }
@@ -49,7 +61,9 @@ export function senderMismatch(
   const norm = (address?: string | null) =>
     isSolana(build.chain) ? address : address?.toLowerCase();
   const connected = norm(
-    isSolana(build.chain) ? wallet.identity.svmAddress : wallet.identity.address,
+    isSolana(build.chain)
+      ? wallet.identity.svmAddress
+      : wallet.identity.address,
   );
   return build.sender && connected && connected !== norm(build.sender)
     ? build.sender
