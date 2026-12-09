@@ -46,7 +46,7 @@ describe("createWidgetX402Client", () => {
     });
   });
 
-  it("does not create a client without an EVM signer", () => {
+  it("does not create a client without a signer", () => {
     expect(
       createWidgetX402Client({
         identity: { status: "disconnected", isConnected: false },

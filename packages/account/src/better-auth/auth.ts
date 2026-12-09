@@ -346,7 +346,9 @@ export function createAuth(input: Env) {
               allowUnauthenticatedClientRegistration: true,
               allowPublicClientPrelogin: true,
               accessTokenExpiresIn: 5 * 60,
-              refreshTokenReuseInterval: 0,
+              // The signed login/consent request (and its code). Staging gives
+              // a person time to find the link and sign with a wallet.
+              codeExpiresIn: input.EDGE_TOPOLOGY === "staging" ? 30 * 60 : 10 * 60,
               customAccessTokenClaims: async ({ user, scopes, resources: audience }) => {
                 if (!user) throw new Error("oauth_user_required");
                 const canonical = await getOrCreateAomiUserForBetterAuthSession(

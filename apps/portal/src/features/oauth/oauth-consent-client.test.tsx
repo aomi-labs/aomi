@@ -85,6 +85,25 @@ describe("OAuthConsentClient", () => {
     ).toBeInTheDocument();
   });
 
+  it("offers a restart once the signed request has expired", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input).includes("/oauth2/consent")
+          ? Response.json({ error: "invalid_signature" }, { status: 400 })
+          : Response.json({ wallets: [] }),
+      ),
+    );
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign });
+    render(<ConsentSheet name="Codex" />);
+    fireEvent.click(await allowButton());
+    fireEvent.click(await screen.findByRole("button", { name: "Start again" }));
+    expect(assign).toHaveBeenCalledWith(
+      `/api/auth/oauth2/authorize?${mocks.search}`,
+    );
+  });
+
   it("reads the agent an agent-locked resource names", () => {
     expect(consentAgent("https://mcp.aomi.dev/aomi/world")).toBe("aomi/world");
     expect(consentAgent("https://aomi.chat/v1/mcp/aomi/world")).toBe(

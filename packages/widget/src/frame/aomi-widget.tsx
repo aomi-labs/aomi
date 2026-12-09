@@ -1,6 +1,6 @@
 "use client";
 
-import { type AomiClientOptions } from "@aomi-labs/client";
+import { type AomiClientOptions, type PaymentTerms } from "@aomi-labs/client";
 import { cn } from "@/lib/cn";
 import {
   useEffect,
@@ -61,6 +61,11 @@ export type AomiWidgetProps = {
   features?: AomiWidgetFeatures;
   controlBarProps?: Omit<AomiFrameControlBarProps, "children" | "routing">;
   clientOptions?: Omit<AomiClientOptions, "baseUrl" | "getAccountBearer">;
+  /**
+   * What the connected wallet may pay per x402 challenge, refused before the
+   * wallet opens. Defaults to 1 USDC.
+   */
+  paymentTerms?: PaymentTerms;
   /** Select the account's saved BYOK key for Agent turns. */
   persistThread?: boolean;
   threadPersistenceKey?: string;
@@ -214,6 +219,7 @@ function ConfiguredWidget({
           features={props.features}
           controlBarProps={props.controlBarProps}
           clientOptions={props.clientOptions}
+          paymentTerms={props.paymentTerms}
           persistThread={props.persistThread}
           threadPersistenceKey={props.threadPersistenceKey}
           threadPersistenceScope={props.threadPersistenceScope}
@@ -240,6 +246,7 @@ type WidgetFrameProps = Pick<
   | "features"
   | "controlBarProps"
   | "clientOptions"
+  | "paymentTerms"
   | "persistThread"
   | "threadPersistenceKey"
   | "threadPersistenceScope"
@@ -262,6 +269,7 @@ function WidgetFrame({
   features,
   controlBarProps,
   clientOptions,
+  paymentTerms,
   persistThread,
   threadPersistenceKey,
   threadPersistenceScope,
@@ -280,8 +288,13 @@ function WidgetFrame({
       walletKit.accountUser || threadPersistenceKey || threadPersistenceScope,
     );
   const paymentClient = useMemo(
-    () => createWidgetX402Client(walletKit),
-    [walletKit.identity, walletKit.signTypedData, walletKit.switchChain],
+    () => createWidgetX402Client(walletKit, paymentTerms),
+    [
+      walletKit.identity,
+      walletKit.signTypedData,
+      walletKit.switchChain,
+      paymentTerms,
+    ],
   );
   const runtimeClientOptions = useMemo(
     () => ({

@@ -6,6 +6,7 @@ const bearer = requiredEnv("AOMI_ACCOUNT_BEARER");
 const privateKey = requiredEnv("AOMI_PRIVATE_KEY") as `0x${string}`;
 const account = privateKeyToAccount(privateKey);
 const paymentChainId = positiveIntegerEnv("AOMI_PAYMENT_CHAIN_ID");
+const credits = optionalCredits(process.env.AOMI_FUNDING_CREDITS);
 
 const aomi = new Aomi({
   baseUrl,
@@ -19,6 +20,8 @@ const aomi = new Aomi({
         account.signTypedData(typedData as never),
     },
   },
+  // The signer pays at most the top-up it was asked for (atomic USDC).
+  paymentTerms: { amount: String((credits ?? 0) * 10_000) },
 });
 
 const [before, ledger] = await Promise.all([
@@ -32,7 +35,6 @@ console.log({
   activity: ledger.entries,
 });
 
-const credits = optionalCredits(process.env.AOMI_FUNDING_CREDITS);
 if (credits !== undefined) {
   const result = await aomi.account.credits.beginFunding({
     amountMicrousd: credits * 10_000,
