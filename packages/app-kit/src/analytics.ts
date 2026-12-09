@@ -145,6 +145,8 @@ export function sanitizeCapture(
 }
 
 let client: Promise<PostHog> | null = null;
+// The latest choice this page acted on; storage may be unavailable.
+let accepted = false;
 // The identity Portal last asked for, applied once the client has loaded.
 let account: string | null = null;
 
@@ -179,17 +181,19 @@ const CREDENTIAL_PARAMS = [
 function clearPostHogStorage() {
   for (const store of [localStorage, sessionStorage]) {
     try {
-      const keys = Array.from({ length: store.length }, (_, index) => store.key(index));
+      const keys = Array.from({ length: store.length }, (_, index) =>
+        store.key(index),
+      );
       for (const key of keys)
-        if (key?.startsWith("ph_") || key?.startsWith("__ph_")) store.removeItem(key);
+        if (key?.startsWith("ph_") || key?.startsWith("__ph_"))
+          store.removeItem(key);
     } catch {
       // Storage unavailable: nothing was stored there either.
     }
   }
   for (const cookie of document.cookie.split(";")) {
     const name = cookie.split("=")[0]!.trim();
-    if (name.startsWith("ph_"))
-      document.cookie = `${name}=; Max-Age=0; path=/`;
+    if (name.startsWith("ph_")) document.cookie = `${name}=; Max-Age=0; path=/`;
   }
 }
 
@@ -208,9 +212,12 @@ export function useProductAnalytics(input: {
   const { token, app, excluded } = input;
   useEffect(() => {
     if (!token) return;
+    accepted = consent === "accepted";
     if (consent === "accepted") {
       if (excluded(window.location)) return;
       client ??= import("posthog-js").then(({ default: posthog }) => {
+        // A decline while the chunk loaded wins: init would send a pageview.
+        if (!accepted) throw new Error("consent withdrawn");
         posthog.init(token, {
           api_host: POSTHOG_HOST,
           defaults: "2025-05-24",
@@ -259,12 +266,15 @@ export function useProductAnalytics(input: {
     // Clear what an earlier visit stored even if PostHog is not loaded now.
     clearPostHogStorage();
     if (client)
-      void client.then((posthog) => {
-        posthog.reset();
-        clearPostHogStorage();
-        // Last, so the refusal itself is what stays: capture stops in this page.
-        posthog.opt_out_capturing();
-      });
+      void client.then(
+        (posthog) => {
+          posthog.reset();
+          clearPostHogStorage();
+          // Last, so the refusal itself is what stays: capture stops in this page.
+          posthog.opt_out_capturing();
+        },
+        () => {},
+      );
   }, [consent, token, app, excluded]);
 }
 

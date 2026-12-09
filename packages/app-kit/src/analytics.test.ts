@@ -2,11 +2,7 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  analyticsUrl,
-  sanitizeCapture,
-  useCookieConsent,
-} from "./analytics";
+import { analyticsUrl, sanitizeCapture, useCookieConsent } from "./analytics";
 
 const never = () => false;
 
@@ -141,7 +137,12 @@ describe("loading PostHog", () => {
         persistence: "localStorage",
         disable_capture_url_hashes: true,
         mask_personal_data_properties: true,
-        custom_personal_data_properties: expect.arrayContaining(["code", "state", "token", "return_to"]),
+        custom_personal_data_properties: expect.arrayContaining([
+          "code",
+          "state",
+          "token",
+          "return_to",
+        ]),
       }),
     );
     expect(posthog.register).toHaveBeenCalledWith({ app: "portal" });
@@ -150,7 +151,9 @@ describe("loading PostHog", () => {
   it("lifts an earlier decline's opt-out when consent is accepted again", async () => {
     posthog.state.optedOut = true;
     await render("accepted", "/settings");
-    expect(posthog.opt_in_capturing).toHaveBeenCalledWith({ captureEventName: false });
+    expect(posthog.opt_in_capturing).toHaveBeenCalledWith({
+      captureEventName: false,
+    });
   });
 
   it("identifies an account that signed in before the client loaded", async () => {
@@ -158,17 +161,42 @@ describe("loading PostHog", () => {
     analytics.identifyAccount("acct_1");
     localStorage.setItem("aomi-cookie-consent", "accepted");
     renderHook(() =>
-      analytics.useProductAnalytics({ token: "phc_test", app: "portal", excluded: never }),
+      analytics.useProductAnalytics({
+        token: "phc_test",
+        app: "portal",
+        excluded: never,
+      }),
     );
     await act(async () => {});
     expect(posthog.identify).toHaveBeenCalledWith("acct_1");
+  });
+
+  it("does not start the client when consent is declined while it loads", async () => {
+    const analytics = await import("./analytics");
+    localStorage.setItem("aomi-cookie-consent", "accepted");
+    renderHook(() =>
+      analytics.useProductAnalytics({
+        token: "phc_test",
+        app: "portal",
+        excluded: never,
+      }),
+    );
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent("aomi-cookie-consent-change", { detail: "declined" }),
+      );
+    });
+    await act(async () => {});
+    expect(posthog.init).not.toHaveBeenCalled();
   });
 
   it("resets and opts out when consent is declined after loading", async () => {
     const { hook } = await render("accepted", "/settings");
     act(() => {
       localStorage.setItem("aomi-cookie-consent", "declined");
-      window.dispatchEvent(new CustomEvent("aomi-cookie-consent-change", { detail: "declined" }));
+      window.dispatchEvent(
+        new CustomEvent("aomi-cookie-consent-change", { detail: "declined" }),
+      );
     });
     await act(async () => {});
     expect(posthog.reset).toHaveBeenCalled();
