@@ -14,7 +14,7 @@
     "lint": "eslint .",
     "type-check": "pnpm postinstall && tsr generate && tsc --noEmit --incremental false",
     "test": "vitest run",
-    "clean": "rm -rf .output .vercel .tanstack node_modules"
+    "clean": "rm -rf .output .tanstack node_modules"
   },
   "prettier": {
     "plugins": [
