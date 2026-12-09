@@ -3,7 +3,7 @@ import "@tanstack/react-start/server-only";
 const ORIGIN = "https://aomilabs.mintlify.dev";
 const METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
 
-// Equivalent to Landing's docs rewrites, including the docs API bridge.
+// Serves the Mintlify docs under /docs on Landing, including the docs API bridge.
 export async function proxyMintlify(request: Request): Promise<Response> {
   const source = new URL(request.url);
   if (

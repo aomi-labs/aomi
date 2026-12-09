@@ -23,8 +23,13 @@ pnpm --filter landing build:app   # Host only when prerequisites are ready
 pnpm --filter landing start       # Run the Node production artifact
 ```
 
-The Node preset produces `.output/server/index.mjs` and `.output/public`.
-`VERCEL=1` selects Nitro's Vercel Build Output API preset.
+`AOMI_DEPLOY_TARGET=cloudflare` builds the Workers artifact
+(`.output/server` and `.output/public`). That is how Landing ships: the
+`aomi-labs/release` pipeline builds it from one aomi SHA, publishes it as the
+private page Worker `aomi-landing-<env>`, and the Edge Worker serves it on
+`staging.aomi.dev`, `rc.aomi.dev` and `aomi.dev`, the same path as Chat. Static
+pages and `/skill.md` are prerendered at build. A page that fails to prerender
+fails the build.
 
 ## Host boundaries
 

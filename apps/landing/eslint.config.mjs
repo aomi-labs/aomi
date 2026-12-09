@@ -7,7 +7,6 @@ export default [
   {
     ignores: [
       ".tanstack/**",
-      ".vercel/**",
       ".output/**",
       "dist/**",
       "node_modules/**",

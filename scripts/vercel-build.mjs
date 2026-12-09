@@ -15,13 +15,12 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const APPS = {
   portal: ["portal", "apps/portal"],
   build: ["aomi-build", "apps/build"],
-  landing: ["landing", "apps/landing"],
 };
 
 const surface = process.env.AOMI_VERCEL_APP || PROJECT_SURFACES[process.env.VERCEL_PROJECT_ID];
 const app = APPS[surface];
 if (!app) {
-  console.error(`No app for Vercel project ${process.env.VERCEL_PROJECT_ID}; set AOMI_VERCEL_APP to portal, build or landing`);
+  console.error(`No app for Vercel project ${process.env.VERCEL_PROJECT_ID}; set AOMI_VERCEL_APP to portal or build`);
   process.exit(1);
 }
 const [pkg, dir] = app;

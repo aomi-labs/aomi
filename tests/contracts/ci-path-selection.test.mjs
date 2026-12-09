@@ -36,10 +36,8 @@ test("Vercel builds only affected apps while preserving Portal and Build QA prev
   const portalChange = ["apps/portal/src/app/page.tsx"];
   assert.equal(selectsVercelProject(portalChange, "portal"), true);
   assert.equal(selectsVercelProject(portalChange, "build"), true);
-  assert.equal(selectsVercelProject(portalChange, "landing"), false);
 
   const landingChange = ["apps/landing/content/docs/getting-started.mdx"];
-  assert.equal(selectsVercelProject(landingChange, "landing"), true);
   assert.equal(selectsVercelProject(landingChange, "portal"), false);
   assert.equal(selectsVercelProject(landingChange, "build"), false);
 });

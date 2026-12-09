@@ -8,13 +8,13 @@ import {
 } from "../.github/scripts/select-ci-paths.mjs";
 
 const TELEGRAM_STAGING_PROJECT_ID = "prj_AWIwZJ8VT0YS20VVN2wQn822mIhS";
+const LANDING_PROJECT_ID = "prj_kHH1ejA054BYD3xi831h4BFmxJjO";
 
 const ON_DEMAND_BRANCH_PREFIXES = ["preview/", "qa/", "release/"];
 
 export const PROJECT_SURFACES = {
   prj_JFlrYJshAAVu7U5BxFhLUUpzjegK: "portal",
   prj_dzx0PWpEPEIbxRjfAzQEiqmNzhRO: "build",
-  prj_kHH1ejA054BYD3xi831h4BFmxJjO: "landing",
   prj_siJXojKKJ3tnqn7ZtLzvImKQGgnQ: "telegram",
   prj_AWIwZJ8VT0YS20VVN2wQn822mIhS: "telegram",
 };
@@ -36,6 +36,13 @@ export function deploymentDecision(
   // Telegram's source was removed from this repository. Keep the staging
   // project's last deployment and suppress new primary-project previews, while
   // leaving the primary project's Production deployments unchanged.
+  // Landing ships as a Cloudflare page Worker through aomi-labs/release.
+  if (projectId === LANDING_PROJECT_ID) {
+    return {
+      ignore: true,
+      reason: "Landing deploys through the release pipeline, not Vercel",
+    };
+  }
   if (projectId === TELEGRAM_STAGING_PROJECT_ID) {
     return {
       ignore: true,

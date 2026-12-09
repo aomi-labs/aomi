@@ -63,7 +63,8 @@ link}`), thread-less commits (`/v1/commits/:ref/**`), the agent, pipeline
   pool over the `HYPERDRIVE` binding (`withDatabase`), closed when it ends.
 - `src/landing.ts`: the Landing surface. On a `LANDING_HOSTS` host the edge
   forwards the API consoles' public thread routes to the backend anonymously
-  and passes every other path to `LANDING_UPSTREAM_ORIGIN`.
+  and passes every other path to the private Landing page Worker
+  (`LANDING_PAGES`).
 - `src/dev.ts`: the local development entry (`wrangler dev --env dev`), the
   Worker plus the E2E wallet harness (`/api/dev/e2e/*`). Never deployed.
 
@@ -153,8 +154,7 @@ this repository:
 - `EDGE_WORKER_NAME` (`aomi-edge-<env>`), `EDGE_ROUTES` (comma-separated route
   patterns) and `EDGE_TOPOLOGY` (`staging`, `rc` or `production`);
 - the origins `BACKEND_ORIGINS`, `API_SERVER_ORIGIN`, `PAYMENT_ORIGIN`,
-  `PORTAL_UPSTREAM_ORIGIN`, `BUILD_UPSTREAM_ORIGIN`, `LANDING_UPSTREAM_ORIGIN`
-  and `MANAGER_ORIGIN`;
+  `PORTAL_UPSTREAM_ORIGIN`, `BUILD_UPSTREAM_ORIGIN` and `MANAGER_ORIGIN`;
 - the hosts and policies `PORTAL_HOSTS`, `BUILD_HOSTS`, `LANDING_HOSTS`,
   `CORS_ALLOWED_HOST_PATTERNS` and `BUILD_DEFAULT_PLATFORM`;
 - `BUILD_GITHUB_CLIENT_ID`, the environment's one-shot GitHub App client id,
@@ -166,7 +166,8 @@ this repository:
   Better Auth issues for) and `EDGE_HYPERDRIVE_ID`, the environment's Hyperdrive
   config, created with `--caching-disabled`. The deploy binds it in a generated
   copy of the config; without a portal it drops the local binding.
-  `LANDING_HOSTS` requires `LANDING_UPSTREAM_ORIGIN`.
+  `LANDING_HOSTS` requires `LANDING_PAGES_SERVICE`, the private Landing page
+  Worker the deploy binds as `LANDING_PAGES`.
 
 `scripts/deploy.mjs` passes them to `wrangler deploy` as `--name`, `--route`
 and `--var`. `aomi-labs/release`'s deploy pipeline reads them from its

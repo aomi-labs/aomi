@@ -9,8 +9,6 @@ const SKILL_FILES = [
   "skills/aomi-transact/references/session.md",
   "skills/aomi-transact/references/troubleshooting.md",
   "skills/aomi-build/SKILL.md",
-  "skills/aomi-build/references/aomi-sdk-patterns.md",
-  "skills/aomi-build/references/spec-to-tools.md",
 ];
 
 function section(title: string): string {

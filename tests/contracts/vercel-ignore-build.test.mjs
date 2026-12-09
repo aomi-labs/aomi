@@ -77,19 +77,23 @@ test("filters PR builds by affected app while keeping both Portal and Build QA p
     deploymentDecision(buildDeployment, undefined, portalChange).ignore,
     false,
   );
+});
 
-  const landingDeployment = {
-    ...portalDeployment,
-    VERCEL_PROJECT_ID: "prj_kHH1ejA054BYD3xi831h4BFmxJjO",
-  };
-  assert.equal(
-    deploymentDecision(landingDeployment, undefined, portalChange).ignore,
-    true,
-  );
-  assert.equal(
-    deploymentDecision(landingDeployment, undefined, landingChange).ignore,
-    false,
-  );
+test("never builds Landing on Vercel", () => {
+  const landingProject = "prj_kHH1ejA054BYD3xi831h4BFmxJjO";
+  for (const env of [
+    { ...previewEnv("feature/landing", "1366"), VERCEL_GIT_COMMIT_SHA: "head" },
+    previewEnv("release/candidate"),
+    { ...previewEnv("prod"), VERCEL_ENV: "production" },
+  ])
+    assert.equal(
+      deploymentDecision(
+        { ...env, VERCEL_PROJECT_ID: landingProject },
+        undefined,
+        () => ["apps/landing/content/guide.mdx"],
+      ).ignore,
+      true,
+    );
 });
 
 test("keeps explicitly requested, release, ordinary and production deployments", () => {
