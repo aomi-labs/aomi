@@ -429,12 +429,181 @@ describePostgres("MCP grants keep a refresh token", () => {
     },
   );
 
+  // An agent signs in once per machine. Its MCP grant slides 90 days on every
+  // refresh, outliving the old 30-day refresh lifetime and the 7-day browser
+  // session it was granted from, and ends when that session signs out.
+  it("keeps an MCP grant past the old refresh lifetime until sign-out", async () => {
+    const day = 24 * 60 * 60 * 1000;
+    const resource = `${dedicatedOrigin}/`;
+    const scope = (await protectedResourceMetadata(new URL(resource))).scopes.join(" ");
+    const registration = await jsonRequest("/oauth2/register", {
+      client_name: `Aomi MCP client ${randomUUID()}`,
+      token_endpoint_auth_method: "none",
+      grant_types: ["authorization_code", "refresh_token"],
+      response_types: ["code"],
+      redirect_uris: [localRedirectUri],
+      application_type: "native",
+      scope,
+    });
+    expect(registration.response.status).toBe(201);
+    const clientId = requiredString(registration.body, "client_id");
+    const signedIn = await jsonRequest("/guest", {});
+    const sessionCookie = responseCookie(signedIn.response);
+    const verifier = "b".repeat(64);
+    const authorized = await getRequest(
+      `/oauth2/authorize?${new URLSearchParams({
+        client_id: clientId,
+        redirect_uri: localRedirectUri,
+        response_type: "code",
+        scope,
+        resource,
+        code_challenge: base64Url(createHash("sha256").update(verifier).digest()),
+        code_challenge_method: "S256",
+      })}`,
+      sessionCookie,
+    );
+    const consentQuery = new URL(authorized.response.headers.get("location") ?? "", origin);
+    expect(consentQuery.pathname).toBe("/oauth/consent");
+    const consented = await jsonRequest(
+      "/oauth2/consent",
+      {
+        accept: true,
+        oauth_query: consentQuery.search.slice(1),
+        scope: consentQuery.searchParams.get("scope") ?? "",
+      },
+      sessionCookie,
+    );
+    const token = await formRequest("/oauth2/token", {
+      grant_type: "authorization_code",
+      code: new URL(requiredString(consented.body, "url"), origin).searchParams.get("code")!,
+      redirect_uri: localRedirectUri,
+      client_id: clientId,
+      code_verifier: verifier,
+      resource,
+    });
+    expect(token.response.status, JSON.stringify(token.body)).toBe(200);
+    let refreshToken = requiredString(token.body, "refresh_token");
+    expect(await lifetimeDays(clientId)).toBe(90);
+    const sessionId = await grantSession(clientId);
+
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 31 * day });
+    try {
+      // The browser session expired a day after its 7-day lifetime; reading it
+      // deletes it. That cleanup is not a sign-out and revokes nothing.
+      await getRequest("/get-session", sessionCookie);
+      const session = await pool.query("select 1 from ba_sessions where id = $1", [sessionId]);
+      expect(session.rowCount).toBe(0);
+      const late = await formRequest("/oauth2/token", {
+        grant_type: "refresh_token",
+        refresh_token: refreshToken,
+        client_id: clientId,
+      });
+      expect(late.response.status, JSON.stringify(late.body)).toBe(200);
+      refreshToken = requiredString(late.body, "refresh_token");
+      // The lifetime restarted at the refresh.
+      const live = await pool.query(
+        "select expires_at from ba_oauth_refresh_tokens where client_id = $1 and revoked is null",
+        [clientId],
+      );
+      expect(new Date(live.rows[0].expires_at).getTime()).toBe(
+        Math.floor(Date.now() / 1000) * 1000 + 90 * day,
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+
+    // A second machine signs in, grants, and signs out: its grant ends; the
+    // first machine's, from another session, does not.
+    const other = await jsonRequest("/guest", {});
+    const otherCookie = responseCookie(other.response);
+    const otherAuthorized = await getRequest(
+      `/oauth2/authorize?${new URLSearchParams({
+        client_id: clientId,
+        redirect_uri: localRedirectUri,
+        response_type: "code",
+        scope,
+        resource,
+        code_challenge: base64Url(createHash("sha256").update(verifier).digest()),
+        code_challenge_method: "S256",
+      })}`,
+      otherCookie,
+    );
+    const otherQuery = new URL(otherAuthorized.response.headers.get("location") ?? "", origin);
+    const otherConsented = await jsonRequest(
+      "/oauth2/consent",
+      {
+        accept: true,
+        oauth_query: otherQuery.search.slice(1),
+        scope: otherQuery.searchParams.get("scope") ?? "",
+      },
+      otherCookie,
+    );
+    const otherToken = await formRequest("/oauth2/token", {
+      grant_type: "authorization_code",
+      code: new URL(requiredString(otherConsented.body, "url"), origin).searchParams.get("code")!,
+      redirect_uri: localRedirectUri,
+      client_id: clientId,
+      code_verifier: verifier,
+      resource,
+    });
+    expect(otherToken.response.status, JSON.stringify(otherToken.body)).toBe(200);
+    const otherRefresh = requiredString(otherToken.body, "refresh_token");
+    const otherGrant = await pool.query(
+      "select id from ba_oauth_refresh_tokens where session_id = $1",
+      [await grantSession(clientId)],
+    );
+
+    const signedOut = await jsonRequest("/sign-out", {}, otherCookie);
+    expect(signedOut.response.status).toBe(200);
+    // Revoked, not deleted with its user.
+    const revokedRow = await pool.query(
+      "select revoked from ba_oauth_refresh_tokens where id = $1",
+      [otherGrant.rows[0].id],
+    );
+    expect(revokedRow.rows).toEqual([{ revoked: expect.any(Date) }]);
+    const revoked = await formRequest("/oauth2/token", {
+      grant_type: "refresh_token",
+      refresh_token: otherRefresh,
+      client_id: clientId,
+    });
+    expect(revoked.response.status).toBe(400);
+    expect(revoked.body).toMatchObject({ error: "invalid_grant" });
+    const kept = await formRequest("/oauth2/token", {
+      grant_type: "refresh_token",
+      refresh_token: refreshToken,
+      client_id: clientId,
+    });
+    expect(kept.response.status, JSON.stringify(kept.body)).toBe(200);
+  });
+
   it("advertises no portal /v1/mcp resource once the MCP host is configured", async () => {
     const response = await route.GET(
       new Request(`${origin}/.well-known/oauth-protected-resource/v1/mcp`),
     );
     expect(response.status).toBe(404);
   });
+
+  /** The session the client's one live, session-bound grant came from. */
+  async function grantSession(clientId: string): Promise<string> {
+    const stored = await pool.query(
+      "select session_id from ba_oauth_refresh_tokens where client_id = $1 and revoked is null and session_id is not null",
+      [clientId],
+    );
+    expect(stored.rows).toHaveLength(1);
+    return stored.rows[0].session_id as string;
+  }
+
+  async function lifetimeDays(clientId: string) {
+    const stored = await pool.query(
+      "select created_at, expires_at from ba_oauth_refresh_tokens where client_id = $1 and revoked is null",
+      [clientId],
+    );
+    expect(stored.rows).toHaveLength(1);
+    const { created_at, expires_at } = stored.rows[0];
+    return Math.round(
+      (new Date(expires_at).getTime() - new Date(created_at).getTime()) / (24 * 60 * 60 * 1000),
+    );
+  }
 
   async function protectedResourceMetadata(resource: URL) {
     const response = await route.GET(

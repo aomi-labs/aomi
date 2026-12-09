@@ -1203,6 +1203,32 @@ export async function deleteOAuthConnection(input: {
   });
 }
 
+/**
+ * Revoke the live refresh tokens one Better Auth session's grants hold whose
+ * audience `covers` accepts. Returns how many were revoked.
+ */
+export async function revokeSessionRefreshTokens(
+  sessionId: string,
+  covers: (resources: readonly string[]) => boolean,
+  db: Db = getPool(),
+): Promise<number> {
+  const live = await db.query<{ id: string; resources: string[] | null }>(
+    `select id, resources from ba_oauth_refresh_tokens
+      where session_id = $1 and revoked is null`,
+    [sessionId],
+  );
+  const ids = live.rows
+    .filter((row) => covers(row.resources ?? []))
+    .map((row) => row.id);
+  if (ids.length === 0) return 0;
+  const result = await db.query(
+    `update ba_oauth_refresh_tokens set revoked = now()
+      where id = any($1) and revoked is null`,
+    [ids],
+  );
+  return result.rowCount ?? 0;
+}
+
 /** The account's Telegram sign-in identities (one per Telegram user). */
 export async function listTelegramIdentityIds(
   userId: AomiUserId,
