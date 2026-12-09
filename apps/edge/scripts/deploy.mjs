@@ -21,7 +21,6 @@ const OPTIONAL_ORIGINS = [
   "PAYMENT_ORIGIN",
   "PORTAL_UPSTREAM_ORIGIN",
   "BUILD_UPSTREAM_ORIGIN",
-  "LANDING_UPSTREAM_ORIGIN",
   "MANAGER_ORIGIN",
 ];
 // Per-environment settings, passed through when set.
@@ -149,7 +148,7 @@ export function deployArgs(env = process.env) {
       `EDGE_TOPOLOGY must be one of ${TOPOLOGIES.join(", ")}, not ${topology}`,
     );
   const name = required("EDGE_WORKER_NAME", env);
-  for (const key of ["PORTAL_PAGES_SERVICE", "BUILD_PAGES_SERVICE", "BUILD_RUNNER_SERVICE"])
+  for (const key of ["PORTAL_PAGES_SERVICE", "BUILD_PAGES_SERVICE", "BUILD_RUNNER_SERVICE", "LANDING_PAGES_SERVICE"])
     if (value(key, env) === name) throw new Error(`${key} must not target the Edge Worker itself`);
   const vars = { EDGE_TOPOLOGY: topology };
   for (const key of REQUIRED_ORIGINS)
@@ -167,7 +166,7 @@ export function deployArgs(env = process.env) {
     throw new Error(`${RC_IDENTITY.join(", ")} must be set together`);
   for (const key of present) vars[key] = value(key, env);
   // The portal's account surface fails closed without its database and issuer;
-  // Landing's own /api routes need its upstream.
+  // a Landing host needs its page Worker.
   if (vars.PORTAL_HOSTS)
     for (const key of ["EDGE_HYPERDRIVE_ID", "BETTER_AUTH_URL"])
       required(key, env);
@@ -176,7 +175,7 @@ export function deployArgs(env = process.env) {
     new URL(vars.BETTER_AUTH_URL).protocol !== "https:"
   )
     throw new Error("BETTER_AUTH_URL must use https");
-  if (vars.LANDING_HOSTS) required("LANDING_UPSTREAM_ORIGIN", env);
+  if (vars.LANDING_HOSTS) required("LANDING_PAGES_SERVICE", env);
   // Build's GitHub sign-in needs the environment's own one-shot App.
   if (vars.BUILD_HOSTS) required("BUILD_GITHUB_CLIENT_ID", env);
   return [
@@ -201,9 +200,9 @@ export function deployArgs(env = process.env) {
 }
 
 /** The config a deploy runs: the checked-in one with the environment's Hyperdrive binding, or none. */
-export function deployConfig(source, hyperdriveId, portalPagesService = "", buildPagesService = "", runnerService = "") {
+export function deployConfig(source, hyperdriveId, portalPagesService = "", buildPagesService = "", runnerService = "", landingPagesService = "") {
   const services = [];
-  for (const [binding, service] of [["PORTAL_PAGES", portalPagesService], ["BUILD_PAGES", buildPagesService], ["BUILD_RUNNER", runnerService]]) {
+  for (const [binding, service] of [["PORTAL_PAGES", portalPagesService], ["BUILD_PAGES", buildPagesService], ["BUILD_RUNNER", runnerService], ["LANDING_PAGES", landingPagesService]]) {
     if (!service) continue;
     if (!/^[a-zA-Z0-9_-]+$/.test(service)) throw new Error(`${binding}_SERVICE must be a Worker service name`);
     services.push({ binding, service });
@@ -236,7 +235,7 @@ export function deploy(env = process.env) {
     const args = deployArgs(env);
     // rc alone binds the replay Durable Object; see wrangler.rc.jsonc.
     const source = value("EDGE_TOPOLOGY", env) === "rc" ? "wrangler.rc.jsonc" : "wrangler.jsonc";
-    writeFileSync(output, deployConfig(readFileSync(resolve(ROOT, source), "utf8"), value("EDGE_HYPERDRIVE_ID", env), value("PORTAL_PAGES_SERVICE", env), value("BUILD_PAGES_SERVICE", env), value("BUILD_RUNNER_SERVICE", env)));
+    writeFileSync(output, deployConfig(readFileSync(resolve(ROOT, source), "utf8"), value("EDGE_HYPERDRIVE_ID", env), value("PORTAL_PAGES_SERVICE", env), value("BUILD_PAGES_SERVICE", env), value("BUILD_RUNNER_SERVICE", env), value("LANDING_PAGES_SERVICE", env)));
     return spawnSync("pnpm", args, { cwd: ROOT, stdio: "inherit", env }).status ?? 1;
   } catch (error) {
     console.error(error.message);

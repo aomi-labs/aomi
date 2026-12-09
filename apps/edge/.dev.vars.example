@@ -43,3 +43,5 @@ POSTHOG_PROJECT_TOKEN=
 # Deploy-only input to scripts/deploy.mjs (not a runtime string variable):
 # PORTAL_PAGES_SERVICE names the already deployed page Worker in the same account.
 # Unset retains PORTAL_UPSTREAM_ORIGIN. Target must not be the Edge Worker itself.
+# LANDING_PAGES_SERVICE names the Landing page Worker. deploy.mjs requires it
+# wherever LANDING_HOSTS is set: Landing has no HTTP upstream fallback.

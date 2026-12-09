@@ -1,19 +1,11 @@
 import "@tanstack/react-start/server-only";
 import { readAgentFile } from "./assets";
 
-const expectedBackends: Readonly<Record<string, string>> = {
-  "https://aomi.dev": "https://api.aomi.dev",
-  "https://staging.aomi.dev": "https://api-staging.aomi.dev",
-};
-
-export async function GET(request: Request) {
-  const site = new URL(request.url).origin;
-  const configured = process.env.BACKEND_URL;
-  const api =
-    expectedBackends[site] ?? (configured && URL.parse(configured)?.origin);
+export async function GET() {
+  const api = URL.parse(process.env.NEXT_PUBLIC_BACKEND_URL ?? "")?.origin;
   if (!api) {
     return new Response(
-      "Landing BACKEND_URL is missing or invalid for this site.",
+      "Landing NEXT_PUBLIC_BACKEND_URL is missing or invalid.",
       {
         status: 503,
         headers: { "cache-control": "no-store" },

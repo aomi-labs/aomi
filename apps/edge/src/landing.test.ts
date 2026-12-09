@@ -3,22 +3,22 @@ import { describe, expect, it, vi } from "vitest";
 import type { EdgeEnv } from "./env";
 import { handleRequest } from "./handler";
 
-const env: EdgeEnv = {
-  BACKEND_ORIGINS: "https://backend.example",
-  LANDING_HOSTS: "aomi.dev",
-  LANDING_UPSTREAM_ORIGIN: "https://landing.example",
-};
-
 function call(method: string, path: string, headers: HeadersInit = {}) {
   const fetchImpl = vi.fn(async (_request: Request) =>
     Response.json({ ok: true }),
   );
+  const pages = vi.fn(async (_request: Request) => new Response("page"));
+  const env: EdgeEnv = {
+    BACKEND_ORIGINS: "https://backend.example",
+    LANDING_HOSTS: "aomi.dev",
+    LANDING_PAGES: { fetch: pages },
+  };
   const response = handleRequest(
     new Request(`https://aomi.dev${path}`, { method, headers }),
     env,
     fetchImpl,
   );
-  return { fetchImpl, response };
+  return { fetchImpl, pages, response };
 }
 
 describe("Landing surface", () => {
@@ -27,11 +27,12 @@ describe("Landing surface", () => {
     ["POST", "/api/thread/chat"],
     ["DELETE", "/api/threads/thread-1"],
   ])("forwards %s %s to the backend anonymously", async (method, path) => {
-    const { fetchImpl, response } = call(method, path, {
+    const { fetchImpl, pages, response } = call(method, path, {
       authorization: "Bearer caller",
       cookie: "session=1",
     });
     expect((await response).status).toBe(200);
+    expect(pages).not.toHaveBeenCalled();
     const [forwarded] = fetchImpl.mock.calls[0]!;
     expect(forwarded.url).toBe(`https://backend.example${path}`);
     expect(forwarded.headers.has("authorization")).toBe(false);
@@ -44,11 +45,13 @@ describe("Landing surface", () => {
     ["GET", "/api/account"],
     ["GET", "/api/thread/catalog"],
     ["GET", "/api/og"],
-  ])("passes %s %s through to Landing", async (method, path) => {
-    const { fetchImpl, response } = call(method, path);
-    await response;
-    expect(fetchImpl.mock.calls[0]![0].url).toBe(
-      `https://landing.example${path}`,
-    );
+    ["GET", "/"],
+    ["GET", "/skill.md"],
+    ["GET", "/b/build-1"],
+  ])("passes %s %s to the Landing page Worker", async (method, path) => {
+    const { fetchImpl, pages, response } = call(method, path);
+    expect(await (await response).text()).toBe("page");
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(pages.mock.calls[0]![0].url).toBe(`https://aomi.dev${path}`);
   });
 });

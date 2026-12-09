@@ -4,7 +4,7 @@ describe("Landing SEO metadata", () => {
   it("keeps default site and absolute sharing-image metadata", () => {
     expect(landingHead().meta).toContainEqual({
       property: "og:image",
-      content: "https://aomi.dev/api/og",
+      content: "https://aomi.dev/og.png",
     });
     expect(landingHead().meta).toContainEqual({
       name: "twitter:card",

@@ -96,11 +96,11 @@ export interface EdgeEnv {
    */
   PORTAL_TRUSTED_ORIGINS?: string;
 
-  // Landing surface: the edge is routed on these hosts' /api/* paths.
+  // Landing surface: the edge owns these hosts whole.
   /** Comma-separated public Landing hosts (for example aomi.dev). */
   LANDING_HOSTS?: string;
-  /** Where the Landing app is reached from the edge. */
-  LANDING_UPSTREAM_ORIGIN?: string;
+  /** Private Landing page Worker binding: every non-API path goes here. */
+  LANDING_PAGES?: { fetch(request: Request): Promise<Response> };
 
   // Build surface: the edge is routed on these hosts' /api/* and /v1/* paths.
   /** Comma-separated public Build hosts (for example build.aomi.dev). */

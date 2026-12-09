@@ -15,13 +15,15 @@ const staging = {
 };
 
 describe("edge deploy script", () => {
-  it("binds the private Build and Portal Workers together", () => {
+  it("binds the private Build, Portal and Landing Workers together", () => {
     const source = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8");
-    const bound = deployConfig(source, "", "aomi-portal-staging", "aomi-build-staging");
+    const bound = deployConfig(source, "", "aomi-portal-staging", "aomi-build-staging", "", "aomi-landing-staging");
     expect(ts.parseConfigFileTextToJson("wrangler.jsonc", bound).config.services).toEqual([
       { binding: "PORTAL_PAGES", service: "aomi-portal-staging" },
       { binding: "BUILD_PAGES", service: "aomi-build-staging" },
+      { binding: "LANDING_PAGES", service: "aomi-landing-staging" },
     ]);
+    expect(() => deployArgs({ ...staging, LANDING_PAGES_SERVICE: staging.EDGE_WORKER_NAME })).toThrow(/itself/);
   });
 
   it("binds the Portal page Worker without changing unrelated bindings", () => {
@@ -128,7 +130,7 @@ describe("edge deploy script", () => {
     expect(() => deployArgs({ ...staging, BACKEND_ORIGINS: "http://b1.example" })).toThrow(/not https/);
     expect(() => deployArgs({ ...staging, MANAGER_ORIGIN: "http://manager.example" })).toThrow(/not https/);
     expect(() => deployArgs({ ...staging, PORTAL_HOSTS: "staging.aomi.chat" })).toThrow(/EDGE_HYPERDRIVE_ID must be set/);
-    expect(() => deployArgs({ ...staging, LANDING_HOSTS: "aomi.dev" })).toThrow(/LANDING_UPSTREAM_ORIGIN must be set/);
+    expect(() => deployArgs({ ...staging, LANDING_HOSTS: "aomi.dev" })).toThrow(/LANDING_PAGES_SERVICE must be set/);
   });
 
   it("rejects malformed or insecure Portal issuers before deployment", () => {

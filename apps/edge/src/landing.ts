@@ -1,7 +1,7 @@
 /**
  * The Landing surface: its API consoles call the backend's public thread
  * routes anonymously (no account, no bearer); every other path, pages
- * included, passes through to the Landing app.
+ * included, goes to the private Landing page Worker.
  */
 import type { EdgeEnv } from "./env";
 import { config } from "./kernel/config";
@@ -29,16 +29,13 @@ export async function handleLandingRequest(
   fetchImpl: FetchLike,
 ): Promise<Response> {
   const { pathname, search } = new URL(request.url);
-  const { upstream } = config(env).landing;
   if (
     !ROUTES.some(
       ([path, methods]) =>
         path.test(pathname) && methods.includes(request.method),
     )
   )
-    return upstream
-      ? passThrough(request, upstream, fetchImpl, "landing")
-      : Response.json({ error: "not_found" }, { status: 404 });
+    return passThrough(request, null, fetchImpl, "landing", env.LANDING_PAGES);
   try {
     const targets = rankedPool(request, env).map((origin) =>
       target(origin, pathname, search),
