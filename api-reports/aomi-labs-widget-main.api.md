@@ -10,6 +10,7 @@ import { ClassValue } from 'clsx';
 import type { CreateConnectorFn } from 'wagmi';
 import { CSSProperties } from 'react';
 import { JSX } from 'react/jsx-runtime';
+import { PaymentTerms } from '@aomi-labs/client';
 import { ReactNode } from 'react';
 import { SvmCluster } from '@aomi-labs/client';
 import type { Transport } from 'viem';
@@ -57,6 +58,7 @@ export type AomiWidgetProps = {
     features?: AomiWidgetFeatures;
     controlBarProps?: Omit<FrameControlBarProps, "children" | "routing">;
     clientOptions?: Omit<AomiClientOptions, "baseUrl" | "getAccountBearer">;
+    paymentTerms?: PaymentTerms;
     persistThread?: boolean;
     threadPersistenceKey?: string;
     threadPersistenceScope?: string | null;

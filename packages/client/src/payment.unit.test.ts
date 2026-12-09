@@ -1,10 +1,15 @@
+// @vitest-environment node
 import type { x402Client } from "@x402/core/client";
 import { describe, expect, it, vi } from "vitest";
 
+import { Keypair, VersionedTransaction } from "@solana/web3.js";
+import nacl from "tweetnacl";
 import {
-  createEvmPaymentClient,
+  createPaymentClient,
   wrapFetchWithPaymentChallenges,
+  type PaymentTerms,
 } from "./payment";
+import { solanaSigner } from "./solana";
 import { wrapFetchWithPublicApiAuthorization } from "./client";
 import type { AomiOAuthTokenRequest } from "./authorization";
 
@@ -38,7 +43,10 @@ function paymentClient(
   })),
 ) {
   return {
-    client: { createPaymentPayload } as unknown as x402Client,
+    client: {
+      createPaymentPayload,
+      handlePaymentResponse: async () => undefined,
+    } as unknown as x402Client,
     createPaymentPayload,
   };
 }
@@ -233,38 +241,222 @@ describe("wrapFetchWithPaymentChallenges", () => {
   });
 });
 
-describe("createEvmPaymentClient", () => {
-  it("adapts the configured Aomi wallet to x402 signing and chain switching", async () => {
-    const signTypedData = vi.fn(async () => `0x${"1".repeat(130)}`);
-    const switchChain = vi.fn(async () => undefined);
-    const client = createEvmPaymentClient({
-      address: "0x9cb9ec43b1Dcbe0ea37bfA9A99f2c9AAe2eBf2EB",
-      chainId: 1,
-      signTypedData,
-      switchChain,
-    });
+describe("createPaymentClient", () => {
+  const EVM = "0x9cb9ec43b1Dcbe0ea37bfA9A99f2c9AAe2eBf2EB";
+  const BASE_USDC = "0x036CbD53842c5426634e7929541eC2318f3dCF7e";
+  const GATEWAY = "0x0077777d7eba4688bdef3e311b846f25870a19b9";
+  const DEVNET = "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1";
+  const DEVNET_USDC = "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU";
+  const payer = Keypair.generate();
+  const payTo = Keypair.generate().publicKey.toBase58();
+  const feePayer = Keypair.generate().publicKey.toBase58();
 
-    await client!.createPaymentPayload({
+  const evmWallet = () => ({
+    address: EVM,
+    chainId: 1,
+    signTypedData: vi.fn(
+      async (_: { typedData: Record<string, unknown> }) =>
+        `0x${"1".repeat(130)}`,
+    ),
+    switchChain: vi.fn(async () => undefined),
+  });
+  const pay = (
+    client: x402Client | undefined,
+    requirement: Record<string, unknown>,
+  ) =>
+    client!.createPaymentPayload({
+      x402Version: 2,
+      resource: { url: PAID_URL },
+      accepts: [{ maxTimeoutSeconds: 60, ...requirement } as never],
+    });
+  // Every payment here is at most 5 USDC.
+  const upTo = { amount: "5000000" };
+  const evmEntry = {
+    scheme: "exact",
+    network: "eip155:84532",
+    asset: BASE_USDC,
+    amount: "5000000",
+    payTo: EVM,
+    extra: { name: "USDC", version: "2" },
+  };
+  const svmEntry = {
+    scheme: "exact",
+    network: DEVNET,
+    asset: DEVNET_USDC,
+    amount: "12000",
+    payTo,
+    extra: {
+      feePayer,
+      recentBlockhash: Keypair.generate().publicKey.toBase58(),
+    },
+  };
+
+  /** Answers the scheme's one RPC read: the USDC mint, 6 decimals. */
+  function mintRpc() {
+    const mint = new Uint8Array(82);
+    mint[44] = 6;
+    mint[45] = 1;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_: unknown, init?: RequestInit) =>
+        Response.json({
+          jsonrpc: "2.0",
+          id: JSON.parse(String(init?.body)).id,
+          result: {
+            context: { slot: 1 },
+            value: {
+              data: [Buffer.from(mint).toString("base64"), "base64"],
+              executable: false,
+              lamports: 1,
+              owner: "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+              rentEpoch: 0,
+              space: 82,
+            },
+          },
+        }),
+      ),
+    );
+  }
+
+  it("signs plain EIP-3009 against the asset, above $1, on the challenge's chain", async () => {
+    const evm = evmWallet();
+    await pay(createPaymentClient({ evm }, upTo), evmEntry);
+    expect(evm.switchChain).toHaveBeenCalledWith(84532);
+    const { typedData } = evm.signTypedData.mock.calls[0][0];
+    expect(typedData).toMatchObject({
+      primaryType: "TransferWithAuthorization",
+      domain: { verifyingContract: BASE_USDC },
+    });
+  });
+
+  it("signs a Circle Gateway entry against the GatewayWallet for its whole validity", async () => {
+    const evm = evmWallet();
+    const payload = await pay(createPaymentClient({ evm }, upTo), {
+      ...evmEntry,
+      network: "eip155:5042002",
+      maxTimeoutSeconds: 300,
+      extra: {
+        name: "GatewayWalletBatched",
+        version: "1",
+        verifyingContract: GATEWAY,
+        minValiditySeconds: 604800,
+      },
+    });
+    const { typedData } = evm.signTypedData.mock.calls[0][0] as {
+      typedData: {
+        domain: { verifyingContract: string };
+        message: { validBefore: bigint };
+      };
+    };
+    expect(typedData.domain.verifyingContract.toLowerCase()).toBe(GATEWAY);
+    expect(
+      Number(typedData.message.validBefore) - Date.now() / 1000,
+    ).toBeGreaterThan(604800);
+    // The proof still names the challenge as served.
+    expect(payload.accepted.asset).toBe(BASE_USDC);
+  });
+
+  it("pays Solana from a local key: the facilitator's fee slot open, the payer signed", async () => {
+    mintRpc();
+    try {
+      const payload = await pay(
+        createPaymentClient({ svm: solanaSigner(payer) }, upTo),
+        svmEntry,
+      );
+      const tx = VersionedTransaction.deserialize(
+        Buffer.from(
+          (payload.payload as { transaction: string }).transaction,
+          "base64",
+        ),
+      );
+      const keys = tx.message.staticAccountKeys.map((key) => key.toBase58());
+      expect(keys[0]).toBe(feePayer);
+      expect(tx.signatures[0].every((byte) => byte === 0)).toBe(true);
+      const index = keys.indexOf(payer.publicKey.toBase58());
+      expect(
+        nacl.sign.detached.verify(
+          tx.message.serialize(),
+          tx.signatures[index],
+          payer.publicKey.toBytes(),
+        ),
+      ).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("refuses a wallet that changes the Solana payment before signing it", async () => {
+    mintRpc();
+    try {
+      const local = solanaSigner(payer);
+      const svm = {
+        ...local,
+        signTransaction: async ({
+          transactionBase64,
+        }: {
+          transactionBase64: string;
+        }) => {
+          const tx = VersionedTransaction.deserialize(
+            Buffer.from(transactionBase64, "base64"),
+          );
+          tx.message.recentBlockhash = Keypair.generate().publicKey.toBase58();
+          tx.sign([payer]);
+          return Buffer.from(tx.serialize()).toString("base64");
+        },
+      };
+      await expect(pay(createPaymentClient({ svm }, upTo), svmEntry)).rejects.toThrow(
+        "did not sign the payment",
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("pays the offer that fits the terms, whatever order they come in", async () => {
+    const evm = evmWallet();
+    const svm = { ...solanaSigner(payer), signTransaction: vi.fn() };
+    const payload = await createPaymentClient(
+      { evm, svm },
+      { amount: "5000000", network: "eip155:84532" },
+    )!.createPaymentPayload({
       x402Version: 2,
       resource: { url: PAID_URL },
       accepts: [
-        {
-          scheme: "exact",
-          network: "eip155:84532",
-          asset: "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
-          amount: "1000",
-          payTo: "0x9cb9ec43b1Dcbe0ea37bfA9A99f2c9AAe2eBf2EB",
-          maxTimeoutSeconds: 60,
-          extra: { name: "USDC", version: "2" },
-        },
-      ],
+        { maxTimeoutSeconds: 60, ...svmEntry },
+        { maxTimeoutSeconds: 60, ...evmEntry },
+      ] as never,
     });
+    expect(payload.accepted.network).toBe("eip155:84532");
+    expect(svm.signTransaction).not.toHaveBeenCalled();
+  });
 
-    expect(switchChain).toHaveBeenCalledWith(84532);
-    expect(signTypedData).toHaveBeenCalledWith({
-      typedData: expect.objectContaining({
-        primaryType: "TransferWithAuthorization",
+  it("pays Solana only in that cluster's USDC, whatever the terms", async () => {
+    const svm = { ...solanaSigner(payer), signTransaction: vi.fn() };
+    await expect(
+      pay(createPaymentClient({ svm }, upTo), {
+        ...svmEntry,
+        asset: Keypair.generate().publicKey.toBase58(),
       }),
-    });
+    ).rejects.toThrow("Payment terms changed");
+    expect(svm.signTransaction).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, Partial<PaymentTerms>, Record<string, unknown>]>([
+    ["network", {}, { network: "eip155:8453" }],
+    ["asset", {}, { asset: GATEWAY }],
+    ["amount", {}, { amount: "5000001" }],
+    ["payee", {}, { payTo: GATEWAY }],
+  ])("refuses another %s before the wallet is asked", async (_, __, change) => {
+    const evm = evmWallet();
+    const terms = {
+      amount: "5000000",
+      network: "eip155:84532",
+      asset: BASE_USDC.toLowerCase(),
+      payTo: EVM,
+    };
+    await expect(
+      pay(createPaymentClient({ evm }, terms), { ...evmEntry, ...change }),
+    ).rejects.toThrow("Payment terms changed");
+    expect(evm.signTypedData).not.toHaveBeenCalled();
   });
 });

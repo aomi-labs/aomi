@@ -25,12 +25,13 @@ import type { ComponentProps } from 'react';
 import type { ComponentPropsWithoutRef } from 'react';
 import { Context } from 'react';
 import type { CreateConnectorFn } from 'wagmi';
-import { createEvmPaymentClient } from '@aomi-labs/client';
+import { createPaymentClient } from '@aomi-labs/client';
 import { Dispatch } from 'react';
 import { EvmWallet } from '@aomi-labs/client';
 import { FC } from 'react';
 import { GetAccountBearer } from '@aomi-labs/client';
 import { JSX } from 'react/jsx-runtime';
+import { PaymentTerms } from '@aomi-labs/client';
 import * as PopoverPrimitive from '@radix-ui/react-popover';
 import { ProviderCredential } from '@aomi-labs/client';
 import * as React_2 from 'react';
@@ -420,8 +421,8 @@ export const ControlSelectChevron: FC<{
     className?: string;
 }>;
 
-// @public (undocumented)
-export function createWidgetX402Client(wallet: Pick<AomiWalletKit, "identity" | "signTypedData" | "switchChain">, terms?: Parameters<typeof createEvmPaymentClient>[1]): ReturnType<typeof createEvmPaymentClient> | undefined;
+// @public
+export function createWidgetX402Client(wallet: Pick<AomiWalletKit, "identity" | "signTypedData" | "switchChain" | "signSolanaTransaction" | "supportedNetworks">, terms?: PaymentTerms): ReturnType<typeof createPaymentClient>;
 
 // @public
 export function CreditCheckoutDialog(input: {

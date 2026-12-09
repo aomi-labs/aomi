@@ -2,7 +2,7 @@
 import { createPublicClient, erc20Abi, http, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { baseSepolia } from "viem/chains";
-import { AomiClient, createEvmPaymentClient } from "../../../client/src/index";
+import { AomiClient, createPaymentClient } from "../../../client/src/index";
 import { writeFileSync } from "node:fs";
 const secret = process.env.BANANA_PRIVATE_KEY;
 if (!secret) throw new Error("BANANA_PRIVATE_KEY test signer required");
@@ -39,24 +39,31 @@ const balances = async () =>
   );
 const before = await balances();
 if (before[0] < 1_000_000n) throw new Error("Test wallet needs 1 testnet USDC");
-const x402 = createEvmPaymentClient(
+const x402 = createPaymentClient(
   {
-    address: signer.address,
-    chainId: 84532,
-    signTypedData: async ({ typedData }) => {
-      const data = typedData as any;
-      if (
-        Number(data.domain.chainId) !== 84532 ||
-        data.domain.verifyingContract.toLowerCase() !==
-          terms.asset.toLowerCase() ||
-        data.message.to.toLowerCase() !== terms.recipient.toLowerCase() ||
-        BigInt(data.message.value) !== 1_000_000n
-      )
-        throw new Error("Refusing authorization outside exact test purchase");
-      return signer.signTypedData(data);
+    evm: {
+      address: signer.address,
+      chainId: 84532,
+      signTypedData: async ({ typedData }) => {
+        const data = typedData as any;
+        if (
+          Number(data.domain.chainId) !== 84532 ||
+          data.domain.verifyingContract.toLowerCase() !==
+            terms.asset.toLowerCase() ||
+          data.message.to.toLowerCase() !== terms.recipient.toLowerCase() ||
+          BigInt(data.message.value) !== 1_000_000n
+        )
+          throw new Error("Refusing authorization outside exact test purchase");
+        return signer.signTypedData(data);
+      },
     },
   },
-  { amountMicrousd: 1_000_000, ...terms },
+  {
+    amount: "1000000",
+    network: terms.network,
+    asset: terms.asset,
+    payTo: terms.recipient,
+  },
 );
 const key = `testnet-${crypto.randomUUID()}`;
 let checkout;
@@ -80,7 +87,9 @@ console.log(
 );
 for (let i = 0; i < 60 && checkout.funding_event.status !== "credited"; i++) {
   await new Promise((resolve) => setTimeout(resolve, 2000));
-  checkout = await client.account.credits.fundingEvent(checkout.funding_event.id);
+  checkout = await client.account.credits.fundingEvent(
+    checkout.funding_event.id,
+  );
 }
 const after = await balances();
 const reference = checkout.funding_event.provider_reference;

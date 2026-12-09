@@ -32,6 +32,10 @@ What a local key signs goes out on `--rpc-url`, which is kept for this backend
 and chain, else on production's public RPC. Another backend's chains may be
 local copies, so there a key sends nothing.
 
+A local key also pays x402 challenges, EVM or Solana USDC, at most
+`--max-pay <usdc>` each (default 1). A larger challenge is refused before
+anything is signed.
+
 `tx sign`, `tx approve` and `tx reject` show the commit and decide it only when
 they show all of it: every call from its bytes, every amount and fee, the full
 message, every member of a batch. Anything else, such as a call they can't
