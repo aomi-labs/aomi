@@ -2,14 +2,13 @@
   "name": "@aomi-labs/observability",
   "version": "0.1.0",
   "private": true,
-  "description": "Server-only privacy boundary for Aomi app server Sentry errors and failure logs.",
+  "description": "Server-only privacy boundary for Aomi app server failure logs.",
   "type": "module",
   "main": "./src/index.ts",
   "module": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
-    ".": "./src/index.ts",
-    "./smoke": "./src/smoke.ts"
+    ".": "./src/index.ts"
   },
   "scripts": {
     "test": "vitest run src",
@@ -20,8 +19,7 @@
   },
   "dependencies": {
     "@aomi-labs/deploy": "workspace:*",
-    "@aomi-labs/internal": "workspace:*",
-    "@sentry/node": "10.69.0"
+    "@aomi-labs/internal": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^25.6.0",

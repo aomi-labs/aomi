@@ -62,8 +62,6 @@ export interface EdgeEnv {
    * deploy `--var`). Unset sends no account events.
    */
   POSTHOG_PROJECT_TOKEN?: string;
-  /** Sentry project DSN; unset leaves error reporting off. */
-  SENTRY_DSN?: string;
   /** This deployment's version, for diagnostics. */
   CF_VERSION_METADATA?: { id: string };
   // RC-only test identity (rc topology; see api/rc-oidc.ts). All three or the path is off.

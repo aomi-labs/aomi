@@ -16,15 +16,5 @@ export type {
 } from "./failure";
 export { identifyFailure } from "./identify";
 export { createFailurePipeline } from "./pipeline";
-export {
-  normalizeRequestPath,
-  scrubSentryEvent,
-  scrubSentryLog,
-} from "./privacy";
-export {
-  getAppSentryRelease,
-  initAppSentry,
-  isAppSentryEnabled,
-  routeFailure,
-  type AppSentryOptions,
-} from "./route";
+export { normalizeRequestPath } from "./privacy";
+export { routeFailure } from "./route";

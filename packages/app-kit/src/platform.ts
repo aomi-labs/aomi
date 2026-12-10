@@ -29,8 +29,3 @@ export function deployStage(
 export function hosted(env: AppEnv = process.env): boolean {
   return Boolean(env.VERCEL || env.VERCEL_ENV || env.AOMI_DEPLOY_STAGE);
 }
-
-/** The deployed commit, from the host or CI. */
-export function commitSha(env: AppEnv = process.env): string | undefined {
-  return env.VERCEL_GIT_COMMIT_SHA || env.GITHUB_SHA || undefined;
-}
