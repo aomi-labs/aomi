@@ -185,7 +185,9 @@ describe("wallet sheet", () => {
     await act(async () =>
       fireEvent.click(screen.getByRole("button", { name: "Create wallet" })),
     );
-    expect(created).toEqual([{ name: "Trading", families: ["evm", "svm"] }]);
+    expect(created).toEqual([
+      { id: expect.any(String), name: "Trading", families: ["evm", "svm"] },
+    ]);
     await waitFor(() =>
       expect(screen.queryByText("New agent wallet")).toBeNull(),
     );
