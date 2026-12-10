@@ -28,7 +28,7 @@ export async function recordTokenGrant(
   resources: Resources,
 ): Promise<void> {
   try {
-    if (!response.ok || !grant.clientId) return;
+    if (!response.ok) return;
     const event = grantEvent(grant.grantType);
     if (!event) return;
     const body = (await response.clone().json().catch(() => null)) as {
@@ -37,6 +37,11 @@ export async function recordTokenGrant(
     const claims = jwtClaims(body?.access_token);
     const accountId = claims?.[AOMI_CANONICAL_USER_CLAIM];
     if (typeof accountId !== "string") return;
+    // A client authenticating with Basic or private_key_jwt may leave
+    // client_id out of the body; the token it was issued still names it.
+    const clientId =
+      grant.clientId ?? stringClaim(claims!.client_id) ?? stringClaim(claims!.azp);
+    if (!clientId) return;
     const audience = Array.isArray(claims!.aud) ? claims!.aud[0] : claims!.aud;
     const kind =
       typeof audience === "string"
@@ -49,14 +54,11 @@ export async function recordTokenGrant(
     recordAccountAnalytics({
       event,
       distinctId: accountId,
-      dedupKey: `${event}:${hashOAuthClientId(grant.clientId)}:${tokenId}`,
+      dedupKey: `${event}:${hashOAuthClientId(clientId)}:${tokenId}`,
       timestamp: new Date(issuedAt),
       properties: {
-        client: analyticsClientName(
-          grant.clientId,
-          await registeredClientName(grant.clientId),
-        ),
-        client_id_hash: hashOAuthClientId(grant.clientId),
+        client: analyticsClientName(clientId, await registeredClientName(clientId)),
+        client_id_hash: hashOAuthClientId(clientId),
         resource_kind: kind,
         principal_class:
           claims![AOMI_PRINCIPAL_CLASS_CLAIM] === "guest" ? "guest" : "user",
@@ -71,6 +73,10 @@ function grantEvent(grantType: string | undefined): AccountAnalyticsEventName | 
   if (grantType === "authorization_code") return "mcp_connected";
   if (grantType === DEVICE_CODE_GRANT) return "cli_connected";
   return null;
+}
+
+function stringClaim(value: unknown): string | undefined {
+  return typeof value === "string" && value ? value : undefined;
 }
 
 function jwtClaims(token: unknown): Record<string, unknown> | null {

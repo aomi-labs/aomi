@@ -24,6 +24,7 @@ describe("PostHog account events", () => {
     expect(replay.batch).toEqual(first.batch);
     expect(first.batch[0]).toMatchObject({
       event: "signed_in",
+      uuid: await dedupUuid("signed_in:session-1"),
       distinct_id: "account-1",
       timestamp: "2026-12-07T10:00:00.000Z",
       properties: {

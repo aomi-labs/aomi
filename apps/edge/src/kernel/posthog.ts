@@ -32,7 +32,7 @@ export async function posthogBatch(
       events.map(async (event) => ({
         event: event.event,
         distinct_id: event.distinctId,
-        uuid: await dedupUuid(`${event.event}:${event.dedupKey}`),
+        uuid: await dedupUuid(event.dedupKey),
         timestamp: event.timestamp.toISOString(),
         properties: {
           ...event.properties,
