@@ -41,8 +41,9 @@ const aomi = new Aomi({
 });
 await aomi.auth.login({ for: "agent" });
 
-// 1. Find this agent's wallet, or make it. Create has no idempotency key, so a
-//    real integration stores wallet.id next to its agent and looks it up by id.
+// 1. Find this agent's wallet, or make it. A real integration picks the id
+//    first, stores it next to its agent and passes it to create, so a retry
+//    answers the same wallet.
 const { wallets } = await aomi.account.wallets.agentWallets();
 let wallet: AomiAgentWallet | undefined = wallets.find(
   (entry) => entry.name === walletName && entry.archived_at === null,
