@@ -226,7 +226,7 @@ function Sidebar({
           data-testid={testIds.mobileSheet}
           // The sheet is fixed to the screen, so it keeps clear of the notch
           // and home indicator itself.
-          className="w-(--sidebar-width) bg-sidebar text-sidebar-foreground p-0 pb-[var(--aomi-safe-bottom,env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)] pt-[var(--aomi-safe-top,env(safe-area-inset-top))] data-[state=closed]:duration-base data-[state=open]:duration-slow [&>button]:hidden"
+          className="w-(--sidebar-width) bg-aomi-bg text-sidebar-foreground p-0 pb-[var(--aomi-safe-bottom,env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)] pt-[var(--aomi-safe-top,env(safe-area-inset-top))] data-[state=closed]:duration-base data-[state=open]:duration-slow [&>button]:hidden"
           style={
             {
               "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
@@ -299,7 +299,7 @@ function Sidebar({
         <div
           data-sidebar="sidebar"
           data-slot="sidebar-inner"
-          className="bg-sidebar dark:bg-sidebar group-data-[variant=floating]:border-sidebar-border flex h-full w-full flex-col group-data-[variant=floating]:rounded-control group-data-[variant=floating]:border group-data-[variant=floating]:shadow-lift"
+          className="bg-aomi-bg group-data-[variant=floating]:border-sidebar-border flex h-full w-full flex-col group-data-[variant=floating]:rounded-control group-data-[variant=floating]:border group-data-[variant=floating]:shadow-lift"
         >
           {children}
         </div>
@@ -478,7 +478,7 @@ function SidebarInset({ className, ...props }: React.ComponentProps<"main">) {
     <main
       data-slot="sidebar-inset"
       className={cn(
-        "bg-background relative flex w-full flex-1 flex-col",
+        "bg-aomi-bg relative flex w-full flex-1 flex-col",
         className,
       )}
       {...props}

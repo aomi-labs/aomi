@@ -1072,6 +1072,7 @@ export function PolicyAuthorityPicker({
     >
       <SectionHeader
         title="Policy change authority"
+        size="page"
         className="px-0"
         action={
           <Segmented
@@ -1133,7 +1134,7 @@ export function PolicyAuthorityPicker({
                   }
                   className={cn(
                     "hover:bg-aomi-hover flex items-center gap-3 px-3 py-2.5 text-left outline-none transition-colors focus-visible:ring-2",
-                    selected && "bg-aomi-hover",
+                    selected && "bg-aomi-surface-2",
                   )}
                 >
                   <BrandMark brand={wallet.brand} box={28} size={18} />

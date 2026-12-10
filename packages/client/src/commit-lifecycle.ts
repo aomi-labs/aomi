@@ -160,9 +160,12 @@ export function projectCommitLifecycle(
   if (view.state === "failed")
     return {
       phase: "failed",
-      label: view.failure_code
-        ? `Transaction failed: ${view.failure_code}`
-        : "Transaction failed",
+      label:
+        view.failure_code === "wallet_not_submitted"
+          ? "Your wallet refused the request · nothing was sent"
+          : view.failure_code
+            ? `Transaction failed: ${view.failure_code}`
+            : "Transaction failed",
       transactionId,
     };
   if (view.state === "expired")
@@ -208,8 +211,15 @@ export function projectCommitLifecycle(
     };
   if (phase === "switching_chain")
     return { phase, label: "Switch network in your wallet", transactionId };
-  if (phase === "awaiting_wallet")
-    return { phase, label: "Approve in your wallet", transactionId };
+  if (phase === "awaiting_wallet" || phase === "one_by_one")
+    return {
+      phase: "awaiting_wallet",
+      label:
+        phase === "one_by_one"
+          ? "Your wallet can't batch these. Approve each one in your wallet"
+          : "Approve in your wallet",
+      transactionId,
+    };
   if (phase === "submitting")
     return {
       phase: "preparing",

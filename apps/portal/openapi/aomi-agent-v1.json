@@ -37,6 +37,7 @@
     "GET /v1/catalog",
     "GET /v1/catalog/{id}",
     "GET /v1/catalog/{publisher}/{name}",
+    "GET /v1/catalog/{publisher}/{name}/{tool}",
     "GET /v1/commits/{ref}",
     "GET /v1/pipeline",
     "GET /v1/pipeline/core",
@@ -162,6 +163,11 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 50
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Skip this many tools; page while `returned` < `total`."
           }
         },
         "additionalProperties": false
@@ -2991,7 +2997,8 @@
     "/v1/run": {
       "post": {
         "operationId": "run",
-        "description": "Public. A signed-in run needs Idempotency-Key and its Builds belong to the account; an anonymous run is rate-limited per caller and its Builds open only with the returned cap.",
+        "summary": "Run a program in simulation",
+        "description": "Public. A signed-in run needs Idempotency-Key and its Builds belong to the account; an anonymous run is rate-limited per caller and its Builds open only with the returned cap. An anonymous retry with the same Idempotency-Key replays the run only with its cap (Authorization: Bearer cap_…, or `cap` in the body); a key reused for a different request is 409 idempotency_conflict.",
         "parameters": [
           {
             "in": "header",
@@ -3023,6 +3030,10 @@
                     "items": {
                       "type": "string"
                     }
+                  },
+                  "cap": {
+                    "type": "string",
+                    "description": "Anonymous retries only: the cap of the first reply."
                   },
                   "transactionSafetyMode": {
                     "$ref": "#/components/schemas/TransactionSafetyMode"
@@ -3071,16 +3082,16 @@
             }
           },
           "default": {
-            "$ref": "#/components/responses/Error"
+            "$ref": "#/components/responses/ToolError"
           }
-        },
-        "summary": "Run a program in simulation"
+        }
       }
     },
     "/v1/builds/{id}": {
       "get": {
         "operationId": "readBuild",
-        "description": "Authorization: an account token, or Bearer cap_… from the run.",
+        "summary": "Read a Build or a session",
+        "description": "Authorization: an account token, Bearer cap_… from the run, or Bearer rcap_… from the Build's review link.",
         "parameters": [
           {
             "in": "path",
@@ -3119,10 +3130,9 @@
             "$ref": "#/components/responses/Error"
           },
           "default": {
-            "$ref": "#/components/responses/Error"
+            "$ref": "#/components/responses/ToolError"
           }
         },
-        "summary": "Read a Build or a session",
         "security": [
           {
             "aomiOAuth": ["aomi:read"]
@@ -3214,7 +3224,7 @@
             "$ref": "#/components/responses/Error"
           },
           "default": {
-            "$ref": "#/components/responses/Error"
+            "$ref": "#/components/responses/ToolError"
           }
         },
         "summary": "Pay once and take the transactions",
@@ -3280,7 +3290,7 @@
             "$ref": "#/components/responses/Error"
           },
           "default": {
-            "$ref": "#/components/responses/Error"
+            "$ref": "#/components/responses/ToolError"
           }
         },
         "summary": "Pay once and have Aomi sign",
@@ -3301,6 +3311,38 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "type": "string",
+              "enum": ["all", "packages", "tools"]
+            }
+          },
+          {
+            "in": "query",
+            "name": "package",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
           }
         ],
         "responses": {
@@ -3308,7 +3350,7 @@
             "description": "Matches"
           },
           "default": {
-            "$ref": "#/components/responses/Error"
+            "$ref": "#/components/responses/ToolError"
           }
         },
         "summary": "Search or describe the catalog"
@@ -3333,7 +3375,7 @@
             "description": "The entry"
           },
           "default": {
-            "$ref": "#/components/responses/Error"
+            "$ref": "#/components/responses/ToolError"
           }
         }
       }
@@ -3365,7 +3407,47 @@
             "description": "The package"
           },
           "default": {
-            "$ref": "#/components/responses/Error"
+            "$ref": "#/components/responses/ToolError"
+          }
+        }
+      }
+    },
+    "/v1/catalog/{publisher}/{name}/{tool}": {
+      "get": {
+        "operationId": "describeQualifiedTool",
+        "summary": "Describe a tool by its qualified catalog name",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "publisher",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tool",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The tool"
+          },
+          "default": {
+            "$ref": "#/components/responses/ToolError"
           }
         }
       }
@@ -3579,6 +3661,10 @@
                 "properties": {
                   "enabled": {
                     "type": "boolean"
+                  },
+                  "accept": {
+                    "type": "boolean",
+                    "description": "The person accepts the warning shown for a package Aomi has not verified."
                   }
                 }
               }
@@ -5661,6 +5747,16 @@
             }
           }
         }
+      },
+      "ToolError": {
+        "description": "{code, reason, fix, retryable, next}",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ToolError"
+            }
+          }
+        }
       }
     },
     "schemas": {
@@ -5692,7 +5788,7 @@
           "agent": {
             "type": ["string", "null"],
             "pattern": "^[^/ ]+/[^/ ]+$",
-            "description": "The agent a new session runs as, publisher/name. A session keeps its agent: naming another is refused with thread_agent_mismatch. Unknown is 404 agent_not_found. A browser Origin other than Aomi's portal that the agent's allowed_origins does not list is 403 origin_not_allowed."
+            "description": "The agent a new session runs as, publisher/name. A session keeps its agent: naming another is refused with thread_agent_mismatch. Unknown is 404 agent_not_found. A public agent (aomi/main, audience public) admits any browser Origin; for a signed-in or partner agent, a browser Origin other than Aomi's portal that its allowed_origins does not list is 403 origin_not_allowed."
           },
           "model": {
             "type": ["string", "null"]
@@ -6119,6 +6215,17 @@
           {
             "type": "object",
             "additionalProperties": false,
+            "required": ["kind"],
+            "description": "The wallet refused before sending anything: no hash, no call id. The commit fails as wallet_not_submitted.",
+            "properties": {
+              "kind": {
+                "const": "not_submitted"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
             "required": ["kind", "calls_id"],
             "description": "Only EIP-5792 status 400 for the matched bundle: not included on chain and wallet will not retry. Never an unknown error.",
             "properties": {
@@ -6409,6 +6516,9 @@
           "signing_mode": {
             "type": "string",
             "enum": ["manual", "external", "auto"]
+          },
+          "display": {
+            "$ref": "#/components/schemas/Display"
           }
         }
       },
@@ -6840,6 +6950,9 @@
               "tool_arguments": {},
               "is_streaming": {
                 "type": "boolean"
+              },
+              "display": {
+                "$ref": "#/components/schemas/Display"
               }
             }
           }
@@ -6939,7 +7052,10 @@
               "tool_name": {
                 "type": "string"
               },
-              "result": {}
+              "result": {},
+              "display": {
+                "$ref": "#/components/schemas/Display"
+              }
             }
           }
         ]
@@ -6965,7 +7081,10 @@
               "tool_name": {
                 "type": "string"
               },
-              "result": {}
+              "result": {},
+              "display": {
+                "$ref": "#/components/schemas/Display"
+              }
             }
           }
         ]
@@ -7093,6 +7212,9 @@
                   "args": {},
                   "result_preview": {
                     "type": "string"
+                  },
+                  "display": {
+                    "$ref": "#/components/schemas/Display"
                   }
                 }
               }
@@ -8291,7 +8413,8 @@
                   "description": "screening (native/verified/flagged/unverified/unknown), registry_sources, provider assessments. Approval is not issuer identity; absence is not spam."
                 },
                 "symbol": {
-                  "type": ["string", "null"]
+                  "type": ["string", "null"],
+                  "description": "Set only for Aomi's curated tokens and the native coin; null for any other token: refer to it by token_address, never by a ticker it claims."
                 },
                 "name": {
                   "type": ["string", "null"]
@@ -9067,6 +9190,14 @@
             "items": {
               "$ref": "#/components/schemas/PipelineLog"
             }
+          },
+          "networkFee": {
+            "type": "string",
+            "description": "The network fee in the native coin, to two significant digits (`0.0000014 ETH`); absent when the fee is unknown."
+          },
+          "networkFeeUsd": {
+            "type": "string",
+            "description": "The network fee's USD value (`$0.03`, `< $0.01`); absent when the coin has no price."
           }
         }
       },
@@ -9126,6 +9257,14 @@
           "uiMultiplier": {
             "type": "string",
             "description": "What wallets multiply amount by for display (a Solana scaled-UI token, such as a tokenized stock); amount stays raw."
+          },
+          "icon": {
+            "type": "string",
+            "description": "Icon key of the token logo (`token:<id>`, served at /api/tokens/<id>/icon) when the registry vouches for it, the underlying token's for a receipt or bridged copy; absent: default coin."
+          },
+          "badge": {
+            "type": "string",
+            "description": "For a token that stands for another: its own mark (`token:<id>`), or its protocol package's (`package:<id>`, served at /api/packages/<id>/icon), drawn in the corner of `icon`; absent otherwise."
           }
         }
       },
@@ -9186,6 +9325,14 @@
           "step": {
             "type": ["integer", "null"],
             "minimum": 1
+          },
+          "icon": {
+            "type": "string",
+            "description": "Icon key of the token logo (`token:<id>`, served at /api/tokens/<id>/icon) when the registry vouches for it, the underlying token's for a receipt or bridged copy; absent: default coin."
+          },
+          "badge": {
+            "type": "string",
+            "description": "For a token that stands for another: its own mark (`token:<id>`), or its protocol package's (`package:<id>`, served at /api/packages/<id>/icon), drawn in the corner of `icon`; absent otherwise."
           }
         }
       },
@@ -9280,6 +9427,31 @@
           }
         }
       },
+      "ToolError": {
+        "type": "object",
+        "required": ["code", "reason", "fix", "retryable", "next"],
+        "description": "The One Aomi error, the same on HTTP and as an MCP tool result.",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "fix": {
+            "type": "string"
+          },
+          "retryable": {
+            "type": "boolean"
+          },
+          "next": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        }
+      },
       "BuildPreview": {
         "type": "object",
         "required": [
@@ -9366,7 +9538,8 @@
           },
           "review_url": {
             "type": "string",
-            "format": "uri"
+            "format": "uri",
+            "description": "Anonymous Builds only: the review page, with this Build's review capability (rcap_…) as its fragment."
           },
           "commit": {
             "type": "object"
@@ -9643,6 +9816,591 @@
           }
         }
       },
+      "DisplayChip": {
+        "description": "One typed chip. Every address-like value goes through one resolver: a contract of a package active in the thread (package logo and name), even where that contract also issues a token (a vault: its share stays the token of balances and amounts), a token the registry vouches for (ticker and mark; first for a value that is a token), one of the person's wallets (its name and logo; `Rabby · 0xda65…` when the person has more than one of that provider), a token by the symbol it claims on chain (generic mark, never vouched; a claim copying a vouched ticker shows the address with `lookalike`), else, only as a target or a party, a native Solana program by the host program registry's name (a `contract` chip with `glyph:contract`) or the short address. A signing card's spender or recipient is named only by the contract name its verified declarers agree on (a `contract` chip with `glyph:contract`), else its short address: never a token, a wallet's label or a claimed symbol. An amount of exactly nothing shows only as a balance answer of a token known by its symbol.",
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["chain", "icon", "kind", "label"],
+            "properties": {
+              "chain": {
+                "type": "string",
+                "description": "CAIP-2: `eip155:8453`, `solana:mainnet-beta`, `solana:devnet`; `solana:unknown` for a Solana step whose cluster was not recorded (its tokens show as addresses)."
+              },
+              "icon": {
+                "type": "string",
+                "description": "Icon key: `glyph:<name>`, `package:<id>`, `wallet:<brand>`, `chain:<caip2>` or `token:<id>`."
+              },
+              "to": {
+                "type": "string",
+                "description": "A route's destination (CAIP-2); the label then reads `Base → Solana` and `chain` is the source."
+              },
+              "kind": {
+                "const": "chain"
+              },
+              "label": {
+                "type": "string",
+                "description": "The text the chip shows (never wraps; clients cut it with an ellipsis)."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["chain", "amount", "vouched", "icon", "kind", "label"],
+            "properties": {
+              "chain": {
+                "type": "string",
+                "description": "CAIP-2: `eip155:8453`, `solana:mainnet-beta`, `solana:devnet`; `solana:unknown` for a Solana step whose cluster was not recorded (its tokens show as addresses)."
+              },
+              "address": {
+                "type": "string",
+                "description": "The token; absent for the native coin."
+              },
+              "amount": {
+                "type": "string",
+                "description": "As shown, sized by space: about four significant digits with thousands separators, abbreviated from 1M (`3.21`, `0.000347`, `50,000`, `16.86M`), dust as `<0.00000001`; an allowance rounds up and keeps its precision's zeros (`54.80`); whole tokens when `whole` is present, base units when only `units` is (the label then says `raw`); `all` for a uint's largest value. The exact value is `whole` (else `units`)."
+              },
+              "icon": {
+                "type": "string",
+                "description": "The token's icon key: `token:<id>`, or `token:generic` (the generic token mark: a neutral disc with up to three characters of `symbol`, `?` without one) when it has no mark of its own."
+              },
+              "badge": {
+                "type": "string",
+                "description": "A token that stands for another (a receipt, a bridged copy) carries its own mark here, drawn in the corner of `icon` (the underlying's mark): `token:<id>`, or `package:<id>` (served at /api/packages/<id>/icon) for a protocol receipt without a mark of its own. Absent otherwise."
+              },
+              "vouched": {
+                "type": "boolean",
+                "description": "The registry names the token; otherwise the chip takes the warning style."
+              },
+              "symbol": {
+                "type": "string",
+                "description": "The ticker alone: vouched, else the one the token claims on chain (what the generic mark shows and sums of one token name); absent when neither."
+              },
+              "direction": {
+                "type": "string",
+                "enum": ["in", "out"],
+                "description": "Money arriving (`in`, label `+…`) or leaving (`out`, label `−…`): a simulation's or receipt's effect, or what a prepared call sends."
+              },
+              "units": {
+                "type": "string",
+                "pattern": "^[0-9]+$",
+                "description": "The exact quantity in base units, when known."
+              },
+              "whole": {
+                "type": "string",
+                "pattern": "^[0-9]+(\\.[0-9]+)?$",
+                "description": "The exact quantity in whole tokens, when known (`12.5`)."
+              },
+              "decimals": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 255,
+                "description": "The token's scale, when known."
+              },
+              "all": {
+                "type": "boolean",
+                "description": "The amount is a uint's largest value (`all`)."
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "How many values of the call hold this amount (two legs of 5 USDC: 2)."
+              },
+              "basis": {
+                "type": "string",
+                "enum": ["quoted", "reported"],
+                "description": "Only a package's word for the amount, never a chain read or simulation: `quoted` (a quote, the label starts with `≈`) or `reported` (what its venue reports done, the label ends with `reported`). Keep the marker when showing the exact value; never add it into a total."
+              },
+              "kind": {
+                "const": "amount"
+              },
+              "label": {
+                "type": "string",
+                "description": "The text the chip shows (never wraps; clients cut it with an ellipsis)."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["amount", "kind", "label"],
+            "properties": {
+              "chain": {
+                "type": "string",
+                "description": "CAIP-2 of its token's chain; absent when unknown (never another chain in its place)."
+              },
+              "amount": {
+                "type": "string",
+                "description": "An amount of no settled token, as the call holds it: base units (`units`, the label says `raw`) or whole tokens (`whole`)."
+              },
+              "symbol": {
+                "type": "string",
+                "description": "The ticker a package names it by (a plain symbol nothing vouches for); the label ends with it."
+              },
+              "units": {
+                "type": "string",
+                "pattern": "^[0-9]+$",
+                "description": "The exact quantity in base units, when known."
+              },
+              "whole": {
+                "type": "string",
+                "pattern": "^[0-9]+(\\.[0-9]+)?$",
+                "description": "The exact quantity in whole tokens, when known (`12.5`)."
+              },
+              "decimals": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 255,
+                "description": "The token's scale, when known."
+              },
+              "all": {
+                "type": "boolean",
+                "description": "The amount is a uint's largest value (`all`)."
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "How many values of the call hold this amount (two legs of 5 USDC: 2)."
+              },
+              "basis": {
+                "type": "string",
+                "enum": ["quoted", "reported"],
+                "description": "Only a package's word for the amount, never a chain read or simulation: `quoted` (a quote, the label starts with `≈`) or `reported` (what its venue reports done, the label ends with `reported`). Keep the marker when showing the exact value; never add it into a total."
+              },
+              "kind": {
+                "const": "unbound"
+              },
+              "label": {
+                "type": "string",
+                "description": "The text the chip shows (never wraps; clients cut it with an ellipsis)."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["chain", "address", "name", "icon", "kind", "label"],
+            "properties": {
+              "chain": {
+                "type": "string",
+                "description": "CAIP-2: `eip155:8453`, `solana:mainnet-beta`, `solana:devnet`; `solana:unknown` for a Solana step whose cluster was not recorded (its tokens show as addresses)."
+              },
+              "address": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string",
+                "description": "The token's icon key: `token:<id>`, or `token:generic` (the generic token mark: a neutral disc with up to three characters of `symbol`, `?` without one) when it has no mark of its own."
+              },
+              "badge": {
+                "type": "string",
+                "description": "A token that stands for another (a receipt, a bridged copy) carries its own mark here, drawn in the corner of `icon` (the underlying's mark): `token:<id>`, or `package:<id>` (served at /api/packages/<id>/icon) for a protocol receipt without a mark of its own. Absent otherwise."
+              },
+              "vouched": {
+                "type": "boolean",
+                "description": "Absent means true. `false`: the label is the symbol the token claims on chain, drawn with `token:generic`."
+              },
+              "lookalike": {
+                "type": "boolean",
+                "description": "Its claimed symbol copies a vouched ticker: the label is its short address; show a warning."
+              },
+              "kind": {
+                "const": "token"
+              },
+              "label": {
+                "type": "string",
+                "description": "The text the chip shows (never wraps; clients cut it with an ellipsis)."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["chain", "address", "icon", "kind", "label"],
+            "properties": {
+              "chain": {
+                "type": "string",
+                "description": "CAIP-2: `eip155:8453`, `solana:mainnet-beta`, `solana:devnet`; `solana:unknown` for a Solana step whose cluster was not recorded (its tokens show as addresses)."
+              },
+              "address": {
+                "type": "string",
+                "description": "An address nothing names (no token, package contract or wallet of the person's): a target, holder, recipient or spender."
+              },
+              "icon": {
+                "type": "string",
+                "description": "`glyph:address` (neutral: it may be an account or a contract)."
+              },
+              "kind": {
+                "const": "address"
+              },
+              "label": {
+                "type": "string",
+                "description": "The text the chip shows (never wraps; clients cut it with an ellipsis)."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["chain", "address", "icon", "kind", "label"],
+            "properties": {
+              "chain": {
+                "type": "string",
+                "description": "CAIP-2: `eip155:8453`, `solana:mainnet-beta`, `solana:devnet`; `solana:unknown` for a Solana step whose cluster was not recorded (its tokens show as addresses)."
+              },
+              "address": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string",
+                "description": "`package:<id>`: the declaring package's logo; `glyph:contract` for a signing card's party (labelled by the contract's own name) or a native Solana program (labelled by the host program registry)."
+              },
+              "name": {
+                "type": "string",
+                "description": "The contract's own name (`Aave data provider`), for hover and details; the label is the package's display name."
+              },
+              "kind": {
+                "const": "contract"
+              },
+              "label": {
+                "type": "string",
+                "description": "The text the chip shows (never wraps; clients cut it with an ellipsis)."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["icon", "kind", "label"],
+            "properties": {
+              "icon": {
+                "type": "string",
+                "description": "Icon key: `glyph:<name>`, `package:<id>`, `wallet:<brand>`, `chain:<caip2>` or `token:<id>`."
+              },
+              "address": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "wallet"
+              },
+              "label": {
+                "type": "string",
+                "description": "The text the chip shows (never wraps; clients cut it with an ellipsis)."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["n", "of", "kind", "label"],
+            "properties": {
+              "n": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "of": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string",
+                "description": "`glyph:receipt` on a count of transactions (`2 transactions`); absent otherwise."
+              },
+              "marks": {
+                "type": "array",
+                "maxItems": 3,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["icon"],
+                  "properties": {
+                    "icon": {
+                      "type": "string",
+                      "description": "The token's icon key: `token:<id>`, or `token:generic` (the generic token mark: a neutral disc with up to three characters of `symbol`, `?` without one) when it has no mark of its own."
+                    },
+                    "badge": {
+                      "type": "string",
+                      "description": "A token that stands for another (a receipt, a bridged copy) carries its own mark here, drawn in the corner of `icon` (the underlying's mark): `token:<id>`, or `package:<id>` (served at /api/packages/<id>/icon) for a protocol receipt without a mark of its own. Absent otherwise."
+                    },
+                    "symbol": {
+                      "type": "string",
+                      "description": "For `token:generic`: the token's ticker (vouched, else the symbol it claims on chain), whose first characters the mark shows."
+                    }
+                  }
+                },
+                "description": "A pile of tokens: up to three of their marks, drawn overlapping before the label (`3 tokens`)."
+              },
+              "kind": {
+                "const": "count"
+              },
+              "label": {
+                "type": "string",
+                "description": "The text the chip shows (never wraps; clients cut it with an ellipsis)."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["status", "icon", "kind", "label"],
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "staged",
+                  "passed",
+                  "failed",
+                  "awaiting_signature",
+                  "awaiting_approval",
+                  "pending",
+                  "signed",
+                  "confirmed",
+                  "done"
+                ],
+                "description": "Sent only when it informs: failed, not sent, refused, awaiting a signature or approval, in flight (`pending`, `signed`)."
+              },
+              "icon": {
+                "type": "string",
+                "description": "Icon key: `glyph:<name>`, `package:<id>`, `wallet:<brand>`, `chain:<caip2>` or `token:<id>`."
+              },
+              "kind": {
+                "const": "status"
+              },
+              "label": {
+                "type": "string",
+                "description": "The text the chip shows (never wraps; clients cut it with an ellipsis)."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["icon", "kind", "label"],
+            "properties": {
+              "icon": {
+                "type": "string",
+                "description": "Icon key (as `icon` above). `package:<id>`: the chip is a package (its logo and display name), the target of its step: it ranks as a target (with `token` and `contract`), never as context."
+              },
+              "kind": {
+                "const": "text"
+              },
+              "label": {
+                "type": "string",
+                "description": "The text the chip shows (never wraps; clients cut it with an ellipsis)."
+              }
+            }
+          }
+        ],
+        "discriminator": {
+          "propertyName": "kind"
+        }
+      },
+      "Display": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "How a person sees a tool step or a commit card. The title is the model's: a step's `topic`, a card's staged `description` (fitted to one row); without one, the package contract's or package's name, else the tool's name. Failure shows in the status chip, never in the title. Chips name what the call executed: its result's chain, target, holder and token.",
+        "required": ["icon", "title", "tier", "chips"],
+        "properties": {
+          "icon": {
+            "type": "string",
+            "enum": [
+              "glyph:contract-read",
+              "glyph:coins",
+              "glyph:search",
+              "glyph:quote",
+              "glyph:prepare",
+              "glyph:stage",
+              "glyph:simulate",
+              "glyph:sign",
+              "glyph:approve",
+              "glyph:package",
+              "glyph:globe",
+              "glyph:wallet",
+              "glyph:clock",
+              "glyph:agent",
+              "glyph:network",
+              "glyph:prohibit",
+              "glyph:tool",
+              "glyph:send",
+              "glyph:price",
+              "glyph:yield",
+              "glyph:protocol",
+              "glyph:chart",
+              "glyph:vault",
+              "glyph:market",
+              "glyph:order"
+            ],
+            "description": "The kind of action: read, balance, search/lookup, quote, prepare (a transaction prepared for signing, staged by a built-in tool or a package's; `glyph:stage` only on steps stored before), simulate, sign/commit, approve, package (activation, skills), web, wallet management, schedule, agent, network context, discard, any other tool; `glyph:send` a package's off-chain write that went through (a placed order). A package read may lead with the glyph its trace names instead: `glyph:search`, `glyph:price`, `glyph:yield`, `glyph:protocol`, `glyph:chart`, `glyph:vault`, `glyph:market` or `glyph:order` (reads only; prepares, signatures and writes keep their kind). It follows the tool, whatever the status: a package call that has not returned (running, failed) is the kind its name says. Brands only ever show inside chips."
+          },
+          "title": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["running", "done", "source"],
+            "properties": {
+              "running": {
+                "type": "string",
+                "description": "While the step runs: `Checking Aave USDC position`."
+              },
+              "done": {
+                "type": "string",
+                "description": "As the model wrote it: `Checked Aave USDC position`."
+              },
+              "source": {
+                "type": "string",
+                "enum": ["host", "package", "model"],
+                "description": "`model` (topic or description), `package` (a contract's or package's name), `host` (the tool's name)."
+              },
+              "by": {
+                "type": "string",
+                "description": "The package whose name titles the step."
+              }
+            }
+          },
+          "tier": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4,
+            "description": "What the step does: 0 sign/send, 1 stage/simulate/package writes, 2 package reads, 3 host reads, 4 context."
+          },
+          "quiet": {
+            "type": "boolean",
+            "description": "A context step: greyed."
+          },
+          "chips": {
+            "type": "array",
+            "description": "Only chips that inform, in one order: chain (a route is one chip), target (what the call hits), subject (whose address or which asset: one, the person's wallet before a token before a contract before a stranger), answer or amounts (real quantities only) and counts, at most four in all (the rest show in `details`); then a status that informs. A context step may have none.",
+            "items": {
+              "$ref": "#/components/schemas/DisplayChip"
+            }
+          },
+          "details": {
+            "type": "array",
+            "description": "What the expanded step shows decoded, never raw arguments or results: the function, each typed result field by name (an address as a chip named by the same resolver; a one-word result holding an address the resolver names, such as `asset()`, as that chip), a failed read's `Reason`, each held token's `Balance`, the staged call, setup instructions, other subjects, a card's approved spenders (`Spender`, named through the packages its review held) and a plain native send's payee (`Recipient`, named the same way); a built-in step that decodes nothing more names its chips (`Token`, `Contract`, `Account`, `Amount`, `Sent`, `Received`, `Result`).",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["label"],
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                },
+                "chip": {
+                  "$ref": "#/components/schemas/DisplayChip"
+                }
+              }
+            }
+          },
+          "result": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "chip"],
+            "description": "What the step came to: its answer, the money it moves (only when that is at most one amount each way; more show as its amounts and details), or its problem. A passed simulation's own moved result is only what no staged transaction moved (each staged transaction's changes come as `moves`).",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["answer", "moved", "problem"]
+              },
+              "chip": {
+                "$ref": "#/components/schemas/DisplayChip"
+              },
+              "received": {
+                "$ref": "#/components/schemas/DisplayChip",
+                "description": "For `moved`: what arrives, shown after `chip` (what leaves): `−54.79 USDT → +54.51 USDC`."
+              }
+            }
+          },
+          "group": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["key"],
+            "description": "Identical consecutive rows (same tool, target and title) fold into one row, titled by the step's own title (no count); opened, each item shows its own subject and amount. Only on successful reads.",
+            "properties": {
+              "key": {
+                "type": "string",
+                "description": "Opaque (`g:` + 16 hex digits): compare for equality only."
+              }
+            }
+          },
+          "absorb": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "into"],
+            "description": "The step folds into other steps of its burst. `approve`: into the step whose `refs` hold every one of `into` (the staged call to its spender). `simulate` (a passed simulation, every change it measured placed in `moves`): `into` is the staged ids it simulated; the row folds away once each of its `moves` shows on its step, and stays (with its own chips) while any cannot be placed. Never on a failed step.",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["approve", "simulate"]
+              },
+              "into": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "moves": {
+            "type": "array",
+            "description": "A passed simulation only: what each transaction it ran moved for the person, measured by the simulation (approvals move nothing and have none). Show each move's chips on the step of the burst whose `refs` hold every one of its `into`, after that step's own amounts (before its counts and status); a move no step holds stays on the simulation row. Changes no staged transaction ran stay on the simulation row's own chips, and it then has no `absorb`.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["into", "chips"],
+              "properties": {
+                "into": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The staged ids the transaction ran (`call:2`; a Solana transaction's instructions `ix:1`, `ix:2`)."
+                },
+                "chips": {
+                  "type": "array",
+                  "maxItems": 4,
+                  "items": {
+                    "$ref": "#/components/schemas/DisplayChip"
+                  },
+                  "description": "Its `amount` chips with `direction`, outs first: `−0.1 USDC`, `+0.1 aBasUSDC`."
+                },
+                "details": {
+                  "type": "array",
+                  "description": "What does not fit four chips (`Sent`, `Received`): add them to that step's details.",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["label"],
+                    "properties": {
+                      "label": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "string"
+                      },
+                      "chip": {
+                        "$ref": "#/components/schemas/DisplayChip"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "refs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What other steps name this one by: its staged step ids (`call:3`, `ix:4`) and the address it calls (`eip155:8453:0x…`, `solana:mainnet-beta:<key>`)."
+          }
+        }
+      },
       "ThreadOrigin": {
         "type": "string",
         "enum": [
@@ -9847,6 +10605,9 @@
           "signing_mode": {
             "type": "string",
             "enum": ["manual", "external", "auto"]
+          },
+          "display": {
+            "$ref": "#/components/schemas/Display"
           },
           "origin": {
             "allOf": [

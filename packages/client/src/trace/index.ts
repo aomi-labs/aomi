@@ -1,9 +1,10 @@
-// @aomi-labs/client/trace: tool calls and turns as trace steps, without React.
-// Renderers map each step's icon key to their own glyph.
+// @aomi-labs/client/trace: a turn's events as trace rows, without React.
+// Each tool step carries the host's `display`; renderers draw it as given.
 
-export { decode } from "./decode";
 export {
   buildTraceItems,
+  isFailedResult,
+  isFinished,
   mergeTracePart,
   traceFromEvents,
   tracePart,
@@ -11,23 +12,15 @@ export {
 } from "./items";
 export {
   CONTEXT_STEP_TOOL,
+  contextDisplay,
   contextStepDetail,
-  interpretContextStep,
   type ContextStep,
 } from "./context";
-export { interpretReadOutput, readOutputDetail } from "./read-output";
-export { unwrapToolStep } from "./unwrap";
-export { messageChainId } from "./families/general/commit-view";
-export { packageOf } from "./families/general/skills";
-export { STAGED_ACTION_ICON_REGISTRY } from "./registry";
+export { chipText, stepOutcome, type StepOutcome } from "./display";
+export { readOutputDetail } from "./read-output";
 export type {
-  InterpretedToolStep,
-  ToolChip,
-  ToolConfidence,
-  ToolOutcome,
-  ToolStepInput,
-  TraceGlyph,
-  TraceIcon,
+  Display,
+  DisplayChip,
   TracePart,
   TraceRun,
   TraceTextPart,

@@ -1,21 +1,30 @@
-import type { InterpretedToolStep } from "@aomi-labs/client/trace";
+import type { ToolStep } from "@aomi-labs/client";
+import {
+  chipText,
+  stepOutcome,
+  type StepOutcome,
+} from "@aomi-labs/client/trace";
 
-export type Status = "success" | "waiting" | "failed";
+/** How a finished step ended: an error result, else the host's display. */
+export const statusOf = (step: ToolStep): StepOutcome =>
+  stepOutcome(step.display, step.result);
 
-export function statusOf(step: InterpretedToolStep): Status {
-  if (step.failed || step.outcome === "failed" || step.outcome === "cancelled")
-    return "failed";
-  return step.outcome === "waiting" || step.icon === "pending"
-    ? "waiting"
-    : "success";
-}
-
-/** Each status key as the glyph a terminal draws for it. */
-export const GLYPHS: Record<Status, string> = {
+export const GLYPHS: Record<StepOutcome, string> = {
   success: "✓",
   waiting: "◐",
   failed: "✗",
+  unknown: "·",
 };
+
+/** A status glyph in its terminal colour. */
+export const statusGlyph = (status: StepOutcome): string =>
+  status === "success"
+    ? paint.green(GLYPHS.success)
+    : status === "waiting"
+      ? paint.yellow(GLYPHS.waiting)
+      : status === "failed"
+        ? paint.red(GLYPHS.failed)
+        : paint.dim(GLYPHS.unknown);
 
 const ESC = "\u001b[";
 export const paint = {
@@ -40,13 +49,17 @@ export const plain = (text: string) => text.replace(CONTROL, " ");
 export const plainText = (text: string) =>
   text.replace(CONTROL, (run) => run.replace(/[^\n\t]/gu, " "));
 
-export const titleOf = (step: InterpretedToolStep) => plain(step.title);
+/** The host's title for a finished step, else its tool name. */
+export const titleOf = (step: ToolStep) =>
+  plain(step.display?.title.done ?? step.name);
 
-export const chipsOf = (step: InterpretedToolStep) =>
-  plain(step.chips.map((chip) => chip.label).join(" · "));
+export const iconOf = (step: ToolStep) => step.display?.icon ?? "glyph:tool";
 
-/** One decoded step as one line: `✓ Simulate transaction  Base · 2 txs`. */
-export function stepLine(step: InterpretedToolStep, color: boolean): string {
+export const chipsOf = (step: ToolStep) =>
+  plain((step.display?.chips ?? []).map(chipText).join(" · "));
+
+/** One step as one line: `✓ Simulated 2 transactions  Base · 2 transactions`. */
+export function stepLine(step: ToolStep, color: boolean): string {
   const status = statusOf(step);
   const line =
     `${GLYPHS[status]} ${titleOf(step).padEnd(21)} ${chipsOf(step)}`.trimEnd();

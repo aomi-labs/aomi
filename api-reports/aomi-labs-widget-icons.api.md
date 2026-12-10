@@ -38,6 +38,7 @@ import { CircleNotchIcon } from '@phosphor-icons/react/dist/icons/CircleNotch';
 import { ClockCounterClockwiseIcon } from '@phosphor-icons/react/dist/icons/ClockCounterClockwise';
 import { ClockIcon } from '@phosphor-icons/react/dist/icons/Clock';
 import { CodeIcon } from '@phosphor-icons/react/dist/icons/Code';
+import { CoinIcon } from '@phosphor-icons/react/dist/icons/Coin';
 import { CoinsIcon } from '@phosphor-icons/react/dist/icons/Coins';
 import { CompassIcon } from '@phosphor-icons/react/dist/icons/Compass';
 import { CopyIcon } from '@phosphor-icons/react/dist/icons/Copy';
@@ -52,6 +53,7 @@ import { EyeIcon } from '@phosphor-icons/react/dist/icons/Eye';
 import { EyeSlashIcon } from '@phosphor-icons/react/dist/icons/EyeSlash';
 import { FileCodeIcon } from '@phosphor-icons/react/dist/icons/FileCode';
 import { FileIcon } from '@phosphor-icons/react/dist/icons/File';
+import { FileMagnifyingGlassIcon } from '@phosphor-icons/react/dist/icons/FileMagnifyingGlass';
 import { FilesIcon } from '@phosphor-icons/react/dist/icons/Files';
 import { FileTextIcon } from '@phosphor-icons/react/dist/icons/FileText';
 import { FlameIcon } from '@phosphor-icons/react/dist/icons/Flame';
@@ -123,6 +125,7 @@ import { SparkleIcon } from '@phosphor-icons/react/dist/icons/Sparkle';
 import { SquareIcon } from '@phosphor-icons/react/dist/icons/Square';
 import { SquaresFourIcon } from '@phosphor-icons/react/dist/icons/SquaresFour';
 import { StackIcon } from '@phosphor-icons/react/dist/icons/Stack';
+import { StorefrontIcon } from '@phosphor-icons/react/dist/icons/Storefront';
 import { SunIcon } from '@phosphor-icons/react/dist/icons/Sun';
 import { TagIcon } from '@phosphor-icons/react/dist/icons/Tag';
 import { TerminalIcon } from '@phosphor-icons/react/dist/icons/Terminal';
@@ -132,6 +135,7 @@ import { TrendUpIcon } from '@phosphor-icons/react/dist/icons/TrendUp';
 import { UserCheckIcon } from '@phosphor-icons/react/dist/icons/UserCheck';
 import { UserCircleIcon } from '@phosphor-icons/react/dist/icons/UserCircle';
 import { UserIcon } from '@phosphor-icons/react/dist/icons/User';
+import { VaultIcon } from '@phosphor-icons/react/dist/icons/Vault';
 import { WalletIcon } from '@phosphor-icons/react/dist/icons/Wallet';
 import { WarningCircleIcon } from '@phosphor-icons/react/dist/icons/WarningCircle';
 import { WarningIcon } from '@phosphor-icons/react/dist/icons/Warning';
@@ -207,6 +211,8 @@ export { ClockIcon }
 
 export { CodeIcon }
 
+export { CoinIcon }
+
 export { CoinsIcon }
 
 export { CompassIcon }
@@ -234,6 +240,8 @@ export { EyeSlashIcon }
 export { FileCodeIcon }
 
 export { FileIcon }
+
+export { FileMagnifyingGlassIcon }
 
 export { FilesIcon }
 
@@ -377,6 +385,8 @@ export { SquaresFourIcon }
 
 export { StackIcon }
 
+export { StorefrontIcon }
+
 export { SunIcon }
 
 export { TagIcon }
@@ -394,6 +404,8 @@ export { UserCheckIcon }
 export { UserCircleIcon }
 
 export { UserIcon }
+
+export { VaultIcon }
 
 export { WalletIcon }
 

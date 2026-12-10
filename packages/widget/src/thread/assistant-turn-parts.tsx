@@ -6,7 +6,6 @@ import {
   useMessage,
   type TextMessagePart,
   type ThreadMessage,
-  type ToolCallMessagePart,
 } from "@assistant-ui/react";
 import {
   useOptionalAomiRuntime,
@@ -16,6 +15,7 @@ import {
 } from "@aomi-labs/react";
 import type { Event, TurnState } from "@aomi-labs/client";
 import { buildTraceItems } from "@aomi-labs/client/trace";
+import type { DisplayToolPart } from "./trace-burst";
 import { isWorkLimitPause } from "./notice-codes";
 import {
   RenderedText,
@@ -135,7 +135,7 @@ export function turnParts({
     ? Object.values(taskRuns).sort((a, b) => a.startedAt - b.startedAt)
     : [];
   const parts = content.filter(
-    (part): part is TextMessagePart | ToolCallMessagePart =>
+    (part): part is TextMessagePart | DisplayToolPart =>
       part.type === "text" || part.type === "tool-call",
   );
   const lastToolIndex = parts.findLastIndex(
@@ -204,7 +204,7 @@ export function turnParts({
     );
     if (lastTextIndex > firstToolIndex) answerIndexes.add(lastTextIndex);
   }
-  const traceItems = buildTraceItems<ToolCallMessagePart, TaskRunState>(
+  const traceItems = buildTraceItems<DisplayToolPart, TaskRunState>(
     parts.filter((_, index) => !answerIndexes.has(index)),
     delegations,
   );

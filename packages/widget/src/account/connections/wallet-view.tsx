@@ -199,13 +199,18 @@ export function AskModeSelect({
 }
 
 /**
- * A wallet Aomi holds no key for: every trade is signed in that wallet. The
- * ask mode picker's pill, without a chevron, and not a control.
+ * A wallet Aomi holds no key for: every trade is signed in that wallet.
+ * Drawn as a small secondary button, but not a control.
  */
 export function FixedAskMode({ brand }: { brand: string }) {
   return (
-    <span className={cn(askModePill, "pointer-events-none")}>
-      <NotePencilIcon className="h-3 w-3 shrink-0 opacity-60" />
+    <span
+      className={cn(
+        aomiButton({ variant: "secondary", size: "sm" }),
+        "pointer-events-none",
+      )}
+    >
+      <NotePencilIcon />
       <span className="truncate">Sign in {brand}</span>
     </span>
   );

@@ -1250,6 +1250,45 @@ describe("Commit view surfaces", () => {
     },
   );
 
+  it.each([
+    [{ code: 5750 }, [{ kind: "not_submitted" }]],
+    [new Error("Timed out"), []],
+    [{ code: 5700, callsId: "0xid" }, []],
+  ])(
+    "fails the commit only when nothing was sent: %o",
+    async (failure, bodies) => {
+      const reported: unknown[] = [];
+      const request = vi.fn(async (method: string, path: string, options) => {
+        if (method === "GET") return external;
+        if (path.endsWith("/wallet-attempts"))
+          return {
+            attempt_id: "attempt-1",
+            transport: "browser_send",
+            commit_id: external.commit_id,
+            state: "awaiting_wallet",
+            request: externalPayload,
+            may_invoke_wallet: true,
+          };
+        reported.push(options.body);
+        return { ...external, version: 2, state: "failed" };
+      });
+      const controller = new CommitController(
+        { request } as unknown as AomiClient,
+        external.thread_id,
+        {
+          walletSend: vi.fn().mockRejectedValue(failure),
+          walletSendPreflight: vi.fn(),
+          recovery: recoveryStore().store,
+        },
+      );
+      await expect(controller.execute(external.commit_id)).rejects.toBe(
+        failure,
+      );
+      expect(reported).toEqual(bodies);
+      controller.close();
+    },
+  );
+
   it("replays the same rejection diagnostics after a lost report response", async () => {
     const recovery = recoveryStore();
     const rejected = { code: 4001 };

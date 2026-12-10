@@ -1084,6 +1084,13 @@ export class AomiClient {
     resolveAgentKey(agentKey: string, options?: {
         signal?: AbortSignal;
     }): Promise<AgentCard>;
+    searchTokens(params: {
+        q: string;
+        chain?: string;
+        limit?: number;
+    }, options?: {
+        signal?: AbortSignal;
+    }): Promise<unknown>;
     setModel(sessionId: string, rig: string, options?: {
         agent?: string;
         apiKey?: string;
@@ -2501,6 +2508,7 @@ export type CapabilityHint = {
     id: string;
     label?: string;
     agentName?: string;
+    deployments?: string[];
 };
 
 // @public
@@ -2510,7 +2518,7 @@ export function capabilityHintPayload(selections: readonly CapabilitySelection[]
 } | undefined;
 
 // @public (undocumented)
-export type CapabilityKind = "agent" | "package" | "chain" | "wallet";
+export type CapabilityKind = "agent" | "package" | "chain" | "wallet" | "token";
 
 // @public
 export function capabilityLines(scope: PackageScope): string[];
@@ -2522,6 +2530,7 @@ export type CapabilitySelection = {
     label?: string;
     agentName?: string;
     walletIds?: readonly string[];
+    deployments?: readonly string[];
 };
 
 // @public
@@ -2786,7 +2795,7 @@ export class CommitStaleError extends AomiApiError {
 export type CommitState = CommitView["state"];
 
 // @public (undocumented)
-export type CommitSubmissionPhase = "preparing" | "switching_chain" | "awaiting_wallet" | "submitting";
+export type CommitSubmissionPhase = "preparing" | "switching_chain" | "awaiting_wallet" | "one_by_one" | "submitting";
 
 // @public (undocumented)
 export type CommitTransport = components["schemas"]["CommitTransport"];
@@ -2935,6 +2944,12 @@ export function discoverAomiAuthorizationServer(input: {
     portalBaseUrl: string;
     fetch?: typeof fetch;
 }): Promise<AomiAuthorizationServerMetadata>;
+
+// @public
+export type Display = Schemas$3["Display"];
+
+// @public (undocumented)
+export type DisplayChip = Schemas$3["DisplayChip"];
 
 // @public
 export const enforcementKey: (entry: Pick<AomiPolicyEnforcement, "provider" | "network" | "rule">) => string;
@@ -4463,9 +4478,6 @@ export type SponsorshipPaymasterServiceContext = Record<string, unknown> & {
 export type StartTurnIntent = Schemas$3["StartTurnIntent"];
 
 // @public
-export type StepDecoder<T> = (input: ToolStepInput) => T;
-
-// @public
 export type StorageScope = {
     backendUrl: string;
     agentScope?: string | number | null;
@@ -4857,10 +4869,6 @@ export class Thread {
     constructor(id: string, start: (text: string, threadId: string, options?: Omit<AgentRunOptions, "sessionId">) => AgentRun, open: (ref: string) => Promise<CommitHandle>, agent: AgentTransport);
     history(): Promise<ThreadHistory>;
     // (undocumented)
-    history<T>(options: {
-        decode: StepDecoder<T>;
-    }): Promise<ThreadHistory<T>>;
-    // (undocumented)
     readonly id: string;
     // (undocumented)
     rename(title: string): Promise<ThreadSummary>;
@@ -4874,19 +4882,19 @@ export interface ThreadCatalog {
 }
 
 // @public
-export type ThreadHistory<S = ToolStep> = {
+export type ThreadHistory = {
     messages: {
         sender: "user" | "agent";
         text: string;
     }[];
-    turns: ThreadHistoryTurn<S>[];
+    turns: ThreadHistoryTurn[];
     activeWallet: AomiActiveWallet;
 };
 
 // @public
-export type ThreadHistoryTurn<S = ToolStep> = {
+export type ThreadHistoryTurn = {
     text: string;
-    steps: S[];
+    steps: ToolStep[];
     replies: string[];
     seconds: number;
 };
@@ -4921,6 +4929,7 @@ export type ToolStep = {
     name: string;
     args?: unknown;
     result?: unknown;
+    display?: Display;
 };
 
 // @public (undocumented)
@@ -4974,10 +4983,6 @@ export class Turn implements PromiseLike<TurnResult> {
     constructor(run: AgentRun, open: (ref: string) => Promise<CommitHandle>);
     interrupt(): Promise<void>;
     steps(): AsyncIterable<ToolStep>;
-    // (undocumented)
-    steps<T>(options: {
-        decode: StepDecoder<T>;
-    }): AsyncIterable<T>;
     // (undocumented)
     then<TResult1 = TurnResult, TResult2 = never>(onfulfilled?: ((value: TurnResult) => TResult1 | PromiseLike<TResult1>) | null, onrejected?: ((reason: unknown) => TResult2 | PromiseLike<TResult2>) | null): PromiseLike<TResult1 | TResult2>;
 }

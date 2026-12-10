@@ -1,10 +1,11 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BaseIcon, SolanaIcon } from "@/icons/chain-icons";
-import type { ActivityTransaction } from "./model";
-import { ToSignWell, TransactionCard } from "./transactions";
+import type { Action, CommitView, Display, Event } from "@aomi-labs/client";
+import { selectActivity, type ActivityTransaction } from "./model";
+import { HistoryRow, ToSignWell, TransactionCard } from "./transactions";
 import { balanceChangeNetwork } from "./presentation";
-import { CircleIcon } from "@/icons/ui-icons";
+import { CircleIcon, ListChecksIcon, SignatureIcon } from "@/icons/ui-icons";
 import { hasIcon } from "@/test/icon-glyph";
 
 function renderTransaction(overrides: Partial<ActivityTransaction>) {
@@ -170,5 +171,382 @@ describe("ToSignWell cap", () => {
       screen.getByRole("button", { name: "All 5 shown · back to top" }),
     ).toBeInTheDocument();
     expect(fade.className).toContain("opacity-0");
+  });
+});
+
+describe("card headings from the host's display", () => {
+  const meta = (sequence: number) => ({
+    sequence,
+    turn_id: "turn-1",
+    event_id: `e-${sequence}`,
+    occurred_at: sequence,
+  });
+  const shownAs = (
+    title: string,
+    icon: Display["icon"] = "glyph:sign",
+  ): Display => ({
+    icon,
+    title: { running: title, done: title, source: "host" },
+    tier: 1,
+    chips: [{ kind: "text", icon: "glyph:x", label: "off-chain" }],
+  });
+  const step = (
+    sequence: number,
+    name: string,
+    result: unknown,
+    display: Display,
+  ): Event => ({
+    ...meta(sequence),
+    type: "message",
+    sender: "agent",
+    content: "",
+    tool_name: name,
+    tool_result: [name, JSON.stringify(result)],
+    display,
+  });
+  const solStage = (id: number, description: string) =>
+    step(
+      id,
+      "svm_stage_ix",
+      {
+        ix_ids: [id],
+        instructions: [
+          {
+            payer: "So1",
+            cluster: "mainnet-beta",
+            description,
+            pending_ix_id: id,
+            current_lifecycle: "queued",
+          },
+        ],
+      },
+      shownAs(description),
+    );
+  const commit = (patch: Partial<CommitView>): CommitView => ({
+    version: 1,
+    commit_id: "c-1",
+    thread_id: "thread-1",
+    stage_id: "svm:1,2",
+    chain_family: "svm",
+    chain_ref: "mainnet-beta",
+    signer: "So1",
+    broadcaster: "hosted",
+    state: "awaiting_approval",
+    transaction_id: null,
+    failure_code: null,
+    batch: null,
+    review: null,
+    wallet_attempt: null,
+    action: null,
+    display: shownAs("Transfer SOL"),
+    ...patch,
+  });
+  const headings = (container: HTMLElement) =>
+    [...container.querySelectorAll("[data-card-title]")].map(
+      (title) => title.textContent,
+    );
+
+  it("gives each leg of one Solana commit its own heading, To sign and in History", () => {
+    const events = [
+      solStage(1, "Transfer SOL"),
+      solStage(2, "Transfer SOL back"),
+    ];
+    const live = selectActivity(events, [], [commit({})]);
+    const toSign = render(
+      <>
+        {live.transactions.map((tx) => (
+          <TransactionCard
+            key={tx.id}
+            transaction={tx}
+            executing={false}
+            current
+          />
+        ))}
+      </>,
+    );
+    expect(headings(toSign.container)).toEqual([
+      "Transfer SOL",
+      "Transfer SOL back",
+    ]);
+    toSign.unmount();
+
+    const done = selectActivity(
+      [
+        ...events,
+        {
+          ...meta(9),
+          turn_id: "turn-2",
+          type: "message",
+          sender: "user",
+          content: "next",
+        },
+      ] as Event[],
+      [],
+      [commit({ state: "confirmed" })],
+    );
+    const history = render(
+      <>
+        {done.history.map((tx) => (
+          <HistoryRow key={tx.id} transaction={tx} />
+        ))}
+      </>,
+    );
+    expect(headings(history.container)).toEqual([
+      "Transfer SOL",
+      "Transfer SOL back",
+    ]);
+  });
+
+  it("G7: an expired commit reads Not sent in History, never Failed", () => {
+    const { container } = render(
+      <>
+        {(["expired", "failed"] as const).map((state) => (
+          <HistoryRow
+            key={state}
+            transaction={{
+              id: state,
+              turnId: "turn",
+              family: "svm",
+              label: "Swap SOL",
+              kind: "swap",
+              raw: {},
+              stage: "committed",
+              commit: commit({ commit_id: state, state }),
+            }}
+          />
+        ))}
+      </>,
+    );
+    const [expired, failed] = [...container.children] as HTMLElement[];
+    expect(expired).toHaveTextContent("Not sent");
+    expect(expired).not.toHaveTextContent("Failed");
+    expect(expired!.querySelector(".text-aomi-danger")).toBeNull();
+    expect(failed).toHaveTextContent("Failed");
+  });
+
+  it("G9: a commit failed only by its expired dependency reads Not sent", () => {
+    const { container } = render(
+      <HistoryRow
+        transaction={{
+          id: "swap",
+          turnId: "turn",
+          family: "svm",
+          label: "Swap SOL",
+          kind: "swap",
+          raw: {},
+          stage: "committed",
+          commit: commit({
+            state: "failed",
+            failure_code: "commit_dependency_failed",
+          }),
+        }}
+      />,
+    );
+    expect(container).toHaveTextContent("Not sent");
+    expect(container).not.toHaveTextContent("Failed");
+    expect(container.querySelector(".text-aomi-danger")).toBeNull();
+  });
+
+  it("an expired commit whose wallet request is open reads Unresolved, not Not sent", () => {
+    const { container } = render(
+      <HistoryRow
+        transaction={{
+          id: "late",
+          turnId: "turn",
+          family: "evm",
+          label: "Send ETH",
+          kind: "transfer",
+          raw: {},
+          stage: "committed",
+          commit: commit({
+            commit_id: "late",
+            state: "expired",
+            wallet_attempt: {
+              attempt_id: "a1",
+              transport: "send_calls",
+              state: "awaiting_wallet",
+              transaction_id: null,
+              failure_code: null,
+            },
+          }),
+        }}
+      />,
+    );
+    expect(container).toHaveTextContent("Unresolved");
+    expect(container).not.toHaveTextContent("Not sent");
+  });
+
+  it("RV-WIDGET2 A7: a leg seen alone keeps its own heading, not its commit's", () => {
+    // Only stage 2 of the `svm:1,2` commit is in the loaded event page.
+    const partial = selectActivity(
+      [solStage(2, "Transfer SOL back")],
+      [],
+      [commit({})],
+    );
+    expect(partial.transactions.map((tx) => tx.face?.title)).toEqual([
+      "Transfer SOL back",
+    ]);
+  });
+
+  it("RV-WIDGET3 B2: one Action assembling both legs owns the commit's heading and icon", () => {
+    const ix = (id: number, description: string, data: string) =>
+      step(
+        id,
+        "svm_stage_ix",
+        {
+          ix_ids: [id],
+          instructions: [
+            {
+              payer: "So1",
+              cluster: "mainnet-beta",
+              program_id: `program-${id}`,
+              data_base64: data,
+              accounts: [],
+              description,
+              pending_ix_id: id,
+              current_lifecycle: "queued",
+            },
+          ],
+        },
+        shownAs(description, id === 1 ? "glyph:approve" : "glyph:prepare"),
+      );
+    const wallet: Event = {
+      ...meta(3),
+      type: "action",
+      id: "a-1",
+      revision: 1,
+      state: "pending",
+      created_at: 3,
+      expires_at: null,
+      result: null,
+      request: {
+        type: "execute_svm",
+        transactions: [
+          {
+            payer: "So1",
+            cluster: "mainnet-beta",
+            version: "v0",
+            description: "",
+            kind: "swap",
+            instructions: [
+              {
+                program_id: "program-1",
+                data_base64: "AQ==",
+                accounts: [],
+                description: "Approve delegate",
+              },
+              {
+                program_id: "program-2",
+                data_base64: "Ag==",
+                accounts: [],
+                description: "Swap SOL",
+              },
+            ],
+          },
+        ],
+      },
+    } as unknown as Event;
+    const assembled = selectActivity(
+      [ix(1, "Approve delegate", "AQ=="), ix(2, "Swap SOL", "Ag=="), wallet],
+      [],
+      [commit({ display: shownAs("Swap SOL for USDC", "glyph:prepare") })],
+    );
+    expect(assembled.transactions.map((tx) => tx.face)).toEqual([
+      { title: "Swap SOL for USDC", icon: "glyph:prepare" },
+    ]);
+  });
+
+  it("titles an unlabeled EVM stage with its stage display, and its commit's once committed", () => {
+    const stage = step(
+      1,
+      "evm_stage_tx",
+      {
+        pending_tx_id: 1,
+        chain_id: 8453,
+        current_lifecycle: "queued",
+        from: "0x1",
+        to: "0x2",
+        value: "1",
+        data: "0x",
+      },
+      shownAs("Send 1 wei"),
+    );
+    const staged = selectActivity([stage]);
+    const card = render(
+      <TransactionCard
+        transaction={staged.transactions[0]!}
+        executing={false}
+        current
+      />,
+    );
+    expect(headings(card.container)).toEqual(["Send 1 wei"]);
+    expect(hasIcon(card.container, SignatureIcon)).toBe(true);
+    card.unmount();
+
+    const committed = selectActivity(
+      [stage],
+      [],
+      [
+        commit({
+          stage_id: "evm:1",
+          chain_family: "evm",
+          chain_ref: "8453",
+          display: shownAs("Send 1 wei to Alice", "glyph:sign"),
+        }),
+      ],
+    );
+    const row = render(
+      <TransactionCard
+        transaction={committed.transactions[0]!}
+        executing={false}
+        current
+      />,
+    );
+    expect(headings(row.container)).toEqual(["Send 1 wei to Alice"]);
+  });
+
+  it("keeps a legacy Action with no stage step on the neutral mark", () => {
+    const action = {
+      ...meta(1),
+      type: "action",
+      id: "a1",
+      revision: 1,
+      state: "pending",
+      created_at: 1,
+      expires_at: null,
+      result: null,
+      request: {
+        type: "execute_evm",
+        transactions: [
+          {
+            chain_id: 84532,
+            from: "0x1",
+            to: "0x2",
+            value: "1",
+            data: "0x",
+            label: "Send 1 wei",
+            kind: "transfer",
+          },
+        ],
+        simulation: {
+          status: "passed",
+          balanceChanges: [],
+          approvals: [],
+          fees: [],
+          guards: [],
+        },
+      },
+    } as unknown as Action;
+    const [tx] = selectActivity([], [action]).transactions;
+    const { container } = render(
+      <TransactionCard transaction={tx!} executing={false} current />,
+    );
+    expect(headings(container)).toEqual(["Send 1 wei"]);
+    expect(
+      container
+        .querySelector("[data-card-mark]")
+        ?.getAttribute("data-card-mark"),
+    ).toBe("transfer");
+    expect(hasIcon(container, ListChecksIcon)).toBe(true);
   });
 });

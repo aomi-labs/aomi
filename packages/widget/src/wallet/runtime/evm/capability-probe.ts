@@ -64,7 +64,7 @@ export function isMethodNotFound(error: unknown): boolean {
 export function capabilityChainId(key: string): number | undefined {
   const raw = key.startsWith("eip155:") ? key.slice(7) : key;
   const id = Number(raw);
-  return Number.isSafeInteger(id) && id > 0 ? id : undefined;
+  return Number.isSafeInteger(id) && id >= 0 ? id : undefined;
 }
 
 /** Re-key a raw `wallet_getCapabilities` answer by decimal chain id. */

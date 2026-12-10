@@ -1,8 +1,26 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { Aomi } from "./aomi";
-import type { CommitView, EventPage } from "../";
+import type { CommitView, Display, EventPage } from "../";
 import { isAomiError } from "../api-error";
+
+const SIGN_DISPLAY = {
+  icon: "wallet:rabby",
+  title: {
+    running: "Asking you to sign 1 transaction",
+    done: "Asked you to sign 1 transaction",
+    source: "host",
+  },
+  tier: 0,
+  chips: [
+    {
+      kind: "status",
+      status: "awaiting_signature",
+      label: "Awaiting signature",
+      icon: "glyph:pending",
+    },
+  ],
+} satisfies Display;
 
 const at = Date.parse("2026-10-28T00:00:00Z");
 const signer = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -66,6 +84,7 @@ function finishedTurn(): EventPage {
         call_id: "call-2",
         tool_name: "evm_commit_txs",
         result: { status: "pending_approval" },
+        display: SIGN_DISPLAY,
       },
       {
         ...meta(4),
@@ -145,6 +164,7 @@ describe("aomi.agent threads and turns", () => {
         id: "call-2",
         name: "evm_commit_txs",
         result: { status: "pending_approval" },
+        display: SIGN_DISPLAY,
       },
     ]);
 
@@ -161,18 +181,14 @@ describe("aomi.agent threads and turns", () => {
     await expect(turn.interrupt()).resolves.toBeUndefined();
   });
 
-  it("decodes each step with the injected decoder", async () => {
+  it("yields each step with the display the host sent", async () => {
     const { aomi } = backend();
     const turn = aomi.agent.thread("thread-1").send("hi");
-    const titles: string[] = [];
-    for await (const title of turn.steps({
-      decode: (input) =>
-        `${input.relatedResults?.length}:${input.toolName}:${input.argsText}`,
-    }))
-      titles.push(title);
-    expect(titles).toEqual([
-      '0:get_balance:{"chain_id":8453}',
-      "1:evm_commit_txs:undefined",
+    const steps = [];
+    for await (const step of turn.steps()) steps.push(step);
+    expect(steps.map((step) => [step.name, step.display])).toEqual([
+      ["get_balance", undefined],
+      ["evm_commit_txs", SIGN_DISPLAY],
     ]);
     for (const open of (await turn).commits) open.close();
   });
@@ -374,15 +390,19 @@ describe("thread.history()", () => {
       fetch,
     });
 
-    const history = await aomi.agent
-      .thread("thread-1")
-      .history({ decode: (input) => input.toolName });
+    const history = await aomi.agent.thread("thread-1").history();
 
     expect(history.activeWallet).toEqual({ evm: "w_1" });
     expect(history.turns).toEqual([
       {
         text: "Balance?",
-        steps: ["get_balance"],
+        steps: [
+          {
+            id: "c1",
+            name: "get_balance",
+            result: { eth: "1" },
+          },
+        ],
         replies: ["1 ETH."],
         seconds: 6,
       },

@@ -93,11 +93,10 @@ export function GeneralSettings({
   ];
 
   return (
-    <div className="flex flex-col gap-5">
-      <section className="flex flex-col gap-2">
+    <div className="aomi-section-stack">
+      <section className="aomi-section-body">
         <SettingsSectionHeading
           title="Account overview"
-          detail="Profile, plan, and this month"
           hint="Your plan's monthly allowance pays for usage first. Anything beyond it comes from the funds you add."
         />
         {accountReady ? (
@@ -118,11 +117,8 @@ export function GeneralSettings({
         )}
       </section>
 
-      <section className="flex flex-col gap-2">
-        <SettingsSectionHeading
-          title="Preferences"
-          detail="Theme, network, and wallets"
-        />
+      <section className="aomi-section-body">
+        <SettingsSectionHeading title="Preferences" />
         <div className={settingsPanelClass}>
           <DetailRow label="Theme">
             <Segmented
@@ -196,7 +192,7 @@ function AccountSummaryCard({
 
   return (
     <div className={cn(settingsPanelClass, "@container")}>
-      {/* The whole account row opens Account; the label hides on phones. */}
+      {/* The whole account row opens Account. */}
       <button
         type="button"
         onClick={onManageAccount}
@@ -214,8 +210,8 @@ function AccountSummaryCard({
               .join(" · ")}
           </span>
         </span>
-        <span className="type-meta text-aomi-muted group-hover:text-aomi-fg flex shrink-0 items-center gap-1 transition-colors">
-          <span className="@[30rem]:inline hidden">Manage account</span>
+        <span className="text-aomi-muted group-hover:text-aomi-fg flex shrink-0 items-center transition-colors">
+          <span className="sr-only">Manage account</span>
           <CaretRightIcon size={14} aria-hidden />
         </span>
       </button>
@@ -223,8 +219,8 @@ function AccountSummaryCard({
       {billing ? (
         <>
           <Divider />
-          <div className="[&>*]:border-aomi-border grid grid-cols-2 sm:grid-cols-3">
-            <div className="col-span-2 flex items-center gap-3.5 border-b px-4 py-4 sm:col-span-1 sm:border-b-0 sm:border-r sm:px-5">
+          <div className="[&>*]:border-aomi-border grid grid-cols-2">
+            <div className="row-span-2 flex min-w-0 flex-col items-start justify-center gap-3.5 border-r px-4 py-4 @[30rem]:flex-row @[30rem]:items-center @[30rem]:justify-start @[30rem]:px-5">
               {billing.allowanceUsd > 0 ? (
                 <AllowanceRing left={billing.allowanceLeft} size={44} />
               ) : null}
@@ -249,14 +245,14 @@ function AccountSummaryCard({
                 }
               />
             </div>
-            <div className="border-r px-4 py-4 sm:px-5">
+            <div className="border-b px-4 py-3 @[30rem]:px-5">
               <Stat
                 label="Added balance"
                 value={formatDollars(billing.balanceUsd)}
                 detail="Never expires"
               />
             </div>
-            <div className="px-4 py-4 sm:px-5">
+            <div className="px-4 py-3 @[30rem]:px-5">
               <Stat
                 label={
                   month
@@ -271,15 +267,19 @@ function AccountSummaryCard({
             </div>
           </div>
           <Divider />
-          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-5">
-            <span className="type-meta text-aomi-muted">
+          <div className="bg-aomi-surface flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-5">
+            <span className="type-meta text-aomi-fg">
               Your allowance is used first, then your added balance.
             </span>
             <div className="flex gap-2">
-              <AomiButton size="sm" onClick={() => setCheckoutOpen(true)}>
+              <AomiButton
+                variant="secondary"
+                size="sm"
+                onClick={() => setCheckoutOpen(true)}
+              >
                 Add funds
               </AomiButton>
-              <AomiButton size="sm" onClick={onViewBilling}>
+              <AomiButton variant="primary" size="sm" onClick={onViewBilling}>
                 Billing
                 <CaretRightIcon />
               </AomiButton>
@@ -310,7 +310,7 @@ function Stat({
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
       <span className="type-meta text-aomi-muted">{label}</span>
-      <span className="type-section tabular-nums">
+      <span className="type-title-page tabular-nums">
         {value}
       </span>
       <span className="type-meta text-aomi-muted truncate">{detail}</span>

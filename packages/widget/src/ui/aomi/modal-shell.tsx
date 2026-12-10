@@ -112,29 +112,27 @@ export function ModalCloseButton({
 export function ModalSidebar({
   title,
   titleId,
-  icon: Icon,
   className,
   children,
 }: {
   title: string;
   titleId: string;
-  icon: IconComponent;
   className?: string;
   children: ReactNode;
 }) {
   return (
     <aside
       className={cn(
-        "border-aomi-border bg-aomi-surface min-h-0 min-w-0 border-b px-0 pb-2.5 pt-1.5 md:overflow-y-auto md:border-b-0 md:border-r md:p-3",
+        "border-aomi-border bg-aomi-bg min-h-0 min-w-0 border-b px-0 pb-2.5 pt-1.5 md:overflow-y-auto md:border-b-0 md:border-r md:p-3",
         className,
       )}
     >
-      <div className="flex items-center gap-2 px-4 py-3 pr-14 md:px-2.5 md:pr-2.5">
-        <Icon className="text-aomi-accent size-4 shrink-0" />
-        <h1 id={titleId} className="type-title max-md:type-section-page flex-1">
-          {title}
-        </h1>
-      </div>
+      <h1
+        id={titleId}
+        className="type-title-page max-md:type-section-page px-4 py-3 pr-14 md:px-2.5 md:pr-2.5"
+      >
+        {title}
+      </h1>
       {children}
     </aside>
   );
@@ -199,23 +197,23 @@ export function ModalNavItem({
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        "aomi-nav-row rounded-control type-control flex h-[34px] w-auto shrink-0 items-center gap-2.5 px-2.5 transition-colors md:w-full",
+        "aomi-nav-row rounded-control type-row flex h-[34px] w-auto shrink-0 items-center gap-2.5 px-2.5 transition-colors md:w-full",
         // Phone tabs are pills tall enough to hit with a thumb.
-        "max-md:h-9 max-md:gap-2 max-md:rounded-full max-md:px-3.5 max-md:type-row",
+        "max-md:h-9 max-md:gap-2 max-md:rounded-full max-md:px-3.5",
         // The nav scrolls, so an offset outline would be clipped: draw the
         // keyboard ring inside the item instead, and none after a click.
         "focus-visible:ring-aomi-ring outline-none focus-visible:ring-2 focus-visible:ring-inset",
-        active
-          ? "text-aomi-fg font-medium"
-          : "text-aomi-muted hover:text-aomi-fg max-md:bg-aomi-surface",
+        "text-aomi-fg",
+        active ? "font-medium" : "max-md:bg-aomi-surface",
       )}
     >
-      <Icon className="size-4 shrink-0" />
+      {/* 10% over the 16px glyph so icons hold up next to row-size labels. */}
+      <Icon className="size-[1.1rem] shrink-0" />
       <span className="min-w-0 flex-1 truncate text-left">{label}</span>
       {count === "loading" ? (
         <LoadingLine className="w-4" />
       ) : count !== undefined ? (
-        <span className="type-meta font-normal tabular-nums">{count}</span>
+        <span className="font-normal tabular-nums">{count}</span>
       ) : null}
     </button>
   );
@@ -247,7 +245,7 @@ export function ModalHeader({
       )}
     >
       <div className="min-w-0 flex-1">
-        <h2 id={titleId} className="type-title">
+        <h2 id={titleId} className="type-title-page">
           {title}
         </h2>
         {description ? (

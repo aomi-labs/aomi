@@ -15,7 +15,6 @@ import {
   PlusIcon,
   TrashIcon,
 } from "@/icons/ui-icons";
-import { cn } from "@/lib/cn";
 import { AomiButton } from "@/ui/aomi/button";
 import { SectionHeader } from "@/ui/aomi/section-header";
 import { PackageTile } from "@/icons/package-mark";
@@ -170,10 +169,7 @@ export function WalletSection({
       {lines.map(({ kind, icon: Icon, title, detail }) => (
         <div key={title} className="flex gap-2.5">
           <Icon
-            className={cn(
-              "mt-px size-4 shrink-0",
-              kind === "guard" ? "text-aomi-accent-strong" : "text-aomi-muted",
-            )}
+            className="text-aomi-fg mt-px size-4 shrink-0"
           />
           <span className="flex min-w-0 flex-col">
             <span className="type-control [overflow-wrap:anywhere]">

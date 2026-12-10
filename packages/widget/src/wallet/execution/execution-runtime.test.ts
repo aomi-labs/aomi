@@ -72,8 +72,8 @@ describe("buildEvmExecutionRuntime", () => {
       const phases: string[] = [];
 
       expect(runtime.supportsAtomicEvmBatch?.(arbitrum.id)).toBe(true);
-      // A chain the wallet didn't report is still offered a bundle.
-      expect(runtime.supportsAtomicEvmBatch?.(1)).toBe(true);
+      // A chain the wallet's answer left out gets no bundle.
+      expect(runtime.supportsAtomicEvmBatch?.(1)).toBe(false);
       await expect(
         runtime.sendPreparedEvmCalls?.(bundle, (phase) => phases.push(phase)),
       ).resolves.toEqual(["0xbundle"]);
@@ -121,7 +121,6 @@ describe("buildEvmExecutionRuntime", () => {
       ]);
       expect(sendTransactionAsync).toHaveBeenCalledTimes(1);
       expect(runtime.supportsAtomicEvmBatch?.(arbitrum.id)).toBe(false);
-      expect(runtime.supportsAtomicEvmBatch?.(1)).toBe(true);
     });
 
     it("keeps the provider rejection code when the user declines the bundle", async () => {

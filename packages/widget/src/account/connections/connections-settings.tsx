@@ -387,7 +387,7 @@ export function ConnectionsSettings() {
           <button
             type="button"
             onClick={() => setAdding(true)}
-            className={aomiButton({ variant: "secondary", size: "sm" })}
+            className={aomiButton({ variant: "primary", size: "sm" })}
           >
             <PlusIcon />
             Add

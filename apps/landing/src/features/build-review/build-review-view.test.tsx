@@ -13,20 +13,32 @@ const BUILD: BuildPreview = {
   state: "ready",
   expires_at: NOW / 1000 + 600,
   txs: [
-    {
-      summary: "Approve 100 USDC for the Uniswap router",
-      effects: ["Allowance: 100 USDC to 0x3fC9…7FAD"],
-      fees: [{ kind: "gas", amount: "0.00004 ETH" }],
-    },
-    {
-      summary: "Swap 100 USDC → ETH on Uniswap",
-      effects: [
-        { summary: "−100 USDC" },
-        { asset: "ETH", delta: "+0.031", note: null },
-      ],
-      fees: ["Gas: 0.00011 ETH", "Pool fee: 0.05%"],
-    },
+    { summary: "Approve 100 USDC for the Uniswap router" },
+    { summary: "Swap 100 USDC → ETH on Uniswap" },
   ],
+  effects: {
+    balances: [
+      {
+        step: 2,
+        amount: "100000000",
+        symbol: "USDC",
+        direction: "out",
+        decimals: 6,
+      },
+      {
+        step: 2,
+        amount: "31000000000000000",
+        symbol: "ETH",
+        direction: "in",
+        decimals: 18,
+      },
+    ],
+    approvals: [{ step: 1, asset: "USDC", amount: "100000000" }],
+  },
+  fees: {
+    gas: { units: "184000", priceWei: "6000000", nativeCost: "0.000001104" },
+    fees: [{ kind: "pool", amount: "50000", symbol: "USDC" }],
+  },
   price: {
     asset: "USDC",
     amount_atomic: "12000",
@@ -58,12 +70,20 @@ describe("BuildReviewView", () => {
       screen.getByRole("heading", { name: "2 transactions" }).parentElement!,
     ).getAllByRole("listitem");
     expect(txs[0]).toHaveTextContent("Approve 100 USDC for the Uniswap router");
-    expect(txs[0]).toHaveTextContent("Allowance: 100 USDC to 0x3fC9…7FAD");
-    expect(txs[0]).toHaveTextContent("kind: gas · amount: 0.00004 ETH");
-    expect(screen.getByText("Swap 100 USDC → ETH on Uniswap")).toBeVisible();
-    expect(screen.getByText("−100 USDC")).toBeVisible();
-    expect(screen.getByText("asset: ETH · delta: +0.031")).toBeVisible();
-    expect(screen.getByText("Pool fee: 0.05%")).toBeVisible();
+    expect(txs[1]).toHaveTextContent("Swap 100 USDC → ETH on Uniswap");
+    expect(txs).toHaveLength(2);
+    expect(screen.getAllByText("Effects")).toHaveLength(1);
+    expect(screen.getAllByText("Fees")).toHaveLength(1);
+    expect(screen.getByText(/symbol: ETH · direction: in/)).toBeVisible();
+    expect(
+      screen.getByText("step: 1 · asset: USDC · amount: 100000000"),
+    ).toBeVisible();
+    expect(
+      screen.getByText(/units: 184000.*nativeCost: 0.000001104/),
+    ).toBeVisible();
+    expect(
+      screen.getByText("kind: pool · amount: 50000 · symbol: USDC"),
+    ).toBeVisible();
 
     expect(screen.getByTestId("build-price")).toHaveTextContent("0.012 USDC");
     expect(

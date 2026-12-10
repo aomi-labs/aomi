@@ -64,7 +64,7 @@ export function SignInWalletManage({
             onClick={() => setReceive(addresses[0]!.family)}
             className="hover:bg-aomi-hover flex min-h-14 w-full items-center gap-3 px-3.5 text-left transition-colors"
           >
-            <QrCodeIcon className="text-aomi-muted size-4 shrink-0" />
+            <QrCodeIcon className="text-aomi-fg size-4 shrink-0" />
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="type-row">Receive</span>
               <span className="type-address text-aomi-muted truncate">
@@ -73,7 +73,7 @@ export function SignInWalletManage({
                   .join(" · ")}
               </span>
             </span>
-            <CaretRightIcon className="text-aomi-muted size-4 shrink-0" />
+            <CaretRightIcon className="text-aomi-fg size-4 shrink-0" />
           </button>
         </ListGroup>
         <ConnectionAskModes brand={wallet.brand} onClose={onClose} />

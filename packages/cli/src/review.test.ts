@@ -303,8 +303,12 @@ it("draws nothing a terminal acts on", () => {
   const { text } = open(evm([leg(transfer, "Pay\u001b[2K‮")]));
   expect(text).not.toMatch(/[\u001b‮]/);
   const step = {
-    title: "Swap\u001b[1A",
-    chips: [{ label: "Base\u001b]0;x\u0007" }],
+    id: "call-1",
+    name: "swap",
+    display: {
+      title: { done: "Swap\u001b[1A" },
+      chips: [{ label: "Base\u001b]0;x\u0007" }],
+    },
   } as unknown as Parameters<typeof stepLine>[0];
   expect(stepLine(step, false)).not.toMatch(/[\u001b\u0007]/);
 });

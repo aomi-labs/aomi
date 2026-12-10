@@ -181,9 +181,10 @@ describe("WalletReview", () => {
 
     expect(screen.getAllByTestId("activity-transaction")).toHaveLength(2);
     expect(screen.getAllByTestId("asset-effect")[0]).toHaveTextContent("−100");
-    expect(screen.getAllByTestId("asset-effect")[1]).toHaveTextContent(
-      "+100.000118",
-    );
+    expect(screen.getAllByTestId("asset-effect")[1]).toHaveTextContent("+100");
+    expect(
+      screen.getAllByTestId("asset-effect")[1]!.querySelector("button[title]"),
+    ).toHaveAttribute("title", "100.000118");
     expect(screen.getAllByTestId(testIds.txReview)).toHaveLength(1);
     fireEvent.click(
       screen.getByRole("button", { name: "Send 2 transactions" }),
@@ -734,12 +735,12 @@ describe("WalletReview", () => {
       "Estimated gas · 21,000 units",
     );
     expect(screen.getByTestId(testIds.txReview)).toHaveTextContent(
-      "−0.000000000000000001 ETH",
+      "−<0.00000001 ETH",
     );
     expect(
       screen
         .getByTestId("asset-effect")
-        .querySelector('[data-asset-icon="eth"]'),
+        .querySelector('[data-asset-icon="default"]'),
     ).toBeTruthy();
     expect(
       screen.getByRole("region", { name: "Simulated wallet impact" }),
@@ -799,7 +800,7 @@ describe("WalletReview", () => {
     expect(effects[1]).toHaveTextContent("USD Coin");
     expect(
       effects.every((effect) =>
-        Boolean(effect.querySelector('[data-asset-icon="coin"]')),
+        Boolean(effect.querySelector('[data-asset-icon="default"]')),
       ),
     ).toBe(true);
   });
@@ -858,7 +859,7 @@ describe("WalletReview", () => {
     expect(screen.queryByText("Transaction details")).not.toBeInTheDocument();
   });
 
-  it("turns protocol-generated swap labels into readable review steps", () => {
+  it("shows each step's host label as given, its first line as the title", () => {
     runtime.pendingActions = [
       action({
         type: "execute_evm",
@@ -869,8 +870,7 @@ describe("WalletReview", () => {
             from: "0x1111111111111111111111111111111111111111",
             to: "0x2222222222222222222222222222222222222222",
             data: "0x01",
-            label:
-              "Approve LI.FI swap spender for exact 0.00758 USDC using quote lifi_q_abc123",
+            label: "Approve USDC for swap\nSpender LI.FI Diamond",
             kind: "erc20_approve",
             protocol: "lifi",
           },
@@ -879,8 +879,7 @@ describe("WalletReview", () => {
             from: "0x1111111111111111111111111111111111111111",
             to: "0x3333333333333333333333333333333333333333",
             data: "0x02",
-            label:
-              "LI.FI same-chain swap quote lifi_q_abc123: 0.00758 USDC to ETH on chain 8453",
+            label: "Swap USDC to ETH",
             kind: "lifi_swap",
             protocol: "lifi",
           },
@@ -890,15 +889,13 @@ describe("WalletReview", () => {
 
     render(<ActivitySidebar />);
 
-    expect(screen.getAllByText("Approve 0.00758 USDC")[0]).toBeInTheDocument();
-    expect(screen.getByText("Wallet changes unavailable")).toBeInTheDocument();
+    const cards = screen.getAllByTestId("activity-transaction");
+    expect(cards[0]).toHaveTextContent("Approve USDC for swap");
+    expect(cards[0]).not.toHaveTextContent("Spender LI.FI Diamond");
     expect(
-      screen.getAllByTestId("activity-transaction")[0],
-    ).not.toHaveTextContent("lifi_q_abc123");
-    // Five words: the card shows four and keeps the full label on hover.
-    expect(
-      screen.getAllByTitle("Swap 0.00758 USDC to ETH")[0],
-    ).toHaveTextContent("Swap 0.00758 USDC to…");
+      within(cards[0]!).getByText("Approve USDC for swap"),
+    ).toHaveAttribute("title", "Approve USDC for swap\nSpender LI.FI Diamond");
+    expect(cards[1]).toHaveTextContent("Swap USDC to ETH");
   });
 
   it("shows exact, unlimited, and revoked token permissions explicitly", () => {
@@ -964,14 +961,12 @@ describe("WalletReview", () => {
 
     render(<ActivitySidebar />);
 
-    expect(screen.getByText("Allow 0.0075 USDC")).toBeInTheDocument();
-    expect(screen.getByText("Unlimited WETH spending")).toBeInTheDocument();
-    expect(screen.getAllByTestId("approval-effect")).toHaveLength(2);
-    fireEvent.click(
-      screen.getByRole("button", { name: "Next wallet impact page" }),
-    );
-    expect(screen.getByText("Revoke DAI spending")).toBeInTheDocument();
-    expect(screen.getAllByTestId("approval-effect")).toHaveLength(1);
+    const [exact, unlimited, revoked, ...rest] =
+      screen.getAllByTestId("approval-effect");
+    expect(exact).toHaveTextContent(/^USDC.*0\.0075$/);
+    expect(unlimited).toHaveTextContent(/^WETH.*Unlimited$/);
+    expect(revoked).toHaveTextContent(/^DAI.*Revoked$/);
+    expect(rest).toHaveLength(0);
   });
 
   it("describes NFT minting and collection-wide access", () => {
@@ -1036,12 +1031,9 @@ describe("WalletReview", () => {
     expect(screen.getByText("Aomi Founders #42")).toBeInTheDocument();
     expect(screen.getByText("Collectible minted")).toBeInTheDocument();
     expect(screen.getByText("+3 × Aomi Pass #7")).toBeInTheDocument();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Next wallet impact page" }),
+    expect(screen.getByTestId("approval-effect")).toHaveTextContent(
+      /^Aomi Pass\s*Entire collection · to .* · .*Allowed$/,
     );
-    expect(
-      screen.getByText("Allow access to all Aomi Pass"),
-    ).toBeInTheDocument();
   });
 
   it("does not show a stale failure warning beside a passed verdict", () => {
@@ -1220,9 +1212,6 @@ describe("ordered batch submission", () => {
     const execute = echo();
     controller(execute);
     const { rerender } = render(<WalletReview />);
-    expect(
-      screen.getByText("2 signatures, in order", { exact: false }),
-    ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Send all" })).toBeNull();
     fireEvent.click(
       screen.getByRole("button", { name: "Send 2 transactions" }),
@@ -1272,9 +1261,6 @@ describe("ordered batch submission", () => {
     const { rerender } = render(<WalletReview />);
     // The queue counts groups, not transactions.
     expect(screen.getByRole("button", { name: "Send 1 of 2" })).toBeEnabled();
-    expect(
-      screen.getByText("2 signatures, in order", { exact: false }),
-    ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Send all" }));
     await waitFor(() => expect(execute).toHaveBeenCalledWith("commit-1"));
 

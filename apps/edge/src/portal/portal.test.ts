@@ -240,7 +240,7 @@ const world: FetchLike = async (request) => {
   if (url.origin === PAYMENT) return echo(request, body, "payment");
   if (url.origin === MANAGER) return echo(request, body, "manager");
   if (url.origin === BACKEND) {
-    if (url.pathname === "/api/packages/acme%2Ffeed/icon") {
+    if (url.pathname === "/api/packages/acme%2Ffeed/icon" || url.pathname === "/api/tokens/usdc/icon") {
       echo(request, body, "backend");
       return new Response(new Uint8Array([0x89, 0x50, 0x4e, 0x47]), {
         headers: {
@@ -1328,6 +1328,14 @@ describe("portal surface: backend /api allowlist, payment and public routes", ()
     expect(seen[0].headers.authorization).toBeUndefined();
   });
 
+  it("passes the composer's token search to Backend, not the Manager", async () => {
+    const response = await portal("/api/tokens/search?q=usdc&chain=eip155%3A8453", {
+      env: { MANAGER_ORIGIN: MANAGER },
+    });
+    expect(response.status).toBe(200);
+    expect(seen[0].url).toBe(`${BACKEND}/api/tokens/search?q=usdc&chain=eip155%3A8453`);
+  });
+
   it("serves the keys vault under /v1/account from its backend route", async () => {
     const keys = await portal("/v1/account/keys?client_id=c1", {
       headers: { cookie: "session=user" },
@@ -1544,6 +1552,26 @@ describe("portal surface: backend /api allowlist, payment and public routes", ()
       method: "POST",
     });
     expect(write.status).toBe(405);
+  });
+
+  it("serves a token icon from the backend credential-free", async () => {
+    const icon = await portal("/api/tokens/usdc/icon", {
+      headers: { cookie: "session=user", authorization: "Bearer caller" },
+    });
+    expect(icon.status).toBe(200);
+    expect(seen[0].url).toBe(`${BACKEND}/api/tokens/usdc/icon`);
+    expect(seen[0].headers.cookie).toBeUndefined();
+    expect(seen[0].headers.authorization).toBeUndefined();
+    expect((await portal("/api/tokens/usdc/icon", { method: "POST" })).status).toBe(405);
+  });
+
+  it("lets an embedding page load a public icon as a CSS mask, without credentials", async () => {
+    for (const path of ["/api/tokens/usdc/icon", "/api/packages/acme%2Ffeed/icon"]) {
+      const icon = await portal(path, { headers: { origin: "https://partner.example" } });
+      expect(icon.status).toBe(200);
+      expect(icon.headers.get("access-control-allow-origin")).toBe("*");
+      expect(icon.headers.get("access-control-allow-credentials")).toBeNull();
+    }
   });
 
   it("serves discovery and the public catalog credential-free", async () => {

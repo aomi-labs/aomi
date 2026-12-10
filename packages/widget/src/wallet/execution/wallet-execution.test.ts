@@ -552,9 +552,16 @@ describe("describeAtomicBatch", () => {
       false,
     );
   });
-  it("treats an empty or missing answer as no proof either way", () => {
+  it("treats an answer without atomic for the chain as no bundle", () => {
+    expect(offered(caps("0x2105", {}))).toBe(false);
+    // EIP-5792 "0x0" answers for every chain.
+    expect(offered(caps("0", { atomic: { status: "supported" } }))).toBe(true);
+    expect(offered(caps("0x1", { atomic: { status: "supported" } }))).toBe(
+      false,
+    );
+  });
+  it("treats an unanswered probe as no proof either way", () => {
     expect(offered(undefined as never)).toBe(true);
-    expect(offered(caps("0x1", {}))).toBe(true);
     expect(describeAtomicBatch(undefined, 8453).reason).toBe("unknown");
   });
   it("honors the legacy atomicBatch flag", () => {

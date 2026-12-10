@@ -58,7 +58,7 @@ export function NotificationIcon({ type }: { type: NotificationType }) {
 
   return (
     <div
-      className="text-aomi-accent flex size-8 shrink-0 items-center justify-center"
+      className="text-aomi-fg flex size-8 shrink-0 items-center justify-center"
       data-notification-icon={type}
     >
       <svg

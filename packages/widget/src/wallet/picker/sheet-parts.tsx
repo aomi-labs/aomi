@@ -26,7 +26,7 @@ export function SheetHeader({
     <header className="flex items-start gap-3 px-5 pb-3 pt-5">
       {leading}
       <div className="min-w-0 flex-1">
-        <Dialog.Title className="type-title">{title}</Dialog.Title>
+        <Dialog.Title className="type-title-page">{title}</Dialog.Title>
         {description ? (
           <Dialog.Description className="type-meta text-aomi-muted mt-1">
             {description}

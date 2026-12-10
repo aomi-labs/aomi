@@ -386,7 +386,7 @@ const ThreadSuggestions: FC = () => {
                       className="aui-thread-welcome-suggestion text-aomi-muted hover:bg-aomi-surface-2 hover:text-aomi-fg flex items-center gap-2 whitespace-nowrap rounded-full border border-transparent px-3.5 py-[9px] type-control transition-colors"
                       aria-label={suggestedAction.action}
                     >
-                      <suggestedAction.icon className="text-aomi-accent size-4 shrink-0" />
+                      <suggestedAction.icon className="text-aomi-fg size-4 shrink-0" />
                       {suggestedAction.label}
                     </button>
                   </ThreadPrimitive.Suggestion>
@@ -429,7 +429,7 @@ const ComposerBox: FC<{ placeholder: string }> = ({ placeholder }) => {
     <ComposerPrimitive.Root
       onSubmit={submit}
       data-testid={testIds.composer}
-      className="aui-composer-root border-aomi-border bg-aomi-surface rounded-shell relative flex w-full flex-col border pt-3 shadow-lift transition-shadow duration-base ease-aomi focus-within:shadow-popover"
+      className="aui-composer-root border-aomi-border bg-(--aomi-g0) rounded-card border relative flex w-full flex-col pt-3 shadow-lift transition-shadow duration-base ease-aomi focus-within:shadow-popover"
     >
       <ComposerInput
         placeholder={placeholder}
@@ -572,7 +572,7 @@ const ComposerAction: FC = () => {
               variant="default"
               size="icon"
               data-testid={testIds.send}
-              className="aui-composer-send mr-2 size-8 shrink-0 bg-aomi-action-primary text-aomi-action-ink hover:bg-aomi-action-primary-hover duration-fast rounded-full p-1 transition-colors md:mr-2.5"
+              className="aui-composer-send mr-2 size-8 shrink-0 bg-(--aomi-g4) text-(--aomi-paper) hover:bg-(--aomi-g4-hover) duration-fast rounded-full p-1 transition-colors md:mr-2.5"
               aria-label="Send message"
               // Focus stays in the input. Send swaps this button for Stop, and
               // removing the focused element restyles the page inside the click.
@@ -596,7 +596,7 @@ const ComposerAction: FC = () => {
               variant="default"
               size="icon"
               data-testid={testIds.stop}
-              className="aui-composer-cancel bg-aomi-action-primary text-aomi-action-ink hover:bg-aomi-action-primary-hover mr-2 size-8 shrink-0 rounded-full transition-colors md:mr-2.5"
+              className="aui-composer-cancel bg-(--aomi-g4) text-(--aomi-paper) hover:bg-(--aomi-g4-hover) mr-2 size-8 shrink-0 rounded-full transition-colors md:mr-2.5"
               aria-label={
                 aomiRuntime?.isStopping
                   ? "Stopping generation"
@@ -885,7 +885,7 @@ const UserMessage: FC = () => {
         data-testid={testIds.userMessage}
       >
         <div className="aui-user-message-content-wrapper relative col-start-2 min-w-0 max-w-[32rem] justify-self-end">
-          <div className="aui-user-message-content bg-aomi-surface-2 text-aomi-fg rounded-card rounded-br-sm px-[15px] py-[11px] type-body [overflow-wrap:anywhere]">
+          <div className="aui-user-message-content bg-aomi-surface text-aomi-fg rounded-shell px-[15px] py-[11px] type-body [overflow-wrap:anywhere]">
             {isEmpty ? (
               <Skeleton className="aui-user-message-content-skeleton h-4 w-28 rounded-full" />
             ) : (

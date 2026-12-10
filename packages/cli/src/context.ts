@@ -150,6 +150,26 @@ export function parseCluster(value: string): SvmCluster {
 const clusterOf = (flags: { cluster?: SvmCluster }, state: CliState) =>
   flags.cluster ?? state.cluster ?? "solana:mainnet";
 
+/**
+ * A secret sent as a header, trimmed: one line of visible ASCII with no
+ * spaces, else a refusal that names `what` and never the value (`fetch`
+ * copies an invalid header value into its error).
+ */
+export function headerSecret(
+  value: string | undefined,
+  what: string,
+): string | undefined {
+  const secret = value?.trim();
+  if (!secret) return undefined;
+  if (!/^[\x21-\x7e]+$/.test(secret))
+    throw usage(`${what} is malformed: it must be one line with no spaces`);
+  return secret;
+}
+
+/** `--api-key` (or AOMI_API_KEY): a private agent's key, sent as a header. */
+const agentKeyOf = (flags: ConnectFlags) =>
+  headerSecret(flags.apiKey ?? process.env.AOMI_API_KEY, "The agent key");
+
 /** `--private-key` (or AOMI_PRIVATE_KEY): signs in headlessly and signs. */
 export function privateKeyOf(flags: ConnectFlags): `0x${string}` | undefined {
   const key = (flags.privateKey ?? process.env.AOMI_PRIVATE_KEY)?.trim();
@@ -261,7 +281,7 @@ export async function connect(
   ) => {
     const aomi = new Aomi({
       baseUrl,
-      apiKey: flags.apiKey ?? process.env.AOMI_API_KEY,
+      apiKey: agentKeyOf(flags),
       ...(signer.evm || signer.svm ? { signer } : {}),
       ...as,
     });
@@ -598,7 +618,7 @@ export async function agentsOf(
   flags: ConnectFlags,
   aomi: Aomi,
 ): Promise<AgentCard[]> {
-  const key = flags.apiKey ?? process.env.AOMI_API_KEY;
+  const key = agentKeyOf(flags);
   return key
     ? aomi.raw.resolveAgentKey(key).then(
         (card) => [card],

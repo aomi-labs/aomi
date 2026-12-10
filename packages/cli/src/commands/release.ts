@@ -17,9 +17,13 @@ import { core } from "../build-core";
 import { CliError, json, messageOf, out, table, usage } from "../context";
 import {
   bundle,
+  buildOrigin,
+  builderKeyOf,
   packagesOf,
   selected,
+  TokenRegistry,
   type BuildFlags,
+  type TokenFlags,
   type Phase,
   type Project,
 } from "./build";
@@ -27,13 +31,9 @@ import {
 /** How a release command reaches Build, and as whom. */
 type BuilderFlags = { keyFile?: string; buildUrl?: string; json?: boolean };
 
-/** `AOMI_BUILDER_KEY` or `--key-file`: a builder API key, never printed. */
+/** The builder key, which every release command needs. */
 function builderKey(flags: BuilderFlags): string {
-  const key = (
-    flags.keyFile
-      ? readFileSync(flags.keyFile, "utf8")
-      : process.env.AOMI_BUILDER_KEY
-  )?.trim();
+  const key = builderKeyOf(flags);
   if (!key) throw usage("Set AOMI_BUILDER_KEY or pass --key-file");
   return key;
 }
@@ -43,13 +43,8 @@ function builderKey(flags: BuilderFlags): string {
  * at `/api/build/<path>` and swaps the key for a builder bearer.
  */
 function builder(flags: BuilderFlags): ManagerClient {
-  const origin = (
-    flags.buildUrl ??
-    process.env.AOMI_BUILD_URL ??
-    "https://aomi.build"
-  ).replace(/\/+$/, "");
   return new ManagerClient({
-    url: origin,
+    url: buildOrigin(flags),
     bearer: builderKey(flags),
     fetch: async (input, init) => {
       const url = new URL(String(input));
@@ -142,7 +137,8 @@ function print(kind: ReleaseKind, result: Published): void {
 }
 
 type PublishFlags = BuilderFlags &
-  BuildFlags & {
+  BuildFlags &
+  TokenFlags & {
     root?: string;
     package?: string[];
     agent?: string[];
@@ -231,11 +227,12 @@ export async function publish(flags: PublishFlags): Promise<void> {
     }
   };
   const bundles = mkdtempSync(join(tmpdir(), "aomi-bundles-"));
+  const tokens = new TokenRegistry(flags);
   try {
     for (const { name, dir } of packages) {
       await release("package", name!, async (id, at) => {
         const file = join(bundles, `${name}.tar`);
-        bundle({ dir, name: name! }, flags, file, at);
+        await bundle({ dir, name: name! }, flags, file, tokens, at);
         at("upload");
         return refused(
           client.publishPackage({
@@ -279,6 +276,7 @@ export async function publish(flags: PublishFlags): Promise<void> {
     );
   } finally {
     rmSync(bundles, { recursive: true, force: true });
+    tokens.close();
   }
 }
 

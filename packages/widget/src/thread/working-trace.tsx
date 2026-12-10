@@ -16,10 +16,7 @@ import {
   useRef,
   useState,
 } from "react";
-import {
-  TextMessagePartProvider,
-  type ToolCallMessagePart,
-} from "@assistant-ui/react";
+import { TextMessagePartProvider } from "@assistant-ui/react";
 import { CaretRightIcon } from "@/icons/ui-icons";
 
 import {
@@ -31,7 +28,7 @@ import type { Event } from "@aomi-labs/client";
 import type { TraceItem as TraceRow } from "@aomi-labs/client/trace";
 import { MarkdownText } from "./markdown-text";
 import { testIds } from "@/test-ids";
-import { TraceBurst } from "./trace-burst";
+import { TraceBurst, type DisplayToolPart } from "./trace-burst";
 import { Fold, Swap, useFlip } from "./trace-motion";
 import { holdStill } from "./use-follow";
 import { agentStepCount } from "./working-agent";
@@ -97,7 +94,7 @@ export function activeWorkDurationMs(
 }
 
 /** One rendered row of the trace, over this transcript's parts and runs. */
-type TraceItem = TraceRow<ToolCallMessagePart, TaskRunState>;
+type TraceItem = TraceRow<DisplayToolPart, TaskRunState>;
 
 /** Child steps an agent row contributes to the header step count. */
 const childStepCount = (item: TraceItem): number =>
@@ -108,12 +105,19 @@ const QUIET_MS = 8_000;
 
 type Segment =
   | { kind: "text"; key: string; text: string }
-  | { kind: "burst"; key: string; items: TraceItem[]; earlier: unknown[] };
+  | { kind: "burst"; key: string; items: TraceItem[] };
+
+/** For each segment, the calls of every burst before it. */
+const burstsBefore = (segments: readonly Segment[]) =>
+  segments.map((_, index) =>
+    segments
+      .slice(0, index)
+      .flatMap((segment) => (segment.kind === "burst" ? [segment.items] : [])),
+  );
 
 /** The story of a turn: the agent's words, and the calls between them. */
 function toSegments(items: readonly TraceItem[]): Segment[] {
   const segments: Segment[] = [];
-  const results: unknown[] = [];
   for (const item of items) {
     const last = segments.at(-1);
     if (item.kind === "note")
@@ -124,9 +128,7 @@ function toSegments(items: readonly TraceItem[]): Segment[] {
         kind: "burst",
         key: item.key,
         items: [item],
-        earlier: [...results],
       });
-    if (item.kind === "tool") results.push(item.tool.result);
   }
   return segments;
 }
@@ -238,6 +240,7 @@ export const WorkingTrace: FC<{
     [items, revealed],
   );
   const segments = useMemo(() => toSegments(visibleItems), [visibleItems]);
+  const before = useMemo(() => burstsBefore(segments), [segments]);
 
   // Anything new, a step or more text, counts as news.
   const news = visibleItems.reduce(
@@ -360,11 +363,11 @@ export const WorkingTrace: FC<{
             }}
             aria-expanded={foldable ? open : undefined}
             className={cn(
-              "aui-working-trace-header animate-in fade-in group/head bg-aomi-bg relative flex min-h-7 items-center gap-2.5 text-left type-row font-normal duration-500 motion-reduce:animate-none",
+              "aui-working-trace-header animate-in fade-in group/head bg-aomi-bg type-row relative flex min-h-7 items-center gap-2.5 text-left font-normal duration-500 motion-reduce:animate-none",
               running || leaving
                 ? // The padding covers steps scrolling under it; the text stays where
                   // the finished header has it.
-                  "sticky -top-2 z-5 -mb-1 -mt-2 min-h-10 w-full pb-1 pt-2 shadow-[0_6px_6px_-2px_var(--aomi-bg)]"
+                  "z-5 sticky -top-2 -mb-1 -mt-2 min-h-10 w-full pb-1 pt-2 shadow-[0_6px_6px_-2px_var(--aomi-bg)]"
                 : "focus-visible:outline-aomi-accent rounded-control w-fit outline-offset-[3px] focus-visible:outline-2",
             )}
           >
@@ -476,7 +479,7 @@ export const WorkingTrace: FC<{
                       key={segment.key}
                       viewKey={`${viewKey}:${segment.key}`}
                       items={segment.items}
-                      earlier={segment.earlier}
+                      above={before[index]}
                       live={running && index === segments.length - 1}
                       animate={running}
                       onTouch={() => {

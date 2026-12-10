@@ -364,10 +364,7 @@ export function CommitSignPanel({ handle, onClose }: CommitSignPanelProps) {
         )}
         {parkedOrSigning ? (
           <Suspense fallback={null}>
-            <CommitApprovePanel
-              handle={handle}
-              signing={inFlight}
-            />
+            <CommitApprovePanel handle={handle} signing={inFlight} />
           </Suspense>
         ) : null}
         {!parkedOrSigning && review ? (
@@ -377,6 +374,8 @@ export function CommitSignPanel({ handle, onClose }: CommitSignPanelProps) {
               id: handle.ref,
               revision: handle.view.review?.revision ?? handle.view.version,
               request: review,
+              details: handle.view.display?.details,
+              chips: handle.view.display?.chips,
             }}
             supportedChains={wallet.supportedChains}
             approving={

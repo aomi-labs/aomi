@@ -54,7 +54,7 @@ export function SubagentRow({
             index % 2 ? "text-pink-500" : "text-aomi-accent",
           )}
         />
-        <span className="min-w-0 flex-1 truncate type-meta" title={label}>
+        <span className="type-meta min-w-0 flex-1 truncate" title={label}>
           {label}
         </span>
         <SubagentStatus status={agent.status} label={status} />
@@ -66,12 +66,12 @@ export function SubagentRow({
           inert={!open}
           data-subagent-content={agent.agentId}
           className={cn(
-            "grid transition-[grid-template-rows,opacity] duration-base ease-aomi motion-reduce:transition-none",
+            "duration-base ease-aomi grid transition-[grid-template-rows,opacity] motion-reduce:transition-none",
             open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
           )}
         >
           <div className="relative min-h-0 overflow-hidden">
-            <div className="text-aomi-muted overflow-hidden break-words pl-[26px] pt-2 type-meta leading-5 [&_.aui-md>*:first-child]:mt-0 [&_.aui-md>*:last-child]:mb-0 [&_.aui-md]:type-meta [&_.aui-md]:leading-5">
+            <div className="text-aomi-muted type-meta [&_.aui-md]:type-meta overflow-hidden break-words pl-[26px] pt-2 leading-5 [&_.aui-md>*:first-child]:mt-0 [&_.aui-md>*:last-child]:mb-0 [&_.aui-md]:leading-5">
               <TextMessagePartProvider text={agent.message!} isRunning={false}>
                 <MarkdownText />
               </TextMessagePartProvider>

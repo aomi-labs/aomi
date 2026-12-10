@@ -3,19 +3,22 @@ import type { ComponentProps } from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 
 /**
- * The action colours, shared by buttons, links and slotted controls: the
- * soft-black primary, the neutral secondary, white-on-band, ghost, the quiet
- * destructive (pale pink, red text) and the committing destructive fill.
+ * The action colours, shared by buttons, links and slotted controls. Primary
+ * is near-black with white ink (inverted in dark); secondary is the tonal
+ * grey fill with ink text; on-band is white with black ink on a band; ghost
+ * has ink text and a grey hover; then the quiet destructive
+ * (pale pink, red text) and the committing destructive fill.
  * Built only from `aomi-*` tokens.
  */
 export const actionAppearance = {
   primary:
     "bg-aomi-action-primary text-aomi-action-ink hover:bg-aomi-action-primary-hover",
   secondary:
-    "bg-aomi-surface-2 text-aomi-control-ink hover:bg-aomi-fill-hover active:bg-aomi-fill-hover",
-  "on-band": "bg-aomi-on-band text-aomi-on-band-ink",
+    "bg-aomi-action-tonal text-aomi-action-tonal-ink hover:bg-aomi-action-tonal-hover",
+  "on-band":
+    "bg-aomi-on-band text-aomi-on-band-ink hover:bg-[color-mix(in_srgb,var(--aomi-on-band)_88%,var(--aomi-on-band-ink))]",
   ghost:
-    "text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg active:bg-aomi-hover",
+    "text-aomi-action-tonal-ink hover:bg-aomi-action-ghost-hover active:bg-aomi-action-ghost-hover",
   /** Quiet destructive entry point (e.g. a row's "Remove", Reject). */
   danger:
     "bg-aomi-action-danger-bg text-aomi-action-danger-fg hover:bg-aomi-action-danger-hover",
@@ -39,10 +42,10 @@ export const aomiButton = cva(
       // see that `rounded-control` and a stock `rounded-*` (or `type-control` and a
       // `text-*` size) conflict, so a base default would never be replaced.
       size: {
-        md: "rounded-control type-control h-8 px-3",
-        sm: "rounded-chip type-control h-7 px-2.5",
-        icon: "rounded-control size-8",
-        "icon-sm": "rounded-chip size-7",
+        md: "rounded-pill type-control h-8 px-3.5",
+        sm: "rounded-pill type-control h-7 px-3",
+        icon: "rounded-pill size-8",
+        "icon-sm": "rounded-pill size-7",
       },
     },
     defaultVariants: { variant: "secondary", size: "md" },

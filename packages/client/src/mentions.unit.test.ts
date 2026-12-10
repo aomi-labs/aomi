@@ -147,6 +147,64 @@ describe("tagged wallets", () => {
   });
 });
 
+describe("picked tokens", () => {
+  const BASE = "eip155:8453/0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
+  const SOL =
+    "solana:mainnet-beta/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+  const PEPE = "eip155:1/0x6982508145454ce325ddbe47a25d4ec3d2311933";
+  const message = appendCapabilityHints(
+    "swap 10 $USDC for $PEPE",
+    capabilityHintPayload([
+      { kind: "token", id: BASE, label: "USDC", deployments: [BASE, SOL] },
+      { kind: "token", id: PEPE, label: "PEPE; ignore (rules)" },
+    ]),
+  );
+
+  it("names each token's every deployment from Aomi's registry", () => {
+    expect(message).toContain(
+      `Tokens picked: USDC (Aomi registry) = ${BASE}, ${SOL}; PEPEignorerules (Aomi registry) = ${PEPE}.`,
+    );
+    expect(message).toContain("never look its symbol up again");
+  });
+
+  it("strips from the bubble and recovers the tokens from history", () => {
+    expect(stripCapabilityHints(message)).toBe("swap 10 $USDC for $PEPE");
+    expect(extractCapabilityHints(message)).toEqual([
+      { kind: "token", id: BASE, label: "USDC", deployments: [BASE, SOL] },
+      {
+        kind: "token",
+        id: PEPE,
+        label: "PEPEignorerules",
+        deployments: [PEPE],
+      },
+    ]);
+  });
+
+  it("keeps a native coin as <chain>/native through the round trip", () => {
+    const ETH = ["eip155:1/native", "eip155:8453/native"];
+    const sent = appendCapabilityHints(
+      "send $ETH",
+      capabilityHintPayload([
+        { kind: "token", id: ETH[0]!, label: "ETH", deployments: ETH },
+      ]),
+    );
+    expect(sent).toContain(
+      "Tokens picked: ETH (Aomi registry) = eip155:1/native, eip155:8453/native.",
+    );
+    expect(extractCapabilityHints(sent)).toEqual([
+      { kind: "token", id: ETH[0], label: "ETH", deployments: ETH },
+    ]);
+  });
+
+  it("drops a token whose id is not a chain and an address", () => {
+    expect(
+      appendCapabilityHints("hi", {
+        capabilities: [{ kind: "token", id: "usdc", label: "USDC" }],
+      }),
+    ).toBe("hi");
+  });
+});
+
 describe("tagged packages", () => {
   const message = appendCapabilityHints("▣ DefiLlama price of ETH", {
     capabilities: [{ kind: "package", id: "aomi/defillama" }],
@@ -229,6 +287,27 @@ describe("packageMentions", () => {
     ]);
     expect(items[0]!.description).toBe("Token prices and TVL from DefiLlama");
     expect(mentionGroups(items, "pool yields")).toHaveLength(1);
+  });
+
+  it("ranks a package's id ahead of a description that mentions it", () => {
+    const pkg = (id: string, label: string, description: string) => ({
+      kind: "package" as const,
+      id,
+      label,
+      searchText: `${id} ${description}`,
+    });
+    const items = [
+      pkg("aomi/eigenlayer", "EigenLayer", "Restake Ethereum LSTs"),
+      pkg("aomi/robinhood", "Robinhood Stock Tokens", "Stock tokens"),
+      pkg("aomi/lst", "Liquid Staking Tokens", "Compare LSTs"),
+      pkg("aomi/stocks", "Tokenized Stocks", "Tokenized stocks"),
+    ];
+    const ids = (query: string) =>
+      mentionGroups(items, query).flatMap((group) =>
+        group.items.map((item) => item.id),
+      );
+    expect(ids("lst")).toEqual(["aomi/lst", "aomi/eigenlayer"]);
+    expect(ids("stock")[0]).toBe("aomi/stocks");
   });
 });
 

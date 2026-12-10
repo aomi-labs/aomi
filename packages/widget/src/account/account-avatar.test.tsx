@@ -44,11 +44,24 @@ describe("AccountAvatar", () => {
   });
 
   it("uses the same geometry at every size", () => {
-    const small = render("guest-session", 16);
-    const large = render("guest-session", 40);
-    expect(small.replace('width="16" height="16"', "")).toBe(
-      large.replace('width="40" height="40"', ""),
-    );
+    const shape = (size: number) =>
+      render("guest-session", size)
+        .replace(`width="${size}" height="${size}"`, "")
+        .replace(/ style="[^"]*"/, "");
+    expect(shape(16)).toBe(shape(40));
+  });
+
+  it("takes the chip radius, nesting in the account card like the tiles beside it", () => {
+    const radius = (markup: string) =>
+      markup.match(/border-radius:([^;"]+)/)?.[1];
+    for (const size of [16, 20, 28, 30, 36]) {
+      const corners = "var(--aomi-radius-chip)";
+      expect(radius(render("account-a", size))).toBe(corners);
+      expect(radius(renderToStaticMarkup(<AccountAvatar size={size} />))).toBe(
+        corners,
+      );
+    }
+    expect(render("account-a", 30)).not.toMatch(/\brx="(?!2")/);
   });
 
   it("keeps the neutral icon when no account or guest id exists", () => {

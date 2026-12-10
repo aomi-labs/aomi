@@ -11,6 +11,8 @@ export const WIDGET_BUDGETS = {
   proof: { name: "proof", window: 60, max: 60 },
   // Each guest writes four rows, so creating them gets a tighter budget.
   guest: { name: "guest", window: 3600, max: 10 },
+  // Each guest carries a monthly model allowance: an abuse guard loose enough for a shared NAT.
+  guestDaily: { name: "guest-daily", window: 86400, max: 20 },
 } as const;
 
 export type WidgetBudget = (typeof WIDGET_BUDGETS)[keyof typeof WIDGET_BUDGETS];

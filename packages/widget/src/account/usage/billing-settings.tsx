@@ -202,7 +202,7 @@ function BalanceCard({
             Used once your allowance runs out
           </span>
         </div>
-        <AomiButton onClick={onAddFunds}>
+        <AomiButton variant="primary" onClick={onAddFunds}>
           <PlusIcon />
           Add funds
         </AomiButton>

@@ -1,5 +1,7 @@
 import { withDatabase } from "@aomi-labs/account";
 
+import { rcOidcConfig } from "./api/rc-oidc";
+import { AGENT_PATH } from "./api/routes";
 import { handleApiRequest } from "./api/surface";
 import { buildContext, isBuildHost } from "./build/context";
 import { handleBuildRequest } from "./build/routes";
@@ -49,6 +51,26 @@ export async function handleRequest(
   if (!portal && !build && isBuildHost(env, new URL(request.url).host)) {
     const error = new EdgeError(503, "build_unconfigured");
     return withSecurityHeaders(errorResponse(error, { surface: "build", operation: "context", request }));
+  }
+  // Headless clients sign in as a guest and call Agent REST on the API host,
+  // authorized like the portal by bearer only. RC keeps its OIDC identity path.
+  const { pathname } = requestUrl;
+  const guest = pathname === "/api/auth/guest";
+  if (
+    !portal && !build && !isLandingHost(env, requestUrl.host) && !rcOidcConfig(env) &&
+    (guest || (config(env).apiServer && AGENT_PATH.test(pathname)))
+  ) {
+    if (guest && request.headers.has("origin"))
+      return withSecurityHeaders(Response.json({ error: "not_found" }, { status: 404 }));
+    const headers = new Headers(request.headers);
+    headers.delete("cookie");
+    const bare = new Request(request, { headers });
+    const headless = portalContext(bare, env, fetchImpl, waitImpl, true)!;
+    return withSecurityHeaders(
+      database
+        ? await withDatabase(database, () => handlePortalRequest(bare, headless), waitUntil)
+        : await handlePortalRequest(bare, headless),
+    );
   }
   const response = portal
     ? await handlePortalRequest(request, portal)

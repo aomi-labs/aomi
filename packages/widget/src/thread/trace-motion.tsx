@@ -39,10 +39,8 @@ export const move = (
 export const Swap: FC<{
   id: string;
   className?: string;
-  /** The text a line is fitted around. */
-  fitText?: boolean;
   children: ReactNode;
-}> = ({ id, className, fitText, children }) => {
+}> = ({ id, className, children }) => {
   const box = useRef<HTMLSpanElement>(null);
   const body = useRef<HTMLSpanElement>(null);
   const last = useRef<{ id: string; html: string } | null>(null);
@@ -81,15 +79,8 @@ export const Swap: FC<{
     last.current = { id, html: el.innerHTML };
   });
   return (
-    <span
-      ref={box}
-      data-fit-text={fitText || undefined}
-      className={cn("relative block min-w-0", className)}
-    >
-      <span
-        ref={body}
-        className="block truncate max-sm:line-clamp-2 max-sm:whitespace-normal"
-      >
+    <span ref={box} className={cn("relative block min-w-0", className)}>
+      <span ref={body} className="block truncate">
         {children}
       </span>
     </span>
@@ -399,63 +390,3 @@ export const StepWindow: FC<{
     </>
   );
 };
-
-/**
- * Keeps a line whole: children marked `data-fit` show only while they fit
- * completely, first come first. A text that is still too long gets its full
- * wording on hover.
- */
-export function useFit<T extends HTMLElement>(text: string, layout = text) {
-  const ref = useRef<T>(null);
-  const fit = () => {
-    const row = ref.current;
-    const room = row?.parentElement?.clientWidth;
-    if (!row || !room) return;
-    const items = [...row.querySelectorAll<HTMLElement>("[data-fit]")];
-    const gap = Number.parseFloat(getComputedStyle(row).columnGap) || 0;
-    items.forEach((item) => (item.hidden = false));
-    const label = row.querySelector<HTMLElement>("[data-fit-text] > span");
-    const box = row.querySelector<HTMLElement>("[data-fit-box]");
-    // One line's worth of text, also where a phone may wrap it.
-    if (label) label.style.whiteSpace = "nowrap";
-    const textWidth = label?.scrollWidth ?? 0;
-    if (label) label.style.whiteSpace = "";
-    let used = 0;
-    let shown = 0;
-    for (const child of row.children as HTMLCollectionOf<HTMLElement>) {
-      if (child === box) continue;
-      used += child.hasAttribute("data-fit-text")
-        ? textWidth
-        : child.offsetWidth;
-      used += gap;
-    }
-    used -= gap;
-    const inner = box
-      ? Number.parseFloat(getComputedStyle(box).columnGap) || 0
-      : 0;
-    for (const item of items) {
-      const next = used + (shown === 0 ? gap : inner) + item.offsetWidth;
-      const fits = next <= room;
-      item.hidden = !fits;
-      if (!fits) {
-        for (const rest of items.slice(items.indexOf(item))) rest.hidden = true;
-        break;
-      }
-      used = next;
-      shown += 1;
-    }
-    if (box) box.hidden = shown === 0;
-    row.title = label && label.scrollWidth > label.clientWidth + 1 ? text : "";
-  };
-  // Fitting writes and then measures, forcing a layout inside React's commit:
-  // only when what the line holds changes (its room is watched below).
-  useIsomorphicLayoutEffect(fit, [text, layout]);
-  useEffect(() => {
-    const parent = ref.current?.parentElement;
-    if (!parent || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(fit);
-    observer.observe(parent);
-    return () => observer.disconnect();
-  }, []);
-  return ref;
-}

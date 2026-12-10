@@ -6,10 +6,8 @@ import {
   normalizeSolanaCluster,
   shortAddress,
 } from "@aomi-labs/client";
-import { SignatureIcon, StackIcon } from "@/icons/ui-icons";
-import { STAGED_ACTION_ICON_REGISTRY } from "@aomi-labs/client/trace";
-import { traceIcon } from "@/thread/trace-icons";
 import { getDefaultSvmNetworkLabel } from "@/wallet/catalog/svm-networks";
+import { shownAmount } from "@/lib/amount";
 
 /** What the panel and the sign page say once a transaction is out, until
  * Commit Service confirms it. */
@@ -51,31 +49,6 @@ const STALE_FAILED_SIMULATION_WARNING = "simulation did not pass";
 export const focusRing =
   "outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-aomi-ring";
 
-export type TransactionView = {
-  label: string;
-  network: string;
-  chainId?: number;
-  destination?: string;
-  protocol?: string;
-  kind: "approval" | "action";
-  Icon: TransactionIcon;
-};
-
-export function transactionSemantic(
-  label: string,
-  kind?: string,
-): Pick<TransactionView, "kind" | "Icon"> {
-  const text = `${kind ?? ""} ${label}`.toLowerCase().replaceAll("_", " ");
-  const icon = STAGED_ACTION_ICON_REGISTRY.find(([pattern]) =>
-    pattern.test(text),
-  )?.[1];
-  const Icon = icon ? traceIcon(icon) : StackIcon;
-  return {
-    kind: /approv|allowance|permit/.test(text) ? "approval" : "action",
-    Icon,
-  };
-}
-
 export function pageRangeLabel(
   startIndex: number,
   visible: number,
@@ -99,49 +72,6 @@ export function simulationCostSummary(
   return simulation.status === "failed"
     ? "No gas will be spent"
     : "Gas estimate unavailable";
-}
-
-export function friendlyTransactionLabel(label: string, kind?: string): string {
-  let clean = label.trim();
-  const normalizedKind = kind?.toLowerCase() ?? "";
-
-  clean = clean
-    .replace(/\s+using\s+quote\s+\S+\s*$/i, "")
-    .replace(/\s+on\s+chain\s+\d+\s*$/i, "")
-    .replace(/^approve\s+li\.fi\s+swap\s+spender\s+for\s+exact\s+/i, "Approve ")
-    .replace(/^li\.fi\s+same-chain\s+swap\s+quote\s+\S+\s*:\s*/i, "Swap ")
-    .replace(/^li\.fi\s+same-chain\s+swap\s+/i, "Swap ")
-    .replace(/[^\S\n]+/g, " ")
-    .trim();
-
-  if (normalizedKind.includes("approve") && !/^approve\b/i.test(clean)) {
-    return `Approve ${clean}`;
-  }
-  // Bridges saved before the swap/bridge split carry the `lifi_swap` kind.
-  if (normalizedKind.includes("swap") && !/^(swap|bridge)\b/i.test(clean)) {
-    return `Swap ${clean}`;
-  }
-  return clean;
-}
-
-/**
- * A card's title and details: a label is `<short title>\n<details>`. An older
- * one-line label has no details, so its title keeps at most four words, and a
- * decoded call, e.g. `pool.supply(asset: 0x8335…, amount: 1000000)`, keeps its
- * function: `pool.supply(…)`. The card puts the full label on hover.
- */
-export function transactionTitle(label: string): {
-  title: string;
-  details?: string;
-} {
-  const [title, ...details] = label.split(/\s*\n\s*/u);
-  if (details.length) return { title, details: details.join(" ") };
-  const call = /^[\w$.-]+\((?!\))/u.exec(label);
-  if (call) return { title: `${call[0]}…)` };
-  const words = label.split(/\s+/u);
-  return {
-    title: words.length > 4 ? `${words.slice(0, 4).join(" ")}…` : label,
-  };
 }
 
 export function assetChangePresentation(
@@ -208,36 +138,26 @@ export function assetChangePresentation(
   };
 }
 
-export function approvalTitle(
-  approval: ApprovalChange,
-  symbol: string,
-): string {
-  const revoked = isRevokedApproval(approval);
-  if (approval.kind === "allowance") {
-    if (revoked) return `Revoke ${symbol} spending`;
-    if (approval.unlimited) return `Unlimited ${symbol} spending`;
-    return `Allow ${formatAssetAmount(approval.amount ?? "0", approval.decimals ?? undefined)} ${symbol}`;
-  }
-
-  const token = approval.tokenId ? `${symbol} #${approval.tokenId}` : symbol;
-  if (approval.kind === "token") {
-    return revoked ? `Revoke ${token} approval` : `Approve ${token}`;
-  }
-  return revoked
-    ? `Revoke access to all ${symbol}`
-    : `Allow access to all ${symbol}`;
-}
-
+/** What a permission covers, the first part of its row's line. */
 export function approvalScope(approval: ApprovalChange): string {
-  if (isRevokedApproval(approval)) {
-    if (approval.kind === "operator") return "Collection access removed";
-    if (approval.kind === "token") return "NFT access removed";
-    return "Spending access removed";
-  }
   if (approval.kind === "operator") return "Entire collection";
   if (approval.kind === "token") return "One NFT";
-  if (approval.unlimited) return "No spending limit";
   return "Spending limit";
+}
+
+/** A permission's value at its row's end: the spending limit (rounded up
+ * like chips, since it is a cap; in full when `exact`), "Unlimited",
+ * "Revoked", or "Allowed" for NFT access. Only the backend's `unlimited`
+ * flag reads unlimited; a finite cap, however large, shows its number. */
+export function approvalLimit(approval: ApprovalChange, exact = false): string {
+  if (isRevokedApproval(approval)) return "Revoked";
+  if (approval.kind !== "allowance") return "Allowed";
+  if (approval.unlimited) return "Unlimited";
+  const amount = formatAssetAmount(
+    approval.amount ?? "0",
+    approval.decimals ?? undefined,
+  );
+  return exact ? amount : shownAmount(amount, "up");
 }
 
 export function isRevokedApproval(approval: ApprovalChange): boolean {
@@ -286,7 +206,11 @@ export function visibleSimulationWarnings(
   );
 }
 
-export function formatFeeSummary(fees: Simulation["fees"]): string {
+/** `exact`: the simulated amount in full; else cut like chips. */
+export function formatFeeSummary(
+  fees: Simulation["fees"],
+  exact = false,
+): string {
   const first = fees[0];
   if (!first) return "Unavailable";
   const decimals =
@@ -295,7 +219,8 @@ export function formatFeeSummary(fees: Simulation["fees"]): string {
     first.symbol ??
     (first.asset === "native" ? "native" : assetFallback(first.asset));
   const suffix = fees.length > 1 ? ` + ${fees.length - 1} more` : "";
-  return `${formatAssetAmount(first.amount, decimals)} ${symbol}${suffix}`;
+  const amount = formatAssetAmount(first.amount, decimals);
+  return `${exact ? amount : shownAmount(amount)} ${symbol}${suffix}`;
 }
 
 /** Commit Service refused the signature: nothing was sent. */
@@ -352,7 +277,8 @@ export function reviewErrorTitle(error: unknown): string {
 
 /** A balance change's amount as the wallet shows it: a Solana scaled-UI
  * token (a tokenized stock) multiplies its raw amount for display. `raw`
- * says what moved underneath when that differs. */
+ * says what moved underneath when that differs, else the exact amount when
+ * `shown` rounds it (`shownAmount`, the rule chips follow). */
 export function shownAssetAmount(
   change: Pick<BalanceChange, "amount" | "uiMultiplier">,
   decimals?: number,
@@ -364,13 +290,12 @@ export function shownAssetAmount(
     multiplier <= 0 ||
     multiplier === 1 ||
     decimals == null
-  )
-    return { shown: amount };
-  const shown = (Number(amount) * multiplier)
-    .toFixed(decimals)
-    .replace(/\.?0+$/, "");
+  ) {
+    const shown = shownAmount(amount);
+    return shown === amount ? { shown } : { shown, raw: amount };
+  }
   return {
-    shown,
+    shown: shownAmount((Number(amount) * multiplier).toFixed(decimals)),
     raw: `${amount} raw × ${Number(multiplier.toPrecision(6))} display multiplier`,
   };
 }

@@ -25,8 +25,15 @@ import {
   removeCapabilityMentionBeforeCaret,
   textFromEditor,
   type ButtonTriggerRange,
+  type TriggerChar,
   type TriggerRange,
 } from "./editor-dom";
+import {
+  knownTokenItems,
+  rememberToken,
+  tokenSearchChain,
+  useTokenSearch,
+} from "./tokens";
 import { splitCapabilityText } from "@/thread/capability-message-text";
 
 const MENTION_GLYPH: Record<PickerItem["kind"], string> = {
@@ -34,13 +41,23 @@ const MENTION_GLYPH: Record<PickerItem["kind"], string> = {
   agent: "▦",
   chain: "◇",
   wallet: "◈",
+  token: "$",
 };
 
-/** The mention's text in the sent message, e.g. "◈ Main". */
+/** The mention's text in the sent message, e.g. "◈ Main", or "$USDC". */
 const mentionToken = (item: PickerItem) =>
-  `${MENTION_GLYPH[item.kind]} ${item.label}`;
+  item.kind === "token"
+    ? `$${item.label}`
+    : `${MENTION_GLYPH[item.kind]} ${item.label}`;
 
-/** A tag node, plus the slot its icon renders into through a portal. */
+type IconPortal = {
+  target: HTMLSpanElement;
+  Icon: PickerItem["Icon"];
+  className?: string;
+};
+
+/** A tag node, plus the slots its icons render into through portals: its
+ * mark, and a token's chain after its `$SYMBOL`. */
 function createMention(item: PickerItem) {
   const mention = document.createElement("span");
   mention.contentEditable = "false";
@@ -56,11 +73,24 @@ function createMention(item: PickerItem) {
   const label = document.createElement("span");
   label.textContent = item.label;
   mention.append(iconTarget, label);
+  const portals: IconPortal[] = [{ target: iconTarget, Icon: item.Icon }];
+  if (item.ChainMark) {
+    const chainTarget = document.createElement("span");
+    chainTarget.setAttribute("aria-hidden", "true");
+    chainTarget.className =
+      "text-aomi-muted ml-1 inline-flex size-3 items-center justify-center align-[-0.1em]";
+    mention.append(chainTarget);
+    portals.push({
+      target: chainTarget,
+      Icon: item.ChainMark,
+      className: "size-3",
+    });
+  }
   mention.setAttribute(
     "aria-label",
     `${MENTION_NOUN[item.kind]} ${item.label}`,
   );
-  return { mention, iconTarget };
+  return { mention, portals };
 }
 
 export const CapabilityMentionInput: FC<{
@@ -92,14 +122,12 @@ export const CapabilityMentionInput: FC<{
   const pickerSourceRef = useRef<"mention" | "button" | null>(null);
   const lastTextRef = useRef("");
   const [query, setQuery] = useState<string | null>(null);
+  const [trigger, setTrigger] = useState<TriggerChar>("@");
   const [highlighted, setHighlighted] = useState(-1);
   const [hasText, setHasText] = useState(false);
-  const [mentionIconPortals, setMentionIconPortals] = useState<
-    Array<{
-      target: HTMLSpanElement;
-      Icon: PickerItem["Icon"];
-    }>
-  >([]);
+  const [mentionIconPortals, setMentionIconPortals] = useState<IconPortal[]>(
+    [],
+  );
   const { value, setText, isDisabled } = unstable_useComposerInput();
   const {
     mentions,
@@ -113,17 +141,29 @@ export const CapabilityMentionInput: FC<{
     allowAgentMentions,
   } = useCapabilityComposer();
   const items = useCapabilityCatalog();
+  // "$" searches the server, on the chain an "@chain" tag names.
+  const tokenChain = tokenSearchChain(mentions);
+  const tokens = useTokenSearch(
+    hintsEnabled && trigger === "$" ? query : null,
+    tokenChain,
+  );
 
   useEffect(() => () => retainMentions(new Set()), [retainMentions]);
 
   const visibleGroups = useMemo(() => {
     if (!hintsEnabled || query === null) return [];
     const selectedKeys = new Set(mentions.map((mention) => mention.key));
+    if (trigger === "$") {
+      const rows = tokens.items.filter((item) => !selectedKeys.has(item.key));
+      return rows.length
+        ? [{ kind: "token" as const, label: "Tokens", items: rows }]
+        : [];
+    }
     return pickerGroups(
       items.filter((item) => !selectedKeys.has(item.key)),
       query,
     );
-  }, [hintsEnabled, items, mentions, query]);
+  }, [hintsEnabled, items, mentions, query, tokens.items, trigger]);
 
   const visibleItems = useMemo(
     () => visibleGroups.flatMap((group) => group.items),
@@ -178,6 +218,7 @@ export const CapabilityMentionInput: FC<{
         return;
       }
       buttonTriggerRef.current = trigger.range;
+      setTrigger("@");
       setQuery(trigger.query);
       return;
     }
@@ -189,6 +230,7 @@ export const CapabilityMentionInput: FC<{
     }
     pickerSourceRef.current = "mention";
     triggerRef.current = trigger.range;
+    setTrigger(trigger.trigger);
     setQuery(trigger.query);
   }, [closePicker, hintsEnabled]);
 
@@ -244,9 +286,9 @@ export const CapabilityMentionInput: FC<{
   useEffect(() => {
     const editor = editorRef.current;
     if (!editor || value === lastTextRef.current) return;
-    const tagged = hintsEnabled ? items : [];
+    const tagged = hintsEnabled ? [...items, ...knownTokenItems()] : [];
     const byToken = new Map(tagged.map((item) => [mentionToken(item), item]));
-    const portals: typeof mentionIconPortals = [];
+    const portals: IconPortal[] = [];
     editor.replaceChildren(
       ...splitCapabilityText(
         value,
@@ -261,10 +303,10 @@ export const CapabilityMentionInput: FC<{
             segment.type === "text" ? segment.text : segment.capability.token,
           );
         }
-        const { mention, iconTarget } = createMention(item);
-        portals.push({ target: iconTarget, Icon: item.Icon });
+        const created = createMention(item);
+        portals.push(...created.portals);
         addMention(item);
-        return mention;
+        return created.mention;
       }),
     );
     setMentionIconPortals(portals);
@@ -339,6 +381,7 @@ export const CapabilityMentionInput: FC<{
 
     pickerSourceRef.current = "button";
     buttonTriggerRef.current = { marker, endNode: inputNode, end: 0 };
+    setTrigger("@");
     setQuery("");
     setHighlighted(0);
     consumeCapabilityPickerRequest();
@@ -356,12 +399,10 @@ export const CapabilityMentionInput: FC<{
       const editor = editorRef.current;
       if (!editor) return;
       range.deleteContents();
-      const { mention, iconTarget } = createMention(item);
+      const { mention, portals } = createMention(item);
       range.insertNode(mention);
-      setMentionIconPortals((current) => [
-        ...current,
-        { target: iconTarget, Icon: item.Icon },
-      ]);
+      setMentionIconPortals((current) => [...current, ...portals]);
+      if (item.kind === "token") rememberToken(item);
       const following = mention.nextSibling;
       if (following instanceof Text && following.data.startsWith(" ")) {
         following.deleteData(0, 1);
@@ -544,11 +585,13 @@ export const CapabilityMentionInput: FC<{
             onHighlight={setHighlighted}
             onSelect={selectItem}
             agents={allowAgentMentions}
+            trigger={trigger}
+            tokenStatus={tokens.status}
           />
         ) : null}
       </div>
-      {mentionIconPortals.map(({ target, Icon }) =>
-        createPortal(<Icon className="size-3.5" />, target),
+      {mentionIconPortals.map(({ target, Icon, className }) =>
+        createPortal(<Icon className={className ?? "size-3.5"} />, target),
       )}
     </>
   );

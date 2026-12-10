@@ -44,7 +44,7 @@ export function ActionRow({
         <Icon
           className={cn(
             "size-4",
-            danger ? "text-aomi-danger" : "text-aomi-muted",
+            danger ? "text-aomi-danger" : "text-aomi-fg",
           )}
         />
       </span>
@@ -63,7 +63,7 @@ export function ActionRow({
       </span>
       {trailing ??
         (step ? (
-          <CaretRightIcon className="text-aomi-muted size-4 shrink-0" />
+          <CaretRightIcon className="text-aomi-fg size-4 shrink-0" />
         ) : null)}
     </button>
   );

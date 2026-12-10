@@ -12,19 +12,20 @@
 
 :root,
 .light {
-  /* Neutrals: g0 recessed, g1 neutral fill, g2 hover, line hairline,
-     g3 secondary text, g4 the soft-black primary fill. */
+  /* Neutrals, pure grey with no blue tint: g0 recessed, g1 every fill,
+     g1-soft hover, g2 selected and structure, line hairline, g3 muted text,
+     g4 the near-black primary fill. */
   --aomi-paper: #ffffff; /* page */
   --aomi-panel: #ffffff; /* menus, modals, panels */
-  --aomi-ink: #09090b; /* body text */
+  --aomi-ink: #191919; /* body text */
   --aomi-g0: #fafafa;
-  --aomi-g1: #f1f1f3;
-  --aomi-g1-soft: #f4f4f5; /* the light hover on rows and icon buttons */
-  --aomi-g2: #e6e6e9;
-  --aomi-line: #e4e4e7;
-  --aomi-g3: #5d5d67;
-  --aomi-g4: #27272a;
-  --aomi-g4-hover: #3a3a3f;
+  --aomi-g1: #f3f3f3;
+  --aomi-g1-soft: #f7f7f7; /* the light hover on rows and icon buttons */
+  --aomi-g2: #e5e5e5;
+  --aomi-line: #e5e5e5;
+  --aomi-g3: #666666;
+  --aomi-g4: #191919;
+  --aomi-g4-hover: #333333;
   /* The selected segment on its g1 track: white in light; in dark one clear
      step above the g2 hover, so selected never looks like hovered. */
   --aomi-segment-fill: #ffffff;
@@ -49,13 +50,13 @@
   --aomi-r3: #b8394a;
   --aomi-pink: #df5d90; /* decorative only */
 
-  /* Corners, "softer": check 4, chip 8, control 10, card 14, shell 20, pill. */
+  /* Corners, "softer": check 4, chip 8, control 10, card 16, shell 24, pill. */
   --aomi-radius-check: 4px; /* checkboxes: chip would be near round at 16 px */
   --aomi-radius-chip: 8px;
   --aomi-radius-control: 10px;
   --aomi-radius-segment: calc(var(--aomi-radius-control) - 3px);
-  --aomi-radius-card: 14px;
-  --aomi-radius-shell: 20px;
+  --aomi-radius-card: 16px;
+  --aomi-radius-shell: 24px;
   --aomi-radius-pill: 9999px;
 
   /* Elevation: lift (resting controls), popover (menus), modal (sheets). */
@@ -134,18 +135,18 @@
 }
 
 .dark {
-  --aomi-paper: #09090b;
-  --aomi-panel: #202024;
-  --aomi-ink: #fafafa;
-  --aomi-g0: #18181b;
-  --aomi-g1: #2e2e33;
-  --aomi-g1-soft: #27272b;
-  --aomi-g2: #4a4a52;
-  --aomi-line: #3f3f46;
-  --aomi-g3: #adadb7;
-  --aomi-g4: #e4e4e7;
-  --aomi-g4-hover: #d4d4d6;
-  --aomi-segment-fill: #5a5a63;
+  --aomi-paper: #1c1c1c;
+  --aomi-panel: #1c1c1c;
+  --aomi-ink: #ececec;
+  --aomi-g0: #202020;
+  --aomi-g1: #2a2a2a;
+  --aomi-g1-soft: #242424;
+  --aomi-g2: #353535;
+  --aomi-line: #353535;
+  --aomi-g3: #a3a3a3;
+  --aomi-g4: #ececec;
+  --aomi-g4-hover: #d4d4d4;
+  --aomi-segment-fill: #404040;
 
   --aomi-b2: #28354a;
   --aomi-sky: #7facd6;

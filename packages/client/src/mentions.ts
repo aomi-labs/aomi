@@ -1,5 +1,6 @@
-// "@" mentions: what the composer's picker offers, how it ranks, and the
-// model hint a send carries. The widget and the CLI share all of it.
+// "@" mentions and "$" tokens: what the composer's picker offers, how it
+// ranks, and the model hint a send carries. The widget and the CLI share all
+// of it.
 
 import { isAgentSlug } from "./agent-card";
 import { isPackageCapabilities } from "./package-capabilities";
@@ -8,13 +9,15 @@ import type { AomiPublicPackage } from "./types";
 const HINTS_START = "<AOMI_UI_CAPABILITY_HINTS>";
 const HINTS_END = "</AOMI_UI_CAPABILITY_HINTS>";
 
-export type CapabilityKind = "agent" | "package" | "chain" | "wallet";
+export type CapabilityKind = "agent" | "package" | "chain" | "wallet" | "token";
 
 export type CapabilityHint = {
   kind: CapabilityKind;
   id: string;
   label?: string;
   agentName?: string;
+  /** A token: every deployment picked, `<chain>/<address>`; `id` is the first. */
+  deployments?: string[];
 };
 
 type CapabilityHintEnvelope = {
@@ -23,6 +26,12 @@ type CapabilityHintEnvelope = {
 };
 
 const SAFE_ID = /^[a-zA-Z0-9][a-zA-Z0-9:._/-]{0,127}$/u;
+/** A token's id: its CAIP-2 chain and its address, `eip155:8453/0x…`. */
+const TOKEN_ID = /^[a-z0-9-]+:[a-zA-Z0-9-]+\/[a-zA-Z0-9]+$/u;
+
+/** A ticker as the hint line can carry it: no spaces or separators. */
+const tokenSymbol = (value: string) =>
+  value.replace(/[^\p{L}\p{N}._+$-]/gu, "").slice(0, 32);
 
 function parseHint(raw: unknown): CapabilityHint | null {
   if (!raw || typeof raw !== "object") return null;
@@ -34,19 +43,43 @@ function parseHint(raw: unknown): CapabilityHint | null {
     (kind !== "agent" &&
       kind !== "package" &&
       kind !== "chain" &&
-      kind !== "wallet") ||
+      kind !== "wallet" &&
+      kind !== "token") ||
     typeof id !== "string" ||
-    !SAFE_ID.test(id)
+    !SAFE_ID.test(id) ||
+    (kind === "token" && !TOKEN_ID.test(id))
   ) {
     return null;
   }
   const label =
-    typeof candidate.label === "string"
-      ? candidate.label
-          .replace(/[\r\n<>]/gu, " ")
-          .trim()
-          .slice(0, 100)
-      : undefined;
+    typeof candidate.label !== "string"
+      ? undefined
+      : kind === "token"
+        ? tokenSymbol(candidate.label)
+        : candidate.label
+            .replace(/[\r\n<>]/gu, " ")
+            .trim()
+            .slice(0, 100);
+  if (kind === "token") {
+    return {
+      kind,
+      id,
+      ...(label ? { label } : {}),
+      deployments: [
+        ...new Set([
+          id,
+          ...(Array.isArray(candidate.deployments)
+            ? candidate.deployments.filter(
+                (entry): entry is string =>
+                  typeof entry === "string" &&
+                  SAFE_ID.test(entry) &&
+                  TOKEN_ID.test(entry),
+              )
+            : []),
+        ]),
+      ].slice(0, 16),
+    };
+  }
   const agentName =
     kind === "agent" &&
     typeof candidate.agentName === "string" &&
@@ -166,11 +199,47 @@ export function appendCapabilityHints(text: string, raw: unknown): string {
       "Act for a tagged wallet by passing its id as wallet_id on that call; the ids are in [[WALLETS]]. A wallet tagged with two ids (same name) is one wallet with an address per chain family: pass the id whose family matches the call. Tagging a wallet never signs: its own signing rules still apply.",
     );
   }
+  const tokens = envelope.capabilities.filter((hint) => hint.kind === "token");
+  if (tokens.length > 0) {
+    lines.push(
+      `${TOKENS_PREFIX}${tokens.map(tokenHintText).join("; ")}.`,
+      "A picked token is that asset from Aomi's registry at exactly the addresses listed: use the one on the chain the request is for, and never look its symbol up again.",
+    );
+  }
   lines.push(
     "Agent selections guide relevant delegation, not unrelated work. Authorization and compatibility checks still apply. If a selected agent fails, report the failure and any verified partial results; offer alternatives without silently substituting another agent.",
     HINTS_END,
   );
   return `${text.trimEnd()}\n\n${lines.join("\n")}`;
+}
+
+const TOKENS_PREFIX = "Tokens picked: ";
+
+/** `USDC (Aomi registry) = eip155:8453/0x833…, solana:mainnet-beta/EPjF…`. */
+function tokenHintText(hint: CapabilityHint): string {
+  return `${hint.label || "?"} (Aomi registry) = ${(hint.deployments ?? [hint.id]).join(", ")}`;
+}
+
+/** The tokens a hint block's "Tokens picked" line names. */
+function tokenHints(lines: readonly string[]): CapabilityHint[] {
+  const line = lines.find((candidate) => candidate.startsWith(TOKENS_PREFIX));
+  if (!line?.endsWith(".")) return [];
+  return line
+    .slice(TOKENS_PREFIX.length, -1)
+    .split("; ")
+    .flatMap((entry) => {
+      const match = entry.match(/^(\S+) \(Aomi registry\) = (\S.*)$/u);
+      if (!match) return [];
+      const [id, ...rest] = match[2]!.split(", ");
+      const hint = parseHint({
+        kind: "token",
+        id,
+        label: match[1] === "?" ? undefined : match[1],
+        deployments: [id, ...rest],
+      });
+      return hint ? [hint] : [];
+    })
+    .slice(0, 16);
 }
 
 /** Keep the model-only hint out of optimistic and durable user bubbles. */
@@ -199,16 +268,19 @@ export function extractCapabilityHints(text: string): CapabilityHint[] {
   if (!suffix.endsWith(HINTS_END)) return [];
 
   const lines = suffix.split("\n");
-  return HINT_LINES.flatMap(([kind, prefix]) => {
-    const line = lines.find((candidate) => candidate.startsWith(prefix));
-    if (!line?.endsWith(".")) return [];
-    return line
-      .slice(prefix.length, -1)
-      .split(", ")
-      .filter((id) => SAFE_ID.test(id))
-      .slice(0, 16)
-      .map((id) => ({ kind, id }));
-  }).slice(0, 16);
+  return [
+    ...HINT_LINES.flatMap(([kind, prefix]) => {
+      const line = lines.find((candidate) => candidate.startsWith(prefix));
+      if (!line?.endsWith(".")) return [];
+      return line
+        .slice(prefix.length, -1)
+        .split(", ")
+        .filter((id) => SAFE_ID.test(id))
+        .slice(0, 16)
+        .map((id) => ({ kind, id }));
+    }),
+    ...tokenHints(lines),
+  ].slice(0, 16);
 }
 
 /** A picker row: a capability a person can tag with "@". */
@@ -246,8 +318,10 @@ const MENTION_GROUPS = [
 /**
  * The picker's sections for an "@" query. A bare "@" previews a few of each
  * section so Chains isn't buried; typing searches everything. Test networks
- * appear only when searched for. A wallet matching the query comes first (a
- * typed name most likely means a wallet), else a chain named by the query.
+ * appear only when searched for. Within a section, an exact id comes first,
+ * then a name or id that starts with the query. A wallet matching the query
+ * comes first (a typed name most likely means a wallet), else a chain named
+ * by the query.
  */
 export function mentionGroups<T extends MentionItem>(
   items: readonly T[],
@@ -263,10 +337,21 @@ export function mentionGroups<T extends MentionItem>(
   );
   const named = (item: T) =>
     Boolean(needle) && item.label.toLowerCase().startsWith(needle);
+  // The id's last segment, so "aomi/lst" answers "@lst".
+  const leaf = (item: T) => item.id.toLowerCase().split("/").pop() ?? "";
+  // An exact id first, then a name or id that starts with the query.
+  const rank = (item: T) =>
+    !needle
+      ? 0
+      : leaf(item) === needle
+        ? 0
+        : named(item) || leaf(item).startsWith(needle)
+          ? 1
+          : 2;
   const groups = MENTION_GROUPS.map((group) => {
     const groupItems = matching
       .filter((item) => item.kind === group.kind)
-      .sort((a, b) => Number(named(b)) - Number(named(a)));
+      .sort((a, b) => rank(a) - rank(b));
     return {
       ...group,
       items: needle ? groupItems : groupItems.slice(0, BARE_MENTION_LIMIT),
@@ -335,6 +420,8 @@ export type CapabilitySelection = {
   agentName?: string;
   /** A wallet: the `w_N` id of each address, one hint apiece. */
   walletIds?: readonly string[];
+  /** A token: every deployment, `<chain>/<address>`. */
+  deployments?: readonly string[];
 };
 
 /** What a send's mentions become: the envelope `appendCapabilityHints` reads. */
@@ -356,15 +443,19 @@ export function capabilityHintPayload(
         }
       : {}),
     capabilities: selections.flatMap(
-      ({ kind, id, label, agentName, walletIds }) =>
+      ({ kind, id, label, agentName, walletIds, deployments }) =>
         (kind === "wallet" && walletIds?.length ? walletIds : [id]).map(
           (hintId) => ({
             kind,
             id: hintId,
-            ...((kind === "agent" || kind === "wallet") && label
+            ...((kind === "agent" || kind === "wallet" || kind === "token") &&
+            label
               ? { label }
               : {}),
             ...(kind === "agent" && agentName ? { agentName } : {}),
+            ...(kind === "token"
+              ? { deployments: [...(deployments ?? [id])] }
+              : {}),
           }),
         ),
     ),

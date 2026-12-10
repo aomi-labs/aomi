@@ -22,6 +22,7 @@ import { CONTEXT_STEP_TOOL } from '@aomi-labs/client/trace';
 import { ContextStep } from '@aomi-labs/client/trace';
 import { CreditBalance } from '@aomi-labs/client';
 import { CreditLedger } from '@aomi-labs/client';
+import { Display } from '@aomi-labs/client';
 import { Event as Event_2 } from '@aomi-labs/client';
 import { QueryClient } from '@tanstack/react-query';
 import { QueryKey } from '@tanstack/react-query';
@@ -309,6 +310,7 @@ export type TaskRunStep = {
     toolName: string;
     args: unknown;
     resultPreview: string;
+    display?: Display;
     childSeq: number;
 } | {
     kind: "note";
@@ -416,6 +418,8 @@ export function useActions(session: Session | undefined): {
                     counterparty?: string | null;
                     step?: number | null;
                     uiMultiplier?: string;
+                    icon?: string;
+                    badge?: string;
                 }[];
                 approvals: {
                     account: string;
@@ -433,6 +437,8 @@ export function useActions(session: Session | undefined): {
                     chainId?: number | null;
                     cluster?: string | null;
                     step?: number | null;
+                    icon?: string;
+                    badge?: string;
                 }[];
                 fees: {
                     account?: string | null;
@@ -463,6 +469,8 @@ export function useActions(session: Session | undefined): {
                     data: string;
                     step?: number | null;
                 }[];
+                networkFee?: string;
+                networkFeeUsd?: string;
             };
             readonly commitStages?: string[];
             transactionSafety?: {
@@ -571,6 +579,8 @@ export function useActions(session: Session | undefined): {
                     counterparty?: string | null;
                     step?: number | null;
                     uiMultiplier?: string;
+                    icon?: string;
+                    badge?: string;
                 }[];
                 approvals: {
                     account: string;
@@ -588,6 +598,8 @@ export function useActions(session: Session | undefined): {
                     chainId?: number | null;
                     cluster?: string | null;
                     step?: number | null;
+                    icon?: string;
+                    badge?: string;
                 }[];
                 fees: {
                     account?: string | null;
@@ -618,6 +630,8 @@ export function useActions(session: Session | undefined): {
                     data: string;
                     step?: number | null;
                 }[];
+                networkFee?: string;
+                networkFeeUsd?: string;
             };
             transactionSafety?: {
                 assessment: {

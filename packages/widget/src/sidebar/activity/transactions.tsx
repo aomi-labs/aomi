@@ -14,9 +14,8 @@ import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import {
   ArrowUpRightIcon,
   CircleIcon,
-  PencilSimpleLineIcon,
+  ListChecksIcon,
   SignatureIcon,
-  StackIcon,
 } from "@/icons/ui-icons";
 import { getChainInfo } from "@aomi-labs/react";
 import { getChainIcon } from "@/icons/chain-map";
@@ -27,14 +26,10 @@ import {
   projectCommitLifecycle,
 } from "@aomi-labs/client";
 import { explorerUrl } from "@/thread/explorer-links";
-import type { ActivityTransaction } from "./model";
-import {
-  focusRing,
-  friendlyTransactionLabel,
-  transactionTitle,
-  solanaNetworkName,
-  transactionSemantic,
-} from "./presentation";
+import { useTraceAttribution } from "@/thread/trace-attribution";
+import { traceIcon } from "@/thread/trace-icons";
+import { faceOf, type ActivityTransaction } from "./model";
+import { focusRing, solanaNetworkName } from "./presentation";
 
 /** Where a transaction stands, shared by its card, its History row and the
  * panel's To sign / History split. */
@@ -62,9 +57,12 @@ export function transactionProgress(tx: ActivityTransaction) {
     leg?.status === "rejected" ||
     result?.status === "rejected" ||
     tx.action?.state === "rejected";
+  // An expired commit is a request nobody answered: nothing was sent and
+  // nothing failed, so it reads "Not sent". So does one that failed only
+  // because the commit it waited on did (an expired approval before a swap).
   const failed =
-    tx.commit?.state === "failed" ||
-    tx.commit?.state === "expired" ||
+    (tx.commit?.state === "failed" &&
+      tx.commit.failure_code !== "commit_dependency_failed") ||
     tx.stage === "simulation-failed" ||
     (tx.action?.request.type !== "sign" &&
       (tx.action?.request.simulation.status === "failed" ||
@@ -79,10 +77,28 @@ export function transactionProgress(tx: ActivityTransaction) {
   return { step, signed, rejected, failed, terminal };
 }
 
+/**
+ * A card's heading and icon, as the model scoped them to what the card stands
+ * for (`ActivityTransaction.face`), else its kind's icon. The full label (with
+ * its details) shows on hover.
+ */
+function useCardFace(tx: ActivityTransaction) {
+  const { packages } = useTraceAttribution();
+  const { icon, title } = tx.face ?? faceOf(tx, false);
+  const Icon = icon
+    ? traceIcon(icon, packages)
+    : tx.kind === "message" || tx.kind === "signature"
+      ? SignatureIcon
+      : ListChecksIcon;
+  return { title, label: tx.label || title, Icon, mark: icon ?? tx.kind };
+}
+
 /** A To sign row's height (`TransactionCard` animates to it). */
-const ROW_HEIGHT = 84;
+export const ROW_HEIGHT = 84;
 /** How much of the first hidden row shows under a capped well. */
-const ROW_PEEK = 28;
+export const ROW_PEEK = 28;
+/** The "+n more to sign" line under a capped well, with its margin. */
+export const MORE_LINE = 36;
 
 /** The To sign well: one borderless fill holding a request's transaction
  * rows (`TransactionCard row`), in signing order. The panel and the sign page
@@ -137,13 +153,14 @@ export function ToSignWell({
       <div
         role="region"
         aria-label="Transactions to sign, in signing order"
+        data-sign-well
         className="aui-current-transactions bg-aomi-surface rounded-control overflow-hidden"
       >
         {rows}
       </div>
     );
   return (
-    <div>
+    <div data-sign-well>
       <div className="relative">
         <div
           ref={scroller}
@@ -217,14 +234,7 @@ export function TransactionCard({
   current: boolean;
 }) {
   const reduceMotion = useReducedMotion();
-  const label = friendlyTransactionLabel(tx.label, tx.kind);
-  const { title } = transactionTitle(label);
-  const Icon =
-    tx.kind === "message"
-      ? PencilSimpleLineIcon
-      : tx.kind === "signature"
-        ? SignatureIcon
-        : (transactionSemantic(label, tx.kind).Icon ?? StackIcon);
+  const { title, label, Icon, mark } = useCardFace(tx);
   const Chain = useMemo(
     () =>
       tx.family === "svm"
@@ -280,7 +290,7 @@ export function TransactionCard({
         duration: reduceMotion ? 0 : 0.3,
         ease: [0.22, 1, 0.36, 1],
       }}
-      className="group/tx flex flex-col justify-center overflow-hidden bg-transparent px-3 transition-colors duration-base motion-reduce:transition-none"
+      className="group/tx duration-base flex flex-col justify-center overflow-hidden bg-transparent px-3 transition-colors motion-reduce:transition-none"
       data-pending={pendingStyle || undefined}
       aria-description={
         reviewing && pendingStyle
@@ -291,8 +301,11 @@ export function TransactionCard({
     >
       <div>
         <div className="flex items-center gap-2">
-          <Icon className="text-aomi-muted size-4 shrink-0" />
+          <span data-card-mark={mark} className="contents">
+            <Icon className="text-aomi-muted size-4 shrink-0" />
+          </span>
           <span
+            data-card-title
             className="type-control min-w-0 flex-1 truncate font-medium"
             title={label}
           >
@@ -348,8 +361,7 @@ export function TransactionCard({
                     index === animatedStep &&
                     "animate-phase-sweep motion-reduce:animate-none",
                   "h-[3px] rounded-full transition-colors motion-reduce:transition-none",
-                  (index === 1 && failed) ||
-                    (index === 3 && rejected)
+                  (index === 1 && failed) || (index === 3 && rejected)
                     ? "bg-aomi-danger"
                     : index <= step || (index === 3 && signed)
                       ? "bg-aomi-accent"
@@ -358,7 +370,7 @@ export function TransactionCard({
               />
               <span
                 className={cn(
-                  "mt-1.5 block truncate type-label leading-3 transition-colors",
+                  "type-label mt-1.5 block truncate leading-3 transition-colors",
                   animating && index === animatedStep
                     ? "text-aomi-fg font-medium"
                     : index <= step || (index === 3 && signed)
@@ -385,14 +397,7 @@ export function HistoryRow({
 }: {
   transaction: ActivityTransaction;
 }) {
-  const label = friendlyTransactionLabel(tx.label, tx.kind);
-  const { title } = transactionTitle(label);
-  const Icon =
-    tx.kind === "message"
-      ? PencilSimpleLineIcon
-      : tx.kind === "signature"
-        ? SignatureIcon
-        : (transactionSemantic(label, tx.kind).Icon ?? StackIcon);
+  const { title, label, Icon, mark } = useCardFace(tx);
   const Chain =
     tx.family === "svm"
       ? SolanaIcon
@@ -407,6 +412,9 @@ export function HistoryRow({
         : undefined;
   const { signed, rejected, failed } = transactionProgress(tx);
   const confirmed = tx.commit?.state === "confirmed";
+  // An expired commit whose wallet request went out can still land: Commit
+  // Service reconciles a late hash. "Not sent" would invite a second payment.
+  const unresolved = Boolean(tx.commit?.wallet_attempt);
   const status = rejected
     ? { word: "Rejected", tone: "muted" as const }
     : failed
@@ -415,7 +423,9 @@ export function HistoryRow({
         ? { word: "Confirmed", tone: "done" as const }
         : signed
           ? { word: "Sent", tone: "done" as const }
-          : { word: "Not sent", tone: "muted" as const };
+          : unresolved
+            ? { word: "Unresolved", tone: "muted" as const }
+            : { word: "Not sent", tone: "muted" as const };
   const hash = tx.commit
     ? projectCommitLifecycle(tx.commit).transactionId
     : undefined;
@@ -444,8 +454,11 @@ export function HistoryRow({
   );
   const body = (
     <>
-      <Icon className="text-aomi-muted size-4 shrink-0" />
+      <span data-card-mark={mark} className="contents">
+        <Icon className="text-aomi-muted size-4 shrink-0" />
+      </span>
       <span
+        data-card-title
         className="type-control min-w-0 flex-1 truncate font-medium"
         title={label}
       >

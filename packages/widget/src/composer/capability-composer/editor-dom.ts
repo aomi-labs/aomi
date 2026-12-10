@@ -10,19 +10,39 @@ export type ButtonTriggerRange = {
   end: number;
 };
 
+/** What opens the picker, and on what: "@" a catalog capability; "$" a
+ * token, only when a letter follows (so "$50 of ETH" stays text). Each starts
+ * a line or follows whitespace; its query runs to the caret. */
+export type TriggerChar = "@" | "$";
+
+const TRIGGERS: Record<TriggerChar, RegExp> = {
+  "@": /(?:^|\s)@([^@\n]*)$/u,
+  $: /(?:^|\s)\$((?:\p{L}[\p{L}\p{N}._-]*)?)$/u,
+};
+
 export function matchCapabilityMentionTrigger(beforeCaret: string): {
+  trigger: TriggerChar;
   query: string;
   start: number;
 } | null {
-  const match = beforeCaret.match(/(?:^|\s)@([^@\n]*)$/u);
-  if (!match) return null;
-  return {
-    query: match[1] ?? "",
-    start: beforeCaret.lastIndexOf("@"),
-  };
+  let best: { trigger: TriggerChar; query: string; start: number } | null =
+    null;
+  for (const trigger of Object.keys(TRIGGERS) as TriggerChar[]) {
+    const match = beforeCaret.match(TRIGGERS[trigger]);
+    if (!match) continue;
+    const query = match[1] ?? "";
+    const start = beforeCaret.length - query.length - 1;
+    // "@Base $US": the trigger nearest the caret is the one being typed.
+    if (!best || start > best.start) best = { trigger, query, start };
+  }
+  return best;
 }
 
-export function detectTrigger(): { query: string; range: TriggerRange } | null {
+export function detectTrigger(): {
+  trigger: TriggerChar;
+  query: string;
+  range: TriggerRange;
+} | null {
   const selection = window.getSelection();
   if (!selection?.isCollapsed || !(selection.anchorNode instanceof Text)) {
     return null;
@@ -31,6 +51,7 @@ export function detectTrigger(): { query: string; range: TriggerRange } | null {
   const match = matchCapabilityMentionTrigger(before);
   if (!match) return null;
   return {
+    trigger: match.trigger,
     query: match.query,
     range: {
       node: selection.anchorNode,

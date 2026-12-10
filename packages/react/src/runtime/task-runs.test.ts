@@ -43,6 +43,13 @@ describe("selectTaskRuns", () => {
         tool_name: "quote",
         args: { amount: "1" },
         result_preview: "ok",
+        display: {
+          icon: "glyph:search",
+          title: { running: "Getting a quote", done: "Got a quote", source: "host" },
+          phrase: { verb: "Got", noun: "a quote" },
+          tier: 3,
+          chips: [{ kind: "text", icon: "glyph:globe", label: "off-chain" }],
+        },
       },
       {
         ...meta(4, "task_completed"),
@@ -69,6 +76,7 @@ describe("selectTaskRuns", () => {
           kind: "tool_call",
           toolName: "quote",
           childSeq: 1,
+          display: { title: { done: "Got a quote" } },
         },
       ],
     });

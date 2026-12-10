@@ -18,16 +18,22 @@ import {
   usePackagePickerItems,
   walletPickerItems,
 } from "@/composer/capability-composer/catalog";
+import { tokenItemFromHint } from "@/composer/capability-composer/tokens";
 
 type CapabilityHint = {
-  kind: "agent" | "package" | "chain" | "wallet";
+  kind: "agent" | "package" | "chain" | "wallet" | "token";
   id: string;
+  /** A token: its symbol and deployments, from the sent hint. */
+  label?: string;
+  deployments?: string[];
 };
 
 export type RenderedCapability = CapabilityHint & {
   label: string;
   token: string;
   Icon: FC<{ className?: string }>;
+  /** A token's chain, drawn after its `$SYMBOL` when a chain was tagged. */
+  ChainMark?: FC<{ className?: string }>;
 };
 
 export type CapabilityTextSegment =
@@ -43,7 +49,8 @@ function capabilityHints(value: unknown): CapabilityHint[] {
       (candidate.kind === "agent" ||
         candidate.kind === "package" ||
         candidate.kind === "chain" ||
-        candidate.kind === "wallet") &&
+        candidate.kind === "wallet" ||
+        candidate.kind === "token") &&
       typeof candidate.id === "string"
     );
   });
@@ -164,6 +171,24 @@ export const CapabilityMessageText: TextMessagePartComponent = ({ text }) => {
         ];
       }
 
+      if (hint.kind === "token") {
+        // The message tagged a chain too: the search was scoped to it.
+        const item = tokenItemFromHint(
+          hint,
+          hints.some((other) => other.kind === "chain"),
+        );
+        const token = `$${item.label}`;
+        return [
+          {
+            ...hint,
+            label: item.label,
+            token,
+            Icon: item.Icon,
+            ChainMark: item.ChainMark,
+          },
+        ];
+      }
+
       if (hint.kind === "wallet") {
         const wallet = walletItems.find((item) =>
           (item.walletIds ?? [item.id]).includes(hint.id),
@@ -230,6 +255,12 @@ export const CapabilityMessageText: TextMessagePartComponent = ({ text }) => {
               className="mr-1 inline-block size-3.5 align-[-0.175em]"
             />
             {segment.capability.label}
+            {segment.capability.ChainMark ? (
+              <segment.capability.ChainMark
+                aria-hidden="true"
+                className="text-aomi-muted ml-1 inline-block size-3 align-[-0.1em]"
+              />
+            ) : null}
           </span>
         ),
       )}

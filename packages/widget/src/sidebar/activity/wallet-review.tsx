@@ -393,6 +393,8 @@ export function WalletReview() {
           id: liveCommit.commit_id,
           revision: liveCommit.review?.revision ?? liveCommit.version,
           request: commitReview,
+          details: liveCommit.display?.details,
+          chips: liveCommit.display?.chips,
         }
       : undefined);
   // Parked for approval: Aomi signs after Approve, so no wallet step here.
@@ -434,7 +436,6 @@ export function WalletReview() {
     groups.length > 1 &&
     groupIndex >= 0 &&
     (queueIsReviewed || Boolean(batchSubmission));
-  const plan = liveCommit && commitController?.plan?.(liveCommit);
 
   const remaining = showBatchControls
     ? groups
@@ -456,7 +457,6 @@ export function WalletReview() {
         supportedChains={wallet.supportedChains}
         approving={approving}
         submitting={Boolean(batchSubmission)}
-        prompts={plan?.prompts}
         approveDisabled={
           (Boolean(liveCommit) && !commitCanExecute && !checkingSubmission) ||
           eligibilityBlocksNewAttempt ||

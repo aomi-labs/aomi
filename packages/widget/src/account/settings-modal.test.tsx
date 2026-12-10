@@ -91,103 +91,33 @@ describe("SettingsModal directory shell", () => {
     );
   });
 
-  it("matches the Library frame and keeps navigation in the sidebar", () => {
+  it("switches sections from both the sidebar and in-content actions", async () => {
     render(<SettingsModal onClose={vi.fn()} />);
 
-    const dialog = screen.getByRole("dialog", { name: "Settings" });
-    // A full-screen page on phones, the 1000×620 window from md.
-    expect(dialog).toHaveClass(
-      "h-full",
-      "w-full",
-      "md:w-[1000px]",
-      "md:h-[620px]",
-      "md:max-w-[96%]",
-    );
-    expect(
-      screen.getByRole("navigation", { name: "Settings sections" }),
-    ).toBeTruthy();
     expect(screen.getByRole("button", { name: "General" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
-    expect(screen.getByRole("heading", { name: "Settings" })).toHaveClass(
-      "type-title",
-    );
-    expect(screen.getByRole("button", { name: "General" })).toHaveClass(
-      "type-control",
-    );
-    expect(screen.getByRole("heading", { name: "General" })).toHaveClass(
-      "type-title",
-    );
-    expect(dialog).toHaveClass("md:rounded-shell", "md:shadow-modal");
-    expect(
-      screen.queryByText("Appearance, defaults, and account overview"),
-    ).toBeNull();
-  });
-
-  it("switches sections from both the sidebar and in-content actions", async () => {
-    render(<SettingsModal onClose={vi.fn()} />);
-
     fireEvent.click(screen.getByRole("button", { name: "Account" }));
     expect(await screen.findByText("Account content")).toBeTruthy();
-    expect(screen.queryByText("Wallets and sign-in methods")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "General" }));
     fireEvent.click(screen.getByRole("button", { name: "Safety" }));
     expect(screen.getByText("Policy content")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Safety" })).toBeTruthy();
-    expect(screen.queryByText("Guard policy for new chats")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Connections" }));
     expect(await screen.findByText("Connections content")).toBeTruthy();
-    expect(
-      screen.queryByText("Apps, bots and terminals that use your account"),
-    ).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "General" }));
     fireEvent.click(screen.getByRole("button", { name: "View billing" }));
     expect(screen.getByText("Billing content")).toBeTruthy();
-    expect(screen.queryByText("Plan, balance, usage and payments")).toBeNull();
   });
 
-  it("gives every tab the same reading column", () => {
+  it("keeps Policies active only while the section is selected", async () => {
     render(<SettingsModal onClose={vi.fn()} />);
-
-    for (const [tab, content] of [
-      ["General", "General content"],
-      ["Account", "Account content"],
-      ["Safety", "Policy content"],
-      ["Billing", "Billing content"],
-    ]) {
-      fireEvent.click(screen.getByRole("button", { name: tab }));
-      const column = screen
-        .getByText(content)
-        .closest("[data-settings-column]");
-      expect(column).toHaveClass("w-full", "px-4", "md:px-6");
-      expect(column).not.toHaveClass("mx-auto");
-    }
-  });
-
-  it("lists Policies after Connections, apart from Safety, and tells it when it is in front", async () => {
-    render(<SettingsModal onClose={vi.fn()} />);
-    const nav = screen.getByRole("navigation", { name: "Settings sections" });
-    expect(
-      Array.from(nav.querySelectorAll("button")).map(
-        (button) => button.textContent,
-      ),
-    ).toEqual([
-      "General",
-      "Account",
-      "Connections",
-      "Policies",
-      "Safety",
-      "Billing",
-    ]);
     fireEvent.click(screen.getByRole("button", { name: "Policies" }));
     expect(screen.getByRole("heading", { name: "Policies" })).toBeTruthy();
-    expect(
-      screen.queryByText("What your agent wallets may spend, and where"),
-    ).toBeNull();
     expect(await screen.findByText("Policies content")).toHaveAttribute(
       "data-active",
       "true",

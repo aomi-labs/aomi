@@ -24,9 +24,16 @@ import {
 } from "react";
 import { CaretDownIcon, CircleNotchIcon, XIcon } from "@/icons/ui-icons";
 import { useAomiRuntime } from "@aomi-labs/react";
-import { projectCommitLifecycle, reviewEligibility } from "@aomi-labs/client";
-import { useTraceAttribution } from "@/thread/trace-attribution";
-import { packageChip } from "@/thread/attribution";
+import {
+  projectCommitLifecycle,
+  reviewEligibility,
+  type DisplayChip,
+} from "@aomi-labs/client";
+import { skillLabel } from "@/composer/capabilities/skill-label";
+import {
+  useTraceAttribution,
+  type TraceAttribution,
+} from "@/thread/trace-attribution";
 import { ToolChipView } from "@/thread/tool-chip";
 import { traceIcon } from "@/thread/trace-icons";
 import { SectionHeader } from "@/ui/aomi/section-header";
@@ -47,11 +54,15 @@ import { focusRing } from "./presentation";
 import { SubagentRow } from "./subagent-row";
 import {
   HistoryRow,
+  MORE_LINE,
+  ROW_HEIGHT,
+  ROW_PEEK,
   ToSignWell,
   TransactionCard,
   isToSign,
   transactionProgress,
 } from "./transactions";
+import { ReviewPageSize } from "./wallet-impact";
 import { WalletReview } from "./wallet-review";
 import { PHONE_QUERY, useActivityPanel } from "./activity-panel-context";
 
@@ -278,6 +289,7 @@ function ActivitySidebarContent() {
     liveBatches.has(batchKey(tx) ?? tx.id),
   );
   const history = transactions.filter((tx) => !toSign.includes(tx));
+  const fit = usePanelFit(railRef, showRail && !sheet, toSign.length);
   const hasToSign = Boolean(toSign.length || waiting);
   // A new wallet request reopens a folded To sign.
   const [signOpen, setSignOpen] = useState(true);
@@ -287,7 +299,7 @@ function ActivitySidebarContent() {
   const transactionContent = (
     <>
       {toSign.length > 0 && (
-        <ToSignWell max={3}>
+        <ToSignWell max={fit.sign}>
           {toSign.map((tx) => card(progress(tx)))}
         </ToSignWell>
       )}
@@ -522,7 +534,9 @@ function ActivitySidebarContent() {
           >
             <div className="w-[352px] max-w-[100cqw] py-4 pl-3 pr-6">
               <div className="border-aomi-border bg-aomi-raised divide-aomi-border rounded-shell divide-y border px-4">
-                {groups}
+                <ReviewPageSize.Provider value={fit.changes}>
+                  {groups}
+                </ReviewPageSize.Provider>
               </div>
             </div>
           </m.aside>
@@ -574,7 +588,7 @@ function ActivitySheet({
           exit={{ opacity: 0 }}
           transition={transition}
           onClick={onClose}
-          className="absolute inset-0 bg-aomi-backdrop backdrop-blur-aomi"
+          className="bg-aomi-backdrop backdrop-blur-aomi absolute inset-0"
         />
         <m.aside
           role="dialog"
@@ -743,6 +757,66 @@ function useOccludedBottom(ref: RefObject<HTMLElement | null>) {
  * A panel section that folds to one line. Closed, `summary` stands in for
  * the content on the right of the title (logos, "2 working", a dot).
  */
+const FULL = { sign: 3, changes: 4 };
+
+/**
+ * How many To sign rows (1–3) and Wallet changes rows a page (1–4) the rail
+ * shows so that it fits its height without a scroll, measured: what else it
+ * holds (the Packages row, the headings, the review's facts and buttons)
+ * keeps its height. Wallet changes gives way first, down to two rows; then
+ * To sign, down to one; then Wallet changes, down to one.
+ */
+function usePanelFit(
+  railRef: RefObject<HTMLElement | null>,
+  enabled: boolean,
+  toSign: number,
+) {
+  const [fit, setFit] = useState(FULL);
+  useEffect(() => {
+    const rail = railRef.current;
+    const room = rail?.parentElement;
+    if (!enabled || !rail || !room || typeof ResizeObserver === "undefined")
+      return;
+    const measure = () => {
+      // No layout (a test DOM): nothing to fit.
+      if (!room.clientHeight) return;
+      const content = rail.firstElementChild as HTMLElement | null;
+      const well = rail.querySelector<HTMLElement>("[data-sign-well]");
+      const rows = rail.querySelector<HTMLElement>("[data-impact-rows]");
+      const entries = Number(rows?.dataset.impactRows ?? 0);
+      const row = rows?.firstElementChild?.getBoundingClientRect().height || 56;
+      // The content's height, not the rail's: the rail stretches to the
+      // room, so its own height is the room's whatever it holds.
+      const spare =
+        room.clientHeight -
+        ((content?.offsetHeight ?? 0) -
+          (well?.offsetHeight ?? 0) -
+          (rows?.offsetHeight ?? 0));
+      const height = (sign: number, changes: number) =>
+        (well
+          ? toSign > sign
+            ? sign * ROW_HEIGHT + ROW_PEEK + MORE_LINE
+            : toSign * ROW_HEIGHT
+          : 0) +
+        Math.min(changes, entries) * row;
+      let { sign, changes } = FULL;
+      while (height(sign, changes) > spare && (sign > 1 || changes > 1)) {
+        if (changes > 2 || sign === 1) changes--;
+        else sign--;
+      }
+      setFit((now) =>
+        now.sign === sign && now.changes === changes ? now : { sign, changes },
+      );
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(room);
+    if (rail.firstElementChild) observer.observe(rail.firstElementChild);
+    return () => observer.disconnect();
+  }, [railRef, enabled, toSign]);
+  return enabled ? fit : FULL;
+}
+
 function Group({
   title,
   count,
@@ -781,7 +855,7 @@ function Group({
         inert={!open}
         data-activity-group-content={title}
         className={cn(
-          "grid transition-[grid-template-rows,opacity] duration-base ease-aomi motion-reduce:transition-none",
+          "duration-base ease-aomi grid transition-[grid-template-rows,opacity] motion-reduce:transition-none",
           open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
         )}
       >
@@ -840,7 +914,7 @@ function GroupHeader({
             >
               <CaretDownIcon
                 className={cn(
-                  "size-3.5 transition-transform duration-base ease-aomi motion-reduce:transition-none",
+                  "duration-base ease-aomi size-3.5 transition-transform motion-reduce:transition-none",
                   open && "rotate-180",
                 )}
               />
@@ -920,6 +994,21 @@ function ShowSome({
   );
 }
 
+/** An activated package as the Library names it; a built-in skill's id is
+ * not a package's, so it draws the skill's own mark. */
+function packageChip(
+  id: string,
+  { packages }: TraceAttribution,
+): Extract<DisplayChip, { kind: "text" }> {
+  return {
+    kind: "text",
+    icon: id.includes("/") ? `package:${id}` : `skill:${id}`,
+    label:
+      packages?.find((item) => item.id === id)?.label ??
+      skillLabel({ name: id.split("/").at(-1) ?? id }),
+  };
+}
+
 /** Folded Packages: each package's mark, as many as fit, then "+N". */
 function PackageLogos({ ids }: { ids: string[] }) {
   const attribution = useTraceAttribution();
@@ -928,9 +1017,7 @@ function PackageLogos({ ids }: { ids: string[] }) {
     <span className="flex items-center gap-1.5">
       {ids.slice(0, max).map((id) => {
         const chip = packageChip(id, attribution);
-        const Glyph =
-          attribution.packages?.find((item) => item.id === id)?.Icon ??
-          traceIcon(chip.icon ?? "package");
+        const Glyph = traceIcon(chip.icon, attribution.packages);
         return (
           <Glyph
             key={id}

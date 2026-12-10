@@ -13,7 +13,7 @@ import { action, runtime, simulation } from "./test-fixtures";
 import { ActivitySidebar } from "./activity-sidebar";
 import { TraceAttributionContext } from "@/thread/trace-attribution";
 import { ToolStepRow } from "@/thread/working-trace-rows";
-import { interpretToolStep } from "@/thread/attribution";
+import { stepView } from "@/thread/trace-display";
 
 describe("activity signing strip", () => {
   it("keeps Signed neutral until signing and puts rejection in the strip", () => {
@@ -504,12 +504,12 @@ describe("active transaction presentation", () => {
         chip.getAttribute("title"),
       ]),
     ).toEqual([
-      ["DefiLlama", "Package: DefiLlama"],
-      ["ERC20", "Package: ERC20"],
+      ["DefiLlama", "DefiLlama"],
+      ["ERC20", "ERC20"],
     ]);
   });
 
-  it("matches the trace's package label and icon in the activity sidebar", () => {
+  it("draws a package with the Library's icon in the sidebar and the trace", () => {
     const result = { activated: ["aomi/hoodit/portfolio", "lifi_swap"] };
     runtime.events = [
       {
@@ -533,36 +533,43 @@ describe("active transaction presentation", () => {
       <TraceAttributionContext.Provider value={attribution}>
         <ActivitySidebar />
         <ToolStepRow
-          interpretation={interpretToolStep({
-            toolName: "activate_package",
-            result,
-            attribution,
-          })}
-          done
+          view={stepView(
+            "activate_package",
+            {
+              icon: "glyph:package",
+              title: {
+                running: "Activating Hoodit",
+                done: "Activated Hoodit",
+                source: "host",
+              },
+              tier: 4,
+              quiet: true,
+              chips: [
+                { kind: "text", icon: "package:aomi/hoodit", label: "Hoodit" },
+              ],
+            },
+            true,
+          )}
           active={false}
           animate={false}
         />
       </TraceAttributionContext.Provider>,
     );
-    const stableMarkup = (badge: Element) =>
-      badge.outerHTML
-        .replace(/ title="[^"]*"/, "")
-        .replace(/id="[^"]+"|url\(#[^)]+\)/g, "icon-id");
-
-    // The trace names the skills a package brought; the sidebar names the package.
-    const traceBadge = screen.getByTitle("Hoodit · Skills: portfolio");
     const sidebarBadge = container.querySelector(
-      '[data-activity-group-content="Packages"] [title="Package: Hoodit"]',
+      '[data-activity-group-content="Packages"] [title="Hoodit"]',
     );
     expect(sidebarBadge).toHaveTextContent("Hoodit");
     expect(
       sidebarBadge?.querySelector('[data-testid="hoodit-mark"]'),
     ).not.toBeNull();
-    expect(stableMarkup(sidebarBadge!)).toBe(stableMarkup(traceBadge));
-
-    const lifi = screen.getAllByTitle("Package: LI.FI");
-    expect(lifi).toHaveLength(2);
-    expect(stableMarkup(lifi[0])).toBe(stableMarkup(lifi[1]));
+    // The row leads with the package glyph; the Library icon is in its chip.
+    const row = screen
+      .getByText("Activated Hoodit")
+      .closest(".aui-working-step")!;
+    expect(
+      row.querySelector('[data-chip="text"] [data-testid="hoodit-mark"]'),
+    ).not.toBeNull();
+    expect(screen.getByTitle("LI.FI")).toHaveTextContent("LI.FI");
   });
 
   it("uses icon states and only renders the formatted subagent result", () => {

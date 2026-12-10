@@ -10,6 +10,7 @@
     { "path": "packages/widget/src/account/usage/credits/credit-checkout-dialog.tsx", "rules": ["hex"], "reason": "Brand marks: the Stripe and USDC logos." },
     { "path": "apps/build/src/features/operate/channels-view.tsx", "rules": ["hex"], "reason": "Brand marks: the Telegram, Discord and Slack logos." },
     { "path": "apps/build/src/features/integrations/how-it-works.tsx", "rules": ["hex"], "reason": "Brand mark: a picture of a Telegram chat, drawn in Telegram's own dark colours." },
+    { "path": "packages/widget/src/icons/token-icon.tsx", "rules": ["hex"], "reason": "Mask stop: #000 is the opaque stop of the gap cut into a token mark under its badge; a mask reads only alpha, so it is never a drawn colour." },
     { "path": "packages/widget/src/account/account-avatar.tsx", "rules": ["hex"], "reason": "Identity hues: ten fixed avatar colours, one per account seed, the same in both themes." },
     { "path": "packages/widget/src/wallet/providers/para/para-transaction-review.tsx", "rules": ["hex", "rgb", "z-inline"], "reason": "Floats above Para's own modal (z 2147483000), outside the widget root and its stylesheet, so it carries inline styles." },
     { "path": "apps/portal/src/features/errors/global-error.tsx", "rules": ["hex"], "reason": "The last-resort error page renders when the app shell, and maybe its CSS, failed; it styles itself inline." },

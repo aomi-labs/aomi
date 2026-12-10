@@ -1,8 +1,7 @@
-import type { ErrorEvent, Event, Session } from "../agent/types";
+import type { Display, ErrorEvent, Event, Session } from "../agent/types";
 import { AomiError } from "../api-error";
 import type { AgentTransport } from "../agent/transport";
 import type { AomiActiveWallet } from "../account/wallets";
-import type { ToolStepInput } from "../trace/types";
 import { isTerminalCommit } from "../commits";
 import { stripCapabilityHints } from "../mentions";
 import type { AgentRun, AgentRunOptions } from "./agent";
@@ -16,13 +15,9 @@ export type ToolStep = {
   args?: unknown;
   /** Parsed JSON when the tool answered JSON, its text otherwise. */
   result?: unknown;
+  /** How a person sees the step (title, chips, status), as the host renders it. */
+  display?: Display;
 };
-
-/**
- * Turns a step into what a reader shows (title, chips, outcome): `decode`
- * from `@aomi-labs/client/trace`.
- */
-export type StepDecoder<T> = (input: ToolStepInput) => T;
 
 export type TurnResult = {
   /**
@@ -108,11 +103,7 @@ export class Turn implements PromiseLike<TurnResult> {
   }
 
   /** Each tool call once it has a result, in order. */
-  steps(): AsyncIterable<ToolStep>;
-  steps<T>(options: { decode: StepDecoder<T> }): AsyncIterable<T>;
-  async *steps<T>(options?: {
-    decode?: StepDecoder<T>;
-  }): AsyncIterable<ToolStep | T> {
+  async *steps(): AsyncIterable<ToolStep> {
     const session = this.run.session;
     let wake = () => {};
     const off = session.subscribe(() => wake());
@@ -122,7 +113,7 @@ export class Turn implements PromiseLike<TurnResult> {
     );
     // Every turn id this run has been on.
     const turns = new Set<string>();
-    const earlier: ToolStep[] = [];
+    let yielded = 0;
     try {
       for (;;) {
         const changed = new Promise<void>((resolve) => {
@@ -132,12 +123,10 @@ export class Turn implements PromiseLike<TurnResult> {
         const snapshot = session.getSnapshot();
         if (snapshot.turnId) turns.add(snapshot.turnId);
         for (const step of toolSteps(snapshot.events, turns, over).slice(
-          earlier.length,
+          yielded,
         )) {
-          yield options?.decode
-            ? options.decode(stepInput(step, earlier))
-            : step;
-          earlier.push(step);
+          yield step;
+          yielded += 1;
         }
         if (over) return;
         await changed;
@@ -149,18 +138,18 @@ export class Turn implements PromiseLike<TurnResult> {
 }
 
 /** One past turn: your message, the agent's tool calls and what it said. */
-export type ThreadHistoryTurn<S = ToolStep> = {
+export type ThreadHistoryTurn = {
   text: string;
-  steps: S[];
+  steps: ToolStep[];
   replies: string[];
   /** How long the agent worked on it, not counting waits for approval. */
   seconds: number;
 };
 
 /** What a thread said so far, and the wallet it trades with per family. */
-export type ThreadHistory<S = ToolStep> = {
+export type ThreadHistory = {
   messages: { sender: "user" | "agent"; text: string }[];
-  turns: ThreadHistoryTurn<S>[];
+  turns: ThreadHistoryTurn[];
   activeWallet: AomiActiveWallet;
 };
 
@@ -187,11 +176,7 @@ export class Thread {
   }
 
   /** The latest page of the conversation: what was said, turn by turn with its tool calls. */
-  history(): Promise<ThreadHistory>;
-  history<T>(options: { decode: StepDecoder<T> }): Promise<ThreadHistory<T>>;
-  async history(options?: {
-    decode?: StepDecoder<unknown>;
-  }): Promise<ThreadHistory<unknown>> {
+  async history(): Promise<ThreadHistory> {
     const page = await this.agent.poll(this.id);
     const said = (event: Event) =>
       event.type === "message" &&
@@ -218,14 +203,11 @@ export class Thread {
         (event) => event.turn_id && event.turn_id === events[0]!.turn_id,
       );
       const steps = toolSteps(events, new Set(), true);
-      const decode = options?.decode;
       return {
         text: stripCapabilityHints(
           (events[0] as Event & { content: string }).content,
         ),
-        steps: decode
-          ? steps.map((step, at) => decode(stepInput(step, steps.slice(0, at))))
-          : steps,
+        steps,
         replies: events.slice(1).flatMap((event) => {
           const message = said(event);
           return message?.sender === "agent" ? [message.text] : [];
@@ -270,6 +252,7 @@ function toolSteps(
         id: event.call_id ?? event.id,
         name: event.tool_name,
         result: event.result,
+        ...(event.display && { display: event.display }),
       };
     } else if (event.type === "message" && Array.isArray(event.tool_result)) {
       const [topic, payload] = event.tool_result;
@@ -277,6 +260,7 @@ function toolSteps(
         id: event.tool_call_id ?? `inline:${event.event_id}`,
         name: event.tool_name || topic,
         result: parsed(payload),
+        ...(event.display && { display: event.display }),
       };
     }
     if (step) steps.set(step.id, { ...steps.get(step.id), ...step, at });
@@ -288,19 +272,6 @@ function toolSteps(
     done.push(args.has(step.id) ? { ...step, args: args.get(step.id) } : step);
   }
   return done;
-}
-
-/** What a decoder reads for `step`: the results before it give context. */
-function stepInput(
-  step: ToolStep,
-  earlier: readonly ToolStep[],
-): ToolStepInput {
-  return {
-    toolName: step.name,
-    argsText: step.args === undefined ? undefined : JSON.stringify(step.args),
-    result: step.result,
-    relatedResults: earlier.map((previous) => previous.result),
-  };
 }
 
 /** Seconds from the first event to the last. */

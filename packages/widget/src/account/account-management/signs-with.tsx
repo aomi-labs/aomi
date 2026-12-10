@@ -270,7 +270,7 @@ function FamilySlot({
               </span>
             </span>
           </span>
-          <CaretDownIcon className="text-aomi-muted size-4 shrink-0" />
+          <CaretDownIcon className="text-aomi-fg size-4 shrink-0" />
         </button>
       </PopoverTrigger>
       <PopoverContent

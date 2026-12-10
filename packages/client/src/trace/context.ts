@@ -1,9 +1,10 @@
 import type {
   ContextCompactedEvent,
   ContextCompactingEvent,
+  Display,
   ToolOutputTrimmedEvent,
 } from "../agent/types";
-import type { InterpretedToolStep, ToolChip, TraceToolPart } from "./types";
+import type { TraceToolPart } from "./types";
 
 /**
  * Reserved part name for context steps (#1240): earlier conversation
@@ -90,53 +91,44 @@ const size = (bytes: number): string =>
 
 const seconds = (ms: number): string => `${(ms / 1_000).toFixed(1)} s`;
 
-export const interpretContextStep = (
-  step: ContextStep,
-): InterpretedToolStep => {
-  const chip = (label: string): ToolChip => ({ label, icon: "layers" });
-  switch (step.kind) {
-    case "compacting":
-      return {
-        icon: "archive",
-        title: "Summarizing earlier conversation",
-        chips: [chip(`${tokens(step.tokensBefore)} tokens`)],
-        confidence: "high",
-        rawLabel: "context_compacting",
-        failed: false,
-      };
-    case "compacted":
-      return step.published
-        ? {
-            icon: "archive",
-            title: "Summarized earlier conversation",
-            chips: [
-              chip(
-                `${tokens(step.tokensBefore)} to ${tokens(step.tokensAfter)} tokens`,
-              ),
-            ],
-            confidence: "high",
-            rawLabel: "context_compacted",
-            failed: false,
-          }
-        : {
-            icon: "archive",
-            title: "Could not use the summary",
-            chips: [],
-            confidence: "high",
-            rawLabel: "context_compacted",
-            failed: false,
-            outcome: "incomplete",
-          };
-    case "trimmed":
-      return {
-        icon: "trim",
-        title: `Trimmed ${step.tool} output`,
-        chips: [chip(`${size(step.bytes)} to ${tokens(step.tokens)} tokens`)],
-        confidence: "high",
-        rawLabel: "tool_output_trimmed",
-        failed: false,
-      };
-  }
+/** A context step as the trace shows it: a quiet row of the host's shape. */
+export const contextDisplay = (step: ContextStep): Display => {
+  const row = (
+    icon: "glyph:trim" | "glyph:archive",
+    done: string,
+    running: string,
+    label: string,
+  ): Display => ({
+    // The trace's own context glyphs, beside the host's kinds of action.
+    icon: icon as Display["icon"],
+    title: { running, done, source: "host" },
+    tier: 4,
+    quiet: true,
+    chips: [{ kind: "text", icon, label }],
+  });
+  if (step.kind === "trimmed")
+    return row(
+      "glyph:trim",
+      `Trimmed ${step.tool} output`,
+      `Trimming ${step.tool} output`,
+      `${size(step.bytes)} to ${tokens(step.tokens)} tokens`,
+    );
+  const running = "Summarizing earlier conversation";
+  if (step.kind === "compacted" && !step.published)
+    return row(
+      "glyph:archive",
+      "Could not use the summary",
+      running,
+      "Oldest messages left out",
+    );
+  return row(
+    "glyph:archive",
+    "Summarized earlier conversation",
+    running,
+    step.kind === "compacted"
+      ? `${tokens(step.tokensBefore)} to ${tokens(step.tokensAfter)} tokens`
+      : `${tokens(step.tokensBefore)} tokens`,
+  );
 };
 
 /** The one-line explanation shown when the row is opened. */

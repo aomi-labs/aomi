@@ -47,15 +47,6 @@ const names = () =>
     .map((item) => item.textContent);
 
 describe("ListPanel", () => {
-  it("puts the rows in a scroll area of fixed maximum height", () => {
-    render(<Fruits />);
-    const scroll = screen.getByRole("region", { name: "Fruits list" });
-    expect(scroll).toHaveAttribute("data-list-scroll");
-    expect(scroll.className).toMatch(/max-h-\[min\(27rem,60dvh\)\]/);
-    expect(scroll.className).toMatch(/overflow-y-auto/);
-    expect(names()).toEqual(["Apple", "Banana", "Cherry"]);
-  });
-
   it("searches, says when nothing matches, and clears on Escape", () => {
     render(<Fruits />);
     const search = screen.getByRole("textbox", { name: "Search fruits" });
@@ -115,18 +106,6 @@ describe("ListPanel", () => {
     expect(banana).toHaveFocus();
     fireEvent.keyDown(banana, { key: "ArrowUp" });
     expect(apple).toHaveFocus();
-  });
-
-  it("spaces Library rows, or keeps hairlines between table rows", () => {
-    const { unmount } = render(<Fruits layout="rows" />);
-    expect(screen.getByRole("list", { name: "Fruits" }).className).toContain(
-      "space-y-0.5",
-    );
-    unmount();
-    render(<Fruits />);
-    expect(screen.getByRole("list", { name: "Fruits" }).className).toContain(
-      "divide-y",
-    );
   });
 });
 

@@ -1,7 +1,19 @@
 "use client";
 import { cn } from "@/lib/cn";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import type { Action, ActionRequest, MessageReview } from "@aomi-labs/client";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
+import type {
+  Action,
+  ActionRequest,
+  Display,
+  MessageReview,
+} from "@aomi-labs/client";
 import {
   isMessageReview,
   reviewEligibility,
@@ -18,11 +30,21 @@ import {
 } from "@/icons/ui-icons";
 import { AomiButton, aomiButton } from "@/ui/aomi/button";
 import { testIds } from "@/test-ids";
+import { useIsomorphicLayoutEffect } from "@/thread/trace-motion";
+import { useAomiWalletKit } from "@/wallet/context";
+import type { WalletRow } from "@/wallet/composer/wallet-state";
+import { resolveWalletBrandKey } from "@/wallet/wallet-brands";
+import { BrandMark } from "@/account/account-management/controls";
+import {
+  AGENT_WALLET,
+  walletName,
+} from "@/account/account-management/wallet-model";
 import { ImpactPanel } from "./wallet-impact";
 import {
   type SupportedChain,
   visibleSimulationWarnings,
   simulationCostSummary,
+  formatFeeSummary,
   focusRing,
 } from "./presentation";
 
@@ -69,7 +91,18 @@ export type ConnectAction = {
 
 export type TransactionReviewData = Pick<Action, "id" | "revision"> & {
   request: ActionRequest;
+  /** The commit card's decoded details: the host names each approved
+   * spender (`Spender`). */
+  details?: Display["details"];
+  /** The commit card's pills: its wallet pill names the signer. */
+  chips?: Display["chips"];
 };
+
+type WalletChip = Extract<Display["chips"][number], { kind: "wallet" }>;
+
+/** One account by its chain's rules: an EVM address in any case. */
+const sameAccount = (a: string, b: string) =>
+  a.startsWith("0x") ? a.toLowerCase() === b.toLowerCase() : a === b;
 
 type StatusLink = { label: string; href: string };
 
@@ -102,7 +135,6 @@ export function TransactionReview({
   approveAllDisabled = false,
   batchProgress,
   submitting = false,
-  prompts = 0,
   onReject,
 }: {
   review: TransactionReviewData;
@@ -134,8 +166,6 @@ export function TransactionReview({
   batchProgress?: { current: number; total: number };
   /** Groups are going out one after another. */
   submitting?: boolean;
-  /** Wallet prompts this group asks for. */
-  prompts?: number;
   onReject: () => void;
 }) {
   const reviewRef = useRef<HTMLElement>(null);
@@ -205,11 +235,7 @@ export function TransactionReview({
   const ownChanges = (simulation?.balanceChanges ?? []).filter(
     (change) =>
       !change.account ||
-      signers.some((signer) =>
-        signer?.startsWith("0x")
-          ? signer.toLowerCase() === change.account!.toLowerCase()
-          : signer === change.account,
-      ),
+      signers.some((signer) => signer && sameAccount(signer, change.account!)),
   );
   return (
     <section
@@ -234,6 +260,7 @@ export function TransactionReview({
           request={request}
           balanceChanges={ownChanges}
           approvals={simulation?.approvals ?? []}
+          details={review.details}
           message={messageReview}
           supportedChains={supportedChains}
           showNetwork
@@ -244,7 +271,9 @@ export function TransactionReview({
         ) : null}
         <ReviewFacts
           signers={[...new Set(signers)].filter(Boolean) as string[]}
-          signatures={!failed && prompts > 1 ? prompts : 0}
+          wallets={review.chips?.filter(
+            (chip): chip is WalletChip => chip.kind === "wallet",
+          )}
           check={
             message && eligibility?.state === "eligible"
               ? "check"
@@ -268,7 +297,14 @@ export function TransactionReview({
                 ? undefined
                 : "none"
           }
+          networkFee={simulation?.networkFee}
+          networkFeeUsd={simulation?.networkFeeUsd}
           gas={simulationCostSummary(simulation)}
+          fee={
+            simulation?.fees.length
+              ? formatFeeSummary(simulation.fees, true)
+              : undefined
+          }
         />
       </div>
       {/* The exact signed payload, always: rows summarize it, they never
@@ -442,29 +478,126 @@ function SigningRequestMetadata({
   );
 }
 
+/** An address as the trace's rows shorten it (EVM `0x2858…7a7d`, Solana
+ * `EPjF…Dt1v`), then with fewer head characters for a narrow line. */
+const addressForms = (address: string) =>
+  (address.startsWith("0x") ? [6, 4, 2] : [4, 2, 0]).map((head) =>
+    shortAddress(address, { head, tail: 4 }),
+  );
+
+/** The signer's wallet app as the wallet menu names it: the agent wallet,
+ * else the person's own wallet row, else the trace's pill. Only a brand with
+ * its own mark counts; anything else stays the generic glyph, unnamed. */
+function signerBrand(
+  signer: string,
+  rows: readonly WalletRow[],
+  chips: readonly WalletChip[],
+): string | undefined {
+  const row = rows.find((candidate) => sameAccount(candidate.address, signer));
+  if (row?.kind === "agent") return AGENT_WALLET;
+  const chip = chips.find(
+    ({ address }) => address && sameAccount(address, signer),
+  );
+  return [row && walletName(row), chip?.label.split(" · ")[0]].find(
+    (name) => name && resolveWalletBrandKey(name),
+  );
+}
+
+/** The longest address form that leaves `cut` (the name, else the address)
+ * whole; measured on layout and whenever the line resizes. */
+function useAddressFit(
+  box: RefObject<HTMLElement | null>,
+  cut: RefObject<HTMLElement | null>,
+  forms: readonly string[],
+) {
+  const [step, setStep] = useState(0);
+  const [epoch, setEpoch] = useState(0);
+  useIsomorphicLayoutEffect(() => {
+    const el = cut.current;
+    if (el && step < forms.length - 1 && el.scrollWidth > el.clientWidth)
+      setStep(step + 1);
+  }, [step, epoch, forms.join()]);
+  useIsomorphicLayoutEffect(() => {
+    const line = box.current?.parentElement;
+    if (!line || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      setStep(0);
+      setEpoch((value) => value + 1);
+    });
+    observer.observe(line);
+    return () => observer.disconnect();
+  }, []);
+  return forms[Math.min(step, forms.length - 1)]!;
+}
+
+/** The signing wallet: its app's mark and name (`Rabby`; `Aomi` for an agent
+ * wallet), then its address. */
+function Signer({ address, brand }: { address: string; brand?: string }) {
+  const box = useRef<HTMLSpanElement>(null);
+  const name = useRef<HTMLSpanElement>(null);
+  const shown = useRef<HTMLSpanElement>(null);
+  const label = brand === AGENT_WALLET ? "Aomi" : brand;
+  const forms = addressForms(address);
+  const form = useAddressFit(box, label ? name : shown, forms);
+  return (
+    <span
+      ref={box}
+      title={label ? `${label} · ${address}` : address}
+      className="flex min-w-0 items-center gap-1.5"
+    >
+      <BrandMark brand={brand ?? ""} size={14} box={14} />
+      {label ? (
+        <span ref={name} className="text-aomi-fg min-w-0 truncate font-medium">
+          {label}
+        </span>
+      ) : null}
+      <span
+        ref={shown}
+        aria-label={`Signing wallet ${address}`}
+        className={cn(
+          "tabular-nums",
+          label ? "text-aomi-muted shrink-0" : "min-w-0 truncate",
+        )}
+      >
+        {form}
+      </span>
+    </span>
+  );
+}
+
 /**
  * The facts under the balance changes, in two lines. Line 1: the signing
- * wallet and how it signs. Line 2: the checks (simulation, and the guard's
- * coverage beside it so a pass is never the only check shown); a click opens
- * the guard's reasons and the gas.
+ * wallet and the network fee. Line 2: the checks (simulation,
+ * and the guard's coverage beside it so a pass is never the only check
+ * shown); a click opens the guard's reasons and the gas, with the simulated
+ * fee in full.
  */
 function ReviewFacts({
   signers,
-  signatures,
+  wallets = [],
   check,
   coverage,
   guard,
+  networkFee,
+  networkFeeUsd,
   gas,
+  fee,
 }: {
   signers: string[];
-  /** Wallet prompts when more than one; 0 hides the note. */
-  signatures: number;
+  /** The person's wallets as the trace names them ("Rabby"). */
+  wallets?: readonly WalletChip[];
   check?: "passed" | "unavailable" | "check";
   coverage?: string;
   /** How much of the request the guards check; shown beside the simulation
    * so the reader always sees it, not only when it is limited. */
   guard?: "full" | "limited" | "none";
+  /** The host's network fee in the native coin (`0.0000014 ETH`), and in
+   * USD when the coin has a price (`< $0.01`). */
+  networkFee?: string;
+  networkFeeUsd?: string;
   gas: string;
+  /** The simulated fee exactly; `gas` rounds it. */
+  fee?: string;
 }) {
   const [open, setOpen] = useState(false);
   const reasons = coverage?.split(" · ").filter(Boolean) ?? [];
@@ -489,38 +622,38 @@ function ReviewFacts({
           : undefined;
   const checksName =
     [checkLabel?.[0], guardLabel?.[0]].filter(Boolean).join(" · ") || "Details";
-  const signaturesLabel = `${signatures} signatures`;
+  const rows = useAomiWalletKit().wallets;
+  const one = signers.length === 1 ? signers[0]! : undefined;
+  const brand = one ? signerBrand(one, rows, wallets) : undefined;
   return (
     <div className="type-meta flex min-w-0 flex-col gap-2">
-      {signers.length > 0 || signatures > 1 ? (
-        // One line: the addresses give way (shorter, then an ellipsis)
-        // before the signature count does.
+      {signers.length > 0 || networkFee ? (
+        // One line: the signing wallet (its app's mark and name, then the
+        // address), then the network fee. The fee never shrinks: the address
+        // drops characters first, then the name ellipsizes.
         <p className="flex min-w-0 items-center gap-1.5 whitespace-nowrap">
-          <WalletIcon className="text-aomi-muted size-3.5 shrink-0" />
-          {signers.map((signer, index) => (
+          {one ? (
+            <Signer address={one} brand={brand} />
+          ) : signers.length ? (
+            <>
+              <WalletIcon className="text-aomi-muted size-3.5 shrink-0" />
+              <span
+                title={signers.join(", ")}
+                aria-label={`Signing wallets ${signers.join(", ")}`}
+                className="min-w-0 truncate"
+              >
+                {signers.map((signer) => addressForms(signer)[0]).join(", ")}
+              </span>
+            </>
+          ) : null}
+          {networkFee ? (
             <span
-              key={signer}
-              title={signer}
-              aria-label={`Signing wallet ${signer}`}
-              className="type-address flex min-w-0 truncate"
+              title={`Network fee ≈ ${networkFee}${networkFeeUsd ? ` (${networkFeeUsd})` : ""}`}
+              className="text-aomi-muted ml-1.5 flex shrink-0 items-center gap-1 tabular-nums"
             >
-              {index ? ", " : ""}
-              <Fit
-                full={shortAddress(signer, { head: 8, tail: 6 })}
-                short={shortAddress(signer, { head: 6, tail: 4 })}
-              />
-            </span>
-          ))}
-          {signatures > 1 ? (
-            <span
-              className="text-aomi-muted flex shrink-0 gap-1.5"
-              title={`${signaturesLabel}, in order`}
-            >
-              {signers.length ? <span aria-hidden="true">·</span> : null}
-              <Fit
-                full={`${signaturesLabel}, in order`}
-                short={signaturesLabel}
-              />
+              <GasPumpIcon aria-hidden="true" className="size-3.5 shrink-0" />
+              <span className="sr-only">Network fee</span>
+              {networkFeeUsd ?? networkFee}
             </span>
           ) : null}
         </p>
@@ -614,6 +747,7 @@ function ReviewFacts({
         <p className="flex items-center gap-1.5">
           <GasPumpIcon className="size-3.5 shrink-0" />
           {gas}
+          {fee ? <span className="tabular-nums">· simulated {fee}</span> : null}
         </p>
       </div>
     </div>

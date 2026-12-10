@@ -5,6 +5,17 @@ import { Pool } from "pg";
 import { getMigrations } from "better-auth/db/migration";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
+import {
+  countLoginFactors,
+  listIdentitiesForUser,
+  listWalletsForUser,
+  revokeAuthIdentity,
+  updateAuthIdentityLabel,
+  updateWalletLabel,
+  upsertWallet,
+} from "./queries";
+import { IDENTITY_SCOPES } from "../types";
+
 const connectionString = process.env.AOMI_AUTH_TEST_DATABASE_URL;
 const databaseName = `aomi_auth_loopback_test_connections_${randomUUID().replaceAll("-", "")}`;
 const enabled = Boolean(
@@ -239,6 +250,70 @@ describe.skipIf(!enabled)("account connections", () => {
     removable: true,
     telegram: { bot: name, user: "@arixon" },
     ...extra,
+  });
+
+  it("links, renames and removes a wallet independently of the identity label", async () => {
+    const userId = randomUUID();
+    const address = "0x1111111111111111111111111111111111111111";
+    await pool.query("insert into users (id) values ($1)", [userId]);
+    await pool.query(
+      `insert into auth_providers
+         (user_id, provider, issuer_environment, tenant_id, subject, method, value, created_at, updated_at)
+       values ($1, 'betterauth', 'aomi', 'portal', $1, 'session', $1, 1, 1),
+              ($1, 'para', 'test', 'test', $1, 'agent', $1, 1, 1)`,
+      [userId],
+    );
+    expect(await countLoginFactors(userId, pool)).toBe(0);
+
+    const wallet = await upsertWallet({
+      userId,
+      family: "evm",
+      address,
+      kind: "external",
+      linkedVia: "siwe",
+      label: "CLI wallet",
+      walletApp: "Rabby",
+      db: pool,
+    });
+    expect(wallet).toMatchObject({
+      provider: "siwe",
+      label: "CLI wallet",
+      walletApp: "Rabby",
+    });
+    expect(await countLoginFactors(userId, pool)).toBe(1);
+    const subject = `eip155:*:${address}`;
+    const identities = await listIdentitiesForUser(userId, pool);
+    const identity = identities.find((item) => item.subject === subject);
+    expect(identity).toMatchObject({ provider: "siwe", displayLabel: null });
+    await updateAuthIdentityLabel({
+      userId,
+      identityId: identity!.id,
+      displayLabel: "Sign-in",
+      db: pool,
+    });
+    await updateWalletLabel({
+      userId,
+      walletId: wallet.id,
+      label: "Trading",
+      db: pool,
+    });
+    expect(await listWalletsForUser(userId, pool)).toMatchObject([
+      { id: wallet.id, label: "Trading", walletApp: "Rabby" },
+    ]);
+    expect(await listIdentitiesForUser(userId, pool)).toContainEqual(
+      expect.objectContaining({ subject, displayLabel: "Sign-in" }),
+    );
+
+    const revoked = await revokeAuthIdentity({
+      userId,
+      provider: "siwe",
+      ...IDENTITY_SCOPES.siwe,
+      subject,
+      db: pool,
+    });
+    expect(revoked).toBe(true);
+    expect(await listWalletsForUser(userId, pool)).toEqual([]);
+    expect(await countLoginFactors(userId, pool)).toBe(0);
   });
 
   it("lists the portal, then each OAuth client and Telegram bot by last use", async () => {

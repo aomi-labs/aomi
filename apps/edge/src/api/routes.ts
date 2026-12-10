@@ -131,7 +131,7 @@ export const X402_DISCOVERY_PATH = "/.well-known/x402";
  */
 const BUILD_ID = "bld_[0-9a-f]{32}";
 const MIRROR_ROUTES: readonly [RegExp, readonly string[]][] = [
-  [/^\/v1\/catalog(?:\/dsl|\/[^/]+\/[^/]+)?$/, ["GET", "HEAD", "OPTIONS"]],
+  [/^\/v1\/catalog(?:\/[^/]+){0,3}$/, ["GET", "HEAD", "OPTIONS"]],
   [/^\/v1\/run$/, ["POST", "OPTIONS"]],
   [new RegExp(`^/v1/builds/${BUILD_ID}$`), ["GET", "HEAD", "OPTIONS"]],
   [new RegExp(`^/v1/builds/${BUILD_ID}/(?:retrieve|commit)$`), ["POST", "OPTIONS"]],
@@ -171,7 +171,7 @@ const AGENT_HEADERS: HeaderPolicy = {
     "x-aomi-run-budget-microusd",
   ]),
 };
-const AGENT_PATH = /^\/v1\/agent(?:\/(?!mcp$).*)?$/;
+export const AGENT_PATH = /^\/v1\/agent(?:\/(?!mcp$).*)?$/;
 
 // The same Payment process serves public account routes and private
 // accounting. Only these exact routes (and the signed Stripe webhook) are public.

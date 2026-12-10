@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import type {
+  Display,
   Event,
   TaskActivityEvent,
   TaskCompletedEvent,
@@ -18,6 +19,8 @@ export type TaskRunStep =
       toolName: string;
       args: unknown;
       resultPreview: string;
+      /** The child's own trace display, when the host made one. */
+      display?: Display;
       childSeq: number;
     }
   | { kind: "note"; text: string; childSeq: number };
@@ -93,6 +96,7 @@ const insertStep = (
           toolName: event.tool_name,
           args: event.args,
           resultPreview: event.result_preview,
+          ...(event.display && { display: event.display }),
           childSeq: event.child_seq,
         };
   return [...steps, step].sort((left, right) => left.childSeq - right.childSeq);

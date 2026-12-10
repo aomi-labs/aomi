@@ -1,4 +1,5 @@
-// Widget interface glyphs use Phosphor Regular. Import individual modules to keep builds small.
+// Widget interface glyphs use Phosphor Regular. Import individual modules to
+// keep builds small.
 export { AppWindowIcon } from "@phosphor-icons/react/dist/icons/AppWindow";
 export { ArchiveIcon } from "@phosphor-icons/react/dist/icons/Archive";
 export { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/icons/ArrowCounterClockwise";
@@ -33,6 +34,7 @@ export { CircleNotchIcon } from "@phosphor-icons/react/dist/icons/CircleNotch";
 export { ClockCounterClockwiseIcon } from "@phosphor-icons/react/dist/icons/ClockCounterClockwise";
 export { ClockIcon } from "@phosphor-icons/react/dist/icons/Clock";
 export { CodeIcon } from "@phosphor-icons/react/dist/icons/Code";
+export { CoinIcon } from "@phosphor-icons/react/dist/icons/Coin";
 export { CoinsIcon } from "@phosphor-icons/react/dist/icons/Coins";
 export { CompassIcon } from "@phosphor-icons/react/dist/icons/Compass";
 export { CopyIcon } from "@phosphor-icons/react/dist/icons/Copy";
@@ -47,6 +49,7 @@ export { EyeIcon } from "@phosphor-icons/react/dist/icons/Eye";
 export { EyeSlashIcon } from "@phosphor-icons/react/dist/icons/EyeSlash";
 export { FileCodeIcon } from "@phosphor-icons/react/dist/icons/FileCode";
 export { FileIcon } from "@phosphor-icons/react/dist/icons/File";
+export { FileMagnifyingGlassIcon } from "@phosphor-icons/react/dist/icons/FileMagnifyingGlass";
 export { FileTextIcon } from "@phosphor-icons/react/dist/icons/FileText";
 export { FilesIcon } from "@phosphor-icons/react/dist/icons/Files";
 export { FlameIcon } from "@phosphor-icons/react/dist/icons/Flame";
@@ -117,6 +120,7 @@ export { SparkleIcon } from "@phosphor-icons/react/dist/icons/Sparkle";
 export { SquareIcon } from "@phosphor-icons/react/dist/icons/Square";
 export { SquaresFourIcon } from "@phosphor-icons/react/dist/icons/SquaresFour";
 export { StackIcon } from "@phosphor-icons/react/dist/icons/Stack";
+export { StorefrontIcon } from "@phosphor-icons/react/dist/icons/Storefront";
 export { SunIcon } from "@phosphor-icons/react/dist/icons/Sun";
 export { TagIcon } from "@phosphor-icons/react/dist/icons/Tag";
 export { TerminalIcon } from "@phosphor-icons/react/dist/icons/Terminal";
@@ -126,6 +130,7 @@ export { TrendUpIcon } from "@phosphor-icons/react/dist/icons/TrendUp";
 export { UserCheckIcon } from "@phosphor-icons/react/dist/icons/UserCheck";
 export { UserCircleIcon } from "@phosphor-icons/react/dist/icons/UserCircle";
 export { UserIcon } from "@phosphor-icons/react/dist/icons/User";
+export { VaultIcon } from "@phosphor-icons/react/dist/icons/Vault";
 export { WalletIcon } from "@phosphor-icons/react/dist/icons/Wallet";
 export { WarningCircleIcon } from "@phosphor-icons/react/dist/icons/WarningCircle";
 export { WarningIcon } from "@phosphor-icons/react/dist/icons/Warning";

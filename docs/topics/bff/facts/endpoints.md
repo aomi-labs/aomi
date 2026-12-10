@@ -119,6 +119,11 @@ capabilities; a session's bearer carries all five.
 | `GET /api/build/packages/:name`                  | `GET /api/packages/:name`                                 | none              |
 | `PUT /api/build/packages/:name/secrets/:slot`    | `PUT /api/packages/:name/secrets/:slot`                   | `package:secrets` |
 | `DELETE /api/build/packages/:name/secrets/:slot` | `DELETE /api/packages/:name/secrets/:slot`                | `package:secrets` |
+| `GET /api/build/tokens`                          | `GET /api/tokens` (live `aomi/tokens` bundle, a tar)      | none              |
 
-The request keeps `content-type`, `x-aomi-source-repo` and
-`x-aomi-source-commit`; cookies and the caller's `Authorization` are dropped.
+The request keeps `content-type`, `x-aomi-source-repo`, `x-aomi-source-commit`
+and `if-none-match`; cookies and the caller's `Authorization` are dropped. The
+tokens bundle answers with its `ETag` (`"sha256:<digest>"`, `304` on a match),
+`Cache-Control: private, max-age=300, must-revalidate` and
+`x-aomi-release: aomi/tokens <version>`; `404 no_token_registry` while no
+verified release is live.

@@ -9,7 +9,6 @@ import {
   useState,
   type ReactNode,
 } from "react";
-
 const WidgetOverlayContext = createContext<HTMLElement | null>(null);
 export const useWidgetOverlay = () => useContext(WidgetOverlayContext);
 
