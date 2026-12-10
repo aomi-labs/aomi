@@ -9,7 +9,7 @@ export type CoreRelease = {
   version?: string;
   engine?: string;
   manifest?: { package?: { chains?: string[] } };
-  envelope?: { onchain?: { chains?: string[] } };
+  envelope?: { contracts?: { chains?: string[] } };
   provenance?: AomiBuiltWith;
 };
 

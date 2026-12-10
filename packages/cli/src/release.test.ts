@@ -628,7 +628,7 @@ answer({});
     // Valid TOML the CLI's own parser refused (AB-T4c).
     write(
       "packages/aave/aomi.toml",
-      '[package]\nname = "aave"\n\n[onchain.gateway.check]\ndepositETH = { "0" = "$pool" }\n',
+      '[package]\nname = "aave"\n\n[contracts.gateway.check]\ndepositETH = { "0" = "$pool" }\n',
     );
     write("packages/bad/aomi.toml", "[package]\n");
     for (const name of ["price", "aave"])
@@ -823,7 +823,7 @@ answer({});
     required: Object.keys(keys),
   });
 
-  it("onchain add looks an address up in Aomi's registry and hands the answer to aomi-build-core", async () => {
+  it("contracts add looks an address up in Aomi's registry and hands the answer to aomi-build-core", async () => {
     mkdirSync(STATE, { recursive: true });
     writeFileSync(
       join(STATE, "cli.json"),
@@ -860,14 +860,14 @@ answer({});
     });
     answers[`POST ${operation}`] = Response.json({ result: found });
 
-    const refused = await cli("build", "onchain", "add", "usdc", "0xa0b8");
+    const refused = await cli("build", "contracts", "add", "usdc", "0xa0b8");
     expect(refused.code).toBe(2);
     expect(refused.stderr).toContain("--chain");
     expect(sent).toHaveLength(0);
 
     const { code, stderr } = await cli(
       "build",
-      "onchain",
+      "contracts",
       "add",
       "usdc",
       "0xa0b8",
@@ -888,7 +888,7 @@ answer({});
       found,
     );
     expect(log().at(-1)!.slice(0, 5)).toEqual([
-      "onchain",
+      "contracts",
       "add",
       "usdc",
       "--package",
@@ -908,7 +908,7 @@ answer({});
     async (address, chain, message) => {
       const result = await cli(
         "build",
-        "onchain",
+        "contracts",
         "add",
         "label",
         address,
@@ -922,7 +922,7 @@ answer({});
   );
 
   it.each([{ chain: [] }, { chain: ["--chain", "solana"] }])(
-    "onchain add looks a Solana program up ($chain)",
+    "contracts add looks a Solana program up ($chain)",
     async ({ chain }) => {
       mkdirSync(STATE, { recursive: true });
       writeFileSync(
@@ -947,7 +947,7 @@ answer({});
       });
       const { code, stderr } = await cli(
         "build",
-        "onchain",
+        "contracts",
         "add",
         "jup",
         "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4",
@@ -1125,22 +1125,22 @@ answer({});
     write(
       "canned.json",
       JSON.stringify({
-        gen: { error: { code: "onchain_missing", message: "no [onchain]" } },
+        gen: { error: { code: "contracts_missing", message: "no [contracts]" } },
       }),
     );
     const { code, stderr } = await cli("build", "test", "--root", root);
     expect(code).toBe(1);
-    expect(stderr).toContain("price: onchain_missing: no [onchain]");
+    expect(stderr).toContain("price: contracts_missing: no [contracts]");
     expect(log().map((call) => call[0])).toEqual(["manifest", "gen"]);
   });
 
   it.each(["pack", "test"])(
-    "%s generates missing onchain files before compiling Rust",
+    "%s generates missing contracts files before compiling Rust",
     async (command) => {
       write("packages/price/src/lib.rs", "");
       write(
         "packages/price/aomi.toml",
-        '[package]\nname = "price"\n[onchain."price-feed"]\nabi = "missing.json"\n',
+        '[package]\nname = "price"\n[contracts."price-feed"]\nabi = "missing.json"\n',
       );
       write(
         "canned.json",
@@ -1232,7 +1232,7 @@ answer({});
             message: "src/lib.rs already has a tool named price",
           },
         },
-        gen: { error: { code: "onchain_missing", message: "nothing to do" } },
+        gen: { error: { code: "contracts_missing", message: "nothing to do" } },
       }),
     );
     const made = await cli(
@@ -1544,7 +1544,7 @@ describe.runIf(BUILT_CORE)("aomi-build-core", () => {
     process.env.AOMI_BUILD_CORE = BUILT_CORE;
   });
 
-  it("runs the authoring loop: init, new agent, onchain add, gen, doctor, test, pack", async () => {
+  it("runs the authoring loop: init, new agent, contracts add, gen, doctor, test, pack", async () => {
     const project = join(root, "kit");
     const package_ = join(project, "packages/kit");
     const usdc = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48";
@@ -1567,7 +1567,7 @@ describe.runIf(BUILT_CORE)("aomi-build-core", () => {
       ["init", project, "--publisher", "alice"],
       ["new", "agent", "desk", "--root", project],
       [
-        "onchain",
+        "contracts",
         "add",
         "usdc",
         "--file",
@@ -1595,7 +1595,7 @@ describe.runIf(BUILT_CORE)("aomi-build-core", () => {
         expect(existsSync(join(package_, "generated/descriptor.json"))).toBe(
           true,
         );
-        expect(existsSync(join(package_, "generated/onchain.ts"))).toBe(true);
+        expect(existsSync(join(package_, "generated/contracts.ts"))).toBe(true);
       }
     }
     const toml = readFileSync(join(package_, "aomi.toml"), "utf8");
@@ -1611,7 +1611,7 @@ describe.runIf(BUILT_CORE)("aomi-build-core", () => {
     );
     expect(extra).toMatch(/^version = "0.1.0"$/m);
     expect(extra).toMatch(/^engine = "\^1.0"$/m);
-    expect(toml).toContain("[onchain.usdc]");
+    expect(toml).toContain("[contracts.usdc]");
     expect(existsSync(join(package_, "generated/descriptor.json"))).toBe(true);
     const bundle = untar(readFileSync(join(root, "dist/kit.tar")));
     expect(Object.keys(bundle)).toContain("abi/usdc.json");

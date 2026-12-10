@@ -745,7 +745,7 @@ const commands = {
         build.create("agent"),
       ),
     }),
-    onchain: routes("A package's [onchain] entries", {
+    contracts: routes("A package's [contracts] entries", {
       add: command(
         "Add an ABI or IDL from Aomi's registry, or --file",
         {
@@ -764,7 +764,7 @@ const commands = {
           arg("Label, [a-z0-9-]", "label"),
           arg("Address or program id to look up", "address", true),
         ],
-        build.addOnchain,
+        build.addContract,
       ),
     }),
     tool: routes("A package's tools", {
@@ -776,7 +776,7 @@ const commands = {
       ),
     }),
     gen: command(
-      "Write generated/ from the package's [onchain] sections",
+      "Write generated/ from the package's [contracts] sections",
       { ...json, root: rootFlag, package: packageFlag },
       [],
       build.gen,

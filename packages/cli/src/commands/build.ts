@@ -127,13 +127,13 @@ function component({ dir, name }: PackageEntry, flags: BuildFlags) {
   const source = existsSync(join(dir, "src"));
   if (source && flags.build === false && !wasm.has(name))
     throw usage(`--no-build needs --wasm ${name}=<path>`);
-  // `onchain!()` compiles `generated/descriptor.json`: refresh it from
+  // `contracts!()` compiles `generated/descriptor.json`: refresh it from
   // `aomi.toml` first, so the build never targets old contracts.
   const manifest = parseToml(readFileSync(join(dir, "aomi.toml"), "utf8"), {
     integersAsBigInt: true,
   });
   if (
-    Object.keys(manifest.onchain ?? {}).length ||
+    Object.keys(manifest.contracts ?? {}).length ||
     (source &&
       !wasm.has(name) &&
       existsSync(join(dir, "generated/descriptor.json")))
@@ -227,7 +227,7 @@ export async function check(
   if (!flags.json) {
     out(reply.release.package);
     printVersion(reply.release);
-    const chains = reply.release.manifest?.package?.chains ?? reply.release.envelope?.onchain?.chains;
+    const chains = reply.release.manifest?.package?.chains ?? reply.release.envelope?.contracts?.chains;
     if (chains?.length) out(`Chains  ${chains.map(packageChainLabel).join(", ")}`);
   }
 }
@@ -396,25 +396,25 @@ export async function addTool(
   show(flags, core(["tool", "add", name, "--package", packageFolder(flags)]));
 }
 
-/** `aomi build gen`: `generated/` from the package's `[onchain]` sections. */
+/** `aomi build gen`: `generated/` from the package's `[contracts]` sections. */
 export async function gen(flags: PackageFlags): Promise<void> {
   show(flags, core(["gen", packageFolder(flags)]));
 }
 
-type OnchainFlags = ConnectFlags &
+type ContractFlags = ConnectFlags &
   PackageFlags & {
     file?: string;
     address?: string[];
   };
 
 /**
- * `aomi build onchain add <label> [address]`: the ABI or IDL from
+ * `aomi build contracts add <label> [address]`: the ABI or IDL from
  * Aomi's registry (`--chain` for an EVM address, optional for a Solana
- * program), or `--file`, written into the package with an
- * `[onchain.<label>]` stub.
+ * program), or `--file`, written into the package with a
+ * `[contracts.<label>]` stub.
  */
-export async function addOnchain(
-  { chain, ...flags }: OnchainFlags,
+export async function addContract(
+  { chain, ...flags }: ContractFlags,
   label: string,
   address?: string,
 ): Promise<void> {
@@ -435,7 +435,7 @@ export async function addOnchain(
     );
   const deployments = (flags.address ?? []).flatMap((a) => ["--address", a]);
   const args = [
-    "onchain",
+    "contracts",
     "add",
     label,
     ...deployments,
