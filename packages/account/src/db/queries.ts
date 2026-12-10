@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
+import { noteCreatedAccount } from "../analytics";
 import { getPool } from "./pool";
 import {
   IDENTITY_SCOPES,
@@ -82,9 +83,10 @@ export async function createAomiUser(input: {
      on conflict (id) do update set
        username = coalesce(users.username, excluded.username),
        updated_at = excluded.updated_at
-     returning *`,
+     returning *, (xmax = 0) as inserted`,
     [userId, username, now],
   );
+  if (result.rows[0]?.inserted === true) noteCreatedAccount(userId);
   return mapUser(result.rows[0]);
 }
 

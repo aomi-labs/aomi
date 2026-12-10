@@ -204,7 +204,18 @@ export async function oauthClientId(
   return (await formValues(request))?.get("client_id") ?? undefined;
 }
 
-const DEVICE_CODE_GRANT = "urn:ietf:params:oauth:grant-type:device_code";
+/** The grant type and client of a token request, read without consuming it. */
+export async function oauthGrant(
+  request: Request,
+): Promise<{ grantType?: string; clientId?: string }> {
+  const values = await formValues(request);
+  return {
+    grantType: values?.get("grant_type") ?? undefined,
+    clientId: values?.get("client_id") ?? undefined,
+  };
+}
+
+export const DEVICE_CODE_GRANT = "urn:ietf:params:oauth:grant-type:device_code";
 /** The grants unauthenticated registration can hand to a public client. */
 const REGISTRATION_GRANTS = new Set([
   "authorization_code",

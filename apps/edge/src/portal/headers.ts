@@ -19,6 +19,7 @@ const PAYMENT_HEADERS = [
 /** The Rust backend's /api routes, called with an account bearer. */
 export const BACKEND_API_HEADERS: Required<HeaderPolicy> = {
   request: new Set([
+    "traceparent",
     "accept",
     "content-type",
     "aomi-agent-key",
@@ -49,6 +50,9 @@ export const AGENT_API_HEADERS: Required<HeaderPolicy> = {
     "mcp-protocol-version",
     "mcp-method",
     "mcp-name",
+    // api-server attributes a run to its client by MCP clientInfo, else by
+    // the User-Agent product token; without it every such run had no client.
+    "user-agent",
     "x-aomi-run-budget-microusd",
     "x-request-id",
   ]),
@@ -57,7 +61,7 @@ export const AGENT_API_HEADERS: Required<HeaderPolicy> = {
 
 /** Public, credential-free discovery documents. */
 export const PUBLIC_DISCOVERY_HEADERS: Required<HeaderPolicy> = {
-  request: new Set(["accept", "x-request-id"]),
+  request: new Set(["accept", "traceparent", "x-request-id"]),
   response: new Set([
     ...CACHE_HEADERS,
     ...CDN_CACHE_HEADERS,

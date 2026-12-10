@@ -4,7 +4,7 @@ import {
   Outlet,
   Scripts,
 } from "@tanstack/react-router";
-import { CookieConsent, GoogleAnalytics } from "@/components/analytics/analytics";
+import { CookieConsent, ProductAnalytics } from "@/components/analytics/analytics";
 import { SettingsInitializer } from "@/components/providers/settings-initializer";
 import { WalletProviders } from "@/components/providers/wallet-providers";
 import { GlobalError } from "@/features/errors/global-error";
@@ -83,7 +83,7 @@ export const Route = createRootRoute({
 function RootLayout() {
   return (
     <>
-      <GoogleAnalytics />
+      <ProductAnalytics />
       <WalletProviders>
         <SettingsInitializer>
           <div className="portal-viewport relative h-dvh w-full overflow-hidden">

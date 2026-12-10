@@ -18,6 +18,8 @@ vi.mock("@aomi-labs/account/better-auth", () => ({
 }));
 vi.mock("./oauth/request-policy", () => ({
   oauthClientId: async () => undefined,
+  oauthGrant: async () => ({}),
+  DEVICE_CODE_GRANT: "urn:ietf:params:oauth:grant-type:device_code",
   // The policy hands the (possibly scope-narrowed) request back to the route,
   // so the mock has to return one rather than a bare pass signal. A plain
   // function, not vi.fn(), so the global mock reset cannot strip it.

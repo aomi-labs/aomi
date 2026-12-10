@@ -1,0 +1,209 @@
+// @vitest-environment jsdom
+import { act, cleanup, renderHook } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { analyticsUrl, sanitizeCapture, useCookieConsent } from "./analytics";
+
+const never = () => false;
+
+// The pinned SDK, replaced by a recorder: tests see what the module asks of it.
+const posthog = vi.hoisted(() => {
+  const state = { optedOut: false, distinctId: "anon" };
+  return {
+    state,
+    init: vi.fn(),
+    register: vi.fn(),
+    identify: vi.fn((id: string) => void (state.distinctId = id)),
+    reset: vi.fn(),
+    opt_in_capturing: vi.fn(() => void (state.optedOut = false)),
+    opt_out_capturing: vi.fn(() => void (state.optedOut = true)),
+    has_opted_out_capturing: vi.fn(() => state.optedOut),
+    get_distinct_id: vi.fn(() => state.distinctId),
+    get_property: vi.fn(),
+  };
+});
+vi.mock("posthog-js", () => ({ default: posthog }));
+
+beforeEach(() => localStorage.clear());
+afterEach(() => {
+  cleanup();
+  vi.resetModules();
+  vi.clearAllMocks();
+  Object.assign(posthog.state, { optedOut: false, distinctId: "anon" });
+  window.history.replaceState(null, "", "/");
+});
+
+describe("analytics URLs", () => {
+  it("keeps only origin, path and utm parameters", () => {
+    expect(
+      analyticsUrl(
+        "https://user:pw@aomi.dev/pricing?utm_source=x&code=secret&utm_campaign=y#cap=abc",
+      ),
+    ).toBe("https://aomi.dev/pricing?utm_source=x&utm_campaign=y");
+    expect(analyticsUrl("not a url")).toBe("");
+  });
+
+  it("cleans every URL an event or its person properties carry", () => {
+    const capture = sanitizeCapture(
+      {
+        event: "$pageview",
+        properties: {
+          $current_url: "https://aomi.chat/settings?token=t#x",
+          $referrer: "https://partner.example/?email=a@b.c",
+          $pathname: "/settings",
+          $set_once: {
+            $initial_current_url: "https://aomi.chat/?return_to=%2Flink",
+          },
+        },
+        $set: { $current_url: "https://aomi.chat/?code=1" },
+      },
+      never,
+    );
+    expect(capture?.properties).toMatchObject({
+      $current_url: "https://aomi.chat/settings",
+      $referrer: "https://partner.example/",
+      $pathname: "/settings",
+      $set_once: { $initial_current_url: "https://aomi.chat/" },
+    });
+    expect(capture?.$set).toEqual({ $current_url: "https://aomi.chat/" });
+  });
+
+  it("drops every event on an excluded page", () => {
+    window.history.replaceState(null, "", "/link/telegram?code=secret");
+    const excluded = (location: Location) =>
+      location.pathname.startsWith("/link/");
+    expect(
+      sanitizeCapture({ event: "$pageview", properties: {} }, excluded),
+    ).toBeNull();
+  });
+});
+
+describe("consent", () => {
+  it("is pending until chosen and shared across hook instances", () => {
+    const first = renderHook(() => useCookieConsent());
+    const second = renderHook(() => useCookieConsent());
+    expect(first.result.current.showBanner).toBe(true);
+    act(() => first.result.current.acceptCookies());
+    expect(second.result.current.consent).toBe("accepted");
+    expect(localStorage.getItem("aomi-cookie-consent")).toBe("accepted");
+  });
+});
+
+describe("loading PostHog", () => {
+  async function render(consent: string | null, path = "/") {
+    if (consent) localStorage.setItem("aomi-cookie-consent", consent);
+    window.history.replaceState(null, "", path);
+    const analytics = await import("./analytics");
+    const hook = renderHook(() =>
+      analytics.useProductAnalytics({
+        token: "phc_test",
+        app: "portal",
+        excluded: (location) => location.pathname.startsWith("/link/"),
+      }),
+    );
+    await act(async () => {});
+    return { ...analytics, hook };
+  }
+
+  it("loads nothing before consent, after a decline or on an excluded page", async () => {
+    await render(null);
+    await render("declined");
+    await render("accepted", "/link/telegram?code=secret");
+    expect(posthog.init).not.toHaveBeenCalled();
+    expect(document.cookie).toBe("");
+  });
+
+  it("clears what an earlier visit stored once consent is declined", async () => {
+    localStorage.setItem("ph_phc_test_posthog", "{}");
+    sessionStorage.setItem("ph_phc_test_window_id", "w");
+    await render("declined");
+    expect(localStorage.getItem("ph_phc_test_posthog")).toBeNull();
+    expect(sessionStorage.getItem("ph_phc_test_window_id")).toBeNull();
+  });
+
+  it("starts one privacy-restricted client once consent is given", async () => {
+    await render("accepted", "/settings");
+    expect(posthog.init).toHaveBeenCalledTimes(1);
+    expect(posthog.init).toHaveBeenCalledWith(
+      "phc_test",
+      expect.objectContaining({
+        api_host: "https://us.i.posthog.com",
+        autocapture: false,
+        disable_session_recording: true,
+        disable_surveys: true,
+        advanced_disable_flags: true,
+        disable_external_dependency_loading: true,
+        person_profiles: "identified_only",
+        persistence: "localStorage",
+        disable_capture_url_hashes: true,
+        mask_personal_data_properties: true,
+        custom_personal_data_properties: expect.arrayContaining([
+          "code",
+          "state",
+          "token",
+          "return_to",
+        ]),
+      }),
+    );
+    expect(posthog.register).toHaveBeenCalledWith({
+      app: "portal",
+      $geoip_disable: true,
+    });
+  });
+
+  it("lifts an earlier decline's opt-out when consent is accepted again", async () => {
+    posthog.state.optedOut = true;
+    await render("accepted", "/settings");
+    expect(posthog.opt_in_capturing).toHaveBeenCalledWith({
+      captureEventName: false,
+    });
+  });
+
+  it("identifies an account that signed in before the client loaded", async () => {
+    const analytics = await import("./analytics");
+    analytics.identifyAccount("acct_1");
+    localStorage.setItem("aomi-cookie-consent", "accepted");
+    renderHook(() =>
+      analytics.useProductAnalytics({
+        token: "phc_test",
+        app: "portal",
+        excluded: never,
+      }),
+    );
+    await act(async () => {});
+    expect(posthog.identify).toHaveBeenCalledWith("acct_1");
+  });
+
+  it("does not start the client when consent is declined while it loads", async () => {
+    const analytics = await import("./analytics");
+    localStorage.setItem("aomi-cookie-consent", "accepted");
+    renderHook(() =>
+      analytics.useProductAnalytics({
+        token: "phc_test",
+        app: "portal",
+        excluded: never,
+      }),
+    );
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent("aomi-cookie-consent-change", { detail: "declined" }),
+      );
+    });
+    await act(async () => {});
+    expect(posthog.init).not.toHaveBeenCalled();
+  });
+
+  it("resets and opts out when consent is declined after loading", async () => {
+    const { hook } = await render("accepted", "/settings");
+    act(() => {
+      localStorage.setItem("aomi-cookie-consent", "declined");
+      window.dispatchEvent(
+        new CustomEvent("aomi-cookie-consent-change", { detail: "declined" }),
+      );
+    });
+    await act(async () => {});
+    expect(posthog.reset).toHaveBeenCalled();
+    expect(posthog.opt_out_capturing).toHaveBeenCalled();
+    hook.unmount();
+  });
+});

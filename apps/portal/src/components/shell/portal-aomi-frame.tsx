@@ -23,6 +23,7 @@ import {
   type SettingsTab,
   type WalletAccountMenuOptions,
 } from "@aomi-labs/widget/host-composition";
+import { identifyAccount } from "@aomi-labs/app-kit/analytics";
 import { useAomiRuntime } from "@aomi-labs/react";
 import { OverlayPortal } from "@/components/shell/overlay-portal";
 import {
@@ -333,6 +334,11 @@ function PortalFrameContents({
 export function PortalAomiFrame() {
   const { accountStatus, isReady } = useAomiWalletKit();
   const account = useRuntimeAccount();
+  // Portal is where a visitor's analytics identity meets their account.
+  useEffect(() => {
+    if (account === undefined) return;
+    identifyAccount(account?.kind === "user" ? account.id : null);
+  }, [account]);
   const [accountFrameScope, setAccountFrameScope] = useState(() => ({
     account,
     initialized: false,

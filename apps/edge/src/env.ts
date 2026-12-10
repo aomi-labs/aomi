@@ -57,6 +57,11 @@ export interface EdgeEnv {
   BETTER_AUTH_SECRET?: string;
   /** The public portal origin Better Auth issues for (cookies, OAuth issuer, SIWE domain). */
   BETTER_AUTH_URL?: string;
+  /**
+   * This environment's PostHog project token (public, per environment, a
+   * deploy `--var`). Unset sends no account events.
+   */
+  POSTHOG_PROJECT_TOKEN?: string;
   /** Sentry project DSN; unset leaves error reporting off. */
   SENTRY_DSN?: string;
   /** This deployment's version, for diagnostics. */

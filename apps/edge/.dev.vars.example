@@ -35,6 +35,10 @@ PRIVY_APP_ID=
 PARA_JWT_AUDIENCE=
 PARA_JWKS_URL=
 PARA_API_BASE_URL=
+# PostHog project token for account events (signed_up, signed_in,
+# mcp_connected, cli_connected). Public, one per environment; locally use the
+# isolated test project's token or leave blank to send nothing.
+POSTHOG_PROJECT_TOKEN=
 
 # Deploy-only input to scripts/deploy.mjs (not a runtime string variable):
 # PORTAL_PAGES_SERVICE names the already deployed page Worker in the same account.
