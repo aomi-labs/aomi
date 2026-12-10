@@ -60,7 +60,11 @@ describe("New agent wallet", () => {
     expect(chain("EVM + SVM")).toHaveAttribute("aria-checked", "true");
     await create();
     expect(bodies).toEqual([
-      { name: "Agent wallet", families: ["evm", "svm"] },
+      {
+        id: expect.any(String),
+        name: "Agent wallet",
+        families: ["evm", "svm"],
+      },
     ]);
     expect(onDone).toHaveBeenCalled();
   });
@@ -70,7 +74,9 @@ describe("New agent wallet", () => {
     fireEvent.click(chain("EVM"));
     expect(screen.getByText(/You get one EVM address,/)).toBeInTheDocument();
     await create();
-    expect(bodies).toEqual([{ name: "Agent wallet", families: ["evm"] }]);
+    expect(bodies).toEqual([
+      { id: expect.any(String), name: "Agent wallet", families: ["evm"] },
+    ]);
   });
 
   it("keeps the last family selected when it is clicked again", async () => {
@@ -84,6 +90,8 @@ describe("New agent wallet", () => {
         .filter((radio) => radio.getAttribute("aria-checked") === "true"),
     ).toHaveLength(1);
     await create();
-    expect(bodies).toEqual([{ name: "Agent wallet", families: ["svm"] }]);
+    expect(bodies).toEqual([
+      { id: expect.any(String), name: "Agent wallet", families: ["svm"] },
+    ]);
   });
 });

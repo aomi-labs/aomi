@@ -49,6 +49,8 @@ export function NewAgentWalletStep({
 }) {
   const aomi = useShellAomi();
   const refresh = useRefreshWallets();
+  // One id per sheet, so a repeated submit answers the same wallet.
+  const [id] = useState(() => crypto.randomUUID());
   const [name, setName] = useState("Agent wallet");
   const [chains, setChains] = useState<Chains>("both");
   const [busy, setBusy] = useState(false);
@@ -60,6 +62,7 @@ export function NewAgentWalletStep({
     setError(null);
     try {
       await aomi.account.wallets.createAgentWallet({
+        id,
         name: trimmed,
         families: FAMILIES[chains],
       });
