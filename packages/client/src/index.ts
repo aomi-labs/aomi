@@ -487,6 +487,7 @@ export {
 } from "./transaction-safety";
 export type {
   TransactionSafetyMode,
+  TransactionSafetyRequestMode,
   TransactionSafetyPolicy,
   TransactionSafetyAssessment,
   TransactionSafetyDecision,

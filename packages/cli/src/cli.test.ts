@@ -2583,3 +2583,12 @@ describe("aomi policy", () => {
     expect((await cli("rules")).code).toBe(2);
   });
 });
+
+describe("aomi guard", () => {
+  it("asks before turning on Yolo and changes nothing without --yes", async () => {
+    const { code, stderr } = await cli("guard", "yolo", "--thread", "t1");
+    expect(code).toBe(2);
+    expect(stderr).toContain("Pass --yes outside a terminal");
+    expect(requests.some((r) => r.key.startsWith("PUT"))).toBe(false);
+  });
+});

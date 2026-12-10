@@ -6,6 +6,8 @@ import { validatePipelineArguments } from "./pipeline/schema";
 
 type Schemas = components["schemas"];
 export type TransactionSafetyMode = Schemas["TransactionSafetyMode"];
+/** A mode one request may ask for. Yolo is set only on a thread, by its owner. */
+export type TransactionSafetyRequestMode = Exclude<TransactionSafetyMode, "yolo">;
 export type TransactionSafetyPolicy = Schemas["TransactionSafetyPolicy"];
 export type TransactionSafetyAssessment = Schemas["GuardAssessment"];
 export type TransactionSafetyDecision = Schemas["TransactionSafetyDecision"];

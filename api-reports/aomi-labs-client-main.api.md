@@ -3921,7 +3921,7 @@ export type PipelineDirectoryEntryKind = "directory" | "operation" | "document";
 export interface PipelineExecutionScope {
     agent?: string;
     packages?: string[];
-    transactionSafetyMode?: TransactionSafetyMode;
+    transactionSafetyMode?: TransactionSafetyRequestMode;
 }
 
 // @public (undocumented)
@@ -3953,7 +3953,7 @@ export interface PipelineMutationOptions {
     idempotencyKey?: string;
     // (undocumented)
     paymentSignature?: string;
-    transactionSafetyMode?: TransactionSafetyMode;
+    transactionSafetyMode?: TransactionSafetyRequestMode;
 }
 
 // @public (undocumented)
@@ -4976,6 +4976,9 @@ export function transactionSafetyPolicy(value: unknown): TransactionSafetyPolicy
 
 // @public (undocumented)
 export type TransactionSafetyProjection = Schemas$2["TransactionSafetyProjection"];
+
+// @public
+export type TransactionSafetyRequestMode = Exclude<TransactionSafetyMode, "yolo">;
 
 // @public
 export class TransactionSafetyTransport {

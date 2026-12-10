@@ -577,6 +577,7 @@ const commands = {
       ...conn,
       account: yes("The account default"),
       thread: text("This thread", { placeholder: "id" }),
+      yes: yes("Turn on Yolo without asking"),
     },
     [arg("strict, balanced or yolo", "mode", true)],
     guard,

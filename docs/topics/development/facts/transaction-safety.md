@@ -24,7 +24,7 @@ match the labels:
 | Balanced | `balanced` | yes             | Blocks critical guard findings       |
 | Yolo     | `yolo`     | no, chat only   | Runs even when guards flag it        |
 
-The UI has two surfaces:
+The UI has these surfaces:
 
 - **Composer "Guard policy" selector** (`SafetySelect`, next to the model
   picker). It sets the current chat's level. Choosing Yolo needs one inline
@@ -32,6 +32,8 @@ The UI has two surfaces:
   new chat, the thread is created and saved before the first message is sent.
   Signed out, the selector shows the default level and is disabled. Hosts hide
   it with `hideSafety`.
+- **CLI.** `/guard` in chat and `aomi guard yolo` both ask before turning on
+  Yolo for a thread. A script passes `aomi guard yolo --yes`.
 - **Settings "Safety" tab** (tab id `policy`). Under "Guard policy · Default
   for new chats" the user picks Strict or Balanced. Wallet signing settings sit
   below. Changing the default does not change existing chats. Loading the
@@ -55,7 +57,10 @@ cannot create another Submit for an uncertain attempt. Ordered Send all checks
 the remaining cohort and stops when any leg is blocked, stale or unavailable.
 
 Standalone EVM Pipeline build requests accept the optional top-level
-`transactionSafetyMode` (`strict`, `balanced`, or `yolo`). When a
+`transactionSafetyMode` (`strict` or `balanced`, typed
+`TransactionSafetyRequestMode`). A request cannot ask for Yolo: the backend
+refuses it with `transaction_safety_yolo_thread_only`, and a Build runs as Yolo
+only when its thread's owner set the thread to Yolo. When a
 request omits it, the backend uses the thread's saved policy, then the account
 default. An explicit request value overrides both for that request. Portable
 EVM Builds seal the mode they were prepared under. A later simulate or commit

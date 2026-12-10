@@ -155,7 +155,7 @@ describe("PipelineTransport", () => {
 });
 
 describe("EVM request transaction safety", () => {
-  it.each([undefined, "strict", "balanced", "yolo"] as const)(
+  it.each([undefined, "strict", "balanced"] as const)(
     "carries %s only when selected by the caller",
     async (mode) => {
       const fetch = vi.fn().mockImplementation(async () => Response.json({}));

@@ -237,13 +237,13 @@ describe("aomi.pipeline", () => {
       },
     });
     const commit = await build.commit({
-      transactionSafetyMode: "yolo",
+      transactionSafetyMode: "balanced",
     });
     expect(commit.ref).toBe(svmView.commit_id);
     expect(calls.at(-1)).toMatchObject({
       path: "/v1/pipeline/svm/commit",
       search: "?agent=acme%2Fjupiter",
-      body: { transactionSafetyMode: "yolo" },
+      body: { transactionSafetyMode: "balanced" },
     });
     await commit.refresh();
     expect(calls.at(-1)?.path).toBe(
