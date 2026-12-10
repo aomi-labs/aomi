@@ -851,6 +851,7 @@ export type AomiAgentWalletConnection = {
 
 // @public (undocumented)
 export type AomiAgentWalletCreate = {
+    id?: string;
     name: string;
     families?: AomiWalletFamily[];
 };

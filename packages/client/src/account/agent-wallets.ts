@@ -78,6 +78,12 @@ export type AomiAgentWallets = {
 };
 
 export type AomiAgentWalletCreate = {
+  /**
+   * A UUID you pick and keep: a create repeated with it answers the wallet
+   * the first one made, so a retry never makes a second. Another account's
+   * id is a 409 `agent_wallet_id_taken`.
+   */
+  id?: string;
   name: string;
   families?: AomiWalletFamily[];
 };

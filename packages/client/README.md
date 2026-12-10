@@ -274,8 +274,11 @@ import { Aomi, oauth } from "@aomi-labs/client";
 
 const aomi = new Aomi({ auth: oauth({ clientName: "My agents", onCode }) });
 
-// Once per agent: keep wallet.id next to your agent in your own database.
-const wallet = await aomi.account.wallets.createAgentWallet({
+// Once per agent: pick the wallet's id, keep it next to your agent in your
+// own database, then create. A retry with the same id answers the same wallet.
+const storedWalletId = crypto.randomUUID();
+await aomi.account.wallets.createAgentWallet({
+  id: storedWalletId,
   name: "Research bot",
 });
 

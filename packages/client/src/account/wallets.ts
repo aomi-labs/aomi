@@ -133,6 +133,7 @@ export class AccountWalletsTransport {
    * Create an agent wallet with both families unless `families` narrows it.
    * The portal session or an OAuth client with `aomi:act`; every connection,
    * the one that made it included, starts in its default ask mode on it.
+   * Pass `id` to make retries safe.
    */
   async createAgentWallet(
     input: AomiAgentWalletCreate,
