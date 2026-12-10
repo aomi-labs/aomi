@@ -244,7 +244,8 @@ export function useProductAnalytics(input: {
           custom_personal_data_properties: CREDENTIAL_PARAMS,
           before_send: (capture) => sanitizeCapture(capture, excluded),
         });
-        posthog.register({ app });
+        // Never geolocated, like Edge's and the Backend's events.
+        posthog.register({ app, $geoip_disable: true });
         return posthog;
       });
       void client.then(

@@ -145,7 +145,10 @@ describe("loading PostHog", () => {
         ]),
       }),
     );
-    expect(posthog.register).toHaveBeenCalledWith({ app: "portal" });
+    expect(posthog.register).toHaveBeenCalledWith({
+      app: "portal",
+      $geoip_disable: true,
+    });
   });
 
   it("lifts an earlier decline's opt-out when consent is accepted again", async () => {

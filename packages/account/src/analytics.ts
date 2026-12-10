@@ -78,7 +78,6 @@ const SIGN_IN_METHODS: Record<string, string> = {
 export function signInMethod(path: string | undefined): string {
   if (!path) return "other";
   if (path.startsWith("/callback/")) return "social";
-  if (path.startsWith("/device/")) return "device";
   return SIGN_IN_METHODS[path] ?? "other";
 }
 

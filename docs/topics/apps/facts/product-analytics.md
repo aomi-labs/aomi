@@ -19,7 +19,7 @@ PostHog holds product analytics: the acquisition and activation funnels for Chat
 ## Browser (Landing and Portal)
 
 - `@aomi-labs/app-kit/analytics` starts the pinned `posthog-js` SDK only after the visitor accepts cookies. The SDK is a separate chunk served from the app's own origin and loads no further PostHog scripts. Before consent nothing is requested, stored or sent; declining later opts out and clears PostHog's storage, and accepting again lifts that opt-out. Landing (aomi.dev) and Portal (aomi.chat) are separate sites, so each asks for consent itself.
-- Collection is pageviews with UTM attribution: no autocapture, session recording, surveys, heatmaps or feature flags.
+- Collection is pageviews with UTM attribution, never geolocated (`$geoip_disable`): no autocapture, session recording, surveys, heatmaps or feature flags.
 - Every URL an event carries keeps only its origin, path and `utm_*` parameters. PostHog keeps its state in the site's localStorage, never in a cookie, and the first URL it stores has fragments dropped and credential-bearing parameters (`code`, `state`, `token`, `return_to` and similar) masked.
 - Declining clears every `ph_*` key PostHog stored, including from an earlier visit.
 - Pages whose URL carries a capability or a code are never captured: Landing's Build review links (`/b/…`), and Portal's `/link/…`, `/oauth/…` and any `return_to` page.
@@ -37,6 +37,6 @@ Edge owns authentication events. They are keyed by the canonical account id, car
 | `cli_connected` | A successful device grant | same as `mcp_connected` |
 | `$create_alias` | A guest account merged into the account it signed in to | `alias` (the guest's account id) |
 
-`method` is one of `evm_wallet`, `solana_wallet`, `provider`, `social`, `device`, `other`. `client` is the CIMD client's host or the registered client name reduced to a lowercase `[a-z0-9._/-]` token of at most 64 characters.
+`method` is one of `evm_wallet`, `solana_wallet`, `provider`, `social`, `other`. `client` is the CIMD client's host or the registered client name reduced to a lowercase `[a-z0-9._/-]` token of at most 64 characters.
 
 Each event's PostHog `uuid` is derived from its deduplication key (the session, the Better Auth user, the grant's token id, or the merged guest) and its timestamp is when the fact happened, so a replayed event is stored once. Backend task outcomes (`task_completed`) are product-mono's.

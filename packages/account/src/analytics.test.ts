@@ -45,7 +45,6 @@ describe("account analytics", () => {
     ["/siws/verify", "solana_wallet"],
     ["/aomi/provider/exchange", "provider"],
     ["/callback/github", "social"],
-    ["/device/token", "device"],
     ["/anything/else", "other"],
     [undefined, "other"],
   ])("names the sign-in method of %s as %s", (path, method) => {
