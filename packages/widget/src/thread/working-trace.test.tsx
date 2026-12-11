@@ -559,10 +559,66 @@ describe("WorkingTrace", () => {
           collapseReady
         />,
       );
-      act(() => vi.advanceTimersByTime(1_000));
       expect(header).toHaveAttribute("aria-expanded", "false");
       expect(fold(header)).toHaveAttribute("aria-hidden", "true");
     } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("reflects new live burst steps immediately without artificial dwell", () => {
+    const first = buildTraceItems([tool("tool-1", "get_chain_context")], []);
+    const second = buildTraceItems(
+      [
+        tool("tool-1", "get_chain_context"),
+        tool("tool-2", "get_block_number", undefined),
+      ],
+      [],
+    );
+    const { container, rerender } = render(
+      <WorkingTrace running items={first} revealed={1} />,
+    );
+    const line = container.querySelector<HTMLButtonElement>(
+      ".aui-trace-burst > button",
+    )!;
+    expect(line).not.toHaveTextContent("2 steps");
+
+    rerender(<WorkingTrace running items={second} revealed={2} />);
+    expect(line).toHaveTextContent(/block number/i);
+    expect(line).toHaveTextContent("2 steps");
+  });
+
+  it("does not read Swap innerHTML on 1s clock ticks while running", () => {
+    vi.useFakeTimers();
+    const descriptor = Object.getOwnPropertyDescriptor(
+      Element.prototype,
+      "innerHTML",
+    );
+    let reads = 0;
+    Object.defineProperty(Element.prototype, "innerHTML", {
+      configurable: true,
+      get() {
+        reads += 1;
+        return descriptor?.get?.call(this) ?? "";
+      },
+      set(value: string) {
+        descriptor?.set?.call(this, value);
+      },
+    });
+    try {
+      render(
+        <WorkingTrace
+          running
+          items={buildTraceItems([tool("tool-1", "get_chain_context")], [])}
+          revealed={1}
+        />,
+      );
+      reads = 0;
+      act(() => vi.advanceTimersByTime(3_000));
+      expect(reads).toBe(0);
+    } finally {
+      if (descriptor)
+        Object.defineProperty(Element.prototype, "innerHTML", descriptor);
       vi.useRealTimers();
     }
   });

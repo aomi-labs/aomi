@@ -1,6 +1,6 @@
 "use client";
 
-import { type FC, useEffect, useMemo, useRef, useState } from "react";
+import { type FC, useEffect, useMemo, useRef } from "react";
 import type { ToolCallMessagePart } from "@assistant-ui/react";
 import { CaretDownIcon, CaretRightIcon } from "@/icons/ui-icons";
 import { useChatViewFlag, type TaskRunState } from "@aomi-labs/react";
@@ -48,46 +48,6 @@ type Step = {
   done: boolean;
   failed: boolean;
 };
-
-/** A line stays this long before it may change again. */
-const DWELL_MS = 900;
-/** Calls that arrive together settle into one change. */
-const SETTLE_MS = 160;
-
-/** How many steps the line speaks for, in calm beats. */
-function useBeat(count: number, live: boolean): { from: number; to: number } {
-  const [beat, setBeat] = useState({
-    from: 0,
-    to: live ? Math.min(count, 1) : count,
-  });
-  const changed = useRef(0);
-  const started = useRef(false);
-  useEffect(() => {
-    if (!live) {
-      setBeat({ from: 0, to: count });
-      return;
-    }
-    if (count === beat.to) return;
-    const wait = Math.max(SETTLE_MS, changed.current + DWELL_MS - Date.now());
-    const timer = setTimeout(() => {
-      changed.current = Date.now();
-      // The first call of a batch shows at once; its batch keeps it.
-      const first = !started.current;
-      started.current = true;
-      setBeat((before) => ({
-        from: first ? 0 : Math.min(before.to, count - 1),
-        to: count,
-      }));
-    }, wait);
-    return () => clearTimeout(timer);
-  }, [count, live, beat.to]);
-  return live
-    ? {
-        from: Math.min(beat.from, Math.max(0, count - 1)),
-        to: Math.min(beat.to, count),
-      }
-    : { from: 0, to: count };
-}
 
 function useSteps(
   items: readonly TraceItem[],
@@ -203,20 +163,15 @@ export const TraceBurst: FC<{
   const { packages } = useTraceAttribution();
   const [open, setOpen] = useChatViewFlag(`${viewKey}:line`, false);
   const [all, setAll] = useChatViewFlag(`${viewKey}:all`, false);
-  const beat = useBeat(steps.length, live);
   const mounted = useRef(0);
   useEffect(() => {
     mounted.current = steps.length;
-  });
+  }, [steps.length]);
 
-  const shown = steps.slice(0, Math.max(1, beat.to));
   const plain = live && !open;
-  const part = plain
-    ? steps.slice(beat.from, Math.max(beat.from + 1, beat.to))
-    : shown;
+  const part = plain ? steps.slice(-1) : steps;
   const label = burstSummary(part.map((step) => step.label));
-  const single = plain && part.length === 1;
-  const head = single ? part[0] : lineIcon(part);
+  const head = plain && part.length === 1 ? part[0] : lineIcon(part);
   const chip = head?.step?.chips.find((item) => item.packageId);
   const Icon =
     packages?.find((item) => item.id === chip?.packageId)?.Icon ??
@@ -228,7 +183,7 @@ export const TraceBurst: FC<{
         3,
       )
     : [];
-  const count = shown.reduce(
+  const count = steps.reduce(
     (total, { item }) =>
       total + 1 + (item.kind === "agent" ? agentStepCount(item.run) : 0),
     0,
