@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { EdgeEnv } from "./env";
 import { handleRequest } from "./handler";
@@ -7,6 +7,7 @@ import { isAllowedCorsOrigin } from "./kernel/cors";
 import { config, portalHostRedirects } from "./kernel/config";
 import { rankOrigins, resolvePool, routingKeyFor } from "./kernel/pool";
 import { resolveRoute } from "./api/routes";
+import { PLACEMENT_TTL_MS, resetPlacementCache } from "./api/surface";
 import type { FetchLike } from "./kernel/proxy";
 import { wellKnownX402 } from "./api/x402";
 
@@ -387,6 +388,10 @@ const multiEnv: EdgeEnv = {
 };
 
 describe("multi-origin load balancing", () => {
+  beforeEach(() => {
+    resetPlacementCache();
+  });
+
   it("parses BACKEND_ORIGINS and has no single-origin fallback", () => {
     expect(resolvePool(multiEnv)).toEqual(ORIGINS);
     expect(resolvePool(env)).toEqual([
@@ -422,6 +427,49 @@ describe("multi-origin load balancing", () => {
     expect(onlyAvailableHere).not.toBe(staticHome);
     expect([...probes].sort()).toEqual([...ORIGINS].sort());
     expect(origins).toEqual([onlyAvailableHere]);
+  });
+
+  it("caches hosted-agent availability within TTL and invalidates on 404/503", async () => {
+    vi.useFakeTimers();
+    try {
+      let probes = 0;
+      let upstreamStatus = 200;
+      const send = () =>
+        handleRequest(
+          new Request("https://api.aomi.dev/api/thread/state?agent=acme%2Ftrader"),
+          multiEnv,
+          async (request) => {
+            const target = new URL(request.url);
+            if (target.pathname === "/availability") {
+              probes += 1;
+              return new Response("OK", {
+                status: target.origin === ORIGINS[1] ? 200 : 404,
+              });
+            }
+            return new Response("ok", { status: upstreamStatus });
+          },
+        );
+      expect((await send()).status).toBe(200);
+      expect(probes).toBe(ORIGINS.length);
+
+      // Second request within TTL reuses cached placement without probing.
+      expect((await send()).status).toBe(200);
+      expect(probes).toBe(ORIGINS.length);
+
+      // Upstream 503 invalidates the cached placement so the next request re-probes.
+      upstreamStatus = 503;
+      expect((await send()).status).toBe(503);
+      upstreamStatus = 200;
+      expect((await send()).status).toBe(200);
+      expect(probes).toBe(ORIGINS.length * 2);
+
+      // Advancing past TTL also forces a fresh probe.
+      await vi.advanceTimersByTimeAsync(PLACEMENT_TTL_MS + 1);
+      expect((await send()).status).toBe(200);
+      expect(probes).toBe(ORIGINS.length * 3);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("abandons a hung availability probe and serves from a healthy origin", async () => {
