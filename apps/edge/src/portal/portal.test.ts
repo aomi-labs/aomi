@@ -18,11 +18,13 @@ import { resetEdgeServices } from "../identity";
 import type { FetchLike } from "../kernel/proxy";
 import { resetJwksCache } from "./jwks";
 import { portalContext } from "./context";
+import { resetAccountIdCache } from "./principal";
 
 // The account layer, faked in-process: who a cookie, session bearer or widget
 // session belongs to, which partner widget a client registered, and the keys.
 const account = vi.hoisted(() => ({
   lookups: 0,
+  accountResolves: 0,
   sessionFails: false,
   /** How long ago every session signed in; `null` leaves the creation time out. */
   sessionAgeMs: 0 as number | null,
@@ -59,9 +61,12 @@ vi.mock("@aomi-labs/account/account", async (importOriginal) => ({
     betterAuthUserId,
   }: {
     betterAuthUserId: string;
-  }) => ({
-    id: SESSIONS[betterAuthUserId.slice(3)]!.sub,
-  }),
+  }) => {
+    account.accountResolves += 1;
+    return {
+      id: SESSIONS[betterAuthUserId.slice(3)]!.sub,
+    };
+  },
 }));
 vi.mock("@aomi-labs/account/widget-auth", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@aomi-labs/account/widget-auth")>()),
@@ -319,9 +324,11 @@ beforeEach(() => {
   seen = [];
   mcpReply = null;
   account.lookups = 0;
+  account.accountResolves = 0;
   account.sessionFails = false;
   account.sessionAgeMs = 0;
   resetJwksCache();
+  resetAccountIdCache();
   resetEdgeServices();
 });
 
@@ -380,6 +387,19 @@ describe("portal surface: sessions", () => {
     expect(response.headers.get("www-authenticate")).toContain(
       `resource_metadata="${PORTAL}/.well-known/oauth-protected-resource/v1/agent"`,
     );
+    expect(account.lookups).toBe(0);
+  });
+
+  it("reuses the canonical account id across hot session requests while still checking session validity", async () => {
+    for (let i = 0; i < 3; i += 1) {
+      const response = await portal("/v1/agent/sessions?limit=2", {
+        headers: { cookie: "session=user" },
+        origin: PORTAL,
+      });
+      expect(response.status).toBe(200);
+    }
+    expect(account.lookups).toBe(3);
+    expect(account.accountResolves).toBe(1);
   });
 
   it("lets the portal session set and clear a person key with the credentials scope", async () => {
