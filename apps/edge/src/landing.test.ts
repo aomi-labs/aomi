@@ -40,6 +40,18 @@ describe("Landing surface", () => {
   });
 
   it.each([
+    ["GET", "/api/public/catalog/models", "/api/thread/models"],
+    ["GET", "/api/public/catalog/packages", "/api/catalog/packages"],
+  ])("serves %s %s from the public catalog", async (method, path, upstream) => {
+    const { fetchImpl, pages, response } = call(method, path);
+    expect((await response).status).toBe(200);
+    expect(pages).not.toHaveBeenCalled();
+    expect(fetchImpl.mock.calls[0]![0].url).toBe(
+      `https://backend.example${upstream}`,
+    );
+  });
+
+  it.each([
     ["GET", "/api/sessions"],
     ["PATCH", "/api/sessions/thread-1"],
     ["GET", "/api/account"],
