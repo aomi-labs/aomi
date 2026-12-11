@@ -64,11 +64,11 @@ verification are independent.
   (`AOMI_BUILD_CORE`, or the platform's optional dependency, published for
   linux-x64 and darwin-arm64 only; another platform gets a clear refusal):
   `init`,
-  `new package|agent`, `onchain add` (the CLI fetches a registry lookup
+  `new package|agent`, `contracts add` (the CLI fetches a registry lookup
   through the pipeline's `evm_get_contract`/`svm_get_program`), `tool add`,
   `gen`, `doctor`, and `manifest`, which lists the root's packages and agents.
 - Registry lookups accept an EVM chain word or numeric id for an EVM address and optional `--chain solana` for a Solana program id. The Solana cluster is selected separately.
-- Before a local package build, the CLI generates the descriptor and TypeScript bindings from the manifest’s onchain entries, including on a fresh checkout.
+- Before a local package build, the CLI generates the descriptor and TypeScript bindings from the manifest’s `[contracts]` entries, including on a fresh checkout.
 - PR CI and both native npm platform builds compile the same pinned public
   `aomi-labs/aomi-sdk` commit with its tracked `Cargo.lock` and `--locked`.
 - `aomi build test`, `pack` and `publish` build each package folder with

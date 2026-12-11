@@ -6,7 +6,7 @@ description: Build an Aomi package from API documentation, a spec, or a product 
 # Aomi Build
 
 A package is a `wasm32-wasip2` WebAssembly component built with `aomi-sdk` 8,
-or a text-only folder of skills and `[onchain]` contract facts. Its `aomi.toml`
+or a text-only folder of skills and `[contracts]` facts. Its `aomi.toml`
 declares identity, secret slots, network hosts, capabilities and limits. Tools
 implement `aomi_sdk::Tool` with typed `Args`, return `Outcome::data`,
 `Outcome::stage` or `Outcome::sign`, and are exported with

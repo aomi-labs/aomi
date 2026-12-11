@@ -1304,7 +1304,7 @@ describe("aomi library", () => {
     prepares: ["evm"],
     ...more,
   });
-  // The host summary lists unserved chains and misses `[onchain]` writes;
+  // The host summary lists unserved chains and misses `[contracts]` writes;
   // the CLI reads the row as the Library panel does.
   const vaultScope = {
     hash: "sha256:vault",
