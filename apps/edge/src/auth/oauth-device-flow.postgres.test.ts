@@ -126,6 +126,7 @@ describePostgres("production Better Auth OAuth device route", () => {
     expect(approved.response.status).toBe(200);
     expect(approved.body).toEqual({ success: true });
 
+    posthogEvents.length = 0;
     const token = await formRequest("/oauth2/token", {
       grant_type: deviceGrant,
       device_code: deviceCode,
@@ -139,6 +140,16 @@ describePostgres("production Better Auth OAuth device route", () => {
       token_type: "Bearer",
       scope,
     });
+    // The CLI funnel start: one cli_connected for the approving account.
+    expect(posthogEvents).toEqual([
+      expect.objectContaining({
+        event: "cli_connected",
+        distinct_id: expect.any(String),
+        properties: expect.objectContaining({
+          resource_kind: expect.stringMatching(/^(agentRest|pipelineRest)$/),
+        }),
+      }),
+    ]);
   });
 
   async function jsonRequest(
@@ -459,13 +470,22 @@ function restoreEnv(name: string, value: string | undefined): void {
 }
 
 /** The edge Worker as a portal host serves it, against this suite's database. */
+/** Account events the edge sent to PostHog. */
+const posthogEvents: Array<Record<string, any>> = [];
+
 function edgeRoute(origin: string, nodeEnv = "development") {
   const env = {
     ...process.env,
     NODE_ENV: nodeEnv,
     PORTAL_HOSTS: new URL(origin).host,
     PORTAL_UPSTREAM_ORIGIN: "http://pages.invalid",
+    POSTHOG_PROJECT_TOKEN: "phc_test",
   } as unknown as EdgeEnv;
-  const route = (request: Request) => handleRequest(request, env, fetch);
+  const route = (request: Request) =>
+    handleRequest(request, env, async (outbound) => {
+      if (outbound.url !== "https://us.i.posthog.com/batch/") return fetch(outbound);
+      posthogEvents.push(...((await outbound.json()) as { batch: [] }).batch);
+      return Response.json({ status: 1 });
+    });
   return { GET: route, POST: route };
 }

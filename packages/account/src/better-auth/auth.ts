@@ -26,6 +26,8 @@ import { canonicalSiwe } from "./canonical-siwe";
 import { aomiSiwsPlugin } from "./siws";
 import { aomiProviderAuthPlugin } from "./provider-plugin";
 import { aomiAccountMergePlugin } from "./account-merge-plugin";
+import { aomiAnalyticsPlugin } from "./analytics-plugin";
+import { noteCreatedAccount } from "../analytics";
 import { aomiSiweWalletAppPlugin, withSiweWalletApp } from "./siwe-wallet-app";
 import { aomiWidgetOAuthBootstrapPlugin } from "./widget-bootstrap-plugin";
 import { observeBetterAuthFailure } from "./failure-observer";
@@ -182,6 +184,9 @@ export function createAuth(input: Env) {
       onError: observeBetterAuthFailure,
     },
     databaseHooks: {
+      // A user created while serving a request is that request's sign-up
+      // (aomiAnalyticsPlugin records it once the session exists).
+      user: { create: { after: async (user) => noteCreatedAccount(user.id) } },
       session: {
         delete: {
           // Signing out ends the MCP grants the session gave: Better Auth keeps
@@ -430,6 +435,8 @@ export function createAuth(input: Env) {
       aomiAccountMergePlugin(),
       aomiSiweWalletAppPlugin(),
       aomiWidgetOAuthBootstrapPlugin(),
+      // Last: the hooks above settle which account a new session opens.
+      aomiAnalyticsPlugin(),
     ],
   });
 }

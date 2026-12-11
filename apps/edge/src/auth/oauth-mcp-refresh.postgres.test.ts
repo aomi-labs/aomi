@@ -31,10 +31,22 @@ vi.stubGlobal(
     if ([cimdClientId, jwtClientId, extraGrantClientId].includes(url))
       return fetchMetadata(url, init);
     if (url === jwksUri) return fetchJwks(url, init);
+    if (url === "https://us.i.posthog.com/batch/") return capturePostHog(input);
     return realFetch(input, init);
   },
 );
 afterAll(() => vi.unstubAllGlobals());
+// Account events the edge sends to PostHog, one entry per batched event.
+const posthogEvents: Array<Record<string, unknown>> = [];
+async function capturePostHog(input: RequestInfo | URL): Promise<Response> {
+  const body = (await (input as Request).json()) as {
+    api_key: string;
+    batch: Array<Record<string, unknown>>;
+  };
+  expect(body.api_key).toBe("phc_test");
+  posthogEvents.push(...body.batch);
+  return Response.json({ status: 1 });
+}
 
 import type { EdgeEnv } from "../env";
 import { handleRequest } from "../handler";
@@ -334,8 +346,30 @@ describePostgres("MCP grants keep a refresh token", () => {
         code_verifier: verifier,
         resource,
       };
+      posthogEvents.length = 0;
       const token = await tokenRequest(exchange);
       expect(token.response.status, JSON.stringify(token.body)).toBe(200);
+      // The grant is the MCP funnel start, attributed to the client and the
+      // account in the token, with nothing a client typed but a bounded token.
+      const tokenClaims = accessTokenClaims(token.body) as Record<string, unknown>;
+      expect(posthogEvents).toEqual([
+        expect.objectContaining({
+          event: "mcp_connected",
+          distinct_id: tokenClaims["https://aomi.dev/canonical_user_id"],
+          uuid: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/),
+          properties: expect.objectContaining({
+            client: dcr
+              ? expect.stringMatching(/^aomi-mcp-client-[0-9a-f-]{36}$/)
+              : strategy === "cimd-extra-grant"
+                ? "web-client.example"
+                : "client.example",
+            resource_kind: path === "/" ? "mcp" : "agentMcp",
+            principal_class: "guest",
+            $geoip_disable: true,
+            $ip: null,
+          }),
+        }),
+      ]);
       // Without this the grant cannot outlive one access token.
       const refreshToken = requiredString(token.body, "refresh_token");
       expect(scopesOf(token.body)).toContain("offline_access");
@@ -357,6 +391,8 @@ describePostgres("MCP grants keep a refresh token", () => {
         client_id: clientId,
       });
       expect(refreshed.response.status).toBe(200);
+      // A refresh is not a new connection.
+      expect(posthogEvents).toHaveLength(1);
       expect(accessTokenClaims(refreshed.body)).toMatchObject({
         aud: resource,
       });
@@ -809,6 +845,7 @@ function edgeRoute(origin: string, nodeEnv = "development") {
     NODE_ENV: nodeEnv,
     PORTAL_HOSTS: new URL(origin).host,
     PORTAL_UPSTREAM_ORIGIN: "http://pages.invalid",
+    POSTHOG_PROJECT_TOKEN: "phc_test",
   } as unknown as EdgeEnv;
   const route = (request: Request) => handleRequest(request, env, fetch);
   return { GET: route, POST: route };

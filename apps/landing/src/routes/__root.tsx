@@ -3,11 +3,11 @@ import {
   HeadContent,
   Outlet,
   Scripts,
-  useRouterState,
 } from "@tanstack/react-router";
 import type { QueryClient } from "@tanstack/react-query";
 import { COLOR_THEME_INIT_SCRIPT } from "@/features/marketing/color-theme";
 import NotFound from "@/components/not-found";
+import { ProductAnalytics } from "@/components/product-analytics";
 import "@/styles/globals.css";
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   {
@@ -28,15 +28,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     notFoundComponent: NotFound,
   },
 );
-const gaId = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
 function RootDocument({ children }: { children: React.ReactNode }) {
-  // A Build review link carries its capability in the fragment, so analytics
-  // never loads on that page.
-  const reviewPage = useRouterState({
-    select: (state) => state.location.pathname.startsWith("/b/"),
-  });
-  const analytics =
-    gaId && gaId !== "G-XXXXXXXXXX" && !reviewPage ? gaId : undefined;
   return (
     <html
       lang="en"
@@ -50,19 +42,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       <body className="min-h-screen antialiased">
         {children}
         <Scripts />
-        {analytics && (
-          <>
-            <script
-              async
-              src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(analytics)}`}
-            />
-            <script
-              dangerouslySetInnerHTML={{
-                __html: `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config',${JSON.stringify(analytics)});`,
-              }}
-            />
-          </>
-        )}
+        <ProductAnalytics />
       </body>
     </html>
   );

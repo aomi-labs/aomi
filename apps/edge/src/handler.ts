@@ -1,4 +1,5 @@
 import { withDatabase } from "@aomi-labs/account";
+import { collectAccountAnalytics } from "@aomi-labs/account/analytics";
 
 import { rcOidcConfig } from "./api/rc-oidc";
 import { AGENT_PATH } from "./api/routes";
@@ -9,7 +10,9 @@ import type { EdgeEnv } from "./env";
 import { withSecurityHeaders } from "./kernel/cors";
 import { config } from "./kernel/config";
 import { EdgeError, errorResponse } from "./kernel/errors";
+import { sendAccountAnalytics } from "./kernel/posthog";
 import { wait, type FetchLike, type WaitLike } from "./kernel/proxy";
+import { startTrace } from "./kernel/trace";
 import { handleLandingRequest, isLandingHost } from "./landing";
 import { portalContext } from "./portal/context";
 import { handlePortalRequest } from "./portal/routes";
@@ -22,12 +25,13 @@ export type { EdgeEnv } from "./env";
  * and speaks the one inside shape the Rust services expect.
  */
 export async function handleRequest(
-  request: Request,
+  incoming: Request,
   env: EdgeEnv,
   fetchImpl: FetchLike = (input, init) => fetch(input, init),
   waitImpl: WaitLike = wait,
   waitUntil?: (promise: Promise<unknown>) => void,
 ): Promise<Response> {
+  const request = startTrace(incoming);
   const requestUrl = new URL(request.url);
   const redirect = config(env).portal.redirects.get(requestUrl.host.toLowerCase());
   if (redirect)
@@ -38,11 +42,19 @@ export async function handleRequest(
         location: `${redirect}${requestUrl.pathname}${requestUrl.search}`,
       },
     }));
+  // Account events recorded while serving the request go to PostHog after it.
+  const withAnalytics = async (fn: () => Promise<Response>): Promise<Response> => {
+    const { result, events } = await collectAccountAnalytics(fn);
+    const sent = sendAccountAnalytics(env.POSTHOG_PROJECT_TOKEN, env.EDGE_TOPOLOGY ?? "dev", events, fetchImpl);
+    if (waitUntil) waitUntil(sent);
+    else await sent;
+    return result;
+  };
   const portal = portalContext(request, env, fetchImpl, waitImpl);
   // The account surface opens a pool over Hyperdrive on first use; it closes after the request.
   const database = env.HYPERDRIVE?.connectionString;
   if (portal && database)
-    return withSecurityHeaders(await withDatabase(database, () => handlePortalRequest(request, portal), waitUntil));
+    return withSecurityHeaders(await withDatabase(database, () => withAnalytics(() => handlePortalRequest(request, portal)), waitUntil));
   const build = portal ? null : buildContext(request, env, fetchImpl);
   // Build reads builder API keys from the same database, opened only when a request needs it.
   if (build && database)
@@ -68,12 +80,12 @@ export async function handleRequest(
     const headless = portalContext(bare, env, fetchImpl, waitImpl, true)!;
     return withSecurityHeaders(
       database
-        ? await withDatabase(database, () => handlePortalRequest(bare, headless), waitUntil)
-        : await handlePortalRequest(bare, headless),
+        ? await withDatabase(database, () => withAnalytics(() => handlePortalRequest(bare, headless)), waitUntil)
+        : await withAnalytics(() => handlePortalRequest(bare, headless)),
     );
   }
   const response = portal
-    ? await handlePortalRequest(request, portal)
+    ? await withAnalytics(() => handlePortalRequest(request, portal))
     : build
       ? await handleBuildRequest(request, build)
       : isLandingHost(env, new URL(request.url).host)

@@ -79,6 +79,14 @@ describe.skipIf(!enabled)("Portal wallet domain aliases", () => {
       PORTAL_HOSTS: `${new URL(origin).host},${new URL(alias).host}`,
       PORTAL_UPSTREAM_ORIGIN: "http://pages.invalid",
       AOMI_TRUSTED_ORIGINS: `${origin},${alias}`,
+      POSTHOG_PROJECT_TOKEN: "phc_test",
+    };
+    // Account events the edge sends to PostHog; every other fetch is real.
+    const posthog: Array<Record<string, any>> = [];
+    const edgeFetch = async (request: Request) => {
+      if (request.url !== "https://us.i.posthog.com/batch/") return fetch(request);
+      posthog.push(...((await request.json()) as { batch: [] }).batch);
+      return Response.json({ status: 1 });
     };
     const call = (host: string, path: string, body?: object, cookie?: string) =>
       handleRequest(
@@ -92,7 +100,7 @@ describe.skipIf(!enabled)("Portal wallet domain aliases", () => {
           ...(body ? { body: JSON.stringify(body) } : {}),
         }),
         env,
-        fetch,
+        edgeFetch,
       );
     const userIds: string[] = [];
     // Revisit the canonical host to catch an auth-server cache shared across domains.
@@ -127,6 +135,23 @@ describe.skipIf(!enabled)("Portal wallet domain aliases", () => {
       expect((await session.json()).user.id).toBe(user.id);
     }
     expect(new Set(userIds).size).toBe(1);
+    // One account: one sign-up, three sign-ins, each its own deduplicated
+    // event, keyed by the canonical account and carrying no wallet address.
+    expect(posthog.map((event) => event.event)).toEqual([
+      "signed_up",
+      "signed_in",
+      "signed_in",
+      "signed_in",
+    ]);
+    expect(new Set(posthog.map((event) => event.distinct_id)).size).toBe(1);
+    expect(posthog[0]!.distinct_id).not.toBe(userIds[0]);
+    expect(new Set(posthog.map((event) => event.uuid)).size).toBe(4);
+    for (const event of posthog) {
+      expect(event.properties).toMatchObject({ method: "evm_wallet", $ip: null });
+      expect(JSON.stringify(event).toLowerCase()).not.toContain(
+        signer.address.toLowerCase(),
+      );
+    }
     const discovery = await call(
       alias,
       "/.well-known/oauth-authorization-server",
