@@ -726,4 +726,88 @@ describe("Agent live delivery", () => {
       session.close();
     },
   );
+
+  it("coalesces rapid live message frames within a frame window and flushes immediately on durable pages", async () => {
+    vi.useFakeTimers();
+    let controller!: ReadableStreamDefaultController<Uint8Array>;
+    const fetch = vi.fn(async (_url: string, options: RequestInit) => {
+      if (options.method === "POST") return Response.json(page([processing]));
+      return new Response(
+        new ReadableStream({
+          start(c) {
+            controller = c;
+          },
+        }),
+        { headers: { "content-type": "text/event-stream" } },
+      );
+    });
+    const session = new Session(
+      new AomiClient({
+        baseUrl: "https://portal.example",
+        fetch,
+        guest: false,
+      }),
+      { sessionId: "session-1" },
+    );
+    await session.sendAsync("hello");
+    await vi.advanceTimersByTimeAsync(0);
+
+    const published: string[] = [];
+    const unsubscribe = session.subscribe(() => {
+      published.push(session.getSnapshot().liveMessages?.[0]?.content ?? "");
+    });
+
+    // Leading token publishes immediately; burst within 16ms coalesces to one trailing publish.
+    controller.enqueue(frame("message", live("A", 1)));
+    controller.enqueue(frame("message", live("AB", 2)));
+    controller.enqueue(frame("message", live("ABC", 3)));
+    controller.enqueue(frame("message", live("ABCD", 4)));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(published).toEqual(["A"]);
+    const terminalTurnsBefore = session.getSnapshot().terminalTurns;
+
+    await vi.advanceTimersByTimeAsync(16);
+    expect(published).toEqual(["A", "ABCD"]);
+    expect(session.getSnapshot().terminalTurns).toBe(terminalTurnsBefore);
+
+    // A durable page arriving mid-window flushes immediately and cancels any pending live timer.
+    controller.enqueue(frame("message", live("ABCDE", 5)));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(published).toEqual(["A", "ABCD"]);
+    controller.enqueue(
+      frame(
+        "page",
+        page(
+          [
+            {
+              type: "message",
+              sender: "agent",
+              content: "ABCDEF!",
+              message_key: "answer",
+              turn_id: "turn-1",
+              is_streaming: false,
+              event_id: "evt2",
+              sequence: 2,
+              occurred_at: 2,
+            },
+            {
+              ...processing,
+              state: "complete",
+              sequence: 3,
+              event_id: "evt3",
+            },
+          ],
+          "cursor-2",
+        ),
+      ),
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    expect(session.getSnapshot().liveMessages).toEqual([]);
+    const countAfterComplete = published.length;
+    await vi.advanceTimersByTimeAsync(32);
+    expect(published).toHaveLength(countAfterComplete);
+
+    unsubscribe();
+    session.close();
+  });
 });
