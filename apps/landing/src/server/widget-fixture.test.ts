@@ -87,4 +87,38 @@ describe("widget-fixture API", () => {
     expect(page.session_id).toBe("widget-fixture-prediction-yes");
     expect(page.started_turn_id).toBe("widget-fixture-prediction-yes-turn-1");
   });
+
+  it("serves SSE on chat stream and rejects trailing segments with 404", async () => {
+    const streamRes = await GET(
+      new Request(
+        "http://localhost/api/widget-fixture/wallet-compound-borrow/v1/agent/chat/widget-fixture-wallet-compound-borrow/stream",
+      ),
+      {
+        scenario: "wallet-compound-borrow",
+        path: [
+          "v1",
+          "agent",
+          "chat",
+          "widget-fixture-wallet-compound-borrow",
+          "stream",
+        ],
+      },
+    );
+    expect(streamRes.status).toBe(200);
+    expect(streamRes.headers.get("content-type")).toContain("text/event-stream");
+
+    const badSession = await GET(
+      new Request("http://localhost/api/widget-fixture/somm-aave/v1/agent/sessions/s1/extra"),
+      { scenario: "somm-aave", path: ["v1", "agent", "sessions", "s1", "extra"] },
+    );
+    expect(badSession.status).toBe(404);
+
+    const badInterrupt = await POST(
+      new Request("http://localhost/api/widget-fixture/somm-aave/v1/agent/chat/s1/interrupt/extra", {
+        method: "POST",
+      }),
+      { scenario: "somm-aave", path: ["v1", "agent", "chat", "s1", "interrupt", "extra"] },
+    );
+    expect(badInterrupt.status).toBe(404);
+  });
 });

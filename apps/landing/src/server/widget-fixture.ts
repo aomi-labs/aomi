@@ -112,11 +112,23 @@ export async function GET(request: Request, params: FixtureParams) {
     });
   if (segments[0] === "v1" && segments[1] === "agent" && segments[3]) {
     const sessionId = decodeURIComponent(segments[3]);
-    if (segments[2] === "sessions")
+    if (segments[2] === "sessions" && segments.length === 4)
       return json(fixtureSession(sessionId, fixture));
     if (segments[2] === "chat" && segments.length === 4) {
       const cursor = new URL(request.url).searchParams.get("cursor");
       return json(fixtureEventPage(sessionId, fixture, cursor));
+    }
+    if (
+      segments[2] === "chat" &&
+      segments.length === 5 &&
+      segments[4] === "stream"
+    ) {
+      return new Response("", {
+        headers: {
+          "Content-Type": "text/event-stream",
+          "Cache-Control": "no-store",
+        },
+      });
     }
   }
 
@@ -144,6 +156,7 @@ export async function POST(request: Request, params: FixtureParams) {
     segments[1] === "agent" &&
     segments[2] === "chat" &&
     segments[3] &&
+    segments.length === 5 &&
     (segments[4] === "interrupt" || segments[4] === "steer")
   ) {
     return json(fixtureEventPage(decodeURIComponent(segments[3]), fixture));
