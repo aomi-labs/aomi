@@ -415,57 +415,42 @@ export function useFit<T extends HTMLElement>(text: string, layout = text) {
       if (!row || !room) return;
       const label = row.querySelector<HTMLElement>("[data-fit-text] > span");
       const items = [...row.querySelectorAll<HTMLElement>("[data-fit]")];
-      if (items.length === 0) {
-        row.title =
-          label && label.scrollWidth > label.clientWidth + 1
-            ? textRef.current
-            : "";
-        return;
-      }
       const box = row.querySelector<HTMLElement>("[data-fit-box]");
-      // Reveal all candidates before measuring in one read pass.
-      if (box && box.hidden) box.hidden = false;
-      for (const item of items) {
-        if (item.hidden) item.hidden = false;
-      }
+      // Write: show every candidate and lay the text out on one line.
+      if (box) box.hidden = false;
+      for (const item of items) item.hidden = false;
+      if (label) label.style.whiteSpace = "nowrap";
+      // Read: one layout for every width.
       const gap = Number.parseFloat(getComputedStyle(row).columnGap) || 0;
       const inner = box
         ? Number.parseFloat(getComputedStyle(box).columnGap) || 0
         : 0;
-      // One line's worth of text; avoid mutating style when already nowrap.
-      let textWidth = 0;
-      if (label) {
-        const wraps = getComputedStyle(label).whiteSpace !== "nowrap";
-        if (wraps) label.style.whiteSpace = "nowrap";
-        textWidth = label.scrollWidth;
-        if (wraps) label.style.whiteSpace = "";
-      }
-      let used = 0;
+      let used = -gap;
       for (const child of row.children as HTMLCollectionOf<HTMLElement>) {
         if (child === box) continue;
-        used += child.hasAttribute("data-fit-text")
-          ? textWidth
-          : child.offsetWidth;
-        used += gap;
+        used +=
+          gap +
+          (child.hasAttribute("data-fit-text")
+            ? (label?.scrollWidth ?? 0)
+            : child.offsetWidth);
       }
-      used -= gap;
-      const itemWidths = items.map((item) => item.offsetWidth);
+      const widths = items.map((item) => item.offsetWidth);
       let shown = 0;
-      for (const width of itemWidths) {
+      for (const width of widths) {
         const next = used + (shown === 0 ? gap : inner) + width;
         if (next > room) break;
         used = next;
         shown += 1;
       }
-      items.forEach((item, index) => {
-        const hide = index >= shown;
-        if (item.hidden !== hide) item.hidden = hide;
-      });
-      if (box) {
-        const hideBox = shown === 0;
-        if (box.hidden !== hideBox) box.hidden = hideBox;
-      }
-      row.title = label && used > room + 1 ? textRef.current : "";
+      // Write: keep what fits.
+      if (label) label.style.whiteSpace = "";
+      items.forEach((item, index) => (item.hidden = index >= shown));
+      if (box) box.hidden = shown === 0;
+      // Read: the label's own overflow decides the hover text.
+      row.title =
+        label && label.scrollWidth > label.clientWidth + 1
+          ? textRef.current
+          : "";
     });
   };
   useIsomorphicLayoutEffect(schedule, [text, layout]);

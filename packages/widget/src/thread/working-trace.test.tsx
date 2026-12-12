@@ -590,6 +590,10 @@ describe("WorkingTrace", () => {
 
   it("does not read Swap innerHTML on 1s clock ticks while running", () => {
     vi.useFakeTimers();
+    // jsdom has no motion, so Swap would take its reduced-motion branch that
+    // never snapshots: stub a browser that animates.
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    Element.prototype.animate = vi.fn() as never;
     const descriptor = Object.getOwnPropertyDescriptor(
       Element.prototype,
       "innerHTML",
@@ -613,12 +617,14 @@ describe("WorkingTrace", () => {
           revealed={1}
         />,
       );
+      expect(reads).toBeGreaterThan(0);
       reads = 0;
       act(() => vi.advanceTimersByTime(3_000));
       expect(reads).toBe(0);
     } finally {
       if (descriptor)
         Object.defineProperty(Element.prototype, "innerHTML", descriptor);
+      delete (Element.prototype as Partial<Element>).animate;
       vi.useRealTimers();
     }
   });
