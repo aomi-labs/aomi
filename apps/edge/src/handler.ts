@@ -60,7 +60,7 @@ export async function handleRequest(
   if (build && database)
     return withSecurityHeaders(await withDatabase(database, () => handleBuildRequest(request, build), waitUntil));
   // A Build host without its upstream fails closed instead of falling to the public API.
-  if (!portal && !build && isBuildHost(env, new URL(request.url).host)) {
+  if (!portal && !build && isBuildHost(env, requestUrl.host)) {
     const error = new EdgeError(503, "build_unconfigured");
     return withSecurityHeaders(errorResponse(error, { surface: "build", operation: "context", request }));
   }
@@ -88,7 +88,7 @@ export async function handleRequest(
     ? await withAnalytics(() => handlePortalRequest(request, portal))
     : build
       ? await handleBuildRequest(request, build)
-      : isLandingHost(env, new URL(request.url).host)
+      : isLandingHost(env, requestUrl.host)
         ? await handleLandingRequest(request, env, fetchImpl)
         : await handleApiRequest(request, env, fetchImpl, waitImpl);
   return withSecurityHeaders(response);

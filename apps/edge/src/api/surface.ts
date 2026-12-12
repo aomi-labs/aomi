@@ -4,6 +4,7 @@
  * payment service. It serves `/.well-known/x402` itself (`./x402`).
  */
 import type { EdgeEnv } from "../env";
+import { TtlCache } from "../kernel/cache";
 import { config } from "../kernel/config";
 import { preflight, withCors } from "../kernel/cors";
 import { EdgeError, errorResponse } from "../kernel/errors";
@@ -14,6 +15,15 @@ import { exchangeRcToken, RC_TOKEN_PATH, rcOidcConfig } from "./rc-oidc";
 import { CORS, resolveRoute, type Route } from "./routes";
 import { x402Document } from "./x402";
 
+/** How long a hosted-agent placement lookup is reused in this isolate before re-probing. */
+export const PLACEMENT_TTL_MS = 20_000;
+const placementCache = new TtlCache<ReadonlySet<string>>(PLACEMENT_TTL_MS);
+
+const placementKey = (route: Route) =>
+  `${route.agent}\0${route.targets.map((url) => url.origin).sort().join(",")}`;
+
+export const resetPlacementCache = () => placementCache.clear();
+
 /**
  * Hosted-agent placement: keep only the targets that hold the agent's active
  * artifact right now. A miss wakes that backend's reconciler, so the request
@@ -21,11 +31,17 @@ import { x402Document } from "./x402";
  */
 async function placed(
   route: Route,
-  env: EdgeEnv,
   fetchImpl: FetchLike,
   waitImpl: WaitLike,
 ): Promise<URL[]> {
   if (!route.agent) return route.targets;
+  const key = placementKey(route);
+  const cached = placementCache.get(key);
+  if (cached) {
+    const targets = route.targets.filter((url) => cached.has(url.origin));
+    if (targets.length) return targets;
+    placementCache.delete(key);
+  }
   // Up to ten probes a second apart: long enough for a small artifact to land.
   for (let attempt = 0; attempt < 10; attempt += 1) {
     const available = await Promise.all(
@@ -54,7 +70,10 @@ async function placed(
       }),
     );
     const targets = route.targets.filter((_, index) => available[index]);
-    if (targets.length) return targets;
+    if (targets.length) {
+      placementCache.set(key, new Set(targets.map((url) => url.origin)));
+      return targets;
+    }
     if (attempt + 1 < 10) await waitImpl(1_000);
   }
   throw new EdgeError(503, "agent_unavailable");
@@ -103,14 +122,18 @@ export async function handleApiRequest(
     }
     response = await proxy(
       request,
-      await placed(route, env, fetchImpl, waitImpl),
+      await placed(route, fetchImpl, waitImpl),
       {
         fetchImpl,
         headers: route.headers,
         forwarded: true,
       },
     );
+    if (route.agent && (response.status === 404 || response.status === 503)) {
+      placementCache.delete(placementKey(route));
+    }
   } catch (error) {
+    if (route.agent) placementCache.delete(placementKey(route));
     response = errorResponse(error, {
       surface: "api",
       operation: route.name,
