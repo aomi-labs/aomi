@@ -1,7 +1,7 @@
 "use client";
 
 /* Motion exception (documented in TOKEN-AUDIT §4.9): the working-trace
-   choreography keeps its own timings and curve (340/420/520/600ms,
+   choreography keeps its own timings and curve (200/340/420ms,
    cubic-bezier(.22,.8,.26,1)) instead of duration-fast/base/slow and
    ease-aomi. Its rows, sizes and colours still use the shared tokens. */
 
@@ -49,8 +49,9 @@ export const Swap: FC<{
   useIsomorphicLayoutEffect(() => {
     const el = body.current;
     if (!el) return;
+    const reduced = still();
     const before = last.current;
-    if (before && before.id !== id && box.current && !still()) {
+    if (before && before.id !== id && box.current && !reduced) {
       const ghost = document.createElement("span");
       ghost.className =
         "pointer-events-none absolute left-0 top-0 max-w-full truncate";
@@ -78,8 +79,8 @@ export const Swap: FC<{
         { delay: 70, fill: "backwards" },
       );
     }
-    last.current = { id, html: el.innerHTML };
-  });
+    last.current = { id, html: reduced ? "" : el.innerHTML };
+  }, [id]);
   return (
     <span
       ref={box}
@@ -218,22 +219,18 @@ export const Arrive: FC<{
 /** Grid-row fold: closed rows take no space and cannot be focused. */
 export const Fold: FC<{
   open: boolean;
-  slow?: boolean;
   className?: string;
   children: ReactNode;
-}> = ({ open, slow = false, className, children }) => (
+}> = ({ open, className, children }) => (
   <div
     aria-hidden={!open}
     inert={!open}
     className={cn(
-      "grid w-full transition-[grid-template-rows,opacity] motion-reduce:transition-none",
-      slow ? "duration-[600ms]" : "duration-[340ms]",
+      "grid w-full transition-[grid-template-rows,opacity] duration-[200ms] motion-reduce:transition-none",
       open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
       className,
     )}
-    style={{
-      transitionTimingFunction: slow ? "cubic-bezier(.4,0,.1,1)" : EASE,
-    }}
+    style={{ transitionTimingFunction: EASE }}
   >
     {/* The clip box reaches 8px past each side so the rows' focus outlines and
         optically nudged icons are not cut; content keeps its position. */}
@@ -407,55 +404,67 @@ export const StepWindow: FC<{
  */
 export function useFit<T extends HTMLElement>(text: string, layout = text) {
   const ref = useRef<T>(null);
-  const fit = () => {
-    const row = ref.current;
-    const room = row?.parentElement?.clientWidth;
-    if (!row || !room) return;
-    const items = [...row.querySelectorAll<HTMLElement>("[data-fit]")];
-    const gap = Number.parseFloat(getComputedStyle(row).columnGap) || 0;
-    items.forEach((item) => (item.hidden = false));
-    const label = row.querySelector<HTMLElement>("[data-fit-text] > span");
-    const box = row.querySelector<HTMLElement>("[data-fit-box]");
-    // One line's worth of text, also where a phone may wrap it.
-    if (label) label.style.whiteSpace = "nowrap";
-    const textWidth = label?.scrollWidth ?? 0;
-    if (label) label.style.whiteSpace = "";
-    let used = 0;
-    let shown = 0;
-    for (const child of row.children as HTMLCollectionOf<HTMLElement>) {
-      if (child === box) continue;
-      used += child.hasAttribute("data-fit-text")
-        ? textWidth
-        : child.offsetWidth;
-      used += gap;
-    }
-    used -= gap;
-    const inner = box
-      ? Number.parseFloat(getComputedStyle(box).columnGap) || 0
-      : 0;
-    for (const item of items) {
-      const next = used + (shown === 0 ? gap : inner) + item.offsetWidth;
-      const fits = next <= room;
-      item.hidden = !fits;
-      if (!fits) {
-        for (const rest of items.slice(items.indexOf(item))) rest.hidden = true;
-        break;
+  const textRef = useRef(text);
+  textRef.current = text;
+  const frame = useRef(0);
+  const schedule = () => {
+    cancelAnimationFrame(frame.current);
+    frame.current = requestAnimationFrame(() => {
+      const row = ref.current;
+      const room = row?.parentElement?.clientWidth;
+      if (!row || !room) return;
+      const label = row.querySelector<HTMLElement>("[data-fit-text] > span");
+      const items = [...row.querySelectorAll<HTMLElement>("[data-fit]")];
+      const box = row.querySelector<HTMLElement>("[data-fit-box]");
+      // Write: show every candidate and lay the text out on one line.
+      if (box) box.hidden = false;
+      for (const item of items) item.hidden = false;
+      if (label) label.style.whiteSpace = "nowrap";
+      // Read: one layout for every width.
+      const gap = Number.parseFloat(getComputedStyle(row).columnGap) || 0;
+      const inner = box
+        ? Number.parseFloat(getComputedStyle(box).columnGap) || 0
+        : 0;
+      let used = -gap;
+      for (const child of row.children as HTMLCollectionOf<HTMLElement>) {
+        if (child === box) continue;
+        used +=
+          gap +
+          (child.hasAttribute("data-fit-text")
+            ? (label?.scrollWidth ?? 0)
+            : child.offsetWidth);
       }
-      used = next;
-      shown += 1;
-    }
-    if (box) box.hidden = shown === 0;
-    row.title = label && label.scrollWidth > label.clientWidth + 1 ? text : "";
+      const widths = items.map((item) => item.offsetWidth);
+      let shown = 0;
+      for (const width of widths) {
+        const next = used + (shown === 0 ? gap : inner) + width;
+        if (next > room) break;
+        used = next;
+        shown += 1;
+      }
+      // Write: keep what fits.
+      if (label) label.style.whiteSpace = "";
+      items.forEach((item, index) => (item.hidden = index >= shown));
+      if (box) box.hidden = shown === 0;
+      // Read: the label's own overflow decides the hover text.
+      row.title =
+        label && label.scrollWidth > label.clientWidth + 1
+          ? textRef.current
+          : "";
+    });
   };
-  // Fitting writes and then measures, forcing a layout inside React's commit:
-  // only when what the line holds changes (its room is watched below).
-  useIsomorphicLayoutEffect(fit, [text, layout]);
+  useIsomorphicLayoutEffect(schedule, [text, layout]);
   useEffect(() => {
     const parent = ref.current?.parentElement;
-    if (!parent || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(fit);
+    if (!parent || typeof ResizeObserver === "undefined") {
+      return () => cancelAnimationFrame(frame.current);
+    }
+    const observer = new ResizeObserver(schedule);
     observer.observe(parent);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame.current);
+    };
   }, []);
   return ref;
 }
