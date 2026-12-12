@@ -116,8 +116,7 @@ link}`), thread-less commits (`/v1/commits/:ref/**`), the agent, pipeline
     without calling GitHub, and the status route reports `devSignIn`. It is
     404 unless that var is set and the topology is `default`; deploy never
     passes the var.
-  - Not moved: `build/**` (the Vercel sandbox), `integrations` and
-    `internal/sentry-smoke`.
+  - Not moved: `build/**` (the Vercel sandbox) and `integrations`.
 
 The portal has no server code: every portal API path is served here. Build
 retains its sandbox and sidecar authentication; sidecar bearers still use the
@@ -242,6 +241,3 @@ Before deploying the stack, reconcile these external settings together:
 - Update the GitHub OAuth callback to `/api/build/auth/github/callback`.
 - Deploy the Edge and app/sidecar outputs as one coordinated cutover. No old
   route, configuration-name or signing-identity aliases are retained.
-
-The Sentry project slug `aomi-bff` is an external project identifier, separate
-from the app service tags (`portal` and `build`); it does not name a signer.

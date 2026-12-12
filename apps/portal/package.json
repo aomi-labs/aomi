@@ -31,7 +31,6 @@
     "@radix-ui/react-separator": "^1.1.8",
     "@radix-ui/react-slot": "^1.2.4",
     "@radix-ui/react-tooltip": "^1.2.8",
-    "@sentry/tanstackstart-react": "10.69.0",
     "@solana-program/memo": "0.8.0",
     "@solana-program/system": "0.8.0",
     "@solana-program/token": "0.6.0",

@@ -6,7 +6,7 @@ import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
 import { nitro } from "nitro/vite";
 import { loadEnv, type Plugin, type PluginOption, type UserConfig } from "vite";
-import { commitSha, deployTarget, type AppEnv } from "./platform.ts";
+import { deployTarget, type AppEnv } from "./platform.ts";
 
 export type { AppEnv };
 type NitroOptions = NonNullable<Parameters<typeof nitro>[0]>;
@@ -159,37 +159,5 @@ export function appConfig(options: AppConfigOptions): UserConfig {
       allowedHosts: ["localhost", "127.0.0.1", ".ts.net"],
       fs: { allow: [workspace] },
     },
-  };
-}
-
-/**
- * Options for `sentryTanstackStart`: uploads source maps and creates the
- * release (`<prefix>@<sha>`) only on staging and production builds that carry
- * Sentry credentials, then deletes the maps from the output.
- */
-export function sentryOptions(env: AppEnv, releasePrefix: string) {
-  const sha = commitSha(env);
-  const release = sha ? `${releasePrefix}@${sha}` : undefined;
-  const enabled =
-    env.SENTRY_ENABLED === "1" &&
-    ["staging", "production"].includes(env.SENTRY_ENVIRONMENT || "") &&
-    env.SENTRY_PROJECT === "aomi-bff" &&
-    Boolean(env.SENTRY_ORG && env.SENTRY_AUTH_TOKEN && release);
-  return {
-    authToken: env.SENTRY_AUTH_TOKEN,
-    org: env.SENTRY_ORG,
-    project: env.SENTRY_PROJECT,
-    release: { name: release, create: enabled, finalize: enabled },
-    sourcemaps: {
-      disable: !enabled,
-      filesToDeleteAfterUpload: [
-        "./dist/**/*.map",
-        "./.output/**/*.map",
-        "./.vercel/output/**/*.map",
-      ],
-    },
-    autoInstrumentMiddleware: false,
-    telemetry: false,
-    silent: true,
   };
 }

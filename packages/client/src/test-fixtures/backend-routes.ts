@@ -535,11 +535,6 @@ export const AOMI_BACKEND_ENDPOINTS = [
   },
   {
     method: "POST",
-    path: "/api/admin/release/sentry-smoke",
-    auth: ["admin"],
-  },
-  {
-    method: "POST",
     path: "/api/agents/:name/promote",
     auth: ["builder","agent:promote"],
   },
