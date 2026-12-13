@@ -1,15 +1,9 @@
 import type { FC } from "react";
 import type { ToolCallMessagePart } from "@assistant-ui/react";
 
-export type ToolUiTier =
-  | "1b-read"
-  | "1b-hitl"
-  | "2-json-render"
-  | "3-artifact";
+export type ToolUiTier = "1b-read" | "1b-hitl" | "2-json-render" | "3-artifact";
 
-export type ParseResult<T> =
-  | { success: true; data: T }
-  | { success: false };
+export type ParseResult<T> = { success: true; data: T } | { success: false };
 
 export type ToolUiRendererProps<T> = {
   part: ToolCallMessagePart;
@@ -49,52 +43,29 @@ export function asFiniteNumber(value: unknown): number | undefined {
   return undefined;
 }
 
-/**
- * Extract an object payload from a completed tool result (handling both object
- * and JSON-string representations). Returns null when the tool is still running
- * or ended in an error payload.
- */
-export function parseToolResultRecord(
-  part: ToolCallMessagePart,
-): Record<string, unknown> | null {
-  if (part.isError) return null;
-  const raw = part.result;
-  if (raw === undefined || raw === null) return null;
-  if (typeof raw === "string") {
-    const trimmed = raw.trim();
-    if (!trimmed.startsWith("{")) return null;
-    try {
-      const parsed = JSON.parse(trimmed);
-      const record = asRecord(parsed);
-      if (!record || isErrorRecord(record)) return null;
-      return record;
-    } catch {
-      return null;
-    }
+export function parseRecord(value: unknown) {
+  if (typeof value !== "string") return asRecord(value);
+  if (!value.trimStart().startsWith("{")) return null;
+  try {
+    return asRecord(JSON.parse(value));
+  } catch {
+    return null;
   }
-  const record = asRecord(raw);
-  if (!record || isErrorRecord(record)) return null;
+}
+
+export function parseToolResultRecord(part: ToolCallMessagePart) {
+  if (part.isError) return null;
+  const record = parseRecord(part.result);
+  if (record?.is_error === true || asString(record?.error)?.trim()) return null;
   return record;
 }
 
-export function parseToolArgsRecord(
-  part: ToolCallMessagePart,
-): Record<string, unknown> | null {
-  const args = asRecord(part.args);
-  if (args) return args;
-  if (typeof part.argsText === "string" && part.argsText.trim().startsWith("{")) {
-    try {
-      return asRecord(JSON.parse(part.argsText));
-    } catch {
-      return null;
-    }
-  }
-  return null;
-}
-
-function isErrorRecord(record: Record<string, unknown>): boolean {
+// Presentation tools can render from arguments before their result arrives.
+export function parseToolPayload(part: ToolCallMessagePart) {
+  if (part.isError) return null;
   return (
-    record.is_error === true ||
-    (typeof record.error === "string" && record.error.trim().length > 0)
+    parseToolResultRecord(part) ??
+    asRecord(part.args) ??
+    parseRecord(part.argsText)
   );
 }

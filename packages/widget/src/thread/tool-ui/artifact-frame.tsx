@@ -2,15 +2,7 @@
 
 import { cn } from "@/lib/cn";
 import type { SyntaxHighlighterProps } from "@assistant-ui/react-markdown";
-import {
-  type FC,
-  useCallback,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type FC, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   ArrowSquareOutIcon,
   CheckIcon,
@@ -26,6 +18,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/ui/dialog";
+import { Segmented } from "@/ui/aomi/segmented";
 import { TooltipIconButton } from "../tooltip-icon-button";
 
 export type ArtifactKind = "html" | "svg" | "mermaid";
@@ -64,7 +57,8 @@ export function normalizeArtifactKind(
   language: string | undefined,
 ): ArtifactKind | null {
   if (!language) return null;
-  return LANGUAGE_TO_KIND[language.trim().toLowerCase()] ?? null;
+  const key = language.trim().toLowerCase();
+  return Object.hasOwn(LANGUAGE_TO_KIND, key) ? LANGUAGE_TO_KIND[key] : null;
 }
 
 function escapeHtml(value: string): string {
@@ -105,20 +99,21 @@ type FlowEdge = {
   dashed: boolean;
 };
 
+const nodePatterns: [RegExp, FlowNode["shape"]][] = [
+  [/^([A-Za-z0-9_-]+)\(\((.+)\)\)$/, "circle"],
+  [/^([A-Za-z0-9_-]+)\(\[(.+)\]\)$/, "round"],
+  [/^([A-Za-z0-9_-]+)\{\{(.+)\}\}$/, "diamond"],
+  [/^([A-Za-z0-9_-]+)\{(.+)\}$/, "diamond"],
+  [/^([A-Za-z0-9_-]+)\[\((.+)\)\]$/, "rect"],
+  [/^([A-Za-z0-9_-]+)\[\[(.+)\]\]$/, "rect"],
+  [/^([A-Za-z0-9_-]+)\((.+)\)$/, "round"],
+  [/^([A-Za-z0-9_-]+)\[(.+)\]$/, "rect"],
+  [/^([A-Za-z0-9_-]+)$/, "rect"],
+];
+
 function parseFlowNodeToken(raw: string): FlowNode | null {
   const token = raw.trim();
-  if (!token) return null;
-  const patterns: Array<{
-    regex: RegExp;
-    shape: FlowNode["shape"];
-  }> = [
-    { regex: /^([A-Za-z0-9_-]+)\(\((.+)\)\)$/, shape: "circle" },
-    { regex: /^([A-Za-z0-9_-]+)\{(.+)\}$/, shape: "diamond" },
-    { regex: /^([A-Za-z0-9_-]+)\((.+)\)$/, shape: "round" },
-    { regex: /^([A-Za-z0-9_-]+)\[(.+)\]$/, shape: "rect" },
-    { regex: /^([A-Za-z0-9_-]+)$/, shape: "rect" },
-  ];
-  for (const { regex, shape } of patterns) {
+  for (const [regex, shape] of nodePatterns) {
     const match = token.match(regex);
     if (match) {
       const id = match[1];
@@ -129,67 +124,97 @@ function parseFlowNodeToken(raw: string): FlowNode | null {
   return null;
 }
 
-function renderFlowchartSvg(lines: string[], direction: string): string {
+function renderFlowchartSvg(
+  lines: string[],
+  direction: string,
+): MermaidRenderResult {
   const nodes = new Map<string, FlowNode>();
-  const order: string[] = [];
   const edges: FlowEdge[] = [];
+  // Each pattern captures just the edge label. Stick to the current offset
+  // so arrows inside quoted or bracketed node labels are not treated as edges.
+  const connectors = [
+    /-\.\s+([^.]+?)\s+\.->?/y,
+    /--\s+([^-]+?)\s+--[>-]/y,
+    /==\s+([^=]+?)\s+==[>=]/y,
+    /(?:-\.->?|-->|==>|---|<-->|~~~)\s*(?:\|([^|]+)\|)?/y,
+  ];
 
-  const registerNode = (node: FlowNode) => {
-    const existing = nodes.get(node.id);
-    if (!existing) {
-      nodes.set(node.id, node);
-      order.push(node.id);
-    } else if (existing.label === existing.id && node.label !== node.id) {
-      nodes.set(node.id, node);
-    }
-  };
-
-  for (const line of lines) {
+  for (const raw of lines) {
+    const line = raw.replace(/;$/, "").trim();
     if (
       !line ||
-      line.startsWith("%%") ||
-      /^(?:subgraph|end|classDef|class|style|linkStyle|click)\b/i.test(line)
+      /^(?:subgraph|end|classDef|class|style|linkStyle|click|direction)\b/i.test(
+        line,
+      )
     ) {
       continue;
     }
-    const edgeMatch = line.match(
-      /^(.+?)\s*(-->|-\.->|==>|---)\s*(?:\|([^|]+)\|\s*)?(.+)$/,
-    );
-    if (edgeMatch) {
-      const left = parseFlowNodeToken(edgeMatch[1]);
-      const right = parseFlowNodeToken(edgeMatch[4]);
-      if (left && right) {
-        registerNode(left);
-        registerNode(right);
-        edges.push({
-          from: left.id,
-          to: right.id,
-          label: edgeMatch[3]?.trim(),
-          dashed: edgeMatch[2] === "-.->",
-        });
+    let quote = "";
+    let depth = 0;
+    let start = 0;
+    let previous: Omit<FlowEdge, "to"> | undefined;
+    for (let i = 0; i <= line.length; i++) {
+      let connector: RegExpExecArray | null = null;
+      if (i < line.length) {
+        const ch = line[i];
+        if (quote) {
+          if (ch === quote) quote = "";
+          continue;
+        }
+        if (ch === '"' || ch === "'") quote = ch;
+        if ("[({".includes(ch)) depth++;
+        if ("])}".includes(ch)) depth = Math.max(0, depth - 1);
+        if (depth || !"-=<~".includes(ch)) continue;
+        for (const pattern of connectors) {
+          pattern.lastIndex = i;
+          connector = pattern.exec(line);
+          if (connector) break;
+        }
+        if (!connector) continue;
       }
-      continue;
+
+      const node = parseFlowNodeToken(line.slice(start, i));
+      if (!node) {
+        return {
+          supported: false,
+          reason: `Unsupported Mermaid flowchart statement: "${line.slice(0, 60)}"`,
+        };
+      }
+      const existing = nodes.get(node.id);
+      if (
+        !existing ||
+        (existing.label === existing.id && node.label !== node.id)
+      ) {
+        nodes.set(node.id, node);
+      }
+      if (previous) edges.push({ ...previous, to: node.id });
+      if (!connector) break;
+      previous = {
+        from: node.id,
+        label: connector[1]?.trim() || undefined,
+        dashed: connector[0].startsWith("-."),
+      };
+      start = i + connector[0].length;
+      i = start - 1;
     }
-    const standalone = parseFlowNodeToken(line);
-    if (standalone) registerNode(standalone);
   }
 
-  if (order.length === 0) return "";
+  const order = [...nodes.keys()];
+  if (order.length === 0) {
+    return { supported: false, reason: "No diagram nodes found" };
+  }
 
   // Assign topological layers via BFS from roots.
-  const incoming = new Map<string, number>();
+  const incoming = new Set(edges.map((edge) => edge.to));
   const outgoing = new Map<string, string[]>();
-  for (const id of order) {
-    incoming.set(id, 0);
-    outgoing.set(id, []);
-  }
-  for (const edge of edges) {
-    outgoing.get(edge.from)?.push(edge.to);
-    incoming.set(edge.to, (incoming.get(edge.to) ?? 0) + 1);
+  for (const { from, to } of edges) {
+    const targets = outgoing.get(from) ?? [];
+    targets.push(to);
+    outgoing.set(from, targets);
   }
 
   const layer = new Map<string, number>();
-  const queue = order.filter((id) => (incoming.get(id) ?? 0) === 0);
+  const queue = order.filter((id) => !incoming.has(id));
   if (queue.length === 0) queue.push(order[0]);
   for (const id of queue) layer.set(id, 0);
 
@@ -205,17 +230,6 @@ function renderFlowchartSvg(lines: string[], direction: string): string {
       }
     }
   }
-  for (const id of order) {
-    if (!layer.has(id)) layer.set(id, 0);
-  }
-
-  const buckets = new Map<number, string[]>();
-  for (const id of order) {
-    const l = layer.get(id) ?? 0;
-    const list = buckets.get(l) ?? [];
-    list.push(id);
-    buckets.set(l, list);
-  }
 
   const horizontal = direction === "LR" || direction === "RL";
   const nodeW = 156;
@@ -225,19 +239,18 @@ function renderFlowchartSvg(lines: string[], direction: string): string {
   const pad = 24;
 
   const coords = new Map<string, { x: number; y: number }>();
-  const sortedLayers = [...buckets.keys()].sort((a, b) => a - b);
+  const layerSizes = new Map<number, number>();
   let maxRight = 0;
   let maxBottom = 0;
-
-  for (const l of sortedLayers) {
-    const bucket = buckets.get(l) ?? [];
-    bucket.forEach((id, idx) => {
-      const x = horizontal ? pad + l * (nodeW + gapX) : pad + idx * (nodeW + gapX);
-      const y = horizontal ? pad + idx * (nodeH + gapY) : pad + l * (nodeH + gapY);
-      coords.set(id, { x, y });
-      maxRight = Math.max(maxRight, x + nodeW);
-      maxBottom = Math.max(maxBottom, y + nodeH);
-    });
+  for (const id of order) {
+    const level = layer.get(id) ?? 0;
+    const index = layerSizes.get(level) ?? 0;
+    layerSizes.set(level, index + 1);
+    const x = pad + (horizontal ? level : index) * (nodeW + gapX);
+    const y = pad + (horizontal ? index : level) * (nodeH + gapY);
+    coords.set(id, { x, y });
+    maxRight = Math.max(maxRight, x + nodeW);
+    maxBottom = Math.max(maxBottom, y + nodeH);
   }
 
   const width = Math.max(320, maxRight + pad);
@@ -277,17 +290,18 @@ function renderFlowchartSvg(lines: string[], direction: string): string {
       let shapeEl: string;
       if (node.shape === "diamond") {
         shapeEl = `<polygon points="${cx},${pos.y - 4} ${pos.x + nodeW},${cy} ${cx},${pos.y + nodeH + 4} ${pos.x},${cy}" fill="#f9fafb" stroke="#374151" stroke-width="1.3" />`;
-      } else if (node.shape === "circle") {
-        shapeEl = `<rect x="${pos.x}" y="${pos.y}" width="${nodeW}" height="${nodeH}" rx="${nodeH / 2}" fill="#f9fafb" stroke="#374151" stroke-width="1.3" />`;
       } else {
-        const rx = node.shape === "round" ? 18 : 8;
+        const rx =
+          node.shape === "circle" ? nodeH / 2 : node.shape === "round" ? 18 : 8;
         shapeEl = `<rect x="${pos.x}" y="${pos.y}" width="${nodeW}" height="${nodeH}" rx="${rx}" fill="#f9fafb" stroke="#374151" stroke-width="1.3" />`;
       }
       return `${shapeEl}<text x="${cx}" y="${cy + 4}" text-anchor="middle" font-size="12" font-weight="600" fill="#111827">${label}</text>`;
     })
     .join("");
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" style="max-width:100%;height:auto;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
+  return {
+    supported: true,
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" style="max-width:100%;height:auto;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
   <defs>
     <marker id="aomi-m-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#6b7280" />
@@ -295,10 +309,11 @@ function renderFlowchartSvg(lines: string[], direction: string): string {
   </defs>
   ${edgeSvg}
   ${nodeSvg}
-</svg>`;
+</svg>`,
+  };
 }
 
-function renderSequenceSvg(lines: string[]): string {
+function renderSequenceSvg(lines: string[]): MermaidRenderResult {
   const participants: string[] = [];
   const messages: Array<{
     from: string;
@@ -312,8 +327,12 @@ function renderSequenceSvg(lines: string[]): string {
   };
 
   for (const line of lines) {
-    if (!line || line.startsWith("%%")) continue;
-    const partMatch = line.match(/^participant\s+([^\s]+)(?:\s+as\s+(.+))?$/i);
+    if (/^(?:autonumber|title|activate|deactivate|Note\b)/i.test(line)) {
+      continue;
+    }
+    const partMatch = line.match(
+      /^(?:participant|actor)\s+([^\s]+)(?:\s+as\s+(.+))?$/i,
+    );
     if (partMatch) {
       ensure(partMatch[1]);
       continue;
@@ -330,10 +349,17 @@ function renderSequenceSvg(lines: string[]): string {
         text: msgMatch[4].trim(),
         dashed: msgMatch[2].startsWith("--"),
       });
+      continue;
     }
+    return {
+      supported: false,
+      reason: `Unsupported Mermaid sequence statement: "${line.slice(0, 60)}"`,
+    };
   }
 
-  if (participants.length === 0 || messages.length === 0) return "";
+  if (participants.length === 0 || messages.length === 0) {
+    return { supported: false, reason: "No sequence messages found" };
+  }
 
   const colW = 160;
   const pad = 28;
@@ -368,7 +394,9 @@ function renderSequenceSvg(lines: string[]): string {
     })
     .join("");
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" style="max-width:100%;height:auto;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
+  return {
+    supported: true,
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" style="max-width:100%;height:auto;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
   <defs>
     <marker id="aomi-s-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#374151" />
@@ -376,12 +404,14 @@ function renderSequenceSvg(lines: string[]): string {
   </defs>
   ${lifelines}
   ${arrows}
-</svg>`;
+</svg>`,
+  };
 }
 
 /**
  * Offline, zero-network Mermaid renderer for flowcharts and sequence diagrams.
- * Unsupported diagram types gracefully fall back to source view.
+ * Unsupported diagram types or statements visibly fall back to source view
+ * instead of silently dropping branches.
  */
 export function renderMermaidOffline(source: string): MermaidRenderResult {
   const lines = source
@@ -394,14 +424,10 @@ export function renderMermaidOffline(source: string): MermaidRenderResult {
   const header = lines[0];
   const flowMatch = header.match(/^(?:flowchart|graph)\s+(TD|TB|LR|RL|BT)\b/i);
   if (flowMatch) {
-    const svg = renderFlowchartSvg(lines.slice(1), flowMatch[1].toUpperCase());
-    if (svg) return { supported: true, svg };
-    return { supported: false, reason: "No diagram nodes found" };
+    return renderFlowchartSvg(lines.slice(1), flowMatch[1].toUpperCase());
   }
   if (/^sequenceDiagram\b/i.test(header)) {
-    const svg = renderSequenceSvg(lines.slice(1));
-    if (svg) return { supported: true, svg };
-    return { supported: false, reason: "No sequence messages found" };
+    return renderSequenceSvg(lines.slice(1));
   }
   return {
     supported: false,
@@ -417,22 +443,17 @@ export function buildArtifactSrcDoc(
   content: string,
   frameId: string,
 ): { srcDoc: string; sandbox: string; fallbackReason?: string } {
-  if (kind === "svg") {
-    const safeSvg = sanitizeSvgMarkup(content);
-    const srcDoc = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${STATIC_CSP}"><style>html,body{margin:0;padding:16px;background:#ffffff;color:#111827;display:flex;align-items:center;justify-content:center;min-height:100%;box-sizing:border-box;}svg{max-width:100%;height:auto;}</style></head><body>${safeSvg}</body></html>`;
-    return { srcDoc, sandbox: "" };
-  }
-
-  if (kind === "mermaid") {
-    const rendered = renderMermaidOffline(content);
-    if (!rendered.supported) {
-      return {
-        srcDoc: "",
-        sandbox: "",
-        fallbackReason: rendered.reason,
-      };
+  if (kind !== "html") {
+    let safeSvg: string;
+    if (kind === "mermaid") {
+      const rendered = renderMermaidOffline(content);
+      if (!rendered.supported)
+        return { srcDoc: "", sandbox: "", fallbackReason: rendered.reason };
+      safeSvg = rendered.svg;
+    } else {
+      safeSvg = sanitizeSvgMarkup(content);
     }
-    const srcDoc = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${STATIC_CSP}"><style>html,body{margin:0;padding:16px;background:#ffffff;color:#111827;display:flex;align-items:center;justify-content:center;min-height:100%;box-sizing:border-box;}svg{max-width:100%;height:auto;}</style></head><body>${rendered.svg}</body></html>`;
+    const srcDoc = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${STATIC_CSP}"><style>html,body{margin:0;padding:16px;background:#ffffff;color:#111827;display:flex;align-items:center;justify-content:center;min-height:100%;box-sizing:border-box;}svg{max-width:100%;height:auto;}</style></head><body>${safeSvg}</body></html>`;
     return { srcDoc, sandbox: "" };
   }
 
@@ -442,7 +463,8 @@ export function buildArtifactSrcDoc(
   const baseStyle = `<style>*,*::before,*::after{box-sizing:border-box;}body{margin:0;padding:16px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#111827;background:#ffffff;line-height:1.5;}</style>`;
 
   const trimmed = content.trim();
-  const isFullDoc = /^<!doctype\s+html/i.test(trimmed) || /<html[\s>]/i.test(trimmed);
+  const isFullDoc =
+    /^<!doctype\s+html/i.test(trimmed) || /<html[\s>]/i.test(trimmed);
   let srcDoc: string;
   if (isFullDoc) {
     if (/<head[\s>]/i.test(trimmed)) {
@@ -460,24 +482,14 @@ export function buildArtifactSrcDoc(
   return { srcDoc, sandbox: "allow-scripts" };
 }
 
-export type SandboxedArtifactCardProps = {
-  kind: ArtifactKind;
-  content: string;
-  title?: string;
-  defaultView?: "preview" | "code";
-  className?: string;
-};
-
-export const SandboxedArtifactCard: FC<SandboxedArtifactCardProps> = ({
+export const SandboxedArtifactCard: FC<ArtifactPayload> = ({
   kind,
   content,
   title,
-  defaultView = "preview",
-  className,
 }) => {
   const frameId = useId();
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const [view, setView] = useState<"preview" | "code">(defaultView);
+  const [view, setView] = useState<"preview" | "code">("preview");
   const [expanded, setExpanded] = useState(false);
   const [copied, setCopied] = useState(false);
   const [frameHeight, setFrameHeight] = useState(DEFAULT_INLINE_HEIGHT);
@@ -512,50 +524,46 @@ export const SandboxedArtifactCard: FC<SandboxedArtifactCardProps> = ({
     return () => window.removeEventListener("message", onMessage);
   }, [frameId, kind]);
 
-  const handleCopy = useCallback(() => {
+  const handleCopy = () => {
     if (!content) return;
     void navigator.clipboard?.writeText(content).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2500);
     });
-  }, [content]);
+  };
 
   const heading = title?.trim() || KIND_LABELS[kind];
 
-  const renderCanvas = (isModal: boolean) => (
-    <iframe
-      ref={isModal ? undefined : iframeRef}
-      title={heading}
-      srcDoc={built.srcDoc}
-      sandbox={built.sandbox}
-      referrerPolicy="no-referrer"
-      className={cn(
-        "aui-artifact-iframe block w-full border-0 bg-white",
-        isModal ? "h-[72vh] min-h-[420px]" : "",
-      )}
-      style={isModal ? undefined : { height: `${frameHeight}px` }}
-    />
-  );
-
-  const renderSource = (isModal: boolean) => (
-    <pre
-      className={cn(
-        "aui-artifact-code overflow-auto bg-aomi-bg/40 p-3 font-mono type-meta leading-relaxed text-aomi-fg",
-        isModal ? "max-h-[72vh]" : "max-h-96",
-      )}
-    >
-      <code>{content}</code>
-    </pre>
-  );
+  const renderContent = (isModal: boolean) =>
+    effectiveView === "preview" ? (
+      <iframe
+        ref={isModal ? undefined : iframeRef}
+        title={heading}
+        srcDoc={built.srcDoc}
+        sandbox={built.sandbox}
+        referrerPolicy="no-referrer"
+        className={cn(
+          "aui-artifact-iframe block w-full border-0 bg-white",
+          isModal ? "h-[72vh] min-h-[420px]" : "",
+        )}
+        style={isModal ? undefined : { height: `${frameHeight}px` }}
+      />
+    ) : (
+      <pre
+        className={cn(
+          "aui-artifact-code overflow-auto bg-aomi-bg/40 p-3 font-mono type-meta leading-relaxed text-aomi-fg",
+          isModal ? "max-h-[72vh]" : "max-h-96",
+        )}
+      >
+        <code>{content}</code>
+      </pre>
+    );
 
   return (
     <div
       data-tier="3-artifact"
       data-artifact-kind={kind}
-      className={cn(
-        "aui-artifact-card my-2.5 overflow-hidden rounded-card border border-aomi-border bg-aomi-surface",
-        className,
-      )}
+      className="aui-artifact-card my-2.5 overflow-hidden rounded-card border border-aomi-border bg-aomi-surface"
     >
       <div className="aui-artifact-header flex flex-wrap items-center justify-between gap-2 border-b border-aomi-border bg-aomi-raised px-3 py-2">
         <div className="flex min-w-0 items-center gap-2">
@@ -573,40 +581,32 @@ export const SandboxedArtifactCard: FC<SandboxedArtifactCardProps> = ({
 
         <div className="flex items-center gap-1">
           {!built.fallbackReason && (
-            <div
-              role="group"
-              aria-label="Artifact view mode"
-              className="inline-flex items-center rounded-control border border-aomi-border bg-aomi-surface p-0.5"
-            >
-              <button
-                type="button"
-                aria-pressed={effectiveView === "preview"}
-                onClick={() => setView("preview")}
-                className={cn(
-                  "inline-flex items-center gap-1 rounded-[5px] px-2 py-0.5 type-meta transition-colors",
-                  effectiveView === "preview"
-                    ? "bg-aomi-fg text-aomi-bg font-medium"
-                    : "text-aomi-muted hover:text-aomi-fg",
-                )}
-              >
-                <EyeIcon className="size-3.5" />
-                Preview
-              </button>
-              <button
-                type="button"
-                aria-pressed={effectiveView === "code"}
-                onClick={() => setView("code")}
-                className={cn(
-                  "inline-flex items-center gap-1 rounded-[5px] px-2 py-0.5 type-meta transition-colors",
-                  effectiveView === "code"
-                    ? "bg-aomi-fg text-aomi-bg font-medium"
-                    : "text-aomi-muted hover:text-aomi-fg",
-                )}
-              >
-                <CodeIcon className="size-3.5" />
-                Code
-              </button>
-            </div>
+            <Segmented<"preview" | "code">
+              label="Artifact view mode"
+              size="sm"
+              value={view}
+              onChange={setView}
+              options={[
+                {
+                  value: "preview",
+                  label: (
+                    <>
+                      <EyeIcon className="mr-1 size-3.5" />
+                      Preview
+                    </>
+                  ),
+                },
+                {
+                  value: "code",
+                  label: (
+                    <>
+                      <CodeIcon className="mr-1 size-3.5" />
+                      Code
+                    </>
+                  ),
+                },
+              ]}
+            />
           )}
 
           <TooltipIconButton
@@ -637,7 +637,7 @@ export const SandboxedArtifactCard: FC<SandboxedArtifactCardProps> = ({
         </div>
       )}
 
-      {effectiveView === "preview" ? renderCanvas(false) : renderSource(false)}
+      {renderContent(false)}
 
       <Dialog open={expanded} onOpenChange={setExpanded}>
         <DialogContent className="max-w-4xl gap-3 border-aomi-border bg-aomi-surface p-4 sm:max-w-4xl">
@@ -650,14 +650,13 @@ export const SandboxedArtifactCard: FC<SandboxedArtifactCardProps> = ({
               </span>
             </DialogTitle>
             <DialogDescription className="text-aomi-muted type-meta">
-              Isolated preview with no access to wallets, cookies, or account state.
+              Isolated preview with no access to wallets, cookies, or account
+              state.
             </DialogDescription>
           </DialogHeader>
 
           <div className="overflow-hidden rounded-card border border-aomi-border">
-            {effectiveView === "preview"
-              ? renderCanvas(true)
-              : renderSource(true)}
+            {renderContent(true)}
           </div>
         </DialogContent>
       </Dialog>
