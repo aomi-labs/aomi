@@ -70,6 +70,50 @@ describe("SandboxedArtifactCard security & rendering", () => {
     expect(document.querySelector("iframe")).toBeNull();
   });
 
+  it("renders dotted inline-labeled Mermaid flowchart branches without dropping them", () => {
+    const flow = renderMermaidOffline(
+      [
+        "flowchart LR",
+        "A[Draft] --> B[Review]",
+        "B --> C[Signed]",
+        "C --> D[Confirmed]",
+        "B -. rejected .-> X[Cancelled]",
+      ].join("\n"),
+    );
+    expect(flow.supported).toBe(true);
+    if (flow.supported) {
+      expect(flow.svg).toContain("Draft");
+      expect(flow.svg).toContain("Review");
+      expect(flow.svg).toContain("Signed");
+      expect(flow.svg).toContain("Confirmed");
+      expect(flow.svg).toContain("Cancelled");
+      expect(flow.svg).toContain("rejected");
+      expect(flow.svg).toContain('stroke-dasharray="5 4"');
+    }
+  });
+
+  it("visibly falls back to source instead of silently dropping unsupported flowchart statements", () => {
+    const result = renderMermaidOffline(
+      ["flowchart LR", "A[Draft] --> B[Review]", "A & B --> C[Merged]"].join("\n"),
+    );
+    expect(result.supported).toBe(false);
+    if (!result.supported) {
+      expect(result.reason).toContain("Unsupported Mermaid flowchart statement");
+    }
+
+    render(
+      <SandboxedArtifactCard
+        kind="mermaid"
+        content={["flowchart LR", "A[Draft] --> B[Review]", "A & B --> C[Merged]"].join("\n")}
+      />,
+    );
+    expect(screen.getByText(/Showing source:/)).toBeVisible();
+    expect(document.querySelector("code")?.textContent).toContain(
+      "A & B --> C[Merged]",
+    );
+    expect(document.querySelector("iframe")).toBeNull();
+  });
+
   it("toggles between sandboxed Preview and Code views and opens expanded modal", () => {
     render(
       <SandboxedArtifactCard

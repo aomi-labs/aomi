@@ -187,4 +187,61 @@ describe("Phase 3 Tier-2 json-render & PlanCard", () => {
       ]),
     ).toEqual([]);
   });
+
+  it("renders BarChart when model emits props.data alias (regression for blank chart)", () => {
+    const part = toolPart("present_ui", {
+      title: "Balance by network",
+      summary_markdown: "Base 600, Arbitrum 300, Optimism 100",
+      root: "chart",
+      elements: {
+        chart: {
+          type: "BarChart",
+          props: {
+            orientation: "horizontal",
+            horizontal: true,
+            data: [
+              { label: "Base", value: 600 },
+              { label: "Arbitrum", value: 300 },
+              { label: "Optimism", value: 100 },
+            ],
+          },
+        },
+      },
+    });
+
+    const promoted = resolvePromotedToolParts([part]);
+    expect(promoted).toHaveLength(1);
+    render(<PromotedToolParts parts={promoted} />);
+    expect(screen.getByText("Balance by network")).toBeVisible();
+    expect(screen.getByText("Base")).toBeVisible();
+    expect(screen.getByText("600")).toBeVisible();
+    expect(screen.getByText("Arbitrum")).toBeVisible();
+    expect(screen.getByText("300")).toBeVisible();
+    expect(screen.getByText("Optimism")).toBeVisible();
+    expect(screen.getByText("100")).toBeVisible();
+  });
+
+  it("parses present_ui elements encoded as a JSON string in tool args (OpenAI strict transport)", () => {
+    const part = toolPart("present_ui", undefined, {
+      args: {
+        title: "Strict JSON view",
+        summary_markdown: "Total $1,000",
+        root: "m1",
+        elements: JSON.stringify({
+          m1: {
+            type: "Metric",
+            props: { label: "Total Balance", value: 1000, delta: "+5%", tone: "positive" },
+          },
+        }),
+      },
+    });
+
+    const promoted = resolvePromotedToolParts([part]);
+    expect(promoted).toHaveLength(1);
+    render(<PromotedToolParts parts={promoted} />);
+    expect(screen.getByText("Strict JSON view")).toBeVisible();
+    expect(screen.getByText("Total Balance")).toBeVisible();
+    expect(screen.getByText("1000")).toBeVisible();
+    expect(screen.getByText("+5%")).toBeVisible();
+  });
 });

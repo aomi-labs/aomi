@@ -106,14 +106,18 @@ type FlowEdge = {
 };
 
 function parseFlowNodeToken(raw: string): FlowNode | null {
-  const token = raw.trim();
+  const token = raw.trim().replace(/;$/, "").trim();
   if (!token) return null;
   const patterns: Array<{
     regex: RegExp;
     shape: FlowNode["shape"];
   }> = [
     { regex: /^([A-Za-z0-9_-]+)\(\((.+)\)\)$/, shape: "circle" },
+    { regex: /^([A-Za-z0-9_-]+)\(\[(.+)\]\)$/, shape: "round" },
+    { regex: /^([A-Za-z0-9_-]+)\{\{(.+)\}\}$/, shape: "diamond" },
     { regex: /^([A-Za-z0-9_-]+)\{(.+)\}$/, shape: "diamond" },
+    { regex: /^([A-Za-z0-9_-]+)\[\((.+)\)\]$/, shape: "rect" },
+    { regex: /^([A-Za-z0-9_-]+)\[\[(.+)\]\]$/, shape: "rect" },
     { regex: /^([A-Za-z0-9_-]+)\((.+)\)$/, shape: "round" },
     { regex: /^([A-Za-z0-9_-]+)\[(.+)\]$/, shape: "rect" },
     { regex: /^([A-Za-z0-9_-]+)$/, shape: "rect" },
@@ -129,7 +133,141 @@ function parseFlowNodeToken(raw: string): FlowNode | null {
   return null;
 }
 
-function renderFlowchartSvg(lines: string[], direction: string): string {
+type ParsedConnector = {
+  start: number;
+  end: number;
+  label?: string;
+  dashed: boolean;
+};
+
+/**
+ * Find the next Mermaid flowchart edge operator in `text` starting at `fromIndex`,
+ * ignoring text inside node label brackets (`[]`, `()`, `{}`).
+ */
+function findNextFlowConnector(
+  text: string,
+  fromIndex: number,
+): ParsedConnector | null {
+  const connectorPatterns: Array<{
+    regex: RegExp;
+    dashed: boolean;
+    labelGroup?: number;
+  }> = [
+    // Dotted inline-labeled arrows: `-. rejected .->` or `-. note .-`
+    { regex: /^-\.\s+([^.\r\n]+?)\s+\.(?:->|-)/, dashed: true, labelGroup: 1 },
+    // Solid inline-labeled arrows: `-- yes -->` or `-- note ---`
+    { regex: /^--\s+([^-\r\n]+?)\s+(?:-->|---)/, dashed: false, labelGroup: 1 },
+    // Thick inline-labeled arrows: `== fast ==>` or `== note ===`
+    { regex: /^==\s+([^=\r\n]+?)\s+(?:==>|===)/, dashed: false, labelGroup: 1 },
+    // Standard arrows with optional pipe label: `-->|label|`, `-.->|label|`, `==>|label|`, `---|label|`
+    { regex: /^(-\.->|-\.-)\s*(?:\|([^|]+)\|)?/, dashed: true, labelGroup: 2 },
+    { regex: /^(-->|==>|---|<-->|~~~)\s*(?:\|([^|]+)\|)?/, dashed: false, labelGroup: 2 },
+  ];
+
+  let bracketDepth = 0;
+  let parenDepth = 0;
+  let braceDepth = 0;
+  let inQuotes: '"' | "'" | null = null;
+
+  for (let i = fromIndex; i < text.length; i++) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === inQuotes) inQuotes = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      inQuotes = ch;
+      continue;
+    }
+    if (ch === "[") {
+      bracketDepth++;
+      continue;
+    }
+    if (ch === "]") {
+      bracketDepth = Math.max(0, bracketDepth - 1);
+      continue;
+    }
+    if (ch === "(") {
+      parenDepth++;
+      continue;
+    }
+    if (ch === ")") {
+      parenDepth = Math.max(0, parenDepth - 1);
+      continue;
+    }
+    if (ch === "{") {
+      braceDepth++;
+      continue;
+    }
+    if (ch === "}") {
+      braceDepth = Math.max(0, braceDepth - 1);
+      continue;
+    }
+    if (bracketDepth > 0 || parenDepth > 0 || braceDepth > 0) continue;
+
+    if (ch !== "-" && ch !== "=" && ch !== "<" && ch !== "~") continue;
+    const slice = text.slice(i);
+    for (const { regex, dashed, labelGroup } of connectorPatterns) {
+      const match = slice.match(regex);
+      if (match) {
+        const rawLabel = labelGroup ? match[labelGroup] : undefined;
+        return {
+          start: i,
+          end: i + match[0].length,
+          label: rawLabel?.trim() || undefined,
+          dashed,
+        };
+      }
+    }
+  }
+  return null;
+}
+
+function parseFlowEdgeChain(
+  line: string,
+): { nodes: FlowNode[]; edges: FlowEdge[] } | null {
+  const cleaned = line.trim().replace(/;$/, "").trim();
+  const connectors: ParsedConnector[] = [];
+  let cursor = 0;
+  while (cursor < cleaned.length) {
+    const next = findNextFlowConnector(cleaned, cursor);
+    if (!next) break;
+    connectors.push(next);
+    cursor = next.end;
+  }
+  if (connectors.length === 0) return null;
+
+  const nodeSegments: string[] = [];
+  let segStart = 0;
+  for (const conn of connectors) {
+    nodeSegments.push(cleaned.slice(segStart, conn.start));
+    segStart = conn.end;
+  }
+  nodeSegments.push(cleaned.slice(segStart));
+
+  const parsedNodes: FlowNode[] = [];
+  for (const seg of nodeSegments) {
+    const node = parseFlowNodeToken(seg);
+    if (!node) return null;
+    parsedNodes.push(node);
+  }
+
+  const parsedEdges: FlowEdge[] = [];
+  for (let i = 0; i < connectors.length; i++) {
+    parsedEdges.push({
+      from: parsedNodes[i].id,
+      to: parsedNodes[i + 1].id,
+      label: connectors[i].label,
+      dashed: connectors[i].dashed,
+    });
+  }
+  return { nodes: parsedNodes, edges: parsedEdges };
+}
+
+function renderFlowchartSvg(
+  lines: string[],
+  direction: string,
+): MermaidRenderResult {
   const nodes = new Map<string, FlowNode>();
   const order: string[] = [];
   const edges: FlowEdge[] = [];
@@ -144,37 +282,37 @@ function renderFlowchartSvg(lines: string[], direction: string): string {
     }
   };
 
-  for (const line of lines) {
+  for (const rawLine of lines) {
+    const line = rawLine.trim().replace(/;$/, "").trim();
     if (
       !line ||
       line.startsWith("%%") ||
-      /^(?:subgraph|end|classDef|class|style|linkStyle|click)\b/i.test(line)
+      /^(?:subgraph|end|classDef|class|style|linkStyle|click|direction)\b/i.test(
+        line,
+      )
     ) {
       continue;
     }
-    const edgeMatch = line.match(
-      /^(.+?)\s*(-->|-\.->|==>|---)\s*(?:\|([^|]+)\|\s*)?(.+)$/,
-    );
-    if (edgeMatch) {
-      const left = parseFlowNodeToken(edgeMatch[1]);
-      const right = parseFlowNodeToken(edgeMatch[4]);
-      if (left && right) {
-        registerNode(left);
-        registerNode(right);
-        edges.push({
-          from: left.id,
-          to: right.id,
-          label: edgeMatch[3]?.trim(),
-          dashed: edgeMatch[2] === "-.->",
-        });
-      }
+    const chain = parseFlowEdgeChain(line);
+    if (chain) {
+      for (const node of chain.nodes) registerNode(node);
+      for (const edge of chain.edges) edges.push(edge);
       continue;
     }
     const standalone = parseFlowNodeToken(line);
-    if (standalone) registerNode(standalone);
+    if (standalone) {
+      registerNode(standalone);
+      continue;
+    }
+    return {
+      supported: false,
+      reason: `Unsupported Mermaid flowchart statement: "${line.slice(0, 60)}"`,
+    };
   }
 
-  if (order.length === 0) return "";
+  if (order.length === 0) {
+    return { supported: false, reason: "No diagram nodes found" };
+  }
 
   // Assign topological layers via BFS from roots.
   const incoming = new Map<string, number>();
@@ -287,7 +425,9 @@ function renderFlowchartSvg(lines: string[], direction: string): string {
     })
     .join("");
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" style="max-width:100%;height:auto;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
+  return {
+    supported: true,
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" style="max-width:100%;height:auto;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
   <defs>
     <marker id="aomi-m-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#6b7280" />
@@ -295,10 +435,11 @@ function renderFlowchartSvg(lines: string[], direction: string): string {
   </defs>
   ${edgeSvg}
   ${nodeSvg}
-</svg>`;
+</svg>`,
+  };
 }
 
-function renderSequenceSvg(lines: string[]): string {
+function renderSequenceSvg(lines: string[]): MermaidRenderResult {
   const participants: string[] = [];
   const messages: Array<{
     from: string;
@@ -311,9 +452,18 @@ function renderSequenceSvg(lines: string[]): string {
     if (!participants.includes(name)) participants.push(name);
   };
 
-  for (const line of lines) {
-    if (!line || line.startsWith("%%")) continue;
-    const partMatch = line.match(/^participant\s+([^\s]+)(?:\s+as\s+(.+))?$/i);
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (
+      !line ||
+      line.startsWith("%%") ||
+      /^(?:autonumber|title|activate|deactivate|Note\b)/i.test(line)
+    ) {
+      continue;
+    }
+    const partMatch = line.match(
+      /^(?:participant|actor)\s+([^\s]+)(?:\s+as\s+(.+))?$/i,
+    );
     if (partMatch) {
       ensure(partMatch[1]);
       continue;
@@ -330,10 +480,17 @@ function renderSequenceSvg(lines: string[]): string {
         text: msgMatch[4].trim(),
         dashed: msgMatch[2].startsWith("--"),
       });
+      continue;
     }
+    return {
+      supported: false,
+      reason: `Unsupported Mermaid sequence statement: "${line.slice(0, 60)}"`,
+    };
   }
 
-  if (participants.length === 0 || messages.length === 0) return "";
+  if (participants.length === 0 || messages.length === 0) {
+    return { supported: false, reason: "No sequence messages found" };
+  }
 
   const colW = 160;
   const pad = 28;
@@ -368,7 +525,9 @@ function renderSequenceSvg(lines: string[]): string {
     })
     .join("");
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" style="max-width:100%;height:auto;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
+  return {
+    supported: true,
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" style="max-width:100%;height:auto;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
   <defs>
     <marker id="aomi-s-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#374151" />
@@ -376,12 +535,14 @@ function renderSequenceSvg(lines: string[]): string {
   </defs>
   ${lifelines}
   ${arrows}
-</svg>`;
+</svg>`,
+  };
 }
 
 /**
  * Offline, zero-network Mermaid renderer for flowcharts and sequence diagrams.
- * Unsupported diagram types gracefully fall back to source view.
+ * Unsupported diagram types or statements visibly fall back to source view
+ * instead of silently dropping branches.
  */
 export function renderMermaidOffline(source: string): MermaidRenderResult {
   const lines = source
@@ -394,14 +555,10 @@ export function renderMermaidOffline(source: string): MermaidRenderResult {
   const header = lines[0];
   const flowMatch = header.match(/^(?:flowchart|graph)\s+(TD|TB|LR|RL|BT)\b/i);
   if (flowMatch) {
-    const svg = renderFlowchartSvg(lines.slice(1), flowMatch[1].toUpperCase());
-    if (svg) return { supported: true, svg };
-    return { supported: false, reason: "No diagram nodes found" };
+    return renderFlowchartSvg(lines.slice(1), flowMatch[1].toUpperCase());
   }
   if (/^sequenceDiagram\b/i.test(header)) {
-    const svg = renderSequenceSvg(lines.slice(1));
-    if (svg) return { supported: true, svg };
-    return { supported: false, reason: "No sequence messages found" };
+    return renderSequenceSvg(lines.slice(1));
   }
   return {
     supported: false,

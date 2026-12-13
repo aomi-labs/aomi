@@ -70,7 +70,14 @@ export function parsePresentUi(
   if (!source) return { success: false };
 
   const root = asString(source.root)?.trim();
-  const rawElements = asRecord(source.elements);
+  let rawElements = asRecord(source.elements);
+  if (!rawElements && typeof source.elements === "string") {
+    try {
+      rawElements = asRecord(JSON.parse(source.elements));
+    } catch {
+      rawElements = null;
+    }
+  }
   if (!root || !rawElements) return { success: false };
 
   const entries = Object.entries(rawElements);
@@ -283,7 +290,7 @@ function renderNode(
     }
 
     case "Text": {
-      const content = asString(props.content) ?? "";
+      const content = asString(props.content) ?? asString(props.text) ?? "";
       const variant = asString(props.variant);
       if (!content) return null;
       return (
@@ -303,8 +310,12 @@ function renderNode(
 
     case "Metric": {
       const label = asString(props.label) ?? "";
-      const value = asString(props.value) ?? "";
-      const change = asString(props.change);
+      const value =
+        asString(props.value) ??
+        (typeof props.value === "number" && Number.isFinite(props.value)
+          ? String(props.value)
+          : "");
+      const change = asString(props.change) ?? asString(props.delta);
       const tone = asString(props.tone);
       if (!label && !value) return null;
       return (
@@ -334,7 +345,7 @@ function renderNode(
     }
 
     case "Badge": {
-      const label = asString(props.label);
+      const label = asString(props.label) ?? asString(props.text);
       if (!label) return null;
       return (
         <span
@@ -350,7 +361,11 @@ function renderNode(
 
     case "Callout": {
       const title = asString(props.title);
-      const body = asString(props.body) ?? "";
+      const body =
+        asString(props.body) ??
+        asString(props.content) ??
+        asString(props.message) ??
+        "";
       const tone = asString(props.tone);
       const Icon =
         tone === "danger"
@@ -388,7 +403,11 @@ function renderNode(
             })
             .filter((c): c is { key: string; label: string } => c !== null)
         : [];
-      const rows = Array.isArray(props.rows) ? props.rows : [];
+      const rows = Array.isArray(props.rows)
+        ? props.rows
+        : Array.isArray(props.data)
+          ? props.data
+          : [];
       if (columns.length === 0) return null;
       return (
         <div className="overflow-x-auto rounded-control border border-aomi-border">
@@ -439,30 +458,43 @@ function renderNode(
     }
 
     case "BarChart": {
-      const items = Array.isArray(props.items)
+      const rawSeries = Array.isArray(props.items)
         ? props.items
-            .map((raw) => {
-              const rec = asRecord(raw);
-              const label = asString(rec?.label);
-              const value = asFiniteNumber(rec?.value);
-              if (!label || value === undefined) return null;
-              return {
-                label,
-                value,
-                displayValue: asString(rec?.displayValue) ?? String(value),
-              };
-            })
-            .filter(
-              (
-                item,
-              ): item is { label: string; value: number; displayValue: string } =>
-                item !== null,
-            )
-        : [];
+        : Array.isArray(props.data)
+          ? props.data
+          : [];
+      const title = asString(props.title);
+      const items = rawSeries
+        .map((raw) => {
+          const rec = asRecord(raw);
+          const label =
+            asString(rec?.label) ??
+            asString(rec?.name) ??
+            asString(rec?.category);
+          const value = asFiniteNumber(rec?.value);
+          if (!label || value === undefined) return null;
+          return {
+            label,
+            value,
+            displayValue:
+              asString(rec?.displayValue) ??
+              asString(rec?.display_value) ??
+              String(value),
+          };
+        })
+        .filter(
+          (
+            item,
+          ): item is { label: string; value: number; displayValue: string } =>
+            item !== null,
+        );
       if (items.length === 0) return null;
       const max = Math.max(...items.map((item) => Math.abs(item.value)), 1);
       return (
         <div className="flex flex-col gap-2">
+          {title ? (
+            <div className="font-medium text-aomi-fg type-meta">{title}</div>
+          ) : null}
           {items.map((item) => {
             const pct = Math.max(4, Math.round((Math.abs(item.value) / max) * 100));
             return (
@@ -503,28 +535,31 @@ function renderNode(
     }
 
     case "Stepper": {
-      const steps = Array.isArray(props.steps)
+      const rawSteps = Array.isArray(props.steps)
         ? props.steps
-            .map((raw) => {
-              const rec = asRecord(raw);
-              const label = asString(rec?.label) ?? asString(rec?.title);
-              if (!label) return null;
-              return {
-                label,
-                description: asString(rec?.description),
-                status: asString(rec?.status) ?? "pending",
-              };
-            })
-            .filter(
-              (
-                s,
-              ): s is {
-                label: string;
-                description: string | undefined;
-                status: string;
-              } => s !== null,
-            )
-        : [];
+        : Array.isArray(props.items)
+          ? props.items
+          : [];
+      const steps = rawSteps
+        .map((raw) => {
+          const rec = asRecord(raw);
+          const label = asString(rec?.label) ?? asString(rec?.title);
+          if (!label) return null;
+          return {
+            label,
+            description: asString(rec?.description) ?? asString(rec?.detail),
+            status: asString(rec?.status) ?? "pending",
+          };
+        })
+        .filter(
+          (
+            s,
+          ): s is {
+            label: string;
+            description: string | undefined;
+            status: string;
+          } => s !== null,
+        );
       if (steps.length === 0) return null;
       return (
         <ol className="flex flex-col gap-2">
@@ -558,26 +593,31 @@ function renderNode(
     }
 
     case "KeyValue": {
-      const items = Array.isArray(props.items)
+      const rawItems = Array.isArray(props.items)
         ? props.items
-            .map((raw) => {
-              const rec = asRecord(raw);
-              const label = asString(rec?.label);
-              const value = rec?.value;
-              if (!label || value === undefined || value === null) return null;
-              return {
-                label,
-                value: String(value),
-                mono: rec?.mono === true,
-              };
-            })
-            .filter(
-              (
-                item,
-              ): item is { label: string; value: string; mono: boolean } =>
-                item !== null,
-            )
-        : [];
+        : Array.isArray(props.entries)
+          ? props.entries
+          : Array.isArray(props.data)
+            ? props.data
+            : [];
+      const items = rawItems
+        .map((raw) => {
+          const rec = asRecord(raw);
+          const label = asString(rec?.label) ?? asString(rec?.key);
+          const value = rec?.value;
+          if (!label || value === undefined || value === null) return null;
+          return {
+            label,
+            value: String(value),
+            mono: rec?.mono === true,
+          };
+        })
+        .filter(
+          (
+            item,
+          ): item is { label: string; value: string; mono: boolean } =>
+            item !== null,
+        );
       if (items.length === 0) return null;
       return (
         <dl className="divide-y divide-aomi-border/60 rounded-control border border-aomi-border bg-aomi-surface">
