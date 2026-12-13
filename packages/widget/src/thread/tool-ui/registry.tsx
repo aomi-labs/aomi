@@ -22,7 +22,9 @@ import { AomiJsonRender, parsePresentUi } from "./json-render";
 import { OptionListCard, parseAskOptions } from "./option-list";
 import { parsePresentPlan, PlanCard } from "./plan-card";
 import {
+  asRecord,
   asString,
+  parseToolResultRecord,
   parseToolPayload,
   type ParseResult,
   type PromotedToolPart,
@@ -61,6 +63,32 @@ const approvals = entry({
 
 // Signing stays with commitController and TransactionReview.
 const TOOL_UI_REGISTRY: Record<string, ToolUiEntry> = {
+  ask_user: entry({
+    tier: "1b-hitl",
+    parse: parseElicitInput,
+    Component: ({ part, data }) => {
+      const field = data.fields[0];
+      if (
+        data.fields.length === 1 &&
+        field.options &&
+        (field.field_type === "select" || field.field_type === "multi_select")
+      ) {
+        return (
+          <OptionListCard
+            part={part}
+            data={{
+              ...data,
+              prompt: data.title,
+              fieldName: field.name,
+              options: field.options,
+              multiSelect: field.field_type === "multi_select",
+            }}
+          />
+        );
+      }
+      return <ElicitationFormCard part={part} data={data} />;
+    },
+  }),
   ask_options: entry({
     tier: "1b-hitl",
     parse: parseAskOptions,
@@ -117,11 +145,27 @@ export function resolvePromotedToolParts(
   const promoted: PromotedToolPart[] = [];
   for (let index = 0; index < parts.length; index++) {
     const part = parts[index];
-    if (!Object.hasOwn(TOOL_UI_REGISTRY, part.toolName)) continue;
-    const spec = TOOL_UI_REGISTRY[part.toolName];
+    let name = part.toolName;
+    let payload = part;
+    if (name === "display") {
+      // Only promote validated output. Incomplete arguments may still be streaming.
+      const result = parseToolResultRecord(part);
+      if (result?.status !== "rendered") continue;
+      if (result.format === "ui" && asRecord(result.spec)) {
+        name = "present_ui";
+        payload = {
+          ...part,
+          result: { ...asRecord(result.spec), title: result.title },
+        };
+      } else if (result.format === "artifact") {
+        name = "render_artifact";
+      } else continue;
+    }
+    if (!Object.hasOwn(TOOL_UI_REGISTRY, name)) continue;
+    const spec = TOOL_UI_REGISTRY[name];
     let parsed: ParseResult<unknown>;
     try {
-      parsed = spec.parse(part);
+      parsed = spec.parse(payload);
     } catch {
       continue;
     }

@@ -24,7 +24,14 @@ import {
   type ParseResult,
 } from "./types";
 
-const FIELD_TYPES = new Set(["text", "number", "select", "radio", "boolean"]);
+const FIELD_TYPES = new Set([
+  "text",
+  "number",
+  "select",
+  "multi_select",
+  "radio",
+  "boolean",
+]);
 
 export type ElicitationFormData = CallIds & {
   title: string;
@@ -56,7 +63,9 @@ export function parseElicitInput(
     seen.add(name);
     const options = parseOptions(rec.options);
     if (
-      (fieldType === "select" || fieldType === "radio") &&
+      (fieldType === "select" ||
+        fieldType === "radio" ||
+        fieldType === "multi_select") &&
       options.length === 0
     ) {
       continue;
@@ -69,6 +78,8 @@ export function parseElicitInput(
       description: asString(rec.description)?.trim() || undefined,
       placeholder: asString(rec.placeholder)?.trim() || undefined,
       default_value: rec.default_value,
+      min: typeof rec.min === "number" ? rec.min : undefined,
+      max: typeof rec.max === "number" ? rec.max : undefined,
       options: options.length > 0 ? options : undefined,
     });
   }
@@ -88,10 +99,12 @@ export function parseElicitInput(
 
 function initialFormValues(
   fields: readonly UserInputField[],
-): Record<string, string | boolean> {
-  const init: Record<string, string | boolean> = {};
+): Record<string, string | boolean | string[]> {
+  const init: Record<string, string | boolean | string[]> = Object.create(null);
   for (const field of fields) {
-    if (field.field_type === "boolean") {
+    if (field.field_type === "multi_select") {
+      init[field.name] = [];
+    } else if (field.field_type === "boolean") {
       init[field.name] = field.default_value === true;
     } else if (
       field.default_value !== undefined &&
@@ -113,6 +126,8 @@ function initialFormValues(
 function formatReceiptValue(field: UserInputField, value: unknown): string {
   if (value === undefined || value === null || value === "") return "—";
   if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (Array.isArray(value))
+    return value.map((id) => formatReceiptValue(field, id)).join(", ");
   const str = String(value);
   const opt = field.options?.find((o) => o.id === str);
   return opt ? opt.label : str;
@@ -134,9 +149,17 @@ export const ElicitationFormCard: FC<ElicitationFormCardProps> = (props) => {
     event.preventDefault();
     if (controlsDisabled) return;
 
-    const payload: Record<string, unknown> = {};
+    const payload: Record<string, unknown> = Object.create(null);
     for (const field of data.fields) {
       const raw = values[field.name];
+      if (Array.isArray(raw)) {
+        if (raw.length) payload[field.name] = raw;
+        else if (field.required) {
+          setError(`${field.label} is required.`);
+          return;
+        }
+        continue;
+      }
       if (field.field_type === "boolean") {
         payload[field.name] = Boolean(raw);
         continue;
@@ -228,7 +251,12 @@ export const ElicitationFormCard: FC<ElicitationFormCardProps> = (props) => {
         {data.fields.map((field) => {
           const id = `elicit-${data.callId}-${field.name}`;
           const current = values[field.name];
-          const update = (value: string | boolean) =>
+          const bounded =
+            data.fields.length === 1 &&
+            field.field_type === "number" &&
+            field.min != null &&
+            field.max != null;
+          const update = (value: string | boolean | string[]) =>
             setValues((prev) => ({ ...prev, [field.name]: value }));
           return (
             <div key={field.name} className="flex flex-col gap-1">
@@ -244,7 +272,34 @@ export const ElicitationFormCard: FC<ElicitationFormCardProps> = (props) => {
                 </label>
               ) : null}
 
-              {field.field_type === "radio" && field.options ? (
+              {field.field_type === "multi_select" && Array.isArray(current) ? (
+                <div
+                  role="group"
+                  aria-label={field.label}
+                  className="flex flex-wrap gap-2"
+                >
+                  {field.options?.map((opt) => (
+                    <label
+                      key={opt.id}
+                      className="type-meta flex items-center gap-1"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={current.includes(opt.id)}
+                        disabled={controlsDisabled}
+                        onChange={(event) =>
+                          update(
+                            event.target.checked
+                              ? [...current, opt.id]
+                              : current.filter((id) => id !== opt.id),
+                          )
+                        }
+                      />
+                      {opt.label}
+                    </label>
+                  ))}
+                </div>
+              ) : field.field_type === "radio" && field.options ? (
                 <div
                   role="radiogroup"
                   aria-label={field.label}
@@ -306,6 +361,8 @@ export const ElicitationFormCard: FC<ElicitationFormCardProps> = (props) => {
                 <input
                   id={id}
                   type={field.field_type === "number" ? "number" : "text"}
+                  min={field.min}
+                  max={field.max}
                   step={field.field_type === "number" ? "any" : undefined}
                   value={typeof current === "string" ? current : ""}
                   placeholder={field.placeholder}
@@ -315,6 +372,20 @@ export const ElicitationFormCard: FC<ElicitationFormCardProps> = (props) => {
                 />
               )}
 
+              {bounded && (
+                <input
+                  type="range"
+                  aria-label={field.label}
+                  min={field.min}
+                  max={field.max}
+                  step="any"
+                  value={
+                    typeof current === "string" && current ? current : field.min
+                  }
+                  disabled={controlsDisabled}
+                  onChange={(event) => update(event.target.value)}
+                />
+              )}
               {field.description ? (
                 <span className="text-aomi-muted type-label">
                   {field.description}

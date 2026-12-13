@@ -1,7 +1,7 @@
 "use client";
 
 import { NavigationTab } from "@/ui/aomi/navigation-tab";
-import { parseSteps, StepList } from "./plan-card";
+import { parseSteps, StepList, PlanCard } from "./plan-card";
 import { cn } from "@/lib/cn";
 import type { ToolCallMessagePart } from "@assistant-ui/react";
 import { type FC, type ReactNode, useCallback, useState } from "react";
@@ -39,6 +39,7 @@ const JSON_RENDER_CATALOG_TYPES = new Set([
   "BarChart",
   "Tabs",
   "Stepper",
+  "Plan",
   "KeyValue",
   "Copyable",
   "Divider",
@@ -334,7 +335,7 @@ function renderNode(
       return (
         <span
           className={cn(
-            "inline-flex w-fit items-center rounded-full border px-2 py-0.5 type-label font-medium",
+            "type-label inline-flex w-fit items-center rounded-full border px-2 py-0.5 font-medium",
             toneClasses(asString(props.tone)),
           )}
         >
@@ -503,6 +504,16 @@ function renderNode(
       return <TabsNode tabs={tabs} renderChild={renderChild} />;
     }
 
+    case "Plan": {
+      const title = asString(props.title);
+      const steps = parseSteps(list(props.steps));
+      return title && steps.length ? (
+        <PlanCard
+          data={{ title, steps, description: asString(props.description) }}
+        />
+      ) : null;
+    }
+
     case "Stepper": {
       const steps = parseSteps(list(props.steps, props.items));
       return steps.length ? <StepList steps={steps} /> : null;
@@ -571,7 +582,7 @@ export const AomiJsonRender: FC<ToolUiRendererProps<JsonRenderSpec>> = ({
         </span>
         <span
           role="status"
-          className="border-aomi-border bg-aomi-surface text-aomi-muted inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 type-label font-medium"
+          className="border-aomi-border bg-aomi-surface text-aomi-muted type-label inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 font-medium"
         >
           <SparkleIcon className="size-3" />
           Generated view
