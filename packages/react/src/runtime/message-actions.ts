@@ -1,5 +1,5 @@
 import type { AppendMessage, ThreadMessageLike } from "@assistant-ui/react";
-import { type SendOptions, appendCapabilityHints } from "@aomi-labs/client";
+import { type SendOptions, mentionTurn } from "@aomi-labs/client";
 
 function textContent(content: ThreadMessageLike["content"]): string {
   return typeof content === "string"
@@ -25,11 +25,16 @@ export function messageActions({
 }) {
   const submit = async (
     text: string,
-    options: SendOptions | undefined,
+    capabilities: unknown,
+    edit: string | undefined,
     onFailure: () => void,
   ) => {
     try {
-      await send(text, options);
+      const { message, packages } = mentionTurn(text, capabilities);
+      const options: SendOptions = {};
+      if (edit) options.edit = edit;
+      if (packages) options.packages = packages;
+      await send(message, edit || packages ? options : undefined);
     } catch {
       onFailure();
     }
@@ -46,17 +51,14 @@ export function messageActions({
       unavailable("Only a saved request can be edited or rerun");
       return;
     }
-    await submit(
-      appendCapabilityHints(text, capabilities),
-      { edit: target },
-      () => unavailable(failure),
-    );
+    await submit(text, capabilities, target, () => unavailable(failure));
   };
   const onNew = async (message: AppendMessage) => {
     const text = textContent(message.content);
     if (text.trim())
       await submit(
-        appendCapabilityHints(text, message.runConfig?.custom?.aomiCapabilityHints),
+        text,
+        message.runConfig?.custom?.aomiCapabilityHints,
         undefined,
         () => restore(text),
       );

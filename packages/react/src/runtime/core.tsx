@@ -48,7 +48,8 @@ import {
   logicalTurnRunning,
   projectAssistantMessages,
   createMessageSharer,
-  projectRuntimeMessages,
+  projectDurableRuntimeState,
+  projectLiveRuntimeMessages,
 } from "./message-projection";
 import { messageActions } from "./message-actions";
 import { createChatViewStore } from "../state/chat-view-store";
@@ -434,46 +435,28 @@ export function AomiRuntimeCore({
   // Unchanged messages keep their identity, so finished turns skip
   // re-rendering. Each chat gets a fresh sharer.
   const shareMessages = useMemo(createMessageSharer, [currentThreadId]);
-  // The server's user event can trail the start response by a poll or two.
-  // Echo it immediately with the same ordinal id the server's own event will
-  // get, so the previous reply stays complete and no phantom branch appears.
-  const messages = useMemo(
-    () =>
-      shareMessages(
-        projectRuntimeMessages(
-          snapshot.events,
-          snapshot.pendingUserMessage,
-          snapshot.liveMessages,
-          snapshot.stoppedTurnId,
-          snapshot.terminalTurns,
-          snapshot.pendingReplacesMessageKey,
-          snapshot.pendingSteers,
-        ),
-      ),
-    [
-      shareMessages,
-      snapshot.events,
-      snapshot.pendingUserMessage,
-      snapshot.liveMessages,
-      snapshot.stoppedTurnId,
-      snapshot.terminalTurns,
-      snapshot.pendingReplacesMessageKey,
-      snapshot.pendingSteers,
-    ],
+  const {
+    events: ledger, stoppedTurnId, terminalTurns, turnId, turnState, isSubmitting,
+    pendingUserMessage, liveMessages, pendingReplacesMessageKey, pendingSteers,
+  } = snapshot;
+  // Token frames change the overlay, not the durable history or running state.
+  const durable = useMemo(
+    () => projectDurableRuntimeState(ledger, stoppedTurnId, terminalTurns),
+    [ledger, stoppedTurnId, terminalTurns],
   );
-  const isRunning =
-    isSending(snapshot) ||
-    (!isTurnStopped(snapshot) &&
-      !snapshot.terminalTurns?.some(
-        (turn) => turn.turnId === snapshot.turnId,
-      ) &&
-      logicalTurnRunning(
-        snapshot.events,
-        messages,
-        snapshot.turnState,
-        snapshot.isSubmitting,
-        snapshot.pendingUserMessage,
-      ));
+  const messages = useMemo(
+    () => shareMessages(projectLiveRuntimeMessages(
+      durable, pendingUserMessage, liveMessages, pendingReplacesMessageKey, pendingSteers,
+    )),
+    [shareMessages, durable, pendingUserMessage, liveMessages, pendingReplacesMessageKey, pendingSteers],
+  );
+  const sending = isSending(snapshot);
+  const stopped = isTurnStopped(snapshot);
+  const isRunning = useMemo(
+    () => sending || (!stopped && !terminalTurns?.some(turn => turn.turnId === turnId) &&
+      logicalTurnRunning(events, durable.messages, turnState, isSubmitting, pendingUserMessage)),
+    [sending, stopped, terminalTurns, turnId, events, durable, turnState, isSubmitting, pendingUserMessage],
+  );
 
   useEffect(() => {
     if (!threadPersistenceKey) return;
@@ -547,18 +530,6 @@ export function AomiRuntimeCore({
     }),
     onCancel: async () => {
       await cancelThreadGeneration(currentThreadId);
-    },
-    onAddToolResult: async ({ toolCallId, result }) => {
-      const target = pendingActions.find(
-        (action) =>
-          action.request.type === "user_input" &&
-          action.request.call_id === toolCallId,
-      );
-      if (!target) return;
-      await actions.respondToAction(target.id, {
-        status: "user_input",
-        value: result,
-      });
     },
     convertMessage: identityMessage,
     adapters: { threadList: threadListAdapter },

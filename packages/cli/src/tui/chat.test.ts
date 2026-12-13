@@ -64,8 +64,8 @@ vi.mock("@earendil-works/pi-tui", () => ({
 }));
 vi.mock("./mentions", () => ({
   MentionAutocomplete: class {
-    hint(text: string) {
-      return text;
+    take(message: string) {
+      return { message };
     }
   },
   mentionCatalog: async () => [],
