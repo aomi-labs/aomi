@@ -29,6 +29,8 @@ import {
 
 export type OptionListData = CallIds & {
   prompt: string;
+  fieldName?: string;
+  description?: string;
   multiSelect: boolean;
   options: UserInputOption[];
 };
@@ -53,8 +55,8 @@ export function parseAskOptions(
   };
 }
 
-function selectedIdsFromResult(value: unknown): string[] {
-  const inner = asRecord(value)?.selected ?? value;
+function selectedIdsFromResult(value: unknown, key: string): string[] {
+  const inner = asRecord(value)?.[key] ?? value;
   if (typeof inner === "string") return [inner];
   if (Array.isArray(inner)) {
     return inner.filter((item): item is string => typeof item === "string");
@@ -64,11 +66,12 @@ function selectedIdsFromResult(value: unknown): string[] {
 
 export type OptionListCardProps = InputProps<
   OptionListData,
-  { selected: string | string[] }
+  Record<string, string | string[]>
 >;
 
 export const OptionListCard: FC<OptionListCardProps> = (props) => {
   const { data } = props;
+  const key = data.fieldName ?? "selected";
   const { busy, error, canSubmit, canCancel, receipt, respond } =
     useUserInput(props);
   const [selected, setSelected] = useState<string[]>([]);
@@ -82,7 +85,7 @@ export const OptionListCard: FC<OptionListCardProps> = (props) => {
   if (receipt) {
     const labels =
       receipt.kind === "completed"
-        ? selectedIdsFromResult(receipt.value).map(
+        ? selectedIdsFromResult(receipt.value, key).map(
             (id) => data.options.find((opt) => opt.id === id)?.label ?? id,
           )
         : [];
@@ -125,6 +128,9 @@ export const OptionListCard: FC<OptionListCardProps> = (props) => {
       </div>
 
       <div className="flex flex-col gap-2 p-3">
+        {data.description && (
+          <p className="type-meta text-aomi-muted">{data.description}</p>
+        )}
         {data.options.map((option) => {
           const isPicked = selected.includes(option.id);
           return (
@@ -139,7 +145,7 @@ export const OptionListCard: FC<OptionListCardProps> = (props) => {
                   toggleMulti(option.id);
                 } else {
                   setSelected([option.id]);
-                  void respond({ selected: option.id });
+                  void respond({ [key]: option.id });
                 }
               }}
               className={cn(
@@ -155,7 +161,7 @@ export const OptionListCard: FC<OptionListCardProps> = (props) => {
                     {option.label}
                   </span>
                   {option.badge ? (
-                    <span className="border-aomi-border bg-aomi-raised text-aomi-muted rounded-full border px-2 py-0.5 type-label font-medium">
+                    <span className="border-aomi-border bg-aomi-raised text-aomi-muted type-label rounded-full border px-2 py-0.5 font-medium">
                       {option.badge}
                     </span>
                   ) : null}
@@ -173,7 +179,7 @@ export const OptionListCard: FC<OptionListCardProps> = (props) => {
                 ) : data.multiSelect ? (
                   <span
                     className={cn(
-                      "flex size-4 items-center justify-center rounded-check border",
+                      "rounded-check flex size-4 items-center justify-center border",
                       isPicked
                         ? "border-aomi-fg bg-aomi-fg text-aomi-bg"
                         : "border-aomi-border",
@@ -208,7 +214,7 @@ export const OptionListCard: FC<OptionListCardProps> = (props) => {
             <AomiButton
               size="sm"
               disabled={busy || !canSubmit || selected.length === 0}
-              onClick={() => void respond({ selected })}
+              onClick={() => void respond({ [key]: selected })}
             >
               {busy ? "Submitting…" : `Continue (${selected.length})`}
             </AomiButton>

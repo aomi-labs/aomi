@@ -1,6 +1,9 @@
 "use client";
 
-import type { SessionAction as Action, UserInputOption } from "@aomi-labs/client";
+import type {
+  SessionAction as Action,
+  UserInputOption,
+} from "@aomi-labs/client";
 import { useOptionalAomiRuntime } from "@aomi-labs/react";
 import { useMemo, useState } from "react";
 import { asRecord, asString, type ToolUiRendererProps } from "./types";
@@ -31,7 +34,13 @@ export type CallIds = { callId: string; fallbackCallId?: string };
 export function userInputIds(wire: string, nested: unknown): CallIds {
   const ids = [wire, asString(nested)]
     .map((id) => id?.trim())
-    .filter((id) => id && id !== "ask_options" && id !== "elicit_input");
+    .filter(
+      (id) =>
+        id &&
+        id !== "ask_user" &&
+        id !== "ask_options" &&
+        id !== "elicit_input",
+    );
   return {
     callId: ids[0] ?? "",
     fallbackCallId: ids[1] !== ids[0] ? ids[1] : undefined,

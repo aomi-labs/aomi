@@ -6,7 +6,11 @@ import {
   waitFor,
 } from "@testing-library/react";
 import type { ToolCallMessagePart } from "@assistant-ui/react";
-import type { SessionAction as Action, CommitView, UserInputRequest } from "@aomi-labs/client";
+import type {
+  SessionAction as Action,
+  CommitView,
+  UserInputRequest,
+} from "@aomi-labs/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const runtimeState = vi.hoisted(() => ({
@@ -131,6 +135,140 @@ function toolPart(
 }
 
 describe("User input and inline approvals", () => {
+  it.each(["select", "multi_select"] as const)(
+    "returns the original field key for a single %s",
+    async (field_type) => {
+      const request = {
+        ...formRequest,
+        fields: [
+          {
+            ...formRequest.fields[0],
+            field_type,
+            options: [
+              { id: "base", label: "Base" },
+              { id: "arb", label: "Arbitrum" },
+            ],
+          },
+        ],
+      };
+      runtimeState.pendingActions = [pending(request)];
+      const part = {
+        ...toolPart(request),
+        toolName: "ask_user",
+        result: { ...request, call_id: "ask_user" },
+      };
+      const parts = resolvePromotedToolParts([part]);
+      const view = render(<PromotedToolParts parts={parts} />);
+      fireEvent.click(screen.getByRole("button", { name: "Base" }));
+      if (field_type === "multi_select") {
+        fireEvent.click(screen.getByRole("button", { name: "Arbitrum" }));
+        expect(runtimeState.respondToAction).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+      }
+      const value = {
+        network: field_type === "select" ? "base" : ["base", "arb"],
+      };
+      await waitFor(() =>
+        expect(runtimeState.respondToAction).toHaveBeenCalledWith("act-1", {
+          status: "user_input",
+          value,
+        }),
+      );
+      view.unmount();
+      runtimeState.pendingActions = [];
+      runtimeState.events = [
+        {
+          ...pending(request),
+          state: "completed",
+          result: { status: "user_input", value },
+        },
+      ];
+      render(<PromotedToolParts parts={parts} />);
+      expect(
+        screen.getByText(field_type === "select" ? "Base" : "Base, Arbitrum"),
+      ).toBeVisible();
+      expect(screen.queryByRole("button")).toBeNull();
+    },
+  );
+
+  it("collects multiple field types in one ask_user submission", async () => {
+    const request = {
+      ...formRequest,
+      fields: [
+        {
+          name: "networks",
+          label: "Networks",
+          field_type: "multi_select" as const,
+          required: true,
+          options: [{ id: "arb", label: "Arbitrum" }],
+        },
+        {
+          name: "limit",
+          label: "Limit",
+          field_type: "number" as const,
+          required: true,
+          min: 1,
+          max: 10,
+        },
+      ],
+    };
+    runtimeState.pendingActions = [pending(request)];
+    render(
+      <PromotedToolParts
+        parts={resolvePromotedToolParts([
+          { ...toolPart(request), toolName: "ask_user" },
+        ])}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Networks is required");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Arbitrum" }));
+    fireEvent.change(screen.getByRole("spinbutton"), {
+      target: { value: "5" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await waitFor(() =>
+      expect(runtimeState.respondToAction).toHaveBeenCalledWith("act-1", {
+        status: "user_input",
+        value: { networks: ["arb"], limit: 5 },
+      }),
+    );
+    expect(screen.getByText("Arbitrum")).toBeVisible();
+  });
+
+  it("keeps a bounded number slider in sync with exact entry", async () => {
+    const request = {
+      ...formRequest,
+      fields: [
+        {
+          name: "weight",
+          label: "Allocation",
+          field_type: "number" as const,
+          min: 0,
+          max: 100,
+          required: true,
+        },
+      ],
+    };
+    runtimeState.pendingActions = [pending(request)];
+    render(
+      <PromotedToolParts
+        parts={resolvePromotedToolParts([
+          { ...toolPart(request), toolName: "ask_user" },
+        ])}
+      />,
+    );
+    fireEvent.change(screen.getByRole("slider"), { target: { value: "42.5" } });
+    expect(screen.getByRole("spinbutton")).toHaveValue(42.5);
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await waitFor(() =>
+      expect(runtimeState.respondToAction).toHaveBeenCalledWith("act-1", {
+        status: "user_input",
+        value: { weight: 42.5 },
+      }),
+    );
+  });
+
   it("uses the wire ID when ask_options returns a placeholder and locks after submission", async () => {
     runtimeState.pendingActions = [pending(options)];
     const part = toolPart(
