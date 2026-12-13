@@ -47,6 +47,7 @@ const TERMINAL_TURN_STATES = new Set<TurnState>([
   "failed",
 ]);
 const TERMINAL_EVENT_DRAIN_MS = 60_000;
+const LIVE_PUBLISH_INTERVAL_MS = 16;
 
 /** One Agent session reduced from its single ordered Event stream. */
 export class ClientSession {
@@ -77,6 +78,8 @@ export class ClientSession {
     turnId?: string;
   };
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private livePublishTimer: ReturnType<typeof setTimeout> | null = null;
+  private lastLivePublishAt = -Infinity;
   private streamingActive = false;
   private streamInFlight = false;
   private streamFailureCount = 0;
@@ -496,6 +499,7 @@ export class ClientSession {
   close(): void {
     if (this.closed) return;
     this.closed = true;
+    this.clearLivePublishTimer();
     this.stopStreaming();
     this.resolvePending();
     for (const unsubscribe of this.actionUnsubscribers) unsubscribe();
@@ -1253,7 +1257,7 @@ export class ClientSession {
       content: message.content,
       is_streaming: true,
     });
-    this.publish();
+    this.scheduleLivePublish();
   }
 
   private resumeCompletedCallbacks(): void {
@@ -1429,6 +1433,18 @@ export class ClientSession {
         messages: conversationMessages(this.events),
       };
     }
+    const previous = this.snapshot;
+    let liveMessages = previous?.liveMessages;
+    if (liveMessages?.length !== this.liveMessages.size ||
+        liveMessages.some(m => this.liveMessages.get(m.message_key ?? "") !== m)) {
+      liveMessages = [...this.liveMessages.values()];
+    }
+    const turns = this.terminalAcknowledgments;
+    let terminalTurns = previous?.terminalTurns;
+    if (terminalTurns?.length !== turns.size ||
+        terminalTurns.some(({ turnId, state }) => turns.get(turnId) !== state)) {
+      terminalTurns = Array.from(turns, ([turnId, state]) => ({ turnId, state }));
+    }
     return {
       sessionId: this.sessionId,
       ...(this.cursor ? { cursor: this.cursor } : {}),
@@ -1436,7 +1452,7 @@ export class ClientSession {
       ...(this.turnState ? { turnState: this.turnState } : {}),
       events: this.cachedStore.events,
       messages: this.cachedStore.messages,
-      liveMessages: [...this.liveMessages.values()],
+      liveMessages,
       actions: this.actions.all(),
       commits: this.commits.all(),
       ...(this.timing ? { timing: { ...this.timing } } : {}),
@@ -1446,10 +1462,7 @@ export class ClientSession {
       isSubmitting: this.isSubmitting,
       isStopping: Boolean(this.interruptOperation),
       isStartUncertain: Boolean(this.startOperation?.uncertain),
-      terminalTurns: Array.from(
-        this.terminalAcknowledgments,
-        ([turnId, state]) => ({ turnId, state }),
-      ),
+      terminalTurns,
       ...(!this.isSubmitting &&
       !this.pendingUserMessage &&
       this.turnId &&
@@ -1470,7 +1483,26 @@ export class ClientSession {
     };
   }
 
+  private clearLivePublishTimer(): void {
+    if (this.livePublishTimer === null) return;
+    clearTimeout(this.livePublishTimer);
+    this.livePublishTimer = null;
+  }
+
+  private scheduleLivePublish(): void {
+    if (this.livePublishTimer !== null) return;
+    const delay = LIVE_PUBLISH_INTERVAL_MS - (Date.now() - this.lastLivePublishAt);
+    const flush = () => {
+      if (this.closed) return;
+      this.lastLivePublishAt = Date.now();
+      this.publish();
+    };
+    if (delay <= 0) flush();
+    else this.livePublishTimer = setTimeout(flush, delay);
+  }
+
   private publish(): void {
+    this.clearLivePublishTimer();
     this.snapshot = this.buildSnapshot();
     for (const listener of this.listeners) listener();
   }
