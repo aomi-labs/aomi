@@ -23,6 +23,7 @@ import { portalContext } from "./context";
 // session belongs to, which partner widget a client registered, and the keys.
 const account = vi.hoisted(() => ({
   lookups: 0,
+  accountOverride: null as string | null,
   sessionFails: false,
   /** How long ago every session signed in; `null` leaves the creation time out. */
   sessionAgeMs: 0 as number | null,
@@ -60,7 +61,7 @@ vi.mock("@aomi-labs/account/account", async (importOriginal) => ({
   }: {
     betterAuthUserId: string;
   }) => ({
-    id: SESSIONS[betterAuthUserId.slice(3)]!.sub,
+    id: account.accountOverride ?? SESSIONS[betterAuthUserId.slice(3)]!.sub,
   }),
 }));
 vi.mock("@aomi-labs/account/widget-auth", async (importOriginal) => ({
@@ -319,6 +320,7 @@ beforeEach(() => {
   seen = [];
   mcpReply = null;
   account.lookups = 0;
+  account.accountOverride = null;
   account.sessionFails = false;
   account.sessionAgeMs = 0;
   resetJwksCache();
@@ -380,6 +382,18 @@ describe("portal surface: sessions", () => {
     expect(response.headers.get("www-authenticate")).toContain(
       `resource_metadata="${PORTAL}/.well-known/oauth-protected-resource/v1/agent"`,
     );
+    expect(account.lookups).toBe(0);
+  });
+
+  it("resolves the canonical account again after a merge", async () => {
+    for (const id of [null, "usr_merged_target"]) {
+      account.accountOverride = id;
+      const response = await portal("/v1/agent/sessions?limit=2", {
+        headers: { cookie: "session=user" }, origin: PORTAL,
+      });
+      expect(response.status).toBe(200);
+      expect((await upstreamBearer(seen.at(-1)!)).payload.sub).toBe(id ?? SESSIONS.user!.sub);
+    }
   });
 
   it("lets the portal session set and clear a person key with the credentials scope", async () => {
