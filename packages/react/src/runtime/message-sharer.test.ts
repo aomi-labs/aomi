@@ -80,38 +80,18 @@ describe("createMessageSharer", () => {
   });
 
   it("reuses completed prefix message objects across live token updates", () => {
-    const events: Event[] = [
+    const durable = projectDurableRuntimeState([
       ...firstTurn,
-      {
-        ...meta(5, "turn-2"),
-        type: "message",
-        sender: "user",
-        content: "follow up",
-        message_key: "request-2",
-      },
+      { ...meta(5, "turn-2"), type: "message", sender: "user", content: "follow up", message_key: "request-2" },
       { ...meta(6, "turn-2"), type: "turn_state_changed", state: "processing" },
-    ];
-    const durable = projectDurableRuntimeState(events);
-    const liveChunk = (content: string, revision: number) => ({
-      type: "message" as const,
-      event_id: "live:turn-2:response",
-      message_key: "turn-2:response",
-      turn_id: "turn-2",
-      runtime_sequence: revision,
-      sequence: 6,
-      occurred_at: 6,
-      sender: "agent" as const,
-      content,
-      is_streaming: true,
-    });
-
-    const first = projectLiveRuntimeMessages(durable, undefined, [
-      liveChunk("Hel", 1),
     ]);
-    const second = projectLiveRuntimeMessages(durable, undefined, [
-      liveChunk("Hello world", 2),
-    ]);
-
+    const render = (content: string, revision: number) =>
+      projectLiveRuntimeMessages(durable, undefined, [{
+        ...meta(6, "turn-2"), type: "message", sender: "agent", content,
+        message_key: "turn-2:response", runtime_sequence: revision, is_streaming: true,
+      }]);
+    const first = render("Hel", 1);
+    const second = render("Hello world", 2);
     expect(first).toHaveLength(4);
     expect(second).toHaveLength(4);
     // Completed turn-1 user + assistant messages keep exact object identity without re-projection.

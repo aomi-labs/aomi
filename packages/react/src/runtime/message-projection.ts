@@ -411,6 +411,7 @@ export function projectAssistantMessages(
 function projectVisibleEvents(
   events: readonly Event[],
   initialUserOrdinal = 0,
+  continuationOwners = commitContinuationOwners(events),
 ): ThreadMessageLike[] {
   const output: Array<ThreadMessageLike | AssistantProjection> = [];
   const assistantTurns = new Map<string, AssistantProjection>();
@@ -438,7 +439,6 @@ function projectVisibleEvents(
   const noticeCodes = new Map<string, string>();
   let userMessageOrdinal = initialUserOrdinal;
   let legacyTurnKey = `legacy:${events[0]?.event_id ?? "empty"}`;
-  const continuationOwners = commitContinuationOwners(events);
   const continuationTurnIds = new Map<string, string[]>();
   const parentsWithCallbacks = new Set(continuationOwners.values());
   for (const callbackTurn of continuationOwners.keys()) {
@@ -687,29 +687,8 @@ function sameValue(a: unknown, b: unknown): boolean {
   );
 }
 
-export type DurableRuntimeProjection = {
-  visible: readonly Event[];
-  storedKeys: ReadonlySet<string>;
-  messages: readonly ThreadMessageLike[];
-  totalUserCount: number;
-  tailRoot?: string;
-  prefixMessages: readonly ThreadMessageLike[];
-  prefixUserCount: number;
-  tailEvents: readonly Event[];
-  knownRoots: ReadonlySet<string>;
-  lastBaseSequence: number;
-  continuationOwners: ReadonlyMap<string, string>;
-  hiddenTurns: ReadonlySet<string>;
-  hiddenKeys: ReadonlySet<string>;
-  interruptedAtSequence: ReadonlyMap<string, number>;
-};
-
-function countUserMessages(messages: readonly ThreadMessageLike[]): number {
-  let count = 0;
-  for (const message of messages) {
-    if (message.role === "user") count += 1;
-  }
-  return count;
+function countUsers(messages: readonly ThreadMessageLike[]) {
+  return messages.reduce((n, message) => n + Number(message.role === "user"), 0);
 }
 
 function spliceLiveMessages(
@@ -742,7 +721,7 @@ export function projectDurableRuntimeState(
   events: readonly Event[],
   stoppedTurnId?: string,
   terminalTurns: SessionSnapshot["terminalTurns"] = [],
-): DurableRuntimeProjection {
+) {
   const storedKeys = new Set<string>();
   const hiddenTurns = new Set<string>();
   const hiddenKeys = new Set<string>();
@@ -762,9 +741,8 @@ export function projectDurableRuntimeState(
       interruptedAtSequence.set(event.turn_id, event.sequence);
     }
   }
-  const baseVisible = projectConversationEvents(events);
-  const lastBaseSequence = baseVisible.at(-1)?.sequence ?? 0;
-  const visible = [...baseVisible];
+  const visible = projectConversationEvents(events);
+  const lastSequence = visible.at(-1)?.sequence ?? 0;
   // Scoped ACKs can precede their durable events in bounded history. Retain
   // the actual outcome across newer turns, without changing the audit ledger.
   const acknowledged = new Map(
@@ -803,11 +781,9 @@ export function projectDurableRuntimeState(
   // The Stopped trace already says a user's own Stop ended the turn; the
   // interrupt notice is for runs something else interrupted.
   const userStopped = new Set(
-    (terminalTurns ?? [])
-      .filter((t) => t.state === "interrupted")
-      .map((t) => t.turnId),
+    (terminalTurns ?? []).filter((t) => t.state === "interrupted").map((t) => t.turnId),
   );
-  const filteredVisible = visible.filter(
+  const history = visible.filter(
     (event) =>
       !(
         event.type === "message" &&
@@ -816,145 +792,57 @@ export function projectDurableRuntimeState(
         userStopped.has(event.turn_id ?? "")
       ),
   );
-  const continuationOwners = commitContinuationOwners(filteredVisible);
-  const messages = projectVisibleEvents(filteredVisible);
-  const totalUserCount = countUserMessages(messages);
-  const knownRoots = new Set<string>();
-  for (const event of filteredVisible) {
-    if (event.turn_id) {
-      knownRoots.add(rootTurn(event.turn_id, continuationOwners));
-    }
+  const owners = commitContinuationOwners(history);
+  const root = ({ turn_id }: Event) => turn_id ? rootTurn(turn_id, owners) : undefined;
+  const messages = projectVisibleEvents(history, 0, owners);
+  const userCount = countUsers(messages);
+
+  // A callback can return to an earlier turn. Only split off a contiguous tail.
+  const roots = history.map(root);
+  const known = new Set(roots);
+  const last = roots.at(-1);
+  const start = last !== undefined ? roots.indexOf(last) : -1;
+  const tail = start >= 0 && roots.slice(start).every(id => id === last)
+    ? history.slice(start) : [];
+  const prefix = tail.length
+    ? messages.slice(0, messages.length - projectVisibleEvents(tail).length)
+    : [];
+  const prefixUsers = countUsers(prefix);
+
+  function active(message: MessageEvent) {
+    const key = message.message_key ?? "";
+    const turn = message.turn_id ?? "";
+    if (storedKeys.has(key) || hiddenKeys.has(key)) return false;
+    if (!turn) return true;
+    // The stored wallet response also retires its draft and trace frames.
+    if (hiddenTurns.has(turn) || (key.startsWith(`${turn}:`) && storedKeys.has(`${turn}:response`)))
+      return false;
+    const stop = interruptedAtSequence.get(turn);
+    return !(message.is_streaming && stop !== undefined && message.sequence >= stop);
   }
-  let tailRoot: string | undefined;
-  let prefixMessages: readonly ThreadMessageLike[] = messages;
-  let prefixUserCount = totalUserCount;
-  let tailEvents: readonly Event[] = [];
-  const lastTurnId = filteredVisible.at(-1)?.turn_id;
-  if (lastTurnId) {
-    const candidateRoot = rootTurn(lastTurnId, continuationOwners);
-    let tailStart = filteredVisible.length;
-    while (tailStart > 0) {
-      const turnId = filteredVisible[tailStart - 1]!.turn_id;
-      if (!turnId || rootTurn(turnId, continuationOwners) !== candidateRoot)
-        break;
-      tailStart -= 1;
-    }
-    const contiguous =
-      tailStart < filteredVisible.length &&
-      filteredVisible
-        .slice(0, tailStart)
-        .every(
-          (event) =>
-            !event.turn_id ||
-            rootTurn(event.turn_id, continuationOwners) !== candidateRoot,
-        );
-    if (contiguous) {
-      tailRoot = candidateRoot;
-      tailEvents = filteredVisible.slice(tailStart);
-      const tailMessages = projectVisibleEvents(tailEvents);
-      const prefixCount = messages.length - tailMessages.length;
-      prefixMessages = messages.slice(0, prefixCount);
-      prefixUserCount = countUserMessages(prefixMessages);
-    }
+
+  function overlay(frames: readonly MessageEvent[]) {
+    const live = frames.filter(active);
+    if (!live.length) return [...messages];
+    if (tail.length && live.every(m => root(m) === last))
+      return [...prefix, ...projectVisibleEvents(spliceLiveMessages(tail, live), prefixUsers)];
+    if (live.every(m => m.turn_id && m.sequence >= lastSequence && !known.has(root(m))))
+      return [...messages, ...projectVisibleEvents(spliceLiveMessages([], live), userCount)];
+    return projectVisibleEvents(spliceLiveMessages(history, live));
   }
-  return {
-    visible: filteredVisible,
-    storedKeys,
-    messages,
-    totalUserCount,
-    tailRoot,
-    prefixMessages,
-    prefixUserCount,
-    tailEvents,
-    knownRoots,
-    lastBaseSequence,
-    continuationOwners,
-    hiddenTurns,
-    hiddenKeys,
-    interruptedAtSequence,
-  };
+
+  return { messages, overlay };
 }
 
-/**
- * Overlay live streaming drafts and optimistic user/steer rows onto a
- * pre-projected durable state, reusing completed prefix messages by identity.
- */
 export function projectLiveRuntimeMessages(
-  durable: DurableRuntimeProjection,
+  durable: ReturnType<typeof projectDurableRuntimeState>,
   pendingUserMessage?: string,
   liveMessages: readonly MessageEvent[] = [],
   pendingReplacesMessageKey?: string,
   pendingSteers: readonly string[] = [],
 ): ThreadMessageLike[] {
-  // A stored message retires its live draft. Frames and events travel on
-  // different paths, so the draft can outlive it: the same key, or any draft
-  // of a wallet callback turn (`:draft:<id>`, `:trace:<id>`) once that turn's
-  // `:response` is stored.
-  const activeLive: MessageEvent[] = [];
-  for (const message of liveMessages) {
-    const key = message.message_key ?? "";
-    const turn = message.turn_id ?? "";
-    if (
-      durable.storedKeys.has(key) ||
-      (turn !== "" &&
-        key.startsWith(`${turn}:`) &&
-        durable.storedKeys.has(`${turn}:response`)) ||
-      durable.hiddenKeys.has(key) ||
-      (turn !== "" && durable.hiddenTurns.has(turn))
-    )
-      continue;
-    const interruptedAt = turn
-      ? durable.interruptedAtSequence.get(turn)
-      : undefined;
-    if (
-      message.is_streaming &&
-      interruptedAt !== undefined &&
-      message.sequence >= interruptedAt
-    )
-      continue;
-    activeLive.push(message);
-  }
-
-  let projected: ThreadMessageLike[];
-  if (activeLive.length === 0) {
-    projected = [...durable.messages];
-  } else if (
-    durable.tailRoot !== undefined &&
-    activeLive.every(
-      (message) =>
-        Boolean(message.turn_id) &&
-        rootTurn(message.turn_id!, durable.continuationOwners) ===
-          durable.tailRoot,
-    )
-  ) {
-    const tailWithLive = spliceLiveMessages(durable.tailEvents, activeLive);
-    projected = [
-      ...durable.prefixMessages,
-      ...projectVisibleEvents(tailWithLive, durable.prefixUserCount),
-    ];
-  } else if (
-    activeLive.every(
-      (message) =>
-        Boolean(message.turn_id) &&
-        message.sequence >= durable.lastBaseSequence &&
-        !durable.knownRoots.has(
-          rootTurn(message.turn_id!, durable.continuationOwners),
-        ),
-    )
-  ) {
-    projected = [
-      ...durable.messages,
-      ...projectVisibleEvents(
-        spliceLiveMessages([], activeLive),
-        durable.totalUserCount,
-      ),
-    ];
-  } else {
-    projected = projectVisibleEvents(
-      spliceLiveMessages(durable.visible, activeLive),
-    );
-  }
-
+  const projected = durable.overlay(liveMessages);
+  if (pendingUserMessage === undefined && !pendingSteers.length) return projected;
   const pending = [...pendingSteers];
   if (pendingUserMessage !== undefined) {
     // Edit and Rerun replace the conversation from this user message onward.
@@ -967,7 +855,7 @@ export function projectLiveRuntimeMessages(
     if (pendingReplacesMessageKey && replaced >= 0) projected.length = replaced;
     pending.unshift(pendingUserMessage);
   }
-  let userMessageOrdinal = countUserMessages(projected);
+  let userMessageOrdinal = countUsers(projected);
   for (const text of pending) {
     const capabilityHints = extractCapabilityHints(text);
     projected.push({

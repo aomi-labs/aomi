@@ -118,9 +118,6 @@ export class ClientSession {
     events: Event[];
     messages: MessageEvent[];
   };
-  private cachedLiveMessages: readonly MessageEvent[] = [];
-  private cachedTerminalTurns: NonNullable<SessionSnapshot["terminalTurns"]> =
-    [];
   private lastPageNewEvents = 0;
   private title?: string;
   /** The thread's active wallet ids, as the backend last reported them. */
@@ -1436,26 +1433,17 @@ export class ClientSession {
         messages: conversationMessages(this.events),
       };
     }
-    if (
-      this.cachedLiveMessages.length !== this.liveMessages.size ||
-      this.cachedLiveMessages.some(
-        (message) =>
-          this.liveMessages.get(message.message_key ?? "") !== message,
-      )
-    ) {
-      this.cachedLiveMessages = [...this.liveMessages.values()];
+    const previous = this.snapshot;
+    let liveMessages = previous?.liveMessages;
+    if (liveMessages?.length !== this.liveMessages.size ||
+        liveMessages.some(m => this.liveMessages.get(m.message_key ?? "") !== m)) {
+      liveMessages = [...this.liveMessages.values()];
     }
-    if (
-      this.cachedTerminalTurns.length !== this.terminalAcknowledgments.size ||
-      this.cachedTerminalTurns.some(
-        (entry) =>
-          this.terminalAcknowledgments.get(entry.turnId) !== entry.state,
-      )
-    ) {
-      this.cachedTerminalTurns = Array.from(
-        this.terminalAcknowledgments,
-        ([turnId, state]) => ({ turnId, state }),
-      );
+    const turns = this.terminalAcknowledgments;
+    let terminalTurns = previous?.terminalTurns;
+    if (terminalTurns?.length !== turns.size ||
+        terminalTurns.some(({ turnId, state }) => turns.get(turnId) !== state)) {
+      terminalTurns = Array.from(turns, ([turnId, state]) => ({ turnId, state }));
     }
     return {
       sessionId: this.sessionId,
@@ -1464,7 +1452,7 @@ export class ClientSession {
       ...(this.turnState ? { turnState: this.turnState } : {}),
       events: this.cachedStore.events,
       messages: this.cachedStore.messages,
-      liveMessages: this.cachedLiveMessages,
+      liveMessages,
       actions: this.actions.all(),
       commits: this.commits.all(),
       ...(this.timing ? { timing: { ...this.timing } } : {}),
@@ -1474,7 +1462,7 @@ export class ClientSession {
       isSubmitting: this.isSubmitting,
       isStopping: Boolean(this.interruptOperation),
       isStartUncertain: Boolean(this.startOperation?.uncertain),
-      terminalTurns: this.cachedTerminalTurns,
+      terminalTurns,
       ...(!this.isSubmitting &&
       !this.pendingUserMessage &&
       this.turnId &&
@@ -1503,19 +1491,14 @@ export class ClientSession {
 
   private scheduleLivePublish(): void {
     if (this.livePublishTimer !== null) return;
-    const now = Date.now();
-    const elapsed = now - this.lastLivePublishAt;
-    if (elapsed >= LIVE_PUBLISH_INTERVAL_MS) {
-      this.lastLivePublishAt = now;
-      this.publish();
-      return;
-    }
-    this.livePublishTimer = setTimeout(() => {
-      this.livePublishTimer = null;
+    const delay = LIVE_PUBLISH_INTERVAL_MS - (Date.now() - this.lastLivePublishAt);
+    const flush = () => {
       if (this.closed) return;
       this.lastLivePublishAt = Date.now();
       this.publish();
-    }, LIVE_PUBLISH_INTERVAL_MS - elapsed);
+    };
+    if (delay <= 0) flush();
+    else this.livePublishTimer = setTimeout(flush, delay);
   }
 
   private publish(): void {

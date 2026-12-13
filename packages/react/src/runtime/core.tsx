@@ -435,67 +435,27 @@ export function AomiRuntimeCore({
   // Unchanged messages keep their identity, so finished turns skip
   // re-rendering. Each chat gets a fresh sharer.
   const shareMessages = useMemo(createMessageSharer, [currentThreadId]);
-  // Project the durable event ledger separately from live token frames so
-  // streaming chunks do not re-project completed history.
-  const durableProjection = useMemo(
-    () =>
-      projectDurableRuntimeState(
-        snapshot.events,
-        snapshot.stoppedTurnId,
-        snapshot.terminalTurns,
-      ),
-    [snapshot.events, snapshot.stoppedTurnId, snapshot.terminalTurns],
+  const {
+    events: ledger, stoppedTurnId, terminalTurns, turnId, turnState, isSubmitting,
+    pendingUserMessage, liveMessages, pendingReplacesMessageKey, pendingSteers,
+  } = snapshot;
+  // Token frames change the overlay, not the durable history or running state.
+  const durable = useMemo(
+    () => projectDurableRuntimeState(ledger, stoppedTurnId, terminalTurns),
+    [ledger, stoppedTurnId, terminalTurns],
   );
-  // The server's user event can trail the start response by a poll or two.
-  // Echo it immediately with the same ordinal id the server's own event will
-  // get, so the previous reply stays complete and no phantom branch appears.
   const messages = useMemo(
-    () =>
-      shareMessages(
-        projectLiveRuntimeMessages(
-          durableProjection,
-          snapshot.pendingUserMessage,
-          snapshot.liveMessages,
-          snapshot.pendingReplacesMessageKey,
-          snapshot.pendingSteers,
-        ),
-      ),
-    [
-      shareMessages,
-      durableProjection,
-      snapshot.pendingUserMessage,
-      snapshot.liveMessages,
-      snapshot.pendingReplacesMessageKey,
-      snapshot.pendingSteers,
-    ],
+    () => shareMessages(projectLiveRuntimeMessages(
+      durable, pendingUserMessage, liveMessages, pendingReplacesMessageKey, pendingSteers,
+    )),
+    [shareMessages, durable, pendingUserMessage, liveMessages, pendingReplacesMessageKey, pendingSteers],
   );
   const sending = isSending(snapshot);
-  const turnStopped = isTurnStopped(snapshot);
+  const stopped = isTurnStopped(snapshot);
   const isRunning = useMemo(
-    () =>
-      sending ||
-      (!turnStopped &&
-        !snapshot.terminalTurns?.some(
-          (turn) => turn.turnId === snapshot.turnId,
-        ) &&
-        logicalTurnRunning(
-          events,
-          durableProjection.messages,
-          snapshot.turnState,
-          snapshot.isSubmitting,
-          snapshot.pendingUserMessage,
-        )),
-    [
-      sending,
-      turnStopped,
-      events,
-      durableProjection.messages,
-      snapshot.turnId,
-      snapshot.terminalTurns,
-      snapshot.turnState,
-      snapshot.isSubmitting,
-      snapshot.pendingUserMessage,
-    ],
+    () => sending || (!stopped && !terminalTurns?.some(turn => turn.turnId === turnId) &&
+      logicalTurnRunning(events, durable.messages, turnState, isSubmitting, pendingUserMessage)),
+    [sending, stopped, terminalTurns, turnId, events, durable, turnState, isSubmitting, pendingUserMessage],
   );
 
   useEffect(() => {
