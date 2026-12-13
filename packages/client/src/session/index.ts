@@ -49,6 +49,15 @@ const TERMINAL_TURN_STATES = new Set<TurnState>([
 const TERMINAL_EVENT_DRAIN_MS = 60_000;
 const LIVE_PUBLISH_INTERVAL_MS = 16;
 
+function sameTurn(a: SendOptions, b: SendOptions): boolean {
+  return (
+    a.regenerate === b.regenerate &&
+    a.edit === b.edit &&
+    (a.packages?.length ?? 0) === (b.packages?.length ?? 0) &&
+    (a.packages ?? []).every((id, i) => id === b.packages?.[i])
+  );
+}
+
 /** One Agent session reduced from its single ordered Event stream. */
 export class ClientSession {
   readonly client: AomiClient;
@@ -65,13 +74,10 @@ export class ClientSession {
   private turnId?: string;
   private acceptedTurnId?: string;
   private turnState?: TurnState;
-  private startOperation?: {
+  private startOperation?: SendOptions & {
     message: string;
-    regenerate?: string;
-    edit?: string;
     idempotencyKey: string;
     intent?: StartTurnIntent;
-    apiKey?: string;
     sinceSequence: number;
     uncertain?: boolean;
     error?: unknown;
@@ -512,21 +518,17 @@ export class ClientSession {
   private submit(message: string, options: SendOptions): Promise<EventPage> {
     this.assertOpen();
     const text = message.trim();
+    options = { ...options, packages: options.packages?.slice() };
     if (this.activeSubmission) {
       const active = this.activeSubmission;
-      if (
-        active.message === text &&
-        active.options.regenerate === options.regenerate &&
-        active.options.edit === options.edit
-      )
+      if (active.message === text && sameTurn(active.options, options))
         return active.promise;
       return Promise.reject(new Error("A message is already being submitted"));
     }
     if (
       this.startOperation?.uncertain &&
       (this.startOperation.message !== text ||
-        this.startOperation.regenerate !== options.regenerate ||
-        this.startOperation.edit !== options.edit)
+        !sameTurn(this.startOperation, options))
     )
       return Promise.reject(
         new Error(
@@ -546,7 +548,7 @@ export class ClientSession {
       .finally(() => {
         this.activeSubmission = undefined;
       });
-    this.activeSubmission = { message: text, options: { ...options }, promise };
+    this.activeSubmission = { message: text, options, promise };
     return promise;
   }
 
@@ -573,16 +575,16 @@ export class ClientSession {
     if (!text) throw new TypeError("message is required");
     const operation: NonNullable<ClientSession["startOperation"]> =
       this.startOperation?.message === text &&
-      this.startOperation.regenerate === options.regenerate &&
-      this.startOperation.edit === options.edit
+      sameTurn(this.startOperation, options)
         ? this.startOperation
         : {
             message: text,
             regenerate: options.regenerate,
             edit: options.edit,
+            packages: options.packages,
+            apiKey: options.apiKey,
             idempotencyKey: `idem_${crypto.randomUUID().replaceAll("-", "")}`,
             sinceSequence: this.events.at(-1)?.sequence ?? 0,
-            apiKey: options.apiKey,
           };
     this.startOperation = operation;
     this.terminalDrainUntil = undefined;
@@ -614,6 +616,9 @@ export class ClientSession {
           sessionId: this.sessionId,
           clientId: this.clientId,
           message: text,
+          ...(operation.packages?.length
+            ? { packages: [...operation.packages] }
+            : {}),
           ...(operation.regenerate ? { regenerate: operation.regenerate } : {}),
           ...(operation.edit ? { edit: operation.edit } : {}),
           ...this.target,

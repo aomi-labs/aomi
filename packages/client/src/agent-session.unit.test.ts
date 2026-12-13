@@ -354,8 +354,17 @@ describe("ClientSession Agent transport", () => {
       );
     const session = new Session(api, { sessionId: "session-agent" });
 
-    await expect(session.send("hello")).rejects.toThrow("try again");
-    await expect(session.send("hello")).resolves.toBeDefined();
+    const packages = ["aomi/defillama"];
+    await expect(session.send("hello", { packages })).rejects.toThrow(
+      "try again",
+    );
+    await expect(session.send("hello")).rejects.toThrow(
+      "Resolve the pending request",
+    );
+    await expect(
+      session.send("hello", { packages: [...packages] }),
+    ).resolves.toBeDefined();
+    expect(start.mock.calls[0]?.[0]).toMatchObject({ packages });
 
     expect(start).toHaveBeenCalledTimes(2);
     expect(start.mock.calls[0]?.[1]?.idempotencyKey).toBe(

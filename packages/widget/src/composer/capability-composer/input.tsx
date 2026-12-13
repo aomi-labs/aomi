@@ -263,7 +263,8 @@ export const CapabilityMentionInput: FC<{
         }
         const { mention, iconTarget } = createMention(item);
         portals.push({ target: iconTarget, Icon: item.Icon });
-        addMention(item);
+        // Restoring labels from text is not an explicit package selection.
+        addMention({ ...item, packageEnabled: false });
         return mention;
       }),
     );

@@ -558,10 +558,13 @@ export async function runTui(flags: ChatFlags): Promise<void> {
       });
       thread = options.sessionId;
       // Like the composer, mentions only steer Auto.
-      const hinted = mentions.hint(text);
+      const { message, packages } = mentions.take(text);
       running = aomi.agent
         .thread(thread)
-        .send(flags.agent ? text : hinted, options);
+        .send(
+          flags.agent ? text : message,
+          flags.agent ? options : { ...options, packages },
+        );
       for await (const step of running.steps({ decode })) {
         signing = undefined;
         view.steps.push(step);

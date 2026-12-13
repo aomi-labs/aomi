@@ -75,6 +75,33 @@ function Harness({ send }: { send: ReturnType<typeof vi.fn> }) {
 }
 
 describe("message action wiring", () => {
+  it("requests only enabled package picks, once, and never derives them from text", async () => {
+    const send = vi.fn();
+    const actions = messageActions({
+      messages,
+      send,
+      restore: vi.fn(),
+      unavailable: vi.fn(),
+    });
+    const text = "price @DefiLlama @Jupiter";
+    const content = [{ type: "text", text }];
+    const pick = {
+      kind: "package",
+      id: "aomi/defillama",
+      packageEnabled: true,
+    };
+    const capabilities = [pick, pick, { kind: "package", id: "aomi/jupiter" }];
+    await actions.onNew({
+      content,
+      runConfig: { custom: { aomiCapabilityHints: { capabilities } } },
+    } as AppendMessage);
+    expect(send).toHaveBeenCalledWith(expect.stringContaining(text), {
+      packages: [pick.id],
+    });
+    await actions.onNew({ content } as AppendMessage);
+    expect(send).toHaveBeenLastCalledWith(text, undefined);
+  });
+
   it("reruns an answer by resending the request before it", async () => {
     const send = vi.fn().mockResolvedValue(undefined);
     render(<Harness send={send} />);
