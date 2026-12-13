@@ -95,18 +95,15 @@ export function packageIcon(
 /** Package rows (`packageMentions`) for the picker, with their icons. */
 export function packagePickerItems(
   rows: readonly AomiPublicPackage[],
+  fromEnabledCatalog = false,
 ): PickerItem[] {
   const byId = new Map(rows.map((row) => [row.id, row]));
-  return packageMentions(rows).map(({ id, label, description, searchText }) => {
-    const row = byId.get(id)!;
+  return packageMentions(rows, fromEnabledCatalog).map((item) => {
+    const row = byId.get(item.id)!;
     return {
-      key: `package:${id}`,
-      kind: "package",
-      id,
-      label,
-      description,
+      ...item,
+      key: `package:${item.id}`,
       fullDescription: row.description,
-      searchText,
       Icon: packageIcon(packageIconUrl(row)),
     };
   });
@@ -154,7 +151,11 @@ export function usePackagePickerItems(): PickerItem[] {
   const kept = last.current;
   const shown =
     rows ?? (kept?.account === accountUserId ? kept?.rows : undefined);
-  return useMemo(() => packagePickerItems(shown ?? []), [shown]);
+  const fromEnabledCatalog = accountUserId != null && rows != null;
+  return useMemo(
+    () => packagePickerItems(shown ?? [], fromEnabledCatalog),
+    [shown, fromEnabledCatalog],
+  );
 }
 
 export function useCapabilityCatalog(): PickerItem[] {

@@ -195,6 +195,16 @@ describe("aomi.agent threads and turns", () => {
     ).resolves.toMatchObject({ title: "Base swaps 2" });
   });
 
+  it("sends selected package ids on the start request", async () => {
+    const { aomi, fetch } = backend();
+    const packages = ["aomi/defillama"];
+    const turn = aomi.agent.thread("thread-1").send("price", { packages });
+    for (const open of (await turn).commits) open.close();
+    expect(JSON.parse(String(fetch.mock.calls[0]![1]!.body))).toMatchObject({
+      packages,
+    });
+  });
+
   it("starts a thread on an agent wallet's keys", async () => {
     const { aomi, fetch } = backend();
     const thread = aomi.agent.thread("thread-1", {

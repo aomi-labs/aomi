@@ -8,6 +8,7 @@ import type { FC } from "react";
 export type { CapabilityKind };
 
 export type CapabilityMention = {
+  packageEnabled?: boolean;
   key: string;
   kind: CapabilityKind;
   id: string;
@@ -15,7 +16,7 @@ export type CapabilityMention = {
   description?: string;
   agentName?: string;
   /** A wallet: the `w_N` id of each of its addresses (EVM, SVM). */
-  walletIds?: string[];
+  walletIds?: readonly string[];
   chainTarget?:
     | { family: "evm"; chainId: number }
     | { family: "svm"; networkId: string };

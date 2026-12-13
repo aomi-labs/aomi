@@ -9,7 +9,7 @@ import {
 import { agentWalletKeys, type AomiAgentWallet } from "../account/agent-wallets";
 import { TypedEventEmitter } from "../event";
 import { ClientSession } from "../session";
-import type { SendResult, SessionOptions } from "../session/types";
+import type { SendOptions, SendResult, SessionOptions } from "../session/types";
 import type { UserState as UserStateShape } from "../user-state";
 import { AomiCommits } from "./commits";
 import { Thread, type ThreadSummary } from "./thread";
@@ -18,6 +18,7 @@ export interface AgentRunOptions extends Omit<
   SessionOptions,
   "userState" | "sessionId"
 > {
+  packages?: SendOptions["packages"];
   sessionId?: string;
   userState?: UserStateShape;
 }
@@ -81,7 +82,7 @@ export class AgentRun
       }
     });
     this.completion = Promise.resolve()
-      .then(() => this.sendUntilCompletionOrCommit(prompt))
+      .then(() => this.sendUntilCompletionOrCommit(prompt, options.packages))
       .then((result) => {
         const completed = {
           ...result,
@@ -117,6 +118,7 @@ export class AgentRun
 
   private async sendUntilCompletionOrCommit(
     prompt: string,
+    packages: SendOptions["packages"],
   ): Promise<SendResult> {
     let unsubscribe: () => void = () => undefined;
     const handoff = new Promise<SendResult>((resolve) => {
@@ -134,7 +136,10 @@ export class AgentRun
       check();
     });
     try {
-      return await Promise.race([this.session.send(prompt), handoff]);
+      return await Promise.race([
+        this.session.send(prompt, { packages }),
+        handoff,
+      ]);
     } finally {
       unsubscribe();
     }

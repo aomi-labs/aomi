@@ -65,13 +65,10 @@ export class ClientSession {
   private turnId?: string;
   private acceptedTurnId?: string;
   private turnState?: TurnState;
-  private startOperation?: {
+  private startOperation?: SendOptions & {
     message: string;
-    regenerate?: string;
-    edit?: string;
     idempotencyKey: string;
     intent?: StartTurnIntent;
-    apiKey?: string;
     sinceSequence: number;
     uncertain?: boolean;
     error?: unknown;
@@ -512,21 +509,21 @@ export class ClientSession {
   private submit(message: string, options: SendOptions): Promise<EventPage> {
     this.assertOpen();
     const text = message.trim();
+    options = { ...options, packages: options.packages?.slice() };
+    const matches = (other: SendOptions) =>
+      other.regenerate === options.regenerate &&
+      other.edit === options.edit &&
+      (other.packages?.length ?? 0) === (options.packages?.length ?? 0) &&
+      (other.packages ?? []).every((id, i) => id === options.packages?.[i]);
     if (this.activeSubmission) {
       const active = this.activeSubmission;
-      if (
-        active.message === text &&
-        active.options.regenerate === options.regenerate &&
-        active.options.edit === options.edit
-      )
+      if (active.message === text && matches(active.options))
         return active.promise;
       return Promise.reject(new Error("A message is already being submitted"));
     }
     if (
       this.startOperation?.uncertain &&
-      (this.startOperation.message !== text ||
-        this.startOperation.regenerate !== options.regenerate ||
-        this.startOperation.edit !== options.edit)
+      (this.startOperation.message !== text || !matches(this.startOperation))
     )
       return Promise.reject(
         new Error(
@@ -546,7 +543,7 @@ export class ClientSession {
       .finally(() => {
         this.activeSubmission = undefined;
       });
-    this.activeSubmission = { message: text, options: { ...options }, promise };
+    this.activeSubmission = { message: text, options, promise };
     return promise;
   }
 
@@ -571,19 +568,16 @@ export class ClientSession {
     }
     const text = message.trim();
     if (!text) throw new TypeError("message is required");
-    const operation: NonNullable<ClientSession["startOperation"]> =
-      this.startOperation?.message === text &&
-      this.startOperation.regenerate === options.regenerate &&
-      this.startOperation.edit === options.edit
-        ? this.startOperation
-        : {
-            message: text,
-            regenerate: options.regenerate,
-            edit: options.edit,
-            idempotencyKey: `idem_${crypto.randomUUID().replaceAll("-", "")}`,
-            sinceSequence: this.events.at(-1)?.sequence ?? 0,
-            apiKey: options.apiKey,
-          };
+    const operation: NonNullable<ClientSession["startOperation"]> = this
+      .startOperation ?? {
+      message: text,
+      regenerate: options.regenerate,
+      edit: options.edit,
+      packages: options.packages,
+      apiKey: options.apiKey,
+      idempotencyKey: `idem_${crypto.randomUUID().replaceAll("-", "")}`,
+      sinceSequence: this.events.at(-1)?.sequence ?? 0,
+    };
     this.startOperation = operation;
     this.terminalDrainUntil = undefined;
     this.terminalTurnId = undefined;
@@ -614,6 +608,9 @@ export class ClientSession {
           sessionId: this.sessionId,
           clientId: this.clientId,
           message: text,
+          ...(operation.packages?.length
+            ? { packages: [...operation.packages] }
+            : {}),
           ...(operation.regenerate ? { regenerate: operation.regenerate } : {}),
           ...(operation.edit ? { edit: operation.edit } : {}),
           ...this.target,
