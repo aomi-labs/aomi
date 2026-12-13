@@ -13,7 +13,6 @@ describe("SandboxedArtifactCard security & rendering", () => {
     const built = buildArtifactSrcDoc(
       "html",
       "<div><h1>Onboarding Step 1</h1></div>",
-      "frame-1",
     );
     expect(built.sandbox).toBe("allow-scripts");
     expect(built.sandbox).not.toContain("allow-same-origin");
@@ -30,7 +29,7 @@ describe("SandboxedArtifactCard security & rendering", () => {
     expect(cleaned).not.toContain("onclick");
     expect(cleaned).toContain("<circle");
 
-    const built = buildArtifactSrcDoc("svg", dirty, "frame-svg");
+    const built = buildArtifactSrcDoc("svg", dirty);
     expect(built.sandbox).toBe("");
     expect(built.srcDoc).not.toContain("evil.test");
     expect(built.srcDoc).toContain("<circle");

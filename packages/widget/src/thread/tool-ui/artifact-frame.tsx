@@ -2,7 +2,7 @@
 
 import { cn } from "@/lib/cn";
 import type { SyntaxHighlighterProps } from "@assistant-ui/react-markdown";
-import { type FC, useEffect, useId, useMemo, useRef, useState } from "react";
+import { type FC, useMemo, useState } from "react";
 import {
   ArrowSquareOutIcon,
   CheckIcon,
@@ -49,10 +49,6 @@ const HTML_CSP =
 const STATIC_CSP =
   "default-src 'none'; style-src 'unsafe-inline'; img-src data:;";
 
-const MIN_INLINE_HEIGHT = 180;
-const DEFAULT_INLINE_HEIGHT = 320;
-const MAX_INLINE_HEIGHT = 560;
-
 export function normalizeArtifactKind(
   language: string | undefined,
 ): ArtifactKind | null {
@@ -76,7 +72,6 @@ export function sanitizeSvgMarkup(raw: string): string {
 export function buildArtifactSrcDoc(
   kind: ArtifactKind,
   content: string,
-  frameId: string,
 ): { srcDoc: string; sandbox: string; fallbackReason?: string } {
   if (kind === "mermaid") {
     return {
@@ -92,12 +87,11 @@ export function buildArtifactSrcDoc(
   }
 
   // HTML artifact: sandbox="allow-scripts" ONLY (no allow-same-origin).
-  const resizeScript = `<script>(function(){var id=${JSON.stringify(frameId)};function report(){try{var h=Math.max(document.documentElement.scrollHeight||0,document.body?document.body.scrollHeight:0);window.parent.postMessage({type:"aomi:artifact-height",id:id,height:h},"*");}catch(_e){}}window.addEventListener("load",report);if(typeof ResizeObserver!=="undefined"){new ResizeObserver(report).observe(document.documentElement);}setTimeout(report,60);})();</script>`;
   const cspTag = `<meta http-equiv="Content-Security-Policy" content="${HTML_CSP}">`;
   const baseStyle = `<style>*,*::before,*::after{box-sizing:border-box;}body{margin:0;padding:16px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:CanvasText;background:Canvas;line-height:1.5;}</style>`;
 
   // Install CSP before any model-provided markup, including full documents.
-  const srcDoc = `<!DOCTYPE html><meta charset="utf-8">${cspTag}${baseStyle}${content}${resizeScript}`;
+  const srcDoc = `<!DOCTYPE html><meta charset="utf-8">${cspTag}${baseStyle}${content}`;
   return { srcDoc, sandbox: "allow-scripts" };
 }
 
@@ -106,49 +100,24 @@ export const SandboxedArtifactCard: FC<ArtifactPayload> = ({
   content,
   title,
 }) => {
-  const frameId = useId();
-  const iframeRef = useRef<HTMLIFrameElement>(null);
   const [view, setView] = useState<"preview" | "code">("preview");
   const [expanded, setExpanded] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [frameHeight, setFrameHeight] = useState(DEFAULT_INLINE_HEIGHT);
 
   const built = useMemo(
-    () => buildArtifactSrcDoc(kind, content, frameId),
-    [kind, content, frameId],
+    () => buildArtifactSrcDoc(kind, content),
+    [kind, content],
   );
   const effectiveView = built.fallbackReason ? "code" : view;
 
-  useEffect(() => {
-    if (kind !== "html") return;
-    const onMessage = (event: MessageEvent) => {
-      if (event.source !== iframeRef.current?.contentWindow) return;
-      const data = event.data as
-        | { type?: unknown; id?: unknown; height?: unknown }
-        | undefined;
-      if (
-        data?.type === "aomi:artifact-height" &&
-        data.id === frameId &&
-        typeof data.height === "number" &&
-        Number.isFinite(data.height)
-      ) {
-        const clamped = Math.max(
-          MIN_INLINE_HEIGHT,
-          Math.min(MAX_INLINE_HEIGHT, Math.ceil(data.height) + 4),
-        );
-        setFrameHeight(clamped);
-      }
-    };
-    window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
-  }, [frameId, kind]);
-
-  const handleCopy = () => {
-    if (!content) return;
-    void navigator.clipboard?.writeText(content).then(() => {
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(content);
       setCopied(true);
       setTimeout(() => setCopied(false), 2500);
-    });
+    } catch {
+      setView("code");
+    }
   };
 
   const heading = title?.trim() || KIND_LABELS[kind];
@@ -156,16 +125,14 @@ export const SandboxedArtifactCard: FC<ArtifactPayload> = ({
   const renderContent = (isModal: boolean) =>
     effectiveView === "preview" ? (
       <iframe
-        ref={isModal ? undefined : iframeRef}
         title={heading}
         srcDoc={built.srcDoc}
         sandbox={built.sandbox}
         referrerPolicy="no-referrer"
         className={cn(
           "aui-artifact-iframe block w-full border-0 bg-white",
-          isModal ? "h-[72vh] min-h-[420px]" : "",
+          isModal ? "h-[65dvh]" : "h-80",
         )}
-        style={isModal ? undefined : { height: `${frameHeight}px` }}
       />
     ) : (
       <pre
@@ -258,7 +225,7 @@ export const SandboxedArtifactCard: FC<ArtifactPayload> = ({
       {renderContent(false)}
 
       <Dialog open={expanded} onOpenChange={setExpanded}>
-        <DialogContent className="border-aomi-border bg-aomi-surface max-w-4xl gap-3 p-4 sm:max-w-4xl">
+        <DialogContent className="border-aomi-border bg-aomi-surface max-h-[90dvh] max-w-4xl gap-3 overflow-auto p-4 sm:max-w-4xl">
           <DialogHeader className="pr-8">
             <DialogTitle className="text-aomi-fg type-row flex items-center gap-2 font-semibold">
               <span>{heading}</span>

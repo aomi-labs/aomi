@@ -66,7 +66,7 @@ export class AgentRun
     let reportedError: unknown;
     const unsubscribe = this.session.subscribe(() => {
       const snapshot = this.session.getSnapshot();
-      for (const action of snapshot.actions) {
+      for (const action of this.session.actions.includingUserInput()) {
         if ((revisions.get(action.id) ?? -1) >= action.revision) continue;
         revisions.set(action.id, action.revision);
         const { request } = action;
@@ -129,7 +129,7 @@ export class AgentRun
         const snapshot = this.session.getSnapshot();
         if (
           snapshot.turnState !== "awaiting_action" ||
-          snapshot.actions.some((action) => action.state === "pending") ||
+          this.session.actions.isBlocking() ||
           !snapshot.commits.some((commit) => !isTerminalCommit(commit))
         )
           return;

@@ -4326,7 +4326,7 @@ export type SessionSnapshot = Readonly<{
     events: readonly Event_2[];
     messages: readonly MessageEvent_2[];
     liveMessages?: readonly MessageEvent_2[];
-    actions: readonly SessionAction[];
+    actions: readonly Action[];
     commits: readonly CommitView[];
     title?: string;
     activeWallet?: AomiActiveWallet;

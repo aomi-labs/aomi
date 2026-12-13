@@ -72,7 +72,7 @@ before checking new-admission concurrency.
 
 `ask_user` pauses a turn until a matching `user_input` action is answered or
 dismissed. Answers use field names as keys, including single choices. The
-widget chooses a picker for one select or multi-select, pairs a bounded
+widget chooses a picker for one select or multi-select, pairs a lone bounded
 number with a slider, and groups multiple fields in a form. Replaying a
 resolved action shows its receipt. Wallet approvals stay in the commit flow.
 

@@ -1458,7 +1458,7 @@ export class ClientSession {
       events: this.cachedStore.events,
       messages: this.cachedStore.messages,
       liveMessages,
-      actions: this.actions.includingUserInput(),
+      actions: this.actions.all(),
       commits: this.commits.all(),
       ...(this.timing ? { timing: { ...this.timing } } : {}),
       ...(this.title ? { title: this.title } : {}),

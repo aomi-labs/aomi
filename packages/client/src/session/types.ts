@@ -1,5 +1,5 @@
 import type {
-  SessionAction,
+  Action,
   AgentTarget,
   Event,
   EventPage,
@@ -39,7 +39,7 @@ export type SessionSnapshot = Readonly<{
   messages: readonly MessageEvent[];
   /** Provisional display only; never advances the durable cursor. */
   liveMessages?: readonly MessageEvent[];
-  actions: readonly SessionAction[];
+  actions: readonly Action[];
   commits: readonly CommitView[];
   title?: string;
   /** The thread's active wallet id per family (`w_<id>`), once the backend reports one. */
@@ -100,4 +100,4 @@ export type SessionRuntimeOptions = {
   actions?: ActionCapabilities;
 };
 
-export type { SessionAction, Event, EventPage, TurnState };
+export type { Action, Event, EventPage, TurnState };
