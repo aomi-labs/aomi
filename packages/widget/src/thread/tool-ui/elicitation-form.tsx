@@ -168,6 +168,12 @@ export const ElicitationFormCard: FC<ElicitationFormCardProps> = ({
     [data.callId, runtime],
   );
 
+  const livePendingAction =
+    action && action.state === "pending" && runtime ? action : undefined;
+  const canSubmit = Boolean(livePendingAction || onSubmitFallback);
+  const canCancel = Boolean(livePendingAction || onCancelFallback);
+  const controlsDisabled = busy || !canSubmit;
+
   const receipt = useMemo(() => {
     if (action && action.state !== "pending") {
       if (action.state === "completed" && action.result?.status === "user_input") {
@@ -189,7 +195,7 @@ export const ElicitationFormCard: FC<ElicitationFormCardProps> = ({
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (busy) return;
+    if (busy || !canSubmit) return;
     setError(undefined);
 
     const payload: Record<string, unknown> = {};
@@ -219,15 +225,16 @@ export const ElicitationFormCard: FC<ElicitationFormCardProps> = ({
 
     setBusy(true);
     try {
-      if (action && runtime) {
-        await runtime.respondToAction(action.id, {
+      if (livePendingAction && runtime) {
+        await runtime.respondToAction(livePendingAction.id, {
           status: "user_input",
           value: payload,
         });
+        setLocalReceipt({ kind: "completed", values: payload });
       } else if (onSubmitFallback) {
         await onSubmitFallback(payload);
+        setLocalReceipt({ kind: "completed", values: payload });
       }
-      setLocalReceipt({ kind: "completed", values: payload });
     } catch (caught) {
       setError(
         caught instanceof Error
@@ -240,16 +247,17 @@ export const ElicitationFormCard: FC<ElicitationFormCardProps> = ({
   };
 
   const handleCancel = async () => {
-    if (busy) return;
+    if (busy || !canCancel) return;
     setBusy(true);
     setError(undefined);
     try {
-      if (action && runtime) {
-        await runtime.rejectAction(action.id, "Cancelled by user");
+      if (livePendingAction && runtime) {
+        await runtime.rejectAction(livePendingAction.id, "Cancelled by user");
+        setLocalReceipt({ kind: "rejected", reason: "Cancelled" });
       } else if (onCancelFallback) {
         await onCancelFallback();
+        setLocalReceipt({ kind: "rejected", reason: "Cancelled" });
       }
-      setLocalReceipt({ kind: "rejected", reason: "Cancelled" });
     } catch (caught) {
       setError(
         caught instanceof Error ? caught.message : "Couldn't cancel form.",
@@ -303,6 +311,7 @@ export const ElicitationFormCard: FC<ElicitationFormCardProps> = ({
       onSubmit={(event) => void handleSubmit(event)}
       data-tier="1b-hitl"
       data-tool-ui="elicit_input"
+      data-action-bound={canSubmit || canCancel ? "true" : "false"}
       className="aui-elicitation-form my-2 overflow-hidden rounded-card border border-aomi-border bg-aomi-surface"
     >
       <div className="border-b border-aomi-border bg-aomi-raised px-3.5 py-2.5">
@@ -356,7 +365,7 @@ export const ElicitationFormCard: FC<ElicitationFormCardProps> = ({
                           name={id}
                           value={opt.id}
                           checked={checked}
-                          disabled={busy}
+                          disabled={controlsDisabled}
                           onChange={() =>
                             setValues((prev) => ({
                               ...prev,
@@ -374,7 +383,7 @@ export const ElicitationFormCard: FC<ElicitationFormCardProps> = ({
                 <select
                   id={id}
                   value={typeof current === "string" ? current : ""}
-                  disabled={busy}
+                  disabled={controlsDisabled}
                   onChange={(event) =>
                     setValues((prev) => ({
                       ...prev,
@@ -395,7 +404,7 @@ export const ElicitationFormCard: FC<ElicitationFormCardProps> = ({
                     id={id}
                     type="checkbox"
                     checked={Boolean(current)}
-                    disabled={busy}
+                    disabled={controlsDisabled}
                     onChange={(event) =>
                       setValues((prev) => ({
                         ...prev,
@@ -413,7 +422,7 @@ export const ElicitationFormCard: FC<ElicitationFormCardProps> = ({
                   step={field.field_type === "number" ? "any" : undefined}
                   value={typeof current === "string" ? current : ""}
                   placeholder={field.placeholder}
-                  disabled={busy}
+                  disabled={controlsDisabled}
                   onChange={(event) =>
                     setValues((prev) => ({
                       ...prev,
@@ -442,13 +451,13 @@ export const ElicitationFormCard: FC<ElicitationFormCardProps> = ({
         <div className="mt-1 flex items-center justify-between gap-2">
           <button
             type="button"
-            disabled={busy}
+            disabled={busy || !canCancel}
             onClick={() => void handleCancel()}
             className="text-aomi-muted type-meta transition-colors hover:text-aomi-fg disabled:opacity-50"
           >
             Cancel
           </button>
-          <AomiButton type="submit" size="sm" disabled={busy}>
+          <AomiButton type="submit" size="sm" disabled={controlsDisabled}>
             {busy ? "Submitting…" : data.submitLabel}
           </AomiButton>
         </div>

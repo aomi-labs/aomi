@@ -47,6 +47,8 @@ vi.mock("@/sidebar/activity/activity-panel-context", () => ({
 }));
 
 import { PromotedToolParts, resolvePromotedToolParts } from "./registry";
+import { OptionListCard } from "./option-list";
+import { ElicitationFormCard } from "./elicitation-form";
 import { InlineCommitCard } from "./inline-commit-card";
 
 afterEach(cleanup);
@@ -286,5 +288,255 @@ describe("Phase 2 HITL Tool UIs & InlineCommitCard", () => {
     render(<InlineCommitCard commit={commit} />);
     fireEvent.click(screen.getByRole("button", { name: /Review & sign/i }));
     expect(runtimeState.setActivityOpen).toHaveBeenCalledWith(true);
+  });
+
+  it("disables unbound OptionList controls and refuses to fake a receipt without a live action or fallback", async () => {
+    const part: ToolCallMessagePart = {
+      type: "tool-call",
+      toolCallId: "call-opt-unbound",
+      toolName: "ask_options",
+      args: {},
+      argsText: "{}",
+      result: {
+        call_id: "call-opt-unbound",
+        kind: "options",
+        prompt: "Pick route",
+        multi_select: true,
+        options: [
+          { id: "best_price", label: "Best price" },
+          { id: "fastest", label: "Fastest" },
+        ],
+      },
+    };
+
+    const promoted = resolvePromotedToolParts([part]);
+    const { container, rerender } = render(<PromotedToolParts parts={promoted} />);
+
+    const card = container.querySelector('[data-tool-ui="ask_options"]');
+    expect(card?.getAttribute("data-action-bound")).toBe("false");
+    const bestBtn = screen.getByRole("button", { name: /Best price/ });
+    const dismissBtn = screen.getByRole("button", { name: "Dismiss" });
+    const continueBtn = screen.getByRole("button", { name: /Continue/ });
+    expect(bestBtn).toBeDisabled();
+    expect(dismissBtn).toBeDisabled();
+    expect(continueBtn).toBeDisabled();
+
+    fireEvent.click(bestBtn);
+    fireEvent.click(dismissBtn);
+    expect(runtimeState.respondToAction).not.toHaveBeenCalled();
+    expect(runtimeState.rejectAction).not.toHaveBeenCalled();
+    expect(container.querySelector("[data-receipt-state]")).toBeNull();
+
+    // Once the matching pending action arrives, controls unlock and submit normally.
+    runtimeState.pendingActions = [
+      {
+        ...pendingOptionAction("call-opt-unbound"),
+        request: {
+          type: "user_input",
+          call_id: "call-opt-unbound",
+          kind: "options",
+          prompt: "Pick route",
+          multi_select: true,
+          options: [
+            { id: "best_price", label: "Best price" },
+            { id: "fastest", label: "Fastest" },
+          ],
+        },
+      },
+    ];
+    rerender(<PromotedToolParts parts={promoted} />);
+
+    expect(screen.getByRole("button", { name: /Best price/ })).not.toBeDisabled();
+    expect(screen.getByRole("button", { name: "Dismiss" })).not.toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: /Best price/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Continue \(1\)/ }));
+
+    await waitFor(() =>
+      expect(runtimeState.respondToAction).toHaveBeenCalledWith("act-opt-1", {
+        status: "user_input",
+        value: { selected: ["best_price"] },
+      }),
+    );
+  });
+
+  it("allows OptionListCard with explicit test fallbacks even without a runtime action", async () => {
+    const onSubmitFallback = vi.fn();
+    const part: ToolCallMessagePart = {
+      type: "tool-call",
+      toolCallId: "call-opt-fallback",
+      toolName: "ask_options",
+      args: {},
+      argsText: "{}",
+    };
+
+    render(
+      <OptionListCard
+        part={part}
+        data={{
+          callId: "call-opt-fallback",
+          prompt: "Pick route",
+          multiSelect: false,
+          options: [{ id: "best_price", label: "Best price" }],
+        }}
+        onSubmitFallback={onSubmitFallback}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "Dismiss" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: /Best price/ }));
+    await waitFor(() =>
+      expect(onSubmitFallback).toHaveBeenCalledWith({ selected: "best_price" }),
+    );
+  });
+
+  it("disables unbound ElicitationForm controls, guards submit/cancel, and preserves server receipts", async () => {
+    const part: ToolCallMessagePart = {
+      type: "tool-call",
+      toolCallId: "call-form-unbound",
+      toolName: "elicit_input",
+      args: {},
+      argsText: "{}",
+      result: {
+        call_id: "call-form-unbound",
+        kind: "form",
+        title: "Configure swap",
+        fields: [
+          {
+            name: "network",
+            label: "Network",
+            field_type: "select",
+            required: true,
+            default_value: "base",
+            options: [{ id: "base", label: "Base" }],
+          },
+          {
+            name: "amount",
+            label: "Amount",
+            field_type: "number",
+            required: true,
+            default_value: 100,
+          },
+          {
+            name: "dry_run",
+            label: "Dry run",
+            field_type: "boolean",
+            required: false,
+          },
+        ],
+      },
+    };
+
+    const promoted = resolvePromotedToolParts([part]);
+    const { container, rerender } = render(<PromotedToolParts parts={promoted} />);
+
+    const form = container.querySelector("form[data-tool-ui='elicit_input']");
+    expect(form?.getAttribute("data-action-bound")).toBe("false");
+    expect(screen.getByLabelText(/Network/)).toBeDisabled();
+    expect(screen.getByLabelText(/Amount/)).toBeDisabled();
+    expect(screen.getByLabelText(/Dry run/)).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+
+    // Even direct programmatic form submission must not fabricate a local receipt.
+    fireEvent.submit(form!);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(runtimeState.respondToAction).not.toHaveBeenCalled();
+    expect(runtimeState.rejectAction).not.toHaveBeenCalled();
+    expect(container.querySelector("[data-receipt-state]")).toBeNull();
+
+    // Server receipt renders once the completed action arrives from replay/events.
+    runtimeState.events = [
+      {
+        type: "action",
+        event_id: "evt-form-done",
+        sequence: 5,
+        turn_id: "turn-1",
+        occurred_at: "2026-12-13T00:00:00Z",
+        id: "act-form-done",
+        revision: 2,
+        state: "completed",
+        created_at: 1700000000,
+        expires_at: 1700003600,
+        request: {
+          type: "user_input",
+          call_id: "call-form-unbound",
+          kind: "form",
+          title: "Configure swap",
+          fields: [
+            {
+              name: "network",
+              label: "Network",
+              field_type: "select",
+              required: true,
+              options: [{ id: "base", label: "Base" }],
+            },
+            {
+              name: "amount",
+              label: "Amount",
+              field_type: "number",
+              required: true,
+            },
+            {
+              name: "dry_run",
+              label: "Dry run",
+              field_type: "boolean",
+              required: false,
+            },
+          ],
+        },
+        result: {
+          status: "user_input",
+          value: { network: "base", amount: 250, dry_run: true },
+        },
+      },
+    ];
+    rerender(<PromotedToolParts parts={promoted} />);
+
+    expect(
+      container.querySelector('[data-receipt-state="completed"]'),
+    ).not.toBeNull();
+    expect(screen.getByText("Base")).toBeVisible();
+    expect(screen.getByText("250")).toBeVisible();
+    expect(screen.getByText("Yes")).toBeVisible();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("allows ElicitationFormCard with explicit test fallback when unbound", async () => {
+    const onSubmitFallback = vi.fn();
+    const part: ToolCallMessagePart = {
+      type: "tool-call",
+      toolCallId: "call-form-fallback",
+      toolName: "elicit_input",
+      args: {},
+      argsText: "{}",
+    };
+
+    render(
+      <ElicitationFormCard
+        part={part}
+        data={{
+          callId: "call-form-fallback",
+          title: "Configure swap",
+          submitLabel: "Save",
+          fields: [
+            {
+              name: "amount",
+              label: "Amount",
+              field_type: "number",
+              required: true,
+              default_value: 50,
+            },
+          ],
+        }}
+        onSubmitFallback={onSubmitFallback}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(onSubmitFallback).toHaveBeenCalledWith({ amount: 50 }),
+    );
   });
 });

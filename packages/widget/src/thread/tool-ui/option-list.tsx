@@ -141,6 +141,11 @@ export const OptionListCard: FC<OptionListCardProps> = ({
     [data.callId, runtime],
   );
 
+  const livePendingAction =
+    action && action.state === "pending" && runtime ? action : undefined;
+  const canSubmit = Boolean(livePendingAction || onSubmitFallback);
+  const canCancel = Boolean(livePendingAction || onCancelFallback);
+
   // Derive durable receipt state from the backend Action if present.
   const receipt = useMemo(() => {
     if (action && action.state !== "pending") {
@@ -162,20 +167,21 @@ export const OptionListCard: FC<OptionListCardProps> = ({
   }, [action, localReceipt]);
 
   const submitChoice = async (ids: string[]) => {
-    if (busy || ids.length === 0) return;
+    if (busy || ids.length === 0 || !canSubmit) return;
     setBusy(true);
     setError(undefined);
     const payload = { selected: data.multiSelect ? ids : ids[0] };
     try {
-      if (action && runtime) {
-        await runtime.respondToAction(action.id, {
+      if (livePendingAction && runtime) {
+        await runtime.respondToAction(livePendingAction.id, {
           status: "user_input",
           value: payload,
         });
+        setLocalReceipt({ kind: "completed", ids });
       } else if (onSubmitFallback) {
         await onSubmitFallback(payload);
+        setLocalReceipt({ kind: "completed", ids });
       }
-      setLocalReceipt({ kind: "completed", ids });
     } catch (caught) {
       setError(
         caught instanceof Error
@@ -188,16 +194,17 @@ export const OptionListCard: FC<OptionListCardProps> = ({
   };
 
   const handleCancel = async () => {
-    if (busy) return;
+    if (busy || !canCancel) return;
     setBusy(true);
     setError(undefined);
     try {
-      if (action && runtime) {
-        await runtime.rejectAction(action.id, "Cancelled by user");
+      if (livePendingAction && runtime) {
+        await runtime.rejectAction(livePendingAction.id, "Cancelled by user");
+        setLocalReceipt({ kind: "rejected", reason: "Cancelled" });
       } else if (onCancelFallback) {
         await onCancelFallback();
+        setLocalReceipt({ kind: "rejected", reason: "Cancelled" });
       }
-      setLocalReceipt({ kind: "rejected", reason: "Cancelled" });
     } catch (caught) {
       setError(
         caught instanceof Error ? caught.message : "Couldn't cancel prompt.",
@@ -208,6 +215,7 @@ export const OptionListCard: FC<OptionListCardProps> = ({
   };
 
   const toggleMulti = (id: string) => {
+    if (busy || !canSubmit) return;
     setSelected((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
     );
@@ -251,6 +259,7 @@ export const OptionListCard: FC<OptionListCardProps> = ({
     <div
       data-tier="1b-hitl"
       data-tool-ui="ask_options"
+      data-action-bound={canSubmit || canCancel ? "true" : "false"}
       className="aui-option-list my-2 overflow-hidden rounded-card border border-aomi-border bg-aomi-surface"
     >
       <div className="flex items-center gap-2 border-b border-aomi-border bg-aomi-raised px-3.5 py-2.5">
@@ -265,9 +274,10 @@ export const OptionListCard: FC<OptionListCardProps> = ({
             <button
               key={option.id}
               type="button"
-              disabled={busy}
+              disabled={busy || !canSubmit}
               aria-pressed={data.multiSelect ? isPicked : undefined}
               onClick={() => {
+                if (busy || !canSubmit) return;
                 if (data.multiSelect) {
                   toggleMulti(option.id);
                 } else {
@@ -331,7 +341,7 @@ export const OptionListCard: FC<OptionListCardProps> = ({
         <div className="mt-1 flex items-center justify-between gap-2">
           <button
             type="button"
-            disabled={busy}
+            disabled={busy || !canCancel}
             onClick={() => void handleCancel()}
             className="text-aomi-muted type-meta transition-colors hover:text-aomi-fg disabled:opacity-50"
           >
@@ -340,7 +350,7 @@ export const OptionListCard: FC<OptionListCardProps> = ({
           {data.multiSelect ? (
             <AomiButton
               size="sm"
-              disabled={busy || selected.length === 0}
+              disabled={busy || !canSubmit || selected.length === 0}
               onClick={() => void submitChoice(selected)}
             >
               {busy ? "Submitting…" : `Continue (${selected.length})`}
