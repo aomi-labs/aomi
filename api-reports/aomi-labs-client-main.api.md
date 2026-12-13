@@ -545,6 +545,8 @@ export interface AgentRunEventMap extends Record<string, unknown> {
 // @public (undocumented)
 export interface AgentRunOptions extends Omit<SessionOptions, "userState" | "sessionId"> {
     // (undocumented)
+    packages?: SendOptions["packages"];
+    // (undocumented)
     sessionId?: string;
     // (undocumented)
     userState?: UserState;
@@ -2500,6 +2502,7 @@ export type CallVerificationSubject = Action | ActionRequest | SignableCommit | 
 
 // @public (undocumented)
 export type CapabilityHint = {
+    packageEnabled?: boolean;
     kind: CapabilityKind;
     id: string;
     label?: string;
@@ -2520,6 +2523,7 @@ export function capabilityLines(scope: PackageScope): string[];
 
 // @public
 export type CapabilitySelection = {
+    packageEnabled?: boolean;
     kind: CapabilityKind;
     id: string;
     label?: string;
@@ -3524,6 +3528,7 @@ export function mentionGroups<T extends MentionItem>(items: readonly T[], query:
 
 // @public
 export type MentionItem = {
+    packageEnabled?: boolean;
     kind: CapabilityKind;
     id: string;
     label: string;
@@ -3533,6 +3538,12 @@ export type MentionItem = {
     walletIds?: readonly string[];
     testnet?: boolean;
     disabled?: boolean;
+};
+
+// @public
+export function mentionTurn(text: string, raw: unknown): {
+    message: string;
+    packages?: string[];
 };
 
 // @public
@@ -3750,7 +3761,7 @@ export function packageChainKey(chain: string): string;
 export function packageChainLabel(chain: string): string;
 
 // @public
-export function packageMentions(rows: readonly AomiPublicPackage[]): MentionItem[];
+export function packageMentions(rows: readonly AomiPublicPackage[], fromEnabledCatalog?: boolean): MentionItem[];
 
 // @public
 export type PackageReview = {
@@ -4216,6 +4227,7 @@ export function secretNamesFrom(response: AomiListSecretsResponse): string[];
 
 // @public
 export type SendOptions = {
+    packages?: readonly string[];
     regenerate?: string;
     edit?: string;
     apiKey?: string;
