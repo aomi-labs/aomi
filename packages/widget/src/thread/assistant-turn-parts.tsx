@@ -309,15 +309,8 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
   );
   const turnPendingActions = useMemo(() => {
     const latestById = new Map<string, Action>();
-    for (const event of events) {
-      if (event.type !== "action") continue;
-      if (turnId && event.turn_id !== turnId) continue;
-      const prev = latestById.get(event.id);
-      if (!prev || event.revision >= prev.revision) {
-        latestById.set(event.id, event);
-      }
-    }
-    for (const action of runtime?.pendingActions ?? []) {
+    for (const action of [...events, ...(runtime?.pendingActions ?? [])]) {
+      if (action.type !== "action") continue;
       if (turnId && action.turn_id !== turnId) continue;
       const prev = latestById.get(action.id);
       if (!prev || action.revision >= prev.revision) {

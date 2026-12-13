@@ -450,7 +450,7 @@ describe("WalletReview", () => {
   });
 
   it("checks an uncertain wallet attempt without requesting another send", async () => {
-    const commit: CommitView = {
+    const commit = {
       version: 2,
       commit_id: "uncertain-commit",
       thread_id: "thread-1",
@@ -482,7 +482,7 @@ describe("WalletReview", () => {
         failure_code: null,
       },
       action: null,
-    };
+    } satisfies CommitView;
     const request = vi.fn(async () => commit);
     const walletSend = vi.fn();
     const controller = new CommitController(
@@ -491,7 +491,7 @@ describe("WalletReview", () => {
       { walletSend, walletSendPreflight: vi.fn() },
     );
     controller.ingest(commit);
-    controller.ingestReview(commit.commit_id, commit.review!.request);
+    controller.ingestReview(commit.commit_id, commit.review.request);
     const execute = vi.spyOn(controller, "execute");
     runtime.commitController = controller;
     runtime.commits = [commit];
@@ -514,7 +514,7 @@ describe("WalletReview", () => {
 
   it("follows Commit Service, not the wallet's receipt, once a transaction is out", () => {
     const signer = "0x1111111111111111111111111111111111111111";
-    const commit: CommitView = {
+    const commit = {
       version: 3,
       commit_id: "sent-commit",
       thread_id: "thread-1",
@@ -555,14 +555,14 @@ describe("WalletReview", () => {
         failure_code: null,
       },
       action: null,
-    };
+    } satisfies CommitView;
     const controller = new CommitController(
       { request: vi.fn(async () => commit) } as never,
       commit.thread_id,
       { walletSend: vi.fn(), walletSendPreflight: vi.fn() },
     );
     controller.ingest(commit);
-    controller.ingestReview(commit.commit_id, commit.review!.request);
+    controller.ingestReview(commit.commit_id, commit.review.request);
     // The browser wallet saw a receipt on its own network.
     vi.spyOn(controller, "onChainOutcome").mockReturnValue("success");
     runtime.commitController = controller;

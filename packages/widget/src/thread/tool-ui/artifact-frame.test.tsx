@@ -39,13 +39,16 @@ describe("SandboxedArtifactCard security & rendering", () => {
 
   it("renders Mermaid flowcharts and sequence diagrams offline without network calls", () => {
     const flow = renderMermaidOffline(
-      "flowchart LR\nA[Connect Wallet] -->|Sign| B[Fund Account]\nB --> C[Swap]",
+      "flowchart LR\nA[Connect Wallet] -->|Sign| B[Fund Account] == ready ==> C[Swap] -- yes --> D[Done]",
     );
     expect(flow.supported).toBe(true);
     if (flow.supported) {
       expect(flow.svg).toContain("Connect Wallet");
       expect(flow.svg).toContain("Fund Account");
       expect(flow.svg).toContain("Sign");
+      expect(flow.svg).toContain("ready");
+      expect(flow.svg).toContain("yes");
+      expect(flow.svg).toContain("Done");
     }
 
     const seq = renderMermaidOffline(
@@ -93,20 +96,20 @@ describe("SandboxedArtifactCard security & rendering", () => {
   });
 
   it("visibly falls back to source instead of silently dropping unsupported flowchart statements", () => {
-    const result = renderMermaidOffline(
-      ["flowchart LR", "A[Draft] --> B[Review]", "A & B --> C[Merged]"].join("\n"),
-    );
+    const content = [
+      "flowchart LR",
+      "A[Draft] --> B[Review]",
+      "A & B --> C[Merged]",
+    ].join("\n");
+    const result = renderMermaidOffline(content);
     expect(result.supported).toBe(false);
     if (!result.supported) {
-      expect(result.reason).toContain("Unsupported Mermaid flowchart statement");
+      expect(result.reason).toContain(
+        "Unsupported Mermaid flowchart statement",
+      );
     }
 
-    render(
-      <SandboxedArtifactCard
-        kind="mermaid"
-        content={["flowchart LR", "A[Draft] --> B[Review]", "A & B --> C[Merged]"].join("\n")}
-      />,
-    );
+    render(<SandboxedArtifactCard kind="mermaid" content={content} />);
     expect(screen.getByText(/Showing source:/)).toBeVisible();
     expect(document.querySelector("code")?.textContent).toContain(
       "A & B --> C[Merged]",
@@ -131,11 +134,11 @@ describe("SandboxedArtifactCard security & rendering", () => {
     expect(iframe).toHaveAttribute("sandbox", "allow-scripts");
     expect(iframe).toHaveAttribute("referrerpolicy", "no-referrer");
 
-    fireEvent.click(screen.getByRole("button", { name: "Code" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Code" }));
     expect(screen.getByText(/Welcome to Aomi/)).toBeVisible();
     expect(screen.queryByTitle("Onboarding flow")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Preview" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Preview" }));
     expect(screen.getByTitle("Onboarding flow")).toBeVisible();
 
     fireEvent.click(screen.getByRole("button", { name: "Expand preview" }));

@@ -23,21 +23,16 @@ import { OptionListCard, parseAskOptions } from "./option-list";
 import { parsePresentPlan, PlanCard } from "./plan-card";
 import {
   asString,
-  parseToolArgsRecord,
-  parseToolResultRecord,
+  parseToolPayload,
   type ParseResult,
   type PromotedToolPart,
   type ToolUiEntry,
-  type ToolUiRendererProps,
 } from "./types";
 
 function parseRenderArtifact(
   part: ToolCallMessagePart,
 ): ParseResult<ArtifactPayload> {
-  if (part.isError) return { success: false };
-  // Prefer the tool result, falling back to tool args when a stateless tool
-  // echoes or accepts { kind, content, title } directly in args.
-  const source = parseToolResultRecord(part) ?? parseToolArgsRecord(part);
+  const source = parseToolPayload(part);
   if (!source) return { success: false };
   const kind = normalizeArtifactKind(
     asString(source.kind) ?? asString(source.language),
@@ -54,84 +49,62 @@ function parseRenderArtifact(
   };
 }
 
-const ArtifactToolRenderer: FC<ToolUiRendererProps<ArtifactPayload>> = ({
-  data,
-}) => (
-  <SandboxedArtifactCard
-    kind={data.kind}
-    content={data.content}
-    title={data.title}
-  />
-);
-
 function entry<T>(spec: ToolUiEntry<T>): ToolUiEntry<unknown> {
   return spec as ToolUiEntry<unknown>;
 }
 
-/**
- * Central Phase-1 inline Tool UI registry.
- *
- * Tier 1A (wallet commits / signing) is intentionally absent here — it is
- * enforced by `commitController` + `TransactionReview`, never by tool UI.
- */
-export const TOOL_UI_REGISTRY: Readonly<Record<string, ToolUiEntry<unknown>>> =
-  {
-    ask_options: entry({
-      tier: "1b-hitl",
-      parse: parseAskOptions,
-      Component: OptionListCard,
-    }),
-    elicit_input: entry({
-      tier: "1b-hitl",
-      parse: parseElicitInput,
-      Component: ElicitationFormCard,
-    }),
-    evm_get_token_holdings: entry({
-      tier: "1b-read",
-      parse: parseEvmHoldings,
-      Component: EvmTokenHoldingsTable,
-    }),
-    svm_get_token_holdings: entry({
-      tier: "1b-read",
-      parse: parseSvmHoldings,
-      Component: SvmTokenHoldingsTable,
-    }),
-    list_transactions: entry({
-      tier: "1b-read",
-      parse: parseTransactionsList,
-      Component: TransactionsDataTable,
-    }),
-    review_approvals: entry({
-      tier: "1b-read",
-      parse: parseApprovalsList,
-      Component: ApprovalsDataTable,
-    }),
-    evm_get_token_approvals: entry({
-      tier: "1b-read",
-      parse: parseApprovalsList,
-      Component: ApprovalsDataTable,
-    }),
-    get_token_approvals: entry({
-      tier: "1b-read",
-      parse: parseApprovalsList,
-      Component: ApprovalsDataTable,
-    }),
-    present_plan: entry({
-      tier: "1b-read",
-      parse: parsePresentPlan,
-      Component: PlanCard,
-    }),
-    present_ui: entry({
-      tier: "2-json-render",
-      parse: parsePresentUi,
-      Component: AomiJsonRender,
-    }),
-    render_artifact: entry({
-      tier: "3-artifact",
-      parse: parseRenderArtifact,
-      Component: ArtifactToolRenderer,
-    }),
-  };
+const approvals = entry({
+  tier: "1b-read",
+  parse: parseApprovalsList,
+  Component: ApprovalsDataTable,
+});
+
+// Signing stays with commitController and TransactionReview.
+const TOOL_UI_REGISTRY: Record<string, ToolUiEntry> = {
+  ask_options: entry({
+    tier: "1b-hitl",
+    parse: parseAskOptions,
+    Component: OptionListCard,
+  }),
+  elicit_input: entry({
+    tier: "1b-hitl",
+    parse: parseElicitInput,
+    Component: ElicitationFormCard,
+  }),
+  evm_get_token_holdings: entry({
+    tier: "1b-read",
+    parse: parseEvmHoldings,
+    Component: EvmTokenHoldingsTable,
+  }),
+  svm_get_token_holdings: entry({
+    tier: "1b-read",
+    parse: parseSvmHoldings,
+    Component: SvmTokenHoldingsTable,
+  }),
+  list_transactions: entry({
+    tier: "1b-read",
+    parse: parseTransactionsList,
+    Component: TransactionsDataTable,
+  }),
+  review_approvals: approvals,
+  evm_get_token_approvals: approvals,
+  get_token_approvals: approvals,
+  present_plan: entry({
+    tier: "1b-read",
+    parse: parsePresentPlan,
+    Component: PlanCard,
+  }),
+  present_ui: entry({
+    tier: "2-json-render",
+    parse: parsePresentUi,
+    Component: AomiJsonRender,
+  }),
+  render_artifact: entry<ArtifactPayload>({
+    tier: "3-artifact",
+    parse: parseRenderArtifact,
+    Component: ({ data }) => <SandboxedArtifactCard {...data} />,
+  }),
+};
 
 /**
  * Resolve any tool call parts in a turn that have a registered, schema-valid

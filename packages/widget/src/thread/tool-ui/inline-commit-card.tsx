@@ -3,9 +3,7 @@
 import { useState, type FC } from "react";
 import { useOptionalAomiRuntime } from "@aomi-labs/react";
 import {
-  AomiApiError,
   CommitApprovalForbiddenError,
-  CommitExpiredError,
   CommitStaleError,
   isMessageCommit,
   projectCommitLifecycle,
@@ -13,14 +11,16 @@ import {
 } from "@aomi-labs/client";
 import {
   ArrowSquareOutIcon,
-  CheckCircleIcon,
   ShieldCheckIcon,
   ShieldWarningIcon,
   WarningIcon,
-  XCircleIcon,
 } from "@/icons/ui-icons";
 import { AomiButton } from "@/ui/aomi/button";
-import { accountChangeNotices } from "@/commit/approval";
+import {
+  accountChangeNotices,
+  approveLabel,
+  useApprovalStep,
+} from "@/commit/approval";
 import { useApprovalAuthority } from "@/commit/approval-authority";
 import { useSignUrl } from "@/commit/sign-href";
 import { useActivityPanel } from "@/sidebar/activity/activity-panel-context";
@@ -31,41 +31,13 @@ function commitSummaryLabel(commit: CommitView): string {
   return legs > 1 ? `${legs} transactions ready` : "Transaction ready";
 }
 
-function approveButtonLabel(commit: CommitView): string {
-  if (isMessageCommit(commit)) return "Approve message";
-  const legs = commit.batch?.ordered_commit_ids.length ?? 1;
-  return legs > 1 ? `Approve ${legs} transactions` : "Approve transaction";
-}
-
-function inlineApprovalError(error: unknown): string {
-  if (error instanceof CommitStaleError)
-    return "This request changed. Review it again.";
-  if (error instanceof CommitExpiredError)
-    return "Expired · nothing was signed";
-  if (error instanceof AomiApiError) {
-    const rule = (
-      error.details as { rule?: { message?: unknown } } | undefined
-    )?.rule;
-    if (typeof rule?.message === "string" && rule.message) return rule.message;
-    return "Couldn't approve right now. Review in the Activity panel.";
-  }
-  return error instanceof Error ? error.message : "Approval failed.";
-}
-
-/**
- * Tier 1A inline thread card for durable commits (`awaiting_approval` or
- * `needs_signature`). Always delegates signing/approval through
- * `commitController` with version + review digest locking — never through
- * ephemeral chat tool results.
- */
 export const InlineCommitCard: FC<{ commit: CommitView }> = ({ commit }) => {
   const runtime = useOptionalAomiRuntime();
   const commitController = runtime?.commitController;
   const authority = useApprovalAuthority();
   const { setOpen: setActivityOpen } = useActivityPanel();
-  const [busy, setBusy] = useState(false);
+  const { busy, error, run, refusedByPolicy } = useApprovalStep();
   const [forbidden, setForbidden] = useState(false);
-  const [error, setError] = useState<string>();
 
   const id = commit.commit_id;
   const linkOnly = !authority || forbidden;
@@ -74,71 +46,27 @@ export const InlineCommitCard: FC<{ commit: CommitView }> = ({ commit }) => {
   const notices = accountChangeNotices(commit);
 
   const isParked = commit.state === "awaiting_approval";
-  const needsSignature = commit.state === "needs_signature";
-
-  // Terminal / settled commit receipt.
-  if (!isParked && !needsSignature) {
-    const isConfirmed = commit.state === "confirmed";
-    return (
-      <div
-        data-tier="1a-commit"
-        data-commit-id={id}
-        data-commit-state={commit.state}
-        className="aui-inline-commit-receipt my-2 flex items-center justify-between gap-3 rounded-card border border-aomi-border bg-aomi-raised/60 px-3.5 py-2.5"
-      >
-        <div className="flex min-w-0 items-center gap-2">
-          {isConfirmed ? (
-            <CheckCircleIcon className="size-4 shrink-0 text-aomi-success" />
-          ) : (
-            <XCircleIcon className="size-4 shrink-0 text-aomi-muted" />
-          )}
-          <span className="truncate font-medium text-aomi-fg type-meta">
-            {commitSummaryLabel(commit)}
-          </span>
-        </div>
-        <span className="shrink-0 text-aomi-muted type-meta">
-          {lifecycle.label}
-        </span>
-      </div>
-    );
-  }
-
-  const runStep = async (
-    work: () => Promise<unknown>,
-    onError?: (caught: unknown) => boolean | void,
-  ) => {
-    if (busy) return;
-    setBusy(true);
-    setError(undefined);
-    try {
-      await work();
-    } catch (caught) {
-      if (onError?.(caught)) return;
-      setError(inlineApprovalError(caught));
-    } finally {
-      setBusy(false);
-    }
-  };
+  if (!isParked && commit.state !== "needs_signature") return null;
 
   return (
     <div
       data-tier="1a-commit"
       data-commit-id={id}
       data-commit-state={commit.state}
-      className="aui-inline-commit-card my-2 overflow-hidden rounded-card border border-aomi-border bg-aomi-surface"
+      className="aui-inline-commit-card rounded-card border-aomi-border bg-aomi-surface my-2 overflow-hidden border"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-aomi-border bg-aomi-raised px-3.5 py-2.5">
+      <div className="border-aomi-border bg-aomi-raised flex flex-wrap items-center justify-between gap-2 border-b px-3.5 py-2.5">
         <div className="flex items-center gap-2">
           {isParked ? (
-            <ShieldWarningIcon className="size-4 shrink-0 text-aomi-fg" />
+            <ShieldWarningIcon className="text-aomi-fg size-4 shrink-0" />
           ) : (
-            <ShieldCheckIcon className="size-4 shrink-0 text-aomi-fg" />
+            <ShieldCheckIcon className="text-aomi-fg size-4 shrink-0" />
           )}
-          <span className="font-medium text-aomi-fg type-row">
+          <span className="text-aomi-fg type-row font-medium">
             {commitSummaryLabel(commit)}
           </span>
         </div>
-        <span className="rounded-full border border-aomi-border bg-aomi-surface px-2 py-0.5 text-[10.5px] font-medium text-aomi-muted">
+        <span className="border-aomi-border bg-aomi-surface text-aomi-muted rounded-full border px-2 py-0.5 text-[10.5px] font-medium">
           {lifecycle.label}
         </span>
       </div>
@@ -153,9 +81,9 @@ export const InlineCommitCard: FC<{ commit: CommitView }> = ({ commit }) => {
         {notices.map((notice) => (
           <div
             key={notice}
-            className="flex items-start gap-2 rounded-control border border-aomi-border bg-aomi-raised/70 px-2.5 py-2 text-aomi-fg type-meta"
+            className="rounded-control border-aomi-border bg-aomi-raised/70 text-aomi-fg type-meta flex items-start gap-2 border px-2.5 py-2"
           >
-            <WarningIcon className="mt-0.5 size-3.5 shrink-0 text-aomi-warning" />
+            <WarningIcon className="text-aomi-warning mt-0.5 size-3.5 shrink-0" />
             <span>{notice}</span>
           </div>
         ))}
@@ -170,7 +98,7 @@ export const InlineCommitCard: FC<{ commit: CommitView }> = ({ commit }) => {
           <button
             type="button"
             onClick={() => setActivityOpen(true)}
-            className="text-aomi-muted type-meta transition-colors hover:text-aomi-fg hover:underline"
+            className="text-aomi-muted type-meta hover:text-aomi-fg transition-colors hover:underline"
           >
             Inspect in Activity
           </button>
@@ -182,9 +110,7 @@ export const InlineCommitCard: FC<{ commit: CommitView }> = ({ commit }) => {
                   variant="ghost"
                   size="sm"
                   disabled={busy}
-                  onClick={() =>
-                    void runStep(() => commitController.reject(id))
-                  }
+                  onClick={() => void run(() => commitController.reject(id))}
                 >
                   Reject
                 </AomiButton>
@@ -193,7 +119,7 @@ export const InlineCommitCard: FC<{ commit: CommitView }> = ({ commit }) => {
                     href={signUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex h-8 items-center gap-1.5 rounded-control bg-aomi-fg px-3 font-medium text-aomi-bg type-control hover:opacity-90"
+                    className="rounded-control bg-aomi-fg text-aomi-bg type-control inline-flex h-8 items-center gap-1.5 px-3 font-medium hover:opacity-90"
                   >
                     <span>Approve on Aomi</span>
                     <ArrowSquareOutIcon className="size-3.5" />
@@ -201,9 +127,9 @@ export const InlineCommitCard: FC<{ commit: CommitView }> = ({ commit }) => {
                 ) : (
                   <AomiButton
                     size="sm"
-                    disabled={busy || linkOnly}
+                    disabled={busy || linkOnly || refusedByPolicy}
                     onClick={() =>
-                      void runStep(
+                      void run(
                         () =>
                           commitController.approve(id, {
                             expectedVersion: commit.version,
@@ -223,7 +149,7 @@ export const InlineCommitCard: FC<{ commit: CommitView }> = ({ commit }) => {
                       )
                     }
                   >
-                    {busy ? "Approving…" : approveButtonLabel(commit)}
+                    {busy ? "Approving…" : approveLabel(commit)}
                   </AomiButton>
                 )}
               </>

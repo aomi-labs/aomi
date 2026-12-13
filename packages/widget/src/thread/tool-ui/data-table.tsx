@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { normalizeSolanaCluster } from "@aomi-labs/client";
+import { normalizeSolanaCluster, type SvmCluster } from "@aomi-labs/client";
 import type { ToolCallMessagePart } from "@assistant-ui/react";
 import { type FC, type ReactNode, useMemo, useState } from "react";
 import {
@@ -13,7 +13,7 @@ import {
   ReceiptIcon,
   ShieldWarningIcon,
 } from "@/icons/ui-icons";
-import { explorerUrl } from "../explorer-links";
+import { explorerUrl, type IdentifierKind } from "../explorer-links";
 import {
   asFiniteNumber,
   asRecord,
@@ -24,35 +24,25 @@ import {
 } from "./types";
 
 const DEFAULT_VISIBLE_ROWS = 8;
-const SEARCH_THRESHOLD = 6;
 
-export type DataTableColumn<Row> = {
-  id: string;
+type Column<Row> = {
   label: string;
   align?: "left" | "right";
   sortValue?: (row: Row) => number | string;
   render: (row: Row) => ReactNode;
 };
 
-export type DataTableStat = {
-  label: string;
-  value: string;
-};
-
-export type ToolDataTableProps<Row> = {
+type TableProps<Row> = {
   title: string;
   subtitle?: string;
-  icon?: ReactNode;
-  stats?: DataTableStat[];
+  icon: ReactNode;
+  stats: Record<string, string | number>;
   notice?: string;
   rows: readonly Row[];
-  rowKey: (row: Row, index: number) => string;
-  columns: readonly DataTableColumn<Row>[];
-  defaultSort?: { columnId: string; direction: "asc" | "desc" };
-  searchText?: (row: Row) => string;
-  emptyMessage?: string;
-  tier?: string;
-  toolName?: string;
+  columns: readonly Column<Row>[];
+  defaultSort: string;
+  searchText: (row: Row) => string;
+  toolName: string;
 };
 
 function compareValues(a: number | string, b: number | string): number {
@@ -63,74 +53,44 @@ function compareValues(a: number | string, b: number | string): number {
   });
 }
 
-export function ToolDataTable<Row>({
+function ToolDataTable<Row extends { id: string }>({
   title,
   subtitle,
   icon,
   stats,
   notice,
   rows,
-  rowKey,
   columns,
   defaultSort,
   searchText,
-  emptyMessage = "No rows returned.",
-  tier = "1b-read",
   toolName,
-}: ToolDataTableProps<Row>) {
+}: TableProps<Row>) {
   const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<{
-    columnId: string;
-    direction: "asc" | "desc";
-  } | null>(defaultSort ?? null);
+  const [sort, setSort] = useState({ label: defaultSort, ascending: false });
   const [expanded, setExpanded] = useState(false);
-
-  const filtered = useMemo(() => {
-    const trimmed = query.trim().toLowerCase();
-    if (!trimmed || !searchText) return rows;
-    return rows.filter((row) =>
-      searchText(row).toLowerCase().includes(trimmed),
-    );
-  }, [query, rows, searchText]);
-
   const sorted = useMemo(() => {
-    if (!sort) return filtered;
-    const col = columns.find((c) => c.id === sort.columnId);
-    if (!col?.sortValue) return filtered;
-    const getVal = col.sortValue;
-    const factor = sort.direction === "asc" ? 1 : -1;
-    return [...filtered].sort(
-      (left, right) => compareValues(getVal(left), getVal(right)) * factor,
-    );
-  }, [columns, filtered, sort]);
+    const term = query.trim().toLowerCase();
+    const filtered = term
+      ? rows.filter((row) => searchText(row).toLowerCase().includes(term))
+      : [...rows];
+    const value = columns.find((col) => col.label === sort.label)?.sortValue;
+    if (!value) return filtered;
+    const factor = sort.ascending ? 1 : -1;
+    return filtered.sort((a, b) => compareValues(value(a), value(b)) * factor);
+  }, [columns, rows, query, searchText, sort]);
 
-  const visibleRows =
-    expanded || sorted.length <= DEFAULT_VISIBLE_ROWS
-      ? sorted
-      : sorted.slice(0, DEFAULT_VISIBLE_ROWS);
-  const hiddenCount = Math.max(0, sorted.length - visibleRows.length);
-
-  const toggleSort = (columnId: string) => {
-    setSort((prev) => {
-      if (prev?.columnId !== columnId) return { columnId, direction: "desc" };
-      return {
-        columnId,
-        direction: prev.direction === "desc" ? "asc" : "desc",
-      };
-    });
-  };
+  const visibleRows = expanded ? sorted : sorted.slice(0, DEFAULT_VISIBLE_ROWS);
+  const canExpand = sorted.length > DEFAULT_VISIBLE_ROWS;
 
   return (
     <div
-      data-tier={tier}
+      data-tier="1b-read"
       data-tool-ui={toolName}
       className="aui-tool-data-table my-2 overflow-hidden rounded-card border border-aomi-border bg-aomi-surface"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-aomi-border bg-aomi-raised px-3.5 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
-          {icon ? (
-            <span className="shrink-0 text-aomi-muted">{icon}</span>
-          ) : null}
+          <span className="shrink-0 text-aomi-muted">{icon}</span>
           <div className="min-w-0">
             <div className="truncate font-medium text-aomi-fg type-row">
               {title}
@@ -143,22 +103,20 @@ export function ToolDataTable<Row>({
           </div>
         </div>
 
-        {stats && stats.length > 0 ? (
-          <div className="flex flex-wrap items-center gap-1.5">
-            {stats.map((stat) => (
-              <span
-                key={stat.label}
-                className="inline-flex items-center gap-1 rounded-full border border-aomi-border bg-aomi-surface px-2 py-0.5 tabular-nums type-meta"
-              >
-                <span className="text-aomi-muted">{stat.label}</span>
-                <span className="font-medium text-aomi-fg">{stat.value}</span>
-              </span>
-            ))}
-          </div>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {Object.entries(stats).map(([label, value]) => (
+            <span
+              key={label}
+              className="inline-flex items-center gap-1 rounded-full border border-aomi-border bg-aomi-surface px-2 py-0.5 tabular-nums type-meta"
+            >
+              <span className="text-aomi-muted">{label}</span>
+              <span className="font-medium text-aomi-fg">{value}</span>
+            </span>
+          ))}
+        </div>
       </div>
 
-      {searchText && rows.length >= SEARCH_THRESHOLD ? (
+      {rows.length >= 6 ? (
         <div className="flex items-center gap-2 border-b border-aomi-border bg-aomi-surface px-3.5 py-1.5">
           <MagnifyingGlassIcon className="size-3.5 shrink-0 text-aomi-muted" />
           <input
@@ -174,7 +132,9 @@ export function ToolDataTable<Row>({
 
       {visibleRows.length === 0 ? (
         <div className="px-3.5 py-4 text-aomi-muted type-meta">
-          {query.trim() ? `No matches for “${query.trim()}”.` : emptyMessage}
+          {query.trim()
+            ? `No matches for “${query.trim()}”.`
+            : "No rows returned."}
         </div>
       ) : (
         <div className="overflow-x-auto">
@@ -182,36 +142,46 @@ export function ToolDataTable<Row>({
             <thead>
               <tr className="border-b border-aomi-border bg-aomi-raised/50">
                 {columns.map((column) => {
-                  const sortable = Boolean(column.sortValue);
-                  const active = sort?.columnId === column.id;
+                  const active = sort.label === column.label;
+                  const SortIcon = !active
+                    ? CaretUpDownIcon
+                    : sort.ascending
+                      ? CaretUpIcon
+                      : CaretDownIcon;
                   return (
                     <th
-                      key={column.id}
+                      key={column.label}
                       scope="col"
+                      aria-sort={
+                        active
+                          ? sort.ascending
+                            ? "ascending"
+                            : "descending"
+                          : undefined
+                      }
                       className={cn(
                         "whitespace-nowrap px-3.5 py-2 font-medium text-aomi-muted type-meta",
                         column.align === "right" && "text-right",
                       )}
                     >
-                      {sortable ? (
+                      {column.sortValue ? (
                         <button
                           type="button"
-                          onClick={() => toggleSort(column.id)}
+                          onClick={() =>
+                            setSort({
+                              label: column.label,
+                              ascending: active && !sort.ascending,
+                            })
+                          }
                           className={cn(
                             "inline-flex items-center gap-1 transition-colors hover:text-aomi-fg",
                             column.align === "right" && "flex-row-reverse",
                           )}
                         >
                           <span>{column.label}</span>
-                          {active ? (
-                            sort.direction === "asc" ? (
-                              <CaretUpIcon className="size-3" />
-                            ) : (
-                              <CaretDownIcon className="size-3" />
-                            )
-                          ) : (
-                            <CaretUpDownIcon className="size-3 opacity-60" />
-                          )}
+                          <SortIcon
+                            className={cn("size-3", !active && "opacity-60")}
+                          />
                         </button>
                       ) : (
                         column.label
@@ -222,14 +192,14 @@ export function ToolDataTable<Row>({
               </tr>
             </thead>
             <tbody>
-              {visibleRows.map((row, index) => (
+              {visibleRows.map((row) => (
                 <tr
-                  key={rowKey(row, index)}
+                  key={row.id}
                   className="border-b border-aomi-border/60 last:border-b-0 hover:bg-aomi-raised/40"
                 >
                   {columns.map((column) => (
                     <td
-                      key={column.id}
+                      key={column.label}
                       className={cn(
                         "px-3.5 py-2 text-aomi-fg type-meta",
                         column.align === "right" && "text-right tabular-nums",
@@ -245,10 +215,10 @@ export function ToolDataTable<Row>({
         </div>
       )}
 
-      {(hiddenCount > 0 || expanded || notice) && (
+      {(canExpand || notice) && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-aomi-border bg-aomi-raised/40 px-3.5 py-2 type-meta">
           <span className="text-aomi-muted">{notice ?? ""}</span>
-          {sorted.length > DEFAULT_VISIBLE_ROWS ? (
+          {canExpand ? (
             <button
               type="button"
               onClick={() => setExpanded((prev) => !prev)}
@@ -264,10 +234,6 @@ export function ToolDataTable<Row>({
     </div>
   );
 }
-
-// =============================================================================
-// Formatting helpers
-// =============================================================================
 
 function shortId(value: string, head = 6, tail = 4): string {
   if (value.length <= head + tail + 2) return value;
@@ -320,11 +286,43 @@ const KNOWN_SOLANA_SYMBOLS: Record<string, string> = {
   Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB: "USDT",
 };
 
-// =============================================================================
-// 1. EVM Token Holdings (`evm_get_token_holdings`)
-// =============================================================================
+function records(input: unknown): Record<string, unknown>[] {
+  return Array.isArray(input)
+    ? input.map(asRecord).filter((row) => row !== null)
+    : [];
+}
 
-export type EvmHoldingRow = {
+function explorerLink(
+  chain: number | SvmCluster | undefined,
+  kind: IdentifierKind,
+  id: string,
+  label: string,
+  className = "font-medium text-aomi-fg",
+) {
+  const href = chain !== undefined && explorerUrl(chain, kind, id);
+  return href ? (
+    <a
+      target="_blank"
+      rel="noreferrer"
+      href={href}
+      className={cn(className, "hover:underline")}
+    >
+      {label}
+    </a>
+  ) : (
+    <span className={className}>{label}</span>
+  );
+}
+
+const chainColumn: Column<{ chainName?: string }> = {
+  label: "Chain",
+  sortValue: (row) => row.chainName ?? "",
+  render: (row) => (
+    <span className="text-aomi-muted">{row.chainName ?? "—"}</span>
+  ),
+};
+
+type EvmHoldingRow = {
   id: string;
   symbol: string;
   name?: string;
@@ -332,49 +330,18 @@ export type EvmHoldingRow = {
   chainId?: number;
   chainName?: string;
   balance: string;
-  balanceNum: number;
   priceUsd?: number;
   valueUsd?: number;
 };
 
-export type EvmHoldingsData = {
+type EvmHoldingsData = {
   holder?: string;
   multiChain: boolean;
   chainLabel?: string;
   rows: EvmHoldingRow[];
-  totalUsd: number;
-  hasPricedRows: boolean;
+  totalUsd?: number;
   notice?: string;
 };
-
-function extractEvmHoldingRow(
-  item: Record<string, unknown>,
-  chainId: number | undefined,
-  chainName: string | undefined,
-  index: number,
-): EvmHoldingRow | null {
-  const tokenAddress = asString(item.token_address) ?? "";
-  const balance = asString(item.balance) ?? asString(item.balance_raw);
-  if (!balance) return null;
-  const symbol =
-    asString(item.symbol)?.trim() ||
-    (tokenAddress ? shortId(tokenAddress) : "Unknown");
-  const name = asString(item.name)?.trim();
-  const priceUsd = asFiniteNumber(item.price_usd);
-  const valueUsd = asFiniteNumber(item.value_usd);
-  return {
-    id: `${chainId ?? "evm"}:${tokenAddress || symbol}:${index}`,
-    symbol,
-    name: name && name !== symbol ? name : undefined,
-    tokenAddress,
-    chainId,
-    chainName,
-    balance,
-    balanceNum: asFiniteNumber(balance) ?? 0,
-    priceUsd,
-    valueUsd,
-  };
-}
 
 export function parseEvmHoldings(
   part: ToolCallMessagePart,
@@ -383,65 +350,47 @@ export function parseEvmHoldings(
   if (!result) return { success: false };
 
   const rows: EvmHoldingRow[] = [];
-  let multiChain = false;
-  let chainLabel: string | undefined;
+  const multiChain = !Array.isArray(result.items);
+  const chains = multiChain ? records(result.chains) : [result];
+  const names = new Set<string>();
   let holder = asString(result.holder);
   let flaggedHidden = 0;
-
-  if (Array.isArray(result.items)) {
-    const chainId = asFiniteNumber(result.chain_id);
-    const chainName = asString(result.chain_name);
-    chainLabel = chainName;
-    result.items.forEach((raw, idx) => {
-      const rec = asRecord(raw);
-      if (!rec) return;
-      const row = extractEvmHoldingRow(rec, chainId, chainName, idx);
-      if (row) rows.push(row);
-    });
-    const hidden = asRecord(result.hidden);
-    flaggedHidden += asFiniteNumber(hidden?.flagged) ?? 0;
-  } else if (Array.isArray(result.chains)) {
-    multiChain = true;
-    const names = new Set<string>();
-    result.chains.forEach((chainRaw) => {
-      const chain = asRecord(chainRaw);
-      if (!chain) return;
-      const holdings = asRecord(chain.holdings);
-      if (!holdings || !Array.isArray(holdings.items)) return;
-      const chainId =
-        asFiniteNumber(holdings.chain_id) ?? asFiniteNumber(chain.chain_id);
-      const chainName =
-        asString(holdings.chain_name) ?? asString(chain.chain_name);
-      if (!holder) holder = asString(holdings.holder);
-      if (chainName) names.add(chainName);
-      const hidden = asRecord(holdings.hidden);
-      flaggedHidden += asFiniteNumber(hidden?.flagged) ?? 0;
-      holdings.items.forEach((raw, idx) => {
-        const rec = asRecord(raw);
-        if (!rec) return;
-        const row = extractEvmHoldingRow(rec, chainId, chainName, idx);
-        if (row) rows.push(row);
+  let totalUsd: number | undefined;
+  for (const chain of chains) {
+    const holdings = multiChain ? asRecord(chain.holdings) : chain;
+    if (!Array.isArray(holdings?.items)) continue;
+    const chainId =
+      asFiniteNumber(holdings.chain_id) ?? asFiniteNumber(chain.chain_id);
+    const chainName =
+      asString(holdings.chain_name) ?? asString(chain.chain_name);
+    holder ||= asString(holdings.holder);
+    if (chainName) names.add(chainName);
+    flaggedHidden += asFiniteNumber(asRecord(holdings.hidden)?.flagged) ?? 0;
+    for (const item of records(holdings.items)) {
+      const balance = asString(item.balance) ?? asString(item.balance_raw);
+      if (!balance) continue;
+      const tokenAddress = asString(item.token_address) ?? "";
+      const symbol =
+        asString(item.symbol)?.trim() || shortId(tokenAddress) || "Unknown";
+      const name = asString(item.name)?.trim();
+      const valueUsd = asFiniteNumber(item.value_usd);
+      if (valueUsd !== undefined) totalUsd = (totalUsd ?? 0) + valueUsd;
+      rows.push({
+        id: `${chainId}:${tokenAddress || symbol}:${rows.length}`,
+        symbol,
+        name: name !== symbol ? name : undefined,
+        tokenAddress,
+        chainId,
+        chainName,
+        balance,
+        priceUsd: asFiniteNumber(item.price_usd),
+        valueUsd,
       });
-    });
-    if (names.size > 0) {
-      chainLabel =
-        names.size <= 3 ? [...names].join(", ") : `${names.size} chains`;
-    }
-  } else {
-    return { success: false };
-  }
-
-  if (rows.length === 0) return { success: false };
-
-  let totalUsd = 0;
-  let hasPricedRows = false;
-  for (const row of rows) {
-    if (row.valueUsd !== undefined) {
-      totalUsd += row.valueUsd;
-      hasPricedRows = true;
     }
   }
-
+  if (!rows.length) return { success: false };
+  const chainLabel =
+    names.size <= 3 ? [...names].join(", ") : `${names.size} chains`;
   const notice =
     flaggedHidden > 0
       ? `${flaggedHidden} flagged ${flaggedHidden === 1 ? "token" : "tokens"} hidden`
@@ -455,67 +404,35 @@ export function parseEvmHoldings(
       chainLabel,
       rows,
       totalUsd,
-      hasPricedRows,
       notice,
     },
   };
 }
 
-export const EvmTokenHoldingsTable: FC<ToolUiRendererProps<EvmHoldingsData>> = ({
-  data,
-}) => {
-  const columns: DataTableColumn<EvmHoldingRow>[] = [
+export const EvmTokenHoldingsTable: FC<
+  ToolUiRendererProps<EvmHoldingsData>
+> = ({ data }) => {
+  const columns: Column<EvmHoldingRow>[] = [
     {
-      id: "token",
       label: "Token",
       sortValue: (row) => row.symbol,
-      render: (row) => {
-        const href =
-          row.chainId !== undefined && row.tokenAddress
-            ? explorerUrl(row.chainId, "token", row.tokenAddress)
-            : null;
-        return (
-          <div className="flex flex-col">
-            {href ? (
-              <a
-                href={href}
-                target="_blank"
-                rel="noreferrer"
-                className="font-medium text-aomi-fg hover:underline"
-              >
-                {row.symbol}
-              </a>
-            ) : (
-              <span className="font-medium text-aomi-fg">{row.symbol}</span>
-            )}
-            {row.name ? (
-              <span className="text-aomi-muted text-[11px]">{row.name}</span>
-            ) : null}
-          </div>
-        );
-      },
+      render: (row) => (
+        <div className="flex flex-col">
+          {explorerLink(row.chainId, "token", row.tokenAddress, row.symbol)}
+          {row.name && (
+            <span className="text-aomi-muted text-[11px]">{row.name}</span>
+          )}
+        </div>
+      ),
     },
-    ...(data.multiChain
-      ? [
-          {
-            id: "chain",
-            label: "Chain",
-            sortValue: (row: EvmHoldingRow) => row.chainName ?? "",
-            render: (row: EvmHoldingRow) => (
-              <span className="text-aomi-muted">{row.chainName ?? "—"}</span>
-            ),
-          },
-        ]
-      : []),
+    ...(data.multiChain ? [chainColumn] : []),
     {
-      id: "balance",
       label: "Balance",
       align: "right",
-      sortValue: (row) => row.balanceNum,
+      sortValue: (row) => asFiniteNumber(row.balance) ?? 0,
       render: (row) => formatBalance(row.balance),
     },
     {
-      id: "price",
       label: "Price",
       align: "right",
       sortValue: (row) => row.priceUsd ?? -1,
@@ -524,7 +441,6 @@ export const EvmTokenHoldingsTable: FC<ToolUiRendererProps<EvmHoldingsData>> = (
       ),
     },
     {
-      id: "value",
       label: "Value",
       align: "right",
       sortValue: (row) => row.valueUsd ?? -1,
@@ -534,29 +450,24 @@ export const EvmTokenHoldingsTable: FC<ToolUiRendererProps<EvmHoldingsData>> = (
     },
   ];
 
-  const stats: DataTableStat[] = [
-    { label: "Tokens", value: String(data.rows.length) },
-    ...(data.hasPricedRows
-      ? [{ label: "Total", value: formatUsd(data.totalUsd) }]
-      : []),
-  ];
-
   return (
     <ToolDataTable
       title="Token holdings"
-      subtitle={[data.chainLabel, data.holder ? shortId(data.holder) : undefined]
+      subtitle={[
+        data.chainLabel,
+        data.holder ? shortId(data.holder) : undefined,
+      ]
         .filter(Boolean)
         .join(" · ")}
       icon={<CoinsIcon className="size-4" />}
-      stats={stats}
+      stats={{
+        Tokens: data.rows.length,
+        ...(data.totalUsd !== undefined && { Total: formatUsd(data.totalUsd) }),
+      }}
       notice={data.notice}
       rows={data.rows}
-      rowKey={(row) => row.id}
       columns={columns}
-      defaultSort={{
-        columnId: data.hasPricedRows ? "value" : "balance",
-        direction: "desc",
-      }}
+      defaultSort={data.totalUsd !== undefined ? "Value" : "Balance"}
       searchText={(row) =>
         `${row.symbol} ${row.name ?? ""} ${row.chainName ?? ""} ${row.tokenAddress}`
       }
@@ -565,21 +476,16 @@ export const EvmTokenHoldingsTable: FC<ToolUiRendererProps<EvmHoldingsData>> = (
   );
 };
 
-// =============================================================================
-// 2. Solana Token Holdings (`svm_get_token_holdings`)
-// =============================================================================
-
-export type SvmHoldingRow = {
+type SvmHoldingRow = {
   id: string;
   symbol: string;
   mint: string;
   amount: string;
-  amountNum: number;
 };
 
-export type SvmHoldingsData = {
+type SvmHoldingsData = {
   owner: string;
-  cluster: "solana:mainnet" | "solana:devnet" | "solana:testnet";
+  cluster: SvmCluster;
   rows: SvmHoldingRow[];
 };
 
@@ -591,67 +497,47 @@ export function parseSvmHoldings(
   const owner = asString(result.owner);
   if (!owner) return { success: false };
 
-  const cluster =
-    normalizeSolanaCluster(result.cluster ?? "solana:mainnet") ??
-    "solana:mainnet";
-  const isMainnet = cluster === "solana:mainnet";
+  const cluster = normalizeSolanaCluster(result.cluster) ?? "solana:mainnet";
   const rows: SvmHoldingRow[] = [];
 
-  const pushEntry = (
+  const add = (
     mint: string | undefined,
-    amount: string | undefined,
-    explicitSymbol: string | undefined,
-    index: number,
+    token: Record<string, unknown> | null,
+    symbol?: string,
   ) => {
+    const amount =
+      asString(token?.ui_amount_string) ??
+      asString(token?.uiAmountString) ??
+      (typeof token?.uiAmount === "number"
+        ? String(token.uiAmount)
+        : undefined);
     if (!mint || !amount) return;
-    const symbol =
-      explicitSymbol?.trim() ||
-      (isMainnet ? KNOWN_SOLANA_SYMBOLS[mint] : undefined) ||
-      shortId(mint, 4, 4);
     rows.push({
-      id: `${mint}:${index}`,
-      symbol,
+      id: `${mint}:${rows.length}`,
+      symbol:
+        symbol?.trim() ||
+        (cluster === "solana:mainnet" && KNOWN_SOLANA_SYMBOLS[mint]) ||
+        shortId(mint, 4, 4),
       mint,
       amount,
-      amountNum: asFiniteNumber(amount) ?? 0,
     });
   };
 
-  if (Array.isArray(result.holdings)) {
-    result.holdings.forEach((raw, idx) => {
-      const rec = asRecord(raw);
-      if (!rec) return;
-      const amount =
-        asString(rec.ui_amount_string) ??
-        asString(rec.uiAmountString) ??
-        (typeof rec.uiAmount === "number" ? String(rec.uiAmount) : undefined);
-      pushEntry(asString(rec.mint), amount, asString(rec.symbol), idx);
-    });
+  for (const rec of records(result.holdings)) {
+    add(asString(rec.mint), rec, asString(rec.symbol));
   }
-
-  if (rows.length === 0) {
-    const accountsFrom = (value: unknown): unknown[] => {
-      const rec = asRecord(value);
-      return Array.isArray(rec?.accounts) ? rec.accounts : [];
-    };
-    const rawAccounts = [
-      ...(Array.isArray(result.accounts) ? result.accounts : []),
-      ...accountsFrom(result.token_program),
-      ...accountsFrom(result.token_2022_program),
-    ];
-    rawAccounts.forEach((raw, idx) => {
-      const info = asRecord(
-        asRecord(asRecord(asRecord(raw)?.account)?.data)?.parsed,
-      )?.info;
-      const infoRec = asRecord(info);
-      const tokenAmount = asRecord(infoRec?.tokenAmount);
-      const amount =
-        asString(tokenAmount?.uiAmountString) ??
-        (typeof tokenAmount?.uiAmount === "number"
-          ? String(tokenAmount.uiAmount)
-          : undefined);
-      pushEntry(asString(infoRec?.mint), amount, undefined, idx);
-    });
+  if (!rows.length) {
+    for (const program of [
+      result,
+      result.token_program,
+      result.token_2022_program,
+    ]) {
+      for (const { account } of records(asRecord(program)?.accounts)) {
+        const data = asRecord(asRecord(account)?.data);
+        const info = asRecord(asRecord(data?.parsed)?.info);
+        add(asString(info?.mint), asRecord(info?.tokenAmount));
+      }
+    }
   }
 
   if (rows.length === 0) return { success: false };
@@ -659,32 +545,17 @@ export function parseSvmHoldings(
   return { success: true, data: { owner, cluster, rows } };
 }
 
-export const SvmTokenHoldingsTable: FC<ToolUiRendererProps<SvmHoldingsData>> = ({
-  data,
-}) => {
-  const columns: DataTableColumn<SvmHoldingRow>[] = [
+export const SvmTokenHoldingsTable: FC<
+  ToolUiRendererProps<SvmHoldingsData>
+> = ({ data }) => {
+  const columns: Column<SvmHoldingRow>[] = [
     {
-      id: "token",
       label: "Token",
       sortValue: (row) => row.symbol,
-      render: (row) => {
-        const href = explorerUrl(data.cluster, "token", row.mint);
-        return href ? (
-          <a
-            href={href}
-            target="_blank"
-            rel="noreferrer"
-            className="font-medium text-aomi-fg hover:underline"
-          >
-            {row.symbol}
-          </a>
-        ) : (
-          <span className="font-medium text-aomi-fg">{row.symbol}</span>
-        );
-      },
+      render: (row) =>
+        explorerLink(data.cluster, "token", row.mint, row.symbol),
     },
     {
-      id: "mint",
       label: "Mint",
       render: (row) => (
         <span className="font-mono text-aomi-muted">
@@ -693,10 +564,9 @@ export const SvmTokenHoldingsTable: FC<ToolUiRendererProps<SvmHoldingsData>> = (
       ),
     },
     {
-      id: "balance",
       label: "Balance",
       align: "right",
-      sortValue: (row) => row.amountNum,
+      sortValue: (row) => asFiniteNumber(row.amount) ?? 0,
       render: (row) => (
         <span className="font-medium">{formatBalance(row.amount)}</span>
       ),
@@ -715,22 +585,17 @@ export const SvmTokenHoldingsTable: FC<ToolUiRendererProps<SvmHoldingsData>> = (
       title="Solana token holdings"
       subtitle={`${clusterLabel} · ${shortId(data.owner)}`}
       icon={<CoinsIcon className="size-4" />}
-      stats={[{ label: "Tokens", value: String(data.rows.length) }]}
+      stats={{ Tokens: data.rows.length }}
       rows={data.rows}
-      rowKey={(row) => row.id}
       columns={columns}
-      defaultSort={{ columnId: "balance", direction: "desc" }}
+      defaultSort="Balance"
       searchText={(row) => `${row.symbol} ${row.mint}`}
       toolName="svm_get_token_holdings"
     />
   );
 };
 
-// =============================================================================
-// 3. Transaction History (`list_transactions`)
-// =============================================================================
-
-export type TransactionRow = {
+type TransactionRow = {
   id: string;
   chain: string;
   chainId?: number;
@@ -738,10 +603,9 @@ export type TransactionRow = {
   time?: string;
   timeMs: number;
   movement: string;
-  status?: string;
 };
 
-export type TransactionsData = {
+type TransactionsData = {
   rows: TransactionRow[];
   notice?: string;
 };
@@ -755,45 +619,40 @@ export function parseTransactionsList(
   }
 
   const rows: TransactionRow[] = [];
-  result.transactions.forEach((raw, idx) => {
-    const rec = asRecord(raw);
-    if (!rec) return;
+  for (const rec of records(result.transactions)) {
     const hash =
       asString(rec.transaction_hash) ??
       asString(rec.signature) ??
       asString(rec.hash);
-    if (!hash) return;
+    if (!hash) continue;
     const chain = asString(rec.chain) ?? asString(rec.chain_name) ?? "—";
     const chainId = asFiniteNumber(rec.chain_id);
     const time = asString(rec.time) ?? asString(rec.timestamp);
     const timeMs = time ? Date.parse(time) || 0 : 0;
-    const movesRaw = Array.isArray(rec.moves)
-      ? rec.moves
-      : Array.isArray(asRecord(rec.effects)?.balance_changes)
-        ? (asRecord(rec.effects)?.balance_changes as unknown[])
-        : [];
-    const formattedMoves = movesRaw
-      .map((move) => {
-        const m = asRecord(move);
-        const amt = asString(m?.amount);
-        if (!m || !amt) return null;
-        const sign = m.direction === "out" ? "−" : "+";
-        const sym = asString(m.symbol);
-        return `${sign}${formatBalance(amt)}${sym ? ` ${sym}` : ""}`;
-      })
-      .filter((entry): entry is string => Boolean(entry));
+    const moves = records(
+      Array.isArray(rec.moves)
+        ? rec.moves
+        : asRecord(rec.effects)?.balance_changes,
+    );
+    const formattedMoves = moves.flatMap((move) => {
+      const amount = asString(move.amount);
+      if (!amount) return [];
+      const symbol = asString(move.symbol);
+      return [
+        `${move.direction === "out" ? "−" : "+"}${formatBalance(amount)}${symbol ? ` ${symbol}` : ""}`,
+      ];
+    });
 
     rows.push({
-      id: `${chain}:${hash}:${idx}`,
+      id: `${chain}:${hash}:${rows.length}`,
       chain,
       chainId,
       hash,
       time,
       timeMs,
       movement: formattedMoves.slice(0, 2).join(", ") || "—",
-      status: asString(rec.status),
     });
-  });
+  }
 
   if (rows.length === 0) return { success: false };
 
@@ -806,12 +665,11 @@ export function parseTransactionsList(
   return { success: true, data: { rows, notice } };
 }
 
-export const TransactionsDataTable: FC<ToolUiRendererProps<TransactionsData>> = ({
-  data,
-}) => {
-  const columns: DataTableColumn<TransactionRow>[] = [
+export const TransactionsDataTable: FC<
+  ToolUiRendererProps<TransactionsData>
+> = ({ data }) => {
+  const columns: Column<TransactionRow>[] = [
     {
-      id: "time",
       label: "Time",
       sortValue: (row) => row.timeMs,
       render: (row) => (
@@ -821,45 +679,28 @@ export const TransactionsDataTable: FC<ToolUiRendererProps<TransactionsData>> = 
       ),
     },
     {
-      id: "chain",
       label: "Chain",
       sortValue: (row) => row.chain,
       render: (row) => <span className="capitalize">{row.chain}</span>,
     },
     {
-      id: "movement",
       label: "Movement",
       render: (row) => (
         <span className="font-medium tabular-nums">{row.movement}</span>
       ),
     },
     {
-      id: "tx",
       label: "Transaction",
       align: "right",
-      render: (row) => {
-        const isSolana = row.chain.toLowerCase().includes("solana");
-        const href =
-          row.chainId !== undefined
-            ? explorerUrl(row.chainId, "tx", row.hash)
-            : isSolana
-              ? explorerUrl("solana:mainnet", "tx", row.hash)
-              : null;
-        return href ? (
-          <a
-            href={href}
-            target="_blank"
-            rel="noreferrer"
-            className="font-mono text-aomi-muted hover:text-aomi-fg hover:underline"
-          >
-            {shortId(row.hash)}
-          </a>
-        ) : (
-          <span className="font-mono text-aomi-muted">
-            {shortId(row.hash)}
-          </span>
-        );
-      },
+      render: (row) =>
+        explorerLink(
+          row.chainId ??
+            (/solana/i.test(row.chain) ? "solana:mainnet" : undefined),
+          "tx",
+          row.hash,
+          shortId(row.hash),
+          "font-mono text-aomi-muted hover:text-aomi-fg",
+        ),
     },
   ];
 
@@ -867,26 +708,20 @@ export const TransactionsDataTable: FC<ToolUiRendererProps<TransactionsData>> = 
     <ToolDataTable
       title="Transactions"
       icon={<ReceiptIcon className="size-4" />}
-      stats={[{ label: "Shown", value: String(data.rows.length) }]}
+      stats={{ Shown: data.rows.length }}
       notice={data.notice}
       rows={data.rows}
-      rowKey={(row) => row.id}
       columns={columns}
-      defaultSort={{ columnId: "time", direction: "desc" }}
+      defaultSort="Time"
       searchText={(row) => `${row.chain} ${row.movement} ${row.hash}`}
       toolName="list_transactions"
     />
   );
 };
 
-// =============================================================================
-// 4. Token Approvals (`review_approvals` / `evm_get_token_approvals`)
-// =============================================================================
-
-export type ApprovalRow = {
+type ApprovalRow = {
   id: string;
   token: string;
-  tokenAddress?: string;
   spender: string;
   spenderLabel: string;
   allowance: string;
@@ -895,7 +730,7 @@ export type ApprovalRow = {
   chainName?: string;
 };
 
-export type ApprovalsData = {
+type ApprovalsData = {
   rows: ApprovalRow[];
   unlimitedCount: number;
 };
@@ -906,21 +741,15 @@ export function parseApprovalsList(
   const result = parseToolResultRecord(part);
   if (!result) return { success: false };
 
-  const list = Array.isArray(result.approvals)
-    ? result.approvals
-    : Array.isArray(result.items)
-      ? result.items
-      : null;
-  if (!list) return { success: false };
-
   const rows: ApprovalRow[] = [];
-  list.forEach((raw, idx) => {
-    const rec = asRecord(raw);
-    if (!rec) return;
+  for (const rec of records(
+    Array.isArray(result.approvals) ? result.approvals : result.items,
+  )) {
     const spender = asString(rec.spender) ?? asString(rec.spender_address);
     const tokenAddress = asString(rec.token_address) ?? asString(rec.token);
-    const token = asString(rec.symbol) ?? asString(rec.token_symbol) ?? tokenAddress;
-    if (!spender || !token) return;
+    const token =
+      asString(rec.symbol) ?? asString(rec.token_symbol) ?? tokenAddress;
+    if (!spender || !token) continue;
     const rawAllowance =
       asString(rec.allowance) ??
       asString(rec.amount) ??
@@ -931,18 +760,19 @@ export function parseApprovalsList(
       rec.is_unlimited === true ||
       /unlimited|infinite|max/i.test(rawAllowance);
     rows.push({
-      id: `${token}:${spender}:${idx}`,
+      id: `${token}:${spender}:${rows.length}`,
       token,
-      tokenAddress,
       spender,
       spenderLabel:
-        asString(rec.spender_name) ?? asString(rec.protocol) ?? shortId(spender),
-      allowance: unlimited ? "Unlimited" : formatBalance(rawAllowance),
+        asString(rec.spender_name) ??
+        asString(rec.protocol) ??
+        shortId(spender),
+      allowance: rawAllowance,
       unlimited,
       chainId: asFiniteNumber(rec.chain_id) ?? asFiniteNumber(result.chain_id),
       chainName: asString(rec.chain_name) ?? asString(result.chain_name),
     });
-  });
+  }
 
   if (rows.length === 0) return { success: false };
 
@@ -959,80 +789,52 @@ export const ApprovalsDataTable: FC<ToolUiRendererProps<ApprovalsData>> = ({
   data,
 }) => {
   const hasChain = data.rows.some((r) => Boolean(r.chainName));
-  const columns: DataTableColumn<ApprovalRow>[] = [
+  const columns: Column<ApprovalRow>[] = [
     {
-      id: "token",
       label: "Token",
       sortValue: (row) => row.token,
       render: (row) => <span className="font-medium">{row.token}</span>,
     },
-    ...(hasChain
-      ? [
-          {
-            id: "chain",
-            label: "Chain",
-            sortValue: (row: ApprovalRow) => row.chainName ?? "",
-            render: (row: ApprovalRow) => (
-              <span className="text-aomi-muted">{row.chainName ?? "—"}</span>
-            ),
-          },
-        ]
-      : []),
+    ...(hasChain ? [chainColumn] : []),
     {
-      id: "spender",
       label: "Spender",
       sortValue: (row) => row.spenderLabel,
-      render: (row) => {
-        const href =
-          row.chainId !== undefined
-            ? explorerUrl(row.chainId, "address", row.spender)
-            : null;
-        return href ? (
-          <a
-            href={href}
-            target="_blank"
-            rel="noreferrer"
-            className="text-aomi-fg hover:underline"
-          >
-            {row.spenderLabel}
-          </a>
-        ) : (
-          <span>{row.spenderLabel}</span>
-        );
-      },
+      render: (row) =>
+        explorerLink(
+          row.chainId,
+          "address",
+          row.spender,
+          row.spenderLabel,
+          "text-aomi-fg",
+        ),
     },
     {
-      id: "allowance",
       label: "Allowance",
       align: "right",
-      sortValue: (row) => (row.unlimited ? Number.POSITIVE_INFINITY : Number(row.allowance) || 0),
+      sortValue: (row) =>
+        row.unlimited ? Number.POSITIVE_INFINITY : Number(row.allowance) || 0,
       render: (row) =>
         row.unlimited ? (
           <span className="inline-flex items-center rounded-full border border-aomi-danger/40 bg-aomi-danger/10 px-2 py-0.5 font-medium text-aomi-danger text-[11px]">
             Unlimited
           </span>
         ) : (
-          <span>{row.allowance}</span>
+          <span>{formatBalance(row.allowance)}</span>
         ),
     },
-  ];
-
-  const stats: DataTableStat[] = [
-    { label: "Active", value: String(data.rows.length) },
-    ...(data.unlimitedCount > 0
-      ? [{ label: "Unlimited", value: String(data.unlimitedCount) }]
-      : []),
   ];
 
   return (
     <ToolDataTable
       title="Token approvals"
       icon={<ShieldWarningIcon className="size-4" />}
-      stats={stats}
+      stats={{
+        Active: data.rows.length,
+        ...(data.unlimitedCount > 0 && { Unlimited: data.unlimitedCount }),
+      }}
       rows={data.rows}
-      rowKey={(row) => row.id}
       columns={columns}
-      defaultSort={{ columnId: "allowance", direction: "desc" }}
+      defaultSort="Allowance"
       searchText={(row) =>
         `${row.token} ${row.spenderLabel} ${row.spender} ${row.chainName ?? ""}`
       }

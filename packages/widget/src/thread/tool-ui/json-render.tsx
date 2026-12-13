@@ -1,27 +1,25 @@
 "use client";
 
+import { NavigationTab } from "@/ui/aomi/navigation-tab";
+import { parseSteps, StepList } from "./plan-card";
 import { cn } from "@/lib/cn";
 import type { ToolCallMessagePart } from "@assistant-ui/react";
 import { type FC, type ReactNode, useCallback, useState } from "react";
 import {
   CheckCircleIcon,
   CheckIcon,
-  CircleIcon,
-  CircleNotchIcon,
   CopyIcon,
   InfoIcon,
-  MinusIcon,
   SparkleIcon,
   WarningCircleIcon,
   WarningIcon,
-  XCircleIcon,
 } from "@/icons/ui-icons";
 import {
   asFiniteNumber,
   asRecord,
+  parseRecord,
   asString,
-  parseToolArgsRecord,
-  parseToolResultRecord,
+  parseToolPayload,
   type ParseResult,
   type ToolUiRendererProps,
 } from "./types";
@@ -29,7 +27,7 @@ import {
 const MAX_RENDER_DEPTH = 12;
 const MAX_ELEMENTS = 64;
 
-export const JSON_RENDER_CATALOG_TYPES = new Set([
+const JSON_RENDER_CATALOG_TYPES = new Set([
   "Stack",
   "Grid",
   "Card",
@@ -46,18 +44,17 @@ export const JSON_RENDER_CATALOG_TYPES = new Set([
   "Divider",
 ] as const);
 
-export type CatalogComponentType =
+type CatalogComponentType =
   typeof JSON_RENDER_CATALOG_TYPES extends Set<infer T> ? T : never;
 
-export type JsonRenderElement = {
+type JsonRenderElement = {
   type: CatalogComponentType;
   props: Record<string, unknown>;
   children: string[];
 };
 
-export type JsonRenderSpec = {
+type JsonRenderSpec = {
   title?: string;
-  summaryMarkdown?: string;
   root: string;
   elements: Record<string, JsonRenderElement>;
 };
@@ -65,19 +62,11 @@ export type JsonRenderSpec = {
 export function parsePresentUi(
   part: ToolCallMessagePart,
 ): ParseResult<JsonRenderSpec> {
-  if (part.isError) return { success: false };
-  const source = parseToolResultRecord(part) ?? parseToolArgsRecord(part);
+  const source = parseToolPayload(part);
   if (!source) return { success: false };
 
   const root = asString(source.root)?.trim();
-  let rawElements = asRecord(source.elements);
-  if (!rawElements && typeof source.elements === "string") {
-    try {
-      rawElements = asRecord(JSON.parse(source.elements));
-    } catch {
-      rawElements = null;
-    }
-  }
+  const rawElements = parseRecord(source.elements);
   if (!root || !rawElements) return { success: false };
 
   const entries = Object.entries(rawElements);
@@ -113,16 +102,15 @@ export function parsePresentUi(
     success: true,
     data: {
       title: asString(source.title)?.trim() || undefined,
-      summaryMarkdown: asString(source.summary_markdown)?.trim() || undefined,
       root,
       elements,
     },
   };
 }
 
-// =============================================================================
-// Catalog Primitives (Aomi-skinned, read-only, zero wallet/signing access)
-// =============================================================================
+function list(...values: unknown[]): unknown[] {
+  return values.find(Array.isArray) ?? [];
+}
 
 const CopyableRow: FC<{ label?: string; value: string }> = ({
   label,
@@ -137,12 +125,12 @@ const CopyableRow: FC<{ label?: string; value: string }> = ({
   }, [value]);
 
   return (
-    <div className="flex items-center justify-between gap-2 rounded-control border border-aomi-border bg-aomi-raised/60 px-2.5 py-1.5">
+    <div className="rounded-control border-aomi-border bg-aomi-raised/60 flex items-center justify-between gap-2 border px-2.5 py-1.5">
       <div className="min-w-0">
         {label ? (
           <div className="text-aomi-muted text-[11px]">{label}</div>
         ) : null}
-        <code className="block truncate font-mono text-aomi-fg type-meta">
+        <code className="text-aomi-fg type-meta block truncate font-mono">
           {value}
         </code>
       </div>
@@ -150,10 +138,10 @@ const CopyableRow: FC<{ label?: string; value: string }> = ({
         type="button"
         aria-label={copied ? "Copied" : `Copy ${label ?? "value"}`}
         onClick={handleCopy}
-        className="shrink-0 rounded-control p-1 text-aomi-muted transition-colors hover:text-aomi-fg"
+        className="rounded-control text-aomi-muted hover:text-aomi-fg shrink-0 p-1 transition-colors"
       >
         {copied ? (
-          <CheckIcon className="size-3.5 text-aomi-success" />
+          <CheckIcon className="text-aomi-success size-3.5" />
         ) : (
           <CopyIcon className="size-3.5" />
         )}
@@ -176,26 +164,20 @@ const TabsNode: FC<{
     <div className="flex flex-col gap-2.5">
       <div
         role="tablist"
-        className="flex flex-wrap gap-1 border-b border-aomi-border pb-2"
+        className="border-aomi-border flex flex-wrap gap-1 border-b pb-2"
       >
         {tabs.map((tab) => {
           const selected = tab.id === activeTab.id;
           return (
-            <button
+            <NavigationTab
               key={tab.id}
-              type="button"
               role="tab"
+              active={selected}
               aria-selected={selected}
               onClick={() => setActiveId(tab.id)}
-              className={cn(
-                "rounded-control px-2.5 py-1 font-medium type-meta transition-colors",
-                selected
-                  ? "bg-aomi-fg text-aomi-bg"
-                  : "bg-aomi-raised text-aomi-muted hover:text-aomi-fg",
-              )}
             >
               {tab.label}
-            </button>
+            </NavigationTab>
           );
         })}
       </div>
@@ -222,22 +204,22 @@ function toneClasses(tone: string | undefined): string {
 function renderNode(
   id: string,
   elements: Record<string, JsonRenderElement>,
-  depth: number,
   ancestors: ReadonlySet<string>,
 ): ReactNode {
-  if (depth > MAX_RENDER_DEPTH || ancestors.has(id)) return null;
+  if (ancestors.size > MAX_RENDER_DEPTH || ancestors.has(id)) return null;
   if (!Object.hasOwn(elements, id)) return null;
   const el = elements[id];
   const nextAncestors = new Set(ancestors);
   nextAncestors.add(id);
 
   const renderChild = (childId: string) =>
-    renderNode(childId, elements, depth + 1, nextAncestors);
-  const childNodes = el.children.map((childId) => (
-    <span key={childId} className="contents">
-      {renderChild(childId)}
-    </span>
-  ));
+    renderNode(childId, elements, nextAncestors);
+  const renderChildren = () =>
+    el.children.map((childId) => (
+      <span key={childId} className="contents">
+        {renderChild(childId)}
+      </span>
+    ));
 
   const props = el.props;
 
@@ -251,7 +233,7 @@ function renderNode(
             horizontal ? "flex-row flex-wrap items-stretch" : "flex-col",
           )}
         >
-          {childNodes}
+          {renderChildren()}
         </div>
       );
     }
@@ -266,25 +248,27 @@ function renderNode(
             : cols === 1
               ? "grid-cols-1"
               : "grid-cols-1 sm:grid-cols-2";
-      return <div className={cn("grid gap-2.5", gridCols)}>{childNodes}</div>;
+      return (
+        <div className={cn("grid gap-2.5", gridCols)}>{renderChildren()}</div>
+      );
     }
 
     case "Card": {
       const title = asString(props.title);
       const subtitle = asString(props.subtitle);
       return (
-        <div className="flex flex-col gap-2 rounded-control border border-aomi-border bg-aomi-raised/40 p-3">
+        <div className="rounded-control border-aomi-border bg-aomi-raised/40 flex flex-col gap-2 border p-3">
           {title || subtitle ? (
             <div>
               {title ? (
-                <div className="font-medium text-aomi-fg type-row">{title}</div>
+                <div className="text-aomi-fg type-row font-medium">{title}</div>
               ) : null}
               {subtitle ? (
                 <div className="text-aomi-muted type-meta">{subtitle}</div>
               ) : null}
             </div>
           ) : null}
-          {childNodes}
+          {renderChildren()}
         </div>
       );
     }
@@ -297,7 +281,7 @@ function renderNode(
         <p
           className={cn(
             variant === "heading"
-              ? "font-semibold text-aomi-fg type-row"
+              ? "text-aomi-fg type-row font-semibold"
               : variant === "muted"
                 ? "text-aomi-muted type-meta"
                 : "text-aomi-fg type-meta",
@@ -319,16 +303,16 @@ function renderNode(
       const tone = asString(props.tone);
       if (!label && !value) return null;
       return (
-        <div className="flex flex-col gap-0.5 rounded-control border border-aomi-border bg-aomi-surface px-3 py-2.5">
+        <div className="rounded-control border-aomi-border bg-aomi-surface flex flex-col gap-0.5 border px-3 py-2.5">
           <span className="text-aomi-muted type-meta">{label}</span>
           <div className="flex items-baseline gap-2">
-            <span className="font-semibold tabular-nums text-aomi-fg text-base">
+            <span className="text-aomi-fg text-base font-semibold tabular-nums">
               {value}
             </span>
             {change ? (
               <span
                 className={cn(
-                  "font-medium tabular-nums text-[11px]",
+                  "text-[11px] font-medium tabular-nums",
                   tone === "positive"
                     ? "text-aomi-success"
                     : tone === "negative"
@@ -350,7 +334,7 @@ function renderNode(
       return (
         <span
           className={cn(
-            "inline-flex w-fit items-center rounded-full border px-2 py-0.5 font-medium text-[11px]",
+            "inline-flex w-fit items-center rounded-full border px-2 py-0.5 text-[11px] font-medium",
             toneClasses(asString(props.tone)),
           )}
         >
@@ -378,7 +362,7 @@ function renderNode(
       return (
         <div
           className={cn(
-            "flex items-start gap-2 rounded-control border px-3 py-2 type-meta",
+            "rounded-control type-meta flex items-start gap-2 border px-3 py-2",
             toneClasses(tone),
           )}
         >
@@ -392,33 +376,27 @@ function renderNode(
     }
 
     case "Table": {
-      const columns = Array.isArray(props.columns)
-        ? props.columns
-            .map((c) => {
-              if (typeof c === "string") return { key: c, label: c };
-              const rec = asRecord(c);
-              const key = asString(rec?.key) ?? asString(rec?.id);
-              const label = asString(rec?.label) ?? key;
-              return key && label ? { key, label } : null;
-            })
-            .filter((c): c is { key: string; label: string } => c !== null)
-        : [];
-      const rows = Array.isArray(props.rows)
-        ? props.rows
-        : Array.isArray(props.data)
-          ? props.data
-          : [];
+      const columns = list(props.columns)
+        .map((c) => {
+          if (typeof c === "string") return { key: c, label: c };
+          const rec = asRecord(c);
+          const key = asString(rec?.key) ?? asString(rec?.id);
+          const label = asString(rec?.label) ?? key;
+          return key && label ? { key, label } : null;
+        })
+        .filter((c) => c !== null);
+      const rows = list(props.rows, props.data);
       if (columns.length === 0) return null;
       return (
-        <div className="overflow-x-auto rounded-control border border-aomi-border">
+        <div className="rounded-control border-aomi-border overflow-x-auto border">
           <table className="w-full border-collapse text-left">
             <thead>
-              <tr className="border-b border-aomi-border bg-aomi-raised/60">
+              <tr className="border-aomi-border bg-aomi-raised/60 border-b">
                 {columns.map((col) => (
                   <th
                     key={col.key}
                     scope="col"
-                    className="whitespace-nowrap px-3 py-1.5 font-medium text-aomi-muted type-meta"
+                    className="text-aomi-muted type-meta whitespace-nowrap px-3 py-1.5 font-medium"
                   >
                     {col.label}
                   </th>
@@ -431,7 +409,7 @@ function renderNode(
                 return (
                   <tr
                     key={rIdx}
-                    className="border-b border-aomi-border/60 last:border-b-0"
+                    className="border-aomi-border/60 border-b last:border-b-0"
                   >
                     {columns.map((col, cIdx) => {
                       const cell = Array.isArray(rawRow)
@@ -440,7 +418,7 @@ function renderNode(
                       return (
                         <td
                           key={col.key}
-                          className="px-3 py-1.5 tabular-nums text-aomi-fg type-meta"
+                          className="text-aomi-fg type-meta px-3 py-1.5 tabular-nums"
                         >
                           {cell === undefined || cell === null
                             ? "—"
@@ -458,13 +436,8 @@ function renderNode(
     }
 
     case "BarChart": {
-      const rawSeries = Array.isArray(props.items)
-        ? props.items
-        : Array.isArray(props.data)
-          ? props.data
-          : [];
       const title = asString(props.title);
-      const items = rawSeries
+      const items = list(props.items, props.data)
         .map((raw) => {
           const rec = asRecord(raw);
           const label =
@@ -482,32 +455,30 @@ function renderNode(
               String(value),
           };
         })
-        .filter(
-          (
-            item,
-          ): item is { label: string; value: number; displayValue: string } =>
-            item !== null,
-        );
+        .filter((item) => item !== null);
       if (items.length === 0) return null;
       const max = Math.max(...items.map((item) => Math.abs(item.value)), 1);
       return (
         <div className="flex flex-col gap-2">
           {title ? (
-            <div className="font-medium text-aomi-fg type-meta">{title}</div>
+            <div className="text-aomi-fg type-meta font-medium">{title}</div>
           ) : null}
           {items.map((item) => {
-            const pct = Math.max(4, Math.round((Math.abs(item.value) / max) * 100));
+            const pct = Math.max(
+              4,
+              Math.round((Math.abs(item.value) / max) * 100),
+            );
             return (
               <div key={item.label} className="flex flex-col gap-1">
-                <div className="flex items-center justify-between gap-2 type-meta">
-                  <span className="truncate text-aomi-fg">{item.label}</span>
-                  <span className="shrink-0 font-medium tabular-nums text-aomi-fg">
+                <div className="type-meta flex items-center justify-between gap-2">
+                  <span className="text-aomi-fg truncate">{item.label}</span>
+                  <span className="text-aomi-fg shrink-0 font-medium tabular-nums">
                     {item.displayValue}
                   </span>
                 </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-aomi-raised">
+                <div className="bg-aomi-raised h-2 w-full overflow-hidden rounded-full">
                   <div
-                    className="h-full rounded-full bg-aomi-fg/80"
+                    className="bg-aomi-fg/80 h-full rounded-full"
                     style={{ width: `${pct}%` }}
                   />
                 </div>
@@ -519,88 +490,26 @@ function renderNode(
     }
 
     case "Tabs": {
-      const tabs = Array.isArray(props.tabs)
-        ? props.tabs
-            .map((raw, idx) => {
-              const rec = asRecord(raw);
-              const label = asString(rec?.label);
-              const child = asString(rec?.child);
-              if (!label || !child) return null;
-              return { id: asString(rec?.id) ?? `tab-${idx}`, label, child };
-            })
-            .filter((t): t is TabSpec => t !== null)
-        : [];
+      const tabs = list(props.tabs)
+        .map((raw, idx) => {
+          const rec = asRecord(raw);
+          const label = asString(rec?.label);
+          const child = asString(rec?.child);
+          if (!label || !child) return null;
+          return { id: asString(rec?.id) ?? `tab-${idx}`, label, child };
+        })
+        .filter((t) => t !== null);
       if (tabs.length === 0) return null;
       return <TabsNode tabs={tabs} renderChild={renderChild} />;
     }
 
     case "Stepper": {
-      const rawSteps = Array.isArray(props.steps)
-        ? props.steps
-        : Array.isArray(props.items)
-          ? props.items
-          : [];
-      const steps = rawSteps
-        .map((raw) => {
-          const rec = asRecord(raw);
-          const label = asString(rec?.label) ?? asString(rec?.title);
-          if (!label) return null;
-          return {
-            label,
-            description: asString(rec?.description) ?? asString(rec?.detail),
-            status: asString(rec?.status) ?? "pending",
-          };
-        })
-        .filter(
-          (
-            s,
-          ): s is {
-            label: string;
-            description: string | undefined;
-            status: string;
-          } => s !== null,
-        );
-      if (steps.length === 0) return null;
-      return (
-        <ol className="flex flex-col gap-2">
-          {steps.map((step, idx) => (
-            <li key={`${step.label}:${idx}`} className="flex items-start gap-2">
-              {step.status === "completed" ? (
-                <CheckCircleIcon className="mt-0.5 size-4 shrink-0 text-aomi-success" />
-              ) : step.status === "in_progress" ? (
-                <CircleNotchIcon className="mt-0.5 size-4 shrink-0 animate-spin text-aomi-fg" />
-              ) : step.status === "failed" ? (
-                <XCircleIcon className="mt-0.5 size-4 shrink-0 text-aomi-danger" />
-              ) : step.status === "skipped" ? (
-                <MinusIcon className="mt-0.5 size-4 shrink-0 text-aomi-muted" />
-              ) : (
-                <CircleIcon className="mt-0.5 size-4 shrink-0 text-aomi-muted" />
-              )}
-              <div className="min-w-0">
-                <div className="font-medium text-aomi-fg type-meta">
-                  {step.label}
-                </div>
-                {step.description ? (
-                  <div className="text-aomi-muted text-[11px]">
-                    {step.description}
-                  </div>
-                ) : null}
-              </div>
-            </li>
-          ))}
-        </ol>
-      );
+      const steps = parseSteps(list(props.steps, props.items));
+      return steps.length ? <StepList steps={steps} /> : null;
     }
 
     case "KeyValue": {
-      const rawItems = Array.isArray(props.items)
-        ? props.items
-        : Array.isArray(props.entries)
-          ? props.entries
-          : Array.isArray(props.data)
-            ? props.data
-            : [];
-      const items = rawItems
+      const items = list(props.items, props.entries, props.data)
         .map((raw) => {
           const rec = asRecord(raw);
           const label = asString(rec?.label) ?? asString(rec?.key);
@@ -612,24 +521,19 @@ function renderNode(
             mono: rec?.mono === true,
           };
         })
-        .filter(
-          (
-            item,
-          ): item is { label: string; value: string; mono: boolean } =>
-            item !== null,
-        );
+        .filter((item) => item !== null);
       if (items.length === 0) return null;
       return (
-        <dl className="divide-y divide-aomi-border/60 rounded-control border border-aomi-border bg-aomi-surface">
+        <dl className="divide-aomi-border/60 rounded-control border-aomi-border bg-aomi-surface divide-y border">
           {items.map((item) => (
             <div
               key={item.label}
-              className="flex items-center justify-between gap-3 px-3 py-1.5 type-meta"
+              className="type-meta flex items-center justify-between gap-3 px-3 py-1.5"
             >
               <dt className="text-aomi-muted">{item.label}</dt>
               <dd
                 className={cn(
-                  "truncate font-medium tabular-nums text-aomi-fg",
+                  "text-aomi-fg truncate font-medium tabular-nums",
                   item.mono && "font-mono",
                 )}
               >
@@ -659,22 +563,22 @@ export const AomiJsonRender: FC<ToolUiRendererProps<JsonRenderSpec>> = ({
     <div
       data-tier="2-json-render"
       data-tool-ui="present_ui"
-      className="aui-json-render my-2 overflow-hidden rounded-card border border-aomi-border bg-aomi-surface"
+      className="aui-json-render rounded-card border-aomi-border bg-aomi-surface my-2 overflow-hidden border"
     >
-      <div className="flex items-center justify-between gap-2 border-b border-aomi-border bg-aomi-raised px-3.5 py-2">
-        <span className="truncate font-medium text-aomi-fg type-row">
+      <div className="border-aomi-border bg-aomi-raised flex items-center justify-between gap-2 border-b px-3.5 py-2">
+        <span className="text-aomi-fg type-row truncate font-medium">
           {data.title ?? "Overview"}
         </span>
         <span
           role="status"
-          className="inline-flex shrink-0 items-center gap-1 rounded-full border border-aomi-border bg-aomi-surface px-2 py-0.5 text-[10px] font-medium text-aomi-muted"
+          className="border-aomi-border bg-aomi-surface text-aomi-muted inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium"
         >
           <SparkleIcon className="size-3" />
           Generated view
         </span>
       </div>
       <div className="p-3.5">
-        {renderNode(data.root, data.elements, 0, new Set())}
+        {renderNode(data.root, data.elements, new Set())}
       </div>
     </div>
   );
