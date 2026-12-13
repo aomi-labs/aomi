@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   buildArtifactSrcDoc,
   SandboxedArtifactCard,
@@ -40,6 +40,24 @@ describe("SandboxedArtifactCard security & rendering", () => {
     render(<SandboxedArtifactCard kind="mermaid" content={content} />);
     expect(document.querySelector("iframe")).toBeNull();
     expect(document.querySelector("code")?.textContent).toBe(content);
+  });
+
+  it("explains how to copy when clipboard access is denied in source view", async () => {
+    vi.stubGlobal("navigator", {
+      clipboard: { writeText: vi.fn().mockRejectedValue(new Error("Denied")) },
+    });
+    try {
+      render(
+        <SandboxedArtifactCard kind="mermaid" content="graph LR; A-->B" />,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Copy source" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "copy it manually",
+      );
+      expect(screen.getByText("graph LR; A-->B")).toBeVisible();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("toggles between sandboxed Preview and Code views and opens expanded modal", () => {

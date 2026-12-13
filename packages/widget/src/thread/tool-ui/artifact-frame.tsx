@@ -102,7 +102,7 @@ export const SandboxedArtifactCard: FC<ArtifactPayload> = ({
 }) => {
   const [view, setView] = useState<"preview" | "code">("preview");
   const [expanded, setExpanded] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<boolean>();
 
   const built = useMemo(
     () => buildArtifactSrcDoc(kind, content),
@@ -114,8 +114,9 @@ export const SandboxedArtifactCard: FC<ArtifactPayload> = ({
     try {
       await navigator.clipboard.writeText(content);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
+      setTimeout(() => setCopied((ok) => (ok ? undefined : ok)), 2500);
     } catch {
+      setCopied(false);
       setView("code");
     }
   };
@@ -216,10 +217,16 @@ export const SandboxedArtifactCard: FC<ArtifactPayload> = ({
         </div>
       </div>
 
-      {built.fallbackReason && (
-        <div className="border-aomi-border bg-aomi-raised text-aomi-muted type-meta border-b px-3 py-1.5">
-          Showing source: {built.fallbackReason}.
-        </div>
+      {copied === false && effectiveView === "code" ? (
+        <p role="alert" className="text-aomi-muted type-meta px-3 py-1.5">
+          Copy failed. Select the source below and copy it manually.
+        </p>
+      ) : (
+        built.fallbackReason && (
+          <div className="border-aomi-border bg-aomi-raised text-aomi-muted type-meta border-b px-3 py-1.5">
+            Showing source: {built.fallbackReason}.
+          </div>
+        )
       )}
 
       {renderContent(false)}
