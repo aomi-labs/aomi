@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import type { ToolCallMessagePart } from "@assistant-ui/react";
+
 import type { FC } from "react";
 import {
   CheckCircleIcon,
@@ -11,12 +11,7 @@ import {
   MinusIcon,
   XCircleIcon,
 } from "@/icons/ui-icons";
-import {
-  asRecord,
-  asString,
-  parseToolPayload,
-  type ParseResult,
-} from "./types";
+import { asRecord, asString } from "./types";
 
 type PlanStepStatus =
   | "pending"
@@ -47,7 +42,7 @@ const VALID_STATUSES = new Set<PlanStepStatus>([
   "skipped",
 ]);
 
-export function parseSteps(rawSteps: unknown[]) {
+function parseSteps(rawSteps: unknown[]) {
   const steps: PlanStepItem[] = [];
   const seen = new Set<string>();
   for (let idx = 0; idx < rawSteps.length; idx++) {
@@ -74,29 +69,18 @@ export function parseSteps(rawSteps: unknown[]) {
   return steps;
 }
 
-export function parsePresentPlan(
-  part: ToolCallMessagePart,
-): ParseResult<PlanCardData> {
-  const source = parseToolPayload(part);
-  if (!source) return { success: false };
-
+export function planCard(source: Record<string, unknown>) {
   const title = asString(source.title)?.trim();
-  if (!title || !Array.isArray(source.steps)) return { success: false };
-
+  if (!title || !Array.isArray(source.steps)) return null;
   const steps = parseSteps(source.steps);
-  if (steps.length === 0) return { success: false };
-
-  return {
-    success: true,
-    data: {
-      title,
-      description: asString(source.description)?.trim() || undefined,
-      steps,
-    },
-  };
+  return steps.length ? (
+    <PlanCard
+      data={{ title, description: asString(source.description), steps }}
+    />
+  ) : null;
 }
 
-export const PlanCard: FC<{ data: PlanCardData }> = ({ data }) => {
+const PlanCard: FC<{ data: PlanCardData }> = ({ data }) => {
   const completedCount = data.steps.filter(
     (s) => s.status === "completed",
   ).length;
@@ -104,7 +88,6 @@ export const PlanCard: FC<{ data: PlanCardData }> = ({ data }) => {
 
   return (
     <div
-      data-tier="1b-read"
       data-tool-ui="present_plan"
       className="aui-plan-card rounded-card border-aomi-border bg-aomi-surface my-2 overflow-hidden border"
     >
@@ -143,7 +126,7 @@ export const PlanCard: FC<{ data: PlanCardData }> = ({ data }) => {
   );
 };
 
-export function StepList({ steps }: { steps: PlanStepItem[] }) {
+function StepList({ steps }: { steps: PlanStepItem[] }) {
   return (
     <ol className="divide-aomi-border divide-y">
       {steps.map((step) => (

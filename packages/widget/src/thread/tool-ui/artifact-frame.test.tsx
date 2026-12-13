@@ -2,7 +2,6 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   buildArtifactSrcDoc,
-  renderMermaidOffline,
   SandboxedArtifactCard,
   sanitizeSvgMarkup,
 } from "./artifact-frame";
@@ -37,84 +36,11 @@ describe("SandboxedArtifactCard security & rendering", () => {
     expect(built.srcDoc).toContain("<circle");
   });
 
-  it("renders Mermaid flowcharts and sequence diagrams offline without network calls", () => {
-    const flow = renderMermaidOffline(
-      "flowchart LR\nA[Connect Wallet] -->|Sign| B[Fund Account] == ready ==> C[Swap] -- yes --> D[Done]",
-    );
-    expect(flow.supported).toBe(true);
-    if (flow.supported) {
-      expect(flow.svg).toContain("Connect Wallet");
-      expect(flow.svg).toContain("Fund Account");
-      expect(flow.svg).toContain("Sign");
-      expect(flow.svg).toContain("ready");
-      expect(flow.svg).toContain("yes");
-      expect(flow.svg).toContain("Done");
-    }
-
-    const seq = renderMermaidOffline(
-      "sequenceDiagram\nUser->>Aomi: Swap 100 USDC\nAomi-->>User: Review Commit",
-    );
-    expect(seq.supported).toBe(true);
-    if (seq.supported) {
-      expect(seq.svg).toContain("Swap 100 USDC");
-      expect(seq.svg).toContain("Review Commit");
-    }
-  });
-
-  it("falls back cleanly to source view for unsupported Mermaid diagram types", () => {
-    render(
-      <SandboxedArtifactCard
-        kind="mermaid"
-        content={"gantt\n  title Roadmap\n  section Phase 1"}
-      />,
-    );
-    expect(screen.getByText(/Showing source:/)).toBeVisible();
-    expect(screen.getByText(/title Roadmap/)).toBeVisible();
-    expect(document.querySelector("iframe")).toBeNull();
-  });
-
-  it("renders dotted inline-labeled Mermaid flowchart branches without dropping them", () => {
-    const flow = renderMermaidOffline(
-      [
-        "flowchart LR",
-        "A[Draft] --> B[Review]",
-        "B --> C[Signed]",
-        "C --> D[Confirmed]",
-        "B -. rejected .-> X[Cancelled]",
-      ].join("\n"),
-    );
-    expect(flow.supported).toBe(true);
-    if (flow.supported) {
-      expect(flow.svg).toContain("Draft");
-      expect(flow.svg).toContain("Review");
-      expect(flow.svg).toContain("Signed");
-      expect(flow.svg).toContain("Confirmed");
-      expect(flow.svg).toContain("Cancelled");
-      expect(flow.svg).toContain("rejected");
-      expect(flow.svg).toContain('stroke-dasharray="5 4"');
-    }
-  });
-
-  it("visibly falls back to source instead of silently dropping unsupported flowchart statements", () => {
-    const content = [
-      "flowchart LR",
-      "A[Draft] --> B[Review]",
-      "A & B --> C[Merged]",
-    ].join("\n");
-    const result = renderMermaidOffline(content);
-    expect(result.supported).toBe(false);
-    if (!result.supported) {
-      expect(result.reason).toContain(
-        "Unsupported Mermaid flowchart statement",
-      );
-    }
-
+  it("shows all Mermaid branches as inert source", () => {
+    const content = "flowchart LR\nA --> B\nB -. rejected .-> X[Cancelled]";
     render(<SandboxedArtifactCard kind="mermaid" content={content} />);
-    expect(screen.getByText(/Showing source:/)).toBeVisible();
-    expect(document.querySelector("code")?.textContent).toContain(
-      "A & B --> C[Merged]",
-    );
     expect(document.querySelector("iframe")).toBeNull();
+    expect(document.querySelector("code")?.textContent).toBe(content);
   });
 
   it("toggles between sandboxed Preview and Code views and opens expanded modal", () => {

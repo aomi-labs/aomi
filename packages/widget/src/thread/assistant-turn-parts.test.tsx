@@ -1,8 +1,11 @@
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ToolCallMessagePart } from "@assistant-ui/react";
 
 const state = vi.hoisted(() => ({
+  reviewing: false,
+  setOpen: vi.fn(),
+  pendingActions: [] as unknown[],
   running: true,
   turnState: "processing",
   includeTool: true,
@@ -86,8 +89,17 @@ vi.mock("@aomi-labs/react", async (importOriginal) => ({
   useOptionalAomiRuntime: () => ({
     turnState: state.turnState,
     events: state.events,
+    pendingActions: state.pendingActions,
   }),
   useThreadTaskRuns: () => ({}),
+}));
+
+vi.mock("@/sidebar/activity/activity-panel-context", () => ({
+  useActivityPanel: () => ({
+    reviewing: state.reviewing,
+    open: false,
+    setOpen: state.setOpen,
+  }),
 }));
 
 vi.mock("./markdown-text", async () => {
@@ -106,6 +118,8 @@ import { AssistantTurnParts, turnParts } from "./assistant-turn-parts";
 
 afterEach(cleanup);
 beforeEach(() => {
+  state.reviewing = false;
+  state.pendingActions = [];
   state.running = true;
   state.turnState = "processing";
   state.includeTool = true;
@@ -634,11 +648,18 @@ describe("AssistantTurnParts lifecycle", () => {
 
     expect(result.traceItems.length).toBe(2);
     expect(result.promotedParts).toHaveLength(1);
-    expect(result.promotedParts[0].tier).toBe("1b-read");
-    expect(result.promotedParts[0].part.toolName).toBe(
-      "evm_get_token_holdings",
-    );
     expect(result.answerParts).toHaveLength(1);
+  });
+
+  it("opens the existing Activity review without inline approval controls", () => {
+    state.reviewing = true;
+    const view = render(<AssistantTurnParts />);
+    fireEvent.click(view.getByRole("button", { name: "Review in Activity" }));
+    expect(state.setOpen).toHaveBeenCalledWith(true);
+    expect(view.queryByRole("button", { name: /approve|reject/i })).toBeNull();
+    state.isLast = false;
+    view.rerender(<AssistantTurnParts />);
+    expect(view.queryByText("Review in Activity")).toBeNull();
   });
 
   it("shows 'Waiting for your input' instead of 'Waiting for your signature' when awaiting a user_input action", () => {
@@ -650,6 +671,8 @@ describe("AssistantTurnParts lifecycle", () => {
         turn_id: "turn-1",
         state: "awaiting_action",
       },
+    ];
+    state.pendingActions = [
       {
         type: "action",
         id: "act_ui_wait_1",

@@ -21,7 +21,7 @@ function toolPart(
   };
 }
 
-describe("Tool UI Registry (Phase 1 auto-promotion)", () => {
+describe("Inline tool results", () => {
   it("auto-promotes single-chain and multi-chain evm_get_token_holdings into a sortable DataTable", () => {
     const part = toolPart("evm_get_token_holdings", {
       chains: [
@@ -69,7 +69,6 @@ describe("Tool UI Registry (Phase 1 auto-promotion)", () => {
 
     const promoted = resolvePromotedToolParts([part]);
     expect(promoted).toHaveLength(1);
-    expect(promoted[0].tier).toBe("1b-read");
 
     render(<PromotedToolParts parts={promoted} />);
     expect(screen.getByText("Token holdings")).toBeVisible();
@@ -86,6 +85,23 @@ describe("Tool UI Registry (Phase 1 auto-promotion)", () => {
     const ascRows = screen.getAllByRole("row");
     expect(ascRows[1]).toHaveTextContent("USDC");
     expect(ascRows[2]).toHaveTextContent("WETH");
+  });
+
+  it("sorts exact decimal balances, scales base units and marks unknown decimals", () => {
+    const part = toolPart("evm_get_token_holdings", {
+      items: [
+        { symbol: "LOW", balance: "1.000000000000000001" },
+        { symbol: "HIGH", balance: "1.000000000000000002" },
+        { symbol: "DUST", balance_raw: "1", decimals: 18 },
+        { symbol: "RAW", balance_raw: "123456" },
+      ],
+    });
+    render(<PromotedToolParts parts={resolvePromotedToolParts([part])} />);
+    expect(screen.getAllByRole("row")[1]).toHaveTextContent("HIGH");
+    expect(screen.getByTitle("0.000000000000000001")).not.toHaveTextContent(
+      /^0$/,
+    );
+    expect(screen.getByText("123456 raw")).toBeVisible();
   });
 
   it("auto-promotes svm_get_token_holdings with known mainnet token symbol resolution", () => {
@@ -167,7 +183,7 @@ describe("Tool UI Registry (Phase 1 auto-promotion)", () => {
     expect(screen.getAllByText("Unlimited").length).toBeGreaterThanOrEqual(1);
   });
 
-  it("promotes render_artifact tool calls into Tier 3 sandboxed artifact cards", () => {
+  it("promotes render_artifact tool calls into sandboxed artifact cards", () => {
     const part = toolPart("render_artifact", {
       kind: "html",
       title: "User Onboarding Sketch",
@@ -176,7 +192,6 @@ describe("Tool UI Registry (Phase 1 auto-promotion)", () => {
 
     const promoted = resolvePromotedToolParts([part]);
     expect(promoted).toHaveLength(1);
-    expect(promoted[0].tier).toBe("3-artifact");
 
     render(<PromotedToolParts parts={promoted} />);
     const iframe = screen.getByTitle("User Onboarding Sketch");

@@ -21,7 +21,7 @@ function toolPart(
   };
 }
 
-describe("Phase 3 Tier-2 json-render & PlanCard", () => {
+describe("Display results", () => {
   it("promotes a validated display plan and keeps artifact previews sandboxed", () => {
     const plan = toolPart("display", {
       status: "rendered",
@@ -55,10 +55,7 @@ describe("Phase 3 Tier-2 json-render & PlanCard", () => {
       { toolCallId: "artifact" },
     );
     const parts = resolvePromotedToolParts([plan, artifact]);
-    expect(parts.map((part) => part.tier)).toEqual([
-      "2-json-render",
-      "3-artifact",
-    ]);
+    expect(parts).toHaveLength(2);
     render(<PromotedToolParts parts={parts} />);
     expect(screen.getByText("Review schedule")).toBeVisible();
     expect(screen.getByRole("progressbar")).toHaveAttribute(
@@ -78,7 +75,18 @@ describe("Phase 3 Tier-2 json-render & PlanCard", () => {
     ).toEqual([]);
   });
 
-  it("renders a full Aomi-native present_ui dashboard with Tabs, Metrics, BarChart, Table, Callout, and KeyValue", () => {
+  it("keeps the saved summary when a view uses a retired component", () => {
+    const part = toolPart("display", {
+      status: "rendered",
+      format: "ui",
+      summary_markdown: "Two deposits",
+      spec: { root: "old", elements: { old: { type: "Stepper" } } },
+    });
+    render(<PromotedToolParts parts={resolvePromotedToolParts([part])} />);
+    expect(screen.getByText("Two deposits")).toBeVisible();
+  });
+
+  it("renders saved dashboards and switches between chart and table", () => {
     const part = toolPart("present_ui", {
       title: "Aave vs Morpho Yield",
       summary_markdown: "Morpho leads at 7.2% APY vs Aave at 5.1% APY.",
@@ -151,7 +159,6 @@ describe("Phase 3 Tier-2 json-render & PlanCard", () => {
 
     const promoted = resolvePromotedToolParts([part]);
     expect(promoted).toHaveLength(1);
-    expect(promoted[0].tier).toBe("2-json-render");
 
     render(<PromotedToolParts parts={promoted} />);
     expect(screen.getByText("Aave vs Morpho Yield")).toBeVisible();
@@ -223,7 +230,6 @@ describe("Phase 3 Tier-2 json-render & PlanCard", () => {
 
     const promoted = resolvePromotedToolParts([part]);
     expect(promoted).toHaveLength(1);
-    expect(promoted[0].tier).toBe("1b-read");
 
     render(<PromotedToolParts parts={promoted} />);
     expect(screen.getByText("Cross-chain USDC to ETH Yield")).toBeVisible();

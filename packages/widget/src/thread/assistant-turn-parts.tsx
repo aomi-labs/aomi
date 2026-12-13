@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { type FC, useMemo, useRef } from "react";
+import { type FC, useRef } from "react";
 import {
   useMessage,
   type TextMessagePart,
@@ -14,7 +14,7 @@ import {
   walletContinuationPending,
   type TaskRunState,
 } from "@aomi-labs/react";
-import type { SessionAction as Action, Event, TurnState } from "@aomi-labs/client";
+import type { Event, TurnState } from "@aomi-labs/client";
 import { buildTraceItems } from "@aomi-labs/client/trace";
 import { isWorkLimitPause } from "./notice-codes";
 import {
@@ -26,8 +26,8 @@ import {
   PromotedToolParts,
   resolvePromotedToolParts,
 } from "./tool-ui/registry";
-import { InlineCommitCard } from "./tool-ui/inline-commit-card";
-import type { CommitView } from "@aomi-labs/client";
+import { useActivityPanel } from "@/sidebar/activity/activity-panel-context";
+import { AomiButton } from "@/ui/aomi/button";
 
 /** What the runtime projects onto an assistant message for its turn. */
 type TurnMetadata = {
@@ -222,6 +222,7 @@ export function turnParts({
     parts.filter(
       (part): part is ToolCallMessagePart => part.type === "tool-call",
     ),
+    turnId,
   );
   return {
     turnId,
@@ -301,34 +302,13 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
   if (live) lastLive.current = messageId;
   const leaving =
     !hasTrace && outcome === "complete" && lastLive.current === messageId;
-  // Surface active Tier 1A commits (awaiting_approval / needs_signature)
-  // owned by this turn inline, deduplicating multi-leg batches to their leader.
-  const activeInlineCommits = selectTurnInlineCommits(
-    runtime?.commits ?? [],
-    isLast,
-  );
-  const turnPendingActions = useMemo(() => {
-    const latestById = new Map<string, Action>();
-    for (const action of [...events, ...(runtime?.pendingActions ?? [])]) {
-      if (action.type !== "action") continue;
-      if (turnId && action.turn_id !== turnId) continue;
-      const prev = latestById.get(action.id);
-      if (!prev || action.revision >= prev.revision) {
-        latestById.set(action.id, action);
-      }
-    }
-    return [...latestById.values()].filter((action) => action.state === "pending");
-  }, [events, runtime?.pendingActions, turnId]);
-  const hasPendingWalletAction =
-    activeInlineCommits.length > 0 ||
-    turnPendingActions.some((action) => action.request.type !== "user_input");
-  const hasPendingUserInput =
-    promotedParts.some((part) => part.tier === "1b-hitl") ||
-    turnPendingActions.some((action) => action.request.type === "user_input");
-  const waitingLabel =
-    waiting && hasPendingUserInput && !hasPendingWalletAction
-      ? "Waiting for your input"
-      : "Waiting for your signature";
+  const activity = useActivityPanel();
+  const waitingForInput =
+    waiting &&
+    runtime?.pendingActions.some(
+      (action) =>
+        action.turn_id === turnId && action.request.type === "user_input",
+    );
   return (
     <>
       {(hasTrace || leaving) && (
@@ -344,7 +324,7 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
           revealed={traceItems.length}
           collapseReady={!live}
           waiting={waiting}
-          waitingLabel={waitingLabel}
+          waitingLabel={waitingForInput ? "Waiting for your input" : undefined}
           sending={sending}
           leaving={leaving}
           startedAtMs={startedAtMs}
@@ -357,9 +337,11 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
         />
       )}
       <PromotedToolParts parts={promotedParts} />
-      {activeInlineCommits.map((commit) => (
-        <InlineCommitCard key={commit.commit_id} commit={commit} />
-      ))}
+      {isLast && activity.reviewing && !activity.open && (
+        <AomiButton size="sm" onClick={() => activity.setOpen(true)}>
+          Review in Activity
+        </AomiButton>
+      )}
       {answerParts.map((part, index) =>
         part.text ? (
           <div
@@ -385,27 +367,3 @@ const TurnFailureFallback: FC = () => (
     This run failed before it could finish.
   </p>
 );
-
-function selectTurnInlineCommits(
-  commits: readonly CommitView[],
-  isLast: boolean,
-): CommitView[] {
-  if (!isLast || commits.length === 0) return [];
-  const seenBatches = new Set<string>();
-  const active: CommitView[] = [];
-  for (const commit of commits) {
-    if (
-      commit.state !== "awaiting_approval" &&
-      commit.state !== "needs_signature"
-    ) {
-      continue;
-    }
-    const batchId = commit.batch?.batch_id;
-    if (batchId) {
-      if (seenBatches.has(batchId)) continue;
-      seenBatches.add(batchId);
-    }
-    active.push(commit);
-  }
-  return active;
-}

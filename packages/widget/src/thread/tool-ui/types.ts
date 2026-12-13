@@ -1,28 +1,4 @@
-import type { FC } from "react";
 import type { ToolCallMessagePart } from "@assistant-ui/react";
-
-export type ToolUiTier = "1b-read" | "1b-hitl" | "2-json-render" | "3-artifact";
-
-export type ParseResult<T> = { success: true; data: T } | { success: false };
-
-export type ToolUiRendererProps<T> = {
-  part: ToolCallMessagePart;
-  data: T;
-};
-
-export type ToolUiEntry<T = unknown> = {
-  tier: ToolUiTier;
-  parse: (part: ToolCallMessagePart) => ParseResult<T>;
-  Component: FC<ToolUiRendererProps<T>>;
-};
-
-export type PromotedToolPart = {
-  key: string;
-  tier: ToolUiTier;
-  part: ToolCallMessagePart;
-  data: unknown;
-  Component: FC<ToolUiRendererProps<unknown>>;
-};
 
 export function asRecord(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === "object" && !Array.isArray(value)
@@ -58,14 +34,4 @@ export function parseToolResultRecord(part: ToolCallMessagePart) {
   const record = parseRecord(part.result);
   if (record?.is_error === true || asString(record?.error)?.trim()) return null;
   return record;
-}
-
-// Presentation tools can render from arguments before their result arrives.
-export function parseToolPayload(part: ToolCallMessagePart) {
-  if (part.isError) return null;
-  return (
-    parseToolResultRecord(part) ??
-    asRecord(part.args) ??
-    parseRecord(part.argsText)
-  );
 }

@@ -8,66 +8,29 @@ import {
 import type { ToolCallMessagePart } from "@assistant-ui/react";
 import type {
   SessionAction as Action,
-  CommitView,
   UserInputRequest,
 } from "@aomi-labs/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const runtimeState = vi.hoisted(() => ({
   events: [] as Action[],
-  pendingActions: [] as Action[],
+  actionAttempts: new Map(),
   respondToAction: vi.fn(async () => undefined),
   rejectAction: vi.fn(async () => undefined),
-  approveCommit: vi.fn(async () => undefined),
-  rejectCommit: vi.fn(async () => undefined),
-  refreshCommit: vi.fn(async () => undefined),
-  setActivityOpen: vi.fn(),
-  authority: true,
 }));
 
 vi.mock("@aomi-labs/react", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@aomi-labs/react")>()),
-  useOptionalAomiRuntime: () => ({
-    events: runtimeState.events,
-    pendingActions: runtimeState.pendingActions,
-    respondToAction: runtimeState.respondToAction,
-    rejectAction: runtimeState.rejectAction,
-    commitController: {
-      approve: runtimeState.approveCommit,
-      reject: runtimeState.rejectCommit,
-      refresh: runtimeState.refreshCommit,
-    },
-  }),
-}));
-
-vi.mock("@/commit/approval-authority", () => ({
-  useApprovalAuthority: () => runtimeState.authority,
-}));
-
-vi.mock("@/commit/sign-href", () => ({
-  useSignUrl: (id?: string) =>
-    id ? `https://app.aomi.labs/sign/${id}` : undefined,
-}));
-
-vi.mock("@/sidebar/activity/activity-panel-context", () => ({
-  useActivityPanel: () => ({
-    open: false,
-    setOpen: runtimeState.setActivityOpen,
-    setWorthShowing: vi.fn(),
-  }),
+  useOptionalAomiRuntime: () => runtimeState,
 }));
 
 import { PromotedToolParts, resolvePromotedToolParts } from "./registry";
-import { OptionListCard } from "./option-list";
-import { ElicitationFormCard } from "./elicitation-form";
-import { InlineCommitCard } from "./inline-commit-card";
 
 afterEach(cleanup);
 beforeEach(() => {
   runtimeState.events = [];
-  runtimeState.pendingActions = [];
+  runtimeState.actionAttempts.clear();
   vi.clearAllMocks();
-  runtimeState.authority = true;
 });
 
 const options = {
@@ -134,7 +97,7 @@ function toolPart(
   };
 }
 
-describe("User input and inline approvals", () => {
+describe("Durable user input", () => {
   it.each(["select", "multi_select"] as const)(
     "returns the original field key for a single %s",
     async (field_type) => {
@@ -151,7 +114,7 @@ describe("User input and inline approvals", () => {
           },
         ],
       };
-      runtimeState.pendingActions = [pending(request)];
+      runtimeState.events = [pending(request)];
       const part = {
         ...toolPart(request),
         toolName: "ask_user",
@@ -159,9 +122,13 @@ describe("User input and inline approvals", () => {
       };
       const parts = resolvePromotedToolParts([part]);
       const view = render(<PromotedToolParts parts={parts} />);
-      fireEvent.click(screen.getByRole("button", { name: "Base" }));
+      fireEvent.click(
+        screen.getByRole(field_type === "select" ? "button" : "checkbox", {
+          name: "Base",
+        }),
+      );
       if (field_type === "multi_select") {
-        fireEvent.click(screen.getByRole("button", { name: "Arbitrum" }));
+        fireEvent.click(screen.getByRole("checkbox", { name: "Arbitrum" }));
         expect(runtimeState.respondToAction).not.toHaveBeenCalled();
         fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
       }
@@ -175,7 +142,7 @@ describe("User input and inline approvals", () => {
         }),
       );
       view.unmount();
-      runtimeState.pendingActions = [];
+
       runtimeState.events = [
         {
           ...pending(request),
@@ -212,7 +179,7 @@ describe("User input and inline approvals", () => {
         },
       ],
     };
-    runtimeState.pendingActions = [pending(request)];
+    runtimeState.events = [pending(request)];
     render(
       <PromotedToolParts
         parts={resolvePromotedToolParts([
@@ -250,7 +217,7 @@ describe("User input and inline approvals", () => {
         },
       ],
     };
-    runtimeState.pendingActions = [pending(request)];
+    runtimeState.events = [pending(request)];
     render(
       <PromotedToolParts
         parts={resolvePromotedToolParts([
@@ -269,49 +236,65 @@ describe("User input and inline approvals", () => {
     );
   });
 
-  it("uses the wire ID when ask_options returns a placeholder and locks after submission", async () => {
-    runtimeState.pendingActions = [pending(options)];
+  it("binds by turn and wire ID only and waits for the server to confirm a receipt", async () => {
     const part = toolPart(
-      { ...options, call_id: "ask_options" },
+      { ...options, call_id: "ask_options", prompt: "Stale" },
       options.call_id,
     );
-    const promoted = resolvePromotedToolParts([part]);
-    expect(promoted).toHaveLength(1);
-    expect(promoted[0].tier).toBe("1b-hitl");
+    const card = () => (
+      <PromotedToolParts parts={resolvePromotedToolParts([part], "turn-1")} />
+    );
+    runtimeState.events = [
+      { ...pending(options), id: "other", turn_id: "turn-2" },
+      pending({ ...options, call_id: "ask_options" }),
+    ];
+    const view = render(card());
+    expect(screen.queryByRole("button")).toBeNull();
 
-    render(<PromotedToolParts parts={promoted} />);
+    runtimeState.events.push(pending(options));
+    view.rerender(card());
+    expect(screen.getByText(options.prompt)).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: /Best price/ }));
-
     await waitFor(() =>
       expect(runtimeState.respondToAction).toHaveBeenCalledWith("act-1", {
         status: "user_input",
         value: { selected: "best_price" },
       }),
     );
+    expect(view.container.querySelector("[data-receipt-state]")).toBeNull();
 
-    expect(screen.getByText("Best price")).toBeVisible();
-    expect(screen.queryByRole("button", { name: /Fastest/ })).toBeNull();
+    runtimeState.events = [
+      {
+        ...pending(options),
+        state: "completed",
+        revision: 2,
+        result: { status: "user_input", value: { selected: "fastest" } },
+      },
+    ];
+    view.rerender(card());
+    expect(screen.getByText("Fastest execution")).toBeVisible();
+    expect(screen.queryByRole("button")).toBeNull();
   });
 
-  it.each([options.call_id, "synthetic-replay-id"])(
-    "restores a historical receipt for %s",
-    (id) => {
-      runtimeState.events = [
-        {
-          ...pending(options),
-          state: "completed",
-          result: { status: "user_input", value: { selected: "fastest" } },
-        },
-      ];
-      render(
-        <PromotedToolParts
-          parts={resolvePromotedToolParts([toolPart(options, id)])}
-        />,
-      );
-      expect(screen.getByText("Fastest execution")).toBeVisible();
-      expect(screen.queryByRole("button")).toBeNull();
-    },
-  );
+  it("replays legacy choices using nested IDs only for synthetic inline parts", () => {
+    runtimeState.events = [
+      {
+        ...pending(options),
+        state: "completed",
+        result: { status: "user_input", value: "fastest" },
+      },
+    ];
+    render(
+      <PromotedToolParts
+        parts={resolvePromotedToolParts([
+          toolPart(options, "inline:evt-1"),
+          toolPart(options, "other-call"),
+        ])}
+      />,
+    );
+    expect(screen.getByText("Fastest execution")).toBeVisible();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
 
   it("validates required fields and submits ElicitationForm via durable respondToAction", async () => {
     const request: UserInputRequest = {
@@ -333,7 +316,7 @@ describe("User input and inline approvals", () => {
         },
       ],
     };
-    runtimeState.pendingActions = [pending(request)];
+    runtimeState.events = [pending(request)];
     const part = toolPart(
       { ...request, call_id: "elicit_input" },
       request.call_id,
@@ -357,209 +340,56 @@ describe("User input and inline approvals", () => {
         value: { network: "base", amount: 1000 },
       }),
     );
-
-    expect(screen.getByText("Base")).toBeVisible();
-    expect(screen.getByText("1000")).toBeVisible();
   });
 
-  it("delegates parked InlineCommitCard approval strictly to commitController with version & digest", async () => {
-    const commit = {
-      commit_id: "commit-1",
-      version: 3,
-      state: "awaiting_approval",
-      review: {
-        revision: 3,
-        digest: "sha256:abc123",
-      },
-      account_change: {
-        delegate: "0x1234567890abcdef1234567890abcdef12345678",
-      },
-    } as unknown as CommitView;
-
-    render(<InlineCommitCard commit={commit} />);
-    expect(screen.getByText(/EIP-7702/)).toBeVisible();
-
-    fireEvent.click(
-      screen.getByRole("button", { name: "Approve transaction" }),
-    );
-    await waitFor(() =>
-      expect(runtimeState.approveCommit).toHaveBeenCalledWith("commit-1", {
-        expectedVersion: 3,
-        expectedReviewDigest: "sha256:abc123",
-      }),
-    );
-    expect(runtimeState.respondToAction).not.toHaveBeenCalled();
-  });
-
-  it("opens Activity panel for needs_signature commits instead of bypassing wallet execution", () => {
-    const commit = {
-      commit_id: "commit-2",
-      version: 1,
-      state: "needs_signature",
-    } as unknown as CommitView;
-
-    render(<InlineCommitCard commit={commit} />);
-    fireEvent.click(screen.getByRole("button", { name: /Review & sign/i }));
-    expect(runtimeState.setActivityOpen).toHaveBeenCalledWith(true);
-  });
-
-  it("disables unbound OptionList controls and refuses to fake a receipt without a live action or fallback", async () => {
-    const request = { ...options, multi_select: true };
-    const part = toolPart(request);
-    const promoted = resolvePromotedToolParts([part]);
-    const { container, rerender } = render(
-      <PromotedToolParts parts={promoted} />,
-    );
-
-    const card = container.querySelector('[data-tool-ui="ask_options"]');
-    expect(card?.getAttribute("data-action-bound")).toBe("false");
-    const bestBtn = screen.getByRole("button", { name: /Best price/ });
-    const dismissBtn = screen.getByRole("button", { name: "Dismiss" });
-    const continueBtn = screen.getByRole("button", { name: /Continue/ });
-    expect(bestBtn).toBeDisabled();
-    expect(dismissBtn).toBeDisabled();
-    expect(continueBtn).toBeDisabled();
-
-    fireEvent.click(bestBtn);
-    fireEvent.click(dismissBtn);
-    expect(runtimeState.respondToAction).not.toHaveBeenCalled();
-    expect(runtimeState.rejectAction).not.toHaveBeenCalled();
-    expect(container.querySelector("[data-receipt-state]")).toBeNull();
-
-    runtimeState.pendingActions = [pending(request)];
-    rerender(<PromotedToolParts parts={promoted} />);
-
-    expect(
-      screen.getByRole("button", { name: /Best price/ }),
-    ).not.toBeDisabled();
-    expect(screen.getByRole("button", { name: "Dismiss" })).not.toBeDisabled();
-
-    fireEvent.click(screen.getByRole("button", { name: /Best price/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Continue \(1\)/ }));
-
+  it("submits mixed data using the action schema with no tool result", async () => {
+    runtimeState.events = [pending(formRequest)];
+    const parts = resolvePromotedToolParts([
+      { ...toolPart(formRequest), result: undefined },
+    ]);
+    render(<PromotedToolParts parts={parts} />);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Dry run" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     await waitFor(() =>
       expect(runtimeState.respondToAction).toHaveBeenCalledWith("act-1", {
         status: "user_input",
-        value: { selected: ["best_price"] },
+        value: { network: "base", amount: 100, dry_run: true },
       }),
     );
   });
 
-  it("allows OptionListCard with explicit test fallbacks even without a runtime action", async () => {
-    const onSubmitFallback = vi.fn();
-    render(
-      <OptionListCard
-        part={toolPart(options)}
-        data={{
-          callId: options.call_id,
-          prompt: "Pick route",
-          multiSelect: false,
-          options: [{ id: "best_price", label: "Best price" }],
-        }}
-        onSubmitFallback={onSubmitFallback}
-      />,
+  it("uses the SDK attempt state and renders rejection after a retry", async () => {
+    runtimeState.events = [pending(options)];
+    runtimeState.actionAttempts.set("act-1", { state: "responding" });
+    const card = () => (
+      <PromotedToolParts
+        parts={resolvePromotedToolParts([toolPart(options)])}
+      />
     );
-
-    expect(screen.getByRole("button", { name: "Dismiss" })).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: /Best price/ }));
-    await waitFor(() =>
-      expect(onSubmitFallback).toHaveBeenCalledWith({ selected: "best_price" }),
-    );
-  });
-
-  it("disables unbound ElicitationForm controls, guards submit/cancel, and preserves server receipts", async () => {
-    const part = toolPart(formRequest);
-    const promoted = resolvePromotedToolParts([part]);
-    const { container, rerender } = render(
-      <PromotedToolParts parts={promoted} />,
-    );
-
-    const form = container.querySelector("form[data-tool-ui='elicit_input']");
-    expect(form?.getAttribute("data-action-bound")).toBe("false");
-    expect(screen.getByLabelText(/Network/)).toBeDisabled();
-    expect(screen.getByLabelText(/Amount/)).toBeDisabled();
-    expect(screen.getByLabelText(/Dry run/)).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
-
-    fireEvent.submit(form!);
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(runtimeState.respondToAction).not.toHaveBeenCalled();
-    expect(runtimeState.rejectAction).not.toHaveBeenCalled();
-    expect(container.querySelector("[data-receipt-state]")).toBeNull();
-
-    runtimeState.events = [
-      {
-        ...pending(formRequest),
-        revision: 2,
-        state: "completed",
-        result: {
-          status: "user_input",
-          value: { network: "base", amount: 250, dry_run: true },
-        },
-      },
-    ];
-    rerender(<PromotedToolParts parts={promoted} />);
-
-    expect(
-      container.querySelector('[data-receipt-state="completed"]'),
-    ).not.toBeNull();
-    expect(screen.getByText("Base")).toBeVisible();
-    expect(screen.getByText("250")).toBeVisible();
-    expect(screen.getByText("Yes")).toBeVisible();
-    expect(screen.queryByRole("button")).toBeNull();
-  });
-
-  it("allows ElicitationFormCard with explicit test fallback when unbound", async () => {
-    const onSubmitFallback = vi.fn();
-    render(
-      <ElicitationFormCard
-        part={toolPart(formRequest)}
-        data={{
-          callId: formRequest.call_id,
-          title: "Configure swap",
-          submitLabel: "Save",
-          fields: [
-            {
-              name: "amount",
-              label: "Amount",
-              field_type: "number",
-              required: true,
-              default_value: 50,
-            },
-          ],
-        }}
-        onSubmitFallback={onSubmitFallback}
-      />,
-    );
-
-    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() =>
-      expect(onSubmitFallback).toHaveBeenCalledWith({ amount: 50 }),
-    );
-  });
-
-  it("ignores placeholder IDs and only locks after successful cancellation", async () => {
-    const placeholder = { ...options, call_id: "ask_options" };
-    runtimeState.pendingActions = [pending(placeholder)];
-    const parts = resolvePromotedToolParts([
-      toolPart(placeholder, options.call_id),
-    ]);
-    const { rerender } = render(<PromotedToolParts parts={parts} />);
-    const dismiss = screen.getByRole("button", { name: "Dismiss" });
-    expect(dismiss).toBeDisabled();
-
-    runtimeState.pendingActions = [pending(options)];
+    const view = render(card());
+    const cancel = screen.getByRole("button", { name: "Cancel" });
+    expect(cancel).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Best price/ })).toBeDisabled();
+    runtimeState.actionAttempts.clear();
     runtimeState.rejectAction.mockRejectedValueOnce(new Error("Please retry"));
-    rerender(<PromotedToolParts parts={parts} />);
-    fireEvent.click(dismiss);
+    view.rerender(card());
+    fireEvent.click(cancel);
     expect(await screen.findByRole("alert")).toHaveTextContent("Please retry");
-    fireEvent.click(dismiss);
-    expect(await screen.findByText("Cancelled")).toBeVisible();
+    fireEvent.click(cancel);
     expect(runtimeState.rejectAction).toHaveBeenCalledWith(
       "act-1",
       "Cancelled by user",
     );
+    runtimeState.events = [
+      {
+        ...pending(options),
+        revision: 2,
+        state: "rejected",
+        result: { status: "rejected", reason: "Cancelled by user" },
+      },
+    ];
+    view.rerender(card());
+    expect(screen.getByText("Cancelled by user")).toBeVisible();
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });
