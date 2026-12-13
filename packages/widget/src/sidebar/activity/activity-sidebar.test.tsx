@@ -1182,4 +1182,26 @@ describe("phone-width activity sheet", () => {
     expect(opener).toHaveFocus();
     opener.remove();
   });
+
+  it("excludes user_input actions from ActivitySidebar auto-open and To sign", () => {
+    const promptAction = action({
+      type: "user_input",
+      call_id: "call-opt-1",
+      kind: "options",
+      prompt: "Pick route",
+      multi_select: false,
+      options: [{ id: "best", label: "Best price" }],
+    });
+    runtime.pendingActions = [promptAction];
+    runtime.events = [promptAction];
+
+    render(<ActivitySidebar />);
+    expect(
+      screen.queryByRole("heading", { name: "To sign" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByTestId(testIds.txReview)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("dialog", { name: "Review transaction" }),
+    ).not.toBeInTheDocument();
+  });
 });

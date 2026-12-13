@@ -548,6 +548,18 @@ export function AomiRuntimeCore({
     onCancel: async () => {
       await cancelThreadGeneration(currentThreadId);
     },
+    onAddToolResult: async ({ toolCallId, result }) => {
+      const target = pendingActions.find(
+        (action) =>
+          action.request.type === "user_input" &&
+          action.request.call_id === toolCallId,
+      );
+      if (!target) return;
+      await actions.respondToAction(target.id, {
+        status: "user_input",
+        value: result,
+      });
+    },
     convertMessage: identityMessage,
     adapters: { threadList: threadListAdapter },
   };

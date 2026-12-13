@@ -10,7 +10,9 @@ export function CurrentThreadStatus() {
   );
   const status =
     approving ||
-    runtime?.pendingActions?.length ||
+    runtime?.pendingActions?.some(
+      (action) => action.request?.type !== "user_input",
+    ) ||
     runtime?.commits?.some(
       // Once approved, Aomi signs; nothing waits on the user.
       (commit) =>

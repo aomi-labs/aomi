@@ -5,7 +5,6 @@
 ```ts
 
 import { AccountTransport } from '@aomi-labs/client';
-import { Action } from '@aomi-labs/client';
 import { ActionAttempt } from '@aomi-labs/client';
 import { ActionCapabilities } from '@aomi-labs/client';
 import { ActionResult } from '@aomi-labs/client';
@@ -29,6 +28,7 @@ import * as react from 'react';
 import * as react_jsx_runtime from 'react/jsx-runtime';
 import { ReactNode } from 'react';
 import { Session } from '@aomi-labs/client';
+import { SessionAction } from '@aomi-labs/client';
 import { SetStateAction } from 'react';
 import * as _tanstack_react_query from '@tanstack/react-query';
 import { ThreadMessageLike } from '@assistant-ui/react';
@@ -82,7 +82,7 @@ export type AomiRuntimeApi = {
     showNotification: (params: ShowNotificationParams) => string;
     dismissNotification: (id: string) => void;
     clearAllNotifications: () => void;
-    pendingActions: Action[];
+    pendingActions: SessionAction[];
     actionAttempts: ReadonlyMap<string, ActionAttempt>;
     hasBlockingActions: boolean;
     executeAction: (id: string) => Promise<void>;
@@ -741,6 +741,42 @@ export function useActions(session: Session | undefined): {
             };
         } & {
             type: "sign";
+        }) | (({
+            call_id: string;
+            kind: "options";
+            prompt: string;
+            multi_select?: boolean;
+            options: {
+                id: string;
+                label: string;
+                description?: string;
+                badge?: string;
+            }[];
+        } | {
+            call_id: string;
+            kind: "form";
+            title: string;
+            description?: string;
+            fields: {
+                name: string;
+                label: string;
+                field_type: "text" | "number" | "select" | "multi_select" | "radio" | "boolean";
+                required?: boolean;
+                description?: string;
+                placeholder?: string;
+                default_value?: unknown;
+                min?: number;
+                max?: number;
+                options?: {
+                    id: string;
+                    label: string;
+                    description?: string;
+                    badge?: string;
+                }[];
+            }[];
+            submit_label?: string;
+        }) & {
+            type: "user_input";
         });
         result?: ({
             status: "submitted";
@@ -761,6 +797,9 @@ export function useActions(session: Session | undefined): {
         } | {
             status: "rejected";
             reason: string;
+        } | {
+            status: "user_input";
+            value: unknown;
         }) | null;
         created_at: number;
         expires_at: number | null;
