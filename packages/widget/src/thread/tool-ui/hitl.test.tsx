@@ -539,4 +539,147 @@ describe("Phase 2 HITL Tool UIs & InlineCommitCard", () => {
       expect(onSubmitFallback).toHaveBeenCalledWith({ amount: 50 }),
     );
   });
+
+  it("prioritizes part.toolCallId over literal tool-name fallback call_id in both ask_options and elicit_input", async () => {
+    const liveCallId = "call_bc50935e7a174b3a83e56e6153bdb471";
+    runtimeState.pendingActions = [pendingOptionAction(liveCallId)];
+
+    const optPart: ToolCallMessagePart = {
+      type: "tool-call",
+      toolCallId: liveCallId,
+      toolName: "ask_options",
+      args: {},
+      argsText: "{}",
+      result: {
+        call_id: "ask_options",
+        kind: "options",
+        prompt: "Which execution strategy?",
+        options: [
+          { id: "best_price", label: "Best price" },
+          { id: "fastest", label: "Fastest execution" },
+        ],
+      },
+    };
+
+    const { container } = render(
+      <PromotedToolParts parts={resolvePromotedToolParts([optPart])} />,
+    );
+    expect(
+      container.querySelector('[data-tool-ui="ask_options"]')?.getAttribute("data-action-bound"),
+    ).toBe("true");
+    const bestBtn = screen.getByRole("button", { name: /Best price/ });
+    expect(bestBtn).not.toBeDisabled();
+    fireEvent.click(bestBtn);
+    await waitFor(() =>
+      expect(runtimeState.respondToAction).toHaveBeenCalledWith("act-opt-1", {
+        status: "user_input",
+        value: { selected: "best_price" },
+      }),
+    );
+
+    cleanup();
+    runtimeState.respondToAction.mockClear();
+
+    const formCallId = "call_form_real_999";
+    runtimeState.pendingActions = [
+      {
+        type: "action",
+        event_id: "evt-form-live",
+        sequence: 3,
+        turn_id: "turn-2",
+        occurred_at: "2026-12-13T00:00:00Z",
+        id: "act-form-live",
+        revision: 1,
+        state: "pending",
+        created_at: 1700000000,
+        expires_at: 1700003600,
+        request: {
+          type: "user_input",
+          call_id: formCallId,
+          kind: "form",
+          title: "Swap params",
+          fields: [
+            {
+              name: "amount",
+              label: "Amount",
+              field_type: "number",
+              required: true,
+              default_value: 25,
+            },
+          ],
+        },
+      },
+    ];
+
+    const formPart: ToolCallMessagePart = {
+      type: "tool-call",
+      toolCallId: formCallId,
+      toolName: "elicit_input",
+      args: {},
+      argsText: "{}",
+      result: {
+        call_id: "elicit_input",
+        kind: "form",
+        title: "Swap params",
+        fields: [
+          {
+            name: "amount",
+            label: "Amount",
+            field_type: "number",
+            required: true,
+            default_value: 25,
+          },
+        ],
+      },
+    };
+
+    const formRendered = render(
+      <PromotedToolParts parts={resolvePromotedToolParts([formPart])} />,
+    );
+    expect(
+      formRendered.container
+        .querySelector('form[data-tool-ui="elicit_input"]')
+        ?.getAttribute("data-action-bound"),
+    ).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await waitFor(() =>
+      expect(runtimeState.respondToAction).toHaveBeenCalledWith("act-form-live", {
+        status: "user_input",
+        value: { amount: 25 },
+      }),
+    );
+  });
+
+  it("matches historical non-placeholder nested call_id when part.toolCallId differs, and ignores literal placeholder ids", () => {
+    runtimeState.events = [
+      {
+        ...pendingOptionAction("call_historical_777"),
+        state: "completed",
+        result: { status: "user_input", value: { selected: "fastest" } },
+      },
+    ];
+
+    const historicalPart: ToolCallMessagePart = {
+      type: "tool-call",
+      toolCallId: "synthetic-replay-id",
+      toolName: "ask_options",
+      args: {},
+      argsText: "{}",
+      result: {
+        call_id: "call_historical_777",
+        kind: "options",
+        prompt: "Which execution strategy?",
+        options: [
+          { id: "best_price", label: "Best price" },
+          { id: "fastest", label: "Fastest execution" },
+        ],
+      },
+    };
+
+    render(
+      <PromotedToolParts parts={resolvePromotedToolParts([historicalPart])} />,
+    );
+    expect(screen.getByText("Fastest execution")).toBeVisible();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
 });

@@ -23,8 +23,44 @@ import {
   type ToolUiRendererProps,
 } from "./types";
 
+const PLACEHOLDER_CALL_IDS = new Set(["ask_options", "elicit_input"]);
+
+function normalizeAuthoritativeCallId(raw: string | undefined): string | undefined {
+  const trimmed = raw?.trim();
+  if (!trimmed || PLACEHOLDER_CALL_IDS.has(trimmed)) return undefined;
+  return trimmed;
+}
+
+/**
+ * Resolve the durable `call_id` for a `user_input` tool part.
+ *
+ * Always prioritizes `part.toolCallId` (the authoritative wire tool call id
+ * copied onto `ActionRequest::UserInput.call_id` by `call_consumer`), ignoring
+ * literal tool-name fallbacks like `"ask_options"` / `"elicit_input"` inside
+ * the nested tool result JSON. Preserves a distinct non-placeholder nested
+ * `source.call_id` as a secondary historical lookup key.
+ */
+export function resolveUserInputCallIds(
+  part: ToolCallMessagePart,
+  source: Record<string, unknown>,
+): { callId: string; fallbackCallId?: string } {
+  const wireId = normalizeAuthoritativeCallId(part.toolCallId);
+  const nestedId = normalizeAuthoritativeCallId(asString(source.call_id));
+  if (wireId) {
+    return {
+      callId: wireId,
+      fallbackCallId: nestedId && nestedId !== wireId ? nestedId : undefined,
+    };
+  }
+  if (nestedId) {
+    return { callId: nestedId };
+  }
+  return { callId: "" };
+}
+
 export type OptionListData = {
   callId: string;
+  fallbackCallId?: string;
   prompt: string;
   multiSelect: boolean;
   options: UserInputOption[];
@@ -59,10 +95,13 @@ export function parseAskOptions(
   }
   if (options.length === 0) return { success: false };
 
+  const { callId, fallbackCallId } = resolveUserInputCallIds(part, source);
+
   return {
     success: true,
     data: {
-      callId: asString(source.call_id)?.trim() || part.toolCallId,
+      callId,
+      fallbackCallId,
       prompt,
       multiSelect: source.multi_select === true,
       options,
@@ -70,15 +109,17 @@ export function parseAskOptions(
   };
 }
 
-/** Find the latest durable Action matching a `user_input` call id. */
-export function findUserInputAction(
+function findUserInputActionById(
   callId: string,
   events: readonly { type: string }[],
   pendingActions: readonly Action[],
 ): Action | undefined {
+  const id = normalizeAuthoritativeCallId(callId);
+  if (!id) return undefined;
+
   const pending = pendingActions.find(
     (action) =>
-      action.request.type === "user_input" && action.request.call_id === callId,
+      action.request.type === "user_input" && action.request.call_id === id,
   );
   if (pending) return pending;
 
@@ -88,12 +129,27 @@ export function findUserInputAction(
     const action = event as Action;
     if (
       action.request.type === "user_input" &&
-      action.request.call_id === callId
+      action.request.call_id === id
     ) {
       if (!latest || action.revision >= latest.revision) latest = action;
     }
   }
   return latest;
+}
+
+/** Find the latest durable Action matching a `user_input` call id. */
+export function findUserInputAction(
+  callId: string,
+  events: readonly { type: string }[],
+  pendingActions: readonly Action[],
+  fallbackCallId?: string,
+): Action | undefined {
+  return (
+    findUserInputActionById(callId, events, pendingActions) ??
+    (fallbackCallId
+      ? findUserInputActionById(fallbackCallId, events, pendingActions)
+      : undefined)
+  );
 }
 
 function selectedIdsFromResult(value: unknown): string[] {
@@ -136,9 +192,10 @@ export const OptionListCard: FC<OptionListCardProps> = ({
             data.callId,
             runtime.events,
             runtime.pendingActions,
+            data.fallbackCallId,
           )
         : undefined,
-    [data.callId, runtime],
+    [data.callId, data.fallbackCallId, runtime],
   );
 
   const livePendingAction =

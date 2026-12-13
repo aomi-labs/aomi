@@ -11,7 +11,7 @@ import {
   XCircleIcon,
 } from "@/icons/ui-icons";
 import { AomiButton } from "@/ui/aomi/button";
-import { findUserInputAction } from "./option-list";
+import { findUserInputAction, resolveUserInputCallIds } from "./option-list";
 import {
   asRecord,
   asString,
@@ -31,6 +31,7 @@ const FIELD_TYPES = new Set([
 
 export type ElicitationFormData = {
   callId: string;
+  fallbackCallId?: string;
   title: string;
   description?: string;
   fields: UserInputField[];
@@ -90,10 +91,13 @@ export function parseElicitInput(
   }
   if (fields.length === 0) return { success: false };
 
+  const { callId, fallbackCallId } = resolveUserInputCallIds(part, source);
+
   return {
     success: true,
     data: {
-      callId: asString(source.call_id)?.trim() || part.toolCallId,
+      callId,
+      fallbackCallId,
       title,
       description: asString(source.description)?.trim() || undefined,
       fields,
@@ -163,9 +167,10 @@ export const ElicitationFormCard: FC<ElicitationFormCardProps> = ({
             data.callId,
             runtime.events,
             runtime.pendingActions,
+            data.fallbackCallId,
           )
         : undefined,
-    [data.callId, runtime],
+    [data.callId, data.fallbackCallId, runtime],
   );
 
   const livePendingAction =

@@ -640,4 +640,37 @@ describe("AssistantTurnParts lifecycle", () => {
     );
     expect(result.answerParts).toHaveLength(1);
   });
+
+  it("shows 'Waiting for your input' instead of 'Waiting for your signature' when awaiting a user_input action", () => {
+    state.running = false;
+    state.turnState = "awaiting_action";
+    state.events = [
+      {
+        type: "turn_state_changed",
+        turn_id: "turn-1",
+        state: "awaiting_action",
+      },
+      {
+        type: "action",
+        id: "act_ui_wait_1",
+        turn_id: "turn-1",
+        revision: 1,
+        state: "pending",
+        request: {
+          type: "user_input",
+          call_id: "call-1",
+          kind: "options",
+          prompt: "Pick route",
+          multi_select: false,
+          options: [{ id: "best", label: "Best price" }],
+        },
+      },
+    ];
+
+    const view = render(<AssistantTurnParts />);
+    expect(view.getByText("Waiting for your input")).toBeInTheDocument();
+    expect(
+      view.queryByText("Waiting for your signature"),
+    ).not.toBeInTheDocument();
+  });
 });
