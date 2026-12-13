@@ -646,9 +646,7 @@ function projectVisibleEvents(
 
 /**
  * Keeps the previous object of every message whose projection did not change.
- * Each snapshot rebuilds every message, and assistant-ui caches conversion by
- * object identity, so without this every finished turn re-renders on every
- * runtime update. Pass a fresh sharer per chat.
+ * assistant-ui caches by object identity. Use one sharer per chat.
  */
 export function createMessageSharer() {
   let previous: readonly ThreadMessageLike[] = [];
@@ -746,7 +744,7 @@ export function projectDurableRuntimeState(
   // Scoped ACKs can precede their durable events in bounded history. Retain
   // the actual outcome across newer turns, without changing the audit ledger.
   const acknowledged = new Map(
-    (terminalTurns ?? []).map((turn) => [turn.turnId, turn.state]),
+    terminalTurns.map((turn) => [turn.turnId, turn.state]),
   );
   if (stoppedTurnId && !acknowledged.has(stoppedTurnId))
     acknowledged.set(stoppedTurnId, "interrupted");
@@ -781,7 +779,7 @@ export function projectDurableRuntimeState(
   // The Stopped trace already says a user's own Stop ended the turn; the
   // interrupt notice is for runs something else interrupted.
   const userStopped = new Set(
-    (terminalTurns ?? []).filter((t) => t.state === "interrupted").map((t) => t.turnId),
+    terminalTurns.filter((t) => t.state === "interrupted").map((t) => t.turnId),
   );
   const history = visible.filter(
     (event) =>
@@ -804,10 +802,9 @@ export function projectDurableRuntimeState(
   const start = last !== undefined ? roots.indexOf(last) : -1;
   const tail = start >= 0 && roots.slice(start).every(id => id === last)
     ? history.slice(start) : [];
-  const prefix = tail.length
-    ? messages.slice(0, messages.length - projectVisibleEvents(tail).length)
-    : [];
-  const prefixUsers = countUsers(prefix);
+  const tailMessages = tail.length ? projectVisibleEvents(tail) : [];
+  const prefix = tail.length ? messages.slice(0, messages.length - tailMessages.length) : [];
+  const prefixUsers = userCount - countUsers(tailMessages);
 
   function active(message: MessageEvent) {
     const key = message.message_key ?? "";
