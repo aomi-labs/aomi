@@ -26,6 +26,8 @@ import {
   PromotedToolParts,
   resolvePromotedToolParts,
 } from "./tool-ui/registry";
+import { InlineCommitCard } from "./tool-ui/inline-commit-card";
+import type { CommitView } from "@aomi-labs/client";
 
 /** What the runtime projects onto an assistant message for its turn. */
 type TurnMetadata = {
@@ -299,6 +301,12 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
   if (live) lastLive.current = messageId;
   const leaving =
     !hasTrace && outcome === "complete" && lastLive.current === messageId;
+  // Surface active Tier 1A commits (awaiting_approval / needs_signature)
+  // owned by this turn inline, deduplicating multi-leg batches to their leader.
+  const activeInlineCommits = selectTurnInlineCommits(
+    runtime?.commits ?? [],
+    isLast,
+  );
   return (
     <>
       {(hasTrace || leaving) && (
@@ -326,6 +334,9 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
         />
       )}
       <PromotedToolParts parts={promotedParts} />
+      {activeInlineCommits.map((commit) => (
+        <InlineCommitCard key={commit.commit_id} commit={commit} />
+      ))}
       {answerParts.map((part, index) =>
         part.text ? (
           <div
@@ -351,3 +362,27 @@ const TurnFailureFallback: FC = () => (
     This run failed before it could finish.
   </p>
 );
+
+function selectTurnInlineCommits(
+  commits: readonly CommitView[],
+  isLast: boolean,
+): CommitView[] {
+  if (!isLast || commits.length === 0) return [];
+  const seenBatches = new Set<string>();
+  const active: CommitView[] = [];
+  for (const commit of commits) {
+    if (
+      commit.state !== "awaiting_approval" &&
+      commit.state !== "needs_signature"
+    ) {
+      continue;
+    }
+    const batchId = commit.batch?.batch_id;
+    if (batchId) {
+      if (seenBatches.has(batchId)) continue;
+      seenBatches.add(batchId);
+    }
+    active.push(commit);
+  }
+  return active;
+}

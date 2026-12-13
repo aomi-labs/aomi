@@ -94,7 +94,7 @@ export type EvmCommitTransaction = Extract<
 type EvmSignableCommit = Extract<SignableCommit, { kind: "evm_transaction" }>;
 /** A commit review in the Action vocabulary rendered by TransactionReview. */
 export type CommitReview =
-  | Exclude<ActionRequest, { type: "sign" }>
+  | Exclude<ActionRequest, { type: "sign" | "user_input" }>
   | SignCommitReview;
 type SignCommitReview = Extract<ActionRequest, { type: "sign" }> & {
   /** Set on a message commit's review (`executionKind: "evm_message"`,

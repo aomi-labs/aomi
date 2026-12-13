@@ -66,7 +66,8 @@ export function reviewEligibility(
 ):
   | { state: "eligible" | "blocked" | "unresolved"; reason?: string }
   | undefined {
-  if (request?.transactionSafety) {
+  if (!request || request.type === "user_input") return undefined;
+  if (request.transactionSafety) {
     const { assessment, decision, authority } = request.transactionSafety;
     const eligibility =
       authority.eligibility !== "eligible"

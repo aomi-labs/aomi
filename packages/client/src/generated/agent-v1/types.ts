@@ -2173,7 +2173,46 @@ export interface components {
       | (components["schemas"]["SigningRequest"] & {
           /** @constant */
           type: "sign";
+        })
+      | (components["schemas"]["UserInputRequest"] & {
+          /** @constant */
+          type: "user_input";
         });
+    UserInputOption: {
+      id: string;
+      label: string;
+      description?: string;
+      badge?: string;
+    };
+    UserInputField: {
+      name: string;
+      label: string;
+      /** @enum {string} */
+      field_type: "text" | "number" | "select" | "radio" | "boolean";
+      required?: boolean;
+      description?: string;
+      placeholder?: string;
+      default_value?: unknown;
+      options?: components["schemas"]["UserInputOption"][];
+    };
+    UserInputRequest:
+      | {
+          call_id: string;
+          /** @constant */
+          kind: "options";
+          prompt: string;
+          multi_select?: boolean;
+          options: components["schemas"]["UserInputOption"][];
+        }
+      | {
+          call_id: string;
+          /** @constant */
+          kind: "form";
+          title: string;
+          description?: string;
+          fields: components["schemas"]["UserInputField"][];
+          submit_label?: string;
+        };
     AssembledEvmTransaction: {
       chain_id: number;
       from: string;
@@ -2305,6 +2344,11 @@ export interface components {
           /** @constant */
           status: "rejected";
           reason: string;
+        }
+      | {
+          /** @constant */
+          status: "user_input";
+          value: unknown;
         };
     TransactionResult: {
       id: string;

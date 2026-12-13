@@ -135,7 +135,10 @@ function toolRecord(
 }
 
 /** A card's fields for transaction `index` of a wallet request. */
-function requestCard(request: Action["request"], index: number) {
+function requestCard(
+  request: Exclude<Action["request"], { type: "user_input" }>,
+  index: number,
+) {
   const raw = (request.type === "sign"
     ? request
     : request.transactions[index]) as unknown as RecordValue;
@@ -273,6 +276,7 @@ export function selectActivity(
   const actionOrder = new Map<string, number>();
   for (const event of ordered) {
     if (event.type === "action") {
+      if (event.request.type === "user_input") continue;
       if (!actionOrder.has(event.id)) actionOrder.set(event.id, event.sequence);
       const prior = actions.get(event.id);
       if (!prior || prior.revision <= event.revision)
@@ -421,6 +425,7 @@ export function selectActivity(
     }
   }
   for (const action of pendingActions) {
+    if (action.request.type === "user_input") continue;
     const previous = actions.get(action.id);
     if (!previous || previous.revision <= action.revision)
       actions.set(action.id, action);
@@ -428,6 +433,7 @@ export function selectActivity(
   const transactions = [...staged.values()];
   for (const action of actions.values()) {
     const request = action.request;
+    if (request.type === "user_input") continue;
     const count = request.type === "sign" ? 1 : request.transactions.length;
     for (let index = 0; index < count; index++) {
       const linkedStage =
@@ -565,9 +571,11 @@ export function selectActivity(
     }
     // A batch member's own leg, else its place in the one request.
     const leg = commit.batch && commit.review.legs[commit.batch.index];
+    const target = leg || review;
+    if (target.type === "user_input") continue;
     transactions.push({
       ...row,
-      ...requestCard(leg || review, leg ? 0 : (commit.batch?.index ?? 0)),
+      ...requestCard(target, leg ? 0 : (commit.batch?.index ?? 0)),
     });
   }
   return {

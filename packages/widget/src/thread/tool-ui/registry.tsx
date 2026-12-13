@@ -17,6 +17,8 @@ import {
   SvmTokenHoldingsTable,
   TransactionsDataTable,
 } from "./data-table";
+import { ElicitationFormCard, parseElicitInput } from "./elicitation-form";
+import { OptionListCard, parseAskOptions } from "./option-list";
 import {
   asString,
   parseToolArgsRecord,
@@ -72,6 +74,16 @@ function entry<T>(spec: ToolUiEntry<T>): ToolUiEntry<unknown> {
  */
 export const TOOL_UI_REGISTRY: Readonly<Record<string, ToolUiEntry<unknown>>> =
   {
+    ask_options: entry({
+      tier: "1b-hitl",
+      parse: parseAskOptions,
+      Component: OptionListCard,
+    }),
+    elicit_input: entry({
+      tier: "1b-hitl",
+      parse: parseElicitInput,
+      Component: ElicitationFormCard,
+    }),
     evm_get_token_holdings: entry({
       tier: "1b-read",
       parse: parseEvmHoldings,
