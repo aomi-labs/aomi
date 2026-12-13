@@ -6,12 +6,12 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ActionRequest } from "@aomi-labs/client";
+import type { WalletActionRequest } from "@aomi-labs/client";
 import { TransactionReview } from "./transaction-review";
 import { simulation } from "./test-fixtures";
 
 const SIGNER = "0x1111111111111111111111111111111111111111";
-const transactions = (count: number): ActionRequest => ({
+const transactions = (count: number): WalletActionRequest => ({
   type: "execute_evm",
   transactions: Array.from({ length: count }, (_, index) => ({
     chain_id: 8453,
@@ -23,7 +23,7 @@ const transactions = (count: number): ActionRequest => ({
   })),
   simulation: simulation(),
 });
-const message: ActionRequest = {
+const message: WalletActionRequest = {
   type: "sign",
   requestId: "evm-message:abc",
   chainFamily: "evm",
@@ -35,7 +35,7 @@ const message: ActionRequest = {
 };
 
 function show(
-  request: ActionRequest,
+  request: WalletActionRequest,
   props: Partial<Parameters<typeof TransactionReview>[0]> = {},
 ) {
   return render(

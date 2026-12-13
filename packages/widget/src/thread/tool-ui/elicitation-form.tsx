@@ -1,36 +1,32 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import type { UserInputField, UserInputOption } from "@aomi-labs/client";
-import { useOptionalAomiRuntime } from "@aomi-labs/react";
+import type { UserInputField } from "@aomi-labs/client";
+import {
+  parseOptions,
+  userInputIds,
+  useUserInput,
+  type CallIds,
+  type InputProps,
+} from "./use-user-input";
 import type { ToolCallMessagePart } from "@assistant-ui/react";
-import { type FC, type FormEvent, useMemo, useState } from "react";
+import { type FC, type FormEvent, useState } from "react";
 import {
   CheckCircleIcon,
   SlidersHorizontalIcon,
   XCircleIcon,
 } from "@/icons/ui-icons";
 import { AomiButton } from "@/ui/aomi/button";
-import { findUserInputAction } from "./option-list";
 import {
   asRecord,
   asString,
-  parseToolArgsRecord,
-  parseToolResultRecord,
+  parseToolPayload,
   type ParseResult,
-  type ToolUiRendererProps,
 } from "./types";
 
-const FIELD_TYPES = new Set([
-  "text",
-  "number",
-  "select",
-  "radio",
-  "boolean",
-]);
+const FIELD_TYPES = new Set(["text", "number", "select", "radio", "boolean"]);
 
-export type ElicitationFormData = {
-  callId: string;
+export type ElicitationFormData = CallIds & {
   title: string;
   description?: string;
   fields: UserInputField[];
@@ -40,8 +36,7 @@ export type ElicitationFormData = {
 export function parseElicitInput(
   part: ToolCallMessagePart,
 ): ParseResult<ElicitationFormData> {
-  if (part.isError) return { success: false };
-  const source = parseToolResultRecord(part) ?? parseToolArgsRecord(part);
+  const source = parseToolPayload(part);
   if (!source) return { success: false };
   const title = asString(source.title)?.trim();
   const rawFields = Array.isArray(source.fields) ? source.fields : null;
@@ -59,22 +54,11 @@ export function parseElicitInput(
     if (!name || !label || !fieldType || !FIELD_TYPES.has(fieldType)) continue;
     if (seen.has(name)) continue;
     seen.add(name);
-    const options: UserInputOption[] = [];
-    if (Array.isArray(rec.options)) {
-      for (const optRaw of rec.options) {
-        const optRec = asRecord(optRaw);
-        const id = asString(optRec?.id)?.trim();
-        const optLabel = asString(optRec?.label)?.trim();
-        if (id && optLabel) {
-          options.push({
-            id,
-            label: optLabel,
-            description: asString(optRec?.description)?.trim() || undefined,
-          });
-        }
-      }
-    }
-    if ((fieldType === "select" || fieldType === "radio") && options.length === 0) {
+    const options = parseOptions(rec.options);
+    if (
+      (fieldType === "select" || fieldType === "radio") &&
+      options.length === 0
+    ) {
       continue;
     }
     fields.push({
@@ -93,7 +77,7 @@ export function parseElicitInput(
   return {
     success: true,
     data: {
-      callId: asString(source.call_id)?.trim() || part.toolCallId,
+      ...userInputIds(part.toolCallId, source.call_id),
       title,
       description: asString(source.description)?.trim() || undefined,
       fields,
@@ -109,7 +93,10 @@ function initialFormValues(
   for (const field of fields) {
     if (field.field_type === "boolean") {
       init[field.name] = field.default_value === true;
-    } else if (field.default_value !== undefined && field.default_value !== null) {
+    } else if (
+      field.default_value !== undefined &&
+      field.default_value !== null
+    ) {
       init[field.name] = String(field.default_value);
     } else if (
       (field.field_type === "radio" || field.field_type === "select") &&
@@ -123,10 +110,7 @@ function initialFormValues(
   return init;
 }
 
-function formatReceiptValue(
-  field: UserInputField,
-  value: unknown,
-): string {
+function formatReceiptValue(field: UserInputField, value: unknown): string {
   if (value === undefined || value === null || value === "") return "—";
   if (typeof value === "boolean") return value ? "Yes" : "No";
   const str = String(value);
@@ -134,63 +118,21 @@ function formatReceiptValue(
   return opt ? opt.label : str;
 }
 
-export type ElicitationFormCardProps = ToolUiRendererProps<ElicitationFormData> & {
-  onSubmitFallback?: (values: Record<string, unknown>) => Promise<void> | void;
-  onCancelFallback?: () => Promise<void> | void;
-};
+export type ElicitationFormCardProps = InputProps<
+  ElicitationFormData,
+  Record<string, unknown>
+>;
 
-export const ElicitationFormCard: FC<ElicitationFormCardProps> = ({
-  data,
-  onSubmitFallback,
-  onCancelFallback,
-}) => {
-  const runtime = useOptionalAomiRuntime();
-  const [values, setValues] = useState<Record<string, string | boolean>>(() =>
-    initialFormValues(data.fields),
-  );
-  const [localReceipt, setLocalReceipt] = useState<
-    | { kind: "completed"; values: Record<string, unknown> }
-    | { kind: "rejected"; reason: string }
-    | null
-  >(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
+export const ElicitationFormCard: FC<ElicitationFormCardProps> = (props) => {
+  const { data } = props;
+  const { busy, error, setError, canSubmit, canCancel, receipt, respond } =
+    useUserInput(props);
+  const [values, setValues] = useState(() => initialFormValues(data.fields));
+  const controlsDisabled = busy || !canSubmit;
 
-  const action = useMemo(
-    () =>
-      runtime
-        ? findUserInputAction(
-            data.callId,
-            runtime.events,
-            runtime.pendingActions,
-          )
-        : undefined,
-    [data.callId, runtime],
-  );
-
-  const receipt = useMemo(() => {
-    if (action && action.state !== "pending") {
-      if (action.state === "completed" && action.result?.status === "user_input") {
-        return {
-          kind: "completed" as const,
-          values: asRecord(action.result.value) ?? {},
-        };
-      }
-      const reason =
-        action.result?.status === "rejected"
-          ? action.result.reason
-          : action.state === "expired"
-            ? "Prompt expired"
-            : "Dismissed";
-      return { kind: "rejected" as const, reason };
-    }
-    return localReceipt;
-  }, [action, localReceipt]);
-
-  const handleSubmit = async (event: FormEvent) => {
+  const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
-    if (busy) return;
-    setError(undefined);
+    if (controlsDisabled) return;
 
     const payload: Record<string, unknown> = {};
     for (const field of data.fields) {
@@ -217,64 +159,27 @@ export const ElicitationFormCard: FC<ElicitationFormCardProps> = ({
       }
     }
 
-    setBusy(true);
-    try {
-      if (action && runtime) {
-        await runtime.respondToAction(action.id, {
-          status: "user_input",
-          value: payload,
-        });
-      } else if (onSubmitFallback) {
-        await onSubmitFallback(payload);
-      }
-      setLocalReceipt({ kind: "completed", values: payload });
-    } catch (caught) {
-      setError(
-        caught instanceof Error
-          ? caught.message
-          : "Couldn't submit form. Try again.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleCancel = async () => {
-    if (busy) return;
-    setBusy(true);
-    setError(undefined);
-    try {
-      if (action && runtime) {
-        await runtime.rejectAction(action.id, "Cancelled by user");
-      } else if (onCancelFallback) {
-        await onCancelFallback();
-      }
-      setLocalReceipt({ kind: "rejected", reason: "Cancelled" });
-    } catch (caught) {
-      setError(
-        caught instanceof Error ? caught.message : "Couldn't cancel form.",
-      );
-    } finally {
-      setBusy(false);
-    }
+    void respond(payload);
   };
 
   if (receipt) {
+    const result =
+      receipt.kind === "completed" ? asRecord(receipt.value) : null;
     return (
       <div
         data-tier="1b-hitl"
         data-tool-ui="elicit_input"
         data-receipt-state={receipt.kind}
-        className="aui-elicitation-receipt my-2 rounded-card border border-aomi-border bg-aomi-raised/60 px-3.5 py-2.5"
+        className="aui-elicitation-receipt rounded-card border-aomi-border bg-aomi-raised/60 my-2 border px-3.5 py-2.5"
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             {receipt.kind === "completed" ? (
-              <CheckCircleIcon className="size-4 shrink-0 text-aomi-success" />
+              <CheckCircleIcon className="text-aomi-success size-4 shrink-0" />
             ) : (
-              <XCircleIcon className="size-4 shrink-0 text-aomi-muted" />
+              <XCircleIcon className="text-aomi-muted size-4 shrink-0" />
             )}
-            <span className="font-medium text-aomi-fg type-meta">
+            <span className="text-aomi-fg type-meta font-medium">
               {data.title}
             </span>
           </div>
@@ -285,10 +190,13 @@ export const ElicitationFormCard: FC<ElicitationFormCardProps> = ({
         {receipt.kind === "completed" ? (
           <dl className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
             {data.fields.map((field) => (
-              <div key={field.name} className="flex items-center gap-1.5 type-meta">
+              <div
+                key={field.name}
+                className="type-meta flex items-center gap-1.5"
+              >
                 <dt className="text-aomi-muted">{field.label}:</dt>
-                <dd className="font-medium text-aomi-fg">
-                  {formatReceiptValue(field, receipt.values[field.name])}
+                <dd className="text-aomi-fg font-medium">
+                  {formatReceiptValue(field, result?.[field.name])}
                 </dd>
               </div>
             ))}
@@ -300,18 +208,19 @@ export const ElicitationFormCard: FC<ElicitationFormCardProps> = ({
 
   return (
     <form
-      onSubmit={(event) => void handleSubmit(event)}
+      onSubmit={handleSubmit}
       data-tier="1b-hitl"
       data-tool-ui="elicit_input"
-      className="aui-elicitation-form my-2 overflow-hidden rounded-card border border-aomi-border bg-aomi-surface"
+      data-action-bound={canSubmit || canCancel ? "true" : "false"}
+      className="aui-elicitation-form rounded-card border-aomi-border bg-aomi-surface my-2 overflow-hidden border"
     >
-      <div className="border-b border-aomi-border bg-aomi-raised px-3.5 py-2.5">
+      <div className="border-aomi-border bg-aomi-raised border-b px-3.5 py-2.5">
         <div className="flex items-center gap-2">
-          <SlidersHorizontalIcon className="size-4 shrink-0 text-aomi-muted" />
-          <p className="font-medium text-aomi-fg type-row">{data.title}</p>
+          <SlidersHorizontalIcon className="text-aomi-muted size-4 shrink-0" />
+          <p className="text-aomi-fg type-row font-medium">{data.title}</p>
         </div>
         {data.description ? (
-          <p className="mt-0.5 text-aomi-muted type-meta">{data.description}</p>
+          <p className="text-aomi-muted type-meta mt-0.5">{data.description}</p>
         ) : null}
       </div>
 
@@ -319,16 +228,18 @@ export const ElicitationFormCard: FC<ElicitationFormCardProps> = ({
         {data.fields.map((field) => {
           const id = `elicit-${data.callId}-${field.name}`;
           const current = values[field.name];
+          const update = (value: string | boolean) =>
+            setValues((prev) => ({ ...prev, [field.name]: value }));
           return (
             <div key={field.name} className="flex flex-col gap-1">
               {field.field_type !== "boolean" ? (
                 <label
                   htmlFor={id}
-                  className="font-medium text-aomi-fg type-meta"
+                  className="text-aomi-fg type-meta font-medium"
                 >
                   {field.label}
                   {field.required ? (
-                    <span className="ml-0.5 text-aomi-danger">*</span>
+                    <span className="text-aomi-danger ml-0.5">*</span>
                   ) : null}
                 </label>
               ) : null}
@@ -345,9 +256,9 @@ export const ElicitationFormCard: FC<ElicitationFormCardProps> = ({
                       <label
                         key={opt.id}
                         className={cn(
-                          "inline-flex cursor-pointer items-center gap-1.5 rounded-control border px-2.5 py-1.5 type-meta transition-colors",
+                          "rounded-control type-meta inline-flex cursor-pointer items-center gap-1.5 border px-2.5 py-1.5 transition-colors",
                           checked
-                            ? "border-aomi-fg bg-aomi-raised font-medium text-aomi-fg"
+                            ? "border-aomi-fg bg-aomi-raised text-aomi-fg font-medium"
                             : "border-aomi-border bg-aomi-surface text-aomi-muted hover:text-aomi-fg",
                         )}
                       >
@@ -356,13 +267,8 @@ export const ElicitationFormCard: FC<ElicitationFormCardProps> = ({
                           name={id}
                           value={opt.id}
                           checked={checked}
-                          disabled={busy}
-                          onChange={() =>
-                            setValues((prev) => ({
-                              ...prev,
-                              [field.name]: opt.id,
-                            }))
-                          }
+                          disabled={controlsDisabled}
+                          onChange={() => update(opt.id)}
                           className="accent-current"
                         />
                         <span>{opt.label}</span>
@@ -374,14 +280,9 @@ export const ElicitationFormCard: FC<ElicitationFormCardProps> = ({
                 <select
                   id={id}
                   value={typeof current === "string" ? current : ""}
-                  disabled={busy}
-                  onChange={(event) =>
-                    setValues((prev) => ({
-                      ...prev,
-                      [field.name]: event.target.value,
-                    }))
-                  }
-                  className="rounded-control border border-aomi-border bg-aomi-surface px-2.5 py-1.5 text-aomi-fg type-meta outline-none focus:border-aomi-fg"
+                  disabled={controlsDisabled}
+                  onChange={(event) => update(event.target.value)}
+                  className="rounded-control border-aomi-border bg-aomi-surface text-aomi-fg type-meta focus:border-aomi-fg border px-2.5 py-1.5 outline-none"
                 >
                   {field.options.map((opt) => (
                     <option key={opt.id} value={opt.id}>
@@ -390,18 +291,13 @@ export const ElicitationFormCard: FC<ElicitationFormCardProps> = ({
                   ))}
                 </select>
               ) : field.field_type === "boolean" ? (
-                <label className="inline-flex cursor-pointer items-center gap-2 text-aomi-fg type-meta">
+                <label className="text-aomi-fg type-meta inline-flex cursor-pointer items-center gap-2">
                   <input
                     id={id}
                     type="checkbox"
                     checked={Boolean(current)}
-                    disabled={busy}
-                    onChange={(event) =>
-                      setValues((prev) => ({
-                        ...prev,
-                        [field.name]: event.target.checked,
-                      }))
-                    }
+                    disabled={controlsDisabled}
+                    onChange={(event) => update(event.target.checked)}
                     className="size-4 accent-current"
                   />
                   <span className="font-medium">{field.label}</span>
@@ -413,14 +309,9 @@ export const ElicitationFormCard: FC<ElicitationFormCardProps> = ({
                   step={field.field_type === "number" ? "any" : undefined}
                   value={typeof current === "string" ? current : ""}
                   placeholder={field.placeholder}
-                  disabled={busy}
-                  onChange={(event) =>
-                    setValues((prev) => ({
-                      ...prev,
-                      [field.name]: event.target.value,
-                    }))
-                  }
-                  className="rounded-control border border-aomi-border bg-aomi-surface px-2.5 py-1.5 text-aomi-fg placeholder:text-aomi-muted type-meta outline-none focus:border-aomi-fg"
+                  disabled={controlsDisabled}
+                  onChange={(event) => update(event.target.value)}
+                  className="rounded-control border-aomi-border bg-aomi-surface text-aomi-fg placeholder:text-aomi-muted type-meta focus:border-aomi-fg border px-2.5 py-1.5 outline-none"
                 />
               )}
 
@@ -442,13 +333,13 @@ export const ElicitationFormCard: FC<ElicitationFormCardProps> = ({
         <div className="mt-1 flex items-center justify-between gap-2">
           <button
             type="button"
-            disabled={busy}
-            onClick={() => void handleCancel()}
-            className="text-aomi-muted type-meta transition-colors hover:text-aomi-fg disabled:opacity-50"
+            disabled={busy || !canCancel}
+            onClick={() => void respond()}
+            className="text-aomi-muted type-meta hover:text-aomi-fg transition-colors disabled:opacity-50"
           >
             Cancel
           </button>
-          <AomiButton type="submit" size="sm" disabled={busy}>
+          <AomiButton type="submit" size="sm" disabled={controlsDisabled}>
             {busy ? "Submitting…" : data.submitLabel}
           </AomiButton>
         </div>

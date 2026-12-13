@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { type FC, useRef } from "react";
+import { type FC, useMemo, useRef } from "react";
 import {
   useMessage,
   type TextMessagePart,
@@ -14,7 +14,7 @@ import {
   walletContinuationPending,
   type TaskRunState,
 } from "@aomi-labs/react";
-import type { Event, TurnState } from "@aomi-labs/client";
+import type { Action, Event, TurnState } from "@aomi-labs/client";
 import { buildTraceItems } from "@aomi-labs/client/trace";
 import { isWorkLimitPause } from "./notice-codes";
 import {
@@ -307,6 +307,28 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
     runtime?.commits ?? [],
     isLast,
   );
+  const turnPendingActions = useMemo(() => {
+    const latestById = new Map<string, Action>();
+    for (const action of [...events, ...(runtime?.pendingActions ?? [])]) {
+      if (action.type !== "action") continue;
+      if (turnId && action.turn_id !== turnId) continue;
+      const prev = latestById.get(action.id);
+      if (!prev || action.revision >= prev.revision) {
+        latestById.set(action.id, action);
+      }
+    }
+    return [...latestById.values()].filter((action) => action.state === "pending");
+  }, [events, runtime?.pendingActions, turnId]);
+  const hasPendingWalletAction =
+    activeInlineCommits.length > 0 ||
+    turnPendingActions.some((action) => action.request.type !== "user_input");
+  const hasPendingUserInput =
+    promotedParts.some((part) => part.tier === "1b-hitl") ||
+    turnPendingActions.some((action) => action.request.type === "user_input");
+  const waitingLabel =
+    waiting && hasPendingUserInput && !hasPendingWalletAction
+      ? "Waiting for your input"
+      : "Waiting for your signature";
   return (
     <>
       {(hasTrace || leaving) && (
@@ -322,6 +344,7 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
           revealed={traceItems.length}
           collapseReady={!live}
           waiting={waiting}
+          waitingLabel={waitingLabel}
           sending={sending}
           leaving={leaving}
           startedAtMs={startedAtMs}

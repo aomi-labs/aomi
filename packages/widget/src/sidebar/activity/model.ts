@@ -604,5 +604,8 @@ export function selectLegacyReviewAction(
       .map((transaction) => transaction.action?.id)
       .filter((id): id is string => Boolean(id)),
   );
-  return actions.find((action) => !durableActionIds.has(action.id));
+  return actions.find(
+    (action) =>
+      action.request.type !== "user_input" && !durableActionIds.has(action.id),
+  );
 }
