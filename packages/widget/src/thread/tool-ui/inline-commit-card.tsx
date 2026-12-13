@@ -66,7 +66,7 @@ export const InlineCommitCard: FC<{ commit: CommitView }> = ({ commit }) => {
             {commitSummaryLabel(commit)}
           </span>
         </div>
-        <span className="border-aomi-border bg-aomi-surface text-aomi-muted rounded-full border px-2 py-0.5 text-[10.5px] font-medium">
+        <span className="border-aomi-border bg-aomi-surface text-aomi-muted rounded-full border px-2 py-0.5 type-label font-medium">
           {lifecycle.label}
         </span>
       </div>
@@ -81,7 +81,7 @@ export const InlineCommitCard: FC<{ commit: CommitView }> = ({ commit }) => {
         {notices.map((notice) => (
           <div
             key={notice}
-            className="rounded-control border-aomi-border bg-aomi-raised/70 text-aomi-fg type-meta flex items-start gap-2 border px-2.5 py-2"
+            className="rounded-control border-aomi-border bg-aomi-raised text-aomi-fg type-meta flex items-start gap-2 border px-2.5 py-2"
           >
             <WarningIcon className="text-aomi-warning mt-0.5 size-3.5 shrink-0" />
             <span>{notice}</span>

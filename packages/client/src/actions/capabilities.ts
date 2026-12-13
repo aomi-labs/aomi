@@ -1,4 +1,4 @@
-import type { Action, ActionRequest, ActionResult } from "../agent/types";
+import type { SessionAction as Action, ActionRequest, ActionResult } from "../agent/types";
 
 import { reviewEligibility } from "../commit-lifecycle";
 

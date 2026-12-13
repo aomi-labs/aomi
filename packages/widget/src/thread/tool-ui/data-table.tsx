@@ -140,7 +140,7 @@ function ToolDataTable<Row extends { id: string }>({
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left">
             <thead>
-              <tr className="border-b border-aomi-border bg-aomi-raised/50">
+              <tr className="border-b border-aomi-border bg-aomi-raised">
                 {columns.map((column) => {
                   const active = sort.label === column.label;
                   const SortIcon = !active
@@ -195,7 +195,7 @@ function ToolDataTable<Row extends { id: string }>({
               {visibleRows.map((row) => (
                 <tr
                   key={row.id}
-                  className="border-b border-aomi-border/60 last:border-b-0 hover:bg-aomi-raised/40"
+                  className="border-b border-aomi-border last:border-b-0 hover:bg-aomi-hover"
                 >
                   {columns.map((column) => (
                     <td
@@ -216,7 +216,7 @@ function ToolDataTable<Row extends { id: string }>({
       )}
 
       {(canExpand || notice) && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-aomi-border bg-aomi-raised/40 px-3.5 py-2 type-meta">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-aomi-border bg-aomi-raised px-3.5 py-2 type-meta">
           <span className="text-aomi-muted">{notice ?? ""}</span>
           {canExpand ? (
             <button
@@ -420,7 +420,7 @@ export const EvmTokenHoldingsTable: FC<
         <div className="flex flex-col">
           {explorerLink(row.chainId, "token", row.tokenAddress, row.symbol)}
           {row.name && (
-            <span className="text-aomi-muted text-[11px]">{row.name}</span>
+            <span className="text-aomi-muted type-label">{row.name}</span>
           )}
         </div>
       ),
@@ -815,7 +815,7 @@ export const ApprovalsDataTable: FC<ToolUiRendererProps<ApprovalsData>> = ({
         row.unlimited ? Number.POSITIVE_INFINITY : Number(row.allowance) || 0,
       render: (row) =>
         row.unlimited ? (
-          <span className="inline-flex items-center rounded-full border border-aomi-danger/40 bg-aomi-danger/10 px-2 py-0.5 font-medium text-aomi-danger text-[11px]">
+          <span className="inline-flex items-center rounded-full border border-aomi-danger-line bg-aomi-danger-tint px-2 py-0.5 font-medium text-aomi-danger type-label">
             Unlimited
           </span>
         ) : (

@@ -91,7 +91,7 @@ export const OptionListCard: FC<OptionListCardProps> = (props) => {
         data-tier="1b-hitl"
         data-tool-ui="ask_options"
         data-receipt-state={receipt.kind}
-        className="aui-option-list-receipt rounded-card border-aomi-border bg-aomi-raised/60 my-2 flex items-center justify-between gap-3 border px-3.5 py-2.5"
+        className="aui-option-list-receipt rounded-card border-aomi-border bg-aomi-raised my-2 flex items-center justify-between gap-3 border px-3.5 py-2.5"
       >
         <div className="flex min-w-0 items-center gap-2">
           {receipt.kind === "completed" ? (
@@ -146,7 +146,7 @@ export const OptionListCard: FC<OptionListCardProps> = (props) => {
                 "rounded-control flex w-full items-center justify-between gap-3 border px-3 py-2.5 text-left transition-colors disabled:opacity-60",
                 isPicked
                   ? "border-aomi-fg bg-aomi-raised"
-                  : "border-aomi-border bg-aomi-surface hover:border-aomi-fg/40 hover:bg-aomi-raised/60",
+                  : "border-aomi-border bg-aomi-surface hover:border-aomi-muted hover:bg-aomi-hover",
               )}
             >
               <div className="min-w-0 flex-1">
@@ -155,7 +155,7 @@ export const OptionListCard: FC<OptionListCardProps> = (props) => {
                     {option.label}
                   </span>
                   {option.badge ? (
-                    <span className="border-aomi-border bg-aomi-raised text-aomi-muted rounded-full border px-2 py-0.5 text-[10px] font-medium">
+                    <span className="border-aomi-border bg-aomi-raised text-aomi-muted rounded-full border px-2 py-0.5 type-label font-medium">
                       {option.badge}
                     </span>
                   ) : null}
@@ -173,7 +173,7 @@ export const OptionListCard: FC<OptionListCardProps> = (props) => {
                 ) : data.multiSelect ? (
                   <span
                     className={cn(
-                      "flex size-4 items-center justify-center rounded border",
+                      "flex size-4 items-center justify-center rounded-check border",
                       isPicked
                         ? "border-aomi-fg bg-aomi-fg text-aomi-bg"
                         : "border-aomi-border",

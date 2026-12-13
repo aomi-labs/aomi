@@ -146,7 +146,7 @@ export const PlanCard: FC<ToolUiRendererProps<PlanCardData>> = ({ data }) => {
 
 export function StepList({ steps }: { steps: PlanStepItem[] }) {
   return (
-    <ol className="divide-aomi-border/60 divide-y">
+    <ol className="divide-aomi-border divide-y">
       {steps.map((step) => (
         <li
           key={step.id}
@@ -179,13 +179,13 @@ export function StepList({ steps }: { steps: PlanStepItem[] }) {
                 {step.title}
               </span>
               {step.badge ? (
-                <span className="border-aomi-border bg-aomi-raised text-aomi-muted rounded-full border px-2 py-0.5 text-[10px] font-medium">
+                <span className="border-aomi-border bg-aomi-raised text-aomi-muted rounded-full border px-2 py-0.5 type-label font-medium">
                   {step.badge}
                 </span>
               ) : null}
             </div>
             {step.description ? (
-              <p className="text-aomi-muted mt-0.5 text-[11px]">
+              <p className="text-aomi-muted mt-0.5 type-label">
                 {step.description}
               </p>
             ) : null}

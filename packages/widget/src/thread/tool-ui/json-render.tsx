@@ -125,10 +125,10 @@ const CopyableRow: FC<{ label?: string; value: string }> = ({
   }, [value]);
 
   return (
-    <div className="rounded-control border-aomi-border bg-aomi-raised/60 flex items-center justify-between gap-2 border px-2.5 py-1.5">
+    <div className="rounded-control border-aomi-border bg-aomi-raised flex items-center justify-between gap-2 border px-2.5 py-1.5">
       <div className="min-w-0">
         {label ? (
-          <div className="text-aomi-muted text-[11px]">{label}</div>
+          <div className="text-aomi-muted type-label">{label}</div>
         ) : null}
         <code className="text-aomi-fg type-meta block truncate font-mono">
           {value}
@@ -190,12 +190,12 @@ function toneClasses(tone: string | undefined): string {
   switch (tone) {
     case "positive":
     case "success":
-      return "border-aomi-success/40 bg-aomi-success/10 text-aomi-success";
+      return "border-aomi-success-line bg-aomi-success-tint text-aomi-success";
     case "negative":
     case "danger":
-      return "border-aomi-danger/40 bg-aomi-danger/10 text-aomi-danger";
+      return "border-aomi-danger-line bg-aomi-danger-tint text-aomi-danger";
     case "warning":
-      return "border-aomi-warning/40 bg-aomi-warning/10 text-aomi-warning";
+      return "border-aomi-warning-line bg-aomi-warning-tint text-aomi-warning";
     default:
       return "border-aomi-border bg-aomi-raised text-aomi-muted";
   }
@@ -257,7 +257,7 @@ function renderNode(
       const title = asString(props.title);
       const subtitle = asString(props.subtitle);
       return (
-        <div className="rounded-control border-aomi-border bg-aomi-raised/40 flex flex-col gap-2 border p-3">
+        <div className="rounded-control border-aomi-border bg-aomi-raised flex flex-col gap-2 border p-3">
           {title || subtitle ? (
             <div>
               {title ? (
@@ -306,13 +306,13 @@ function renderNode(
         <div className="rounded-control border-aomi-border bg-aomi-surface flex flex-col gap-0.5 border px-3 py-2.5">
           <span className="text-aomi-muted type-meta">{label}</span>
           <div className="flex items-baseline gap-2">
-            <span className="text-aomi-fg text-base font-semibold tabular-nums">
+            <span className="text-aomi-fg type-section font-semibold tabular-nums">
               {value}
             </span>
             {change ? (
               <span
                 className={cn(
-                  "text-[11px] font-medium tabular-nums",
+                  "type-label font-medium tabular-nums",
                   tone === "positive"
                     ? "text-aomi-success"
                     : tone === "negative"
@@ -334,7 +334,7 @@ function renderNode(
       return (
         <span
           className={cn(
-            "inline-flex w-fit items-center rounded-full border px-2 py-0.5 text-[11px] font-medium",
+            "inline-flex w-fit items-center rounded-full border px-2 py-0.5 type-label font-medium",
             toneClasses(asString(props.tone)),
           )}
         >
@@ -391,7 +391,7 @@ function renderNode(
         <div className="rounded-control border-aomi-border overflow-x-auto border">
           <table className="w-full border-collapse text-left">
             <thead>
-              <tr className="border-aomi-border bg-aomi-raised/60 border-b">
+              <tr className="border-aomi-border bg-aomi-raised border-b">
                 {columns.map((col) => (
                   <th
                     key={col.key}
@@ -409,7 +409,7 @@ function renderNode(
                 return (
                   <tr
                     key={rIdx}
-                    className="border-aomi-border/60 border-b last:border-b-0"
+                    className="border-aomi-border border-b last:border-b-0"
                   >
                     {columns.map((col, cIdx) => {
                       const cell = Array.isArray(rawRow)
@@ -478,7 +478,7 @@ function renderNode(
                 </div>
                 <div className="bg-aomi-raised h-2 w-full overflow-hidden rounded-full">
                   <div
-                    className="bg-aomi-fg/80 h-full rounded-full"
+                    className="bg-aomi-action-primary h-full rounded-full"
                     style={{ width: `${pct}%` }}
                   />
                 </div>
@@ -524,7 +524,7 @@ function renderNode(
         .filter((item) => item !== null);
       if (items.length === 0) return null;
       return (
-        <dl className="divide-aomi-border/60 rounded-control border-aomi-border bg-aomi-surface divide-y border">
+        <dl className="divide-aomi-border rounded-control border-aomi-border bg-aomi-surface divide-y border">
           {items.map((item) => (
             <div
               key={item.label}
@@ -571,7 +571,7 @@ export const AomiJsonRender: FC<ToolUiRendererProps<JsonRenderSpec>> = ({
         </span>
         <span
           role="status"
-          className="border-aomi-border bg-aomi-surface text-aomi-muted inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium"
+          className="border-aomi-border bg-aomi-surface text-aomi-muted inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 type-label font-medium"
         >
           <SparkleIcon className="size-3" />
           Generated view

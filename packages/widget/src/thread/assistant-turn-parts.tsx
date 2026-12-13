@@ -14,7 +14,7 @@ import {
   walletContinuationPending,
   type TaskRunState,
 } from "@aomi-labs/react";
-import type { Action, Event, TurnState } from "@aomi-labs/client";
+import type { SessionAction as Action, Event, TurnState } from "@aomi-labs/client";
 import { buildTraceItems } from "@aomi-labs/client/trace";
 import { isWorkLimitPause } from "./notice-codes";
 import {

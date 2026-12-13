@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import type {
-  Action,
+  SessionAction as Action,
   ActionAttempt,
   ActionResult,
   Session as ClientSession,

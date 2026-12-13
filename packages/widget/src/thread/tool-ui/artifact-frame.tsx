@@ -272,9 +272,9 @@ function renderFlowchartSvg(
         : `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`;
       const dash = edge.dashed ? ' stroke-dasharray="5 4"' : "";
       const labelEl = edge.label
-        ? `<rect x="${midX - Math.min(72, edge.label.length * 3.5 + 8)}" y="${midY - 9}" width="${Math.min(144, edge.label.length * 7 + 16)}" height="18" rx="4" fill="#ffffff" stroke="#e5e7eb" /><text x="${midX}" y="${midY + 3.5}" text-anchor="middle" font-size="10.5" fill="#4b5563">${escapeHtml(edge.label)}</text>`
+        ? `<rect x="${midX - Math.min(72, edge.label.length * 3.5 + 8)}" y="${midY - 9}" width="${Math.min(144, edge.label.length * 7 + 16)}" height="18" rx="4" fill="Canvas" stroke="ButtonBorder" /><text x="${midX}" y="${midY + 3.5}" text-anchor="middle" font-size="10.5" fill="CanvasText">${escapeHtml(edge.label)}</text>`
         : "";
-      return `<path d="${path}" fill="none" stroke="#6b7280" stroke-width="1.5"${dash} marker-end="url(#aomi-m-arrow)" />${labelEl}`;
+      return `<path d="${path}" fill="none" stroke="GrayText" stroke-width="1.5"${dash} marker-end="url(#aomi-m-arrow)" />${labelEl}`;
     })
     .join("");
 
@@ -289,13 +289,13 @@ function renderFlowchartSvg(
       );
       let shapeEl: string;
       if (node.shape === "diamond") {
-        shapeEl = `<polygon points="${cx},${pos.y - 4} ${pos.x + nodeW},${cy} ${cx},${pos.y + nodeH + 4} ${pos.x},${cy}" fill="#f9fafb" stroke="#374151" stroke-width="1.3" />`;
+        shapeEl = `<polygon points="${cx},${pos.y - 4} ${pos.x + nodeW},${cy} ${cx},${pos.y + nodeH + 4} ${pos.x},${cy}" fill="ButtonFace" stroke="CanvasText" stroke-width="1.3" />`;
       } else {
         const rx =
           node.shape === "circle" ? nodeH / 2 : node.shape === "round" ? 18 : 8;
-        shapeEl = `<rect x="${pos.x}" y="${pos.y}" width="${nodeW}" height="${nodeH}" rx="${rx}" fill="#f9fafb" stroke="#374151" stroke-width="1.3" />`;
+        shapeEl = `<rect x="${pos.x}" y="${pos.y}" width="${nodeW}" height="${nodeH}" rx="${rx}" fill="ButtonFace" stroke="CanvasText" stroke-width="1.3" />`;
       }
-      return `${shapeEl}<text x="${cx}" y="${cy + 4}" text-anchor="middle" font-size="12" font-weight="600" fill="#111827">${label}</text>`;
+      return `${shapeEl}<text x="${cx}" y="${cy + 4}" text-anchor="middle" font-size="12" font-weight="600" fill="CanvasText">${label}</text>`;
     })
     .join("");
 
@@ -304,7 +304,7 @@ function renderFlowchartSvg(
     svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" style="max-width:100%;height:auto;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
   <defs>
     <marker id="aomi-m-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#6b7280" />
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="GrayText" />
     </marker>
   </defs>
   ${edgeSvg}
@@ -373,9 +373,9 @@ function renderSequenceSvg(lines: string[]): MermaidRenderResult {
   const lifelines = participants
     .map((p) => {
       const x = xFor(p);
-      return `<rect x="${x - 56}" y="${topY}" width="112" height="${headerH}" rx="7" fill="#f9fafb" stroke="#374151" stroke-width="1.3" />
-      <text x="${x}" y="${topY + 21}" text-anchor="middle" font-size="12" font-weight="600" fill="#111827">${escapeHtml(p)}</text>
-      <line x1="${x}" y1="${topY + headerH}" x2="${x}" y2="${height - 16}" stroke="#d1d5db" stroke-dasharray="4 4" />`;
+      return `<rect x="${x - 56}" y="${topY}" width="112" height="${headerH}" rx="7" fill="ButtonFace" stroke="CanvasText" stroke-width="1.3" />
+      <text x="${x}" y="${topY + 21}" text-anchor="middle" font-size="12" font-weight="600" fill="CanvasText">${escapeHtml(p)}</text>
+      <line x1="${x}" y1="${topY + headerH}" x2="${x}" y2="${height - 16}" stroke="ButtonBorder" stroke-dasharray="4 4" />`;
     })
     .join("");
 
@@ -389,8 +389,8 @@ function renderSequenceSvg(lines: string[]): MermaidRenderResult {
       const label = escapeHtml(
         msg.text.length > 34 ? `${msg.text.slice(0, 33)}…` : msg.text,
       );
-      return `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="#374151" stroke-width="1.4"${dash} marker-end="url(#aomi-s-arrow)" />
-      <text x="${midX}" y="${y - 7}" text-anchor="middle" font-size="11" fill="#374151">${label}</text>`;
+      return `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="CanvasText" stroke-width="1.4"${dash} marker-end="url(#aomi-s-arrow)" />
+      <text x="${midX}" y="${y - 7}" text-anchor="middle" font-size="11" fill="CanvasText">${label}</text>`;
     })
     .join("");
 
@@ -399,7 +399,7 @@ function renderSequenceSvg(lines: string[]): MermaidRenderResult {
     svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" style="max-width:100%;height:auto;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
   <defs>
     <marker id="aomi-s-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#374151" />
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="CanvasText" />
     </marker>
   </defs>
   ${lifelines}
@@ -453,14 +453,14 @@ export function buildArtifactSrcDoc(
     } else {
       safeSvg = sanitizeSvgMarkup(content);
     }
-    const srcDoc = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${STATIC_CSP}"><style>html,body{margin:0;padding:16px;background:#ffffff;color:#111827;display:flex;align-items:center;justify-content:center;min-height:100%;box-sizing:border-box;}svg{max-width:100%;height:auto;}</style></head><body>${safeSvg}</body></html>`;
+    const srcDoc = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${STATIC_CSP}"><style>html,body{margin:0;padding:16px;background:Canvas;color:CanvasText;display:flex;align-items:center;justify-content:center;min-height:100%;box-sizing:border-box;}svg{max-width:100%;height:auto;}</style></head><body>${safeSvg}</body></html>`;
     return { srcDoc, sandbox: "" };
   }
 
   // HTML artifact: sandbox="allow-scripts" ONLY (no allow-same-origin).
   const resizeScript = `<script>(function(){var id=${JSON.stringify(frameId)};function report(){try{var h=Math.max(document.documentElement.scrollHeight||0,document.body?document.body.scrollHeight:0);window.parent.postMessage({type:"aomi:artifact-height",id:id,height:h},"*");}catch(_e){}}window.addEventListener("load",report);if(typeof ResizeObserver!=="undefined"){new ResizeObserver(report).observe(document.documentElement);}setTimeout(report,60);})();</script>`;
   const cspTag = `<meta http-equiv="Content-Security-Policy" content="${HTML_CSP}">`;
-  const baseStyle = `<style>*,*::before,*::after{box-sizing:border-box;}body{margin:0;padding:16px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#111827;background:#ffffff;line-height:1.5;}</style>`;
+  const baseStyle = `<style>*,*::before,*::after{box-sizing:border-box;}body{margin:0;padding:16px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:CanvasText;background:Canvas;line-height:1.5;}</style>`;
 
   const trimmed = content.trim();
   const isFullDoc =
@@ -551,7 +551,7 @@ export const SandboxedArtifactCard: FC<ArtifactPayload> = ({
     ) : (
       <pre
         className={cn(
-          "aui-artifact-code overflow-auto bg-aomi-bg/40 p-3 font-mono type-meta leading-relaxed text-aomi-fg",
+          "aui-artifact-code overflow-auto bg-aomi-bg p-3 font-mono type-meta leading-relaxed text-aomi-fg",
           isModal ? "max-h-[72vh]" : "max-h-96",
         )}
       >
@@ -572,7 +572,7 @@ export const SandboxedArtifactCard: FC<ArtifactPayload> = ({
           </span>
           <span
             role="status"
-            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-aomi-border bg-aomi-surface px-2 py-0.5 text-[10px] font-medium text-aomi-muted"
+            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-aomi-border bg-aomi-surface px-2 py-0.5 type-label font-medium text-aomi-muted"
           >
             <ShieldCheckIcon className="size-3" />
             Sandboxed preview
@@ -632,7 +632,7 @@ export const SandboxedArtifactCard: FC<ArtifactPayload> = ({
       </div>
 
       {built.fallbackReason && (
-        <div className="border-b border-aomi-border bg-aomi-raised/60 px-3 py-1.5 text-aomi-muted type-meta">
+        <div className="border-b border-aomi-border bg-aomi-raised px-3 py-1.5 text-aomi-muted type-meta">
           Showing source: {built.fallbackReason}.
         </div>
       )}
@@ -644,7 +644,7 @@ export const SandboxedArtifactCard: FC<ArtifactPayload> = ({
           <DialogHeader className="pr-8">
             <DialogTitle className="flex items-center gap-2 text-aomi-fg type-row font-semibold">
               <span>{heading}</span>
-              <span className="inline-flex items-center gap-1 rounded-full border border-aomi-border bg-aomi-raised px-2 py-0.5 text-[10px] font-medium text-aomi-muted">
+              <span className="inline-flex items-center gap-1 rounded-full border border-aomi-border bg-aomi-raised px-2 py-0.5 type-label font-medium text-aomi-muted">
                 <ShieldCheckIcon className="size-3" />
                 Sandboxed preview
               </span>
@@ -675,7 +675,7 @@ export const ArtifactCodeBlock: FC<SyntaxHighlighterProps> = ({
   const kind = normalizeArtifactKind(language);
   if (!kind) {
     return (
-      <pre className="aui-md-pre overflow-x-auto rounded-lg border border-border/50 bg-muted/30 p-3 type-meta leading-relaxed">
+      <pre className="aui-md-pre overflow-x-auto rounded-control border border-border/50 bg-muted/30 p-3 type-meta leading-relaxed">
         <code>{code}</code>
       </pre>
     );

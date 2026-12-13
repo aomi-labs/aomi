@@ -1,6 +1,6 @@
 "use client";
 
-import type { Action, UserInputOption } from "@aomi-labs/client";
+import type { SessionAction as Action, UserInputOption } from "@aomi-labs/client";
 import { useOptionalAomiRuntime } from "@aomi-labs/react";
 import { useMemo, useState } from "react";
 import { asRecord, asString, type ToolUiRendererProps } from "./types";
