@@ -102,7 +102,7 @@ vi.mock("./working-trace-rows", async (importOriginal) => ({
   prefersReducedMotion: () => true,
 }));
 
-import { AssistantTurnParts } from "./assistant-turn-parts";
+import { AssistantTurnParts, turnParts } from "./assistant-turn-parts";
 
 afterEach(cleanup);
 beforeEach(() => {
@@ -588,5 +588,56 @@ describe("AssistantTurnParts lifecycle", () => {
     expect(
       view.getByText(state.answerText).closest(".aui-working-answer"),
     ).toBeTruthy();
+  });
+
+  it("promotes registered crypto read tools and artifacts out of turnParts while preserving trace items", () => {
+    const result = turnParts({
+      messageId: "turn:turn-promoted",
+      metadata: { aomiTurnState: "complete" },
+      running: false,
+      isLast: true,
+      turnState: "complete",
+      events: [],
+      taskRuns: {},
+      content: [
+        {
+          type: "tool-call",
+          toolCallId: "call-holdings",
+          toolName: "evm_get_token_holdings",
+          args: {},
+          argsText: "{}",
+          result: {
+            chain_id: 8453,
+            chain_name: "Base",
+            holder: "0x1111111111111111111111111111111111111111",
+            items: [
+              {
+                token_address: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+                symbol: "USDC",
+                balance: "100",
+                value_usd: "100",
+              },
+            ],
+          },
+        } satisfies ToolCallMessagePart,
+        {
+          type: "tool-call",
+          toolCallId: "call-read",
+          toolName: "evm_call",
+          args: {},
+          argsText: "{}",
+          result: { raw: "0x1" },
+        } satisfies ToolCallMessagePart,
+        { type: "text", text: "You hold 100 USDC on Base." },
+      ],
+    });
+
+    expect(result.traceItems.length).toBe(2);
+    expect(result.promotedParts).toHaveLength(1);
+    expect(result.promotedParts[0].tier).toBe("1b-read");
+    expect(result.promotedParts[0].part.toolName).toBe(
+      "evm_get_token_holdings",
+    );
+    expect(result.answerParts).toHaveLength(1);
   });
 });

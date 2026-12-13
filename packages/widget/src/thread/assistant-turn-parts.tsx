@@ -22,6 +22,10 @@ import {
   WorkingTrace,
   type WorkingTraceOutcome,
 } from "./working-trace";
+import {
+  PromotedToolParts,
+  resolvePromotedToolParts,
+} from "./tool-ui/registry";
 
 /** What the runtime projects onto an assistant message for its turn. */
 type TurnMetadata = {
@@ -212,6 +216,11 @@ export function turnParts({
     (part, index): part is TextMessagePart =>
       part.type === "text" && answerIndexes.has(index),
   );
+  const promotedParts = resolvePromotedToolParts(
+    parts.filter(
+      (part): part is ToolCallMessagePart => part.type === "tool-call",
+    ),
+  );
   return {
     turnId,
     continuationTurnIds,
@@ -221,6 +230,7 @@ export function turnParts({
     pausedAtWorkLimit,
     delegations,
     traceItems,
+    promotedParts,
     answerParts,
     hasTrace: traceItems.length > 0 || (live && pending.length === 0),
   };
@@ -249,6 +259,7 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
     pausedAtWorkLimit,
     delegations,
     traceItems,
+    promotedParts,
     answerParts,
     hasTrace,
   } = turnParts({
@@ -314,6 +325,7 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
           }}
         />
       )}
+      <PromotedToolParts parts={promotedParts} />
       {answerParts.map((part, index) =>
         part.text ? (
           <div

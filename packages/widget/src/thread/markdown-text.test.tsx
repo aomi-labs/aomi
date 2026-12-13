@@ -145,4 +145,33 @@ describe("Markdown display publication", () => {
       screen.queryByRole("link", { name: new RegExp(address) }),
     ).toBeNull();
   });
+
+  it("renders fenced html and mermaid blocks as sandboxed artifact previews", async () => {
+    const htmlMarkdown = [
+      "Here is a sketch:",
+      "",
+      "```html",
+      "<section><h1>Onboarding Flow</h1></section>",
+      "```",
+    ].join("\n");
+
+    const view = render(<Fixture result={{}} text={htmlMarkdown} />);
+    const htmlFrame = await screen.findByTitle("HTML Preview");
+    expect(htmlFrame.tagName).toBe("IFRAME");
+    expect(htmlFrame).toHaveAttribute("sandbox", "allow-scripts");
+
+    const mermaidMarkdown = [
+      "```mermaid",
+      "flowchart LR",
+      "A[Sign In] --> B[Fund Wallet]",
+      "```",
+    ].join("\n");
+
+    await act(async () =>
+      view.rerender(<Fixture result={{}} text={mermaidMarkdown} />),
+    );
+    const mermaidFrame = await screen.findByTitle("Mermaid Diagram");
+    expect(mermaidFrame.tagName).toBe("IFRAME");
+    expect(mermaidFrame).toHaveAttribute("sandbox", "");
+  });
 });
