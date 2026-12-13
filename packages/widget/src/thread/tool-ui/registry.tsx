@@ -18,7 +18,9 @@ import {
   TransactionsDataTable,
 } from "./data-table";
 import { ElicitationFormCard, parseElicitInput } from "./elicitation-form";
+import { AomiJsonRender, parsePresentUi } from "./json-render";
 import { OptionListCard, parseAskOptions } from "./option-list";
+import { parsePresentPlan, PlanCard } from "./plan-card";
 import {
   asString,
   parseToolArgsRecord,
@@ -113,6 +115,16 @@ export const TOOL_UI_REGISTRY: Readonly<Record<string, ToolUiEntry<unknown>>> =
       tier: "1b-read",
       parse: parseApprovalsList,
       Component: ApprovalsDataTable,
+    }),
+    present_plan: entry({
+      tier: "1b-read",
+      parse: parsePresentPlan,
+      Component: PlanCard,
+    }),
+    present_ui: entry({
+      tier: "2-json-render",
+      parse: parsePresentUi,
+      Component: AomiJsonRender,
     }),
     render_artifact: entry({
       tier: "3-artifact",
