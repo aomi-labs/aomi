@@ -146,7 +146,7 @@ describe("Markdown display publication", () => {
     ).toBeNull();
   });
 
-  it("renders fenced html and mermaid blocks as sandboxed artifact previews", async () => {
+  it("sandboxes fenced HTML and shows Mermaid as inert source", async () => {
     const htmlMarkdown = [
       "Here is a sketch:",
       "",
@@ -170,8 +170,8 @@ describe("Markdown display publication", () => {
     await act(async () =>
       view.rerender(<Fixture result={{}} text={mermaidMarkdown} />),
     );
-    const mermaidFrame = await screen.findByTitle("Mermaid Diagram");
-    expect(mermaidFrame.tagName).toBe("IFRAME");
-    expect(mermaidFrame).toHaveAttribute("sandbox", "");
+    const source = await screen.findByText(/A\[Sign In\] --> B\[Fund Wallet\]/);
+    expect(source.tagName).toBe("CODE");
+    expect(view.container.querySelector("iframe")).toBeNull();
   });
 });
