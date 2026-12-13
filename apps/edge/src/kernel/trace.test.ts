@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { EdgeEnv } from "../env";
 import { handleRequest } from "../handler";
@@ -24,35 +24,19 @@ async function forwarded(url: string, init: RequestInit): Promise<Request> {
 }
 
 describe("trace boundary", () => {
-  it("starts a new root trace and drops the caller's trace headers", async () => {
-    const random = vi.spyOn(Math, "random").mockReturnValue(0);
-    try {
-      const upstream = await forwarded("https://api-staging.aomi.dev/health", {
-        headers: { traceparent: CALLER, tracestate: "vendor=x", baggage: "user=alice" },
-      });
-      const traceparent = upstream.headers.get("traceparent") ?? "";
-      expect(traceparent).toMatch(W3C);
-      expect(traceparent.endsWith("-01")).toBe(true);
-      expect(traceparent).not.toContain("4bf92f3577b34da6a3ce929d0e0e4736");
-      expect(upstream.headers.get("tracestate")).toBeNull();
-      expect(upstream.headers.get("baggage")).toBeNull();
-    } finally {
-      random.mockRestore();
-    }
-  });
+  afterEach(() => { vi.restoreAllMocks(); });
 
-  it("samples probabilistically instead of forcing -01 on all traffic", async () => {
-    const random = vi.spyOn(Math, "random").mockReturnValue(TRACE_SAMPLE_RATIO);
-    try {
-      const upstream = await forwarded("https://api-staging.aomi.dev/health", {
-        headers: { traceparent: CALLER },
-      });
-      const traceparent = upstream.headers.get("traceparent") ?? "";
-      expect(traceparent).toMatch(W3C);
-      expect(traceparent.endsWith("-00")).toBe(true);
-    } finally {
-      random.mockRestore();
-    }
+  it.each([[0, "01"], [TRACE_SAMPLE_RATIO, "00"]] as const)("starts a fresh trace at draw %s", async (draw, flags) => {
+    vi.spyOn(Math, "random").mockReturnValue(draw);
+    const upstream = await forwarded("https://api-staging.aomi.dev/health", {
+      headers: { traceparent: CALLER, tracestate: "vendor=x", baggage: "user=alice" },
+    });
+    const traceparent = upstream.headers.get("traceparent") ?? "";
+    expect(traceparent).toMatch(W3C);
+    expect(traceparent.endsWith(`-${flags}`)).toBe(true);
+    expect(traceparent).not.toContain("4bf92f3577b34da6a3ce929d0e0e4736");
+    expect(upstream.headers.get("tracestate")).toBeNull();
+    expect(upstream.headers.get("baggage")).toBeNull();
   });
 
   it("passes its trace through the API Server allowlist", async () => {

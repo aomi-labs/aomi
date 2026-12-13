@@ -21,9 +21,9 @@ export type ProxyOptions = {
   forwarded?: boolean | "host";
 };
 
-const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+export const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 // "This origin's tunnel is down", not "the backend answered": worth trying the next origin.
-const FAILOVER_STATUSES = new Set([502, 503, 521, 522, 523, 530]);
+export const FAILOVER_STATUSES = new Set([502, 503, 521, 522, 523, 530]);
 const CDN_CACHE_HEADERS = ["cdn-cache-control", "vercel-cdn-cache-control"];
 
 function pick(source: Headers, allowed: ReadonlySet<string> | undefined): Headers {

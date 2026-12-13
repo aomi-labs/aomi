@@ -385,25 +385,15 @@ describe("portal surface: sessions", () => {
     expect(account.lookups).toBe(0);
   });
 
-  it("reflects canonical account identity transitions immediately on subsequent session requests", async () => {
-    const first = await portal("/v1/agent/sessions?limit=2", {
-      headers: { cookie: "session=user" },
-      origin: PORTAL,
-    });
-    expect(first.status).toBe(200);
-    expect((await upstreamBearer(seen.at(-1)!)).payload.sub).toBe(
-      SESSIONS.user!.sub,
-    );
-
-    account.accountOverride = "usr_merged_target";
-    const second = await portal("/v1/agent/sessions?limit=2", {
-      headers: { cookie: "session=user" },
-      origin: PORTAL,
-    });
-    expect(second.status).toBe(200);
-    expect((await upstreamBearer(seen.at(-1)!)).payload.sub).toBe(
-      "usr_merged_target",
-    );
+  it("resolves the canonical account again after a merge", async () => {
+    for (const id of [null, "usr_merged_target"]) {
+      account.accountOverride = id;
+      const response = await portal("/v1/agent/sessions?limit=2", {
+        headers: { cookie: "session=user" }, origin: PORTAL,
+      });
+      expect(response.status).toBe(200);
+      expect((await upstreamBearer(seen.at(-1)!)).payload.sub).toBe(id ?? SESSIONS.user!.sub);
+    }
   });
 
   it("lets the portal session set and clear a person key with the credentials scope", async () => {

@@ -1,7 +1,4 @@
-// Edge is the trace boundary. It decides once whether a request's trace is
-// sampled and starts the W3C trace that every Rust service continues. A caller's
-// own trace headers never cross it, so no client chooses a trace id or forces
-// sampling on.
+// Edge chooses the trace id and sampling decision for all downstream services.
 
 /** Trace headers a caller may send; Edge drops all of them. */
 const CALLER_TRACE_HEADERS = ["traceparent", "tracestate", "baggage"] as const;
@@ -9,8 +6,7 @@ const CALLER_TRACE_HEADERS = ["traceparent", "tracestate", "baggage"] as const;
 /** Share of requests whose traces are sampled at the Edge boundary. */
 export const TRACE_SAMPLE_RATIO = 0.1;
 
-const hex = (bytes: Uint8Array) =>
-  Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+const hex = (bytes: Uint8Array) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 
 /** A fresh root `traceparent` with random trace and parent ids, sampled at `ratio`. */
 export function rootTraceparent(ratio = TRACE_SAMPLE_RATIO): string {

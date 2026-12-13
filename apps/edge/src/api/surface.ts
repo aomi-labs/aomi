@@ -9,72 +9,34 @@ import { preflight, withCors } from "../kernel/cors";
 import { EdgeError, errorResponse } from "../kernel/errors";
 import { routingKeyFor } from "../kernel/pool";
 import { admitRun, runRateLimited } from "../kernel/run-limit";
-import { proxy, target, type FetchLike, type WaitLike } from "../kernel/proxy";
+import { FAILOVER_STATUSES, SAFE_METHODS, proxy, target, type FetchLike, type WaitLike } from "../kernel/proxy";
 import { exchangeRcToken, RC_TOKEN_PATH, rcOidcConfig } from "./rc-oidc";
 import { CORS, resolveRoute, type Route } from "./routes";
 import { x402Document } from "./x402";
 
-/** How long a hosted-agent placement lookup is reused in this isolate before re-probing. */
 export const PLACEMENT_TTL_MS = 20_000;
-const PLACEMENT_MAX_ENTRIES = 512;
-const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
-const PLACEMENT_MISS_STATUSES = new Set([502, 503, 521, 522, 523, 530]);
-const placementCache = new Map<
-  string,
-  { origins: ReadonlySet<string>; expiresAt: number }
->();
+const placements = new Map<string, { origins: Set<string>; expiresAt: number }>();
+export const resetPlacementCache = () => placements.clear();
 
-const placementKey = (route: Route) =>
-  `${route.agent}\0${route.targets.map((url) => url.origin).sort().join(",")}`;
-
-export const resetPlacementCache = () => placementCache.clear();
-
-function getCachedPlacement(key: string): ReadonlySet<string> | undefined {
-  const entry = placementCache.get(key);
-  if (!entry) return undefined;
-  if (entry.expiresAt <= Date.now()) {
-    placementCache.delete(key);
-    return undefined;
-  }
-  return entry.origins;
-}
-
-function setCachedPlacement(key: string, origins: ReadonlySet<string>): void {
+function remember(key: string, targets: URL[]) {
   const now = Date.now();
-  if (placementCache.size >= PLACEMENT_MAX_ENTRIES && !placementCache.has(key)) {
-    for (const [k, v] of placementCache) {
-      if (v.expiresAt <= now) placementCache.delete(k);
+  if (placements.size >= 512 && !placements.has(key)) {
+    for (const [id, entry] of placements) {
+      if (entry.expiresAt <= now) placements.delete(id);
     }
-    if (placementCache.size >= PLACEMENT_MAX_ENTRIES) {
-      const oldest = placementCache.keys().next().value;
-      if (oldest !== undefined) placementCache.delete(oldest);
-    }
+    if (placements.size >= 512) placements.delete(placements.keys().next().value!);
   }
-  placementCache.set(key, { origins, expiresAt: now + PLACEMENT_TTL_MS });
+  const origins = new Set(targets.map((url) => url.origin));
+  placements.set(key, { origins, expiresAt: now + PLACEMENT_TTL_MS });
 }
 
-/**
- * True when an upstream response indicates this origin cannot serve the hosted
- * agent (unavailable/failover status or explicit `agent_not_found`). Ordinary
- * application-level 404s (e.g., missing session or thread) return false.
- */
-async function isPlacementMiss(response: Response): Promise<boolean> {
-  if (PLACEMENT_MISS_STATUSES.has(response.status)) return true;
-  if (response.status !== 404) return false;
-  if (!(response.headers.get("content-type") ?? "").includes("application/json"))
-    return false;
-  const body = (await response
-    .clone()
-    .json()
-    .catch(() => null)) as { error?: unknown; code?: unknown } | null;
-  if (!body || typeof body !== "object") return false;
-  if (body.error === "agent_not_found" || body.code === "agent_not_found")
-    return true;
-  return (
-    typeof body.error === "object" &&
-    body.error !== null &&
-    (body.error as { code?: unknown }).code === "agent_not_found"
-  );
+async function placementMiss(response: Response) {
+  if (FAILOVER_STATUSES.has(response.status)) return true;
+  if (response.status !== 404 || !response.headers.get("content-type")?.includes("application/json")) return false;
+  const body: { code?: string; error?: string | { code?: string } } | null =
+    await response.clone().json().catch(() => null);
+  return body?.error === "agent_not_found" || body?.code === "agent_not_found" ||
+    (typeof body?.error === "object" && body.error?.code === "agent_not_found");
 }
 
 /**
@@ -86,15 +48,7 @@ async function placed(
   route: Route,
   fetchImpl: FetchLike,
   waitImpl: WaitLike,
-): Promise<{ targets: URL[]; cached: boolean }> {
-  if (!route.agent) return { targets: route.targets, cached: false };
-  const key = placementKey(route);
-  const cached = getCachedPlacement(key);
-  if (cached) {
-    const targets = route.targets.filter((url) => cached.has(url.origin));
-    if (targets.length) return { targets, cached: true };
-    placementCache.delete(key);
-  }
+): Promise<URL[]> {
   // Up to ten probes a second apart: long enough for a small artifact to land.
   for (let attempt = 0; attempt < 10; attempt += 1) {
     const available = await Promise.all(
@@ -123,10 +77,7 @@ async function placed(
       }),
     );
     const targets = route.targets.filter((_, index) => available[index]);
-    if (targets.length) {
-      setCachedPlacement(key, new Set(targets.map((url) => url.origin)));
-      return { targets, cached: false };
-    }
+    if (targets.length) return targets;
     if (attempt + 1 < 10) await waitImpl(1_000);
   }
   throw new EdgeError(503, "agent_unavailable");
@@ -138,53 +89,35 @@ async function proxyRoute(
   fetchImpl: FetchLike,
   waitImpl: WaitLike,
 ): Promise<Response> {
-  const opts = {
-    fetchImpl,
-    headers: route.headers,
-    forwarded: true as const,
-  };
+  const opts = { fetchImpl, headers: route.headers, forwarded: true as const };
   if (!route.agent) return proxy(request, route.targets, opts);
 
-  const key = placementKey(route);
-  const placement = await placed(route, fetchImpl, waitImpl);
-  // Only replay a safe read after invalidating a stale cached placement.
-  // Writes are never automatically replayed because the first backend may
-  // have already executed or partially processed the request.
-  const canRetry = placement.cached && SAFE_METHODS.has(request.method);
+  const key = `${route.agent}\0${route.targets.map((url) => url.origin).sort().join(",")}`;
+  const cached = placements.get(key);
+  let targets = cached && cached.expiresAt > Date.now()
+    ? route.targets.filter((url) => cached.origins.has(url.origin))
+    : [];
 
-  const retryFresh = async (): Promise<Response> => {
-    const fresh = await placed(route, fetchImpl, waitImpl);
+  // Only a cached read can retry. A fresh probe or any write is the last attempt.
+  for (;;) {
+    const retry = targets.length > 0 && SAFE_METHODS.has(request.method);
+    if (!targets.length) {
+      placements.delete(key);
+      targets = await placed(route, fetchImpl, waitImpl);
+      remember(key, targets);
+    }
     try {
-      const retried = await proxy(request, fresh.targets, opts);
-      if (await isPlacementMiss(retried)) placementCache.delete(key);
-      return retried;
-    } catch (error) {
-      placementCache.delete(key);
-      throw error;
-    }
-  };
-
-  let response: Response;
-  try {
-    response = await proxy(
-      canRetry ? request.clone() : request,
-      placement.targets,
-      opts,
-    );
-  } catch (error) {
-    placementCache.delete(key);
-    if (canRetry) return retryFresh();
-    throw error;
-  }
-
-  if (await isPlacementMiss(response)) {
-    placementCache.delete(key);
-    if (canRetry) {
+      const response = await proxy(retry ? request.clone() : request, targets, opts);
+      if (!(await placementMiss(response))) return response;
+      placements.delete(key);
+      if (!retry) return response;
       void response.body?.cancel();
-      return retryFresh();
+    } catch (error) {
+      placements.delete(key);
+      if (!retry) throw error;
     }
+    targets = [];
   }
-  return response;
 }
 
 export async function handleApiRequest(
