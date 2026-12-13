@@ -429,14 +429,14 @@ describe("multi-origin load balancing", () => {
     expect(origins).toEqual([onlyAvailableHere]);
   });
 
-  it("caches hosted-agent availability within TTL and invalidates on 404/503", async () => {
+  it("caches hosted-agent availability within TTL and preserves cache on ordinary application-level 404s", async () => {
     vi.useFakeTimers();
     try {
       let probes = 0;
-      let upstreamStatus = 200;
-      const send = () =>
+      let upstreamResponse: () => Response = () => new Response("ok", { status: 200 });
+      const send = (path = "/api/thread/state?agent=acme%2Ftrader") =>
         handleRequest(
-          new Request("https://api.aomi.dev/api/thread/state?agent=acme%2Ftrader"),
+          new Request(`https://api.aomi.dev${path}`),
           multiEnv,
           async (request) => {
             const target = new URL(request.url);
@@ -446,7 +446,7 @@ describe("multi-origin load balancing", () => {
                 status: target.origin === ORIGINS[1] ? 200 : 404,
               });
             }
-            return new Response("ok", { status: upstreamStatus });
+            return upstreamResponse();
           },
         );
       expect((await send()).status).toBe(200);
@@ -456,19 +456,143 @@ describe("multi-origin load balancing", () => {
       expect((await send()).status).toBe(200);
       expect(probes).toBe(ORIGINS.length);
 
-      // Upstream 503 invalidates the cached placement so the next request re-probes.
-      upstreamStatus = 503;
-      expect((await send()).status).toBe(503);
-      upstreamStatus = 200;
+      // Ordinary application-level 404s (JSON or plain text) must NOT invalidate placement.
+      upstreamResponse = () =>
+        Response.json({ error: { code: "session_not_found" } }, { status: 404 });
+      expect((await send("/api/sessions/missing?agent=acme%2Ftrader")).status).toBe(404);
+      upstreamResponse = () => new Response("Not found", { status: 404 });
+      expect((await send("/api/sessions/missing?agent=acme%2Ftrader")).status).toBe(404);
+      upstreamResponse = () => new Response("ok", { status: 200 });
       expect((await send()).status).toBe(200);
-      expect(probes).toBe(ORIGINS.length * 2);
+      expect(probes).toBe(ORIGINS.length);
 
-      // Advancing past TTL also forces a fresh probe.
+      // Advancing past TTL forces a fresh probe.
       await vi.advanceTimersByTimeAsync(PLACEMENT_TTL_MS + 1);
       expect((await send()).status).toBe(200);
-      expect(probes).toBe(ORIGINS.length * 3);
+      expect(probes).toBe(ORIGINS.length * 2);
     } finally {
       vi.useRealTimers();
+    }
+  });
+
+  it("recovers safe reads transparently when a hosted agent migrates while placement is cached", async () => {
+    for (const staleFailure of [
+      () => Response.json({ error: { code: "agent_loading" } }, { status: 503 }),
+      () => Response.json({ error: { code: "agent_not_found" } }, { status: 404 }),
+      () => {
+        throw new Error("connection reset");
+      },
+    ]) {
+      resetPlacementCache();
+      let activeOrigin = ORIGINS[0];
+      let probes = 0;
+      const appHits: string[] = [];
+
+      const fetchImpl = async (request: Request): Promise<Response> => {
+        const target = new URL(request.url);
+        if (target.pathname === "/availability") {
+          probes += 1;
+          return new Response("OK", {
+            status: target.origin === activeOrigin ? 200 : 404,
+          });
+        }
+        appHits.push(target.origin);
+        if (target.origin !== activeOrigin) return staleFailure();
+        return new Response(`served-by-${target.origin}`, { status: 200 });
+      };
+
+      // Initial GET caches placement on Backend A (ORIGINS[0]).
+      const first = await handleRequest(
+        new Request("https://api.aomi.dev/api/thread/state?agent=acme%2Ftrader"),
+        multiEnv,
+        fetchImpl,
+      );
+      expect(first.status).toBe(200);
+      expect(await first.text()).toBe(`served-by-${ORIGINS[0]}`);
+      expect(probes).toBe(ORIGINS.length);
+
+      // Agent migrates from Backend A to Backend B (ORIGINS[1]) while cached.
+      activeOrigin = ORIGINS[1];
+
+      // Safe GET hits stale Backend A, invalidates cache, re-probes, and succeeds on Backend B.
+      const second = await handleRequest(
+        new Request("https://api.aomi.dev/api/thread/state?agent=acme%2Ftrader"),
+        multiEnv,
+        fetchImpl,
+      );
+      expect(second.status).toBe(200);
+      expect(await second.text()).toBe(`served-by-${ORIGINS[1]}`);
+      expect(probes).toBe(ORIGINS.length * 2);
+      expect(appHits).toEqual([ORIGINS[0], ORIGINS[0], ORIGINS[1]]);
+    }
+  });
+
+  it("never automatically replays a write on stale placement failure, but invalidates cache for the next request", async () => {
+    for (const staleFailure of [
+      () => ({ status: 503, response: () => new Response("unavailable", { status: 503 }) }),
+      () => ({
+        status: 502,
+        response: () => {
+          throw new Error("socket hang up");
+        },
+      }),
+    ]) {
+      resetPlacementCache();
+      let activeOrigin = ORIGINS[0];
+      let probes = 0;
+      const postHits: string[] = [];
+
+      const fetchImpl = async (request: Request): Promise<Response> => {
+        const target = new URL(request.url);
+        if (target.pathname === "/availability") {
+          probes += 1;
+          return new Response("OK", {
+            status: target.origin === activeOrigin ? 200 : 404,
+          });
+        }
+        if (request.method === "POST") postHits.push(target.origin);
+        if (target.origin !== activeOrigin) return staleFailure().response();
+        return new Response(`ok-${target.origin}`, { status: 200 });
+      };
+
+      // Warm cache with Backend A (ORIGINS[0]).
+      const warm = await handleRequest(
+        new Request("https://api.aomi.dev/api/thread/state?agent=acme%2Ftrader"),
+        multiEnv,
+        fetchImpl,
+      );
+      expect(warm.status).toBe(200);
+      expect(probes).toBe(ORIGINS.length);
+
+      // Agent migrates from Backend A to Backend B (ORIGINS[1]).
+      activeOrigin = ORIGINS[1];
+
+      // POST hits stale Backend A and fails; it must NOT replay to Backend B.
+      const failedWrite = await handleRequest(
+        new Request("https://api.aomi.dev/api/thread/chat?agent=acme%2Ftrader", {
+          method: "POST",
+          body: '{"msg":"hi"}',
+        }),
+        multiEnv,
+        fetchImpl,
+      );
+      expect(failedWrite.status).toBe(staleFailure().status);
+      expect(postHits).toEqual([ORIGINS[0]]);
+      expect(probes).toBe(ORIGINS.length);
+
+      // The next POST sees the invalidated cache, re-probes, and lands on Backend B.
+      const nextWrite = await handleRequest(
+        new Request("https://api.aomi.dev/api/thread/chat?agent=acme%2Ftrader", {
+          method: "POST",
+          body: '{"msg":"hi"}',
+        }),
+        multiEnv,
+        fetchImpl,
+      );
+      expect(nextWrite.status).toBe(200);
+      expect(await nextWrite.text()).toBe(`ok-${ORIGINS[1]}`);
+      expect(probes).toBe(ORIGINS.length * 2);
+      expect(postHits).toEqual([ORIGINS[0], ORIGINS[1]]);
     }
   });
 

@@ -31,7 +31,6 @@ import {
 import { resolveWidgetSession } from "@aomi-labs/account/widget-auth";
 
 import { getBetterAuthSession, sessionUserSeed } from "../auth/server";
-import { TtlCache } from "../kernel/cache";
 import { EdgeError } from "../kernel/errors";
 import { observedOrigin } from "../kernel/cors";
 import { DpopError, DPOP_SIGNING_ALGORITHMS, verifyDpopProof } from "./dpop";
@@ -110,24 +109,7 @@ async function widgetPrincipal(request: Request): Promise<Principal> {
   };
 }
 
-/** How long a Better Auth user -> canonical account id mapping is reused in this isolate. */
-export const ACCOUNT_ID_TTL_MS = 60_000;
 const SAFE_COOKIE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
-const accountIdCache = new TtlCache<string>(ACCOUNT_ID_TTL_MS, 1_024);
-
-export const resetAccountIdCache = () => accountIdCache.clear();
-
-async function resolveAccountId(
-  seed: NonNullable<ReturnType<typeof sessionUserSeed>>,
-  now: number,
-): Promise<string> {
-  const key = `${seed.betterAuthUserId}\0${seed.email ?? ""}\0${seed.emailVerified ? 1 : 0}`;
-  const cached = accountIdCache.get(key, now);
-  if (cached) return cached;
-  const account = await getOrCreateAomiUserForBetterAuthSession(seed);
-  accountIdCache.set(key, account.id, now);
-  return account.id;
-}
 
 async function sessionPrincipal(
   request: Request,
@@ -154,10 +136,10 @@ async function sessionPrincipal(
     // only the portal's own origins may use it.
     if (!isTrustedOrigin(request, ctx)) return { kind: "none" };
   }
-  const accountId = await resolveAccountId(seed, ctx.now());
+  const account = await getOrCreateAomiUserForBetterAuthSession(seed);
   return {
     kind,
-    accountId,
+    accountId: account.id,
     guest: session.user?.isAnonymous === true,
     betterAuthUserId: seed.betterAuthUserId,
     session,
