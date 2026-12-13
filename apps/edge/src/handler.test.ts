@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { EdgeEnv } from "./env";
 import { handleRequest } from "./handler";
@@ -7,6 +7,7 @@ import { isAllowedCorsOrigin } from "./kernel/cors";
 import { config, portalHostRedirects } from "./kernel/config";
 import { rankOrigins, resolvePool, routingKeyFor } from "./kernel/pool";
 import { resolveRoute } from "./api/routes";
+import { PLACEMENT_TTL_MS, resetPlacementCache } from "./api/surface";
 import type { FetchLike } from "./kernel/proxy";
 import { wellKnownX402 } from "./api/x402";
 
@@ -387,6 +388,8 @@ const multiEnv: EdgeEnv = {
 };
 
 describe("multi-origin load balancing", () => {
+  beforeEach(resetPlacementCache);
+
   it("parses BACKEND_ORIGINS and has no single-origin fallback", () => {
     expect(resolvePool(multiEnv)).toEqual(ORIGINS);
     expect(resolvePool(env)).toEqual([
@@ -422,6 +425,74 @@ describe("multi-origin load balancing", () => {
     expect(onlyAvailableHere).not.toBe(staticHome);
     expect([...probes].sort()).toEqual([...ORIGINS].sort());
     expect(origins).toEqual([onlyAvailableHere]);
+  });
+
+  function hostedAgent(failure = 503) {
+    const agent = {
+      origin: ORIGINS[0],
+      probes: 0,
+      hits: [] as string[],
+      send(method = "GET", missing?: Response) {
+        const path = method === "POST" ? "thread/chat" : missing ? "sessions/missing" : "thread/state";
+        const init = method === "POST" ? { method, body: '{"msg":"hi"}' } : {};
+        const request = new Request(`https://api.aomi.dev/api/${path}?agent=acme%2Ftrader`, init);
+        return handleRequest(request, multiEnv, async (req) => {
+          const { origin, pathname } = new URL(req.url);
+          if (pathname === "/availability") {
+            agent.probes++;
+            return new Response(null, { status: origin === agent.origin ? 200 : 404 });
+          }
+          agent.hits.push(origin);
+          if (origin === agent.origin) return missing ?? new Response(origin);
+          if (failure === 502) throw new Error("connection reset");
+          const code = failure === 404 ? "agent_not_found" : "agent_loading";
+          return Response.json({ error: { code } }, { status: failure });
+        });
+      },
+    };
+    return agent;
+  }
+
+  it("keeps placement through ordinary 404s until expiry", async () => {
+    vi.useFakeTimers();
+    try {
+      const agent = hostedAgent();
+      expect((await agent.send()).status).toBe(200);
+      expect(agent.probes).toBe(ORIGINS.length);
+      expect((await agent.send()).status).toBe(200);
+      const missing = Response.json({ error: { code: "session_not_found" } }, { status: 404 });
+      expect((await agent.send("GET", missing)).status).toBe(404);
+      expect((await agent.send("GET", new Response("Not found", { status: 404 }))).status).toBe(404);
+      expect((await agent.send()).status).toBe(200);
+      expect(agent.probes).toBe(ORIGINS.length);
+      await vi.advanceTimersByTimeAsync(PLACEMENT_TTL_MS + 1);
+      expect((await agent.send()).status).toBe(200);
+      expect(agent.probes).toBe(ORIGINS.length * 2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each(["GET", "POST"])("refreshes stale placement without replaying writes (%s)", async (method) => {
+    for (const status of [503, 404, 502]) {
+      resetPlacementCache();
+      const agent = hostedAgent(status);
+      const [a, b] = ORIGINS;
+      expect(await (await agent.send()).text()).toBe(a);
+      expect(agent.probes).toBe(ORIGINS.length);
+      agent.origin = b;
+      let response = await agent.send(method);
+      if (method === "POST") {
+        expect(response.status).toBe(status);
+        expect(agent.hits).toEqual([a, a]);
+        expect(agent.probes).toBe(ORIGINS.length);
+        response = await agent.send(method);
+      }
+      expect(response.status).toBe(200);
+      expect(await response.text()).toBe(b);
+      expect(agent.probes).toBe(ORIGINS.length * 2);
+      expect(agent.hits).toEqual([a, a, b]);
+    }
   });
 
   it("abandons a hung availability probe and serves from a healthy origin", async () => {

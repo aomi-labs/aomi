@@ -9,10 +9,35 @@ import { preflight, withCors } from "../kernel/cors";
 import { EdgeError, errorResponse } from "../kernel/errors";
 import { routingKeyFor } from "../kernel/pool";
 import { admitRun, runRateLimited } from "../kernel/run-limit";
-import { proxy, target, type FetchLike, type WaitLike } from "../kernel/proxy";
+import { FAILOVER_STATUSES, SAFE_METHODS, proxy, target, type FetchLike, type WaitLike } from "../kernel/proxy";
 import { exchangeRcToken, RC_TOKEN_PATH, rcOidcConfig } from "./rc-oidc";
 import { CORS, resolveRoute, type Route } from "./routes";
 import { x402Document } from "./x402";
+
+export const PLACEMENT_TTL_MS = 20_000;
+const placements = new Map<string, { origins: Set<string>; expiresAt: number }>();
+export const resetPlacementCache = () => placements.clear();
+
+function remember(key: string, targets: URL[]) {
+  const now = Date.now();
+  if (placements.size >= 512 && !placements.has(key)) {
+    for (const [id, entry] of placements) {
+      if (entry.expiresAt <= now) placements.delete(id);
+    }
+    if (placements.size >= 512) placements.delete(placements.keys().next().value!);
+  }
+  const origins = new Set(targets.map((url) => url.origin));
+  placements.set(key, { origins, expiresAt: now + PLACEMENT_TTL_MS });
+}
+
+async function placementMiss(response: Response) {
+  if (FAILOVER_STATUSES.has(response.status)) return true;
+  if (response.status !== 404 || !response.headers.get("content-type")?.includes("application/json")) return false;
+  const body: { code?: string; error?: string | { code?: string } } | null =
+    await response.clone().json().catch(() => null);
+  return body?.error === "agent_not_found" || body?.code === "agent_not_found" ||
+    (typeof body?.error === "object" && body.error?.code === "agent_not_found");
+}
 
 /**
  * Hosted-agent placement: keep only the targets that hold the agent's active
@@ -21,11 +46,9 @@ import { x402Document } from "./x402";
  */
 async function placed(
   route: Route,
-  env: EdgeEnv,
   fetchImpl: FetchLike,
   waitImpl: WaitLike,
 ): Promise<URL[]> {
-  if (!route.agent) return route.targets;
   // Up to ten probes a second apart: long enough for a small artifact to land.
   for (let attempt = 0; attempt < 10; attempt += 1) {
     const available = await Promise.all(
@@ -58,6 +81,43 @@ async function placed(
     if (attempt + 1 < 10) await waitImpl(1_000);
   }
   throw new EdgeError(503, "agent_unavailable");
+}
+
+async function proxyRoute(
+  request: Request,
+  route: Route,
+  fetchImpl: FetchLike,
+  waitImpl: WaitLike,
+): Promise<Response> {
+  const opts = { fetchImpl, headers: route.headers, forwarded: true as const };
+  if (!route.agent) return proxy(request, route.targets, opts);
+
+  const key = `${route.agent}\0${route.targets.map((url) => url.origin).sort().join(",")}`;
+  const cached = placements.get(key);
+  let targets = cached && cached.expiresAt > Date.now()
+    ? route.targets.filter((url) => cached.origins.has(url.origin))
+    : [];
+
+  // Only a cached read can retry. A fresh probe or any write is the last attempt.
+  for (;;) {
+    const retry = targets.length > 0 && SAFE_METHODS.has(request.method);
+    if (!targets.length) {
+      placements.delete(key);
+      targets = await placed(route, fetchImpl, waitImpl);
+      remember(key, targets);
+    }
+    try {
+      const response = await proxy(retry ? request.clone() : request, targets, opts);
+      if (!(await placementMiss(response))) return response;
+      placements.delete(key);
+      if (!retry) return response;
+      void response.body?.cancel();
+    } catch (error) {
+      placements.delete(key);
+      if (!retry) throw error;
+    }
+    targets = [];
+  }
 }
 
 export async function handleApiRequest(
@@ -101,15 +161,7 @@ export async function handleApiRequest(
         return withCors(policy, request, runRateLimited(refusal, { signIn }), cfg);
       }
     }
-    response = await proxy(
-      request,
-      await placed(route, env, fetchImpl, waitImpl),
-      {
-        fetchImpl,
-        headers: route.headers,
-        forwarded: true,
-      },
-    );
+    response = await proxyRoute(request, route, fetchImpl, waitImpl);
   } catch (error) {
     response = errorResponse(error, {
       surface: "api",
