@@ -446,12 +446,12 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
             <XIcon className="text-aomi-danger size-3.5" />
           )}
         </span>
-        <span className="aui-working-agent-label text-aomi-fg type-meta shrink-0 font-medium">
+        <span className="aui-working-agent-label text-aomi-fg shrink-0 type-meta font-medium">
           {label}
         </span>
         <span
           className={cn(
-            "aui-working-agent-summary type-meta flex min-w-0 flex-1 items-center gap-1.5",
+            "aui-working-agent-summary flex min-w-0 flex-1 items-center gap-1.5 type-meta",
             summaryShimmers
               ? "aui-working-shimmer font-medium"
               : "text-aomi-muted",
@@ -465,7 +465,7 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
           )}
           <span className="truncate">{summary}</span>
         </span>
-        <span className="aui-working-agent-count text-aomi-muted type-label shrink-0 tabular-nums">
+        <span className="aui-working-agent-count text-aomi-muted shrink-0 type-label tabular-nums">
           {formatCounter(stepCount, seconds)}
         </span>
         <CaretRightIcon
@@ -485,7 +485,7 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
           stretch the trace's scroll height, which then follows into blank. */}
       <div
         className={cn(
-          "duration-slow ease-aomi grid transition-[grid-template-rows,opacity] motion-reduce:transition-none",
+          "grid transition-[grid-template-rows,opacity] duration-slow ease-aomi motion-reduce:transition-none",
           open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
         )}
       >

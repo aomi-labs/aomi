@@ -76,7 +76,11 @@ describe("selectTaskRuns", () => {
   });
 
   it("reads replayed production events that name the agent app", () => {
-    const started = (sequence: number, agent_id: string, app: string): Event =>
+    const started = (
+      sequence: number,
+      agent_id: string,
+      app: string,
+    ): Event =>
       ({
         ...meta(sequence, "task_started"),
         type: "task_started",
