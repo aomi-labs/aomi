@@ -6,7 +6,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import type { ToolCallMessagePart } from "@assistant-ui/react";
-import type { Action, CommitView, UserInputRequest } from "@aomi-labs/client";
+import type { SessionAction as Action, CommitView, UserInputRequest } from "@aomi-labs/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const runtimeState = vi.hoisted(() => ({

@@ -170,7 +170,7 @@ export const ElicitationFormCard: FC<ElicitationFormCardProps> = (props) => {
         data-tier="1b-hitl"
         data-tool-ui="elicit_input"
         data-receipt-state={receipt.kind}
-        className="aui-elicitation-receipt rounded-card border-aomi-border bg-aomi-raised/60 my-2 border px-3.5 py-2.5"
+        className="aui-elicitation-receipt rounded-card border-aomi-border bg-aomi-raised my-2 border px-3.5 py-2.5"
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -316,7 +316,7 @@ export const ElicitationFormCard: FC<ElicitationFormCardProps> = (props) => {
               )}
 
               {field.description ? (
-                <span className="text-aomi-muted text-[11px]">
+                <span className="text-aomi-muted type-label">
                   {field.description}
                 </span>
               ) : null}

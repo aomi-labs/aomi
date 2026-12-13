@@ -90,6 +90,8 @@ export type {
 } from "./pipeline/types";
 export type {
   Action,
+  SessionAction,
+  UserInputAction,
   AgentTarget,
   ActionRequest,
   ActionResult,

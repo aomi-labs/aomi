@@ -1,5 +1,5 @@
 import type {
-  Action,
+  SessionAction as Action,
   AgentTarget,
   Event,
   EventPage,
@@ -1437,7 +1437,7 @@ export class ClientSession {
       events: this.cachedStore.events,
       messages: this.cachedStore.messages,
       liveMessages: [...this.liveMessages.values()],
-      actions: this.actions.all(),
+      actions: this.actions.includingUserInput(),
       commits: this.commits.all(),
       ...(this.timing ? { timing: { ...this.timing } } : {}),
       ...(this.title ? { title: this.title } : {}),

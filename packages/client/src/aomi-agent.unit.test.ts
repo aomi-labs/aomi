@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { Aomi, AgentRun } from "./";
-import type { Action, CommitView, EventPage } from "./";
+import type { Action, CommitView, EventPage, UserInputAction } from "./";
 
 const occurredAt = Date.parse("2026-08-25T00:00:00Z");
 
@@ -224,9 +224,21 @@ describe("high-level Aomi Agent", () => {
 
   it("is awaitable and exposes canonical Action and completion events", async () => {
     const completeAction = evmAction();
+    const input = {
+      ...completeAction,
+      id: "input",
+      event_id: "input-1",
+      sequence: 0,
+      request: {
+        type: "user_input", kind: "options", call_id: "picker",
+        prompt: "Network?", options: [{ id: "base", label: "Base" }],
+      },
+      result: { status: "user_input", value: { selected: "base" } },
+    } satisfies UserInputAction;
     const fetch = vi.fn().mockResolvedValue(
       Response.json(
         page("agent-1", [
+          input,
           {
             type: "message",
             event_id: "event-message-1",
@@ -275,6 +287,8 @@ describe("high-level Aomi Agent", () => {
     });
     const actions = vi.fn();
     const completed = vi.fn();
+    const inputs = vi.fn();
+    run.on("userInput", inputs);
     run.on("action", actions);
     run.on("completed", completed);
 
@@ -286,6 +300,8 @@ describe("high-level Aomi Agent", () => {
       title: "Aave supply",
       actions: [{ id: "action-1", state: "completed", revision: 1 }],
     });
+    expect(inputs).toHaveBeenCalledWith(input);
+    expect(actions).toHaveBeenCalledTimes(1);
     expect(actions).toHaveBeenCalledWith(completeAction);
     expect(completed).toHaveBeenCalledWith(result);
     expect(JSON.parse(fetch.mock.calls[0][1].body as string)).toMatchObject({
