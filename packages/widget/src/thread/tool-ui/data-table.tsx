@@ -100,9 +100,12 @@ function evmHoldings(result: Record<string, unknown>) {
   const multi = Array.isArray(result.chains);
   let flagged = 0;
   let total: number | undefined;
+  let partial = result.complete === false;
   let holder = asString(result.holder);
   for (const chain of multi ? records(result.chains) : [result]) {
     const holdings = multi ? asRecord(chain.holdings) : chain;
+    if (!holdings || holdings.complete === false || holdings.next_cursor)
+      partial = true;
     if (!holdings) continue;
     const chainId = asFiniteNumber(holdings.chain_id ?? chain.chain_id);
     holder ||= asString(holdings.holder);
@@ -124,7 +127,8 @@ function evmHoldings(result: Record<string, unknown>) {
       const symbol = asString(item.symbol)?.trim() || assetFallback(address);
       const price = asFiniteNumber(item.price_usd);
       const value = asFiniteNumber(item.value_usd);
-      if (value !== undefined) total = (total ?? 0) + value;
+      if (value === undefined) partial = true;
+      else total = (total ?? 0) + value;
       rows.push({
         Token: link(chainId, "token", address, symbol, asString(item.name)),
         ...(multi && {
@@ -155,7 +159,10 @@ function evmHoldings(result: Record<string, unknown>) {
         {total !== undefined && (
           <>
             {" "}
-            · <span title="Value of priced tokens shown">{usd(total)}</span>
+            ·{" "}
+            <span>
+              {partial ? "Priced subtotal" : "Total"} {usd(total)}
+            </span>
           </>
         )}
       </>

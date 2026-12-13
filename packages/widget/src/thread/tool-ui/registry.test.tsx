@@ -72,7 +72,7 @@ describe("Inline tool results", () => {
 
     render(<PromotedToolParts parts={promoted} />);
     expect(screen.getByText("Token holdings")).toBeVisible();
-    expect(screen.getByText("$5,751")).toBeVisible();
+    expect(screen.getByText("Total $5,751")).toBeVisible();
     expect(screen.getByText("2 flagged tokens hidden")).toBeVisible();
 
     // Default sort is Value descending: WETH ($4,500) before USDC ($1,250.50).
@@ -85,6 +85,18 @@ describe("Inline tool results", () => {
     const ascRows = screen.getAllByRole("row");
     expect(ascRows[1]).toHaveTextContent("USDC");
     expect(ascRows[2]).toHaveTextContent("WETH");
+  });
+
+  it("marks missing prices as a subtotal even on a complete page", () => {
+    const part = toolPart("evm_get_token_holdings", {
+      complete: true,
+      items: [
+        { symbol: "USDC", balance: "10", value_usd: "10" },
+        { symbol: "OTHER", balance: "1", value_usd: null },
+      ],
+    });
+    render(<PromotedToolParts parts={resolvePromotedToolParts([part])} />);
+    expect(screen.getByText("Priced subtotal $10.00")).toBeVisible();
   });
 
   it("sorts exact decimal balances, scales base units and marks unknown decimals", () => {
@@ -102,6 +114,7 @@ describe("Inline tool results", () => {
       /^0$/,
     );
     expect(screen.getByText("123456 raw")).toBeVisible();
+    expect(screen.queryByText(/subtotal|total/i)).toBeNull();
   });
 
   it("auto-promotes svm_get_token_holdings with known mainnet token symbol resolution", () => {
