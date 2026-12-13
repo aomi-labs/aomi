@@ -16,7 +16,6 @@ import {
   asString,
   parseToolPayload,
   type ParseResult,
-  type ToolUiRendererProps,
 } from "./types";
 
 type PlanStepStatus =
@@ -97,7 +96,7 @@ export function parsePresentPlan(
   };
 }
 
-export const PlanCard: FC<ToolUiRendererProps<PlanCardData>> = ({ data }) => {
+export const PlanCard: FC<{ data: PlanCardData }> = ({ data }) => {
   const completedCount = data.steps.filter(
     (s) => s.status === "completed",
   ).length;
@@ -179,13 +178,13 @@ export function StepList({ steps }: { steps: PlanStepItem[] }) {
                 {step.title}
               </span>
               {step.badge ? (
-                <span className="border-aomi-border bg-aomi-raised text-aomi-muted rounded-full border px-2 py-0.5 type-label font-medium">
+                <span className="border-aomi-border bg-aomi-raised text-aomi-muted type-label rounded-full border px-2 py-0.5 font-medium">
                   {step.badge}
                 </span>
               ) : null}
             </div>
             {step.description ? (
-              <p className="text-aomi-muted mt-0.5 type-label">
+              <p className="text-aomi-muted type-label mt-0.5">
                 {step.description}
               </p>
             ) : null}

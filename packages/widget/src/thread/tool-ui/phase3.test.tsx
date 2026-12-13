@@ -22,6 +22,62 @@ function toolPart(
 }
 
 describe("Phase 3 Tier-2 json-render & PlanCard", () => {
+  it("promotes a validated display plan and keeps artifact previews sandboxed", () => {
+    const plan = toolPart("display", {
+      status: "rendered",
+      title: "Strategy",
+      format: "ui",
+      spec: {
+        root: "p",
+        elements: {
+          p: {
+            type: "Plan",
+            props: {
+              title: "Weekly buys",
+              steps: [
+                { id: "start", title: "Choose a day", status: "completed" },
+                { id: "review", title: "Review schedule", status: "pending" },
+              ],
+            },
+          },
+        },
+      },
+    });
+    const artifact = toolPart(
+      "display",
+      {
+        status: "rendered",
+        format: "artifact",
+        language: "html",
+        title: "Preview",
+        content: "<p>Schedule</p>",
+      },
+      { toolCallId: "artifact" },
+    );
+    const parts = resolvePromotedToolParts([plan, artifact]);
+    expect(parts.map((part) => part.tier)).toEqual([
+      "2-json-render",
+      "3-artifact",
+    ]);
+    render(<PromotedToolParts parts={parts} />);
+    expect(screen.getByText("Review schedule")).toBeVisible();
+    expect(screen.getByRole("progressbar")).toHaveAttribute(
+      "aria-valuenow",
+      "50",
+    );
+    expect(screen.getByTitle("Preview")).toHaveAttribute(
+      "sandbox",
+      "allow-scripts",
+    );
+    expect(
+      resolvePromotedToolParts([
+        { ...artifact, isError: true },
+        { ...plan, result: undefined },
+        toolPart("display", { status: "rendered", format: "unknown" }),
+      ]),
+    ).toEqual([]);
+  });
+
   it("renders a full Aomi-native present_ui dashboard with Tabs, Metrics, BarChart, Table, Callout, and KeyValue", () => {
     const part = toolPart("present_ui", {
       title: "Aave vs Morpho Yield",
@@ -230,7 +286,12 @@ describe("Phase 3 Tier-2 json-render & PlanCard", () => {
         elements: JSON.stringify({
           m1: {
             type: "Metric",
-            props: { label: "Total Balance", value: 1000, delta: "+5%", tone: "positive" },
+            props: {
+              label: "Total Balance",
+              value: 1000,
+              delta: "+5%",
+              tone: "positive",
+            },
           },
         }),
       },

@@ -760,11 +760,13 @@ export function useActions(session: Session | undefined): {
             fields: {
                 name: string;
                 label: string;
-                field_type: "text" | "number" | "select" | "radio" | "boolean";
+                field_type: "text" | "number" | "select" | "multi_select" | "radio" | "boolean";
                 required?: boolean;
                 description?: string;
                 placeholder?: string;
                 default_value?: unknown;
+                min?: number;
+                max?: number;
                 options?: {
                     id: string;
                     label: string;
