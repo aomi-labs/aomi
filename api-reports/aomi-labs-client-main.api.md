@@ -1076,6 +1076,18 @@ export class AomiClient {
         signal?: AbortSignal;
         apiKey?: string;
     }): Promise<string[]>;
+    getPortfolio(query: PortfolioQuery, options?: {
+        signal?: AbortSignal;
+    }): Promise<PortfolioResponse>;
+    getPortfolioPosition(key: string, options?: {
+        signal?: AbortSignal;
+    }): Promise<PortfolioPositionResponse>;
+    getPortfolioTokens(query: PortfolioInventoryQuery, options?: {
+        signal?: AbortSignal;
+    }): Promise<PortfolioInventory>;
+    getPriceHistory(query: PriceHistoryQuery, options?: {
+        signal?: AbortSignal;
+    }): Promise<PriceHistoryResponse>;
     getPublicCatalog<T = unknown>(kind: "models" | "packages", options?: {
         signal?: AbortSignal;
     }): Promise<T>;
@@ -1088,6 +1100,9 @@ export class AomiClient {
     listSecrets(sessionId: string, clientId?: string): Promise<AomiListSecretsResponse>;
     // (undocumented)
     readonly pipeline: PipelineTransport;
+    pollPortfolio(wallets: readonly string[], revision: string, options?: {
+        signal?: AbortSignal;
+    }): Promise<PortfolioUpdate>;
     prepareGuestSession(): Promise<void>;
     prepareUserState(sessionId: string, state: UserState): Promise<UserState>;
     request<T = unknown>(method: AomiHttpMethod, path: string, options?: AomiRequestOptions): Promise<T>;
@@ -1095,6 +1110,13 @@ export class AomiClient {
     resolveAgentKey(agentKey: string, options?: {
         signal?: AbortSignal;
     }): Promise<AgentCard>;
+    searchTokens(params: {
+        q: string;
+        chain?: string;
+        limit?: number;
+    }, options?: {
+        signal?: AbortSignal;
+    }): Promise<unknown>;
     setModel(sessionId: string, rig: string, options?: {
         agent?: string;
         apiKey?: string;
@@ -1105,6 +1127,7 @@ export class AomiClient {
         baml: string;
         created: boolean;
     }>;
+    setPortfolioTokenChoice(chain: string, address: string, choice: PortfolioTokenChoice): Promise<void>;
     simulateBatch(sessionId: string, transactions: Array<{
         to: string;
         value?: string;
@@ -2508,11 +2531,18 @@ export type CallVerificationSubject = Action | ActionRequest | SignableCommit | 
 
 // @public (undocumented)
 export type CapabilityHint = {
-    packageEnabled?: boolean;
     kind: CapabilityKind;
     id: string;
     label?: string;
     agentName?: string;
+    deployments?: string[];
+    holdings?: {
+        deployment: string;
+        wallet: string;
+        ownership: "controlled" | "watched";
+    }[];
+    package?: string;
+    ownership?: "controlled" | "watched";
 };
 
 // @public
@@ -2522,19 +2552,22 @@ export function capabilityHintPayload(selections: readonly CapabilitySelection[]
 } | undefined;
 
 // @public (undocumented)
-export type CapabilityKind = "agent" | "package" | "chain" | "wallet";
+export type CapabilityKind = "agent" | "package" | "chain" | "wallet" | "token" | "position";
 
 // @public
 export function capabilityLines(scope: PackageScope): string[];
 
 // @public
 export type CapabilitySelection = {
-    packageEnabled?: boolean;
     kind: CapabilityKind;
     id: string;
     label?: string;
     agentName?: string;
     walletIds?: readonly string[];
+    deployments?: readonly string[];
+    holdings?: CapabilityHint["holdings"];
+    package?: string;
+    ownership?: "controlled" | "watched";
 };
 
 // @public
@@ -2937,6 +2970,9 @@ export type CreditLedger = components["schemas"]["CreditLedger"];
 // @public (undocumented)
 export type CreditLedgerEntry = CreditLedger["entries"][number];
 
+// @public
+export const DEFAULT_EVM_CHAINS: readonly [Chain, ...Chain[]];
+
 // @public (undocumented)
 export const DELEGATION_MANAGER = "0xdb9b1e94b5b69df7e401ddbede43491141047db3";
 
@@ -2945,6 +2981,12 @@ export function discoverAomiAuthorizationServer(input: {
     portalBaseUrl: string;
     fetch?: typeof fetch;
 }): Promise<AomiAuthorizationServerMetadata>;
+
+// @public
+export type Display = Schemas$3["Display"];
+
+// @public (undocumented)
+export type DisplayChip = Schemas$3["DisplayChip"];
 
 // @public
 export const enforcementKey: (entry: Pick<AomiPolicyEnforcement, "provider" | "network" | "rule">) => string;
@@ -3534,7 +3576,6 @@ export function mentionGroups<T extends MentionItem>(items: readonly T[], query:
 
 // @public
 export type MentionItem = {
-    packageEnabled?: boolean;
     kind: CapabilityKind;
     id: string;
     label: string;
@@ -3544,12 +3585,6 @@ export type MentionItem = {
     walletIds?: readonly string[];
     testnet?: boolean;
     disabled?: boolean;
-};
-
-// @public
-export function mentionTurn(text: string, raw: unknown): {
-    message: string;
-    packages?: string[];
 };
 
 // @public
@@ -3767,7 +3802,7 @@ export function packageChainKey(chain: string): string;
 export function packageChainLabel(chain: string): string;
 
 // @public
-export function packageMentions(rows: readonly AomiPublicPackage[], fromEnabledCatalog?: boolean): MentionItem[];
+export function packageMentions(rows: readonly AomiPublicPackage[]): MentionItem[];
 
 // @public
 export type PackageReview = {
@@ -4101,11 +4136,208 @@ export function policyKey(rule: Pick<AomiPolicy, "asset" | "to">): string;
 // @public
 export function policyOnChain(policies: Held, id: string, provider?: string): AomiPolicyOnChain | null;
 
+// @public
+export type PortfolioChain = {
+    chain: string;
+    coverage: PortfolioCoverage;
+    note: string | null;
+    block: number | null;
+    pages: number;
+    from: string;
+    updated_at: number;
+    packages?: PortfolioPackageCoverage[];
+    stage?: PortfolioStage;
+    checking?: number;
+    unverified_count?: number;
+    suspected_spam_count?: number;
+    hidden_count?: number;
+};
+
+// @public
+export type PortfolioCoverage = "full" | "partial" | "unread" | "failed";
+
+// @public
+export type PortfolioHealth = {
+    debt: boolean;
+    debt_to_supply: number | null;
+    factor?: number | null;
+};
+
+// @public (undocumented)
+export type PortfolioInventory = {
+    rows: {
+        wallet: string;
+        token: PortfolioToken;
+        choice: PortfolioTokenChoice;
+    }[];
+    total: number;
+};
+
+// @public (undocumented)
+export type PortfolioInventoryQuery = {
+    wallets: readonly string[];
+    chain?: string;
+    kind: "unverified" | "suspected_spam" | "hidden";
+    q?: string;
+    offset: number;
+    limit: number;
+};
+
+// @public
+export type PortfolioKind = "receipt" | "vault" | "pool-share" | "concentrated" | "lending" | "staked" | "claim" | "perp" | "contingent";
+
+// @public
+export type PortfolioLeg = {
+    price?: PortfolioPrice | null;
+    role: string;
+    asset: string;
+    symbol: string | null;
+    icon: string | null;
+    decimals: number | null;
+    raw: string;
+    amount: number | null;
+    usd: number | null;
+    sign: number;
+    state?: "ready" | "waiting" | null;
+    request?: string | null;
+};
+
+// @public
+export type PortfolioPackage = {
+    package: string;
+    name: string | null;
+    positions: PortfolioPosition[];
+};
+
+// @public
+export type PortfolioPackageCoverage = {
+    package: string;
+    name: string | null;
+    coverage: PortfolioCoverage;
+    note: string | null;
+};
+
+// @public
+export type PortfolioPosition = {
+    key: string;
+    name?: string | null;
+    chain: string;
+    package: string;
+    part: string | null;
+    reader: string;
+    kind: string;
+    icon: string | null;
+    contract: string;
+    id: string | null;
+    legs: PortfolioLeg[];
+    health: PortfolioHealth | null;
+    basis: string;
+    source: string;
+    usd: number | null;
+    known_usd: number;
+    block: number | null;
+    updated_at: number;
+};
+
+// @public (undocumented)
+export type PortfolioPositionResponse = {
+    position: PortfolioPosition;
+};
+
+// @public
+export type PortfolioPrice = {
+    usd: number;
+    source: string;
+    basis: string;
+    observed_at: number;
+    change_24h: number | null;
+};
+
+// @public
+export type PortfolioQuery = {
+    wallets: readonly string[];
+    full?: boolean;
+    stored?: boolean;
+    confirmed?: boolean;
+};
+
+// @public (undocumented)
+export type PortfolioResponse = {
+    wallets: PortfolioWallet[];
+    revision?: string;
+};
+
+// @public
+export type PortfolioStage = "known" | "first_page" | "rest" | "done";
+
+// @public
+export type PortfolioToken = {
+    updated_at?: number;
+    chain: string;
+    address: string;
+    symbol: string | null;
+    name: string | null;
+    group: string;
+    decimals: number | null;
+    raw: string;
+    amount: number | null;
+    usd: number | null;
+    price: PortfolioPrice | null;
+    icon: string | null;
+};
+
+// @public (undocumented)
+export type PortfolioTokenChoice = "not_spam" | "hidden" | null;
+
+// @public
+export type PortfolioTokens = {
+    valued: PortfolioToken[];
+    unverified: PortfolioToken[];
+    suspected_spam: PortfolioToken[];
+};
+
+// @public (undocumented)
+export type PortfolioUpdate = PortfolioResponse | {
+    unchanged: true;
+    revision: string;
+};
+
+// @public
+export type PortfolioWallet = {
+    wallet: string;
+    family: string;
+    chains: PortfolioChain[];
+    tokens: PortfolioTokens;
+    packages: PortfolioPackage[];
+    total_usd: number;
+    unpriced: number;
+    unpriced_debt?: number;
+    updated_at: number;
+};
+
 // @public (undocumented)
 export function posterFromClient(client: AomiClient): AuthorizationPoster;
 
 // @public (undocumented)
 export const preparesTitle: (families: readonly AomiPackageFamily[]) => string;
+
+// @public
+export type PriceHistoryQuery = {
+    asset: string;
+    span: PriceHistorySpan;
+};
+
+// @public
+export type PriceHistoryResponse = {
+    asset: string;
+    span: PriceHistorySpan;
+    points: [number, number][];
+    source: string;
+    fetched_at: number;
+};
+
+// @public
+export type PriceHistorySpan = "7d" | "30d" | "1y";
 
 // @public
 export function projectCommitLifecycle(view: CommitView, phase?: CommitSubmissionPhase, recovery?: CommitRecoveryRecord, onChain?: OnChainOutcome): CommitPresentation;
@@ -4507,9 +4739,6 @@ export type SponsorshipPaymasterServiceContext = Record<string, unknown> & {
 export type StartTurnIntent = Schemas$3["StartTurnIntent"];
 
 // @public
-export type StepDecoder<T> = (input: ToolStepInput) => T;
-
-// @public
 export type StorageScope = {
     backendUrl: string;
     agentScope?: string | number | null;
@@ -4528,7 +4757,7 @@ export function summarizeSimulation(value: unknown): {
 } | undefined;
 
 // @public (undocumented)
-export const SUPPORTED_CHAIN_IDS: (1 | 10 | 143 | 10143 | 4663 | 4326 | 5042 | 5042002 | 137 | 42161 | 8453 | 84532 | 11155111 | 59144 | 59141 | 31337)[];
+export const SUPPORTED_CHAIN_IDS: (1 | 10 | 56 | 143 | 10143 | 4663 | 4326 | 5042 | 5042002 | 43114 | 137 | 42161 | 8453 | 84532 | 11155111 | 59144 | 59141 | 999 | 31337)[];
 
 // @public (undocumented)
 export const SUPPORTED_CHAINS: readonly [{
@@ -4591,6 +4820,18 @@ export const SUPPORTED_CHAINS: readonly [{
     readonly id: 5042002;
     readonly name: "Arc Testnet";
     readonly ticker: "USDC";
+}, {
+    readonly id: 43114;
+    readonly name: "Avalanche C-Chain";
+    readonly ticker: "AVAX";
+}, {
+    readonly id: 56;
+    readonly name: "BNB Smart Chain";
+    readonly ticker: "BNB";
+}, {
+    readonly id: 999;
+    readonly name: "HyperEVM";
+    readonly ticker: "HYPE";
 }, {
     readonly id: 31337;
     readonly name: "Anvil (local)";
@@ -4900,10 +5141,6 @@ export class Thread {
     constructor(id: string, start: (text: string, threadId: string, options?: Omit<AgentRunOptions, "sessionId">) => AgentRun, open: (ref: string) => Promise<CommitHandle>, agent: AgentTransport);
     history(): Promise<ThreadHistory>;
     // (undocumented)
-    history<T>(options: {
-        decode: StepDecoder<T>;
-    }): Promise<ThreadHistory<T>>;
-    // (undocumented)
     readonly id: string;
     // (undocumented)
     rename(title: string): Promise<ThreadSummary>;
@@ -4917,19 +5154,19 @@ export interface ThreadCatalog {
 }
 
 // @public
-export type ThreadHistory<S = ToolStep> = {
+export type ThreadHistory = {
     messages: {
         sender: "user" | "agent";
         text: string;
     }[];
-    turns: ThreadHistoryTurn<S>[];
+    turns: ThreadHistoryTurn[];
     activeWallet: AomiActiveWallet;
 };
 
 // @public
-export type ThreadHistoryTurn<S = ToolStep> = {
+export type ThreadHistoryTurn = {
     text: string;
-    steps: S[];
+    steps: ToolStep[];
     replies: string[];
     seconds: number;
 };
@@ -4964,6 +5201,7 @@ export type ToolStep = {
     name: string;
     args?: unknown;
     result?: unknown;
+    display?: Display;
 };
 
 // @public (undocumented)
@@ -5017,10 +5255,6 @@ export class Turn implements PromiseLike<TurnResult> {
     constructor(run: AgentRun, open: (ref: string) => Promise<CommitHandle>);
     interrupt(): Promise<void>;
     steps(): AsyncIterable<ToolStep>;
-    // (undocumented)
-    steps<T>(options: {
-        decode: StepDecoder<T>;
-    }): AsyncIterable<T>;
     // (undocumented)
     then<TResult1 = TurnResult, TResult2 = never>(onfulfilled?: ((value: TurnResult) => TResult1 | PromiseLike<TResult1>) | null, onrejected?: ((reason: unknown) => TResult2 | PromiseLike<TResult2>) | null): PromiseLike<TResult1 | TResult2>;
 }

@@ -68,15 +68,12 @@ and targets the recovered identity until acknowledgment. Newer or unrelated runs
 retain their state/stream. The guest backend resolves accepted/completed replay
 before checking new-admission concurrency.
 
-## Interactive prompts and visual results
+## Tool results and mentions
 
-`ask_user` pauses a turn until a matching `user_input` action is answered or
-dismissed. Answers use field names as keys, including single choices. The
-widget chooses a picker for one select or multi-select, pairs a lone bounded
-number with a slider, and groups multiple fields in a form. Replaying a
-resolved action shows its receipt. Wallet approvals stay in the commit flow.
+Tool calls stay in Working. The chat does not promote reads to tables or
+render fenced HTML, SVG or Mermaid as previews. The model can ask for more
+information in prose. Existing user input actions retain their response flow.
+Wallet approvals stay in the commit flow.
 
-`display` is read-only. The widget renders a validated native view (including
-a Plan), static sandboxed HTML or SVG (scripts and navigation disabled), or the full Mermaid source. Saved calls to
-`ask_options`, `elicit_input`, `present_ui`, `present_plan` and `render_artifact`
-use the same action and display components as new calls.
+Wallet, token, position and package mentions supply context. A mention alone
+does not activate a package. The model can load it when needed.

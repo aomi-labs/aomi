@@ -257,6 +257,59 @@ describe("release routes", () => {
   });
 });
 
+describe("the token registry bundle on Build", () => {
+  const TAR = new Uint8Array(2048).map((_, index) => (index * 7) % 256);
+  const ETAG = '"sha256:0ca4acad30d60bbfb8768bd068a83ad3c2e3ad1977521652f93972e91a173d76"';
+  // The manager's `GET /api/tokens`: the bundle as published, or 304 on a matching tag.
+  const manager: FetchLike = async (request) => {
+    seen.push({ url: request.url, headers: request.headers, body: new Uint8Array(await request.arrayBuffer()) });
+    if (request.headers.get("if-none-match") === ETAG)
+      return new Response(null, { status: 304, headers: { etag: ETAG } });
+    return new Response(TAR, {
+      headers: {
+        "content-type": "application/x-tar",
+        etag: ETAG,
+        "cache-control": "private, max-age=300, must-revalidate",
+        "x-aomi-release": "aomi/tokens 1.2.0",
+        "set-cookie": "leak=1",
+      },
+    });
+  };
+  const tokens = async (init: RequestInit) => {
+    const request = new Request(`${BUILD}/api/build/tokens`, init);
+    return handleBuildRequest(request, { ...buildContext(request, env, manager)!, keys: await keyStore() });
+  };
+
+  it("forwards a key's read to the manager's /api/tokens and returns the tar unchanged", async () => {
+    const response = await tokens({ headers: { authorization: `Bearer ${OBSERVE_KEY}`, cookie: "aomi_github=x" } });
+    expect(response.status).toBe(200);
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(TAR);
+    expect(response.headers.get("content-type")).toBe("application/x-tar");
+    expect(response.headers.get("etag")).toBe(ETAG);
+    expect(response.headers.get("cache-control")).toBe("private, max-age=300, must-revalidate");
+    expect(response.headers.get("x-aomi-release")).toBe("aomi/tokens 1.2.0");
+    expect(response.headers.get("set-cookie")).toBeNull();
+
+    expect(seen.map((call) => call.url)).toEqual([`${MANAGER}/api/tokens`]);
+    expect(seen[0]!.headers.get("cookie")).toBeNull();
+    expect(seen[0]!.headers.get("authorization")).not.toContain(OBSERVE_KEY);
+    expect(await claims(seen[0]!)).toMatchObject({ sub: ALICE, auth_source: "api_key", principal_class: "builder" });
+  });
+
+  it("passes If-None-Match through, so a matching tag answers 304", async () => {
+    const response = await tokens({ headers: { authorization: `Bearer ${PUBLISH_KEY}`, "if-none-match": ETAG } });
+    expect(response.status).toBe(304);
+    expect(seen[0]!.headers.get("if-none-match")).toBe(ETAG);
+  });
+
+  it("refuses a caller with no builder credential and writes to the route", async () => {
+    expect((await tokens({})).status).toBe(401);
+    const post = await tokens({ method: "POST", headers: { authorization: `Bearer ${PUBLISH_KEY}` }, body: "x" });
+    expect(post.status).not.toBe(200);
+    expect(seen).toEqual([]);
+  });
+});
+
 describe("package icons on Build", () => {
   it("loads a private icon with the signed-in builder's bearer", async () => {
     const session = await new GitHubSessionSigner(SECRET).issueSession({ githubUserId: ALICE, githubLogin: "alice" });
@@ -273,6 +326,18 @@ describe("package icons on Build", () => {
     });
     expect(response.status).toBe(201);
     expect(seen.map((call) => call.url)).toEqual(["https://backend.example/api/packages/alice%2Fprice/icon"]);
+    expect(seen[0]!.headers.get("cookie")).toBeNull();
+    expect(seen[0]!.headers.get("authorization")).toBeNull();
+  });
+});
+
+describe("token icons on Build", () => {
+  it("serves a token icon from the backend without the session", async () => {
+    const response = await build("/api/tokens/jup/icon", {
+      headers: { cookie: "aomi_build_session=s", authorization: `Bearer ${PUBLISH_KEY}` },
+    });
+    expect(response.status).toBe(201);
+    expect(seen.map((call) => call.url)).toEqual(["https://backend.example/api/tokens/jup/icon"]);
     expect(seen[0]!.headers.get("cookie")).toBeNull();
     expect(seen[0]!.headers.get("authorization")).toBeNull();
   });

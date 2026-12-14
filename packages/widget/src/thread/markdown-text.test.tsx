@@ -146,7 +146,7 @@ describe("Markdown display publication", () => {
     ).toBeNull();
   });
 
-  it("sandboxes fenced HTML and shows Mermaid as inert source", async () => {
+  it("keeps fenced HTML and Mermaid as inert source", async () => {
     const htmlMarkdown = [
       "Here is a sketch:",
       "",
@@ -156,9 +156,8 @@ describe("Markdown display publication", () => {
     ].join("\n");
 
     const view = render(<Fixture result={{}} text={htmlMarkdown} />);
-    const htmlFrame = await screen.findByTitle("HTML Preview");
-    expect(htmlFrame.tagName).toBe("IFRAME");
-    expect(htmlFrame).toHaveAttribute("sandbox", "");
+    expect(await screen.findByText(/Onboarding Flow/)).toBeInTheDocument();
+    expect(view.container.querySelector("iframe")).toBeNull();
 
     const mermaidMarkdown = [
       "```mermaid",
@@ -167,11 +166,10 @@ describe("Markdown display publication", () => {
       "```",
     ].join("\n");
 
-    await act(async () =>
-      view.rerender(<Fixture result={{}} text={mermaidMarkdown} />),
-    );
+    view.unmount();
+    const diagram = render(<Fixture result={{}} text={mermaidMarkdown} />);
     const source = await screen.findByText(/A\[Sign In\] --> B\[Fund Wallet\]/);
     expect(source.tagName).toBe("CODE");
-    expect(view.container.querySelector("iframe")).toBeNull();
+    expect(diagram.container.querySelector("iframe")).toBeNull();
   });
 });

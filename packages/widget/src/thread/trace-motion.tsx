@@ -39,10 +39,8 @@ export const move = (
 export const Swap: FC<{
   id: string;
   className?: string;
-  /** The text a line is fitted around. */
-  fitText?: boolean;
   children: ReactNode;
-}> = ({ id, className, fitText, children }) => {
+}> = ({ id, className, children }) => {
   const box = useRef<HTMLSpanElement>(null);
   const body = useRef<HTMLSpanElement>(null);
   const last = useRef<{ id: string; html: string } | null>(null);
@@ -82,15 +80,8 @@ export const Swap: FC<{
     last.current = { id, html: reduced ? "" : el.innerHTML };
   }, [id]);
   return (
-    <span
-      ref={box}
-      data-fit-text={fitText || undefined}
-      className={cn("relative block min-w-0", className)}
-    >
-      <span
-        ref={body}
-        className="block truncate max-sm:line-clamp-2 max-sm:whitespace-normal"
-      >
+    <span ref={box} className={cn("relative block min-w-0", className)}>
+      <span ref={body} className="block truncate">
         {children}
       </span>
     </span>
@@ -396,75 +387,3 @@ export const StepWindow: FC<{
     </>
   );
 };
-
-/**
- * Keeps a line whole: children marked `data-fit` show only while they fit
- * completely, first come first. A text that is still too long gets its full
- * wording on hover.
- */
-export function useFit<T extends HTMLElement>(text: string, layout = text) {
-  const ref = useRef<T>(null);
-  const textRef = useRef(text);
-  textRef.current = text;
-  const frame = useRef(0);
-  const schedule = () => {
-    cancelAnimationFrame(frame.current);
-    frame.current = requestAnimationFrame(() => {
-      const row = ref.current;
-      const room = row?.parentElement?.clientWidth;
-      if (!row || !room) return;
-      const label = row.querySelector<HTMLElement>("[data-fit-text] > span");
-      const items = [...row.querySelectorAll<HTMLElement>("[data-fit]")];
-      const box = row.querySelector<HTMLElement>("[data-fit-box]");
-      // Write: show every candidate and lay the text out on one line.
-      if (box) box.hidden = false;
-      for (const item of items) item.hidden = false;
-      if (label) label.style.whiteSpace = "nowrap";
-      // Read: one layout for every width.
-      const gap = Number.parseFloat(getComputedStyle(row).columnGap) || 0;
-      const inner = box
-        ? Number.parseFloat(getComputedStyle(box).columnGap) || 0
-        : 0;
-      let used = -gap;
-      for (const child of row.children as HTMLCollectionOf<HTMLElement>) {
-        if (child === box) continue;
-        used +=
-          gap +
-          (child.hasAttribute("data-fit-text")
-            ? (label?.scrollWidth ?? 0)
-            : child.offsetWidth);
-      }
-      const widths = items.map((item) => item.offsetWidth);
-      let shown = 0;
-      for (const width of widths) {
-        const next = used + (shown === 0 ? gap : inner) + width;
-        if (next > room) break;
-        used = next;
-        shown += 1;
-      }
-      // Write: keep what fits.
-      if (label) label.style.whiteSpace = "";
-      items.forEach((item, index) => (item.hidden = index >= shown));
-      if (box) box.hidden = shown === 0;
-      // Read: the label's own overflow decides the hover text.
-      row.title =
-        label && label.scrollWidth > label.clientWidth + 1
-          ? textRef.current
-          : "";
-    });
-  };
-  useIsomorphicLayoutEffect(schedule, [text, layout]);
-  useEffect(() => {
-    const parent = ref.current?.parentElement;
-    if (!parent || typeof ResizeObserver === "undefined") {
-      return () => cancelAnimationFrame(frame.current);
-    }
-    const observer = new ResizeObserver(schedule);
-    observer.observe(parent);
-    return () => {
-      observer.disconnect();
-      cancelAnimationFrame(frame.current);
-    };
-  }, []);
-  return ref;
-}

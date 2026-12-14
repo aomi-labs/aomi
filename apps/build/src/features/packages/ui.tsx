@@ -274,14 +274,14 @@ export function repoUrl(repo: string): string {
 }
 
 /**
- * "From aomi.toml at <sha> · Edit in GitHub": where the live release came
+ * "From aomi.yaml at <sha> · Edit in GitHub": where the live release came
  * from. A publish without provenance records no repo or commit; the strip
  * then drops the sha, and without a repo says so in place of the link.
  */
 export function SourceStrip({
   repo,
   commit,
-  file = "aomi.toml",
+  file = "aomi.yaml",
 }: {
   repo: string | null;
   commit: string | null;

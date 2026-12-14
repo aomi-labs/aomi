@@ -224,9 +224,9 @@ function AgentList({ publisher }: { publisher: Publisher }) {
           />
         </ListGroup>
         <p className="type-meta text-aomi-muted px-0.5">
-          An agent is added by an <Mono>[[agents]]</Mono> table in{" "}
-          <Mono>aomi.toml</Mono>. Commit it and release; the agent shows up
-          here. Build only holds channel tokens and which release is live.{" "}
+          Add an entry to <Mono>agents</Mono> in <Mono>aomi.yaml</Mono>.
+          Commit and publish the file to see the agent here. Build holds
+          channel tokens and tracks the live release.{" "}
           <a
             href="https://aomi.dev/docs"
             target="_blank"

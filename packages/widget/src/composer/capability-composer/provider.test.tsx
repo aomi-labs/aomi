@@ -6,8 +6,11 @@ import {
   screen,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { appendCapabilityHints } from "@aomi-labs/client";
+import type { PortfolioWalletInfo } from "@/portfolio/model";
 import { testIds } from "@/test-ids";
 import { CapabilityMentionInput } from "./input";
+import { copySelection, registerMessageTag } from "./clipboard";
 import {
   CapabilityComposerProvider,
   EditCapabilityComposerProvider,
@@ -18,9 +21,16 @@ import { AgentIndicator } from "@/controls/agent-indicator";
 import { AppWindowIcon } from "@/icons/ui-icons";
 import { hasIcon } from "@/test/icon-glyph";
 
-const fixture = vi.hoisted(() => ({
-  frame: {} as object,
+const fixture = await vi.hoisted(async () => ({
+  // The frame's display cache client: restored token marks query through it.
+  frame: new (await import("@tanstack/react-query")).QueryClient() as object,
   account: "acct-1",
+  scope: {
+    get account() {
+      return { kind: "user", id: fixture.account };
+    },
+  },
+  wallets: [] as PortfolioWalletInfo[],
   text: "",
   setText: vi.fn(),
   prepareGuestSession: vi.fn(async () => {}),
@@ -50,8 +60,13 @@ vi.mock("@aomi-labs/react", () => ({
   useChatView: () => null,
   useAomiDisplayCache: () => ({
     client: fixture.frame,
-    scope: { account: { kind: "user", id: fixture.account } },
-    aomi: { raw: { prepareGuestSession: fixture.prepareGuestSession } },
+    scope: fixture.scope,
+    aomi: {
+      raw: {
+        prepareGuestSession: fixture.prepareGuestSession,
+        searchTokens: async () => ({ results: [] }),
+      },
+    },
   }),
   useControl: () => fixture,
   useAuthEndpoints: () => ({
@@ -85,6 +100,9 @@ vi.mock("@aomi-labs/react", () => ({
       control: { agent: fixture.threadAgent },
     }),
   }),
+}));
+vi.mock("@/portfolio/portfolio-context", () => ({
+  useOptionalPortfolio: () => ({ wallets: fixture.wallets }),
 }));
 vi.mock("./catalog", () => ({ useCapabilityCatalog: () => fixture.items }));
 const runtime = {
@@ -189,6 +207,7 @@ beforeEach(() => {
   fixture.runConfig = { custom: { preserved: "host setting" } };
   fixture.text = "";
   fixture.items = [];
+  fixture.wallets = [];
   localStorage.clear();
   fixture.threadId = "thread-a";
   fixture.agents = ["aomi/main"];
@@ -432,7 +451,6 @@ it("tags a package from the Packages group and sends its id", async () => {
       kind: "package",
       id: "aomi/defillama",
       key: "package:aomi/defillama",
-      packageEnabled: true,
       label: "DefiLlama",
       description: "Token prices and TVL",
       searchText: "aomi/defillama Token prices and TVL",
@@ -457,9 +475,7 @@ it("tags a package from the Packages group and sends its id", async () => {
 
   expect(fixture.setText).toHaveBeenLastCalledWith("▣ DefiLlama ");
   expect(fixture.runConfig.custom.aomiCapabilityHints).toEqual({
-    capabilities: [
-      { kind: "package", id: "aomi/defillama", packageEnabled: true },
-    ],
+    capabilities: [{ kind: "package", id: "aomi/defillama" }],
   });
 });
 
@@ -499,6 +515,77 @@ it("tags a wallet from the picker with its w_N id and name", async () => {
   expect(fixture.runConfig.custom.aomiCapabilityHints).toEqual({
     capabilities: [{ kind: "wallet", id: "w_12", label: "Trading" }],
   });
+});
+
+it("pastes a copied wallet into the selection and sends its real hint without styles", async () => {
+  const wallet = {
+    kind: "wallet" as const,
+    id: "w_12",
+    key: "wallet:w_12",
+    label: "Rabby · 0x2858…7a7d",
+    Icon: AppWindowIcon,
+    searchText: "Rabby",
+  };
+  fixture.items = [wallet];
+  render(
+    <>
+      <div
+        data-testid="bubble"
+        onCopy={(event) => copySelection(event, fixture.scope)}
+      >
+        use{" "}
+        <span
+          data-message-tag=""
+          ref={(node) => registerMessageTag(node, wallet)}
+        >
+          {wallet.label}
+        </span>
+      </div>
+      <Harness />
+    </>,
+  );
+  const fields = new Map<string, string>();
+  const clipboardData = {
+    types: ["text/plain", "text/html"],
+    setData: (key: string, value: string) => fields.set(key, value),
+    getData: (key: string) => fields.get(key) ?? "",
+  };
+  const bubble = screen.getByTestId("bubble");
+  window.getSelection()!.selectAllChildren(bubble);
+  fireEvent.copy(bubble, { clipboardData });
+  expect(fields.get("text/plain")).toBe("use " + wallet.label);
+  expect(fields.get("text/html")).not.toContain(wallet.id);
+  const editor = screen.getByRole("textbox");
+  editor.textContent = "please replace now";
+  const range = document.createRange();
+  range.setStart(editor.firstChild!, 7);
+  range.setEnd(editor.firstChild!, 14);
+  const selection = window.getSelection()!;
+  selection.removeAllRanges();
+  selection.addRange(range);
+  await act(async () => {
+    fireEvent.paste(editor, { clipboardData });
+  });
+  expect(fixture.setText).toHaveBeenLastCalledWith(
+    "please use ◈ " + wallet.label + " now",
+  );
+  expect(fixture.runConfig.custom.aomiCapabilityHints).toEqual({
+    capabilities: [{ kind: "wallet", id: wallet.id, label: wallet.label }],
+  });
+  expect(editor.querySelector("[data-capability-key] svg")).not.toBeNull();
+
+  // The same plain text with unrelated HTML must never recreate an identity.
+  fields.set(
+    "text/html",
+    '<span data-capability-key="wallet:w_12" style="background:red">spoof</span>',
+  );
+  selection.selectAllChildren(editor);
+  await act(async () => {
+    fireEvent.paste(editor, { clipboardData });
+  });
+  expect(editor.textContent).toBe("use " + wallet.label);
+  expect(editor.childElementCount).toBe(0);
+  expect(fixture.runConfig.custom.aomiCapabilityHints).toBeUndefined();
 });
 
 it("shows an edited message's tags as tags and sends only what is left", async () => {
@@ -543,6 +630,96 @@ it("shows an edited message's tags as tags and sends only what is left", async (
   expect(fixture.runConfig.custom.aomiCapabilityHints).toEqual({
     capabilities: [],
   });
+});
+
+it("restores a held token from the edited message and downgrades a missing signer", async () => {
+  const deployment = "solana:mainnet-beta/native";
+  const wallet = "53sn1RqNpVa9UtGvkBhsRqNJZSvBKnwDiLWzMS8ES3vh";
+  fixture.text = "what do I hold in $SOL";
+  render(
+    <CapabilityComposerProvider>
+      <EditCapabilityComposerProvider>
+        <CapabilityMentionInput
+          placeholder=""
+          className=""
+          originalHints={[
+            {
+              kind: "token",
+              id: deployment,
+              label: "SOL",
+              holdings: [{ deployment, wallet, ownership: "controlled" }],
+            },
+          ]}
+        />
+      </EditCapabilityComposerProvider>
+    </CapabilityComposerProvider>,
+  );
+  await act(async () => {});
+  expect(fixture.runConfig.custom.aomiCapabilityHints).toMatchObject({
+    capabilities: [
+      {
+        kind: "token",
+        id: deployment,
+        holdings: [{ deployment, wallet, ownership: "watched" }],
+      },
+    ],
+  });
+});
+
+it("restores both holders from a single grouped position chip on edit", async () => {
+  const hints = ["first", "second"].map((address) => ({
+    kind: "position" as const,
+    id: "eip155:8453/pool/" + address,
+    label: "Aave",
+    ownership: "watched" as const,
+  }));
+  fixture.text = "Review ◆ Aave";
+  render(
+    <CapabilityComposerProvider>
+      <EditCapabilityComposerProvider>
+        <CapabilityMentionInput
+          placeholder=""
+          className=""
+          originalHints={hints}
+        />
+      </EditCapabilityComposerProvider>
+    </CapabilityComposerProvider>,
+  );
+  await act(async () => {});
+  expect(screen.getAllByLabelText("Position Aave · Watch only")).toHaveLength(
+    1,
+  );
+  expect(fixture.runConfig.custom.aomiCapabilityHints).toEqual({
+    capabilities: hints,
+  });
+});
+
+it("keeps both watched position keys when two edited tags share a label", async () => {
+  const hints = ["first", "second"].map((id) => ({
+    kind: "position" as const,
+    id,
+    label: "Aave",
+    ownership: "watched" as const,
+  }));
+  fixture.text = "compare ◆ Aave and ◆ Aave";
+  render(
+    <CapabilityComposerProvider>
+      <EditCapabilityComposerProvider>
+        <CapabilityMentionInput
+          placeholder=""
+          className=""
+          originalHints={hints}
+        />
+      </EditCapabilityComposerProvider>
+    </CapabilityComposerProvider>,
+  );
+  await act(async () => {});
+  expect(fixture.runConfig.custom.aomiCapabilityHints).toEqual({
+    capabilities: hints,
+  });
+  expect(screen.getAllByLabelText("Position Aave · Watch only")).toHaveLength(
+    2,
+  );
 });
 
 it("pre-tags a host-requested agent once, like a + picker choice", async () => {
@@ -590,6 +767,105 @@ describe("the Library's Use in chat", () => {
     act(async () =>
       requestCapabilityMention({ kind: "package", id: aave.id }, frame),
     );
+
+  it("keeps an Ask tag controlled before a portfolio reload, then removes control when the wallet is unlinked", async () => {
+    const address = "0x00000000000000000000000000000000000000aB";
+    const id = `eip155:8453/aave/${address.toLowerCase()}`;
+    const tag: PickerItem = {
+      ...aave,
+      kind: "position",
+      key: `position:${id}`,
+      id,
+      ownership: "controlled",
+    };
+    fixture.wallets = [
+      {
+        id: "other",
+        addresses: ["0x1111111111111111111111111111111111111111"],
+      },
+      { id: "rabby", addresses: [address], controlled: [address] },
+    ];
+    const view = render(<Harness />);
+    const ask = (item: PickerItem) =>
+      act(async () =>
+        requestCapabilityMention(
+          {
+            kind: "position",
+            id,
+            tags: [item],
+            thread: fixture.threadId,
+            replace: true,
+          },
+          fixture.frame,
+        ),
+      );
+    const prompt = () =>
+      appendCapabilityHints(
+        "Supply USDC",
+        fixture.runConfig.custom.aomiCapabilityHints,
+      );
+    await ask(tag);
+    expect(prompt()).toContain(`Controlled positions: ${id}.`);
+    fixture.wallets = [];
+    await act(async () => view.rerender(<Harness />));
+    expect(prompt()).toContain(`Watched positions: ${id}.`);
+    fixture.wallets = [
+      { id: "rabby", addresses: [address], controlled: [address] },
+    ];
+    await act(async () => view.rerender(<Harness />));
+    await ask({ ...tag, ownership: "watched" });
+    expect(prompt()).toContain(`Watched positions: ${id}.`);
+    expect(prompt()).not.toContain("Controlled positions:");
+  });
+
+  it("replaces a draft with all selected holdings and keeps the watched position read-only", async () => {
+    fixture.text = "earlier draft";
+    render(<Harness />);
+    const selected: PickerItem[] = [
+      {
+        ...aave,
+        kind: "token",
+        id: "eip155:1/native",
+        key: "token:eip155:1/native",
+        label: "ETH",
+        deployments: ["eip155:1/native"],
+      },
+      {
+        ...aave,
+        kind: "position",
+        id: "position-key",
+        key: "position:position-key",
+        package: "aomi/aave",
+        ownership: "watched",
+      },
+    ];
+    await act(async () =>
+      requestCapabilityMention(
+        {
+          kind: "token",
+          id: selected[0]!.id,
+          tags: selected,
+          thread: fixture.threadId,
+          replace: true,
+        },
+        fixture.frame,
+      ),
+    );
+    expect(editor().textContent).toBe("ETH Aave ");
+    expect(tags()).toHaveLength(2);
+    expect(fixture.runConfig.custom.aomiCapabilityHints).toMatchObject({
+      capabilities: [
+        { kind: "token", id: "eip155:1/native" },
+        {
+          kind: "position",
+          id: "position-key",
+          package: "aomi/aave",
+          ownership: "watched",
+        },
+      ],
+    });
+    expect(fixture.sent).toHaveLength(0);
+  });
 
   it("tags the package after the draft and takes the focus, once", async () => {
     fixture.text = "Supply 5 USDC on";

@@ -96,7 +96,7 @@
   @apply border-aomi-border bg-aomi-surface rounded-shell duration-fast border transition-colors;
 }
 .composer-surface:focus-within {
-  @apply border-aomi-accent;
+  @apply border-aomi-ring;
 }
 /* The composer card signals focus on its border, so its field draws none. */
 .composer-surface :focus-visible {
@@ -104,7 +104,7 @@
 }
 
 /* A selectable row in a panel (settings nav, Create with AI rail): the
-   shared nav row, grey on hover and pale blue when selected. */
+   shared nav row, grey on hover and a darker grey when selected. */
 .interactive-item {
   @apply aomi-nav-row text-aomi-muted rounded-control flex items-center gap-2 px-2.5 py-1.5 type-control duration-fast transition-colors;
 }

@@ -49,6 +49,110 @@
         "x-aomi-auth": []
       }
     },
+    "/api/tokens/{id}/icon": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [],
+        "x-aomi-auth": []
+      }
+    },
+    "/api/tokens/search": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [],
+        "x-aomi-auth": []
+      }
+    },
+    "/v1/portfolio": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {},
+          {
+            "accountBearer": []
+          }
+        ],
+        "x-aomi-auth": [
+          "optional_account"
+        ]
+      }
+    },
+    "/v1/portfolio/position": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {},
+          {
+            "accountBearer": []
+          }
+        ],
+        "x-aomi-auth": [
+          "optional_account"
+        ]
+      }
+    },
+    "/v1/portfolio/tokens": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {},
+          {
+            "accountBearer": []
+          }
+        ],
+        "x-aomi-auth": [
+          "optional_account"
+        ]
+      }
+    },
+    "/v1/portfolio/token-choice": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "accountBearer": []
+          }
+        ],
+        "x-aomi-auth": [
+          "account"
+        ]
+      }
+    },
+    "/v1/prices/history": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [],
+        "x-aomi-auth": []
+      }
+    },
     "/metrics": {
       "get": {
         "responses": {
@@ -83,7 +187,7 @@
         ]
       }
     },
-    "/api/exec/tool-call": {
+    "/api/pipeline/run": {
       "post": {
         "responses": {
           "200": {
@@ -93,37 +197,12 @@
         "security": [
           {
             "accountBearer": [],
-            "threadId": [],
             "agentKey": [],
             "delegatedBearer": []
           }
         ],
         "x-aomi-auth": [
           "account",
-          "thread",
-          "agent_gate",
-          "delegated"
-        ]
-      }
-    },
-    "/api/exec/run": {
-      "post": {
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "accountBearer": [],
-            "threadId": [],
-            "agentKey": [],
-            "delegatedBearer": []
-          }
-        ],
-        "x-aomi-auth": [
-          "account",
-          "thread",
           "agent_gate",
           "delegated"
         ]
@@ -723,7 +802,7 @@
         ]
       }
     },
-    "/v1/account/agent-wallets/{wallet_id}/rules": {
+    "/v1/account/agent-wallets/{wallet_id}/policy": {
       "get": {
         "responses": {
           "200": {
@@ -755,7 +834,7 @@
         ]
       }
     },
-    "/v1/account/agent-wallets/{wallet_id}/rules/enforcement/{provider}/{step}": {
+    "/v1/account/agent-wallets/{wallet_id}/policy/enforcement/{provider}/{step}": {
       "post": {
         "responses": {
           "200": {
@@ -772,41 +851,7 @@
         ]
       }
     },
-    "/v1/account/rules/catalog": {
-      "get": {
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "accountBearer": []
-          }
-        ],
-        "x-aomi-auth": [
-          "account"
-        ]
-      }
-    },
-    "/v1/account/rule-changes/{change_id}": {
-      "get": {
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "accountBearer": []
-          }
-        ],
-        "x-aomi-auth": [
-          "account"
-        ]
-      }
-    },
-    "/v1/account/rule-changes/{change_id}/approve": {
+    "/v1/account/agent-wallets/{wallet_id}/policy/propose": {
       "post": {
         "responses": {
           "200": {
@@ -823,7 +868,58 @@
         ]
       }
     },
-    "/v1/account/rule-changes/{change_id}/decline": {
+    "/v1/account/policy/catalog": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "accountBearer": []
+          }
+        ],
+        "x-aomi-auth": [
+          "account"
+        ]
+      }
+    },
+    "/v1/account/policy-changes/{change_id}": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "accountBearer": []
+          }
+        ],
+        "x-aomi-auth": [
+          "account"
+        ]
+      }
+    },
+    "/v1/account/policy-changes/{change_id}/approve": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "accountBearer": []
+          }
+        ],
+        "x-aomi-auth": [
+          "account"
+        ]
+      }
+    },
+    "/v1/account/policy-changes/{change_id}/decline": {
       "post": {
         "responses": {
           "200": {
@@ -1990,14 +2086,387 @@
                                         ]
                                       },
                                       "role_id": {
+                                        "description": "The role a trade names in `SignV2`; the program never finds a role by key.",
                                         "type": "integer",
                                         "format": "uint32",
                                         "minimum": 0
+                                      },
+                                      "ends_at": {
+                                        "description": "A dated rule's session: its end (unix seconds) and last signing slot.\nAbsent on plain roles.",
+                                        "type": "integer",
+                                        "format": "int64",
+                                        "nullable": true
+                                      },
+                                      "expiry_slot": {
+                                        "type": "integer",
+                                        "format": "uint64",
+                                        "minimum": 0,
+                                        "nullable": true
+                                      },
+                                      "destination": {
+                                        "description": "A plain-send rule's one recipient, which the role holds on chain.",
+                                        "type": "object",
+                                        "properties": {
+                                          "chain": {
+                                            "description": "A chain family, independent of any execution protocol or persistence model.",
+                                            "type": "string",
+                                            "enum": [
+                                              "evm",
+                                              "svm"
+                                            ]
+                                          },
+                                          "address": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "chain",
+                                          "address"
+                                        ],
+                                        "nullable": true
                                       }
                                     },
                                     "required": [
                                       "swig_account",
                                       "role_id"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "provider",
+                                  "binding"
+                                ]
+                              },
+                              {
+                                "description": "MetaMask's Delegation Framework: a delegation from the owner's vault.",
+                                "type": "object",
+                                "properties": {
+                                  "provider": {
+                                    "type": "string",
+                                    "enum": [
+                                      "metamask"
+                                    ]
+                                  },
+                                  "binding": {
+                                    "description": "One rule as a MetaMask pull grant from the owner's vault to the agent. The\nchain keeps only the spent count and the disabled flag.",
+                                    "type": "object",
+                                    "properties": {
+                                      "chain_id": {
+                                        "type": "integer",
+                                        "format": "uint64",
+                                        "minimum": 0
+                                      },
+                                      "manager": {
+                                        "description": "The `DelegationManager` that redeems it.",
+                                        "type": "object",
+                                        "properties": {
+                                          "chain": {
+                                            "description": "A chain family, independent of any execution protocol or persistence model.",
+                                            "type": "string",
+                                            "enum": [
+                                              "evm",
+                                              "svm"
+                                            ]
+                                          },
+                                          "address": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "chain",
+                                          "address"
+                                        ]
+                                      },
+                                      "vault": {
+                                        "description": "The owner's `HybridDeleGator` vault, deployed counterfactually through\n`factory`: one per owner wallet, the same address on every chain.",
+                                        "type": "object",
+                                        "properties": {
+                                          "factory": {
+                                            "description": "A public address plus only the chain family needed to interpret it.\nNetwork and cluster belong on the account or binding using the address.",
+                                            "type": "object",
+                                            "properties": {
+                                              "chain": {
+                                                "description": "A chain family, independent of any execution protocol or persistence model.",
+                                                "type": "string",
+                                                "enum": [
+                                                  "evm",
+                                                  "svm"
+                                                ]
+                                              },
+                                              "address": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "chain",
+                                              "address"
+                                            ]
+                                          },
+                                          "implementation": {
+                                            "description": "A public address plus only the chain family needed to interpret it.\nNetwork and cluster belong on the account or binding using the address.",
+                                            "type": "object",
+                                            "properties": {
+                                              "chain": {
+                                                "description": "A chain family, independent of any execution protocol or persistence model.",
+                                                "type": "string",
+                                                "enum": [
+                                                  "evm",
+                                                  "svm"
+                                                ]
+                                              },
+                                              "address": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "chain",
+                                              "address"
+                                            ]
+                                          },
+                                          "salt": {
+                                            "description": "`0x` hex, 32 bytes.",
+                                            "type": "string"
+                                          },
+                                          "address": {
+                                            "description": "The CREATE2 address; funds sit here even before deployment.",
+                                            "type": "object",
+                                            "properties": {
+                                              "chain": {
+                                                "description": "A chain family, independent of any execution protocol or persistence model.",
+                                                "type": "string",
+                                                "enum": [
+                                                  "evm",
+                                                  "svm"
+                                                ]
+                                              },
+                                              "address": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "chain",
+                                              "address"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "factory",
+                                          "implementation",
+                                          "salt",
+                                          "address"
+                                        ]
+                                      },
+                                      "delegation": {
+                                        "description": "The EIP-712 `Delegation` exactly as the owner signed it, minus the signature.",
+                                        "type": "object",
+                                        "properties": {
+                                          "delegate": {
+                                            "description": "The agent.",
+                                            "type": "object",
+                                            "properties": {
+                                              "chain": {
+                                                "description": "A chain family, independent of any execution protocol or persistence model.",
+                                                "type": "string",
+                                                "enum": [
+                                                  "evm",
+                                                  "svm"
+                                                ]
+                                              },
+                                              "address": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "chain",
+                                              "address"
+                                            ]
+                                          },
+                                          "delegator": {
+                                            "description": "The vault.",
+                                            "type": "object",
+                                            "properties": {
+                                              "chain": {
+                                                "description": "A chain family, independent of any execution protocol or persistence model.",
+                                                "type": "string",
+                                                "enum": [
+                                                  "evm",
+                                                  "svm"
+                                                ]
+                                              },
+                                              "address": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "chain",
+                                              "address"
+                                            ]
+                                          },
+                                          "authority": {
+                                            "description": "`0x` hex; the root authority for a grant.",
+                                            "type": "string"
+                                          },
+                                          "caveats": {
+                                            "type": "array",
+                                            "items": {
+                                              "description": "One signed caveat; `args` is left out, as it is not in the signed hash.",
+                                              "type": "object",
+                                              "properties": {
+                                                "enforcer": {
+                                                  "description": "A public address plus only the chain family needed to interpret it.\nNetwork and cluster belong on the account or binding using the address.",
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "chain": {
+                                                      "description": "A chain family, independent of any execution protocol or persistence model.",
+                                                      "type": "string",
+                                                      "enum": [
+                                                        "evm",
+                                                        "svm"
+                                                      ]
+                                                    },
+                                                    "address": {
+                                                      "type": "string"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "chain",
+                                                    "address"
+                                                  ]
+                                                },
+                                                "terms": {
+                                                  "description": "`0x` hex.",
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "required": [
+                                                "enforcer",
+                                                "terms"
+                                              ]
+                                            }
+                                          },
+                                          "salt": {
+                                            "description": "A decimal string: the salt is a `uint256`, unique per grant.",
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "delegate",
+                                          "delegator",
+                                          "authority",
+                                          "caveats",
+                                          "salt"
+                                        ]
+                                      },
+                                      "delegation_hash": {
+                                        "description": "EIP-712 struct hash, keying the disabled flag and spent count. `0x` hex.",
+                                        "type": "string"
+                                      },
+                                      "signature": {
+                                        "description": "The owner's 65-byte signature, `0x` hex, `v` as 27 or 28.",
+                                        "type": "string"
+                                      },
+                                      "asset": {
+                                        "description": "What a grant moves.",
+                                        "oneOf": [
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "kind": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "native"
+                                                ]
+                                              }
+                                            },
+                                            "required": [
+                                              "kind"
+                                            ]
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "token": {
+                                                "description": "A public address plus only the chain family needed to interpret it.\nNetwork and cluster belong on the account or binding using the address.",
+                                                "type": "object",
+                                                "properties": {
+                                                  "chain": {
+                                                    "description": "A chain family, independent of any execution protocol or persistence model.",
+                                                    "type": "string",
+                                                    "enum": [
+                                                      "evm",
+                                                      "svm"
+                                                    ]
+                                                  },
+                                                  "address": {
+                                                    "type": "string"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "chain",
+                                                  "address"
+                                                ]
+                                              },
+                                              "kind": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "erc20"
+                                                ]
+                                              }
+                                            },
+                                            "required": [
+                                              "kind",
+                                              "token"
+                                            ]
+                                          }
+                                        ]
+                                      },
+                                      "total": {
+                                        "description": "The grant's total, in base units.",
+                                        "type": "string"
+                                      },
+                                      "ends_at": {
+                                        "description": "Last redeemable second (unix, inclusive).",
+                                        "type": "integer",
+                                        "format": "int64",
+                                        "nullable": true
+                                      },
+                                      "recipient": {
+                                        "description": "The one address the vault sends to.",
+                                        "type": "object",
+                                        "properties": {
+                                          "chain": {
+                                            "description": "A chain family, independent of any execution protocol or persistence model.",
+                                            "type": "string",
+                                            "enum": [
+                                              "evm",
+                                              "svm"
+                                            ]
+                                          },
+                                          "address": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "chain",
+                                          "address"
+                                        ]
+                                      },
+                                      "revoke_signature": {
+                                        "description": "The owner's signed revocation (`0x` hex): a delegation anyone may redeem\nto disable this one. The grant stays valid until it is redeemed.",
+                                        "type": "string",
+                                        "nullable": true
+                                      }
+                                    },
+                                    "required": [
+                                      "chain_id",
+                                      "manager",
+                                      "vault",
+                                      "delegation",
+                                      "delegation_hash",
+                                      "signature",
+                                      "asset",
+                                      "total",
+                                      "recipient"
                                     ]
                                   }
                                 },
@@ -2033,6 +2502,21 @@
                             "nullable": true
                           },
                           "revoked_at": {
+                            "type": "integer",
+                            "format": "int64",
+                            "nullable": true
+                          },
+                          "rule_id": {
+                            "description": "The rule this binding holds; `None` on a legacy whole-wallet binding.",
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "deployment_tx": {
+                            "description": "What the owner's wallet returned for the deployment, when reported.",
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "deployed_at": {
                             "type": "integer",
                             "format": "int64",
                             "nullable": true
@@ -2394,12 +2878,11 @@
         },
         "security": [
           {
-            "accountBearer": [],
             "agentKey": []
           }
         ],
         "x-aomi-auth": [
-          "account",
+          "optional_account",
           "agent_gate"
         ]
       }
@@ -2413,12 +2896,11 @@
         },
         "security": [
           {
-            "accountBearer": [],
             "agentKey": []
           }
         ],
         "x-aomi-auth": [
-          "account",
+          "optional_account",
           "agent_gate"
         ]
       }
@@ -2432,12 +2914,11 @@
         },
         "security": [
           {
-            "accountBearer": [],
             "agentKey": []
           }
         ],
         "x-aomi-auth": [
-          "account",
+          "optional_account",
           "agent_gate"
         ]
       }
@@ -2451,12 +2932,11 @@
         },
         "security": [
           {
-            "accountBearer": [],
             "agentKey": []
           }
         ],
         "x-aomi-auth": [
-          "account",
+          "optional_account",
           "agent_gate"
         ]
       }
@@ -3353,6 +3833,19 @@
         ]
       }
     },
+    "/api/tokens": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [],
+        "x-aomi-auth": [
+          "builder"
+        ]
+      }
+    },
     "/api/packages/{name}": {
       "get": {
         "responses": {
@@ -3402,6 +3895,20 @@
         "x-aomi-auth": [
           "builder",
           "package:promote"
+        ]
+      }
+    },
+    "/api/packages/{name}/listing": {
+      "put": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [],
+        "x-aomi-auth": [
+          "builder",
+          "package:publish"
         ]
       }
     },
@@ -3652,6 +4159,45 @@
       }
     },
     "/api/operator/packages/{publisher}/{name}/rename": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [],
+        "x-aomi-auth": [
+          "admin"
+        ]
+      }
+    },
+    "/api/operator/packages/{publisher}/{name}/unverify": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [],
+        "x-aomi-auth": [
+          "admin"
+        ]
+      }
+    },
+    "/api/operator/packages/{publisher}/{name}/delist": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [],
+        "x-aomi-auth": [
+          "admin"
+        ]
+      }
+    },
+    "/api/operator/packages/{publisher}/{name}/relist": {
       "post": {
         "responses": {
           "200": {

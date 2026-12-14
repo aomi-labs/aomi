@@ -21,6 +21,7 @@ import {
 } from "@assistant-ui/react";
 import {
   ArchiveIcon,
+  ChartPieSliceIcon,
   CheckIcon,
   ClockIcon,
   DotsThreeIcon,
@@ -38,16 +39,20 @@ import { Button } from "@/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
 import { useOptionalSidebar } from "@/ui/sidebar";
 import { testIds } from "@/test-ids";
+import { useOptionalPortfolio } from "@/portfolio/portfolio-context";
 import {
   sidebarNewClass,
   sidebarGroupLabelClass,
   sidebarRowClass,
 } from "@/ui/aomi/sidebar-recipes";
 
-/** Closes the mobile sidebar sheet; the desktop sidebar stays as it is. */
+/** Closes the mobile sidebar sheet; the desktop sidebar stays as it is.
+ * Opening a chat also leaves the Portfolio page. */
 function useCloseMobileSidebar() {
   const sidebar = useOptionalSidebar();
+  const portfolio = useOptionalPortfolio();
   return () => {
+    portfolio?.closePage();
     if (sidebar?.isMobile) sidebar.setOpenMobile(false);
   };
 }
@@ -61,6 +66,7 @@ export const ThreadList: FC = () => {
       className="aui-root aui-thread-list-root flex w-full flex-1 list-none flex-col items-stretch gap-1 px-2"
     >
       <ThreadListNew />
+      <PortfolioRow />
       <ThreadListItems />
     </ThreadListPrimitive.Root>
   );
@@ -77,13 +83,36 @@ const ThreadListNew: FC = () => {
         className={cn(
           "aui-thread-list-new",
           sidebarNewClass,
-          "max-md:h-11 max-md:type-body",
+          "max-md:type-body max-md:h-11",
         )}
       >
         <PlusIcon className="size-4" />
         New chat
       </button>
     </ThreadListPrimitive.New>
+  );
+};
+
+/** "Portfolio", under New chat, when the host turned the page on. */
+const PortfolioRow: FC = () => {
+  const portfolio = useOptionalPortfolio();
+  const sidebar = useOptionalSidebar();
+  if (!portfolio) return null;
+  return (
+    <button
+      type="button"
+      data-testid={testIds.portfolioNav}
+      data-active={portfolio.open ? "true" : undefined}
+      aria-current={portfolio.open ? "page" : undefined}
+      onClick={() => {
+        portfolio.openPage();
+        if (sidebar?.isMobile) sidebar.setOpenMobile(false);
+      }}
+      className={cn(sidebarNewClass, "max-md:type-body max-md:h-11")}
+    >
+      <ChartPieSliceIcon className="size-4" />
+      Portfolio
+    </button>
   );
 };
 
@@ -157,6 +186,7 @@ const ThreadListRow: FC<{ id: string }> = ({ id }) => {
 
 const ThreadListItem: FC = () => {
   const thread = useThreadListItem();
+  const portfolio = useOptionalPortfolio();
   const closeMobileSidebar = useCloseMobileSidebar();
   const runtime = useOptionalAomiRuntime();
   const saved = runtime?.isRemoteThread?.(thread.id) !== false;
@@ -227,6 +257,9 @@ const ThreadListItem: FC = () => {
 
   return (
     <ThreadListItemPrimitive.Root
+      {...(portfolio?.open
+        ? { "data-active": undefined, "aria-current": undefined }
+        : {})}
       data-thread-id={thread.id}
       data-awaiting-approval={
         metadata?.awaitingApproval?.length ? "" : undefined
@@ -262,7 +295,7 @@ const ThreadListItem: FC = () => {
                 setEditing(false);
               }
             }}
-            className="border-aomi-border bg-aomi-bg text-aomi-fg focus-visible:ring-aomi-accent min-w-0 flex-1 rounded-control border px-2 py-1 type-row font-normal outline-none focus-visible:ring-1"
+            className="border-aomi-border bg-aomi-bg text-aomi-fg focus-visible:ring-aomi-ring rounded-control type-row min-w-0 flex-1 border px-2 py-1 font-normal outline-none focus-visible:ring-1"
           />
           <Button
             type="submit"
@@ -317,7 +350,7 @@ const ThreadListItem: FC = () => {
         </>
       )}
       {editing && error && (
-        <p role="alert" className="text-destructive w-full px-3 pb-2 type-meta">
+        <p role="alert" className="text-destructive type-meta w-full px-3 pb-2">
           {error}
         </p>
       )}
@@ -370,7 +403,7 @@ const ThreadListItemTitle: FC = () => {
   return (
     <span
       data-testid={testIds.threadItemTitle}
-      className="aui-thread-list-item-title text-aomi-fg group-data-active/thread:font-medium block min-w-0 flex-1 truncate type-row font-normal transition-colors max-md:type-body"
+      className="aui-thread-list-item-title text-aomi-fg group-data-active/thread:font-medium type-row max-md:type-body block min-w-0 flex-1 truncate font-normal transition-colors"
     >
       <ThreadListItemPrimitive.Title fallback="New Chat" />
     </span>
@@ -410,7 +443,7 @@ const ThreadListItemMenu: FC<{
         <Button
           ref={triggerRef}
           className={cn(
-            "aui-thread-list-item-menu-trigger text-aomi-muted hover:text-aomi-fg h-7 shrink-0 overflow-hidden rounded-control transition-all max-md:h-9",
+            "aui-thread-list-item-menu-trigger text-aomi-muted hover:text-aomi-fg rounded-control h-7 shrink-0 overflow-hidden transition-all max-md:h-9",
             revealClass,
           )}
           variant="ghost"
@@ -440,7 +473,7 @@ const ThreadListItemMenu: FC<{
           <button
             type="button"
             disabled={!saved}
-            className="aui-thread-list-item-menu-item text-aomi-fg aomi-menu-row flex w-full items-center gap-2.5 px-2.5 py-2 text-start type-control font-medium outline-none transition-colors"
+            className="aui-thread-list-item-menu-item text-aomi-fg aomi-menu-row type-control flex w-full items-center gap-2.5 px-2.5 py-2 text-start font-medium outline-none transition-colors"
             data-testid={testIds.rename}
             onClick={onRename}
           >
@@ -456,7 +489,7 @@ const ThreadListItemMenu: FC<{
             type="button"
             disabled={!saved}
             data-testid={testIds.archive}
-            className="aui-thread-list-item-menu-item text-aomi-danger aomi-menu-row flex w-full items-center gap-2.5 px-2.5 py-2 text-start type-control font-medium outline-none transition-colors"
+            className="aui-thread-list-item-menu-item text-aomi-danger aomi-menu-row type-control flex w-full items-center gap-2.5 px-2.5 py-2 text-start font-medium outline-none transition-colors"
             onClick={(event) => {
               event.stopPropagation();
               onOpenChange(false);

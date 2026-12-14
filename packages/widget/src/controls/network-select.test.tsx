@@ -8,6 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Chain } from "viem";
+import { DEFAULT_EVM_CHAINS } from "@aomi-labs/client";
 import { ExtUserProvider } from "@aomi-labs/react";
 import type { AomiWalletKit } from "@/wallet/types";
 import { AomiWalletKitContextProvider } from "@/wallet/context";
@@ -221,6 +222,18 @@ describe("NetworkSelect", () => {
 
     fireEvent.click(screen.getByText("Robinhood Chain"));
     expect(selectNetwork).not.toHaveBeenCalled();
+  });
+
+  it("includes each added mainnet once with its mark and native currency", () => {
+    renderSelect({ evmChains: DEFAULT_EVM_CHAINS });
+    fireEvent.click(screen.getByRole("button", { name: "Supported networks" }));
+    for (const title of [
+      "Avalanche C-Chain · L1 · AVAX",
+      "BNB Smart Chain · L1 · BNB",
+      "HyperEVM · L1 · HYPE",
+    ]) {
+      expect(screen.getByTitle(title).querySelector("svg path")).not.toBeNull();
+    }
   });
 
   it("always ends the logo stack on Solana", () => {

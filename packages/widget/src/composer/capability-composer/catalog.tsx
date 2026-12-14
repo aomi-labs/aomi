@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, type FC } from "react";
 import { AppWindowIcon, GlobeHemisphereWestIcon } from "@/icons/ui-icons";
 import {
+  PACKAGE_EVM_CHAINS,
   isTestnetChain,
   packageMentions,
   shortAddress,
@@ -9,6 +10,7 @@ import {
 } from "@aomi-labs/client";
 import {
   SUPPORTED_CHAINS,
+  getChainInfo,
   useControl,
   useDisplayQuery,
   useOptionalAomiRuntime,
@@ -39,6 +41,10 @@ import { walletPickerIcon } from "./wallet-icon";
 import type { PickerItem } from "./model";
 import { resolveAutoModel } from "@/controls/model-metadata";
 
+const chainWords = new Map(
+  [...PACKAGE_EVM_CHAINS].map(([word, id]) => [id, word]),
+);
+
 /**
  * The account's wallets as picker rows, from the wallet kit's list (the same
  * list as the backend's `[[WALLETS]]`, which leaves archived wallets out),
@@ -53,17 +59,20 @@ export function walletPickerItems(rows: readonly WalletRow[]): PickerItem[] {
   return groups.map(({ title, rows: own }) => {
     const walletIds = own.map((row) => `w_${row.linkedWalletId}`);
     const [first] = own;
-    const agent = walletName(first!);
+    const agent = walletName(first);
     return {
       key: `wallet:${walletIds[0]}`,
       kind: "wallet" as const,
-      id: walletIds[0]!,
+      id: walletIds[0],
       walletIds,
-      label: title,
+      walletAddresses: own.map((row) => row.address),
+      label: groups.some((group) => group.rows !== own && group.title === title)
+        ? title + " · " + shortAddress(first.address)
+        : title,
       description:
         own.length > 1
           ? own.map((row) => shortAddress(row.address)).join(" · ")
-          : `${shortAddress(first!.address)} · ${first!.kind === "agent" ? agent : familyTag(first!.family)}`,
+          : `${shortAddress(first.address)} · ${first.kind === "agent" ? agent : familyTag(first.family)}`,
       // Not the family or agent words: "solana" should find the chain first.
       searchText: `${title} ${own.map((row) => row.address).join(" ")}`,
       Icon: walletPickerIcon(agent),
@@ -95,15 +104,18 @@ export function packageIcon(
 /** Package rows (`packageMentions`) for the picker, with their icons. */
 export function packagePickerItems(
   rows: readonly AomiPublicPackage[],
-  fromEnabledCatalog = false,
 ): PickerItem[] {
   const byId = new Map(rows.map((row) => [row.id, row]));
-  return packageMentions(rows, fromEnabledCatalog).map((item) => {
-    const row = byId.get(item.id)!;
+  return packageMentions(rows).map(({ id, label, description, searchText }) => {
+    const row = byId.get(id)!;
     return {
-      ...item,
-      key: `package:${item.id}`,
+      key: `package:${id}`,
+      kind: "package",
+      id,
+      label,
+      description,
       fullDescription: row.description,
+      searchText,
       Icon: packageIcon(packageIconUrl(row)),
     };
   });
@@ -151,11 +163,7 @@ export function usePackagePickerItems(): PickerItem[] {
   const kept = last.current;
   const shown =
     rows ?? (kept?.account === accountUserId ? kept?.rows : undefined);
-  const fromEnabledCatalog = accountUserId != null && rows != null;
-  return useMemo(
-    () => packagePickerItems(shown ?? [], fromEnabledCatalog),
-    [shown, fromEnabledCatalog],
-  );
+  return useMemo(() => packagePickerItems(shown ?? []), [shown]);
 }
 
 export function useCapabilityCatalog(): PickerItem[] {
@@ -214,7 +222,7 @@ export function useCapabilityCatalog(): PickerItem[] {
         label: chain.name,
         description: evmNetworkDescription(chain),
         chainTarget: { family: "evm" as const, chainId: chain.id },
-        searchText: `${chain.name} evm ${chain.id}`,
+        searchText: `${chain.name} evm ${chain.id} ${chainWords.get(chain.id) ?? ""} ${getChainInfo(chain.id)?.ticker ?? ""}`,
         testnet: isTestnetChain(chain),
         Icon: getChainIcon(chain.id) ?? GlobeHemisphereWestIcon,
       })),

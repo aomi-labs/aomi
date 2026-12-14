@@ -350,7 +350,18 @@ describe("thread rendering under live runtime updates", () => {
       view.getByRole("status", { name: "Waiting for response" }),
     ).toBeVisible();
   });
-  it("shows a work-limit notice as paused with Continue", async () => {
+  it.each([
+    [
+      "execution_active_timeout",
+      "Paused at the work time limit",
+      "Finished steps are saved.",
+    ],
+    [
+      "execution_budget_exhausted",
+      "This request reached its allowance",
+      "Finished steps are saved. Continue with a new allowance or ask for a smaller check.",
+    ],
+  ])("offers Continue for %s", (code, title, detail) => {
     const view = render(
       <Fixture
         api={api({ isSubmitting: false })}
@@ -358,20 +369,21 @@ describe("thread rendering under live runtime updates", () => {
           {
             id: "aomi-notice-1",
             role: "assistant",
-            content: [{ type: "text", text: "Execution timed out" }],
+            content: [{ type: "text", text: code }],
             metadata: {
               custom: {
                 aomiNoticeKind: "error",
                 aomiNoticeTitle: "Error",
-                aomiNoticeCode: "execution_active_timeout",
+                aomiNoticeCode: code,
               },
             },
           },
         ]}
       />,
     );
-    expect(view.getByText("Paused at the work time limit")).toBeVisible();
-    expect(view.getByText("Finished steps are saved.")).toBeVisible();
+    expect(view.getByText(title)).toBeVisible();
+    expect(view.getByText(detail)).toBeVisible();
+    expect(view.queryByText(code)).toBeNull();
     expect(view.getByTestId(testIds.notice)).not.toHaveClass(
       "border-destructive/40",
     );

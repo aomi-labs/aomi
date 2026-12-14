@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useState,
@@ -17,6 +18,7 @@ import {
   useAccountSnapshot,
   useAomiWalletKit,
   usePortalWalletAccountMenu,
+  usePortfolioNavigation,
   useRuntimeAccount,
   useSettingsOpenRequest,
   type PolicyFocus,
@@ -42,6 +44,10 @@ const SETTINGS_TABS: readonly SettingsTab[] = [
 ];
 
 const MAIN_ROUTING: AomiRoutingConfig = {};
+
+/** Where the Portfolio page reads: the backend's `GET /v1/portfolio` ("api")
+ * or the bundled fixture ("fixture"). This is the one switch. */
+const PORTFOLIO_SOURCE = "api";
 
 /**
  * Portal chats talk to aomi/main; users tag agents with the composer's + picker.
@@ -80,16 +86,32 @@ function PortalComposer({
   );
 }
 
-/** Open the account's thread linked by MCP wallet-approval handoff. */
+type Destination =
+  | { page: "chat"; thread: string | null }
+  | { page: "portfolio" };
+
+function destination(url: URL): Destination {
+  // Existing approval handoffs always open their linked conversation.
+  const thread = url.searchParams.get("thread")?.trim() || null;
+  return !thread && url.searchParams.get("page") === "portfolio"
+    ? { page: "portfolio" }
+    : { page: "chat", thread };
+}
+
+function sameDestination(a: Destination, b: Destination) {
+  return a.page === "portfolio"
+    ? b.page === "portfolio"
+    : b.page === "chat" && a.thread === b.thread;
+}
+
 type ThreadUrlSnapshot = {
   navigating: boolean;
-  requestedThread: string | null | undefined;
+  target?: Destination;
 };
 
 export function createThreadUrlNavigation() {
   let snapshot: ThreadUrlSnapshot = {
     navigating: true,
-    requestedThread: undefined,
   };
   const listeners = new Set<() => void>();
   const update = (next: ThreadUrlSnapshot) => {
@@ -104,11 +126,9 @@ export function createThreadUrlNavigation() {
         listeners.delete(listener);
       };
     },
-    navigate: (requestedThread: string | null) =>
-      update({ navigating: true, requestedThread }),
+    navigate: (target: Destination) => update({ navigating: true, target }),
     settle: () => update({ ...snapshot, navigating: false }),
-    sync: (requestedThread: string | null) =>
-      update({ navigating: false, requestedThread }),
+    sync: (target: Destination) => update({ navigating: false, target }),
   };
 }
 export type ThreadUrlNavigation = ReturnType<typeof createThreadUrlNavigation>;
@@ -142,27 +162,50 @@ export function ThreadUrlBootstrap({
     locationState.getSnapshot,
     locationState.getSnapshot,
   );
-  const { navigating, requestedThread } = navigationSnapshot;
-  useEffect(() => {
-    const readLocation = () => {
-      locationState.navigate(
-        new URLSearchParams(window.location.search).get("thread")?.trim() ||
-          null,
-      );
-    };
-    // Assistant-ui's per-chat boundary remounts this subtree. Only initial
-    // host restoration or browser navigation should reopen the current URL.
-    if (locationState.getSnapshot().requestedThread === undefined) {
-      readLocation();
-      // A blank initial URL has no owned chat to restore. Finish it before
-      // the account read so a click on cached history is not replaced by New
-      // chat when that read completes. Linked URLs still wait for validation.
-      if (locationState.getSnapshot().requestedThread === null)
-        locationState.settle();
+  const { navigating, target } = navigationSnapshot;
+  const requestedThread = target?.page === "chat" ? target.thread : null;
+  const portfolio = usePortfolioNavigation();
+  const portfolioOpen = portfolio?.open ?? false;
+  const readLocation = useEffectEvent((initial = false) => {
+    const url = new URL(window.location.href);
+    const next = destination(url);
+    if (next.page === "chat") {
+      if (url.searchParams.get("page") === "portfolio") {
+        url.searchParams.delete("page");
+        window.history.replaceState(window.history.state, "", url);
+      }
+      if (portfolioOpen) portfolio?.closePage();
+      // The initial composer is already empty. Back to the same URL
+      // may need to leave a saved conversation.
+      if (initial && !next.thread) {
+        locationState.sync(next);
+        return;
+      }
     }
-    window.addEventListener("popstate", readLocation);
-    return () => window.removeEventListener("popstate", readLocation);
+    locationState.navigate(next);
+  });
+  useLayoutEffect(() => {
+    if (!locationState.getSnapshot().target) readLocation(true);
+    const onPopState = () => readLocation();
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
   }, [locationState]);
+
+  useLayoutEffect(() => {
+    if (!navigating || target?.page !== "portfolio") return;
+    if (!portfolioOpen) portfolio?.openPage();
+    // Restoring the account replaces the wallet provider. Keep the page
+    // request alive until that provider has opened it.
+    if (ready) locationState.settle();
+  }, [locationState, navigating, portfolio, portfolioOpen, ready, target]);
+
+  // Opening Portfolio cancels a pending chat lookup. Back can change
+  // the URL before the page closes, so only observe changes to open here.
+  useLayoutEffect(() => {
+    const pending = locationState.getSnapshot();
+    if (portfolioOpen && pending.navigating && pending.target?.page === "chat")
+      locationState.settle();
+  }, [locationState, portfolioOpen]);
 
   // The linked chat's history loads while the list that validates it does.
   useEffect(() => {
@@ -175,7 +218,8 @@ export function ThreadUrlBootstrap({
     if (
       !ready ||
       !navigating ||
-      requestedThread === undefined ||
+      target?.page !== "chat" ||
+      portfolioOpen ||
       threadListError
     )
       return;
@@ -202,7 +246,7 @@ export function ThreadUrlBootstrap({
           message:
             "This chat may have been archived or belongs to another account. Start a new chat or choose one from Recent.",
         });
-        locationState.navigate(null);
+        locationState.navigate({ page: "chat", thread: null });
         void createThread();
         return;
       }
@@ -216,6 +260,8 @@ export function ThreadUrlBootstrap({
     locationState.settle();
   }, [
     ready,
+    portfolioOpen,
+    target,
     requestedThread,
     currentThreadId,
     createThread,
@@ -235,43 +281,42 @@ export function ThreadUrlBootstrap({
   useEffect(() => {
     const latest = locationState.getSnapshot();
     if (latest !== navigationSnapshot) return;
-    if (
-      !ready ||
-      threadListLoading ||
-      latest.navigating ||
-      latest.requestedThread === undefined
-    )
-      return;
+    if (!latest.target || latest.navigating) return;
     const url = new URL(window.location.href);
-    const locationThread = url.searchParams.get("thread")?.trim() || null;
-    // Next can render its changed search params before our popstate listener
-    // runs. A changed browser location wins over this render's old chat.
-    if (locationThread !== latest.requestedThread) {
-      locationState.navigate(locationThread);
+    const current = destination(url);
+    // Browser navigation can render before the popstate listener fires.
+    if (!sameDestination(current, latest.target)) {
+      readLocation();
       return;
     }
+    if (!portfolioOpen && (!ready || threadListLoading)) return;
     const metadata = getThreadMetadata(currentThreadId);
-    const threadId =
+    const thread =
       metadata &&
       (isRemoteThread?.(currentThreadId) ?? metadata.title !== "New Chat") &&
       metadata.status !== "archived"
         ? currentThreadId
         : null;
-    if (url.searchParams.get("thread") === threadId) return;
-    if (threadId) url.searchParams.set("thread", threadId);
+    const next: Destination = portfolioOpen
+      ? { page: "portfolio" }
+      : { page: "chat", thread };
+    if (sameDestination(current, next)) return;
+    if (next.page === "chat" && next.thread)
+      url.searchParams.set("thread", next.thread);
     else url.searchParams.delete("thread");
+    if (next.page === "portfolio") url.searchParams.set("page", next.page);
+    else url.searchParams.delete("page");
     window.history.pushState(null, "", url);
-    locationState.sync(threadId);
+    locationState.sync(next);
   }, [
     ready,
     currentThreadId,
     threadMetadata,
     getThreadMetadata,
-    requestedThread,
+    portfolioOpen,
     isRemoteThread,
     threadListLoading,
     locationState,
-    navigating,
     navigationSnapshot,
   ]);
 
@@ -484,7 +529,7 @@ export function PortalAomiFrame() {
     const url = new URL(window.location.href);
     url.searchParams.delete("thread");
     window.history.replaceState(null, "", url);
-    threadUrlState.navigation.navigate(null);
+    threadUrlState.navigation.navigate(destination(url));
   }, [threadUrlState]);
   const urlNavigation = useSyncExternalStore(
     threadUrlState.navigation.subscribe,
@@ -501,7 +546,7 @@ export function PortalAomiFrame() {
       {handoffMismatch && (
         <div
           role="alert"
-          className="bg-background border-border z-toast absolute inset-x-4 top-4 rounded-card border p-4 shadow-popover"
+          className="bg-background border-border z-toast rounded-card shadow-popover absolute inset-x-4 top-4 border p-4"
         >
           Your Aomi account changed while opening this page. Return to the
           Fuzzer and choose an account again before adding credits.
@@ -517,6 +562,7 @@ export function PortalAomiFrame() {
       <div data-testid="portal-frame-content" className="h-full w-full">
         <AomiFrame.Root
           products={DEFAULT_SIDEBAR_PRODUCTS}
+          portfolio={PORTFOLIO_SOURCE}
           apiKeyPersistence="session"
           width="100%"
           height="100%"
@@ -526,7 +572,7 @@ export function PortalAomiFrame() {
           agentTarget={lockedTarget ? { ...lockedTarget } : undefined}
           accountSessionAvailable={Boolean(account)}
           // The host restores saved chats from the URL through ThreadUrlBootstrap.
-          // Without a thread URL, open the new-chat starting screen.
+          // A bare URL opens New chat. Portfolio has its own page URL.
           persistThread={false}
           showSidebar
           walletPosition="footer"
@@ -554,12 +600,17 @@ export function PortalAomiFrame() {
             // First Send joins the shared cookie preparation. A linked chat
             // waits for its target so admission cannot create a different chat.
             sendDisabled={
-              urlNavigation.navigating && Boolean(urlNavigation.requestedThread)
+              urlNavigation.navigating &&
+              urlNavigation.target?.page === "chat" &&
+              Boolean(urlNavigation.target.thread)
             }
             // Until the URL is read, or while its chat is confirmed, a reload
             // shows nothing instead of flashing the new-chat screen.
             opening={
-              urlNavigation.navigating && urlNavigation.requestedThread !== null
+              urlNavigation.navigating &&
+              (!urlNavigation.target ||
+                urlNavigation.target.page === "portfolio" ||
+                !!urlNavigation.target.thread)
             }
           />
           <SvmWalletBindingGate />

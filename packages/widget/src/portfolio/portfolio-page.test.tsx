@@ -1,0 +1,901 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+  waitFor,
+} from "@testing-library/react";
+import type { PortfolioResponse } from "@aomi-labs/client";
+import fixture from "./fixture.json";
+import { emptyFixtureWallet, FIXTURE_WALLETS } from "./source";
+import type { PortfolioContextValue } from "./portfolio-context";
+import { PortfolioPage } from "./portfolio-page";
+
+const response = fixture as PortfolioResponse;
+
+/** The fixture with Arbitrum and Optimism not read yet. */
+const reading: PortfolioResponse = {
+  wallets: response.wallets.map((wallet) => ({
+    ...wallet,
+    chains: wallet.chains.map((chain) =>
+      ["eip155:42161", "eip155:10"].includes(chain.chain)
+        ? { ...chain, stage: "known" as const, coverage: "unread" as const }
+        : chain,
+    ),
+  })),
+};
+
+function click(name: string | RegExp) {
+  fireEvent.click(screen.getByRole("button", { name }));
+}
+function ledger() {
+  click("Portfolio settings");
+  click("Ledger");
+}
+let api: Partial<PortfolioContextValue> = {};
+afterEach(() => {
+  api = {};
+});
+let data = response;
+let busy = { refreshing: false, updating: false };
+vi.mock("./portfolio-context", () => ({
+  usePortfolio: (): Partial<PortfolioContextValue> => ({
+    data,
+    status: "ready",
+    wallets: FIXTURE_WALLETS,
+    packageNames: new Map(),
+    history: async () => ({
+      asset: "eip155:1/native",
+      span: "30d",
+      points: [],
+      source: "defillama",
+      fetched_at: 1765411260,
+    }),
+    ...api,
+    ...busy,
+    refreshFailed: false,
+    canRefresh: true,
+    refresh: () => true,
+  }),
+}));
+
+describe("one lending market in two wallets", () => {
+  const pool = response.wallets[0]!.packages.find((p) =>
+    p.positions.some((x) => x.kind === "lending"),
+  )!;
+  const aave = pool.positions.find((p) => p.kind === "lending")!;
+  const usdc = aave.legs.find((leg) => leg.symbol === "USDC")!;
+  beforeEach(() => {
+    data = {
+      wallets: response.wallets.slice(0, 2).map((wallet) => ({
+        ...wallet,
+        tokens: { valued: [], suspected_spam: [], unverified: [] },
+        packages: [
+          {
+            ...pool,
+            positions: [
+              {
+                ...aave,
+                key: "aave/" + wallet.wallet,
+                chain: "eip155:8453",
+                usd: 0.1,
+                known_usd: 0.1,
+                health: { debt: false, debt_to_supply: null },
+                legs: [
+                  {
+                    ...usdc,
+                    role: "supplied",
+                    sign: 1,
+                    raw: "100000",
+                    amount: 0.1,
+                    usd: 0.1,
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      })),
+    };
+  });
+
+  it("sums before the $1 cutoff and explains partial totals on hover", () => {
+    for (const wallet of data.wallets) {
+      const position = wallet.packages[0]!.positions[0]!;
+      const leg = position.legs[0]!;
+      position.legs = [
+        { ...leg, usd: 0.5 },
+        { ...leg, role: "fees", usd: 0.6 },
+        { ...leg, role: "fees", usd: null },
+      ];
+    }
+    render(<PortfolioPage />);
+    const header = screen.getByTestId("portfolio-total").closest("header")!;
+    expect(header).not.toHaveTextContent("deposited");
+    const claimable = within(header).getByText("claimable");
+    expect(claimable).toHaveTextContent(/^\$1\.20/);
+    expect(claimable).toHaveAttribute(
+      "title",
+      "Only priced amounts are included",
+    );
+  });
+
+  it("hides small totals and zeros without hiding the underlying market", () => {
+    render(<PortfolioPage />);
+    const header = screen.getByTestId("portfolio-total").closest("header")!;
+    expect(header).not.toHaveTextContent(/deposited|borrowed|claimable/);
+    expect(screen.getByText("0.2 USDC")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Positions 1" })).toBeVisible();
+    ledger();
+    click("Open Aave");
+    expect(screen.getByRole("button", { name: "Withdraw" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Ask Aomi" })).toBeVisible();
+    click("Assets");
+    expect(
+      within(screen.getByTestId("portfolio-position-sheet")).getByText(
+        "0.2 USDC",
+      ),
+    ).toBeVisible();
+  });
+
+  it.each([null, -0.05, 0])(
+    "omits wallet shares for an incomplete, negative or empty distribution (%s)",
+    (usd) => {
+      data.wallets[0]!.packages[0]!.positions[0]!.usd = usd;
+      if (usd === 0) data.wallets[1]!.packages[0]!.positions[0]!.usd = 0;
+      render(<PortfolioPage />);
+      click("Open Aave");
+      const holdings = screen.getByRole("region", { name: "Holdings" });
+      expect(within(holdings).getByText("By wallet")).toBeVisible();
+      expect(within(holdings).queryByText(/%$/)).toBeNull();
+    },
+  );
+
+  it("lets a group action draft a request for both linked accounts", () => {
+    const ask = vi.fn();
+    api = { ask };
+    render(<PortfolioPage />);
+    click("Open Aave");
+    click("Withdraw");
+    expect(ask).toHaveBeenCalledWith(
+      data.wallets.map(({ wallet }) =>
+        expect.objectContaining({ address: wallet }),
+      ),
+      "Withdraw USDC from",
+      "all",
+    );
+  });
+
+  it("only tags wallets with debt for Repay and excludes watched balances from Withdraw", () => {
+    const ask = vi.fn();
+    const [watch, linked] = data.wallets;
+    const position = linked!.packages[0]!.positions[0]!;
+    position.legs.push({ ...usdc, role: "borrowed", sign: -1 });
+    api = {
+      ask,
+      wallets: [
+        FIXTURE_WALLETS[1]!,
+        { id: "watch:" + watch!.wallet, addresses: [watch!.wallet] },
+      ],
+    };
+    render(<PortfolioPage />);
+    for (const [action, text] of [
+      ["Repay", "Repay USDC on"],
+      ["Withdraw", "Withdraw USDC from"],
+    ] as const) {
+      click("Open Aave");
+      click(action);
+      expect(ask).toHaveBeenLastCalledWith(
+        [expect.objectContaining({ address: linked!.wallet })],
+        text,
+        "all",
+      );
+    }
+  });
+
+  it("targets only the wallet picked in Holdings and keeps a watched wallet read-only", async () => {
+    const ask = vi.fn();
+    api = {
+      ask,
+      wallets: FIXTURE_WALLETS.map((wallet, i) =>
+        i ? wallet : { ...wallet, controlled: [] },
+      ),
+    };
+    render(<PortfolioPage />);
+    click("Open Aave");
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText("By wallet")).toBeVisible();
+    expect(within(dialog).getAllByText("50%")).toHaveLength(2);
+    click(/^MetaMask/);
+    const holdings = screen.getByRole("region", { name: "Holdings" });
+    await waitFor(() =>
+      expect(within(holdings).getByText("By chain")).toBeVisible(),
+    );
+    expect(within(holdings).getByText("Base")).toBeVisible();
+    expect(within(holdings).getByText("100%")).toBeVisible();
+    expect(screen.getByRole("dialog")).toBe(dialog);
+    expect(
+      screen.getByRole("button", { name: "Back to holdings" }),
+    ).toHaveFocus();
+    expect(screen.queryByRole("button", { name: "Withdraw" })).toBeNull();
+    click("Back to holdings");
+    expect(screen.getByRole("dialog")).toBe(dialog);
+    expect(screen.getByRole("button", { name: /^MetaMask/ })).toHaveFocus();
+    click(/^Safe/);
+    click("Withdraw");
+    const address = data.wallets[1]!.wallet;
+    expect(ask).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({
+          address,
+          position: expect.objectContaining({ key: "aave/" + address }),
+        }),
+      ],
+      "Withdraw USDC from",
+      FIXTURE_WALLETS[1]!.id,
+    );
+  });
+
+  it("does not switch the action target when a refresh removes the selected wallet", () => {
+    const { rerender } = render(<PortfolioPage />);
+    click("Open Aave");
+    click(/^Safe/);
+    expect(screen.getByRole("button", { name: "Withdraw" })).toBeVisible();
+    data = { wallets: data.wallets.slice(0, 1) };
+    rerender(<PortfolioPage />);
+    expect(screen.queryByTestId("portfolio-sheet-actions")).toBeNull();
+    click(/^MetaMask/);
+    expect(screen.getByRole("button", { name: "Withdraw" })).toBeVisible();
+  });
+});
+
+describe("portfolio header", () => {
+  it("keeps per-chain progress behind the balance details control", () => {
+    data = reading;
+    render(<PortfolioPage />);
+    expect(screen.queryByTestId("portfolio-freshness")).toBeNull();
+    click("Balance details");
+    expect(screen.getByTestId("portfolio-freshness").textContent).toBe(
+      "3 of 5 chains read",
+    );
+    const details = screen.getByRole("dialog");
+    expect(details).toHaveFocus();
+    expect(within(details).queryByRole("tooltip")).toBeNull();
+    expect(within(details).getByText("Optimism")).not.toBeVisible();
+    fireEvent.click(screen.getByTestId("portfolio-freshness"));
+    expect(within(details).getByText("Optimism")).toBeVisible();
+    expect(within(details).getByText("Arbitrum")).toBeVisible();
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+  });
+
+  it("keeps what is known on screen while chains are read", () => {
+    data = reading;
+    render(<PortfolioPage />);
+    expect(
+      screen.getByRole("button", { name: "Refresh portfolio" }),
+    ).toHaveAttribute("aria-busy", "true");
+    expect(screen.queryByText("Still reading")).toBeNull();
+    expect(screen.queryByLabelText("Reading your wallets")).toBeNull();
+    expect(screen.getByRole("heading", { name: /^Tokens/ })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /^Positions/ })).toBeTruthy();
+  });
+
+  it("shows skeletons only while nothing is known", () => {
+    data = {
+      wallets: reading.wallets.map(emptyFixtureWallet),
+    };
+    render(<PortfolioPage />);
+    expect(screen.getByLabelText("Reading your wallets")).toBeTruthy();
+  });
+
+  it("leaves Positions out when there are none, with no line about it", () => {
+    data = {
+      wallets: response.wallets.map((wallet) => ({ ...wallet, packages: [] })),
+    };
+    render(<PortfolioPage />);
+    expect(screen.getByRole("heading", { name: /^Tokens/ })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: /^Positions/ })).toBeNull();
+    expect(screen.queryByText(/No positions/)).toBeNull();
+  });
+
+  it("opens a counts-only inventory without exposing choices to a guest", async () => {
+    const wallet = response.wallets[0]!;
+    const token = response.wallets.flatMap((w) => w.tokens.suspected_spam)[0]!;
+    data = {
+      wallets: [
+        {
+          ...wallet,
+          packages: [],
+          total_usd: 0,
+          unpriced: 0,
+          tokens: { valued: [], unverified: [], suspected_spam: [] },
+          chains: [
+            {
+              ...wallet.chains[0]!,
+              chain: token.chain,
+              suspected_spam_count: 1,
+            },
+          ],
+        },
+      ],
+    };
+    const inventory = vi.fn(async () => ({
+      rows: [
+        {
+          wallet: wallet.wallet,
+          token: { ...token, symbol: "Unknown" },
+          choice: null,
+        },
+      ],
+      total: 1,
+    }));
+    api = { source: "api", inventory, chooseToken: null };
+    render(<PortfolioPage />);
+    expect(screen.getByText("No listed holdings")).toBeVisible();
+    expect(inventory).not.toHaveBeenCalled();
+    click("Balance details");
+    fireEvent.click(screen.getByRole("button", { name: /Suspected spam/ }));
+    fireEvent.click(await screen.findByText("Unknown"));
+    expect(
+      screen.getByText(/Sign in to change token visibility/),
+    ).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Hide" })).toBeNull();
+    expect(inventory).toHaveBeenCalledOnce();
+  });
+
+  it("does not display zero for a wallet with only unpriced holdings", () => {
+    const wallet = response.wallets[0]!;
+    data = {
+      wallets: [
+        {
+          ...wallet,
+          packages: [],
+          total_usd: 0,
+          unpriced: 1,
+          tokens: {
+            valued: [{ ...wallet.tokens.valued[0]!, usd: null, price: null }],
+            unverified: [],
+            suspected_spam: [],
+          },
+        },
+      ],
+    };
+    render(<PortfolioPage />);
+    expect(screen.queryByText("Incomplete")).toBeNull();
+    expect(screen.queryByTestId("portfolio-total")).toBeNull();
+    expect(screen.queryByText("$0.00")).toBeNull();
+  });
+
+  it("groups vaults with deposits and separates pool principal, claims, staking and debt", () => {
+    data = response;
+    render(<PortfolioPage />);
+    expect(screen.queryByText(/^Updated /)).toBeNull();
+    expect(screen.getByText("$1,453.11")).toBeTruthy();
+    expect(screen.getByText("claimable")).toBeTruthy();
+    expect(screen.getByText("borrowed")).toBeTruthy();
+    const header = screen.getByTestId("portfolio-total").closest("header")!;
+    for (const [label, amount] of [
+      ["deposited", "$76,766.34"],
+      ["in pools", "$948.52"],
+      ["staked", "$26,303.04"],
+      ["pending", "$3,697.93"],
+      ["borrowed", "$5,849.55"],
+    ] as const) {
+      expect(within(header).getByText(label)).toHaveTextContent(amount);
+    }
+    click("Balance details");
+    expect(screen.getByText("Excluded from total")).toBeVisible();
+    expect(screen.getByText("Unverified")).toBeTruthy();
+    expect(screen.queryByText("Included in total")).toBeNull();
+  });
+
+  it("counts dust separately from excluded holdings", () => {
+    data = withTokens(1);
+    data.wallets[0]!.tokens.valued.at(-1)!.usd = 0.001;
+    render(<PortfolioPage />);
+    click("Balance details");
+    expect(screen.getByText("Included in total")).toBeVisible();
+    expect(screen.getByRole("button", { name: /Under \$0.01/ })).toBeVisible();
+  });
+
+  it("keeps an unpriced liability out of net worth and calls it out by the total", () => {
+    data = {
+      wallets: response.wallets.map((wallet) => ({
+        ...wallet,
+        packages: wallet.packages.map((pkg) => ({
+          ...pkg,
+          positions: pkg.positions.map((position) =>
+            position.kind === "lending"
+              ? {
+                  ...position,
+                  usd: null,
+                  known_usd: 999999,
+                  legs: position.legs.map((leg) =>
+                    leg.sign < 0 ? { ...leg, usd: null } : leg,
+                  ),
+                }
+              : position,
+          ),
+        })),
+      })),
+    };
+    render(<PortfolioPage />);
+    expect(screen.getByText("Known net worth")).toBeVisible();
+    expect(screen.queryByText("Incomplete")).toBeNull();
+    expect(screen.getByText(/with unpriced debt/)).toBeVisible();
+    expect(screen.queryByText("$999,999.00")).toBeNull();
+    click("Balance details");
+    expect(screen.getByText(/Prices /)).toBeVisible();
+  });
+
+  it("filters both layouts and keeps the selected section on a layout change", () => {
+    data = response;
+    render(<PortfolioPage />);
+    expect(screen.queryByRole("button", { name: "Select" })).toBeNull();
+    click(/^Positions 7/);
+    expect(screen.queryByTestId("portfolio-tokens")).toBeNull();
+    ledger();
+    expect(opens("portfolio-ledger")).toHaveLength(7);
+    click(/^Tokens 6/);
+    expect(opens("portfolio-ledger")).toHaveLength(6);
+    click(/^All 13/);
+    expect(opens("portfolio-ledger")).toHaveLength(13);
+    click("Portfolio settings");
+    click("Cards");
+    expect(screen.getByTestId("portfolio-tokens")).toBeVisible();
+  });
+
+  it("opens the hidden inventory from the layout dropdown", () => {
+    data = response;
+    render(<PortfolioPage />);
+    click("Portfolio settings");
+    fireEvent.click(
+      within(
+        screen.getByRole("dialog", { name: "Portfolio settings" }),
+      ).getByText("Hidden tokens"),
+    );
+    expect(screen.getByTestId("portfolio-hidden-sheet")).toBeVisible();
+  });
+});
+
+/** The fixture with `extra` more valued tokens, $1 to $extra each. */
+function withTokens(extra: number): PortfolioResponse {
+  const [first, ...rest] = response.wallets;
+  const template = first!.tokens.valued[0]!;
+  const valued = Array.from({ length: extra }, (_, i) => ({
+    ...template,
+    address: `0x${String(i).padStart(40, "0")}`,
+    symbol: `T${i + 1}`,
+    name: null,
+    group: `t${i + 1}`,
+    usd: i + 1,
+    icon: null,
+  }));
+  return {
+    wallets: [
+      {
+        ...first!,
+        tokens: {
+          ...first!.tokens,
+          valued: [...first!.tokens.valued, ...valued],
+        },
+      },
+      ...rest,
+    ],
+  };
+}
+
+const section = (id: string) => screen.getByTestId(id);
+const opens = (id: string) =>
+  within(section(id)).getAllByRole("button", { name: /^Open / });
+const showMore = (id: string) =>
+  within(section(id)).getByRole("button", { name: /^Show / });
+
+describe("holdings filters", () => {
+  function choose(field: string, label: RegExp) {
+    const dialog = within(
+      screen.getByRole("dialog", { name: "Filter holdings" }),
+    );
+    fireEvent.click(
+      dialog.getByRole("button", { name: new RegExp("^" + field + " ") }),
+    );
+    fireEvent.click(
+      within(dialog.getByRole("group", { name: field })).getByRole("button", {
+        name: label,
+      }),
+    );
+  }
+  it("includes pool-only assets and combines filters across both layouts", () => {
+    data = response;
+    render(<PortfolioPage />);
+    click("Filter holdings");
+    choose("Token", /^USDT/);
+    expect(screen.queryByTestId("portfolio-tokens")).toBeNull();
+    expect(opens("portfolio-positions")).toHaveLength(1);
+    expect(opens("portfolio-positions")[0]).toHaveAccessibleName(
+      "Open WETH / USDT #1419047",
+    );
+    expect(section("portfolio-positions")).toHaveTextContent("$949.69");
+    choose("Protocol", /^Aave/);
+    expect(screen.getByText("No holdings match these filters.")).toBeVisible();
+    choose("Token", /^All tokens/);
+    expect(opens("portfolio-positions")).toHaveLength(1);
+    expect(screen.queryByTestId("portfolio-tokens")).toBeNull();
+    click("Filter holdings");
+    ledger();
+    expect(opens("portfolio-ledger")).toHaveLength(1);
+  });
+  it("joins position legs by deployment and keeps an unrelated ticker separate", () => {
+    data = structuredClone(response);
+    const pool = data.wallets
+      .flatMap((w) => w.packages)
+      .flatMap((p) => p.positions)
+      .find((p) => p.kind === "concentrated")!;
+    for (const leg of pool.legs) if (leg.symbol === "USDT") leg.symbol = "USDC";
+    render(<PortfolioPage />);
+    click("Filter holdings");
+    choose("Token", /^USDC USD Coin/);
+    expect(opens("portfolio-tokens")).toHaveLength(1);
+    // The grouped wallet asset covers both Ethereum and Base.
+    expect(opens("portfolio-positions")).toHaveLength(2);
+    expect(screen.queryByText(/#1419047/)).toBeNull();
+  });
+  it("shares the wallet and chain scope with the header and can clear all", () => {
+    data = response;
+    render(<PortfolioPage />);
+    click("Filter holdings");
+    choose("Wallet", /^MetaMask/);
+    choose("Chain", /^Ethereum/);
+    expect(
+      screen.getByRole("button", { name: "Choose wallet" }),
+    ).toHaveTextContent("MetaMask");
+    expect(
+      screen.getByRole("button", { name: "Filter by chain" }),
+    ).toHaveTextContent("Ethereum");
+    choose("Token", /^WETH/);
+    expect(opens("portfolio-tokens")).toHaveLength(1);
+    expect(opens("portfolio-positions")).toHaveLength(1);
+    click("Clear all");
+    expect(opens("portfolio-tokens")).toHaveLength(6);
+    expect(showMore("portfolio-positions")).toHaveTextContent("Show 4 more");
+  });
+});
+
+describe("show all", () => {
+  it("lists two rows of token tiles and one of positions, then counts the rest", () => {
+    data = withTokens(16);
+    render(<PortfolioPage />);
+    // 6 fixture groups + 16 more: the first six show; T1..T16 are hidden.
+    expect(opens("portfolio-tokens")).toHaveLength(6);
+    expect(showMore("portfolio-tokens").textContent).toBe(
+      "Show 16 more·$136.00",
+    );
+    expect(opens("portfolio-positions")).toHaveLength(3);
+    expect(showMore("portfolio-positions").textContent).toBe(
+      "Show 4 more·$15,304.64",
+    );
+    fireEvent.click(showMore("portfolio-tokens"));
+    expect(opens("portfolio-tokens")).toHaveLength(22);
+    expect(showMore("portfolio-tokens").textContent).toBe("Show fewer");
+    expect(showMore("portfolio-tokens").getAttribute("aria-expanded")).toBe(
+      "true",
+    );
+  });
+
+  it.each([
+    ["tokens", 44, 6],
+    ["positions", 7, 3],
+  ] as const)(
+    "fades the scrollable edges of expanded %s and keeps Show fewer outside",
+    (kind, total, initial) => {
+      const id = "portfolio-" + kind;
+      const name = "All " + kind;
+      data = withTokens(38);
+      render(<PortfolioPage />);
+      const toggle = showMore(id);
+      fireEvent.click(toggle);
+      const grid = screen.getByRole("region", { name });
+      expect(opens(id)).toHaveLength(total);
+      expect(grid).not.toContainElement(toggle);
+      Object.defineProperties(grid, {
+        scrollHeight: { value: 1500 },
+        clientHeight: { value: 480, configurable: true },
+      });
+      fireEvent.scroll(grid);
+      expect(grid.style.maskImage).toContain(
+        "black 0px, black calc(100% - 36px)",
+      );
+      fireEvent.scroll(grid, { target: { scrollTop: 200 } });
+      expect(grid.style.maskImage).toContain(
+        "black 36px, black calc(100% - 36px)",
+      );
+      fireEvent.scroll(grid, { target: { scrollTop: 1020 } });
+      expect(grid.style.maskImage).toContain(
+        "black 36px, black calc(100% - 0px)",
+      );
+      Object.defineProperty(grid, "clientHeight", { value: 1500 });
+      fireEvent.scroll(grid, { target: { scrollTop: 0 } });
+      expect(grid.style.maskImage).toBe("");
+      grid.scrollTop = 100;
+      fireEvent.click(toggle);
+      expect(opens(id)).toHaveLength(initial);
+      expect(screen.queryByRole("region", { name })).toBeNull();
+      fireEvent.click(toggle);
+      expect(screen.getByRole("region", { name }).scrollTop).toBe(0);
+    },
+  );
+
+  it("shows each claimable LP token and keeps fees in the position value", () => {
+    render(<PortfolioPage />);
+    fireEvent.click(showMore("portfolio-positions"));
+    const range = screen.getByRole("button", {
+      name: "Open WETH / USDT #1419047",
+    }).parentElement!;
+    const fees = within(range).getAllByText("Claimable");
+    expect(fees).toHaveLength(2);
+    expect(fees[0].closest("li")).toHaveTextContent("0.0003957 WETH");
+    expect(fees[1].closest("li")).toHaveTextContent("0.587 USDT");
+    expect(within(range).getByText("$949.69")).toBeVisible();
+  });
+
+  it("expands the combined ledger and keeps the value ordering", () => {
+    data = withTokens(16);
+    render(<PortfolioPage />);
+    ledger();
+    expect(opens("portfolio-ledger")).toHaveLength(15);
+    fireEvent.click(showMore("portfolio-ledger"));
+    expect(opens("portfolio-ledger")).toHaveLength(29);
+    click("Sort by value");
+    expect(opens("portfolio-ledger")[0]).toHaveAccessibleName("Open T1");
+  });
+
+  it("has no Show all when everything fits", () => {
+    data = response;
+    render(<PortfolioPage />);
+    expect(opens("portfolio-tokens")).toHaveLength(6);
+    expect(
+      within(section("portfolio-tokens")).queryByRole("button", {
+        name: /^Show /,
+      }),
+    ).toBeNull();
+  });
+});
+
+describe("ledger", () => {
+  it("shows grouped balances, networks, wallets and day changes", () => {
+    data = response;
+    render(<PortfolioPage />);
+    ledger();
+    const list = within(screen.getByTestId("portfolio-ledger"));
+    const link = list.getByRole("button", { name: "Open LINK" });
+    for (const text of [
+      "3.213 LINK",
+      "−2.27%",
+      "$28.91",
+      "Ethereum",
+      "MetaMask",
+    ])
+      expect(link).toHaveTextContent(text);
+    const eth = list.getByRole("button", { name: "Open ETH" });
+    expect(eth).toHaveTextContent("3 wallets");
+    expect(eth).toHaveTextContent("3 chains");
+    fireEvent.click(eth);
+    expect(screen.getByTestId("portfolio-token-sheet")).toBeVisible();
+  });
+});
+
+describe("hidden tokens", () => {
+  const openLeftOut = () => click("Balance details");
+  const sheet = () => screen.getByTestId("portfolio-hidden-sheet");
+  const tab = (name: RegExp) => within(sheet()).getByRole("radio", { name });
+
+  it("keeps spam counts in balance details and a quiet inventory link below", () => {
+    data = response;
+    render(<PortfolioPage />);
+    expect(screen.queryByText(/without a trusted price/)).toBeNull();
+    expect(screen.queryByText(/suspected spam/)).toBeNull();
+    openLeftOut();
+    const popover = screen.getByRole("dialog");
+    const counts = ["Unverified", "Suspected spam"].map((title) =>
+      within(popover).getByText(title).textContent!.replace(title, ""),
+    );
+    expect(counts).toEqual(["56", "17"]);
+    expect(screen.getByText("Hidden tokens")).toBeVisible();
+  });
+
+  it("opens the sheet on the kind's tab; Not priced is no link", () => {
+    data = response;
+    render(<PortfolioPage />);
+    openLeftOut();
+    expect(
+      within(screen.getByRole("dialog")).queryByRole("button", {
+        name: /Not priced/,
+      }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Suspected spam/ }));
+    expect(tab(/^Spam/).getAttribute("aria-checked")).toBe("true");
+    expect(within(sheet()).getByText(/Names show as plain text/)).toBeTruthy();
+    // Spam names look like URLs: plain text, never links.
+    expect(
+      within(sheet()).getByText(
+        "Visit https://usd-rewards.com to claim rewards",
+      ),
+    ).toBeTruthy();
+    expect(sheet().querySelector("a")).toBeNull();
+    fireEvent.click(tab(/^Unverified/));
+    expect(tab(/^Unverified/).getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("searches the open tab by symbol, name or contract start", () => {
+    data = response;
+    render(<PortfolioPage />);
+    openLeftOut();
+    fireEvent.click(screen.getByRole("button", { name: /Unverified/ }));
+    const search = within(sheet()).getByRole("textbox", {
+      name: "Search hidden tokens",
+    });
+    fireEvent.change(search, { target: { value: "ai chain" } });
+    expect(within(sheet()).getByText("1 of 56 match")).toBeTruthy();
+    expect(within(sheet()).getByText("AICC")).toBeTruthy();
+    fireEvent.change(search, { target: { value: "0x66A3" } });
+    expect(within(sheet()).getByText("1 of 56 match")).toBeTruthy();
+    fireEvent.change(search, { target: { value: "cat" } });
+    expect(within(sheet()).getByText("3 of 56 match")).toBeTruthy();
+  });
+});
+
+describe("Not spam and Hide", () => {
+  const spamName = "Visit https://usd-rewards.com to claim rewards";
+  const openSpam = () => {
+    click("Balance details");
+    fireEvent.click(screen.getByRole("button", { name: /Suspected spam/ }));
+  };
+  const sheet = () => screen.getByTestId("portfolio-hidden-sheet");
+  const count = (name: RegExp) =>
+    within(sheet()).getByRole("radio", { name }).textContent;
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    localStorage.clear();
+    cleanup();
+  });
+
+  it("keeps both choices for the visit when storage fails", () => {
+    const getItem = vi.spyOn(localStorage, "getItem").mockImplementation(() => {
+      throw new Error("denied");
+    });
+    const setItem = vi.spyOn(localStorage, "setItem").mockImplementation(() => {
+      throw new Error("denied");
+    });
+    data = response;
+    render(<PortfolioPage />);
+    openSpam();
+    fireEvent.click(within(sheet()).getByText(spamName));
+    fireEvent.click(within(sheet()).getByRole("button", { name: "Not spam" }));
+    expect(count(/^Spam/)).toBe("Spam16");
+    expect(count(/^Unverified/)).toBe("Unverified57");
+    expect(within(sheet()).queryByText(spamName)).toBeNull();
+    fireEvent.click(
+      within(sheet()).getAllByRole("button", { expanded: false })[0]!,
+    );
+    fireEvent.click(within(sheet()).getByRole("button", { name: "Hide" }));
+    expect(count(/^Spam/)).toBe("Spam15");
+    expect(getItem).toHaveBeenCalled();
+    expect(setItem).toHaveBeenCalled();
+  });
+
+  it("remembers Hide in this browser, keyed by chain and contract", () => {
+    data = response;
+    const { unmount } = render(<PortfolioPage />);
+    openSpam();
+    fireEvent.click(within(sheet()).getByText(spamName));
+    fireEvent.click(within(sheet()).getByRole("button", { name: "Hide" }));
+    expect(count(/^Spam/)).toBe("Spam16");
+    const stored = Array.from(
+      { length: localStorage.length },
+      (_, i) => localStorage.key(i)!,
+    )
+      .filter((key) => key.endsWith("portfolio:tokenChoices"))
+      .map((key) => JSON.parse(localStorage.getItem(key)!));
+    expect(stored).toEqual([
+      {
+        notSpam: [],
+        hidden: ["eip155:1/0x46cc13d8f6c1c36cd413ae16fdae054e76d85705"],
+      },
+    ]);
+    unmount();
+    render(<PortfolioPage />);
+    openSpam();
+    expect(count(/^Spam/)).toBe("Spam16");
+    expect(within(sheet()).queryByText(spamName)).toBeNull();
+  });
+});
+
+/** `response` with every chain at `stage` (and `checking` on the first). */
+const staged = (
+  stage: "known" | "first_page" | "rest",
+  checking?: number,
+  empty = false,
+): PortfolioResponse => ({
+  wallets: response.wallets.map((read, w) => {
+    const wallet = empty ? emptyFixtureWallet(read) : read;
+    return {
+      ...wallet,
+      chains: wallet.chains.map((chain, i) => ({
+        ...chain,
+        ...(empty
+          ? {
+              coverage: "failed" as const,
+              updated_at: 0,
+              note: "nothing stored",
+            }
+          : {}),
+        stage,
+        checking: i === 0 && w === 0 ? checking : undefined,
+      })),
+    };
+  }),
+});
+
+describe("a fresh read landing in stages", () => {
+  beforeEach(() => {
+    busy = { refreshing: false, updating: false };
+  });
+
+  it("shows skeletons for a new wallet until its known read lands", () => {
+    busy = { refreshing: true, updating: true };
+    data = staged("known", undefined, true);
+    render(<PortfolioPage />);
+    expect(screen.getByLabelText("Reading your wallets")).toBeTruthy();
+    cleanup();
+    // Before the read's stages show, a first read still shows skeletons.
+    data = {
+      wallets: staged("known", undefined, true).wallets.map((wallet) => ({
+        ...wallet,
+        chains: wallet.chains.map((chain) => ({ ...chain, stage: "done" })),
+      })),
+    };
+    render(<PortfolioPage />);
+    expect(screen.getByLabelText("Reading your wallets")).toBeTruthy();
+    cleanup();
+    // Stages done, nothing held: the empty state, no skeleton.
+    busy = { refreshing: false, updating: false };
+    render(<PortfolioPage />);
+    expect(screen.queryByLabelText("Reading your wallets")).toBeNull();
+  });
+
+  it("keeps the total with Updating… and counts the tokens still checked", () => {
+    busy = { refreshing: false, updating: true };
+    data = staged("rest", 3);
+    render(<PortfolioPage />);
+    expect(screen.queryByTestId("portfolio-freshness")).toBeNull();
+    click("Balance details");
+    expect(screen.getByTestId("portfolio-freshness")).toHaveTextContent(
+      "Ethereum partly read",
+    );
+    fireEvent.click(screen.getByTestId("portfolio-freshness"));
+    expect(screen.getByText("Checking 3 more tokens…")).toBeVisible();
+    expect(screen.getByText("$1,453.11")).toBeTruthy();
+  });
+
+  it("marks chains whose first stages run as still reading", () => {
+    data = {
+      wallets: staged("rest").wallets.map((wallet) => ({
+        ...wallet,
+        chains: wallet.chains.map((chain) =>
+          chain.chain === "eip155:10"
+            ? { ...chain, stage: "first_page" }
+            : chain,
+        ),
+      })),
+    };
+    render(<PortfolioPage />);
+    click("Balance details");
+    expect(screen.getByTestId("portfolio-freshness")).toHaveTextContent(
+      "4 of 5 chains read",
+    );
+    expect(screen.queryByTestId("portfolio-checking")).toBeNull();
+  });
+});

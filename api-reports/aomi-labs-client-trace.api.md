@@ -8,7 +8,13 @@
 export const buildTraceItems: <T extends TraceToolPart = TraceToolPart, R extends TraceRun = TraceRun>(content: readonly (TraceTextPart | T)[], liveDelegations: readonly R[]) => TraceItem<T, R>[];
 
 // @public
+export function chipText(chip: DisplayChip): string;
+
+// @public
 export const CONTEXT_STEP_TOOL = "aomi:context";
+
+// @public
+export const contextDisplay: (step: ContextStep) => Display;
 
 // @public (undocumented)
 export type ContextStep = {
@@ -32,74 +38,31 @@ export type ContextStep = {
 export const contextStepDetail: (step: ContextStep) => string;
 
 // @public
-export const decode: (input: ToolStepInput) => InterpretedToolStep;
+export type Display = Schemas["Display"];
 
 // @public (undocumented)
-export const interpretContextStep: (step: ContextStep) => InterpretedToolStep;
+export type DisplayChip = Schemas["DisplayChip"];
 
-// @public (undocumented)
-export type InterpretedToolStep = {
-    icon: TraceIcon;
-    title: string;
-    chips: ToolChip[];
-    confidence: ToolConfidence;
-    rawLabel: string;
-    failed: boolean;
-    outcome?: ToolOutcome;
-};
+// @public
+export function isFailedResult(result: unknown): boolean;
 
-// @public (undocumented)
-export const interpretReadOutput: (parts: readonly TraceToolPart[], sourceTool?: string) => InterpretedToolStep;
+// @public
+export const isFinished: (part: TraceToolPart) => boolean;
 
 // @public
 export const mergeTracePart: (previous: TracePart | undefined, part: TracePart) => TracePart;
 
 // @public
-export const messageChainId: (views: Record<string, unknown>[], args?: Record<string, unknown> | null) => number | undefined;
-
-// @public
-export const packageOf: (id: string) => string;
-
-// @public
 export const readOutputDetail: (parts: readonly TraceToolPart[]) => string | undefined;
 
-// @public (undocumented)
-export const STAGED_ACTION_ICON_REGISTRY: ReadonlyArray<readonly [RegExp, TraceIcon]>;
+// @public
+export type StepOutcome = "success" | "waiting" | "failed" | "unknown";
 
-// @public (undocumented)
-export type ToolChip = {
-    key?: string;
-    label: string;
-    id?: string;
-    title?: string;
-    packageId?: string;
-    attribution?: "agent";
-    icon?: TraceIcon;
-    essential?: boolean;
-};
-
-// @public (undocumented)
-export type ToolConfidence = "high" | "medium" | "fallback";
-
-// @public (undocumented)
-export type ToolOutcome = "success" | "waiting" | "failed" | "cancelled" | "incomplete" | "unknown";
-
-// @public (undocumented)
-export type ToolStepInput = {
-    toolName: string;
-    argsText?: string;
-    result?: unknown;
-    relatedResults?: unknown[];
-};
+// @public
+export function stepOutcome(display: Display | undefined, result?: unknown): StepOutcome;
 
 // @public
 export const traceFromEvents: <R extends TraceRun = TraceRun>(events: readonly Event_2[], runs?: readonly R[]) => TraceItem<TraceToolPart, R>[];
-
-// @public
-export type TraceGlyph = "agent" | "agent-card" | "allowance" | "approve" | "archive" | "block" | "blocked" | "bridge" | "burn" | "code" | "coins" | "contract" | "copies" | "dollar" | "failed" | "gas" | "globe" | "hash" | "history" | "incoming" | "layers" | "list" | "network" | "outgoing" | "package" | "page" | "pending" | "percent" | "protocol" | "ranked" | "read" | "receipt" | "search" | "send" | "sign" | "simulate" | "skill" | "solana" | "success" | "swap" | "tag" | "tool" | "trend" | "trim" | "user" | "verified" | "wallet" | "warning";
-
-// @public
-export type TraceIcon = TraceGlyph | `chain:${number}` | `agent:${string}` | `skill:${string}`;
 
 // @public
 export type TraceItem<T extends TraceToolPart = TraceToolPart, R extends TraceRun = TraceRun> = {
@@ -118,7 +81,6 @@ export type TraceItem<T extends TraceToolPart = TraceToolPart, R extends TraceRu
     kind: "read";
     id?: string;
     parts: T[];
-    sourceTool?: string;
     key: string;
 } | {
     kind: "agent";
@@ -158,10 +120,9 @@ export type TraceToolPart = {
     args?: unknown;
     argsText?: string;
     result?: unknown;
+    running?: boolean;
+    display?: Display;
 };
-
-// @public (undocumented)
-export const unwrapToolStep: (input: ToolStepInput) => ToolContext;
 
 // (No @packageDocumentation comment for this package)
 

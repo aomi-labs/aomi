@@ -5,7 +5,7 @@ import {
   type SlashCommand,
 } from "@earendil-works/pi-tui";
 import {
-  mentionTurn,
+  appendCapabilityHints,
   capabilityHintPayload,
   CHAIN_NAMES,
   isTestnetChain,
@@ -59,7 +59,7 @@ export async function mentionCatalog(
         searchText: `${card.agent} ${card.display_name}`,
       };
     }),
-    ...packageMentions(packages, aomi.auth.mode !== "guest"),
+    ...packageMentions(packages),
     ...SUPPORTED_CHAIN_IDS.map(
       (id): MentionItem => ({
         kind: "chain",
@@ -199,14 +199,12 @@ export class MentionAutocomplete implements AutocompleteProvider {
     return { lines: next, cursorLine, cursorCol: start + text.length };
   }
 
-  /** Consume the picks still in the draft and the current thread's catalog. */
-  take(text: string) {
-    const kept = [...this.picked.values()].filter(
-      (item) =>
-        text.includes(`@${item.label}`) &&
-        (!item.packageEnabled || this.catalog().includes(item)),
+  /** `text` with the model hint for the mentions still in it; forgets them. */
+  hint(text: string): string {
+    const kept = [...this.picked.values()].filter((item) =>
+      text.includes(`@${item.label}`),
     );
     this.picked.clear();
-    return mentionTurn(text, capabilityHintPayload(kept));
+    return appendCapabilityHints(text, capabilityHintPayload(kept));
   }
 }

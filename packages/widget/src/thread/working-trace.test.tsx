@@ -30,6 +30,35 @@ import {
 import { buildTraceItems } from "@aomi-labs/client/trace";
 import { TraceAttributionContext } from "./trace-attribution";
 import { ToolStepRow } from "./working-trace-rows";
+import { ToolChipView } from "./tool-chip";
+import {
+  amount,
+  BASE,
+  chain,
+  count,
+  ETHEREUM,
+  wallet,
+} from "@/test/trace-fixtures";
+import { TraceBurst } from "./trace-burst";
+import { stepView, type StepView } from "./trace-display";
+import type { Display, DisplayChip } from "@aomi-labs/client";
+
+const text = (icon: string, label: string): DisplayChip => ({
+  kind: "text",
+  icon,
+  label,
+});
+
+/** A row as the host's display makes it. */
+const view = (patch: Partial<StepView> = {}): StepView => ({
+  icon: "glyph:tool",
+  title: "Checked USDC balance",
+  chips: [],
+  quiet: false,
+  done: true,
+  outcome: "success",
+  ...patch,
+});
 
 const resizeCallbacks = new Map<Element, ResizeObserverCallback>();
 beforeEach(() => {
@@ -94,6 +123,45 @@ const run = (steps: TaskRunState["steps"]): TaskRunState => ({
 });
 
 describe("WorkingTrace", () => {
+  it.each([
+    ["evm_commit_txs", "glyph:sign", "Asked to sign"],
+    ["evm_simulate", "glyph:simulate", "Simulated"],
+  ] as const)(
+    "names both networks in collapsed %s steps",
+    (method, icon, action) => {
+      const request = (id: string, network: typeof BASE) => ({
+        ...tool(id, method),
+        display: {
+          icon,
+          tier: 1,
+          title: {
+            source: "model",
+            running: "Working",
+            done: `${action} on ${network.label}`,
+          },
+          chips: [network, wallet("rabby", "Rabby")],
+        } satisfies Display,
+      });
+      const items = buildTraceItems(
+        [
+          request("first", BASE),
+          request("second", chain("eip155:42161", "Arbitrum")),
+        ],
+        [],
+      );
+      const { getAllByTestId } = render(
+        <WorkingTrace running={false} items={items} revealed={items.length} />,
+      );
+      expect(
+        getAllByTestId("trace-burst-title").map((el) => el.textContent),
+      ).toEqual(
+        method === "evm_simulate"
+          ? ["Simulations · Base + Arbitrum"]
+          : [`${action} on Base`, `${action} on Arbitrum`],
+      );
+    },
+  );
+
   it("shows active Working time and freezes the elapsed duration on completion", () => {
     vi.useFakeTimers();
     try {
@@ -217,168 +285,204 @@ describe("WorkingTrace", () => {
     }
   });
 
-  it("keeps ownership and transaction facts without an overflow bubble", () => {
+  it("shows every chip the host sends, in its order, and a waiting marker", () => {
     const { getByText, queryByText, container } = render(
       <ToolStepRow
-        interpretation={{
-          icon: "tool",
-          title: "Commit transactions",
-          confidence: "high",
-          rawLabel: "evm_commit_txs",
-          failed: false,
-          outcome: "waiting",
+        view={view({
+          title: "Asked you to sign 1 transaction",
           chips: [
+            text("glyph:network", "Arc"),
+            text("glyph:stack", "1 transaction"),
             {
-              id: "agent:hoodit",
-              attribution: "agent",
-              label: "Hoodit",
-              icon: "agent",
+              kind: "status",
+              status: "awaiting_signature",
+              label: "Awaiting signature",
+              icon: "glyph:pending",
             },
-            {
-              id: "skill:portfolio",
-              attribution: "agent",
-              label: "Portfolio",
-              icon: "skill:portfolio",
-            },
-            { label: "Arc", icon: "block", essential: true },
-            { label: "1 tx", icon: "receipt", essential: true },
-            { label: "Pending confirmation", icon: "pending", essential: true },
-            { label: "extra", icon: "gas" },
-            { label: "hidden", icon: "gas" },
-            { label: "iconless" },
+            text("glyph:wallet", "Rabby"),
           ],
-        }}
-        done
+        })}
         active={false}
         animate={false}
       />,
     );
-    for (const label of [
-      "Hoodit",
-      "Portfolio",
-      "Arc",
-      "1 tx",
-      "Pending confirmation",
-      "extra",
-    ]) {
-      expect(getByText(label)).toBeInTheDocument();
-    }
-    expect(queryByText("hidden")).not.toBeInTheDocument();
-    expect(queryByText("iconless")).not.toBeInTheDocument();
     expect(queryByText(/more/)).not.toBeInTheDocument();
+    expect(getByText("Asked you to sign 1 transaction")).toBeInTheDocument();
     expect(hasIcon(container, ClockIcon)).toBe(true);
     expect(
       Array.from(
         container.querySelector(".aui-working-step-chips")!.children,
         (chip) => chip.textContent,
       ),
-    ).toEqual([
-      "Arc",
-      "1 tx",
-      "Pending confirmation",
-      "extra",
-      "Hoodit",
-      "Portfolio",
-    ]);
+    ).toEqual(["Arc", "1 transaction", "Awaiting signature", "Rabby"]);
   });
 
-  it("animates only badges that arrive on an existing live row", () => {
-    const base = {
-      icon: "tool" as const,
-      title: "Commit transactions",
-      confidence: "high" as const,
-      rawLabel: "evm_commit_txs",
-      failed: false,
-    };
-    const { getByText, rerender } = render(
+  it("wraps whole pills at narrow widths; only a name may ellipsize, never a quantity", () => {
+    const { container, getByText } = render(
       <ToolStepRow
-        interpretation={{
-          ...base,
-          chips: [{ label: "Pending", icon: "pending" }],
-        }}
-        done={false}
-        active
-        animate={false}
-        animateUpdates
-      />,
-    );
-
-    expect(getByText("Pending").parentElement).not.toHaveClass("animate-in");
-
-    rerender(
-      <ToolStepRow
-        interpretation={{
-          ...base,
+        view={view({
           chips: [
-            { label: "Base", icon: "block" },
-            { label: "Pending", icon: "pending" },
+            BASE,
+            text("token:generic", "aBasUSDC"),
+            amount(BASE, "18838608.679512", "USDC"),
+            { kind: "count", n: 1, of: "transactions", label: "1 transaction" },
           ],
-        }}
-        done
+        })}
         active={false}
         animate={false}
-        animateUpdates
       />,
     );
+    expect(container.querySelector(".aui-working-step-chips")).toHaveClass(
+      "flex-wrap",
+    );
+    expect(container.querySelector(".aui-working-step-chips")).not.toHaveClass(
+      "overflow-hidden",
+    );
+    expect(getByText("aBasUSDC")).toHaveClass("truncate");
+    for (const kind of ["amount", "count"]) {
+      const chip = container.querySelector(`[data-chip="${kind}"]`)!;
+      expect(chip).toHaveClass("shrink-0");
+      expect(chip.querySelector(".truncate")).toBeNull();
+    }
+  });
 
+  it("draws a pile of up to three token marks before the count", () => {
+    const { container } = render(
+      <ToolChipView
+        chip={{
+          kind: "count",
+          n: 4,
+          of: "tokens",
+          label: "4 tokens",
+          marks: [
+            { icon: "token:usdc" },
+            { icon: "token:eth" },
+            { icon: "token:generic", symbol: "aBasUSDC" },
+            { icon: "token:dai" },
+          ],
+        }}
+      />,
+    );
+    const pile = container.querySelector("[data-token-pile]")!;
+    const marks = [...pile.querySelectorAll<HTMLElement>("[data-token-mark]")];
+    expect(marks.map((mark) => mark.dataset.tokenMark)).toEqual([
+      "/api/tokens/usdc/icon",
+      "/api/tokens/eth/icon",
+      "generic",
+    ]);
+    expect(container.querySelector("[data-chip]")).toHaveTextContent(
+      "4 tokens",
+    );
+  });
+
+  it("opens a row into the host's decoded details, addresses as named chips", () => {
+    const display: Display = {
+      icon: "glyph:contract-read",
+      title: {
+        running: "Checking",
+        done: "Checked Aave USDC reserve",
+        source: "model",
+      },
+      tier: 2,
+      chips: [text("chain:eip155:8453", "Base")],
+      details: [
+        { label: "Function", value: "getReserveTokensAddresses" },
+        {
+          label: "aTokenAddress",
+          chip: {
+            kind: "token",
+            chain: "eip155:8453",
+            address: "0x4e65fe4dba92790696d040ac24aa414708f5c0ab",
+            name: "Aave Base USDC",
+            label: "aBasUSDC",
+            icon: "token:generic",
+            vouched: false,
+          },
+        },
+      ],
+    };
+    const { container, getByText } = render(
+      <ToolStepRow
+        view={stepView("evm_call", display, true)}
+        argsText='{"raw":"0x"}'
+        detailText="0x00"
+        active={false}
+        animate={false}
+      />,
+    );
+    fireEvent.click(getByText("Checked Aave USDC reserve"));
+    const details = container.querySelector('[data-testid="trace-details"]')!;
+    expect(details).toHaveTextContent("FunctiongetReserveTokensAddresses");
+    // A long value wraps, never cut.
+    expect(
+      within(details as HTMLElement).getByText("getReserveTokensAddresses"),
+    ).not.toHaveClass("truncate");
+    const chip = details.querySelector('[data-chip="token"]')!;
+    expect(chip).toHaveTextContent("aBasUSDC");
+    // Decoded fields replace the raw bytes.
+    expect(container.querySelector("pre")).toBeNull();
+  });
+
+  it("shows a cut chip amount exact and grouped on tap, hover-only in a header (G9 D2-9)", () => {
+    const usdc = amount(BASE, "16,857,679", "USDC", {
+      whole: "16857679.464198",
+    });
+    const display: Display = {
+      icon: "glyph:coins",
+      title: { running: "Checking", done: "Checked supply", source: "host" },
+      tier: 3,
+      chips: [usdc],
+    };
+    const { container } = render(
+      <ToolStepRow
+        view={stepView("supply", display, true)}
+        active={false}
+        animate={false}
+      />,
+    );
+    const chip = container.querySelector<HTMLElement>('[data-chip="amount"]')!;
+    const exact = "16,857,679.464198 USDC";
+    expect(chip.title).toBe(`${exact} · ${usdc.address}`);
+    const value = within(chip).getByRole("button", { pressed: false });
+    expect(value).toHaveAttribute("title", exact);
+    expect(chip).toHaveTextContent("16,857,679 USDC");
+    fireEvent.click(value);
+    expect(chip).toHaveTextContent(exact);
+
+    // Inside a burst header (a button) the chip keeps the hover only.
+    const header = render(<ToolChipView chip={usdc} inControl />);
+    expect(header.container.querySelector("button")).toBeNull();
+  });
+
+  it("animates only badges that arrive on an existing live row, and lets them finish", () => {
+    const row = (chips: DisplayChip[], done = true) => (
+      <ToolStepRow
+        view={view({ chips, done })}
+        active={!done}
+        animate={false}
+        animateUpdates
+      />
+    );
+    const pending = text("glyph:pending", "Pending");
+    const base = text("glyph:network", "Base");
+    const success = text("glyph:success", "Success");
+    const { getByText, rerender } = render(row([pending], false));
+    expect(getByText("Pending").parentElement).not.toHaveClass("animate-in");
+
+    rerender(row([base, pending]));
     expect(getByText("Base").parentElement).toHaveClass("animate-in");
     expect(getByText("Pending").parentElement).not.toHaveClass("animate-in");
 
-    rerender(
-      <ToolStepRow
-        interpretation={{
-          ...base,
-          chips: [
-            { label: "Base", icon: "block" },
-            { label: "Success", icon: "success" },
-          ],
-        }}
-        done
-        active={false}
-        animate={false}
-        animateUpdates
-      />,
-    );
-
-    expect(getByText("Base").parentElement).not.toHaveClass("animate-in");
+    rerender(row([base, success]));
     expect(getByText("Success").parentElement).toHaveClass("animate-in");
 
-    rerender(
-      <ToolStepRow
-        interpretation={{
-          ...base,
-          chips: [
-            { label: "Base", icon: "block" },
-            { label: "Success", icon: "success" },
-          ],
-        }}
-        done
-        active={false}
-        animate={false}
-        animateUpdates
-      />,
-    );
-
-    expect(getByText("Base").parentElement).not.toHaveClass("animate-in");
-    expect(getByText("Success").parentElement).not.toHaveClass("animate-in");
-
-    rerender(
-      <ToolStepRow
-        interpretation={{
-          ...base,
-          chips: [
-            { label: "Base", icon: "block" },
-            { label: "21,000 gas", icon: "gas" },
-            { label: "Success", icon: "success" },
-          ],
-        }}
-        done
-        active={false}
-        animate={false}
-      />,
-    );
-
-    expect(getByText("21,000 gas").parentElement).not.toHaveClass("animate-in");
+    // A later render keeps the arrival class (the pop isn't cut short); the
+    // badge the row mounted with never gets it.
+    rerender(row([base, success]));
+    expect(getByText("Base").parentElement).toHaveClass("animate-in");
+    expect(getByText("Success").parentElement).toHaveClass("animate-in");
+    rerender(row([pending]));
+    expect(getByText("Pending").parentElement).not.toHaveClass("animate-in");
   });
 
   it("shows Working and its timer before the first step arrives", () => {
@@ -571,7 +675,19 @@ describe("WorkingTrace", () => {
     const second = buildTraceItems(
       [
         tool("tool-1", "get_chain_context"),
-        tool("tool-2", "get_block_number", undefined),
+        {
+          ...tool("tool-2", "get_block_number"),
+          display: {
+            icon: "glyph:search",
+            tier: 1,
+            title: {
+              source: "model",
+              running: "Checking block number",
+              done: "Checked block number",
+            },
+            chips: [],
+          } satisfies Display,
+        },
       ],
       [],
     );
@@ -698,49 +814,6 @@ describe("WorkingTrace", () => {
   });
 });
 
-it("keeps ownership badges visible in the mother and delegated trace", () => {
-  // A row hides a badge its own label already names, so the tool's title must
-  // not mention its owner.
-  const attribution = {
-    agents: [
-      {
-        agent_id: 7,
-        agent: "acme/lifi",
-        display_name: "LI.FI",
-        metadata: { tool_names: ["get_route"] },
-      },
-    ],
-  };
-  const child = run([
-    {
-      kind: "tool_call",
-      toolName: "get_route",
-      args: {},
-      resultPreview: JSON.stringify({ error: "Unavailable" }),
-      childSeq: 1,
-    },
-  ]);
-  const { container, getAllByText } = render(
-    <TraceAttributionContext.Provider value={attribution}>
-      <WorkingTrace
-        running
-        items={buildTraceItems(
-          [tool("route", "get_route", { error: "Unavailable" })],
-          [child],
-        )}
-        revealed={2}
-      />
-    </TraceAttributionContext.Provider>,
-  );
-  fireEvent.click(
-    container.querySelector<HTMLButtonElement>(".aui-trace-burst > button")!,
-  );
-  const badges = getAllByText("LI.FI");
-  expect(badges).toHaveLength(2);
-  for (const badge of badges)
-    expect(badge.closest("[aria-hidden='true']")).toBeNull();
-});
-
 describe("step window", () => {
   // jsdom has no layout. Each row is `rowPx` tall (an agent row grows with its
   // child steps), and the window scrolls within its max-height.
@@ -863,6 +936,49 @@ describe("step window", () => {
   const bottom = (viewport: HTMLElement) =>
     viewport.scrollHeight - viewport.clientHeight;
 
+  it("keeps a package activation in one 12-step burst between notes, live and on replay", () => {
+    const display: Display = {
+      icon: "glyph:package",
+      tier: 1,
+      title: { running: "Activating", done: "Activated", source: "host" },
+      chips: [text("package:aomi/aave", "Aave")],
+    };
+    const activation = { ...tool("activate", "activate_package"), display };
+    const reads = tools(11);
+    const trace = (running: boolean) => {
+      const items = buildTraceItems(
+        [
+          { type: "text" as const, text: "Checking your position." },
+          ...reads.slice(0, 2),
+          activation,
+          ...reads.slice(2),
+          { type: "text" as const, text: "Here is what I found." },
+        ],
+        [],
+      );
+      return (
+        <WorkingTrace running={running} items={items} revealed={items.length} />
+      );
+    };
+    const view = openBurst(trace(true));
+    expect(view.container.querySelectorAll(".aui-trace-burst")).toHaveLength(1);
+    expect(view.line).toHaveTextContent("12 steps");
+    expect(view.body.children).toHaveLength(12);
+    expect(view.body.children[2]).toHaveTextContent("ActivatedDoneAave");
+    fireEvent.click(view.getByText("Show all 12 steps"));
+    expect(view.viewport.style.maxHeight).toBe("");
+    expect(view.body.children[2]).toHaveTextContent("Aave");
+    view.unmount();
+
+    const replay = openBurst(trace(false));
+    expect(replay.container.querySelectorAll(".aui-trace-burst")).toHaveLength(
+      1,
+    );
+    expect(replay.line).toHaveTextContent("12 steps");
+    expect(replay.viewport.scrollTop).toBe(0);
+    expect(replay.body.children[2]).toHaveTextContent("ActivatedDoneAave");
+  });
+
   it("follows nested subagent steps while the trace is pinned to latest", () => {
     // Tall rows, so the window reaches its 320 px cap and a growing agent row
     // scrolls the window instead of widening it.
@@ -922,7 +1038,7 @@ describe("step window", () => {
     frames();
     expect(viewport.scrollTop).toBe(bottom(viewport));
     expect(viewport.lastElementChild?.lastElementChild).toHaveTextContent(
-      /block number/i,
+      "get_block_number",
     );
 
     rerender(
@@ -1154,10 +1270,24 @@ describe("reading a shortened output", () => {
   };
   const reads = [read(1, 0, 15), read(2, 15, 15), read(3, 30, 15)];
 
-  it("fold consecutive pages into one row named after the source tool", () => {
-    const items = buildTraceItems([trimmed, ...reads], []);
+  it("fold consecutive pages into one row with the host's title and the text read", () => {
+    const shown = (part: ReturnType<typeof read>) => ({
+      ...part,
+      display: {
+        icon: "glyph:search" as const,
+        title: {
+          running: "Reading saved result",
+          done: "Read saved result",
+          source: "host" as const,
+        },
+        tier: 4,
+        quiet: true,
+        chips: [text("glyph:receipt", "earlier step")],
+      },
+    });
+    const items = buildTraceItems([trimmed, ...reads.map(shown)], []);
     expect(items.map((item) => item.kind)).toEqual(["read"]);
-    const { getByText } = render(
+    const { container } = render(
       <WorkingTrace
         running={false}
         outcome="complete"
@@ -1165,29 +1295,28 @@ describe("reading a shortened output", () => {
         revealed={1}
       />,
     );
-    expect(getByText("Read commit transactions output")).toBeTruthy();
-    expect(getByText(`All ${output.length} chars`)).toBeTruthy();
-    expect(getByText("3 reads")).toBeTruthy();
+    const row = within(
+      container.querySelector<HTMLElement>(".aui-working-step")!,
+    );
+    expect(row.getByText("Read saved result")).toBeTruthy();
+    expect(row.getByText("earlier step")).toBeTruthy();
+    fireEvent.click(row.getByText("Read saved result"));
+    expect(container.querySelector("pre")?.textContent).toBe(
+      JSON.stringify(JSON.parse(output), null, 2),
+    );
   });
 
-  it("report a partial read and an expired output", () => {
-    const expired = {
-      ...read(4, 0, 20),
-      toolCallId: "read-x",
-      args: { id: "t_gone" },
-      argsText: '{"id":"t_gone"}',
-      result: { error: "expired", id: "t_gone" },
-    } satisfies ToolCallMessagePart;
-    const { getByText } = render(
+  it("show a page the host sent no display for as its tool name", () => {
+    const { container } = render(
       <WorkingTrace
         running={false}
         outcome="complete"
-        items={buildTraceItems([trimmed, reads[0], expired], [])}
-        revealed={2}
+        items={buildTraceItems([trimmed, reads[0]], [])}
+        revealed={1}
       />,
     );
-    expect(getByText("43% of 35 chars")).toBeTruthy();
-    expect(getByText("Read saved tool output")).toBeTruthy();
-    expect(getByText("Output expired")).toBeTruthy();
+    expect(container.querySelector(".aui-working-step")).toHaveTextContent(
+      "read_tool_output",
+    );
   });
 });

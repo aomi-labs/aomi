@@ -6,8 +6,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
 export type PillDropdownOption = {
   id: string;
   label: string;
-  /** A count at the end of the menu row. */
-  count?: number;
+  /** A count or value at the end of the menu row. */
+  count?: number | string;
   /** A dot or icon before the row's label. */
   leading?: ReactNode;
 };
@@ -25,6 +25,7 @@ export function PillDropdown({
   optionIcon,
   options,
   onChange,
+  trigger,
   className,
 }: {
   /** Accessible name of the trigger, e.g. "Filter by app". */
@@ -36,6 +37,8 @@ export function PillDropdown({
   value: string;
   options: PillDropdownOption[];
   onChange: (id: string) => void;
+  /** The trigger's content in place of the chosen label (marks and a name). */
+  trigger?: ReactNode;
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -55,12 +58,14 @@ export function PillDropdown({
           aria-label={label}
           type="button"
           className={cn(
-            "bg-aomi-surface-2 text-aomi-fg hover:bg-aomi-fill-hover data-[state=open]:bg-aomi-fill-hover flex min-w-0 max-w-full shrink-0 items-center gap-2 rounded-full px-3.5 py-[7px] type-row font-normal transition-colors",
+            "bg-aomi-surface-2 text-aomi-fg hover:bg-aomi-fill-hover data-[state=open]:bg-aomi-fill-hover type-row flex min-w-0 max-w-full shrink-0 items-center gap-2 rounded-full px-3.5 py-[7px] font-normal transition-colors",
             className,
           )}
         >
           {prefix ? <span className="text-aomi-muted">{prefix}</span> : null}
-          <span className="min-w-0 truncate">{current?.label ?? value}</span>
+          {trigger ?? (
+            <span className="min-w-0 truncate">{current?.label ?? value}</span>
+          )}
           <CaretDownIcon size={14} aria-hidden="true" className="shrink-0" />
         </button>
       </PopoverTrigger>
@@ -85,7 +90,7 @@ export function PillDropdown({
               onChange(option.id);
               setOpen(false);
             }}
-            className="aomi-menu-row text-aomi-fg flex min-h-9 w-full items-center gap-[9px] px-[11px] py-[7px] text-left type-row font-normal"
+            className="aomi-menu-row text-aomi-fg type-row flex min-h-9 w-full items-center gap-[9px] px-[11px] py-[7px] text-left font-normal"
           >
             {option.leading ?? optionIcon}
             <span className="min-w-0 flex-1 truncate">{option.label}</span>

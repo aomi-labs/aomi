@@ -37,6 +37,12 @@ describe("thread title presentation", () => {
     expect(store.getThreadMetadata("chat")?.title).toBe(
       "defillama whats the price of eth",
     );
+    store.updateThreadMetadata("chat", {
+      title: "Withdraw USDC from ◆ Aave V3 Pool ◈ Rabby · 0x2858…7a7d",
+    });
+    expect(store.getThreadMetadata("chat")?.title).toBe(
+      "Withdraw USDC from Aave V3 Pool Rabby · 0x2858…7a7d",
+    );
     store.updateThreadMetadata("chat", { title: "Cambrian token prices" });
     expect(store.getThreadMetadata("chat")?.title).toBe(
       "Cambrian token prices",

@@ -136,6 +136,44 @@ beforeEach(() => {
 });
 
 describe("AssistantTurnParts lifecycle", () => {
+  it("omits internal tool lookup before grouping without moving the answer or hiding a failure", () => {
+    const search = {
+      type: "tool-call",
+      argsText: "{}",
+      args: {},
+      toolName: "tool_search",
+      toolCallId: "lookup",
+    } satisfies ToolCallMessagePart;
+    const answer = { type: "text", text: "Done." } as const;
+    const { traceItems, answerParts } = turnParts({
+      messageId: "turn:1",
+      metadata: { aomiFinalAnswerStartIndex: 4 },
+      content: [
+        {
+          ...search,
+          toolName: "activate_package",
+          toolCallId: "activation",
+          result: {},
+        },
+        { ...search, result: { tools: [] } },
+        { ...search, toolName: "evm_call", toolCallId: "read", result: {} },
+        { ...search, toolCallId: "failed", result: { error: "lookup failed" } },
+        answer,
+      ],
+      running: false,
+      isLast: true,
+      turnState: "complete",
+      events: [],
+      taskRuns: {},
+    });
+    expect(traceItems.map((item) => item.key)).toEqual([
+      "activation",
+      "read",
+      "failed",
+    ]);
+    expect(answerParts).toEqual([answer]);
+  });
+
   it("keeps working prose in one trace and the completed answer outside it", () => {
     state.includeTool = false;
     state.prefixText = "Your balance is 10 ETH.";
@@ -604,7 +642,7 @@ describe("AssistantTurnParts lifecycle", () => {
     ).toBeTruthy();
   });
 
-  it("promotes registered crypto read tools and artifacts out of turnParts while preserving trace items", () => {
+  it("keeps crypto read tools in the trace without inserting answer cards", () => {
     const result = turnParts({
       messageId: "turn:turn-promoted",
       metadata: { aomiTurnState: "complete" },
@@ -647,7 +685,7 @@ describe("AssistantTurnParts lifecycle", () => {
     });
 
     expect(result.traceItems.length).toBe(2);
-    expect(result.promotedParts).toHaveLength(1);
+    expect(result).not.toHaveProperty("promotedParts");
     expect(result.answerParts).toHaveLength(1);
   });
 

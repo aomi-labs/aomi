@@ -10,7 +10,7 @@
 export const sidebarHeaderClass =
   "flex shrink-0 items-center justify-between pb-5 pl-6 pr-2 pt-6";
 
-/** A sidebar row (the shared nav row: grey hover, pale blue selection);
+/** A sidebar row (the shared nav row: grey hover, grey selection);
  * `data-active` marks the current one. */
 export const sidebarRowClass =
   "aomi-nav-row rounded-chip transition-colors focus-visible:outline-none";

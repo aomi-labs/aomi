@@ -18,7 +18,8 @@ utilities. Components use roles and utilities, never palette names or literals.
 | `g3` | #5d5d67 | #adadb7 | `muted`: secondary text |
 | `g4` | #27272a | #e4e4e7 | `action-primary`: the soft-black fill |
 | `b2` | #e5edf4 | #28354a | `accent-subtle`: selected rows |
-| `brand-blue` | #416cac | #416cac | tooltips, active marks |
+| `brand-blue` | #416cac | #416cac | active marks |
+| `tip` | #333333 | #454545 | `tooltip`: every tooltip fill, white ink |
 | `success` / `warning` / `danger` | #1f8558 / #d9982b / #d2495b | #35b37b / #d9982b / #e2687a | status |
 | `danger-strong`, `r1` | #b8394a, #fae5e7 | #c34255, #49262c | Reject: pale pink with red text |
 
@@ -28,8 +29,8 @@ Every alias is re-declared under `.dark`. Status boxes use `*-tint` (fill) and
 ## Roles that matter
 
 - **Primary** is soft black (`bg-aomi-action-primary text-aomi-action-ink`):
-  primary buttons, Send/Sign, the composer arrow. **Tooltips stay brand blue**;
-  they do not follow the primary.
+  primary buttons, Send/Sign, the composer arrow. **Tooltips are a neutral
+  dark grey** (`tip`) with white ink in both themes, never blue.
 - **Borders are their own hairline** (`border-aomi-border`). Never use `g1` for a
   border: in dark mode it disappears on filled rows.
 - **Selected is b2, hover is g1-soft** (g2 on things already grey), in every list: sidebar rows, tabs, menu rows,

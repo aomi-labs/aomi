@@ -6,28 +6,28 @@ description: Build an Aomi package from API documentation, a spec, or a product 
 # Aomi Build
 
 A package is a `wasm32-wasip2` WebAssembly component built with `aomi-sdk` 8,
-or a text-only folder of skills and `[contracts]` facts. Its `aomi.toml`
+or a text-only folder of skills and contract declarations. Its `aomi.yaml`
 declares identity, secret slots, network hosts, capabilities and limits. Tools
 implement `aomi_sdk::Tool` with typed `Args`, return `Outcome::data`,
 `Outcome::stage` or `Outcome::sign`, and are exported with
 `aomi_sdk::package!(ToolName)`.
 
-Install the CLI with `npm install -g @aomi-labs/cli@2.0.1` (or `@next`) and
+Install the CLI with `npm install -g @aomi-labs/cli@3.0.0` (or `@next`) and
 start with `aomi build init <dir> --publisher <slug>`. Sources live under
 `packages/<name>/`. aomi-sdk 8 is not on crates.io, so pin it by git revision,
 as aomi-labs/packages does:
 
 ```toml
 [dependencies]
-aomi-sdk = { git = "https://github.com/aomi-labs/aomi-sdk", rev = "6bbd16f855dca1c257696fed220833951246138d" }
+aomi-sdk = { git = "https://github.com/aomi-labs/aomi-sdk", rev = "29145aa7322ebbf6ebdb44a9af5f66ed824dcf60" }
 
 [dev-dependencies]
-aomi-sdk = { git = "https://github.com/aomi-labs/aomi-sdk", rev = "6bbd16f855dca1c257696fed220833951246138d", features = ["testing"] }
+aomi-sdk = { git = "https://github.com/aomi-labs/aomi-sdk", rev = "29145aa7322ebbf6ebdb44a9af5f66ed824dcf60", features = ["testing"] }
 ```
 
 For an OpenAPI source, `aomi-openapi` is a separate tool that the npm package
 does not install:
-`cargo install --locked --git https://github.com/aomi-labs/aomi-sdk --rev 6bbd16f855dca1c257696fed220833951246138d aomi-openapi`.
+`cargo install --locked --git https://github.com/aomi-labs/aomi-sdk --rev 29145aa7322ebbf6ebdb44a9af5f66ed824dcf60 aomi-openapi`.
 Before `aomi-openapi new <name>`, declare the pin above in the root
 `Cargo.toml` under `[workspace.dependencies]` so the generated package uses
 `{ workspace = true }`.

@@ -68,9 +68,10 @@ verification are independent.
   through the pipeline's `evm_get_contract`/`svm_get_program`), `tool add`,
   `gen`, `doctor`, and `manifest`, which lists the root's packages and agents.
 - Registry lookups accept an EVM chain word or numeric id for an EVM address and optional `--chain solana` for a Solana program id. The Solana cluster is selected separately.
-- Before a local package build, the CLI generates the descriptor and TypeScript bindings from the manifest’s `[contracts]` entries, including on a fresh checkout.
+- Before a local package build, the CLI generates the descriptor and TypeScript bindings from contracts and token definitions declared in `aomi.yaml`, including on a fresh checkout.
 - PR CI and both native npm platform builds compile the same pinned public
-  `aomi-labs/aomi-sdk` commit with its tracked `Cargo.lock` and `--locked`.
+  `aomi-labs/aomi-sdk` commit in `.github/actions/build-core/action.yml` with its tracked
+  `Cargo.lock` and `--locked`.
 - `aomi build test`, `pack` and `publish` build each package folder with
   `cargo build --release --target wasm32-wasip2` unless it is text-only
   (`--no-build`; `--wasm <name>=<path>` names the component), then pack and
@@ -80,8 +81,9 @@ verification are independent.
   agent's root text and voice file. `--package` and `--agent` select;
   `--promote` promotes each new release with the live number the upload
   answered.
-- `aomi build check [folder-or-bundle]` shows the package version, build-core and SDK versions, and engine requirement. With a version-aware build-core, `init` and `new package` scaffold version `0.1.0` and engine `^1.0`.
-- Publish qualifies package and agent names with the root manifest’s `[project] publisher`, including promotion and listing after upload. Standalone `releases`, `promote`, and `rollback` use the current directory’s project publisher for bare names. Explicit `publisher/name` arguments pass through, and a bare name without a project publisher uses the builder key’s publisher.
+- `aomi build migrate <dir> --out <new-dir>` converts a 1.x project or package into a 2.0 copy. Without `--out` the conversion runs in place. The Build API receives the root `aomi.yaml` with each agent upload. The 2.0 builder handles token references in YAML and has no `--tokens` option.
+- `aomi build check [folder-or-bundle]` shows the package version, build-core and SDK versions, and engine requirement. `init` and `new package` scaffold version `0.1.0` and engine `^2.0`.
+- Publish qualifies package and agent names with the root manifest’s `project.publisher`, including promotion and listing after upload. Standalone `releases`, `promote`, and `rollback` use the current directory’s project publisher for bare names. Explicit `publisher/name` arguments pass through, and a bare name without a project publisher uses the builder key’s publisher.
 - `build publish`, `releases`, and `test` display package provenance. JSON preserves the recorded bundle format, revision, SDK and interface list when supplied. A release from before versioning is identified by its backfilled version and “published before versioning”.
 - `aomi build promote <name> <release-or-version>` reads the release list first and sends its live number as `expected_live`. Add `--keep-live` to make that version available to matching agents while keeping the current live pointer. The explicit `promote package <name> <target>` and `promote agent <name> <number>` forms also work.
 - `build secret set|clear|list` manages builder secret slots. `build whoami` reports the publisher, key capabilities, packages and agents, with each package's live version when the host supplies it.
@@ -102,8 +104,11 @@ verification are independent.
 
 ## Output
 
-- One-shot: the reply on stdout, the trace on stderr (one line per step from
-  `@aomi-labs/client/trace` `decode`, status glyphs), `--json` NDJSON.
+- One-shot: the reply on stdout, the trace on stderr (one line per step: the
+  host's `display` title and chip labels, a status glyph; a step without
+  display shows its tool name and `·`, or `✗` when its result is an error),
+  `--json` NDJSON (`step` lines carry `tool`, `status`
+  success/waiting/failed/unknown, `icon`, `title`, `chips`).
 - Exit codes: 0 ok, 1 error, 2 usage, 3 approval, signature or sign-in needed.
 - The chat screen is pi-tui (`src/tui/chat.ts`): turns, folded steps, a
   commit box (a approve or s sign with the local key, r, o, d), slash

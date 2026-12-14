@@ -8,7 +8,7 @@ export const navigationTabClass =
 
 /**
  * A standalone section or filter choice. It is a shared nav row: grey on
- * hover, pale blue when selected, the same as the sidebar and modal nav.
+ * hover, darker grey when selected, the same as the sidebar and modal nav.
  */
 export function NavigationTab({
   active,

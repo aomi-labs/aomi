@@ -1,5 +1,6 @@
 "use client";
 import { unstable_useComposerInput } from "@assistant-ui/react";
+import type { CapabilityHint } from "@aomi-labs/client";
 import { useAomiDisplayCache } from "@aomi-labs/react";
 import {
   useCallback,
@@ -10,8 +11,11 @@ import {
   useState,
   type FC,
   type KeyboardEvent,
+  type ClipboardEvent,
 } from "react";
 import { createPortal } from "react-dom";
+import { assetTags, takeTag } from "./asset-tags";
+import { pastedParts } from "./clipboard";
 import { useCapabilityComposer } from "./provider";
 import { useCapabilityCatalog } from "./catalog";
 import { CapabilityPicker } from "./picker";
@@ -25,22 +29,48 @@ import {
   removeCapabilityMentionBeforeCaret,
   textFromEditor,
   type ButtonTriggerRange,
+  type TriggerChar,
   type TriggerRange,
 } from "./editor-dom";
+import {
+  knownTokenItem,
+  knownTokenItems,
+  rememberToken,
+  tokenSearchChain,
+  useTokenSearch,
+} from "./tokens";
 import { splitCapabilityText } from "@/thread/capability-message-text";
+import { useOptionalPortfolio } from "@/portfolio/portfolio-context";
+import {
+  dollarPickerGroups,
+  knownPositionItem,
+  knownPositionItems,
+  rememberPosition,
+} from "./positions";
 
 const MENTION_GLYPH: Record<PickerItem["kind"], string> = {
   package: "▣",
   agent: "▦",
   chain: "◇",
   wallet: "◈",
+  token: "$",
+  position: "◆",
 };
 
-/** The mention's text in the sent message, e.g. "◈ Main". */
+/** The mention's text in the sent message, e.g. "◈ Main", or "$USDC". */
 const mentionToken = (item: PickerItem) =>
-  `${MENTION_GLYPH[item.kind]} ${item.label}`;
+  item.kind === "token"
+    ? `$${item.label}`
+    : `${MENTION_GLYPH[item.kind]} ${item.label}`;
 
-/** A tag node, plus the slot its icon renders into through a portal. */
+type IconPortal = {
+  target: HTMLSpanElement;
+  Icon: PickerItem["Icon"];
+  className?: string;
+};
+
+/** A tag node, plus the slots its icons render into through portals: its
+ * mark, and a token's chain after its `$SYMBOL`. */
 function createMention(item: PickerItem) {
   const mention = document.createElement("span");
   mention.contentEditable = "false";
@@ -56,11 +86,36 @@ function createMention(item: PickerItem) {
   const label = document.createElement("span");
   label.textContent = item.label;
   mention.append(iconTarget, label);
+  const portals: IconPortal[] = [{ target: iconTarget, Icon: item.Icon }];
+  if (item.ChainMark) {
+    const chainTarget = document.createElement("span");
+    chainTarget.setAttribute("aria-hidden", "true");
+    chainTarget.className =
+      "text-aomi-muted ml-1 inline-flex size-3 items-center justify-center align-[-0.1em]";
+    mention.append(chainTarget);
+    portals.push({
+      target: chainTarget,
+      Icon: item.ChainMark,
+      className: "size-3",
+    });
+  }
+  const labelText = `${MENTION_NOUN[item.kind]} ${item.label}`;
+  const holdings = item.positionMembers ?? item.holdings;
+  if (
+    item.ownership === "watched" ||
+    holdings?.some((holding) => holding.ownership === "watched")
+  ) {
+    mention.title = holdings?.some(
+      (holding) => holding.ownership === "controlled",
+    )
+      ? "Includes watched balances"
+      : "Watch only";
+  }
   mention.setAttribute(
     "aria-label",
-    `${MENTION_NOUN[item.kind]} ${item.label}`,
+    mention.title ? `${labelText} · ${mention.title}` : labelText,
   );
-  return { mention, iconTarget };
+  return { mention, portals };
 }
 
 export const CapabilityMentionInput: FC<{
@@ -69,15 +124,18 @@ export const CapabilityMentionInput: FC<{
   ariaLabel?: string;
   testId?: string;
   autoFocus?: boolean;
+  originalHints?: readonly CapabilityHint[];
 }> = ({
   placeholder,
   className,
   ariaLabel = "Message input",
   testId = testIds.composerInput,
   autoFocus,
+  originalHints,
 }) => {
   const insertingHostTag = useRef(false);
-  const aomi = useAomiDisplayCache()?.aomi;
+  const cache = useAomiDisplayCache();
+  const aomi = cache?.aomi;
   const prepareGuestSession = useCallback(() => {
     if (insertingHostTag.current) return;
     void aomi?.raw.prepareGuestSession().catch(() => {
@@ -92,14 +150,12 @@ export const CapabilityMentionInput: FC<{
   const pickerSourceRef = useRef<"mention" | "button" | null>(null);
   const lastTextRef = useRef("");
   const [query, setQuery] = useState<string | null>(null);
+  const [trigger, setTrigger] = useState<TriggerChar>("@");
   const [highlighted, setHighlighted] = useState(-1);
   const [hasText, setHasText] = useState(false);
-  const [mentionIconPortals, setMentionIconPortals] = useState<
-    Array<{
-      target: HTMLSpanElement;
-      Icon: PickerItem["Icon"];
-    }>
-  >([]);
+  const [mentionIconPortals, setMentionIconPortals] = useState<IconPortal[]>(
+    [],
+  );
   const { value, setText, isDisabled } = unstable_useComposerInput();
   const {
     mentions,
@@ -113,17 +169,39 @@ export const CapabilityMentionInput: FC<{
     allowAgentMentions,
   } = useCapabilityComposer();
   const items = useCapabilityCatalog();
+  // "$" searches the server, on the chain an "@chain" tag names.
+  const tokenChain = tokenSearchChain(mentions);
+  const tokens = useTokenSearch(
+    hintsEnabled && trigger === "$" ? query : null,
+    tokenChain,
+  );
+  // "$" leads with the person's own positions and tokens.
+  const portfolio = useOptionalPortfolio();
+  const picking = hintsEnabled && trigger === "$" && query !== null;
+  const loadPortfolio = portfolio?.load;
+  useEffect(() => {
+    if (picking) loadPortfolio?.();
+  }, [loadPortfolio, picking]);
 
   useEffect(() => () => retainMentions(new Set()), [retainMentions]);
 
   const visibleGroups = useMemo(() => {
     if (!hintsEnabled || query === null) return [];
     const selectedKeys = new Set(mentions.map((mention) => mention.key));
+    if (trigger === "$")
+      return dollarPickerGroups({
+        query,
+        positions: portfolio?.positions ?? [],
+        tokens: portfolio?.tokens ?? [],
+        registry: tokens.items,
+        names: portfolio?.packageNames,
+        taken: selectedKeys,
+      });
     return pickerGroups(
       items.filter((item) => !selectedKeys.has(item.key)),
       query,
     );
-  }, [hintsEnabled, items, mentions, query]);
+  }, [hintsEnabled, items, mentions, portfolio, query, tokens.items, trigger]);
 
   const visibleItems = useMemo(
     () => visibleGroups.flatMap((group) => group.items),
@@ -178,6 +256,7 @@ export const CapabilityMentionInput: FC<{
         return;
       }
       buttonTriggerRef.current = trigger.range;
+      setTrigger("@");
       setQuery(trigger.query);
       return;
     }
@@ -189,6 +268,7 @@ export const CapabilityMentionInput: FC<{
     }
     pickerSourceRef.current = "mention";
     triggerRef.current = trigger.range;
+    setTrigger(trigger.trigger);
     setQuery(trigger.query);
   }, [closePicker, hintsEnabled]);
 
@@ -244,28 +324,40 @@ export const CapabilityMentionInput: FC<{
   useEffect(() => {
     const editor = editorRef.current;
     if (!editor || value === lastTextRef.current) return;
-    const tagged = hintsEnabled ? items : [];
-    const byToken = new Map(tagged.map((item) => [mentionToken(item), item]));
-    const portals: typeof mentionIconPortals = [];
+    const byToken = assetTags(
+      hintsEnabled && originalHints ? originalHints : [],
+    );
+    if (hintsEnabled) {
+      for (const item of items) {
+        const token = mentionToken(item);
+        if (
+          !byToken.has(token) ||
+          originalHints?.some(
+            (hint) => hint.kind === item.kind && hint.id === item.id,
+          )
+        ) {
+          byToken.set(token, [item]);
+        }
+      }
+      if (!originalHints) {
+        for (const item of [...knownTokenItems(), ...knownPositionItems()])
+          byToken.set(mentionToken(item), [item]);
+      }
+    }
+    const portals: IconPortal[] = [];
     editor.replaceChildren(
       ...splitCapabilityText(
         value,
-        tagged.map((item) => ({ ...item, token: mentionToken(item) })),
+        [...byToken].map(([token, matches]) => ({ ...matches[0], token })),
       ).map((segment) => {
-        const item =
-          segment.type === "capability"
-            ? byToken.get(segment.capability.token)
-            : undefined;
-        if (!item) {
-          return document.createTextNode(
-            segment.type === "text" ? segment.text : segment.capability.token,
-          );
-        }
-        const { mention, iconTarget } = createMention(item);
-        portals.push({ target: iconTarget, Icon: item.Icon });
-        // Restoring labels from text is not an explicit package selection.
-        addMention({ ...item, packageEnabled: false });
-        return mention;
+        if (segment.type === "text")
+          return document.createTextNode(segment.text);
+        const item = takeTag(byToken, segment.capability.token);
+        if (!item) return document.createTextNode(segment.capability.token);
+        const created = createMention(item);
+        portals.push(...created.portals);
+        addMention(item);
+        return created.mention;
       }),
     );
     setMentionIconPortals(portals);
@@ -284,6 +376,7 @@ export const CapabilityMentionInput: FC<{
     closePicker,
     hintsEnabled,
     items,
+    originalHints,
     retainMentions,
     value,
   ]);
@@ -340,6 +433,7 @@ export const CapabilityMentionInput: FC<{
 
     pickerSourceRef.current = "button";
     buttonTriggerRef.current = { marker, endNode: inputNode, end: 0 };
+    setTrigger("@");
     setQuery("");
     setHighlighted(0);
     consumeCapabilityPickerRequest();
@@ -357,12 +451,11 @@ export const CapabilityMentionInput: FC<{
       const editor = editorRef.current;
       if (!editor) return;
       range.deleteContents();
-      const { mention, iconTarget } = createMention(item);
+      const { mention, portals } = createMention(item);
       range.insertNode(mention);
-      setMentionIconPortals((current) => [
-        ...current,
-        { target: iconTarget, Icon: item.Icon },
-      ]);
+      setMentionIconPortals((current) => [...current, ...portals]);
+      if (item.kind === "token") rememberToken(item);
+      if (item.kind === "position") rememberPosition(item);
       const following = mention.nextSibling;
       if (following instanceof Text && following.data.startsWith(" ")) {
         following.deleteData(0, 1);
@@ -418,27 +511,40 @@ export const CapabilityMentionInput: FC<{
       editor.focus();
       return;
     }
-    const item = items.find(
-      (candidate) =>
-        candidate.kind === tagRequest.kind &&
-        (candidate.agentName ?? candidate.id) === tagRequest.id,
-    );
+    const item =
+      tagRequest.tags?.[0] ??
+      (tagRequest.kind === "position"
+        ? knownPositionItem(tagRequest.id)
+        : tagRequest.kind === "token"
+          ? knownTokenItem(tagRequest.id)
+          : items.find(
+              (candidate) =>
+                candidate.kind === tagRequest.kind &&
+                (candidate.agentName ?? candidate.id) === tagRequest.id,
+            ));
     if (!item) return;
     consumeTagRequest();
     // The focus here is not the person's own.
     insertingHostTag.current = true;
     try {
-      if (mentions.some((mention) => mention.key === item.key)) {
+      if (tagRequest.replace) {
+        editor.replaceChildren();
+        syncEditor();
+      } else if (mentions.some((mention) => mention.key === item.key)) {
         if (item.kind !== "agent") editor.focus();
         return;
       }
       closePicker();
       clearEmptyEditorStructure(editor);
       if (/\S$/.test(editor.textContent ?? "")) editor.append(" ");
-      const range = document.createRange();
-      range.selectNodeContents(editor);
-      range.collapse(false);
-      insertItemAtRange(item, range);
+      // A position button writes its request before the tag.
+      if (tagRequest.text) editor.append(`${tagRequest.text} `);
+      for (const tag of tagRequest.tags ?? [item]) {
+        const range = document.createRange();
+        range.selectNodeContents(editor);
+        range.collapse(false);
+        insertItemAtRange(tag, range);
+      }
     } finally {
       insertingHostTag.current = false;
     }
@@ -450,8 +556,58 @@ export const CapabilityMentionInput: FC<{
     isDisabled,
     items,
     mentions,
+    syncEditor,
     tagRequest,
   ]);
+
+  const handlePaste = (event: ClipboardEvent<HTMLDivElement>) => {
+    if (isDisabled) return;
+    const { clipboardData: data, currentTarget: editor } = event;
+    if (!data.types.includes("text/plain") && !data.types.includes("text/html"))
+      return;
+    event.preventDefault();
+    const selection = window.getSelection();
+    const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
+    if (!selection || !range || !editor.contains(range.commonAncestorContainer))
+      return;
+    const parts = pastedParts(
+      data,
+      items,
+      hintsEnabled ? cache?.scope : undefined,
+    );
+    if (!parts.some(Boolean)) return;
+    prepareGuestSession();
+    closePicker();
+    // Keep native undo and line breaks for ordinary text, never clipboard HTML.
+    if (
+      parts.length === 1 &&
+      typeof parts[0] === "string" &&
+      document.execCommand?.("insertText", false, parts[0])
+    )
+      return;
+
+    const fragment = document.createDocumentFragment();
+    const portals: IconPortal[] = [];
+    for (const part of parts) {
+      if (typeof part === "string") {
+        if (part) fragment.append(part);
+        continue;
+      }
+      const created = createMention(part);
+      fragment.append(created.mention);
+      portals.push(...created.portals);
+      addMention(part);
+    }
+    const last = fragment.lastChild!;
+    range.deleteContents();
+    range.insertNode(fragment);
+    range.setStartAfter(last);
+    range.collapse(true);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    setMentionIconPortals((current) => [...current, ...portals]);
+    syncEditor();
+  };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.nativeEvent.isComposing) return;
@@ -532,6 +688,7 @@ export const CapabilityMentionInput: FC<{
                 syncEditor();
               }}
               onKeyDown={handleKeyDown}
+              onPaste={handlePaste}
               className="col-start-1 row-start-1 min-h-[30px] w-full min-w-0 outline-none [overflow-wrap:anywhere]"
             />
           </div>
@@ -545,11 +702,14 @@ export const CapabilityMentionInput: FC<{
             onHighlight={setHighlighted}
             onSelect={selectItem}
             agents={allowAgentMentions}
+            trigger={trigger}
+            tokenStatus={tokens.status}
+            positions={Boolean(portfolio)}
           />
         ) : null}
       </div>
-      {mentionIconPortals.map(({ target, Icon }) =>
-        createPortal(<Icon className="size-3.5" />, target),
+      {mentionIconPortals.map(({ target, Icon, className }) =>
+        createPortal(<Icon className={className ?? "size-3.5"} />, target),
       )}
     </>
   );

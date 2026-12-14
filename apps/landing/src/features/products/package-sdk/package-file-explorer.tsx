@@ -5,7 +5,7 @@ import styles from "./package-sdk-marketing.module.css";
 type ProjectFile = {
   path: string;
   label: string;
-  language: "rust" | "toml" | "json";
+  language: "rust" | "toml" | "yaml" | "json";
   purpose: string;
   source: readonly string[];
 };
@@ -96,19 +96,19 @@ const projectFiles: readonly ProjectFile[] = [
     ],
   },
   {
-    path: "aomi.toml",
-    label: "aomi.toml",
-    language: "toml",
-    purpose:
-      "Declare what the package may do: Aomi only lets it call these hosts.",
+    path: "aomi.yaml",
+    label: "aomi.yaml",
+    language: "yaml",
+    purpose: "Declare the package and the hosts it can call.",
     source: [
-      "[package]",
-      'name = "polymarket-trader"',
-      'description = "Read Polymarket markets and quote bounded orders."',
-      "world = 1",
-      "",
-      "[network]",
-      'hosts = ["gamma-api.polymarket.com", "clob.polymarket.com"]',
+      "package:",
+      "  name: polymarket-trader",
+      "  display_name: Polymarket Trader",
+      "  description: Read Polymarket markets and quote bounded orders.",
+      "  version: 0.1.0",
+      "  engine: ^2.0",
+      "permissions:",
+      "  http: [gamma-api.polymarket.com, clob.polymarket.com]",
     ],
   },
   {
@@ -133,7 +133,7 @@ const projectFiles: readonly ProjectFile[] = [
       "",
       "[dependencies.aomi-sdk]",
       'git = "https://github.com/aomi-labs/aomi-sdk"',
-      'rev = "6bbd16f855dca1c257696fed220833951246138d"',
+      'rev = "29145aa7322ebbf6ebdb44a9af5f66ed824dcf60"',
     ],
   },
 ] as const;

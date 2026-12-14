@@ -166,7 +166,7 @@ export const NetworkSelect: FC<NetworkSelectProps> = ({
                   "relative flex h-[18px] items-center justify-center rounded-full type-label font-semibold uppercase",
                   flat
                     ? "text-aomi-muted w-4"
-                    : "border-aomi-border-soft bg-aomi-raised text-aomi-fg w-[18px] border transition-[margin] duration-slow ease-aomi motion-reduce:transition-none",
+                    : "bg-aomi-surface-2 ring-aomi-raised text-aomi-fg w-[18px] ring-2 transition-[margin] duration-slow ease-aomi motion-reduce:transition-none",
                 )}
               >
                 {network.Icon ? (

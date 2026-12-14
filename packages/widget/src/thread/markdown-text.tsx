@@ -21,20 +21,6 @@ import { CheckIcon, CopyIcon } from "@/icons/ui-icons";
 import { TooltipIconButton } from "./tooltip-icon-button";
 import { OnchainLink } from "./onchain-link";
 import { remarkExplorerLinks, toolExplorerLinks } from "./explorer-links";
-import { ArtifactCodeBlock } from "./tool-ui/artifact-frame";
-
-const EmptyCodeHeader: FC<CodeHeaderProps> = () => null;
-const artifactLanguageOverride = {
-  CodeHeader: EmptyCodeHeader,
-  SyntaxHighlighter: ArtifactCodeBlock,
-};
-const componentsByLanguage = {
-  html: artifactLanguageOverride,
-  htm: artifactLanguageOverride,
-  svg: artifactLanguageOverride,
-  mermaid: artifactLanguageOverride,
-  mmd: artifactLanguageOverride,
-};
 
 // Each renderer owns its selector cache. Text/tool updates with unchanged
 // explorer meaning must not recreate the Markdown parser's adapter inputs.
@@ -75,7 +61,6 @@ const MarkdownDisplay = memo(function MarkdownDisplay({
       remarkPlugins={remarkPlugins}
       className="aui-md"
       components={defaultComponents}
-      componentsByLanguage={componentsByLanguage}
     />
   );
 });

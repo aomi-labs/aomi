@@ -104,8 +104,11 @@ describe("Wallets & access", () => {
     expected.innerHTML = renderToStaticMarkup(
       <AccountAvatar seed="user-1" size={32} />,
     );
+    const avatar = expected.firstElementChild as SVGSVGElement;
+    // Serialize its corner style the way the DOM writes it.
+    avatar.style.cssText = avatar.style.cssText;
     expect(container.querySelector("[data-account-avatar]")?.outerHTML).toBe(
-      expected.firstElementChild?.outerHTML,
+      avatar.outerHTML,
     );
     expect(rowFor(main).querySelector("[data-account-avatar]")).toBeNull();
     expect(within(rowFor(main)).getByText("Rabby")).toBeInTheDocument();

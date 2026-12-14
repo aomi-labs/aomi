@@ -81,8 +81,8 @@ sign-in, 4 sent but not settled yet.
 | `guard [strict\|balanced\|yolo]`  | The thread's guard, or `--account`'s default                                                                                                                                                                                                                                                                                                                             |
 | `library`                        | `list [--agent --search --chain --tag --on]`, `show <id> [--agent --instructions]`, `on <id>`, `off <id>`, `reset <id>` (each with `--thread`), `activate`, `remove <id>`, `connect <id> <slot>`, `disconnect <id> <slot>`                                                                                                                                               |
 | `pipeline`                       | `ops`, `op`, `invoke`, `stage [--commit]`                                                                                                                                                                                                                                                                                                                                |
-| `build`                          | Author packages and agents: `init`, `new package\|agent`, `contracts add`, `tool add`, `gen`, `doctor`, `test`, `pack`                                                                                                                                                                                                                                                   |
-| `build publish`                   | Build and upload the root `aomi.toml`'s packages and agents. `--promote`, `--package`, `--agent`, `--no-build`, `--wasm name=path`                                                                                                                                                                                                                                       |
+| `build`                          | Author packages and agents: `init`, `new package\|agent`, `contracts add`, `tool add`, `gen`, `doctor`, `test`, `pack`                                                                                                                                                                                                                                                     |
+| `build publish`                   | Build and upload the root `aomi.yaml`'s packages and agents. `--promote`, `--package`, `--agent`, `--no-build`, `--wasm name=path`                                                                                                                                                                                                                                       |
 | `build promote`                  | `<package\|agent> <name> <number>`: make any release live, including an earlier one                                                                                                                                                                                                                                                                                      |
 | `build codes`                     | `create <package> [--agent <id>]`, `list <package>`, `revoke <package> <id>`: activation codes for a private package                                                                                                                                                                                                                                                     |
 | `build secret`                   | `set <package> <slot>` (stdin or hidden prompt), `clear <package> <slot>`, `list <package>`                                                                                                                                                                                                                                                                              |
@@ -99,10 +99,10 @@ Pass secret values on stdin or enter them at a hidden prompt. For `aomi secrets 
 
 ## Build and publish packages
 
-`aomi build init <dir> --publisher <slug>` starts a project; each package's
-`aomi.toml` points at `aomi.schema.json` for editor checks. `new`,
+`aomi build init <dir> --publisher <slug>` starts a project. Each package's
+`aomi.yaml` points at `aomi.schema.json` for editor checks. `new`,
 `contracts add` (from Aomi's registry or `--file`), `tool add` and `gen` write
-the files. `doctor` runs publish's checks without building. The `package-builder` skill in aomi-sdk walks a
+the files. `aomi build manifest` lists package folders. Add `--json` for names, contract generation flags and agents. `doctor` runs publish's checks without building. Migrate a 1.x project with `aomi build migrate <dir> --out <new-dir>`. The `package-builder` skill in aomi-sdk walks a
 coding agent through the loop. Select a package by its manifest name with `--root <dir> --package <name>`. Without a name, `contracts add`, `tool add` and `gen` use the current package. `doctor` checks the project or the packages named by repeated `--package` flags.
 
 `aomi build test` builds each Rust package, packs and checks it, then runs
@@ -151,9 +151,8 @@ everything. A commit that changed meanwhile is shown again, never decided.
 Type `/` for `/model` (a list, Auto first), `/guard` (Strict, Balanced or Yolo
 for the thread), `/library` (search, turn on or off, show, remove;
 `/library activate <code>`), `/agent` (pin one for this run, or Auto), `/rpc <url>`,
-`/new`, `/help`. `@` tags agents, packages, chains and wallets. In Auto, selecting
-an enabled package makes its tools available from the start of the turn.
-Guest picks remain suggestions. An agent key (`--api-key`) limits the picker
+`/new`, `/help`. `@` tags agents, packages, chains and wallets. In Auto, package
+tags are hints. The agent chooses when to load their tools. An agent key (`--api-key`) limits the picker
 to the agent it opens. Esc stops a turn and ctrl+c quits.
 
 ## State

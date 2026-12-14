@@ -177,6 +177,8 @@ export function AomiSheet(input: {
     children: ReactNode;
     onClose?: () => void;
     backdrop?: boolean;
+    fullMobile?: boolean;
+    className?: string;
 }): JSX.Element;
 
 // @public (undocumented)
@@ -698,6 +700,7 @@ export function Segmented<T extends string>(input: {
 export type SegmentedOption<T extends string> = {
     value: T;
     label: ReactNode;
+    tooltip?: string;
     disabled?: boolean;
 };
 
@@ -863,6 +866,8 @@ export const testIds: {
     readonly threadItemTitle: "aomi-thread-item-title";
     readonly threadItemMenu: "aomi-thread-item-menu";
     readonly newChat: "aomi-new-chat";
+    readonly portfolioNav: "aomi-portfolio-nav";
+    readonly portfolioPage: "aomi-portfolio-page";
     readonly rename: "aomi-thread-rename";
     readonly renameInput: "aomi-thread-rename-input";
     readonly archive: "aomi-thread-archive";
@@ -937,6 +942,13 @@ export function usePortalWalletAccountMenu(onOpenSettings: () => void, onManageA
     settings?: boolean;
     theme?: boolean;
 }): WalletAccountMenuOptions | undefined;
+
+// @public
+export function usePortfolioNavigation(): {
+    open: boolean;
+    openPage: () => void;
+    closePage: () => void;
+} | null;
 
 // @public
 export function useRuntimeAccount(): RuntimeAccount | null | undefined;

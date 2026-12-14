@@ -65,6 +65,7 @@ export function PillDropdown(input: {
     value: string;
     options: PillDropdownOption[];
     onChange: (id: string) => void;
+    trigger?: ReactNode;
     className?: string;
 }): JSX.Element;
 
@@ -72,7 +73,7 @@ export function PillDropdown(input: {
 export type PillDropdownOption = {
     id: string;
     label: string;
-    count?: number;
+    count?: number | string;
     leading?: ReactNode;
 };
 
@@ -92,6 +93,7 @@ export function Segmented<T extends string>(input: {
 export type SegmentedOption<T extends string> = {
     value: T;
     label: ReactNode;
+    tooltip?: string;
     disabled?: boolean;
 };
 

@@ -42,16 +42,21 @@ import { Skeleton } from "@/ui/skeleton";
 import { MarkdownText } from "./markdown-text";
 import { ToolFallback } from "./tool-fallback";
 import { AssistantTurnParts } from "./assistant-turn-parts";
-import { isWorkLimitPause } from "./notice-codes";
+import { workLimitNotice } from "./notice-codes";
 import { TooltipIconButton } from "./tooltip-icon-button";
 
 import {
+  useAomiDisplayCache,
   useOptionalAomiRuntime,
   useThreadContext,
   useThreadTaskRuns,
 } from "@aomi-labs/react";
 import { AgentIndicator } from "@/controls/agent-indicator";
 import { useComposerControl } from "@/frame/aomi-frame";
+import {
+  copySelection,
+  copyMessage,
+} from "@/composer/capability-composer/clipboard";
 import { AomiMark } from "@/ui/aomi-mark";
 import { AssistantMessageRow } from "./assistant-message-row";
 import { ActivitySidebar } from "@/sidebar/activity/activity-sidebar";
@@ -65,7 +70,10 @@ import { ApiKeyInput } from "@/controls/api-key-input";
 import { NetworkSelect } from "@/controls/network-select";
 import { ConnectButton } from "@/wallet/connect-button";
 import { PaymentRequiredGate } from "@/controls/payment-required-gate";
-import { CapabilityMessageText } from "./capability-message-text";
+import {
+  CapabilityMessageText,
+  useMessageCapabilityHints,
+} from "./capability-message-text";
 import {
   useThread,
   useComposer,
@@ -684,8 +692,9 @@ const AssistantMessageBody = memo(function AssistantMessageBody({
   const noticeKind = notice?.aomiNoticeKind;
   const isNotice = noticeKind === "payment_required" || noticeKind === "error";
   // The work limit pauses a turn; it did not fail.
-  const isPausedNotice = isNotice && isWorkLimitPause(notice?.aomiNoticeCode);
-  const isErrorNotice = noticeKind === "error" && !isPausedNotice;
+  const pause =
+    noticeKind === "error" ? workLimitNotice(notice?.aomiNoticeCode) : null;
+  const isErrorNotice = noticeKind === "error" && !pause;
   const isBeingSent =
     isEmpty && isRunning && isLast && isSending && !hasLiveTaskRun;
   const showFinishedEmptyMessage = isEmpty && !isRunning;
@@ -716,21 +725,18 @@ const AssistantMessageBody = memo(function AssistantMessageBody({
                   "aui-assistant-notice bg-aomi-surface text-aomi-fg rounded-card border px-4 py-3 type-row font-normal",
                   isErrorNotice
                     ? "aui-assistant-notice-error border-destructive/40"
-                    : isPausedNotice
+                    : pause
                       ? "aui-assistant-notice-paused border-aomi-border"
                       : "aui-assistant-payment-required border-aomi-border",
                 )}
               >
                 <div className="aui-assistant-notice-title mb-1 font-medium">
-                  {isPausedNotice
-                    ? "Paused at the work time limit"
-                    : (notice?.aomiNoticeTitle ??
-                      (isErrorNotice ? "Error" : "Credits needed"))}
+                  {pause?.title ??
+                    notice?.aomiNoticeTitle ??
+                    (isErrorNotice ? "Error" : "Credits needed")}
                 </div>
                 <div className="aui-assistant-notice-message text-aomi-muted leading-5">
-                  {isPausedNotice ? (
-                    "Finished steps are saved."
-                  ) : (
+                  {pause?.detail ?? (
                     <MessagePrimitive.Parts
                       components={{
                         Text: MarkdownText,
@@ -739,7 +745,7 @@ const AssistantMessageBody = memo(function AssistantMessageBody({
                     />
                   )}
                 </div>
-                {isPausedNotice && isLast && <ContinueAfterPause />}
+                {pause && isLast && <ContinueAfterPause />}
               </div>
             )}
 
@@ -867,6 +873,8 @@ const MessageTime: FC = () => {
 };
 
 const UserMessage: FC = () => {
+  const content = useRef<HTMLDivElement>(null);
+  const scope = useAomiDisplayCache()?.scope;
   const isEmpty = useMessage((state) => state.content.length === 0);
   const sendFailure = useMessage((state) => {
     const custom = state.metadata?.custom as
@@ -885,7 +893,11 @@ const UserMessage: FC = () => {
         data-testid={testIds.userMessage}
       >
         <div className="aui-user-message-content-wrapper relative col-start-2 min-w-0 max-w-[32rem] justify-self-end">
-          <div className="aui-user-message-content bg-aomi-surface text-aomi-fg rounded-shell px-[15px] py-[11px] type-body [overflow-wrap:anywhere]">
+          <div
+            ref={content}
+            onCopy={(event) => copySelection(event, scope)}
+            className="aui-user-message-content bg-aomi-surface text-aomi-fg rounded-shell type-body px-[15px] py-[11px] [overflow-wrap:anywhere]"
+          >
             {isEmpty ? (
               <Skeleton className="aui-user-message-content-skeleton h-4 w-28 rounded-full" />
             ) : (
@@ -896,7 +908,9 @@ const UserMessage: FC = () => {
           </div>
           {!isEmpty && (
             <div className="aui-user-action-bar-wrapper absolute left-0 top-1/2 -translate-x-full -translate-y-1/2 pr-2">
-              <UserActionBar />
+              <UserActionBar
+                copy={() => copyMessage(content.current!, scope)}
+              />
             </div>
           )}
         </div>
@@ -914,7 +928,13 @@ const UserMessage: FC = () => {
   );
 };
 
-const UserActionBar: FC = () => {
+const UserActionBar: FC<{ copy: () => Promise<void> }> = ({ copy }) => {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timeout = setTimeout(() => setCopied(false), 1500);
+    return () => clearTimeout(timeout);
+  }, [copied]);
   const touchActions = useTouchActions();
   return (
     <ActionBarPrimitive.Root
@@ -922,6 +942,24 @@ const UserActionBar: FC = () => {
       autohide={touchActions ? "never" : "always"}
       className="aui-user-action-bar-root flex flex-col items-end"
     >
+      <Button
+        variant="ghost"
+        size="icon"
+        className="aui-button-icon text-aomi-muted hover:text-aomi-fg rounded-control size-7 p-0 transition-colors hover:bg-transparent"
+        aria-label={copied ? "Copied" : "Copy message"}
+        onClick={() =>
+          void copy().then(
+            () => setCopied(true),
+            () => setCopied(false),
+          )
+        }
+      >
+        {copied ? (
+          <CheckIcon className="size-3.5" />
+        ) : (
+          <CopyIcon className="size-3.5" />
+        )}
+      </Button>
       <ActionBarPrimitive.Edit asChild>
         <Button
           variant="ghost"
@@ -938,6 +976,7 @@ const UserActionBar: FC = () => {
 };
 
 const EditComposer: FC = () => {
+  const originalHints = useMessageCapabilityHints();
   return (
     <div className="aui-edit-composer-wrapper mx-auto flex w-full max-w-[var(--thread-max-width)] flex-col gap-4 px-2 first:mt-4">
       <EditCapabilityComposerProvider>
@@ -945,6 +984,7 @@ const EditComposer: FC = () => {
           <CapabilityMentionInput
             placeholder=""
             ariaLabel="Edit message"
+            originalHints={originalHints}
             testId={testIds.editComposerInput}
             className="aui-edit-composer-input text-aomi-fg placeholder:text-aomi-muted min-h-[60px] w-full resize-none whitespace-pre-wrap break-words bg-transparent px-4 pb-2 pt-1.5 type-control outline-none"
             autoFocus

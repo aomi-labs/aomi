@@ -9,6 +9,7 @@ sources_of_truth:
   - packages/widget/src/frame/aomi-frame.tsx
   - packages/widget/src/thread/thread.tsx
   - packages/widget/src/sidebar/thread-list-sidebar.tsx
+  - packages/widget/src/portfolio/portfolio-context.tsx
   - packages/widget/src/controls/index.tsx
   - packages/widget/src/host-composition.ts
   - apps/portal/src/components/shell/portal-aomi-frame.tsx
@@ -26,7 +27,7 @@ React chat widget and for first-party host composition.
 - `AomiFrame` is the lower-level compound component used for custom and
   first-party host composition.
 - `AomiFrame.Root` mounts `AomiRuntimeProvider`, sidebar state, notification UI, auth-to-runtime sync, and the runtime transaction handler.
-- `AomiFrame.Header` renders the current thread title plus `ControlBar`.
+- `AomiFrame.Header` renders the current thread title plus `ControlBar`. The header and sidebar share plain-text titles from `ThreadStore`, which removes mention markers from position and wallet labels while preserving the tags in chat.
 - `AomiFrame.Composer` renders the active thread view and can expose inline controls.
 - Portal imports reusable account, settings, usage, and Library UI through
   `@aomi-labs/widget/host-composition`. It must not reach into private
@@ -52,6 +53,78 @@ React chat widget and for first-party host composition.
   guests see a sign-in prompt) redeems a private package code through
   `POST /api/account/packages/activate`; the code is never stored. The package
   then turns on, a not verified one after its notice.
+- The Portal passes `portfolio="api"` to `AomiFrame.Root`. Omitting the prop
+  removes the Portfolio row. `"fixture"` loads the bundled demo and accepts
+  `?portfolioFixture=loading|failed|empty|reading`. Opening Portfolio leaves
+  the chat mounted, and choosing a chat brings it back. The Portal owns
+  browser navigation. `/` opens New chat, `/?thread=<id>` opens an owned
+  conversation, and `/?page=portfolio` opens Portfolio. A linked thread
+  takes precedence if both parameters are present. Embedded frames keep
+  their navigation local unless the host connects it to a URL.
+- The widget reads linked wallets and watched addresses from `GET /v1/portfolio`.
+  It shows stored balances first and refreshes partial or old data. During
+  discovery it polls the stored revision every 1.5 seconds while open, keeping
+  known holdings until the replacement arrives. Manual refresh has a 30-second
+  cooldown. A confirmed transaction triggers a fresh read even during cooldown.
+  Signed-in users keep watched addresses in account-scoped widget storage.
+- The wallet and chain filters apply to the total, sections and hidden tokens.
+  Known net worth includes priced balances and fully priced positions, including
+  dust. The summary shows categories over $1, up to three per row. Vaults
+  and lending supplies count as deposits. LP principal excludes claimable
+  fees. Rewards and ready claims join fees. Hovering over a partial subtotal
+  explains that it includes only priced amounts. These can come from
+  positions excluded from net worth.
+  Balance details groups excluded holdings separately from included
+  dust and shows the oldest balance and price observations in view. Expand
+  the status row for pending networks and incomplete reads. Unpriced debt and
+  failed refreshes stay visible beside the total. Both Portfolio settings and the footer open
+  Hidden tokens. Only counts travel with the initial response.
+  `GET /v1/portfolio/tokens` searches unverified, suspected spam or hidden
+  tokens before paging. Names are plain text. Hide, Not spam,
+  restore and undo use `POST /v1/portfolio/token-choice` per account and
+  chain/contract pair. Not spam moves a token to Unverified and never gives
+  it a value. The dust tab uses the priced rows already loaded.
+- Portfolio also labels networks from the package catalog, including Gnosis
+  and Unichain. A portfolio network does not imply wallet signing support.
+- Token and position sheets open on Holdings. For multiple wallets, the
+  first view shows each wallet's share. A selected or sole wallet shows
+  the split by chain. Shares use listed dollar values and are omitted for
+  missing prices, negative balances or a zero total.
+- Tokens join by the API's asset group across wallets and chains. A wallet
+  selection includes all its networks in the current filters. Chain rows
+  show balances and shares. Details lists sources, counts and copyable
+  contract addresses by network. Price requests `GET /v1/prices/history`
+  on first opening.
+- Cards and Ledger combine matching lending markets, vaults, pool shares,
+  receipts and stakes across wallets on the same chain. Requests, NFTs and
+  trades stay separate. Assets groups nonzero balances by role. A single
+  position shows its assets directly below its chain in Holdings. Pool fees
+  appear as Claimable rows with each token’s icon, amount and symbol.
+  The position total includes the fees’ dollar value. Lending
+  positions with debt and a reported health factor or debt ratio also have
+  a Health tab. Its health scale marks 1.00 as the liquidation threshold.
+  The marker stops at 2.50+, and the number above it keeps the reported
+  value to two decimal places. Both use the same risk colors as the summary.
+  Debt / supply appears when the protocol reports the ratio.
+- All, Tokens and Positions filter both layouts. Filter holdings combines
+  token, protocol, wallet and chain choices. Wallet and chain mirror the header.
+  Token and protocol narrow the lists and their subtotals. Matching positions
+  retain their full value. Clear all resets all four choices.
+  Cards initially show six tokens and three positions. Show more expands each
+  section into a separate scrollable list. Edges fade where more items remain
+  and Show fewer stays below the list. Portfolio settings switches to Ledger, which sorts tokens
+  and positions together by value, with unpriced entries last. Both layouts
+  open the same detail sheets with Ask Aomi. The composer's `$` picker lists
+  grouped markets, priced holdings worth at least one cent, then registry
+  tokens. Picking a market adds one position tag for all its holdings.
+  A wallet tag narrows the selection to that holder.
+- Token and position actions open editable chat drafts. Select a wallet in
+  Holdings or the wallet filter to tag it with the asset. Inside a sheet, the
+  wallet label returns to the same row in Holdings. Group actions include
+  all eligible linked holdings without adding wallet tags. Linked wallets
+  can draft while disconnected. Watched addresses support read-only questions.
+  The composer checks linkage again on send. Signing still requires the
+  selected wallet's usual authorization.
 - `AomiWidget` embeds one agent: the `agent="publisher/name"` prop (default
   `aomi/main`) is the target of every new thread, sent as `agent` in the
   start intent. Passing the removed `applicationId` prop displays a configuration
@@ -67,8 +140,19 @@ React chat widget and for first-party host composition.
   `aomi/main`. The composer's @ tags are model hints for `aomi/main`, so they
   are offered only while the chat talks to it. Portal passes `{}`, or
   `{ defaultAgent }` for a locked project link.
+- Restored token tags use a registry logo only when the symbol, chain and
+  token address match the saved token. Unknown tokens show initials.
+- Copying a sent message or selecting part of it keeps complete tags available
+  when pasting in another chat in the same frame and account. The clipboard
+  carries visible text and an opaque marker. The composer ignores pasted
+  formatting and checks wallet, package, chain and agent tags against the
+  current picker. Other apps receive the readable text.
 
 ## Layout Behavior
+
+`AomiSheet` blurs the page on the first frame. The dimming color and card
+animate separately so the shared container stays opaque. Reduced motion
+disables both transitions.
 
 When the reader scrolls up, automatic trace folds leave the thread scroll position under the reader’s control.
 

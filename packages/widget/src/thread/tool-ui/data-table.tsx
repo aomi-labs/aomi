@@ -18,7 +18,6 @@ import {
 } from "@/sidebar/activity/presentation";
 import { getDefaultSvmNetworkLabel } from "@/wallet/catalog/svm-networks";
 import { explorerUrl, type IdentifierKind } from "../explorer-links";
-import { shortAmount } from "../trace-labels";
 import { ToolCard } from "./tool-card";
 import {
   asFiniteNumber,
@@ -490,4 +489,39 @@ export function ToolDataTable({ data }: { data: TableData }) {
       )}
     </ToolCard>
   );
+}
+
+const SHORT = new Intl.NumberFormat("en-US", {
+  notation: "compact",
+  maximumFractionDigits: 2,
+});
+
+/**
+ * An amount as a pill shows it: `14150730.625254 USDC` reads `14.15M USDC`.
+ * Display only; the exact text stays on hover. Never rounds to zero.
+ */
+function shortAmount(label: string): string {
+  const match =
+    /^([<>~≈]?\s?[-+]?\$?)(\d[\d,]*)(\.\d+)?(\s+[A-Za-z][\w.+-]*|%)?$/.exec(
+      label,
+    );
+  if (!match) return label;
+  const [, lead = "", whole = "", fraction = "", unit = ""] = match;
+  const value = Number(whole.replaceAll(",", "") + fraction);
+  // Plain counts, years and ids stay as written.
+  if (!Number.isFinite(value) || (!fraction && value < 1e6)) return label;
+  if (!fraction && !unit && !lead) return label;
+  const text =
+    value >= 1e6
+      ? SHORT.format(value)
+      : value >= 1_000
+        ? value.toLocaleString("en-US", { maximumFractionDigits: 2 })
+        : value >= 1
+          ? value.toLocaleString("en-US", { maximumFractionDigits: 4 })
+          : value === 0
+            ? "0"
+            : value < 1e-9
+              ? value.toExponential(2)
+              : value.toLocaleString("en-US", { maximumSignificantDigits: 4 });
+  return `${lead}${text}${unit}`;
 }

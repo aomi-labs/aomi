@@ -6,7 +6,6 @@ import {
   useMessage,
   type TextMessagePart,
   type ThreadMessage,
-  type ToolCallMessagePart,
 } from "@assistant-ui/react";
 import {
   useOptionalAomiRuntime,
@@ -16,16 +15,15 @@ import {
 } from "@aomi-labs/react";
 import type { Event, TurnState } from "@aomi-labs/client";
 import { buildTraceItems } from "@aomi-labs/client/trace";
-import { isWorkLimitPause } from "./notice-codes";
+import type { DisplayToolPart } from "./trace-burst";
+import { UserInputCard } from "./tool-ui/elicitation-form";
+import { showToolStep } from "./trace-display";
+import { workLimitNotice } from "./notice-codes";
 import {
   RenderedText,
   WorkingTrace,
   type WorkingTraceOutcome,
 } from "./working-trace";
-import {
-  PromotedToolParts,
-  resolvePromotedToolParts,
-} from "./tool-ui/registry";
 import { useActivityPanel } from "@/sidebar/activity/activity-panel-context";
 import { AomiButton } from "@/ui/aomi/button";
 
@@ -70,7 +68,7 @@ export function turnParts({
 }: TurnInput) {
   // A follow-up splits a turn: the work above it is a closed segment.
   const closed = metadata?.aomiTraceClosedAt !== undefined;
-  const pausedAtWorkLimit = isWorkLimitPause(metadata?.aomiNoticeCode);
+  const pausedAtWorkLimit = Boolean(workLimitNotice(metadata?.aomiNoticeCode));
   const finalAnswerStartIndex = metadata?.aomiFinalAnswerStartIndex;
   const continuationTurnIds = metadata?.aomiContinuationTurnIds ?? [];
   const projectedContinuationStates = metadata?.aomiContinuationTurnStates;
@@ -141,7 +139,7 @@ export function turnParts({
     ? Object.values(taskRuns).sort((a, b) => a.startedAt - b.startedAt)
     : [];
   const parts = content.filter(
-    (part): part is TextMessagePart | ToolCallMessagePart =>
+    (part): part is TextMessagePart | DisplayToolPart =>
       part.type === "text" || part.type === "tool-call",
   );
   const lastToolIndex = parts.findLastIndex(
@@ -210,19 +208,19 @@ export function turnParts({
     );
     if (lastTextIndex > firstToolIndex) answerIndexes.add(lastTextIndex);
   }
-  const traceItems = buildTraceItems<ToolCallMessagePart, TaskRunState>(
-    parts.filter((_, index) => !answerIndexes.has(index)),
+  const traceParts = parts.filter(
+    (part, index) =>
+      !answerIndexes.has(index) &&
+      (part.type !== "tool-call" ||
+        showToolStep(part.toolName, part.display, part.result)),
+  );
+  const traceItems = buildTraceItems<DisplayToolPart, TaskRunState>(
+    traceParts,
     delegations,
   );
   const answerParts = parts.filter(
     (part, index): part is TextMessagePart =>
       part.type === "text" && answerIndexes.has(index),
-  );
-  const promotedParts = resolvePromotedToolParts(
-    parts.filter(
-      (part): part is ToolCallMessagePart => part.type === "tool-call",
-    ),
-    turnId,
   );
   return {
     turnId,
@@ -233,7 +231,6 @@ export function turnParts({
     pausedAtWorkLimit,
     delegations,
     traceItems,
-    promotedParts,
     answerParts,
     hasTrace: traceItems.length > 0 || (live && pending.length === 0),
   };
@@ -262,7 +259,6 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
     pausedAtWorkLimit,
     delegations,
     traceItems,
-    promotedParts,
     answerParts,
     hasTrace,
   } = turnParts({
@@ -336,7 +332,13 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
           }}
         />
       )}
-      <PromotedToolParts parts={promotedParts} />
+      {waitingForInput &&
+        content.map((part) =>
+          part.type === "tool-call" &&
+          ["ask_user", "ask_options", "elicit_input"].includes(part.toolName) ? (
+            <UserInputCard key={part.toolCallId} part={part} turnId={turnId} />
+          ) : null,
+        )}
       {isLast && activity.reviewing && !activity.open && (
         <AomiButton size="sm" onClick={() => activity.setOpen(true)}>
           Review in Activity

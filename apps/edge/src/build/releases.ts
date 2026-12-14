@@ -4,8 +4,9 @@
  * cookie, plus the builder's read models (its publisher's agents and packages,
  * one agent, one package), a package's builder secret values, the
  * activation codes of a private package (issued, revoked and a grant removed
- * under `package:promote`) and a partner agent's user tokens (one revoked
- * under `agent:promote`). `/api/build/<path>` is the manager's `/api/<path>`, proxied with the
+ * under `package:promote`), a partner agent's user tokens (one revoked
+ * under `agent:promote`) and the live `aomi/tokens` registry bundle the CLI
+ * checks token entries against. `/api/build/<path>` is the manager's `/api/<path>`, proxied with the
  * raw body (a tar or JSON, at most 10 MB) and a builder bearer in place of the
  * caller's credential. A key needs the route's capability; a session holds
  * them all. The manager parses, checks and stores everything.
@@ -24,9 +25,15 @@ import { apiOrigin, builderBearer } from "./manager-client";
 
 type Capability = (typeof RELEASE_CAPABILITIES)[number];
 
+// `if-none-match` / `x-aomi-release`: the token registry bundle's revalidation and release name.
 const HEADERS = {
-  request: new Set([...BACKEND_API_HEADERS.request, "x-aomi-source-repo", "x-aomi-source-commit"]),
-  response: new Set([...BACKEND_API_HEADERS.response, "content-security-policy", "x-content-type-options"]),
+  request: new Set([...BACKEND_API_HEADERS.request, "x-aomi-source-repo", "x-aomi-source-commit", "if-none-match"]),
+  response: new Set([
+    ...BACKEND_API_HEADERS.response,
+    "content-security-policy",
+    "x-content-type-options",
+    "x-aomi-release",
+  ]),
 };
 
 /** The body, refused with 413 past the release limit whatever its declared length. */
@@ -105,4 +112,5 @@ export const RELEASE_ROUTES: readonly BuildRoute[] = [
   route("agent.releases", "GET", AGENT_RELEASES, null, "deployment:read"),
   route("agent.promote", "POST", /^\/api\/build\/agents\/[^/]+\/promote$/, "agent:promote", "activate"),
   route("agent.token.revoke", "DELETE", /^\/api\/build\/agents\/[^/]+\/tokens\/[^/]+$/, "agent:promote", "activate"),
+  route("tokens", "GET", /^\/api\/build\/tokens$/, null, "deployment:read"),
 ];

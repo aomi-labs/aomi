@@ -1,0 +1,179 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  fireEvent,
+  render,
+  screen,
+  within,
+  waitFor,
+} from "@testing-library/react";
+import type {
+  PortfolioResponse,
+  PortfolioInventoryQuery,
+} from "@aomi-labs/client";
+import fixture from "./fixture.json";
+import { portfolioView, tokenGroups, type TokenRow } from "./model";
+import { FIXTURE_WALLETS } from "./source";
+import { HiddenTokensSheet } from "./hidden-tokens-sheet";
+
+const view = portfolioView(fixture as PortfolioResponse, FIXTURE_WALLETS, {
+  wallet: "all",
+  chain: "all",
+});
+const base = view.unverified[0]!;
+const many: TokenRow[] = Array.from({ length: 12_000 }, (_, i) => ({
+  ...base,
+  token: { ...base.token, address: `0x${i}`, symbol: `U${i}` },
+}));
+
+const sheet = (props: Partial<Parameters<typeof HiddenTokensSheet>[0]>) =>
+  render(
+    <HiddenTokensSheet
+      initialTab="unverified"
+      unverified={many}
+      spam={view.spam}
+      dustTokens={[]}
+      dustPositions={[]}
+      names={new Map()}
+      onNotSpam={vi.fn()}
+      onHide={vi.fn()}
+      onClose={vi.fn()}
+      {...props}
+    />,
+  );
+
+describe("hidden tokens sheet", () => {
+  it("draws the first rows of a long list and counts all of them", () => {
+    sheet({});
+    const body = screen.getByTestId("portfolio-hidden-sheet");
+    expect(screen.getByText("12,017 not listed on the page")).toBeTruthy();
+    expect(
+      within(body).getAllByRole("button", { expanded: false }),
+    ).toHaveLength(60);
+    expect(within(body).getByText("+11,993 more unverified")).toBeTruthy();
+  });
+
+  it("pages only the selected wallet and searches beyond the loaded rows, with undo", async () => {
+    const owner = FIXTURE_WALLETS[0]!;
+    const chooseToken = vi.fn(async () => {});
+    const inventory = vi.fn(
+      async ({ q, offset, limit }: PortfolioInventoryQuery) => {
+        const match = q ? many.filter(({ token }) => token.symbol === q) : many;
+        return {
+          rows: match.slice(offset, offset + limit).map(({ token }) => ({
+            wallet: owner.addresses[0]!,
+            token,
+            choice: null,
+          })),
+          total: match.length,
+        };
+      },
+    );
+    sheet({
+      initialTab: "spam",
+      unverified: [],
+      spam: [],
+      inventory: {
+        wallets: [owner],
+        chain: "eip155:1",
+        // The dashboard was read one stage before the inventory.
+        counts: { hidden: 0, spam: many.length - 2, unverified: 0 },
+        inventory,
+        chooseToken,
+      },
+    });
+    const body = screen.getByTestId("portfolio-hidden-sheet");
+    await within(body).findByText("U0");
+    expect(within(body).getByRole("radio", { name: /Spam/ })).toHaveTextContent(
+      "12,000",
+    );
+    expect(inventory.mock.calls[0]?.[0]).toMatchObject({
+      kind: "suspected_spam",
+      chain: "eip155:1",
+      wallets: owner.addresses,
+      offset: 0,
+      limit: 60,
+    });
+    expect(within(body).queryByText("U60")).toBeNull();
+    const region = within(body).getByRole("region");
+    Object.defineProperty(region, "clientHeight", {
+      value: 1000,
+      configurable: true,
+    });
+    Object.defineProperty(region, "scrollHeight", { value: 1000 });
+    fireEvent.scroll(region, { target: { scrollTop: 0 } });
+    expect(within(body).queryByText("Loading tokens…")).toBeNull();
+    Object.defineProperty(region, "clientHeight", { value: 300 });
+    fireEvent.scroll(region, { target: { scrollTop: 640 } });
+    await within(body).findByText("U60");
+    expect(inventory.mock.calls[1]?.[0].offset).toBe(60);
+    fireEvent.change(within(body).getByRole("textbox"), {
+      target: { value: "U11999" },
+    });
+    fireEvent.click(await within(body).findByText("U11999"));
+    expect(inventory.mock.calls.at(-1)?.[0]).toMatchObject({
+      q: "U11999",
+      offset: 0,
+    });
+    expect(within(body).getByText("1 of 12,000 match")).toBeVisible();
+    fireEvent.change(within(body).getByRole("textbox"), {
+      target: { value: "" },
+    });
+    await within(body).findByText("U0");
+    expect(inventory.mock.calls.at(-1)?.[0].offset).toBe(0);
+    fireEvent.change(within(body).getByRole("textbox"), {
+      target: { value: "U11999" },
+    });
+    fireEvent.click(await within(body).findByText("U11999"));
+    fireEvent.click(within(body).getByRole("button", { name: "Not spam" }));
+    expect(chooseToken).toHaveBeenCalledWith(many.at(-1)!.token, "not_spam");
+    fireEvent.click(await within(body).findByRole("button", { name: "Undo" }));
+    await waitFor(() =>
+      expect(chooseToken).toHaveBeenLastCalledWith(many.at(-1)!.token, null),
+    );
+  });
+
+  it("leaves a hidden row recoverable when restoring the account preference fails", async () => {
+    const item = many[1]!;
+    const chooseToken = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce(undefined);
+    sheet({
+      initialTab: "hidden",
+      inventory: {
+        wallets: FIXTURE_WALLETS,
+        chain: "all",
+        counts: { hidden: 1, unverified: 0, spam: 0 },
+        inventory: async () => ({
+          total: 1,
+          rows: [{ token: item.token, wallet: item.address, choice: "hidden" }],
+        }),
+        chooseToken,
+      },
+    });
+    const body = screen.getByTestId("portfolio-hidden-sheet");
+    fireEvent.click(await within(body).findByText("U1"));
+    const restore = within(body).getByRole("button", { name: "Restore" });
+    fireEvent.click(restore);
+    await within(body).findByRole("alert");
+    expect(restore).toBeEnabled();
+    fireEvent.click(restore);
+    await within(body).findByRole("button", { name: "Undo" });
+    expect(chooseToken).toHaveBeenCalledWith(item.token, null);
+  });
+
+  it("lists dust with its value and no search", () => {
+    const dust = tokenGroups([
+      {
+        ...base,
+        token: { ...base.token, symbol: "ALI", usd: 0.0064, amount: 7 },
+      },
+    ]);
+    sheet({ initialTab: "dust", unverified: [], dustTokens: dust });
+    const body = screen.getByTestId("portfolio-hidden-sheet");
+    expect(within(body).queryByRole("textbox")).toBeNull();
+    expect(within(body).getByText("ALI")).toBeTruthy();
+    expect(within(body).getByText("$0.0064")).toBeTruthy();
+    expect(within(body).getByText(/Counted in the total/)).toBeTruthy();
+  });
+});

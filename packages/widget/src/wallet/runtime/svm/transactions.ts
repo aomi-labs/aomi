@@ -12,6 +12,7 @@ import {
 } from "@solana/web3.js";
 import { DEFAULT_SVM_CLUSTER } from "@/wallet/catalog/svm-networks";
 import type { AomiWalletKit } from "@/wallet/types";
+import { requestSignature, signingFailure } from "./signing-errors";
 import type { SafeSvmWalletState } from "./wallet-runtime";
 
 export function decodeBase64(value: string): Uint8Array {
@@ -44,23 +45,89 @@ function deserializeSolanaTransaction(
 }
 
 // A new account the transaction creates signs after the wallet.
-function serializeSigned(signed: VersionedTransaction | SolanaTransaction) {
-  return encodeBase64(
-    signed instanceof VersionedTransaction
-      ? signed.serialize()
-      : signed.serialize({ requireAllSignatures: false }),
-  );
+function serializeSigned(
+  signed: VersionedTransaction | SolanaTransaction | Uint8Array,
+) {
+  try {
+    if (ArrayBuffer.isView(signed)) return encodeBase64(signed);
+    return encodeBase64(
+      signed instanceof VersionedTransaction
+        ? signed.serialize()
+        : signed.serialize({ requireAllSignatures: false }),
+    );
+  } catch (error) {
+    throw signingFailure("serialize", error);
+  }
 }
 
 // A v1 transaction opens with its version byte; legacy and v0 open with a
 // signature count below 0x80. web3.js 1.x cannot decode v1.
 const V1_PREFIX = 0x81;
 
+// SIMD-0385 places the payer first among the trailing signature slots.
+// A wallet can append guards, so locate those slots in the returned wire.
+function v1Message(bytes: Uint8Array) {
+  const signers = bytes[1];
+  const addresses = bytes[41] ?? 0;
+  const end = bytes.length - 64 * signers;
+  if (
+    bytes[0] !== V1_PREFIX ||
+    !signers ||
+    addresses < signers ||
+    end < 42 + addresses * 32
+  )
+    throw signingFailure("signature");
+  return bytes.subarray(0, end);
+}
+
+export function extractPayerSignature(
+  signed: string,
+  requested: string,
+  purpose: "action" | "commit" = "action",
+): string {
+  try {
+    const bytes = decodeBase64(signed);
+    const original = decodeBase64(requested);
+    let signature: Uint8Array | null;
+    if (original[0] === V1_PREFIX || bytes[0] === V1_PREFIX) {
+      const expected = v1Message(original);
+      const returned = v1Message(bytes);
+      const matches = (start: number, end: number) =>
+        expected
+          .subarray(start, end)
+          .every((byte, i) => byte === returned[start + i]);
+      if (expected[1] !== returned[1] || !matches(42, 42 + 32 * expected[1]))
+        throw signingFailure("signers");
+      if (!matches(8, 40)) throw signingFailure("blockhash");
+      // Only Commit Service evaluates wallet edits (Lighthouse, bounded
+      // compute changes) and verifies the signed message before broadcast.
+      if (
+        purpose === "action" &&
+        (returned.length !== expected.length || !matches(0, expected.length))
+      )
+        throw signingFailure("message");
+      signature = bytes.subarray(returned.length, returned.length + 64);
+    } else {
+      const tx = deserializeSolanaTransaction(bytes);
+      signature =
+        tx instanceof VersionedTransaction ? tx.signatures[0] : tx.signature;
+    }
+    if (!signature?.some((byte) => byte !== 0))
+      throw new Error("Missing payer signature");
+    return encodeBase64(signature);
+  } catch (error) {
+    throw signingFailure("signature", error);
+  }
+}
+
 async function signV1(wallet: SafeSvmWalletState, txs: Uint8Array[]) {
-  if (!wallet.signV1Transactions) {
+  const sign = wallet.signV1Transactions;
+  if (!sign) {
     throw new Error("The connected Solana wallet cannot sign v1 transactions.");
   }
-  return wallet.signV1Transactions(txs);
+  const signed = await requestSignature(() => sign(txs));
+  if (signed.length !== txs.length) throw signingFailure("signature");
+  return signed;
 }
 
 async function sendV1(
@@ -143,10 +210,14 @@ export function buildSvmTransactionMethods(
           const bytes = decodeBase64(payload.unsignedTx);
           if (bytes[0] === V1_PREFIX) {
             const [signed] = await signV1(wallet, [bytes]);
-            return { signedTx: encodeBase64(signed) };
+            return { signedTx: serializeSigned(signed) };
           }
           const tx = deserializeSolanaTransaction(bytes);
-          return { signedTx: serializeSigned(await signTransaction(tx)) };
+          return {
+            signedTx: serializeSigned(
+              await requestSignature(() => signTransaction(tx)),
+            ),
+          };
         }
       : undefined,
     signAllSolanaTransactions: signAllTransactions
@@ -159,10 +230,13 @@ export function buildSvmTransactionMethods(
           });
           if (all.some((bytes) => bytes[0] === V1_PREFIX)) {
             const signed = await signV1(wallet, all);
-            return signed.map((bytes) => ({ signedTx: encodeBase64(bytes) }));
+            return signed.map((bytes) => ({
+              signedTx: serializeSigned(bytes),
+            }));
           }
-          const signed = await signAllTransactions(
-            all.map(deserializeSolanaTransaction),
+          const transactions = all.map(deserializeSolanaTransaction);
+          const signed = await requestSignature(() =>
+            signAllTransactions(transactions),
           );
           return signed.map((tx) => ({ signedTx: serializeSigned(tx) }));
         }

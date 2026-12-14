@@ -18,24 +18,7 @@ import {
 import { useStandardWalletAdapters } from "@solana/wallet-standard-wallet-adapter-react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ExtUserProvider } from "@aomi-labs/react";
-import {
-  arc,
-  arcTestnet,
-  megaeth,
-  monad,
-  monadTestnet,
-  robinhood,
-} from "@aomi-labs/client";
-import {
-  arbitrum,
-  base,
-  linea,
-  lineaSepolia,
-  mainnet,
-  optimism,
-  polygon,
-  sepolia,
-} from "wagmi/chains";
+import { DEFAULT_EVM_CHAINS } from "@aomi-labs/client";
 import type { Chain } from "viem";
 import type { Config } from "wagmi";
 import { AomiWalletKitComposer } from "@/wallet/composer/aomi-wallet-kit-composer";
@@ -104,23 +87,6 @@ import {
 } from "./social-sign-in";
 
 export type { AomiWalletKitProviderInput, AomiWalletKitProviderProps };
-
-const defaultNetworks = [
-  mainnet,
-  arbitrum,
-  optimism,
-  base,
-  polygon,
-  sepolia,
-  linea,
-  lineaSepolia,
-  monad,
-  monadTestnet,
-  robinhood,
-  megaeth,
-  arc,
-  arcTestnet,
-] as const;
 
 type ResolvedSvmWalletsConfig = ReturnType<typeof resolveAomiSvmConfig>;
 
@@ -463,7 +429,7 @@ function AomiEvmExternalWalletProvider({
   resolvedSvm: ResolvedSvmWalletsConfig;
   setSelectedSolanaNetworkId: (networkId: string) => void;
 }) {
-  const chains = evmWallets?.chains ?? defaultNetworks;
+  const chains = evmWallets?.chains ?? DEFAULT_EVM_CHAINS;
   const routing = useFullTestnet(chains);
   const persistExternalWallet = resolveEvmConnectionPersistence(evmWallets);
   const evmConfig = useMemo(
@@ -889,7 +855,7 @@ export function AomiWalletKitProvider(input: AomiWalletKitProviderInput) {
             evmChains={
               props.wallets?.evm === false
                 ? []
-                : (props.wallets?.evm?.chains ?? defaultNetworks)
+                : (props.wallets?.evm?.chains ?? DEFAULT_EVM_CHAINS)
             }
             solanaNetworks={
               resolveAomiSvmConfig(

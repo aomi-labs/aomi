@@ -218,8 +218,8 @@
    ============================================ */
 
 /* Navigation rows: sidebar threads, tabs, menu rows, modal nav. Hover is the
-   grey hover fill; the selected row is the pale blue accent-subtle, in every
-   place. `data-active="false"` (React's rendering of a false prop) is not
+   grey hover fill; the selected row is accent-subtle (a neutral grey), in
+   every place. `data-active="false"` (React's rendering of a false prop) is not
    selected. */
 @utility aomi-nav-row {
   &:hover,
@@ -519,7 +519,10 @@
      so g1 tiles inside a hovered row stay visible */
   --aomi-hover: var(--aomi-g1-soft);
   --aomi-fill-hover: var(--aomi-g2); /* the hover on something already filled g1 */
-  --aomi-ring: var(--aomi-accent); /* one focus ring for the whole system */
+  /* one focus ring for the whole system: a quiet grey, never blue, so an
+     open menu, its trigger and its highlighted row stay neutral; g3 holds
+     3:1 or more on every surface in both themes */
+  --aomi-ring: var(--aomi-g3);
 
   /* status (success, warning, danger, danger-strong and pink are palette
      names used as they are) */
@@ -560,7 +563,7 @@
   --aomi-on-segment: var(--aomi-control-ink);
   --aomi-on-band: var(--aomi-white); /* white on a blue band */
   --aomi-on-band-ink: var(--aomi-black);
-  --aomi-tooltip: var(--aomi-brand-blue); /* not tied to the primary */
+  --aomi-tooltip: var(--aomi-tip); /* neutral grey, never blue */
   --aomi-tooltip-ink: var(--aomi-white);
 }
 

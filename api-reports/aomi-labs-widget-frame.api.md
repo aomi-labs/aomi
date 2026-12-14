@@ -70,6 +70,7 @@ export type AomiFrameRootProps = {
     initialThreadId?: string;
     threadId?: string;
     onThreadChange?: (threadId: string) => void;
+    portfolio?: PortfolioSource;
 };
 
 // @public (undocumented)
