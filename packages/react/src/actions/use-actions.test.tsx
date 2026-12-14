@@ -19,7 +19,7 @@ describe("action display subscription", () => {
           [...attempts].map(([id, attempt]) => [id, { ...attempt }]),
         ),
       }),
-      actions: { isBlocking: () => false },
+      actions: { isBlocking: () => false, includingUserInput: () => actions },
     } as unknown as Session;
     const rendered = vi.fn();
     const view = renderHook(() => {

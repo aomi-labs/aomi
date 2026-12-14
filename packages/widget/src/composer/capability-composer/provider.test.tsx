@@ -432,6 +432,7 @@ it("tags a package from the Packages group and sends its id", async () => {
       kind: "package",
       id: "aomi/defillama",
       key: "package:aomi/defillama",
+      packageEnabled: true,
       label: "DefiLlama",
       description: "Token prices and TVL",
       searchText: "aomi/defillama Token prices and TVL",
@@ -456,7 +457,9 @@ it("tags a package from the Packages group and sends its id", async () => {
 
   expect(fixture.setText).toHaveBeenLastCalledWith("▣ DefiLlama ");
   expect(fixture.runConfig.custom.aomiCapabilityHints).toEqual({
-    capabilities: [{ kind: "package", id: "aomi/defillama" }],
+    capabilities: [
+      { kind: "package", id: "aomi/defillama", packageEnabled: true },
+    ],
   });
 });
 

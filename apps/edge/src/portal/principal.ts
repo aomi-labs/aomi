@@ -109,13 +109,19 @@ async function widgetPrincipal(request: Request): Promise<Principal> {
   };
 }
 
+const SAFE_COOKIE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
 async function sessionPrincipal(
   request: Request,
   kind: "cookie" | "session_bearer",
   ctx: PortalContext,
 ): Promise<Principal> {
-  if (kind === "cookie" && !request.headers.has("cookie"))
-    return { kind: "none" };
+  if (kind === "cookie") {
+    if (!request.headers.has("cookie")) return { kind: "none" };
+    // A cross-site read can never use a portal cookie; skip the session lookup.
+    if (SAFE_COOKIE_METHODS.has(request.method) && !isTrustedOrigin(request, ctx))
+      return { kind: "none" };
+  }
   const session = await getBetterAuthSession(ctx.auth(), request);
   const seed = sessionUserSeed(session);
   if (!seed || !session) {

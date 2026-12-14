@@ -17,6 +17,8 @@ import type { AomiActiveWallet } from "../account/wallets";
  * before an assistant message key.
  */
 export type SendOptions = {
+  /** Enabled publisher/name packages to activate before the turn's first model request. */
+  packages?: readonly string[];
   regenerate?: string;
   edit?: string;
   /** Private agent credential for this message only; sent as a header, never in the intent. */

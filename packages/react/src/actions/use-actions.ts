@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import type {
-  Action,
+  SessionAction as Action,
   ActionAttempt,
   ActionResult,
   Session as ClientSession,
@@ -17,7 +17,7 @@ export function useActions(session: ClientSession | undefined) {
     [session],
   );
   const getActions = useCallback(
-    () => session?.getSnapshot().actions ?? NO_ACTIONS,
+    () => session?.actions.includingUserInput() ?? NO_ACTIONS,
     [session],
   );
   const actions = useSyncExternalStore(subscribe, getActions, getActions);

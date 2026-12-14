@@ -42,7 +42,7 @@ export function accountChangeNotices(commit: CommitView): string[] {
   ];
 }
 
-function approveLabel(commit: CommitView): string {
+export function approveLabel(commit: CommitView): string {
   if (isMessageCommit(commit)) return "Approve message";
   const legs = commit.batch?.ordered_commit_ids.length ?? 1;
   return legs > 1 ? `Approve ${legs} transactions` : "Approve transaction";
@@ -95,7 +95,7 @@ function approvalError(error: unknown): string {
 }
 
 /** Runs one approve or reject at a time and keeps its error line. */
-function useApprovalStep() {
+export function useApprovalStep() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   // A policy refused it: approving again cannot work until the policies change.

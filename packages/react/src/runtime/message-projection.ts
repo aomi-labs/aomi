@@ -2,7 +2,7 @@ import type { ThreadMessageLike } from "@assistant-ui/react";
 
 import {
   projectConversationEvents,
-  type Action,
+  type SessionAction as Action,
   type Event,
   type MessageEvent,
   type SessionSnapshot,
@@ -405,7 +405,14 @@ function rootTurn(turnId: string, owners: ReadonlyMap<string, string>): string {
 export function projectAssistantMessages(
   events: readonly Event[],
 ): ThreadMessageLike[] {
-  events = projectConversationEvents(events);
+  return projectVisibleEvents(projectConversationEvents(events));
+}
+
+function projectVisibleEvents(
+  events: readonly Event[],
+  initialUserOrdinal = 0,
+  continuationOwners = commitContinuationOwners(events),
+): ThreadMessageLike[] {
   const output: Array<ThreadMessageLike | AssistantProjection> = [];
   const assistantTurns = new Map<string, AssistantProjection>();
   const terminalTurns = new Map<
@@ -430,9 +437,8 @@ export function projectAssistantMessages(
   // The notice code that ended each turn, so its trace can drop the generic
   // failure line when the notice already explains what happened.
   const noticeCodes = new Map<string, string>();
-  let userMessageOrdinal = 0;
+  let userMessageOrdinal = initialUserOrdinal;
   let legacyTurnKey = `legacy:${events[0]?.event_id ?? "empty"}`;
-  const continuationOwners = commitContinuationOwners(events);
   const continuationTurnIds = new Map<string, string[]>();
   const parentsWithCallbacks = new Set(continuationOwners.values());
   for (const callbackTurn of continuationOwners.keys()) {
@@ -640,9 +646,7 @@ export function projectAssistantMessages(
 
 /**
  * Keeps the previous object of every message whose projection did not change.
- * Each snapshot rebuilds every message, and assistant-ui caches conversion by
- * object identity, so without this every finished turn re-renders on every
- * runtime update. Pass a fresh sharer per chat.
+ * assistant-ui caches by object identity. Use one sharer per chat.
  */
 export function createMessageSharer() {
   let previous: readonly ThreadMessageLike[] = [];
@@ -681,46 +685,17 @@ function sameValue(a: unknown, b: unknown): boolean {
   );
 }
 
-/**
- * Project the external-store snapshot, including the user message that has
- * been submitted but has not reached the event ledger yet.
- *
- * User ids are ordinal because the ledger is append-only. This gives the
- * optimistic row and its eventual server row the same identity, so
- * assistant-ui updates the row instead of retaining both as sibling branches.
- */
-export function projectRuntimeMessages(
-  events: readonly Event[],
-  pendingUserMessage?: string,
-  liveMessages: readonly MessageEvent[] = [],
-  stoppedTurnId?: string,
-  terminalTurns: SessionSnapshot["terminalTurns"] = [],
-  pendingReplacesMessageKey?: string,
-  pendingSteers: readonly string[] = [],
-): ThreadMessageLike[] {
-  const visible = [...events];
-  // A stored message retires its live draft. Frames and events travel on
-  // different paths, so the draft can outlive it: the same key, or any draft
-  // of a wallet callback turn (`:draft:<id>`, `:trace:<id>`) once that turn's
-  // `:response` is stored.
-  const stored = new Set(
-    events.flatMap((event) =>
-      event.type === "message" && !event.is_streaming && event.message_key
-        ? [event.message_key]
-        : [],
-    ),
-  );
+function countUsers(messages: readonly ThreadMessageLike[]) {
+  return messages.reduce((n, message) => n + Number(message.role === "user"), 0);
+}
+
+function spliceLiveMessages(
+  base: readonly Event[],
+  liveMessages: readonly MessageEvent[],
+): Event[] {
+  const combined = [...base];
   for (const message of liveMessages) {
-    const key = message.message_key ?? "";
-    const turn = message.turn_id ?? "";
-    if (
-      stored.has(key) ||
-      (turn !== "" &&
-        key.startsWith(`${turn}:`) &&
-        stored.has(`${turn}:response`))
-    )
-      continue;
-    let index = visible.findIndex((event) => {
+    let index = combined.findIndex((event) => {
       const runtimeSequence = event.runtime_sequence;
       if (
         event.turn_id === message.turn_id &&
@@ -730,13 +705,46 @@ export function projectRuntimeMessages(
         return runtimeSequence > message.runtime_sequence;
       return event.sequence > message.sequence;
     });
-    if (index < 0) index = visible.length;
-    visible.splice(index, 0, message);
+    if (index < 0) index = combined.length;
+    combined.splice(index, 0, message);
   }
+  return combined;
+}
+
+/**
+ * Project the durable event ledger once per durable update so live token
+ * frames only re-project the active tail turn instead of the full history.
+ */
+export function projectDurableRuntimeState(
+  events: readonly Event[],
+  stoppedTurnId?: string,
+  terminalTurns: SessionSnapshot["terminalTurns"] = [],
+) {
+  const storedKeys = new Set<string>();
+  const hiddenTurns = new Set<string>();
+  const hiddenKeys = new Set<string>();
+  const interruptedAtSequence = new Map<string, number>();
+  for (const event of events) {
+    if (event.type === "message" && !event.is_streaming && event.message_key) {
+      storedKeys.add(event.message_key);
+    } else if (event.type === "branch") {
+      for (const turnId of event.removed_turn_ids) hiddenTurns.add(turnId);
+      for (const key of event.removed_message_keys) hiddenKeys.add(key);
+    } else if (
+      event.type === "turn_state_changed" &&
+      event.state === "interrupted" &&
+      event.turn_id &&
+      !interruptedAtSequence.has(event.turn_id)
+    ) {
+      interruptedAtSequence.set(event.turn_id, event.sequence);
+    }
+  }
+  const visible = projectConversationEvents(events);
+  const lastSequence = visible.at(-1)?.sequence ?? 0;
   // Scoped ACKs can precede their durable events in bounded history. Retain
   // the actual outcome across newer turns, without changing the audit ledger.
   const acknowledged = new Map(
-    (terminalTurns ?? []).map((turn) => [turn.turnId, turn.state]),
+    terminalTurns.map((turn) => [turn.turnId, turn.state]),
   );
   if (stoppedTurnId && !acknowledged.has(stoppedTurnId))
     acknowledged.set(stoppedTurnId, "interrupted");
@@ -773,17 +781,65 @@ export function projectRuntimeMessages(
   const userStopped = new Set(
     terminalTurns.filter((t) => t.state === "interrupted").map((t) => t.turnId),
   );
-  const projected = projectAssistantMessages(
-    visible.filter(
-      (event) =>
-        !(
-          event.type === "message" &&
-          event.sender === "notice" &&
-          event.code === "execution_interrupted" &&
-          userStopped.has(event.turn_id ?? "")
-        ),
-    ),
+  const history = visible.filter(
+    (event) =>
+      !(
+        event.type === "message" &&
+        event.sender === "notice" &&
+        event.code === "execution_interrupted" &&
+        userStopped.has(event.turn_id ?? "")
+      ),
   );
+  const owners = commitContinuationOwners(history);
+  const root = ({ turn_id }: Event) => turn_id ? rootTurn(turn_id, owners) : undefined;
+  const messages = projectVisibleEvents(history, 0, owners);
+  const userCount = countUsers(messages);
+
+  // A callback can return to an earlier turn. Only split off a contiguous tail.
+  const roots = history.map(root);
+  const known = new Set(roots);
+  const last = roots.at(-1);
+  const start = last !== undefined ? roots.indexOf(last) : -1;
+  const tail = start >= 0 && roots.slice(start).every(id => id === last)
+    ? history.slice(start) : [];
+  const tailMessages = tail.length ? projectVisibleEvents(tail) : [];
+  const prefix = tail.length ? messages.slice(0, messages.length - tailMessages.length) : [];
+  const prefixUsers = userCount - countUsers(tailMessages);
+
+  function active(message: MessageEvent) {
+    const key = message.message_key ?? "";
+    const turn = message.turn_id ?? "";
+    if (storedKeys.has(key) || hiddenKeys.has(key)) return false;
+    if (!turn) return true;
+    // The stored wallet response also retires its draft and trace frames.
+    if (hiddenTurns.has(turn) || (key.startsWith(`${turn}:`) && storedKeys.has(`${turn}:response`)))
+      return false;
+    const stop = interruptedAtSequence.get(turn);
+    return !(message.is_streaming && stop !== undefined && message.sequence >= stop);
+  }
+
+  function overlay(frames: readonly MessageEvent[]) {
+    const live = frames.filter(active);
+    if (!live.length) return [...messages];
+    if (tail.length && live.every(m => root(m) === last))
+      return [...prefix, ...projectVisibleEvents(spliceLiveMessages(tail, live), prefixUsers)];
+    if (live.every(m => m.turn_id && m.sequence >= lastSequence && !known.has(root(m))))
+      return [...messages, ...projectVisibleEvents(spliceLiveMessages([], live), userCount)];
+    return projectVisibleEvents(spliceLiveMessages(history, live));
+  }
+
+  return { messages, overlay };
+}
+
+export function projectLiveRuntimeMessages(
+  durable: ReturnType<typeof projectDurableRuntimeState>,
+  pendingUserMessage?: string,
+  liveMessages: readonly MessageEvent[] = [],
+  pendingReplacesMessageKey?: string,
+  pendingSteers: readonly string[] = [],
+): ThreadMessageLike[] {
+  const projected = durable.overlay(liveMessages);
+  if (pendingUserMessage === undefined && !pendingSteers.length) return projected;
   const pending = [...pendingSteers];
   if (pendingUserMessage !== undefined) {
     // Edit and Rerun replace the conversation from this user message onward.
@@ -796,10 +852,7 @@ export function projectRuntimeMessages(
     if (pendingReplacesMessageKey && replaced >= 0) projected.length = replaced;
     pending.unshift(pendingUserMessage);
   }
-  let userMessageOrdinal = projected.reduce(
-    (count, message) => count + Number(message.role === "user"),
-    0,
-  );
+  let userMessageOrdinal = countUsers(projected);
   for (const text of pending) {
     const capabilityHints = extractCapabilityHints(text);
     projected.push({
@@ -813,4 +866,30 @@ export function projectRuntimeMessages(
     });
   }
   return projected;
+}
+
+/**
+ * Project the external-store snapshot, including the user message that has
+ * been submitted but has not reached the event ledger yet.
+ *
+ * User ids are ordinal because the ledger is append-only. This gives the
+ * optimistic row and its eventual server row the same identity, so
+ * assistant-ui updates the row instead of retaining both as sibling branches.
+ */
+export function projectRuntimeMessages(
+  events: readonly Event[],
+  pendingUserMessage?: string,
+  liveMessages: readonly MessageEvent[] = [],
+  stoppedTurnId?: string,
+  terminalTurns: SessionSnapshot["terminalTurns"] = [],
+  pendingReplacesMessageKey?: string,
+  pendingSteers: readonly string[] = [],
+): ThreadMessageLike[] {
+  return projectLiveRuntimeMessages(
+    projectDurableRuntimeState(events, stoppedTurnId, terminalTurns),
+    pendingUserMessage,
+    liveMessages,
+    pendingReplacesMessageKey,
+    pendingSteers,
+  );
 }

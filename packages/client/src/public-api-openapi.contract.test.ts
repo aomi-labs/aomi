@@ -189,7 +189,7 @@ describe("public Agent, Pipeline, and Account OpenAPI snapshot", () => {
         ? variant.properties.type.const
         : variant.allOf[1].properties.type.const,
     );
-    expect(requestTypes).toEqual(["execute_evm", "execute_svm", "sign"]);
+    expect(requestTypes).toEqual(["execute_evm", "execute_svm", "sign", "user_input"]);
     expect(schemas.AssembledEvmTransaction.required).toEqual([
       "chain_id",
       "from",

@@ -1,9 +1,9 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { EdgeEnv } from "../env";
 import { handleRequest } from "../handler";
-import { rootTraceparent } from "./trace";
+import { rootTraceparent, TRACE_SAMPLE_RATIO } from "./trace";
 
 const env: EdgeEnv = {
   BACKEND_ORIGINS: "https://backend-staging-tunnel.aomi.dev",
@@ -24,13 +24,16 @@ async function forwarded(url: string, init: RequestInit): Promise<Request> {
 }
 
 describe("trace boundary", () => {
-  it("starts a new sampled root trace and drops the caller's trace headers", async () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it.each([[0, "01"], [TRACE_SAMPLE_RATIO, "00"]] as const)("starts a fresh trace at draw %s", async (draw, flags) => {
+    vi.spyOn(Math, "random").mockReturnValue(draw);
     const upstream = await forwarded("https://api-staging.aomi.dev/health", {
       headers: { traceparent: CALLER, tracestate: "vendor=x", baggage: "user=alice" },
     });
     const traceparent = upstream.headers.get("traceparent") ?? "";
     expect(traceparent).toMatch(W3C);
-    expect(traceparent.endsWith("-01")).toBe(true);
+    expect(traceparent.endsWith(`-${flags}`)).toBe(true);
     expect(traceparent).not.toContain("4bf92f3577b34da6a3ce929d0e0e4736");
     expect(upstream.headers.get("tracestate")).toBeNull();
     expect(upstream.headers.get("baggage")).toBeNull();
@@ -47,9 +50,10 @@ describe("trace boundary", () => {
     expect(traceparent).not.toBe(CALLER);
   });
 
-  it("gives every request its own sampled trace", () => {
+  it("gives every request its own trace and respects the sampling ratio", () => {
     const ids = new Set(Array.from({ length: 50 }, () => rootTraceparent().split("-")[1]));
     expect(ids.size).toBe(50);
-    expect(rootTraceparent().endsWith("-01")).toBe(true);
+    expect(rootTraceparent(1).endsWith("-01")).toBe(true);
+    expect(rootTraceparent(0).endsWith("-00")).toBe(true);
   });
 });

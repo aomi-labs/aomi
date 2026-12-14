@@ -11,6 +11,7 @@ const HINTS_END = "</AOMI_UI_CAPABILITY_HINTS>";
 export type CapabilityKind = "agent" | "package" | "chain" | "wallet";
 
 export type CapabilityHint = {
+  packageEnabled?: boolean;
   kind: CapabilityKind;
   id: string;
   label?: string;
@@ -57,6 +58,9 @@ function parseHint(raw: unknown): CapabilityHint | null {
     kind,
     id,
     ...(label ? { label } : {}),
+    ...(kind === "package" && candidate.packageEnabled === true
+      ? { packageEnabled: true }
+      : {}),
     ...(agentName ? { agentName } : {}),
   };
 }
@@ -95,8 +99,27 @@ function parseEnvelope(raw: unknown): CapabilityHintEnvelope | null {
  * the runtime's existing compatibility and authorization gates still win.
  */
 export function appendCapabilityHints(text: string, raw: unknown): string {
+  return mentionTurn(text, raw).message;
+}
+
+/** Only an explicit pick from the enabled catalog requests first-pass tools.
+ * Guest rows and chips recovered from text remain display/model hints. */
+export function mentionTurn(
+  text: string,
+  raw: unknown,
+): { message: string; packages?: string[] } {
   const envelope = parseEnvelope(raw);
-  if (!envelope) return text;
+  if (!envelope) return { message: text };
+  const enabled = new Set(
+    envelope.capabilities
+      .filter(
+        (hint) =>
+          hint.kind === "package" &&
+          hint.packageEnabled &&
+          isAgentSlug(hint.id),
+      )
+      .map((hint) => hint.id),
+  );
 
   const byKind = (kind: CapabilityKind) =>
     envelope.capabilities
@@ -144,6 +167,7 @@ export function appendCapabilityHints(text: string, raw: unknown): string {
     for (const hint of envelope.capabilities.filter(
       (hint) => hint.kind === "package",
     )) {
+      if (enabled.has(hint.id)) continue;
       lines.push(
         `The user mentioned @${hint.label ?? hint.id} (${hint.id}); activate it if it fits the request.`,
       );
@@ -170,7 +194,10 @@ export function appendCapabilityHints(text: string, raw: unknown): string {
     "Agent selections guide relevant delegation, not unrelated work. Authorization and compatibility checks still apply. If a selected agent fails, report the failure and any verified partial results; offer alternatives without silently substituting another agent.",
     HINTS_END,
   );
-  return `${text.trimEnd()}\n\n${lines.join("\n")}`;
+  return {
+    message: `${text.trimEnd()}\n\n${lines.join("\n")}`,
+    ...(enabled.size ? { packages: [...enabled] } : {}),
+  };
 }
 
 /** Keep the model-only hint out of optimistic and durable user bubbles. */
@@ -213,6 +240,7 @@ export function extractCapabilityHints(text: string): CapabilityHint[] {
 
 /** A picker row: a capability a person can tag with "@". */
 export type MentionItem = {
+  packageEnabled?: boolean;
   kind: CapabilityKind;
   id: string;
   label: string;
@@ -321,6 +349,7 @@ export function isTestnetChain(chain: {
  */
 export function packageMentions(
   rows: readonly AomiPublicPackage[],
+  fromEnabledCatalog = false,
 ): MentionItem[] {
   const seen = new Set<string>();
   return rows.flatMap((row) => {
@@ -329,6 +358,7 @@ export function packageMentions(
     return [
       {
         kind: "package" as const,
+        ...(fromEnabledCatalog ? { packageEnabled: true } : {}),
         id: row.id,
         label: row.display_name,
         description: conciseSkillDescription(row.description),
@@ -342,6 +372,7 @@ export function packageMentions(
 
 /** A tagged capability as the send carries it. */
 export type CapabilitySelection = {
+  packageEnabled?: boolean;
   kind: CapabilityKind;
   id: string;
   label?: string;
@@ -369,11 +400,12 @@ export function capabilityHintPayload(
         }
       : {}),
     capabilities: selections.flatMap(
-      ({ kind, id, label, agentName, walletIds }) =>
+      ({ kind, id, label, agentName, walletIds, packageEnabled }) =>
         (kind === "wallet" && walletIds?.length ? walletIds : [id]).map(
           (hintId) => ({
             kind,
             id: hintId,
+            ...(kind === "package" && packageEnabled ? { packageEnabled } : {}),
             ...((kind === "agent" || kind === "wallet") && label
               ? { label }
               : {}),

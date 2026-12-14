@@ -1,7 +1,7 @@
 "use client";
 
 /* Motion exception (documented in TOKEN-AUDIT §4.9): the working-trace
-   choreography keeps its own timings and curve (340/420/520/600ms,
+   choreography keeps its own timings and curve (200/340/420ms,
    cubic-bezier(.22,.8,.26,1)) instead of duration-fast/base/slow and
    ease-aomi. The sticky header's bg-coloured fade shadow belongs to the same
    choreography. Its rows, sizes and colours still use the shared tokens. */
@@ -156,8 +156,10 @@ export const WorkingTrace: FC<{
   phaseBounds?: { start?: number; end?: number };
   /** The turn stopped at its work limit and can be continued. */
   paused?: boolean;
-  /** The turn paused for the reader's signature; the work is not over. */
+  /** The turn paused for the reader's signature or input; the work is not over. */
   waiting?: boolean;
+  /** Label shown while waiting (defaults to "Waiting for your signature"). */
+  waitingLabel?: string;
   /** The message is still on its way; nothing counts yet. */
   sending?: boolean;
   /** A reply without any steps: the row closes and the answer moves up. */
@@ -175,6 +177,7 @@ export const WorkingTrace: FC<{
   phaseBounds,
   paused = false,
   waiting = false,
+  waitingLabel = "Waiting for your signature",
   sending = false,
   leaving = false,
 }) => {
@@ -206,7 +209,7 @@ export const WorkingTrace: FC<{
     update();
     const timer = setInterval(update, 1_000);
     return () => clearInterval(timer);
-  }, [running, startedAtMs]);
+  }, [running]);
 
   // The open interval is server-stamped but measured against this clock. Read
   // the offset off the newest event as it lands (delivery lag is seconds); a
@@ -289,7 +292,7 @@ export const WorkingTrace: FC<{
     setElapsed(Math.max(0, delegatedSpanMs) / 1000);
   }, [running, elapsed, delegatedSpanMs]);
 
-  // Fold once the answer stands on its own. Work that
+  // Fold as soon as the answer stands on its own. Work that
   // failed or was stopped stays open, and a trace restored on a chat revisit
   // keeps the reader's choice.
   useEffect(() => {
@@ -302,12 +305,8 @@ export const WorkingTrace: FC<{
       touched.current
     )
       return;
-    const timer = setTimeout(() => {
-      if (touched.current) return;
-      holdStill(header.current, 800);
-      setOpen(false);
-    }, 700);
-    return () => clearTimeout(timer);
+    holdStill(header.current, 260);
+    setOpen(false);
   }, [collapseReady, fullyRevealed, outcome, setOpen]);
 
   const completedSeconds =
@@ -345,7 +344,7 @@ export const WorkingTrace: FC<{
       )}
       style={{
         transition:
-          "grid-template-rows 520ms cubic-bezier(.4,0,.1,1) 120ms, opacity 260ms ease",
+          "grid-template-rows 200ms cubic-bezier(.22,.8,.26,1), opacity 160ms ease",
       }}
     >
       <div className={cn("min-h-0", leaving && "overflow-hidden")}>
@@ -402,7 +401,7 @@ export const WorkingTrace: FC<{
                       aria-hidden
                       className="bg-aomi-warning size-1.5 animate-pulse rounded-full motion-reduce:animate-none"
                     />
-                    Waiting for your signature
+                    {waitingLabel}
                   </span>
                 ) : leaving || outcome === "running" ? (
                   <span className="aui-working-shimmer font-medium">
@@ -458,7 +457,7 @@ export const WorkingTrace: FC<{
           </button>
 
           {foldable && (
-            <Fold open={open} slow>
+            <Fold open={open}>
               <div
                 className={cn(
                   "flex flex-col gap-3",

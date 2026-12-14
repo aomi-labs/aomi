@@ -151,8 +151,10 @@ everything. A commit that changed meanwhile is shown again, never decided.
 Type `/` for `/model` (a list, Auto first), `/guard` (Strict, Balanced or Yolo
 for the thread), `/library` (search, turn on or off, show, remove;
 `/library activate <code>`), `/agent` (pin one for this run, or Auto), `/rpc <url>`,
-`/new`, `/help`. `@` tags agents, packages, chains and wallets. The agents are
-the one your agent key (`--api-key`) opens. Esc stops a turn; ctrl+c quits.
+`/new`, `/help`. `@` tags agents, packages, chains and wallets. In Auto, selecting
+an enabled package makes its tools available from the start of the turn.
+Guest picks remain suggestions. An agent key (`--api-key`) limits the picker
+to the agent it opens. Esc stops a turn and ctrl+c quits.
 
 ## State
 

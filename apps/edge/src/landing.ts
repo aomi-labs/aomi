@@ -8,6 +8,7 @@ import { config } from "./kernel/config";
 import { errorResponse } from "./kernel/errors";
 import { rankedPool } from "./kernel/pool";
 import { passThrough, proxy, target, type FetchLike } from "./kernel/proxy";
+import { PUBLIC_CATALOG, servePublicCatalog } from "./portal/catalog";
 import { BACKEND_API_HEADERS } from "./portal/headers";
 
 const ROUTES: readonly [RegExp, readonly string[]][] = [
@@ -29,6 +30,8 @@ export async function handleLandingRequest(
   fetchImpl: FetchLike,
 ): Promise<Response> {
   const { pathname, search } = new URL(request.url);
+  const catalog = pathname.match(PUBLIC_CATALOG);
+  if (catalog) return servePublicCatalog(request, catalog[1]!, env, fetchImpl);
   if (
     !ROUTES.some(
       ([path, methods]) =>

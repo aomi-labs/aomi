@@ -388,8 +388,10 @@ export function acquireAomiDeviceGrant(input: {
     now?: () => number;
 }): Promise<AomiOAuthGrant>;
 
-// @public (undocumented)
-export type Action = Schemas$3["Action"];
+// @public
+export type Action = SessionAction & {
+    request: WalletActionRequest;
+};
 
 // @public (undocumented)
 export type ActionAttempt = {
@@ -428,39 +430,41 @@ export class ActionHandler extends TypedEventEmitter<ActionHandlerEvents> {
     // (undocumented)
     close(): void;
     // (undocumented)
-    execute(id: string): Promise<Action>;
+    execute(id: string): Promise<SessionAction>;
     // (undocumented)
-    get(id: string): Action | undefined;
+    get(id: string): SessionAction | undefined;
     // (undocumented)
-    ingest(action: Action): boolean;
+    includingUserInput(): readonly SessionAction[];
+    // (undocumented)
+    ingest(action: SessionAction): boolean;
     // (undocumented)
     isBlocking(): boolean;
     // (undocumented)
-    pending(): Action[];
+    pending(): SessionAction[];
     // (undocumented)
-    reject(id: string, reason?: string): Promise<Action>;
+    reject(id: string, reason?: string): Promise<SessionAction>;
     // (undocumented)
-    retry(id: string): Promise<Action>;
+    retry(id: string): Promise<SessionAction>;
     // (undocumented)
     setCapabilities(capabilities: ActionCapabilities): void;
     // (undocumented)
-    submitResult(id: string, result: ActionResult): Promise<Action>;
+    submitResult(id: string, result: ActionResult): Promise<SessionAction>;
     // (undocumented)
     subscribe(listener: () => void): () => void;
 }
 
 // @public (undocumented)
 export type ActionHandlerEvents = {
-    changed: readonly Action[];
+    changed: readonly SessionAction[];
     attempt_changed: ActionAttempt | undefined;
-    resolved: Action;
+    resolved: SessionAction;
 };
 
 // @public (undocumented)
 export type ActionRequest = Schemas$3["ActionRequest"];
 
 // @public (undocumented)
-export type ActionResponder = (action: Action, result: ActionResult, idempotencyKey: string) => Promise<Action>;
+export type ActionResponder = (action: SessionAction, result: ActionResult, idempotencyKey: string) => Promise<SessionAction>;
 
 // @public (undocumented)
 export type ActionResult = Schemas$3["ActionResult"];
@@ -473,7 +477,7 @@ export type ActionResultFor<Type extends ActionType> = Type extends "sign" ? Ext
 }>;
 
 // @public (undocumented)
-export type ActionType = ActionRequest["type"];
+export type ActionType = Exclude<ActionRequest["type"], "user_input">;
 
 // @public
 export type AgentAccessErrorCode = "agent_not_found" | "agent_inactive" | "origin_not_allowed" | "agent_key_required" | "agent_key_not_scoped";
@@ -517,9 +521,9 @@ export class AgentRun extends TypedEventEmitter<AgentRunEventMap> implements Pro
     // (undocumented)
     interrupt(): Promise<void>;
     // (undocumented)
-    reject(actionId: string, reason?: string): Promise<Action>;
+    reject(actionId: string, reason?: string): Promise<SessionAction>;
     // (undocumented)
-    respond(actionId: string, result: ActionResult): Promise<Action>;
+    respond(actionId: string, result: ActionResult): Promise<SessionAction>;
     // (undocumented)
     result(): Promise<AgentRunResult>;
     // (undocumented)
@@ -540,10 +544,14 @@ export interface AgentRunEventMap extends Record<string, unknown> {
     error: {
         error: unknown;
     };
+    // (undocumented)
+    userInput: UserInputAction;
 }
 
 // @public (undocumented)
 export interface AgentRunOptions extends Omit<SessionOptions, "userState" | "sessionId"> {
+    // (undocumented)
+    packages?: SendOptions["packages"];
     // (undocumented)
     sessionId?: string;
     // (undocumented)
@@ -581,7 +589,7 @@ export class AgentTransport {
         waitMs?: number;
     }): Promise<EventPage>;
     // (undocumented)
-    respondToAction(sessionId: string, actionId: string, revision: number, result: ActionResult, idempotencyKey?: string): Promise<Action>;
+    respondToAction(sessionId: string, actionId: string, revision: number, result: ActionResult, idempotencyKey?: string): Promise<SessionAction>;
     // (undocumented)
     readonly sessions: AgentSessionsTransport;
     // (undocumented)
@@ -2500,6 +2508,7 @@ export type CallVerificationSubject = Action | ActionRequest | SignableCommit | 
 
 // @public (undocumented)
 export type CapabilityHint = {
+    packageEnabled?: boolean;
     kind: CapabilityKind;
     id: string;
     label?: string;
@@ -2520,6 +2529,7 @@ export function capabilityLines(scope: PackageScope): string[];
 
 // @public
 export type CapabilitySelection = {
+    packageEnabled?: boolean;
     kind: CapabilityKind;
     id: string;
     label?: string;
@@ -2756,7 +2766,7 @@ export type CommitRefView = CommitView & Omit<Schemas$1["CommitRefView"], keyof 
 
 // @public
 export type CommitReview = Exclude<ActionRequest, {
-    type: "sign";
+    type: "sign" | "user_input";
 }> | SignCommitReview;
 
 // @public
@@ -3524,6 +3534,7 @@ export function mentionGroups<T extends MentionItem>(items: readonly T[], query:
 
 // @public
 export type MentionItem = {
+    packageEnabled?: boolean;
     kind: CapabilityKind;
     id: string;
     label: string;
@@ -3533,6 +3544,12 @@ export type MentionItem = {
     walletIds?: readonly string[];
     testnet?: boolean;
     disabled?: boolean;
+};
+
+// @public
+export function mentionTurn(text: string, raw: unknown): {
+    message: string;
+    packages?: string[];
 };
 
 // @public
@@ -3750,7 +3767,7 @@ export function packageChainKey(chain: string): string;
 export function packageChainLabel(chain: string): string;
 
 // @public
-export function packageMentions(rows: readonly AomiPublicPackage[]): MentionItem[];
+export function packageMentions(rows: readonly AomiPublicPackage[], fromEnabledCatalog?: boolean): MentionItem[];
 
 // @public
 export type PackageReview = {
@@ -4216,6 +4233,7 @@ export function secretNamesFrom(response: AomiListSecretsResponse): string[];
 
 // @public
 export type SendOptions = {
+    packages?: readonly string[];
     regenerate?: string;
     edit?: string;
     apiKey?: string;
@@ -4263,6 +4281,9 @@ export class Session {
     // (undocumented)
     syncRuntimeOptions(options: SessionRuntimeOptions): void;
 }
+
+// @public (undocumented)
+export type SessionAction = Schemas$3["Action"];
 
 // @public
 export type SessionApprovalFields = {
@@ -5043,6 +5064,25 @@ export const unverifiedPackageWarning = "Not verified by Aomi. Its own checks do
 export function upsertPolicy(policies: readonly AomiPolicy[], policy: AomiPolicy): AomiPolicy[];
 
 // @public (undocumented)
+export type UserInputAction = SessionAction & {
+    request: UserInputActionRequest;
+};
+
+// @public (undocumented)
+export type UserInputActionRequest = Extract<ActionRequest, {
+    type: "user_input";
+}>;
+
+// @public (undocumented)
+export type UserInputField = Schemas$3["UserInputField"];
+
+// @public (undocumented)
+export type UserInputOption = Schemas$3["UserInputOption"];
+
+// @public (undocumented)
+export type UserInputRequest = Schemas$3["UserInputRequest"];
+
+// @public (undocumented)
 export type UserState = Schemas$4["UserState"];
 
 // @public (undocumented)
@@ -5128,6 +5168,11 @@ export const WALLET_ERROR_CODES: {
     readonly threadBusy: "thread_busy";
     readonly portalSessionRequired: "portal_session_required";
 };
+
+// @public (undocumented)
+export type WalletActionRequest = Exclude<ActionRequest, {
+    type: "user_input";
+}>;
 
 // @public (undocumented)
 export type WalletAtomicCapability = WalletCapabilities;

@@ -397,6 +397,9 @@ describe("packagePickerItems", () => {
         .filter((item) => item.kind === "package")
         .map((item) => item.id),
     ).toEqual(["aomi/defillama"]);
+    expect(
+      result.current.find((item) => item.kind === "package")?.packageEnabled,
+    ).toBe(true);
   });
 
   it("feeds a guest's picker the public catalog", () => {
@@ -411,5 +414,8 @@ describe("packagePickerItems", () => {
         .filter((item) => item.kind === "package")
         .map((item) => item.id),
     ).toEqual(["acme/public"]);
+    expect(
+      result.current.find((item) => item.kind === "package")?.packageEnabled,
+    ).toBeUndefined();
   });
 });

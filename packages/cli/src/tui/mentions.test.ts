@@ -39,6 +39,9 @@ describe("mentionCatalog", () => {
     }));
     const items = await mentionCatalog(client(list), "thread-1");
     expect(list).toHaveBeenCalledWith({ threadId: "thread-1" });
+    expect(items.find((item) => item.kind === "package")?.packageEnabled).toBe(
+      true,
+    );
     expect(
       items.filter((item) => item.kind === "package").map((item) => item.id),
     ).toEqual(["aomi/defillama"]);
@@ -96,6 +99,9 @@ describe("mentionCatalog", () => {
     );
     expect(list).not.toHaveBeenCalled();
     expect(
+      items.find((item) => item.kind === "package")?.packageEnabled,
+    ).toBeUndefined();
+    expect(
       items.filter((item) => item.kind === "package").map((item) => item.id),
     ).toEqual(["aomi/jupiter"]);
   });
@@ -104,6 +110,7 @@ describe("mentionCatalog", () => {
     const items = [
       {
         kind: "package" as const,
+        packageEnabled: true,
         id: "aomi/defillama",
         label: "DefiLlama",
         description: "Token prices and TVL",
@@ -129,8 +136,19 @@ describe("mentionCatalog", () => {
       found!.prefix,
     );
     expect(applied.lines).toEqual(["price @DefiLlama "]);
-    expect(mentions.hint("price @DefiLlama of ETH")).toContain(
-      "Preferred package ids: aomi/defillama.",
+    const turn = mentions.take("price @DefiLlama of ETH");
+    expect(turn.packages).toEqual(["aomi/defillama"]);
+    expect(mentions.take("price @DefiLlama of ETH").packages).toBeUndefined();
+    mentions.applyCompletion(
+      ["price @defi"],
+      0,
+      11,
+      found!.items[0]!,
+      found!.prefix,
     );
+    items.length = 0;
+    expect(mentions.take("price @DefiLlama").packages).toBeUndefined();
+    expect(turn.message).not.toContain("activate it");
+    expect(turn.message).toContain("Preferred package ids: aomi/defillama.");
   });
 });

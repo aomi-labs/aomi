@@ -368,6 +368,33 @@ describe("WorkingAgent", () => {
     ).toBe("1 step · 3s");
   });
 
+  it("says the child is still working once its newest step goes quiet", () => {
+    const run = makeRun({
+      startedAt: Date.now() - 40_000,
+      lastActivityAt: Date.now(),
+      steps: [
+        {
+          kind: "tool_call",
+          toolName: "get_chain_context",
+          args: { chain_id: 1 },
+          resultPreview: "{}",
+          childSeq: 1,
+        },
+      ],
+    });
+    const { container } = render(
+      <WorkingAgent agentId="a" run={run} order={0} active animate={false} />,
+    );
+    expect(container.querySelector(".aui-working-agent-idle")).toBeNull();
+
+    act(() => {
+      vi.advanceTimersByTime(12_000);
+    });
+    expect(
+      container.querySelector(".aui-working-agent-idle")?.textContent,
+    ).toBe("working · last step 12s ago");
+  });
+
   it("hides protocol plumbing from the rail", () => {
     const { container } = render(
       <WorkingAgent

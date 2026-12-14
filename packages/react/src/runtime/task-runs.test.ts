@@ -62,6 +62,7 @@ describe("selectTaskRuns", () => {
       agent: "acme/swap",
       phase: "executing",
       elapsedMs: 10,
+      lastActivityAt: 1_735_000_000_003,
       status: "completed",
       message: "done",
       steps: [
