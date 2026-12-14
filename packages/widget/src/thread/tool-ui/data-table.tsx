@@ -11,6 +11,7 @@ import { cn } from "@/lib/cn";
 import { Input } from "@/ui/input";
 import { dataTable } from "@/ui/aomi/data-table";
 import { AomiButton } from "@/ui/aomi/button";
+import { StatusPill } from "@/ui/aomi/status-pill";
 import {
   assetFallback,
   formatAssetAmount,
@@ -18,6 +19,7 @@ import {
 import { getDefaultSvmNetworkLabel } from "@/wallet/catalog/svm-networks";
 import { explorerUrl, type IdentifierKind } from "../explorer-links";
 import { shortAmount } from "../trace-labels";
+import { ToolCard } from "./tool-card";
 import {
   asFiniteNumber,
   asRecord,
@@ -30,7 +32,7 @@ type Row = Record<string, Cell>;
 type TableData = {
   toolName: string;
   title: string;
-  summary: ReactNode;
+  summary?: ReactNode;
   notice?: string;
   rows: Row[];
   defaultSort: string;
@@ -149,22 +151,19 @@ function evmHoldings(result: Record<string, unknown>) {
     title: "Token holdings",
     summary: (
       <>
-        {[
-          !multi && asString(result.chain_name),
-          holder && shortAddress(holder),
-          `${rows.length} ${rows.length === 1 ? "token" : "tokens"}`,
-        ]
-          .filter(Boolean)
-          .join(" · ")}
         {total !== undefined && (
-          <>
-            {" "}
-            ·{" "}
-            <span>
-              {partial ? "Priced subtotal" : "Total"} {usd(total)}
-            </span>
-          </>
+          <span className="font-medium">
+            {partial ? "Priced subtotal" : "Total"} {usd(total)}
+          </span>
         )}
+        <span className="text-aomi-muted">
+          {[
+            !multi && asString(result.chain_name),
+            holder && shortAddress(holder),
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </span>
       </>
     ),
     notice:
@@ -218,7 +217,11 @@ function svmHoldings(result: Record<string, unknown>) {
   return {
     rows,
     title: "Solana token holdings",
-    summary: `${getDefaultSvmNetworkLabel(cluster)} · ${shortAddress(owner)} · ${rows.length} tokens`,
+    summary: (
+      <span className="text-aomi-muted">
+        {getDefaultSvmNetworkLabel(cluster)} · {shortAddress(owner)}
+      </span>
+    ),
     defaultSort: "Balance",
   };
 }
@@ -268,7 +271,6 @@ function transactions(result: Record<string, unknown>) {
   return {
     rows,
     title: "Transactions",
-    summary: `${rows.length} shown`,
     notice:
       spam > 0
         ? `${spam} spam ${spam === 1 ? "transaction" : "transactions"} hidden`
@@ -313,9 +315,7 @@ function approvals(result: Record<string, unknown>) {
       Allowance: isUnlimited
         ? {
             value: Infinity,
-            display: (
-              <span className="text-aomi-danger font-medium">Unlimited</span>
-            ),
+            display: <StatusPill tone="danger">Unlimited</StatusPill>,
           }
         : amount(allowance),
     });
@@ -323,7 +323,7 @@ function approvals(result: Record<string, unknown>) {
   return {
     rows,
     title: "Token approvals",
-    summary: `${rows.length} active${unlimited ? ` · ${unlimited} unlimited` : ""}`,
+    summary: unlimited > 0 && `${unlimited} unlimited`,
     defaultSort: "Allowance",
   };
 }
@@ -394,83 +394,100 @@ export function ToolDataTable({ data }: { data: TableData }) {
     ["Balance", "Price", "Value", "Allowance"].includes(label) &&
     "text-right tabular-nums";
   return (
-    <div
+    <ToolCard
       data-tool-ui={toolName}
-      className={cn(dataTable.frame, "type-meta my-2")}
+      title={
+        <>
+          {title}{" "}
+          <span className="text-aomi-muted font-normal tabular-nums">
+            {rows.length}
+          </span>
+        </>
+      }
+      aside={
+        rows.length >= 6 && (
+          <Input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search"
+            aria-label={`Filter ${title}`}
+            className="bg-aomi-hover h-8 w-40 shadow-none"
+          />
+        )
+      }
+      footer={
+        <>
+          <span className="mr-auto flex flex-wrap gap-x-3 tabular-nums">
+            {summary}
+            {notice && <span className="text-aomi-muted">{notice}</span>}
+          </span>
+          {sorted.length > 8 && (
+            <AomiButton
+              variant="ghost"
+              size="sm"
+              onClick={() => setExpanded(!expanded)}
+            >
+              {expanded ? "Show top 8" : `Show all ${sorted.length}`}
+            </AomiButton>
+          )}
+        </>
+      }
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2">
-        <span className="text-aomi-fg type-row font-medium">{title}</span>
-        <span className="text-aomi-muted tabular-nums">{summary}</span>
-      </div>
-      {rows.length >= 6 && (
-        <Input
-          type="search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder={`Filter ${rows.length} rows…`}
-          aria-label={`Filter ${title}`}
-        />
-      )}
-      <table className={dataTable.table} aria-label={title}>
-        <thead className={dataTable.head}>
-          <tr>
-            {columns.map((label) => {
-              const active = sortBy === label;
-              return (
-                <th
-                  key={label}
-                  scope="col"
-                  aria-sort={
-                    active
-                      ? sort.ascending
-                        ? "ascending"
-                        : "descending"
-                      : undefined
-                  }
-                  className={cn(dataTable.th, right(label))}
-                >
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setSort({ label, ascending: active && !sort.ascending })
+      <div className="overflow-x-auto">
+        <table className={dataTable.table} aria-label={title}>
+          <thead className={cn(dataTable.head, "border-aomi-border border-t")}>
+            <tr>
+              {columns.map((label) => {
+                const active = sortBy === label;
+                return (
+                  <th
+                    key={label}
+                    scope="col"
+                    aria-sort={
+                      active
+                        ? sort.ascending
+                          ? "ascending"
+                          : "descending"
+                        : undefined
                     }
-                    className="hover:text-aomi-fg"
+                    className={cn(dataTable.th, "px-5", right(label))}
                   >
-                    {label}{" "}
-                    {active && (
-                      <span aria-hidden>{sort.ascending ? "↑" : "↓"}</span>
-                    )}
-                  </button>
-                </th>
-              );
-            })}
-          </tr>
-        </thead>
-        <tbody className={dataTable.body}>
-          {visible.map((row, index) => (
-            <tr key={index} className={dataTable.row}>
-              {columns.map((label) => (
-                <td key={label} className={cn(dataTable.td, right(label))}>
-                  {row[label].display ?? row[label].value}
-                </td>
-              ))}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSort({ label, ascending: active && !sort.ascending })
+                      }
+                      className="hover:text-aomi-fg"
+                    >
+                      {label}{" "}
+                      {active && (
+                        <span aria-hidden>{sort.ascending ? "↑" : "↓"}</span>
+                      )}
+                    </button>
+                  </th>
+                );
+              })}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody className={dataTable.body}>
+            {visible.map((row, index) => (
+              <tr key={index} className="hover:bg-aomi-hover transition-colors">
+                {columns.map((label) => (
+                  <td key={label} className={cn("px-5 py-3", right(label))}>
+                    {row[label].display ?? row[label].value}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       {!visible.length && (
-        <p className="text-aomi-muted p-3">No matches for “{query.trim()}”.</p>
+        <p className="text-aomi-muted px-5 py-3">
+          No matches for “{query.trim()}”.
+        </p>
       )}
-      {notice && <p className="text-aomi-muted px-4 py-2">{notice}</p>}
-      {sorted.length > 8 && (
-        <AomiButton
-          variant="ghost"
-          size="sm"
-          onClick={() => setExpanded(!expanded)}
-        >
-          {expanded ? "Show top 8" : `Show all ${sorted.length} rows`}
-        </AomiButton>
-      )}
-    </div>
+    </ToolCard>
   );
 }
