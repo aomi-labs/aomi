@@ -7,11 +7,18 @@ export function workLimitNotice(code: string | undefined) {
         title: "Paused at the work time limit",
         detail: "Finished steps are saved.",
       };
+    case "execution_credits_insufficient":
+      return { billing: "credits" as const };
+    case "execution_credits_held":
+      return {
+        billing: "held" as const,
+        detail: "Credits are reserved for work in progress. Try again shortly.",
+      };
     case allowanceExhausted:
       return {
-        title: "This request reached its allowance",
+        billing: "limit" as const,
         detail:
-          "Finished steps are saved. Continue with a new allowance or ask for a smaller check.",
+          "This request reached its spending limit. Finished steps are saved.",
       };
     default:
       return null;

@@ -4,6 +4,8 @@ owner: frontend
 status: authoritative
 sources_of_truth:
   - packages/client/src/references.ts
+  - packages/widget/src/controls/payment-required-gate.tsx
+  - packages/widget/src/thread/notice-codes.ts
   - packages/widget/src/thread/reply.tsx
   - packages/widget/src/thread/reply-markdown.ts
   - packages/widget/src/thread/reference-preview/movement.ts
@@ -15,6 +17,12 @@ sources_of_truth:
 ---
 
 # Chat controls
+
+Insufficient credits show an inline **Add funds** action. Admission failures
+appear above the composer. Mid-turn failures stay with the work in the
+transcript. Checkout never resubmits a message. Temporary holds and spending
+limits show a short explanation without checkout. **Continue** remains
+available for the active-work timeout.
 
 Edit and Rerun work like a linear chat: they replace the conversation from a
 user message onward and continue it with a normal turn, with the same agent,

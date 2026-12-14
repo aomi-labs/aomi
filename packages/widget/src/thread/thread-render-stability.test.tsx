@@ -55,6 +55,7 @@ vi.mock("./trace-attribution", () => ({
 }));
 vi.mock("@/controls/payment-required-gate", () => ({
   PaymentRequiredGate: () => null,
+  CreditNotice: () => <button>Add funds</button>,
 }));
 vi.mock("@/controls/safety-select", () => ({
   ThreadSafetyProvider: ({ children }: { children: ReactNode }) => children,
@@ -422,11 +423,6 @@ describe("thread rendering under live runtime updates", () => {
       "Paused at the work time limit",
       "Finished steps are saved.",
     ],
-    [
-      "execution_budget_exhausted",
-      "This request reached its allowance",
-      "Finished steps are saved. Continue with a new allowance or ask for a smaller check.",
-    ],
   ])("offers Continue for %s", (code, title, detail) => {
     const view = render(
       <Fixture
@@ -455,6 +451,35 @@ describe("thread rendering under live runtime updates", () => {
     );
     expect(view.getByTestId(testIds.continueAfterPause)).toBeEnabled();
   });
+  it.each([
+    ["execution_budget_exhausted", /spending limit/],
+    ["execution_credits_held", /reserved/],
+    ["execution_credits_insufficient", /Add funds/],
+  ] as const)(
+    "shows %s inline without a second assistant row",
+    (code, text) => {
+      const view = render(
+        <Fixture
+          api={api({ isSubmitting: false })}
+          messages={[
+            {
+              id: "notice",
+              role: "assistant",
+              content: [{ type: "text", text: code }],
+              metadata: {
+                custom: { aomiNoticeKind: "error", aomiNoticeCode: code },
+              },
+            },
+          ]}
+        />,
+      );
+      expect(view.getByTestId(testIds.notice)).toHaveTextContent(text);
+      expect(view.queryByTestId(testIds.continueAfterPause)).toBeNull();
+      expect(view.queryByTestId(testIds.assistantMessage)).toBeNull();
+      if (code !== "execution_credits_insufficient")
+        expect(view.queryByText("Add funds")).toBeNull();
+    },
+  );
   it("shows a failed saved chat as an error with Retry, not the welcome", () => {
     const retryThreadLoad = vi.fn();
     const view = render(

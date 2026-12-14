@@ -71,7 +71,10 @@ import {
 import { ApiKeyInput } from "@/controls/api-key-input";
 import { NetworkSelect } from "@/controls/network-select";
 import { ConnectButton } from "@/wallet/connect-button";
-import { PaymentRequiredGate } from "@/controls/payment-required-gate";
+import {
+  PaymentRequiredGate,
+  CreditNotice,
+} from "@/controls/payment-required-gate";
 import {
   CapabilityMessageText,
   useMessageCapabilityHints,
@@ -139,7 +142,6 @@ const ThreadBody = memo(function ThreadBody({
                   ["--thread-max-width" as string]: "45rem",
                 }}
               >
-                <ThreadGate />
                 <div className="@[900px]:flex-row relative flex min-h-0 flex-1 flex-col overflow-hidden">
                   <div className="aui-chat-column @[900px]:ml-auto @[900px]:max-w-[var(--activity-chat-max-width,100%)] flex min-h-0 min-w-0 max-w-full flex-1 flex-col">
                     <ThreadPrimitive.Viewport
@@ -149,6 +151,7 @@ const ThreadBody = memo(function ThreadBody({
                     >
                       <Transcript />
                     </ThreadPrimitive.Viewport>
+                    <ThreadGate />
                     <DockedComposer />
                   </div>
                   {hasRuntime && <ThreadActivity />}
@@ -728,15 +731,11 @@ const AssistantMessageBody = memo(function AssistantMessageBody({
         aomiNoticeCode?: string;
       }
     | undefined;
-  // Notices are runtime records, not model turns: a payment gate, or a turn
-  // the agent failed to answer. They share one card treatment; only the accent
-  // and the default title differ.
   const noticeKind = notice?.aomiNoticeKind;
   const isNotice = noticeKind === "payment_required" || noticeKind === "error";
   // The work limit pauses a turn; it did not fail.
   const pause =
     noticeKind === "error" ? workLimitNotice(notice?.aomiNoticeCode) : null;
-  const isErrorNotice = noticeKind === "error" && !pause;
   const isBeingSent =
     isEmpty && isRunning && isLast && isSending && !hasLiveTaskRun;
   const showFinishedEmptyMessage = isEmpty && !isRunning;
@@ -748,6 +747,26 @@ const AssistantMessageBody = memo(function AssistantMessageBody({
     [isBeingSent],
   );
 
+  // Billing is a status of the preceding work. It has no author, timestamp
+  // or message actions. Older notices stay readable without a stale CTA.
+  if (isNotice && (noticeKind === "payment_required" || pause?.billing)) {
+    return (
+      <MessagePrimitive.Root asChild>
+        <div
+          data-testid={testIds.notice}
+          className="mx-auto w-full max-w-[var(--thread-max-width)] pb-4 md:pl-[38px]"
+        >
+          {noticeKind === "payment_required" || pause?.billing === "credits" ? (
+            <CreditNotice active={isLast} />
+          ) : (
+            <span className="type-control text-aomi-muted" role="status">
+              {pause?.detail}
+            </span>
+          )}
+        </div>
+      </MessagePrimitive.Root>
+    );
+  }
   return (
     <MessagePrimitive.Root asChild>
       <div
@@ -765,17 +784,13 @@ const AssistantMessageBody = memo(function AssistantMessageBody({
                 data-testid={testIds.notice}
                 className={cn(
                   "aui-assistant-notice bg-aomi-surface text-aomi-fg rounded-card type-row border px-4 py-3 font-normal",
-                  isErrorNotice
-                    ? "aui-assistant-notice-error border-destructive/40"
-                    : pause
-                      ? "aui-assistant-notice-paused border-aomi-border"
-                      : "aui-assistant-payment-required border-aomi-border",
+                  pause
+                    ? "aui-assistant-notice-paused border-aomi-border"
+                    : "aui-assistant-notice-error border-destructive/40",
                 )}
               >
                 <div className="aui-assistant-notice-title mb-1 font-medium">
-                  {pause?.title ??
-                    notice?.aomiNoticeTitle ??
-                    (isErrorNotice ? "Error" : "Credits needed")}
+                  {pause?.title ?? notice?.aomiNoticeTitle ?? "Error"}
                 </div>
                 <div className="aui-assistant-notice-message text-aomi-muted leading-5">
                   {pause?.detail ?? (
