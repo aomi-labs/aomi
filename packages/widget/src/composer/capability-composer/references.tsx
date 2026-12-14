@@ -1,8 +1,8 @@
 import {
-  PACKAGE_EVM_CHAINS,
+  parseAomiReference,
+  referenceChain,
   shortAddress,
   normalizeSolanaCluster,
-  parseChainId,
 } from "@aomi-labs/client";
 import { formatUnits } from "viem";
 import type { PortfolioContextValue } from "@/portfolio/portfolio-context";
@@ -44,6 +44,8 @@ export function resolveReference(
   catalog: readonly PickerItem[],
   portfolio?: Pick<PortfolioContextValue, "tokens" | "positions"> | null,
 ): Reference {
+  const ref = parseAomiReference(id);
+  if (ref?.kind === "asset") id = "token:" + ref.value;
   const value = id.slice(id.indexOf(":") + 1);
   if (id.startsWith("position:")) {
     const row = unique(
@@ -99,11 +101,7 @@ export function resolveReference(
   const owner = holding ? parts.shift() : undefined;
   const [network, address] = parts;
   if (holding && (!owner || !address || parts.length !== 2)) return {};
-  const evm =
-    parseChainId(network) ?? PACKAGE_EVM_CHAINS.get(network.toLowerCase());
-  const chain = evm
-    ? `eip155:${evm}`
-    : (normalizeSolanaCluster(network) ?? network);
+  const chain = referenceChain(network) ?? network;
   const sameDeployment = (token: { chain: string; address: string }) =>
     (normalizeSolanaCluster(token.chain) ?? token.chain) === chain &&
     addressKey(token.address) === addressKey(address);

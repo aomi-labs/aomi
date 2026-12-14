@@ -10604,6 +10604,74 @@
               "type": "string"
             },
             "description": "What other steps name this one by: its staged step ids (`call:3`, `ix:4`) and the address it calls (`eip155:8453:0x…`, `solana:mainnet-beta:<key>`)."
+          },
+          "references": {
+            "type": "object",
+            "description": "Optional display-only references scoped to this result. Never authorization or tool inputs.",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "entity": {
+                  "type": "string"
+                },
+                "chain": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "string"
+                },
+                "chip": {
+                  "$ref": "#/components/schemas/DisplayChip"
+                },
+                "unit": {
+                  "type": "string",
+                  "enum": ["usd", "pct", "apy_pct", "apy_fraction", "series"]
+                },
+                "value": {
+                  "type": "string"
+                },
+                "minimum": {
+                  "type": "string"
+                },
+                "edges": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["from", "to", "venue"],
+                    "properties": {
+                      "from": {
+                        "type": "string"
+                      },
+                      "to": {
+                        "type": "string"
+                      },
+                      "venue": {
+                        "type": "string"
+                      },
+                      "share": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "points": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["t", "c"],
+                    "properties": {
+                      "t": {
+                        "type": "integer"
+                      },
+                      "c": {
+                        "type": "number"
+                      }
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       },

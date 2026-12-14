@@ -103,7 +103,7 @@ const urlMarks = new Map<string, FC<{ className?: string }>>();
 
 /** The token's mark: a registry icon key or URL draws as the trace draws it;
  * none, the generic disc with its symbol. */
-function tokenMark(
+export function tokenMark(
   icon: string | null,
   symbol: string,
 ): FC<{ className?: string }> {
@@ -188,40 +188,47 @@ export function registryTokenMark(
   symbol: string,
   deployment?: TokenDeployment,
 ): PickerItem["Icon"] {
-  const id = deployment && deploymentKey(deployment);
-  const q =
-    deployment && deployment.address !== NATIVE ? deployment.address : symbol;
   return function RestoredTokenMark({ className }) {
-    const aomi = useAomi();
-    const cache = useAomiDisplayCache();
-    const { data } = useQuery(
-      {
-        queryKey: ["token-mark", useHostAsset("/"), q, deployment?.chain],
-        queryFn: ({ signal }) =>
-          aomi.raw
-            .searchTokens(
-              { q, chain: deployment?.chain, limit: TOKEN_SEARCH_LIMIT },
-              { signal },
-            )
-            .then(parseTokenSearch),
-        staleTime: Infinity,
-        retry: false,
-      },
-      cache?.client ?? standalone,
-    );
-    const matches = data?.filter(
-      (row) =>
-        row.symbol.toLowerCase() === symbol.toLowerCase() &&
-        (!id ||
-          row.deployments.some((candidate) => deploymentKey(candidate) === id)),
-    );
-    const match = matches?.length === 1 ? matches[0] : undefined;
+    const match = useRegistryToken(symbol, deployment);
     const Mark = tokenMark(match?.icon ?? null, symbol);
     return <Mark className={className} />;
   };
 }
 
 /** Reuse the picked row on this page or recover its mark from the registry. */
+export function useRegistryToken(symbol: string, deployment?: TokenDeployment) {
+  const id = deployment && deploymentKey(deployment);
+  const q =
+    deployment && deployment.address !== NATIVE
+      ? deployment.address
+      : symbol || NATIVE;
+
+  const aomi = useAomi();
+  const cache = useAomiDisplayCache();
+  const { data } = useQuery(
+    {
+      queryKey: ["token-mark", useHostAsset("/"), q, deployment?.chain],
+      queryFn: ({ signal }) =>
+        aomi.raw
+          .searchTokens(
+            { q, chain: deployment?.chain, limit: TOKEN_SEARCH_LIMIT },
+            { signal },
+          )
+          .then(parseTokenSearch),
+      staleTime: Infinity,
+      retry: false,
+    },
+    cache?.client ?? standalone,
+  );
+  const matches = data?.filter(
+    (row) =>
+      (!symbol || row.symbol.toLowerCase() === symbol.toLowerCase()) &&
+      (!id ||
+        row.deployments.some((candidate) => deploymentKey(candidate) === id)),
+  );
+  const match = matches?.length === 1 ? matches[0] : undefined;
+  return match;
+}
 export function tokenItemFromHint(
   hint: Pick<CapabilityHint, "id" | "label" | "deployments" | "holdings">,
   scoped = false,

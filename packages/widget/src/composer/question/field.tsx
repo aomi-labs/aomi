@@ -114,7 +114,7 @@ function QuantityField({ field, draft, change, choices }: Props) {
   const hintId = useId();
   const q = field.quantity!;
   const split = field.field_type === "split";
-  const symbol = q.token.replace(/^token:/, "");
+  const symbol = q.token.replace(/^(?:asset|token):/, "");
   if (split) {
     const percent = typeof draft === "number" ? draft : 50;
     const shares = splitShares(q, percent);

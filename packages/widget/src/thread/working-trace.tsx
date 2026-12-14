@@ -544,7 +544,7 @@ export const RenderedText: FC<{ text: string }> = memo(function RenderedText({
   }, [text, threadId]);
   return (
     <TextMessagePartProvider text={text}>
-      <MarkdownText />
+      <MarkdownText reply />
     </TextMessagePartProvider>
   );
 });

@@ -648,3 +648,10 @@ export type {
 
 export { buildSiweMessage, buildWalletLinkMessage } from "./siwe";
 export type { SiweMessageInput } from "./siwe";
+export {
+  parseAomiReference,
+  referenceChain,
+  replyFacts,
+  type AomiReference,
+  type ReplyFact,
+} from "./references";

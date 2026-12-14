@@ -12,7 +12,7 @@ export function useChoices(field: UserInputField) {
         { id: "no", label: "No" },
       ];
     if (field.field_type === "amount") {
-      const symbol = field.quantity!.token.replace(/^token:/, "");
+      const symbol = field.quantity!.token.replace(/^(?:asset|token):/, "");
       return [{ id: "token:" + symbol, label: symbol }];
     }
     return field.options ?? [];

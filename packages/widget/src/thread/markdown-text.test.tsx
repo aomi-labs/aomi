@@ -34,7 +34,7 @@ function AssistantMessage() {
   return (
     <MessagePrimitive.Root>
       <TextMessagePartProvider text={text}>
-        <MarkdownText />
+        <MarkdownText reply />
       </TextMessagePartProvider>
     </MessagePrimitive.Root>
   );
@@ -42,11 +42,16 @@ function AssistantMessage() {
 function Fixture({
   result,
   text = displayedText,
+  display,
+  prompt = "",
 }: {
   result: unknown;
   text?: string;
+  display?: unknown;
+  prompt?: string;
 }) {
   const messages: ThreadMessageLike[] = [
+    { id: "question", role: "user", content: prompt },
     {
       id: "message",
       role: "assistant",
@@ -58,6 +63,7 @@ function Fixture({
           toolName: "balance",
           args: {},
           result,
+          ...(display ? { display } : {}),
         },
       ],
     },
@@ -80,6 +86,87 @@ function Fixture({
 }
 
 describe("Markdown display publication", () => {
+  it("only projects a principal stated in dollars", async () => {
+    const text = "~~~chart bar apy principal_usd=5000\nA | 5\nB | 4\n~~~";
+    const view = render(
+      <Fixture result={{}} prompt="I have 5000 ETH" text={text} />,
+    );
+    await screen.findByText("Annual percentage yield");
+    expect(screen.queryByText("Yearly USD")).toBeNull();
+    view.unmount();
+    render(<Fixture result={{}} prompt="Assume $5,000 invested" text={text} />);
+    expect(await screen.findByText("Yearly USD")).toBeInTheDocument();
+  });
+  it("retains the host's tool display through the assistant runtime", async () => {
+    const display = {
+      references: {
+        "out:t1/in": {
+          entity: "asset:USDC",
+          amount: "100",
+          chain: "eip155:8453",
+        },
+        "out:t1/out": {
+          entity: "asset:WETH",
+          amount: "0.031",
+          chain: "eip155:8453",
+        },
+        "out:t1/route": {
+          edges: [
+            {
+              from: "out:t1/in",
+              to: "out:t1/out",
+              venue: "package:aomi/uniswap",
+            },
+          ],
+        },
+      },
+    };
+    render(
+      <Fixture
+        result={{}}
+        display={display}
+        text={
+          '~~~mermaid\nflowchart LR\nA["{{out:t1/in}}"] -->|{{package:aomi/uniswap}}| B["{{out:t1/out}}"]\n~~~'
+        }
+      />,
+    );
+    expect(await screen.findByLabelText("Quoted route")).toBeInTheDocument();
+    expect(screen.getByText("100")).toBeInTheDocument();
+  });
+  it("uses the same marks in tables and charts and leaves code alone", async () => {
+    render(
+      <Fixture
+        result={{}}
+        text={[
+          "Chain | P&L",
+          "--- | ---",
+          "{{chain:eip155:8453}} | {{pnl:+2.4%}}",
+          "",
+          "`{{chain:base}}`",
+          "",
+          "~~~chart bar usd",
+          "chain:base | 123",
+          "chain:ethereum | 42",
+          "~~~",
+        ].join("\n")}
+      />,
+    );
+    expect((await screen.findAllByText("Base")).length).toBeGreaterThanOrEqual(
+      2,
+    );
+    expect(screen.getByText("+2.4%")).toHaveClass("text-aomi-success");
+    expect(screen.getByText("{{chain:base}}").tagName).toBe("CODE");
+    expect(screen.getByText("Ethereum")).toBeInTheDocument();
+  });
+  it("does not turn a tool's arbitrary result into a verified chart", async () => {
+    render(
+      <Fixture
+        result={{ references: { "out:t1/price": { unit: "series" } } }}
+        text={"~~~chart line usd\nout:t1/price\n~~~"}
+      />,
+    );
+    expect(await screen.findByText(/Chart unavailable/)).toBeInTheDocument();
+  });
   it("does not parse unchanged text for unrelated tool updates, but renders changed text and explorer meaning immediately", async () => {
     parse.mockClear();
     const view = render(<Fixture result={{ rows: [{ balance: "1" }] }} />);
@@ -146,7 +233,7 @@ describe("Markdown display publication", () => {
     ).toBeNull();
   });
 
-  it("keeps fenced HTML and Mermaid as inert source", async () => {
+  it("keeps HTML inert and draws the supported flowchart subset", async () => {
     const htmlMarkdown = [
       "Here is a sketch:",
       "",
@@ -168,8 +255,10 @@ describe("Markdown display publication", () => {
 
     view.unmount();
     const diagram = render(<Fixture result={{}} text={mermaidMarkdown} />);
-    const source = await screen.findByText(/A\[Sign In\] --> B\[Fund Wallet\]/);
-    expect(source.tagName).toBe("CODE");
+    expect(
+      await screen.findByLabelText("Illustrative flow"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Sign In")).toBeInTheDocument();
     expect(diagram.container.querySelector("iframe")).toBeNull();
   });
 });

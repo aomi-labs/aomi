@@ -3,6 +3,9 @@ title: Chat regeneration, editing, and cancellation
 owner: frontend
 status: authoritative
 sources_of_truth:
+  - packages/client/src/references.ts
+  - packages/widget/src/thread/reply.tsx
+  - packages/widget/src/thread/reply-markdown.ts
   - packages/client/src/session/index.ts
   - packages/client/src/session/conversation.ts
   - packages/react/src/runtime/message-actions.ts
@@ -76,10 +79,32 @@ before checking new-admission concurrency.
 
 ## Tool results and mentions
 
-Tool calls stay in Working. The chat does not promote reads to tables or
-render fenced HTML, SVG or Mermaid as previews. The model can ask for more
-information in prose. Existing user input actions retain their response flow.
-Wallet approvals stay in the commit flow.
+Tool calls stay in Working. Only a final answer can request an inline chart
+or flow. The composer owns questions and the commit flow owns approval.
+
+The client parses Aomi IDs with `parseAomiReference`. In prose, lists and GFM
+tables use `{{asset:USDC}}`, `{{chain:eip155:8453}}`, `{{package:aomi/aave}}`
+or a result ID supplied by the host. A general asset provides artwork only.
+A deployment uses `token:<CAIP-2>/<address or native>`. A holding also
+requires an exact owner. Preserve case for mints and position keys. A
+`tx:<CAIP-2>/<hash>` or contract link uses the configured explorer.
+Use `{{pnl:+2.4%}}` only for signed performance. A question option takes
+the raw ID and keeps its original value on submission.
+
+Use a closed `chart pie usd` or `chart bar apy` fence with one
+`asset:ETH | 500` or `package:aomi/aave | 5.12` row per line. Percentages
+use percentage points. An optional `principal_usd=5000` on APY bars enables
+a one-year estimate only for an explicit USD assumption or a typed saved
+value. A line uses dated rows or one result ID. Candles require OHLC points.
+The current price history source supplies closes only.
+
+A `mermaid` fence supports bounded LR and TD flowcharts with named nodes,
+arrows and optional labels. Aomi lays these out with React. Every quoted
+edge and stop must match one host result. An explanatory flow has no
+authority over a transaction. No arbitrary Mermaid execution, HTML, external
+scripts or model-provided icon URLs are supported. Inline code and links
+retain their original meaning. The renderer never reads a raw tool result
+as a UI specification.
 
 Wallet, token, position and package mentions supply context. A mention alone
 does not activate a package. The model can load it when needed.
