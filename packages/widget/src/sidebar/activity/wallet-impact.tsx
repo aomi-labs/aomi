@@ -9,7 +9,7 @@ import type {
   MessageReview,
   MessageReviewRow,
 } from "@aomi-labs/client";
-import { getChainInfo } from "@aomi-labs/react";
+import { evmGasToken } from "@/controls/network-metadata";
 import {
   CaretLeftIcon,
   CaretRightIcon,
@@ -264,7 +264,7 @@ function AssetChange({
       ? "SOL"
       : chainId
         ? (supportedChains?.find((chain) => chain.id === chainId)
-            ?.nativeCurrency?.symbol ?? getChainInfo(chainId)?.ticker)
+            ?.nativeCurrency?.symbol ?? evmGasToken(chainId))
         : undefined;
   // The host names a token it does not vouch for by the symbol and decimals
   // it reads on chain; without them the address stands in.

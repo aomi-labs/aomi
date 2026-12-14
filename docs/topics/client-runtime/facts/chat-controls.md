@@ -122,6 +122,12 @@ commits several transactions. An isolated approval uses the token registry
 for the exact network and contract. The quoted minimum reuses the matched
 output token. A confirmed swap alone never adds a second graphic.
 
+Network references show the configured native gas currency. Transaction
+previews in chat and History estimate the USD fee from the confirmed native
+cost and that network’s price history near the receipt time. Hover or tap
+the estimate for the exact native fee. Without a matching price or timestamp,
+the native amount stands alone.
+
 Use a closed `chart pie usd` or `chart bar apy` fence with one
 `asset:ETH | 500` or `package:aomi/aave | 5.12` row per line. Percentages
 use percentage points. An optional `principal_usd=5000` on APY bars enables

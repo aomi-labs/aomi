@@ -395,6 +395,7 @@ it("previews only a linked, confirmed swap using the two receipt amounts after a
           chain_ref: "8453",
           commit_id: "tx-2",
           transaction_url: url,
+          effects: { gas: { native_cost: "0.0000019158555", symbol: "ETH" } },
           pending_ids: [{ id: 2, chain: "evm" }],
         },
         display: {
@@ -462,7 +463,11 @@ it("previews only a linked, confirmed swap using the two receipt amounts after a
     address: from,
     whole: "0.049952",
   });
-  expect(history(url, "tx-2")?.swap?.received.symbol).toBe("USDC");
+  expect(history(url, "tx-2")).toMatchObject({
+    swap: { received: { symbol: "USDC" } },
+    at: 6,
+    fee: "0.0000019158555 ETH",
+  });
   expect(history(approvalUrl, "tx-2")).toBeUndefined();
   approvalReplay.unmount();
   replay(true, "success");

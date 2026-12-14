@@ -9,6 +9,7 @@ import {
   type TraceToolPart,
   type TracePart,
 } from "@aomi-labs/client/trace";
+import { gasToken } from "@/controls/network-metadata";
 import { asRecord, parseRecord } from "../tool-ui/types";
 
 type Amount = Extract<DisplayChip, { kind: "amount" }> & {
@@ -100,9 +101,10 @@ export function receipt(
   const { result, move } = matches[0]!;
   const effects = asRecord(result.effects);
   const gas = asRecord(effects?.gas);
+  const symbol = gas?.symbol ?? gasToken(chain);
   const fee =
-    decimal(gas?.native_cost) && typeof gas?.symbol === "string"
-      ? gas.native_cost + " " + gas.symbol
+    decimal(gas?.native_cost) && typeof symbol === "string"
+      ? gas.native_cost + " " + symbol
       : typeof effects?.network_fee === "string"
         ? effects.network_fee
         : undefined;
@@ -201,10 +203,6 @@ export function linkedReceipt(
   chain: string,
   source: { tools: readonly TraceToolPart[] } | { commitId: string },
 ) {
-  if ("tools" in source) {
-    const direct = receipt(source.tools, href, chain);
-    if (direct) return direct;
-  }
   const matches = events.flatMap((event) => {
     if (
       event.type !== "tool_complete" ||
@@ -223,16 +221,24 @@ export function linkedReceipt(
         : result.commit_id === source.commitId;
     if (!match) return [];
     const part = tracePart(event)?.part;
-    return part?.type === "tool-call" ? [part] : [];
+    return part?.type === "tool-call" ? [{ part, at: event.occurred_at }] : [];
   });
-  if (matches.length !== 1) return;
-  const callback = matches[0]!;
-  if ("tools" in source)
-    return receipt(
-      [callback, ...source.tools.filter((t) => t.toolName === "swap_prepare")],
-      href,
-      chain,
-    );
+  const match = matches.length === 1 ? matches[0] : undefined;
+  const at = match && (match.at >= 1e12 ? match.at / 1000 : match.at);
+  const read = (parts: readonly TracePart[]) => {
+    const result = receipt(parts, href, chain);
+    return result && { ...result, at };
+  };
+  if ("tools" in source) {
+    const direct = read(source.tools);
+    if (direct || !match) return direct;
+    return read([
+      match.part,
+      ...source.tools.filter((t) => t.toolName === "swap_prepare"),
+    ]);
+  }
+  if (!match) return;
+  const callback = match.part;
   // Pending IDs can be reused across turns. Only take preparation evidence
   // from the original call's turn, never from another swap in this thread.
   const owner = events.find(
@@ -253,5 +259,5 @@ export function linkedReceipt(
         return part ? [part] : [];
       })
     : [];
-  return receipt([callback, ...prepared], href, chain);
+  return read([callback, ...prepared]);
 }

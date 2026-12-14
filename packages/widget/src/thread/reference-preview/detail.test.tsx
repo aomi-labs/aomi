@@ -1,7 +1,10 @@
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { CoinsIcon } from "@/icons/ui-icons";
-import { TokenDetail } from "./identity";
+import { CHAINS_BY_ID } from "@aomi-labs/client";
+import { gasToken } from "@/controls/network-metadata";
+import { NetworkFee } from "./network-fee";
+import { NetworkDetail, TokenDetail } from "./identity";
 import { receipt } from "./movement";
 
 const data = vi.hoisted(() => ({
@@ -84,7 +87,7 @@ it("uses the linked receipt's finite allowance and fee only for an isolated appr
               approvals: [
                 { asset: address, amount: "250", symbol: "FAKE", ...extra },
               ],
-              gas: { native_cost: "0.00000226", symbol: "ETH" },
+              gas: { native_cost: "0.00000226" },
             },
           },
         },
@@ -99,4 +102,80 @@ it("uses the linked receipt's finite allowance and fee only for an isolated appr
   expect(read({ unlimited: true })?.approval).toBeUndefined();
   expect(read({ kind: "operator" })?.approval).toBeUndefined();
   expect(read({}, [{ asset: address }])?.approval).toBeUndefined();
+});
+
+it("uses native currency on every configured network, independent of network tickers", () => {
+  for (const network of Object.values(CHAINS_BY_ID)) {
+    expect(gasToken("eip155:" + network.id)).toBe(
+      network.nativeCurrency.symbol,
+    );
+  }
+  expect(gasToken("solana:mainnet")).toBe("SOL");
+  expect(gasToken("eip155:137")).toBe("POL");
+  expect(gasToken("eip155:5042")).toBe("USDC");
+  expect(gasToken("eip155:999")).toBe("HYPE");
+  expect(gasToken("eip155:46630")).toBe("ETH");
+  expect(gasToken("eip155:99999999")).toBeUndefined();
+  render(<NetworkDetail chain={chain} name="Base" Icon={CoinsIcon} />);
+  expect(screen.getByText("ETH")).toBeTruthy();
+  expect(screen.queryByText("BASE")).toBeNull();
+});
+
+it("prices the actual fee near confirmation and reveals every native digit on tap", async () => {
+  const at = Math.floor(Date.now() / 1000) - 3600;
+  const fee = "0.0000019158555 ETH";
+  data.history.mockResolvedValueOnce({
+    asset: chain + "/native",
+    span: "7d",
+    points: [
+      [at - 300, 1371.1],
+      [at + 3600, 4000],
+    ],
+  });
+  render(<NetworkFee chain={chain} fee={fee} at={at} />);
+  const button = await screen.findByText("≈ $0.0026");
+  expect(button.getAttribute("title")).toBe(fee);
+  fireEvent.click(button);
+  expect(screen.getByText(fee)).toBeTruthy();
+});
+
+it("looks up Solana mainnet fees using the portfolio deployment and the receipt age", async () => {
+  const at = Math.floor(Date.now() / 1000) - 14 * 86400;
+  data.history.mockResolvedValueOnce({
+    asset: "solana:mainnet-beta/native",
+    span: "30d",
+    points: [[at, 125]],
+  });
+  render(<NetworkFee chain="solana:mainnet" fee="0.001 SOL" at={at} />);
+  expect(await screen.findByText("≈ $0.13")).toBeTruthy();
+  expect(data.history).toHaveBeenLastCalledWith(
+    "solana:mainnet-beta/native",
+    "30d",
+  );
+});
+
+it("keeps the native amount on testnets, mismatches and unavailable or stale prices", async () => {
+  const at = Math.floor(Date.now() / 1000);
+  data.history.mockClear();
+  const view = render(
+    <NetworkFee chain="eip155:84532" fee="0.001 ETH" at={at} />,
+  );
+  view.rerender(<NetworkFee chain={chain} fee="0.001 USDC" at={at} />);
+  view.rerender(<NetworkFee chain={chain} fee="0.001 ETH" />);
+  expect(data.history).not.toHaveBeenCalled();
+  data.history.mockResolvedValueOnce({
+    asset: chain + "/native",
+    span: "7d",
+    points: [[at - 86400, 5000]],
+  });
+  view.rerender(<NetworkFee chain={chain} fee="0.001 ETH" at={at} />);
+  await act(async () => {
+    await data.history.mock.results[0].value;
+  });
+  expect(screen.getByText("0.001 ETH")).toBeTruthy();
+  data.history.mockRejectedValueOnce(new Error("No price"));
+  view.rerender(
+    <NetworkFee chain="eip155:56" fee="0.00001234567 BNB" at={at} />,
+  );
+  expect(await screen.findByText("0.00001235 BNB")).toBeTruthy();
 });

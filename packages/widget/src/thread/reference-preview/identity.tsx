@@ -1,4 +1,4 @@
-import { getChainInfo } from "@aomi-labs/react";
+import { gasToken } from "@/controls/network-metadata";
 import { EVM_EXPLORERS } from "../explorer-links";
 import { useEffect } from "react";
 import { shortAddress } from "@aomi-labs/client";
@@ -161,9 +161,8 @@ export function NetworkDetail({
   Icon: Mark;
 }) {
   const id = Number(chain.split(":")[1]);
-  const ticker =
-    getChainInfo(id)?.ticker ??
-    (chain.startsWith("solana:") ? "SOL" : undefined);
+  const ticker = gasToken(chain);
+  const Coin = ticker && tokenMark(ticker.toLowerCase(), ticker);
   const explorer =
     EVM_EXPLORERS[id]?.base ??
     (chain === "solana:mainnet" ? "https://solscan.io" : undefined);
@@ -171,7 +170,14 @@ export function NetworkDetail({
     <>
       <Header Icon={Icon} title={name} detail={id ? "Chain " + id : chain} />
       <Rows>
-        {ticker && <Row label="Gas token">{ticker}</Row>}
+        {Coin && (
+          <Row label="Gas token">
+            <span className="inline-flex items-center gap-1 align-middle">
+              <Coin className="size-[1em]" />
+              {ticker}
+            </span>
+          </Row>
+        )}
         {explorer && (
           <Row label="Explorer">
             <a

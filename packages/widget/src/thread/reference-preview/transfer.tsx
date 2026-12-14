@@ -9,6 +9,7 @@ import {
 import { traceIcon } from "../trace-icons";
 import { grouped } from "../reply-flow";
 import { Header, Network, Row, Rows, type Mark } from "./card";
+import { NetworkFee } from "./network-fee";
 import { linkedReceipt, type Pair, type receipt } from "./movement";
 
 const status = (
@@ -51,12 +52,14 @@ export function Transfer({
   estimate = false,
   minimum,
   fee,
+  at,
 }: {
   pair: Pair;
   Icon?: Mark;
   estimate?: boolean;
   minimum?: string;
   fee?: string;
+  at?: number;
 }) {
   const { sent, received } = pair;
   const bridge = sent.chain !== received.chain;
@@ -102,7 +105,7 @@ export function Transfer({
             )}
           </Row>
         )}
-        {fee && <Row label="Network fee">{fee}</Row>}
+        {fee && <NetworkFee chain={sent.chain} fee={fee} at={at} />}
       </Rows>
     </>
   );
@@ -179,7 +182,14 @@ export function Transaction({
             )
           : undefined;
   if (evidence?.swap)
-    return <Transfer pair={evidence.swap} Icon={Icon} fee={evidence.fee} />;
+    return (
+      <Transfer
+        pair={evidence.swap}
+        Icon={Icon}
+        fee={evidence.fee}
+        at={evidence.at}
+      />
+    );
   const name =
     kind === "tx" ? "Transaction" : kind === "block" ? "Block" : "Address";
   return (
@@ -200,7 +210,9 @@ export function Transaction({
         {!evidence?.approval && (
           <Row label={kind === "tx" ? "ID" : name}>{identifier}</Row>
         )}
-        {evidence?.fee && <Row label="Network fee">{evidence.fee}</Row>}
+        {evidence?.fee && (
+          <NetworkFee chain={chain} fee={evidence.fee} at={evidence.at} />
+        )}
       </Rows>
     </>
   );
