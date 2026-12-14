@@ -354,13 +354,12 @@ const ThreadSuggestions: FC = () => {
             rowIndex === 1 &&
               "aui-thread-welcome-suggestions-track-secondary hidden",
           )}
-          aria-hidden={rowIndex === 1 || undefined}
         >
           {[false, true].map((duplicate) => (
             <div
               key={duplicate ? "duplicate" : "primary"}
               className={cn(
-                "aui-thread-welcome-suggestions-group flex w-full flex-wrap justify-center gap-2.5",
+                "aui-thread-welcome-suggestions-group mx-auto flex w-full max-w-[620px] flex-wrap justify-center gap-x-3 gap-y-1.5 @max-md:gap-1",
                 duplicate && "aui-thread-welcome-suggestions-duplicate hidden",
               )}
               aria-hidden={duplicate || undefined}
@@ -372,10 +371,7 @@ const ThreadSuggestions: FC = () => {
                   exit={{ opacity: 0, y: 20 }}
                   transition={{ delay: 0.05 * index }}
                   key={`suggested-action-${row.id}-${duplicate ? "duplicate" : "primary"}-${suggestedAction.label}`}
-                  className={cn(
-                    "aui-thread-welcome-suggestion-display @max-md:[&:nth-child(n+3)]:hidden",
-                    index === 4 && "aui-thread-welcome-suggestion-extra hidden",
-                  )}
+                  className="aui-thread-welcome-suggestion-display @max-md:[&:nth-child(n+5)]:hidden @max-xs:[&:nth-child(n+4)]:hidden"
                 >
                   <ThreadPrimitive.Suggestion
                     prompt={suggestedAction.action}
@@ -395,11 +391,11 @@ const ThreadSuggestions: FC = () => {
                   >
                     <button
                       type="button"
-                      tabIndex={rowIndex === 1 || duplicate ? -1 : undefined}
-                      className="aui-thread-welcome-suggestion text-aomi-muted hover:bg-aomi-surface-2 hover:text-aomi-fg type-control flex items-center gap-2 whitespace-nowrap rounded-full border border-transparent px-3.5 py-[9px] transition-colors"
+                      tabIndex={duplicate ? -1 : undefined}
+                      className="aui-thread-welcome-suggestion text-aomi-muted hover:bg-aomi-accent-subtle hover:text-aomi-accent-strong type-control flex h-[34px] items-center gap-2 whitespace-nowrap rounded-full px-[11px] transition-colors @max-md:type-meta @max-md:gap-1 @max-md:px-2"
                       aria-label={suggestedAction.action}
                     >
-                      <suggestedAction.icon className="text-aomi-fg size-4 shrink-0" />
+                      <suggestedAction.icon className="size-4 shrink-0" />
                       {suggestedAction.label}
                     </button>
                   </ThreadPrimitive.Suggestion>
@@ -439,7 +435,7 @@ const ComposerBox: FC<{ placeholder: string }> = ({ placeholder }) => {
     });
   };
   return (
-    <div className="border-aomi-border bg-(--aomi-g0) rounded-card shadow-lift duration-base ease-aomi focus-within:shadow-popover relative flex w-full flex-col border transition-shadow">
+    <div className="border-aomi-border bg-aomi-well rounded-card shadow-lift duration-base ease-aomi focus-within:shadow-popover relative flex w-full flex-col border transition-shadow">
       <QuestionDock
         references={
           mentions?.length

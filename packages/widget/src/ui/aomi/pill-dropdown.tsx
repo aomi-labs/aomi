@@ -14,8 +14,8 @@ export type PillDropdownOption = {
 
 /**
  * The compact filter and pick-one menu, in Chat and Build: a borderless pill
- * that opens a short list on the shared menu panel. The chosen row is
- * selected like any nav row. Form fields use a control-styled select instead.
+ * that opens a short list with a check beside the chosen option.
+ * Form fields use a control-styled select instead.
  */
 export function PillDropdown({
   value,

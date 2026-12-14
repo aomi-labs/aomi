@@ -87,8 +87,7 @@ export function PackageTile({
     <span
       className={cn(
         "flex shrink-0 items-center justify-center",
-        // The detail header's mark is blue; a row's stays ink.
-        detail ? "text-aomi-fg size-12" : "text-aomi-fg size-8",
+        detail ? "text-aomi-fg size-12" : "size-8",
       )}
     >
       <PackageMark

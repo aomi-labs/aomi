@@ -59,25 +59,23 @@ function RepositoryRow({
   onGrant: () => void;
 }) {
   return (
-    <li className="border-aomi-border bg-aomi-raised rounded-card border p-4">
-      <div className="flex items-start justify-between gap-3">
+    <li className="flex flex-wrap items-center gap-3 px-4 py-3">
+      <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="text-aomi-fg truncate font-mono type-row font-normal">
             {repository.githubRepo}
           </div>
           <div className="text-aomi-muted mt-1 type-meta">{repository.platform}</div>
+          <p className="text-aomi-muted mt-1 type-meta">{accessDescription[repository.status]}</p>
         </div>
         <StatusPill tone={accessTone(repository.status)}>
           {accessLabel[repository.status]}
         </StatusPill>
       </div>
-      <p className="text-aomi-muted mt-3 type-meta">
-        {accessDescription[repository.status]}
-      </p>
       {repository.status !== "error" &&
         (repository.settingsUrl ? (
           <a
-            className={`${button} mt-3`}
+            className={button}
             href={repository.settingsUrl}
             target="_blank"
             rel="noreferrer"
@@ -88,7 +86,7 @@ function RepositoryRow({
         ) : repository.status !== "ok" ? (
           <button
             type="button"
-            className={`${button} mt-3`}
+            className={button}
             onClick={onGrant}
             disabled={opening}
           >
@@ -177,7 +175,7 @@ export function SettingsGitHubAppPanel() {
               ? `All ${state.report.repositories.length} connected repositories are accessible.`
               : "Some connected repositories need attention."}
           </p>
-          <ul className="space-y-3">
+          <ul className="border-aomi-border bg-aomi-raised divide-aomi-border rounded-card divide-y border">
             {state.report.repositories.map((repository) => (
               <RepositoryRow
                 key={repository.projectId}

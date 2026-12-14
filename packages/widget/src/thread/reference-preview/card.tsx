@@ -111,7 +111,7 @@ export function Preview({
         onPointerLeave={leave}
         onFocus={cancel}
         onBlur={leave}
-        className="rounded-card text-aomi-fg max-h-[var(--radix-popover-content-available-height)] w-[290px] max-w-[calc(100vw-24px)] overflow-y-auto px-4 py-3.5 text-xs font-normal leading-normal [overflow-wrap:anywhere] [@media(max-height:480px)]:py-2"
+        className="rounded-card text-aomi-fg type-meta max-h-[var(--radix-popover-content-available-height)] w-[290px] max-w-[calc(100vw-24px)] overflow-y-auto px-4 py-3.5 font-normal [overflow-wrap:anywhere] [@media(max-height:480px)]:py-2"
       >
         {card}
       </PopoverContent>
@@ -131,7 +131,7 @@ export function Header({
   return (
     <div className="flex items-center gap-1.5">
       {Icon && <Icon className="size-5 shrink-0" />}
-      <span className="text-sm font-medium">{title}</span>
+      <span className="type-row">{title}</span>
       {detail && (
         <span className="text-aomi-muted ml-auto shrink-0">{detail}</span>
       )}

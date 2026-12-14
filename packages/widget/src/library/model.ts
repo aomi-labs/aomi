@@ -72,10 +72,10 @@ export const NAV_ITEMS: {
   icon: IconComponent;
 }[] = [
   { id: "all", label: "All packages", icon: PackageIcon },
-  { id: "on", label: "On", icon: ToggleRightIcon },
+  { id: "on", label: "Enabled", icon: ToggleRightIcon },
   { id: "verified", label: "Verified", icon: SealCheckIcon },
   { id: "not_verified", label: "Not verified", icon: CubeIcon },
-  { id: "connect", label: "To connect", icon: KeyIcon },
+  { id: "connect", label: "Needs a key", icon: KeyIcon },
 ];
 
 export const GROUP_TITLES: Record<LibraryGroup, (agent: string) => string> = {
@@ -83,7 +83,7 @@ export const GROUP_TITLES: Record<LibraryGroup, (agent: string) => string> = {
   private: () => "Added with a code",
   verified: () => "Verified",
   other: () => "Not verified",
-  connect: () => "To connect",
+  connect: () => "Needs a key",
 };
 
 /** The views a guest has: nothing that depends on an account. */
@@ -293,7 +293,9 @@ export function networkItems(rows: readonly AomiPublicPackage[]): FilterItem[] {
   return ordered(solana ? [...named, "solana:mainnet"] : named, CHAINS).map(
     (name) => {
       const chain = chainItem(name);
-      return { ...chain, icon: chain.icon ?? GlobeIcon };
+      // Keep the full network name in the details panel.
+      const label = name === "avalanche" ? "Avalanche" : name === "bsc" ? "BNB Chain" : chain.label;
+      return { ...chain, label, icon: chain.icon ?? GlobeIcon };
     },
   );
 }

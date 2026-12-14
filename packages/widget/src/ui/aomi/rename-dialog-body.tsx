@@ -85,7 +85,7 @@ export function RenameDialogBody({
         >
           Name
         </label>
-        <div className="border-aomi-border bg-aomi-bg focus-within:border-aomi-ring rounded-control flex h-10 items-center gap-2 border px-3 transition-[border-color,box-shadow] focus-within:ring-[3px]">
+        <div className="border-aomi-border bg-aomi-bg focus-within:border-aomi-field-ring rounded-control flex h-10 items-center gap-2 border px-3 transition-colors">
           <input
             id="aomi-rename-input"
             value={draft}

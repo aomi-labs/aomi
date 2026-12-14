@@ -34,7 +34,7 @@ function Amount({
     <div className="min-w-0">
       <div
         title={token.whole}
-        className="flex items-center gap-1 text-base font-medium tabular-nums"
+        className="type-body flex items-center gap-1 font-medium tabular-nums"
       >
         <Icon className="size-[1em] shrink-0" />
         <span>{grouped(token.whole)}</span>
@@ -132,7 +132,7 @@ function Approval({
       />
       {row ? (
         <div
-          className="mt-3 flex items-center gap-1.5 text-2xl font-medium tabular-nums tracking-tight"
+          className="type-title-page mt-3 flex items-center gap-1.5 font-medium tabular-nums tracking-tight"
           title={approval.whole}
         >
           {grouped(approval.whole)} <Coin className="size-[1em] shrink-0" />{" "}

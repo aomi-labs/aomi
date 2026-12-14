@@ -226,7 +226,7 @@ export function OwnedLabel({ id }: { id: string }) {
           {ref.holding && (
             <div
               title={ref.exact}
-              className="mt-3 text-2xl font-medium tabular-nums tracking-tight"
+              className="type-title-page mt-3 font-medium tabular-nums tracking-tight"
             >
               {ref.holding}
             </div>

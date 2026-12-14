@@ -1,4 +1,10 @@
-import { PlusIcon } from "@aomi-labs/widget/icons";
+import {
+  ArrowUpRightIcon,
+  CaretRightIcon,
+  PackageIcon,
+  PlusIcon,
+  RobotIcon,
+} from "@aomi-labs/widget/icons";
 import {
   aomiButton,
   ListRow,
@@ -14,7 +20,7 @@ import {
   LoadingPanel,
 } from "@/components/control-plane/state-panels";
 
-import { agentPackageIds, agentsUsingPackage, digestLabel, shortName, type Agent, type Package } from "./client";
+import { agentPackageIds, shortName, type Agent, type Package } from "./client";
 import { useAgents, useAllReleases, usePackages, usePublisher } from "./hooks";
 import { agentStatus, channelLabel, packageStatus } from "./inventory-view";
 import { fromDate, toolCalls, useUsage } from "./usage-view";
@@ -34,40 +40,43 @@ const ROW_LINK =
   "after:absolute after:inset-0 after:content-[''] hover:underline";
 
 function Stat({
+  href,
   label,
   value,
   hint,
 }: {
+  href: string;
   label: string;
   value: React.ReactNode;
   hint: React.ReactNode;
 }) {
   return (
-    <div className="border-aomi-border bg-aomi-raised rounded-card flex flex-col gap-1.5 border p-4">
+    <Link
+      href={href}
+      className="hover:bg-aomi-hover before:bg-aomi-border lg:not-first:before:w-px relative flex min-w-0 flex-col gap-1 px-4 py-[18px] transition-colors before:absolute before:inset-y-[18px] before:left-0 even:before:w-px focus-visible:-outline-offset-2 sm:px-5"
+    >
       <span className="type-meta text-aomi-muted">{label}</span>
-      <span className="type-title-page tabular-nums">
-        {value}
-      </span>
+      <span className="type-title-page truncate tabular-nums">{value}</span>
       <span className="type-meta text-aomi-muted truncate">{hint}</span>
-    </div>
+    </Link>
   );
 }
 
 const ViewAll = ({ href }: { href: string }) => (
-  <Link href={href} className="type-meta text-aomi-muted hover:text-aomi-fg">
-    View all
+  <Link
+    href={href}
+    className="type-meta text-aomi-accent-strong inline-flex items-center gap-1 hover:underline"
+  >
+    View all <ArrowUpRightIcon className="size-3.5" aria-hidden />
   </Link>
 );
 
-function counts(pkg: Package | undefined, usedBy: string[]) {
+function counts(pkg: Package | undefined) {
   if (!pkg?.live) return null;
   return [
     plural(pkg.live.skills.length, "skill"),
     plural(pkg.live.tools.length, "tool"),
-    usedBy.length ? `used by ${usedBy.join(", ")}` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  ].join(" · ");
 }
 
 function channelsOf(agent: Agent | undefined) {
@@ -84,17 +93,23 @@ export function OverviewView() {
   if (isPending) return <LoadingPanel label="Loading your overview…" />;
   if (error) return <ErrorPanel message={error.message} />;
 
-  const usedBy = (id: string) => agentsUsingPackage(agents, id);
   const live = data.packages.filter(
     (pkg) => packageStatus(pkg).tone === "success",
   ).length;
-  const channels = [...new Set(agents.flatMap(channelsOf))];
+  const liveAgents = data.agents.filter(
+    (agent) => agent.status === "active",
+  ).length;
+  const credits = usage.data?.daily?.reduce(
+    (sum, day) => sum + (day.creditsUsed ?? 0),
+    0,
+  );
+  const calls = usage.data && toolCalls(usage.data);
+  const missing = usage.isPending ? "Loading…" : "Unavailable";
 
   return (
     <div className={pageFrame}>
       <PageHeader
         title="Overview"
-        description={<p>What you have published and how it is running.</p>}
         actions={
           <Link href="/new" className={aomiButton({ variant: "primary" })}>
             <PlusIcon />
@@ -102,50 +117,35 @@ export function OverviewView() {
           </Link>
         }
       />
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <section
+        aria-label="Summary"
+        className="border-aomi-border bg-aomi-raised rounded-card grid grid-cols-2 overflow-hidden border lg:grid-cols-4"
+      >
         <Stat
+          href="/packages"
           label="Packages"
           value={data.packages.length}
-          hint={[
-            `${live} live`,
-            live < data.packages.length
-              ? `${data.packages.length - live} not live`
-              : null,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
+          hint={`${live} live`}
         />
         <Stat
+          href="/agents"
           label="Agents"
           value={data.agents.length}
-          hint={[
-            data.agents.map((agent) => agent.display_name).join(", "),
-            channels.join(", "),
-          ]
-            .filter(Boolean)
-            .join(" · ")}
+          hint={`${liveAgents} live`}
         />
-        {usage.data ? (
-          <>
-            <Stat
-              label="Credits used, 7 days"
-              value={(usage.data.daily ?? [])
-                .reduce((sum, day) => sum + (day.creditsUsed ?? 0), 0)
-                .toLocaleString("en-US")}
-              hint="Model cost, counted per agent"
-            />
-            <Stat
-              label="Tool calls, 7 days"
-              value={toolCalls(usage.data)?.toLocaleString("en-US") ?? "—"}
-              hint={
-                toolCalls(usage.data) === null
-                  ? "Your statement could not be read"
-                  : "Billed tool calls across your agents"
-              }
-            />
-          </>
-        ) : null}
-      </div>
+        <Stat
+          href="/operate/usage"
+          label="Credits used"
+          value={credits?.toLocaleString("en-US") ?? "—"}
+          hint={credits == null ? missing : "Last 7 days"}
+        />
+        <Stat
+          href="/operate/usage"
+          label="Tool calls"
+          value={calls?.toLocaleString("en-US") ?? "—"}
+          hint={calls == null ? missing : "Last 7 days"}
+        />
+      </section>
       <div className="flex flex-wrap items-start gap-6">
         <div className="flex min-w-0 flex-[999_1_480px] flex-col gap-5">
           <Card
@@ -174,16 +174,20 @@ export function OverviewView() {
                         href={`/packages/${shortName(pkg.id)}`}
                         className={ROW_LINK}
                       >
-                        {pkg.id}
+                        {shortName(pkg.id)}
                         {pkg.verified ? <VerifiedCheck /> : null}
                       </Link>
                     }
-                    hint={counts(detail, usedBy(pkg.id))}
+                    hint={
+                      pkg.live_release == null
+                        ? "Awaiting first release"
+                        : counts(detail)
+                    }
                   >
                     <Cell width={72}>
-                      {detail?.live?.commit ? (
+                      {detail?.live?.version ? (
                         <span className="text-aomi-muted">
-                          <Mono>{detail.live.commit.slice(0, 7)}</Mono>
+                          <Mono>v{detail.live.version}</Mono>
                         </span>
                       ) : null}
                     </Cell>
@@ -195,6 +199,10 @@ export function OverviewView() {
                         {status.label}
                       </StatusPill>
                     </Cell>
+                    <CaretRightIcon
+                      className="text-aomi-muted size-3.5 max-sm:hidden"
+                      aria-hidden
+                    />
                   </Row>
                 );
               }}
@@ -211,7 +219,9 @@ export function OverviewView() {
               data.agents.map((agent, index) => {
                 const status = agentStatus(agent.status);
                 const detail = agents[index];
-                const used = detail?.live ? agentPackageIds(detail.live.manifest).length : undefined;
+                const used = detail?.live
+                  ? agentPackageIds(detail.live.manifest).length
+                  : undefined;
                 return (
                   <Row
                     key={agent.id}
@@ -228,7 +238,7 @@ export function OverviewView() {
                       ...channelsOf(detail),
                       used === undefined
                         ? null
-                        : `uses ${used} package${used === 1 ? "" : "s"}`,
+                        : `${used} package${used === 1 ? "" : "s"}`,
                     ]
                       .filter(Boolean)
                       .join(" · ")}
@@ -241,6 +251,10 @@ export function OverviewView() {
                         {status.label}
                       </StatusPill>
                     </Cell>
+                    <CaretRightIcon
+                      className="text-aomi-muted size-3.5 max-sm:hidden"
+                      aria-hidden
+                    />
                   </Row>
                 );
               })
@@ -259,22 +273,22 @@ export function OverviewView() {
               releases.entries.slice(0, 4).map((entry) => (
                 <ListRow
                   key={`${entry.kind}:${entry.id}:${entry.release.number}`}
-                  title={`${entry.kind === "agent" ? `${entry.name} release` : shortName(entry.id)} #${entry.release.number}`}
-                  description={
-                    <>
-                      <Mono>{digestLabel(entry.release.digest)}</Mono>
-                      {" · "}
-                      {new Date(entry.release.created_at).toLocaleString(
-                        "en-GB",
-                        {
-                          day: "numeric",
-                          month: "short",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        },
-                      )}
-                    </>
+                  leading={
+                    entry.kind === "agent" ? (
+                      <RobotIcon className="size-4" />
+                    ) : (
+                      <PackageIcon className="size-4" />
+                    )
                   }
+                  title={`${entry.kind === "agent" ? entry.name : shortName(entry.id)} #${entry.release.number}`}
+                  description={new Date(
+                    entry.release.created_at,
+                  ).toLocaleString("en-GB", {
+                    day: "numeric",
+                    month: "short",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
                   trailing={
                     <StatusPill
                       tone={entry.live ? "success" : "neutral"}

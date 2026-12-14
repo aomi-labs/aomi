@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 
 const usePathname = vi.fn();
 
@@ -23,45 +23,36 @@ describe("SettingsNav", () => {
     usePathname.mockReset();
   });
 
-  it("highlights Overview on /settings", () => {
+  it("lands on General and keeps planned sections collapsed", () => {
     usePathname.mockReturnValue("/settings");
-
     render(<SettingsNav />);
-
-    const overview = screen.getByRole("link", { name: /^overview$/i });
-    expect(overview).toHaveAttribute("data-active", "true");
-    expect(overview).toHaveAttribute("href", "/settings");
-
-    const billing = screen.getByRole("link", { name: /billing/i });
-    expect(billing).not.toHaveAttribute("data-active", "true");
-  });
-
-  it("highlights the active section and lists all sections", () => {
-    usePathname.mockReturnValue("/settings/billing");
-
-    render(<SettingsNav />);
-
-    const overview = screen.getByRole("link", { name: /^overview$/i });
-    expect(overview).not.toHaveAttribute("data-active", "true");
-
-    const billing = screen.getByRole("link", { name: /billing/i });
-    expect(billing).toHaveAttribute("data-active", "true");
-    expect(billing).toHaveAttribute("href", "/settings/billing");
-
+    expect(screen.getByRole("link", { name: "General" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.queryByText("Overview")).not.toBeInTheDocument();
+    const planned = screen.getByText("Planned");
+    expect(planned.closest("details")).not.toHaveAttribute("open");
+    fireEvent.click(planned);
+    expect(planned.closest("details")).toHaveAttribute("open");
     for (const section of settingsSections) {
-      expect(
-        screen.getByRole("link", { name: new RegExp(section.title, "i") }),
-      ).toHaveAttribute("href", `/settings/${section.slug}`);
+      expect(screen.getByRole("link", { name: section.title })).toHaveAttribute(
+        "href",
+        `/settings/${section.slug}`,
+      );
     }
   });
 
-  it("shows status badges for soon and project-scoped sections", () => {
-    usePathname.mockReturnValue("/settings");
-
+  it.each([
+    ["billing", "Billing", false],
+    ["wallets", "Wallets", false],
+    ["notifications", "Notifications", true],
+  ] as const)("shows the current section at %s", (slug, title, planned) => {
+    usePathname.mockReturnValue(`/settings/${slug}`);
     render(<SettingsNav />);
-
-    expect(screen.getAllByText("Soon").length).toBeGreaterThan(0);
-    expect(screen.getByText("Project-scoped")).toBeInTheDocument();
-    expect(screen.getAllByText("Available").length).toBeGreaterThan(0);
+    expect(screen.getByRole("link", { current: "page" })).toHaveTextContent(
+      title,
+    );
+    expect(screen.getByText("Planned").closest("details")?.open).toBe(planned);
   });
 });

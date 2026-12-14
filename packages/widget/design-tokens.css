@@ -13,7 +13,7 @@
 :root,
 .light {
   /* Neutrals, pure grey with no blue tint: g0 recessed, g1 every fill,
-     g1-soft hover, g2 selected and structure, line hairline, g3 muted text,
+     g1-soft hover, g2 hover and structure, line hairline, g3 muted text,
      g4 the near-black primary fill. */
   --aomi-paper: #ffffff; /* page */
   --aomi-panel: #ffffff; /* menus, modals, panels */
@@ -35,8 +35,8 @@
   --aomi-white: #ffffff;
   --aomi-black: #000000;
 
-  /* Blues: b2 selection, b3 bands, sky for links and progress, brand blue
-     for active marks. Focus, menus and tooltips are grey, never blue. */
+  /* Blues: b2 selection, b3 bands, sky for progress, strong blue
+     for links, verification, selected text and keyboard focus. */
   --aomi-b2: #e5edf4;
   --aomi-b3: #56759f;
   --aomi-brand-blue: #416cac;
@@ -57,6 +57,7 @@
   --aomi-radius-check: 4px; /* checkboxes: chip would be near round at 16 px */
   --aomi-radius-chip: 8px;
   --aomi-radius-control: 10px;
+  --aomi-radius-account: calc(var(--aomi-radius-control) + 2px);
   --aomi-radius-segment: calc(var(--aomi-radius-control) - 3px);
   --aomi-radius-card: 16px;
   --aomi-radius-shell: 24px;
@@ -154,7 +155,7 @@
 
   --aomi-b2: #28354a;
   --aomi-sky: #7facd6;
-  --aomi-sky-strong: #5288c2;
+  --aomi-sky-strong: #92b8ec;
 
   --aomi-success: #35b37b;
   --aomi-danger: #e2687a;

@@ -141,7 +141,7 @@ export function PriceBlock({
         data-testid="token-price"
         className={
           compact
-            ? "text-xl font-medium tabular-nums tracking-tight"
+            ? "type-title font-medium tabular-nums tracking-tight"
             : "type-amount tabular-nums"
         }
       >
@@ -239,7 +239,7 @@ export function PriceBlock({
                 type="button"
                 key={value}
                 aria-pressed={span === value}
-                className="text-aomi-muted hover:text-aomi-fg aria-pressed:bg-aomi-hover aria-pressed:text-aomi-fg rounded-md px-1.5 py-1 text-[11px] font-medium"
+                className="text-aomi-muted hover:text-aomi-fg aria-pressed:bg-aomi-hover aria-pressed:text-aomi-fg rounded-segment type-label px-1.5 py-1"
                 onClick={() => {
                   setAt(null);
                   setSpan(value);
@@ -279,10 +279,8 @@ export function PriceBlock({
           }}
           onPointerCancel={() => setAt(null)}
           className={cn(
-            "relative cursor-default touch-none select-none",
-            compact
-              ? "text-aomi-accent h-[44px] [@media(max-height:480px)]:h-9"
-              : "text-aomi-fg h-[88px]",
+            "text-aomi-accent relative cursor-default touch-none select-none",
+            compact ? "h-[44px] [@media(max-height:480px)]:h-9" : "h-[88px]",
           )}
         >
           <svg
@@ -318,7 +316,9 @@ export function PriceBlock({
             aria-hidden
             className={cn(
               "ring-aomi-raised pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full ring-2",
-              compact ? "bg-aomi-accent size-1.5" : "bg-aomi-fg size-2",
+              compact
+                ? "bg-aomi-accent size-1.5"
+                : "bg-aomi-accent-strong size-2",
             )}
             style={{
               left: `${(dot / (prices.length - 1)) * 100}%`,

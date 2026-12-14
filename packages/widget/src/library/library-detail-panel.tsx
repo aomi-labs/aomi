@@ -95,7 +95,7 @@ export function ChainsSection({ chains }: { chains: readonly string[] }) {
   if (chains.length === 0) return null;
   return (
     <Section
-      title="Chains"
+      title="Networks in Aomi"
       count={chains.length > 1 ? chains.length : undefined}
     >
       <ul className="flex flex-wrap gap-1.5">
@@ -323,7 +323,12 @@ export function LibraryDetailPanel({
                 <h2 className="type-title [overflow-wrap:anywhere]">
                   {row.display_name}
                 </h2>
-                <Publisher row={row} />
+                <div className="flex items-center gap-1.5">
+                  <Publisher row={row} />
+                  {account && !account.listed && account.listing !== "delisted" && (
+                    <LockIcon role="img" aria-label="Private" className="text-aomi-muted size-3.5" />
+                  )}
+                </div>
                 {account?.listing === "delisted" && <RemovedMark />}
               </div>
             </div>
@@ -331,6 +336,16 @@ export function LibraryDetailPanel({
               {row.description}
             </p>
           </header>
+
+          {account && !account.listed && account.listing !== "delisted" && (
+            <div className="type-meta bg-aomi-surface rounded-control flex gap-2.5 p-3">
+              <LockIcon className="text-aomi-muted size-4 shrink-0" />
+              <div>
+                <span className="font-medium">Private package</span>
+                <p className="text-aomi-muted mt-1">Added with a code. This package is hidden from the public Library.</p>
+              </div>
+            </div>
+          )}
 
           {account && keys.length > 0 ? (
             <Section

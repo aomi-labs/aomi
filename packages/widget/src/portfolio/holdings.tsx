@@ -84,7 +84,7 @@ function Distribution({
               usd > 0 && (
                 <span
                   key={key}
-                  className="bg-aomi-fg h-2 min-w-1 rounded-full"
+                  className="bg-aomi-accent h-2 min-w-1 rounded-full"
                   style={{
                     flex: usd / total,
                     opacity: Math.max(0.16, 1 / (i + 1)),

@@ -400,7 +400,7 @@ function SignsWithRows({
                     aria-label={`Use ${rowTitle(row).title} ${shortAddress(row.address)}`}
                     disabled={Boolean(switching)}
                     onClick={() => void activate(row)}
-                    className="aomi-nav-row flex w-full items-center gap-2 px-2 py-1.5 text-left transition-colors"
+                    className="aomi-menu-row flex w-full items-center gap-2 px-2 py-1.5 text-left transition-colors"
                   >
                     <WalletLine row={row} />
                     {switching === row.key || row.activating ? (

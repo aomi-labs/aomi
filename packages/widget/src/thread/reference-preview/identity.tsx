@@ -131,7 +131,7 @@ export function TokenDetail({
           <Row label="Address">
             {href ? (
               <a
-                className="text-aomi-accent hover:underline"
+                className="text-aomi-accent-strong hover:underline"
                 target="_blank"
                 rel="noopener noreferrer"
                 href={href}
@@ -181,7 +181,7 @@ export function NetworkDetail({
         {explorer && (
           <Row label="Explorer">
             <a
-              className="text-aomi-accent hover:underline"
+              className="text-aomi-accent-strong hover:underline"
               href={explorer}
               target="_blank"
               rel="noopener noreferrer"
@@ -229,12 +229,12 @@ export function WalletDetail({
         detail={<span title={address}>{shortAddress(address)}</span>}
       />
       {total != null && (
-        <div className="mt-2 text-2xl font-medium tabular-nums tracking-tight">
+        <div className="type-title-page mt-2 font-medium tabular-nums tracking-tight">
           {formatUsd(total)}
           {!!read &&
             (read.unpriced > 0 ||
               read.chains.some((c) => c.coverage !== "full")) && (
-              <span className="text-aomi-muted ml-2 text-xs font-normal tracking-normal">
+              <span className="text-aomi-muted type-label ml-2 font-normal tracking-normal">
                 Partial value
               </span>
             )}

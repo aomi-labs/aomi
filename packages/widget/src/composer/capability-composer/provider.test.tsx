@@ -464,8 +464,8 @@ it("tags a package from the Packages group and sends its id", async () => {
   const packages = screen.getByRole("region", { name: "Packages" });
   expect(packages).toHaveTextContent("DefiLlama");
   expect(screen.queryByRole("region", { name: "Skills" })).toBeNull();
-  const option = screen.getByRole("option", { name: /DefiLlama/ });
-  expect(option).toHaveTextContent("Package");
+  const option = screen.getByRole("option", { name: /DefiLlama.*Package/ });
+  expect(screen.getByText("Package")).toHaveClass("sr-only");
   expect(
     screen.getByText("Type to search agents, packages, chains and wallets"),
   ).toBeInTheDocument();

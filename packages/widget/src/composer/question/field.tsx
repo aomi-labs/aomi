@@ -78,7 +78,7 @@ function Slider({
         className="bg-aomi-surface-2 relative h-1.5 w-full rounded-full peer-focus-visible:[&>b]:outline-2 peer-focus-visible:[&>b]:outline-offset-2"
       >
         <span
-          className="bg-aomi-fg absolute inset-y-0 rounded-full"
+          className="bg-aomi-accent absolute inset-y-0 rounded-full"
           style={{ width: progress + "%" }}
         />
         {(
@@ -94,7 +94,7 @@ function Slider({
           />
         ))}
         <b
-          className="border-aomi-fg bg-aomi-bg -translate-1/2 absolute top-1/2 size-4 rounded-full border-[4px] shadow-sm"
+          className="border-aomi-accent-strong bg-aomi-bg -translate-1/2 absolute top-1/2 size-4 rounded-full border-[4px] shadow-sm"
           style={{ left: progress + "%" }}
         />
       </div>
@@ -235,7 +235,7 @@ function QuantityField({ field, draft, change, choices }: Props) {
               }}
               style={{ width: Math.max(1, display.length) + 0.25 + "ch" }}
               className={cn(
-                "min-w-0 bg-transparent tabular-nums outline-none [field-sizing:content] focus:shadow-[0_1px_var(--aomi-border)] supports-[field-sizing:content]:!w-auto",
+                "min-w-0 bg-transparent tabular-nums outline-none [field-sizing:content] border-b border-transparent focus:border-aomi-field-ring supports-[field-sizing:content]:!w-auto",
                 hint && "text-aomi-danger",
                 display.length > 10 ? "type-title" : "type-amount",
               )}
@@ -286,8 +286,8 @@ function QuantityField({ field, draft, change, choices }: Props) {
               const preset = stops.get(n);
               if (preset !== undefined) return setUnits(preset);
               const raw = min + ((max - min) * BigInt(n)) / BigInt(steps);
-              const rounded = (raw / scale) * scale;
-              setUnits(n === steps || rounded <= min ? raw : rounded);
+              const stepped = (raw / scale) * scale;
+              setUnits(n === steps || stepped <= min ? raw : stepped);
             }}
           />
           <div className="type-meta text-aomi-muted grid grid-cols-[1fr_auto_1fr] items-center tabular-nums">
@@ -421,10 +421,10 @@ function Choices({ field, draft, change, choices, sharedWallet }: Props) {
                 aria-hidden
                 className={cn(
                   "duration-fast ease-aomi grid size-4 shrink-0 place-items-center border transition-colors motion-reduce:transition-none",
-                  multi ? "rounded-[4px]" : "rounded-full",
+                  multi ? "rounded-check" : "rounded-full",
                   active
-                    ? "border-aomi-fg bg-aomi-fg text-aomi-bg"
-                    : "border-aomi-muted/50",
+                    ? "border-aomi-accent-strong bg-aomi-accent-strong text-aomi-bg"
+                    : "border-aomi-muted-soft",
                 )}
               >
                 <span
@@ -470,7 +470,7 @@ export function QuestionField(props: Props) {
   const { field, change, draft } = props;
   const text = String(draft ?? "");
   const input =
-    "type-control w-full resize-none rounded-control border border-aomi-border p-3 bg-transparent focus:border-aomi-muted outline-none";
+    "type-control w-full resize-none rounded-control border border-aomi-border p-3 bg-transparent focus:border-aomi-field-ring outline-none";
   switch (field.field_type) {
     case "amount":
     case "split":

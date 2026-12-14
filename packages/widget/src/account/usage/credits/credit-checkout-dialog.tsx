@@ -748,7 +748,7 @@ export function CreditCheckoutDialog({
                       {pending ? (
                         <PendingMark />
                       ) : row.active ? (
-                        <CheckIcon className="text-aomi-fg size-4" />
+                        <CheckIcon className="text-aomi-accent-strong size-4" />
                       ) : null}
                     </span>
                   </button>

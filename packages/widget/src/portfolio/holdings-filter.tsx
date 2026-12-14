@@ -152,7 +152,7 @@ export function HoldingsFilter({
       >
         <FunnelSimpleIcon className="size-[18px]" />
         {count > 0 && (
-          <span className="bg-aomi-fg text-aomi-bg absolute -right-0.5 -top-0.5 grid size-3.5 place-items-center rounded-full text-[10px] font-medium">
+          <span className="bg-aomi-accent-strong text-aomi-bg type-label absolute -right-0.5 -top-0.5 grid size-4 place-items-center rounded-full font-medium">
             {count}
           </span>
         )}

@@ -326,9 +326,8 @@ const ThreadListItem: FC = () => {
             onClick={closeMobileSidebar}
             className="aui-thread-list-item-trigger relative flex min-w-0 flex-1 items-center gap-2 py-2 pl-4 pr-1 text-start max-md:py-2.5"
           >
-            {/* Sky dot marks the active session; it blinks while Aomi works
-                and turns amber while a wallet request waits on the user. Any
-                chat with a trade waiting for approval keeps an amber dot. */}
+            {/* The dot pulses while Aomi works and turns amber for pending
+                signatures or approvals. Idle chats have no dot. */}
             <span
               aria-hidden="true"
               className="aui-thread-status group-data-active/thread:opacity-100 absolute left-[5px] top-1/2 size-1.5 -translate-y-1/2 rounded-full opacity-0"
@@ -403,7 +402,7 @@ const ThreadListItemTitle: FC = () => {
   return (
     <span
       data-testid={testIds.threadItemTitle}
-      className="aui-thread-list-item-title text-aomi-fg group-data-active/thread:font-medium type-row max-md:type-body block min-w-0 flex-1 truncate font-normal transition-colors"
+      className="aui-thread-list-item-title text-aomi-fg group-data-active/thread:text-aomi-accent-strong group-data-active/thread:font-medium type-row max-md:type-body block min-w-0 flex-1 truncate font-normal transition-colors"
     >
       <ThreadListItemPrimitive.Title fallback="New Chat" />
     </span>

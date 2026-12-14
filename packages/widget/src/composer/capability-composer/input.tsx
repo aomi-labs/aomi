@@ -77,7 +77,7 @@ function createMention(item: PickerItem) {
   mention.dataset.capabilityKey = item.key;
   mention.dataset.capabilityKind = item.kind;
   // Plain inline text on the line's baseline, like the sent message.
-  mention.className = "text-aomi-accent mx-0.5 whitespace-nowrap font-medium";
+  mention.className = "text-aomi-accent-strong mx-0.5 whitespace-nowrap font-medium";
   mention.dataset.capabilityToken = mentionToken(item);
   const iconTarget = document.createElement("span");
   iconTarget.setAttribute("aria-hidden", "true");

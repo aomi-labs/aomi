@@ -92,7 +92,7 @@ function PlanCard(data: {
         className="bg-aomi-surface mx-5 h-1 overflow-hidden rounded-full"
       >
         <div
-          className="bg-aomi-success h-full rounded-full transition-all"
+          className="bg-aomi-accent h-full rounded-full transition-all"
           style={{ width: `${pct}%` }}
         />
       </div>

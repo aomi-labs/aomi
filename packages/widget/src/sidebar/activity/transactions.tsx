@@ -159,7 +159,7 @@ export function ToSignWell({
         role="region"
         aria-label="Transactions to sign, in signing order"
         data-sign-well
-        className="aui-current-transactions bg-aomi-surface rounded-control overflow-hidden"
+        className="aui-current-transactions bg-aomi-well rounded-control overflow-hidden"
       >
         {rows}
       </div>
@@ -178,7 +178,7 @@ export function ToSignWell({
           style={{ maxHeight: max * ROW_HEIGHT + ROW_PEEK }}
           className={cn(
             focusRing,
-            "aui-current-transactions bg-aomi-surface rounded-control overflow-y-auto overscroll-contain [overflow-anchor:none]",
+            "aui-current-transactions bg-aomi-well rounded-control overflow-y-auto overscroll-contain [overflow-anchor:none]",
           )}
         >
           {rows}
@@ -187,7 +187,7 @@ export function ToSignWell({
           aria-hidden="true"
           data-scroll-fade="top"
           className={cn(
-            "from-aomi-surface rounded-t-control duration-base pointer-events-none absolute inset-x-0 top-0 h-6 bg-gradient-to-b to-transparent transition-opacity motion-reduce:transition-none",
+            "from-aomi-well rounded-t-control duration-base pointer-events-none absolute inset-x-0 top-0 h-6 bg-gradient-to-b to-transparent transition-opacity motion-reduce:transition-none",
             view.top > 2 ? "opacity-100" : "opacity-0",
           )}
         />
@@ -195,7 +195,7 @@ export function ToSignWell({
           aria-hidden="true"
           data-scroll-fade="bottom"
           className={cn(
-            "from-aomi-surface rounded-b-control duration-base pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t to-transparent transition-opacity motion-reduce:transition-none",
+            "from-aomi-well rounded-b-control duration-base pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t to-transparent transition-opacity motion-reduce:transition-none",
             below ? "opacity-100" : "opacity-0",
           )}
         />

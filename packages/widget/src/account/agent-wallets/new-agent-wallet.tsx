@@ -100,7 +100,7 @@ export function NewAgentWalletStep({
             maxLength={60}
             onChange={(event) => setName(event.target.value)}
             onFocus={(event) => event.target.select()}
-            className="border-aomi-border bg-aomi-bg text-aomi-fg focus:border-aomi-muted type-control rounded-control h-10 border px-3 outline-none transition-colors"
+            className="border-aomi-border bg-aomi-bg text-aomi-fg focus:border-aomi-field-ring type-control rounded-control h-10 border px-3 outline-none transition-colors"
           />
         </label>
         <div className="flex flex-col gap-1.5">

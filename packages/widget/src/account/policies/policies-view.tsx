@@ -572,10 +572,10 @@ export function PickChip({
       aria-pressed={selected}
       onClick={onClick}
       className={cn(
-        "rounded-pill type-label inline-flex min-w-0 max-w-full items-center gap-1.5 border px-2.5 py-1.5 tabular-nums leading-none outline-none transition-colors focus-visible:ring-2",
+        "rounded-pill type-label inline-flex min-w-0 max-w-full items-center gap-1.5 px-2.5 py-1.5 tabular-nums leading-none outline-none transition-colors focus-visible:ring-aomi-ring focus-visible:ring-2",
         selected
-          ? "bg-aomi-fg text-aomi-bg border-transparent"
-          : "border-aomi-border bg-aomi-raised text-aomi-muted hover:border-aomi-muted-soft hover:text-aomi-fg",
+          ? "bg-aomi-accent-subtle text-aomi-accent-strong"
+          : "bg-aomi-surface text-aomi-muted hover:bg-aomi-fill-hover hover:text-aomi-fg",
       )}
     >
       {Icon ? (
@@ -1133,8 +1133,8 @@ export function PolicyAuthorityPicker({
                     })
                   }
                   className={cn(
-                    "hover:bg-aomi-hover flex items-center gap-3 px-3 py-2.5 text-left outline-none transition-colors focus-visible:ring-2",
-                    selected && "bg-aomi-surface-2",
+                    "hover:bg-aomi-hover flex items-center gap-3 px-3 py-2.5 text-left outline-none transition-colors focus-visible:ring-aomi-ring focus-visible:ring-2",
+                    selected && "bg-aomi-accent-subtle",
                   )}
                 >
                   <BrandMark brand={wallet.brand} box={28} size={18} />
@@ -1151,7 +1151,10 @@ export function PolicyAuthorityPicker({
                     </span>
                   </span>
                   {selected ? (
-                    <CheckIcon aria-hidden className="size-4 shrink-0" />
+                    <CheckIcon
+                      aria-hidden
+                      className="text-aomi-accent-strong size-4 shrink-0"
+                    />
                   ) : null}
                 </button>
               );

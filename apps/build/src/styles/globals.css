@@ -93,18 +93,18 @@
   @apply bg-aomi-hover;
 }
 .composer-surface {
-  @apply border-aomi-border bg-aomi-surface rounded-shell duration-fast border transition-colors;
+  @apply border-aomi-border bg-aomi-raised rounded-shell duration-fast border transition-shadow;
 }
 .composer-surface:focus-within {
-  @apply border-aomi-ring;
+  @apply shadow-popover;
 }
-/* The composer card signals focus on its border, so its field draws none. */
-.composer-surface :focus-visible {
+/* The composer shadow signals text focus. Keep keyboard rings on its controls. */
+.composer-surface textarea:focus-visible {
   outline: none;
 }
 
 /* A selectable row in a panel (settings nav, Create with AI rail): the
-   shared nav row, grey on hover and a darker grey when selected. */
+   shared nav row, grey on hover and blue when selected. */
 .interactive-item {
   @apply aomi-nav-row text-aomi-muted rounded-control flex items-center gap-2 px-2.5 py-1.5 type-control duration-fast transition-colors;
 }
@@ -112,7 +112,7 @@
   @apply text-aomi-fg;
 }
 .interactive-item[data-active="true"] {
-  @apply text-aomi-fg font-medium;
+  @apply text-aomi-accent-strong font-medium;
 }
 
 .icon-button {
@@ -133,13 +133,12 @@
 .context-chip {
   @apply text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg rounded-control inline-flex items-center gap-1 px-2 py-1 type-control duration-fast transition-colors;
 }
+.context-chip:focus-visible {
+  @apply text-aomi-fg;
+}
 .context-chip--open,
 .context-chip--open:hover {
-  @apply bg-aomi-accent-subtle text-aomi-fg;
-}
-
-.menu-item--selected {
-  @apply bg-aomi-accent-subtle text-aomi-fg;
+  @apply bg-aomi-hover text-aomi-fg;
 }
 
 /* Markdown thread (agent responses) */

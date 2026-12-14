@@ -4,6 +4,7 @@ import {
   ChatCircleIcon,
   CircleNotchIcon,
   KeyIcon,
+  LockIcon,
   PlusIcon,
   SealCheckIcon,
 } from "@/icons/ui-icons";
@@ -27,7 +28,7 @@ export function VerificationMark({ verified }: { verified: boolean }) {
     <SealCheckIcon
       role="img"
       aria-label="Verified"
-      className="text-aomi-fg inline size-3.5 shrink-0 align-[-2px]"
+      className="text-aomi-accent-strong inline size-3.5 shrink-0 align-[-2px]"
     />
   ) : (
     <StatusPill tone="warning">Unverified</StatusPill>
@@ -45,7 +46,11 @@ export const RemovedMark = () => (
 );
 
 /** "by publisher" and Aomi's mark. */
-export function Publisher({ row }: { row: Pick<AomiPublicPackage, "id" | "verified"> }) {
+export function Publisher({
+  row,
+}: {
+  row: Pick<AomiPublicPackage, "id" | "verified">;
+}) {
   return (
     <span className="type-meta text-aomi-muted inline-flex shrink-0 items-center gap-1 whitespace-nowrap">
       by {publisher(row)}
@@ -66,7 +71,7 @@ export function PackageSummary({
   row: PackageSummaryRow;
   /** Greyed logo, for a package turned off in this account. */
   dimmed?: boolean;
-  /** Small mark after the publisher, e.g. a Private pill. */
+  /** Small mark after the publisher, e.g. a private lock. */
   badge?: ReactNode;
 }) {
   return (
@@ -101,7 +106,7 @@ export interface PackageActions {
  */
 function ActionLabel({ children }: { children: string }) {
   return (
-    <span className="grid grid-cols-[0fr] opacity-0 transition-[grid-template-columns,opacity] duration-slow ease-aomi group-hover:grid-cols-[1fr] group-hover:opacity-100 group-has-[:focus-visible]:grid-cols-[1fr] group-has-[:focus-visible]:opacity-100 motion-reduce:transition-none [@media(hover:none)]:hidden">
+    <span className="duration-slow ease-aomi grid grid-cols-[0fr] opacity-0 transition-[grid-template-columns,opacity] group-hover:grid-cols-[1fr] group-hover:opacity-100 group-has-[:focus-visible]:grid-cols-[1fr] group-has-[:focus-visible]:opacity-100 motion-reduce:transition-none [@media(hover:none)]:hidden">
       <span className="min-w-0 overflow-hidden">
         <span className="pl-1.5">{children}</span>
       </span>
@@ -109,7 +114,8 @@ function ActionLabel({ children }: { children: string }) {
   );
 }
 
-const ROW_ACTION = "gap-0 px-1.5 max-md:h-9 max-md:px-[11px]";
+const ROW_ACTION =
+  "text-aomi-muted group-data-selected:text-aomi-accent-strong gap-0 h-8 px-2 max-md:h-9 max-md:px-[11px]";
 
 function RowAction({
   row,
@@ -129,7 +135,7 @@ function RowAction({
     case "use":
       return (
         <AomiButton
-          variant="primary"
+          variant="ghost"
           size="sm"
           aria-label={`Use in chat: ${row.display_name}`}
           className={ROW_ACTION}
@@ -142,7 +148,7 @@ function RowAction({
     case "turn_on":
       return (
         <AomiButton
-          variant="primary"
+          variant="ghost"
           size="sm"
           aria-label={`Turn on ${row.display_name}`}
           className={ROW_ACTION}
@@ -193,7 +199,9 @@ export function CatalogRow({
       data-selected={selected || undefined}
       className={cn(
         "rounded-control group flex min-h-14 items-center pr-2.5 transition-colors",
-        selected ? "bg-aomi-accent-subtle" : "hover:bg-aomi-hover",
+        selected
+          ? "bg-aomi-accent-subtle text-aomi-accent-strong"
+          : "hover:bg-aomi-hover",
       )}
     >
       <button
@@ -201,6 +209,14 @@ export function CatalogRow({
         onClick={onSelect}
         aria-label={`Open ${row.display_name} details`}
         aria-current={selected || undefined}
+        aria-description={[
+          account && !account.listed && account.listing !== "delisted"
+            ? "Private package"
+            : null,
+          row.verified ? "Verified" : "Unverified",
+        ]
+          .filter(Boolean)
+          .join(", ")}
         className="rounded-control focus-visible:ring-aomi-ring flex min-w-0 flex-1 items-center gap-3 self-stretch px-2.5 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset"
       >
         <PackageSummary
@@ -210,7 +226,11 @@ export function CatalogRow({
             account?.listing === "delisted" ? (
               <RemovedMark />
             ) : account && !account.listed ? (
-              <StatusPill tone="accent">Private</StatusPill>
+              <LockIcon
+                role="img"
+                aria-label="Private"
+                className="text-aomi-muted size-3.5 shrink-0"
+              />
             ) : null
           }
         />

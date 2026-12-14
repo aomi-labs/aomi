@@ -1123,7 +1123,7 @@ describe("unified live transaction review", () => {
       screen.getByRole("region", {
         name: "Transactions to sign, in signing order",
       }),
-    ).toHaveClass("bg-aomi-surface");
+    ).toHaveClass("bg-aomi-well");
     expect(screen.getAllByTestId("activity-history-row")).toHaveLength(3);
     const expand = screen.getByRole("button", {
       name: "Show all 4 transactions",

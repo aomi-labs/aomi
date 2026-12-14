@@ -101,7 +101,7 @@ export function OnchainLink({
       href={explorer.href}
       {...props}
       className={cn(
-        "aui-md-a text-aomi-accent mx-0.5 inline-block max-w-full font-[450] no-underline underline-offset-2 [overflow-wrap:anywhere] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2",
+        "aui-md-a text-aomi-accent-strong mx-0.5 inline-block max-w-full font-[450] no-underline underline-offset-2 [overflow-wrap:anywhere] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2",
         className,
       )}
       target="_blank"

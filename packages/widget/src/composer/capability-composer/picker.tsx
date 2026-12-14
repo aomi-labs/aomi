@@ -282,13 +282,11 @@ export function CapabilityPicker({
                                 </span>
                               ) : null}
                             </span>
-                            <span className="ml-2 flex shrink-0 items-center gap-2">
-                              {item.kind !== "chain" ? (
-                                <SupportedChainStack chainIds={item.chainIds} />
-                              ) : null}
-                              <span className="bg-aomi-surface-2 text-aomi-muted type-label min-w-12 rounded-full px-2 py-1 text-center uppercase">
-                                {MENTION_NOUN[item.kind]}
-                              </span>
+                            {item.kind !== "chain" ? (
+                              <SupportedChainStack chainIds={item.chainIds} />
+                            ) : null}
+                            <span className="sr-only">
+                              {MENTION_NOUN[item.kind]}
                             </span>
                           </>
                         )}

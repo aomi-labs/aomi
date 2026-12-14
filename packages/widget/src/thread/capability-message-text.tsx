@@ -260,7 +260,7 @@ export const CapabilityMessageText: TextMessagePartComponent = ({ text }) => {
             }
             // Plain inline text on the line's baseline; an inline-flex box
             // would take its baseline from the icon and ride high.
-            className="text-aomi-accent mx-0.5 whitespace-nowrap font-medium"
+            className="text-aomi-accent-strong mx-0.5 whitespace-nowrap font-medium"
           >
             <segment.capability.Icon
               aria-hidden="true"

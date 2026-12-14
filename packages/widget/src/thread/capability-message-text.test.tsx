@@ -121,7 +121,7 @@ it("old_skill_mention_renders_as_package", () => {
     status: { type: "complete" },
   } as unknown as ComponentProps<typeof CapabilityMessageText>;
   const { container } = render(<CapabilityMessageText {...props} />);
-  const chip = container.querySelector(".text-aomi-accent");
+  const chip = container.querySelector(".text-aomi-accent-strong");
   expect(chip?.textContent).toBe("Aave");
   expect(chip?.querySelector("svg")).not.toBeNull();
   expect(container.textContent).toBe("Aave supply 5 USDC");
@@ -154,7 +154,7 @@ it("token_hint_round_trip_renders_a_token_chip", async () => {
     ),
   );
   const asset = render(<CapabilityMessageText {...props} />);
-  const chip = asset.container.querySelector(".text-aomi-accent");
+  const chip = asset.container.querySelector(".text-aomi-accent-strong");
   expect(chip?.textContent).toBe("SHIB");
   expect(chip?.querySelector('[data-token-mark="generic"]')).not.toBeNull();
   expect(chip?.querySelectorAll("svg")).toHaveLength(0);
@@ -173,7 +173,7 @@ it("token_hint_round_trip_renders_a_token_chip", async () => {
   );
   const scoped = render(<CapabilityMessageText {...props} />);
   const scopedChip = [
-    ...scoped.container.querySelectorAll(".text-aomi-accent"),
+    ...scoped.container.querySelectorAll(".text-aomi-accent-strong"),
   ].find((node) => node.textContent === "SHIB");
   expect(scopedChip?.querySelectorAll("svg")).toHaveLength(1);
 });
