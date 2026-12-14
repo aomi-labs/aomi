@@ -16,6 +16,7 @@ export default defineConfig([
     ...shared,
     entry: {
       index: "src/index.ts",
+      v2: "src/v2/index.ts",
       "browser-auth": "src/browser-auth.ts",
       viem: "src/viem.ts",
       solana: "src/solana.ts",

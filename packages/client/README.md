@@ -2,6 +2,52 @@
 
 TypeScript client for the Aomi on-chain agent backend. Works in Node.js and browsers.
 
+## Anonymous execution preview
+
+Use the separate `@aomi-labs/client/v2` entry for the public catalog and
+Build API. The example runs against staging. Supply an external sender
+you control. It simulates without paying, signing or broadcasting.
+
+```ts
+import { Aomi } from "@aomi-labs/client/v2";
+
+const client = new Aomi({ environment: "staging" });
+const result = await client.tx(
+  { chain: 8453, to: "0x000000000000000000000000000000000000dEaD", value: "0" },
+  { sender: process.env.SENDER! },
+);
+const build = result.singleBuild();
+console.log(build.effects, build.price, build.can);
+```
+
+Search with `client.tools.search("swap")`, inspect a tool with
+`client.tools.get(name)`, or read `client.tools.dsl()`. Pass a DSL
+`program` or JSON `plan` to `client.run`. Simulate explicitly in a program.
+`client.call(name, args, { sender, simulate: "evm" })` appends simulation
+for a package tool that returns staged steps. Use `"svm"` for Solana.
+Core evm_stage_* and svm_stage_* calls select their own family. Read-only
+calls return `result.value`. Check `result.builds` for zero or many Builds.
+
+A review URL contains a private credential. Share it only with the intended
+reviewer. To resume, store `build.exportHandle()` in secret storage and
+use `client.builds.restore(handle)`. The handle grants access to the
+entire run. Default Build JSON omits both credentials. For a replay, pass
+the original explicit `idempotencyKey` and `replay: build.exportHandle()`
+with the same inputs. If the first response was lost, the key alone cannot
+recover the run.
+
+`build.retrieve()` returns unsigned transactions and a receipt. Without
+a payer it throws `PaymentRequired` on a priced, unpaid Build. Its
+`x402` getter exposes the challenge header. For automatic checkout pass
+`{ payment: { method: x402(wallets, { network, asset, payTo }), maxPrice: "0.05" } }`
+to retrieve. Import `x402` from the same entry. Pin the expected CAIP-2
+network, USDC contract or mint, and recipient independently. Prices are
+decimal USDC strings. A staging server can also offer mainnet payments.
+Refresh after a lost response before attempting another payment.
+
+The preview rejects account credentials. The rest of this guide describes
+the existing root import.
+
 The production API is `https://aomi.chat`; pass it as `baseUrl` (the CLI
 uses it by default).
 
