@@ -180,6 +180,32 @@ async function toBackend(
   });
 }
 
+export function scopedBearer(
+  ctx: PortalContext,
+  request: Request,
+  principal: Exclude<Principal, { kind: "none" }>,
+  scopes: readonly string[],
+  resource: string,
+  service: "agent" | "payment",
+  grantId?: string,
+) {
+  const oauth = principal.kind === "oauth" ? principal : null;
+  return mint(ctx, request, {
+    role: "user",
+    subject: principal.accountId,
+    audience: service === "payment" ? "aomi-payment" : "aomi-api-server",
+    ttlSeconds: ACCOUNT_BEARER_TTL_SECONDS,
+    delegated: {
+      scope: scopes.join(" "),
+      resource,
+      ...callerClaims(principal),
+      grant_id: grantId,
+      // A raw session token never enters an internal assertion; only the fact that one exists.
+      sid: !oauth || oauth.sessionBound ? "session-bound" : undefined,
+    },
+  });
+}
+
 /** The agent API or payment service, with a bearer scoped to both the resource and the service. */
 async function toScopedApi(
   request: Request,
@@ -196,26 +222,17 @@ async function toScopedApi(
   const upstreamPath = locked ? `/v1/mcp/${locked}` : isMcp ? "/v1/mcp" : pathname;
   const upstreamResource = isMcp ? `${ctx.resources.portalOrigin}${upstreamPath}` : resource;
   const oauth = principal.kind === "oauth" ? principal : null;
-  const bearer = await mint(ctx, request, {
-    role: "user",
-    subject: principal.accountId,
-    audience: service === "payment" ? "aomi-payment" : "aomi-api-server",
-    ttlSeconds: ACCOUNT_BEARER_TTL_SECONDS,
-    delegated: {
-      scope: scopes.join(" "),
-      resource: upstreamResource,
-      ...callerClaims(principal),
-      grant_id: oauth?.grantId,
-      // A raw session token never enters an internal assertion; only the fact that one exists.
-      sid: !oauth || oauth.sessionBound ? "session-bound" : undefined,
-    },
-  });
+  const checkout = spends(call);
+  const budget = checkout && oauth ? checkoutBudget(oauth, scopes) : undefined;
+  // A token jti changes on refresh. Use the same account/client budget as REST.
+  const bearer = await scopedBearer(ctx, request, principal, scopes, upstreamResource, service,
+    checkout ? undefined : oauth?.grantId);
   const send = (attempt: Request) =>
     proxy(attempt, target(serviceOrigin(ctx, service), upstreamPath, search), {
       fetchImpl: ctx.fetchImpl,
       headers: AGENT_API_HEADERS,
       bearer,
-      set: { ...threadId(request), ...grantBudget(oauth, call) },
+      set: { ...threadId(request), ...budget },
     });
   return service === "agent"
     ? untilLoaded(request, send, ctx.wait)
@@ -227,8 +244,9 @@ async function toScopedApi(
  * `x-aomi-run-budget-microusd`. From the verified token only: clients cannot
  * send these headers, which are not on `AGENT_API_HEADERS`.
  */
-function grantBudget(principal: Extract<Principal, { kind: "oauth" }> | null, call: McpCall | null) {
-  if (!principal?.budget || !spends(call)) return undefined;
+export function checkoutBudget(principal: Extract<Principal, { kind: "oauth" }>, scopes: readonly string[]) {
+  if (!principal.budget || !principal.clientId || principal.guest)
+    throw new PrincipalError(403, "insufficient_scope", [...scopes]);
   return {
     "x-aomi-grant-budget-microusd": String(principal.budget.microusd),
     "x-aomi-grant-budget-period": principal.budget.period,

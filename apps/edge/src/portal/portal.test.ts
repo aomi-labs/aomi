@@ -1018,7 +1018,7 @@ describe("portal surface: per-tool scopes on the one Aomi MCP", () => {
       headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), "content-type": "application/json" },
       body: JSON.stringify({ jsonrpc: "2.0", id: 7, method: "tools/call", params: { name, arguments: args } }),
     });
-  const token = (scope: string) => oauthToken({ sub: "user", scope, aud: `${PORTAL}/v1/mcp` });
+  const token = (scope: string) => oauthToken({ sub: "user", scope, aud: `${PORTAL}/v1/mcp`, budget: { microusd: 20_000_000, period: "day" } });
 
   it.each([
     ["a batch", '[{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"aomi_commit"}}]'],
@@ -1043,21 +1043,23 @@ describe("portal surface: per-tool scopes on the one Aomi MCP", () => {
     expect((await call(await budgeted(), name)).status).toBe(200);
     expect(seen[0].headers["x-aomi-grant-budget-microusd"]).toBe("20000000");
     expect(seen[0].headers["x-aomi-grant-budget-period"]).toBe("day");
+    expect((await upstreamBearer(seen[0])).payload.grant_id).toBeUndefined();
   });
 
   it("sends no budget on a call that does not spend, for a grant without one, or from the client", async () => {
     await call(await budgeted(), "aomi_read");
     await call(await budgeted(), "aomi_chat");
-    await portal("/v1/mcp", {
+    const refused = await portal("/v1/mcp", {
       method: "POST",
       headers: {
-        authorization: `Bearer ${await token("aomi:act")}`,
+        authorization: `Bearer ${await oauthToken({ sub: "user", scope: "aomi:act", aud: `${PORTAL}/v1/mcp` })}`,
         "content-type": "application/json",
         "x-aomi-grant-budget-microusd": "100000000",
       },
       body: JSON.stringify({ jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "aomi_retrieve" } }),
     });
-    expect(seen).toHaveLength(3);
+    expect(refused.status).toBe(403);
+    expect(seen).toHaveLength(2);
     for (const upstream of seen) expect(upstream.headers["x-aomi-grant-budget-microusd"]).toBeUndefined();
   });
 
@@ -2486,5 +2488,43 @@ describe("dedicated agent MCP host", () => {
       expect(seen.at(-1)!.headers["payment-signature"]).toBe("sig");
     }
     expect(seen).toHaveLength(2);
+  });
+});
+
+describe("Build REST OAuth", () => {
+  const build = "/v1/builds/bld_" + "1".repeat(32);
+  const budget = { microusd: 5000000, period: "day" };
+  async function send(path: string, scope: string, options: { audience?: string; budget?: unknown; guest?: boolean } = {}) {
+    const token = await oauthToken({
+      sub: "user", scope, aud: PORTAL + (options.audience ?? "/v1/pipeline"),
+      budget: options.budget, guest: options.guest,
+    });
+    return handleRequest(new Request("https://api.example" + path, {
+      method: path === build ? "GET" : "POST",
+      headers: { authorization: "Bearer " + token, "idempotency-key": "key",
+        "x-aomi-grant-budget-microusd": "999999999", cookie: "session=user" },
+    }), { ...env, BETTER_AUTH_URL: PORTAL }, world);
+  }
+
+  it.each([
+    ["/v1/run", "aomi:read"],
+    [build, "aomi:read"],
+    [build + "/retrieve", "aomi:act"],
+    [build + "/commit", "aomi:execute"],
+  ])("exchanges a REST grant for the scope of %s", async (path, scope) => {
+    const response = await send(path, "aomi:execute", { budget, audience: "/v1" });
+    expect(response.status).toBe(200);
+    const { payload } = await upstreamBearer(seen[0]);
+    expect(payload).toMatchObject({ sub: "acct-user", auth_source: "oauth", scope, client_id: "client-1", resource: PORTAL + "/v1/pipeline" });
+    expect(payload.grant_id).toBeUndefined();
+    expect(seen[0].headers.cookie).toBeUndefined();
+    expect(seen[0].headers["x-aomi-grant-budget-microusd"]).toBe(scope === "aomi:read" ? undefined : "5000000");
+  });
+  it("rejects cross-audience, guest, insufficient and unbudgeted grants before forwarding", async () => {
+    expect((await send(build, "aomi:read", { audience: "/v1/mcp" })).status).toBe(401);
+    expect((await send(build, "aomi:read", { guest: true })).status).toBe(401);
+    expect((await send(build + "/commit", "aomi:act", { budget })).status).toBe(403);
+    expect((await send(build + "/retrieve", "aomi:act")).status).toBe(403);
+    expect(seen).toHaveLength(0);
   });
 });

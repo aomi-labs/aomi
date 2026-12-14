@@ -17,11 +17,11 @@ venue-specific URL.
   the hosted-agent availability probe and the manager cutover switch.
 - `src/api/routes.ts`: the One Aomi HTTP mirror on the API Server
   (`/v1/catalog*`, `/v1/run`, `/v1/builds/bld_…` and its `retrieve` and
-  `commit`), each path with its own methods. The edge checks no credential
-  there: the caller's `Authorization` (an account token or `Bearer cap_…`)
-  and `Payment-Signature` pass through untouched, cookies and router headers
-  never do, and `Payment-Required` and `Payment-Response` come back. Any
-  origin may call it without credentials.
+  `commit`), each path with its own methods. The Edge exchanges REST OAuth
+  credentials for scoped assertions. A signed budget is required for OAuth
+  checkout. Build capabilities and x402 proofs pass through. Cookies and
+  caller-supplied budget headers are stripped. The payment challenge and
+  receipt headers remain visible to browser clients.
 - `src/api/x402.ts`: `/.well-known/x402`, which lists
   `POST /v1/builds/{id}/retrieve` as the one paid resource (x402 v2, USDC,
   outcome-priced) and points at `https://aomi.dev/skill.md`.
