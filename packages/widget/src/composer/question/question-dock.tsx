@@ -259,7 +259,10 @@ function Question({
                   ease: [0.22, 1, 0.36, 1],
                 }}
                 style={{ maxHeight: "min(34dvh, 214px)" }}
-                className="mt-3 min-h-0 min-w-0 scroll-py-9 overflow-y-auto overscroll-contain [scrollbar-width:none]"
+                className={cn(
+                  "min-h-0 min-w-0 scroll-py-9 overflow-y-auto overscroll-contain [scrollbar-width:none]",
+                  field.description && !scope ? "mt-0.5" : "mt-3",
+                )}
               >
                 <div>
                   {field.description && (

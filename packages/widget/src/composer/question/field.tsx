@@ -240,7 +240,7 @@ function QuantityField({ field, draft, change, choices }: Props) {
                 display.length > 10 ? "type-title" : "type-amount",
               )}
             />
-            <span className="type-section-page text-aomi-muted max-w-[40%] shrink-0 truncate">
+            <span className="type-section-page text-aomi-muted max-w-[40cqw] shrink-0 truncate">
               {symbol}
             </span>
           </label>
