@@ -39,6 +39,12 @@ Interrupt responses carry `terminal_turn` with the requested turn's actual
 pages. `stopped_turn_id` is present only for an interrupted turn. These
 acknowledgements preserve the ordered cursor and do not fabricate ledger events.
 
+Reopening a turn waiting for user input resumes its stream so that expiry
+and answers from other tabs reach the composer. The session displays only
+the latest action revision and remembers every observed event ID. Replaying
+earlier revisions during Stop or cursor recovery cannot reopen the question.
+Unknown events still have to arrive in sequence.
+
 An interrupted outcome freezes partial text and restores the composer. If
 completion or failure wins the race with Stop, its answer and terminal status
 remain intact, and a completed answer retains its Rerun identity. The client

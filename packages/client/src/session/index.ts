@@ -478,8 +478,16 @@ export class ClientSession {
   async fetchCurrentState(): Promise<void> {
     const page = await this.sync();
     if (this.isTerminal()) this.finish();
-    else if (this.turnState && this.turnState !== "awaiting_action") {
-      this.startStreaming();
+    else if (this.turnState) {
+      // A restored question can expire or be answered in another tab.
+      // Keep listening for the action revision and the following turn state.
+      const lastAction = this.events.findLast(
+        (event) => event.type === "action" && event.turn_id === this.turnId,
+      );
+      if (
+        this.turnState !== "awaiting_action" ||
+        (lastAction?.type === "action" && lastAction.request.type === "user_input")
+      ) this.startStreaming();
     }
     if (page.has_more) this.startStreaming();
   }
@@ -1127,7 +1135,8 @@ export class ClientSession {
       return false;
     }
     this.events.splice(index, 1);
-    this.eventIds.delete(current.event_id);
+    // Only the latest revision is displayed. Stop and cursor recovery replay
+    // earlier revisions, so their durable event IDs must remain seen.
     const insertion = this.events.findIndex(
       (event) => event.sequence > action.sequence,
     );

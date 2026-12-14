@@ -68,8 +68,24 @@ vi.mock("@/composer/capability-composer/provider", () => ({
     hintsEnabled: false,
   }),
 }));
+vi.mock("@/composer/capability-composer/catalog", () => ({
+  useCapabilityCatalog: () => [],
+}));
 vi.mock("@/composer/capability-composer/input", () => ({
-  CapabilityMentionInput: () => <ComposerPrimitive.Input />,
+  CapabilityMentionInput: ({
+    reply,
+  }: {
+    reply?: import("@/composer/question/question-dock").QuestionReply;
+  }) =>
+    reply ? (
+      <input
+        aria-label="Reply"
+        value={reply.value}
+        onChange={(e) => reply.setText(e.target.value)}
+      />
+    ) : (
+      <ComposerPrimitive.Input />
+    ),
 }));
 vi.mock("./assistant-turn-parts", () => ({
   AssistantTurnParts: () => {
@@ -127,7 +143,8 @@ function Fixture({
   const native = useExternalStoreRuntime({
     messages,
     isLoading: loading,
-    isRunning: false,
+    isRunning: api?.isRunning ?? false,
+    onCancel: async () => {},
     onNew,
     convertMessage: identity,
   });
@@ -182,6 +199,55 @@ afterEach(() => {
   else Reflect.deleteProperty(HTMLElement.prototype, "scrollTo");
 });
 describe("thread rendering under live runtime updates", () => {
+  it("keeps Stop available for unanswered questions even with a draft reply", () => {
+    const cancelGeneration = vi.fn();
+    const respondToAction = vi.fn();
+    const view = render(
+      <Fixture
+        api={api({
+          isRunning: true,
+          isSubmitting: false,
+          turnState: "awaiting_action",
+          cancelGeneration,
+          respondToAction,
+          actionAttempts: new Map(),
+          pendingActions: [
+            {
+              type: "action",
+              id: "question",
+              state: "pending",
+              revision: 0,
+              turn_id: "turn-1",
+              request: {
+                type: "user_input",
+                kind: "form",
+                title: "Swap",
+                call_id: "amount",
+                fields: [
+                  {
+                    name: "size",
+                    label: "Size",
+                    field_type: "text",
+                    required: true,
+                  },
+                ],
+              },
+            } as AomiRuntimeApi["pendingActions"][number],
+          ],
+        })}
+      />,
+    );
+    const stop = () => view.getByRole("button", { name: "Stop generating" });
+    expect(stop()).toBeEnabled();
+    fireEvent.change(view.getByLabelText("Reply"), {
+      target: { value: "Wait" },
+    });
+    expect(view.getByRole("button", { name: "Submit answer" })).toBeEnabled();
+    fireEvent.click(stop());
+    expect(cancelGeneration).toHaveBeenCalledTimes(1);
+    expect(respondToAction).not.toHaveBeenCalled();
+  });
+
   it("keeps catalog/provider work stable on unrelated event/status snapshots while native messages still update", async () => {
     const view = render(<Fixture api={api()} />);
     await waitFor(() => expect(view.getByText("Saved answer")).toBeVisible());

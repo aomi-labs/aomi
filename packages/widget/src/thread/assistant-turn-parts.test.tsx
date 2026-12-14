@@ -700,6 +700,29 @@ describe("AssistantTurnParts lifecycle", () => {
     expect(view.queryByText("Review in Activity")).toBeNull();
   });
 
+  it("does not ask for a signature between question expiry and turn settlement", () => {
+    state.turnState = "awaiting_action";
+    state.events = [
+      {
+        type: "turn_state_changed",
+        turn_id: "turn-1",
+        state: "awaiting_action",
+      },
+      {
+        type: "action",
+        turn_id: "turn-1",
+        state: "expired",
+        request: { type: "user_input" },
+      },
+    ];
+    const view = render(<AssistantTurnParts />);
+    expect(view.queryByText("Waiting for your signature")).toBeNull();
+    expect(view.getByText("Working")).toBeInTheDocument();
+    state.pendingActions = [{ turn_id: "turn-1", request: { type: "sign" } }];
+    view.rerender(<AssistantTurnParts />);
+    expect(view.getByText("Waiting for your signature")).toBeInTheDocument();
+  });
+
   it("shows 'Waiting for your input' instead of 'Waiting for your signature' when awaiting a user_input action", () => {
     state.running = false;
     state.turnState = "awaiting_action";

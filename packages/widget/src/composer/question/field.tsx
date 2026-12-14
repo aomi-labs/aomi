@@ -2,7 +2,7 @@ import { formatUnits, parseUnits } from "viem";
 import { chainName, formatUsd } from "@/portfolio/model";
 import { traceIcon } from "@/thread/trace-icons";
 import { groupedExact, shownAmount } from "@/lib/amount";
-import { useId, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { CheckIcon } from "@/icons/ui-icons";
 import { AomiButton } from "@/ui/aomi/button";
@@ -104,6 +104,13 @@ function Slider({
 
 function QuantityField({ field, draft, change, choices }: Props) {
   const [editing, setEditing] = useState(false);
+  const [fromSlider, setFromSlider] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  // Expanding a compact preset replaces the input value and resets its caret.
+  // Select after that render so typing replaces the whole preset.
+  useLayoutEffect(() => {
+    if (editing && fromSlider) input.current?.select();
+  }, [editing, fromSlider]);
   const hintId = useId();
   const q = field.quantity!;
   const split = field.field_type === "split";
@@ -166,9 +173,25 @@ function QuantityField({ field, draft, change, choices }: Props) {
   const max = q.max ? parseUnits(q.max, q.decimals) : undefined;
   const min = q.min ? parseUnits(q.min, q.decimals) : BigInt(0);
   const amount = parsed ?? min;
-  const setUnits = (n: bigint) => change(formatUnits(n, q.decimals));
-  const display = editing ? text : groupedExact(text);
+  const setUnits = (n: bigint) => {
+    setFromSlider(true);
+    change(formatUnits(n, q.decimals));
+  };
   const bounded = max !== undefined && max > min;
+  // Keep the same decimal columns across a drag, including exact presets.
+  // Editing and submission always use the full token amount.
+  const dropped = bounded
+    ? Math.min(q.decimals, Math.max(0, (max - min).toString().length - 4))
+    : 0;
+  const scale = BigInt(10) ** BigInt(dropped);
+  const places = q.decimals - dropped;
+  const [whole, fraction = ""] = text.split(".");
+  const preview =
+    fromSlider && parsed !== undefined && parsed >= scale
+      ? whole +
+        (places ? "." + fraction.slice(0, places).padEnd(places, "0") : "")
+      : text;
+  const display = editing ? text : groupedExact(preview);
   const steps = bounded ? Math.min(100, Number(max - min)) : 100;
   const percent = bounded
     ? Number((amount * BigInt(10000) + max / BigInt(2)) / max) / 100
@@ -194,15 +217,22 @@ function QuantityField({ field, draft, change, choices }: Props) {
           <label className="flex min-h-10 min-w-0 max-w-full items-center gap-2">
             {Icon && <Icon className="size-6 shrink-0" />}
             <input
+              ref={input}
               aria-label={field.label}
               aria-invalid={Boolean(hint)}
               aria-describedby={hint ? hintId : undefined}
+              title={
+                preview !== text ? groupedExact(text) + " " + symbol : undefined
+              }
               inputMode="decimal"
               placeholder="0"
               value={display}
               onFocus={() => setEditing(true)}
               onBlur={() => setEditing(false)}
-              onChange={(e) => change(e.target.value)}
+              onChange={(e) => {
+                setFromSlider(false);
+                change(e.target.value);
+              }}
               style={{ width: Math.max(1, display.length) + 0.25 + "ch" }}
               className={cn(
                 "min-w-0 bg-transparent tabular-nums outline-none [field-sizing:content] focus:shadow-[0_1px_var(--aomi-border)] supports-[field-sizing:content]:!w-auto",
@@ -256,15 +286,6 @@ function QuantityField({ field, draft, change, choices }: Props) {
               const preset = stops.get(n);
               if (preset !== undefined) return setUnits(preset);
               const raw = min + ((max - min) * BigInt(n)) / BigInt(steps);
-              // Keep drag values readable. Endpoints and preset buttons stay exact.
-              const scale =
-                BigInt(10) **
-                BigInt(
-                  Math.min(
-                    q.decimals,
-                    Math.max(0, (max - min).toString().length - 4),
-                  ),
-                );
               const rounded = (raw / scale) * scale;
               setUnits(n === steps || rounded <= min ? raw : rounded);
             }}

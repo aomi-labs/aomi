@@ -147,7 +147,9 @@ function Question({
     (field.required || Boolean(String(drafts[step] ?? "").trim()));
   const last = step === fields.length - 1;
   const busy =
-    sending || runtime.actionAttempts.get(action.id)?.state === "responding";
+    sending ||
+    Boolean(runtime.isStopping) ||
+    runtime.actionAttempts.get(action.id)?.state === "responding";
 
   async function send(skip: boolean) {
     if (!present || busy || (!skip && invalid)) return;

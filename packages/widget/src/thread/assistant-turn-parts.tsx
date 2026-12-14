@@ -233,6 +233,7 @@ export function turnParts({
     turnId,
     continuationTurnIds,
     live,
+    walletContinuation,
     waiting,
     outcome,
     pausedAtWorkLimit,
@@ -261,6 +262,7 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
     turnId,
     continuationTurnIds,
     live,
+    walletContinuation,
     waiting,
     outcome,
     pausedAtWorkLimit,
@@ -306,14 +308,19 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
   const leaving =
     !hasTrace && outcome === "complete" && lastLive.current === messageId;
   const activity = useActivityPanel();
-  const waitingForInput =
-    waiting &&
-    runtime?.pendingActions.some(
-      (action) =>
-        (action.turn_id === turnId ||
-          (action.turn_id !== null && continuationTurnIds.includes(action.turn_id))) &&
-        action.request.type === "user_input",
-    );
+  // An answer or expiry can arrive before the next turn state. During that
+  // gap there is nothing to sign unless a wallet action actually remains.
+  const pending = waiting
+    ? runtime?.pendingActions.filter(
+        (action) =>
+          action.turn_id === turnId ||
+          (action.turn_id !== null &&
+            continuationTurnIds.includes(action.turn_id)),
+      )
+    : undefined;
+  const waitingForInput = pending?.some(
+    (action) => action.request.type === "user_input",
+  );
   return (
     <>
       {(hasTrace || waitingForInput || leaving) && (
@@ -328,7 +335,7 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
           items={traceItems}
           revealed={traceItems.length}
           collapseReady={!live}
-          waiting={waiting}
+          waiting={waiting && (Boolean(pending?.length) || walletContinuation)}
           waitingLabel={waitingForInput ? "Waiting for your input" : undefined}
           sending={sending}
           leaving={leaving}

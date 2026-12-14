@@ -633,19 +633,65 @@ describe("Composer questions", () => {
     // 50% of the maximum falls at step 44 on this track.
     fireEvent.pointerDown(slider);
     move("43");
-    expect(input).toHaveValue("0.500000000000000001");
+    expect(input).toHaveValue("0.5000");
     expect(screen.getAllByText("50%")).toHaveLength(2);
     move("46");
-    expect(input).toHaveValue("0.514");
+    expect(input).toHaveValue("0.5140");
     move("45");
     fireEvent.pointerUp(slider);
-    expect(input).toHaveValue("0.500000000000000001");
+    expect(input).toHaveValue("0.5000");
     fireEvent.keyDown(slider, { key: "ArrowRight" });
     move("45");
-    expect(input).toHaveValue("0.505");
+    expect(input).toHaveValue("0.5050");
     click("50%");
+    expect(input).toHaveValue("0.5000");
+    expect(input).toHaveAttribute("title", "0.500000000000000001 ETH");
+    fireEvent.focus(input);
+    expect(input).toHaveValue("0.500000000000000001");
+    fireEvent.blur(input);
+    expect(input).toHaveValue("0.5000");
     click("Continue");
     reply({ size: "0.500000000000000001" });
+  });
+  it("keeps the decimal width of small ETH amounts steady through snaps and Max", () => {
+    open({
+      ...formRequest,
+      fields: [
+        {
+          name: "size",
+          label: "Size",
+          field_type: "amount",
+          required: true,
+          quantity: { token: "ETH", decimals: 18, max: "0.000527214599" },
+        },
+      ],
+    });
+    const slider = screen.getByRole("slider");
+    const input = screen.getByRole("textbox", { name: "Size" });
+    fireEvent.pointerDown(slider);
+    for (const [step, shown] of [
+      ["47", "0.0002477"],
+      ["49", "0.0002636"],
+      ["51", "0.0002636"],
+      ["53", "0.0002794"],
+      ["100", "0.0005272"],
+    ]) {
+      fireEvent.change(slider, { target: { value: step } });
+      expect(input).toHaveValue(shown);
+      expect(input).toHaveClass("type-amount");
+    }
+    fireEvent.pointerUp(slider);
+    fireEvent.focus(input);
+    expect(input).toHaveValue("0.000527214599");
+    expect(input).toMatchObject({
+      selectionStart: 0,
+      selectionEnd: "0.000527214599".length,
+    });
+    fireEvent.change(input, { target: { value: "0.0002636072994" } });
+    fireEvent.blur(input);
+    expect(input).toHaveValue("0.0002636072994");
+    click("Continue");
+    reply({ size: "0.0002636072994" });
   });
   it("requires explicit values and preserves exact token units with a two-way split", () => {
     const quantity = {

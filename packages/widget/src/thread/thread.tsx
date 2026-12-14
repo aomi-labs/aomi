@@ -594,18 +594,7 @@ const ComposerAction: FC<{ answering?: boolean }> = ({ answering }) => {
       {/* Spacer — only when no inline controls */}
       {!composerControl.enabled && <div className="flex-1" />}
 
-      <div className="shrink-0">
-        {answering && (
-          <Button
-            type="submit"
-            variant="default"
-            size="icon"
-            aria-label="Submit answer"
-            className="aui-composer-send bg-(--aomi-g4) text-(--aomi-paper) hover:bg-(--aomi-g4-hover) mr-2 size-8 shrink-0 rounded-full md:mr-2.5"
-          >
-            <ArrowUpIcon className="size-4" />
-          </Button>
-        )}
+      <div className="flex shrink-0 items-center">
         {answering === undefined && (!running || followUp) && (
           <ComposerPrimitive.Send asChild>
             <Button
@@ -630,14 +619,19 @@ const ComposerAction: FC<{ answering?: boolean }> = ({ answering }) => {
           </ComposerPrimitive.Send>
         )}
 
-        {!answering && running && !followUp && (
+        {running && !followUp && (
           <ComposerPrimitive.Cancel asChild>
             <Button
               type="button"
               variant="default"
               size="icon"
               data-testid={testIds.stop}
-              className="aui-composer-cancel bg-(--aomi-g4) text-(--aomi-paper) hover:bg-(--aomi-g4-hover) mr-2 size-8 shrink-0 rounded-full transition-colors md:mr-2.5"
+              className={cn(
+                "aui-composer-cancel mr-2 size-8 shrink-0 rounded-full transition-colors md:mr-2.5",
+                answering
+                  ? "bg-aomi-surface-2 text-aomi-fg hover:bg-aomi-hover"
+                  : "bg-(--aomi-g4) text-(--aomi-paper) hover:bg-(--aomi-g4-hover)",
+              )}
               aria-label={
                 aomiRuntime?.isStopping
                   ? "Stopping generation"
@@ -664,6 +658,18 @@ const ComposerAction: FC<{ answering?: boolean }> = ({ answering }) => {
               )}
             </Button>
           </ComposerPrimitive.Cancel>
+        )}
+        {answering && (
+          <Button
+            type="submit"
+            variant="default"
+            size="icon"
+            aria-label="Submit answer"
+            disabled={Boolean(aomiRuntime?.isStopping)}
+            className="aui-composer-send bg-(--aomi-g4) text-(--aomi-paper) hover:bg-(--aomi-g4-hover) mr-2 size-8 shrink-0 rounded-full md:mr-2.5"
+          >
+            <ArrowUpIcon className="size-4" />
+          </Button>
         )}
       </div>
     </div>

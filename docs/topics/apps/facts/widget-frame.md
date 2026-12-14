@@ -156,6 +156,10 @@ React chat widget and for first-party host composition.
   inline hint. A valid amount shows an approximate USD value only when the
   portfolio has a price for one matching asset. Amount and split sliders
   snap to nearby presets during pointer drags. Keyboard steps stay free.
+  The slider keeps a consistent decimal width. Focus or hover reveals the
+  full preset value, which is also the value submitted. Typed amounts retain
+  their precision. Stop remains available while composing a written answer.
+  A resolved question does not imply a pending wallet signature.
   Written replies include a valid selection when present and omit invalid
   or zero token amounts.
   Ordinary chat drafts stay separate. Skipping rejects the whole form.

@@ -184,8 +184,10 @@ it("restores saved token marks by deployment and shares the lookup across tags",
   searchTokens.mockClear().mockImplementation(async ({ q }) => ({
     results: [
       {
-        symbol: q,
-        icon: "token:" + q.toLowerCase() + "-registry",
+        // Non-native lookups use the mint. Even if search returns USDC for
+        // a different case, the mark must match the exact saved deployment.
+        symbol: q === "SOL" ? "SOL" : "USDC",
+        icon: q === "SOL" ? "token:sol-registry" : "token:usdc-registry",
         deployments: [{ chain, address: q === "SOL" ? "native" : mint }],
       },
     ],
@@ -193,11 +195,12 @@ it("restores saved token marks by deployment and shares the lookup across tags",
   hints.value = [
     { kind: "token", label: "USDC", id: chain + "/" + mint },
     { kind: "token", label: "SOL", id: "solana:mainnet/native" },
+    { kind: "token", label: "USDC", id: chain + "/" + mint },
     { kind: "token", label: "USDC", id: chain + "/" + mint.toLowerCase() },
   ];
   const props = {
     type: "text",
-    text: "swap $USDC to $SOL, check $USDC",
+    text: "swap $USDC to $SOL, check $USDC and $USDC",
     status: { type: "complete" },
   } as unknown as ComponentProps<typeof CapabilityMessageText>;
   const { container } = render(<CapabilityMessageText {...props} />);
@@ -209,8 +212,11 @@ it("restores saved token marks by deployment and shares the lookup across tags",
     ).toEqual([
       "/api/tokens/usdc-registry/icon",
       "/api/tokens/sol-registry/icon",
+      "/api/tokens/usdc-registry/icon",
       "generic",
     ]),
   );
-  expect(searchTokens).toHaveBeenCalledTimes(2);
+  expect(searchTokens.mock.calls.map(([params]) => params.q).sort()).toEqual(
+    [mint, "SOL", mint.toLowerCase()].sort(),
+  );
 });
