@@ -49,6 +49,13 @@ const AGENT_COLORS = ["var(--aomi-accent)", "var(--aomi-pink)"];
 /** Beat after completion before an untouched row folds (lets the check land). */
 const FOLD_DELAY_MS = 900;
 
+/**
+ * Quiet time after the newest step before the row says the child is still
+ * working. Steps land only when complete, so a long model reply shows no new
+ * step until it finishes.
+ */
+const IDLE_HINT_SECONDS = 10;
+
 const asRecord = (value: unknown): Record<string, unknown> | undefined =>
   typeof value === "object" && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -285,11 +292,11 @@ const formatCounter = (steps: number, seconds: number | null): string =>
     .join(" · ");
 
 /**
- * Elapsed wall-clock since the run started, re-read once a second while it is
- * live. The tick is information rather than decoration, so it runs under
+ * Wall-clock, re-read once a second while the run is live. The tick is
+ * information rather than decoration, so it runs under
  * `prefers-reduced-motion` too — only the pulsing marker stands still there.
  */
-const useElapsedSeconds = (startedAt: number, live: boolean): number => {
+const useNow = (live: boolean): number => {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!live) return;
@@ -297,8 +304,11 @@ const useElapsedSeconds = (startedAt: number, live: boolean): number => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, [live]);
-  return Math.max(0, Math.round((now - startedAt) / 1000));
+  return now;
 };
+
+const secondsSince = (now: number, at: number): number =>
+  Math.max(0, Math.round((now - at) / 1000));
 
 export type WorkingAgentProps = {
   agentId: string;
@@ -363,14 +373,23 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
     animatedCount.current = Math.max(animatedCount.current, steps.length);
   }, [animate, steps.length]);
 
-  const elapsedSeconds = useElapsedSeconds(startedAt, live);
+  const now = useNow(live);
   const seconds = live
     ? startedAt > 0
-      ? elapsedSeconds
+      ? secondsSince(now, startedAt)
       : null
     : run?.durationMs != null
       ? Math.max(1, Math.round(run.durationMs / 1000))
       : null;
+
+  // Between steps the child is waiting on its model or a tool; say so once the
+  // quiet outlasts a normal step, so a long reply never reads as a hang.
+  const idleSeconds =
+    live && run?.lastActivityAt ? secondsSince(now, run.lastActivityAt) : 0;
+  const idleHint =
+    idleSeconds >= IDLE_HINT_SECONDS
+      ? `working · last step ${idleSeconds}s ago`
+      : undefined;
 
   const latest = steps.length > 0 ? steps[steps.length - 1] : undefined;
   const latestTitle = useMemo(
@@ -386,7 +405,7 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
   const summary = live
     ? open
       ? undefined
-      : (latestTitle ?? "starting…")
+      : (idleHint ?? latestTitle ?? "starting…")
     : (completedSummary ??
       (showsStagedSummary ? `Staged ${stagedCount}` : undefined));
   const summaryShimmers = live && !open && active;
@@ -474,7 +493,7 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
           {/* The rail: the only thing marking whose steps these are. */}
           <div className="aui-working-agent-rail border-aomi-border mb-1.5 ml-[7px] mt-0.5 flex flex-col gap-0.5 border-l pl-[17px]">
             {steps.map((step, i) => {
-              const newest = i === steps.length - 1;
+              const newest = i === steps.length - 1 && !idleHint;
               const childActive = active && live && open && newest;
               const childAnimate = i >= animatedCount.current;
               if (step.kind === "note") {
@@ -512,6 +531,18 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
                 />
               );
             })}
+            {idleHint && (
+              <div
+                className={cn(
+                  "aui-working-agent-idle type-meta py-1 pl-6 leading-5",
+                  active
+                    ? "aui-working-shimmer font-medium"
+                    : "text-aomi-muted",
+                )}
+              >
+                {idleHint}
+              </div>
+            )}
           </div>
         </div>
       </div>

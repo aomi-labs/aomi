@@ -37,6 +37,8 @@ export type TaskRunState = {
   agent: string;
   status: TaskRunStatus;
   startedAt: number;
+  /** When the newest step arrived (epoch ms); absent before the first step. */
+  lastActivityAt?: number;
   phase?: string;
   elapsedMs?: number;
   steps: TaskRunStep[];
@@ -154,6 +156,10 @@ export function selectTaskRuns(
           runs[event.agent_id] = {
             ...current,
             steps: insertStep(current.steps, event),
+            lastActivityAt: Math.max(
+              current.lastActivityAt ?? 0,
+              parseTimestamp(event.occurred_at),
+            ),
           };
           break;
         case "task_completed":

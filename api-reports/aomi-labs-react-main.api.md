@@ -291,6 +291,7 @@ export type TaskRunState = {
     agent: string;
     status: TaskRunStatus;
     startedAt: number;
+    lastActivityAt?: number;
     phase?: string;
     elapsedMs?: number;
     steps: TaskRunStep[];
