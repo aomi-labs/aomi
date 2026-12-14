@@ -1,3 +1,9 @@
+import type {
+  AomiOAuthGrant,
+  AomiOAuthTokenProvider,
+  AomiOAuthGrantManager,
+  AomiOAuthResource,
+} from "../authorization";
 import { createPaymentClient, type PaymentTerms } from "../payment";
 import { wrapFetchWithPayment } from "@x402/fetch";
 
@@ -17,9 +23,21 @@ export function x402(
     throw new TypeError("Pin the x402 network, asset and payee");
   return { kind: "x402" as const, wallet, terms };
 }
-export type Payment = { method: ReturnType<typeof x402>; maxPrice: string };
+/** Use an existing REST grant, or delegate refresh and persistence to the grant manager. */
+export function oauth(
+  source: AomiOAuthGrantManager | { grant: AomiOAuthGrant },
+): AomiOAuthTokenProvider {
+  return "tokenProvider" in source
+    ? source.tokenProvider
+    : async () => source.grant;
+}
+export type Payment = {
+  method: "credits" | ReturnType<typeof x402>;
+  maxPrice: string;
+};
 
 export interface ClientOptions extends RequestOptions {
+  auth?: AomiOAuthTokenProvider;
   environment?: "production" | "staging";
   fetch?: typeof globalThis.fetch;
   payment?: Payment;
@@ -84,6 +102,39 @@ export class Transport {
       throw new TypeError("Invalid environment");
   }
 
+  get authenticated() {
+    return !!this.#config.auth;
+  }
+
+  async #bearer(scope: "aomi:read" | "aomi:act" | "aomi:execute") {
+    const portal =
+      this.environment === "staging"
+        ? "https://staging.aomi.chat"
+        : "https://aomi.chat";
+    const resource: AomiOAuthResource = `${portal}/v1/pipeline`;
+    const token = await this.#config.auth!({ resource, scopes: [scope] });
+    if (
+      !token ||
+      !token.accessToken ||
+      token.expiresAt <= Date.now() ||
+      token.tokenType === "DPoP" ||
+      (token.resource !== resource && token.resource !== portal + "/v1")
+    )
+      throw new AomiError(
+        "invalid_token",
+        "An unexpired REST bearer for this environment is required",
+      );
+    const allowed =
+      scope === "aomi:execute"
+        ? ["aomi:execute"]
+        : scope === "aomi:act"
+          ? ["aomi:act", "aomi:execute"]
+          : ["aomi:read", "aomi:act", "aomi:execute"];
+    if (!allowed.some((s) => token.scopes.includes(s)))
+      throw new AomiError("insufficient_scope", "Missing " + scope);
+    return token.accessToken;
+  }
+
   async send<T>(
     path: string,
     opts: WriteOptions,
@@ -96,7 +147,35 @@ export class Transport {
         ? "https://api-staging.aomi.dev"
         : "https://api.aomi.dev";
     const headers = new Headers({ Accept: "application/json" });
+    const account =
+      this.authenticated && !cap && !path.startsWith("/v1/catalog");
+    const payment = checkout?.payment ?? this.#config.payment;
+    if (checkout && account && payment?.method !== "credits")
+      throw new AomiError(
+        "payment_required",
+        "Choose credits with an explicit maximum for this account Build",
+      );
+    if (checkout && !account && payment?.method === "credits")
+      throw new AomiError("account_required", "Anonymous Builds require x402");
+    if (
+      checkout &&
+      payment &&
+      BigInt(checkout.price) > atomic(payment.maxPrice)
+    )
+      throw new AomiError("price_above_limit", "Build exceeds maxPrice");
     if (cap) headers.set("Authorization", "Bearer " + cap);
+    else if (account)
+      headers.set(
+        "Authorization",
+        "Bearer " +
+          (await this.#bearer(
+            path.endsWith("/commit")
+              ? "aomi:execute"
+              : path.endsWith("/retrieve")
+                ? "aomi:act"
+                : "aomi:read",
+          )),
+      );
     if (body) {
       headers.set("Content-Type", "application/json");
       headers.set(
@@ -112,16 +191,17 @@ export class Transport {
     const request = new Request(origin + path, {
       method: body ? "POST" : "GET",
       headers,
-      body: JSON.stringify(body),
+      body: JSON.stringify(
+        account && (path.endsWith("/retrieve") || path.endsWith("/commit"))
+          ? { ...body, max_price_atomic: checkout?.price ?? "0" }
+          : body,
+      ),
       signal: AbortSignal.any(signals),
       credentials: "omit",
       redirect: "error",
     });
     let send = this.#config.fetch ?? globalThis.fetch;
-    const payment = checkout?.payment ?? this.#config.payment;
-    if (checkout && payment) {
-      if (BigInt(checkout.price) > atomic(payment.maxPrice))
-        throw new AomiError("price_above_limit", "Build exceeds maxPrice");
+    if (checkout && payment && payment.method !== "credits") {
       const { wallet, terms } = payment.method;
       const payer = createPaymentClient(wallet, {
         ...terms,
@@ -143,8 +223,27 @@ export class Transport {
         }
       };
     }
-    const response = await send(request);
-    const data = await response.json().catch(() => null);
+    request.signal.throwIfAborted();
+    let response: Response;
+    let data;
+    try {
+      response = await send(request);
+      data = await response.json().catch(() => {
+        request.signal.throwIfAborted();
+        return null;
+      });
+    } catch (error) {
+      request.signal.throwIfAborted();
+      if (error instanceof AomiError) throw error;
+      throw new AomiError(
+        "network_error",
+        body
+          ? "Request outcome unknown. Check the original operation before retrying."
+          : "Unable to reach Aomi",
+        undefined,
+        !body,
+      );
+    }
     if (!response.ok || !data || data.error) {
       const error = new AomiError(
         data?.code ??

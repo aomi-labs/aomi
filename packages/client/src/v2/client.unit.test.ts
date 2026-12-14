@@ -203,3 +203,132 @@ it("requires the original idempotency key and capability to replay", async () =>
     code: "replay_mismatch",
   });
 });
+
+describe("account-owned Builds", () => {
+  const auth = vi.fn(async () => ({
+    resource: "https://aomi.chat/v1" as const,
+    scopes: ["aomi:act"],
+    expiresAt: Date.now() + 60000,
+    accessToken: "account",
+  }));
+  it("keeps discovery public and restricts an account checkout to explicit credits", async () => {
+    const requests: Request[] = [];
+    const aomi = new Aomi({
+      auth,
+      fetch: async (input, init) => {
+        const request = new Request(input, init);
+        requests.push(request);
+        if (request.url.includes("catalog")) return ok({ guide: "guide" });
+        if (request.url.endsWith("/run")) return ok({ builds: [preview] });
+        if (request.method === "GET") return ok(preview);
+        return ok({
+          id,
+          digest,
+          txs: [{ id: 1 }],
+          receipt: { price, purchased_at: 1 },
+        });
+      },
+    });
+    await aomi.tools.dsl();
+    expect(requests[0].headers.has("authorization")).toBe(false);
+    const b = (await aomi.run({ ...input, sender: payTo })).singleBuild();
+    expect(b.exportHandle().cap).toBeUndefined();
+    expect(requests[1].headers.get("authorization")).toBe("Bearer account");
+    await expect(b.retrieve()).rejects.toMatchObject({
+      code: "payment_required",
+    });
+    await expect(
+      b.retrieve({ payment: { method, maxPrice: "1" } }),
+    ).rejects.toMatchObject({ code: "payment_required" });
+    expect(requests).toHaveLength(2);
+    const resumed = await aomi.builds.get(id);
+    await resumed.retrieve({ payment: { method: "credits", maxPrice: "0.1" } });
+    expect(await requests[3].json()).toEqual({
+      digest,
+      max_price_atomic: "21000",
+    });
+    expect(auth).toHaveBeenLastCalledWith({
+      resource: "https://aomi.chat/v1/pipeline",
+      scopes: ["aomi:act"],
+    });
+  });
+  it("requires managed ownership and execute scope, then retries with a zero spending ceiling", async () => {
+    const requests: Request[] = [];
+    const execute = vi.fn(async () => ({
+      ...(await auth()),
+      scopes: ["aomi:execute"],
+    }));
+    const aomi = new Aomi({
+      auth: execute,
+      fetch: async (input, init) => {
+        const request = new Request(input, init);
+        requests.push(request);
+        return request.method === "GET"
+          ? ok({ ...preview, signer: { custody: "aomi", yours: true } })
+          : ok({ build: id });
+      },
+    });
+    const b = await aomi.builds.get(id);
+    expect(b.can.commit).toBe(true);
+    await expect(b.retrieve()).rejects.toMatchObject({
+      code: "sender_managed",
+    });
+    await b.commit({ payment: { method: "credits", maxPrice: "0.03" } });
+    await b.commit();
+    expect(execute).toHaveBeenLastCalledWith({
+      resource: "https://aomi.chat/v1/pipeline",
+      scopes: ["aomi:execute"],
+    });
+    expect(await requests[1].json()).toEqual({
+      digest,
+      max_price_atomic: "21000",
+    });
+    expect(await requests[2].json()).toEqual({ digest, max_price_atomic: "0" });
+  });
+  it("does not send credentials to a different environment or downgrade to anonymous", async () => {
+    const fetch = vi.fn();
+    const aomi = new Aomi({ environment: "staging", auth, fetch });
+    await expect(aomi.run(input)).rejects.toMatchObject({
+      code: "invalid_token",
+    });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+it("builds ordered references, assertions and explicit simulations within one program", async () => {
+  const { aomi, requests } = client(ok(run));
+  const plan = aomi.program();
+  const q = plan.call<{ out: string; id: string }>("quote", {});
+  plan.assert(q.field("out"), "ge", "100");
+  const staged = plan.call("swap_stage", { quote: q.field("id") });
+  plan.simulate("evm", staged.field("steps"));
+  plan.return(q);
+  expect(() => plan.call("ignored", {})).toThrow("after return");
+  expect(() => aomi.program().call("other", { nested: [q] })).toThrow(
+    "different program",
+  );
+  await aomi.run({ plan });
+  const { stmts } = (await requests[0].json()).plan;
+  expect(stmts[1].lhs).toEqual({
+    expr: "ref",
+    root: "step0",
+    path: [{ seg: "field", of: "out" }],
+  });
+  expect(stmts[3].pipeline[0].args[0].value.root).toBe("step2");
+});
+
+it("never retries an ambiguous write or exposes the underlying request", async () => {
+  const fetch = vi.fn(async () => {
+    throw new Error("transport cap_secret");
+  });
+  const aomi = new Aomi({ fetch });
+  await expect(aomi.run(input)).rejects.toMatchObject({
+    code: "network_error",
+    retryable: false,
+  });
+  expect(fetch).toHaveBeenCalledTimes(1);
+  await expect(
+    aomi.run({ ...input, signal: AbortSignal.abort() }),
+  ).rejects.toMatchObject({ name: "AbortError" });
+  expect(fetch).toHaveBeenCalledTimes(1);
+});

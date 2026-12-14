@@ -1,6 +1,6 @@
 import { validatePipelineArguments } from "../pipeline/schema";
 import { Build, builds, type Handle, type Preview } from "./build";
-import { callPlan, type Plan, type ToolArgs } from "./plan";
+import { Program, callPlan, type Plan, type ToolArgs } from "./plan";
 import {
   Transport,
   AomiError,
@@ -13,18 +13,20 @@ export {
   AomiError,
   PaymentRequired,
   x402,
+  oauth,
   type ClientOptions,
   type Payment,
   type RequestOptions,
   type WriteOptions,
 } from "./transport";
-export type { Plan, ToolArgs } from "./plan";
+export { Program, type Plan, type ToolArgs } from "./plan";
 
 export class RunResult<T = unknown> {
   constructor(
-    readonly value: T,
+    readonly value: T | null | undefined,
     readonly builds: readonly Build[],
     readonly warnings: readonly string[],
+    readonly replayed = false,
   ) {}
   singleBuild() {
     if (this.builds.length !== 1)
@@ -98,19 +100,22 @@ function catalog(transport: Transport, defaultAgent?: string) {
   };
 }
 
-/** Anonymous execution preview. Credentials for the legacy client are never forwarded. */
+/** Build API preview. Credentials for the legacy client are never forwarded. */
 export class Aomi {
   #transport: Transport;
   #agent?: string;
   readonly tools;
   readonly builds;
   constructor(options: ClientOptions = {}) {
-    if ("apiKey" in options || "auth" in options)
-      throw new TypeError("This preview supports anonymous runs only");
+    if ("apiKey" in options)
+      throw new TypeError("Project keys are unavailable in this preview");
     this.#transport = new Transport(options);
     this.#agent = options.agent;
     this.tools = catalog(this.#transport, this.#agent);
     this.builds = builds(this.#transport);
+  }
+  program() {
+    return new Program();
   }
   async run<T = unknown>(input: Input & RunOptions): Promise<RunResult<T>> {
     const { program, plan, sender, packages, agent = this.#agent } = input;
@@ -120,7 +125,9 @@ export class Aomi {
       input.replay &&
       (!input.idempotencyKey ||
         input.replay.environment !== this.#transport.environment ||
-        !/^cap_[^\s]+$/.test(input.replay.cap))
+        (input.replay.cap === undefined
+          ? !this.#transport.authenticated
+          : !/^cap_[^\s]+$/.test(input.replay.cap)))
     )
       throw new TypeError(
         "Replay requires the original environment, capability and idempotency key",
@@ -130,6 +137,7 @@ export class Aomi {
       builds: Preview[];
       cap?: string;
       warnings?: string[];
+      replayed?: boolean;
     }>(
       "/v1/run",
       input,
@@ -148,13 +156,15 @@ export class Aomi {
         "replay_mismatch",
         "The replay did not return the original Build",
       );
+    if (this.#transport.authenticated && !input.replay?.cap && result.cap)
+      throw new AomiError("owner_mismatch", "Expected an account-owned Build");
     return new RunResult(
       result.value,
       result.builds.map(
-        (b) =>
-          new Build(this.#transport, b, result.cap ?? input.replay?.cap ?? ""),
+        (b) => new Build(this.#transport, b, result.cap ?? input.replay?.cap),
       ),
       result.warnings ?? [],
+      result.replayed === true,
     );
   }
   async call<T = unknown>(

@@ -28,13 +28,27 @@ for a package tool that returns staged steps. Use `"svm"` for Solana.
 Core evm_stage_* and svm_stage_* calls select their own family. Read-only
 calls return `result.value`. Check `result.builds` for zero or many Builds.
 
+Use `client.program()` to construct a plan without interpolating DSL text.
+Each call returns a reference. Use `field(name)` and `at(index)` to pass
+one result into another tool. The example below simulates once.
+
+```ts
+const plan = client.program();
+const staged = plan.call("evm_stage_tx", {
+  chain_id: 8453, to, data: "0x", value: "0", description: "Test transfer",
+});
+plan.simulate("evm", staged.field("steps"));
+const result = await client.run({ plan, sender });
+```
+
 A review URL contains a private credential. Share it only with the intended
 reviewer. To resume, store `build.exportHandle()` in secret storage and
 use `client.builds.restore(handle)`. The handle grants access to the
 entire run. Default Build JSON omits both credentials. For a replay, pass
 the original explicit `idempotencyKey` and `replay: build.exportHandle()`
 with the same inputs. If the first response was lost, the key alone cannot
-recover the run.
+recover the run. A replay restores Builds and sets `result.replayed`.
+The original program value is unavailable on replay.
 
 `build.retrieve()` returns unsigned transactions and a receipt. Without
 a payer it throws `PaymentRequired` on a priced, unpaid Build. Its
@@ -45,8 +59,33 @@ network, USDC contract or mint, and recipient independently. Prices are
 decimal USDC strings. A staging server can also offer mainnet payments.
 Refresh after a lost response before attempting another payment.
 
-The preview rejects account credentials. The rest of this guide describes
-the existing root import.
+### Account preview
+
+Requires the matching Edge and API server rollout. Pass an existing
+REST grant from the same environment or use `oauth(manager)` for refresh.
+An MCP grant and a legacy agent key cannot authorize this API.
+
+```ts
+import { Aomi, oauth } from "@aomi-labs/client/v2";
+
+const client = new Aomi({ environment: "staging", auth: oauth({ grant }) });
+const build = await client.builds.get(buildId);
+const payment = { method: "credits", maxPrice: "0.05" } as const;
+if (build.can.retrieve) {
+  const bundle = await build.retrieve({ payment });
+  // Hand the unsigned transactions to the customer wallet.
+}
+```
+
+Discovery is public. Read, retrieve and commit require `aomi:read`,
+`aomi:act` and `aomi:execute` respectively. A paid checkout needs a
+budgeted grant and an explicit price limit. A signed-in run can supply
+a customer sender for simulation. Omit it to use the account wallet.
+Only call `await build.commit({ payment })` after approval to sign and
+broadcast from a managed wallet owned by the account. Action flags reflect
+the preview. The server verifies grants, funds and wallet policy again.
+
+## Existing root import
 
 The production API is `https://aomi.chat`; pass it as `baseUrl` (the CLI
 uses it by default).

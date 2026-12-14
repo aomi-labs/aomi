@@ -7,15 +7,11 @@ import {
   type WriteOptions,
 } from "./transport";
 
-export type Preview = components["schemas"]["BuildPreview"] & {
-  network?: string | null;
-  sender?: string | null;
-  signer?: { custody: "external" | "aomi" };
-};
+export type Preview = components["schemas"]["BuildPreview"];
 export type Handle = {
   id: string;
   digest: string;
-  cap: string;
+  cap?: string;
   environment: Transport["environment"];
 };
 export type Transaction =
@@ -65,11 +61,16 @@ function path(id: string) {
 
 export class Build {
   #transport: Transport;
-  #cap: string;
+  #cap?: string;
   #preview: Preview;
-  constructor(transport: Transport, preview: Preview, cap: string) {
+  constructor(transport: Transport, preview: Preview, cap?: string) {
     path(preview.id);
-    if (!/^cap_[^\s]+$/.test(cap) || !/^[a-f0-9]{64}$/.test(preview.digest))
+    if (
+      (cap === undefined
+        ? !transport.authenticated
+        : !/^cap_[^\s]+$/.test(cap)) ||
+      !/^[a-f0-9]{64}$/.test(preview.digest)
+    )
       throw new AomiError(
         "invalid_build",
         "Missing Build capability or digest",
@@ -92,6 +93,9 @@ export class Build {
   }
   get sender() {
     return this.#preview.sender;
+  }
+  get signer() {
+    return this.#preview.signer;
   }
   get effects() {
     return this.#preview.effects;
@@ -123,8 +127,7 @@ export class Build {
   get status() {
     return this.#preview.state === "expired" ? "expired" : "ready";
   }
-  #retrievalBlock() {
-    if (this.#preview.signer?.custody === "aomi") return "sender_managed";
+  #checkoutBlock() {
     if (this.purchased) return;
     if (this.status === "expired") return "build_expired";
     if (this.policy.blocked_by?.includes("sender")) return "sender_required";
@@ -132,7 +135,19 @@ export class Build {
     if (!this.policy.passes) return "policy_blocked";
   }
   get actions() {
-    const reason = this.#retrievalBlock();
+    const signer = this.#preview.signer;
+    const block = this.#checkoutBlock();
+    const reason = signer?.custody === "aomi" ? "sender_managed" : block;
+    const commit =
+      this.#cap || !this.#transport.authenticated
+        ? "account_required"
+        : !signer
+          ? "signer_unknown"
+          : signer.custody !== "aomi"
+            ? "sender_external"
+            : !signer.yours
+              ? "sender_managed"
+              : block;
     const review = !this.reviewUrl
       ? "review_unavailable"
       : this.status === "expired"
@@ -141,7 +156,7 @@ export class Build {
     return {
       retrieve: { available: !reason, reason },
       review: { available: !review, reason: review },
-      commit: { available: false, reason: "account_required" },
+      commit: { available: !commit, reason: commit },
     };
   }
   get can() {
@@ -207,6 +222,33 @@ export class Build {
     this.#preview = fresh;
     return this;
   }
+  /** Sign and broadcast through the owning account under its wallet policy. */
+  async commit(options: WriteOptions & { payment?: Payment } = {}) {
+    const { reason } = this.actions.commit;
+    const amount = this.price.amountAtomic;
+    if (reason || amount === null)
+      throw new AomiError(
+        reason ?? "missing_price",
+        this.policy.fix ?? "Build cannot be committed",
+      );
+    const result = await this.#transport.send<{
+      build: string;
+      session?: string;
+      [key: string]: unknown;
+    }>(
+      path(this.id) + "/commit",
+      options,
+      { digest: this.digest },
+      undefined,
+      this.purchased || BigInt(amount) === BigInt(0)
+        ? undefined
+        : { price: amount, payment: options.payment },
+    );
+    if (result.build !== this.id)
+      throw new AomiError("invalid_commit", "Unexpected commit response");
+    this.#preview = { ...this.#preview, state: "committed" };
+    return result;
+  }
   async retrieve(options: WriteOptions & { payment?: Payment } = {}) {
     const { reason } = this.actions.retrieve;
     const amount = this.price.amountAtomic;
@@ -239,9 +281,11 @@ export class Build {
 export function builds(transport: Transport) {
   async function get(
     id: string,
-    { cap, ...options }: RequestOptions & { cap: string },
+    { cap, ...options }: RequestOptions & { cap?: string } = {},
   ) {
-    if (!/^cap_[^\s]+$/.test(cap))
+    if (
+      cap === undefined ? !transport.authenticated : !/^cap_[^\s]+$/.test(cap)
+    )
       throw new TypeError("Invalid run capability");
     const preview = await transport.send<Preview>(
       path(id),
@@ -256,7 +300,10 @@ export function builds(transport: Transport) {
   return {
     get,
     async restore(handle: Handle, options: RequestOptions = {}) {
-      if (handle.environment !== transport.environment)
+      if (
+        handle.environment !== transport.environment ||
+        (!handle.cap && !transport.authenticated)
+      )
         throw new AomiError(
           "wrong_environment",
           "Use the original environment",
