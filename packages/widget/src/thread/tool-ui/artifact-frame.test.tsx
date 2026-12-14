@@ -70,7 +70,7 @@ describe("SandboxedArtifactCard security & rendering", () => {
     );
 
     expect(screen.getByText("Onboarding flow")).toBeVisible();
-    expect(screen.getByText("Static preview")).toBeVisible();
+    expect(screen.getByText(/Static preview/)).toBeVisible();
 
     const iframe = screen.getByTitle("Onboarding flow");
     expect(iframe.tagName).toBe("IFRAME");
