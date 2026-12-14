@@ -166,6 +166,10 @@ export async function handleApiRequest(
       }
     }
     const tool = route.buildTool;
+    if (/^bearer\s+aomi_pk_/i.test(request.headers.get("authorization")?.trim() ?? "") &&
+        (!tool || tool === "aomi_commit" || request.headers.has("origin") || request.headers.has("payment-signature") || request.headers.has("aomi-cap")))
+      return withCors(policy, request, Response.json({code:"project_forbidden"},{status:403}), cfg);
+
     if (tool && presentsOAuth(request) && !rcOidcConfig(env)) {
       if (!env.BETTER_AUTH_URL) throw new EdgeError(503, "auth_unavailable");
       const ctx = portalContext(request, env, fetchImpl, waitImpl, true)!;

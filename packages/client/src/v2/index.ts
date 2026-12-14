@@ -1,3 +1,9 @@
+export { bindTool } from "./pinned";
+export {
+  Execution,
+  type ExternalTracker,
+  type ExecutionStatus,
+} from "./execution";
 import { validatePipelineArguments } from "../pipeline/schema";
 import { Build, builds, type Handle, type Preview } from "./build";
 import { Program, callPlan, type Plan, type ToolArgs } from "./plan";
@@ -21,23 +27,13 @@ export {
 } from "./transport";
 export { Program, type Plan, type ToolArgs } from "./plan";
 
-export class RunResult<T = unknown> {
-  constructor(
-    readonly value: T | null | undefined,
-    readonly builds: readonly Build[],
-    readonly warnings: readonly string[],
-    readonly replayed = false,
-  ) {}
-  singleBuild() {
-    if (this.builds.length !== 1)
-      throw new AomiError(
-        "build_count",
-        "Expected one Build, received " + this.builds.length,
-      );
-    return this.builds[0];
-  }
-}
-type RunOptions = WriteOptions & {
+import { RunResult } from "./result";
+import { Conversation, type ChatOptions, type Checkpoint } from "./chat";
+export { RunResult };
+export { ChatResult, type ChatOptions, type Checkpoint } from "./chat";
+export type RunOptions = WriteOptions & {
+  session?: string;
+  intent?: string;
   sender?: string;
   agent?: string;
   packages?: string[];
@@ -107,18 +103,30 @@ export class Aomi {
   readonly tools;
   readonly builds;
   constructor(options: ClientOptions = {}) {
-    if ("apiKey" in options)
-      throw new TypeError("Project keys are unavailable in this preview");
     this.#transport = new Transport(options);
     this.#agent = options.agent;
     this.tools = catalog(this.#transport, this.#agent);
     this.builds = builds(this.#transport);
+  }
+  session(id?: string) {
+    return new Conversation(this, this.#transport, this.#agent, id);
+  }
+  chat(message: string, options: ChatOptions = {}) {
+    return this.session().chat(message, options);
+  }
+  stream(message: string, options: ChatOptions = {}) {
+    return this.session().stream(message, options);
+  }
+  resume(checkpoint: Checkpoint, options: ChatOptions = {}) {
+    return this.session(checkpoint.sessionId).resume(checkpoint, options);
   }
   program() {
     return new Program();
   }
   async run<T = unknown>(input: Input & RunOptions): Promise<RunResult<T>> {
     const { program, plan, sender, packages, agent = this.#agent } = input;
+    if (this.#transport.project && !sender)
+      throw new TypeError("Supply the customer sender for project runs");
     if ((program === undefined) === (plan === undefined))
       throw new TypeError("Supply exactly one program or plan");
     if (
@@ -141,7 +149,15 @@ export class Aomi {
     }>(
       "/v1/run",
       input,
-      { program, plan, sender, agent, packages },
+      {
+        program,
+        plan,
+        sender,
+        agent,
+        packages,
+        session: input.session,
+        intent: input.intent,
+      },
       input.replay?.cap,
     );
     if (!Array.isArray(result.builds))

@@ -85,6 +85,64 @@ Only call `await build.commit({ payment })` after approval to sign and
 broadcast from a managed wallet owned by the account. Action flags reflect
 the preview. The server verifies grants, funds and wallet policy again.
 
+### Pay for customer Builds from your backend
+
+After the server and Portal rollout, open **Project keys** at
+`/settings/projects` on the Portal for your environment. Choose a daily
+USDC limit, save the one-time secret in your server's secret store and
+keep it out of browser bundles. Rotation preserves the project, purchases
+and daily usage. Revocation disables the key. A project can retrieve its
+own unsigned transactions. It cannot chat, access account data or sign.
+
+```ts
+import { Aomi } from "@aomi-labs/client/v2";
+
+const apiKey = process.env.AOMI_PROJECT_KEY;
+if (!apiKey || !/^aomi_pk_[a-f0-9]{64}$/.test(apiKey)) {
+  throw new Error("Missing or invalid project key");
+}
+const client = new Aomi({
+  environment: "staging",
+  apiKey: apiKey as `aomi_pk_${string}`,
+});
+const result = await client.tx(
+  { chain: 8453, to: recipient, value: "0" },
+  { sender: customerAddress, idempotencyKey: orderId },
+);
+const build = result.singleBuild();
+if (!build.can.retrieve) throw new Error(build.actions.retrieve.reason);
+// Check the effects against the customer's approved order before checkout.
+const bundle = await build.retrieve({
+  payment: { method: "project", maxPrice: "0.05" },
+});
+```
+
+Authenticate your customer and bind the Build ID to their order on your
+server. A project key covers every customer of that project. Return the
+unsigned bundle only to the customer who approved that order. Their
+wallet signs and broadcasts. For raw HTTP, use the same project bearer
+on run, read and retrieve. Send a stable `Idempotency-Key` on run and
+`{ "digest": "...", "max_price_atomic": "50000" }` on retrieve for a
+0.05 USDC ceiling.
+
+### Choose the entry point
+
+| Goal | Start here |
+| --- | --- |
+| Run the equivalent of MCP `aomi_run` | `client.run({ program, sender })` or `client.run({ plan, sender })` |
+| Let Aomi choose the steps | `await client.chat(message)`, then `await result.session.chat(followUp)` |
+| Keep a conversation open | Use `client.session(id)` for chat and run. Save the latest `onCheckpoint` value and call `client.resume(checkpoint)` after a disconnect. |
+| Process events | Use `onEvent` with chat for events and a final result, or iterate `client.stream(message)` for events only. |
+| Pin a tool's input types | Run `node examples/pin-tool.mjs evm_stage_tx > evm-stage-tx.ts` from the package. Review and commit the schema. Call `await bindTool(client, tool)` to check for drift before use. |
+| Retrieve several Builds | Use `result.retrieveAll({ payment, maxTotal: "0.10" })`. Inspect each retrieved, failed or skipped item. Purchases already completed stand if a later checkout fails. |
+| Recover managed execution | Read `(await client.builds.get(id)).execution` and call `refresh()` or `wait()` on that execution. |
+| Track your own wallet | Call `build.track(hashes, { source, delivery })` after retrieval. Supply a receipt lookup for each source hash and optionally a destination lookup for the batch. Source confirmation alone cannot verify bridge delivery. |
+
+The root import remains available for existing Agent, Pipeline and account
+code. Migrate one flow at a time. A legacy private Agent key belongs to
+the root client. For V2, choose anonymous access, a REST OAuth grant, or
+a server project key. Keep your MCP session in the MCP client.
+
 ## Existing root import
 
 The production API is `https://aomi.chat`; pass it as `baseUrl` (the CLI

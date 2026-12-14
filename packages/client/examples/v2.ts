@@ -36,3 +36,35 @@ function invalid(client: Aomi) {
   quote.field("missing");
 }
 void invalid;
+
+import { bindTool } from "@aomi-labs/client/v2";
+
+export async function customer(
+  apiKey: `aomi_pk_${string}`,
+  sender: string,
+  to: string,
+) {
+  const client = new Aomi({ apiKey, environment: "staging" });
+  const result = await client.tx({ chain: 8453, to, value: "0" }, { sender });
+  return result
+    .singleBuild()
+    .retrieve({ payment: { method: "project", maxPrice: "0.05" } });
+}
+export async function followUp(manager: AomiOAuthGrantManager) {
+  const client = new Aomi({ auth: oauth(manager), environment: "staging" });
+  const result = await client.chat("Which chains do you support?");
+  return result.session.chat("Which of those use an EVM wallet?");
+}
+export async function pinnedExample(client: Aomi) {
+  const bound = await bindTool(client, {
+    name: "quote",
+    input_schema: {
+      type: "object",
+      properties: { amount: { type: "string" } },
+      required: ["amount"],
+    },
+  });
+  // @ts-expect-error the pinned tool takes exact string amounts
+  if (false) void bound.call({ amount: 1 });
+  return bound.call({ amount: "1" });
+}

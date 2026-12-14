@@ -28,6 +28,7 @@ import { handleAuthRequest } from "../auth/routes";
 import { PUBLIC_CATALOG, servePublicCatalog } from "./catalog";
 import { PACKAGE_ICON, packageIcon } from "../kernel/package-icon";
 import type { PortalContext } from "./context";
+import { projects } from "./projects";
 import { portalError } from "./errors";
 import { callScopes, isRunCall, mcpBadRequest, passesWithoutToken, readMcpCall, spends, type McpCall } from "./mcp";
 import { admitRun, runRateLimited } from "../kernel/run-limit";
@@ -479,6 +480,19 @@ export async function handlePortalRequest(request: Request, ctx: PortalContext):
   }
   if (ctx.env.AGENT_MCP_HOST && (pathname === "/v1/mcp" || pathname.startsWith("/v1/mcp/")))
     return new Response(null, { status: 404 });
+  if (pathname === "/api/developer/projects") {
+    try {
+      if (request.headers.has("authorization") || (request.method !== "GET" && request.headers.get("origin") !== new URL(request.url).origin))
+        throw new PrincipalError(403, "csrf_failed");
+      const principal = await resolvePrincipal(request, {resource:ctx.resources.pipelineRest, scopes:[]}, ctx);
+      if (principal.kind !== "cookie" || principal.guest) throw new PrincipalError(401, "unauthenticated");
+      if (request.method !== "GET" && !signedInRecently(principal, ctx.now()))
+        return Response.json({code:"login_stale"},{status:403});
+      return await projects(request,principal.accountId);
+    } catch (error) {
+      return portalError(error,request,"projects");
+    }
+  }
   const account = await handleAuthRequest(request, ctx);
   if (account) return account;
   if (pathname === "/.well-known/api-catalog") return discovery(request, ctx);

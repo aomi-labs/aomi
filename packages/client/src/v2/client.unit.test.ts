@@ -332,3 +332,260 @@ it("never retries an ambiguous write or exposes the underlying request", async (
   ).rejects.toMatchObject({ name: "AbortError" });
   expect(fetch).toHaveBeenCalledTimes(1);
 });
+
+const grant = async () => ({
+  resource: "https://aomi.chat/v1" as const,
+  scopes: ["aomi:execute"],
+  accessToken: "account",
+  expiresAt: Date.now() + 60000,
+});
+it("restricts server keys to the project and never falls back to user credits", async () => {
+  const apiKey = ("aomi_pk_" + "c".repeat(64)) as `aomi_pk_${string}`;
+  const requests: Request[] = [];
+  const aomi = new Aomi({
+    apiKey,
+    fetch: async (input, init) => {
+      const req = new Request(input, init);
+      requests.push(req);
+      if (req.url.endsWith("/run")) return ok({ builds: [preview] });
+      return ok({ id, digest, txs: [], receipt: { price, purchased_at: 1 } });
+    },
+  });
+  expect(() => new Aomi({ apiKey, auth: grant })).toThrow();
+  await expect(aomi.chat("message")).rejects.toMatchObject({
+    code: "project_forbidden",
+  });
+  await expect(aomi.run(input)).rejects.toThrow("sender");
+  const b = (await aomi.run({ ...input, sender: payTo })).singleBuild();
+  await expect(
+    b.retrieve({ payment: { method: "credits", maxPrice: "1" } }),
+  ).rejects.toMatchObject({ code: "payment_required" });
+  await b.retrieve({ payment: { method: "project", maxPrice: "0.1" } });
+  expect(requests).toHaveLength(2);
+  expect(requests[0].headers.get("authorization")).toBe("Bearer " + apiKey);
+  expect(await requests[1].json()).toEqual({
+    digest,
+    max_price_atomic: "21000",
+  });
+  expect(JSON.stringify(aomi)).not.toContain(apiKey);
+});
+it("streams only the active turn and reuses the Build decoder for chat and follow-up", async () => {
+  const requests: Request[] = [];
+  const pages = [
+    { session_id: "s1", started_turn_id: "t", events: [] },
+    {
+      session_id: "s1",
+      cursor: "c",
+      events: [
+        {
+          type: "message",
+          sender: "agent",
+          content: "past",
+          turn_id: "old",
+          event_id: "old",
+        },
+        {
+          type: "message",
+          sender: "agent",
+          content: "review",
+          turn_id: "t",
+          event_id: "1",
+        },
+        {
+          type: "turn_state_changed",
+          state: "complete",
+          turn_id: "t",
+          event_id: "2",
+        },
+      ],
+      builds: [preview],
+    },
+    { builds: [] },
+    { session_id: "s1", started_turn_id: "t2", events: [] },
+    {
+      session_id: "s1",
+      cursor: "c2",
+      events: [
+        {
+          type: "turn_state_changed",
+          turn_id: "t2",
+          state: "complete",
+          event_id: "3",
+        },
+      ],
+    },
+  ];
+  const client = new Aomi({
+    auth: grant,
+    fetch: async (input, init) => {
+      requests.push(new Request(input, init));
+      return ok(pages.shift());
+    },
+  });
+  const onEvent = vi.fn();
+  const result = await client.chat("hello", { onEvent });
+  expect(onEvent).toHaveBeenCalledTimes(2);
+  expect(result.reply).toBe("review");
+  expect(result.singleBuild().id).toBe(id);
+  await result.session.run(input);
+  await result.session.chat("continue");
+  expect((await requests[2].json()).session).toBe("s1");
+  expect((await requests[3].json()).sessionId).toBe("s1");
+  expect(requests[0].headers.get("authorization")).toBe("Bearer account");
+});
+it("resumes pending input without starting a new turn", async () => {
+  const responses = [
+    {
+      session_id: "s",
+      cursor: "next",
+      events: [
+        {
+          type: "action",
+          request: { type: "user_input" },
+          id: "a",
+          revision: 1,
+          state: "pending",
+          turn_id: "t",
+          event_id: "1",
+        },
+        {
+          type: "turn_state_changed",
+          turn_id: "t",
+          state: "awaiting_action",
+          event_id: "2",
+        },
+      ],
+    },
+    { action: {} },
+    {
+      session_id: "s",
+      cursor: "end",
+      events: [
+        {
+          type: "turn_state_changed",
+          turn_id: "t",
+          state: "complete",
+          event_id: "3",
+        },
+      ],
+    },
+  ];
+  const requests: Request[] = [];
+  const client = new Aomi({
+    auth: grant,
+    fetch: async (input, init) => {
+      requests.push(new Request(input, init));
+      return ok(responses.shift());
+    },
+  });
+  const turn = await client.resume({
+    sessionId: "s",
+    turnId: "t",
+    cursor: "start",
+  });
+  expect((await turn.respond(turn.actions[0], "yes")).state).toBe("complete");
+  expect(requests[2].url).toContain("cursor=next");
+  expect((await requests[1].json()).result).toEqual({
+    status: "user_input",
+    value: "yes",
+  });
+});
+it("recovers a managed execution and polls the exact owner thread without resubmitting", async () => {
+  const leg = {
+    commit_id: "c",
+    thread_id: "thread",
+    chain_family: "evm",
+    state: "submitted",
+    version: 1,
+  };
+  const requests: Request[] = [];
+  const client = new Aomi({
+    auth: grant,
+    fetch: async (input, init) => {
+      const req = new Request(input, init);
+      requests.push(req);
+      return ok(
+        requests.length === 1
+          ? {
+              ...preview,
+              state: "committed",
+              commit: { build: id, commits: [leg] },
+            }
+          : { ...leg, state: "confirmed", transaction_id: "hash", version: 2 },
+      );
+    },
+  });
+  const execution = (await client.builds.get(id)).execution!;
+  expect((await execution.wait()).status).toBe("confirmed");
+  expect(requests[1].headers.get("x-thread-id")).toBe("thread");
+  expect(requests[1].method).toBe("GET");
+  expect(execution.hashes).toEqual(["hash"]);
+});
+it("keeps source and destination outcomes separate and stops observation on cancellation", async () => {
+  const { aomi } = client(ok({ ...preview, state: "purchased" }));
+  const b = await aomi.builds.get(id, { cap });
+  const execution = b.track(["hash"], {
+    source: async () => "confirmed",
+    delivery: async () => "pending",
+  });
+  expect((await execution.refresh()).status).toBe("delivery_pending");
+  await expect(
+    execution.wait({ signal: AbortSignal.abort() }),
+  ).rejects.toMatchObject({ name: "AbortError" });
+  expect(
+    (await execution.withDelivery(async () => "delivered").refresh()).status,
+  ).toBe("delivered");
+  expect(
+    (await b.track(["hash"], { source: async () => "reverted" }).wait()).status,
+  ).toBe("reverted");
+});
+
+it("preflights aggregate spend and skips only dependents when explicitly requested", async () => {
+  const builds = [
+    preview,
+    { ...preview, id: "bld_" + "c".repeat(32) },
+    { ...preview, id: "bld_" + "d".repeat(32) },
+  ];
+  const { aomi, requests } = client(
+    ok({ ...run, builds }),
+    ok({ code: "refused" }, 409),
+    ok({
+      id: builds[2].id,
+      digest,
+      txs: [],
+      receipt: { price, purchased_at: 1 },
+    }),
+  );
+  const result = await aomi.run(input);
+  const payment = { method, maxPrice: "0.1" };
+  await expect(
+    result.retrieveAll({ payment, maxTotal: "0.062999" }),
+  ).rejects.toMatchObject({ code: "price_above_limit" });
+  expect(requests).toHaveLength(1);
+  const results = await result.retrieveAll({
+    payment,
+    maxTotal: "0.063",
+    continueIndependent: true,
+    dependsOn: { [builds[1].id]: [id] },
+  });
+  expect(results.map((x) => x.status)).toEqual([
+    "failed",
+    "skipped",
+    "retrieved",
+  ]);
+  expect(requests).toHaveLength(3);
+});
+it("detects catalog drift before a pinned tool can run", async () => {
+  const { bindTool } = await import("./index");
+  const pin = {
+    name: "quote",
+    input_schema: { type: "object", required: ["amount"] },
+  };
+  const { aomi, requests } = client(
+    ok({ tool: { ...pin, input_schema: { type: "object" } } }),
+  );
+  await expect(bindTool(aomi, pin)).rejects.toMatchObject({
+    code: "schema_changed",
+  });
+  expect(requests).toHaveLength(1);
+});

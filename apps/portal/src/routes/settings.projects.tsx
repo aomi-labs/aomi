@@ -1,0 +1,186 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+
+export const Route = createFileRoute("/settings/projects")({
+  component: Projects,
+});
+type Project = {
+  id: string;
+  name: string;
+  daily_microusd: string;
+  revoked_at: string | null;
+};
+const endpoint = "/api/developer/projects";
+const button =
+  "rounded-lg border px-3 py-2 text-sm font-medium disabled:opacity-50 cursor-pointer";
+async function request(body?: object) {
+  const response = await fetch(
+    endpoint,
+    body
+      ? {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        }
+      : { cache: "no-store" },
+  );
+  if (!response.ok)
+    throw new Error(
+      [401, 403].includes(response.status)
+        ? "Sign in again to manage project keys."
+        : "Could not update projects. Refresh before retrying.",
+    );
+  return response.json();
+}
+function Projects() {
+  const [items, setItems] = useState<Project[]>([]);
+  const [busy, setBusy] = useState(true);
+  const [error, setError] = useState("");
+  const [secret, setSecret] = useState("");
+  useEffect(() => {
+    let active = true;
+    request()
+      .then((data) => {
+        if (active) setItems(data.projects);
+      })
+      .catch((e) => {
+        if (active) setError(e.message);
+      })
+      .finally(() => {
+        if (active) setBusy(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+  async function change(body: object) {
+    setBusy(true);
+    setError("");
+    setSecret("");
+    try {
+      const { project, key } = await request(body);
+      setItems((rows) => [
+        project,
+        ...rows.filter((row) => row.id !== project.id),
+      ]);
+      setSecret(key ?? "");
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <main className="text-foreground mx-auto max-w-2xl px-6 py-12">
+      <a className="text-sm underline" href="/">
+        Back to Aomi
+      </a>
+      <h1 className="mt-8 text-3xl font-semibold">Project keys</h1>
+      <p className="text-muted-foreground mt-3 text-sm leading-6">
+        Let a backend prepare unsigned transactions for customer wallets.
+        Retrieval spends your credits up to each project’s daily limit. Limits
+        reset at midnight UTC. Keys cannot sign transactions.
+      </p>
+      {error && (
+        <p role="alert" className="text-destructive mt-4">
+          {error}
+        </p>
+      )}
+      {secret && (
+        <section className="mt-6 rounded-xl border p-4">
+          <h2 className="font-semibold">Save this key now</h2>
+          <p className="my-2 text-sm">
+            Store it in your server’s secret manager. Aomi won’t show it again.
+          </p>
+          <code data-private className="block select-all break-all text-sm">
+            {secret}
+          </code>
+          <button className={button + " mt-4"} onClick={() => setSecret("")}>
+            I’ve saved it
+          </button>
+        </section>
+      )}
+      <form
+        className="my-8 flex flex-wrap items-end gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const data = new FormData(e.currentTarget);
+          const [whole, fraction = ""] = String(data.get("limit")).split(".");
+          const daily_microusd = BigInt(
+            whole + fraction.padEnd(6, "0"),
+          ).toString();
+          if (daily_microusd === "0")
+            return setError("Enter a positive daily limit.");
+          void change({
+            action: "create",
+            name: data.get("name"),
+            daily_microusd,
+          });
+        }}
+      >
+        <label className="flex-1 text-sm">
+          Project name
+          <input
+            className="mt-2 block w-full rounded-lg border px-3 py-2"
+            required
+            name="name"
+            maxLength={80}
+          />
+        </label>
+        <label className="text-sm">
+          Daily limit in USDC
+          <input
+            className="mt-2 block w-40 rounded-lg border px-3 py-2"
+            required
+            name="limit"
+            inputMode="decimal"
+            pattern="[0-9]{1,9}([.][0-9]{1,6})?"
+          />
+        </label>
+        <button
+          disabled={busy || !!secret}
+          className={button + " bg-foreground text-background"}
+        >
+          Create key
+        </button>
+      </form>
+      {items.map((p) => (
+        <section
+          key={p.id}
+          className="flex flex-wrap items-center gap-3 border-t py-5"
+        >
+          <div className="mr-auto">
+            <h2 className="font-medium">{p.name}</h2>
+            <p className="text-muted-foreground text-sm">
+              {Number(p.daily_microusd) / 1e6} USDC per day
+            </p>
+          </div>
+          {p.revoked_at ? (
+            <span>Revoked</span>
+          ) : (
+            ["Rotate", "Revoke"].map((action) => (
+              <button
+                key={action}
+                className={button}
+                disabled={busy || !!secret}
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      action +
+                        " the key for " +
+                        p.name +
+                        "? The current key will stop working immediately.",
+                    )
+                  )
+                    void change({ action: action.toLowerCase(), id: p.id });
+                }}
+              >
+                {action}
+              </button>
+            ))
+          )}
+        </section>
+      ))}
+    </main>
+  );
+}

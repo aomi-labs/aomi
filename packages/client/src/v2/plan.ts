@@ -29,7 +29,7 @@ function literal(value: unknown, owner?: Program): object {
 }
 
 type Segment = { seg: "field"; of: string } | { seg: "index"; of: number };
-class Reference<T> {
+export class Reference<T> {
   constructor(
     private owner: Program,
     private root: string,

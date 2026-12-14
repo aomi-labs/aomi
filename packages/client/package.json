@@ -87,6 +87,8 @@
   "files": [
     "dist",
     "skills",
+    "examples/pin-tool.mjs",
+    "examples/v2.ts",
     "README.md"
   ],
   "scripts": {

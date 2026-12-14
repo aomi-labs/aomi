@@ -881,6 +881,26 @@ describe("x402 discovery", () => {
 describe("One Aomi HTTP mirror", () => {
   const build = "https://api-staging.aomi.dev/v1/builds/bld_00000000000000000000000000000001";
 
+  it("forwards server project retrieval and rejects browser, mixed and managed requests", async () => {
+    const authorization = "Bearer aomi_pk_" + "a".repeat(64);
+    const log: Request[] = [];
+    const send = (path: string, extra: Record<string, string> = {}) =>
+      handleRequest(new Request(build + path, {
+        method: "POST",
+        headers: { authorization, "Content-Type": "application/json", ...extra },
+        body: JSON.stringify({ digest: "d".repeat(64), max_price_atomic: "1000" }),
+      }), env, async (request) => {
+        log.push(request);
+        return Response.json({});
+      });
+    expect((await send("/retrieve")).status).toBe(200);
+    expect(log[0].headers.get("authorization")).toBe(authorization);
+    expect((await send("/commit")).status).toBe(403);
+    expect((await send("/retrieve", { "payment-signature": "proof" })).status).toBe(403);
+    expect((await send("/retrieve", { origin: "https://aomi.chat" })).status).toBe(403);
+    expect(log).toHaveLength(1);
+  });
+
   it("passes a cap bearer and the payment signature through untouched, and never cookies or router headers", async () => {
     const log: Request[] = [];
     const response = await handleRequest(

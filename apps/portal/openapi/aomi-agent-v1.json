@@ -3025,7 +3025,7 @@
       "post": {
         "operationId": "run",
         "summary": "Run a program in simulation",
-        "description": "Public. A signed-in run needs Idempotency-Key and its Builds belong to the account; an anonymous run is rate-limited per caller and its Builds open only with the returned cap. An anonymous retry with the same Idempotency-Key replays the run only with its cap (Authorization: Bearer cap_…, or `cap` in the body); a key reused for a different request is 409 idempotency_conflict.",
+        "description": "Public. A server-side project bearer needs a sender and Idempotency-Key. It can only read and retrieve its own Builds. A signed-in run needs Idempotency-Key and its Builds belong to the account; an anonymous run is rate-limited per caller and its Builds open only with the returned cap. An anonymous retry with the same Idempotency-Key replays the run only with its cap (Authorization: Bearer cap_…, or `cap` in the body); a key reused for a different request is 409 idempotency_conflict.",
         "parameters": [
           {
             "in": "header",
@@ -3128,7 +3128,7 @@
       "get": {
         "operationId": "readBuild",
         "summary": "Read a Build or a session",
-        "description": "Authorization: an account token, Bearer cap_… from the run, or Bearer rcap_… from the Build's review link. A cap may instead go in its own Aomi-Cap header.",
+        "description": "Authorization: a project key, an account token, Bearer cap_… from the run, or Bearer rcap_… from the Build's review link. A cap may instead go in its own Aomi-Cap header.",
         "parameters": [
           {
             "in": "path",
@@ -3187,7 +3187,7 @@
     "/v1/builds/{id}/retrieve": {
       "post": {
         "operationId": "retrieveBuild",
-        "description": "An x402 proof in Payment-Signature wins; a signed-in account otherwise pays from credits; else 402 with Payment-Required and next. Retrieving a paid Build again is free.",
+        "description": "A project bearer requires max_price_atomic and spends project credits only. Otherwise an x402 proof in Payment-Signature wins; a signed-in account otherwise pays from credits; else 402 with Payment-Required and next. Retrieving a paid Build again is free.",
         "parameters": [
           {
             "in": "path",
@@ -3334,7 +3334,7 @@
         },
         "responses": {
           "200": {
-            "description": "The source transaction; follow delivery with GET /v1/builds/{id}"
+            "description": "Original submission. Follow each commit through GET /v1/pipeline/{family}/commits/{commitId} with X-Thread-Id."
           },
           "401": {
             "$ref": "#/components/responses/Error"

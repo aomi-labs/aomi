@@ -1,3 +1,4 @@
+import { Execution, type ExternalTracker, type Submission } from "./execution";
 import type { components } from "../generated/agent-v1/types";
 import {
   AomiError,
@@ -138,8 +139,9 @@ export class Build {
     const signer = this.#preview.signer;
     const block = this.#checkoutBlock();
     const reason = signer?.custody === "aomi" ? "sender_managed" : block;
-    const commit =
-      this.#cap || !this.#transport.authenticated
+    const commit = this.#transport.project
+      ? "project_forbidden"
+      : this.#cap || !this.#transport.authenticated
         ? "account_required"
         : !signer
           ? "signer_unknown"
@@ -222,6 +224,30 @@ export class Build {
     this.#preview = fresh;
     return this;
   }
+  get execution() {
+    if (!this.#preview.commit) return undefined;
+    const submission = this.#preview.commit as unknown as Submission;
+    if (submission.build !== this.id)
+      throw new AomiError("invalid_commit", "Unexpected stored submission");
+    return new Execution(this.#transport, submission);
+  }
+  track(hashes: readonly string[], tracker: ExternalTracker) {
+    if (
+      !this.purchased ||
+      this.signer?.custody === "aomi" ||
+      !hashes.length ||
+      hashes.some((h) => !h.trim())
+    )
+      throw new AomiError(
+        "invalid_submission",
+        "Supply wallet hashes for a retrieved Build",
+      );
+    return new Execution(
+      this.#transport,
+      { build: this.id },
+      { hashes, tracker },
+    );
+  }
   /** Sign and broadcast through the owning account under its wallet policy. */
   async commit(options: WriteOptions & { payment?: Payment } = {}) {
     const { reason } = this.actions.commit;
@@ -231,11 +257,7 @@ export class Build {
         reason ?? "missing_price",
         this.policy.fix ?? "Build cannot be committed",
       );
-    const result = await this.#transport.send<{
-      build: string;
-      session?: string;
-      [key: string]: unknown;
-    }>(
+    const result = await this.#transport.send<Submission>(
       path(this.id) + "/commit",
       options,
       { digest: this.digest },
@@ -246,8 +268,12 @@ export class Build {
     );
     if (result.build !== this.id)
       throw new AomiError("invalid_commit", "Unexpected commit response");
-    this.#preview = { ...this.#preview, state: "committed" };
-    return result;
+    this.#preview = {
+      ...this.#preview,
+      state: "committed",
+      commit: result as unknown as Preview["commit"],
+    };
+    return new Execution(this.#transport, result);
   }
   async retrieve(options: WriteOptions & { payment?: Payment } = {}) {
     const { reason } = this.actions.retrieve;

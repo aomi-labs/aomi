@@ -2528,3 +2528,23 @@ describe("Build REST OAuth", () => {
     expect(seen).toHaveLength(0);
   });
 });
+
+describe("server project keys",()=>{
+ const path="/api/developer/projects";
+ it("denies missing sessions, cross-origin writes, stale logins and bearer credentials",async()=>{
+   const request={method:"POST",origin:PORTAL,headers:{cookie:"session=user","content-type":"application/json"},body:"{}"};
+   expect((await portal(path)).status).toBe(401);
+   expect((await portal(path,{...request,origin:"https://other.example"})).status).toBe(403);
+   expect((await portal(path,{...request,headers:{authorization:"Bearer user"}})).status).toBe(403);
+   account.sessionAgeMs=86400000;
+   expect((await portal(path,request)).status).toBe(403);
+   expect(seen).toHaveLength(0);
+ });
+ it("refuses browser, managed and mixed-payment project requests before forwarding",async()=>{
+  for(const [suffix,extra] of [["commit",{}],["retrieve",{origin:PORTAL}],["retrieve",{"payment-signature":"proof"}]] as const){
+    const res=await handleRequest(new Request("https://api.example/v1/builds/bld_"+"1".repeat(32)+"/"+suffix,{method:"POST",headers:{authorization:"Bearer aomi_pk_"+"1".repeat(64),...extra}}),env,world);
+    expect(res.status).toBe(403);
+  }
+  expect(seen).toHaveLength(0);
+ });
+});
