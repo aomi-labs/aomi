@@ -3,7 +3,6 @@
 // and turns it into the one inside shape the Rust services speak.
 import { setAccountInternalFailureObserver } from "@aomi-labs/account/observability";
 import { setBetterAuthFailureObserver } from "@aomi-labs/account/better-auth";
-import * as Sentry from "@sentry/cloudflare";
 
 import { handleRequest, type EdgeEnv } from "./handler";
 
@@ -13,24 +12,21 @@ export type WaitUntil = { waitUntil(promise: Promise<unknown>): void };
 export type { EdgeEnv } from "./env";
 export { RcReplayStore } from "./api/rc-replay";
 
-// Account failures that never reach a response still reach Sentry.
+function describe(error: unknown): string {
+  return error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+}
+
+// Account failures that never reach a response are still logged as errors.
 setAccountInternalFailureObserver(({ kind, error }) => {
-  Sentry.captureException(error, { tags: { kind } });
+  console.error("edge.account.failure", { kind, error: describe(error) });
 });
 setBetterAuthFailureObserver(({ error, status }) => {
-  if (status === undefined || status >= 500) Sentry.captureException(error, { tags: { kind: "better_auth" } });
+  if (status === undefined || status >= 500)
+    console.error("edge.account.failure", { kind: "better_auth", status, error: describe(error) });
 });
 
-/** Errors go to Sentry when SENTRY_DSN is set; without it the SDK stays off. */
-export default Sentry.withSentry(
-  (env: EdgeEnv) => ({
-    dsn: env.SENTRY_DSN,
-    environment: env.EDGE_TOPOLOGY,
-    release: env.CF_VERSION_METADATA?.id,
-  }),
-  {
-    async fetch(request: Request, env: EdgeEnv, ctx: WaitUntil): Promise<Response> {
-      return handleRequest(request, env, undefined, undefined, (promise) => ctx.waitUntil(promise));
-    },
+export default {
+  async fetch(request: Request, env: EdgeEnv, ctx: WaitUntil): Promise<Response> {
+    return handleRequest(request, env, undefined, undefined, (promise) => ctx.waitUntil(promise));
   },
-);
+};

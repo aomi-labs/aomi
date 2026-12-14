@@ -2,25 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BackendError, DeployError } from "@aomi-labs/deploy";
 import { RequiredSecretsCheckError } from "@aomi-labs/internal";
 
-const sentry = vi.hoisted(() => ({
-  captureException: vi.fn(),
-  init: vi.fn(),
-  logger: { error: vi.fn() },
-  requestDataIntegration: vi.fn(() => ({ name: "RequestData" })),
-  scope: { setLevel: vi.fn(), setTags: vi.fn() },
-  withIsolationScope: vi.fn(),
-}));
-
-vi.mock("@sentry/node", () => ({
-  captureException: sentry.captureException,
-  init: sentry.init,
-  logger: sentry.logger,
-  requestDataIntegration: sentry.requestDataIntegration,
-  withIsolationScope: sentry.withIsolationScope,
-}));
-
 import { createFailurePipeline } from "./pipeline";
-import { getAppSentryRelease, initAppSentry } from "./route";
+import { getAppRelease } from "./route";
 
 const context = {
   routeFamily: "/api/build/deployments/deploy",
@@ -28,11 +11,14 @@ const context = {
   method: "POST",
 };
 
+/** The one destination: a structured `console.error` line per failure. */
+let consoleError: ReturnType<typeof vi.spyOn>;
+const logged = (message: string) =>
+  consoleError.mock.calls.filter(([first]) => first === message);
+
 describe("three-layer failure pipeline", () => {
   beforeEach(() => {
-    sentry.withIsolationScope.mockImplementation((callback) =>
-      callback(sentry.scope),
-    );
+    consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
   });
 
   afterEach(() => {
@@ -65,8 +51,8 @@ describe("three-layer failure pipeline", () => {
     await expect(result.response.json()).resolves.toEqual({
       error: "private message",
     });
-    expect(sentry.captureException).toHaveBeenCalledOnce();
-    expect(sentry.captureException).toHaveBeenCalledWith(error);
+    expect(consoleError).toHaveBeenCalledOnce();
+    expect(logged("app.exception")).toHaveLength(1);
   });
 
   it("preserves an expected launch response and routes it nowhere", async () => {
@@ -80,8 +66,7 @@ describe("three-layer failure pipeline", () => {
     await expect(result.response.json()).resolves.toEqual({
       error: "invalid release",
     });
-    expect(sentry.captureException).not.toHaveBeenCalled();
-    expect(sentry.logger.error).not.toHaveBeenCalled();
+    expect(consoleError).not.toHaveBeenCalled();
   });
 
   it("prints an opt-in expected diagnostic only to the development console", async () => {
@@ -121,8 +106,7 @@ describe("three-layer failure pipeline", () => {
         recovered_address: null,
       }),
     );
-    expect(sentry.captureException).not.toHaveBeenCalled();
-    expect(sentry.logger.error).not.toHaveBeenCalled();
+    expect(consoleError).not.toHaveBeenCalled();
   });
 
   it("keeps an opt-in expected diagnostic silent outside development", () => {
@@ -137,8 +121,7 @@ describe("three-layer failure pipeline", () => {
     });
 
     expect(consoleWarn).not.toHaveBeenCalled();
-    expect(sentry.captureException).not.toHaveBeenCalled();
-    expect(sentry.logger.error).not.toHaveBeenCalled();
+    expect(consoleError).not.toHaveBeenCalled();
   });
 
   it("drops an invalid local diagnostic without changing the response", async () => {
@@ -159,8 +142,7 @@ describe("three-layer failure pipeline", () => {
       error: "invalid_request",
     });
     expect(consoleWarn).not.toHaveBeenCalled();
-    expect(sentry.captureException).not.toHaveBeenCalled();
-    expect(sentry.logger.error).not.toHaveBeenCalled();
+    expect(consoleError).not.toHaveBeenCalled();
   });
 
   it("does not let a broken expected-failure console change routing", () => {
@@ -190,12 +172,12 @@ describe("three-layer failure pipeline", () => {
     await expect(result.response.json()).resolves.toEqual({
       error: "private",
     });
-    expect(sentry.logger.error).toHaveBeenCalledOnce();
-    expect(sentry.captureException).not.toHaveBeenCalled();
+    expect(logged("app.upstream_failure")).toHaveLength(1);
+    expect(logged("app.exception")).toHaveLength(0);
   });
 
-  it("captures the original network cause", () => {
-    const cause = new Error("socket refused");
+  it("logs the original network cause's type", () => {
+    const cause = new TypeError("socket refused");
     createFailurePipeline("portal").handle({
       source: "launch",
       error: new BackendError("deploy", 0, "request failed", undefined, {
@@ -203,7 +185,9 @@ describe("three-layer failure pipeline", () => {
       }),
       context,
     });
-    expect(sentry.captureException).toHaveBeenCalledWith(cause);
+    expect(logged("app.exception")).toEqual([
+      ["app.exception", expect.objectContaining({ error_type: "TypeError" })],
+    ]);
   });
 
   it("forwards the Manager's structured deploy_error on the owned response", async () => {
@@ -269,14 +253,11 @@ describe("three-layer failure pipeline", () => {
       responseStatus: 503,
       responseError: "Unable to verify required secrets. Try again.",
     });
-    expect(sentry.logger.error).toHaveBeenCalledOnce();
+    expect(logged("app.upstream_failure")).toHaveLength(1);
   });
 
   it("prints the original Issue and safe context in development", () => {
     vi.stubEnv("NODE_ENV", "development");
-    const consoleError = vi
-      .spyOn(console, "error")
-      .mockImplementation(() => {});
     const error = new Error("database connection refused");
 
     createFailurePipeline("portal").handle({
@@ -300,19 +281,19 @@ describe("three-layer failure pipeline", () => {
     );
   });
 
-  it("captures uncaught framework errors as exceptions", () => {
+  it("logs uncaught framework errors as exceptions", () => {
     const error = new Error("uncaught");
     createFailurePipeline("build").handle({
       source: "uncaught",
       error,
       context: { routeFamily: "/ssr", operation: "start.render_error" },
     });
-    expect(sentry.captureException).toHaveBeenCalledWith(error);
+    expect(logged("app.exception")).toHaveLength(1);
   });
 
   it("does not let a broken local console change routing", () => {
     vi.stubEnv("NODE_ENV", "development");
-    vi.spyOn(console, "error").mockImplementation(() => {
+    consoleError.mockImplementation(() => {
       throw new Error("console unavailable");
     });
     expect(() =>
@@ -322,31 +303,7 @@ describe("three-layer failure pipeline", () => {
         context,
       }),
     ).not.toThrow();
-    expect(sentry.captureException).toHaveBeenCalledOnce();
   });
-
-  it.each([
-    ["issue", { source: "local" as const, error: new Error("original") }],
-    [
-      "log",
-      {
-        source: "upstream_response" as const,
-        upstream: "rust" as const,
-        status: 503,
-      },
-    ],
-  ])(
-    "does not let broken Sentry delivery replace an %s response",
-    (_, input) => {
-      sentry.withIsolationScope.mockImplementationOnce(() => {
-        throw new Error("Sentry unavailable");
-      });
-
-      expect(() =>
-        createFailurePipeline("portal").handle({ ...input, context }),
-      ).not.toThrow();
-    },
-  );
 
   it.each([101, 204, 205, 304])(
     "normalizes invalid response status %i without throwing",
@@ -389,7 +346,7 @@ describe("three-layer failure pipeline", () => {
     await expect(result.response.json()).resolves.toEqual({
       error: "internal_error",
     });
-    expect(sentry.captureException).toHaveBeenCalledWith(identificationError);
+    expect(logged("app.exception")).toHaveLength(1);
   });
 
   it("captures invalid context under a fixed safe fallback", () => {
@@ -404,13 +361,15 @@ describe("three-layer failure pipeline", () => {
       },
     });
 
-    expect(sentry.scope.setTags).toHaveBeenCalledWith(
-      expect.objectContaining({
-        route_family: "/observability",
-        operation: "observability.invalid_context",
-      }),
-    );
-    expect(sentry.captureException).toHaveBeenCalledWith(error);
+    expect(logged("app.exception")).toEqual([
+      [
+        "app.exception",
+        expect.objectContaining({
+          route_family: "/observability",
+          operation: "observability.invalid_context",
+        }),
+      ],
+    ]);
   });
 
   it("accepts the root route family", () => {
@@ -420,7 +379,8 @@ describe("three-layer failure pipeline", () => {
       context: { routeFamily: "/", operation: "root.request" },
     });
 
-    expect(sentry.scope.setTags).toHaveBeenCalledWith(
+    expect(consoleError).toHaveBeenCalledWith(
+      "app.exception",
       expect.objectContaining({ route_family: "/" }),
     );
   });
@@ -444,11 +404,9 @@ describe("three-layer failure pipeline", () => {
     expect(failed.action).toBe("log");
   });
 
-  it("writes a sanitized production fallback when Sentry is not initialized", () => {
+  it("logs only safe attributes and the error type in production", () => {
     vi.stubEnv("NODE_ENV", "production");
-    const consoleError = vi
-      .spyOn(console, "error")
-      .mockImplementation(() => {});
+    vi.stubEnv("VERCEL_GIT_COMMIT_SHA", "abcdef0123456789");
     const error = new Error("private database detail");
 
     createFailurePipeline("portal").handle({
@@ -459,7 +417,14 @@ describe("three-layer failure pipeline", () => {
 
     expect(consoleError).toHaveBeenCalledWith(
       "app.exception",
-      expect.objectContaining({ service: "portal" }),
+      expect.objectContaining({
+        service: "portal",
+        release: "portal@abcdef0123456789",
+        error_type: "Error",
+      }),
+    );
+    expect(JSON.stringify(consoleError.mock.calls)).not.toContain(
+      "private database detail",
     );
     expect(consoleError).not.toHaveBeenCalledWith(
       expect.anything(),
@@ -469,65 +434,14 @@ describe("three-layer failure pipeline", () => {
   });
 });
 
-describe("initAppSentry", () => {
-  afterEach(() => {
-    vi.clearAllMocks();
-    vi.unstubAllEnvs();
-  });
+describe("getAppRelease", () => {
+  afterEach(() => vi.unstubAllEnvs());
 
-  it("is disabled outside a complete production configuration", () => {
-    vi.stubEnv("NODE_ENV", "development");
-    vi.stubEnv("SENTRY_ENABLED", "1");
-    vi.stubEnv("SENTRY_DSN", "https://public@sentry.example/1");
-    vi.stubEnv("SENTRY_ENVIRONMENT", "staging");
-    expect(initAppSentry({ service: "portal" })).toBe(false);
-    expect(sentry.init).not.toHaveBeenCalled();
-  });
-
-  it("initializes errors and logs with privacy defaults", () => {
-    vi.stubEnv("NODE_ENV", "production");
-    vi.stubEnv("SENTRY_ENABLED", "1");
-    vi.stubEnv("SENTRY_DSN", "https://public@sentry.example/1");
-    vi.stubEnv("SENTRY_ENVIRONMENT", "staging");
+  it("names the service and a safe deployed commit", () => {
     vi.stubEnv("VERCEL_GIT_COMMIT_SHA", "abcdef0123456789");
-
-    expect(initAppSentry({ service: "build" })).toBe(true);
-    expect(getAppSentryRelease("build")).toBe("build@abcdef0123456789");
-    expect(sentry.init).toHaveBeenCalledWith(
-      expect.objectContaining({
-        environment: "staging",
-        enableLogs: true,
-        tracesSampleRate: 0,
-        sendDefaultPii: false,
-      }),
-    );
-    const options = sentry.init.mock.calls[0]?.[0] as {
-      integrations: (
-        integrations: Array<{ name: string }>,
-      ) => Array<{ name: string }>;
-    };
-    expect(
-      options
-        .integrations([
-          { name: "OnUncaughtException" },
-          { name: "OnUnhandledRejection" },
-          { name: "CaptureConsole" },
-          { name: "Http" },
-        ])
-        .map(({ name }) => name),
-    ).toEqual(["Http", "RequestData"]);
-  });
-
-  it("fails closed when SDK initialization throws", () => {
-    vi.stubEnv("NODE_ENV", "production");
-    vi.stubEnv("SENTRY_ENABLED", "1");
-    vi.stubEnv("SENTRY_DSN", "https://public@sentry.example/1");
-    vi.stubEnv("SENTRY_ENVIRONMENT", "staging");
-    vi.stubEnv("VERCEL_GIT_COMMIT_SHA", "abcdef0123456789");
-    sentry.init.mockImplementationOnce(() => {
-      throw new Error("Sentry unavailable");
-    });
-
-    expect(initAppSentry({ service: "portal" })).toBe(false);
+    expect(getAppRelease("build")).toBe("build@abcdef0123456789");
+    vi.stubEnv("VERCEL_GIT_COMMIT_SHA", "not a sha");
+    vi.stubEnv("GITHUB_SHA", "");
+    expect(getAppRelease("build")).toBeUndefined();
   });
 });
