@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { shortAddress } from "@aomi-labs/client";
+import { useScrollEdges } from "@/lib/use-scroll-edges";
 import { cn } from "@/lib/cn";
 import {
   ArrowClockwiseIcon,
@@ -463,34 +464,7 @@ function HoldingCards({
   expanded: boolean;
   children: ReactNode;
 }) {
-  const viewport = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = viewport.current;
-    if (!expanded || !el) return;
-    el.scrollTop = 0;
-    const edges = () => {
-      const remaining = el.scrollHeight - el.clientHeight - el.scrollTop;
-      const fade = (distance: number) => Math.min(36, Math.max(0, distance));
-      const top = fade(el.scrollTop);
-      const bottom = fade(remaining);
-      el.style.maskImage =
-        top || bottom
-          ? `linear-gradient(transparent, black ${top}px, black calc(100% - ${bottom}px), transparent)`
-          : "";
-    };
-    edges();
-    el.addEventListener("scroll", edges, { passive: true });
-    const resize =
-      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(edges);
-    resize?.observe(el);
-    if (el.firstElementChild) resize?.observe(el.firstElementChild);
-    return () => {
-      resize?.disconnect();
-      el.removeEventListener("scroll", edges);
-      el.style.maskImage = "";
-    };
-  }, [expanded]);
-
+  const viewport = useScrollEdges<HTMLDivElement>(expanded);
   return (
     <div
       ref={viewport}

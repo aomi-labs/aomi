@@ -142,6 +142,11 @@ React chat widget and for first-party host composition.
   `{ defaultAgent }` for a locked project link.
 - Restored token tags use a registry logo only when the symbol, chain and
   token address match the saved token. Unknown tokens show initials.
+- Composer questions keep the action buttons visible as choices scroll.
+  Fades show which edges have more content. Token options and slider units
+  use registry marks. A symbol alone must have one exact match. Chain,
+  package, wallet and position options use the same IDs as composer tags.
+  Selection returns the original option ID regardless of artwork.
 - Copying a sent message or selecting part of it keeps complete tags available
   when pasting in another chat in the same frame and account. The clipboard
   carries visible text and an opaque marker. The composer ignores pasted

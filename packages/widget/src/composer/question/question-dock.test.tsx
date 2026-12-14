@@ -20,6 +20,11 @@ const runtimeState = vi.hoisted(() => ({
   rejectAction: vi.fn(async () => undefined),
 }));
 
+const searchTokens = vi.hoisted(() => vi.fn());
+vi.mock("@/account/transport", () => ({
+  useAomi: () => ({ raw: { searchTokens } }),
+}));
+
 vi.mock("@aomi-labs/react", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@aomi-labs/react")>()),
   useOptionalAomiRuntime: () => runtimeState,
@@ -27,6 +32,14 @@ vi.mock("@aomi-labs/react", async (importOriginal) => ({
 
 vi.mock("@/composer/capability-composer/catalog", () => ({
   useCapabilityCatalog: () => [
+    {
+      kind: "wallet",
+      key: "wallet:w_1",
+      id: "w_1",
+      walletIds: ["w_1", "w_2"],
+      label: "Rabby",
+      Icon: () => <span data-testid="wallet" />,
+    },
     {
       kind: "package",
       id: "aomi/aave",
@@ -162,6 +175,126 @@ function reply(value: unknown) {
 }
 
 describe("Composer questions", () => {
+  it("resolves bare and typed tickers through the registry and keeps wallet and answer IDs", async () => {
+    searchTokens.mockResolvedValue({
+      results: [
+        {
+          symbol: "SOL",
+          name: "Solana",
+          icon: "token:sol-r123",
+          deployments: [{ chain: "solana:mainnet", address: "native" }],
+        },
+        {
+          symbol: "SOLV",
+          name: "Solv",
+          icon: "token:solv",
+          deployments: [{ chain: "eip155:1", address: "native" }],
+        },
+      ],
+    });
+    const { container } = open({
+      ...options,
+      options: [
+        { id: "sol", label: "SOL" },
+        { id: "token:SOL", label: "Solana coin" },
+        { id: "wallet:w_2", label: "Second account" },
+        { id: "other", label: "Other" },
+      ],
+    });
+    await waitFor(() =>
+      expect(
+        container.querySelectorAll(
+          '[data-token-mark="/api/tokens/sol-r123/icon"]',
+        ),
+      ).toHaveLength(2),
+    );
+    expect(searchTokens).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("wallet")).toBeInTheDocument();
+    click("SOL");
+    click("Continue");
+    reply({ selected: "sol" });
+  });
+  it("uses the chain and case-sensitive mint for a deployment, never the ticker alone", async () => {
+    const mint = "So11111111111111111111111111111111111111112";
+    searchTokens.mockResolvedValue({
+      results: [
+        {
+          symbol: "WSOL",
+          name: "Wrapped SOL",
+          icon: "token:sol-r987",
+          deployments: [{ chain: "solana:mainnet", address: mint }],
+        },
+      ],
+    });
+    const exact = "token:solana:mainnet/" + mint;
+    const { container } = open({
+      ...options,
+      options: [
+        { id: exact, label: "WSOL on Solana" },
+        {
+          id: "token:solana:mainnet/" + mint.toLowerCase(),
+          label: "WSOL (another mint)",
+        },
+      ],
+    });
+    await waitFor(() =>
+      expect(
+        container.querySelectorAll(
+          '[data-token-mark="/api/tokens/sol-r987/icon"]',
+        ),
+      ).toHaveLength(1),
+    );
+    expect(
+      screen
+        .getByRole("button", { name: "WSOL (another mint) Solana" })
+        .querySelector('[data-token-mark="generic"]'),
+    ).toBeTruthy();
+    click(/WSOL on Solana/);
+    click("Continue");
+    reply({ selected: exact });
+  });
+  it("fades only scrollable edges and keeps the submit button outside the list", () => {
+    const { container } = open({
+      ...options,
+      options: Array.from({ length: 10 }, (_, i) => ({
+        id: String(i),
+        label: "Choice " + i,
+      })),
+    });
+    const list = container.querySelector("fieldset")!;
+    expect(
+      list.contains(screen.getByRole("button", { name: "Continue" })),
+    ).toBe(false);
+    Object.defineProperties(list, {
+      scrollHeight: { value: 540 },
+      clientHeight: { value: 200 },
+    });
+    for (const [scrollTop, top, bottom] of [
+      [0, 0, 36],
+      [170, 36, 36],
+      [340, 36, 0],
+    ]) {
+      list.scrollTop = scrollTop;
+      fireEvent.scroll(list);
+      expect(list.style.maskImage).toContain(
+        `black ${top}px, black calc(100% - ${bottom}px)`,
+      );
+    }
+  });
+  it("shares the parent mark across markets but returns the selected market ID", () => {
+    open({
+      ...options,
+      options: [
+        { id: "package:aomi/aave/v3", label: "V3" },
+        { id: "package:aomi/aave/v4", label: "V4" },
+        { id: "package:aomi/aave-other", label: "Different package" },
+      ],
+    });
+    expect(screen.getAllByTestId("package")).toHaveLength(2);
+    click("V4");
+    click("Continue");
+    reply({ selected: "package:aomi/aave/v4" });
+  });
   it("uses catalog marks and exact deployment metadata without rewriting option IDs", () => {
     open({
       ...options,

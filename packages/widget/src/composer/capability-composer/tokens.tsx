@@ -182,33 +182,40 @@ function deploymentKey({ chain, address }: TokenDeployment) {
     : (normalizeSolanaCluster(chain) ?? chain) + "/" + address;
 }
 
-// Saved hints carry identity, never an image URL. Share one public registry
-// read per symbol, but only use a mark for the exact saved deployment.
-function restoredTokenMark(
+// Share cached public registry reads. Exact references must also match the
+// deployment. A symbol alone can identify artwork, never a contract.
+export function registryTokenMark(
   symbol: string,
-  deployment: TokenDeployment,
+  deployment?: TokenDeployment,
 ): PickerItem["Icon"] {
-  const id = deploymentKey(deployment);
+  const id = deployment && deploymentKey(deployment);
+  const q =
+    deployment && deployment.address !== NATIVE ? deployment.address : symbol;
   return function RestoredTokenMark({ className }) {
     const aomi = useAomi();
     const cache = useAomiDisplayCache();
     const { data } = useQuery(
       {
-        queryKey: ["token-mark", useHostAsset("/"), symbol],
+        queryKey: ["token-mark", useHostAsset("/"), q, deployment?.chain],
         queryFn: ({ signal }) =>
           aomi.raw
-            .searchTokens({ q: symbol, limit: TOKEN_SEARCH_LIMIT }, { signal })
+            .searchTokens(
+              { q, chain: deployment?.chain, limit: TOKEN_SEARCH_LIMIT },
+              { signal },
+            )
             .then(parseTokenSearch),
         staleTime: Infinity,
         retry: false,
       },
       cache?.client ?? standalone,
     );
-    const match = data?.find(
+    const matches = data?.filter(
       (row) =>
         row.symbol.toLowerCase() === symbol.toLowerCase() &&
-        row.deployments.some((candidate) => deploymentKey(candidate) === id),
+        (!id ||
+          row.deployments.some((candidate) => deploymentKey(candidate) === id)),
     );
+    const match = matches?.length === 1 ? matches[0] : undefined;
     const Mark = tokenMark(match?.icon ?? null, symbol);
     return <Mark className={className} />;
   };
@@ -243,7 +250,7 @@ export function tokenItemFromHint(
     scoped,
   );
   const first = item.token?.deployments[0];
-  if (first && hint.label) item.Icon = restoredTokenMark(hint.label, first);
+  if (first && hint.label) item.Icon = registryTokenMark(hint.label, first);
   rememberToken(item);
   return { ...item, holdings: hint.holdings };
 }

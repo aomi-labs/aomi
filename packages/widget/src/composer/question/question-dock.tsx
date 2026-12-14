@@ -6,6 +6,7 @@ import * as m from "motion/react-m";
 import type { UserInputAction } from "@aomi-labs/client";
 import { useOptionalAomiRuntime } from "@aomi-labs/react";
 import { ArrowRightIcon, CaretDownIcon, CaretLeftIcon } from "@/icons/ui-icons";
+import { useScrollEdges } from "@/lib/use-scroll-edges";
 import { cn } from "@/lib/cn";
 import { AomiButton } from "@/ui/aomi/button";
 import { answerFor, fieldsFor, initialAnswer } from "./model";
@@ -37,6 +38,7 @@ function Question({ action }: { action: UserInputAction }) {
   const fields = fieldsFor(action);
   const [drafts, setDrafts] = useState(() => fields.map(initialAnswer));
   const field = fields[step];
+  const viewport = useScrollEdges<HTMLFieldSetElement>(!collapsed, field.name);
   const answers = fields.map((f, i) => answerFor(f, drafts[i]));
   const invalid =
     answers[step] === undefined &&
@@ -135,22 +137,26 @@ function Question({ action }: { action: UserInputAction }) {
         >
           <div className="overflow-hidden">
             <fieldset
+              ref={viewport}
+              aria-labelledby={heading}
               disabled={busy}
               key={field.name}
-              className="mt-3 max-h-[34dvh] min-w-0 overflow-y-auto overscroll-contain"
+              className="mt-3 max-h-[min(34dvh,12rem)] min-w-0 scroll-py-9 overflow-y-auto overscroll-contain"
             >
-              {field.description && (
-                <p className="type-meta text-aomi-muted mb-2">
-                  {field.description}
-                </p>
-              )}
-              <QuestionField
-                field={field}
-                draft={drafts[step]}
-                change={(value) =>
-                  setDrafts(drafts.map((d, i) => (i === step ? value : d)))
-                }
-              />
+              <div>
+                {field.description && (
+                  <p className="type-meta text-aomi-muted mb-2">
+                    {field.description}
+                  </p>
+                )}
+                <QuestionField
+                  field={field}
+                  draft={drafts[step]}
+                  change={(value) =>
+                    setDrafts(drafts.map((d, i) => (i === step ? value : d)))
+                  }
+                />
+              </div>
             </fieldset>
             {error && (
               <p role="alert" className="type-meta text-aomi-danger mt-2">

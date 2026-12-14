@@ -53,8 +53,9 @@ function Slider({
 function QuantityField({ field, draft, change }: Props) {
   const q = field.quantity!;
   const split = field.field_type === "split";
+  const symbol = q.token.replace(/^token:/, "");
   const choices = useChoices(
-    split ? field.options! : [{ id: "token:" + q.token, label: q.token }],
+    split ? field.options! : [{ id: "token:" + symbol, label: symbol }],
   );
   if (split) {
     const percent = typeof draft === "number" ? draft : 50;
@@ -75,7 +76,7 @@ function QuantityField({ field, draft, change }: Props) {
                 {i ? 100 - percent : percent}%
               </div>
               <div className="type-meta text-aomi-muted break-all">
-                {shares[i]} {q.token}
+                {shares[i]} {symbol}
               </div>
             </div>
           ))}
@@ -117,7 +118,7 @@ function QuantityField({ field, draft, change }: Props) {
         />
         <span className="type-section flex items-center gap-1.5">
           {Icon && <Icon className="size-5" />}
-          {q.token}
+          {symbol}
         </span>
       </div>
       {max !== undefined && max > min && (
@@ -135,10 +136,10 @@ function QuantityField({ field, draft, change }: Props) {
               {text && !error
                 ? formatUnits(max - amount, q.decimals) +
                   " " +
-                  q.token +
+                  symbol +
                   " left of " +
                   q.max
-                : "Max " + q.max + " " + q.token}
+                : "Max " + q.max + " " + symbol}
             </span>
             <div className="flex">
               {[25, 50, 75, 100].map((n) => {
@@ -243,6 +244,25 @@ function Choices({ field, draft, change }: Props) {
   );
 }
 
+function Suggestions({ field, draft, change }: Props) {
+  const choices = useChoices(field.options ?? []);
+  return (
+    <div className="flex flex-wrap gap-1">
+      {choices.map(({ id, label, Icon }) => (
+        <AomiButton
+          key={id}
+          size="sm"
+          className="h-auto whitespace-normal py-1"
+          onClick={() => change([draft, label].filter(Boolean).join(" "))}
+        >
+          {Icon && <Icon className="size-4 shrink-0" />}
+          {label}
+        </AomiButton>
+      ))}
+    </div>
+  );
+}
+
 export function QuestionField(props: Props) {
   const { field, change, draft } = props;
   const text = String(draft ?? "");
@@ -289,20 +309,7 @@ export function QuestionField(props: Props) {
             value={text}
             onChange={(e) => change(e.target.value)}
           />
-          <div className="flex flex-wrap gap-1">
-            {field.options?.map((o) => (
-              <AomiButton
-                key={o.id}
-                size="sm"
-                className="h-auto whitespace-normal py-1"
-                onClick={() =>
-                  change([text, o.label].filter(Boolean).join(" "))
-                }
-              >
-                {o.label}
-              </AomiButton>
-            ))}
-          </div>
+          {!!field.options?.length && <Suggestions {...props} />}
         </>
       );
     default:
