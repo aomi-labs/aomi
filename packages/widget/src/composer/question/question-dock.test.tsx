@@ -197,7 +197,7 @@ const panel = () => (
   <LazyMotion features={domMax}>
     <QuestionDock
       composer={(r) =>
-        r?.placeholder === "Write your answer…" && (
+        r && (
           <input
             aria-label="Reply"
             value={r.value}
@@ -403,30 +403,13 @@ describe("Composer questions", () => {
     expect(screen.queryByText(/600/)).toBeNull();
   });
   it("submits a custom reply and a selection with a note as one form", () => {
-    runtimeState.pendingActions = [
-      pending({
-        ...formRequest,
-        fields: [
-          { ...formRequest.fields[0], default_value: undefined },
-          formRequest.fields[1],
-        ],
-      }),
-    ];
-    render(
-      <LazyMotion features={domMax}>
-        <QuestionDock
-          composer={(r) =>
-            r && (
-              <input
-                aria-label="Reply"
-                value={r.value}
-                onChange={(e) => r.setText(e.target.value)}
-              />
-            )
-          }
-        />
-      </LazyMotion>,
-    );
+    open({
+      ...formRequest,
+      fields: [
+        { ...formRequest.fields[0], default_value: undefined },
+        formRequest.fields[1],
+      ],
+    });
     const write = (value: string) =>
       fireEvent.change(screen.getByLabelText("Reply"), { target: { value } });
     write("Use another network");
@@ -536,6 +519,44 @@ describe("Composer questions", () => {
     });
     expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
   });
+  it.each(["0", "0.00", "2", "0.125"])(
+    "allows a reply with amount draft %s and includes only valid amounts",
+    (value) => {
+      open({
+        ...formRequest,
+        fields: [
+          {
+            name: "size",
+            label: "Size",
+            field_type: "amount",
+            required: true,
+            quantity: { token: "ETH", decimals: 18, max: "1" },
+          },
+        ],
+      });
+      click("50%");
+      fireEvent.change(
+        value === "0"
+          ? screen.getByRole("slider")
+          : screen.getByRole("textbox", { name: "Size" }),
+        { target: { value } },
+      );
+      const valid = value === "0.125";
+      expect(screen.queryByRole("alert") !== null).toBe(value === "2");
+      const submit = screen.getByRole("button", { name: "Continue" });
+      expect(submit).toHaveProperty("disabled", !valid);
+      const input = screen.getByLabelText("Reply");
+      fireEvent.change(input, { target: { value: "  " } });
+      expect(submit).toHaveProperty("disabled", !valid);
+      fireEvent.change(input, { target: { value: "Check fees first" } });
+      expect(submit).toBeEnabled();
+      expect(screen.queryByText("Message only") !== null).toBe(!valid);
+      click("Continue");
+      reply({
+        size: { reply: "Check fees first", ...(valid && { selection: value }) },
+      });
+    },
+  );
   it("requires explicit values and preserves exact token units with a two-way split", () => {
     const quantity = {
       token: "ETH",
@@ -562,7 +583,7 @@ describe("Composer questions", () => {
         },
       ],
     });
-    fireEvent.change(screen.getByRole("textbox"), {
+    fireEvent.change(screen.getByRole("textbox", { name: "Size" }), {
       target: { value: "1.000000000000000002" },
     });
     expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();

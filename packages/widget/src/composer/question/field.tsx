@@ -131,10 +131,11 @@ function QuantityField({ field, draft, change, choices }: Props) {
   }
   const { Icon } = choices[0];
   const text = String(draft ?? "");
-  const error = text && amountError(text, q);
+  const parsed = units(text, q.decimals);
+  const error = text && parsed !== BigInt(0) && amountError(text, q);
   const max = q.max ? parseUnits(q.max, q.decimals) : undefined;
   const min = q.min ? parseUnits(q.min, q.decimals) : BigInt(0);
-  const amount = units(text, q.decimals) ?? min;
+  const amount = parsed ?? min;
   const setUnits = (n: bigint) => change(formatUnits(n, q.decimals));
   const display = editing ? text : groupedExact(text);
   const bounded = max !== undefined && max > min;

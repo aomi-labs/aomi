@@ -143,8 +143,8 @@ function Question({
       }
     : undefined;
   const invalid =
-    (answers[step] === undefined && field.required) ||
-    (current === undefined && Boolean(String(drafts[step] ?? "").trim()));
+    answers[step] === undefined &&
+    (field.required || Boolean(String(drafts[step] ?? "").trim()));
   const last = step === fields.length - 1;
   const busy =
     sending || runtime.actionAttempts.get(action.id)?.state === "responding";
@@ -281,7 +281,9 @@ function Question({
               )}
               <div className="mt-3 flex items-center gap-1">
                 <span className="type-meta text-aomi-muted mr-auto min-w-0 [overflow-wrap:anywhere]">
-                  {remaining && q ? (
+                  {reply?.value.trim() && current === undefined ? (
+                    "Message only"
+                  ) : remaining && q ? (
                     <span
                       className="flex items-center gap-1"
                       title={remaining + " " + q.token}
