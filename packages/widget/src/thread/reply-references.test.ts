@@ -30,7 +30,7 @@ describe("answer references", () => {
     expect(replyFacts([part, part]).get(id)).toBeUndefined();
     expect(replyFacts([{ type: "tool-call", result: display }]).size).toBe(0);
   });
-  it("leaves unclosed chart fences inert during generation", () => {
+  it("preserves unclosed chart source after an interrupted stream", () => {
     const value = "~~~chart bar usd\nETH | 1\nBTC | 2";
     const child = {
       type: "code",

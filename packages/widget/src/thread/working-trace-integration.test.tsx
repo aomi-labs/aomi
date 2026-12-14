@@ -301,3 +301,134 @@ it.each([
     ).not.toBeInTheDocument();
   },
 );
+
+it("draws only a linked, confirmed swap using the two receipt amounts after an approval", async () => {
+  const url = "https://basescan.org/tx/0x" + "1".repeat(64);
+  const from = "0xfde4c96c8593536e31f229ea8f37b2ada2699bb2";
+  const to = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
+  const amount = (
+    direction: string,
+    address: string,
+    symbol: string,
+    whole: string,
+  ) => ({
+    kind: "amount",
+    chain: "eip155:8453",
+    direction,
+    address,
+    symbol,
+    whole,
+    vouched: true,
+    label: whole + " " + symbol,
+    amount: whole,
+    icon: "token:" + symbol.toLowerCase(),
+  });
+  const result = {
+    kind: "moved",
+    chip: amount("out", from, "USDT", "0.049952"),
+    received: amount("in", to, "USDC", "0.04974"),
+  };
+  const replay = (linked: boolean, status: string, target = to) => {
+    transport.turnState = "complete";
+    transport.events = [
+      { type: "message", sender: "user", content: "Swap my USDT on Base" },
+      {
+        type: "message",
+        sender: "agent",
+        content: "",
+        message_key: "prepare",
+        tool_name: "swap_prepare",
+        tool_result: [
+          "Swap",
+          JSON.stringify({
+            chain_id: 8453,
+            pending_tx_ids: [1, 2],
+            from_token: { address: from },
+            to_token: { address: target },
+          }),
+        ],
+      },
+      {
+        type: "message",
+        sender: "agent",
+        content: "",
+        message_key: "send",
+        tool_name: "evm_commit_txs",
+        tool_result: [
+          "Commit",
+          JSON.stringify({
+            commits: [1, 2].map((id) => ({
+              commit_id: "tx-" + id,
+              batch: { batch_id: "pair" },
+              chain_id: 8453,
+            })),
+          }),
+        ],
+      },
+      { type: "turn_state_changed", state: "complete" },
+      {
+        type: "tool_complete",
+        id: "approval",
+        call_id: "commit",
+        tool_name: "evm_commit_txs",
+        result: {
+          status: "success",
+          commit_id: "tx-1",
+          pending_ids: [{ id: 1, chain: "evm" }],
+        },
+      },
+      {
+        type: "tool_complete",
+        id: "swap",
+        call_id: "commit",
+        tool_name: "evm_commit_txs",
+        result: {
+          status,
+          chain_ref: "8453",
+          commit_id: "tx-2",
+          transaction_url: url,
+          pending_ids: [{ id: 2, chain: "evm" }],
+        },
+        display: {
+          title: "Signed",
+          icon: "glyph:sign",
+          tier: 0,
+          chips: [],
+          result,
+        },
+      },
+      { type: "turn_state_changed", state: "processing" },
+      {
+        type: "message",
+        sender: "agent",
+        content:
+          "Swap complete." + (linked ? "\n\n[Base swap](" + url + ")" : ""),
+        message_key: "broadcast-terminal:pair:response",
+        is_streaming: false,
+      },
+      { type: "turn_state_changed", state: "complete" },
+    ].map((event, i) => ({
+      ...event,
+      sequence: i + 1,
+      event_id: "swap-" + i,
+      occurred_at: i + 1,
+      turn_id: i < 6 ? "original" : "broadcast-terminal:pair",
+    })) as Event[];
+    return render(<Fixture />);
+  };
+  for (const view of [
+    () => replay(false, "success"),
+    () => replay(true, "failed"),
+    () => replay(true, "success", from),
+  ]) {
+    const rendered = view();
+    expect(screen.queryByLabelText("Confirmed swap")).toBeNull();
+    rendered.unmount();
+  }
+  replay(true, "success");
+  const graphic = await screen.findByLabelText("Confirmed swap");
+  expect(graphic).toHaveTextContent("0.049952");
+  expect(graphic).toHaveTextContent("0.04974");
+  expect(graphic).toHaveTextContent("Base");
+  expect(screen.getByText(/\[Base swap\]/)).toBeInTheDocument();
+});

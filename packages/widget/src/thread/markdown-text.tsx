@@ -50,14 +50,20 @@ const MarkdownTextImpl = ({
   const selector = useMemo(createExplorerLinkSelector, []);
   const links =
     useMessage({ optional: true, selector }) ?? EMPTY_EXPLORER_LINKS;
+  const running =
+    useMessage({
+      optional: true,
+      selector: (message: { status?: { type: string } }) =>
+        message.status?.type === "running",
+    }) ?? false;
   const remarkPlugins = useMemo<
     ComponentPropsWithoutRef<typeof MarkdownTextPrimitive>["remarkPlugins"]
   >(
     () =>
       reply
-        ? [remarkGfm, remarkReply, [remarkExplorerLinks, links]]
+        ? [remarkGfm, [remarkReply, { running }], [remarkExplorerLinks, links]]
         : [remarkGfm, [remarkExplorerLinks, links]],
-    [links, reply],
+    [links, reply, running],
   );
   const body = <MarkdownDisplay remarkPlugins={remarkPlugins} />;
   return reply ? <ReplyScope>{body}</ReplyScope> : body;
@@ -130,6 +136,28 @@ const defaultComponents = memoizeMarkdownComponents({
     );
   },
   div: ({ children, ...props }) => {
+    const pending = (props as Record<string, unknown>)["data-reply-pending"];
+    if (pending)
+      return (
+        <div
+          role="status"
+          className="text-aomi-muted type-meta my-3 flex items-center gap-2"
+        >
+          <span
+            aria-hidden="true"
+            className="text-aomi-accent flex h-3 items-end gap-0.5 motion-safe:animate-pulse"
+          >
+            {[6, 12, 9].map((height) => (
+              <span
+                key={height}
+                className="w-0.5 rounded-full bg-current"
+                style={{ height }}
+              />
+            ))}
+          </span>
+          {pending === "chart" ? "Drawing chart…" : "Drawing diagram…"}
+        </div>
+      );
     const language = (props as Record<string, unknown>)["data-reply-block"];
     const body = (props as Record<string, unknown>)["data-reply-body"];
     return typeof language === "string" && typeof body === "string" ? (

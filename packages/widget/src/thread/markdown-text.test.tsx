@@ -86,6 +86,32 @@ function Fixture({
 }
 
 describe("Markdown display publication", () => {
+  it("keeps streaming drawings out of the code renderer, including split headers", async () => {
+    const view = render(<Fixture result={{}} text={"~~~ch"} />);
+    expect(view.container.querySelector("pre")).toBeNull();
+    for (const [source, label] of [
+      ["~~~chart bar usd\nETH | 1\nBTC | 2", "Drawing chart…"],
+      ["```mermaid\nflowchart LR\nA", "Drawing diagram…"],
+    ] as const) {
+      view.rerender(<Fixture result={{}} text={source} />);
+      expect(await screen.findByText(label)).toBeInTheDocument();
+      expect(view.container.querySelector("pre")).toBeNull();
+    }
+    view.rerender(
+      <Fixture
+        result={{}}
+        text={'```mermaid\nflowchart LR\nA["Send"] --> B["Receive"]\n```'}
+      />,
+    );
+    expect(
+      await screen.findByLabelText("Illustrative flow"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Drawing diagram…")).toBeNull();
+    view.rerender(<Fixture result={{}} text={"~~~js\nlet a = 1"} />);
+    await waitFor(() =>
+      expect(view.container.querySelector("pre")).toBeTruthy(),
+    );
+  });
   it("only projects a principal stated in dollars", async () => {
     const text = "~~~chart bar apy principal_usd=5000\nA | 5\nB | 4\n~~~";
     const view = render(

@@ -23,7 +23,7 @@ const literal = (value: string): Node => ({ type: "text", value });
 
 /** Parse only text leaves and completed, bounded fences. No raw HTML pass,
  * no SVG from the model, no rewriting inside URLs or code samples. */
-export function remarkReply() {
+export function remarkReply({ running = false } = {}) {
   return (tree: Node, file: { value: unknown }) => {
     const source = String(file.value);
     let remaining = 64;
@@ -32,20 +32,40 @@ export function remarkReply() {
       if (skip.has(node.type)) return [node];
       if (node.type === "code") {
         const body = node.value ?? "";
-        if (
-          blocks <= 0 ||
-          body.length > 4096 ||
-          !node.position ||
-          (node.lang !== "chart" && node.lang !== "mermaid")
-        )
-          return [node];
+        if (!node.position) return [node];
         const raw = source.slice(
           node.position.start.offset,
           node.position.end.offset,
         );
         const start = /^([~`]{3,})/.exec(raw)?.[1];
         const end = /\n\s*([~`]{3,})\s*$/.exec(raw)?.[1];
-        if (!start || !end || !end.startsWith(start)) return [node];
+        if (!start) return [node];
+        const closed = end?.startsWith(start);
+        const lang = node.lang ?? "";
+        if (lang !== "chart" && lang !== "mermaid") {
+          // A stream can split the language name itself.
+          if (
+            running &&
+            !closed &&
+            !body &&
+            !node.meta &&
+            ["chart", "mermaid"].some((name) => name.startsWith(lang))
+          )
+            return [];
+          return [node];
+        }
+        if (!closed && running) {
+          return [
+            {
+              type: "pendingVisual",
+              data: {
+                hName: "div",
+                hProperties: { "data-reply-pending": lang },
+              },
+            },
+          ];
+        }
+        if (!closed || blocks <= 0 || body.length > 4096) return [node];
         blocks--;
         const language = [node.lang, node.meta].filter(Boolean).join(" ");
         return [

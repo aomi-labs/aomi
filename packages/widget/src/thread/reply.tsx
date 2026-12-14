@@ -25,7 +25,8 @@ import { useCapabilityCatalog } from "@/composer/capability-composer/catalog";
 import { traceIcon } from "./trace-icons";
 import { explorerUrl } from "./explorer-links";
 import { OnchainLink } from "./onchain-link";
-import { ReplyFlow, readFlow } from "./reply-flow";
+import type { SwapReceipt } from "./reply-flow/receipt";
+import { ReceiptFlow, ReplyFlow, readFlow } from "./reply-flow";
 import { ReplyChart } from "./reply-chart";
 
 type Facts = ReadonlyMap<string, ReplyFact | undefined>;
@@ -55,15 +56,40 @@ function marked(
   title?: string,
 ) {
   return (
-    <span
-      className="inline-flex max-w-full items-center gap-1 align-baseline font-medium"
-      title={title}
-    >
+    <span className="font-medium [overflow-wrap:anywhere]" title={title}>
       {Icon && (
-        <Icon aria-hidden="true" className="size-[1em] shrink-0 self-center" />
+        <span
+          aria-hidden="true"
+          className="mr-1 inline-flex size-[1em] items-center justify-center align-[-0.14em]"
+        >
+          <Icon className="size-full" />
+        </span>
       )}
-      <span className="truncate">{name}</span>
+      {name}
     </span>
+  );
+}
+
+export function SwapGraphic({ sent, received }: SwapReceipt) {
+  const chain = sent.chain;
+  return (
+    <ReceiptFlow
+      sent={{ entity: "sent", amount: sent.whole, chain }}
+      received={{ entity: "received", amount: received.whole, chain }}
+      label={(id) => {
+        if (id === chain)
+          return marked(tokenChainLabel(chain), traceIcon("chain:" + chain));
+        const chip = id === "sent" ? sent : received;
+        return marked(
+          chip.symbol,
+          traceIcon(chip.icon, undefined, {
+            symbol: chip.symbol,
+            badge: chip.badge,
+          }),
+          chip.address,
+        );
+      }}
+    />
   );
 }
 

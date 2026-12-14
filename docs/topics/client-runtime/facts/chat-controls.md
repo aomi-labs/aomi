@@ -6,6 +6,7 @@ sources_of_truth:
   - packages/client/src/references.ts
   - packages/widget/src/thread/reply.tsx
   - packages/widget/src/thread/reply-markdown.ts
+  - packages/widget/src/thread/reply-flow/receipt.ts
   - packages/client/src/session/index.ts
   - packages/client/src/session/conversation.ts
   - packages/react/src/runtime/message-actions.ts
@@ -90,6 +91,16 @@ requires an exact owner. Preserve case for mints and position keys. A
 `tx:<CAIP-2>/<hash>` or contract link uses the configured explorer.
 Use `{{pnl:+2.4%}}` only for signed performance. A question option takes
 the raw ID and keeps its original value on submission.
+
+While the answer streams, incomplete chart and Mermaid fences show a
+drawing indicator. Other code blocks keep their normal rendering. Inline
+names share the sentence baseline. Blue identifies clickable links.
+
+When a final answer links one confirmed EVM swap, the widget can draw
+the sent and received amounts from that receipt. The staged IDs, network
+and token pair must match the preparation. Both amounts must be exact and
+both tokens verified. The diagram makes no claim about intermediate hops.
+A reply with its own Mermaid diagram keeps that diagram.
 
 Use a closed `chart pie usd` or `chart bar apy` fence with one
 `asset:ETH | 500` or `package:aomi/aave | 5.12` row per line. Percentages

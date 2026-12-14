@@ -58,11 +58,45 @@ function grouped(amount: string) {
   return fraction ? `${spaced}.${fraction}` : spaced;
 }
 
+const exchange: Flow = {
+  direction: "LR",
+  layers: [[{ name: "sent", label: {} }], [{ name: "received", label: {} }]],
+  edges: [
+    { from: "sent", to: "received", step: 0, label: { text: "Swapped" } },
+  ],
+};
+
+export function ReceiptFlow({
+  sent,
+  received,
+  label,
+}: {
+  sent: QuoteStop;
+  received: QuoteStop;
+  label: Label;
+}) {
+  return (
+    <FlowFigure
+      flow={exchange}
+      label={label}
+      confirmed
+      quote={{
+        stops: new Map([
+          ["sent", sent],
+          ["received", received],
+        ]),
+      }}
+    />
+  );
+}
+
 function FlowFigure({
+  confirmed,
   flow,
   quote,
   label,
 }: {
+  confirmed?: boolean;
   flow: Flow;
   quote?: FlowQuote;
   label: Label;
@@ -98,7 +132,13 @@ function FlowFigure({
 
   return (
     <figure
-      aria-label={quote ? "Quoted route" : "Illustrative flow"}
+      aria-label={
+        confirmed
+          ? "Confirmed swap"
+          : quote
+            ? "Quoted route"
+            : "Illustrative flow"
+      }
       className="aui-reply-flow my-3"
     >
       <div
