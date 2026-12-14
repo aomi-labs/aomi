@@ -65,7 +65,6 @@ const STATIC_ROUTE_SEGMENTS = new Set([
   "sdk-upgrade",
   "sdk-upgrade-status",
   "secrets",
-  "sentry-smoke",
   "session",
   "settings",
   "sign-out",
