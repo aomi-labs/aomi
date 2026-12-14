@@ -1,4 +1,4 @@
-import type { Action, ActionResult } from "../agent/types";
+import type { Action as WalletAction, SessionAction as Action, ActionResult } from "../agent/types";
 import type { CommitController, CommitView } from "../commits";
 import { TypedEventEmitter } from "../event";
 import {
@@ -76,7 +76,11 @@ export class ActionHandler extends TypedEventEmitter<ActionHandlerEvents> {
     return this.actions.get(id);
   }
 
-  all(): readonly Action[] {
+  all(): readonly WalletAction[] {
+    return this.snapshot.filter((action): action is WalletAction => action.request.type !== "user_input");
+  }
+
+  includingUserInput(): readonly Action[] {
     return this.snapshot;
   }
 
@@ -87,7 +91,7 @@ export class ActionHandler extends TypedEventEmitter<ActionHandlerEvents> {
   }
 
   pending(): Action[] {
-    return this.all().filter((action) => action.state === "pending");
+    return this.snapshot.filter((action) => action.state === "pending");
   }
 
   attempt(id: string): ActionAttempt | undefined {

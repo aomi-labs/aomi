@@ -17,8 +17,16 @@ export type ContextCompactingEvent = Schemas["ContextCompactingEvent"];
 export type ContextCompactedEvent = Schemas["ContextCompactedEvent"];
 export type ToolOutputTrimmedEvent = Schemas["ToolOutputTrimmedEvent"];
 export type ErrorEvent = Schemas["ErrorEvent"];
-export type Action = Schemas["Action"];
+export type SessionAction = Schemas["Action"];
+/** The original wallet-only event exposed by AgentRun and actions.all(). */
+export type Action = SessionAction & { request: WalletActionRequest };
+export type UserInputAction = SessionAction & { request: UserInputActionRequest };
 export type ActionRequest = Schemas["ActionRequest"];
+export type WalletActionRequest = Exclude<ActionRequest, { type: "user_input" }>;
+export type UserInputActionRequest = Extract<ActionRequest, { type: "user_input" }>;
+export type UserInputRequest = Schemas["UserInputRequest"];
+export type UserInputOption = Schemas["UserInputOption"];
+export type UserInputField = Schemas["UserInputField"];
 export type ActionResult = Schemas["ActionResult"];
 export type UserState = Schemas["UserState"];
 export type StartTurnIntent = Schemas["StartTurnIntent"];

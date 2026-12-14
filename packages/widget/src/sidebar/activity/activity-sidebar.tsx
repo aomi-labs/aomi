@@ -148,7 +148,11 @@ function ActivitySidebarContent() {
     (count, wallet) => count + wallet.rows.length,
     0,
   );
-  const pending = pendingActions[0];
+  const walletPendingActions = useMemo(
+    () => pendingActions.filter((action) => action.request.type !== "user_input"),
+    [pendingActions],
+  );
+  const pending = walletPendingActions[0];
   const pendingCommit = selectReviewCommit(commits, commitController);
   const signing = Boolean(
     pendingCommit ||
@@ -235,7 +239,7 @@ function ActivitySidebarContent() {
     activity.packages.length ||
     activity.transactions.length ||
     activity.history.length ||
-    pendingActions.length ||
+    walletPendingActions.length ||
     commits.length ||
     scheduled.length ||
     policy.changes.length ||

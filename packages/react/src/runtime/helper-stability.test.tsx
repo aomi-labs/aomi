@@ -12,6 +12,7 @@ describe("runtime helper identity across unrelated parent renders", () => {
       getSnapshot: () => snapshot,
       actions: {
         isBlocking: () => false,
+        includingUserInput: () => snapshot.actions,
         execute: vi.fn(),
         submitResult: vi.fn(),
         reject: vi.fn(),

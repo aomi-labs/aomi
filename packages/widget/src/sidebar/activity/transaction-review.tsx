@@ -151,12 +151,14 @@ export function TransactionReview({
       if (overflow > 0) rail.scrollTop += overflow + 16;
     }
   }, [review.id, review.revision]);
+  const request = review.request;
+  if (request.type === "user_input") return null;
   const simulation =
-    review.request.type === "sign" ? undefined : review.request.simulation;
-  const eligibility = reviewEligibility(review.request);
+    request.type === "sign" ? undefined : request.simulation;
+  const eligibility = reviewEligibility(request);
   // A message commit: its decoded rows and its check stand in for the
   // simulation; nothing runs on chain.
-  const message = isMessageReview(review.request) ? review.request : undefined;
+  const message = isMessageReview(request) ? request : undefined;
   const messageReview: MessageReview | undefined = message
     ? (message.messageReview ?? { kind: "generic", rows: [] })
     : undefined;
@@ -174,7 +176,6 @@ export function TransactionReview({
   const failed =
     !recoveringExistingAttempt &&
     (eligibility ? eligibility.state !== "eligible" : simulationFailed);
-  const request = review.request;
   // A signed Solana transaction is still sent; any other sign is a message.
   const signs =
     request.type === "sign" && request.executionKind !== "transaction";

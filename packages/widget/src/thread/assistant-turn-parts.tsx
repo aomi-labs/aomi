@@ -22,6 +22,12 @@ import {
   WorkingTrace,
   type WorkingTraceOutcome,
 } from "./working-trace";
+import {
+  PromotedToolParts,
+  resolvePromotedToolParts,
+} from "./tool-ui/registry";
+import { useActivityPanel } from "@/sidebar/activity/activity-panel-context";
+import { AomiButton } from "@/ui/aomi/button";
 
 /** What the runtime projects onto an assistant message for its turn. */
 type TurnMetadata = {
@@ -212,6 +218,12 @@ export function turnParts({
     (part, index): part is TextMessagePart =>
       part.type === "text" && answerIndexes.has(index),
   );
+  const promotedParts = resolvePromotedToolParts(
+    parts.filter(
+      (part): part is ToolCallMessagePart => part.type === "tool-call",
+    ),
+    turnId,
+  );
   return {
     turnId,
     continuationTurnIds,
@@ -221,6 +233,7 @@ export function turnParts({
     pausedAtWorkLimit,
     delegations,
     traceItems,
+    promotedParts,
     answerParts,
     hasTrace: traceItems.length > 0 || (live && pending.length === 0),
   };
@@ -249,6 +262,7 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
     pausedAtWorkLimit,
     delegations,
     traceItems,
+    promotedParts,
     answerParts,
     hasTrace,
   } = turnParts({
@@ -288,6 +302,13 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
   if (live) lastLive.current = messageId;
   const leaving =
     !hasTrace && outcome === "complete" && lastLive.current === messageId;
+  const activity = useActivityPanel();
+  const waitingForInput =
+    waiting &&
+    runtime?.pendingActions.some(
+      (action) =>
+        action.turn_id === turnId && action.request.type === "user_input",
+    );
   return (
     <>
       {(hasTrace || leaving) && (
@@ -303,6 +324,7 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
           revealed={traceItems.length}
           collapseReady={!live}
           waiting={waiting}
+          waitingLabel={waitingForInput ? "Waiting for your input" : undefined}
           sending={sending}
           leaving={leaving}
           startedAtMs={startedAtMs}
@@ -313,6 +335,12 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
             end: metadata?.aomiTraceClosedAt,
           }}
         />
+      )}
+      <PromotedToolParts parts={promotedParts} />
+      {isLast && activity.reviewing && !activity.open && (
+        <AomiButton size="sm" onClick={() => activity.setOpen(true)}>
+          Review in Activity
+        </AomiButton>
       )}
       {answerParts.map((part, index) =>
         part.text ? (

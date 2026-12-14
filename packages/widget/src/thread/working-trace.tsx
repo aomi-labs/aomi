@@ -156,8 +156,10 @@ export const WorkingTrace: FC<{
   phaseBounds?: { start?: number; end?: number };
   /** The turn stopped at its work limit and can be continued. */
   paused?: boolean;
-  /** The turn paused for the reader's signature; the work is not over. */
+  /** The turn paused for the reader's signature or input; the work is not over. */
   waiting?: boolean;
+  /** Label shown while waiting (defaults to "Waiting for your signature"). */
+  waitingLabel?: string;
   /** The message is still on its way; nothing counts yet. */
   sending?: boolean;
   /** A reply without any steps: the row closes and the answer moves up. */
@@ -175,6 +177,7 @@ export const WorkingTrace: FC<{
   phaseBounds,
   paused = false,
   waiting = false,
+  waitingLabel = "Waiting for your signature",
   sending = false,
   leaving = false,
 }) => {
@@ -398,7 +401,7 @@ export const WorkingTrace: FC<{
                       aria-hidden
                       className="bg-aomi-warning size-1.5 animate-pulse rounded-full motion-reduce:animate-none"
                     />
-                    Waiting for your signature
+                    {waitingLabel}
                   </span>
                 ) : leaving || outcome === "running" ? (
                   <span className="aui-working-shimmer font-medium">

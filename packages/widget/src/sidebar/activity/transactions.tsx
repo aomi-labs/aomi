@@ -67,6 +67,7 @@ export function transactionProgress(tx: ActivityTransaction) {
     tx.commit?.state === "expired" ||
     tx.stage === "simulation-failed" ||
     (tx.action?.request.type !== "sign" &&
+      tx.action?.request.type !== "user_input" &&
       (tx.action?.request.simulation.status === "failed" ||
         tx.action?.request.simulation.guards.some(
           (guard) => guard.status === "failed",

@@ -1,8 +1,11 @@
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ToolCallMessagePart } from "@assistant-ui/react";
 
 const state = vi.hoisted(() => ({
+  reviewing: false,
+  setOpen: vi.fn(),
+  pendingActions: [] as unknown[],
   running: true,
   turnState: "processing",
   includeTool: true,
@@ -86,8 +89,17 @@ vi.mock("@aomi-labs/react", async (importOriginal) => ({
   useOptionalAomiRuntime: () => ({
     turnState: state.turnState,
     events: state.events,
+    pendingActions: state.pendingActions,
   }),
   useThreadTaskRuns: () => ({}),
+}));
+
+vi.mock("@/sidebar/activity/activity-panel-context", () => ({
+  useActivityPanel: () => ({
+    reviewing: state.reviewing,
+    open: false,
+    setOpen: state.setOpen,
+  }),
 }));
 
 vi.mock("./markdown-text", async () => {
@@ -102,10 +114,12 @@ vi.mock("./working-trace-rows", async (importOriginal) => ({
   prefersReducedMotion: () => true,
 }));
 
-import { AssistantTurnParts } from "./assistant-turn-parts";
+import { AssistantTurnParts, turnParts } from "./assistant-turn-parts";
 
 afterEach(cleanup);
 beforeEach(() => {
+  state.reviewing = false;
+  state.pendingActions = [];
   state.running = true;
   state.turnState = "processing";
   state.includeTool = true;
@@ -588,5 +602,98 @@ describe("AssistantTurnParts lifecycle", () => {
     expect(
       view.getByText(state.answerText).closest(".aui-working-answer"),
     ).toBeTruthy();
+  });
+
+  it("promotes registered crypto read tools and artifacts out of turnParts while preserving trace items", () => {
+    const result = turnParts({
+      messageId: "turn:turn-promoted",
+      metadata: { aomiTurnState: "complete" },
+      running: false,
+      isLast: true,
+      turnState: "complete",
+      events: [],
+      taskRuns: {},
+      content: [
+        {
+          type: "tool-call",
+          toolCallId: "call-holdings",
+          toolName: "evm_get_token_holdings",
+          args: {},
+          argsText: "{}",
+          result: {
+            chain_id: 8453,
+            chain_name: "Base",
+            holder: "0x1111111111111111111111111111111111111111",
+            items: [
+              {
+                token_address: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+                symbol: "USDC",
+                balance: "100",
+                value_usd: "100",
+              },
+            ],
+          },
+        } satisfies ToolCallMessagePart,
+        {
+          type: "tool-call",
+          toolCallId: "call-read",
+          toolName: "evm_call",
+          args: {},
+          argsText: "{}",
+          result: { raw: "0x1" },
+        } satisfies ToolCallMessagePart,
+        { type: "text", text: "You hold 100 USDC on Base." },
+      ],
+    });
+
+    expect(result.traceItems.length).toBe(2);
+    expect(result.promotedParts).toHaveLength(1);
+    expect(result.answerParts).toHaveLength(1);
+  });
+
+  it("opens the existing Activity review without inline approval controls", () => {
+    state.reviewing = true;
+    const view = render(<AssistantTurnParts />);
+    fireEvent.click(view.getByRole("button", { name: "Review in Activity" }));
+    expect(state.setOpen).toHaveBeenCalledWith(true);
+    expect(view.queryByRole("button", { name: /approve|reject/i })).toBeNull();
+    state.isLast = false;
+    view.rerender(<AssistantTurnParts />);
+    expect(view.queryByText("Review in Activity")).toBeNull();
+  });
+
+  it("shows 'Waiting for your input' instead of 'Waiting for your signature' when awaiting a user_input action", () => {
+    state.running = false;
+    state.turnState = "awaiting_action";
+    state.events = [
+      {
+        type: "turn_state_changed",
+        turn_id: "turn-1",
+        state: "awaiting_action",
+      },
+    ];
+    state.pendingActions = [
+      {
+        type: "action",
+        id: "act_ui_wait_1",
+        turn_id: "turn-1",
+        revision: 1,
+        state: "pending",
+        request: {
+          type: "user_input",
+          call_id: "call-1",
+          kind: "options",
+          prompt: "Pick route",
+          multi_select: false,
+          options: [{ id: "best", label: "Best price" }],
+        },
+      },
+    ];
+
+    const view = render(<AssistantTurnParts />);
+    expect(view.getByText("Waiting for your input")).toBeInTheDocument();
+    expect(
+      view.queryByText("Waiting for your signature"),
+    ).not.toBeInTheDocument();
   });
 });

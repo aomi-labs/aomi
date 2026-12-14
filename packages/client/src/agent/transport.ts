@@ -1,7 +1,7 @@
 import { AomiApiError, apiErrorFields, isRetryableStatus } from "../api-error";
 import type { AomiHttpMethod, AomiRequestOptions } from "../types";
 import type {
-  Action,
+  SessionAction as Action,
   ActionResult,
   ErrorBody,
   EventPage,

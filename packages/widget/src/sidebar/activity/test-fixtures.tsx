@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 import type {
-  Action,
+  SessionAction as Action,
   CommitController,
   CommitView,
   Event,
