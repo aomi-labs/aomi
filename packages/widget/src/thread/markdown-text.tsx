@@ -21,7 +21,7 @@ import { CheckIcon, CopyIcon } from "@/icons/ui-icons";
 import { remarkReply } from "./reply-markdown";
 import { ReplyBlock, ReplyLabel, ReplyScope } from "./reply";
 import { TooltipIconButton } from "./tooltip-icon-button";
-import { OnchainLink } from "./onchain-link";
+import { ReplyLink } from "./reference-preview/labels";
 import { remarkExplorerLinks, toolExplorerLinks } from "./explorer-links";
 
 // Each renderer owns its selector cache. Text/tool updates with unchanged
@@ -230,7 +230,7 @@ const defaultComponents = memoizeMarkdownComponents({
     />
   ),
   a: ({ className, ...props }) => (
-    <OnchainLink
+    <ReplyLink
       className={className}
       {...(props as ComponentPropsWithoutRef<"a">)}
     />

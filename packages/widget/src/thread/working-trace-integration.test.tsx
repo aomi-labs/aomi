@@ -1,4 +1,10 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import {
   ActionBarPrimitive,
@@ -24,12 +30,6 @@ vi.mock("@aomi-labs/react", async (importOriginal) => ({
   useOptionalAomiRuntime: () => transport,
   useThreadTaskRuns: () => ({}),
 }));
-vi.mock("./markdown-text", async () => {
-  const { useMessagePartText } = await vi.importActual<
-    typeof import("@assistant-ui/react")
-  >("@assistant-ui/react");
-  return { MarkdownText: () => <span>{useMessagePartText().text}</span> };
-});
 import { testIds } from "@/test-ids";
 import { AssistantTurnParts } from "./assistant-turn-parts";
 
@@ -302,7 +302,7 @@ it.each([
   },
 );
 
-it("draws only a linked, confirmed swap using the two receipt amounts after an approval", async () => {
+it("previews only a linked, confirmed swap using the two receipt amounts after an approval", async () => {
   const url = "https://basescan.org/tx/0x" + "1".repeat(64);
   const from = "0xfde4c96c8593536e31f229ea8f37b2ada2699bb2";
   const to = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
@@ -416,19 +416,31 @@ it("draws only a linked, confirmed swap using the two receipt amounts after an a
     })) as Event[];
     return render(<Fixture />);
   };
-  for (const view of [
-    () => replay(false, "success"),
-    () => replay(true, "failed"),
-    () => replay(true, "success", from),
-  ]) {
-    const rendered = view();
-    expect(screen.queryByLabelText("Confirmed swap")).toBeNull();
+  const unlinked = replay(false, "success");
+  expect(screen.queryByRole("link", { name: /Base swap/ })).toBeNull();
+  unlinked.unmount();
+  for (const [status, target] of [
+    ["failed", to],
+    ["success", from],
+  ] as const) {
+    const rendered = replay(true, status, target);
+    fireEvent.pointerEnter(
+      await screen.findByRole("link", { name: /Base swap/ }),
+      { pointerType: "mouse" },
+    );
+    const detail = await screen.findByRole("dialog");
+    expect(detail).not.toHaveTextContent("USDC received");
+    if (status === "failed") expect(detail).not.toHaveTextContent("Confirmed");
     rendered.unmount();
   }
   replay(true, "success");
-  const graphic = await screen.findByLabelText("Confirmed swap");
-  expect(graphic).toHaveTextContent("0.049952");
-  expect(graphic).toHaveTextContent("0.04974");
-  expect(graphic).toHaveTextContent("Base");
-  expect(screen.getByText(/\[Base swap\]/)).toBeInTheDocument();
+  const link = await screen.findByRole("link", { name: /Base swap/ });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  fireEvent.pointerEnter(link, { pointerType: "mouse" });
+  const card = await screen.findByRole("dialog");
+  expect(card).toHaveTextContent("0.049952");
+  expect(card).toHaveTextContent("0.04974");
+  expect(card).toHaveTextContent("Base");
+  expect(card).toHaveTextContent("Confirmed");
+  expect(card).toHaveTextContent("USDC received");
 });

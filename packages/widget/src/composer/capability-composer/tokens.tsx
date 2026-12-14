@@ -176,7 +176,7 @@ export const knownTokenItem = (id: string): PickerItem | undefined =>
 
 const standalone = new QueryClient();
 
-function deploymentKey({ chain, address }: TokenDeployment) {
+export function deploymentKey({ chain, address }: TokenDeployment) {
   return chain.startsWith("eip155:")
     ? chain + "/" + address.toLowerCase()
     : (normalizeSolanaCluster(chain) ?? chain) + "/" + address;

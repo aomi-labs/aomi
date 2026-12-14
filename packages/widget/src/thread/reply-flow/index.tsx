@@ -5,6 +5,7 @@ import { Fragment, type ReactNode, useMemo, useRef } from "react";
 import { cn } from "@/lib/cn";
 
 import { useIsomorphicLayoutEffect } from "../trace-motion";
+import { StaticLabel } from "../reference-preview/card";
 import { layoutFlow } from "./layout";
 import type { Flow, FlowEdge, FlowNode } from "./parser";
 import {
@@ -23,7 +24,7 @@ export type ReplyFlowProps = {
   /** The fence content, without the fence or its language. */
   body: string;
   /** The inline mark and name for an entity ID. */
-  label: (id: string) => ReactNode;
+  label: (id: string, source?: string) => ReactNode;
   /** The authorized value behind an ID. Null or undefined when there is none. */
   resolve: Resolve;
 };
@@ -41,7 +42,7 @@ export function ReplyFlow({ body, label, resolve }: ReplyFlowProps) {
 }
 
 /** Group exact decimals and identify abbreviated amounts explicitly. */
-function grouped(amount: string) {
+export function grouped(amount: string) {
   if (!/^\d+(\.\d+)?$/.test(amount)) return amount;
   // Keep the full quote in the accessible label and tooltip. Pool amounts
   // often have eighteen decimal places, wider than the entire stop.
@@ -58,45 +59,11 @@ function grouped(amount: string) {
   return fraction ? `${spaced}.${fraction}` : spaced;
 }
 
-const exchange: Flow = {
-  direction: "LR",
-  layers: [[{ name: "sent", label: {} }], [{ name: "received", label: {} }]],
-  edges: [
-    { from: "sent", to: "received", step: 0, label: { text: "Swapped" } },
-  ],
-};
-
-export function ReceiptFlow({
-  sent,
-  received,
-  label,
-}: {
-  sent: QuoteStop;
-  received: QuoteStop;
-  label: Label;
-}) {
-  return (
-    <FlowFigure
-      flow={exchange}
-      label={label}
-      confirmed
-      quote={{
-        stops: new Map([
-          ["sent", sent],
-          ["received", received],
-        ]),
-      }}
-    />
-  );
-}
-
 function FlowFigure({
-  confirmed,
   flow,
   quote,
   label,
 }: {
-  confirmed?: boolean;
   flow: Flow;
   quote?: FlowQuote;
   label: Label;
@@ -119,7 +86,7 @@ function FlowFigure({
 
   const name = (node: FlowNode) => {
     const stop = quote?.stops.get(node.name);
-    if (stop) return label(stop.entity);
+    if (stop) return label(stop.entity, node.label.ref);
     return node.label.ref ? label(node.label.ref) : node.label.text;
   };
   const names = new Map(
@@ -132,13 +99,7 @@ function FlowFigure({
 
   return (
     <figure
-      aria-label={
-        confirmed
-          ? "Confirmed swap"
-          : quote
-            ? "Quoted route"
-            : "Illustrative flow"
-      }
+      aria-label={quote ? "Quoted route" : "Illustrative flow"}
       className="aui-reply-flow my-3"
     >
       <div
@@ -301,7 +262,9 @@ function EdgeTag({
     >
       {/* The arrow is drawn, so say where it runs. */}
       <span className="sr-only">
-        From {from} to {to}
+        <StaticLabel.Provider value={true}>
+          From {from} to {to}
+        </StaticLabel.Provider>
         {mark ? ": " : ""}
       </span>
       {mark?.ref ? label(mark.ref) : mark?.text}

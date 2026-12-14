@@ -1,4 +1,10 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import {
   AssistantRuntimeProvider,
   MessagePrimitive,
@@ -286,5 +292,104 @@ describe("Markdown display publication", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Sign In")).toBeInTheDocument();
     expect(diagram.container.querySelector("iframe")).toBeNull();
+  });
+});
+describe("reference previews", () => {
+  const base = "eip155:8453";
+  const token = (label: string, chain: string, amount: string) => ({
+    chain,
+    amount,
+    entity: "token:" + chain + "/" + address,
+    chip: {
+      kind: "token",
+      chain,
+      address,
+      name: label,
+      label,
+      icon: "token:" + label.toLowerCase(),
+    },
+  });
+  const result = {};
+  for (const [network, title] of [
+    [base, "Swap quote"],
+    ["eip155:42161", "Bridge quote"],
+  ] as const) {
+    it(
+      "opens a " + title + " without a route, and dismisses with Escape",
+      async () => {
+        const display = {
+          references: {
+            "out:t1/in": token("USDT", base, "250"),
+            "out:t1/out": {
+              ...token("USDC", network, "249.90"),
+              minimum: "248.65 USDC",
+            },
+          },
+        };
+        render(
+          <Fixture
+            result={result}
+            display={display}
+            text="Estimate: 249.90 {{out:t1/out}}."
+          />,
+        );
+        const ref = await screen.findByRole("button", { name: "USDC" });
+        expect(screen.queryByRole("dialog")).toBeNull();
+        fireEvent.click(ref);
+        const card = await screen.findByRole("dialog");
+        expect(card).toHaveTextContent(title);
+        expect(card).toHaveTextContent("250USDT in");
+        expect(card).toHaveTextContent("249.90USDC out");
+        expect(card).toHaveTextContent("248.65 USDC");
+        expect(card).not.toHaveTextContent(/Confirmed|sent|Dismiss/);
+        if (network !== base) expect(card).toHaveTextContent(/Base.*Arbitrum/);
+        fireEvent.keyDown(document, { key: "Escape" });
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      },
+    );
+  }
+  it("keeps a token link scoped to the deployment, without a nearby quote or the link's spoofed name", async () => {
+    const display = {
+      references: {
+        "out:t1/in": token("USDT", "eip155:1", "250"),
+        "out:t1/out": token("USDC", base, "249.90"),
+      },
+    };
+    const href = "https://basescan.org/token/" + address;
+    render(
+      <Fixture
+        result={result}
+        display={display}
+        text={"[FAKE](" + href + ")"}
+      />,
+    );
+    const link = await screen.findByRole("link", { name: "USDC" });
+    expect(link).toHaveAttribute("href", href);
+    fireEvent.pointerEnter(link, { pointerType: "mouse" });
+    const card = await screen.findByRole("dialog");
+    expect(card).toHaveTextContent("Base");
+    expect(card).not.toHaveTextContent(/quote|FAKE|249.90/);
+    fireEvent.pointerLeave(link);
+    fireEvent.pointerEnter(card);
+    await new Promise((resolve) => setTimeout(resolve, 220));
+    expect(card).toBeInTheDocument();
+    fireEvent.pointerLeave(card);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+  it("never combines endpoints from separate quotes", async () => {
+    render(
+      <Fixture
+        result={result}
+        text="{{out:t2/out}}"
+        display={{
+          references: {
+            "out:t1/in": token("USDT", base, "250"),
+            "out:t2/out": token("USDC", base, "249.90"),
+          },
+        }}
+      />,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "USDC" }));
+    expect(await screen.findByRole("dialog")).not.toHaveTextContent("quote");
   });
 });

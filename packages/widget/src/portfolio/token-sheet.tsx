@@ -78,12 +78,14 @@ const H = 88;
  * or 365 points) keeps up with the pointer.
  * An empty span leaves the other spans available.
  */
-function PriceBlock({
+export function PriceBlock({
+  compact = false,
   group,
   asset,
   load,
 }: {
-  group: TokenGroup;
+  compact?: boolean;
+  group: Pick<TokenGroup, "price" | "symbol">;
   /** The priced deployment the history is read for; none, no chart. */
   asset: string | null;
   load: (
@@ -132,16 +134,26 @@ function PriceBlock({
   const words = (value: PriceHistorySpan) =>
     SPANS.find((item) => item.value === value)!.words;
 
+  const last = current?.points.at(-1);
   const head = (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <span data-testid="token-price" className="type-amount tabular-nums">
+      <span
+        data-testid="token-price"
+        className={
+          compact
+            ? "text-2xl font-medium tabular-nums tracking-tight"
+            : "type-amount tabular-nums"
+        }
+      >
         {point
           ? formatPrice(point[1])
           : price
             ? formatPrice(price.usd)
-            : "Not priced"}
+            : compact && last
+              ? formatPrice(last[1])
+              : "Not priced"}
       </span>
-      {point && first ? (
+      {point && first && first[1] > 0 ? (
         <span className="type-meta flex items-center gap-2 tabular-nums">
           <ChangePill percent={(point[1] / first[1] - 1) * 100} />
           <span className="text-aomi-muted">
@@ -157,7 +169,8 @@ function PriceBlock({
     </div>
   );
 
-  if (!asset) return head;
+  if (!asset) return compact && !price ? null : head;
+  if (compact && !shown) return price ? head : null;
   if (!shown && !failed.has(span))
     return (
       <div className="flex flex-col gap-4">
@@ -204,13 +217,13 @@ function PriceBlock({
     return Math.round(Math.min(1, Math.max(0, share)) * (prices.length - 1));
   };
   return (
-    <div className="flex flex-col gap-4">
+    <div className={compact ? "flex flex-col gap-2" : "flex flex-col gap-4"}>
       {head}
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-3">
           <span className="type-meta tabular-nums">
             <span className={toneText[changeTone(change)]}>
-              {formatChange(change)}
+              {Number.isFinite(change) ? formatChange(change) : "—"}
             </span>
             <span className="text-aomi-muted"> in {words(current.span)}</span>
           </span>
@@ -229,7 +242,10 @@ function PriceBlock({
             if (event.pointerType !== "mouse") setAt(null);
           }}
           onPointerCancel={() => setAt(null)}
-          className="text-aomi-fg relative h-[88px] cursor-default touch-none select-none"
+          className={cn(
+            "relative cursor-default touch-none select-none",
+            compact ? "text-aomi-accent h-[66px]" : "text-aomi-fg h-[88px]",
+          )}
         >
           <svg
             viewBox={`0 0 ${W} ${H}`}
@@ -269,13 +285,15 @@ function PriceBlock({
             }}
           />
         </div>
-        <div className="text-aomi-muted type-label flex flex-wrap justify-between gap-2 tabular-nums">
-          <span>{shortDate(points[0]![0], year)}</span>
-          <span>
-            High {formatPrice(high)} · Low {formatPrice(low)}
-          </span>
-          <span>{shortDate(points.at(-1)![0], year)}</span>
-        </div>
+        {!compact && (
+          <div className="text-aomi-muted type-label flex flex-wrap justify-between gap-2 tabular-nums">
+            <span>{shortDate(points[0]![0], year)}</span>
+            <span>
+              High {formatPrice(high)} · Low {formatPrice(low)}
+            </span>
+            <span>{shortDate(points.at(-1)![0], year)}</span>
+          </div>
+        )}
       </div>
     </div>
   );

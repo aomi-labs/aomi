@@ -1,149 +1,55 @@
+import { useContext, useMemo, type ReactNode } from "react";
 import {
-  createContext,
-  useContext,
-  useEffect,
-  useMemo,
-  type ReactNode,
-} from "react";
-import {
-  normalizeSolanaCluster,
   parseAomiReference,
   replyFacts,
   shortAddress,
-  type ReplyFact,
 } from "@aomi-labs/client";
 import { useMessage, useThread } from "@assistant-ui/react";
 import { packageName } from "@/portfolio/model";
 import { useOptionalPortfolio } from "@/portfolio/portfolio-context";
-import {
-  tokenChainLabel,
-  tokenMark,
-  useRegistryToken,
-} from "@/composer/capability-composer/tokens";
-import { resolveReference } from "@/composer/capability-composer/references";
-import { useCapabilityCatalog } from "@/composer/capability-composer/catalog";
+import { tokenChainLabel } from "@/composer/capability-composer/tokens";
 import { traceIcon } from "./trace-icons";
-import { explorerUrl } from "./explorer-links";
-import { OnchainLink } from "./onchain-link";
-import type { SwapReceipt } from "./reply-flow/receipt";
-import { ReceiptFlow, ReplyFlow, readFlow } from "./reply-flow";
+import { ReplyFlow, readFlow } from "./reply-flow";
 import { ReplyChart } from "./reply-chart";
+import { Preview } from "./reference-preview/card";
+import {
+  Reply,
+  FactLabel,
+  RegistryLabel,
+  ReplyLink,
+  OwnedLabel,
+  marked,
+  linkFor,
+} from "./reference-preview/labels";
+import { NetworkDetail, PackageDetail } from "./reference-preview/identity";
+import type { TraceToolPart } from "@aomi-labs/client/trace";
 
-type Facts = ReadonlyMap<string, ReplyFact | undefined>;
-const Reply = createContext<Facts>(new Map());
 export function ReplyScope({ children }: { children: ReactNode }) {
   const selector = useMemo(() => {
-    let previous = replyFacts([]);
+    let previous: TraceToolPart[] = [];
     return ({ content }: { content: readonly unknown[] }) => {
-      const next = replyFacts(content);
+      const tools = content.filter(
+        (part): part is TraceToolPart =>
+          !!part &&
+          typeof part === "object" &&
+          "type" in part &&
+          part.type === "tool-call",
+      );
       if (
-        next.size !== previous.size ||
-        [...next].some(
-          ([id, fact]) => !previous.has(id) || previous.get(id) !== fact,
-        )
+        tools.length !== previous.length ||
+        tools.some((tool, i) => tool !== previous[i])
       )
-        previous = next;
+        previous = tools;
       return previous;
     };
   }, []);
-  const facts = useMessage(selector);
-  return <Reply.Provider value={facts}>{children}</Reply.Provider>;
-}
-
-function marked(
-  name: string,
-  Icon?: React.ComponentType<{ className?: string }>,
-  title?: string,
-) {
-  return (
-    <span className="font-medium [overflow-wrap:anywhere]" title={title}>
-      {Icon && (
-        <span
-          aria-hidden="true"
-          className="mr-1 inline-flex size-[1em] items-center justify-center align-[-0.14em]"
-        >
-          <Icon className="size-full" />
-        </span>
-      )}
-      {name}
-    </span>
-  );
-}
-
-export function SwapGraphic({ sent, received }: SwapReceipt) {
-  const chain = sent.chain;
-  return (
-    <ReceiptFlow
-      sent={{ entity: "sent", amount: sent.whole, chain }}
-      received={{ entity: "received", amount: received.whole, chain }}
-      label={(id) => {
-        if (id === chain)
-          return marked(tokenChainLabel(chain), traceIcon("chain:" + chain));
-        const chip = id === "sent" ? sent : received;
-        return marked(
-          chip.symbol,
-          traceIcon(chip.icon, undefined, {
-            symbol: chip.symbol,
-            badge: chip.badge,
-          }),
-          chip.address,
-        );
-      }}
-    />
-  );
-}
-
-function RegistryLabel({
-  chain,
-  address,
-  symbol = "",
-}: {
-  chain?: string;
-  address?: string;
-  symbol?: string;
-}) {
-  const row = useRegistryToken(
-    symbol,
-    chain && address ? { chain, address } : undefined,
-  );
-  const name =
-    row?.symbol ||
-    symbol ||
-    (address === "native" ? "Native" : shortAddress(address!));
-  return marked(
-    name,
-    tokenMark(row?.icon ?? null, name),
-    chain ? tokenChainLabel(chain) + " · " + address : (row?.name ?? undefined),
-  );
-}
-
-function OwnedLabel({ id }: { id: string }) {
-  const portfolio = useOptionalPortfolio();
-  const catalog = useCapabilityCatalog();
-  const load = portfolio?.load;
-  useEffect(() => {
-    load?.();
-  }, [load]);
-  const ref = resolveReference(id, "", catalog, portfolio);
-  const wallet = catalog.find(
-    (item) => item.kind === "wallet" && item.walletIds?.includes(id.slice(7)),
-  );
-  const name = ref.label || (id.startsWith("wallet:") && wallet?.label);
-  return name ? (
-    marked(
-      name,
-      ref.Icon,
-      [ref.wallet, ref.chain && tokenChainLabel(ref.chain)]
-        .filter(Boolean)
-        .join(" · "),
-    )
-  ) : (
-    <span>{id}</span>
-  );
+  const tools = useMessage(selector);
+  const scope = useMemo(() => ({ tools, facts: replyFacts(tools) }), [tools]);
+  return <Reply.Provider value={scope}>{children}</Reply.Provider>;
 }
 
 export function ReplyLabel({ id }: { id: string }) {
-  const facts = useContext(Reply);
+  const { facts } = useContext(Reply)!;
   const portfolio = useOptionalPortfolio();
   const ref = parseAomiReference(id);
   if (!ref) return <>{id}</>;
@@ -153,15 +59,7 @@ export function ReplyLabel({ id }: { id: string }) {
       : Array.from(facts.values()).find((f) => f?.entity === id);
   const chip = fact?.chip;
   if (chip && (chip.kind === "token" || chip.kind === "contract")) {
-    const Icon = traceIcon(chip.icon, undefined, {
-      symbol: chip.label,
-      badge: chip.kind === "token" ? chip.badge : undefined,
-    });
-    return marked(
-      chip.label,
-      Icon,
-      tokenChainLabel(chip.chain) + " · " + chip.address,
-    );
+    return <FactLabel fact={fact!} id={id} />;
   }
   switch (ref.kind) {
     case "pnl":
@@ -176,17 +74,28 @@ export function ReplyLabel({ id }: { id: string }) {
           {ref.value.replace("USD", " USD")}
         </span>
       );
-    case "package":
-      return marked(
-        packageName(ref.value, portfolio?.packageNames),
-        traceIcon(id),
-        ref.value,
+    case "package": {
+      const name = packageName(ref.value, portfolio?.packageNames);
+      const Icon = traceIcon(id);
+      return (
+        <Preview
+          card={<PackageDetail id={ref.value} name={name} Icon={Icon} />}
+        >
+          {marked(name, Icon)}
+        </Preview>
       );
-    case "chain":
-      return marked(
-        tokenChainLabel(ref.value),
-        traceIcon("chain:" + ref.value),
+    }
+    case "chain": {
+      const name = tokenChainLabel(ref.value);
+      const Icon = traceIcon("chain:" + ref.value);
+      return (
+        <Preview
+          card={<NetworkDetail chain={ref.value} name={name} Icon={Icon} />}
+        >
+          {marked(name, Icon)}
+        </Preview>
       );
+    }
     case "asset":
       return <RegistryLabel symbol={ref.value} />;
     case "token":
@@ -197,17 +106,16 @@ export function ReplyLabel({ id }: { id: string }) {
       return <OwnedLabel id={id} />;
     case "tx":
     case "contract": {
-      const network =
-        normalizeSolanaCluster(ref.chain) ?? Number(ref.chain.split(":")[1]);
-      const href = explorerUrl(
-        network,
-        ref.kind === "tx" ? "tx" : "address",
-        ref.address,
-      );
       return (
-        <OnchainLink href={href ?? undefined}>
+        <ReplyLink
+          href={linkFor(
+            ref.chain,
+            ref.address,
+            ref.kind === "tx" ? "tx" : "address",
+          )}
+        >
           {shortAddress(ref.address)}
-        </OnchainLink>
+        </ReplyLink>
       );
     }
     case "out":
@@ -217,7 +125,8 @@ export function ReplyLabel({ id }: { id: string }) {
   }
 }
 
-function label(id: string) {
+function label(id: string, source?: string) {
+  if (source) return <ReplyLabel id={source} />;
   return <ReplyLabel id={/^(eip155|solana):/.test(id) ? "chain:" + id : id} />;
 }
 
@@ -272,7 +181,7 @@ export function ReplyBlock({
   language: string;
   body: string;
 }) {
-  const facts = useContext(Reply);
+  const { facts } = useContext(Reply)!;
   const resolve = useMemo(
     () => (id: string) => {
       const ref = parseAomiReference(id);

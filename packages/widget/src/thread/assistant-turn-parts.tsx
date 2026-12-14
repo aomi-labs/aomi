@@ -15,8 +15,6 @@ import {
 } from "@aomi-labs/react";
 import type { Event, TurnState } from "@aomi-labs/client";
 import { buildTraceItems } from "@aomi-labs/client/trace";
-import { confirmedSwap, type SwapReceipt } from "./reply-flow/receipt";
-import { SwapGraphic } from "./reply";
 import type { DisplayToolPart } from "./trace-burst";
 import { questionStep } from "@/composer/question/model";
 import { showToolStep } from "./trace-display";
@@ -242,10 +240,6 @@ export function turnParts({
     delegations,
     traceItems,
     answerParts,
-    receipt:
-      outcome === "complete" && answerParts.length === 1
-        ? confirmedSwap(parts, answerParts[0]!.text)
-        : undefined,
     hasTrace: traceItems.length > 0 || (live && pending.length === 0),
   };
 }
@@ -275,7 +269,6 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
     delegations,
     traceItems,
     answerParts,
-    receipt,
     hasTrace,
   } = turnParts({
     messageId,
@@ -370,11 +363,7 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
             )}
             key={`answer:${index}`}
           >
-            {receipt ? (
-              <SwapAnswer text={part.text} receipt={receipt} />
-            ) : (
-              <RenderedText text={part.text} />
-            )}
+            <RenderedText text={part.text} />
           </div>
         ) : null,
       )}
@@ -383,20 +372,6 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
     </>
   );
 };
-
-function SwapAnswer({ text, receipt }: { text: string; receipt: SwapReceipt }) {
-  // Keep the customary transaction links together beneath the movement.
-  const at = text.lastIndexOf("\n\n[");
-  const footer =
-    at > 0 && text.slice(at).includes(receipt.url) ? text.slice(at) : "";
-  return (
-    <>
-      <RenderedText text={footer ? text.slice(0, at) : text} />
-      <SwapGraphic {...receipt} />
-      {footer && <RenderedText text={footer.trimStart()} />}
-    </>
-  );
-}
 
 const TurnFailureFallback: FC = () => (
   <p className="text-aomi-danger type-row mt-2 font-normal" role="status">

@@ -6,7 +6,8 @@ sources_of_truth:
   - packages/client/src/references.ts
   - packages/widget/src/thread/reply.tsx
   - packages/widget/src/thread/reply-markdown.ts
-  - packages/widget/src/thread/reply-flow/receipt.ts
+  - packages/widget/src/thread/reference-preview/movement.ts
+  - packages/widget/src/thread/reference-preview/labels.tsx
   - packages/client/src/session/index.ts
   - packages/client/src/session/conversation.ts
   - packages/react/src/runtime/message-actions.ts
@@ -85,7 +86,7 @@ or flow. The composer owns questions and the commit flow owns approval.
 
 The client parses Aomi IDs with `parseAomiReference`. In prose, lists and GFM
 tables use `{{asset:USDC}}`, `{{chain:eip155:8453}}`, `{{package:aomi/aave}}`
-or a result ID supplied by the host. A general asset provides artwork only.
+or a result ID supplied by the host. A general asset refers to a registry entry across its deployments.
 A deployment uses `token:<CAIP-2>/<address or native>`. A holding also
 requires an exact owner. Preserve case for mints and position keys. A
 `tx:<CAIP-2>/<hash>` or contract link uses the configured explorer.
@@ -94,13 +95,19 @@ the raw ID and keeps its original value on submission.
 
 While the answer streams, incomplete chart and Mermaid fences show a
 drawing indicator. Other code blocks keep their normal rendering. Inline
-names share the sentence baseline. Blue identifies clickable links.
+names share the sentence baseline. Hover, focus or tap a reference to see
+its details. Explorer links retain their destination. Known token links
+use the registry name and mark. Signed changes stay plain numbers.
+A wallet preview covers its linked address. Token balances include only
+controlled holdings on matching deployments. The price chart uses the
+portfolio history cache. A package reference identifies no specific market.
 
-When a final answer links one confirmed EVM swap, the widget can draw
-the sent and received amounts from that receipt. The staged IDs, network
-and token pair must match the preparation. Both amounts must be exact and
-both tokens verified. The diagram makes no claim about intermediate hops.
-A reply with its own Mermaid diagram keeps that diagram.
+Swap and bridge estimates share an input and output preview. Both labels
+must come from the same quote in this answer. A route diagram also needs
+a complete matching path. A transaction link can show a confirmed swap
+when the successful receipt matches the URL, network, staged IDs and
+prepared token pair. Both amounts must be exact and both tokens verified.
+The reply never adds a second graphic just because a swap was confirmed.
 
 Use a closed `chart pie usd` or `chart bar apy` fence with one
 `asset:ETH | 500` or `package:aomi/aave | 5.12` row per line. Percentages
