@@ -310,6 +310,41 @@ describe("reference previews", () => {
     },
   });
   const result = {};
+  it("keeps venues plain and reuses the quoted output token for the minimum", async () => {
+    const display = {
+      references: {
+        "out:t1/in": token("USDC", base, "9900"),
+        "out:t1/out": token("USDT", base, "9899"),
+        "out:t1/venue0": {
+          chip: { kind: "text", icon: "glyph:quote", label: "Nordstern" },
+        },
+        "out:t1/route": {
+          edges: [
+            { from: "out:t1/in", to: "out:t1/out", venue: "out:t1/venue0" },
+          ],
+          minimum: "9892.752433 USDT",
+        },
+      },
+    };
+    const { container } = render(
+      <Fixture
+        result={result}
+        display={display}
+        text={
+          '{{package:aomi/nordstern}}\n\n~~~mermaid\nflowchart LR\nA["{{out:t1/in}}"] -->|{{out:t1/venue0}}| B["{{out:t1/out}}"]\n~~~'
+        }
+      />,
+    );
+    await screen.findByText("Quoted minimum");
+    expect(screen.getAllByText("Nordstern")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Nordstern" })).toBeNull();
+    expect(container.querySelector("figcaption")).toHaveTextContent(
+      "9892.752433 USDT",
+    );
+    expect(
+      container.querySelector("figcaption [role=button]"),
+    ).toHaveTextContent("USDT");
+  });
   for (const [network, title] of [
     [base, "Swap quote"],
     ["eip155:42161", "Bridge quote"],

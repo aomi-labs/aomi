@@ -22,9 +22,13 @@ import { getChainIcon } from "@/icons/chain-map";
 import { SolanaIcon } from "@/icons/chain-icons";
 import { StatusPill } from "@/ui/aomi/status-pill";
 import {
+  shortAddress,
   normalizeSolanaCluster,
   projectCommitLifecycle,
 } from "@aomi-labs/client";
+import { Preview } from "@/thread/reference-preview/card";
+import { Transaction } from "@/thread/reference-preview/transfer";
+import { explorerIcon, recognizeOnchainLink } from "@/thread/onchain-link";
 import { explorerUrl } from "@/thread/explorer-links";
 import { useTraceAttribution } from "@/thread/trace-attribution";
 import { traceIcon } from "@/thread/trace-icons";
@@ -479,17 +483,34 @@ export function HistoryRow({
     </>
   );
   const rowClass = "group/row rounded-control flex min-h-9 items-center gap-2";
-  return href ? (
-    <a
-      href={href}
-      target="_blank"
-      rel="noreferrer"
-      aria-label={`${title}, ${status.word}. Open in the explorer`}
-      className={cn(focusRing, rowClass)}
-      data-testid="activity-history-row"
+  const explorer = href && recognizeOnchainLink(href);
+  return href && explorer && hash && chain != null ? (
+    <Preview
+      link
+      block
+      card={
+        <Transaction
+          kind="tx"
+          identifier={shortAddress(hash)}
+          Icon={explorerIcon(explorer)}
+          chain={typeof chain === "number" ? "eip155:" + chain : chain}
+          href={href}
+          commitId={tx.commit?.commit_id}
+          confirmed={confirmed}
+        />
+      }
     >
-      {body}
-    </a>
+      <a
+        href={href}
+        target="_blank"
+        rel="noreferrer"
+        aria-label={`${title}, ${status.word}. Open in the explorer`}
+        className={cn(focusRing, rowClass)}
+        data-testid="activity-history-row"
+      >
+        {body}
+      </a>
+    </Preview>
   ) : (
     <div className={rowClass} data-testid="activity-history-row">
       {body}

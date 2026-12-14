@@ -21,13 +21,16 @@ export function Preview({
   children,
   card,
   link = false,
+  block = false,
 }: {
   children: ReactNode;
   card: ReactNode;
   link?: boolean;
+  block?: boolean;
 }) {
   const plain = useContext(StaticLabel);
-  const [open, setOpen] = useState(false);
+  const [side, setSide] = useState<"top" | "bottom" | null>(null);
+  const open = side !== null;
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const anchor = useRef<HTMLSpanElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -36,11 +39,18 @@ export function Preview({
   if (plain) return <>{children}</>;
   const change = (next: boolean) => {
     cancel();
-    setOpen(next);
+    // Give async content (prices, balances) room to grow. Once Radix
+    // caps a short panel on one side it can no longer measure a taller one.
+    const node = anchor.current;
+    const rect = node?.getBoundingClientRect();
+    const height = node?.ownerDocument.defaultView?.innerHeight ?? 0;
+    setSide(
+      !next ? null : rect && height - rect.bottom > rect.top ? "bottom" : "top",
+    );
   };
   const leave = () => {
     cancel();
-    timer.current = setTimeout(() => setOpen(false), 180);
+    timer.current = setTimeout(() => change(false), 180);
   };
   return (
     <Popover open={open} onOpenChange={change}>
@@ -51,12 +61,16 @@ export function Preview({
           tabIndex={link ? undefined : 0}
           aria-expanded={link ? undefined : open}
           aria-haspopup={link ? undefined : "dialog"}
-          className="hover:text-aomi-accent-strong data-[active=true]:text-aomi-accent-strong cursor-pointer outline-none focus-visible:underline"
+          className={
+            block
+              ? "block min-w-0"
+              : "hover:text-aomi-accent-strong data-[active=true]:text-aomi-accent-strong cursor-pointer outline-none focus-visible:underline"
+          }
           data-active={open}
           onPointerEnter={(e) => {
             if (e.pointerType === "touch") return;
             cancel();
-            if (!open) timer.current = setTimeout(() => setOpen(true), 130);
+            if (!open) timer.current = setTimeout(() => change(true), 130);
           }}
           onPointerLeave={leave}
           onFocus={(e) => {
@@ -83,9 +97,9 @@ export function Preview({
       </PopoverAnchor>
       <PopoverContent
         ref={panel}
-        side="top"
+        side={side ?? "top"}
         sideOffset={8}
-        collisionPadding={12}
+        collisionPadding={8}
         hideWhenDetached
         aria-label="Reference details"
         onOpenAutoFocus={(e) => e.preventDefault()}
@@ -97,7 +111,7 @@ export function Preview({
         onPointerLeave={leave}
         onFocus={cancel}
         onBlur={leave}
-        className="rounded-card text-aomi-fg max-h-(--radix-popover-content-available-height) w-[290px] max-w-[calc(100vw-24px)] overflow-y-auto px-4 py-3.5 text-xs font-normal leading-normal [overflow-wrap:anywhere]"
+        className="rounded-card text-aomi-fg max-h-[var(--radix-popover-content-available-height)] w-[290px] max-w-[calc(100vw-24px)] overflow-y-auto px-4 py-3.5 text-xs font-normal leading-normal [overflow-wrap:anywhere] [@media(max-height:480px)]:py-2"
       >
         {card}
       </PopoverContent>

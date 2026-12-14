@@ -12,7 +12,11 @@ export type QuoteRoute = {
 export type Resolve = (id: string) => unknown;
 
 /** `stops` is keyed by node name. */
-export type FlowQuote = { stops: Map<string, QuoteStop>; minimum?: string };
+export type FlowQuote = {
+  stops: Map<string, QuoteStop>;
+  minimum?: string;
+  minimumToken?: { entity: string; source: string; amount: string };
+};
 
 export type ReadFlow =
   /** `quote` is set only when the whole drawing matches one quote. */
@@ -90,10 +94,35 @@ function matchQuote(
       ),
     )
     .sort();
-  return offered.length === given.length &&
-    offered.every((value, index) => value === given[index])
-    ? { stops, ...(route.minimum ? { minimum: route.minimum } : {}) }
-    : null;
+  if (
+    offered.length !== given.length ||
+    !offered.every((value, index) => value === given[index])
+  )
+    return null;
+  const quote: FlowQuote = { stops };
+  if (route.minimum) {
+    quote.minimum = route.minimum;
+    // The host formats the minimum as "<decimal> <output symbol>".
+    // Reuse only the exact output from this path, never a ticker lookup.
+    const out = "out:" + source + "/out";
+    const fact = resolve(out);
+    const stop = asStop(fact);
+    const chip = record(fact) ? fact.chip : undefined;
+    const [amount, ...rest] = route.minimum.split(" ");
+    if (
+      stop &&
+      route.edges.some((e) => e.to === out) &&
+      record(chip) &&
+      chip.kind === "token" &&
+      chip.chain === stop.chain &&
+      amount &&
+      /^\d+(?:\.\d+)?$/.test(amount) &&
+      rest.join(" ") === chip.label
+    ) {
+      quote.minimumToken = { entity: stop.entity, source: out, amount };
+    }
+  }
+  return quote;
 }
 
 /**

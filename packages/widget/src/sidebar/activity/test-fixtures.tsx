@@ -27,6 +27,7 @@ const runtime = vi.hoisted(() => ({
 vi.mock("@aomi-labs/react", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@aomi-labs/react")>()),
   useAomiRuntime: () => runtime,
+  useOptionalAomiRuntime: () => runtime,
 }));
 
 vi.mock("@/thread/markdown-text", async () => {

@@ -168,7 +168,14 @@ function FlowFigure({
           <figcaption className="border-aomi-border type-meta text-aomi-muted mt-2 flex items-baseline justify-between gap-3 border-t pt-3">
             <span>Quoted minimum</span>
             <span className="text-aomi-fg text-right font-medium [overflow-wrap:anywhere]">
-              {quote.minimum}
+              {quote.minimumToken ? (
+                <>
+                  {quote.minimumToken.amount}{" "}
+                  {label(quote.minimumToken.entity, quote.minimumToken.source)}
+                </>
+              ) : (
+                quote.minimum
+              )}
             </span>
           </figcaption>
         )

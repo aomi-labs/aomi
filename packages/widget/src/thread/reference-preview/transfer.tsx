@@ -1,3 +1,5 @@
+import { useOptionalAomiRuntime } from "@aomi-labs/react";
+import type { TraceToolPart } from "@aomi-labs/client/trace";
 import { type ReactNode } from "react";
 import { ArrowRightIcon, CheckCircleIcon } from "@/icons/ui-icons";
 import {
@@ -7,7 +9,7 @@ import {
 import { traceIcon } from "../trace-icons";
 import { grouped } from "../reply-flow";
 import { Header, Network, Row, Rows, type Mark } from "./card";
-import type { Pair, receipt } from "./movement";
+import { linkedReceipt, type Pair, type receipt } from "./movement";
 
 const status = (
   <span className="text-aomi-success flex items-center gap-1">
@@ -58,6 +60,10 @@ export function Transfer({
 }) {
   const { sent, received } = pair;
   const bridge = sent.chain !== received.chain;
+  const Output = traceIcon(received.icon, undefined, {
+    symbol: received.symbol,
+    badge: received.badge,
+  });
   const title = estimate ? (bridge ? "Bridge quote" : "Swap quote") : "Swap";
   return (
     <>
@@ -83,7 +89,19 @@ export function Transfer({
             <Network chain={sent.chain} />
           </Row>
         )}
-        {minimum && <Row label="Minimum received">{minimum}</Row>}
+        {minimum && (
+          <Row label="Minimum received">
+            {minimum.endsWith(" " + received.symbol) ? (
+              <>
+                {minimum.slice(0, -received.symbol.length)}
+                <Output className="mr-0.5 inline-block size-[1em] align-[-0.14em]" />
+                {received.symbol}
+              </>
+            ) : (
+              minimum
+            )}
+          </Row>
+        )}
         {fee && <Row label="Network fee">{fee}</Row>}
       </Rows>
     </>
@@ -125,18 +143,41 @@ function Approval({
 }
 
 export function Transaction({
-  evidence,
+  href,
+  tools,
+  commitId,
+  confirmed,
   chain,
   Icon,
   identifier,
   kind,
 }: {
-  evidence?: Evidence;
+  href: string;
+  tools?: readonly TraceToolPart[];
+  commitId?: string;
+  confirmed?: boolean;
   chain: string;
   Icon: Mark;
   identifier: string;
   kind: string;
 }) {
+  const runtime = useOptionalAomiRuntime();
+  const events = runtime?.events ?? [];
+  const evidence =
+    kind !== "tx"
+      ? undefined
+      : tools
+        ? linkedReceipt(events, href, chain, { tools })
+        : confirmed && commitId
+          ? linkedReceipt(
+              runtime?.retainedEvents?.length
+                ? [...runtime.retainedEvents, ...events]
+                : events,
+              href,
+              chain,
+              { commitId },
+            )
+          : undefined;
   if (evidence?.swap)
     return <Transfer pair={evidence.swap} Icon={Icon} fee={evidence.fee} />;
   const name =
@@ -146,7 +187,11 @@ export function Transaction({
       {evidence?.approval ? (
         <Approval approval={evidence.approval} chain={chain} Icon={Icon} />
       ) : (
-        <Header Icon={Icon} title={name} detail={evidence && status} />
+        <Header
+          Icon={Icon}
+          title={name}
+          detail={(evidence || confirmed) && status}
+        />
       )}
       <Rows>
         <Row label="Network">

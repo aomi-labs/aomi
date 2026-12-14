@@ -27,7 +27,7 @@ import {
   explorerIcon,
 } from "../onchain-link";
 import { Header, Network, Preview, Row, Rows, type Mark } from "./card";
-import { quote, receipt } from "./movement";
+import { quote } from "./movement";
 import { Transaction, Transfer } from "./transfer";
 import { TokenDetail, WalletDetail } from "./identity";
 
@@ -261,15 +261,14 @@ export function ReplyLink(props: ComponentPropsWithoutRef<"a">) {
     ? "eip155:" + chainId
     : normalizeSolanaCluster(url.searchParams.get("cluster") ?? "mainnet");
   if (!chain || !kind || !identifier) return plain;
-  const evidence =
-    kind === "tx" ? receipt(context.tools, href, chain) : undefined;
   const link = (
     <Preview
       link
       card={
         <Transaction
           chain={chain}
-          evidence={evidence}
+          tools={context.tools}
+          href={href}
           identifier={shortAddress(identifier)}
           kind={kind}
           Icon={explorerIcon(explorer)}

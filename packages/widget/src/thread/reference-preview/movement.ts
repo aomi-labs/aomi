@@ -1,9 +1,14 @@
 import {
   normalizeSolanaCluster,
+  type Event,
   type ReplyFact,
   type DisplayChip,
 } from "@aomi-labs/client";
-import type { TracePart } from "@aomi-labs/client/trace";
+import {
+  tracePart,
+  type TraceToolPart,
+  type TracePart,
+} from "@aomi-labs/client/trace";
 import { asRecord, parseRecord } from "../tool-ui/types";
 
 type Amount = Extract<DisplayChip, { kind: "amount" }> & {
@@ -186,3 +191,67 @@ export function quote(facts: Facts, id: string) {
 
 type Side = Pick<Amount, "chain" | "whole" | "symbol" | "icon" | "badge">;
 export type Pair = { sent: Side; received: Side };
+
+// The visible trace folds a batch's callbacks into a single tool step.
+// Recover an individual receipt from the original events on demand. Chat
+// scopes by call ID and History scopes by the durable commit ID.
+export function linkedReceipt(
+  events: readonly Event[],
+  href: string,
+  chain: string,
+  source: { tools: readonly TraceToolPart[] } | { commitId: string },
+) {
+  if ("tools" in source) {
+    const direct = receipt(source.tools, href, chain);
+    if (direct) return direct;
+  }
+  const matches = events.flatMap((event) => {
+    if (
+      event.type !== "tool_complete" ||
+      !["evm_commit_txs", "svm_commit_txs"].includes(event.tool_name)
+    )
+      return [];
+    const result = parseRecord(event.result);
+    if (!result || result.transaction_url !== href) return [];
+    const callId = event.call_id ?? event.id;
+    const match =
+      "tools" in source
+        ? source.tools.some(
+            (tool) =>
+              tool.toolCallId === callId && tool.toolName === event.tool_name,
+          )
+        : result.commit_id === source.commitId;
+    if (!match) return [];
+    const part = tracePart(event)?.part;
+    return part?.type === "tool-call" ? [part] : [];
+  });
+  if (matches.length !== 1) return;
+  const callback = matches[0]!;
+  if ("tools" in source)
+    return receipt(
+      [callback, ...source.tools.filter((t) => t.toolName === "swap_prepare")],
+      href,
+      chain,
+    );
+  // Pending IDs can be reused across turns. Only take preparation evidence
+  // from the original call's turn, never from another swap in this thread.
+  const owner = events.find(
+    (event) =>
+      event.type === "message" &&
+      event.tool_call_id === callback.toolCallId &&
+      event.tool_name === callback.toolName,
+  )?.turn_id;
+  const prepared = owner
+    ? events.flatMap((event) => {
+        if (
+          event.turn_id !== owner ||
+          (event.type !== "message" && event.type !== "tool_complete") ||
+          event.tool_name !== "swap_prepare"
+        )
+          return [];
+        const part = tracePart(event)?.part;
+        return part ? [part] : [];
+      })
+    : [];
+  return receipt([callback, ...prepared], href, chain);
+}

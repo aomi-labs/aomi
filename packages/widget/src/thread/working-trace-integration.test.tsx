@@ -31,6 +31,7 @@ vi.mock("@aomi-labs/react", async (importOriginal) => ({
   useThreadTaskRuns: () => ({}),
 }));
 import { testIds } from "@/test-ids";
+import { linkedReceipt } from "./reference-preview/movement";
 import { AssistantTurnParts } from "./assistant-turn-parts";
 
 function AssistantMessage() {
@@ -303,6 +304,7 @@ it.each([
 );
 
 it("previews only a linked, confirmed swap using the two receipt amounts after an approval", async () => {
+  const approvalUrl = "https://basescan.org/tx/0x" + "2".repeat(64);
   const url = "https://basescan.org/tx/0x" + "1".repeat(64);
   const from = "0xfde4c96c8593536e31f229ea8f37b2ada2699bb2";
   const to = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
@@ -353,6 +355,7 @@ it("previews only a linked, confirmed swap using the two receipt amounts after a
         sender: "agent",
         content: "",
         message_key: "send",
+        tool_call_id: "commit",
         tool_name: "evm_commit_txs",
         tool_result: [
           "Commit",
@@ -374,6 +377,11 @@ it("previews only a linked, confirmed swap using the two receipt amounts after a
         result: {
           status: "success",
           commit_id: "tx-1",
+          chain_ref: "8453",
+          transaction_url: approvalUrl,
+          effects: {
+            approvals: [{ asset: from, amount: "0.049952", symbol: "FAKE" }],
+          },
           pending_ids: [{ id: 1, chain: "evm" }],
         },
       },
@@ -402,7 +410,14 @@ it("previews only a linked, confirmed swap using the two receipt amounts after a
         type: "message",
         sender: "agent",
         content:
-          "Swap complete." + (linked ? "\n\n[Base swap](" + url + ")" : ""),
+          "Swap complete." +
+          (linked
+            ? "\n\n[Base swap](" +
+              url +
+              ") · [USDT approval](" +
+              approvalUrl +
+              ")"
+            : ""),
         message_key: "broadcast-terminal:pair:response",
         is_streaming: false,
       },
@@ -433,6 +448,23 @@ it("previews only a linked, confirmed swap using the two receipt amounts after a
     if (status === "failed") expect(detail).not.toHaveTextContent("Confirmed");
     rendered.unmount();
   }
+  const approvalReplay = replay(true, "success");
+  fireEvent.pointerEnter(
+    await screen.findByRole("link", { name: /USDT approval/ }),
+    { pointerType: "mouse" },
+  );
+  const approval = await screen.findByRole("dialog");
+  expect(approval).toHaveTextContent("Token approval");
+  expect(approval).not.toHaveTextContent(/FAKE|USDC received/);
+  const history = (href: string, commitId: string) =>
+    linkedReceipt(transport.events, href, "eip155:8453", { commitId });
+  expect(history(approvalUrl, "tx-1")?.approval).toEqual({
+    address: from,
+    whole: "0.049952",
+  });
+  expect(history(url, "tx-2")?.swap?.received.symbol).toBe("USDC");
+  expect(history(approvalUrl, "tx-2")).toBeUndefined();
+  approvalReplay.unmount();
   replay(true, "success");
   const link = await screen.findByRole("link", { name: /Base swap/ });
   expect(screen.queryByRole("dialog")).toBeNull();

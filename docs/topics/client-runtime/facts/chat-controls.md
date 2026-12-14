@@ -100,14 +100,19 @@ its details. Explorer links retain their destination. Known token links
 use the registry name and mark. Signed changes stay plain numbers.
 A wallet preview covers its linked address. Token balances include only
 controlled holdings on matching deployments. The price chart uses the
-portfolio history cache. A package reference identifies no specific market.
+portfolio history cache. Only packages in the picker or portfolio receive
+package previews. Other venue names stay plain. A package reference
+identifies no specific market.
 
 Swap and bridge estimates share an input and output preview. Both labels
 must come from the same quote in this answer. A route diagram also needs
 a complete matching path. A transaction link can show a confirmed swap
 when the successful receipt matches the URL, network, staged IDs and
 prepared token pair. Both amounts must be exact and both tokens verified.
-The reply never adds a second graphic just because a swap was confirmed.
+Chat links and History rows look up individual receipts even when one call
+commits several transactions. An isolated approval uses the token registry
+for the exact network and contract. The quoted minimum reuses the matched
+output token. A confirmed swap alone never adds a second graphic.
 
 Use a closed `chart pie usd` or `chart bar apy` fence with one
 `asset:ETH | 500` or `package:aomi/aave | 5.12` row per line. Percentages

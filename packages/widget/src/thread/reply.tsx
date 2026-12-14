@@ -58,6 +58,7 @@ export function ReplyLabel({ id }: { id: string }) {
       ? facts.get(id)
       : Array.from(facts.values()).find((f) => f?.entity === id);
   const chip = fact?.chip;
+  if (ref.kind === "out" && chip?.kind === "text") return <>{chip.label}</>;
   if (chip && (chip.kind === "token" || chip.kind === "contract")) {
     return <FactLabel fact={fact!} id={id} />;
   }
@@ -75,7 +76,10 @@ export function ReplyLabel({ id }: { id: string }) {
         </span>
       );
     case "package": {
-      const name = packageName(ref.value, portfolio?.packageNames);
+      // Old replies may contain synthetic IDs made from a venue name.
+      // Only a catalog or portfolio match can supply package identity.
+      const name = portfolio?.packageNames.get(ref.value);
+      if (!name) return <>{packageName(ref.value)}</>;
       const Icon = traceIcon(id);
       return (
         <Preview

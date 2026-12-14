@@ -141,7 +141,7 @@ export function PriceBlock({
         data-testid="token-price"
         className={
           compact
-            ? "text-2xl font-medium tabular-nums tracking-tight"
+            ? "text-xl font-medium tabular-nums tracking-tight"
             : "type-amount tabular-nums"
         }
       >
@@ -153,7 +153,7 @@ export function PriceBlock({
               ? formatPrice(last[1])
               : "Not priced"}
       </span>
-      {point && first && first[1] > 0 ? (
+      {compact && current && chart ? null : point && first && first[1] > 0 ? (
         <span className="type-meta flex items-center gap-2 tabular-nums">
           <ChangePill percent={(point[1] / first[1] - 1) * 100} />
           <span className="text-aomi-muted">
@@ -208,7 +208,8 @@ export function PriceBlock({
       </div>
     );
   const { prices, high, low, y, line } = chart;
-  const change = (prices.at(-1)! / prices[0]! - 1) * 100;
+  const change =
+    ((compact && point ? point[1] : prices.at(-1)!) / prices[0]! - 1) * 100;
   const year = current.span === "1y";
   const dot = point && at !== null ? at : prices.length - 1;
   const nearest = (event: PointerEvent<HTMLDivElement>) => {
@@ -218,17 +219,52 @@ export function PriceBlock({
   };
   return (
     <div className={compact ? "flex flex-col gap-2" : "flex flex-col gap-4"}>
-      {head}
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-between gap-3">
-          <span className="type-meta tabular-nums">
-            <span className={toneText[changeTone(change)]}>
-              {Number.isFinite(change) ? formatChange(change) : "—"}
-            </span>
-            <span className="text-aomi-muted"> in {words(current.span)}</span>
-          </span>
-          {tabs}
+      {compact ? (
+        <div className="flex items-center justify-between gap-1">
+          <div className="flex flex-wrap items-baseline gap-x-1.5">
+            {head}
+            {Number.isFinite(change) && (
+              <span className={toneText[changeTone(change)]}>
+                {formatChange(change)}
+              </span>
+            )}
+          </div>
+          <div
+            className="flex shrink-0 gap-0.5"
+            role="group"
+            aria-label="Price chart span"
+          >
+            {SPANS.map(({ value, label }) => (
+              <button
+                type="button"
+                key={value}
+                aria-pressed={span === value}
+                className="text-aomi-muted hover:text-aomi-fg aria-pressed:bg-aomi-hover aria-pressed:text-aomi-fg rounded-md px-1.5 py-1 text-[11px] font-medium"
+                onClick={() => {
+                  setAt(null);
+                  setSpan(value);
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
+      ) : (
+        head
+      )}
+      <div className="flex flex-col gap-2">
+        {!compact && (
+          <div className="flex items-center justify-between gap-3">
+            <span className="type-meta tabular-nums">
+              <span className={toneText[changeTone(change)]}>
+                {Number.isFinite(change) ? formatChange(change) : "—"}
+              </span>
+              <span className="text-aomi-muted"> in {words(current.span)}</span>
+            </span>
+            {tabs}
+          </div>
+        )}
         <div
           data-testid="token-chart"
           onPointerDown={(event) => {
@@ -244,7 +280,9 @@ export function PriceBlock({
           onPointerCancel={() => setAt(null)}
           className={cn(
             "relative cursor-default touch-none select-none",
-            compact ? "text-aomi-accent h-[66px]" : "text-aomi-fg h-[88px]",
+            compact
+              ? "text-aomi-accent h-[44px] [@media(max-height:480px)]:h-9"
+              : "text-aomi-fg h-[88px]",
           )}
         >
           <svg
@@ -278,7 +316,10 @@ export function PriceBlock({
           ) : null}
           <span
             aria-hidden
-            className="bg-aomi-fg ring-aomi-raised pointer-events-none absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2"
+            className={cn(
+              "ring-aomi-raised pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full ring-2",
+              compact ? "bg-aomi-accent size-1.5" : "bg-aomi-fg size-2",
+            )}
             style={{
               left: `${(dot / (prices.length - 1)) * 100}%`,
               top: `${(y(prices[dot]!) / H) * 100}%`,
