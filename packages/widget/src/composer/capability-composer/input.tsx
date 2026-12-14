@@ -125,6 +125,11 @@ export const CapabilityMentionInput: FC<{
   testId?: string;
   autoFocus?: boolean;
   originalHints?: readonly CapabilityHint[];
+  reply?: {
+    value: string;
+    setText: (text: string) => void;
+    isDisabled: boolean;
+  };
 }> = ({
   placeholder,
   className,
@@ -132,6 +137,7 @@ export const CapabilityMentionInput: FC<{
   testId = testIds.composerInput,
   autoFocus,
   originalHints,
+  reply,
 }) => {
   const insertingHostTag = useRef(false);
   const cache = useAomiDisplayCache();
@@ -156,7 +162,8 @@ export const CapabilityMentionInput: FC<{
   const [mentionIconPortals, setMentionIconPortals] = useState<IconPortal[]>(
     [],
   );
-  const { value, setText, isDisabled } = unstable_useComposerInput();
+  const composer = unstable_useComposerInput();
+  const { value, setText, isDisabled } = reply ?? composer;
   const {
     mentions,
     addMention,

@@ -4,6 +4,8 @@ import type {
   UserInputAction,
   UserInputField,
 } from "@aomi-labs/client";
+import { shortAddress } from "@aomi-labs/client";
+import { tokenChainLabel } from "../capability-composer/tokens";
 import { formatUnits, parseUnits } from "viem";
 import type { DisplayToolPart } from "@/thread/trace-burst";
 import { asRecord, parseToolResultRecord } from "@/thread/tool-ui/types";
@@ -94,8 +96,19 @@ export function answerFor(field: Field, draft: Answer): Answer {
 }
 
 function receipt(field: Field, answer: unknown): string {
-  const label = (id: unknown) =>
-    field.options?.find((o) => o.id === id)?.label ?? String(id);
+  const custom = asRecord(answer);
+  if (typeof custom?.reply === "string")
+    return custom.selection === undefined
+      ? custom.reply
+      : receipt(field, custom.selection) + " · " + custom.reply;
+  const label = (id: unknown) => {
+    const name = field.options?.find((o) => o.id === id)?.label ?? String(id);
+    if (typeof id !== "string" || !id.startsWith("holding:")) return name;
+    const [owner, chain] = id.slice(8).split("/");
+    return owner && chain
+      ? [name, tokenChainLabel(chain), shortAddress(owner)].join(" · ")
+      : name;
+  };
   if (Array.isArray(answer)) return answer.map(label).join(", ");
   if (typeof answer === "boolean") return answer ? "Yes" : "No";
   if (field.field_type === "split" && typeof answer === "number")

@@ -37,6 +37,7 @@ vi.mock("@/composer/capability-composer/catalog", () => ({
       key: "wallet:w_1",
       id: "w_1",
       walletIds: ["w_1", "w_2"],
+      walletAddresses: ["0x1", "0x2"],
       label: "Rabby",
       Icon: () => <span data-testid="wallet" />,
     },
@@ -58,7 +59,31 @@ vi.mock("@/composer/capability-composer/catalog", () => ({
 }));
 vi.mock("@/portfolio/portfolio-context", () => ({
   useOptionalPortfolio: () => ({
-    positions: [],
+    positions: [
+      {
+        address: "0x1",
+        wallet: { name: "Rabby" },
+        position: {
+          chain: "eip155:1",
+          legs: [
+            {
+              role: "held",
+              asset: "0xshare",
+              symbol: "SHARE",
+              raw: "12345",
+              decimals: 4,
+              amount: 1.2345,
+            },
+            {
+              role: "underlying",
+              asset: "0xasset",
+              symbol: "ASSET",
+              amount: 600,
+            },
+          ],
+        },
+      },
+    ],
     tokens: [
       {
         symbol: "USDC",
@@ -67,7 +92,20 @@ vi.mock("@/portfolio/portfolio-context", () => ({
         amount: 25,
         rows: [
           {
+            address: "0x1",
             token: {
+              amount: 10,
+              usd: 10.01,
+              raw: "10000001",
+              decimals: 6,
+              chain: "eip155:8453",
+              address: "0xabababababababababababababababababababab",
+            },
+          },
+          {
+            address: "0x3",
+            token: {
+              amount: 15,
               chain: "eip155:8453",
               address: "0xabababababababababababababababababababab",
             },
@@ -157,7 +195,17 @@ function toolPart(
 
 const panel = () => (
   <LazyMotion features={domMax}>
-    <QuestionDock />
+    <QuestionDock
+      composer={(r) =>
+        r?.placeholder === "Write your answer…" && (
+          <input
+            aria-label="Reply"
+            value={r.value}
+            onChange={(e) => r.setText(e.target.value)}
+          />
+        )
+      }
+    />
   </LazyMotion>
 );
 function open(request: UserInputRequest) {
@@ -311,7 +359,7 @@ describe("Composer questions", () => {
     });
     expect(screen.getByTestId("package")).toBeInTheDocument();
     expect(screen.getByTestId("network")).toBeInTheDocument();
-    expect(screen.getByText("25 USDC")).toBeInTheDocument();
+    expect(screen.queryByText("25 USDC")).toBeNull();
     click(/USD Coin/);
     click("Other");
     click("Continue");
@@ -320,6 +368,78 @@ describe("Composer questions", () => {
         "token:eip155:8453/0xABABABABABABABABABABABABABABABABABABABAB",
         "other",
       ],
+    });
+  });
+  it("uses only the selected account balance and keeps deployments distinct from holdings", () => {
+    const source =
+      "holding:w_1/eip155:8453/0xabababababababababababababababababababab";
+    open({
+      ...options,
+      options: [
+        { id: source, label: "USDC" },
+        { id: source.replace("w_1", "w_2"), label: "USDC" },
+        { id: "token:USDC", label: "USDC" },
+      ],
+    });
+    expect(screen.getByText("10 USDC")).toHaveTextContent("$10.01");
+    expect(screen.getByTitle("10.000001 USDC")).toHaveTextContent(
+      "Base · Rabby",
+    );
+    expect(screen.queryByText("25 USDC")).toBeNull();
+    click(/10 USDC/);
+    click("Continue");
+    reply({ selected: source });
+  });
+  it("uses a receipt's held units, never the underlying or an aggregate", () => {
+    open({
+      ...options,
+      options: [
+        { label: "SHARE", id: "holding:w_1/eip155:1/0xshare" },
+        { label: "ASSET", id: "holding:w_1/eip155:1/0xasset" },
+      ],
+    });
+    expect(screen.getAllByText("Rabby")).toHaveLength(1);
+    expect(screen.getByTitle("1.2345 SHARE")).toBeInTheDocument();
+    expect(screen.queryByText(/600/)).toBeNull();
+  });
+  it("submits a custom reply and a selection with a note as one form", () => {
+    runtimeState.pendingActions = [
+      pending({
+        ...formRequest,
+        fields: [
+          { ...formRequest.fields[0], default_value: undefined },
+          formRequest.fields[1],
+        ],
+      }),
+    ];
+    render(
+      <LazyMotion features={domMax}>
+        <QuestionDock
+          composer={(r) =>
+            r && (
+              <input
+                aria-label="Reply"
+                value={r.value}
+                onChange={(e) => r.setText(e.target.value)}
+              />
+            )
+          }
+        />
+      </LazyMotion>,
+    );
+    const write = (value: string) =>
+      fireEvent.change(screen.getByLabelText("Reply"), { target: { value } });
+    write("Use another network");
+    click("Next");
+    expect(screen.getByLabelText("Reply")).toHaveValue("");
+    write("only if fees are low");
+    click("Previous question");
+    expect(screen.getByLabelText("Reply")).toHaveValue("Use another network");
+    click("Next");
+    click("Continue");
+    reply({
+      network: { reply: "Use another network" },
+      amount: { selection: 100, reply: "only if fees are low" },
     });
   });
   it.each(["select", "multi_select"] as const)(

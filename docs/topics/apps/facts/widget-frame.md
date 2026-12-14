@@ -146,7 +146,13 @@ React chat widget and for first-party host composition.
   Fades show which edges have more content. Token options and slider units
   use registry marks. A symbol alone must have one exact match. Chain,
   package, wallet and position options use the same IDs as composer tags.
-  Selection returns the original option ID regardless of artwork.
+  Selection returns the original option ID regardless of artwork. A holding
+  binds an owner, network and token. Its amount comes from the matching
+  portfolio balance or held receipt leg. Asset choices carry no balance.
+  Short choices can use two columns. Longer lists scroll within the panel.
+  The normal composer collects written answers and notes on a form, including
+  tagged references. Enter and Continue resolve the same pending action.
+  Ordinary chat drafts stay separate. Skipping rejects the whole form.
 - Copying a sent message or selecting part of it keeps complete tags available
   when pasting in another chat in the same frame and account. The clipboard
   carries visible text and an opaque marker. The composer ignores pasted

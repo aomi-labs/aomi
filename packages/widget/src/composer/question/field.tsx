@@ -1,8 +1,12 @@
 import { formatUnits, parseUnits } from "viem";
+import { chainName } from "@/portfolio/model";
+import { traceIcon } from "@/thread/trace-icons";
+import { groupedExact, shownAmount } from "@/lib/amount";
+import { useState } from "react";
 import { cn } from "@/lib/cn";
 import { CheckIcon } from "@/icons/ui-icons";
 import { AomiButton } from "@/ui/aomi/button";
-import { useChoices } from "./options";
+import type { useChoices } from "./options";
 import {
   amountError,
   splitShares,
@@ -11,7 +15,13 @@ import {
   type Field,
 } from "./model";
 
-type Props = { field: Field; draft: Answer; change: (value: Answer) => void };
+type Props = {
+  choices: ReturnType<typeof useChoices>;
+  sharedWallet?: boolean;
+  field: Field;
+  draft: Answer;
+  change: (value: Answer) => void;
+};
 
 function Slider({
   label,
@@ -33,30 +43,49 @@ function Slider({
     Math.max(0, (100 * (value - min)) / (max - min)),
   );
   return (
-    <input
-      type="range"
-      aria-label={label + " slider"}
-      min={min}
-      max={max}
-      step={step}
-      value={value}
-      className="rounded-pill accent-aomi-fg bg-aomi-surface-2 [&::-webkit-slider-thumb]:bg-aomi-fg [&::-moz-range-thumb]:bg-aomi-fg my-3 h-1.5 w-full cursor-pointer appearance-none [background-repeat:no-repeat] [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full"
-      style={{
-        backgroundImage: "linear-gradient(currentColor,currentColor)",
-        backgroundSize: progress + "% 100%",
-      }}
-      onChange={(e) => change(e.currentTarget.valueAsNumber)}
-    />
+    <div className="relative my-1 flex h-8 items-center px-2">
+      <input
+        type="range"
+        aria-label={label + " slider"}
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        className="peer absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
+        onChange={(e) => change(e.currentTarget.valueAsNumber)}
+      />
+      <div
+        aria-hidden
+        className="bg-aomi-surface-2 relative h-1.5 w-full rounded-full peer-focus-visible:[&>b]:outline-2 peer-focus-visible:[&>b]:outline-offset-2"
+      >
+        <span
+          className="bg-aomi-fg absolute inset-y-0 rounded-full"
+          style={{ width: progress + "%" }}
+        />
+        {[25, 50, 75].map((n) => (
+          <i
+            key={n}
+            className={cn(
+              "-translate-1/2 absolute top-1/2 size-[3px] rounded-full",
+              progress >= n ? "bg-aomi-bg" : "bg-aomi-muted",
+            )}
+            style={{ left: n + "%" }}
+          />
+        ))}
+        <b
+          className="border-aomi-fg bg-aomi-bg -translate-1/2 absolute top-1/2 size-4 rounded-full border-[4px] shadow-sm"
+          style={{ left: progress + "%" }}
+        />
+      </div>
+    </div>
   );
 }
 
-function QuantityField({ field, draft, change }: Props) {
+function QuantityField({ field, draft, change, choices }: Props) {
+  const [editing, setEditing] = useState(false);
   const q = field.quantity!;
   const split = field.field_type === "split";
   const symbol = q.token.replace(/^token:/, "");
-  const choices = useChoices(
-    split ? field.options! : [{ id: "token:" + symbol, label: symbol }],
-  );
   if (split) {
     const percent = typeof draft === "number" ? draft : 50;
     const shares = splitShares(q, percent);
@@ -64,7 +93,10 @@ function QuantityField({ field, draft, change }: Props) {
       <>
         <div className="divide-aomi-border grid grid-cols-2 divide-x">
           {choices.map(({ id, label, Icon, description }, i) => (
-            <div key={id} className="min-w-0 px-3 first:pl-0 last:pr-0">
+            <div
+              key={id}
+              className="min-w-0 px-3 first:pl-0 last:pr-0 last:text-right last:[&>div]:justify-end"
+            >
               <div className="type-row flex items-center gap-2">
                 {Icon && <Icon className="size-5 shrink-0" />}
                 {label}
@@ -104,59 +136,94 @@ function QuantityField({ field, draft, change }: Props) {
   const min = q.min ? parseUnits(q.min, q.decimals) : BigInt(0);
   const amount = units(text, q.decimals) ?? min;
   const setUnits = (n: bigint) => change(formatUnits(n, q.decimals));
+  const display = editing ? text : groupedExact(text);
+  const bounded = max !== undefined && max > min;
+  const steps = bounded ? Math.min(100, Number(max - min)) : 100;
+  const percent = bounded ? Number((amount * BigInt(10000)) / max) / 100 : 0;
   return (
     <>
-      <div className="flex items-center gap-3">
-        <input
-          aria-label={field.label}
-          aria-invalid={Boolean(error)}
-          inputMode="decimal"
-          placeholder="0"
-          value={text}
-          onChange={(e) => change(e.target.value)}
-          className="type-amount min-w-0 flex-1 bg-transparent outline-none"
-        />
-        <span className="type-section flex items-center gap-1.5">
-          {Icon && <Icon className="size-5" />}
-          {symbol}
-        </span>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <label className="flex min-w-0 max-w-full items-center gap-2">
+          {Icon && <Icon className="size-6 shrink-0" />}
+          <input
+            aria-label={field.label}
+            aria-invalid={Boolean(error)}
+            inputMode="decimal"
+            placeholder="0"
+            value={display}
+            onFocus={() => setEditing(true)}
+            onBlur={() => setEditing(false)}
+            onChange={(e) => change(e.target.value)}
+            style={{ width: Math.max(1, display.length) + 0.25 + "ch" }}
+            className={cn(
+              "min-w-0 bg-transparent tabular-nums outline-none [field-sizing:content] focus:shadow-[0_1px_var(--aomi-border)] supports-[field-sizing:content]:!w-auto",
+              display.length > 10 ? "type-title" : "type-amount",
+            )}
+          />
+          <span className="type-section-page text-aomi-muted truncate">
+            {symbol}
+          </span>
+        </label>
+        {bounded && (
+          <div className="ml-auto flex gap-1">
+            {[25, 50, 75, 100].map((n) => {
+              const target = (max * BigInt(n)) / BigInt(100);
+              return (
+                <AomiButton
+                  size="sm"
+                  key={n}
+                  className="px-2.5"
+                  variant={
+                    !error && text && amount === target
+                      ? "primary"
+                      : "secondary"
+                  }
+                  disabled={!target || target < min}
+                  onClick={() => setUnits(target)}
+                >
+                  {n === 100 ? "Max" : n + "%"}
+                </AomiButton>
+              );
+            })}
+          </div>
+        )}
       </div>
-      {max !== undefined && max > min && (
+      {bounded && (
         <>
           <Slider
             label={field.label}
-            value={Number(((amount - min) * BigInt(10000)) / (max - min))}
-            max={10000}
-            change={(n) =>
-              setUnits(min + ((max - min) * BigInt(n)) / BigInt(10000))
-            }
-          />
-          <div className="flex flex-wrap items-center justify-between gap-1">
-            <span className="type-meta text-aomi-muted break-all">
-              {text && !error
-                ? formatUnits(max - amount, q.decimals) +
-                  " " +
-                  symbol +
-                  " left of " +
-                  q.max
-                : "Max " + q.max + " " + symbol}
-            </span>
-            <div className="flex">
-              {[25, 50, 75, 100].map((n) => {
-                const target = (max * BigInt(n)) / BigInt(100);
-                return (
-                  <AomiButton
-                    key={n}
-                    size="sm"
-                    variant="ghost"
-                    disabled={!target || target < min}
-                    onClick={() => setUnits(target)}
-                  >
-                    {n === 100 ? "Max" : n + "%"}
-                  </AomiButton>
+            value={Math.round(
+              Number((amount - min) * BigInt(steps)) / Number(max - min),
+            )}
+            max={steps}
+            change={(n) => {
+              const raw = min + ((max - min) * BigInt(n)) / BigInt(steps);
+              // Keep drag values readable. Endpoints and preset buttons stay exact.
+              const scale =
+                BigInt(10) **
+                BigInt(
+                  Math.min(
+                    q.decimals,
+                    Math.max(0, (max - min).toString().length - 4),
+                  ),
                 );
-              })}
-            </div>
+              const rounded = (raw / scale) * scale;
+              setUnits(n === steps || rounded <= min ? raw : rounded);
+            }}
+          />
+          <div className="type-meta text-aomi-muted grid grid-cols-[1fr_auto_1fr] items-center tabular-nums">
+            <span title={q.min ?? undefined}>
+              {q.min ? shownAmount(q.min, "up") : "0"}
+            </span>
+            <span className="text-aomi-fg">
+              {text && !error ? percent + "%" : ""}
+            </span>
+            <span
+              className="justify-self-end text-right"
+              title={q.max ?? undefined}
+            >
+              {shownAmount(q.max!, "down")} available
+            </span>
           </div>
         </>
       )}
@@ -169,83 +236,145 @@ function QuantityField({ field, draft, change }: Props) {
   );
 }
 
-function Choices({ field, draft, change }: Props) {
+function Choices({ field, draft, change, choices, sharedWallet }: Props) {
   const multi = field.field_type === "multi_select";
   const yesNo = field.field_type === "boolean";
-  const choices = useChoices(
-    yesNo
-      ? [
-          { id: "yes", label: "Yes" },
-          { id: "no", label: "No" },
-        ]
-      : (field.options ?? []),
-  );
   const selected = Array.isArray(draft) ? draft : [];
+  const grid =
+    choices.length >= 2 &&
+    choices.length <= 4 &&
+    choices.every(
+      (o) =>
+        !o.chain &&
+        !o.holding &&
+        !o.badge &&
+        o.label.length <= 20 &&
+        (o.description?.length ?? 0) <= 28,
+    );
   return (
     <div
       className={cn(
-        "grid gap-1",
-        (yesNo || choices.every((o) => o.id.startsWith("chain:"))) &&
-          "grid-cols-2",
+        "grid grid-cols-1 gap-0.5",
+        grid && "@min-[22rem]:grid-cols-2 gap-2",
       )}
     >
-      {choices.map(({ id, label, description, badge, Icon, holding }) => {
-        const value = yesNo ? id === "yes" : id;
-        const active = multi ? selected.includes(id) : draft === value;
-        return (
-          <button
-            type="button"
-            key={id}
-            aria-pressed={active}
-            onClick={() =>
-              change(
-                multi
-                  ? active
-                    ? selected.filter((s) => s !== id)
-                    : [...selected, id]
-                  : active && !field.required
-                    ? undefined
-                    : value,
-              )
-            }
-            className={cn(
-              "rounded-control duration-fast hover:bg-aomi-hover flex items-center gap-2.5 px-2.5 py-2 text-left transition-colors",
-              active && "bg-aomi-surface-2",
-            )}
-          >
-            {Icon && <Icon className="size-5 shrink-0" />}
-            <span className="type-row min-w-0 flex-1 break-words">
-              {label}
-              {badge && (
-                <span className="type-meta text-aomi-muted ml-2">{badge}</span>
-              )}
-              {description && (
-                <span className="type-meta text-aomi-muted block">
-                  {description}
-                </span>
-              )}
-            </span>
-            {holding && (
-              <span className="type-meta tabular-nums">{holding}</span>
-            )}
-            <span
+      {choices.map(
+        ({
+          id,
+          label,
+          description,
+          badge,
+          Icon,
+          holding,
+          usd,
+          detail,
+          chain,
+          wallet,
+          WalletIcon,
+        }) => {
+          const ChainIcon = chain && traceIcon("chain:" + chain);
+          const value = yesNo ? id === "yes" : id;
+          const active = multi ? selected.includes(id) : draft === value;
+          return (
+            <button
+              type="button"
+              key={id}
+              aria-pressed={active}
+              onClick={() =>
+                change(
+                  multi
+                    ? active
+                      ? selected.filter((s) => s !== id)
+                      : [...selected, id]
+                    : active && !field.required
+                      ? undefined
+                      : value,
+                )
+              }
+              title={detail}
               className={cn(
-                "border-aomi-border grid size-4 shrink-0 place-items-center border",
-                multi ? "rounded-[4px]" : "rounded-full",
-                active && "bg-aomi-fg text-aomi-bg",
+                "rounded-control duration-fast ease-aomi flex min-h-12 min-w-0 cursor-pointer items-center gap-2.5 px-2.5 py-2 text-left transition-colors motion-reduce:transition-none",
+                grid && "border-aomi-border border",
+                grid && active && "border-aomi-fg",
+                active ? "bg-aomi-surface-2" : "hover:bg-aomi-hover",
               )}
             >
-              {active && <CheckIcon weight="bold" className="size-3" />}
-            </span>
-          </button>
-        );
-      })}
+              {Icon && <Icon className="size-5 shrink-0" />}
+              <span className="type-row min-w-0 flex-1 [overflow-wrap:anywhere]">
+                {chain ? (
+                  <span className="block truncate">{label}</span>
+                ) : (
+                  label
+                )}
+                {badge && (
+                  <span className="type-meta text-aomi-muted ml-2">
+                    {badge}
+                  </span>
+                )}
+                {chain && (
+                  <span className="type-meta text-aomi-muted flex flex-wrap items-center gap-x-1">
+                    {ChainIcon && <ChainIcon className="size-3" />}
+                    <span className="truncate">{chainName(chain)}</span>
+                    {wallet && !sharedWallet && (
+                      <>
+                        {" "}
+                        · {WalletIcon && <WalletIcon className="size-3" />}
+                        <span className="truncate">{wallet}</span>
+                      </>
+                    )}
+                    {description && (
+                      <span className="truncate">· {description}</span>
+                    )}
+                  </span>
+                )}
+                {!chain && description && (
+                  <span className="type-meta text-aomi-muted block">
+                    {description}
+                  </span>
+                )}
+              </span>
+              {holding && (
+                <span className="type-row max-w-[46%] text-right tabular-nums [overflow-wrap:anywhere]">
+                  {holding}
+                  {usd && (
+                    <span className="type-meta text-aomi-muted block">
+                      {usd}
+                    </span>
+                  )}
+                </span>
+              )}
+              <span
+                aria-hidden
+                className={cn(
+                  "duration-fast ease-aomi grid size-4 shrink-0 place-items-center border transition-colors motion-reduce:transition-none",
+                  multi ? "rounded-[4px]" : "rounded-full",
+                  active
+                    ? "border-aomi-fg bg-aomi-fg text-aomi-bg"
+                    : "border-aomi-muted/50",
+                )}
+              >
+                <span
+                  className={cn(
+                    "duration-fast ease-aomi transition-[scale,opacity] motion-reduce:transition-none",
+                    !active && "scale-50 opacity-0",
+                  )}
+                >
+                  {multi ? (
+                    <CheckIcon weight="bold" className="size-3" />
+                  ) : (
+                    <span className="bg-aomi-bg block size-1.5 rounded-full" />
+                  )}
+                </span>
+              </span>
+            </button>
+          );
+        },
+      )}
     </div>
   );
 }
 
-function Suggestions({ field, draft, change }: Props) {
-  const choices = useChoices(field.options ?? []);
+function Suggestions({ choices, draft, change }: Props) {
   return (
     <div className="flex flex-wrap gap-1">
       {choices.map(({ id, label, Icon }) => (
@@ -299,19 +428,7 @@ export function QuestionField(props: Props) {
         </>
       );
     case "text":
-      return (
-        <>
-          <textarea
-            className={input}
-            aria-label={field.label}
-            rows={2}
-            placeholder={field.placeholder || "Write your answer…"}
-            value={text}
-            onChange={(e) => change(e.target.value)}
-          />
-          {!!field.options?.length && <Suggestions {...props} />}
-        </>
-      );
+      return field.options?.length ? <Suggestions {...props} /> : null;
     default:
       return <Choices {...props} />;
   }

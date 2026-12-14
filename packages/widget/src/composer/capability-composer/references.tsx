@@ -1,14 +1,18 @@
 import {
   PACKAGE_EVM_CHAINS,
+  shortAddress,
   normalizeSolanaCluster,
   parseChainId,
 } from "@aomi-labs/client";
+import { formatUnits } from "viem";
 import type { PortfolioContextValue } from "@/portfolio/portfolio-context";
 import {
   addressKey,
-  chainName,
   formatUsd,
   formatAmount,
+  walletTitle,
+  packageName,
+  positionTitle,
 } from "@/portfolio/model";
 import { LegMark, MarkStack } from "@/portfolio/parts";
 import { traceIcon } from "@/thread/trace-icons";
@@ -21,7 +25,14 @@ const unique = <T,>(items: T[]) => (items.length === 1 ? items[0] : undefined);
 type Reference = {
   Icon?: PickerItem["Icon"];
   description?: string;
+  label?: string;
   holding?: string;
+  usd?: string;
+  exact?: string;
+  chain?: string;
+  wallet?: string;
+  owner?: string;
+  WalletIcon?: PickerItem["Icon"];
 };
 
 // Resolve presentation from the same identities as composer tags. The caller
@@ -34,10 +45,11 @@ export function resolveReference(
 ): Reference {
   const value = id.slice(id.indexOf(":") + 1);
   if (id.startsWith("position:")) {
-    const position = unique(
+    const row = unique(
       (portfolio?.positions ?? []).filter((r) => r.position.key === value),
-    )?.position;
-    if (!position) return {};
+    );
+    if (!row) return {};
+    const { position, wallet } = row;
     const assets = position.legs.filter((leg) => leg.role === "underlying");
     return {
       Icon:
@@ -50,7 +62,11 @@ export function resolveReference(
               />
             )
           : positionMark(position),
-      description: chainName(position.chain),
+      label: positionTitle(position),
+      chain: position.chain,
+      owner: row.address,
+      wallet: walletTitle(wallet),
+      description: packageName(position.package),
       holding: position.usd == null ? undefined : formatUsd(position.usd),
     };
   }
@@ -76,20 +92,23 @@ export function resolveReference(
     !id.includes(":") &&
     /^[A-Z0-9][A-Z0-9.]{1,14}$/.test(label) &&
     id.toUpperCase() === label;
-  if (!id.startsWith("token:") && !bare) return {};
-  const [network, address] = value.split("/");
+  const holding = id.startsWith("holding:");
+  if (!holding && !id.startsWith("token:") && !bare) return {};
+  const parts = value.split("/");
+  const owner = holding ? parts.shift() : undefined;
+  const [network, address] = parts;
+  if (holding && (!owner || !address || parts.length !== 2)) return {};
   const evm =
     parseChainId(network) ?? PACKAGE_EVM_CHAINS.get(network.toLowerCase());
   const chain = evm
     ? `eip155:${evm}`
     : (normalizeSolanaCluster(network) ?? network);
+  const sameDeployment = (token: { chain: string; address: string }) =>
+    (normalizeSolanaCluster(token.chain) ?? token.chain) === chain &&
+    addressKey(token.address) === addressKey(address);
   const matches = (portfolio?.tokens ?? []).filter((t) =>
     address
-      ? t.rows.some(
-          ({ token }) =>
-            token.chain === chain &&
-            addressKey(token.address) === addressKey(address),
-        )
+      ? t.rows.some(({ token }) => sameDeployment(token))
       : [t.symbol, t.name].some(
           (s) => s?.toLowerCase() === value.toLowerCase(),
         ),
@@ -98,14 +117,72 @@ export function resolveReference(
   const group = unique(matches);
   const symbol =
     group?.symbol ?? (address ? label.split(/\s+/)[0] : bare ? label : value);
-  const amount =
-    address && group && group.rows.length > 1 ? null : group?.amount;
+  const Icon =
+    group?.icon && group.icon !== "token:generic"
+      ? traceIcon(group.icon, undefined, { symbol })
+      : registryTokenMark(symbol, address ? { chain, address } : undefined);
+  // A token is an asset, even if the viewer happens to own it. Only a
+  // holding can attach a balance, and only from this wallet and deployment.
+  if (!owner)
+    return {
+      Icon,
+      chain: address ? chain : undefined,
+      description: address ? undefined : (group?.name ?? undefined),
+    };
+  const wallet = unique(
+    catalog.filter(
+      (item) => item.kind === "wallet" && item.walletIds?.includes(owner),
+    ),
+  );
+  const holder =
+    wallet?.walletAddresses?.[wallet.walletIds!.indexOf(owner)] ?? owner;
+  const row = unique(
+    (group?.rows ?? []).filter(
+      (r) =>
+        addressKey(r.address) === addressKey(holder) && sameDeployment(r.token),
+    ),
+  );
+  // Some receipts live only in Positions. Only the held leg represents
+  // wallet units. Underlying assets and the position valuation do not.
+  const source =
+    row ??
+    unique(
+      (portfolio?.positions ?? []).flatMap(
+        ({ position, wallet, address: account }) =>
+          addressKey(account) !== addressKey(holder)
+            ? []
+            : position.legs
+                .filter(
+                  (leg) =>
+                    leg.role === "held" &&
+                    sameDeployment({
+                      chain: position.chain,
+                      address: leg.asset,
+                    }),
+                )
+                .map((token) => ({ token, wallet })),
+      ),
+    );
+  const token = source?.token;
+  const ticker = token?.symbol || symbol;
   return {
-    Icon:
-      group?.icon && group.icon !== "token:generic"
-        ? traceIcon(group.icon, undefined, { symbol })
-        : registryTokenMark(symbol, address ? { chain, address } : undefined),
-    description: address ? chainName(chain) : (group?.name ?? undefined),
-    holding: amount == null ? undefined : formatAmount(amount) + " " + symbol,
+    Icon,
+    chain,
+    label: token?.symbol || group?.symbol || label,
+    owner: holder,
+    wallet:
+      wallet?.label ??
+      (source ? walletTitle(source.wallet) : shortAddress(holder)),
+    WalletIcon: wallet?.Icon,
+    holding:
+      token?.amount == null
+        ? undefined
+        : formatAmount(token.amount) +
+          (/^\S{1,10}$/.test(ticker) ? " " + ticker : ""),
+    usd: token?.usd == null ? undefined : formatUsd(token.usd),
+    exact:
+      token?.decimals != null && /^\d+$/.test(token.raw)
+        ? formatUnits(BigInt(token.raw), token.decimals) + " " + ticker
+        : undefined,
   };
 }
