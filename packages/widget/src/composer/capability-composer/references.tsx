@@ -28,6 +28,7 @@ type Reference = {
   label?: string;
   holding?: string;
   usd?: string;
+  priceUsd?: number;
   exact?: string;
   chain?: string;
   wallet?: string;
@@ -127,6 +128,10 @@ export function resolveReference(
     return {
       Icon,
       chain: address ? chain : undefined,
+      priceUsd: address
+        ? group?.rows.find(({ token }) => sameDeployment(token) && token.price)
+            ?.token.price?.usd
+        : group?.price?.usd,
       description: address ? undefined : (group?.name ?? undefined),
     };
   const wallet = unique(

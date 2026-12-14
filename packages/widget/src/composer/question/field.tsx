@@ -1,19 +1,13 @@
 import { formatUnits, parseUnits } from "viem";
-import { chainName } from "@/portfolio/model";
+import { chainName, formatUsd } from "@/portfolio/model";
 import { traceIcon } from "@/thread/trace-icons";
 import { groupedExact, shownAmount } from "@/lib/amount";
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { CheckIcon } from "@/icons/ui-icons";
 import { AomiButton } from "@/ui/aomi/button";
 import type { useChoices } from "./options";
-import {
-  amountError,
-  splitShares,
-  units,
-  type Answer,
-  type Field,
-} from "./model";
+import { amountDraft, splitShares, type Answer, type Field } from "./model";
 
 type Props = {
   choices: ReturnType<typeof useChoices>;
@@ -23,12 +17,15 @@ type Props = {
   change: (value: Answer) => void;
 };
 
+const quarters = [25, 50, 75];
+
 function Slider({
   label,
   value,
   min = 0,
   max = 100,
   step = 1,
+  stops,
   change,
 }: {
   label: string;
@@ -36,8 +33,10 @@ function Slider({
   min?: number;
   max?: number;
   step?: number | string;
+  stops?: number[];
   change: (n: number) => void;
 }) {
+  const pointer = useRef(false);
   const progress = Math.min(
     100,
     Math.max(0, (100 * (value - min)) / (max - min)),
@@ -52,7 +51,27 @@ function Slider({
         step={step}
         value={value}
         className="peer absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
-        onChange={(e) => change(e.currentTarget.valueAsNumber)}
+        onPointerDown={() => {
+          pointer.current = true;
+        }}
+        onPointerUp={() => {
+          pointer.current = false;
+        }}
+        onPointerCancel={() => {
+          pointer.current = false;
+        }}
+        onKeyDown={() => {
+          pointer.current = false;
+        }}
+        onChange={(e) => {
+          const n = e.currentTarget.valueAsNumber;
+          // Only attract pointer drags. Arrow keys must be able to leave a stop.
+          const near =
+            pointer.current && n > min && n < max
+              ? stops?.find((stop) => Math.abs(stop - n) <= (max - min) * 0.012)
+              : undefined;
+          change(near ?? n);
+        }}
       />
       <div
         aria-hidden
@@ -62,7 +81,9 @@ function Slider({
           className="bg-aomi-fg absolute inset-y-0 rounded-full"
           style={{ width: progress + "%" }}
         />
-        {[25, 50, 75].map((n) => (
+        {(
+          stops?.map((stop) => (100 * (stop - min)) / (max - min)) ?? quarters
+        ).map((n) => (
           <i
             key={n}
             className={cn(
@@ -83,6 +104,7 @@ function Slider({
 
 function QuantityField({ field, draft, change, choices }: Props) {
   const [editing, setEditing] = useState(false);
+  const hintId = useId();
   const q = field.quantity!;
   const split = field.field_type === "split";
   const symbol = q.token.replace(/^token:/, "");
@@ -113,9 +135,14 @@ function QuantityField({ field, draft, change, choices }: Props) {
             </div>
           ))}
         </div>
-        <Slider label={field.label} value={percent} change={change} />
+        <Slider
+          label={field.label}
+          value={percent}
+          stops={quarters}
+          change={change}
+        />
         <div className="flex justify-between">
-          {[25, 50, 75].map((n) => (
+          {quarters.map((n) => (
             <AomiButton
               key={n}
               size="sm"
@@ -129,10 +156,13 @@ function QuantityField({ field, draft, change, choices }: Props) {
       </>
     );
   }
-  const { Icon } = choices[0];
+  const { Icon, priceUsd } = choices[0];
   const text = String(draft ?? "");
-  const parsed = units(text, q.decimals);
-  const error = text && parsed !== BigInt(0) && amountError(text, q);
+  const { units: parsed, hint } = amountDraft(text, q);
+  const usd =
+    parsed !== undefined && priceUsd != null && priceUsd > 0
+      ? Number(text) * priceUsd
+      : undefined;
   const max = q.max ? parseUnits(q.max, q.decimals) : undefined;
   const min = q.min ? parseUnits(q.min, q.decimals) : BigInt(0);
   const amount = parsed ?? min;
@@ -140,52 +170,78 @@ function QuantityField({ field, draft, change, choices }: Props) {
   const display = editing ? text : groupedExact(text);
   const bounded = max !== undefined && max > min;
   const steps = bounded ? Math.min(100, Number(max - min)) : 100;
-  const percent = bounded ? Number((amount * BigInt(10000)) / max) / 100 : 0;
+  const percent = bounded
+    ? Number((amount * BigInt(10000) + max / BigInt(2)) / max) / 100
+    : 0;
+  const toStep = (n: bigint) =>
+    bounded
+      ? Math.round(Number((n - min) * BigInt(steps)) / Number(max - min))
+      : 0;
+  // Buttons are fractions of the maximum, even when the track starts above zero.
+  const presets = [...quarters, 100].map((n) => {
+    const target = ((max ?? BigInt(0)) * BigInt(n)) / BigInt(100);
+    return { n, target, step: toStep(target) };
+  });
+  const stops = new Map(
+    presets
+      .filter(({ step }) => step > 0 && step < steps)
+      .map(({ step, target }) => [step, target]),
+  );
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <label className="flex min-w-0 max-w-full items-center gap-2">
-          {Icon && <Icon className="size-6 shrink-0" />}
-          <input
-            aria-label={field.label}
-            aria-invalid={Boolean(error)}
-            inputMode="decimal"
-            placeholder="0"
-            value={display}
-            onFocus={() => setEditing(true)}
-            onBlur={() => setEditing(false)}
-            onChange={(e) => change(e.target.value)}
-            style={{ width: Math.max(1, display.length) + 0.25 + "ch" }}
-            className={cn(
-              "min-w-0 bg-transparent tabular-nums outline-none [field-sizing:content] focus:shadow-[0_1px_var(--aomi-border)] supports-[field-sizing:content]:!w-auto",
-              display.length > 10 ? "type-title" : "type-amount",
-            )}
-          />
-          <span className="type-section-page text-aomi-muted truncate">
-            {symbol}
-          </span>
-        </label>
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-2 gap-y-1">
+          <label className="flex min-h-10 min-w-0 max-w-full items-center gap-2">
+            {Icon && <Icon className="size-6 shrink-0" />}
+            <input
+              aria-label={field.label}
+              aria-invalid={Boolean(hint)}
+              aria-describedby={hint ? hintId : undefined}
+              inputMode="decimal"
+              placeholder="0"
+              value={display}
+              onFocus={() => setEditing(true)}
+              onBlur={() => setEditing(false)}
+              onChange={(e) => change(e.target.value)}
+              style={{ width: Math.max(1, display.length) + 0.25 + "ch" }}
+              className={cn(
+                "min-w-0 bg-transparent tabular-nums outline-none [field-sizing:content] focus:shadow-[0_1px_var(--aomi-border)] supports-[field-sizing:content]:!w-auto",
+                hint && "text-aomi-danger",
+                display.length > 10 ? "type-title" : "type-amount",
+              )}
+            />
+            <span className="type-section-page text-aomi-muted max-w-[40%] shrink-0 truncate">
+              {symbol}
+            </span>
+          </label>
+          {hint ? (
+            <span
+              id={hintId}
+              role="status"
+              className="type-meta text-aomi-muted min-w-0 [overflow-wrap:anywhere]"
+            >
+              {hint}
+            </span>
+          ) : usd != null && Number.isFinite(usd) && usd > 0 ? (
+            <span className="type-body text-aomi-muted max-w-full truncate tabular-nums">
+              {usd < 0.01 ? "<$0.01" : "≈ " + formatUsd(usd)}
+            </span>
+          ) : null}
+        </div>
         {bounded && (
           <div className="ml-auto flex gap-1">
-            {[25, 50, 75, 100].map((n) => {
-              const target = (max * BigInt(n)) / BigInt(100);
-              return (
-                <AomiButton
-                  size="sm"
-                  key={n}
-                  className="px-2.5"
-                  variant={
-                    !error && text && amount === target
-                      ? "primary"
-                      : "secondary"
-                  }
-                  disabled={!target || target < min}
-                  onClick={() => setUnits(target)}
-                >
-                  {n === 100 ? "Max" : n + "%"}
-                </AomiButton>
-              );
-            })}
+            {presets.map(({ n, target }) => (
+              <AomiButton
+                size="sm"
+                key={n}
+                className="px-2.5"
+                variant={parsed === target ? "primary" : "secondary"}
+                disabled={!target || target < min}
+                onClick={() => setUnits(target)}
+              >
+                {n === 100 ? "Max" : n + "%"}
+              </AomiButton>
+            ))}
           </div>
         )}
       </div>
@@ -193,11 +249,12 @@ function QuantityField({ field, draft, change, choices }: Props) {
         <>
           <Slider
             label={field.label}
-            value={Math.round(
-              Number((amount - min) * BigInt(steps)) / Number(max - min),
-            )}
+            value={toStep(amount)}
+            stops={[...stops.keys()]}
             max={steps}
             change={(n) => {
+              const preset = stops.get(n);
+              if (preset !== undefined) return setUnits(preset);
               const raw = min + ((max - min) * BigInt(n)) / BigInt(steps);
               // Keep drag values readable. Endpoints and preset buttons stay exact.
               const scale =
@@ -217,7 +274,7 @@ function QuantityField({ field, draft, change, choices }: Props) {
               {q.min ? shownAmount(q.min, "up") : "0"}
             </span>
             <span className="text-aomi-fg">
-              {text && !error ? percent + "%" : ""}
+              {parsed !== undefined ? percent + "%" : ""}
             </span>
             <span
               className="justify-self-end text-right"
@@ -227,11 +284,6 @@ function QuantityField({ field, draft, change, choices }: Props) {
             </span>
           </div>
         </>
-      )}
-      {error && (
-        <div role="alert" className="type-meta text-aomi-danger">
-          {error}
-        </div>
       )}
     </>
   );

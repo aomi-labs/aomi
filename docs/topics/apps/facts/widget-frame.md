@@ -152,8 +152,12 @@ React chat widget and for first-party host composition.
   Short choices can use two columns. Longer lists scroll within the panel.
   The normal composer collects written answers and notes on a form, including
   tagged references. Enter and Continue resolve the same pending action.
-  A zero token amount is neutral. Written replies include a valid selection
-  when present and omit invalid or zero token amounts.
+  Zero and unfinished decimals stay neutral. Invalid amounts show a short
+  inline hint. A valid amount shows an approximate USD value only when the
+  portfolio has a price for one matching asset. Amount and split sliders
+  snap to nearby presets during pointer drags. Keyboard steps stay free.
+  Written replies include a valid selection when present and omit invalid
+  or zero token amounts.
   Ordinary chat drafts stay separate. Skipping rejects the whole form.
 - Copying a sent message or selecting part of it keeps complete tags available
   when pasting in another chat in the same frame and account. The clipboard

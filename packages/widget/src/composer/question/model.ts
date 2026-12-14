@@ -43,26 +43,32 @@ export function initialAnswer(field: Field): Answer {
   return undefined;
 }
 
-export function units(value: string, decimals: number) {
-  if (
-    value.length > 80 ||
-    !/^\d+(?:\.\d+)?$/.test(value) ||
-    (value.split(".")[1]?.length ?? 0) > decimals
-  )
-    return;
-  const n = parseUnits(value, decimals);
-  if (n < BigInt(1) << BigInt(256)) return n;
-}
-
-export function amountError(text: string, q: Quantity) {
-  const n = units(text, q.decimals);
-  if (n === undefined)
-    return "Use a decimal amount with up to " + q.decimals + " decimal places.";
-  if (n === BigInt(0)) return "Enter an amount above zero.";
+// A partial decimal can be neutral in the editor without becoming an answer.
+export function amountDraft(
+  value: string,
+  q: Quantity,
+): {
+  units?: bigint;
+  hint?: string;
+} {
+  const text = value.trim();
+  if (!text || /^\d*\.$/.test(text) || /^0+(?:\.0+)?$/.test(text)) return {};
+  if (!/^\d+(?:\.\d+)?$/.test(text))
+    return { hint: "Use digits and a decimal point" };
+  if ((text.split(".")[1]?.length ?? 0) > q.decimals)
+    return {
+      hint: q.decimals
+        ? `Up to ${q.decimals} decimal${q.decimals === 1 ? "" : "s"}`
+        : "Whole numbers only",
+    };
+  if (text.length > 80) return { hint: "Amount too long" };
+  const n = parseUnits(text, q.decimals);
+  if (n >= BigInt(1) << BigInt(256)) return { hint: "Amount too large" };
   if (q.min && n < parseUnits(q.min, q.decimals))
-    return "Minimum " + q.min + " " + q.token;
+    return { hint: "Min " + q.min };
   if (q.max && n > parseUnits(q.max, q.decimals))
-    return "Maximum " + q.max + " " + q.token;
+    return { hint: "Max " + q.max };
+  return { units: n };
 }
 
 export function splitShares(q: Quantity, percent: number) {
@@ -87,7 +93,7 @@ export function answerFor(field: Field, draft: Answer): Answer {
   }
   if (
     field.field_type === "amount" &&
-    (!field.quantity || amountError(text, field.quantity))
+    (!field.quantity || amountDraft(text, field.quantity).units === undefined)
   )
     return;
   return field.field_type === "select" || field.field_type === "radio"

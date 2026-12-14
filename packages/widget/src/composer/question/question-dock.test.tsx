@@ -90,6 +90,7 @@ vi.mock("@/portfolio/portfolio-context", () => ({
         name: "USD Coin",
         icon: "token:usdc",
         amount: 25,
+        price: { usd: 1.001 },
         rows: [
           {
             address: "0x1",
@@ -519,7 +520,7 @@ describe("Composer questions", () => {
     });
     expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
   });
-  it.each(["0", "0.00", "2", "0.125"])(
+  it.each(["0", "0.", "0.00000", "2", "0.125"])(
     "allows a reply with amount draft %s and includes only valid amounts",
     (value) => {
       open({
@@ -542,7 +543,13 @@ describe("Composer questions", () => {
         { target: { value } },
       );
       const valid = value === "0.125";
-      expect(screen.queryByRole("alert") !== null).toBe(value === "2");
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(screen.getByRole("textbox", { name: "Size" })).toHaveAttribute(
+        "aria-invalid",
+        String(value === "2"),
+      );
+      expect(screen.queryByRole("status") !== null).toBe(value === "2");
+      expect(screen.queryByText(/\$/)).toBeNull();
       const submit = screen.getByRole("button", { name: "Continue" });
       expect(submit).toHaveProperty("disabled", !valid);
       const input = screen.getByLabelText("Reply");
@@ -557,6 +564,89 @@ describe("Composer questions", () => {
       });
     },
   );
+  it("keeps partial decimals quiet, shows known USD values and explains invalid amounts in place", async () => {
+    open({
+      ...formRequest,
+      fields: [
+        {
+          name: "size",
+          label: "Size",
+          field_type: "amount",
+          required: true,
+          quantity: {
+            token: "token:USDC",
+            decimals: 6,
+            min: "0.000001",
+            max: "20",
+          },
+        },
+      ],
+    });
+    const input = screen.getByRole("textbox", { name: "Size" });
+    const submit = screen.getByRole("button", { name: "Continue" });
+    const type = (value: string) =>
+      fireEvent.change(input, { target: { value } });
+    for (const draft of ["0.", "0.00000", "1."]) {
+      type(draft);
+      expect(input).toHaveAttribute("aria-invalid", "false");
+      expect(screen.queryByRole("status")).toBeNull();
+      expect(submit).toBeDisabled();
+    }
+    type("0.000001");
+    await waitFor(() => expect(screen.getByText("<$0.01")).toBeVisible());
+    type("0.0000001");
+    expect(input).toHaveAccessibleDescription("Up to 6 decimals");
+    expect(submit).toBeDisabled();
+    expect(screen.queryByText(/\$/)).toBeNull();
+    type("21");
+    expect(input).toHaveAccessibleDescription("Max 20");
+    expect(submit).toBeDisabled();
+    click("50%");
+    expect(screen.getByText("≈ $10.01")).toBeVisible();
+    type("1.234567");
+    expect(screen.getByText("≈ $1.24")).toBeVisible();
+    click("Continue");
+    reply({ size: "1.234567" });
+  });
+  it("snaps pointer drags to exact preset amounts while keyboard steps stay free", () => {
+    open({
+      ...formRequest,
+      fields: [
+        {
+          name: "size",
+          label: "Size",
+          field_type: "amount",
+          required: true,
+          quantity: {
+            token: "ETH",
+            decimals: 18,
+            min: "0.1",
+            max: "1.000000000000000002",
+          },
+        },
+      ],
+    });
+    const slider = screen.getByRole("slider");
+    const input = screen.getByRole("textbox", { name: "Size" });
+    const move = (value: string) =>
+      fireEvent.change(slider, { target: { value } });
+    // 50% of the maximum falls at step 44 on this track.
+    fireEvent.pointerDown(slider);
+    move("43");
+    expect(input).toHaveValue("0.500000000000000001");
+    expect(screen.getAllByText("50%")).toHaveLength(2);
+    move("46");
+    expect(input).toHaveValue("0.514");
+    move("45");
+    fireEvent.pointerUp(slider);
+    expect(input).toHaveValue("0.500000000000000001");
+    fireEvent.keyDown(slider, { key: "ArrowRight" });
+    move("45");
+    expect(input).toHaveValue("0.505");
+    click("50%");
+    click("Continue");
+    reply({ size: "0.500000000000000001" });
+  });
   it("requires explicit values and preserves exact token units with a two-way split", () => {
     const quantity = {
       token: "ETH",
@@ -590,7 +680,11 @@ describe("Composer questions", () => {
     click("Max");
     click("Next");
     expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
-    click("50 / 50");
+    const splitSlider = screen.getByRole("slider");
+    fireEvent.pointerDown(splitSlider);
+    fireEvent.change(splitSlider, { target: { value: "49" } });
+    fireEvent.pointerUp(splitSlider);
+    expect(splitSlider).toHaveValue("50");
     expect(splitShares(quantity, 50)).toEqual(["0.5", "0.500000000000000001"]);
     click("Continue");
     reply({ size: quantity.max, allocation: 50 });

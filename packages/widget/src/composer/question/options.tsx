@@ -19,9 +19,11 @@ export function useChoices(field: UserInputField) {
   }, [field]);
   const catalog = useCapabilityCatalog();
   const portfolio = useOptionalPortfolio();
-  const load = options.some((o) => /^(holding|position):/.test(o.id))
-    ? portfolio?.load
-    : undefined;
+  const load =
+    field.field_type === "amount" ||
+    options.some((o) => /^(holding|position):/.test(o.id))
+      ? portfolio?.load
+      : undefined;
   useEffect(() => load?.(), [load]);
   return useMemo(
     () =>
