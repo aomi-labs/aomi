@@ -2,18 +2,13 @@ import type { ToolCallMessagePart } from "@assistant-ui/react";
 import { Fragment, type ReactElement } from "react";
 import { normalizeArtifactKind, SandboxedArtifactCard } from "./artifact-frame";
 import { parseTable, ToolDataTable } from "./data-table";
-import { UserInputCard } from "./elicitation-form";
 import { displayUi } from "./json-render";
 import { planCard } from "./plan-card";
 import { asRecord, asString, parseToolResultRecord } from "./types";
 
-function inlineResult(part: ToolCallMessagePart, turnId?: string) {
+function inlineResult(part: ToolCallMessagePart) {
   if (part.isError) return null;
   switch (part.toolName) {
-    case "ask_user":
-    case "ask_options":
-    case "elicit_input":
-      return <UserInputCard part={part} turnId={turnId} />;
     case "display":
     case "present_ui":
     case "present_plan":
@@ -52,11 +47,10 @@ function inlineResult(part: ToolCallMessagePart, turnId?: string) {
 
 export function resolvePromotedToolParts(
   parts: readonly ToolCallMessagePart[],
-  turnId?: string,
 ) {
   const cards: ReactElement[] = [];
   for (const part of parts) {
-    const card = inlineResult(part, turnId);
+    const card = inlineResult(part);
     if (card) cards.push(<Fragment key={part.toolCallId}>{card}</Fragment>);
   }
   return cards;

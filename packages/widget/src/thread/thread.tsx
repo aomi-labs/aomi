@@ -43,6 +43,7 @@ import { MarkdownText } from "./markdown-text";
 import { ToolFallback } from "./tool-fallback";
 import { AssistantTurnParts } from "./assistant-turn-parts";
 import { workLimitNotice } from "./notice-codes";
+import { QuestionDock } from "@/composer/question/question-dock";
 import { TooltipIconButton } from "./tooltip-icon-button";
 
 import {
@@ -434,18 +435,21 @@ const ComposerBox: FC<{ placeholder: string }> = ({ placeholder }) => {
     });
   };
   return (
-    <ComposerPrimitive.Root
-      onSubmit={submit}
-      data-testid={testIds.composer}
-      className="aui-composer-root border-aomi-border bg-(--aomi-g0) rounded-card border relative flex w-full flex-col pt-3 shadow-lift transition-shadow duration-base ease-aomi focus-within:shadow-popover"
-    >
-      <ComposerInput
-        placeholder={placeholder}
-        className="aui-composer-input text-aomi-fg placeholder:text-aomi-muted max-h-32 w-full resize-none overflow-x-hidden whitespace-pre-wrap break-words bg-transparent px-4 pb-2 pt-1.5 type-control outline-none"
-      />
-      <ComposerAction />
-      <ComposerSafetyStatus />
-    </ComposerPrimitive.Root>
+    <div className="border-aomi-border bg-(--aomi-g0) rounded-card shadow-lift duration-base ease-aomi focus-within:shadow-popover relative flex w-full flex-col border transition-shadow">
+      <QuestionDock />
+      <ComposerPrimitive.Root
+        onSubmit={submit}
+        data-testid={testIds.composer}
+        className="aui-composer-root relative flex w-full flex-col pt-3"
+      >
+        <ComposerInput
+          placeholder={placeholder}
+          className="aui-composer-input text-aomi-fg placeholder:text-aomi-muted type-control max-h-32 w-full resize-none overflow-x-hidden whitespace-pre-wrap break-words bg-transparent px-4 pb-2 pt-1.5 outline-none"
+        />
+        <ComposerAction />
+        <ComposerSafetyStatus />
+      </ComposerPrimitive.Root>
+    </div>
   );
 };
 

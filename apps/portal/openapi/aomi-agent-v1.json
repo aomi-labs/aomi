@@ -7706,6 +7706,8 @@
             "enum": [
               "text",
               "number",
+              "amount",
+              "split",
               "select",
               "multi_select",
               "radio",
@@ -7727,6 +7729,26 @@
           },
           "max": {
             "type": "number"
+          },
+          "quantity": {
+            "type": "object",
+            "required": ["token", "decimals"],
+            "properties": {
+              "token": {
+                "type": "string"
+              },
+              "decimals": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 36
+              },
+              "min": {
+                "type": ["string", "null"]
+              },
+              "max": {
+                "type": ["string", "null"]
+              }
+            }
           },
           "options": {
             "type": "array",

@@ -21,6 +21,15 @@ inline tool message carries `display` (OpenAPI `Display`), and so does every
 `CommitView`. The widget draws it as given and invents no wording. Portal and
 embedded widgets consume the same implementation.
 
+## Questions
+
+A pending user input action opens above the composer. Its controls are keyed
+by thread, action and revision. The trace shows “Waiting for your input” and
+does not repeat the form. Folding preserves local drafts. Continuing submits
+all fields together, while skipping rejects the request. Only a confirmed
+action with the same turn and call ID supplies an answer or skip receipt.
+These controls never approve a wallet action.
+
 ## Rows
 
 The widget omits internal `tool_search` calls from main and delegated traces

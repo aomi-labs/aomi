@@ -16,7 +16,7 @@ import {
 import type { Event, TurnState } from "@aomi-labs/client";
 import { buildTraceItems } from "@aomi-labs/client/trace";
 import type { DisplayToolPart } from "./trace-burst";
-import { UserInputCard } from "./tool-ui/elicitation-form";
+import { questionStep } from "@/composer/question/model";
 import { showToolStep } from "./trace-display";
 import { workLimitNotice } from "./notice-codes";
 import {
@@ -208,11 +208,18 @@ export function turnParts({
     );
     if (lastTextIndex > firstToolIndex) answerIndexes.add(lastTextIndex);
   }
-  const traceParts = parts.filter(
-    (part, index) =>
-      !answerIndexes.has(index) &&
-      (part.type !== "tool-call" ||
-        showToolStep(part.toolName, part.display, part.result)),
+  const traceParts = parts.flatMap<TextMessagePart | DisplayToolPart>(
+    (part, index) => {
+      if (answerIndexes.has(index)) return [];
+      if (part.type !== "tool-call") return [part];
+      if (["ask_user", "ask_options", "elicit_input"].includes(part.toolName)) {
+        const step = questionStep(part, turnId, events);
+        return step ? [step] : [];
+      }
+      return showToolStep(part.toolName, part.display, part.result)
+        ? [part]
+        : [];
+    },
   );
   const traceItems = buildTraceItems<DisplayToolPart, TaskRunState>(
     traceParts,
@@ -303,11 +310,13 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
     waiting &&
     runtime?.pendingActions.some(
       (action) =>
-        action.turn_id === turnId && action.request.type === "user_input",
+        (action.turn_id === turnId ||
+          (action.turn_id !== null && continuationTurnIds.includes(action.turn_id))) &&
+        action.request.type === "user_input",
     );
   return (
     <>
-      {(hasTrace || leaving) && (
+      {(hasTrace || waitingForInput || leaving) && (
         <WorkingTrace
           key="turn-trace"
           viewKey={messageId}
@@ -332,13 +341,6 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
           }}
         />
       )}
-      {waitingForInput &&
-        content.map((part) =>
-          part.type === "tool-call" &&
-          ["ask_user", "ask_options", "elicit_input"].includes(part.toolName) ? (
-            <UserInputCard key={part.toolCallId} part={part} turnId={turnId} />
-          ) : null,
-        )}
       {isLast && activity.reviewing && !activity.open && (
         <AomiButton size="sm" onClick={() => activity.setOpen(true)}>
           Review in Activity
