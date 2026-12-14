@@ -158,7 +158,7 @@ describe("Markdown display publication", () => {
     const view = render(<Fixture result={{}} text={htmlMarkdown} />);
     const htmlFrame = await screen.findByTitle("HTML Preview");
     expect(htmlFrame.tagName).toBe("IFRAME");
-    expect(htmlFrame).toHaveAttribute("sandbox", "allow-scripts");
+    expect(htmlFrame).toHaveAttribute("sandbox", "");
 
     const mermaidMarkdown = [
       "```mermaid",

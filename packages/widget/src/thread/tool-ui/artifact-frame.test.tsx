@@ -1,37 +1,37 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  buildArtifactSrcDoc,
-  SandboxedArtifactCard,
-  sanitizeSvgMarkup,
-} from "./artifact-frame";
+import { buildArtifactSrcDoc, SandboxedArtifactCard } from "./artifact-frame";
 
 afterEach(cleanup);
 
 describe("SandboxedArtifactCard security & rendering", () => {
-  it("isolates HTML artifacts with sandbox='allow-scripts' only (never allow-same-origin) and strict CSP", () => {
-    const built = buildArtifactSrcDoc(
-      "html",
-      "<div><h1>Onboarding Step 1</h1></div>",
-    );
-    expect(built.sandbox).toBe("allow-scripts");
-    expect(built.sandbox).not.toContain("allow-same-origin");
-    expect(built.srcDoc).toContain("Content-Security-Policy");
-    expect(built.srcDoc).toContain("default-src 'none'");
-    expect(built.srcDoc).toContain("Onboarding Step 1");
-  });
+  it.each(["html", "svg"] as const)(
+    "blocks active markup and navigation in %s previews",
+    (kind) => {
+      const built = buildArtifactSrcDoc(
+        kind,
+        `
+      <meta http-equiv="refresh" content="0;url=https://external.test">
+      <script>location.replace("https://external.test")</script>
+      <a href="https://external.test">Details</a>
+      <svg><a xlink:href="https://external.test"><circle r="8" /></a></svg>
+      <p>Static content</p>`,
+      );
+      expect(built.sandbox).toBe("");
+      expect(built.srcDoc).toContain("default-src 'none'");
+      expect(built.srcDoc).not.toMatch(
+        /external\.test|<script|script-src|refresh/i,
+      );
+      expect(built.srcDoc).toContain("Static content");
+    },
+  );
 
   it("renders SVG artifacts with empty sandbox and strips script/event handlers", () => {
     const dirty =
       '<svg onclick="alert(1)"><script>fetch("https://evil.test")</script><circle cx="10" cy="10" r="8"/></svg>';
-    const cleaned = sanitizeSvgMarkup(dirty);
-    expect(cleaned).not.toContain("<script");
-    expect(cleaned).not.toContain("onclick");
-    expect(cleaned).toContain("<circle");
-
     const built = buildArtifactSrcDoc("svg", dirty);
     expect(built.sandbox).toBe("");
-    expect(built.srcDoc).not.toContain("evil.test");
+    expect(built.srcDoc).not.toMatch(/evil.test|onclick/);
     expect(built.srcDoc).toContain("<circle");
   });
 
@@ -70,11 +70,11 @@ describe("SandboxedArtifactCard security & rendering", () => {
     );
 
     expect(screen.getByText("Onboarding flow")).toBeVisible();
-    expect(screen.getByText("Sandboxed preview")).toBeVisible();
+    expect(screen.getByText("Static preview")).toBeVisible();
 
     const iframe = screen.getByTitle("Onboarding flow");
     expect(iframe.tagName).toBe("IFRAME");
-    expect(iframe).toHaveAttribute("sandbox", "allow-scripts");
+    expect(iframe).toHaveAttribute("sandbox", "");
     expect(iframe).toHaveAttribute("referrerpolicy", "no-referrer");
 
     fireEvent.click(screen.getByRole("radio", { name: "Code" }));

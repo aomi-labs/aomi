@@ -77,6 +77,6 @@ number with a slider, and groups multiple fields in a form. Replaying a
 resolved action shows its receipt. Wallet approvals stay in the commit flow.
 
 `display` is read-only. The widget renders a validated native view (including
-a Plan), sandboxed HTML or SVG, or the full Mermaid source. Saved calls to
+a Plan), static sandboxed HTML or SVG (scripts and navigation disabled), or the full Mermaid source. Saved calls to
 `ask_options`, `elicit_input`, `present_ui`, `present_plan` and `render_artifact`
 use the same action and display components as new calls.

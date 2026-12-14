@@ -208,7 +208,7 @@ describe("Inline tool results", () => {
 
     render(<PromotedToolParts parts={promoted} />);
     const iframe = screen.getByTitle("User Onboarding Sketch");
-    expect(iframe).toHaveAttribute("sandbox", "allow-scripts");
+    expect(iframe).toHaveAttribute("sandbox", "");
   });
 
   it("silently ignores unregistered, errored, in-flight, or malformed tool parts", () => {

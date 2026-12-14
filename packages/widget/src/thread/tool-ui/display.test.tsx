@@ -62,10 +62,7 @@ describe("Display results", () => {
       "aria-valuenow",
       "50",
     );
-    expect(screen.getByTitle("Preview")).toHaveAttribute(
-      "sandbox",
-      "allow-scripts",
-    );
+    expect(screen.getByTitle("Preview")).toHaveAttribute("sandbox", "");
     expect(
       resolvePromotedToolParts([
         { ...artifact, isError: true },

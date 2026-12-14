@@ -2,6 +2,7 @@
 
 import { cn } from "@/lib/cn";
 import type { SyntaxHighlighterProps } from "@assistant-ui/react-markdown";
+import DOMPurify from "dompurify";
 import { type FC, useMemo, useState } from "react";
 import {
   ArrowSquareOutIcon,
@@ -43,11 +44,8 @@ const KIND_LABELS: Record<ArtifactKind, string> = {
   mermaid: "Mermaid Diagram",
 };
 
-// Strict CSP: zero external fetches, zero cookie/storage/wallet access.
-const HTML_CSP =
-  "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:;";
 const STATIC_CSP =
-  "default-src 'none'; style-src 'unsafe-inline'; img-src data:;";
+  "default-src 'none'; base-uri 'none'; form-action 'none'; style-src 'unsafe-inline'; img-src data:;";
 
 export function normalizeArtifactKind(
   language: string | undefined,
@@ -55,18 +53,6 @@ export function normalizeArtifactKind(
   if (!language) return null;
   const key = language.trim().toLowerCase();
   return Object.hasOwn(LANGUAGE_TO_KIND, key) ? LANGUAGE_TO_KIND[key] : null;
-}
-
-/**
- * Defense-in-depth sanitization for static SVG artifacts (in addition to
- * `sandbox=""` and strict CSP on the iframe).
- */
-export function sanitizeSvgMarkup(raw: string): string {
-  return raw
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
-    .replace(/<foreignObject\b[^>]*>[\s\S]*?<\/foreignObject>/gi, "")
-    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
-    .replace(/javascript\s*:/gi, "");
 }
 
 export function buildArtifactSrcDoc(
@@ -80,19 +66,30 @@ export function buildArtifactSrcDoc(
       fallbackReason: "Mermaid diagrams are available as source only",
     };
   }
-  if (kind === "svg") {
-    const safeSvg = sanitizeSvgMarkup(content);
-    const srcDoc = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${STATIC_CSP}"><style>html,body{margin:0;padding:16px;background:Canvas;color:CanvasText;display:flex;align-items:center;justify-content:center;min-height:100%;box-sizing:border-box;}svg{max-width:100%;height:auto;}</style></head><body>${safeSvg}</body></html>`;
-    return { srcDoc, sandbox: "" };
-  }
-
-  // HTML artifact: sandbox="allow-scripts" ONLY (no allow-same-origin).
-  const cspTag = `<meta http-equiv="Content-Security-Policy" content="${HTML_CSP}">`;
-  const baseStyle = `<style>*,*::before,*::after{box-sizing:border-box;}body{margin:0;padding:16px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:CanvasText;background:Canvas;line-height:1.5;}</style>`;
-
-  // Install CSP before any model-provided markup, including full documents.
-  const srcDoc = `<!DOCTYPE html><meta charset="utf-8">${cspTag}${baseStyle}${content}`;
-  return { srcDoc, sandbox: "allow-scripts" };
+  // A sandboxed frame can still navigate itself. Strip navigation targets
+  // as well as active markup before installing the static document.
+  const markup = DOMPurify.isSupported
+    ? DOMPurify.sanitize(content, {
+        USE_PROFILES: { html: true, svg: true },
+        FORCE_BODY: true,
+        FORBID_TAGS: [
+          "a",
+          "area",
+          "form",
+          "meta",
+          "base",
+          "link",
+          "foreignObject",
+        ],
+        FORBID_ATTR: ["href", "xlink:href", "action", "formaction", "ping"],
+      })
+    : "";
+  const styles =
+    kind === "svg"
+      ? "body{display:flex;align-items:center;justify-content:center;}svg{max-width:100%;height:auto;}"
+      : "body{font-family:system-ui,sans-serif;line-height:1.5;}";
+  const srcDoc = `<!DOCTYPE html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${STATIC_CSP}"><style>*{box-sizing:border-box}body{margin:0;padding:16px;background:Canvas;color:CanvasText}${styles}</style>${markup}`;
+  return { srcDoc, sandbox: "" };
 }
 
 export const SandboxedArtifactCard: FC<ArtifactPayload> = ({
@@ -161,7 +158,7 @@ export const SandboxedArtifactCard: FC<ArtifactPayload> = ({
             className="border-aomi-border bg-aomi-surface type-label text-aomi-muted inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 font-medium"
           >
             <ShieldCheckIcon className="size-3" />
-            Sandboxed preview
+            Static preview
           </span>
         </div>
 
@@ -238,7 +235,7 @@ export const SandboxedArtifactCard: FC<ArtifactPayload> = ({
               <span>{heading}</span>
               <span className="border-aomi-border bg-aomi-raised type-label text-aomi-muted inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-medium">
                 <ShieldCheckIcon className="size-3" />
-                Sandboxed preview
+                Static preview
               </span>
             </DialogTitle>
             <DialogDescription className="text-aomi-muted type-meta">
