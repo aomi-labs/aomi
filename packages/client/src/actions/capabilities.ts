@@ -1,8 +1,8 @@
-import type { Action, ActionRequest, ActionResult } from "../agent/types";
+import type { SessionAction as Action, ActionRequest, ActionResult } from "../agent/types";
 
 import { reviewEligibility } from "../commit-lifecycle";
 
-export type ActionType = ActionRequest["type"];
+export type ActionType = Exclude<ActionRequest["type"], "user_input">;
 
 export type ActionResultFor<Type extends ActionType> = Type extends "sign"
   ? Extract<ActionResult, { status: "signed" }>
@@ -37,6 +37,7 @@ export function canExecute(
   action: Action,
   capabilities: ActionCapabilities,
 ): boolean {
+  if (action.request.type === "user_input") return false;
   return (
     !(
       action.request.type === "execute_evm" && "commitStages" in action.request
@@ -53,6 +54,9 @@ export function execute(
   capabilities: ActionCapabilities,
   signal: AbortSignal,
 ): Promise<ActionResult> {
+  if (action.request.type === "user_input") {
+    throw new Error("User input actions are resolved via interactive UI");
+  }
   if (requiresSignatureAdmission(action.request))
     throw new Error(MANUAL_SIGNATURE_ADMISSION_UNAVAILABLE);
   if (

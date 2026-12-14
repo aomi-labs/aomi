@@ -1,4 +1,4 @@
-import type { Action, ActionResult } from "../agent/types";
+import type { Action, ActionResult, SessionAction, UserInputAction } from "../agent/types";
 import type { ActionCapabilities } from "../actions";
 import type { AomiClient } from "../client";
 import {
@@ -35,6 +35,7 @@ export interface AgentRunResult extends SendResult {
 
 export interface AgentRunEventMap extends Record<string, unknown> {
   action: Action;
+  userInput: UserInputAction;
   commit: CommitView;
   completed: AgentRunResult;
   error: { error: unknown };
@@ -65,10 +66,12 @@ export class AgentRun
     let reportedError: unknown;
     const unsubscribe = this.session.subscribe(() => {
       const snapshot = this.session.getSnapshot();
-      for (const action of snapshot.actions) {
+      for (const action of this.session.actions.includingUserInput()) {
         if ((revisions.get(action.id) ?? -1) >= action.revision) continue;
         revisions.set(action.id, action.revision);
-        this.emit("action", action);
+        const { request } = action;
+        if (request.type === "user_input") this.emit("userInput", { ...action, request });
+        else this.emit("action", { ...action, request });
       }
       for (const commit of snapshot.commits) {
         if ((commitVersions.get(commit.commit_id) ?? -1) >= commit.version)
@@ -126,7 +129,7 @@ export class AgentRun
         const snapshot = this.session.getSnapshot();
         if (
           snapshot.turnState !== "awaiting_action" ||
-          snapshot.actions.some((action) => action.state === "pending") ||
+          this.session.actions.isBlocking() ||
           !snapshot.commits.some((commit) => !isTerminalCommit(commit))
         )
           return;
@@ -158,11 +161,11 @@ export class AgentRun
     return this.session.interrupt();
   }
 
-  respond(actionId: string, result: ActionResult): Promise<Action> {
+  respond(actionId: string, result: ActionResult): Promise<SessionAction> {
     return this.session.actions.submitResult(actionId, result);
   }
 
-  reject(actionId: string, reason?: string): Promise<Action> {
+  reject(actionId: string, reason?: string): Promise<SessionAction> {
     return this.session.actions.reject(actionId, reason);
   }
 }

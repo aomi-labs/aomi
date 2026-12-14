@@ -2,7 +2,7 @@ import type { ThreadMessageLike } from "@assistant-ui/react";
 
 import {
   projectConversationEvents,
-  type Action,
+  type SessionAction as Action,
   type Event,
   type MessageEvent,
   type SessionSnapshot,

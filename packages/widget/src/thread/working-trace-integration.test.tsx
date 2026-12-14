@@ -15,6 +15,7 @@ import {
 
 const transport = vi.hoisted(() => ({
   events: [] as Event[],
+  pendingActions: [],
   turnState: "complete" as TurnState,
   stoppedTurnId: undefined as string | undefined,
 }));

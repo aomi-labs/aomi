@@ -1,5 +1,5 @@
 import type {
-  Action,
+  SessionAction as Action,
   AgentTarget,
   Event,
   EventPage,

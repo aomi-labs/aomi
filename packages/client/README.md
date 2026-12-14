@@ -225,6 +225,12 @@ run.on("action", async (action) => {
     await run.reject(action.id, "User rejected");
   }
 });
+run.on("userInput", async ({ id, request, state }) => {
+  if (state !== "pending") return;
+  const value = await showPrompt(request);
+  if (value == null) await run.reject(id, "Cancelled");
+  else await run.respond(id, { status: "user_input", value });
+});
 run.on("completed", console.log);
 const result = await run.result();
 const session = await aomi.agent.openSession(result.sessionId);

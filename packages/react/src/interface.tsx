@@ -4,7 +4,7 @@ import { createContext, useContext } from "react";
 import type { ThreadMessageLike } from "@assistant-ui/react";
 
 import type {
-  Action,
+  SessionAction as Action,
   ActionAttempt,
   ActionResult,
   CommitController,
