@@ -106,10 +106,15 @@ export async function verifyConsumer({ origin, upstream, css, provider }) {
     const before = await Promise.all(
       probes.map((probe) => probe.evaluate(metrics)),
     );
-    await page.addStyleTag({
-      content:
-        "body,h1,p,ul,a { color: magenta; font: 40px Georgia; } button { color: magenta; font: 40px Georgia; border: 17px solid red; padding: 30px; background: yellow; } textarea,[contenteditable] { font: 40px Georgia; }",
+    // Playwright's addStyleTag can report an unrelated provider iframe CSP error.
+    const hostBorder = await page.locator(".host button").evaluate((host) => {
+      const style = document.createElement("style");
+      style.textContent =
+        "body,h1,p,ul,a { color: magenta; font: 40px Georgia; } button { color: magenta; font: 40px Georgia; border: 17px solid red; padding: 30px; background: yellow; } textarea,[contenteditable] { font: 40px Georgia; }";
+      document.head.append(style);
+      return getComputedStyle(host).borderTopWidth;
     });
+    assert.equal(hostBorder, "17px", "Host overrides apply to the host button");
     assert.deepEqual(
       await Promise.all(probes.map((probe) => probe.evaluate(metrics))),
       before,
