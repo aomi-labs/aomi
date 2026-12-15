@@ -355,7 +355,7 @@ describe("traceFromEvents", () => {
         event_id: "e1",
         sequence: 1,
         call_id: "call-a",
-        tool_name: "evm_get_token_balance",
+        tool_name: "portfolio_read",
         display,
       },
       {
@@ -366,8 +366,8 @@ describe("traceFromEvents", () => {
         sequence: 2,
         content: "",
         tool_call_id: "call-a",
-        tool_name: "evm_get_token_balance",
-        tool_result: ["evm_get_token_balance", '{"balance":"1"}'],
+        tool_name: "portfolio_read",
+        tool_result: ["portfolio_read", '{"view":"balance","balance":"1"}'],
       },
       {
         ...base,
@@ -377,8 +377,8 @@ describe("traceFromEvents", () => {
         sequence: 3,
         content: "",
         tool_call_id: "call-b",
-        tool_name: "evm_get_token_balance",
-        tool_result: ["evm_get_token_balance", '{"balance":"2"}'],
+        tool_name: "portfolio_read",
+        tool_result: ["portfolio_read", '{"view":"balance","balance":"2"}'],
         display,
       },
     ] as unknown as Event[];

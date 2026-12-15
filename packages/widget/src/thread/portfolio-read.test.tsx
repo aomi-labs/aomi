@@ -1,9 +1,8 @@
 import { fireEvent, render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { buildTraceItems } from "@aomi-labs/client/trace";
-import { count, step } from "@/test/trace-fixtures";
+import { buildTraceItems, portfolioReadScope } from "@aomi-labs/client/trace";
+import { amount, BASE, count, step } from "@/test/trace-fixtures";
 import { PackageMark } from "@/icons/package-mark";
-import { portfolioReadScope } from "@aomi-labs/client/trace";
 import { FactLabel } from "./reference-preview/labels";
 import { TraceAttributionContext } from "./trace-attribution";
 import type { DisplayToolPart } from "./trace-burst";
@@ -80,6 +79,45 @@ describe("portfolio read", () => {
       portfolioReadScope(pending, { wallet: "SolWallet" }, known)?.chips,
     ).toMatchObject([{ kind: "wallet", label: "Phantom" }]);
   });
+  it.each(["balance", "holdings", "positions"])(
+    "keeps the host details of a %s read",
+    (view) => {
+      const pending = { ...display, chips: [] };
+      const args = { view, wallet: address };
+      expect(portfolioReadScope(pending, JSON.stringify(args), wallets)).toBe(
+        pending,
+      );
+      const row = stepView(
+        "portfolio_read",
+        display,
+        true,
+        JSON.stringify({ ...result, view }),
+        wallets,
+      );
+      expect(row.display).toBe(display);
+      expect(row.portfolio).toBeUndefined();
+    },
+  );
+
+  it("labels chain IDs in multichain detail rows without replacing meaningful labels", () => {
+    const chip = amount(BASE, "1", "ETH");
+    const multi = {
+      ...display,
+      chips: [count(2, "chains")],
+      details: [
+        { label: BASE.chain, chip },
+        { label: "Available", chip },
+      ],
+    };
+    for (const name of ["portfolio_read", "historical_read"]) {
+      const row = stepView(name, multi, true, { view: "holdings" });
+      expect(row.display?.details?.map((d) => d.label)).toEqual([
+        "Base",
+        "Available",
+      ]);
+    }
+  });
+
   it("shows stacked identities and expands to chips alone, including one plain logo for two positions in one protocol", () => {
     const tool: DisplayToolPart = {
       type: "tool-call",

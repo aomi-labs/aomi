@@ -657,10 +657,11 @@ describe("AssistantTurnParts lifecycle", () => {
         {
           type: "tool-call",
           toolCallId: "call-holdings",
-          toolName: "evm_get_token_holdings",
-          args: {},
-          argsText: "{}",
+          toolName: "portfolio_read",
+          args: { view: "holdings" },
+          argsText: '{"view":"holdings"}',
           result: {
+            view: "holdings",
             chain_id: 8453,
             chain_name: "Base",
             holder: "0x1111111111111111111111111111111111111111",

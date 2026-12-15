@@ -172,6 +172,33 @@ describe("interactive turn display", () => {
     expect(out).toContain("Check");
     expect(out).not.toContain("secret");
   });
+  it("names the chain on historical amount details without a tool-specific mapper", () => {
+    const chip = { kind: "amount", chain: "eip155:8453", label: "2 USDC" };
+    const read = tool("archived", "Checked balances", {
+      details: [
+        { label: chip.chain, chip },
+        { label: "Received", chip },
+      ],
+    });
+    const out = render(view([read], { open: new Set(["archived"]) }));
+    expect(out).toContain("Base  2 USDC");
+    expect(out).toContain("Received  2 USDC");
+  });
+  it("keeps a filtered position list distinct from a portfolio overview", () => {
+    const read = {
+      ...tool("portfolio_read", "Checked positions", {
+        details: [{ label: "Protocol", value: "Aave" }],
+      }),
+      result: {
+        view: "positions",
+        wallets: [{ wallet: "address", tokens: { valued: [] }, packages: [] }],
+      },
+    } as Event;
+    const out = render(view([read], { open: new Set(["portfolio_read"]) }));
+    expect(out).toContain("Checked positions");
+    expect(out).toContain("Aave");
+    expect(out).not.toContain("Checked holdings");
+  });
   it("uses the historical portfolio snapshot for counts and suppresses raw details", () => {
     const read = {
       ...tool("portfolio_read", "Checked portfolio", {

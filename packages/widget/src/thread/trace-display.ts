@@ -33,12 +33,13 @@ export function stepView(
   if (done && outcome === "success" && toolName === "portfolio_read")
     display = portfolioReadDisplay(display, result, wallets);
   const { chips } = display;
-  const multichain =
-    toolName === "evm_get_token_holdings" &&
-    chips.some((chip) => chip.kind === "count" && chip.of === "chains");
+  // Historical calls keep the same chain chips even when tool names change.
+  const multichain = chips.some(
+    (chip) => chip.kind === "count" && chip.of === "chains",
+  );
   const details = multichain
     ? display.details?.map((line) =>
-        line.chip?.kind === "amount"
+        line.chip?.kind === "amount" && line.label === line.chip.chain
           ? { ...line, label: tokenChainLabel(line.chip.chain) }
           : line,
       )

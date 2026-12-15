@@ -285,7 +285,7 @@ export function appendCapabilityHints(text: string, raw: unknown): string {
   if (positions.length > 0) {
     lines.push(
       `${POSITIONS_PREFIX}${positions.map((hint) => `${hint.label || "?"} = ${hint.id}`).join("; ")}.`,
-      "portfolio_position can refresh a position. Watched or unknown wallets are read-only. Verify control and spendable balances before acting on a controlled wallet.",
+      'To refresh a selected position, call portfolio_read with view="positions", its exact key and fresh=true. Watched or unknown wallets are read-only. Verify control and spendable balances before acting on a controlled wallet.',
     );
     positions.forEach((hint, index) => {
       if (hint.package)

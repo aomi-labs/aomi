@@ -272,7 +272,9 @@ describe("picked positions", () => {
     expect(message).toContain(
       `Positions picked: Aave · Ethereum = ${AAVE}; Kamino rules = ${KAMINO}.`,
     );
-    expect(message).toContain("portfolio_position");
+    expect(message).toContain(
+      'portfolio_read with view="positions", its exact key and fresh=true',
+    );
   });
 
   it("strips from the bubble and recovers the positions from history", () => {

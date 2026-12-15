@@ -1,5 +1,6 @@
 import {
   replyFacts,
+  tokenChainLabel,
   type Event,
   type UserInputAction,
   type ToolStep,
@@ -162,7 +163,13 @@ function summary(
     for (const d of view.display?.details ?? []) {
       lines.push(
         "  " +
-          paint.dim(plain(d.label)) +
+          paint.dim(
+            plain(
+              d.chip?.kind === "amount" && d.label === d.chip.chain
+                ? tokenChainLabel(d.label)
+                : d.label,
+            ),
+          ) +
           "  " +
           plain(d.chip ? chipLabel(d.chip) : (d.value ?? "")),
       );

@@ -388,9 +388,9 @@ describe("WorkingAgent", () => {
       steps: [
         {
           kind: "tool_call",
-          toolName: "evm_get_token_balance",
-          args: {},
-          resultPreview: '{"balance":"459300"}',
+          toolName: "portfolio_read",
+          args: { view: "balance" },
+          resultPreview: '{"view":"balance","balance":"0.4593"}',
           display: balance,
           childSeq: 1,
         },
@@ -417,7 +417,7 @@ describe("WorkingAgent", () => {
     ];
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveTextContent("Checked USDC balance");
-    expect(rows[0]).not.toHaveTextContent("evm_get_token_balance");
+    expect(rows[0]).not.toHaveTextContent("portfolio_read");
     expect(
       [...rows[0]!.querySelectorAll<HTMLElement>("[data-chip]")].map(
         (chip) => chip.textContent,

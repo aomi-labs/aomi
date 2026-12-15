@@ -116,6 +116,13 @@ function walletChip(owners: PortfolioWalletInfo[]): DisplayChip {
   );
 }
 
+// A filtered position list can carry the same wallets as an overview.
+// Only overviews get the synthetic counts, including historical reads.
+function overview(value: unknown) {
+  const row = parseRecord(value);
+  return row?.view == null || row.view === "overview" ? row : null;
+}
+
 // An omitted wallet scopes a running call to account wallets. Watch-only
 // addresses belong to the Portfolio page and aren't part of this tool.
 export function portfolioReadScope(
@@ -123,7 +130,7 @@ export function portfolioReadScope(
   args: unknown,
   wallets: readonly PortfolioWalletInfo[] = [],
 ) {
-  const input = parseRecord(args);
+  const input = overview(args);
   if (!input || !display || display.chips.length) return display;
   const address = asString(input.wallet)?.trim();
   const owners = address
@@ -144,7 +151,7 @@ export function portfolioReadDisplay(
   result: unknown,
   wallets: readonly PortfolioWalletInfo[] = [],
 ): Display {
-  const reads = parseRecord(result)?.wallets;
+  const reads = overview(result)?.wallets;
   if (
     !Array.isArray(reads) ||
     !reads.length ||

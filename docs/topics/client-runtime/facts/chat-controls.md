@@ -100,10 +100,12 @@ The button shows the exact message it sends. Clicking appends that text as
 a new user message in the current thread. Suggestions stay out of Working,
 earlier answers and pending reviews. They have no wallet privileges.
 
-A completed `portfolio_read` shows wallet, token and position counts from
+The default `portfolio_read` overview shows wallet, token and position counts from
 that read. The trace groups tokens by registry identity across chains and
-omits dust, unverified tokens and suspected spam. Expanding a holdings step shows
-just its chips. A single logo stands alone. Only stacks of multiple logos
+omits dust, unverified tokens and suspected spam. Expanding an overview shows
+just its chips. Balance, holdings and position views retain their own titles and
+details. A selected position can be refreshed with `view="positions"`, its exact
+key and `fresh=true`. A single logo stands alone. Only stacks of multiple logos
 use circular separators. Contract and position references
 use the Library artwork available to the account, including private packages.
 
