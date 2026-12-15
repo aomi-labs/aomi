@@ -11,6 +11,7 @@ import {
 } from "@aomi-labs/client";
 import { selectTaskRuns } from "@aomi-labs/react";
 import {
+  bridgeStatus,
   messageChainId,
   packageOf,
   unwrapToolStep,
@@ -18,6 +19,7 @@ import {
 import { svmTransactionLabel } from "./transaction-label";
 
 type RecordValue = Record<string, unknown>;
+type BridgeStatus = NonNullable<ReturnType<typeof bridgeStatus>>;
 export type ActivityTransaction = {
   id: string;
   sequence?: number;
@@ -33,6 +35,7 @@ export type ActivityTransaction = {
   actionIndex?: number;
   committedWire?: string;
   commit?: CommitView;
+  bridge?: BridgeStatus | "unverified";
 };
 
 /** Commits awaiting the wallet or the user's approval, in signing order:
@@ -272,6 +275,7 @@ export function selectActivity(
     string,
     { sequence: number; turnId: string | null }
   >();
+  const checks: BridgeStatus[] = [];
   const actions = new Map<string, Action>();
   const actionOrder = new Map<string, number>();
   for (const event of ordered) {
@@ -286,6 +290,17 @@ export function selectActivity(
     const tool = toolRecord(event);
     if (!tool || tool.result.error || tool.result.is_error === true) continue;
     const { name, result } = tool;
+    if (name === "bridge_status") {
+      if (
+        event.type === "tool_update" ||
+        (event.type === "message" &&
+          (event.sender === "user" || event.is_streaming))
+      )
+        continue;
+      const check = bridgeStatus(result);
+      if (check) checks.push(check);
+      continue;
+    }
     if (Array.isArray(result.commits))
       for (const view of result.commits) {
         const id = string(record(view)?.commit_id);
@@ -359,6 +374,10 @@ export function selectActivity(
           chainId: number(tx.chain_id),
           cluster: string(tx.cluster),
           raw: tx,
+          bridge:
+            name === "bridge_prepare" && tx.kind === "bridge"
+              ? "unverified"
+              : undefined,
           stage: previous?.stage ?? "staged",
         };
         staged.set(id, item);
@@ -535,6 +554,20 @@ export function selectActivity(
       if (match) {
         match.stage = "committed";
         match.commit = commit;
+        if (commit.state !== "confirmed" || !commit.transaction_id) continue;
+        const source =
+          match.family === "svm" ? clusterRef(match.cluster) : match.chainId;
+        for (const check of checks) {
+          if (
+            check.commitId !== commit.commit_id ||
+            check.sourceId !== String(sourceId) ||
+            check.source !== source ||
+            check.sourceHash !== commit.transaction_id
+          )
+            continue;
+          match.bridge = check;
+          if (!check.refreshable) break;
+        }
       }
     }
   }

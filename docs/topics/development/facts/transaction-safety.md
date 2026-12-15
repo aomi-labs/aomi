@@ -120,3 +120,12 @@ the server rejects new requests before opening an approval and also refuses
 newly signed legacy pending results. Existing completed-result reconciliation,
 account authorization consent, hosted Auto signing under its existing admission
 locks, and excluded AA/SVM signing keep their existing paths.
+
+### Bridge delivery in Activity
+
+History distinguishes source confirmation from destination receipt. A completed
+`bridge_status` result must match the commit, staged source ID, chain and hash
+and report `destination_available: true` to show receipt. Check status reads new
+events from the original chat. The same read runs every 30 seconds for up to
+10 minutes while delivery is unresolved. Neither action starts an agent turn
+or calls a bridge provider.

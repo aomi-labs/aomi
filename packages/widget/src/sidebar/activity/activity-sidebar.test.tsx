@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -682,6 +683,116 @@ describe("unified live transaction review", () => {
     runtime.rejectAction.mockReset().mockResolvedValue(undefined);
   });
   afterEach(cleanup);
+  it("checks only the confirmed bridge leg and stops refreshing on verified delivery", async () => {
+    vi.useFakeTimers();
+    try {
+      const hash = `0x${"ab".repeat(32)}`;
+      const destination = `0x${"cd".repeat(32)}`;
+      const tool = (
+        sequence: number,
+        tool_name: string,
+        result: unknown,
+      ): Event => ({
+        type: "tool_complete",
+        event_id: String(sequence),
+        id: String(sequence),
+        turn_id: "turn",
+        sequence,
+        occurred_at: sequence,
+        tool_name,
+        result,
+      });
+      runtime.events = [
+        tool(1, "bridge_prepare", {
+          staged: [
+            {
+              pending_tx_id: 2,
+              chain_id: 8453,
+              current_lifecycle: "queued",
+              kind: "bridge",
+              label: "Bridge USDC",
+            },
+          ],
+        }),
+      ];
+      runtime.commits = [
+        {
+          version: 1,
+          commit_id: "bridge",
+          thread_id: "thread-1",
+          stage_id: "evm:2",
+          chain_family: "evm",
+          chain_ref: "8453",
+          signer: "0x123",
+          broadcaster: "wallet",
+          state: "confirmed",
+          transaction_id: hash,
+          failure_code: null,
+          batch: null,
+          review: null,
+          wallet_attempt: null,
+          action: null,
+        },
+      ];
+      const receipt = {
+        commit_id: "bridge",
+        source_tx_id: "2",
+        source_tx_hash: hash,
+        source_chain_id: 8453,
+        destination_chain_id: 42161,
+        state: "completed",
+        destination_available: true,
+        observed_receipt: {
+          amount_raw: "1500000",
+          token: { decimals: 6, symbol: "USDC" },
+        },
+        provider_status: { receiving: { txHash: destination } },
+      };
+      let view = render(<ActivitySidebar />);
+      expect(screen.getByText("Source confirmed").closest("a")?.href).toContain(
+        hash,
+      );
+      expect(screen.getByText("Awaiting delivery check")).toBeInTheDocument();
+      const update = (...results: unknown[]) => {
+        runtime.events = [
+          ...runtime.events,
+          ...results.map((result, i) =>
+            tool(runtime.events.length + i + 1, "bridge_status", result),
+          ),
+        ];
+        view.rerender(<ActivitySidebar />);
+      };
+      update(
+        { ...receipt, source_tx_id: "1" },
+        { ...receipt, commit_id: "other" },
+        { ...receipt, source_tx_hash: destination },
+        { ...receipt, destination_available: false },
+      );
+      expect(screen.getByText("Delivery unknown")).toBeInTheDocument();
+      update({ ...receipt, state: "pending" });
+      expect(screen.getByText("In transit")).toBeInTheDocument();
+      await act(async () => fireEvent.click(screen.getByText("Check status")));
+      await act(() => vi.advanceTimersByTimeAsync(30_000));
+      expect(runtime.syncThread).toHaveBeenCalledTimes(2);
+      view.unmount();
+      await act(() => vi.advanceTimersByTimeAsync(30_000));
+      expect(runtime.syncThread).toHaveBeenCalledTimes(2);
+      view = render(<ActivitySidebar />);
+      await act(() => vi.advanceTimersByTimeAsync(11 * 60_000));
+      expect(runtime.syncThread).toHaveBeenCalledTimes(22);
+      view.unmount();
+      view = render(<ActivitySidebar />);
+      update(receipt, { ...receipt, state: "pending" });
+      expect(
+        screen.getByText(/Destination received · 1.5 USDC/).closest("a")?.href,
+      ).toContain(destination);
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      expect(runtime.syncThread).toHaveBeenCalledTimes(22);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   function transfer(id: string) {
     return {
       ...action({

@@ -237,7 +237,7 @@ export const deliveredFact = (result: Record<string, unknown>): ToolFact | null 
   const raw = asString(receipt?.amount_raw);
   const decimals = Number(token?.decimals);
   const symbol = asString(token?.symbol);
-  if (!raw || !/^\d+$/.test(raw) || !Number.isInteger(decimals) || !symbol) {
+  if (!raw || !/^\d+$/.test(raw) || !Number.isInteger(decimals) || decimals < 0 || decimals > 255 || !symbol) {
     return null;
   }
   const padded = raw.padStart(decimals + 1, "0");

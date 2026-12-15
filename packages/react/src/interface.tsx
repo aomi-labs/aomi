@@ -72,6 +72,8 @@ export type AomiRuntimeApi = {
   threadListRevalidating?: boolean;
   /** The open saved chat's history failed to load, even after one retry. */
   threadLoadError?: boolean;
+  /** Read new events from the current session without starting a turn. */
+  syncThread?: () => Promise<void>;
   /** Load the open chat's history again after `threadLoadError`. */
   retryThreadLoad?: () => void;
   /** Start loading a saved chat's history before it is selected. */

@@ -1,6 +1,7 @@
 // @aomi-labs/client/trace: tool calls and turns as trace steps, without React.
 // Renderers map each step's icon key to their own glyph.
 
+export { bridgeStatus } from "./protocols/swap";
 export { decode } from "./decode";
 export {
   buildTraceItems,
