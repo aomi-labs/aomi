@@ -125,7 +125,6 @@ locks, and excluded AA/SVM signing keep their existing paths.
 
 History distinguishes source confirmation from destination receipt. A completed
 `bridge_status` result must match the commit, staged source ID, chain and hash
-and report `destination_available: true` to show receipt. Check status reads new
-events from the original chat. The same read runs every 30 seconds for up to
-10 minutes while delivery is unresolved. Neither action starts an agent turn
-or calls a bridge provider.
+and report `destination_available: true` to show receipt. History updates
+when the chat records a new result. A later pending or unknown result cannot
+replace a verified receipt.

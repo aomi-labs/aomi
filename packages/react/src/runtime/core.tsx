@@ -603,9 +603,6 @@ export function AomiRuntimeCore({
     [getSession, sessionManager, currentThreadId],
   );
 
-  const syncThread = useCallback(async () => {
-    await currentSession.sync();
-  }, [currentSession]);
   const aomiRuntimeApi: AomiRuntimeApi = useMemo(
     () => ({
       account: aomiClient.account,
@@ -626,7 +623,6 @@ export function AomiRuntimeCore({
       threadListLoading: isThreadListLoading,
       threadListRevalidating: isThreadListRevalidating,
       threadLoadError,
-      syncThread,
       retryThreadLoad,
       prefetchThread,
       isRemoteThread: (threadId) =>
@@ -701,7 +697,6 @@ export function AomiRuntimeCore({
       actions,
       pendingActions,
       currentSession,
-      syncThread,
       simulateBatchTransactions,
       events,
       commits,

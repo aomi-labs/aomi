@@ -18,7 +18,6 @@ const runtime = vi.hoisted(() => ({
   rejectAction: vi.fn(),
   showNotification: vi.fn(),
   sendMessage: vi.fn(),
-  syncThread: vi.fn(async () => {}),
   currentThreadId: "thread-1",
   getThreadMetadata: vi.fn(
     (_id: string): { awaitingApproval?: string[] } | undefined => undefined,

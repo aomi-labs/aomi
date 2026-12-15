@@ -566,7 +566,7 @@ export function selectActivity(
           )
             continue;
           match.bridge = check;
-          if (!check.refreshable) break;
+          if (check.state !== "pending" && check.state !== "unknown") break;
         }
       }
     }

@@ -62,7 +62,6 @@ export function bridgeStatus(result: Record<string, unknown> | null) {
       : "unknown";
   return {
     state: delivery,
-    refreshable: delivery === "pending" || delivery === "unknown",
     amount: received ? deliveredFact(result) : null,
     destination:
       chain === LIFI_SOLANA_CHAIN_ID ? "solana:mainnet" : asNumber(chain),

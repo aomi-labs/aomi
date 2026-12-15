@@ -502,7 +502,7 @@ export function HistoryRow({
   };
   const delivery = (
     <>
-      {check ? labelByState[check.state] : "Awaiting delivery check"}
+      {check ? labelByState[check.state] : "Delivery unverified"}
       {check?.amount && ` · ${check.amount.value}`}
     </>
   );

@@ -12,7 +12,6 @@ import {
 import {
   lazy,
   Suspense,
-  useCallback,
   useMemo,
   useEffect,
   useLayoutEffect,
@@ -30,7 +29,6 @@ import { useTraceAttribution } from "@/thread/trace-attribution";
 import { packageChip } from "@/thread/attribution";
 import { ToolChipView } from "@/thread/tool-chip";
 import { traceIcon } from "@/thread/trace-icons";
-import { AomiButton } from "@/ui/aomi/button";
 import { SectionHeader } from "@/ui/aomi/section-header";
 import {
   selectActivity,
@@ -76,7 +74,6 @@ function ActivitySidebarContent() {
     retainedEvents,
     commitController,
     currentThreadId,
-    syncThread,
     getThreadMetadata,
   } = useAomiRuntime();
   // Refs a scheduled run of this chat parked on its own hidden thread.
@@ -437,13 +434,6 @@ function ActivitySidebarContent() {
               </m.div>
             ))}
           />
-          {syncThread &&
-            history.some(
-              ({ bridge, commit }) =>
-                commit?.state === "confirmed" &&
-                commit.thread_id === currentThreadId &&
-                (bridge === "unverified" || bridge?.refreshable),
-            ) && <BridgeRefresh key={currentThreadId} sync={syncThread} />}
         </Group>
       </SectionPresence>
     </>
@@ -968,46 +958,6 @@ function ActivePackages({ ids }: { ids: string[] }) {
       {ids.map((id) => (
         <ToolChipView key={id} chip={packageChip(id, attribution)} />
       ))}
-    </div>
-  );
-}
-
-// One session read covers all pending bridges. Only the original chat can
-// run bridge_status for a chat commit.
-function BridgeRefresh({ sync }: { sync: () => Promise<void> }) {
-  const busy = useRef(false);
-  const [status, setStatus] = useState<"idle" | "checking" | "error">("idle");
-  const check = useCallback(async () => {
-    if (busy.current) return;
-    busy.current = true;
-    setStatus("checking");
-    try {
-      await sync();
-      setStatus("idle");
-    } catch {
-      setStatus("error");
-    } finally {
-      busy.current = false;
-    }
-  }, [sync]);
-  useEffect(() => {
-    let remaining = 20;
-    const timer = setInterval(() => {
-      void check();
-      if (--remaining === 0) clearInterval(timer);
-    }, 30_000);
-    return () => clearInterval(timer);
-  }, [check]);
-  return (
-    <div className="mt-2 flex items-center justify-end gap-2">
-      {status === "error" && (
-        <span className="type-meta text-aomi-muted" role="status">
-          Couldn’t refresh this chat
-        </span>
-      )}
-      <AomiButton size="sm" onClick={check} disabled={status === "checking"}>
-        {status === "checking" ? "Checking…" : "Check status"}
-      </AomiButton>
     </div>
   );
 }
