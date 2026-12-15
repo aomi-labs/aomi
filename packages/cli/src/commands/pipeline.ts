@@ -24,7 +24,14 @@ export function printDirectory(
 
 /** The agent's operations (none is the main agent), or one package's of them. */
 function scope(aomi: Awaited<ReturnType<typeof connect>>, flags: Flags) {
-  return aomi.pipeline.scope({ agent: flags.agent, package: flags.package });
+  const agent = aomi.raw.pipeline.agent(flags.agent);
+  return flags.package ? agent.package(flags.package) : agent;
+}
+
+async function readInput(input: string, inline: boolean): Promise<string> {
+  if (input === "-")
+    return new Response(process.stdin as unknown as ReadableStream).text();
+  return inline ? input : readFile(input.replace(/^@/, ""), "utf8");
 }
 
 /** A JSON object, a file, @file, or - for stdin. */
@@ -32,12 +39,7 @@ export async function readArgs(
   input?: string,
 ): Promise<Record<string, unknown>> {
   if (!input) return {};
-  const text =
-    input === "-"
-      ? await new Response(process.stdin as unknown as ReadableStream).text()
-      : input.trim().startsWith("{")
-        ? input
-        : await readFile(input.replace(/^@/, ""), "utf8");
+  const text = await readInput(input, input.trim().startsWith("{"));
   const value: unknown = JSON.parse(text);
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw usage("Arguments must be a JSON object");
@@ -67,7 +69,34 @@ export async function invoke(
   );
 }
 
-/** Stage and simulate; with --commit, also make the commit to sign. */
+/** Run code without retrieving, approving or signing any resulting Build. */
+export async function run(
+  flags: Flags & { sender?: string; idempotencyKey?: string },
+  input: string,
+): Promise<void> {
+  const program = await readInput(input, !input.startsWith("@"));
+  if (!program.trim()) throw usage("A program is required");
+  const aomi = await connect(flags);
+  const { value, builds, warnings } = await aomi.run({
+    program,
+    sender: flags.sender,
+    idempotencyKey: flags.idempotencyKey,
+    agent: flags.agent,
+    packages: flags.package ? [flags.package] : undefined,
+  });
+  json({
+    value,
+    builds: builds.map((build) => ({
+      ...build.toJSON(),
+      effects: build.effects,
+      fees: build.fees,
+      policy: build.policy,
+    })),
+    warnings,
+  });
+}
+
+/** Preserve the portable Build and local-signing contract of pipeline stage. */
 export async function stage(
   flags: Flags & { commit?: boolean; chainFamily?: "evm" | "svm" },
   name: string,
@@ -81,7 +110,7 @@ export async function stage(
     package: flags.package,
     chainFamily: flags.chain === "solana" ? "svm" : flags.chainFamily,
   });
-  if (flags.json) json({ type: "build", ...built.raw.toJSON() });
+  if (flags.json) json({ type: "build", ...built.raw });
   else {
     out(
       `Build ${built.digest}  ${built.chainFamily}  expires ${new Date(built.expiresAt).toISOString()}`,

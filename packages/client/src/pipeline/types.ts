@@ -1,6 +1,5 @@
 import type { components } from "../generated/agent-v1/types";
 import type { TransactionSafetyMode } from "../transaction-safety";
-import type { CommitView } from "../commits";
 
 type Schemas = components["schemas"];
 
@@ -72,12 +71,7 @@ export type PipelineOperationBuildInput<
   );
 
 /** Where a Build's actions were staged. Commit runs on that thread. */
-export interface PipelineBuildOrigin {
-  agent: string;
-  /** A chat thread, or `run:<id>` for a stateless request. */
-  thread: string;
-  packages?: string[];
-}
+export type PipelineBuildOrigin = Schemas["PipelineBuild"]["origin"];
 
 export interface PipelineMutationOptions {
   /** Request-boundary override; later omission inherits the sealed Build mode. */
@@ -125,20 +119,6 @@ export interface PipelineActionSummary {
   [key: string]: unknown;
 }
 
-export interface EvmCallInput {
-  to: `0x${string}`;
-  data?: `0x${string}`;
-  /** bigint is accepted at the SDK boundary and encoded as a decimal string. */
-  value?: bigint | string;
-  gas?: bigint | string;
-  description?: string;
-}
-
-export interface EvmCall extends Omit<EvmCallInput, "value" | "gas"> {
-  value?: string;
-  gas?: string;
-}
-
 /** Canonical evm_stage_tx arguments, carried unchanged by the raw transport. */
 export interface EvmStageActionInput {
   to: string;
@@ -154,13 +134,6 @@ export interface EvmStageActionInput {
 
 export interface EvmStageInput extends PipelineExecutionScope {
   actions: EvmStageActionInput[];
-}
-
-/** Fluent call input; the SDK converts each call to evm_stage_tx arguments. */
-export interface EvmDirectInput extends PipelineExecutionScope {
-  chainId: number;
-  calls: EvmCallInput[];
-  description?: string;
 }
 
 /** The fields every staged record carries, as the thread stores it. */
@@ -187,52 +160,35 @@ export interface EvmStagedAction extends StagedRecord {
   data: string;
   gas?: string;
 }
-export type EvmPresentedAction = EvmStagedAction & { chainFamily: "evm" };
 
-export interface EvmStagedBuild {
-  /** Server-authored guard receipts sealed into the Build; preserve unchanged. */
+type PortableBuild<Family extends "evm" | "svm", Action> = Omit<
+  Schemas["PipelineBuild"],
+  "family" | "actions" | "status" | "simulation" | "summary"
+> & {
+  family: Family;
+  actions: Action[];
   readonly guardEvidence?: Record<string, unknown>;
-  transactionSafetyMode?: TransactionSafetyMode;
-  family: "evm";
-  version: 4;
-  status: "staged";
-  actions: EvmStagedAction[];
-  origin: PipelineBuildOrigin;
-  expiresAt: number;
-  digest: string;
-  attestation: string;
-}
+};
 
-export interface EvmSimulatedBuild {
-  /** Server-authored guard receipts sealed into the Build; preserve unchanged. */
-  readonly guardEvidence?: Record<string, unknown>;
-  transactionSafetyMode?: TransactionSafetyMode;
-  family: "evm";
-  version: 4;
+type Staged<T> = T & { status: "staged" };
+type Simulated<T> = T & {
   status: "simulated";
-  actions: EvmStagedAction[];
-  origin: PipelineBuildOrigin;
   simulation: PipelineSimulation;
   summary?: PipelineActionSummary;
-  expiresAt: number;
-  digest: string;
-  attestation: string;
-}
+};
+
+type EvmEnvelope = PortableBuild<"evm", EvmStagedAction>;
+export type EvmStagedBuild = Staged<EvmEnvelope>;
+export type EvmSimulatedBuild = Simulated<EvmEnvelope>;
 
 /** A committed Build: the Commit Service commits this call created, on the
  * Build's thread. Sign, approve and follow them like any commit. */
-export interface PipelineCommitResult<
+export type PipelineCommitResult<
   Family extends "evm" | "svm" = "evm" | "svm",
-> {
+> = Omit<Schemas["PipelineCommitResult"], "family" | "result"> & {
   family: Family;
-  status: "committed";
-  digest: string;
-  /** The commit tool's result: what was committed and where it is signed. */
   result: Record<string, unknown>;
-  /** The Build's thread, which owns the commits. */
-  thread_id: string;
-  commits: CommitView[];
-}
+};
 
 export type EvmCommitResult = PipelineCommitResult<"evm">;
 
@@ -286,8 +242,6 @@ export type SvmStageInput = PipelineExecutionScope &
     | { kind: "transaction"; transaction: SvmTransaction }
   );
 
-export type SvmDirectInput = SvmStageInput;
-
 export type SvmAssembledAccountMeta = SvmAccountMeta;
 export type AssembledSvmInstruction = Schemas["AssembledSvmInstruction"];
 
@@ -319,33 +273,9 @@ export type SvmStagedAction = StagedRecord & {
   );
 
 export type SvmBuildAction = SvmStagedAction;
-export type SvmPresentedAction = SvmStagedAction & { chainFamily: "svm" };
-
-export interface SvmStagedBuild {
-  transactionSafetyMode?: TransactionSafetyMode;
-  family: "svm";
-  version: 4;
-  status: "staged";
-  actions: SvmStagedAction[];
-  origin: PipelineBuildOrigin;
-  expiresAt: number;
-  digest: string;
-  attestation: string;
-}
-
-export interface SvmSimulatedBuild {
-  transactionSafetyMode?: TransactionSafetyMode;
-  family: "svm";
-  version: 4;
-  status: "simulated";
-  actions: SvmStagedAction[];
-  origin: PipelineBuildOrigin;
-  simulation: PipelineSimulation;
-  summary?: PipelineActionSummary;
-  expiresAt: number;
-  digest: string;
-  attestation: string;
-}
+type SvmEnvelope = PortableBuild<"svm", SvmStagedAction>;
+export type SvmStagedBuild = Staged<SvmEnvelope>;
+export type SvmSimulatedBuild = Simulated<SvmEnvelope>;
 
 export type SvmCommitResult = PipelineCommitResult<"svm">;
 export type PipelineErrorBody = Schemas["ErrorEnvelope"];

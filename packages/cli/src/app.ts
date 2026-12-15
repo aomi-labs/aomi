@@ -664,6 +664,17 @@ const commands = {
   pipeline: routes(
     BRIEFS.pipeline,
     {
+      run: command(
+        "Run a program and print its result and simulated Builds as JSON",
+        {
+          backendUrl: conn.backendUrl,
+          ...scoped,
+          sender: text("Address for simulation", { placeholder: "address" }),
+          idempotencyKey: text("Reuse when retrying", { placeholder: "key" }),
+        },
+        [arg("Program, @file or - for stdin", "program")],
+        pipeline.run,
+      ),
       ops: command(
         "Operations of an agent or one of its packages",
         {
