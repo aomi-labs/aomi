@@ -535,10 +535,11 @@ describe("chips and plain rows", () => {
       badge: "package:aomi/aave",
     });
     expect(both(debt, { ...debt, badge: undefined })).toBeUndefined();
-    // A count multiplies: "5 USDC ×2" + 3 USDC.
-    const twice = amount(BASE, "5", "USDC", { count: 2 });
-    expect(chipLabel(twice)).toBe("5 USDC ×2");
-    expect(sumChips([twice, amount(BASE, "3", "USDC")])?.label).toBe("13 USDC");
+    // Separate legs with the same amount both contribute to the total.
+    const five = amount(BASE, "5", "USDC");
+    expect(sumChips([five, five, amount(BASE, "3", "USDC")])?.label).toBe(
+      "13 USDC",
+    );
     // The sum names the host's ticker, never words read off a label.
     expect(
       both(

@@ -10109,11 +10109,6 @@
                 "type": "boolean",
                 "description": "The amount is a uint's largest value (`all`)."
               },
-              "count": {
-                "type": "integer",
-                "minimum": 1,
-                "description": "How many values of the call hold this amount (two legs of 5 USDC: 2)."
-              },
               "basis": {
                 "type": "string",
                 "enum": ["quoted", "reported"],
@@ -10164,11 +10159,6 @@
               "all": {
                 "type": "boolean",
                 "description": "The amount is a uint's largest value (`all`)."
-              },
-              "count": {
-                "type": "integer",
-                "minimum": 1,
-                "description": "How many values of the call hold this amount (two legs of 5 USDC: 2)."
               },
               "basis": {
                 "type": "string",

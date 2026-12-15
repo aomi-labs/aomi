@@ -310,22 +310,32 @@ function WalletPortfolio({
       aomi.raw.getPortfolioTokens(query, { signal }),
     [aomi],
   );
-  // Asked once per asset and span for the page's life.
-  const histories = useRef(new Map<string, Promise<PriceHistoryResponse>>());
-  const history = useCallback(
-    (asset: string, span: PriceHistorySpan) => {
-      const key = `${asset}|${span}`;
-      let read = histories.current.get(key);
-      if (!read) {
-        read = aomi.raw.getPriceHistory({ asset, span });
-        // A failure is asked again next time.
-        read.catch(() => histories.current.delete(key));
-        histories.current.set(key, read);
-      }
+  // Share in-flight reads. Limit retained charts and refresh stale prices.
+  const history = useMemo(() => {
+    const charts = new Map<
+      string,
+      { read: Promise<PriceHistoryResponse>; until: number }
+    >();
+    return (asset: string, span: PriceHistorySpan) => {
+      const key = asset + "|" + span;
+      const cached = charts.get(key);
+      if (cached && cached.until > Date.now()) return cached.read;
+      charts.delete(key);
+      if (charts.size >= 32) charts.delete(charts.keys().next().value!);
+      const read = aomi.raw.getPriceHistory({ asset, span });
+      const entry = { read, until: Infinity };
+      charts.set(key, entry);
+      read.then(
+        () => {
+          entry.until = Date.now() + 5 * 60_000;
+        },
+        () => {
+          if (charts.get(key) === entry) charts.delete(key);
+        },
+      );
       return read;
-    },
-    [aomi],
-  );
+    };
+  }, [aomi]);
 
   const saveWatches = useCallback(
     (next: string[]) => {

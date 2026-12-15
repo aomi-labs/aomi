@@ -16,8 +16,7 @@ export {
   contextStepDetail,
   type ContextStep,
 } from "./context";
-export { bridgeStatus } from "./bridge";
-export { chipText, stepOutcome, type StepOutcome } from "./display";
+export { stepOutcome, type StepOutcome } from "./display";
 export { readOutputDetail } from "./read-output";
 export type {
   Display,

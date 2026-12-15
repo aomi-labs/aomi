@@ -53,7 +53,7 @@ muted X after the title, a step awaiting a signature or approval a muted clock,
 and every row carries a readable status (Running, Done, Failed, Waiting,
 Finished). Amount labels arrive formatted by the host (about four significant
 digits); the hover shows the exact value (`whole`, else `units` raw). An amount
-chip held by several values shows it (`5 USDC ×2`); one with a `direction`
+chip with a `direction`
 arrives signed (`+`/`−`), and its exact value keeps the sign. A contract chip's
 hover adds the contract's own `name`. A passed simulation that folds into a
 step (`absorb.kind = simulate`, into another step's `refs`, the last one that
@@ -129,8 +129,7 @@ activation. Open step rows show every chip, wrapping onto further lines.
 Two or more consecutive successful reads (tier 2 and up) sharing `group.key`
 (the host's tool + target + title; opaque, `g:` + 16 hex: compared for
 equality only, never parsed) fold silently into one row under the steps' own
-title (a running one's while any runs; no `×n`, though an amount chip keeps
-its multiplicity, `5 USDC ×2`); writes, failures and waiting steps stay their own rows, and a
+title (a running one's while any runs). Writes, failures and waiting steps stay their own rows, and a
 different step in between starts a new run. Its chips are the ones every
 member shares (chain, target) and, when every member is about a different
 subject, the exact total of one asset. Opening the row lists the members, the
@@ -169,7 +168,7 @@ falls back to the short address.
 
 `trace-display.test.ts` covers the folded moved result, grouping and plain
 rows, plus the review cases (cross-chain and same-wallet sums, dust,
-multiplicity, write grouping).
+repeated amounts, write grouping).
 `transactions.test.tsx` renders card headings for a two-leg Solana commit and an
 EVM single stage. `trace-scenarios.test.tsx` renders six EVM and Solana scenarios from
 host-shaped fixtures (`src/test/trace-fixtures.ts`): closed headers (the

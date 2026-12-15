@@ -763,10 +763,10 @@ describe("unified live transaction review", () => {
       state: "completed",
       destination_available: true,
       observed_receipt: {
+        tx_hash: destination,
         amount_raw: "1500000",
         token: { decimals: 6, symbol: "USDC" },
       },
-      provider_status: { receiving: { txHash: destination } },
     };
     const view = render(<ActivitySidebar />);
     expect(screen.getByText("Source confirmed").closest("a")?.href).toContain(

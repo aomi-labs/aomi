@@ -10,7 +10,7 @@ import {
   normalizeSolanaCluster,
   summarizeSimulation,
 } from "@aomi-labs/client";
-import { bridgeStatus } from "@aomi-labs/client/trace";
+import { bridgeStatus } from "./bridge";
 import { selectTaskRuns } from "@aomi-labs/react";
 import { svmTransactionLabel } from "./transaction-label";
 

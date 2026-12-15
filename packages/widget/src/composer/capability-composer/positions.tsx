@@ -181,32 +181,17 @@ export function dollarPickerGroups({
   return groups.filter((group) => group.items.length > 0);
 }
 
-/** Positions picked or asked about on this page: a sent message or a
- * restored draft shows their tag with its mark again. */
-const remembered = new Map<string, PickerItem>();
-
-export function rememberPosition(item: PickerItem): void {
-  remembered.set(item.id, item);
-}
-
-export const knownPositionItems = (): PickerItem[] => [...remembered.values()];
-
-export const knownPositionItem = (id: string) => remembered.get(id);
-
-/** A sent message's position hint as a tag: the picked row when this page
- * has it, else its label with the generic mark. */
 export function positionItemFromHint(
   hint: Pick<CapabilityHint, "id" | "label" | "ownership" | "package">,
 ): PickerItem {
-  const known = remembered.get(hint.id);
   return {
     key: `position:${hint.id}`,
     kind: "position",
     id: hint.id,
-    label: hint.label || known?.label || "Position",
+    label: hint.label || "Position",
     ownership: hint.ownership,
-    package: hint.package ?? known?.package,
+    package: hint.package,
     searchText: hint.label ?? "",
-    Icon: known?.Icon ?? StackIcon,
+    Icon: StackIcon,
   };
 }

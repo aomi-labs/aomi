@@ -1,4 +1,4 @@
-import type { Display, DisplayChip } from "../agent/types";
+import type { Display } from "../agent/types";
 import { isFailedResult } from "./items";
 
 /** `unknown`: a step with no display that reported no error. */
@@ -22,11 +22,4 @@ export function stepOutcome(
   return status?.kind === "status" && WAITING.has(status.status)
     ? "waiting"
     : "success";
-}
-
-/** A chip's text: the host's label, and how many values hold it. */
-export function chipText(chip: DisplayChip): string {
-  const count =
-    chip.kind === "amount" || chip.kind === "unbound" ? chip.count : undefined;
-  return count && count > 1 ? `${chip.label} ×${count}` : chip.label;
 }

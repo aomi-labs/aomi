@@ -2075,6 +2075,17 @@ export interface AomiPublicPackage {
     verified: boolean;
 }
 
+// @public (undocumented)
+export type AomiReference = {
+    kind: "asset" | "wallet" | "position" | "package" | "chain" | "out" | "pnl";
+    value: string;
+} | {
+    kind: "token" | "holding" | "contract" | "tx";
+    chain: string;
+    address: string;
+    owner?: string;
+};
+
 // @public
 export interface AomiReleaseVersion {
     // (undocumented)
@@ -3832,6 +3843,9 @@ export interface PackageScope {
 // @public
 export function packageScope(row: AomiPackage): PackageScope;
 
+// @public
+export function parseAomiReference(id: string): AomiReference | undefined;
+
 // @public (undocumented)
 export function parseChainId(value: unknown): number | undefined;
 
@@ -4354,6 +4368,9 @@ export type ProviderCredential = {
 };
 
 // @public (undocumented)
+export function referenceChain(input: string): string | undefined;
+
+// @public (undocumented)
 export function refreshAomiOAuthGrant(input: {
     metadata: AomiAuthorizationServerMetadata;
     grant: AomiOAuthGrant;
@@ -4362,6 +4379,30 @@ export function refreshAomiOAuthGrant(input: {
     now?: () => number;
     dpopProof?: NonNullable<AomiOAuthGrant["dpopProof"]>;
 }): Promise<AomiOAuthGrant>;
+
+// @public (undocumented)
+export type ReplyFact = NonNullable<Display["references"]>[string];
+
+// @public
+export function replyFacts(parts: readonly unknown[]): Map<string, {
+    entity?: string;
+    chain?: string;
+    amount?: string;
+    chip?: components["schemas"]["DisplayChip"];
+    unit?: "usd" | "pct" | "apy_pct" | "apy_fraction" | "series";
+    value?: string;
+    minimum?: string;
+    edges?: {
+        from: string;
+        to: string;
+        venue: string;
+        share?: string;
+    }[];
+    points?: {
+        t: number;
+        c: number;
+    }[];
+} | undefined>;
 
 // @public
 export function requiresSignatureAdmission(request: ActionRequest): boolean;

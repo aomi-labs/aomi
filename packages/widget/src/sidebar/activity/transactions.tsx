@@ -538,7 +538,7 @@ export function HistoryRow({
   const delivery = (
     <>
       {check ? labelByState[check.state] : "Delivery unverified"}
-      {check?.amount && ` · ${check.amount.value}`}
+      {check?.amount && ` · ${check.amount}`}
     </>
   );
   return (

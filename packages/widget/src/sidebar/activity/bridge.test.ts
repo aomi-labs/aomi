@@ -14,14 +14,14 @@ const completed = {
 describe("recorded bridge delivery", () => {
   it("uses the receipt proof before the provider's report", () => {
     const status = bridgeStatus(completed);
-    expect(status?.amount?.value).toBe("1.5 USDC");
+    expect(status?.amount).toBe("1.5 USDC");
     expect(status?.hash).toBe("proven");
     const observed = bridgeStatus({
       ...completed,
       destination_receipt_proof: undefined,
     });
     expect(observed?.hash).toBe("observed");
-    expect(observed?.amount?.value).toBe("9 USDC");
+    expect(observed?.amount).toBe("9 USDC");
   });
   it.each(["pending", "unknown", "failed", "refunded", "partial"])(
     "keeps %s distinct without claiming delivery",

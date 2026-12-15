@@ -1,9 +1,5 @@
 import type { Display, DisplayChip } from "@aomi-labs/client";
-import {
-  chipText,
-  stepOutcome,
-  type StepOutcome,
-} from "@aomi-labs/client/trace";
+import { stepOutcome, type StepOutcome } from "@aomi-labs/client/trace";
 import { groupedExact, shownAmount } from "@/lib/amount";
 import { tokenChainLabel } from "@/composer/capability-composer/tokens";
 import { portfolioReadDisplay } from "./portfolio-read";
@@ -126,7 +122,7 @@ export function chipMark(chip: DisplayChip): TokenMark {
  * (`solana:unknown`) reads "Solana", naming no cluster. */
 export function chipLabel(chip: DisplayChip): string {
   if (chip.kind === "chain" && chip.chain === "solana:unknown") return "Solana";
-  return chipText(chip);
+  return chip.label;
 }
 
 /** How the host signs money that moves: `+` arriving, `−` leaving. */
@@ -134,7 +130,7 @@ const signOf = (chip: Chip<"amount">): string =>
   chip.direction === "in" ? "+" : chip.direction === "out" ? "−" : "";
 
 /** An amount chip's exact value, grouped (whole tokens, else base units),
- * with its count, and the host's marker of a package's word for it (`≈` a
+ * with the host's marker of a package's word for it (`≈` a
  * quote, `reported` a venue's fill); a tap on the chip shows it. Absent for
  * other kinds. */
 export function chipExact(chip: DisplayChip): string | undefined {
@@ -142,9 +138,8 @@ export function chipExact(chip: DisplayChip): string | undefined {
   const value = chip.whole ?? (chip.units && `${chip.units} raw`);
   if (!value) return undefined;
   const sign = chip.kind === "amount" ? signOf(chip) : "";
-  const count = chip.count && chip.count > 1 ? `×${chip.count}` : undefined;
   const exact = groupedExact(
-    [sign + value, chip.symbol, count].filter(Boolean).join(" "),
+    [sign + value, chip.symbol].filter(Boolean).join(" "),
   );
   if (chip.basis === "quoted") return `≈ ${exact}`;
   return chip.basis === "reported" ? `${exact} reported` : exact;
@@ -229,21 +224,20 @@ export const statusLabel = (view: StepView): string | undefined =>
 
 type Exact = { value: bigint; scale: number };
 
-/** An amount chip's exact quantity (times its count), when the host knows it. */
+/** An amount chip's exact quantity, when the host knows it. */
 const exactOf = (chip: Chip<"amount">): Exact | undefined => {
   if (chip.all) return undefined;
-  const times = BigInt(chip.count ?? 1);
   if (
     chip.units !== undefined &&
     chip.decimals !== undefined &&
     /^\d+$/.test(chip.units)
   )
-    return { value: BigInt(chip.units) * times, scale: chip.decimals };
+    return { value: BigInt(chip.units), scale: chip.decimals };
   const whole = chip.whole && /^(\d+)(?:\.(\d+))?$/.exec(chip.whole);
   if (!whole) return undefined;
   const fraction = whole[2] ?? "";
   return {
-    value: BigInt(whole[1]! + fraction) * times,
+    value: BigInt(whole[1]! + fraction),
     scale: fraction.length,
   };
 };
@@ -263,7 +257,7 @@ const wholeOf = ({ value, scale }: Exact): string => {
 /** An amount chip of exactly nothing. Only exact units or whole tokens say so. */
 export const isEmptyAmount = (chip: DisplayChip): boolean => {
   if (chip.kind !== "amount") return false;
-  const exact = exactOf({ ...chip, count: 1 });
+  const exact = exactOf(chip);
   return exact !== undefined && exact.value === BigInt(0);
 };
 

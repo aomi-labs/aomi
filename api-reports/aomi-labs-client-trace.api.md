@@ -8,9 +8,6 @@
 export const buildTraceItems: <T extends TraceToolPart = TraceToolPart, R extends TraceRun = TraceRun>(content: readonly (TraceTextPart | T)[], liveDelegations: readonly R[]) => TraceItem<T, R>[];
 
 // @public
-export function chipText(chip: DisplayChip): string;
-
-// @public
 export const CONTEXT_STEP_TOOL = "aomi:context";
 
 // @public

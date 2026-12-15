@@ -32,21 +32,10 @@ import {
   type TriggerChar,
   type TriggerRange,
 } from "./editor-dom";
-import {
-  knownTokenItem,
-  knownTokenItems,
-  rememberToken,
-  tokenSearchChain,
-  useTokenSearch,
-} from "./tokens";
+import { tokenSearchChain, useTokenSearch } from "./tokens";
 import { splitCapabilityText } from "@/thread/capability-message-text";
 import { useOptionalPortfolio } from "@/portfolio/portfolio-context";
-import {
-  dollarPickerGroups,
-  knownPositionItem,
-  knownPositionItems,
-  rememberPosition,
-} from "./positions";
+import { dollarPickerGroups } from "./positions";
 
 const MENTION_GLYPH: Record<PickerItem["kind"], string> = {
   package: "▣",
@@ -77,7 +66,8 @@ function createMention(item: PickerItem) {
   mention.dataset.capabilityKey = item.key;
   mention.dataset.capabilityKind = item.kind;
   // Plain inline text on the line's baseline, like the sent message.
-  mention.className = "text-aomi-accent-strong mx-0.5 whitespace-nowrap font-medium";
+  mention.className =
+    "text-aomi-accent-strong mx-0.5 whitespace-nowrap font-medium";
   mention.dataset.capabilityToken = mentionToken(item);
   const iconTarget = document.createElement("span");
   iconTarget.setAttribute("aria-hidden", "true");
@@ -142,6 +132,9 @@ export const CapabilityMentionInput: FC<{
   const insertingHostTag = useRef(false);
   const cache = useAomiDisplayCache();
   const aomi = cache?.aomi;
+  const frame = cache?.client;
+  const owner = cache?.scope.account?.id;
+  const picked = useMemo(() => new Map<string, PickerItem>(), [frame, owner]);
   const prepareGuestSession = useCallback(() => {
     if (insertingHostTag.current) return;
     void aomi?.raw.prepareGuestSession().catch(() => {
@@ -347,7 +340,7 @@ export const CapabilityMentionInput: FC<{
         }
       }
       if (!originalHints) {
-        for (const item of [...knownTokenItems(), ...knownPositionItems()])
+        for (const item of picked.values())
           byToken.set(mentionToken(item), [item]);
       }
     }
@@ -384,6 +377,7 @@ export const CapabilityMentionInput: FC<{
     hintsEnabled,
     items,
     originalHints,
+    picked,
     retainMentions,
     value,
   ]);
@@ -461,8 +455,9 @@ export const CapabilityMentionInput: FC<{
       const { mention, portals } = createMention(item);
       range.insertNode(mention);
       setMentionIconPortals((current) => [...current, ...portals]);
-      if (item.kind === "token") rememberToken(item);
-      if (item.kind === "position") rememberPosition(item);
+      if (item.kind === "token" || item.kind === "position") {
+        picked.set(item.key, item);
+      }
       const following = mention.nextSibling;
       if (following instanceof Text && following.data.startsWith(" ")) {
         following.deleteData(0, 1);
@@ -481,7 +476,7 @@ export const CapabilityMentionInput: FC<{
       syncEditor();
       editor.focus();
     },
-    [addMention, closePicker, syncEditor],
+    [addMention, closePicker, picked, syncEditor],
   );
 
   const selectItem = useCallback(
@@ -520,15 +515,11 @@ export const CapabilityMentionInput: FC<{
     }
     const item =
       tagRequest.tags?.[0] ??
-      (tagRequest.kind === "position"
-        ? knownPositionItem(tagRequest.id)
-        : tagRequest.kind === "token"
-          ? knownTokenItem(tagRequest.id)
-          : items.find(
-              (candidate) =>
-                candidate.kind === tagRequest.kind &&
-                (candidate.agentName ?? candidate.id) === tagRequest.id,
-            ));
+      [...items, ...picked.values()].find(
+        (candidate) =>
+          candidate.kind === tagRequest.kind &&
+          (candidate.agentName ?? candidate.id) === tagRequest.id,
+      );
     if (!item) return;
     consumeTagRequest();
     // The focus here is not the person's own.
@@ -563,6 +554,7 @@ export const CapabilityMentionInput: FC<{
     isDisabled,
     items,
     mentions,
+    picked,
     syncEditor,
     tagRequest,
   ]);

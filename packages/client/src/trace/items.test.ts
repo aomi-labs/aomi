@@ -65,7 +65,7 @@ describe("delegated runs", () => {
     });
   });
 
-  it("reconciles a legacy inline task part by its nested failure agent id", () => {
+  it("does not attach a different invocation by agent id alone", () => {
     const failedRun: Run = {
       ...run(),
       status: "failed",
@@ -74,7 +74,7 @@ describe("delegated runs", () => {
     const delegatedTask = {
       type: "tool-call" as const,
       argsText: "{}",
-      toolCallId: "inline:legacy-task-message",
+      toolCallId: "inline:unrelated",
       toolName: "task",
       args: {},
       result: {
@@ -84,13 +84,14 @@ describe("delegated runs", () => {
 
     const items = buildTraceItems([delegatedTask], [failedRun]);
 
-    expect(items).toHaveLength(1);
+    expect(items).toHaveLength(2);
     expect(items[0]).toMatchObject({
       kind: "agent",
       agentId: failedRun.agentId,
-      run: failedRun,
+      run: undefined,
       tool: delegatedTask,
     });
+    expect(items[1]).toMatchObject({ kind: "agent", run: failedRun });
   });
 
   it("expands one batch task part into one reconciled row per child", () => {

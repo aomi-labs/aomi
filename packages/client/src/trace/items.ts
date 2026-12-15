@@ -95,18 +95,6 @@ export const buildTraceItems = <
   liveDelegations: readonly R[],
 ): TraceItem<T, R>[] => {
   const items: TraceItem<T, R>[] = [];
-  const runsByAgentId = new Map(
-    liveDelegations.map((run) => [run.agentId, run] as const),
-  );
-  const taskParts = content.filter(
-    (part): part is T => part.type === "tool-call" && part.toolName === "task",
-  );
-  const occurrences = new Map<string, number>();
-  for (const part of taskParts) {
-    for (const agentId of taskResultAgentIds(part.result)) {
-      occurrences.set(agentId, (occurrences.get(agentId) ?? 0) + 1);
-    }
-  }
   const consumedRuns = new Set<R>();
   const invocationKey = (callId: string, agentId: string) =>
     `agent-${JSON.stringify([callId, agentId])}`;
@@ -142,14 +130,7 @@ export const buildTraceItems = <
           ]),
         ];
         for (const agentId of agentIds.length ? agentIds : [callId]) {
-          const exactRun = matchedRuns.find((run) => run.agentId === agentId);
-          // Legacy inline messages lack canonical call identity. Only join an
-          // unambiguous child once; a continuation must not rewrite history.
-          const legacyRun =
-            callId.startsWith("inline:") && occurrences.get(agentId) === 1
-              ? runsByAgentId.get(agentId)
-              : undefined;
-          const run = exactRun ?? legacyRun;
+          const run = matchedRuns.find((run) => run.agentId === agentId);
           if (run) consumedRuns.add(run);
           items.push({
             kind: "agent",

@@ -1,9 +1,5 @@
 import type { ToolStep } from "@aomi-labs/client";
-import {
-  chipText,
-  stepOutcome,
-  type StepOutcome,
-} from "@aomi-labs/client/trace";
+import { stepOutcome, type StepOutcome } from "@aomi-labs/client/trace";
 
 /** How a finished step ended: an error result, else the host's display. */
 export const statusOf = (step: ToolStep): StepOutcome =>
@@ -56,7 +52,7 @@ export const titleOf = (step: ToolStep) =>
 export const iconOf = (step: ToolStep) => step.display?.icon ?? "glyph:tool";
 
 export const chipsOf = (step: ToolStep) =>
-  plain((step.display?.chips ?? []).map(chipText).join(" · "));
+  plain((step.display?.chips ?? []).map((chip) => chip.label).join(" · "));
 
 /** One step as one line: `✓ Simulated 2 transactions  Base · 2 transactions`. */
 export function stepLine(step: ToolStep, color: boolean): string {

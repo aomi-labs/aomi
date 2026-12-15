@@ -21,7 +21,7 @@ The trace shows the host's `display`. Tool parts (`TraceToolPart.display`) and
   `sourceTool` are gone.
 - New: `TraceToolPart.running` (a `tool_update` is a running call, not an
   answer), `isFinished(part)`, `isFailedResult(result)`, and
-  `stepOutcome(display, result)` / `chipText(chip)`, the status and chip text
+  `stepOutcome(display, result)`, the status
   the CLI and widget share.
 
 Migration: read `step.display` instead of a decoded step.
@@ -38,7 +38,7 @@ If you need your own wording, map `ToolStep` (`name`, `args`, `result`) in
 your code. `display` is absent only for events from hosts older than the
 display contract: show the tool name and do not assume success.
 
-Release decision: a deliberate major for `@aomi-labs/client` (callers of 2.0.x
+Release decision: a deliberate major for `@aomi-labs/client` (callers of 3.x
 that decode steps migrate as above). Per
 `docs/topics/development/facts/frontend-invariants.md`, the code owner approves
 this breaking release on the release PR before it ships.
@@ -50,8 +50,7 @@ For package builds and migration, see the 2.0 CLI release notes.
 The model supplies titles, and `check` no longer reports title coverage.
 Repacking 1.0 packages preserves their descriptor titles.
 
-The widget renders display as given: titles, typed chips with multiplicity
-(`5 USDC ×2`), and group rows of successful reads inside the dropdown. A
+The widget renders display as given: titles, typed chips, and group rows of successful reads inside the dropdown. A
 closed burst shows its newest non-quiet step's own row on one line (icon,
 title, pills; no chain or wallet the headers above last named; pills that
 don't fit hide, context first and amounts last, before the title ellipsizes),

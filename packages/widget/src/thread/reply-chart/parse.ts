@@ -1,3 +1,5 @@
+import { parseAomiReference } from "@aomi-labs/client";
+
 /**
  * The `chart` reply fence, checked into something safe to draw.
  *
@@ -84,7 +86,7 @@ const MAX_TIME = 1e14;
 
 const DECIMAL = /^-?(?:0|[1-9]\d{0,14})(?:\.\d{1,18})?$/;
 const PRINCIPAL = /^[1-9]\d{0,11}(?:\.\d{1,2})?$/;
-const REFERENCE = /^[a-z][a-z_]*:[^\s|{}]{1,220}$/;
+const isReference = (id: string) => parseAomiReference(id) !== undefined;
 const PLAIN_LABEL = /^[\p{L}\d ()_.%+&'/-]{1,32}$/u;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -117,7 +119,7 @@ function amount(
 ): Amount | null {
   if (DECIMAL.test(source))
     return { text: source, value: Number(source), sourced: false };
-  if (!REFERENCE.test(source)) return null;
+  if (!isReference(source)) return null;
   const found = resolve(source);
   if (!found || typeof found !== "object") return null;
   const { value, unit, entity } = found as Record<string, unknown>;
@@ -137,7 +139,7 @@ function rows(lines: string[], metric: Metric, resolve: Resolve): Row[] | null {
     const fields = line.split("|").map((field) => field.trim());
     if (fields.length !== 2) return null;
     const [id, source] = fields as [string, string];
-    const entity = REFERENCE.test(id);
+    const entity = isReference(id);
     if (!entity && !PLAIN_LABEL.test(id)) return null;
     const key = entity ? id : id.toLowerCase();
     if (seen.has(key)) return null;
@@ -223,7 +225,7 @@ function series(
   id: string,
   resolve: Resolve,
 ): { entity: string; points: SeriesPoint[] } | null {
-  if (!REFERENCE.test(id)) return null;
+  if (!isReference(id)) return null;
   const found = resolve(id);
   if (!found || typeof found !== "object") return null;
   const { unit, entity, points } = found as Record<string, unknown>;
@@ -274,7 +276,7 @@ function line(
   if (options.length > 2) return null;
   const [unit = "usd", entity] = options;
   if (!METRICS.includes(unit)) return null;
-  if (entity !== undefined && !REFERENCE.test(entity)) return null;
+  if (entity !== undefined && !isReference(entity)) return null;
   const metric = unit as Metric;
   if (lines.length === 1 && !lines[0]!.includes("|")) {
     const saved = series(lines[0]!, resolve);

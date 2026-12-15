@@ -154,26 +154,6 @@ export function tokenPickerItem(
   };
 }
 
-/** Tokens picked on this page, or named by a sent message's hint: an edit
- * or a restored draft shows their `$SYMBOL` as a tag again. */
-const remembered = new Map<string, PickerItem>();
-
-export function rememberToken(item: PickerItem): void {
-  // This icon cache is shared across messages. Wallets belong to the pick.
-  remembered.set(
-    item.key,
-    item.holdings ? { ...item, holdings: undefined, holding: undefined } : item,
-  );
-}
-
-export const knownTokenItems = (): PickerItem[] => [...remembered.values()];
-
-/** A remembered token by its id (first deployment), the asset-wide tag
- * first: a host's request to tag it (the Portfolio's token buttons). */
-export const knownTokenItem = (id: string): PickerItem | undefined =>
-  remembered.get(`token:asset:${id}`) ??
-  knownTokenItems().find((item) => item.id === id);
-
 const standalone = new QueryClient();
 
 export function deploymentKey({ chain, address }: TokenDeployment) {
@@ -233,14 +213,6 @@ export function tokenItemFromHint(
   hint: Pick<CapabilityHint, "id" | "label" | "deployments" | "holdings">,
   scoped = false,
 ): PickerItem {
-  const key = `token:${scoped ? "" : "asset:"}${hint.id}`;
-  const known = remembered.get(key);
-  if (known)
-    return {
-      ...known,
-      deployments: hint.deployments ?? known.deployments,
-      holdings: hint.holdings,
-    };
   const item = tokenPickerItem(
     {
       symbol: hint.label || "?",
@@ -258,7 +230,6 @@ export function tokenItemFromHint(
   );
   const first = item.token?.deployments[0];
   if (first && hint.label) item.Icon = registryTokenMark(hint.label, first);
-  rememberToken(item);
   return { ...item, holdings: hint.holdings };
 }
 

@@ -9,9 +9,8 @@ import {
   heldTokenItem,
   positionItemFromHint,
   positionPickerItem,
-  rememberPosition,
 } from "./positions";
-import { rememberToken, tokenItemFromHint, tokenPickerItem } from "./tokens";
+import { tokenItemFromHint, tokenPickerItem } from "./tokens";
 
 const response = fixture as PortfolioResponse;
 const view = portfolioView(response, FIXTURE_WALLETS, {
@@ -122,10 +121,9 @@ describe('"$" picker', () => {
     expect(keys([])).toEqual(keys(tags));
   });
 
-  it("preserves an old tag's missing ownership even when its key is cached", () => {
+  it("preserves an old tag's missing ownership when restoring it", () => {
     const item = positionPickerItem(positionGroups([view.positions[0]!])[0]!);
     expect(item.ownership).toBe("controlled");
-    rememberPosition(item);
     const { id } = item;
     expect(positionItemFromHint({ id }).ownership).toBeUndefined();
     expect(positionItemFromHint({ id, ownership: "watched" }).ownership).toBe(
@@ -201,7 +199,6 @@ describe('"$" picker', () => {
         ownership: "watched",
       },
     ]);
-    rememberToken(eth);
     expect(
       tokenItemFromHint({ id: eth.id, label: "ETH" }).holdings,
     ).toBeUndefined();

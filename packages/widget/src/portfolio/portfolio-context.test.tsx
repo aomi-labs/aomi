@@ -35,6 +35,7 @@ vi.mock("./source", async (original) => ({
 }));
 const aomi = {
   raw: {
+    getPriceHistory: vi.fn(async () => ({})),
     getPortfolio: vi.fn<() => Promise<PortfolioResponse>>(),
     setPortfolioTokenChoice: vi.fn(async () => {}),
   },
@@ -113,6 +114,22 @@ afterEach(() => {
 });
 
 describe("portfolio reads across wallet changes", () => {
+  it("shares current charts, expires old prices and bounds retained history", async () => {
+    mount();
+    const read = (asset: string) => ctx.history(asset, "30d");
+    const first = read("eth");
+    expect(read("eth")).toBe(first);
+    await first;
+    vi.setSystemTime(Date.now() + 301_000);
+    const fresh = read("eth");
+    expect(fresh).not.toBe(first);
+    for (let i = 0; i < 32; i++) await read(String(i));
+    expect(read("eth")).not.toBe(fresh);
+    aomi.raw.getPriceHistory.mockRejectedValueOnce(new Error("offline"));
+    await expect(read("btc")).rejects.toThrow("offline");
+    await expect(read("btc")).resolves.toEqual({});
+  });
+
   it("keeps an offline linked wallet actionable and tags only an unambiguous account", async () => {
     owner = "drafts";
     kit.wallets = [A, B].map((address, i) => ({
