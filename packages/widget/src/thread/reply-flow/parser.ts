@@ -1,5 +1,3 @@
-import { parseAomiReference } from "@aomi-labs/client";
-
 /**
  * The restricted Mermaid flowchart grammar a reply may draw:
  *
@@ -55,7 +53,7 @@ const NODE =
   /\s*([A-Za-z][A-Za-z0-9_]{0,23})(?:\[(?:"([^"]*)"|([^"[\]|]*))\]|\((?:"([^"]*)"|([^"()|]*))\))?(?::{3}\w+(?:-\w+)*)?\s*/y;
 const ARROW = /(-->|-\.->)\s*(?:\|([^|]*)\|)?/y;
 const LABELED_ARROW = /(?:--\s+([^|<>]+?)\s+-->|-\.\s+([^|<>]+?)\s+\.->)/y;
-const REFERENCE = /\{\{([^{}\s]+)\}\}/;
+const REFERENCE = /\{\{([^{}\s]{1,240})\}\}/;
 const PLAIN = /^[\p{L}\p{M}\p{N} $%+~.,/()'’′&:#?≈=-]{1,32}$/u;
 
 class Reject extends Error {
@@ -69,8 +67,6 @@ function parseLabel(raw: string, kind: "node" | "edge"): NodeLabel {
   if (rest.length > 0 || (note !== undefined && !PLAIN.test(note)))
     throw new Reject("label");
   const parts = main.split(REFERENCE);
-  if (parts.some((id, i) => i % 2 === 1 && !parseAomiReference(id)))
-    throw new Reject("label");
   const qualifier = note ? { note } : {};
   if (parts.length === 1) {
     if (!PLAIN.test(main)) throw new Reject("label");

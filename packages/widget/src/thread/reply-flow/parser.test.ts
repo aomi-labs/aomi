@@ -15,13 +15,12 @@ const shape = (parsed: Flow) =>
   parsed.layers.map((layer) => layer.map((node) => node.name).join(""));
 
 describe("parseFlow", () => {
-  it("uses the same reference grammar and length limit as prose", () => {
+  it("uses the same reference length limit as prose", () => {
     const link = (id: string) =>
       reason(`flowchart LR\nA["{{${id}}}"] --> B[End]`);
     const longest = "position:" + "a".repeat(231);
     expect(link(longest)).toBe("ok");
     expect(link(longest + "x")).toBe("label");
-    expect(link("out:missing-key")).toBe("label");
   });
 
   it("reads entity nodes, venue edges and shares", () => {

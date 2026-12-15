@@ -1,3 +1,4 @@
+import { parseAomiReference } from "@aomi-labs/client";
 import { type Flow, type FlowFailure, parseFlow } from "./parser";
 
 /** What `resolve("out:<id>/<field>")` returns for one stop on a quoted path. */
@@ -148,6 +149,9 @@ export function readFlow(body: string, resolve: Resolve): ReadFlow {
     ...flow.edges.map((edge) => edge.label?.ref),
   ].filter((ref): ref is string => ref !== undefined);
   const results = refs.filter((ref) => ref.startsWith("out:"));
+
+  if (refs.some((ref) => !parseAomiReference(ref)))
+    return { ok: false, reason: results.length ? "mismatch" : "unknown" };
 
   if (results.length === 0)
     return refs.every((ref) => resolve(ref) != null)
