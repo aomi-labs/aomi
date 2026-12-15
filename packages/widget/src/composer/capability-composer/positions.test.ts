@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { PortfolioResponse } from "@aomi-labs/client";
-import fixture from "@/test/holdings.json";
+import { holdings as response } from "@/test/holdings";
 import { portfolioView, positionGroups, tokenGroups } from "@/portfolio/model";
 import { FIXTURE_WALLETS } from "@/test/portfolio";
 import {
@@ -12,7 +11,6 @@ import {
 } from "./positions";
 import { tokenItemFromHint, tokenPickerItem } from "./tokens";
 
-const response = fixture as PortfolioResponse;
 const view = portfolioView(response, FIXTURE_WALLETS, {
   wallet: "all",
   chain: "all",

@@ -8,12 +8,10 @@ import {
   waitFor,
 } from "@testing-library/react";
 import type { PortfolioResponse } from "@aomi-labs/client";
-import fixture from "@/test/holdings.json";
+import { holdings as response } from "@/test/holdings";
 import { emptyFixtureWallet, FIXTURE_WALLETS } from "@/test/portfolio";
 import type { PortfolioContextValue } from "./portfolio-context";
 import { PortfolioPage } from "./portfolio-page";
-
-const response = fixture as PortfolioResponse;
 
 /** The fixture with Arbitrum and Optimism not read yet. */
 const reading: PortfolioResponse = {

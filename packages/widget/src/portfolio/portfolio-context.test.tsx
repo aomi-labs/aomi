@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render } from "@testing-library/react";
 import type { PortfolioResponse, PortfolioUpdate } from "@aomi-labs/client";
-import fixture from "@/test/holdings.json";
+import { holdings } from "@/test/holdings";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
 import {
   onCapabilityMentionRequest,
@@ -62,7 +62,7 @@ vi.mock("@aomi-labs/react", () => ({
   }),
 }));
 
-const base = (fixture as PortfolioResponse).wallets[0]!;
+const base = holdings.wallets[0]!;
 
 /** `addresses`' answer: every chain read `ageS` ago with `coverage`. */
 const answer = (

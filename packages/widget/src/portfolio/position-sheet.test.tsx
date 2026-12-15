@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import type { PortfolioResponse } from "@aomi-labs/client";
-import fixture from "@/test/holdings.json";
+import { holdings as response } from "@/test/holdings";
 import { portfolioView, positionGroups, positionTitle } from "./model";
 import { FIXTURE_WALLETS } from "@/test/portfolio";
 import { MarketSheet } from "./position-sheet";
@@ -11,7 +10,7 @@ import {
   requestCapabilityMention,
 } from "@/composer/capability-composer/model";
 
-const view = portfolioView(fixture as PortfolioResponse, FIXTURE_WALLETS, {
+const view = portfolioView(response, FIXTURE_WALLETS, {
   wallet: "all",
   chain: "all",
 });

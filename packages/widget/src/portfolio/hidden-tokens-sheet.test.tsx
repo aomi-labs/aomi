@@ -6,16 +6,13 @@ import {
   within,
   waitFor,
 } from "@testing-library/react";
-import type {
-  PortfolioResponse,
-  PortfolioInventoryQuery,
-} from "@aomi-labs/client";
-import fixture from "@/test/holdings.json";
+import type { PortfolioInventoryQuery } from "@aomi-labs/client";
+import { holdings as response } from "@/test/holdings";
 import { tokenGroups, type TokenRow } from "./model";
 import { FIXTURE_WALLETS } from "@/test/portfolio";
 import { HiddenTokensSheet } from "./hidden-tokens-sheet";
 
-const wallet = (fixture as PortfolioResponse).wallets[0]!;
+const wallet = response.wallets[0]!;
 const base = {
   wallet: FIXTURE_WALLETS[0]!,
   address: wallet.wallet,

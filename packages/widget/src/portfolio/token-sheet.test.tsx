@@ -6,11 +6,8 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import type {
-  PortfolioResponse,
-  PriceHistoryResponse,
-} from "@aomi-labs/client";
-import fixture from "@/test/holdings.json";
+import type { PriceHistoryResponse } from "@aomi-labs/client";
+import { holdings as response } from "@/test/holdings";
 import {
   formatPrice,
   portfolioView,
@@ -34,7 +31,6 @@ if (typeof window.PointerEvent === "undefined")
     }
   } as unknown as typeof PointerEvent;
 
-const response = fixture as PortfolioResponse;
 const view = portfolioView(response, FIXTURE_WALLETS, {
   wallet: "all",
   chain: "all",

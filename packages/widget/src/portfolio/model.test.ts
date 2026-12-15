@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PortfolioResponse } from "@aomi-labs/client";
-import fixture from "@/test/holdings.json";
+import { holdings as response } from "@/test/holdings";
 import {
   ago,
   chainValues,
@@ -35,7 +35,6 @@ import {
 import { walletOf, walletTitle } from "@aomi-labs/client/trace";
 import { FIXTURE_WALLETS, shiftTimes } from "@/test/portfolio";
 
-const response = fixture as PortfolioResponse;
 const all = { wallet: "all", chain: "all" };
 const view = portfolioView(response, FIXTURE_WALLETS, all);
 const byTitle = (title: string) =>
@@ -597,7 +596,6 @@ describe("wallet names", () => {
 });
 
 describe("stages landing", () => {
-  const response = fixture as PortfolioResponse;
   const wallet = response.wallets[0]!;
 
   it("keeps rows in value order as a later stage adds a bigger one", () => {
