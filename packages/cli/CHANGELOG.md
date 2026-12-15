@@ -1,5 +1,9 @@
 # @aomi-labs/cli
 
+## 2.1.0
+
+- Preview a program with `aomi pipeline run`. The output includes effects and policy, and omits private recovery capabilities. This command never checks out a Build or signs a transaction.
+
 ## 2.0.2
 
 - Show package versions and build provenance; `aomi build check`; promote package versions, including with `--keep-live`.

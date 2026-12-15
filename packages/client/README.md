@@ -112,7 +112,7 @@ a call asks for one.
 | Credential      | When you need it                                                  | How to get it                                                                                                                          | How to pass it                                                |
 | --------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | None (guest)    | Default. Guest-safe Agent and Pipeline calls.                     | Nothing to do — the SDK creates an anonymous session on the first request.                                                             | Omit `auth`.                                                  |
-| OAuth client ID | A user signs in your CLI, agent, or server process (device flow). | Register a public device client once — see [Register an OAuth client](#register-an-oauth-client). No secret.                           | `auth: oauth({ clientId: process.env.AOMI_OAUTH_CLIENT_ID })` |
+| OAuth client ID | A user signs in your CLI, agent, or server process (device flow). | Register a public device client once — see [Register an OAuth client](#register-an-oauth-client). No secret.                           | `auth: oauth({ clientId: process.env.AOMI_OAUTH_CLIENT_ID, onCode })` |
 | Agent key       | Only for **private** Agents. Public Agents never need one.        | Get it from the Agent's owner. The Aomi team issues the first key to the owner, who can rotate it with `POST /api/account/agent-keys`. | `apiKey` option, CLI `--api-key`, or `AOMI_API_KEY`.          |
 | Account bearer  | Account-scoped calls (credits, Agent keys, linked identities).    | `aomi login`, or your own signed-in session.                                                                                           | `getAccountBearer`, CLI `--account-bearer`.                   |
 
@@ -144,8 +144,7 @@ const aomi = new Aomi({
   }),
 });
 
-// This client registration is bound to the Agent REST resource.
-// Agent calls can also acquire its grant lazily.
+// One /v1 device grant covers chat and code mode.
 await aomi.auth.login({ for: "agent" });
 console.log(await aomi.auth.status());
 await aomi.auth.logout();
@@ -153,9 +152,8 @@ await aomi.auth.logout();
 
 ### Register an OAuth client
 
-`oauth()` needs a public client ID. The `aomi` CLI registers one for itself;
-for your own integration, register a device client once and keep its
-`client_id` (it is not a secret, and there is no client secret):
+Omit `clientId` to register a public device client automatically. To reuse
+a registration, supply the public ID returned by this request.
 
 ```bash
 curl -sX POST https://aomi.chat/api/auth/oauth2/register \
@@ -164,23 +162,16 @@ curl -sX POST https://aomi.chat/api/auth/oauth2/register \
     "client_name": "My Aomi agent",
     "token_endpoint_auth_method": "none",
     "grant_types": ["urn:ietf:params:oauth:grant-type:device_code", "refresh_token"],
-    "resources": ["https://aomi.chat/v1/agent"],
+    "resources": ["https://aomi.chat/v1"],
     "scope": "aomi:read aomi:act aomi:execute offline_access"
   }'
 # => { "client_id": "...", ... }  → export AOMI_OAUTH_CLIENT_ID=<client_id>
 ```
 
-Registration only accepts public clients (`token_endpoint_auth_method: "none"`)
-with exactly the device-code and refresh-token grants, and exactly one REST
-resource. For Pipeline, register a second client with resource
-`https://aomi.chat/v1/pipeline` and the same scopes.
-
-Agent REST uses the exact OAuth resource `https://<portal>/v1/agent`; Pipeline
-REST uses `https://<portal>/v1/pipeline`. Use a separately registered client
-for each resource; one device client cannot request both audiences. A host that already owns token
-acquisition can still supply a low-level `oauth` token provider to
-`AomiClient`. Headless grant stores contain rotating refresh tokens and must
-be treated as secrets.
+Use the Portal origin for the environment. The SDK registers one REST
+resource (`/v1`) for chat, code mode and account access. The Edge checks the
+scopes for each route. Narrower grants are restricted to their own routes.
+Store refresh tokens in secret storage. MCP uses a separate audience.
 
 The public MCP resource is `https://mcp.aomi.dev/` (scopes `mcp`,
 `aomi:read`, `aomi:act`, `aomi:execute`, where a higher rung holds the lower
@@ -444,8 +435,8 @@ import { createPublicClient, http, parseAbi, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { baseSepolia } from "viem/chains";
 
-// `registry` and `root` as in the Pipeline example above.
-const baseUrl = process.env.AOMI_BASE_URL ?? "https://api.aomi.dev";
+// Supply the expected registry address and bytes32 root from your own order.
+const baseUrl = process.env.AOMI_BASE_URL ?? "https://aomi.chat";
 const expected = new ExpectedCalls({
   chainId: baseSepolia.id,
   to: registry,
