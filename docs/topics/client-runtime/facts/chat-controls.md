@@ -103,9 +103,12 @@ earlier answers and pending reviews. They have no wallet privileges.
 The default `portfolio_read` overview shows wallet, token and position counts from
 that read. The trace groups tokens by registry identity across chains and
 omits dust, unverified tokens and suspected spam. Expanding an overview shows
-just its chips. Balance, holdings and position views retain their own titles and
-details. A selected position can be refreshed with `view="positions"`, its exact
-key and `fresh=true`. A single logo stands alone. Only stacks of multiple logos
+just its chips. A running overview scoped by wallet ID shows only the linked
+address for that ID, and skips wallet attribution when the ID is unknown.
+Balance, holdings and position views retain their own titles and details.
+Multichain balance rows show the network beside each amount. A selected
+position can be refreshed with `view="positions"`, its exact key and
+`fresh=true`. A single logo stands alone. Only stacks of multiple logos
 use circular separators. Contract and position references
 use the Library artwork available to the account, including private packages.
 

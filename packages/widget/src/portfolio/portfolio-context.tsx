@@ -126,6 +126,7 @@ function accountGroups(wallets: readonly WalletRow[]): PortfolioWalletInfo[] {
       const addresses = rows.map((row) => row.address);
       return {
         id: rows[0]!.key,
+        walletIds: rows.map((row) => `w_${row.linkedWalletId}`),
         name: title,
         brand: walletName(rows[0]!),
         agent: rows[0]!.kind === "agent",

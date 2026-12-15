@@ -11,6 +11,8 @@ export type PortfolioWalletInfo = {
   brand?: string;
   agent?: boolean;
   addresses: string[];
+  /** Host wallet IDs in address order for a named read of one linked account. */
+  walletIds?: readonly string[];
   /** Account-linked addresses. Signer availability is checked independently at execution. */
   controlled?: string[];
 };
@@ -132,7 +134,14 @@ export function portfolioReadScope(
 ) {
   const input = overview(args);
   if (!input || !display || display.chips.length) return display;
-  const address = asString(input.wallet)?.trim();
+  const id = asString(input.wallet_id)?.trim();
+  let address = asString(input.wallet)?.trim();
+  if (id) {
+    const named = wallets.find((wallet) => wallet.walletIds?.includes(id));
+    if (!named?.walletIds) return display;
+    address = named.addresses[named.walletIds.indexOf(id)];
+    if (!address) return display;
+  }
   const owners = address
     ? [{ ...walletOf(address, wallets), addresses: [address] }]
     : wallets.filter((wallet) => wallet.controlled?.length);

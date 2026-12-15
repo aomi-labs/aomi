@@ -1,10 +1,7 @@
-import {
-  type Display,
-  type DisplayChip,
-  tokenChainLabel,
-} from "@aomi-labs/client";
+import type { Display, DisplayChip } from "@aomi-labs/client";
 import {
   stepOutcome,
+  traceDetails,
   type StepView,
   portfolioReadDisplay,
   type PortfolioWalletInfo,
@@ -33,17 +30,7 @@ export function stepView(
   if (done && outcome === "success" && toolName === "portfolio_read")
     display = portfolioReadDisplay(display, result, wallets);
   const { chips } = display;
-  // Historical calls keep the same chain chips even when tool names change.
-  const multichain = chips.some(
-    (chip) => chip.kind === "count" && chip.of === "chains",
-  );
-  const details = multichain
-    ? display.details?.map((line) =>
-        line.chip?.kind === "amount" && line.label === line.chip.chain
-          ? { ...line, label: tokenChainLabel(line.chip.chain) }
-          : line,
-      )
-    : display.details;
+  const details = traceDetails(display);
   return {
     ...(display !== original && { portfolio: true }),
     icon: display.icon,

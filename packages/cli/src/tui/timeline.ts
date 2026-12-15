@@ -1,6 +1,5 @@
 import {
   replyFacts,
-  tokenChainLabel,
   type Event,
   type UserInputAction,
   type ToolStep,
@@ -8,6 +7,7 @@ import {
 } from "@aomi-labs/client";
 import {
   traceFromEvents,
+  traceDetails,
   parseRecord,
   phaseTimeMs,
   portfolioReadDisplay,
@@ -159,17 +159,11 @@ function summary(
         ),
       );
   }
-  if (details)
-    for (const d of view.display?.details ?? []) {
+  if (details && view.display)
+    for (const d of traceDetails(view.display) ?? []) {
       lines.push(
         "  " +
-          paint.dim(
-            plain(
-              d.chip?.kind === "amount" && d.label === d.chip.chain
-                ? tokenChainLabel(d.label)
-                : d.label,
-            ),
-          ) +
+          paint.dim(plain(d.label)) +
           "  " +
           plain(d.chip ? chipLabel(d.chip) : (d.value ?? "")),
       );

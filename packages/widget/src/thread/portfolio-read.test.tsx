@@ -1,7 +1,7 @@
 import { fireEvent, render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { buildTraceItems, portfolioReadScope } from "@aomi-labs/client/trace";
-import { amount, BASE, count, step } from "@/test/trace-fixtures";
+import { amount, BASE, count, ETHEREUM, step } from "@/test/trace-fixtures";
 import { PackageMark } from "@/icons/package-mark";
 import { FactLabel } from "./reference-preview/labels";
 import { TraceAttributionContext } from "./trace-attribution";
@@ -79,6 +79,25 @@ describe("portfolio read", () => {
       portfolioReadScope(pending, { wallet: "SolWallet" }, known)?.chips,
     ).toMatchObject([{ kind: "wallet", label: "Phantom" }]);
   });
+  it("uses only the named address in a linked group and never widens an unknown ID", () => {
+    const pending = { ...display, chips: [] };
+    const owners = [
+      {
+        id: "pair",
+        name: "Savings",
+        walletIds: ["w_1", "w_2"],
+        addresses: [address, "SolWallet"],
+        controlled: [address, "SolWallet"],
+      },
+      { id: "other", addresses: ["Other"], controlled: ["Other"] },
+    ];
+    const scope = (wallet_id: string) =>
+      portfolioReadScope(pending, JSON.stringify({ wallet_id }), owners);
+    expect(scope("w_2")?.chips).toMatchObject([
+      { kind: "wallet", label: "Savings", address: "SolWallet" },
+    ]);
+    expect(scope("w_unknown")).toBe(pending);
+  });
   it.each(["balance", "holdings", "positions"])(
     "keeps the host details of a %s read",
     (view) => {
@@ -105,6 +124,7 @@ describe("portfolio read", () => {
       ...display,
       chips: [count(2, "chains")],
       details: [
+        { label: "Balance", chip: amount(ETHEREUM, "1", "ETH") },
         { label: BASE.chain, chip },
         { label: "Available", chip },
       ],
@@ -112,10 +132,22 @@ describe("portfolio read", () => {
     for (const name of ["portfolio_read", "historical_read"]) {
       const row = stepView(name, multi, true, { view: "holdings" });
       expect(row.display?.details?.map((d) => d.label)).toEqual([
+        "Ethereum",
         "Base",
         "Available",
       ]);
     }
+  });
+
+  it("keeps the host balance label when only one chain was read", () => {
+    const single = {
+      ...display,
+      chips: [BASE],
+      details: [{ label: "Balance", chip: amount(BASE, "1", "ETH") }],
+    };
+    expect(
+      stepView("portfolio_read", single, true, { view: "holdings" }).display,
+    ).toBe(single);
   });
 
   it("shows stacked identities and expands to chips alone, including one plain logo for two positions in one protocol", () => {

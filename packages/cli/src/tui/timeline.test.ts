@@ -184,6 +184,18 @@ describe("interactive turn display", () => {
     expect(out).toContain("Base  2 USDC");
     expect(out).toContain("Received  2 USDC");
   });
+  it("names the network of every multichain balance from the host", () => {
+    const read = tool("portfolio_read", "Checked balances", {
+      chips: [{ kind: "count", of: "chains", n: 2, label: "2 chains" }],
+      details: ["eip155:1", "eip155:8453"].map((chain) => ({
+        label: "Balance",
+        chip: { kind: "amount", chain, label: "2 USDC" },
+      })),
+    });
+    const out = render(view([read], { open: new Set(["portfolio_read"]) }));
+    expect(out).toContain("Ethereum  2 USDC");
+    expect(out).toContain("Base  2 USDC");
+  });
   it("keeps a filtered position list distinct from a portfolio overview", () => {
     const read = {
       ...tool("portfolio_read", "Checked positions", {

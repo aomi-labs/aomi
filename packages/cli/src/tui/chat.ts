@@ -274,6 +274,7 @@ export async function runTui(flags: ChatFlags): Promise<void> {
       const owners = wallets.length
         ? walletGroups(wallets).map((group) => ({
             id: group[0]!.id,
+            walletIds: group.map((w) => w.id),
             name: group[0]!.label,
             addresses: group.map((w) => w.address),
             controlled: group.map((w) => w.address),

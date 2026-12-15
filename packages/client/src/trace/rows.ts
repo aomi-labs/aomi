@@ -1,3 +1,4 @@
+import { tokenChainLabel } from "../package-chains";
 import type { Display, DisplayChip } from "./types";
 import { stepOutcome, type StepOutcome } from "./display";
 import { groupedExact, shownAmount } from "./amount";
@@ -42,6 +43,27 @@ export function showToolStep(
 export function chipLabel(chip: DisplayChip): string {
   if (chip.kind === "chain" && chip.chain === "solana:unknown") return "Solana";
   return chip.label;
+}
+
+/** Host balances use a generic label. Older traces sometimes use a chain ID. */
+export function traceDetails(display: Display): Display["details"] {
+  const { details, chips } = display;
+  if (!details?.length) return details;
+  const multichain = chips.some(
+    (chip) => chip.kind === "count" && chip.of === "chains",
+  );
+  let changed = false;
+  const rows = details.map((line) => {
+    const { chip, label } = line;
+    if (
+      chip?.kind !== "amount" ||
+      (label !== chip.chain && !(multichain && label === "Balance"))
+    )
+      return line;
+    changed = true;
+    return { ...line, label: tokenChainLabel(chip.chain) };
+  });
+  return changed ? rows : details;
 }
 
 /** How the host signs money that moves: `+` arriving, `−` leaving. */

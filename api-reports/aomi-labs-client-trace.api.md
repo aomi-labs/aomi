@@ -406,6 +406,7 @@ export type PortfolioWalletInfo = {
     brand?: string;
     agent?: boolean;
     addresses: string[];
+    walletIds?: readonly string[];
     controlled?: string[];
 };
 
@@ -510,6 +511,9 @@ export type TokenResult = {
     icon: string | null;
     deployments: TokenDeployment[];
 };
+
+// @public
+export function traceDetails(display: Display): Display["details"];
 
 // @public
 export const traceFromEvents: <R extends TraceRun = TraceRun>(events: readonly Event_2[], runs?: readonly R[]) => TraceItem<TraceToolPart, R>[];

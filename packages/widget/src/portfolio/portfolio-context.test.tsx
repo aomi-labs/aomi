@@ -170,6 +170,7 @@ describe("portfolio reads across wallet changes", () => {
       );
       expect(both).toHaveLength(2);
       const row = both.find((item) => item.address === B)!;
+      expect(row.wallet).toMatchObject({ addresses: [B], walletIds: ["w_2"] });
       await act(() => ctx.ask([row], "Withdraw from", row.wallet.id));
       expect(requests[0]!.tags).toMatchObject([
         { kind: "position", ownership: "controlled" },
