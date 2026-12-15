@@ -1,3 +1,4 @@
+import type { ThreadId } from "./ids";
 import type { ActionCapabilities } from "../actions";
 import {
   commitCapabilities,
@@ -96,7 +97,7 @@ function memoryRecovery(): CommitRecoveryStore {
 // A scope captures only the wallet UUID. The server resolves ownership and
 // policy on each request. Multiple scopes share auth and never mutate a thread.
 function operations(agent: AomiAgent, code: CodeMode, agentWalletId?: string) {
-  const thread = (id?: string) => agent.thread(id, { agentWalletId });
+  const thread = (id?: ThreadId) => agent.thread(id, { agentWalletId });
   return Object.freeze({
     thread,
     chat: (text: string, options?: Omit<AgentRunOptions, "sessionId">) =>

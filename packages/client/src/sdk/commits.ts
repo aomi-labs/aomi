@@ -1,3 +1,4 @@
+import type { CommitId } from "./ids";
 import { AomiError } from "../api-error";
 import type { AomiClient } from "../client";
 import {
@@ -45,7 +46,7 @@ export class CommitHandle {
   private reviewed?: CommitView;
 
   constructor(
-    readonly ref: string,
+    readonly ref: CommitId,
     private readonly controller: CommitController,
   ) {
     this.reviewed = controller.all().find((view) => view.commit_id === ref);
@@ -298,7 +299,7 @@ export class AomiCommits {
    * account raises CommitNotFoundError.
    */
   async get(
-    ref: string,
+    ref: CommitId,
     options: { signer?: CommitSigner } = {},
   ): Promise<CommitHandle> {
     if (!ref.trim()) throw new TypeError("Commit ref is required");

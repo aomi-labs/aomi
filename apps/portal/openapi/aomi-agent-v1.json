@@ -218,6 +218,11 @@
             "type": "string",
             "enum": ["strict", "balanced", "yolo"]
           },
+          "agent_wallet_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Require this active agent wallet throughout the operation. Conflicting wallet selections are rejected."
+          },
           "sender": {
             "type": "string",
             "description": "An EVM address or Solana public key for simulation only. Omit for the account wallet or an anonymous simulation account."
@@ -258,7 +263,7 @@
       "cap": true,
       "price": "free",
       "summary": "Read a Build or a session",
-      "description": "Read one Build (`id: bld_…`, with `cap` when you have no token) or a hosted-agent session (`id: ses_…`), long-polling with `wait_ms` until it changes. After a commit it follows confirmation and cross-chain delivery. Or list yours: `kind: builds` or `sessions`, paged with `cursor`.",
+      "description": "Read one Build (`id: bld_…`, with `cap` when you have no token) or a hosted-agent session (`id: ses_…`), long-polling with `wait_ms` until it changes. After a commit it follows source confirmation. For bridge delivery, use bridge_status in aomi_run. Or list yours: `kind: builds` or `sessions`, paged with `cursor`.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -498,6 +503,11 @@
               "pattern": "^[^/ ]+/[^/ ]+$"
             }
           },
+          "agent_wallet_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Require this active agent wallet throughout the operation. Conflicting wallet selections are rejected."
+          },
           "wallet": {
             "type": "string",
             "pattern": "^w_[1-9][0-9]*$",
@@ -573,7 +583,7 @@
       "cap": false,
       "price": "build",
       "summary": "Pay once and have Aomi sign",
-      "description": "Pay for a Build once, then Aomi custody signs and broadcasts it from your wallet within that wallet's rules, and reports the source transaction. Follow confirmation and cross-chain delivery with aomi_read. Committing again returns the first result. A Build the rules block names the rule and the fix in its policy verdict: change the rule with aomi_wallet_set, then commit the same Build.",
+      "description": "Pay for a Build once, then Aomi custody signs and broadcasts it from your wallet within that wallet's rules, and reports the source transaction. Follow source confirmation with aomi_read and bridge delivery with bridge_status in aomi_run. Committing again returns the first result. A Build the rules block names the rule and the fix in its policy verdict: change the rule with aomi_wallet_set, then commit the same Build.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3078,6 +3088,11 @@
                     "type": "string",
                     "maxLength": 128,
                     "description": "Signed-in runs only: optional session id (ses_… or thread id) to group this run's commit with an existing session's runs and chats."
+                  },
+                  "agent_wallet_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Require this active agent wallet throughout the operation. Conflicting wallet selections are rejected."
                   }
                 }
               }
@@ -3090,30 +3105,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "required": ["builds", "next"],
-                  "properties": {
-                    "value": {},
-                    "error": {
-                      "type": "string"
-                    },
-                    "cap": {
-                      "type": "string",
-                      "pattern": "^cap_[0-9a-f]{64}$"
-                    },
-                    "builds": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/BuildPreview"
-                      }
-                    },
-                    "next": {
-                      "type": "array",
-                      "items": {
-                        "type": "object"
-                      }
-                    }
-                  }
+                  "$ref": "#/components/schemas/BuildRunResult"
                 }
               }
             }
@@ -3259,6 +3251,13 @@
                   "type": "string"
                 }
               }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildPurchase"
+                }
+              }
             }
           },
           "401": {
@@ -3334,7 +3333,14 @@
         },
         "responses": {
           "200": {
-            "description": "Original submission. Follow each commit through GET /v1/pipeline/{family}/commits/{commitId} with X-Thread-Id."
+            "description": "Follow source confirmation with GET /v1/builds/{id}. Check bridge delivery separately with bridge_status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildCommit"
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/Error"
@@ -3403,7 +3409,24 @@
         ],
         "responses": {
           "200": {
-            "description": "Matches"
+            "description": "Matches",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/CatalogSearch"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CatalogTools"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CatalogPackages"
+                    }
+                  ]
+                }
+              }
+            }
           },
           "default": {
             "$ref": "#/components/responses/ToolError"
@@ -3428,7 +3451,14 @@
         ],
         "responses": {
           "200": {
-            "description": "The entry"
+            "description": "The entry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogEntry"
+                }
+              }
+            }
           },
           "default": {
             "$ref": "#/components/responses/ToolError"
@@ -3468,7 +3498,14 @@
         ],
         "responses": {
           "200": {
-            "description": "The tool"
+            "description": "The tool",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogEntry"
+                }
+              }
+            }
           },
           "default": {
             "$ref": "#/components/responses/ToolError"
@@ -3500,7 +3537,14 @@
         ],
         "responses": {
           "200": {
-            "description": "The package"
+            "description": "The package",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogEntry"
+                }
+              }
+            }
           },
           "default": {
             "$ref": "#/components/responses/ToolError"
@@ -5886,6 +5930,11 @@
             "type": ["string", "null"],
             "pattern": "^w_[1-9][0-9]*$",
             "description": "Switch the session's active wallet for that wallet's chain family to this account wallet before the turn runs, with the same checks as PUT /api/thread/wallet: 404 wallet_not_found for an id that is not the caller's, 409 wallet_switch_pending while the family has pending work, 422 wallet_switch_unavailable where the signer is fixed."
+          },
+          "agent_wallet_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Require this active agent wallet throughout the operation. Conflicting wallet selections are rejected."
           }
         }
       },
@@ -6862,6 +6911,18 @@
           "cap": {
             "type": "string",
             "description": "With builds, for a caller without an account: the run capability (cap_...) that owns them, sent as Authorization: Bearer to read and retrieve."
+          },
+          "builds_error": {
+            "type": "object",
+            "required": ["code", "message"],
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            }
           }
         }
       },
@@ -9661,11 +9722,73 @@
           "txs": {
             "type": "array",
             "items": {
-              "type": "object"
+              "type": "object",
+              "required": ["id", "summary", "kind"],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "summary": {
+                  "type": "string"
+                },
+                "details": {
+                  "type": ["string", "null"]
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "protocol": {
+                  "type": ["string", "null"]
+                },
+                "signer": {
+                  "type": "string"
+                },
+                "broadcaster": {
+                  "type": ["string", "null"]
+                }
+              }
             }
           },
-          "effects": {},
-          "fees": {},
+          "effects": {
+            "type": ["object", "null"],
+            "required": ["balances", "approvals"],
+            "properties": {
+              "balances": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PipelineBalanceChange"
+                }
+              },
+              "approvals": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PipelineApprovalChange"
+                }
+              }
+            }
+          },
+          "fees": {
+            "type": ["object", "null"],
+            "required": ["fees", "gas"],
+            "properties": {
+              "fees": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PipelineFeeEstimate"
+                }
+              },
+              "gas": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/PipelineGasEstimate"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
           "warnings": {
             "type": "array",
             "items": {
@@ -9733,7 +9856,7 @@
             "description": "Anonymous Builds only: the review page, with this Build's review capability (rcap_…) as its fragment."
           },
           "commit": {
-            "type": "object"
+            "$ref": "#/components/schemas/BuildCommit"
           },
           "next": {
             "type": "array",
@@ -10387,6 +10510,413 @@
           }
         }
       },
+      "BuildRunResult": {
+        "type": "object",
+        "required": ["value", "builds", "next"],
+        "properties": {
+          "agent": {
+            "type": "string"
+          },
+          "steps": {
+            "type": "array",
+            "items": {}
+          },
+          "value": {},
+          "error": {
+            "type": "string"
+          },
+          "cap": {
+            "type": "string",
+            "pattern": "^cap_[0-9a-f]{64}$"
+          },
+          "replayed": {
+            "type": "boolean"
+          },
+          "builds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BuildPreview"
+            }
+          },
+          "next": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          }
+        }
+      },
+      "UnsignedTransaction": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": ["id", "chain_id", "from", "to", "data", "value"],
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "chain_id": {
+                "type": "integer"
+              },
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              },
+              "data": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              },
+              "gas": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "ids",
+              "payer",
+              "cluster",
+              "version",
+              "transaction",
+              "recent_blockhash",
+              "last_valid_block_height"
+            ],
+            "properties": {
+              "ids": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                }
+              },
+              "payer": {
+                "type": "string"
+              },
+              "cluster": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              },
+              "transaction": {
+                "type": "string"
+              },
+              "recent_blockhash": {
+                "type": "string"
+              },
+              "last_valid_block_height": {
+                "type": ["integer", "null"]
+              },
+              "address_lookup_tables": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "renewed_lookup_table": {
+                "type": "object",
+                "required": ["from", "to", "slot"],
+                "properties": {
+                  "from": {
+                    "type": "string"
+                  },
+                  "to": {
+                    "type": "string"
+                  },
+                  "slot": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "BuildPurchase": {
+        "type": "object",
+        "required": [
+          "id",
+          "digest",
+          "chain",
+          "txs",
+          "build",
+          "receipt",
+          "next"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^bld_[0-9a-f]{32}$"
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "chain": {
+            "type": "string"
+          },
+          "txs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnsignedTransaction"
+            }
+          },
+          "build": {
+            "$ref": "#/components/schemas/PipelineBuild"
+          },
+          "receipt": {
+            "type": "object",
+            "required": ["purchased_at", "price"],
+            "properties": {
+              "purchased_at": {
+                "type": "integer"
+              },
+              "price": {
+                "type": "object",
+                "required": ["asset", "unit", "rate"],
+                "properties": {
+                  "asset": {
+                    "const": "USDC"
+                  },
+                  "amount_atomic": {
+                    "type": ["string", "null"]
+                  },
+                  "unit": {
+                    "enum": ["gas", "cu"]
+                  },
+                  "quantity": {
+                    "type": ["string", "null"]
+                  },
+                  "rate": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "next": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          }
+        }
+      },
+      "CatalogTool": {
+        "type": "object",
+        "required": ["name", "description"],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "package": {
+            "type": ["string", "null"]
+          },
+          "chain": {
+            "type": ["string", "null"]
+          },
+          "input_schema": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      },
+      "CatalogPackage": {
+        "type": "object",
+        "required": ["id", "description"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "digest": {
+            "type": "string"
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "tools": {
+            "type": "array",
+            "items": {}
+          }
+        }
+      },
+      "CatalogSearch": {
+        "type": "object",
+        "required": ["tools", "packages"],
+        "properties": {
+          "query": {
+            "type": "string"
+          },
+          "agent": {
+            "type": ["string", "null"]
+          },
+          "tools": {
+            "$ref": "#/components/schemas/CatalogTools"
+          },
+          "packages": {
+            "$ref": "#/components/schemas/CatalogPackages"
+          }
+        }
+      },
+      "CatalogEntry": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": ["tool"],
+            "properties": {
+              "agent": {
+                "type": "string"
+              },
+              "tool": {
+                "$ref": "#/components/schemas/CatalogTool"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["package"],
+            "properties": {
+              "agent": {
+                "type": "string"
+              },
+              "package": {
+                "$ref": "#/components/schemas/CatalogPackage"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["id", "guide"],
+            "properties": {
+              "id": {
+                "const": "dsl"
+              },
+              "guide": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "BuildCommit": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "family",
+          "status",
+          "digest",
+          "result",
+          "thread_id",
+          "commits",
+          "build"
+        ],
+        "properties": {
+          "family": {
+            "enum": ["evm", "svm"]
+          },
+          "status": {
+            "const": "committed"
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "result": {
+            "type": "object",
+            "description": "The commit tool's result: what was committed and where it is signed."
+          },
+          "thread_id": {
+            "type": "string",
+            "description": "The Build's thread, which owns the commits."
+          },
+          "commits": {
+            "type": "array",
+            "description": "Commit Service commits, in order. Sign, approve and follow them through the commit routes.",
+            "items": {
+              "$ref": "#/components/schemas/CommitView"
+            }
+          },
+          "build": {
+            "type": "string",
+            "pattern": "^bld_[0-9a-f]{32}$"
+          },
+          "session": {
+            "type": "string"
+          },
+          "next": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          }
+        }
+      },
+      "CatalogTools": {
+        "type": "object",
+        "required": ["tools", "total"],
+        "properties": {
+          "agent": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "returned": {
+            "type": "integer"
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogTool"
+            }
+          }
+        }
+      },
+      "CatalogPackages": {
+        "type": "object",
+        "required": ["packages", "total"],
+        "properties": {
+          "agent": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "returned": {
+            "type": "integer"
+          },
+          "packages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogPackage"
+            }
+          }
+        }
+      },
       "CreditBalance": {
         "properties": {
           "available_microusd": {
@@ -10619,7 +11149,7 @@
       "paymentOAuth": {
         "flows": {
           "authorizationCode": {
-            "authorizationUrl": "http://localhost:3000/api/auth/oauth2/authorize",
+            "authorizationUrl": "https://aomi.chat/api/auth/oauth2/authorize",
             "scopes": {
               "account:credits:fund": "Fund personal credits",
               "account:credits:read": "Read personal credits",
@@ -10627,7 +11157,7 @@
               "builder:credits:fund": "Fund builder credits",
               "builder:credits:read": "Read builder credits"
             },
-            "tokenUrl": "http://localhost:3000/api/auth/oauth2/token"
+            "tokenUrl": "https://aomi.chat/api/auth/oauth2/token"
           }
         },
         "type": "oauth2"

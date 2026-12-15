@@ -1,6 +1,6 @@
 {
   "name": "@aomi-labs/client",
-  "version": "3.1.0",
+  "version": "4.0.0",
   "description": "Platform-agnostic TypeScript client for the Aomi backend API",
   "license": "MIT",
   "repository": {
@@ -72,23 +72,12 @@
         "types": "./dist/trace.d.cts",
         "default": "./dist/trace.cjs"
       }
-    },
-    "./v2": {
-      "import": {
-        "types": "./dist/v2.d.ts",
-        "default": "./dist/v2.js"
-      },
-      "require": {
-        "types": "./dist/v2.d.cts",
-        "default": "./dist/v2.cjs"
-      }
     }
   },
   "files": [
     "dist",
     "skills",
-    "examples/pin-tool.mjs",
-    "examples/v2.ts",
+    "examples/code-mode.ts",
     "README.md"
   ],
   "scripts": {

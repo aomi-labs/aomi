@@ -1,3 +1,4 @@
+import type { ThreadId } from "./ids";
 import type { ErrorEvent, Event, Session } from "../agent/types";
 import { AomiError } from "../api-error";
 import type { AgentTransport } from "../agent/transport";
@@ -40,7 +41,7 @@ export type TurnResult = {
   /** Staged, uncommitted operations only. */
   builds: readonly Build[];
   singleBuild(): Build;
-  threadId: string;
+  threadId: ThreadId;
   title?: string;
 };
 
@@ -200,7 +201,7 @@ export function pinWallet<
 /** A conversation with the agent. */
 export class Thread {
   constructor(
-    readonly id: string,
+    readonly id: ThreadId,
     private readonly start: (
       text: string,
       threadId: string,

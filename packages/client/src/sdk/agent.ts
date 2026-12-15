@@ -1,4 +1,10 @@
-import type { Action, ActionResult, SessionAction, UserInputAction } from "../agent/types";
+import type { ThreadId } from "./ids";
+import type {
+  Action,
+  ActionResult,
+  SessionAction,
+  UserInputAction,
+} from "../agent/types";
 import type { ActionCapabilities } from "../actions";
 import type { AomiClient } from "../client";
 import { AomiError } from "../api-error";
@@ -8,7 +14,10 @@ import {
   type CommitCapabilities,
   type CommitView,
 } from "../commits";
-import { agentWalletKeys, type AomiAgentWallet } from "../account/agent-wallets";
+import {
+  agentWalletKeys,
+  type AomiAgentWallet,
+} from "../account/agent-wallets";
 import { TypedEventEmitter } from "../event";
 import { ClientSession } from "../session";
 import type { SendOptions, SendResult, SessionOptions } from "../session/types";
@@ -72,7 +81,8 @@ export class AgentRun
         if ((revisions.get(action.id) ?? -1) >= action.revision) continue;
         revisions.set(action.id, action.revision);
         const { request } = action;
-        if (request.type === "user_input") this.emit("userInput", { ...action, request });
+        if (request.type === "user_input")
+          this.emit("userInput", { ...action, request });
         else this.emit("action", { ...action, request });
       }
       for (const commit of snapshot.commits) {
@@ -215,7 +225,7 @@ export class AomiAgent {
    * another wallet keeps its own until `aomi.account.wallets.use()`.
    */
   thread(
-    id: string = crypto.randomUUID(),
+    id: ThreadId = crypto.randomUUID(),
     options: { wallet?: AomiAgentWallet; agentWalletId?: string } = {},
   ): Thread {
     const commits = new AomiCommits(this.client, this.commits);

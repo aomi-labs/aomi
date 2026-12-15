@@ -1,6 +1,6 @@
 import { AomiApiError, AomiError } from "./api-error";
 import { SimulationApiError } from "./simulation";
-import { ROUTE_SCOPES } from "./generated/route-scopes";
+import { BUILD_SCOPES, ROUTE_SCOPES } from "./generated/route-scopes";
 import type {
   AomiAccountProfile,
   AomiAccountResponse,
@@ -170,6 +170,7 @@ export function wrapFetchWithPublicApiAuthorization(input: {
   baseUrl: string;
   oauth?: AomiOAuthTokenProvider;
   guest?: GuestSessionProvider;
+  buildApi?: URL;
 }): typeof fetch {
   if (!input.oauth && !input.guest) return input.fetch;
   return async (requestInput, init) => {
@@ -178,11 +179,24 @@ export function wrapFetchWithPublicApiAuthorization(input: {
       String(request?.url ?? requestInput),
       absoluteBase(input.baseUrl),
     );
+    const routeUrl = new URL(url);
+    if (input.buildApi) {
+      const prefix = input.buildApi.pathname.replace(/\/$/, "");
+      if (
+        url.origin !== input.buildApi.origin ||
+        !url.pathname.startsWith(prefix + "/")
+      )
+        throw new AomiError("wrong_environment");
+      routeUrl.pathname = url.pathname.slice(prefix.length);
+    }
     const policy = publicApiPolicy(
-      url,
+      routeUrl,
       init?.method ?? request?.method ?? "GET",
       init?.headers ?? request?.headers,
+      input.buildApi ? BUILD_SCOPES : ROUTE_SCOPES,
+      input.buildApi ? new URL(absoluteBase(input.baseUrl)).origin : url.origin,
     );
+    if (!policy && input.buildApi) throw new AomiError("unknown_build_route");
     if (!policy) return input.fetch(requestInput, init);
     const baseHeaders = new Headers(init?.headers ?? request?.headers);
     const attempt = async (forceRefresh: boolean, dpopNonce?: string) => {
@@ -197,6 +211,17 @@ export function wrapFetchWithPublicApiAuthorization(input: {
           throw new AomiError(
             "insufficient_scope",
             "No OAuth grant covers this Aomi resource and scope set",
+          );
+        if (
+          input.buildApi &&
+          (!token.accessToken ||
+            !(token.expiresAt > Date.now()) ||
+            (token.resource !== policy.resource &&
+              token.resource !== new URL(policy.resource).origin + "/v1"))
+        )
+          throw new AomiError(
+            "invalid_token",
+            "Expected an unexpired REST grant for this environment",
           );
         const tokenType = token.tokenType ?? "Bearer";
         headers.set("authorization", `${tokenType} ${token.accessToken}`);
@@ -235,6 +260,10 @@ export function wrapFetchWithPublicApiAuthorization(input: {
       }
       return input.fetch(request ? request.clone() : requestInput, {
         ...init,
+        ...(input.buildApi && {
+          redirect: "error" as const,
+          credentials: "omit" as const,
+        }),
         headers,
       });
     };
@@ -260,9 +289,15 @@ export function wrapFetchWithPublicApiAuthorization(input: {
 }
 
 /** The OAuth resource and scopes a route needs, from the edge's own table. */
-function publicApiPolicy(url: URL, method: string, headers?: HeadersInit) {
+function publicApiPolicy(
+  url: URL,
+  method: string,
+  headers?: HeadersInit,
+  routes = ROUTE_SCOPES,
+  origin = url.origin,
+) {
   const upper = method.toUpperCase();
-  const route = ROUTE_SCOPES.find(
+  const route = routes.find(
     (row) => row.path.test(url.pathname) && row.methods[upper],
   );
   if (!route) return null;
@@ -271,7 +306,7 @@ function publicApiPolicy(url: URL, method: string, headers?: HeadersInit) {
       ? ["payments:submit"]
       : [];
   return {
-    resource: `${url.origin}${route.resource}` as AomiOAuthResource,
+    resource: `${origin}${route.resource}` as AomiOAuthResource,
     scopes: [...route.methods[upper]!.split(" "), ...payment],
     method: upper,
   };
@@ -307,6 +342,9 @@ export class AomiClient {
   readonly pipeline: PipelineTransport;
   readonly account: AccountTransport;
   readonly transactionSafety: TransactionSafetyTransport;
+  /** @internal Build OAuth uses the Portal audience even on the separate public API host. */
+  readonly buildFetch?: typeof fetch;
+  readonly buildOrigin: string;
   private readonly baseUrl: string;
   private readonly apiKey?: string;
   private readonly fetchImpl: typeof fetch;
@@ -344,6 +382,25 @@ export class AomiClient {
     const publicApiGuest = options.getAccountBearer?.required
       ? undefined
       : guest;
+    const portal = new URL(absoluteBase(this.baseUrl));
+    const buildApi = new URL(
+      options.apiBaseUrl ??
+        (
+          {
+            "https://aomi.chat": "https://api.aomi.dev",
+            "https://staging.aomi.chat": "https://api-staging.aomi.dev",
+          } as Record<string, string>
+        )[portal.origin] ??
+        portal.href,
+    );
+    this.buildOrigin = buildApi.href.replace(/\/$/, "");
+    if (publicApiOauth)
+      this.buildFetch = wrapFetchWithPublicApiAuthorization({
+        fetch: fetchImpl,
+        baseUrl: this.baseUrl,
+        oauth: publicApiOauth,
+        buildApi,
+      });
     this.guestSession = publicApiGuest;
     const publicCommitAuth = Boolean(publicApiOauth || publicApiGuest);
     const authenticatedFetch = wrapFetchWithAccountBearer(

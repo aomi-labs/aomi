@@ -1,3 +1,4 @@
+import type { AgentWalletId } from "../sdk/ids";
 /**
  * Agent wallets the user manages: a name plus one hosted key per family,
  * created, renamed, paused, archived and restored from Settings, plus the
@@ -53,7 +54,7 @@ export type AomiAgentWalletConnection = {
 
 export type AomiAgentWallet = {
   /** The agent wallet id (a UUID). */
-  id: string;
+  id: AgentWalletId;
   name: string;
   paused: boolean;
   /** Unix seconds; archived wallets are hidden from chats and connections. */
@@ -167,8 +168,7 @@ export function parseAgentWallet(value: unknown): AomiAgentWallet {
         ? {
             id: agent.id,
             name: text(agent.name, "agent.name"),
-            label:
-              stringValue(agent.label) ?? text(agent.name, "agent.name"),
+            label: stringValue(agent.label) ?? text(agent.name, "agent.name"),
           }
         : null,
     last_used_at: numberOrNull(record.last_used_at),

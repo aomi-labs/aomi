@@ -38,11 +38,7 @@ export {
   validatePipelineArguments,
 } from "./pipeline/schema";
 export type {
-  EvmCall,
-  EvmCallInput,
   EvmCommitResult,
-  EvmDirectInput,
-  EvmPresentedAction,
   EvmSimulatedBuild,
   EvmStageActionInput,
   EvmStageInput,
@@ -78,10 +74,8 @@ export type {
   SvmAssembledAccountMeta,
   SvmBuildAction,
   SvmCommitResult,
-  SvmDirectInput,
   SvmInstruction,
   SvmInstructionBatch,
-  SvmPresentedAction,
   SvmSimulatedBuild,
   SvmStageInput,
   SvmStagedAction,
@@ -193,7 +187,7 @@ export {
 // ======================================================================
 export { Aomi } from "./sdk/aomi";
 export type { AomiOptions } from "./sdk/aomi";
-export { bearer, oauth, wallet } from "./sdk/auth";
+export { bearer, oauth, wallet, projectKey } from "./sdk/auth";
 export type {
   AomiBearerStrategy,
   AomiAuthController,
@@ -264,17 +258,20 @@ export type {
   AgentRunOptions,
   AgentRunResult,
 } from "./sdk/agent";
-export { Build, EvmBuild, EvmStaged, SvmBuild, SvmStaged } from "./sdk/build";
-export {
-  AomiEvmPipeline,
-  AomiPipeline,
-  AomiPipelineOperationScope,
-  AomiSvmPipeline,
-} from "./sdk/pipeline";
+export { AomiPipeline } from "./sdk/pipeline";
+export { Build } from "./sdk/purchase";
 export type {
-  AomiOperationBuildOptions,
-  AomiPipelineScope,
-} from "./sdk/pipeline";
+  BuildId,
+  BuildCapability,
+  ThreadId,
+  CommitId,
+  AgentWalletId,
+} from "./sdk/ids";
+export type { BuildHandle, Purchase } from "./sdk/purchase";
+export { RunResult } from "./sdk/code-mode";
+export type { RunOptions, RunInput, TxInput, Tool } from "./sdk/code-mode";
+export { PaymentRequired, x402 } from "./sdk/build-http";
+export type { Payment } from "./sdk/build-http";
 export { buildSiwsMessage } from "./siws";
 export type { SiwsIntent } from "./siws";
 export {
