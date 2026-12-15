@@ -1,11 +1,5 @@
 "use client";
 
-/* Motion exception (documented in TOKEN-AUDIT §4.9): the working-trace
-   choreography keeps its own timings and curve (200/340/420ms,
-   cubic-bezier(.22,.8,.26,1)) instead of duration-fast/base/slow and
-   ease-aomi. The sticky header's bg-coloured fade shadow belongs to the same
-   choreography. Its rows, sizes and colours still use the shared tokens. */
-
 import { cn } from "@/lib/cn";
 import {
   type FC,
@@ -154,7 +148,6 @@ export const WorkingTrace: FC<{
   running: boolean;
   outcome?: WorkingTraceOutcome;
   items: TraceItem[];
-  revealed: number;
   /** Final-answer playback has begun, so the open trace may fold away. */
   collapseReady?: boolean;
   /**
@@ -181,7 +174,6 @@ export const WorkingTrace: FC<{
   running,
   outcome = running ? "running" : "complete",
   items,
-  revealed,
   collapseReady = true,
   startedAtMs,
   phaseEvents,
@@ -248,17 +240,13 @@ export const WorkingTrace: FC<{
     Math.floor((persistedActiveMs ?? clockMs - startedAt.current) / 1_000),
   );
 
-  const visibleItems = useMemo(
-    () => items.slice(0, revealed),
-    [items, revealed],
-  );
-  const segments = useMemo(() => toSegments(visibleItems), [visibleItems]);
+  const segments = useMemo(() => toSegments(items), [items]);
   const before = useMemo(() => burstsBefore(segments), [segments]);
   // Repeat network and wallet on each request when more than one is present.
-  const multipleRequests = visibleItems.filter(signature).length > 1;
+  const multipleRequests = items.filter(signature).length > 1;
 
   // Anything new, a step or more text, counts as news.
-  const news = visibleItems.reduce(
+  const news = items.reduce(
     (total, item) =>
       total +
       (item.kind === "note"
@@ -277,12 +265,8 @@ export const WorkingTrace: FC<{
     !waiting &&
     clockMs - lastNews.current.at >= QUIET_MS;
 
-  // The trace has fully caught up once every queued item has been revealed.
-  const fullyRevealed = !running && revealed >= items.length;
-
   useEffect(() => {
     if (wasRunning.current && !running) {
-      // turn just finished: freeze the timer (collapse waits for full reveal)
       setElapsed((Date.now() - startedAt.current) / 1000);
     }
     // The work goes on after a signature, so its steps are in view again.
@@ -313,7 +297,7 @@ export const WorkingTrace: FC<{
   useEffect(() => {
     if (
       !observedLiveWork.current ||
-      !fullyRevealed ||
+      running ||
       outcome !== "complete" ||
       !collapseReady ||
       // What the reader opened during the turn stays open.
@@ -322,7 +306,7 @@ export const WorkingTrace: FC<{
       return;
     holdStill(header.current, 260);
     setOpen(false);
-  }, [collapseReady, fullyRevealed, outcome, setOpen]);
+  }, [collapseReady, outcome, running, setOpen]);
 
   const completedSeconds =
     persistedActiveMs === null ? elapsed : persistedActiveMs / 1_000;
@@ -340,7 +324,7 @@ export const WorkingTrace: FC<{
   // Step count rule: every shown call counts as one step, and a delegated agent
   // row additionally contributes its child steps (its reported `stepCount`, or
   // the steps actually observed).
-  const stepCount = visibleItems.reduce(
+  const stepCount = items.reduce(
     (total, item) =>
       total + (item.kind === "note" ? 0 : 1 + childStepCount(item)),
     0,
@@ -516,21 +500,6 @@ export const WorkingTrace: FC<{
     </div>
   );
 };
-
-/** Before the first words or steps: the same header, already counting. */
-export const MinimalWorkingTrace: FC<{ startedAtMs?: number }> = ({
-  startedAtMs,
-}) => (
-  <div role="status" aria-label="Aomi is working">
-    <WorkingTrace
-      viewKey="start"
-      running
-      items={[]}
-      revealed={0}
-      startedAtMs={startedAtMs}
-    />
-  </div>
-);
 
 export const RenderedText = memo(function RenderedText({
   text: source,

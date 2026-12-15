@@ -23,7 +23,6 @@ vi.mock("./markdown-text", async () => {
 
 import {
   activeWorkDurationMs,
-  MinimalWorkingTrace,
   RenderedText,
   WorkingTrace,
 } from "./working-trace";
@@ -150,7 +149,7 @@ describe("WorkingTrace", () => {
         [],
       );
       const { getAllByTestId } = render(
-        <WorkingTrace running={false} items={items} revealed={items.length} />,
+        <WorkingTrace running={false} items={items} />,
       );
       expect(
         getAllByTestId("trace-burst-title").map((el) => el.textContent),
@@ -168,12 +167,7 @@ describe("WorkingTrace", () => {
       const startedAtMs = Date.now() - 5_000;
       const items = buildTraceItems([tool("tool-0", "get_chain_context")], []);
       const view = render(
-        <WorkingTrace
-          running
-          items={items}
-          revealed={1}
-          startedAtMs={startedAtMs}
-        />,
+        <WorkingTrace running items={items} startedAtMs={startedAtMs} />,
       );
       expect(view.getByText("Working")).toBeInTheDocument();
       expect(view.getByLabelText("Working time")).toHaveTextContent("5s");
@@ -185,7 +179,6 @@ describe("WorkingTrace", () => {
         <WorkingTrace
           running={false}
           items={items}
-          revealed={1}
           startedAtMs={startedAtMs}
         />,
       );
@@ -219,7 +212,6 @@ describe("WorkingTrace", () => {
         <WorkingTrace
           running
           items={[]}
-          revealed={0}
           phaseEvents={[]}
           phaseTurnIds={["turn"]}
         />,
@@ -228,7 +220,6 @@ describe("WorkingTrace", () => {
         <WorkingTrace
           running
           items={[]}
-          revealed={0}
           phaseEvents={[processing(now)]}
           phaseTurnIds={["turn"]}
         />,
@@ -272,7 +263,6 @@ describe("WorkingTrace", () => {
         <WorkingTrace
           running
           items={[]}
-          revealed={0}
           phaseEvents={events}
           phaseTurnIds={["turn", "callback"]}
         />,
@@ -488,16 +478,16 @@ describe("WorkingTrace", () => {
   it("shows Working and its timer before the first step arrives", () => {
     vi.useFakeTimers();
     try {
-      const { getByRole, getByLabelText, queryByRole } = render(
-        <MinimalWorkingTrace startedAtMs={Date.now() - 3_000} />,
+      const { getByRole, getByLabelText } = render(
+        <WorkingTrace running items={[]} startedAtMs={Date.now() - 3_000} />,
       );
-      const status = getByRole("status", { name: "Aomi is working" });
+      const status = getByRole("button", { name: /Working/ });
       expect(status).toHaveTextContent(/^Working/);
       expect(getByLabelText("Working time")).toHaveTextContent("3s");
       act(() => vi.advanceTimersByTime(1_000));
       expect(getByLabelText("Working time")).toHaveTextContent("4s");
       // Nothing to fold yet, so the header is not a toggle.
-      expect(queryByRole("button", { name: /Working/ })).toBeDisabled();
+      expect(status).toBeDisabled();
       expect(status).not.toHaveTextContent(/step/);
     } finally {
       vi.useRealTimers();
@@ -509,21 +499,11 @@ describe("WorkingTrace", () => {
     const nowSpy = vi.spyOn(Date, "now").mockReturnValue(now);
     try {
       const { getByRole, rerender } = render(
-        <WorkingTrace
-          running
-          items={[]}
-          revealed={0}
-          startedAtMs={now - 6400}
-        />,
+        <WorkingTrace running items={[]} startedAtMs={now - 6400} />,
       );
 
       rerender(
-        <WorkingTrace
-          running={false}
-          items={[]}
-          revealed={0}
-          startedAtMs={now - 6400}
-        />,
+        <WorkingTrace running={false} items={[]} startedAtMs={now - 6400} />,
       );
 
       expect(getByRole("button", { name: /Worked for/ })).toHaveTextContent(
@@ -550,7 +530,6 @@ describe("WorkingTrace", () => {
         <WorkingTrace
           running={false}
           items={buildTraceItems([], [finished])}
-          revealed={1}
           startedAtMs={finished.startedAt}
         />,
       );
@@ -576,7 +555,7 @@ describe("WorkingTrace", () => {
 
   it("uses Working without exposing the internal execution mode", () => {
     const { container, getByText } = render(
-      <WorkingTrace running items={[]} revealed={0} />,
+      <WorkingTrace running items={[]} />,
     );
 
     expect(getByText("Working")).toBeInTheDocument();
@@ -586,11 +565,7 @@ describe("WorkingTrace", () => {
 
   it("keeps the trace body mounted while animating it open and closed", () => {
     const { getByRole, getByText } = render(
-      <WorkingTrace
-        running
-        items={[note("Checking the request")]}
-        revealed={1}
-      />,
+      <WorkingTrace running items={[note("Checking the request")]} />,
     );
     const toggle = getByRole("button", { name: /Working/ });
     const body = fold(toggle);
@@ -617,14 +592,14 @@ describe("WorkingTrace", () => {
 
   it("stays Working-open while it waits for a signature", () => {
     const { container, queryByText, rerender } = render(
-      <WorkingTrace running waiting items={[]} revealed={0} />,
+      <WorkingTrace running waiting items={[]} />,
     );
     expect(queryByText("Waiting for your signature")).not.toBeNull();
     expect(queryByText(/Worked/)).toBeNull();
     expect(
       container.querySelector("[aria-label='Working time']"),
     ).not.toBeNull();
-    rerender(<WorkingTrace running items={[]} revealed={0} />);
+    rerender(<WorkingTrace running items={[]} />);
     expect(queryByText("Waiting for your signature")).toBeNull();
     expect(queryByText("Working")).not.toBeNull();
   });
@@ -634,35 +609,18 @@ describe("WorkingTrace", () => {
     try {
       const items = [note("Checking the request")];
       const { getByRole, rerender } = render(
-        <WorkingTrace
-          running
-          items={items}
-          revealed={1}
-          collapseReady={false}
-        />,
+        <WorkingTrace running items={items} collapseReady={false} />,
       );
 
       rerender(
-        <WorkingTrace
-          running={false}
-          items={items}
-          revealed={1}
-          collapseReady={false}
-        />,
+        <WorkingTrace running={false} items={items} collapseReady={false} />,
       );
       act(() => vi.advanceTimersByTime(1_000));
       const header = getByRole("button", { name: /Worked/ });
       expect(header).toHaveAttribute("aria-expanded", "true");
       expect(fold(header)).toHaveAttribute("aria-hidden", "false");
 
-      rerender(
-        <WorkingTrace
-          running={false}
-          items={items}
-          revealed={1}
-          collapseReady
-        />,
-      );
+      rerender(<WorkingTrace running={false} items={items} collapseReady />);
       expect(header).toHaveAttribute("aria-expanded", "false");
       expect(fold(header)).toHaveAttribute("aria-hidden", "true");
     } finally {
@@ -692,14 +650,14 @@ describe("WorkingTrace", () => {
       [],
     );
     const { container, rerender } = render(
-      <WorkingTrace running items={first} revealed={1} />,
+      <WorkingTrace running items={first} />,
     );
     const line = container.querySelector<HTMLButtonElement>(
       ".aui-trace-burst > button",
     )!;
     expect(line).not.toHaveTextContent("2 steps");
 
-    rerender(<WorkingTrace running items={second} revealed={2} />);
+    rerender(<WorkingTrace running items={second} />);
     expect(line).toHaveTextContent(/block number/i);
     expect(line).toHaveTextContent("2 steps");
   });
@@ -730,7 +688,6 @@ describe("WorkingTrace", () => {
         <WorkingTrace
           running
           items={buildTraceItems([tool("tool-1", "get_chain_context")], [])}
-          revealed={1}
         />,
       );
       expect(reads).toBeGreaterThan(0);
@@ -755,7 +712,6 @@ describe("WorkingTrace", () => {
           <WorkingTrace
             running={false}
             items={[note("Checked the request")]}
-            revealed={1}
             collapseReady
           />
         </ChatViewContext.Provider>
@@ -804,7 +760,6 @@ describe("WorkingTrace", () => {
       <WorkingTrace
         running={false}
         items={buildTraceItems([delegatedTask], [])}
-        revealed={2}
       />,
     );
 
@@ -956,9 +911,7 @@ describe("step window", () => {
         ],
         [],
       );
-      return (
-        <WorkingTrace running={running} items={items} revealed={items.length} />
-      );
+      return <WorkingTrace running={running} items={items} />;
     };
     const view = openBurst(trace(true));
     expect(view.container.querySelectorAll(".aui-trace-burst")).toHaveLength(1);
@@ -986,7 +939,7 @@ describe("step window", () => {
     const delegated = (steps: TaskRunState["steps"]) =>
       buildTraceItems(tools(5), [run(steps)]);
     const { viewport, body, container, rerender } = openBurst(
-      <WorkingTrace running items={delegated([])} revealed={6} />,
+      <WorkingTrace running items={delegated([])} />,
     );
     frames();
     const before = viewport.scrollTop;
@@ -1004,7 +957,6 @@ describe("step window", () => {
             childSeq: 1,
           },
         ])}
-        revealed={6}
       />,
     );
     publishLayout(body);
@@ -1018,11 +970,7 @@ describe("step window", () => {
 
   it("keeps the live inner window at the latest child step", () => {
     const { viewport, body, container, rerender } = openBurst(
-      <WorkingTrace
-        running
-        items={buildTraceItems(tools(6), [])}
-        revealed={6}
-      />,
+      <WorkingTrace running items={buildTraceItems(tools(6), [])} />,
     );
     frames();
     expect(viewport.scrollTop).toBe(bottom(viewport));
@@ -1034,16 +982,14 @@ describe("step window", () => {
         [...tools(6), tool("tool-6", "get_block_number", result)],
         [],
       );
-    rerender(<WorkingTrace running items={newest()} revealed={7} />);
+    rerender(<WorkingTrace running items={newest()} />);
     frames();
     expect(viewport.scrollTop).toBe(bottom(viewport));
     expect(viewport.lastElementChild?.lastElementChild).toHaveTextContent(
       "get_block_number",
     );
 
-    rerender(
-      <WorkingTrace running items={newest({ block: 1 })} revealed={7} />,
-    );
+    rerender(<WorkingTrace running items={newest({ block: 1 })} />);
     rowPx = 32;
     publishLayout(body);
     frames();
@@ -1055,14 +1001,14 @@ describe("step window", () => {
     const live = (count: number, pendingLast: boolean) =>
       buildTraceItems(tools(count, { pendingLast }), []);
     const { viewport, body, container, line, rerender } = openBurst(
-      <WorkingTrace running items={live(6, true)} revealed={6} />,
+      <WorkingTrace running items={live(6, true)} />,
     );
     frames();
     expect(viewport.scrollTop).toBe(bottom(viewport));
 
     // A result landing re-renders the row; heights wait for the observer.
     rowReads = 0;
-    rerender(<WorkingTrace running items={live(6, false)} revealed={6} />);
+    rerender(<WorkingTrace running items={live(6, false)} />);
     expect(rowReads).toBe(0);
     rowPx = 36;
     publishLayout(body);
@@ -1074,15 +1020,13 @@ describe("step window", () => {
     viewport.scrollTop = 0;
     fireEvent.wheel(viewport);
     frames();
-    rerender(<WorkingTrace running items={live(7, true)} revealed={7} />);
+    rerender(<WorkingTrace running items={live(7, true)} />);
     publishLayout(body);
     frames();
     expect(viewport.scrollTop).toBe(0);
 
     // A finished list stays where the reader left it, and reopens at its first step.
-    rerender(
-      <WorkingTrace running={false} items={live(7, false)} revealed={7} />,
-    );
+    rerender(<WorkingTrace running={false} items={live(7, false)} />);
     viewport.scrollTop = 40;
     publishLayout(body);
     frames();
@@ -1110,11 +1054,7 @@ describe("step window", () => {
     // there would show a Show all and fades for a few pixels of scrolling.
     rowPx = 20;
     const { viewport, body, container } = openBurst(
-      <WorkingTrace
-        running={false}
-        items={buildTraceItems(tools(6), [])}
-        revealed={6}
-      />,
+      <WorkingTrace running={false} items={buildTraceItems(tools(6), [])} />,
     );
     publishLayout(body);
     expect(viewport.style.maxHeight).toBe("");
@@ -1132,11 +1072,7 @@ describe("step window", () => {
     // window, not the uncapped one before it.
     rowPx = 20;
     const { viewport, body } = openBurst(
-      <WorkingTrace
-        running
-        items={buildTraceItems(tools(6), [])}
-        revealed={6}
-      />,
+      <WorkingTrace running items={buildTraceItems(tools(6), [])} />,
     );
     frames();
     expect(viewport.style.maxHeight).toBe("");
@@ -1193,21 +1129,13 @@ describe("context steps", () => {
       args: { kind: "compacting", tokensBefore: 151_000 },
     } satisfies ToolCallMessagePart;
     const view = render(
-      <WorkingTrace
-        running
-        items={buildTraceItems([compacting], [])}
-        revealed={1}
-      />,
+      <WorkingTrace running items={buildTraceItems([compacting], [])} />,
     );
     const row = within(stepRow(view.container));
     expect(row.getByText("Summarizing earlier conversation")).toBeTruthy();
     expect(row.getByText("151k tokens")).toBeTruthy();
     view.rerender(
-      <WorkingTrace
-        running
-        items={buildTraceItems([compacted], [])}
-        revealed={1}
-      />,
+      <WorkingTrace running items={buildTraceItems([compacted], [])} />,
     );
     const settled = within(stepRow(view.container));
     expect(settled.getByText("Summarized earlier conversation")).toBeTruthy();
@@ -1223,7 +1151,6 @@ describe("context steps", () => {
         running={false}
         outcome="complete"
         items={buildTraceItems([trimmed, compacted], [])}
-        revealed={1}
       />,
     );
     expect(queryByText("Trimmed evm_commit_txs output")).toBeNull();
@@ -1288,12 +1215,7 @@ describe("reading a shortened output", () => {
     const items = buildTraceItems([trimmed, ...reads.map(shown)], []);
     expect(items.map((item) => item.kind)).toEqual(["read"]);
     const { container } = render(
-      <WorkingTrace
-        running={false}
-        outcome="complete"
-        items={items}
-        revealed={1}
-      />,
+      <WorkingTrace running={false} outcome="complete" items={items} />,
     );
     const row = within(
       container.querySelector<HTMLElement>(".aui-working-step")!,
@@ -1312,7 +1234,6 @@ describe("reading a shortened output", () => {
         running={false}
         outcome="complete"
         items={buildTraceItems([trimmed, reads[0]], [])}
-        revealed={1}
       />,
     );
     expect(container.querySelector(".aui-working-step")).toHaveTextContent(

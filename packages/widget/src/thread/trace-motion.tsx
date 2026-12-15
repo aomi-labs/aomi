@@ -1,10 +1,6 @@
 "use client";
 
-/* Motion exception (documented in TOKEN-AUDIT §4.9): the working-trace
-   choreography keeps its own timings and curve (200/340/420ms,
-   cubic-bezier(.22,.8,.26,1)) instead of duration-fast/base/slow and
-   ease-aomi. Its rows, sizes and colours still use the shared tokens. */
-
+// Trace rows use a coordinated 200/340/420ms sequence.
 import {
   type FC,
   type ReactNode,

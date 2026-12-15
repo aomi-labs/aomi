@@ -525,10 +525,6 @@ const stillReading = (view: PortfolioView) => view.chains.some(chainReading);
 const neverRead = (view: PortfolioView) =>
   view.chains.every((chain) => chain.updated_at === 0);
 
-// ---------------------------------------------------------------------------
-// Header
-// ---------------------------------------------------------------------------
-
 function PageHeader({
   view,
   hidden,

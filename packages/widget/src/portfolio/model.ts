@@ -73,10 +73,6 @@ export function packageName(
 
 export const chainName = tokenChainLabel;
 
-// ---------------------------------------------------------------------------
-// Formatting
-// ---------------------------------------------------------------------------
-
 const usdFormat = new Intl.NumberFormat("en-US", {
   style: "currency",
   currency: "USD",
@@ -149,10 +145,6 @@ export const plural = (count: number, word: string) =>
 /** A wallet as one line names it: its name, else its short address. */
 export const walletTitle = (wallet: PortfolioWalletInfo) =>
   wallet.name ?? shortAddress(wallet.addresses[0] ?? wallet.id);
-
-// ---------------------------------------------------------------------------
-// Positions
-// ---------------------------------------------------------------------------
 
 /** A position with the wallet that holds it. */
 export type PositionRow = {
@@ -454,10 +446,6 @@ export function verbPhrase(
       return "Exit";
   }
 }
-
-// ---------------------------------------------------------------------------
-// The page view
-// ---------------------------------------------------------------------------
 
 export type PortfolioFilter = {
   /** A wallet id, or "all". */

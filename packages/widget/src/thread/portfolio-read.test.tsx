@@ -93,12 +93,7 @@ describe("portfolio read", () => {
     const items = buildTraceItems([tool], []);
     const { container } = render(
       <TraceAttributionContext.Provider value={{ wallets, packages }}>
-        <WorkingTrace
-          running={false}
-          outcome="complete"
-          items={items}
-          revealed={items.length}
-        />
+        <WorkingTrace running={false} outcome="complete" items={items} />
       </TraceAttributionContext.Provider>,
     );
     const line = container.querySelector<HTMLButtonElement>(

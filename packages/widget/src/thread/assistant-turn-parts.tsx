@@ -334,7 +334,6 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
           }
           paused={pausedAtWorkLimit}
           items={traceItems}
-          revealed={traceItems.length}
           collapseReady={!live}
           waiting={waiting && (Boolean(pending?.length) || walletContinuation)}
           waitingLabel={waitingForInput ? "Waiting for your input" : undefined}

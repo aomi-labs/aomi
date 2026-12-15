@@ -50,12 +50,7 @@ function renderScenario(scenario: Scenario) {
         packages: [{ id: "aomi/morpho", label: "Morpho", Icon: MorphoMark }],
       }}
     >
-      <WorkingTrace
-        running={false}
-        outcome="complete"
-        items={items}
-        revealed={items.length}
-      />
+      <WorkingTrace running={false} outcome="complete" items={items} />
     </TraceAttributionContext.Provider>,
   );
   const bursts = [
@@ -490,7 +485,6 @@ describe("a step the host sent no display for", () => {
         running={false}
         outcome="complete"
         items={buildTraceItems(parts, [])}
-        revealed={2}
       />,
     );
     expect(
@@ -530,7 +524,6 @@ describe("review scenarios, rendered", () => {
         running={running}
         outcome={running ? undefined : "complete"}
         items={buildTraceItems(parts, [])}
-        revealed={parts.length}
       />,
     );
   const balance = step("Checked", "ETH balance", {
@@ -584,7 +577,6 @@ describe("review scenarios, rendered", () => {
       <WorkingTrace
         running={false}
         items={buildTraceItems([other, first, retry], [])}
-        revealed={3}
       />,
     );
     expect(titleOf(line())).toHaveTextContent("Checked other balance");
@@ -605,7 +597,6 @@ describe("review scenarios, rendered", () => {
         running={false}
         outcome="complete"
         items={buildTraceItems([{ ...update, running: false }], [])}
-        revealed={1}
       />,
     );
     expect(
@@ -630,7 +621,6 @@ describe("review scenarios, rendered", () => {
         <WorkingTrace
           running
           items={buildTraceItems([...first, part("2", found)], [])}
-          revealed={2}
         />,
       );
       expect(header()).toHaveTextContent("2 steps");
@@ -705,7 +695,6 @@ describe("review scenarios, rendered", () => {
           <WorkingTrace
             running
             items={buildTraceItems([...prepared, part("3", passed)], [])}
-            revealed={3}
           />,
         );
         // The pop survives the beat's next render.
@@ -846,7 +835,6 @@ describe("review scenarios, rendered", () => {
           running={false}
           outcome="complete"
           items={buildTraceItems([part("1", failed)], [])}
-          revealed={1}
         />
       </TraceAttributionContext.Provider>,
     );
@@ -875,7 +863,6 @@ describe("review scenarios, rendered", () => {
           [part("1", failed, { result: { success: false } })],
           [],
         )}
-        revealed={1}
       />,
     );
     expect(container.querySelector('[data-chip="status"]')).toHaveTextContent(
