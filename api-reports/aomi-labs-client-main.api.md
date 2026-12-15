@@ -461,13 +461,13 @@ export type ActionHandlerEvents = {
 };
 
 // @public (undocumented)
-export type ActionRequest = Schemas$3["ActionRequest"];
+export type ActionRequest = Schemas$2["ActionRequest"];
 
 // @public (undocumented)
 export type ActionResponder = (action: SessionAction, result: ActionResult, idempotencyKey: string) => Promise<SessionAction>;
 
 // @public (undocumented)
-export type ActionResult = Schemas$3["ActionResult"];
+export type ActionResult = Schemas$2["ActionResult"];
 
 // @public (undocumented)
 export type ActionResultFor<Type extends ActionType> = Type extends "sign" ? Extract<ActionResult, {
@@ -571,7 +571,7 @@ export interface AgentRunResult extends SendResult {
 }
 
 // @public (undocumented)
-export type AgentSession = Schemas$3["Session"];
+export type AgentSession = Schemas$2["Session"];
 
 // @public
 export type AgentTarget = {
@@ -587,6 +587,7 @@ export class AgentTransport {
     poll(sessionId: string, options?: {
         cursor?: string;
         waitMs?: number;
+        signal?: AbortSignal;
     }): Promise<EventPage>;
     // (undocumented)
     respondToAction(sessionId: string, actionId: string, revision: number, result: ActionResult, idempotencyKey?: string): Promise<SessionAction>;
@@ -597,6 +598,7 @@ export class AgentTransport {
         idempotencyKey?: string;
         paymentSignature?: string;
         apiKey?: string;
+        signal?: AbortSignal;
     }): Promise<EventPage>;
     steer(sessionId: string, message: string, idempotencyKey?: string): Promise<EventPage>;
     // (undocumented)
@@ -605,6 +607,9 @@ export class AgentTransport {
         signal: AbortSignal;
     }, onFrame: (event: string, data: unknown) => void): Promise<void>;
 }
+
+// @public (undocumented)
+export type AgentWalletId = Id<"agent-wallet">;
 
 // @public
 export const ALCHEMY_CHAIN_SLUGS: Record<number, string>;
@@ -621,16 +626,42 @@ export class Aomi {
     readonly builder: {
         credits: AccountCreditsTransport;
     };
+    // (undocumented)
+    readonly builds: CodeMode["builds"];
+    // (undocumented)
+    readonly call: <T = unknown>(tool: string | Tool, args: Record<string, unknown>, options?: RunOptions & {
+        simulate?: "evm" | "svm";
+    }) => Promise<RunResult<T>>;
+    // (undocumented)
+    readonly chat: (text: string, options?: Omit<AgentRunOptions, "sessionId">) => Turn;
     readonly commits: AomiCommits;
     // (undocumented)
     readonly pipeline: AomiPipeline;
     // (undocumented)
     readonly raw: AomiClient;
     // (undocumented)
+    readonly run: <T = unknown>(input: RunInput) => Promise<RunResult<T>>;
+    // (undocumented)
+    readonly thread: (id?: ThreadId) => Thread;
+    // (undocumented)
+    readonly tools: CodeMode["tools"];
+    // (undocumented)
     readonly transactionSafety: TransactionSafetyTransport;
+    // (undocumented)
+    readonly tx: (input: TxInput, options?: RunOptions) => Promise<RunResult<unknown>>;
     // (undocumented)
     readonly wallet?: Wallets;
     readonly wallets: AomiWallets;
+    // (undocumented)
+    withWallet(wallet: AomiAgentWallet): Readonly<{
+        thread: (id?: ThreadId) => Thread;
+        chat: (text: string, options?: Omit<AgentRunOptions, "sessionId">) => Turn;
+        run: <T = unknown>(input: RunInput) => Promise<RunResult<T>>;
+        call: <T = unknown>(tool: string | Tool, args: Record<string, unknown>, options?: RunOptions & {
+            simulate?: "evm" | "svm";
+        }) => Promise<RunResult<T>>;
+        tx: (input: TxInput, options?: RunOptions) => Promise<RunResult<unknown>>;
+    }>;
 }
 
 // @public
@@ -773,14 +804,15 @@ export type AomiActiveWallet = components["schemas"]["ActiveWallet"];
 
 // @public (undocumented)
 export class AomiAgent {
-    constructor(raw: AomiClient["agent"], client: AomiClient, actions?: ActionCapabilities, defaultUserState?: () => UserState | undefined, commits?: CommitCapabilities);
+    constructor(raw: AomiClient["agent"], client: AomiClient, actions?: ActionCapabilities, defaultUserState?: () => UserState | undefined, commits?: CommitCapabilities, code?: CodeMode | undefined);
     openSession(sessionId: string, options?: Omit<AgentRunOptions, "sessionId">): Promise<Session>;
     // (undocumented)
     readonly raw: AomiClient["agent"];
     // (undocumented)
     run(prompt: string, options?: AgentRunOptions): AgentRun;
-    thread(id?: string, options?: {
+    thread(id?: ThreadId, options?: {
         wallet?: AomiAgentWallet;
+        agentWalletId?: string;
     }): Thread;
     readonly threads: {
         list(options?: {
@@ -810,7 +842,7 @@ export interface AomiAgentPackageResolution {
 
 // @public (undocumented)
 export type AomiAgentWallet = {
-    id: string;
+    id: AgentWalletId;
     name: string;
     paused: boolean;
     archived_at: number | null;
@@ -899,11 +931,15 @@ export type AomiAgentWalletWithdraw = {
 
 // @public
 export class AomiApiError extends AomiError {
-    constructor(status: number, code: string, message: string, retryable?: boolean, requestId?: string | undefined, details?: unknown | undefined);
+    constructor(status: number, code: string, message: string, retryable?: boolean, requestId?: string | undefined, details?: unknown | undefined, fix?: string | undefined, next?: readonly unknown[]);
     // (undocumented)
     readonly code: string;
     // (undocumented)
     readonly details?: unknown | undefined;
+    // (undocumented)
+    readonly fix?: string | undefined;
+    // (undocumented)
+    get next(): readonly unknown[];
     // (undocumented)
     readonly requestId?: string | undefined;
     // (undocumented)
@@ -992,7 +1028,7 @@ export type AomiAuthStatus = {
 };
 
 // @public (undocumented)
-export type AomiAuthStrategy = AomiOAuthStrategy | AomiBearerStrategy | AomiWalletStrategy;
+export type AomiAuthStrategy = ReturnType<typeof projectKey> | AomiOAuthStrategy | AomiBearerStrategy | AomiWalletStrategy;
 
 // @public (undocumented)
 export type AomiAuthTarget = "agent" | "pipeline";
@@ -1068,6 +1104,10 @@ export class AomiClient {
     readonly account: AccountTransport;
     // (undocumented)
     readonly agent: AgentTransport;
+    // @internal
+    readonly buildFetch?: typeof fetch;
+    // (undocumented)
+    readonly buildOrigin: string;
     clearSecrets(sessionId: string, clientId: string): Promise<AomiClearSecretsResponse>;
     deleteSecret(sessionId: string, clientId: string, name: string): Promise<AomiDeleteSecretResponse>;
     fetchAccountProfile(sessionId: string): Promise<AomiAccountProfile | null>;
@@ -1122,6 +1162,7 @@ export class AomiClient {
 
 // @public (undocumented)
 export type AomiClientOptions = {
+    apiBaseUrl?: string;
     baseUrl: string;
     fetch?: typeof fetch;
     apiKey?: string;
@@ -1138,7 +1179,7 @@ export type AomiClientType = "ts_cli" | "web_ui" | (string & {});
 // @public
 export class AomiCommits {
     constructor(client: AomiClient, capabilities?: CommitCapabilities);
-    get(ref: string, options?: {
+    get(ref: CommitId, options?: {
         signer?: CommitSigner;
     }): Promise<CommitHandle>;
 }
@@ -1292,22 +1333,6 @@ export class AomiError extends Error {
     get hint(): string | undefined;
     // (undocumented)
     readonly status?: number;
-}
-
-// @public (undocumented)
-export class AomiEvmPipeline {
-    constructor(raw: EvmPipelineTransport, client?: AomiClient | undefined, capabilities?: CommitCapabilities);
-    // (undocumented)
-    build(input: PipelineOperationBuildInput | EvmDirectInput, options?: PipelineMutationOptions): Promise<EvmBuild>;
-    // (undocumented)
-    commit(build: EvmBuild | EvmSimulatedBuild, options?: PipelineCommitOptions): Promise<EvmCommitResult>;
-    commits(preparation: EvmCommitResult, capabilities?: CommitCapabilities): CommitController;
-    // (undocumented)
-    readonly raw: EvmPipelineTransport;
-    // (undocumented)
-    simulate(build: EvmStaged | EvmStagedBuild, options?: PipelineMutationOptions): Promise<EvmBuild>;
-    // (undocumented)
-    stage(input: EvmStageInput | EvmDirectInput, options?: PipelineMutationOptions): Promise<EvmStaged>;
 }
 
 // @public (undocumented)
@@ -1524,11 +1549,6 @@ export interface AomiOperatingAccount {
 }
 
 // @public (undocumented)
-export interface AomiOperationBuildOptions extends PipelineMutationOptions {
-    chainFamily?: "evm" | "svm";
-}
-
-// @public (undocumented)
 export type AomiOptions = (AomiManagedAuthOptions | (AomiConnectionOptions & {
     auth?: never;
 })) & AomiExecutionOptions;
@@ -1687,48 +1707,15 @@ export interface AomiPackageSlot {
     status: "ready" | "missing";
 }
 
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export class AomiPipeline {
-    constructor(raw: PipelineTransport, client?: AomiClient, capabilities?: CommitCapabilities);
-    build(name: string, args: Record<string, unknown>, options?: AomiOperationBuildOptions & AomiPipelineScope): Promise<Build>;
+    constructor(raw: PipelineTransport, client: AomiClient, capabilities?: CommitCapabilities);
     // (undocumented)
-    readonly evm: AomiEvmPipeline;
+    build(name: string, args: Record<string, unknown>, options?: Scope & PipelineMutationOptions & {
+        chainFamily?: "evm" | "svm";
+    }): Promise<PortablePreview>;
     // (undocumented)
-    invoke<T = unknown>(name: string, args: Record<string, unknown>, options?: PipelineInvokeOptions & AomiPipelineScope): Promise<T>;
-    // (undocumented)
-    operations(options?: AomiPipelineScope): Promise<PipelineDirectory>;
-    packages(options?: {
-        agent?: string;
-    }): Promise<PipelineDirectory>;
-    // (undocumented)
-    readonly raw: PipelineTransport;
-    // (undocumented)
-    scope(input?: AomiPipelineScope): AomiPipelineOperationScope;
-    // (undocumented)
-    readonly svm: AomiSvmPipeline;
-}
-
-// @public
-export class AomiPipelineOperationScope {
-    constructor(raw: PipelineOperationsTransport, evm: AomiEvmPipeline, svm: AomiSvmPipeline);
-    // (undocumented)
-    build(name: string, args: Record<string, unknown>, options?: AomiOperationBuildOptions): Promise<EvmBuild | SvmBuild>;
-    // (undocumented)
-    invoke<T = unknown>(name: string, args: Record<string, unknown>, options?: PipelineInvokeOptions): Promise<T>;
-    // (undocumented)
-    operation(name: string): Promise<PipelineOperationDescriptor>;
-    // (undocumented)
-    operations(): Promise<PipelineDirectory>;
-    // (undocumented)
-    readonly raw: PipelineOperationsTransport;
-}
-
-// @public
-export interface AomiPipelineScope {
-    // (undocumented)
-    agent?: string;
-    // (undocumented)
-    package?: string;
+    scope(input?: Scope): PipelineAgentTransport | PipelinePackageTransport;
 }
 
 // @public
@@ -2109,22 +2096,6 @@ export interface AomiSimulateResponse {
     result: SimReport;
 }
 
-// @public (undocumented)
-export class AomiSvmPipeline {
-    constructor(raw: SvmPipelineTransport, client?: AomiClient | undefined, capabilities?: CommitCapabilities);
-    // (undocumented)
-    build(input: PipelineOperationBuildInput | SvmDirectInput, options?: PipelineMutationOptions): Promise<SvmBuild>;
-    // (undocumented)
-    commit(build: SvmBuild | SvmSimulatedBuild, options?: PipelineCommitOptions): Promise<SvmCommitResult>;
-    commits(preparation: SvmCommitResult, capabilities?: CommitCapabilities): CommitController;
-    // (undocumented)
-    readonly raw: SvmPipelineTransport;
-    // (undocumented)
-    simulate(build: SvmStaged | SvmStagedBuild, options?: PipelineMutationOptions): Promise<SvmBuild>;
-    // (undocumented)
-    stage(input: SvmStageInput, options?: PipelineMutationOptions): Promise<SvmStaged>;
-}
-
 // @public
 export type AomiThreadWallet = {
     active_wallet: AomiActiveWallet;
@@ -2429,27 +2400,133 @@ export type BetterAuthTokenResponse = {
     userId?: string;
 };
 
-// @public
+// @public (undocumented)
 export class Build {
-    constructor(raw: EvmBuild | SvmBuild, open: (result: EvmCommitResult | SvmCommitResult) => CommitHandle);
+    constructor(transport: BuildHttp, preview: Preview, cap?: BuildCapability);
     // (undocumented)
-    get actions(): (EvmPresentedAction | SvmPresentedAction)[];
-    get approvals(): PipelineApprovalChange[];
-    get balanceChanges(): PipelineBalanceChange[];
+    get actions(): {
+        retrieve: {
+            available: boolean;
+            reason: string | undefined;
+        };
+        review: {
+            available: boolean;
+            reason: string | undefined;
+        };
+        commit: {
+            available: boolean;
+            reason: string | undefined;
+        };
+    };
     // (undocumented)
-    get chainFamily(): "evm" | "svm";
-    commit(options?: PipelineCommitOptions): Promise<CommitHandle>;
+    get can(): {
+        retrieve: boolean;
+        review: boolean;
+        commit: boolean;
+    };
+    // (undocumented)
+    get chain(): string;
+    commit(options?: Checkout): Promise<CommitHandle>;
     // (undocumented)
     get digest(): string;
-    get expiresAt(): number;
     // (undocumented)
-    readonly raw: EvmBuild | SvmBuild;
+    get effects(): {
+        balances: components["schemas"]["PipelineBalanceChange"][];
+        approvals: components["schemas"]["PipelineApprovalChange"][];
+    } | null | undefined;
     // (undocumented)
-    get simulation(): PipelineSimulation;
+    get expiresAt(): number | null | undefined;
+    exportHandle(): BuildHandle;
+    // (undocumented)
+    get fees(): {
+        fees: components["schemas"]["PipelineFeeEstimate"][];
+        gas: components["schemas"]["PipelineGasEstimate"] | null;
+    } | null | undefined;
+    // (undocumented)
+    get id(): BuildId;
+    // (undocumented)
+    get network(): string | null | undefined;
+    // (undocumented)
+    get policy(): {
+        guard?: {
+            mode: components["schemas"]["TransactionSafetyMode"];
+            eligibility: "eligible" | "blocked" | "waiting" | "unavailable";
+            reason_code: string;
+        };
+        passes: boolean;
+        blocked_by?: string[];
+        fix?: string;
+    };
+    // (undocumented)
+    get price(): {
+        asset: "USDC";
+        amountAtomic: string | null;
+        amount: string | null;
+    };
+    // (undocumented)
+    get purchased(): boolean;
+    // (undocumented)
+    refresh(options?: RequestOptions): Promise<this>;
+    // (undocumented)
+    retrieve(options?: Checkout): Promise<Purchase>;
+    // (undocumented)
+    get reviewUrl(): string | undefined;
+    // (undocumented)
+    get sender(): string | null | undefined;
+    // (undocumented)
+    get signer(): {
+        address: string;
+        custody: "external" | "aomi";
+        yours?: boolean;
+        label?: string;
+        approve_url?: string;
+    } | undefined;
+    // (undocumented)
+    get state(): "ready" | "expired" | "committed" | "purchased";
+    // (undocumented)
+    toJSON(): {
+        id: BuildId;
+        digest: string;
+        state: "ready" | "expired" | "committed" | "purchased";
+        chain: string;
+        sender: string | null | undefined;
+        price: {
+            asset: "USDC";
+            amountAtomic: string | null;
+            amount: string | null;
+        };
+        expiresAt: number | null | undefined;
+    };
+    // (undocumented)
+    get transactions(): {
+        id: number;
+        summary: string;
+        details?: string | null;
+        kind: string;
+        protocol?: string | null;
+        signer?: string;
+        broadcaster?: string | null;
+    }[];
+    // (undocumented)
+    get warnings(): string[];
 }
 
 // @public (undocumented)
+export type BuildCapability = Id<"build-capability">;
+
+// @public (undocumented)
 export function buildFeeAAWalletCall(fee: AomiSimulateFee, chainId: number): AAWalletCall | null;
+
+// @public (undocumented)
+export type BuildHandle = {
+    id: BuildId;
+    digest: string;
+    cap?: BuildCapability;
+    origin: string;
+};
+
+// @public (undocumented)
+export type BuildId = Id<"build">;
 
 // @public
 export function buildSiweMessage(input: SiweMessageInput): string;
@@ -2671,7 +2748,7 @@ export class CommitExpiredError extends AomiApiError {
 
 // @public
 export class CommitHandle {
-    constructor(ref: string, controller: CommitController);
+    constructor(ref: CommitId, controller: CommitController);
     approve(shown?: CommitRefView): Promise<CommitRefView>;
     get batch(): CommitRefView[];
     canSign(signer?: CommitSigner): boolean;
@@ -2685,7 +2762,7 @@ export class CommitHandle {
     // (undocumented)
     get recoveryRecord(): CommitRecoveryRecord | undefined;
     // (undocumented)
-    readonly ref: string;
+    readonly ref: CommitId;
     refresh(): Promise<CommitRefView>;
     reject(): Promise<CommitRefView>;
     get review(): CommitReview | undefined;
@@ -2702,6 +2779,9 @@ export class CommitHandle {
     subscribe(listener: () => void): () => void;
     get view(): CommitRefView;
 }
+
+// @public (undocumented)
+export type CommitId = Id<"commit">;
 
 // @public (undocumented)
 export type CommitKind = `${"evm" | "svm"}_${"tx" | "message"}`;
@@ -2762,7 +2842,7 @@ export type CommitRecoveryStore = {
 };
 
 // @public
-export type CommitRefView = CommitView & Omit<Schemas$1["CommitRefView"], keyof Schemas$1["CommitView"]>;
+export type CommitRefView = CommitView & Omit<Schemas_2["CommitRefView"], keyof Schemas_2["CommitView"]>;
 
 // @public
 export type CommitReview = Exclude<ActionRequest, {
@@ -2820,10 +2900,10 @@ export type CommitWalletAttemptView = components["schemas"]["CommitWalletAttempt
 export function conciseSkillDescription(description: string): string;
 
 // @public (undocumented)
-export type ContextCompactedEvent = Schemas$3["ContextCompactedEvent"];
+export type ContextCompactedEvent = Schemas$2["ContextCompactedEvent"];
 
 // @public (undocumented)
-export type ContextCompactingEvent = Schemas$3["ContextCompactingEvent"];
+export type ContextCompactingEvent = Schemas$2["ContextCompactingEvent"];
 
 // @public
 export function createAccountBearerProvider(input: AccountBearerProviderOptions): AccountBearerProvider;
@@ -2956,67 +3036,15 @@ export function ensureSvmWalletBound(client: AomiClient, wallet: string, signMes
 export function ensureSvmWalletBoundVia(post: AuthorizationPoster, wallet: string, signMessage: (message: Uint8Array) => Promise<Uint8Array>): Promise<AomiEnsureBoundResult>;
 
 // @public (undocumented)
-type ErrorEvent_2 = Schemas$3["ErrorEvent"];
+type ErrorEvent_2 = Schemas$2["ErrorEvent"];
 export { ErrorEvent_2 as ErrorEvent }
 
 // @public (undocumented)
-type Event_2 = Schemas$3["ConcreteEvent"];
+type Event_2 = Schemas$2["ConcreteEvent"];
 export { Event_2 as Event }
 
 // @public (undocumented)
-export type EventPage = Schemas$3["EventPage"];
-
-// @public (undocumented)
-export class EvmBuild {
-    constructor(raw: EvmSimulatedBuild, transport: EvmPipelineTransport);
-    // (undocumented)
-    get actions(): EvmPresentedAction[];
-    get approvals(): PipelineApprovalChange[];
-    // (undocumented)
-    get attestation(): string;
-    get balanceChanges(): PipelineBalanceChange[];
-    // (undocumented)
-    commit(options?: PipelineCommitOptions): Promise<EvmCommitResult>;
-    // (undocumented)
-    get digest(): string;
-    // (undocumented)
-    get expiresAt(): number;
-    // (undocumented)
-    get origin(): PipelineBuildOrigin;
-    // (undocumented)
-    readonly raw: EvmSimulatedBuild;
-    // (undocumented)
-    get simulation(): PipelineSimulation;
-    // (undocumented)
-    get status(): "simulated";
-    // (undocumented)
-    get summary(): PipelineActionSummary | undefined;
-    // (undocumented)
-    toJSON(): EvmSimulatedBuild;
-    // (undocumented)
-    get version(): 4;
-}
-
-// @public (undocumented)
-export interface EvmCall extends Omit<EvmCallInput, "value" | "gas"> {
-    // (undocumented)
-    gas?: string;
-    // (undocumented)
-    value?: string;
-}
-
-// @public (undocumented)
-export interface EvmCallInput {
-    // (undocumented)
-    data?: `0x${string}`;
-    // (undocumented)
-    description?: string;
-    // (undocumented)
-    gas?: bigint | string;
-    // (undocumented)
-    to: `0x${string}`;
-    value?: bigint | string;
-}
+export type EventPage = Schemas$2["EventPage"];
 
 // @public
 export type EvmCommitMessage = EvmMessageCommit["message"];
@@ -3030,16 +3058,6 @@ export type EvmCommitTransaction = Extract<SignableCommit, {
 }>["transaction"];
 
 // @public
-export interface EvmDirectInput extends PipelineExecutionScope {
-    // (undocumented)
-    calls: EvmCallInput[];
-    // (undocumented)
-    chainId: number;
-    // (undocumented)
-    description?: string;
-}
-
-// @public
 export type EvmMessageCommit = SignableOf<"evm_message">;
 
 // @public (undocumented)
@@ -3048,36 +3066,7 @@ export class EvmPipelineTransport extends ChainPipelineTransport<EvmStageInput, 
 }
 
 // @public (undocumented)
-export type EvmPresentedAction = EvmStagedAction & {
-    chainFamily: "evm";
-};
-
-// @public (undocumented)
-export interface EvmSimulatedBuild {
-    // (undocumented)
-    actions: EvmStagedAction[];
-    // (undocumented)
-    attestation: string;
-    // (undocumented)
-    digest: string;
-    // (undocumented)
-    expiresAt: number;
-    // (undocumented)
-    family: "evm";
-    readonly guardEvidence?: Record<string, unknown>;
-    // (undocumented)
-    origin: PipelineBuildOrigin;
-    // (undocumented)
-    simulation: PipelineSimulation;
-    // (undocumented)
-    status: "simulated";
-    // (undocumented)
-    summary?: PipelineActionSummary;
-    // (undocumented)
-    transactionSafetyMode?: TransactionSafetyMode;
-    // (undocumented)
-    version: 4;
-}
+export type EvmSimulatedBuild = Simulated<EvmEnvelope>;
 
 // @public
 export interface EvmStageActionInput {
@@ -3105,31 +3094,6 @@ export interface EvmStageActionInput {
     value?: bigint | string;
 }
 
-// @public (undocumented)
-export class EvmStaged {
-    constructor(raw: EvmStagedBuild, transport: EvmPipelineTransport);
-    // (undocumented)
-    get actions(): EvmPresentedAction[];
-    // (undocumented)
-    get attestation(): string;
-    // (undocumented)
-    get digest(): string;
-    // (undocumented)
-    get expiresAt(): number;
-    // (undocumented)
-    get origin(): PipelineBuildOrigin;
-    // (undocumented)
-    readonly raw: EvmStagedBuild;
-    // (undocumented)
-    simulate(options?: PipelineMutationOptions): Promise<EvmBuild>;
-    // (undocumented)
-    get status(): "staged";
-    // (undocumented)
-    toJSON(): EvmStagedBuild;
-    // (undocumented)
-    get version(): 4;
-}
-
 // @public
 export interface EvmStagedAction extends StagedRecord {
     // (undocumented)
@@ -3151,27 +3115,7 @@ export interface EvmStagedAction extends StagedRecord {
 }
 
 // @public (undocumented)
-export interface EvmStagedBuild {
-    // (undocumented)
-    actions: EvmStagedAction[];
-    // (undocumented)
-    attestation: string;
-    // (undocumented)
-    digest: string;
-    // (undocumented)
-    expiresAt: number;
-    // (undocumented)
-    family: "evm";
-    readonly guardEvidence?: Record<string, unknown>;
-    // (undocumented)
-    origin: PipelineBuildOrigin;
-    // (undocumented)
-    status: "staged";
-    // (undocumented)
-    transactionSafetyMode?: TransactionSafetyMode;
-    // (undocumented)
-    version: 4;
-}
+export type EvmStagedBuild = Staged<EvmEnvelope>;
 
 // @public (undocumented)
 export interface EvmStageInput extends PipelineExecutionScope {
@@ -3374,7 +3318,7 @@ export function handlePaymentChallenges(request: Request, initialResponse: Respo
 export const hasPolicies: (rules: AomiPolicySet) => boolean;
 
 // @public (undocumented)
-export type InterruptIntent = Schemas$3["InterruptIntent"];
+export type InterruptIntent = Schemas$2["InterruptIntent"];
 
 // @public
 export function isAgentSlug(value: string): boolean;
@@ -3558,7 +3502,7 @@ export type MessageCommitReview = SignCommitReview & {
 };
 
 // @public (undocumented)
-type MessageEvent_2 = Schemas$3["MessageEvent"];
+type MessageEvent_2 = Schemas$2["MessageEvent"];
 export { MessageEvent_2 as MessageEvent }
 
 // @public
@@ -3823,6 +3767,19 @@ export class PartialWalletExecutionError extends Error {
     readonly partial: PartialWalletExecution;
 }
 
+// @public (undocumented)
+export type Payment = {
+    method: "credits" | "project" | ReturnType<typeof x402>;
+    maxPrice: string;
+};
+
+// @public (undocumented)
+export class PaymentRequired extends AomiApiError {
+    constructor(code: string, message: string, response: Response, fix?: string, next?: unknown[]);
+    // (undocumented)
+    get x402(): string | null;
+}
+
 // @public
 export type PaymentTerms = {
     amount: string;
@@ -3883,13 +3840,7 @@ export type PipelineAssetStandard = NonNullable<PipelineBalanceChange["standard"
 export type PipelineBalanceChange = Schemas["PipelineBalanceChange"];
 
 // @public
-export interface PipelineBuildOrigin {
-    // (undocumented)
-    agent: string;
-    // (undocumented)
-    packages?: string[];
-    thread: string;
-}
+export type PipelineBuildOrigin = Schemas["PipelineBuild"]["origin"];
 
 // @public (undocumented)
 export interface PipelineCommitOptions extends PipelineMutationOptions {
@@ -3897,18 +3848,10 @@ export interface PipelineCommitOptions extends PipelineMutationOptions {
 }
 
 // @public
-export interface PipelineCommitResult<Family extends "evm" | "svm" = "evm" | "svm"> {
-    // (undocumented)
-    commits: CommitView[];
-    // (undocumented)
-    digest: string;
-    // (undocumented)
+export type PipelineCommitResult<Family extends "evm" | "svm" = "evm" | "svm"> = Omit<Schemas["PipelineCommitResult"], "family" | "result"> & {
     family: Family;
     result: Record<string, unknown>;
-    // (undocumented)
-    status: "committed";
-    thread_id: string;
-}
+};
 
 // @public (undocumented)
 export interface PipelineDirectory {
@@ -4113,12 +4056,24 @@ export function projectCommitLifecycle(view: CommitView, phase?: CommitSubmissio
 // @public
 export function projectConversationEvents(events: readonly Event_2[]): Event_2[];
 
+// @public
+export function projectKey(key: string): {
+    kind: "project";
+    getKey: () => string;
+};
+
 // @public (undocumented)
 export type ProviderCredential = {
     provider: string;
     tokenKind?: string;
     providerToken: string;
     keyId?: string;
+};
+
+// @public (undocumented)
+export type Purchase = {
+    transactions: Wire$1["BuildPurchase"]["txs"];
+    receipt: Wire$1["BuildPurchase"]["receipt"];
 };
 
 // @public (undocumented)
@@ -4149,7 +4104,7 @@ export type ResolvedAccountLink = {
 };
 
 // @public (undocumented)
-export type RespondToActionIntent = Schemas$3["RespondToActionIntent"];
+export type RespondToActionIntent = Schemas$2["RespondToActionIntent"];
 
 // @public
 export function reviewEligibility(request: ActionRequest | undefined): {
@@ -4213,6 +4168,43 @@ export const robinhood: {
     verifyHash?: ((client: viem.Client, parameters: viem.VerifyHashActionParameters) => Promise<viem.VerifyHashActionReturnType>) | undefined;
 };
 
+// @public (undocumented)
+export type RunInput = RunOptions & ({
+    program: string;
+    plan?: never;
+} | {
+    plan: {
+        readonly stmts: readonly object[];
+    };
+    program?: never;
+});
+
+// @public (undocumented)
+export type RunOptions = RequestOptions & {
+    agentWalletId?: AgentWalletId;
+    session?: ThreadId;
+    intent?: string;
+    sender?: string;
+    agent?: string;
+    packages?: string[];
+    replay?: BuildHandle;
+};
+
+// @public (undocumented)
+export class RunResult<T = unknown> {
+    constructor(value: T | null | undefined, builds: readonly Build[], warnings: readonly string[], replayed?: boolean);
+    // (undocumented)
+    readonly builds: readonly Build[];
+    // (undocumented)
+    readonly replayed: boolean;
+    // (undocumented)
+    singleBuild(): Build;
+    // (undocumented)
+    readonly value: T | null | undefined;
+    // (undocumented)
+    readonly warnings: readonly string[];
+}
+
 // @public
 export function safeEnv(read: () => string | undefined): string | undefined;
 
@@ -4256,6 +4248,8 @@ export class Session {
     close(): void;
     // (undocumented)
     readonly commits: CommitController;
+    // @internal
+    completedBuilds(): Promise<Pick<EventPage, "builds" | "cap">>;
     // (undocumented)
     fetchCurrentState(): Promise<void>;
     // (undocumented)
@@ -4270,6 +4264,8 @@ export class Session {
     readonly sessionId: string;
     setActiveWallet(active: AomiActiveWallet): void;
     // (undocumented)
+    readonly signal?: AbortSignal;
+    // (undocumented)
     startStreaming(): void;
     steer(message: string): Promise<boolean>;
     // (undocumented)
@@ -4283,7 +4279,7 @@ export class Session {
 }
 
 // @public (undocumented)
-export type SessionAction = Schemas$3["Action"];
+export type SessionAction = Schemas$2["Action"];
 
 // @public
 export type SessionApprovalFields = {
@@ -4292,6 +4288,9 @@ export type SessionApprovalFields = {
 
 // @public (undocumented)
 export type SessionOptions = {
+    agentWalletId?: string;
+    sender?: string;
+    signal?: AbortSignal;
     commits?: CommitCapabilities;
     sessionId?: string;
     target?: AgentTarget;
@@ -4305,7 +4304,7 @@ export type SessionOptions = {
 };
 
 // @public (undocumented)
-export type SessionPage = Schemas$3["SessionPage"];
+export type SessionPage = Schemas$2["SessionPage"];
 
 // @public (undocumented)
 export type SessionRuntimeOptions = {
@@ -4504,7 +4503,7 @@ export type SponsorshipPaymasterServiceContext = Record<string, unknown> & {
 };
 
 // @public (undocumented)
-export type StartTurnIntent = Schemas$3["StartTurnIntent"];
+export type StartTurnIntent = Schemas$2["StartTurnIntent"];
 
 // @public
 export type StepDecoder<T> = (input: ToolStepInput) => T;
@@ -4604,37 +4603,6 @@ export type SvmAccountMeta = Schemas["AssembledSvmInstruction"]["accounts"][numb
 export type SvmAssembledAccountMeta = SvmAccountMeta;
 
 // @public (undocumented)
-export class SvmBuild {
-    constructor(raw: SvmSimulatedBuild, transport: SvmPipelineTransport);
-    // (undocumented)
-    get actions(): SvmPresentedAction[];
-    get approvals(): PipelineApprovalChange[];
-    // (undocumented)
-    get attestation(): string;
-    get balanceChanges(): PipelineBalanceChange[];
-    // (undocumented)
-    commit(options?: PipelineCommitOptions): Promise<SvmCommitResult>;
-    // (undocumented)
-    get digest(): string;
-    // (undocumented)
-    get expiresAt(): number;
-    // (undocumented)
-    get origin(): PipelineBuildOrigin;
-    // (undocumented)
-    readonly raw: SvmSimulatedBuild;
-    // (undocumented)
-    get simulation(): PipelineSimulation;
-    // (undocumented)
-    get status(): "simulated";
-    // (undocumented)
-    get summary(): PipelineActionSummary | undefined;
-    // (undocumented)
-    toJSON(): SvmSimulatedBuild;
-    // (undocumented)
-    get version(): 4;
-}
-
-// @public (undocumented)
 export type SvmBuildAction = SvmStagedAction;
 
 // @public
@@ -4642,9 +4610,6 @@ export type SvmCluster = "solana:mainnet" | "solana:devnet" | "solana:testnet";
 
 // @public (undocumented)
 export type SvmCommitResult = PipelineCommitResult<"svm">;
-
-// @public (undocumented)
-export type SvmDirectInput = SvmStageInput;
 
 // @public (undocumented)
 export type SvmInstruction = {
@@ -4692,60 +4657,7 @@ export class SvmPipelineTransport extends ChainPipelineTransport<SvmStageInput, 
 }
 
 // @public (undocumented)
-export type SvmPresentedAction = SvmStagedAction & {
-    chainFamily: "svm";
-};
-
-// @public (undocumented)
-export interface SvmSimulatedBuild {
-    // (undocumented)
-    actions: SvmStagedAction[];
-    // (undocumented)
-    attestation: string;
-    // (undocumented)
-    digest: string;
-    // (undocumented)
-    expiresAt: number;
-    // (undocumented)
-    family: "svm";
-    // (undocumented)
-    origin: PipelineBuildOrigin;
-    // (undocumented)
-    simulation: PipelineSimulation;
-    // (undocumented)
-    status: "simulated";
-    // (undocumented)
-    summary?: PipelineActionSummary;
-    // (undocumented)
-    transactionSafetyMode?: TransactionSafetyMode;
-    // (undocumented)
-    version: 4;
-}
-
-// @public (undocumented)
-export class SvmStaged {
-    constructor(raw: SvmStagedBuild, transport: SvmPipelineTransport);
-    // (undocumented)
-    get actions(): SvmPresentedAction[];
-    // (undocumented)
-    get attestation(): string;
-    // (undocumented)
-    get digest(): string;
-    // (undocumented)
-    get expiresAt(): number;
-    // (undocumented)
-    get origin(): PipelineBuildOrigin;
-    // (undocumented)
-    readonly raw: SvmStagedBuild;
-    // (undocumented)
-    simulate(options?: PipelineMutationOptions): Promise<SvmBuild>;
-    // (undocumented)
-    get status(): "staged";
-    // (undocumented)
-    toJSON(): SvmStagedBuild;
-    // (undocumented)
-    get version(): 4;
-}
+export type SvmSimulatedBuild = Simulated<SvmEnvelope>;
 
 // @public
 export type SvmStagedAction = StagedRecord & {
@@ -4769,26 +4681,7 @@ export type SvmStagedAction = StagedRecord & {
 });
 
 // @public (undocumented)
-export interface SvmStagedBuild {
-    // (undocumented)
-    actions: SvmStagedAction[];
-    // (undocumented)
-    attestation: string;
-    // (undocumented)
-    digest: string;
-    // (undocumented)
-    expiresAt: number;
-    // (undocumented)
-    family: "svm";
-    // (undocumented)
-    origin: PipelineBuildOrigin;
-    // (undocumented)
-    status: "staged";
-    // (undocumented)
-    transactionSafetyMode?: TransactionSafetyMode;
-    // (undocumented)
-    version: 4;
-}
+export type SvmStagedBuild = Staged<SvmEnvelope>;
 
 // @public (undocumented)
 export type SvmStageInput = PipelineExecutionScope & ({
@@ -4862,16 +4755,16 @@ export interface SvmWallet {
 }
 
 // @public (undocumented)
-export type TaskActivityEvent = Schemas$3["TaskActivityEvent"];
+export type TaskActivityEvent = Schemas$2["TaskActivityEvent"];
 
 // @public (undocumented)
-export type TaskCompletedEvent = Schemas$3["TaskCompletedEvent"];
+export type TaskCompletedEvent = Schemas$2["TaskCompletedEvent"];
 
 // @public (undocumented)
-export type TaskPhaseEvent = Schemas$3["TaskPhaseEvent"];
+export type TaskPhaseEvent = Schemas$2["TaskPhaseEvent"];
 
 // @public (undocumented)
-export type TaskStartedEvent = Schemas$3["TaskStartedEvent"];
+export type TaskStartedEvent = Schemas$2["TaskStartedEvent"];
 
 // @public
 export type TelegramLinkIdentity = {
@@ -4897,16 +4790,17 @@ export type TelegramLinkResult = LinkResultShared & {
 
 // @public
 export class Thread {
-    constructor(id: string, start: (text: string, threadId: string, options?: Omit<AgentRunOptions, "sessionId">) => AgentRun, open: (ref: string) => Promise<CommitHandle>, agent: AgentTransport);
+    constructor(id: ThreadId, start: (text: string, threadId: string, options?: Omit<AgentRunOptions, "sessionId">) => AgentRun, open: (ref: string) => Promise<CommitHandle>, agent: AgentTransport, code?: CodeMode | undefined, agentWalletId?: string | undefined);
     history(): Promise<ThreadHistory>;
     // (undocumented)
     history<T>(options: {
         decode: StepDecoder<T>;
     }): Promise<ThreadHistory<T>>;
     // (undocumented)
-    readonly id: string;
+    readonly id: ThreadId;
     // (undocumented)
     rename(title: string): Promise<ThreadSummary>;
+    run<T = unknown>(input: RunInput): Promise<RunResult<T>>;
     send(text: string, options?: Omit<AgentRunOptions, "sessionId">): Turn;
 }
 
@@ -4934,14 +4828,17 @@ export type ThreadHistoryTurn<S = ToolStep> = {
     seconds: number;
 };
 
+// @public (undocumented)
+export type ThreadId = Id<"thread">;
+
 // @public
-export type ThreadOrigin = Schemas$1["ThreadOrigin"];
+export type ThreadOrigin = Schemas_2["ThreadOrigin"];
 
 // @public
 export type ThreadSummary = AgentSession;
 
 // @public (undocumented)
-export type TitleEvent = Schemas$3["TitleEvent"];
+export type TitleEvent = Schemas$2["TitleEvent"];
 
 // @public (undocumented)
 export function toAAWalletCall(payload: WalletTxPayload, defaultChainId?: number): AAWalletCall;
@@ -4953,10 +4850,13 @@ export function toAAWalletCalls(payload: WalletTxPayload, defaultChainId?: numbe
 export function toBaseUnits(human: string, decimals: number): string | null;
 
 // @public (undocumented)
-export type ToolCompleteEvent = Schemas$3["ToolCompleteEvent"];
+export type Tool = Wire["CatalogTool"];
 
 // @public (undocumented)
-export type ToolOutputTrimmedEvent = Schemas$3["ToolOutputTrimmedEvent"];
+export type ToolCompleteEvent = Schemas$2["ToolCompleteEvent"];
+
+// @public (undocumented)
+export type ToolOutputTrimmedEvent = Schemas$2["ToolOutputTrimmedEvent"];
 
 // @public
 export type ToolStep = {
@@ -4967,7 +4867,7 @@ export type ToolStep = {
 };
 
 // @public (undocumented)
-export type ToolUpdateEvent = Schemas$3["ToolUpdateEvent"];
+export type ToolUpdateEvent = Schemas$2["ToolUpdateEvent"];
 
 // @public
 export function toViemSignMessageArgs(payload: WalletEip712Payload): ViemSignMessageArgs | null;
@@ -4982,22 +4882,22 @@ export const TRANSACTION_SAFETY_NAMES: Record<TransactionSafetyMode, {
 }>;
 
 // @public (undocumented)
-export type TransactionSafetyAssessment = Schemas$2["GuardAssessment"];
+export type TransactionSafetyAssessment = Schemas$1["GuardAssessment"];
 
 // @public (undocumented)
-export type TransactionSafetyDecision = Schemas$2["TransactionSafetyDecision"];
+export type TransactionSafetyDecision = Schemas$1["TransactionSafetyDecision"];
 
 // @public (undocumented)
-export type TransactionSafetyMode = Schemas$2["TransactionSafetyMode"];
+export type TransactionSafetyMode = Schemas$1["TransactionSafetyMode"];
 
 // @public (undocumented)
-export type TransactionSafetyPolicy = Schemas$2["TransactionSafetyPolicy"];
+export type TransactionSafetyPolicy = Schemas$1["TransactionSafetyPolicy"];
 
 // @public (undocumented)
 export function transactionSafetyPolicy(value: unknown): TransactionSafetyPolicy;
 
 // @public (undocumented)
-export type TransactionSafetyProjection = Schemas$2["TransactionSafetyProjection"];
+export type TransactionSafetyProjection = Schemas$1["TransactionSafetyProjection"];
 
 // @public
 export class TransactionSafetyTransport {
@@ -5014,8 +4914,13 @@ export class TransactionSafetyTransport {
 
 // @public
 export class Turn implements PromiseLike<TurnResult> {
-    constructor(run: AgentRun, open: (ref: string) => Promise<CommitHandle>);
+    constructor(run: AgentRun, open: (ref: string) => Promise<CommitHandle>, thread: Thread, code?: CodeMode);
     interrupt(): Promise<void>;
+    readonly on: AgentRun["on"];
+    // (undocumented)
+    readonly reject: AgentRun["reject"];
+    // (undocumented)
+    readonly respond: AgentRun["respond"];
     steps(): AsyncIterable<ToolStep>;
     // (undocumented)
     steps<T>(options: {
@@ -5023,6 +4928,8 @@ export class Turn implements PromiseLike<TurnResult> {
     }): AsyncIterable<T>;
     // (undocumented)
     then<TResult1 = TurnResult, TResult2 = never>(onfulfilled?: ((value: TurnResult) => TResult1 | PromiseLike<TResult1>) | null, onrejected?: ((reason: unknown) => TResult2 | PromiseLike<TResult2>) | null): PromiseLike<TResult1 | TResult2>;
+    // (undocumented)
+    readonly thread: Thread;
 }
 
 // @public (undocumented)
@@ -5030,7 +4937,9 @@ export type TurnResult = {
     state: "completed" | "interrupted" | "awaiting_approval";
     reply: string;
     commits: CommitHandle[];
-    threadId: string;
+    builds: readonly Build[];
+    singleBuild(): Build;
+    threadId: ThreadId;
     title?: string;
 };
 
@@ -5038,7 +4947,16 @@ export type TurnResult = {
 export type TurnState = TurnStateChangedEvent["state"];
 
 // @public (undocumented)
-export type TurnStateChangedEvent = Schemas$3["TurnStateChangedEvent"];
+export type TurnStateChangedEvent = Schemas$2["TurnStateChangedEvent"];
+
+// @public (undocumented)
+export type TxInput = {
+    chain: number;
+    to: string;
+    data?: string;
+    value?: string;
+    description?: string;
+};
 
 // @public
 export class TypedEventEmitter<EventMap extends Record<string, unknown> = Record<string, unknown>> {
@@ -5074,16 +4992,16 @@ export type UserInputActionRequest = Extract<ActionRequest, {
 }>;
 
 // @public (undocumented)
-export type UserInputField = Schemas$3["UserInputField"];
+export type UserInputField = Schemas$2["UserInputField"];
 
 // @public (undocumented)
-export type UserInputOption = Schemas$3["UserInputOption"];
+export type UserInputOption = Schemas$2["UserInputOption"];
 
 // @public (undocumented)
-export type UserInputRequest = Schemas$3["UserInputRequest"];
+export type UserInputRequest = Schemas$2["UserInputRequest"];
 
 // @public (undocumented)
-export type UserState = Schemas$4["UserState"];
+export type UserState = Schemas$3["UserState"];
 
 // @public (undocumented)
 export namespace UserState {
@@ -5321,7 +5239,17 @@ export function wrapFetchWithPublicApiAuthorization(input: {
     baseUrl: string;
     oauth?: AomiOAuthTokenProvider;
     guest?: GuestSessionProvider;
+    buildApi?: URL;
 }): typeof fetch;
+
+// @public (undocumented)
+export function x402(wallet: Parameters<typeof createPaymentClient>[0], terms: Required<Omit<PaymentTerms, "amount">>): {
+    kind: "x402";
+    wallet: Wallets & {
+        rpcUrls?: Partial<Record<SvmCluster, string>>;
+    };
+    terms: Required<Omit<PaymentTerms, "amount">>;
+};
 
 // (No @packageDocumentation comment for this package)
 
