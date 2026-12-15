@@ -1046,10 +1046,10 @@ describe("portal surface: per-tool scopes on the one Aomi MCP", () => {
     expect((await upstreamBearer(seen[0])).payload.grant_id).toBeUndefined();
   });
 
-  it("sends no budget on a call that does not spend, for a grant without one, or from the client", async () => {
+  it("allows proof-only MCP checkout without granting credit from client headers", async () => {
     await call(await budgeted(), "aomi_read");
     await call(await budgeted(), "aomi_chat");
-    const refused = await portal("/v1/mcp", {
+    const response = await portal("/v1/mcp", {
       method: "POST",
       headers: {
         authorization: `Bearer ${await oauthToken({ sub: "user", scope: "aomi:act", aud: `${PORTAL}/v1/mcp` })}`,
@@ -1058,9 +1058,12 @@ describe("portal surface: per-tool scopes on the one Aomi MCP", () => {
       },
       body: JSON.stringify({ jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "aomi_retrieve" } }),
     });
-    expect(refused.status).toBe(403);
-    expect(seen).toHaveLength(2);
-    for (const upstream of seen) expect(upstream.headers["x-aomi-grant-budget-microusd"]).toBeUndefined();
+    expect(response.status).toBe(200);
+    expect(seen).toHaveLength(3);
+    for (const upstream of seen.slice(0,2)) expect(upstream.headers["x-aomi-grant-budget-microusd"]).toBeUndefined();
+    expect(seen[2].headers).toMatchObject({
+      "x-aomi-proof-only":"1", "x-aomi-grant-budget-microusd":"0",
+    });
   });
 
   it.each([

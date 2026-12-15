@@ -52,6 +52,12 @@ link}`), thread-less commits (`/v1/commits/:ref/**`), the agent, pipeline
     in (`auth_source`: `session`, `cli_session`, `widget`, `oauth`), its
     class and its OAuth client, which decide portal-only writes, approvals
     and a thread's origin.
+    MCP checkout without a positive grant budget is proof-only. The edge
+    forwards a zero spending limit so a valid x402 payment can be used
+    without authorizing an account debit. REST OAuth checkout still requires
+    a budget. Both transports share the account and OAuth client's daily
+    allowance. Switch from grant-based accounting at UTC midnight or reconcile
+    earlier debits before cutover.
   - `headers.ts` and `src/kernel/{proxy,cors}.ts`: forwarding headers and
     open-widget CORS; the cookie CSRF rule is `@aomi-labs/account/csrf`.
 - `src/auth/*`: the account surface on a portal host. Better Auth
