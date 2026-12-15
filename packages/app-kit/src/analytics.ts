@@ -5,7 +5,8 @@
  * consent; declining afterwards stops capture and clears PostHog's storage.
  *
  * Collection is deliberately small: pageviews with consent-aware UTM
- * attribution, and on Portal the canonical account id after sign-in. The
+ * attribution (the first-touch campaign survives a late consent), and on
+ * Portal the canonical account id after sign-in or the guest id. The
  * pinned posthog-js SDK is a separate chunk, fetched from our own origin only
  * after consent. No
  * autocapture (element text is free text), no session recording, no surveys,
@@ -102,6 +103,50 @@ export function analyticsUrl(value: string): string {
   }
 }
 
+/** A query string's `utm_*` parameters, or null when it has none. */
+export function campaignOf(search: string): Record<string, string> | null {
+  const campaign: Record<string, string> = {};
+  for (const [key, value] of new URLSearchParams(search))
+    if (key.startsWith("utm_") && value && !(key in campaign))
+      campaign[key] = value.slice(0, 200);
+  return Object.keys(campaign).length ? campaign : null;
+}
+
+// The campaign this page was opened with, held in memory only: nothing is
+// stored before consent. PostHog takes it once consent is given, even after an
+// in-page navigation dropped it from the URL.
+const firstTouch =
+  typeof window === "undefined" ? null : campaignOf(window.location.search);
+
+/**
+ * Carries the campaign this page was opened with onto links to `hosts` (Landing
+ * to Portal: separate sites, so PostHog cannot follow the visitor). Only the
+ * `utm_*` parameters travel, in the URL; nothing is stored or sent. A link that
+ * already names a campaign keeps its own. Returns the uninstall function.
+ */
+export function forwardCampaign(hosts: readonly string[]): () => void {
+  const campaign = firstTouch;
+  if (!campaign) return () => {};
+  const onClick = (event: MouseEvent) => {
+    const link = (event.target as Element | null)?.closest?.("a[href]");
+    if (!(link instanceof HTMLAnchorElement)) return;
+    let url: URL;
+    try {
+      url = new URL(link.href);
+    } catch {
+      return;
+    }
+    if (!hosts.includes(url.host)) return;
+    if ([...url.searchParams.keys()].some((key) => key.startsWith("utm_")))
+      return;
+    for (const [key, value] of Object.entries(campaign))
+      url.searchParams.set(key, value);
+    link.href = url.toString();
+  };
+  document.addEventListener("click", onClick, true);
+  return () => document.removeEventListener("click", onClick, true);
+}
+
 const URL_PROPERTIES = new Set([
   "$current_url",
   "$referrer",
@@ -147,16 +192,31 @@ export function sanitizeCapture(
 let client: Promise<PostHog> | null = null;
 // The latest choice this page acted on; storage may be unavailable.
 let accepted = false;
+/** Who Portal says is signed in: a canonical account, or a guest. */
+export type AnalyticsAccount = { kind: "user" | "guest"; id: string } | null;
+
 // The identity Portal last asked for, applied once the client has loaded.
-let account: string | null = null;
+let account: AnalyticsAccount = null;
 
 function applyIdentity(posthog: PostHog) {
   if (posthog.has_opted_out_capturing()) return;
-  if (account === null) {
-    if (posthog.get_property("$user_state") === "identified") posthog.reset();
+  if (account?.kind === "user") {
+    if (posthog.get_distinct_id() !== account.id) posthog.identify(account.id);
     return;
   }
-  if (posthog.get_distinct_id() !== account) posthog.identify(account);
+  if (posthog.get_property("$user_state") === "identified") posthog.reset();
+  if (account === null) {
+    posthog.unregister("guest_id");
+    return;
+  }
+  // A guest stays anonymous here: identifying it would mark its person
+  // identified, and PostHog then refuses the merge into the account it signs
+  // in to (Edge's $create_alias). The guest id rides on the browser's events
+  // instead, and `guest_linked` joins this browser's campaign to the guest's
+  // server-side task events.
+  if (posthog.get_property("guest_id") === account.id) return;
+  posthog.register({ guest_id: account.id });
+  posthog.capture("guest_linked", { guest_id: account.id });
 }
 
 /** Query parameters that can carry a credential or a one-time code. */
@@ -246,6 +306,16 @@ export function useProductAnalytics(input: {
         });
         // Never geolocated, like Edge's and the Backend's events.
         posthog.register({ app, $geoip_disable: true });
+        // First touch: the campaign the visitor arrived with, kept once.
+        if (firstTouch)
+          posthog.register_once(
+            Object.fromEntries(
+              Object.entries(firstTouch).map(([key, value]) => [
+                `first_${key}`,
+                value,
+              ]),
+            ),
+          );
         return posthog;
       });
       void client.then(
@@ -280,11 +350,12 @@ export function useProductAnalytics(input: {
 }
 
 /**
- * Links this browser's anonymous visits to the signed-in account. Portal is a
- * page we own, so this is the one place identities meet. Applied when
- * analytics runs under consent, including when it starts later. `null` signs out.
+ * Links this browser's anonymous visits to the signed-in account, or names
+ * the guest it runs as. Portal is a page we own, so this is the one place
+ * identities meet. Applied when analytics runs under consent, including when
+ * it starts later. `null` signs out.
  */
-export function identifyAccount(accountId: string | null) {
-  account = accountId;
+export function identifyAccount(next: AnalyticsAccount) {
+  account = next;
   if (client) client.then(applyIdentity, () => {});
 }

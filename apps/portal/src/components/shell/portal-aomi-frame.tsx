@@ -337,7 +337,7 @@ export function PortalAomiFrame() {
   // Portal is where a visitor's analytics identity meets their account.
   useEffect(() => {
     if (account === undefined) return;
-    identifyAccount(account?.kind === "user" ? account.id : null);
+    identifyAccount(account ? { kind: account.kind, id: account.id } : null);
   }, [account]);
   const [accountFrameScope, setAccountFrameScope] = useState(() => ({
     account,

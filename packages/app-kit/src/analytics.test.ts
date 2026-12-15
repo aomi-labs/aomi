@@ -2,7 +2,12 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { analyticsUrl, sanitizeCapture, useCookieConsent } from "./analytics";
+import {
+  analyticsUrl,
+  campaignOf,
+  sanitizeCapture,
+  useCookieConsent,
+} from "./analytics";
 
 const never = () => false;
 
@@ -13,6 +18,9 @@ const posthog = vi.hoisted(() => {
     state,
     init: vi.fn(),
     register: vi.fn(),
+    register_once: vi.fn(),
+    unregister: vi.fn(),
+    capture: vi.fn(),
     identify: vi.fn((id: string) => void (state.distinctId = id)),
     reset: vi.fn(),
     opt_in_capturing: vi.fn(() => void (state.optedOut = false)),
@@ -161,7 +169,7 @@ describe("loading PostHog", () => {
 
   it("identifies an account that signed in before the client loaded", async () => {
     const analytics = await import("./analytics");
-    analytics.identifyAccount("acct_1");
+    analytics.identifyAccount({ kind: "user", id: "acct_1" });
     localStorage.setItem("aomi-cookie-consent", "accepted");
     renderHook(() =>
       analytics.useProductAnalytics({
@@ -205,5 +213,82 @@ describe("loading PostHog", () => {
     expect(posthog.reset).toHaveBeenCalled();
     expect(posthog.opt_out_capturing).toHaveBeenCalled();
     hook.unmount();
+  });
+
+  it("keeps the first-touch campaign through a late consent", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/?utm_source=x&utm_campaign=launch&code=secret",
+    );
+    const analytics = await import("./analytics");
+    // The visitor navigates in the page before accepting.
+    window.history.replaceState(null, "", "/settings");
+    localStorage.setItem("aomi-cookie-consent", "accepted");
+    renderHook(() =>
+      analytics.useProductAnalytics({
+        token: "phc_test",
+        app: "portal",
+        excluded: never,
+      }),
+    );
+    await act(async () => {});
+    expect(posthog.register_once).toHaveBeenCalledWith({
+      first_utm_source: "x",
+      first_utm_campaign: "launch",
+    });
+  });
+
+  it("names a guest on its events without identifying it", async () => {
+    const analytics = await import("./analytics");
+    analytics.identifyAccount({ kind: "guest", id: "guest_1" });
+    localStorage.setItem("aomi-cookie-consent", "accepted");
+    renderHook(() =>
+      analytics.useProductAnalytics({
+        token: "phc_test",
+        app: "portal",
+        excluded: never,
+      }),
+    );
+    await act(async () => {});
+    expect(posthog.identify).not.toHaveBeenCalled();
+    expect(posthog.register).toHaveBeenCalledWith({ guest_id: "guest_1" });
+    expect(posthog.capture).toHaveBeenCalledWith("guest_linked", {
+      guest_id: "guest_1",
+    });
+  });
+});
+
+describe("campaign forwarding", () => {
+  it("reads only utm parameters", () => {
+    expect(campaignOf("?utm_source=x&code=1&utm_medium=")).toEqual({
+      utm_source: "x",
+    });
+    expect(campaignOf("?code=1")).toBeNull();
+  });
+
+  it("carries the arrival campaign onto Portal links only", async () => {
+    window.history.replaceState(null, "", "/?utm_source=ads&utm_campaign=c1");
+    const analytics = await import("./analytics");
+    const stop = analytics.forwardCampaign(["aomi.chat"]);
+    document.body.innerHTML =
+      '<a id="portal" href="https://aomi.chat/?x=1">Chat</a>' +
+      '<a id="tagged" href="https://aomi.chat/?utm_source=own">Chat</a>' +
+      '<a id="other" href="https://example.com/">Other</a>';
+    for (const id of ["portal", "tagged", "other"]) {
+      const link = document.getElementById(id)!;
+      link.addEventListener("click", (event) => event.preventDefault());
+      link.click();
+    }
+    expect((document.getElementById("portal") as HTMLAnchorElement).href).toBe(
+      "https://aomi.chat/?x=1&utm_source=ads&utm_campaign=c1",
+    );
+    expect((document.getElementById("tagged") as HTMLAnchorElement).href).toBe(
+      "https://aomi.chat/?utm_source=own",
+    );
+    expect((document.getElementById("other") as HTMLAnchorElement).href).toBe(
+      "https://example.com/",
+    );
+    stop();
   });
 });

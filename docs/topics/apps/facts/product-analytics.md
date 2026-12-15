@@ -23,7 +23,9 @@ PostHog holds product analytics: the acquisition and activation funnels for Chat
 - Every URL an event carries keeps only its origin, path and `utm_*` parameters. PostHog keeps its state in the site's localStorage, never in a cookie, and the first URL it stores has fragments dropped and credential-bearing parameters (`code`, `state`, `token`, `return_to` and similar) masked.
 - Declining clears every `ph_*` key PostHog stored, including from an earlier visit.
 - Pages whose URL carries a capability or a code are never captured: Landing's Build review links (`/b/…`), and Portal's `/link/…`, `/oauth/…` and any `return_to` page.
-- Portal links the browser's anonymous visits to the signed-in canonical account (`identifyAccount`), also when the account loaded before PostHog did, and resets on sign-out. That is the only place browser and account identities meet; Landing visits are not linked to accounts.
+- The campaign a page was opened with (its `utm_*` parameters) is held in memory, never stored, until consent. Once PostHog starts it registers it once as `first_utm_*` super properties, so the first touch survives a consent given after an in-page navigation. A full-page redirect before consent (an OAuth round trip) loses it.
+- Landing carries the campaign it was opened with onto its links to Portal (`forwardCampaign`): only the `utm_*` parameters travel, in the URL, and a link that names its own campaign keeps it.
+- Portal links the browser's anonymous visits to the signed-in canonical account (`identifyAccount`), also when the account loaded before PostHog did, and resets on sign-out. A guest is not identified (an identified guest person could no longer merge into its account through Edge's `$create_alias`): its id is registered as the `guest_id` property and sent once as `guest_linked`, which joins the browser's campaign to the guest's server-side task events. That is the only place browser and account identities meet; Landing visits are not linked to accounts.
 
 ## Server (Edge)
 
@@ -39,4 +41,4 @@ Edge owns authentication events. They are keyed by the canonical account id, car
 
 `method` is one of `evm_wallet`, `solana_wallet`, `provider`, `social`, `other`. `client` is the CIMD client's host or the registered client name reduced to a lowercase `[a-z0-9._/-]` token of at most 64 characters.
 
-Each event's PostHog `uuid` is derived from its deduplication key (the session, the Better Auth user, the grant's token id, or the merged guest) and its timestamp is when the fact happened, so a replayed event is stored once. Backend task outcomes (`task_completed`) are product-mono's.
+Each event's PostHog `uuid` is derived from its deduplication key (the session, the Better Auth user, the grant's token id, or the merged guest) and its timestamp is when the fact happened, so a replayed event is stored once. Backend task and commit outcomes (`task_started`, `task_finished`, `commit_finished`) are product-mono's.
