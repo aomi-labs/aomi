@@ -236,7 +236,11 @@ describe("loading PostHog", () => {
     expect(posthog.register_once).toHaveBeenCalledWith({
       first_utm_source: "x",
       first_utm_campaign: "launch",
+      first_touch_at: expect.stringMatching(/^\d{4}-\d\d-\d\dT/),
     });
+    // The visit's time, from page load, not the later consent.
+    const at = Date.parse(posthog.register_once.mock.calls[0]![0].first_touch_at);
+    expect(at).toBeLessThanOrEqual(Date.now());
   });
 
   it("names a guest on its events without identifying it", async () => {

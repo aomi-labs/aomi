@@ -114,9 +114,12 @@ export function campaignOf(search: string): Record<string, string> | null {
 
 // The campaign this page was opened with, held in memory only: nothing is
 // stored before consent. PostHog takes it once consent is given, even after an
-// in-page navigation dropped it from the URL.
+// in-page navigation dropped it from the URL. The time is when the page
+// opened: a visitor may start a task before accepting, and attribution counts
+// outcomes from the visit, not from the consent.
 const firstTouch =
   typeof window === "undefined" ? null : campaignOf(window.location.search);
+const firstTouchAt = new Date().toISOString();
 
 /**
  * Carries the campaign this page was opened with onto links to `hosts` (Landing
@@ -308,14 +311,15 @@ export function useProductAnalytics(input: {
         posthog.register({ app, $geoip_disable: true });
         // First touch: the campaign the visitor arrived with, kept once.
         if (firstTouch)
-          posthog.register_once(
-            Object.fromEntries(
+          posthog.register_once({
+            ...Object.fromEntries(
               Object.entries(firstTouch).map(([key, value]) => [
                 `first_${key}`,
                 value,
               ]),
             ),
-          );
+            first_touch_at: firstTouchAt,
+          });
         return posthog;
       });
       void client.then(
