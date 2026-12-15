@@ -25,6 +25,8 @@ function setup() {
     wallets: [
       {
         wallet,
+        total_usd: 6,
+        updated_at: 1710519240,
         packages: [{ package: "aomi/fluid", positions: [position] }],
         tokens: { valued: [token], unverified: [{ ...token, symbol: "SCAM" }] },
       },
@@ -44,6 +46,21 @@ function setup() {
     mentions.getSuggestions([q], 0, q.length, { signal });
   return { assets, search, mentions, searchTokens, getPortfolio, status };
 }
+it("shows a negative net balance with the sign before the currency symbol", async () => {
+  const { assets, getPortfolio } = setup();
+  getPortfolio.mockResolvedValueOnce({
+    wallets: [
+      {
+        wallet,
+        total_usd: -12.25,
+        updated_at: 1710519240,
+        packages: [],
+        tokens: { valued: [], unverified: [] },
+      },
+    ],
+  });
+  expect(await assets.portfolio()).toContain("-$12.25");
+});
 it("loads stored holdings, deduplicates registry rows and sends only retained picks", async () => {
   const { search, mentions, getPortfolio, status } = setup();
   const found = await search("$");

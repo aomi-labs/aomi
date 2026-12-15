@@ -1,8 +1,7 @@
 import { tokenChainLabel } from "@aomi-labs/client";
 import { formatUnits, parseUnits } from "viem";
-import { formatUsd } from "@/portfolio/model";
 import { traceIcon } from "@/thread/trace-icons";
-import { groupedExact, shownAmount } from "@aomi-labs/client/trace";
+import { formatUsd, groupedExact, shownAmount } from "@aomi-labs/client/trace";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { CheckIcon } from "@/icons/ui-icons";

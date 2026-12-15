@@ -1,5 +1,6 @@
 "use client";
 
+import { formatChange } from "@/lib/format-change";
 import { MarkStack } from "@/icons/mark-stack";
 import type { KeyboardEvent, ReactNode } from "react";
 import {
@@ -36,8 +37,6 @@ import { positionMark } from "@/composer/capability-composer/positions";
 import {
   changeTone,
   formatAmount,
-  formatChange,
-  formatUsd,
   kindLabel,
   activeLeg,
   legLabel,
@@ -52,7 +51,11 @@ import {
   type TokenRow,
   type Tone,
 } from "./model";
-import { plural, type PortfolioWalletInfo } from "@aomi-labs/client/trace";
+import {
+  formatUsd,
+  plural,
+  type PortfolioWalletInfo,
+} from "@aomi-labs/client/trace";
 
 /** One Phosphor icon per kind. */
 const KIND_ICONS: Record<string, IconComponent> = {

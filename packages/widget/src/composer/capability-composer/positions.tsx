@@ -6,10 +6,14 @@ import {
 } from "@aomi-labs/client";
 import { StackIcon } from "@/icons/ui-icons";
 import { traceIcon, type TracePackageIcon } from "@/thread/trace-icons";
-import { addressKey, packageName, plural } from "@aomi-labs/client/trace";
+import {
+  formatUsd,
+  addressKey,
+  packageName,
+  plural,
+} from "@aomi-labs/client/trace";
 import {
   formatAmount,
-  formatUsd,
   groupDeployments,
   kindLabel,
   pickerPositions,

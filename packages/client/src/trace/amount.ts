@@ -94,3 +94,23 @@ function cutAmount(integer: string, fraction: string, round: Rounding) {
   const { whole, cut } = roundTo(integer, fraction, decimals, round);
   return cut ? `${grouped(whole)}.${cut}` : grouped(whole);
 }
+
+const usdFormat = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+const usdWhole = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  maximumFractionDigits: 0,
+});
+
+/** `$107,272.24`; `whole` drops the cents (`$107,272`). */
+export function formatUsd(value: number, whole = false): string {
+  const shown = (whole ? usdWhole : usdFormat).format(Math.abs(value));
+  return value < 0 && Math.abs(value) >= (whole ? 0.5 : 0.005)
+    ? `-${shown}`
+    : shown;
+}

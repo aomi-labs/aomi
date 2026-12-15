@@ -1,5 +1,6 @@
 "use client";
 
+import { formatChange } from "@/lib/format-change";
 import { useEffect, useMemo, useState } from "react";
 import {
   type PriceHistoryResponse,
@@ -26,13 +27,11 @@ import {
   oldest,
   changeTone,
   formatAmount,
-  formatChange,
   formatPrice,
-  formatUsd,
   tokenGroups,
   type TokenGroup,
 } from "./model";
-import { plural } from "@aomi-labs/client/trace";
+import { formatUsd, plural } from "@aomi-labs/client/trace";
 import { ChainLabel, groupAmount, TokenMark, toneText } from "./parts";
 
 const SPANS: { value: PriceHistorySpan; label: string; words: string }[] = [

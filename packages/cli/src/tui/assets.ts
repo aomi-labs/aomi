@@ -6,7 +6,11 @@ import {
   type CapabilitySelection,
   type PortfolioWallet,
 } from "@aomi-labs/client";
-import { addressKey, parseTokenSearch } from "@aomi-labs/client/trace";
+import {
+  addressKey,
+  formatUsd,
+  parseTokenSearch,
+} from "@aomi-labs/client/trace";
 import { plain } from "../trace";
 
 type Choice = CapabilitySelection & { label: string; description: string };
@@ -15,11 +19,7 @@ const usd = (amount: number | null) =>
     ? "Unpriced"
     : amount > 0 && amount < 0.01
       ? "<$0.01"
-      : "$" +
-        amount.toLocaleString("en-US", {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2,
-        });
+      : formatUsd(amount);
 const deployment = (chain: string, address: string) =>
   chain + "/" + addressKey(address);
 

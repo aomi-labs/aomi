@@ -6,6 +6,7 @@ import {
   DUST_USD,
   walletOf,
   shownAmount,
+  formatUsd,
 } from "@aomi-labs/client/trace";
 import {
   type PortfolioChain,
@@ -52,24 +53,6 @@ const knownKind = (kind: string): kind is PortfolioKind => kind in KINDS;
 export const kindLabel = (kind: string) =>
   knownKind(kind) ? KINDS[kind].label : "Position";
 
-const usdFormat = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
-const usdWhole = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  maximumFractionDigits: 0,
-});
-
-/** `$107,272.24`; `whole` drops the cents (`$107,272`). */
-export function formatUsd(value: number, whole = false): string {
-  const shown = (whole ? usdWhole : usdFormat).format(Math.abs(value));
-  return value < 0 && Math.abs(value) >= 0.005 ? `-${shown}` : shown;
-}
-
 /** A quantity by the widget's amount rule: four significant digits. */
 const SUPERSCRIPT = "⁰¹²³⁴⁵⁶⁷⁸⁹";
 
@@ -101,12 +84,6 @@ export function ago(unixSeconds: number, now = Date.now()): string {
 export const shortKey = (value: string) =>
   value.length > 13 ? `${value.slice(0, 6)}…${value.slice(-4)}` : value;
 
-/** "+1.20%", "−1.02%", "0.00%" for a 24 h change. */
-export function formatChange(percent: number): string {
-  if (Math.abs(percent) < 0.005) return "0.00%";
-  return `${percent > 0 ? "+" : "−"}${Math.abs(percent).toFixed(2)}%`;
-}
-
 export const changeTone = (percent: number): Tone =>
   Math.abs(percent) < 0.005 ? "neutral" : percent > 0 ? "success" : "danger";
 
@@ -117,7 +94,6 @@ export function formatPrice(usd: number): string {
   return `$${usd.toPrecision(3)}`;
 }
 
-/** "5 chains", "1 wallet". */
 /** A position with the wallet that holds it. */
 export type PositionRow = {
   position: PortfolioPosition;
@@ -349,7 +325,19 @@ export function addPosition(
   totals: PositionBreakdown,
   position: PortfolioPosition,
 ) {
-  for (const leg of valueLegs(position)) {
+  // Exclude deposit receipts from the total to avoid counting the same assets twice.
+  let assets = 0,
+    debt = 0;
+  let dust = position.usd !== null;
+  let quotedAt: number | null = null;
+  for (const leg of position.legs) {
+    if (!leg.sign) continue;
+    quotedAt = oldest([quotedAt, leg.price?.observed_at]);
+    if (leg.usd !== null) {
+      if (Math.abs(leg.usd) >= DUST_USD) dust = false;
+      if (leg.sign < 0) debt += leg.usd;
+      else assets += leg.usd;
+    }
     if (leg.raw === "0") continue;
     const label = category(position.kind, leg);
     const total = totals.get(label) ?? { usd: 0, partial: false };
@@ -357,6 +345,7 @@ export function addPosition(
     else total.usd += leg.usd;
     totals.set(label, total);
   }
+  return { assets, debt, dust, quotedAt };
 }
 
 /** The value a position shows: its net, or the priced part when a leg has
@@ -424,12 +413,6 @@ export type PortfolioFilter = {
 };
 
 export type ChainCoverage = PortfolioChain & { wallet: PortfolioWalletInfo };
-
-/** Below this a valued token is dust: kept in the total, not listed. */
-/** Every counted leg priced under a cent (a 0.000001 USDC supply). */
-const isDust = (position: PortfolioPosition) =>
-  position.usd !== null &&
-  valueLegs(position).every((leg) => Math.abs(leg.usd ?? 0) < DUST_USD);
 
 /** What one place (a chain, a wallet) holds of an asset. */
 export type Holding = {
@@ -653,7 +636,7 @@ export function tokenGroups(rows: readonly TokenRow[]): TokenGroup[] {
 
 /** A group's deployments as the composer tags a token: `<chain>/<address>`. */
 export const groupDeployments = (group: TokenGroup) => [
-  ...new Set(group.rows.map(({ token }) => `${token.chain}/${token.address}`)),
+  ...new Set(group.rows.map(({ token }) => deploymentKey(token))),
 ];
 
 export type PortfolioView = {
@@ -736,13 +719,10 @@ export function portfolioView(
       for (const position of group.positions) {
         if (!inChain(position.chain)) continue;
         view.updatedAt = oldest([view.updatedAt, position.updated_at]);
-        view.quotedAt = oldest([
-          view.quotedAt,
-          ...valueLegs(position).map((leg) => leg.price?.observed_at),
-        ]);
-        if (isDust(position)) view.dustPositions.push({ position, ...row });
-        else view.positions.push({ position, ...row });
-        addPosition(view.breakdown, position);
+        const summary = addPosition(view.breakdown, position);
+        view.quotedAt = oldest([view.quotedAt, summary.quotedAt]);
+        const list = summary.dust ? view.dustPositions : view.positions;
+        list.push({ position, ...row });
         if (position.usd === null) {
           view.unpriced += 1;
           if (missingDebtPrice(position)) view.unpricedDebt += 1;
@@ -750,11 +730,8 @@ export function portfolioView(
         }
         view.hasPricedPosition = true;
         view.positionsTotal += position.usd;
-        for (const leg of valueLegs(position)) {
-          if (leg.usd === null) continue;
-          if (leg.sign < 0) view.debt += leg.usd;
-          else view.assets += leg.usd;
-        }
+        view.assets += summary.assets;
+        view.debt += summary.debt;
       }
   }
   // Dust and "not priced" count per asset, after the join.

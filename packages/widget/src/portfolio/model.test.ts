@@ -9,7 +9,6 @@ import {
   addPosition,
   coverageSummary,
   formatAmount,
-  formatUsd,
   FIRST_SHOWN,
   inventoryCounts,
   isControlled,
@@ -32,7 +31,7 @@ import {
   type PositionBreakdown,
   type TokenRow,
 } from "./model";
-import { walletOf, walletTitle } from "@aomi-labs/client/trace";
+import { formatUsd, walletOf, walletTitle } from "@aomi-labs/client/trace";
 import { FIXTURE_WALLETS, shiftTimes } from "@/test/portfolio";
 
 const all = { wallet: "all", chain: "all" };
@@ -41,6 +40,11 @@ const byTitle = (title: string) =>
   view.positions.find((row) => positionTitle(row.position) === title)!;
 
 describe("portfolio view", () => {
+  it("does not display negative zero when rounding small debts", () => {
+    expect(formatUsd(-0.49, true)).toBe("$0");
+    expect(formatUsd(-0.5, true)).toBe("-$1");
+    expect(formatUsd(-0.004)).toBe("$0.00");
+  });
   it("totals as the API does: valued tokens plus fully priced positions", () => {
     expect(formatUsd(view.net)).toBe("$112,144.91");
     expect(formatUsd(view.assets)).toBe("$117,994.46");

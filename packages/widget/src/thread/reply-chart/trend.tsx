@@ -1,5 +1,6 @@
 "use client";
 
+import { formatChange } from "@/lib/format-change";
 import { useMemo, useState } from "react";
 import { useChartCursor } from "@/ui/aomi/use-chart-cursor";
 import { cn } from "@/lib/cn";
@@ -8,7 +9,6 @@ import { Segmented } from "@/ui/aomi/segmented";
 import {
   DAY,
   axisDate,
-  formatChange,
   formatCount,
   formatValue,
   niceTicks,

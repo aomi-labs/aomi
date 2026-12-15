@@ -10,13 +10,13 @@ import {
   useRegistryToken,
 } from "@/composer/capability-composer/tokens";
 import {
+  formatUsd,
   NATIVE,
   type TokenDeployment,
   addressKey,
 } from "@aomi-labs/client/trace";
 import {
   formatAmount,
-  formatUsd,
   isControlled,
   tokenGroups,
   walletTotals,

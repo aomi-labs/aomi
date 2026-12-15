@@ -170,6 +170,9 @@ export type FlowQuote = {
 export type FlowResolve = (id: string) => unknown;
 
 // @public
+export function formatUsd(value: number, whole?: boolean): string;
+
+// @public
 export const groupedExact: (text: string) => string;
 
 // @public

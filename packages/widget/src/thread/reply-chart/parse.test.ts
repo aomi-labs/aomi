@@ -1,6 +1,7 @@
+import { formatChange } from "@/lib/format-change";
 import { describe, expect, it } from "vitest";
 
-import { formatChange, formatValue, niceTicks, yearlyGain } from "./format";
+import { formatValue, niceTicks, yearlyGain } from "./format";
 import { parseChart, shiftDecimal, type Chart } from "@aomi-labs/client/trace";
 
 const HOUR = 3_600_000;

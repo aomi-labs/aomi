@@ -22,7 +22,6 @@ import { DetailSheet, DetailBody, Fact, PortfolioTabs } from "./detail-sheet";
 import {
   ago,
   formatAmount,
-  formatUsd,
   healthTone,
   heldAs,
   kindLabel,
@@ -38,7 +37,7 @@ import {
   type PositionRow,
   type PositionGroup,
 } from "./model";
-import { packageName } from "@aomi-labs/client/trace";
+import { formatUsd, packageName } from "@aomi-labs/client/trace";
 import {
   ChainLabel,
   PositionSummary,

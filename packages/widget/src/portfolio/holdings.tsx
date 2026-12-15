@@ -1,5 +1,6 @@
 "use client";
 
+import { formatUsd } from "@aomi-labs/client/trace";
 import { tokenChainLabel } from "@aomi-labs/client";
 import type { ReactNode } from "react";
 import { CaretRightIcon } from "@/icons/ui-icons";
@@ -7,7 +8,6 @@ import { traceIcon } from "@/thread/trace-icons";
 import { BackToHoldings, Fact } from "./detail-sheet";
 import {
   formatAmount,
-  formatUsd,
   isControlled,
   positionState,
   type PositionGroup,

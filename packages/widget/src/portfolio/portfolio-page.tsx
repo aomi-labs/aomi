@@ -54,7 +54,6 @@ import {
   coverageSummary,
   failedPackages,
   FIRST_SHOWN,
-  formatUsd,
   kindLabel,
   inventoryCounts,
   portfolioView,
@@ -75,6 +74,7 @@ import {
   type TokenGroup,
 } from "./model";
 import {
+  formatUsd,
   packageName,
   plural,
   walletTitle,

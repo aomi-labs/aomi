@@ -38,13 +38,6 @@ export function formatValue(value: number, metric: Metric, short = false) {
   return `${value < 0 && Number(fixed) > 0 ? MINUS : ""}${shown}%`;
 }
 
-/** `+2.40%`, `−0.35 pp`, `0.00%`: signed, and neutral at zero. */
-export function formatChange(delta: number, unit: "%" | " pp"): string {
-  const fixed = Math.abs(delta).toFixed(2);
-  const sign = Number(fixed) === 0 ? "" : delta > 0 ? "+" : MINUS;
-  return `${sign}${fixed}${unit}`;
-}
-
 /** A volume or count with no unit: `1,204`, `3.4M`. */
 export const formatCount = (value: number) =>
   value >= 1e6 ? compact.format(value) : whole.format(value);
