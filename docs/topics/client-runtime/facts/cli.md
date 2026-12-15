@@ -110,11 +110,23 @@ verification are independent.
   `--json` NDJSON (`step` lines carry `tool`, `status`
   success/waiting/failed/unknown, `icon`, `title`, `chips`).
 - Exit codes: 0 ok, 1 error, 2 usage, 3 approval, signature or sign-in needed.
-- The chat screen is pi-tui (`src/tui/chat.ts`): turns, folded steps, a
-  commit box (a approve or s sign with the local key, r, o, d), slash
-  commands and a status bar. Esc interrupts. `s` signs as `aomi tx sign`
-  does (`signable` and `follow` in `src/commands/tx.ts`), so the chat never
-  has to be left to sign.
+- Interactive chat runs in a scrollable pi-tui viewport. The TUI subscribes
+  to the current Turn’s session and requests ordered events with
+  `history({ includeEvents: true })` for replay. Plain history, one-shot
+  replies and NDJSON keep their existing formats.
+- The terminal and widget use `@aomi-labs/client/trace` to group work, place
+  simulated movements, summarize portfolio reads, validate charts and flows,
+  and parse trailing suggestions. Agent narration separates groups. The final
+  answer stays visible when work folds. Ctrl+O toggles work and Ctrl+T
+  selects a group. Ctrl+R inspects references and exact amounts.
+- `@` searches the thread catalog. `$` combines stored account positions and
+  valued tokens with registry search. Picks still in the draft supply
+  capability hints in Auto. `/portfolio` reads stored balances.
+- Ctrl+G previews suggested follow-ups. Enter sends a normal message.
+  Interactive questions submit a user-input result for the pending action
+  revision. A separate commit card handles approval, local signing, rejection
+  and opening the sign page. Approval, signing and rejection require a
+  second confirmation. Esc closes a picker or interrupts active work.
 
 ## Related Topics
 

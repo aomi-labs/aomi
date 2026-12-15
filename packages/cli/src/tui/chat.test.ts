@@ -20,7 +20,7 @@ vi.mock("@earendil-works/pi-tui", () => ({
   isKeyRepeat: () => false,
   matchesKey: (key: string, expected: string) => key === expected,
   ProcessTerminal: class {},
-  TuiMainScreen: class {
+  TuiAltScreen: class {
     children: unknown[] = [];
     addChild(child: unknown) {
       this.children.push(child);

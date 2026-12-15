@@ -141,12 +141,28 @@ and pin and review your dependencies.
 
 ## The chat screen
 
-`aomi` opens it. Each turn shows "Worked Ns · N steps" (ctrl+o expands the
-steps), the reply, and a card for a commit that waits for you: its decoded
-steps, what they change, the simulation and whether guards cover it. After a
-second, explicit yes `a` approves, `s` signs with the key on this machine and
-`r` rejects; `o` opens the sign page, the only key on a card that can't show
-everything. A commit that changed meanwhile is shown again, never decided.
+Run `aomi` to open a full-screen chat. Page Up and Page Down scroll the
+conversation. Work expands as it happens and folds when the answer arrives.
+
+| Key                   | Action                                                                 |
+| --------------------- | ---------------------------------------------------------------------- |
+| Ctrl+O                | Toggle grouped work across the thread                                  |
+| Ctrl+T or `/steps`    | Select a group to see all its rows and details                         |
+| Ctrl+R or `/refs`     | Inspect an address, result or exact amount                             |
+| Ctrl+G or `/followup` | Preview a suggested message and press Enter to send                    |
+| `$`                   | Pick a held token or position, or type a symbol to search the registry |
+| `/portfolio`          | Read stored wallet balances and positions                              |
+
+Charts use bars and sparklines. Flowcharts show one directed path per edge.
+Narrow tables switch to labeled rows. For a question, use ↑/↓ to choose,
+Space to toggle multiple answers, Enter to continue, Ctrl+B to go back or
+Ctrl+S to skip. You can also type a form answer or amount.
+
+A separate transaction card shows decoded steps, wallet changes, simulation
+and guard coverage. Press `a` to approve, `s` to sign with the local key, or
+`r` to reject. Each requires a second confirmation. Press `o` to open the
+sign page. If the card cannot show everything, only `o` is available. If a
+commit changes, the CLI shows it again for review.
 
 Type `/` for `/model` (a list, Auto first), `/guard` (Strict, Balanced or Yolo
 for the thread), `/library` (search, turn on or off, show, remove;
