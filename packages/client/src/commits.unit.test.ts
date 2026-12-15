@@ -350,6 +350,40 @@ describe("Commit view surfaces", () => {
     }
   });
 
+  it("shares reads and backs off only failed IDs until terminal recovery", async () => {
+    vi.useFakeTimers();
+    const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const settled = { ...submitted, state: "confirmed" as const };
+    const request = vi.fn(async (_method: string, path: string) => {
+      if (path.endsWith("/other")) return { ...submitted, commit_id: "other" };
+      if (Date.now() < recovery) throw new Error("HTTP 500");
+      return settled;
+    });
+    const recovery = Date.now() + 7000;
+    const controller = new CommitController(
+      { request } as unknown as AomiClient,
+      "thread",
+    );
+    try {
+      controller.ingest(submitted);
+      controller.ingest({ ...submitted, commit_id: "other" });
+      await vi.advanceTimersByTimeAsync(6000);
+      expect(request).toHaveBeenCalledTimes(8);
+      expect(warning).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(request).toHaveBeenCalledTimes(12);
+      await Promise.all([
+        controller.refresh(submitted.commit_id),
+        controller.refresh(submitted.commit_id),
+      ]);
+      expect(request).toHaveBeenCalledTimes(13);
+    } finally {
+      controller.close();
+      warning.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   it("waits for every commit in a polling round before starting another", async () => {
     vi.useFakeTimers();
     const pending: CommitView = {
