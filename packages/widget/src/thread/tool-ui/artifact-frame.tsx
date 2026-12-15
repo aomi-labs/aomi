@@ -19,7 +19,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/ui/dialog";
+import { listGroupClass } from "@/ui/aomi/list-group";
 import { Segmented } from "@/ui/aomi/segmented";
+import { Tag } from "@/ui/aomi/status-pill";
 import { TooltipIconButton } from "../tooltip-icon-button";
 
 export type ArtifactKind = "html" | "svg" | "mermaid";
@@ -146,20 +148,12 @@ export const SandboxedArtifactCard: FC<ArtifactPayload> = ({
   return (
     <div
       data-artifact-kind={kind}
-      className="aui-artifact-card rounded-card border-aomi-border bg-aomi-surface my-2.5 overflow-hidden border"
+      className={cn("aui-artifact-card", listGroupClass, "my-2")}
     >
-      <div className="aui-artifact-header border-aomi-border bg-aomi-raised flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
+      <div className="aui-artifact-header border-aomi-border flex flex-wrap items-center justify-between gap-2 border-b py-2.5 pl-5 pr-3">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="text-aomi-fg type-meta truncate font-medium">
-            {heading}
-          </span>
-          <span
-            role="status"
-            className="border-aomi-border bg-aomi-surface type-label text-aomi-muted inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 font-medium"
-          >
-            <ShieldCheckIcon className="size-3" />
-            Static preview
-          </span>
+          <Tag>{kind}</Tag>
+          <span className="type-section truncate">{heading}</span>
         </div>
 
         <div className="flex items-center gap-1">
@@ -220,23 +214,27 @@ export const SandboxedArtifactCard: FC<ArtifactPayload> = ({
         </p>
       ) : (
         built.fallbackReason && (
-          <div className="border-aomi-border bg-aomi-raised text-aomi-muted type-meta border-b px-3 py-1.5">
+          <div className="border-aomi-border text-aomi-muted type-meta border-b px-5 py-1.5">
             Showing source: {built.fallbackReason}.
           </div>
         )
       )}
 
       {renderContent(false)}
+      <p
+        role="status"
+        className="border-aomi-border bg-aomi-surface text-aomi-muted type-meta flex items-center gap-1.5 border-t px-5 py-2.5"
+      >
+        <ShieldCheckIcon className="size-3.5" />
+        Static preview: no network, no wallet, no access to this page.
+      </p>
 
       <Dialog open={expanded} onOpenChange={setExpanded}>
         <DialogContent className="border-aomi-border bg-aomi-surface max-h-[90dvh] max-w-4xl gap-3 overflow-auto p-4 sm:max-w-4xl">
           <DialogHeader className="pr-8">
             <DialogTitle className="text-aomi-fg type-row flex items-center gap-2 font-semibold">
-              <span>{heading}</span>
-              <span className="border-aomi-border bg-aomi-raised type-label text-aomi-muted inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-medium">
-                <ShieldCheckIcon className="size-3" />
-                Static preview
-              </span>
+              <Tag>{kind}</Tag>
+              {heading}
             </DialogTitle>
             <DialogDescription className="text-aomi-muted type-meta">
               Isolated preview with no access to wallets, cookies, or account

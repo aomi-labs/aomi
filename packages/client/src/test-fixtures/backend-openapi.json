@@ -2862,23 +2862,6 @@
         ]
       }
     },
-    "/api/admin/release/sentry-smoke": {
-      "post": {
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "adminBearer": []
-          }
-        ],
-        "x-aomi-auth": [
-          "admin"
-        ]
-      }
-    },
     "/api/system": {
       "post": {
         "responses": {

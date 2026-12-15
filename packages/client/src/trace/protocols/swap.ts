@@ -1,4 +1,10 @@
-import { asRecord, asString, statusFact } from "../normalize";
+import {
+  asNumber,
+  asRecord,
+  asString,
+  LIFI_SOLANA_CHAIN_ID,
+  statusFact,
+} from "../normalize";
 import { SHAPE_ICONS } from "../registry";
 import type { ToolFact, ToolMatcher } from "../types";
 import { failedFact, operation } from "../families/operation";
@@ -39,14 +45,46 @@ const stagedFacts = (
   ];
 };
 
+/** Only a verified destination balance makes a completed bridge available. */
+export function bridgeStatus(result: Record<string, unknown> | null) {
+  if (!validResult(result)) return;
+  const { state, destination_chain_id: chain } = result;
+  const received =
+    state === "completed" && result.destination_available === true;
+  const receiving = asRecord(asRecord(result.provider_status)?.receiving);
+  const delivery = received
+    ? "completed"
+    : state === "pending" ||
+        state === "failed" ||
+        state === "refunded" ||
+        state === "partial"
+      ? state
+      : "unknown";
+  return {
+    state: delivery,
+    amount: received ? deliveredFact(result) : null,
+    destination:
+      chain === LIFI_SOLANA_CHAIN_ID ? "solana:mainnet" : asNumber(chain),
+    hash: received ? asString(receiving?.txHash) : undefined,
+    source:
+      result.source_chain_id === LIFI_SOLANA_CHAIN_ID
+        ? "solana:mainnet"
+        : asNumber(result.source_chain_id),
+    sourceHash: asString(result.source_tx_hash),
+    commitId: asString(result.commit_id),
+    sourceId: asString(result.source_tx_id),
+  } as const;
+}
+
 const match: ToolMatcher = ({ rawLabel, parsedArgs, resultRecord }) => {
   const name = rawLabel.toLowerCase().trim();
   if (name === "bridge_status") {
     const result = validResult(resultRecord) ? resultRecord : null;
+    const status = bridgeStatus(result);
     return operation("bridge.status", rawLabel, [
       locationFact(result, asRecord(parsedArgs)),
-      statusFact(result?.state),
-      result?.state === "completed" ? deliveredFact(result) : null,
+      statusFact(status?.state),
+      status?.amount ?? null,
       failedFact(resultRecord),
     ]);
   }

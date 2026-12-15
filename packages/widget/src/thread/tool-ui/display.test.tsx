@@ -159,7 +159,6 @@ describe("Display results", () => {
 
     render(<PromotedToolParts parts={promoted} />);
     expect(screen.getByText("Aave vs Morpho Yield")).toBeVisible();
-    expect(screen.getByText("Generated view")).toBeVisible();
     expect(screen.getByText("Morpho USDC APY")).toBeVisible();
     expect(screen.getByText("Read-only comparison")).toBeVisible();
 
@@ -167,7 +166,7 @@ describe("Display results", () => {
     expect(screen.getByText("Morpho")).toBeVisible();
     expect(screen.queryByText("$410M")).toBeNull();
 
-    fireEvent.click(screen.getByRole("tab", { name: "Breakdown" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Breakdown" }));
     expect(screen.getByText("$410M")).toBeVisible();
     expect(screen.getByText("$2.4B")).toBeVisible();
   });

@@ -1,5 +1,3 @@
-import * as Sentry from "@sentry/node";
-
 import type {
   AppService,
   AppUpstream,
@@ -8,13 +6,7 @@ import type {
   LocalDiagnostic,
   LocalDiagnosticValue,
 } from "./failure";
-import {
-  normalizeRequestPath,
-  scrubSentryEvent,
-  scrubSentryLog,
-} from "./privacy";
-
-export type AppSentryOptions = { service: AppService };
+import { normalizeRequestPath } from "./privacy";
 
 type EventContext = {
   service: AppService;
@@ -26,7 +18,6 @@ type EventContext = {
   upstreamStatus?: number;
   handled: boolean;
   durationMs?: number;
-  smokeTest?: boolean;
 };
 
 const SERVICES = new Set<AppService>(["portal", "build"]);
@@ -51,25 +42,14 @@ const SAFE_OPERATION = /^[a-z][a-z0-9._-]{0,79}$/;
 const SAFE_ROUTE_FAMILY = /^\/?[a-zA-Z0-9][a-zA-Z0-9._:/\[\]-]{0,158}$/;
 const SAFE_LOCAL_DIAGNOSTIC_KEY = /^[a-z][a-z0-9_.-]{0,63}$/;
 const SAFE_SHA = /^[a-f0-9]{7,64}$/i;
-const DISABLED_INTEGRATIONS = new Set([
-  "Anthropic_AI",
-  "CaptureConsole",
-  "Console",
-  "ConsoleLogs",
-  "Google_GenAI",
-  "LangChain",
-  "LangGraph",
-  "LocalVariables",
-  "LocalVariablesAsync",
-  "OnUncaughtException",
-  "OnUnhandledRejection",
-  "OpenAI",
-  "RequestData",
-  "VercelAI",
-]);
-const INITIALIZED_SERVICES = new Set<AppService>();
+const SAFE_ERROR_TYPE = /^[A-Za-z][A-Za-z0-9_.]{0,79}$/;
 
-/** Layer 3: route one classified decision to its approved destinations. */
+/**
+ * Layer 3: route one classified decision to its destination, one structured
+ * `console.error` line in the host's logs (or a development-only warning for
+ * an expected failure). The line carries the allowlisted attributes and the
+ * error's type, never its message or stack, which may hold user data.
+ */
 export function routeFailure(
   decision: FailureDecision,
   service: AppService,
@@ -133,15 +113,6 @@ function routeDecision(
 
   if (routedDecision.action === "log") {
     writeLocalError("app.upstream_failure", attributes);
-    try {
-      Sentry.withIsolationScope((scope) => {
-        scope.setLevel("error");
-        scope.setTags(attributes);
-        Sentry.logger.error("app.upstream_failure", attributes, { scope });
-      });
-    } catch {
-      // Telemetry delivery must never replace the owned response.
-    }
     return { ...routedDecision, response };
   }
 
@@ -150,15 +121,6 @@ function routeDecision(
       ? routedDecision.error
       : new Error("Non-Error app server exception");
   writeLocalError("app.exception", attributes, error);
-  try {
-    Sentry.withIsolationScope((scope) => {
-      scope.setLevel("error");
-      scope.setTags(attributes);
-      Sentry.captureException(error);
-    });
-  } catch {
-    // Telemetry delivery must never replace the owned response.
-  }
   return { ...routedDecision, response };
 }
 
@@ -189,79 +151,10 @@ function invalidContextAttributes(
   };
 }
 
-export function initAppSentry(options: AppSentryOptions): boolean {
-  if (!options || !SERVICES.has(options.service)) return false;
-  const configuration = sentryConfiguration(options.service);
-  if (!configuration) return false;
-
-  try {
-    Sentry.init({
-      dsn: configuration.dsn,
-      environment: configuration.environment,
-      release: configuration.release,
-      enableLogs: true,
-      enableMetrics: false,
-      tracesSampleRate: 0,
-      sampleRate: 1,
-      sendDefaultPii: false,
-      attachStacktrace: true,
-      includeLocalVariables: false,
-      beforeBreadcrumb: () => null,
-      beforeSend: scrubSentryEvent,
-      beforeSendLog: scrubSentryLog,
-      integrations: (integrations) => [
-        ...integrations.filter(
-          (integration) => !DISABLED_INTEGRATIONS.has(integration.name),
-        ),
-        Sentry.requestDataIntegration({
-          include: {
-            cookies: false,
-            data: false,
-            headers: false,
-            ip: false,
-            query_string: false,
-            url: false,
-          },
-        }),
-      ],
-      initialScope: {
-        tags: { service: options.service, runtime: "nodejs" },
-      },
-    });
-    INITIALIZED_SERVICES.add(options.service);
-    return true;
-  } catch {
-    INITIALIZED_SERVICES.delete(options.service);
-    return false;
-  }
-}
-
-export function getAppSentryRelease(service: AppService): string | undefined {
+export function getAppRelease(service: AppService): string | undefined {
   if (!SERVICES.has(service)) return undefined;
   const sha = process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.GITHUB_SHA;
   return sha && SAFE_SHA.test(sha) ? `${service}@${sha}` : undefined;
-}
-
-export function isAppSentryEnabled(): boolean {
-  return sentryConfiguration("portal") !== undefined;
-}
-
-function sentryConfiguration(
-  service: AppService,
-):
-  | { dsn: string; environment: "staging" | "production"; release: string }
-  | undefined {
-  if (process.env.NODE_ENV !== "production") return undefined;
-  if (process.env.SENTRY_ENABLED !== "1") return undefined;
-
-  const dsn = process.env.SENTRY_DSN?.trim();
-  if (!dsn) return undefined;
-  const environment = process.env.SENTRY_ENVIRONMENT;
-  if (environment !== "staging" && environment !== "production") {
-    return undefined;
-  }
-  const release = getAppSentryRelease(service);
-  return release ? { dsn, environment, release } : undefined;
 }
 
 function eventAttributes(
@@ -281,9 +174,7 @@ function eventAttributes(
     handled: context.handled,
     runtime: "nodejs",
   };
-  const environment = appEnvironment();
-  if (environment) attributes.environment = environment;
-  const release = getAppSentryRelease(context.service);
+  const release = getAppRelease(context.service);
   if (release) attributes.release = release;
   if (context.method) attributes.method = context.method.toUpperCase();
   if (context.upstream) attributes.upstream = context.upstream;
@@ -292,9 +183,6 @@ function eventAttributes(
   }
   if (context.durationMs !== undefined) {
     attributes.duration_ms = Math.round(context.durationMs);
-  }
-  if (context.smokeTest !== undefined) {
-    attributes.smoke_test = context.smokeTest;
   }
   return attributes;
 }
@@ -321,24 +209,12 @@ function isValidContext(context: EventContext): boolean {
   ) {
     return false;
   }
-  if (
-    context.durationMs !== undefined &&
-    (!Number.isFinite(context.durationMs) ||
-      context.durationMs < 0 ||
-      context.durationMs > 3_600_000)
-  ) {
-    return false;
-  }
   return (
-    context.smokeTest === undefined || typeof context.smokeTest === "boolean"
+    context.durationMs === undefined ||
+    (Number.isFinite(context.durationMs) &&
+      context.durationMs >= 0 &&
+      context.durationMs <= 3_600_000)
   );
-}
-
-function appEnvironment(): "staging" | "production" | undefined {
-  const environment = process.env.SENTRY_ENVIRONMENT;
-  return environment === "staging" || environment === "production"
-    ? environment
-    : undefined;
 }
 
 function isHttpStatus(value: number): boolean {
@@ -361,19 +237,17 @@ function writeLocalError(
   attributes: Record<string, string | number | boolean>,
   error?: Error,
 ): void {
-  const development = process.env.NODE_ENV === "development";
-  const service = attributes.service;
-  const productionFallback =
-    process.env.NODE_ENV === "production" &&
-    typeof service === "string" &&
-    SERVICES.has(service as AppService) &&
-    !INITIALIZED_SERVICES.has(service as AppService);
-  if (!development && !productionFallback) return;
   try {
-    if (development && error) console.error(message, attributes, error);
-    else console.error(message, attributes);
+    if (process.env.NODE_ENV === "development" && error) {
+      console.error(message, attributes, error);
+    } else if (error) {
+      const type = SAFE_ERROR_TYPE.test(error.name) ? error.name : "Error";
+      console.error(message, { ...attributes, error_type: type });
+    } else {
+      console.error(message, attributes);
+    }
   } catch {
-    // Local diagnostics are best-effort and must not change request behavior.
+    // Logging is best-effort and must not change request behavior.
   }
 }
 

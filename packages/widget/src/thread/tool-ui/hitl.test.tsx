@@ -348,7 +348,7 @@ describe("Durable user input", () => {
       { ...toolPart(formRequest), result: undefined },
     ]);
     render(<PromotedToolParts parts={parts} />);
-    fireEvent.click(screen.getByRole("checkbox", { name: "Dry run" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Dry run" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     await waitFor(() =>
       expect(runtimeState.respondToAction).toHaveBeenCalledWith("act-1", {

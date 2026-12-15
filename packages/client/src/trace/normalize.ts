@@ -57,7 +57,7 @@ const chainInfoFromName = (name: string | undefined) => {
 };
 
 // LI.FI names Solana by its own numeric id.
-const LIFI_SOLANA_CHAIN_ID = 1151111081099710;
+export const LIFI_SOLANA_CHAIN_ID = 1151111081099710;
 
 export const chainFact = (
   chainId: unknown,

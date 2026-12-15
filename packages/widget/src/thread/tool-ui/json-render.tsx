@@ -1,8 +1,10 @@
 "use client";
 
 import { Fragment, useState, type ReactNode } from "react";
+import { cn } from "@/lib/cn";
 import { dataTable } from "@/ui/aomi/data-table";
-import { NavigationTab } from "@/ui/aomi/navigation-tab";
+import { Segmented } from "@/ui/aomi/segmented";
+import { Tag } from "@/ui/aomi/status-pill";
 import { planCard } from "./plan-card";
 import { asFiniteNumber, asRecord, asString, parseRecord } from "./types";
 
@@ -17,29 +19,17 @@ function text(value: unknown) {
 }
 
 function Tabs({ tabs }: { tabs: { label: string; content: ReactNode }[] }) {
-  const [active, setActive] = useState(0);
+  const [active, setActive] = useState("0");
   return (
-    <>
-      <div
-        role="tablist"
-        className="border-aomi-border flex flex-wrap gap-1 border-b pb-2"
-      >
-        {tabs.map(({ label }, i) => (
-          <NavigationTab
-            key={i}
-            role="tab"
-            active={i === active}
-            aria-selected={i === active}
-            onClick={() => setActive(i)}
-          >
-            {label}
-          </NavigationTab>
-        ))}
-      </div>
-      <div role="tabpanel" className="pt-2">
-        {tabs[active]?.content}
-      </div>
-    </>
+    <div className="flex flex-col items-start gap-3">
+      <Segmented
+        label="View"
+        value={active}
+        onChange={setActive}
+        options={tabs.map(({ label }, i) => ({ value: String(i), label }))}
+      />
+      <div className="w-full">{tabs[Number(active)]?.content}</div>
+    </div>
   );
 }
 
@@ -102,17 +92,17 @@ function barChart(props: Record<string, unknown>) {
       0,
     ) || 1;
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2.5">
       {asString(props.title)}
       {items.map(({ label, value, display }, i) => (
-        <div key={i}>
-          <div className="type-meta flex justify-between gap-2">
+        <div key={i} className="grid gap-1">
+          <div className="flex justify-between gap-2">
             <span>{label}</span>
-            <span className="tabular-nums">{display}</span>
+            <span className="type-row tabular-nums">{display}</span>
           </div>
-          <div className="bg-aomi-raised h-2 overflow-hidden rounded-full">
+          <div className="bg-aomi-surface rounded-chip h-5 overflow-hidden">
             <div
-              className="bg-aomi-action-primary h-full"
+              className="bg-aomi-accent rounded-chip h-full"
               style={{ width: (Math.abs(value) / max) * 100 + "%" }}
             />
           </div>
@@ -146,34 +136,54 @@ export function displayUi(
       case "Card":
       case "Stack":
         return (
-          <div className="flex flex-col gap-3">
-            {asString(props.title)}
+          <div className={layout[node.type]}>
+            {props.title != null && (
+              <p className="type-row col-span-full">{asString(props.title)}</p>
+            )}
             {rows(node.children).map((child, i) => (
               <Fragment key={i}>{render(child)}</Fragment>
             ))}
           </div>
         );
       case "Badge":
+        return <Tag>{text(props.label ?? props.content)}</Tag>;
       case "Callout":
       case "Text":
         return (
-          <div className="type-meta whitespace-pre-wrap">
-            <strong>{asString(props.title)}</strong>
+          <div
+            className={cn(
+              "type-body whitespace-pre-wrap",
+              node.type === "Callout" &&
+                "bg-aomi-surface rounded-card px-4 py-3.5",
+            )}
+          >
+            <strong className="block">{asString(props.title)}</strong>
             {text(props.content ?? props.body ?? props.label)}
           </div>
         );
-      case "Metric":
+      case "Metric": {
+        const change = text(props.change ?? props.delta);
         return (
-          <div>
-            <div className="text-aomi-muted type-label">
-              {asString(props.label)}
-            </div>
-            <strong className="tabular-nums">{text(props.value)}</strong>{" "}
-            <span className="type-meta">
-              {text(props.change ?? props.delta)}
-            </span>
+          <div className="bg-aomi-surface rounded-card grid gap-0.5 px-4 py-3.5">
+            <span className="text-aomi-muted">{asString(props.label)}</span>
+            <strong className="type-title tabular-nums">
+              {text(props.value)}
+            </strong>
+            {change && (
+              <span
+                className={cn(
+                  "tabular-nums",
+                  /^\+/.test(change)
+                    ? "text-aomi-success"
+                    : /^[-−]/.test(change) && "text-aomi-danger",
+                )}
+              >
+                {change}
+              </span>
+            )}
           </div>
         );
+      }
       case "Table":
         return table(props);
       case "BarChart":
@@ -195,19 +205,15 @@ export function displayUi(
   }
   const content = render(spec?.root);
   return content ? (
-    <section
-      data-tool-ui="display"
-      className="rounded-card border-aomi-border bg-aomi-surface my-2 overflow-hidden border"
-    >
-      <header className="border-aomi-border bg-aomi-raised flex items-center justify-between gap-2 border-b px-3.5 py-2">
-        <span className="type-row truncate font-medium">
-          {title ?? "Overview"}
-        </span>
-        <span className="text-aomi-muted type-label shrink-0">
-          Generated view
-        </span>
-      </header>
-      <div className="p-3.5">{content}</div>
+    <section data-tool-ui="display" className="type-meta my-2 grid gap-3">
+      <p className="type-section">{title ?? "Overview"}</p>
+      {content}
     </section>
   ) : null;
 }
+
+const layout: Record<string, string> = {
+  Stack: "flex flex-col gap-3",
+  Grid: "grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-2",
+  Card: "bg-aomi-surface rounded-card flex flex-col gap-2 px-4 py-3.5",
+};

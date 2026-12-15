@@ -47,7 +47,6 @@ export type FailureContext = {
   operation: string;
   method?: string;
   durationMs?: number;
-  smokeTest?: boolean;
 };
 
 type ContextualFailure = { context: FailureContext };

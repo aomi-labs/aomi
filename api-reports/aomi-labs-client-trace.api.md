@@ -5,6 +5,18 @@
 ```ts
 
 // @public
+export function bridgeStatus(result: Record<string, unknown> | null): {
+    readonly state: "pending" | "failed" | "unknown" | "completed" | "partial" | "refunded";
+    readonly amount: ToolFact | null;
+    readonly destination: number | "solana:mainnet" | undefined;
+    readonly hash: string | undefined;
+    readonly source: number | "solana:mainnet" | undefined;
+    readonly sourceHash: string | undefined;
+    readonly commitId: string | undefined;
+    readonly sourceId: string | undefined;
+} | undefined;
+
+// @public
 export const buildTraceItems: <T extends TraceToolPart = TraceToolPart, R extends TraceRun = TraceRun>(content: readonly (TraceTextPart | T)[], liveDelegations: readonly R[]) => TraceItem<T, R>[];
 
 // @public

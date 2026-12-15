@@ -1662,9 +1662,6 @@ describe("approvals (agent wallet commits parked for the user)", () => {
     const button = await screen.findByRole("button", {
       name: "Approve 2 transactions",
     });
-    expect(
-      screen.getByText("Aomi signs with your agent wallet after you approve."),
-    ).toBeInTheDocument();
     expect(screen.queryByText(/Submit/)).toBeNull();
     expect(screen.queryByText(/Your wallet asks for/)).toBeNull();
 

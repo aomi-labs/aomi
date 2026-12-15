@@ -4,7 +4,6 @@ import {
   trailingSlashRedirect,
 } from "@aomi-labs/app-kit/http";
 import { portalFailures } from "./server/failures";
-import "./sentry.server.config";
 
 const startHandler = (async () => {
   const { routeTree } = await import("./routeTree.gen");
