@@ -199,6 +199,15 @@ afterEach(() => {
     Object.defineProperty(HTMLElement.prototype, "scrollTo", originalScrollTo);
   else Reflect.deleteProperty(HTMLElement.prototype, "scrollTo");
 });
+const pendingResponse = (): ThreadMessageLike[] => [
+  {
+    id: "live",
+    role: "assistant",
+    content: [],
+    status: { type: "running" },
+  },
+];
+
 describe("thread rendering under live runtime updates", () => {
   it("keeps Stop available for unanswered questions even with a draft reply", () => {
     const cancelGeneration = vi.fn();
@@ -291,14 +300,7 @@ describe("thread rendering under live runtime updates", () => {
     expect(work.catalog.mock.calls.length).toBe(before);
   });
   it("publishes task presence, native terminal text, and notices while skipping unchanged message rows", async () => {
-    const empty: ThreadMessageLike[] = [
-      {
-        id: "live",
-        role: "assistant",
-        content: [],
-        status: { type: "running" },
-      },
-    ];
+    const empty = pendingResponse();
     const view = render(<Fixture api={api()} messages={empty} />);
     await act(
       () =>
@@ -386,14 +388,7 @@ describe("thread rendering under live runtime updates", () => {
     expect(view.getByText("Admission failed")).toBeVisible();
   });
   it("hands the dot to the working trace once the send is accepted", () => {
-    const empty: ThreadMessageLike[] = [
-      {
-        id: "live",
-        role: "assistant",
-        content: [],
-        status: { type: "running" },
-      },
-    ];
+    const empty = pendingResponse();
     const view = render(<Fixture api={api()} messages={empty} />);
     expect(
       view.getByRole("status", { name: "Waiting for response" }),
@@ -494,14 +489,7 @@ describe("thread rendering under live runtime updates", () => {
     expect(retryThreadLoad).toHaveBeenCalledOnce();
   });
   it("updates a native message when it is no longer the last message", async () => {
-    const empty: ThreadMessageLike[] = [
-      {
-        id: "live",
-        role: "assistant",
-        content: [],
-        status: { type: "running" },
-      },
-    ];
+    const empty = pendingResponse();
     const view = render(<Fixture api={api()} messages={empty} />);
     expect(
       view.getByRole("status", { name: "Waiting for response" }),

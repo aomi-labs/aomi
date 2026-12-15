@@ -10,7 +10,7 @@ import { packageName } from "@/portfolio/model";
 import { useOptionalPortfolio } from "@/portfolio/portfolio-context";
 import { tokenChainLabel } from "@/composer/capability-composer/tokens";
 import { traceIcon } from "./trace-icons";
-import { ReplyFlow, readFlow } from "./reply-flow";
+import { ReplyFlow } from "./reply-flow";
 import { ReplyChart } from "./reply-chart";
 import { Preview } from "./reference-preview/card";
 import {
@@ -195,19 +195,25 @@ export function ReplyBlock({
     },
     [facts],
   );
-  if (language === "mermaid" && readFlow(body, resolve).ok)
-    return <ReplyFlow body={body} label={label} resolve={resolve} />;
   if (language.startsWith("chart"))
     return <ChartBlock language={language} body={body} resolve={resolve} />;
-  if (body.includes("out:"))
-    return (
-      <p className="text-muted-foreground type-meta">
-        The source data could not be matched to this visual.
-      </p>
-    );
-  return (
+  const fallback = body.includes("out:") ? (
+    <p className="text-muted-foreground type-meta">
+      The source data could not be matched to this visual.
+    </p>
+  ) : (
     <pre className="type-meta my-2 overflow-auto">
       <code>{body}</code>
     </pre>
+  );
+  return language === "mermaid" ? (
+    <ReplyFlow
+      body={body}
+      label={label}
+      resolve={resolve}
+      fallback={fallback}
+    />
+  ) : (
+    fallback
   );
 }

@@ -27,17 +27,23 @@ export type ReplyFlowProps = {
   label: (id: string, source?: string) => ReactNode;
   /** The authorized value behind an ID. Null or undefined when there is none. */
   resolve: Resolve;
+  fallback?: ReactNode;
 };
 
 type Label = ReplyFlowProps["label"];
 
 /**
- * Draws a reply's flowchart. It draws nothing when the source is outside the
- * grammar, names an unknown entity, or disagrees with the quote it cites.
+ * Show the fallback for invalid syntax, unknown entities or a route
+ * that disagrees with its quote.
  */
-export function ReplyFlow({ body, label, resolve }: ReplyFlowProps) {
+export function ReplyFlow({
+  body,
+  label,
+  resolve,
+  fallback = null,
+}: ReplyFlowProps) {
   const read = useMemo(() => readFlow(body, resolve), [body, resolve]);
-  if (!read.ok) return null;
+  if (!read.ok) return fallback;
   return <FlowFigure flow={read.flow} quote={read.quote} label={label} />;
 }
 

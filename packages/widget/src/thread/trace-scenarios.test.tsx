@@ -114,7 +114,7 @@ describe("the playground scenarios, rendered from display", () => {
     });
   }
 
-  it("Round 7: the closed header skips a quiet step for the newest one that isn't", () => {
+  it("the closed header skips a quiet step for the newest one that isn't", () => {
     const { bursts } = renderScenario(SCENARIOS[2]!);
     // The burst ends on the quiet cluster check, after the folded lookups.
     const line = lineOf(bursts[0]!);
@@ -265,7 +265,7 @@ describe("the playground scenarios, rendered from display", () => {
     );
   });
 
-  it("Round 9: a header drops the chain and wallet the headers above last named", () => {
+  it("a header drops the chain and wallet the headers above last named", () => {
     const { bursts } = renderScenario({
       name: "context",
       parts: [
@@ -309,7 +309,7 @@ describe("the playground scenarios, rendered from display", () => {
     ]);
   });
 
-  it("Round 9: a full header hides the lowest pills before its title gives way", () => {
+  it("a full header hides the lowest pills before its title gives way", () => {
     const PILL = 60;
     const TITLE = 200;
     let room = 0;
@@ -407,7 +407,7 @@ describe("the playground scenarios, rendered from display", () => {
     }
   });
 
-  it("Round 8: the closed header is one line: icon · title · pills · count", () => {
+  it("the closed header is one line: icon · title · pills · count", () => {
     const { bursts } = renderScenario(SCENARIOS[1]!);
     const header = lineOf(bursts[1]!);
     expect(header).not.toHaveClass("flex-col");
@@ -432,7 +432,7 @@ describe("the playground scenarios, rendered from display", () => {
     ).toBeTruthy();
   });
 
-  it("Round 8: open, the step rows keep the title line with every pill under it", () => {
+  it("open, the step rows keep the title line with every pill under it", () => {
     const { container, bursts } = renderScenario(SCENARIOS[1]!);
     fireEvent.click(lineOf(bursts[1]!));
     const steps = [
@@ -644,7 +644,7 @@ describe("review scenarios, rendered", () => {
     }
   });
 
-  describe("P16: a passed simulation's moves", () => {
+  describe("a passed simulation's moves", () => {
     const staged = status("staged", "Staged");
     const approve = step("Prepared", "USDC approval", {
       tier: 1,
