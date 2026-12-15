@@ -1,12 +1,7 @@
 "use client";
 
-import {
-  useMemo,
-  useState,
-  type KeyboardEvent,
-  type PointerEvent,
-} from "react";
-
+import { useMemo, useState } from "react";
+import { useChartCursor } from "@/ui/aomi/use-chart-cursor";
 import { cn } from "@/lib/cn";
 import { Segmented } from "@/ui/aomi/segmented";
 
@@ -90,8 +85,6 @@ function merged(points: Candle[], volume: boolean): Candle[] {
   return out;
 }
 
-const clamp = (value: number, max: number) => Math.min(max, Math.max(0, value));
-
 /**
  * Observations over time, as a line or as candles. The plot is one slider:
  * point at it, drag across it or use the arrow keys, Home and End to read
@@ -108,7 +101,6 @@ export function Trend({
   const windows = useMemo(() => windowsOf(chart.points), [chart.points]);
   const [picked, setPicked] = useState<string | null>(null);
   const [style, setStyle] = useState<"candles" | "line">("candles");
-  const [at, setAt] = useState<number | null>(null);
 
   const current =
     windows.find((option) => option.label === picked) ?? windows.at(-1);
@@ -122,7 +114,9 @@ export function Trend({
 
   const count = points.length;
   const latest = count - 1;
-  const index = at === null ? latest : clamp(at, latest);
+  const { active, index, x, clear, slider } = useChartCursor(count, {
+    candles: asCandles,
+  });
   const point = points[index]!;
   const span = points[latest]!.t - points[0]!.t;
   const intraday = span / latest < DAY;
@@ -137,10 +131,6 @@ export function Trend({
   const floor = ticks[0]!;
   const ceiling = ticks[ticks.length - 1]!;
   const band = asCandles && chart.volume ? PRICE_BAND : 100;
-  // Candles sit inside the plot by half a slot; a line runs edge to edge.
-  const inset = asCandles ? 50 / count : 0;
-  const x = (i: number) =>
-    latest ? inset + (i * (100 - 2 * inset)) / latest : 50;
   const y = (value: number) => (band * (ceiling - value)) / (ceiling - floor);
 
   const first = points[0]!.c;
@@ -162,30 +152,6 @@ export function Trend({
         ...(candle.vol === undefined ? [] : [["Vol", formatCount(candle.vol)]]),
       ] as [string, string][])
     : [];
-
-  const nearest = (event: PointerEvent<HTMLDivElement>) => {
-    const box = event.currentTarget.getBoundingClientRect();
-    if (!box.width) return latest;
-    const share = ((event.clientX - box.left) / box.width) * 100;
-    return clamp(
-      Math.round(((share - inset) / (100 - 2 * inset)) * latest),
-      latest,
-    );
-  };
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const moves: Record<string, number> = {
-      ArrowLeft: index - 1,
-      ArrowDown: index - 1,
-      ArrowRight: index + 1,
-      ArrowUp: index + 1,
-      Home: 0,
-      End: latest,
-    };
-    const next = moves[event.key];
-    if (next === undefined) return;
-    event.preventDefault();
-    setAt(clamp(next, latest));
-  };
 
   const path = points
     .map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(2)} ${y(p.c).toFixed(2)}`)
@@ -222,7 +188,7 @@ export function Trend({
               value={style}
               onChange={(next) => {
                 setStyle(next);
-                setAt(null);
+                clear();
               }}
               options={[
                 { value: "candles", label: "Candles" },
@@ -237,7 +203,7 @@ export function Trend({
               value={current.label}
               onChange={(next) => {
                 setPicked(next);
-                setAt(null);
+                clear();
               }}
               options={windows.map(({ label: name }) => ({
                 value: name,
@@ -252,7 +218,7 @@ export function Trend({
           {formatValue(point.c, metric)}
         </b>
         <span className="text-aomi-muted type-meta text-right">
-          {at === null ? (
+          {!active ? (
             <>
               <span className="text-aomi-fg font-medium">{change}</span>
               {` · ${current?.label ?? spanWords(span)}`}
@@ -264,24 +230,14 @@ export function Trend({
       </div>
       <div className="flex gap-2">
         <div
-          role="slider"
-          tabIndex={0}
+          {...slider}
           aria-label={`${asCandles ? "Candles" : "Line"}: inspect observations`}
-          aria-valuemin={0}
-          aria-valuemax={latest}
-          aria-valuenow={index}
           aria-valuetext={[
             when,
             ...(facts.length
               ? facts.map(([name, value]) => `${name} ${value}`)
               : [formatValue(point.c, metric)]),
           ].join(", ")}
-          onKeyDown={onKeyDown}
-          onBlur={() => setAt(null)}
-          onPointerDown={(event) => setAt(nearest(event))}
-          onPointerMove={(event) => setAt(nearest(event))}
-          onPointerLeave={() => setAt(null)}
-          onPointerCancel={() => setAt(null)}
           className="rounded-chip focus-visible:ring-aomi-ring @[32rem]:h-[184px] relative h-[160px] min-w-0 flex-1 cursor-crosshair touch-pan-y select-none outline-none focus-visible:ring-2"
         >
           <svg
@@ -365,7 +321,7 @@ export function Trend({
               </g>
             )}
           </svg>
-          {at !== null ? (
+          {active ? (
             <span
               aria-hidden
               className="border-aomi-muted pointer-events-none absolute inset-y-0 border-l border-dashed"

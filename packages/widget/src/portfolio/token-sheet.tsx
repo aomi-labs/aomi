@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState, type PointerEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   type PriceHistoryResponse,
   type PriceHistorySpan,
   shortAddress,
 } from "@aomi-labs/client";
+import { useChartCursor } from "@/ui/aomi/use-chart-cursor";
 import { cn } from "@/lib/cn";
 import { ChainDistribution, WalletDistribution, WalletFact } from "./holdings";
 import {
@@ -102,7 +103,6 @@ export function PriceBlock({
   const [failed, setFailed] = useState<ReadonlySet<PriceHistorySpan>>(
     new Set(),
   );
-  const [at, setAt] = useState<number | null>(null);
   useEffect(() => {
     if (!asset || failed.has(span)) return;
     let live = true;
@@ -118,7 +118,14 @@ export function PriceBlock({
   // after another one read keeps the tabs, so the person can go back.
   const current = failed.has(span) ? null : shown;
   const points = current?.points ?? [];
-  const point = at !== null ? points[at] : undefined;
+  const {
+    active,
+    index: dot,
+    clear,
+    x,
+    slider,
+  } = useChartCursor(points.length, { captureTouch: true });
+  const point = active ? points[dot] : undefined;
   const first = points[0];
   // The geometry is drawn once per history, not on every pointer move.
   const chart = useMemo(() => {
@@ -192,7 +199,7 @@ export function PriceBlock({
       size="sm"
       value={span}
       onChange={(next) => {
-        setAt(null);
+        clear();
         setSpan(next);
       }}
       options={SPANS}
@@ -214,12 +221,6 @@ export function PriceBlock({
   const change =
     ((compact && point ? point[1] : prices.at(-1)!) / prices[0]! - 1) * 100;
   const year = current.span === "1y";
-  const dot = point && at !== null ? at : prices.length - 1;
-  const nearest = (event: PointerEvent<HTMLDivElement>) => {
-    const box = event.currentTarget.getBoundingClientRect();
-    const share = box.width ? (event.clientX - box.left) / box.width : 1;
-    return Math.round(Math.min(1, Math.max(0, share)) * (prices.length - 1));
-  };
   return (
     <div className={compact ? "flex flex-col gap-2" : "flex flex-col gap-4"}>
       {compact ? (
@@ -244,7 +245,7 @@ export function PriceBlock({
                 aria-pressed={span === value}
                 className="text-aomi-muted hover:text-aomi-fg aria-pressed:bg-aomi-hover aria-pressed:text-aomi-fg rounded-segment type-label px-1.5 py-1"
                 onClick={() => {
-                  setAt(null);
+                  clear();
                   setSpan(value);
                 }}
               >
@@ -270,27 +271,22 @@ export function PriceBlock({
         )}
         <div
           data-testid="token-chart"
-          onPointerDown={(event) => {
-            if (event.pointerType !== "mouse")
-              event.currentTarget.setPointerCapture?.(event.pointerId);
-            setAt(nearest(event));
-          }}
-          onPointerMove={(event) => setAt(nearest(event))}
-          onPointerLeave={() => setAt(null)}
-          onPointerUp={(event) => {
-            if (event.pointerType !== "mouse") setAt(null);
-          }}
-          onPointerCancel={() => setAt(null)}
+          {...slider}
+          aria-label={`${symbol} price, ${words(current.span)}`}
+          aria-valuetext={
+            pointDate(points[dot]![0], current.span) +
+            ", " +
+            formatPrice(prices[dot]!)
+          }
           className={cn(
-            "text-aomi-accent relative cursor-default touch-none select-none",
+            "text-aomi-accent focus-visible:ring-aomi-ring relative cursor-default touch-none select-none outline-none focus-visible:ring-2",
             compact ? "h-[44px] [@media(max-height:480px)]:h-9" : "h-[88px]",
           )}
         >
           <svg
             viewBox={`0 0 ${W} ${H}`}
             preserveAspectRatio="none"
-            role="img"
-            aria-label={`${symbol} price, ${words(current.span)}`}
+            aria-hidden
             className="pointer-events-none block size-full overflow-visible"
           >
             <path
@@ -308,11 +304,11 @@ export function PriceBlock({
               vectorEffect="non-scaling-stroke"
             />
           </svg>
-          {at !== null ? (
+          {active ? (
             <span
               aria-hidden
               className="bg-aomi-fg pointer-events-none absolute inset-y-0 w-px -translate-x-1/2 opacity-25"
-              style={{ left: `${(at / (prices.length - 1)) * 100}%` }}
+              style={{ left: `${x(dot)}%` }}
             />
           ) : null}
           <span
@@ -324,7 +320,7 @@ export function PriceBlock({
                 : "bg-aomi-accent-strong size-2",
             )}
             style={{
-              left: `${(dot / (prices.length - 1)) * 100}%`,
+              left: `${x(dot)}%`,
               top: `${(y(prices[dot]!) / H) * 100}%`,
             }}
           />

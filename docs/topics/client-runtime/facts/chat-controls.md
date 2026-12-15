@@ -109,6 +109,8 @@ key and `fresh=true`. A single logo stands alone. Only stacks of multiple logos
 use circular separators. Contract and position references
 use the Library artwork available to the account, including private packages.
 
+Price charts in chat and the portfolio support pointer movement, arrow keys, Home and End. Leaving the chart or moving focus away returns to the latest observation.
+
 The client parses Aomi IDs with `parseAomiReference`. In prose, lists and GFM
 tables use `{{asset:USDC}}`, `{{chain:eip155:8453}}`, `{{package:aomi/aave}}`
 or a result ID supplied by the host. A general asset refers to a registry entry across its deployments.

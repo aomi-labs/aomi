@@ -380,6 +380,14 @@ describe("token sheet", () => {
     expect(price.textContent).toBe(now);
     expect(screen.getByText("24h")).toBeTruthy();
     expect(chart.className).toContain("cursor-default");
+    expect(chart).toHaveAttribute("role", "slider");
+    fireEvent.keyDown(chart, { key: "Home" });
+    expect(price.textContent).toBe("$2,039.55");
+    fireEvent.keyDown(chart, { key: "ArrowRight" });
+    expect(chart).toHaveAttribute("aria-valuenow", "1");
+    expect(chart.getAttribute("aria-valuetext")).toContain("$1,388.06");
+    fireEvent.blur(chart);
+    expect(price.textContent).toBe(now);
   });
 
   it("keeps other spans available when price history is missing", async () => {

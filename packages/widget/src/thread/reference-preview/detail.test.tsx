@@ -74,7 +74,7 @@ it("scopes balance and chart to the verified deployment and excludes watched add
   );
   expect(await screen.findByText("25 USDC")).toBeTruthy();
   expect(
-    await screen.findByRole("img", { name: "USDC price, 30 days" }),
+    await screen.findByRole("slider", { name: "USDC price, 30 days" }),
   ).toBeTruthy();
   expect(data.history).toHaveBeenCalledWith(chain + "/" + address, "30d");
 });
