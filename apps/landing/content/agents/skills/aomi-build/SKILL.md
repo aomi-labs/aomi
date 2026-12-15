@@ -19,15 +19,15 @@ as aomi-labs/packages does:
 
 ```toml
 [dependencies]
-aomi-sdk = { git = "https://github.com/aomi-labs/aomi-sdk", rev = "935ead12c73e68cbbc85a234faf4e319d98797c3" }
+aomi-sdk = { git = "https://github.com/aomi-labs/aomi-sdk", rev = "64bf0e21c84e4340b9f9bd48b676dae95552e85a" }
 
 [dev-dependencies]
-aomi-sdk = { git = "https://github.com/aomi-labs/aomi-sdk", rev = "935ead12c73e68cbbc85a234faf4e319d98797c3", features = ["testing"] }
+aomi-sdk = { git = "https://github.com/aomi-labs/aomi-sdk", rev = "64bf0e21c84e4340b9f9bd48b676dae95552e85a", features = ["testing"] }
 ```
 
 For an OpenAPI source, `aomi-openapi` is a separate tool that the npm package
 does not install:
-`cargo install --locked --git https://github.com/aomi-labs/aomi-sdk --rev 935ead12c73e68cbbc85a234faf4e319d98797c3 aomi-openapi`.
+`cargo install --locked --git https://github.com/aomi-labs/aomi-sdk --rev 64bf0e21c84e4340b9f9bd48b676dae95552e85a aomi-openapi`.
 Before `aomi-openapi new <name>`, declare the pin above in the root
 `Cargo.toml` under `[workspace.dependencies]` so the generated package uses
 `{ workspace = true }`.
