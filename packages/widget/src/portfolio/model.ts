@@ -1,5 +1,22 @@
 import {
-  shortAddress,
+  type PortfolioWalletInfo,
+  packageName,
+  addressKey,
+  plural,
+  walletTitle,
+  DUST_USD,
+  walletOf,
+} from "@aomi-labs/client/trace";
+export {
+  type PortfolioWalletInfo,
+  packageName,
+  addressKey,
+  plural,
+  walletTitle,
+  DUST_USD,
+  walletOf,
+};
+import {
   type PortfolioChain,
   type PortfolioKind,
   type PortfolioLeg,
@@ -10,7 +27,7 @@ import {
   type PortfolioTokenChoice,
   type PortfolioWallet,
 } from "@aomi-labs/client";
-import { shownAmount } from "@/lib/amount";
+import { shownAmount } from "@aomi-labs/client/trace";
 import { tokenChainLabel } from "@/composer/capability-composer/tokens";
 
 /**
@@ -18,21 +35,6 @@ import { tokenChainLabel } from "@/composer/capability-composer/tokens";
  * positions joined with the account's names for those wallets, filtered by
  * the page's wallet and chain pickers, totalled the way the API totals.
  */
-
-/** One of the account's wallets as the page names it. A wallet with an EVM
- * and an SVM address is one wallet with two addresses. */
-export type PortfolioWalletInfo = {
-  id: string;
-  /** The account's name for it; none for a watched address, which shows
-   * its address instead. */
-  name?: string;
-  /** The wallet app for its mark ("MetaMask"); "Agent wallet" for an agent. */
-  brand?: string;
-  agent?: boolean;
-  addresses: string[];
-  /** Account-linked addresses. Signer availability is checked independently at execution. */
-  controlled?: string[];
-};
 
 export type KindMeta = {
   label: string;
@@ -59,17 +61,6 @@ const knownKind = (kind: string): kind is PortfolioKind => kind in KINDS;
 
 export const kindLabel = (kind: string) =>
   knownKind(kind) ? KINDS[kind].label : "Position";
-
-/** `aomi/morpho` → "Morpho" when the catalog has no name for it. */
-export function packageName(
-  id: string,
-  names?: ReadonlyMap<string, string>,
-): string {
-  const named = names?.get(id);
-  if (named) return named;
-  const leaf = id.split("/").pop() ?? id;
-  return leaf.replace(/[_-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-}
 
 export const chainName = tokenChainLabel;
 
@@ -139,13 +130,6 @@ export function formatPrice(usd: number): string {
 }
 
 /** "5 chains", "1 wallet". */
-export const plural = (count: number, word: string) =>
-  `${count} ${word}${count === 1 ? "" : "s"}`;
-
-/** A wallet as one line names it: its name, else its short address. */
-export const walletTitle = (wallet: PortfolioWalletInfo) =>
-  wallet.name ?? shortAddress(wallet.addresses[0] ?? wallet.id);
-
 /** A position with the wallet that holds it. */
 export type PositionRow = {
   position: PortfolioPosition;
@@ -162,9 +146,6 @@ export type TokenRow = {
 };
 
 /** Solana addresses are case-sensitive. */
-export const addressKey = (address: string) =>
-  /^0x[0-9a-f]{40}$/i.test(address) ? address.toLowerCase() : address;
-
 export const isControlled = ({
   wallet,
   address,
@@ -457,8 +438,6 @@ export type PortfolioFilter = {
 export type ChainCoverage = PortfolioChain & { wallet: PortfolioWalletInfo };
 
 /** Below this a valued token is dust: kept in the total, not listed. */
-export const DUST_USD = 0.01;
-
 /** Every counted leg priced under a cent (a 0.000001 USDC supply). */
 const isDust = (position: PortfolioPosition) =>
   position.usd !== null &&
@@ -715,20 +694,6 @@ export type PortfolioView = {
   chains: ChainCoverage[];
   updatedAt: number | null;
 };
-
-/** The wallet info an address belongs to; an address no wallet lists is
- * shown as itself (a watched address). */
-export function walletOf(
-  address: string,
-  wallets: readonly PortfolioWalletInfo[],
-): PortfolioWalletInfo {
-  const key = addressKey(address);
-  return (
-    wallets.find((wallet) =>
-      wallet.addresses.some((own) => addressKey(own) === key),
-    ) ?? { id: `address:${address}`, addresses: [address] }
-  );
-}
 
 const byValue = (a: number, b: number) => b - a;
 

@@ -39,7 +39,11 @@ import {
 } from "./presentation";
 import { shortAddress } from "@aomi-labs/client";
 import { traceIcon } from "@/thread/trace-icons";
-import { type Rounding, groupedExact, shownAmount } from "@/lib/amount";
+import {
+  type Rounding,
+  groupedExact,
+  shownAmount,
+} from "@aomi-labs/client/trace";
 /** Rows a page: four, a swap's balance changes and its permission
  * together; fewer where the panel is short (`usePanelFit`). */
 export const ReviewPageSize = createContext(4);

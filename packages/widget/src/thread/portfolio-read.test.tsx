@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { buildTraceItems } from "@aomi-labs/client/trace";
 import { count, step } from "@/test/trace-fixtures";
 import { PackageMark } from "@/icons/package-mark";
-import { portfolioReadScope } from "./portfolio-read";
+import { portfolioReadScope } from "@aomi-labs/client/trace";
 import { FactLabel } from "./reference-preview/labels";
 import { TraceAttributionContext } from "./trace-attribution";
 import type { DisplayToolPart } from "./trace-burst";

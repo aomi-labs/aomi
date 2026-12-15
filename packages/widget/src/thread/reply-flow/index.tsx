@@ -7,18 +7,28 @@ import { cn } from "@/lib/cn";
 import { useIsomorphicLayoutEffect } from "../trace-motion";
 import { StaticLabel } from "../reference-preview/card";
 import { layoutFlow } from "./layout";
-import type { Flow, FlowEdge, FlowNode } from "./parser";
+import type { Flow, FlowEdge, FlowNode } from "@aomi-labs/client/trace";
 import {
   type FlowQuote,
   type QuoteStop,
-  type Resolve,
+  type FlowResolve as Resolve,
   readFlow,
-} from "./quote";
+} from "@aomi-labs/client/trace";
 
-export { parseFlow } from "./parser";
-export type { Flow, FlowEdge, FlowLabel, FlowNode } from "./parser";
-export { readFlow } from "./quote";
-export type { QuoteRoute, QuoteStop, ReadFlow, Resolve } from "./quote";
+export { parseFlow } from "@aomi-labs/client/trace";
+export type {
+  Flow,
+  FlowEdge,
+  FlowLabel,
+  FlowNode,
+} from "@aomi-labs/client/trace";
+export { readFlow } from "@aomi-labs/client/trace";
+export type {
+  QuoteRoute,
+  QuoteStop,
+  ReadFlow,
+  FlowResolve as Resolve,
+} from "@aomi-labs/client/trace";
 
 export type ReplyFlowProps = {
   /** The fence content, without the fence or its language. */

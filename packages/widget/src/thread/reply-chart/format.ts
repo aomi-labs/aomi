@@ -1,4 +1,4 @@
-import type { Metric } from "./parse";
+import type { Metric } from "@aomi-labs/client/trace";
 
 export const DAY = 86_400_000;
 

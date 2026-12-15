@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shownAmount } from "./amount";
+import { shownAmount } from "@aomi-labs/client/trace";
 
 describe("shownAmount", () => {
   it.each([

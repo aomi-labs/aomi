@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { PriceHistoryResponse } from "@aomi-labs/client";
 import { gasAsset, gasToken } from "@/controls/network-metadata";
-import { shownAmount } from "@/lib/amount";
+import { shownAmount } from "@aomi-labs/client/trace";
 import { formatUsd } from "@/portfolio/model";
 import { useOptionalPortfolio } from "@/portfolio/portfolio-context";
 import { ExactAmount } from "@/ui/exact-amount";

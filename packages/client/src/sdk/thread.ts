@@ -95,6 +95,11 @@ export class Turn implements PromiseLike<TurnResult> {
     return this.result.then(onfulfilled, onrejected);
   }
 
+  /** The live ledger and input actions for interactive clients. */
+  get session() {
+    return this.run.session;
+  }
+
   /** Stop the turn, also one that handed off commits and waits for them. */
   async interrupt(): Promise<void> {
     if (!this.finished) return this.run.interrupt();
@@ -139,6 +144,8 @@ export class Turn implements PromiseLike<TurnResult> {
 
 /** One past turn: your message, the agent's tool calls and what it said. */
 export type ThreadHistoryTurn = {
+  /** Ordered activity, when requested for interactive replay. */
+  events?: readonly Event[];
   text: string;
   steps: ToolStep[];
   replies: string[];
@@ -176,7 +183,7 @@ export class Thread {
   }
 
   /** The latest page of the conversation: what was said, turn by turn with its tool calls. */
-  async history(): Promise<ThreadHistory> {
+  async history(options?: { includeEvents?: boolean }): Promise<ThreadHistory> {
     const page = await this.agent.poll(this.id);
     const said = (event: Event) =>
       event.type === "message" &&
@@ -208,6 +215,7 @@ export class Thread {
           (events[0] as Event & { content: string }).content,
         ),
         steps,
+        ...(options?.includeEvents ? { events } : {}),
         replies: events.slice(1).flatMap((event) => {
           const message = said(event);
           return message?.sender === "agent" ? [message.text] : [];

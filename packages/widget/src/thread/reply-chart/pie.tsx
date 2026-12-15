@@ -5,7 +5,7 @@ import { useState, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 import { formatValue } from "./format";
-import type { PieChart, Row } from "./parse";
+import type { PieChart, ChartRow as Row } from "@aomi-labs/client/trace";
 import { TONES } from "./tones";
 
 export type Label = (id: string) => ReactNode;

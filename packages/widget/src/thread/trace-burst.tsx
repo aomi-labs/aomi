@@ -14,7 +14,7 @@ import {
 } from "@aomi-labs/client/trace";
 
 import { cn } from "@/lib/cn";
-import { portfolioReadScope } from "./portfolio-read";
+import { portfolioReadScope } from "@aomi-labs/client/trace";
 import { ToolChipView } from "./tool-chip";
 import {
   useTraceAttribution,

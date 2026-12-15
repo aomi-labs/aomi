@@ -6,7 +6,7 @@ import { cn } from "@/lib/cn";
 import { Segmented } from "@/ui/aomi/segmented";
 
 import { formatValue, yearlyGain } from "./format";
-import type { BarChart, Metric } from "./parse";
+import type { BarChart, Metric } from "@aomi-labs/client/trace";
 import { rowName, type Label } from "./pie";
 import { HATCH, TONE, TONE_QUIET } from "./tones";
 

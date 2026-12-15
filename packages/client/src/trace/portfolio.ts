@@ -1,13 +1,85 @@
-import { type Display, type DisplayChip } from "@aomi-labs/client";
-import {
-  DUST_USD,
-  packageName,
-  plural,
-  walletOf,
-  walletTitle,
-  type PortfolioWalletInfo,
-} from "@/portfolio/model";
-import { asFiniteNumber, asRecord, asString, parseRecord } from "./tool-result";
+import { shortAddress } from "../short-address";
+import type { Display, DisplayChip } from "./types";
+/** One of the account's wallets as the page names it. A wallet with an EVM
+ * and an SVM address is one wallet with two addresses. */
+export type PortfolioWalletInfo = {
+  id: string;
+  /** The account's name for it; none for a watched address, which shows
+   * its address instead. */
+  name?: string;
+  /** The wallet app for its mark ("MetaMask"); "Agent wallet" for an agent. */
+  brand?: string;
+  agent?: boolean;
+  addresses: string[];
+  /** Account-linked addresses. Signer availability is checked independently at execution. */
+  controlled?: string[];
+};
+
+/** `aomi/morpho` → "Morpho" when the catalog has no name for it. */
+export function packageName(
+  id: string,
+  names?: ReadonlyMap<string, string>,
+): string {
+  const named = names?.get(id);
+  if (named) return named;
+  const leaf = id.split("/").pop() ?? id;
+  return leaf.replace(/[_-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+export const addressKey = (address: string) =>
+  /^0x[0-9a-f]{40}$/i.test(address) ? address.toLowerCase() : address;
+
+export const plural = (count: number, word: string) =>
+  `${count} ${word}${count === 1 ? "" : "s"}`;
+
+/** A wallet as one line names it: its name, else its short address. */
+export const walletTitle = (wallet: PortfolioWalletInfo) =>
+  wallet.name ?? shortAddress(wallet.addresses[0] ?? wallet.id);
+
+export const DUST_USD = 0.01;
+
+/** The wallet info an address belongs to; an address no wallet lists is
+ * shown as itself (a watched address). */
+export function walletOf(
+  address: string,
+  wallets: readonly PortfolioWalletInfo[],
+): PortfolioWalletInfo {
+  const key = addressKey(address);
+  return (
+    wallets.find((wallet) =>
+      wallet.addresses.some((own) => addressKey(own) === key),
+    ) ?? { id: `address:${address}`, addresses: [address] }
+  );
+}
+
+export function asRecord(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+export function asString(value: unknown): string | undefined {
+  return typeof value === "string" ? value : undefined;
+}
+
+export function asFiniteNumber(value: unknown): number | undefined {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim().length > 0) {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return undefined;
+}
+
+export function parseRecord(value: unknown) {
+  if (typeof value !== "string") return asRecord(value);
+  if (!value.trimStart().startsWith("{")) return null;
+  try {
+    return asRecord(JSON.parse(value));
+  } catch {
+    return null;
+  }
+}
 
 type Mark = { icon: string; symbol?: string };
 type Holding = Mark & { usd: number | null };

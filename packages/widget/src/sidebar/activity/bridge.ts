@@ -1,5 +1,5 @@
 import { isFailedResult } from "@aomi-labs/client/trace";
-import { asRecord, asString } from "@/thread/tool-result";
+import { asRecord, asString } from "@aomi-labs/client/trace";
 
 function network(value: unknown) {
   if (value === 1_151_111_081_099_710) return "solana:mainnet" as const;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { type Flow, parseFlow } from "./parser";
+import { type Flow, parseFlow } from "@aomi-labs/client/trace";
 
 const flow = (...lines: string[]): Flow => {
   const parsed = parseFlow(["flowchart LR", ...lines].join("\n"));

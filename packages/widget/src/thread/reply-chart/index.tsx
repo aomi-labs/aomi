@@ -3,11 +3,19 @@
 import { useMemo, type ReactNode } from "react";
 
 import { Bars } from "./bars";
-import { isChartLanguage, parseChart, type Chart } from "./parse";
+import {
+  isChartLanguage,
+  parseChart,
+  type Chart,
+} from "@aomi-labs/client/trace";
 import { Pie } from "./pie";
 import { Trend } from "./trend";
 
-export { isChartLanguage, parseChart, type Chart } from "./parse";
+export {
+  isChartLanguage,
+  parseChart,
+  type Chart,
+} from "@aomi-labs/client/trace";
 
 export type ReplyChartProps = {
   /** The whole fence info string: `chart bar apy principal_usd=5000`. */

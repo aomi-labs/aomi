@@ -1,7 +1,7 @@
 import { formatUnits, parseUnits } from "viem";
 import { chainName, formatUsd } from "@/portfolio/model";
 import { traceIcon } from "@/thread/trace-icons";
-import { groupedExact, shownAmount } from "@/lib/amount";
+import { groupedExact, shownAmount } from "@aomi-labs/client/trace";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { CheckIcon } from "@/icons/ui-icons";
@@ -235,7 +235,7 @@ function QuantityField({ field, draft, change, choices }: Props) {
               }}
               style={{ width: Math.max(1, display.length) + 0.25 + "ch" }}
               className={cn(
-                "min-w-0 bg-transparent tabular-nums outline-none [field-sizing:content] border-b border-transparent focus:border-aomi-field-ring supports-[field-sizing:content]:!w-auto",
+                "focus:border-aomi-field-ring min-w-0 border-b border-transparent bg-transparent tabular-nums outline-none [field-sizing:content] supports-[field-sizing:content]:!w-auto",
                 hint && "text-aomi-danger",
                 display.length > 10 ? "type-title" : "type-amount",
               )}

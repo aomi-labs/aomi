@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { layoutFlow } from "./layout";
-import { parseFlow } from "./parser";
+import { parseFlow } from "@aomi-labs/client/trace";
 import { ReplyFlow } from "./index";
 
 const NAMES: Record<string, string> = {

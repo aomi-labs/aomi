@@ -7,7 +7,7 @@ import {
   shortAddress,
 } from "@aomi-labs/client";
 import { getDefaultSvmNetworkLabel } from "@/wallet/catalog/svm-networks";
-import { shownAmount } from "@/lib/amount";
+import { shownAmount } from "@aomi-labs/client/trace";
 
 /** What the panel and the sign page say once a transaction is out, until
  * Commit Service confirms it. */

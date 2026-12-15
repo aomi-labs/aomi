@@ -14,7 +14,7 @@ The trace shows the host's `display`. Tool parts (`TraceToolPart.display`) and
   overloads), the `decode` export and the `StepDecoder` type are removed. `ThreadHistory` and
   `ThreadHistoryTurn` lose their generic parameter: `steps` is `ToolStep[]`.
   A JavaScript caller that still passes a decoder gets raw steps.
-- `@aomi-labs/client/trace` keeps turn assembly only: `interpretContextStep`
+- `@aomi-labs/client/trace` shares trace grouping, exact amounts, references, charts and flows between the widget and the terminal. `interpretContextStep`
   (now `contextDisplay`), `interpretReadOutput`, `unwrapToolStep`,
   `messageChainId`, `packageOf`, `STAGED_ACTION_ICON_REGISTRY`, the
   `InterpretedToolStep` / `ToolChip` / `TraceIcon` types and a read item's

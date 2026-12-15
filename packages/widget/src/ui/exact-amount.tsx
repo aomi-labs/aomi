@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { cn } from "@/lib/cn";
-import { groupedExact } from "@/lib/amount";
+import { groupedExact } from "@aomi-labs/client/trace";
 import { focusRing } from "@/sidebar/activity/presentation";
 
 /** A cut amount whose exact value (grouped) shows on hover, and on tap or

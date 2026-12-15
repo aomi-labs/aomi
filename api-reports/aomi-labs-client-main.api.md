@@ -5180,7 +5180,9 @@ export type TelegramLinkResult = LinkResultShared & {
 // @public
 export class Thread {
     constructor(id: string, start: (text: string, threadId: string, options?: Omit<AgentRunOptions, "sessionId">) => AgentRun, open: (ref: string) => Promise<CommitHandle>, agent: AgentTransport);
-    history(): Promise<ThreadHistory>;
+    history(options?: {
+        includeEvents?: boolean;
+    }): Promise<ThreadHistory>;
     // (undocumented)
     readonly id: string;
     // (undocumented)
@@ -5206,6 +5208,7 @@ export type ThreadHistory = {
 
 // @public
 export type ThreadHistoryTurn = {
+    events?: readonly Event_2[];
     text: string;
     steps: ToolStep[];
     replies: string[];
@@ -5295,6 +5298,7 @@ export class TransactionSafetyTransport {
 export class Turn implements PromiseLike<TurnResult> {
     constructor(run: AgentRun, open: (ref: string) => Promise<CommitHandle>);
     interrupt(): Promise<void>;
+    get session(): Session;
     steps(): AsyncIterable<ToolStep>;
     // (undocumented)
     then<TResult1 = TurnResult, TResult2 = never>(onfulfilled?: ((value: TurnResult) => TResult1 | PromiseLike<TResult1>) | null, onrejected?: ((reason: unknown) => TResult2 | PromiseLike<TResult2>) | null): PromiseLike<TResult1 | TResult2>;

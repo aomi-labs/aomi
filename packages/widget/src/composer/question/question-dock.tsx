@@ -6,7 +6,7 @@ import * as m from "motion/react-m";
 import type { UserInputAction } from "@aomi-labs/client";
 import { useOptionalAomiRuntime } from "@aomi-labs/react";
 import { formatUnits, parseUnits } from "viem";
-import { shownAmount } from "@/lib/amount";
+import { shownAmount } from "@aomi-labs/client/trace";
 import {
   WalletIcon,
   ArrowRightIcon,

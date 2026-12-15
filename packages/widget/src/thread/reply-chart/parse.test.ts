@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { formatChange, formatValue, niceTicks, yearlyGain } from "./format";
-import { parseChart, shiftDecimal, type Chart } from "./parse";
+import { parseChart, shiftDecimal, type Chart } from "@aomi-labs/client/trace";
 
 const HOUR = 3_600_000;
 const START = Date.UTC(2026, 11, 1);

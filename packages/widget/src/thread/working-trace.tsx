@@ -19,7 +19,14 @@ import {
   type TaskRunState,
 } from "@aomi-labs/react";
 import type { Event } from "@aomi-labs/client";
-import type { TraceItem as TraceRow } from "@aomi-labs/client/trace";
+import {
+  activeWorkDurationMs,
+  phaseTimeMs,
+  traceSegments as toSegments,
+  isSignatureStep as signature,
+  type TraceSegment,
+  type TraceItem as TraceRow,
+} from "@aomi-labs/client/trace";
 import { useStreamingReply } from "./streaming-reply";
 import { MarkdownText } from "./markdown-text";
 import { testIds } from "@/test-ids";
@@ -38,56 +45,7 @@ const formatDuration = (seconds: number): string => {
   return `${m}m ${s}s`;
 };
 
-const phaseTimeMs = (value: string | number | undefined): number => {
-  if (typeof value === "number") return value < 1e12 ? value * 1_000 : value;
-  if (typeof value !== "string") return 0;
-  const numeric = Number(value);
-  return Number.isFinite(numeric)
-    ? numeric < 1e12
-      ? numeric * 1_000
-      : numeric
-    : Date.parse(value);
-};
-
-/** Sum persisted processing intervals; awaiting wallet approval pauses time. */
-export function activeWorkDurationMs(
-  events: readonly Event[],
-  turnIds: readonly string[],
-  nowMs: number,
-  /** Clip to one segment of a turn a follow-up split. */
-  bounds: { start?: number; end?: number } = {},
-): number | null {
-  const ids = new Set(turnIds);
-  const started = new Map<string, number>();
-  let total = 0;
-  let observed = false;
-  const span = (from: number, to: number) =>
-    Math.max(
-      0,
-      Math.min(to, bounds.end ?? to) - Math.max(from, bounds.start ?? from),
-    );
-  for (const event of events) {
-    if (
-      event.type !== "turn_state_changed" ||
-      !event.turn_id ||
-      !ids.has(event.turn_id)
-    )
-      continue;
-    const at = phaseTimeMs(event.occurred_at);
-    if (!Number.isFinite(at) || at <= 0) continue;
-    if (event.state === "processing") {
-      observed = true;
-      if (!started.has(event.turn_id)) started.set(event.turn_id, at);
-    } else {
-      const from = started.get(event.turn_id);
-      if (from !== undefined) total += span(from, at);
-      started.delete(event.turn_id);
-    }
-  }
-  for (const from of started.values()) total += span(from, nowMs);
-  return observed ? total : null;
-}
-
+export { activeWorkDurationMs };
 /** One rendered row of the trace, over this transcript's parts and runs. */
 type TraceItem = TraceRow<DisplayToolPart, TaskRunState>;
 
@@ -98,9 +56,7 @@ const childStepCount = (item: TraceItem): number =>
 /** No news for this long and the header says so. */
 const QUIET_MS = 8_000;
 
-type Segment =
-  | { kind: "text"; key: string; text: string }
-  | { kind: "burst"; key: string; items: TraceItem[] };
+type Segment = TraceSegment<TraceItem>;
 
 /** For each segment, the calls of every burst before it. */
 const burstsBefore = (segments: readonly Segment[]) =>
@@ -109,33 +65,6 @@ const burstsBefore = (segments: readonly Segment[]) =>
       .slice(0, index)
       .flatMap((segment) => (segment.kind === "burst" ? [segment.items] : [])),
   );
-
-const signature = (item: TraceItem | undefined) =>
-  item?.kind === "tool" && item.tool.display?.icon === "glyph:sign";
-
-/** Each wallet request keeps its own header. In a collapsed trace a later
- * request must never stand in for the one the wallet currently shows. */
-function toSegments(items: readonly TraceItem[]): Segment[] {
-  const segments: Segment[] = [];
-  for (const item of items) {
-    const last = segments.at(-1);
-    if (item.kind === "note")
-      segments.push({ kind: "text", key: item.key, text: item.text });
-    else if (
-      last?.kind === "burst" &&
-      !signature(item) &&
-      !signature(last.items.at(-1))
-    )
-      last.items.push(item);
-    else
-      segments.push({
-        kind: "burst",
-        key: item.key,
-        items: [item],
-      });
-  }
-  return segments;
-}
 
 export type WorkingTraceOutcome =
   | "running"

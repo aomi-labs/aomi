@@ -1,5 +1,4 @@
-import { parseAomiReference } from "@aomi-labs/client";
-
+import { parseAomiReference } from "../references";
 /**
  * The `chart` reply fence, checked into something safe to draw.
  *

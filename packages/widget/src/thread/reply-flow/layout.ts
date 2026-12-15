@@ -1,4 +1,4 @@
-import type { Flow } from "./parser";
+import type { Flow } from "@aomi-labs/client/trace";
 
 /** Line left visible on each side of an edge label. */
 const STUB = 22;

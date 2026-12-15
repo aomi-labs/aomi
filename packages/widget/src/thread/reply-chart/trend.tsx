@@ -25,7 +25,7 @@ import type {
   LineChart,
   Metric,
   SeriesPoint,
-} from "./parse";
+} from "@aomi-labs/client/trace";
 import type { Label } from "./pie";
 import { TONE } from "./tones";
 
