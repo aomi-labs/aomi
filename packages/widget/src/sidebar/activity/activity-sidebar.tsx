@@ -976,18 +976,16 @@ function ActivePackages({ ids }: { ids: string[] }) {
 // run bridge_status for a chat commit.
 function BridgeRefresh({ sync }: { sync: () => Promise<void> }) {
   const busy = useRef(false);
-  const [message, setMessage] = useState<string | null>(
-    "Bridge updates from this chat",
-  );
+  const [status, setStatus] = useState<"idle" | "checking" | "error">("idle");
   const check = useCallback(async () => {
     if (busy.current) return;
     busy.current = true;
-    setMessage(null);
+    setStatus("checking");
     try {
       await sync();
-      setMessage("Checked this chat for updates");
+      setStatus("idle");
     } catch {
-      setMessage("Couldn’t refresh this chat");
+      setStatus("error");
     } finally {
       busy.current = false;
     }
@@ -1001,12 +999,14 @@ function BridgeRefresh({ sync }: { sync: () => Promise<void> }) {
     return () => clearInterval(timer);
   }, [check]);
   return (
-    <div className="mt-2 flex items-center justify-between gap-2">
-      <span className="type-meta text-aomi-muted" role="status">
-        {message ?? "Checking this chat…"}
-      </span>
-      <AomiButton size="sm" onClick={check} disabled={message === null}>
-        Check status
+    <div className="mt-2 flex items-center justify-end gap-2">
+      {status === "error" && (
+        <span className="type-meta text-aomi-muted" role="status">
+          Couldn’t refresh this chat
+        </span>
+      )}
+      <AomiButton size="sm" onClick={check} disabled={status === "checking"}>
+        {status === "checking" ? "Checking…" : "Check status"}
       </AomiButton>
     </div>
   );
