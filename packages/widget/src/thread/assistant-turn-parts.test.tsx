@@ -174,7 +174,7 @@ describe("AssistantTurnParts lifecycle", () => {
     expect(answerParts).toEqual([answer]);
   });
 
-  it("keeps working prose in one trace and the completed answer outside it", () => {
+  it("keeps working prose in one trace and the completed answer outside it", async () => {
     state.includeTool = false;
     state.prefixText = "Your balance is 10 ETH.";
     const view = render(<AssistantTurnParts />);
@@ -185,7 +185,9 @@ describe("AssistantTurnParts lifecycle", () => {
     expect(view.container.querySelector(".aui-working-answer")).toBeNull();
     state.prefixText += " Checking whether it can be transferred.";
     view.rerender(<AssistantTurnParts />);
-    expect(initialTrace).toContainElement(view.getByText(state.prefixText));
+    expect(initialTrace).toContainElement(
+      await view.findByText(state.prefixText),
+    );
     expect(view.container.querySelector(".aui-working-answer")).toBeNull();
     state.includeTool = true;
     state.answerText = "The transfer needs your approval.";

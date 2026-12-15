@@ -65,19 +65,24 @@ const MarkdownTextImpl = ({
         : [remarkGfm, [remarkExplorerLinks, links]],
     [links, reply, running],
   );
-  const body = <MarkdownDisplay remarkPlugins={remarkPlugins} />;
+  const body = (
+    <MarkdownDisplay remarkPlugins={remarkPlugins} smooth={!reply} />
+  );
   return reply ? <ReplyScope>{body}</ReplyScope> : body;
 };
 
 const MarkdownDisplay = memo(function MarkdownDisplay({
   remarkPlugins,
+  smooth,
 }: {
+  smooth: boolean;
   remarkPlugins: ComponentPropsWithoutRef<
     typeof MarkdownTextPrimitive
   >["remarkPlugins"];
 }) {
   return (
     <MarkdownTextPrimitive
+      smooth={smooth}
       remarkPlugins={remarkPlugins}
       className="aui-md"
       components={defaultComponents}

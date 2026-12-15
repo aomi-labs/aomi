@@ -101,6 +101,11 @@ requires an exact owner. Preserve case for mints and position keys. A
 Use `{{pnl:+2.4%}}` only for signed performance. A question option takes
 the raw ID and keeps its original value on submission.
 
+During streaming, the latest working note reveals prose in small batches.
+Inline references and Markdown links appear together once complete. Reduced
+motion skips the pacing. Finished and interrupted messages show their full
+source through the same Markdown renderer.
+
 While the answer streams, incomplete chart and Mermaid fences show a
 drawing indicator. Other code blocks keep their normal rendering. Inline
 names share the sentence baseline. Hover, focus or tap a reference to see

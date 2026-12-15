@@ -26,6 +26,7 @@ import {
 } from "@aomi-labs/react";
 import type { Event } from "@aomi-labs/client";
 import type { TraceItem as TraceRow } from "@aomi-labs/client/trace";
+import { useStreamingReply } from "./streaming-reply";
 import { MarkdownText } from "./markdown-text";
 import { testIds } from "@/test-ids";
 import { TraceBurst, type DisplayToolPart } from "./trace-burst";
@@ -482,7 +483,12 @@ export const WorkingTrace: FC<{
                 {segments.map((segment, index) =>
                   segment.kind === "text" ? (
                     <div key={segment.key} className="aui-working-note">
-                      <RenderedText text={segment.text} />
+                      <RenderedText
+                        text={segment.text}
+                        streaming={
+                          running && !waiting && index === segments.length - 1
+                        }
+                      />
                     </div>
                   ) : (
                     <TraceBurst
@@ -526,11 +532,14 @@ export const MinimalWorkingTrace: FC<{ startedAtMs?: number }> = ({
   </div>
 );
 
-export const RenderedText: FC<{ text: string }> = memo(function RenderedText({
-  text,
+export const RenderedText = memo(function RenderedText({
+  text: source,
+  streaming = false,
 }: {
   text: string;
+  streaming?: boolean;
 }) {
+  const text = useStreamingReply(source, streaming);
   const threadId = useChatView()?.threadId;
   const recorded = useRef(false);
   useLayoutEffect(() => {
@@ -543,7 +552,7 @@ export const RenderedText: FC<{ text: string }> = memo(function RenderedText({
     }
   }, [text, threadId]);
   return (
-    <TextMessagePartProvider text={text}>
+    <TextMessagePartProvider text={text} isRunning={streaming}>
       <MarkdownText reply />
     </TextMessagePartProvider>
   );
