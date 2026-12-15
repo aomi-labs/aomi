@@ -488,9 +488,6 @@ test("a portal session approves a parked agent-wallet commit on its sign page", 
   await page.goto(`${portalOrigin}/sign/${ref}`);
   const request = page.getByRole("region", { name: "Transaction request" });
   await expect(request).toBeVisible({ timeout: 30_000 });
-  await expect(
-    request.getByText("Aomi signs with your agent wallet after you approve."),
-  ).toBeVisible();
   // No wallet to connect: Aomi signs with the agent wallet after Approve.
   await expect(
     request.getByRole("button", { name: /Connect wallet|Switch to/ }),

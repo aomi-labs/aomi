@@ -225,15 +225,15 @@ export function ImpactPanel({
                     ? "No wallet changes simulated"
                     : "Wallet changes unavailable"}
               </p>
-              <p className="type-meta text-aomi-muted">
-                {message
-                  ? "Review the message below."
-                  : request.type === "sign"
-                    ? "Review the full signing request below."
-                    : failed
-                      ? "The request reverted before effects were produced."
-                      : "Review the transaction details in your wallet."}
-              </p>
+              {message || request.type === "sign" || failed ? (
+                <p className="type-meta text-aomi-muted">
+                  {message
+                    ? "Review the message below."
+                    : request.type === "sign"
+                      ? "Review the full signing request below."
+                      : "The request reverted before effects were produced."}
+                </p>
+              ) : null}
             </div>
           </div>
         ) : null}

@@ -24,8 +24,6 @@ import { TransactionReview } from "@/sidebar/activity/transaction-review";
 import { useApprovalAuthority } from "./approval-authority";
 import { useSignHref, useSignUrl } from "./sign-href";
 
-const APPROVAL_NOTE = "Aomi signs with your agent wallet after you approve.";
-
 /**
  * The operation also points the agent wallet's own account at new code
  * (EIP-7702). The wallet runs that contract from then on, so say so first.
@@ -153,7 +151,6 @@ export function ParkedReview({ commit }: { commit: CommitView }) {
       approveHref={linkOnly ? signUrl : undefined}
       approveDisabled={linkOnly}
       approveHidden={refusedByPolicy}
-      note={refusedByPolicy ? undefined : APPROVAL_NOTE}
       notices={accountChangeNotices(commit)}
       status={error}
       statusIsError={Boolean(error)}
@@ -284,7 +281,7 @@ export function CommitApprovePanel({
       pendingLabel={retrying ? "Retrying…" : pendingLabel}
       approveLabel={approveLabel(view)}
       approveHidden={refusedByPolicy}
-      note={refusedByPolicy ? undefined : retrying ? retryNote : APPROVAL_NOTE}
+      note={!refusedByPolicy && retrying ? retryNote : undefined}
       notices={accountChangeNotices(view)}
       status={error}
       statusIsError={Boolean(error)}
