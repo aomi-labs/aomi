@@ -103,28 +103,6 @@ class ChainPipelineTransport<
   }
 }
 
-export class EvmPipelineTransport extends ChainPipelineTransport<
-  EvmStageInput,
-  EvmStagedBuild,
-  EvmSimulatedBuild,
-  EvmCommitResult
-> {
-  constructor(requestResponse: RequestResponse) {
-    super(requestResponse, "evm");
-  }
-}
-
-export class SvmPipelineTransport extends ChainPipelineTransport<
-  SvmStageInput,
-  SvmStagedBuild,
-  SvmSimulatedBuild,
-  SvmCommitResult
-> {
-  constructor(requestResponse: RequestResponse) {
-    super(requestResponse, "svm");
-  }
-}
-
 /** `path` as `agent`, `publisher/name`; none is `aomi/main`. */
 function asAgent(path: string, agent?: string): string {
   return agent ? `${path}?agent=${encodeURIComponent(agent)}` : path;
@@ -157,6 +135,18 @@ export class PipelineOperationsTransport {
 
   operation(name: string): Promise<PipelineOperationDescriptor> {
     return json(this.requestResponse, "GET", this.operationPath(name));
+  }
+
+  /** Validate a discovered operation before sending it to the chain's build endpoint. */
+  buildInput(
+    operation: PipelineOperationDescriptor,
+    args: Record<string, unknown>,
+  ): PipelineOperationBuildInput {
+    return {
+      ...this.executionScope,
+      operation: operation.href.split("?")[0]!,
+      arguments: checkedArgs(operation, args),
+    };
   }
 
   invoke<T = unknown>(
@@ -234,12 +224,22 @@ export class PipelinePackageTransport extends PipelineOperationsTransport {
 
 /** The wire-close typed transport for every first-party Pipeline consumer. */
 export class PipelineTransport {
-  readonly evm: EvmPipelineTransport;
-  readonly svm: SvmPipelineTransport;
+  readonly evm;
+  readonly svm;
 
   constructor(private readonly requestResponse: RequestResponse) {
-    this.evm = new EvmPipelineTransport(requestResponse);
-    this.svm = new SvmPipelineTransport(requestResponse);
+    this.evm = new ChainPipelineTransport<
+      EvmStageInput,
+      EvmStagedBuild,
+      EvmSimulatedBuild,
+      EvmCommitResult
+    >(requestResponse, "evm");
+    this.svm = new ChainPipelineTransport<
+      SvmStageInput,
+      SvmStagedBuild,
+      SvmSimulatedBuild,
+      SvmCommitResult
+    >(requestResponse, "svm");
   }
 
   root(): Promise<PipelineDirectory> {
@@ -269,6 +269,15 @@ export class PipelineTransport {
   }
 }
 
+function checkedArgs(
+  descriptor: PipelineOperationDescriptor,
+  args: Record<string, unknown>,
+) {
+  const input = withTopic(args, descriptor.name, descriptor.inputSchema);
+  validatePipelineArguments(input, descriptor.inputSchema);
+  return input;
+}
+
 async function invokeOperation<T>(
   requestResponse: RequestResponse,
   path: string,
@@ -281,8 +290,7 @@ async function invokeOperation<T>(
       "GET",
       path,
     );
-    args = withTopic(args, descriptor.name, descriptor.inputSchema);
-    validatePipelineArguments(args, descriptor.inputSchema);
+    args = checkedArgs(descriptor, args);
   }
   return json(requestResponse, "POST", path, {
     headers: mutationHeaders(options),

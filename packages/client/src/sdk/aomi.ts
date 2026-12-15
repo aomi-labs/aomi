@@ -31,7 +31,6 @@ import {
   type AomiAuthController,
   type AomiAuthStrategy,
 } from "./auth";
-import { portablePipeline } from "./pipeline";
 import { AomiCommits } from "./commits";
 import { AomiWallets } from "./wallets";
 import type { TransactionSafetyTransport } from "../transaction-safety";
@@ -132,8 +131,6 @@ export class Aomi {
     return operations(this.agent, this.#code, wallet.id);
   }
 
-  /** @deprecated For existing portable attestations only. Prefer call, tx and run. */
-  readonly pipeline: ReturnType<typeof portablePipeline>;
   readonly agent: AomiAgent;
   /** Thread-less commits by ref (`/v1/commits/:ref`). */
   readonly commits: AomiCommits;
@@ -251,7 +248,6 @@ export class Aomi {
     // wallets send (and bundle with EIP-5792) instead of only signing.
     const commitOps =
       commits ?? (signer ? commitCapabilities(signer, memoryRecovery()) : {});
-    this.pipeline = portablePipeline(this.raw, commitOps);
     this.commits = new AomiCommits(this.raw, commitOps);
     this.wallets = new AomiWallets(this.raw);
     const request = (...args: Parameters<AomiClient["requestResponse"]>) =>

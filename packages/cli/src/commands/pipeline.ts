@@ -105,23 +105,42 @@ export async function stage(
   if (flags.chain === "solana" && flags.chainFamily === "evm")
     throw usage("--chain solana conflicts with --chain-family evm");
   const aomi = await connect(flags);
-  const built = await aomi.pipeline.build(name, await readArgs(args), {
-    agent: flags.agent,
-    package: flags.package,
-    chainFamily: flags.chain === "solana" ? "svm" : flags.chainFamily,
-  });
-  if (flags.json) json({ type: "build", ...built.raw });
+  const directory = scope(aomi, flags);
+  const operation = await directory.operation(name);
+  const input = await readArgs(args);
+  const family =
+    flags.chain === "solana"
+      ? "svm"
+      : (flags.chainFamily ??
+        operation.chainFamily ??
+        (name.startsWith("svm_") ||
+        "cluster" in input ||
+        "instructions" in input ||
+        "transaction" in input
+          ? "svm"
+          : "evm"));
+  const pipeline = aomi.raw.pipeline;
+  const built = await pipeline[family].build(
+    directory.buildInput(operation, input),
+  );
+  if (built.family !== family || built.status !== "simulated" || !built.digest)
+    throw new Error("Expected a simulated Build for the requested family");
+  if (flags.json) json({ type: "build", ...built });
   else {
     out(
-      `Build ${built.digest}  ${built.chainFamily}  expires ${new Date(built.expiresAt).toISOString()}`,
+      `Build ${built.digest}  ${built.family}  expires ${new Date(built.expiresAt).toISOString()}`,
     );
-    for (const change of built.balanceChanges)
+    for (const change of built.simulation.balanceChanges)
       out(`Balance   ${JSON.stringify(change)}`);
-    for (const approval of built.approvals)
+    for (const approval of built.simulation.approvals)
       out(`Approval  ${JSON.stringify(approval)}`);
   }
   if (!flags.commit) return;
-  const commit = await built.commit();
+  const result =
+    built.family === "evm"
+      ? await pipeline.evm.commit(built)
+      : await pipeline.svm.commit(built);
+  const commit = aomi.commits.fromPipeline(built, result);
   try {
     if (flags.json) json({ type: "commit", ...commitEvent(commit) });
     else err(commitHint(commit, Boolean(process.stderr.isTTY)));

@@ -227,6 +227,30 @@ describe("account-owned Builds", () => {
     expiresAt: Date.now() + 60000,
     accessToken: "account",
   }));
+  it("keeps checkout and newer reads when a slow refresh finishes last", async () => {
+    let release!: (response: Response) => void;
+    const slow = new Promise<Response>((resolve) => {
+      release = resolve;
+    });
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(ok(preview))
+      .mockReturnValueOnce(slow)
+      .mockResolvedValueOnce(ok({ ...preview, warnings: ["updated"] }))
+      .mockResolvedValueOnce(
+        ok({ id, digest, txs: [], receipt: { price, purchased_at: 1 } }),
+      );
+    const aomi = new Aomi({ oauth: auth, fetch });
+    const b = await aomi.builds.get(id);
+    const pending = b.refresh();
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    await b.refresh();
+    await b.retrieve({ payment: { method: "credits", maxPrice: "1" } });
+    release(ok(preview));
+    await pending;
+    expect(b.state).toBe("purchased");
+    expect(b.warnings).toEqual(["updated"]);
+  });
   it("keeps discovery public and restricts an account checkout to explicit credits", async () => {
     const requests: Request[] = [];
     const aomi = new Aomi({
@@ -303,18 +327,20 @@ describe("account-owned Builds", () => {
     await expect(
       b.commit({ payment: { method: "credits", maxPrice: "0.03" } }),
     ).rejects.toThrow("lost after checkout");
-    await expect(b.commit()).rejects.toThrow("lost after checkout");
-    expect(get).toHaveBeenLastCalledWith("a");
     expect(execute).toHaveBeenLastCalledWith({
       resource: "https://aomi.chat/v1/pipeline",
       forceRefresh: false,
       scopes: ["aomi:execute"],
     });
+    await b.refresh();
+    expect(b.state).toBe("committed");
+    await expect(b.commit()).rejects.toThrow("lost after checkout");
+    expect(get).toHaveBeenLastCalledWith("a");
     expect(await requests[1].json()).toEqual({
       digest,
       max_price_atomic: "21000",
     });
-    expect(requests).toHaveLength(2);
+    expect(requests).toHaveLength(3);
   });
   it("does not send credentials to a different environment or downgrade to anonymous", async () => {
     const fetch = vi.fn();

@@ -75,13 +75,6 @@ const svmView: CommitView = {
   chain_ref: "solana:mainnet",
   signer: "So1anaWa11et1111111111111111111111111111111",
 };
-const request = {
-  type: "execute_evm",
-  commitStages: [view.stage_id],
-  transactions: evmBuild.actions,
-  simulation,
-};
-
 function backend(views: CommitView[] = [view]) {
   const calls: {
     method: string;
@@ -131,23 +124,7 @@ function backend(views: CommitView[] = [view]) {
         status: "committed",
         digest: evmBuild.digest,
         result: {},
-        requests: [request],
         thread_id: view.thread_id,
-        actions: [
-          {
-            type: "action",
-            event_id: "e",
-            sequence: 1,
-            turn_id: "t",
-            occurred_at: 1,
-            id: "a-1",
-            revision: 1,
-            state: "pending",
-            request,
-            created_at: 1,
-            expires_at: null,
-          },
-        ],
         commits: [view],
       });
     if (url.pathname === `/v1/pipeline/evm/commits/${view.commit_id}`)
@@ -162,18 +139,24 @@ function backend(views: CommitView[] = [view]) {
   };
 }
 
-describe("aomi.pipeline", () => {
+async function simulate(aomi: Aomi, name = "stage_lifi_swap") {
+  const agent = aomi.raw.pipeline.agent();
+  return aomi.raw.pipeline.evm.build(
+    agent.buildInput(await agent.operation(name), { amount: "0.1" }),
+  );
+}
+
+describe("portable signing on raw.pipeline", () => {
   it("builds as the main agent when none is named, fills topic, and commits to one Commit", async () => {
     const { aomi, calls } = backend([
       { ...view, version: 2, state: "submitted" },
       { ...view, version: 3, state: "confirmed" },
     ]);
-    const build = await aomi.pipeline.build("stage_lifi_swap", {
-      amount: "0.1",
-    });
+    expect(aomi).not.toHaveProperty("pipeline");
+    const build = await simulate(aomi);
 
-    expect(build.chainFamily).toBe("evm");
-    expect(build.balanceChanges).toEqual(simulation.balanceChanges);
+    expect(build.family).toBe("evm");
+    expect(build.simulation.balanceChanges).toEqual(simulation.balanceChanges);
     expect(build.digest).toBe("sha256:build");
     expect(
       calls.find((call) => call.path === "/v1/pipeline/evm/build"),
@@ -185,7 +168,10 @@ describe("aomi.pipeline", () => {
       },
     });
 
-    const commit = await build.commit();
+    const commit = aomi.commits.fromPipeline(
+      build,
+      await aomi.raw.pipeline.evm.commit(build),
+    );
     expect(
       calls.find((call) => call.path === "/v1/pipeline/evm/commit")?.search,
     ).toBe("?agent=aomi%2Fmain");
@@ -240,9 +226,11 @@ describe("aomi.pipeline", () => {
         );
       },
     });
-    const commit = await (
-      await client.pipeline.build("swap", { amount: "1" })
-    ).commit();
+    const build = await simulate(client, "swap");
+    const commit = client.commits.fromPipeline(
+      build,
+      await client.raw.pipeline.evm.commit(build),
+    );
     try {
       await commit.refresh();
       expect(scopes.at(-1)).toEqual(["aomi:read"]);
@@ -277,16 +265,16 @@ describe("aomi.pipeline", () => {
 
   it("runs as a named agent, and opens a Solana commit under its own family", async () => {
     const { aomi, calls } = backend();
-    const build = await aomi.pipeline.build(
-      "svm_stage_tx",
-      { amount: "1" },
-      { agent: "acme/jupiter", transactionSafetyMode: "strict" },
+    const agent = aomi.raw.pipeline.agent("acme/jupiter");
+    const build = await aomi.raw.pipeline.svm.build(
+      agent.buildInput(await agent.operation("svm_stage_tx"), { amount: "1" }),
+      { transactionSafetyMode: "strict" },
     );
     expect(calls[0]).toMatchObject({
       path: "/v1/pipeline/operations/svm_stage_tx",
       search: "?agent=acme%2Fjupiter",
     });
-    expect(build.chainFamily).toBe("svm");
+    expect(build.family).toBe("svm");
     expect(
       calls.find((call) => call.path === "/v1/pipeline/svm/build"),
     ).toMatchObject({
@@ -296,9 +284,12 @@ describe("aomi.pipeline", () => {
         transactionSafetyMode: "strict",
       },
     });
-    const commit = await build.commit({
-      transactionSafetyMode: "yolo",
-    });
+    const commit = aomi.commits.fromPipeline(
+      build,
+      await aomi.raw.pipeline.svm.commit(build, {
+        transactionSafetyMode: "yolo",
+      }),
+    );
     expect(commit.ref).toBe(svmView.commit_id);
     expect(calls.at(-1)).toMatchObject({
       path: "/v1/pipeline/svm/commit",
@@ -316,9 +307,11 @@ describe("aomi.pipeline", () => {
 describe("Commit settlement", () => {
   const open = async (views: CommitView[]) => {
     const { aomi } = backend(views);
-    return (
-      await aomi.pipeline.build("stage_lifi_swap", { amount: "0.1" })
-    ).commit();
+    const build = await simulate(aomi);
+    return aomi.commits.fromPipeline(
+      build,
+      await aomi.raw.pipeline.evm.commit(build),
+    );
   };
 
   it("rejects with the failure code and the view when it does not confirm", async () => {

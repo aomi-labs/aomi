@@ -1,13 +1,12 @@
+import type { AomiClient, CommitView } from "./";
 import type {
-  AomiClient,
-  CommitView,
   EvmCommitResult,
   EvmStagedBuild,
   SvmSimulatedBuild,
   SvmCommitResult,
   SvmStageInput,
   SvmStagedBuild,
-} from "./";
+} from "./pipeline/types";
 
 declare const client: AomiClient;
 declare const evmStaged: EvmStagedBuild;

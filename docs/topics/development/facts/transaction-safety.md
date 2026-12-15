@@ -96,8 +96,8 @@ Portable Builds may include server-authored `guardEvidence`. SDK mutation calls
 carry this evidence unchanged with the sealed Build. Provider provenance alone
 does not establish protocol coverage of opaque nested calldata.
 
-For portable Builds, `aomi.pipeline.build(name, args, options)` stages and
-simulates the operation. Its `commit()` checks the digest and opens a
+For portable Builds, the raw chain transport stages, simulates and commits
+the operation. `aomi.commits.fromPipeline(build, result)` checks the digest and opens a
 `CommitHandle` on the returned `thread_id` using the Pipeline continuation
 routes. Read-only refresh uses `aomi:read`. The client checks that each
 commit belongs to the same family and thread, and that one complete ordered

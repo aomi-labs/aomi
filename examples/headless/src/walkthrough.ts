@@ -117,16 +117,23 @@ const pipelineArgs = process.env.AOMI_PIPELINE_ARGS?.trim();
 
 if (pipelineAvailable && pipelinePackage && pipelineOperation && pipelineArgs) {
   const args = parseArguments(pipelineArgs);
-  const operation = await aomi.pipeline
-    .scope({ package: pipelinePackage })
-    .operation(pipelineOperation);
+  const directory = aomi.raw.pipeline.agent().package(pipelinePackage);
+  const operation = await directory.operation(pipelineOperation);
   console.log(`\n7. Pipeline operation: ${operation.name}`);
   console.log(`   ${operation.description}`);
 
-  const build = await aomi.pipeline.build(pipelineOperation, args, {
-    package: pipelinePackage,
-  });
-  console.log(`   chain: ${build.chainFamily}`);
+  const family =
+    operation.chainFamily ??
+    (pipelineOperation.startsWith("svm_") ||
+    "cluster" in args ||
+    "instructions" in args ||
+    "transaction" in args
+      ? "svm"
+      : "evm");
+  const build = await aomi.raw.pipeline[family].build(
+    directory.buildInput(operation, args),
+  );
+  console.log(`   chain: ${build.family}`);
   console.log(`   simulation: ${build.simulation.status}`);
   console.log(`   actions: ${build.actions.length}`);
   console.log("   commit: skipped (review boundary stays explicit)");

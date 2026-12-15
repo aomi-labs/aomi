@@ -93,14 +93,6 @@ purchase is charged once per Build and digest. After an uncertain response,
 read the Build again before retrying. `settled()` follows the complete source
 batch. Destination bridge delivery is separate.
 
-### Migration from 3.x
-
-The standalone `AomiPipeline` class has been removed. Use the root client for code mode. Replace high-level `pipeline.evm` and
-`pipeline.svm` calls with `tx`, `call` or `run` for new proposals. Existing
-portable attestations and their raw family-specific operations remain
-available under `aomi.raw.pipeline`. Keep using the original protocol to
-finish those attestations. They have no purchasable Build ID.
-
 The production API is `https://aomi.chat`; pass it as `baseUrl` (the CLI
 uses it by default).
 
@@ -409,9 +401,10 @@ more release.
 
 ### Portable Pipeline Builds
 
-Keep the original attestation, actions, digest and expiry together. Legacy
-`aomi.pipeline.build(name, args, options)` returns a portable simulation.
-Its explicit `commit()` returns a CommitHandle for the full execution group.
+For local signing with a portable attestation, keep the original simulation
+intact. Pass it to the same chain transport that created it, for example
+`const result = await aomi.raw.pipeline.svm.commit(build)`. Open the batch
+with `aomi.commits.fromPipeline(build, result)` and close it when finished.
 Review the wallet request before signing. An expired attestation requires a
 fresh simulation.
 

@@ -50,6 +50,7 @@ export class Build {
   #transport: BuildHttp;
   #cap?: BuildCapability;
   #preview: Preview;
+  #refreshVersion = 0;
   constructor(transport: BuildHttp, preview: Preview, cap?: BuildCapability) {
     path(preview.id);
     if (
@@ -169,6 +170,7 @@ export class Build {
     };
   }
   async refresh(options: RequestOptions = {}) {
+    const version = ++this.#refreshVersion;
     const fresh = await this.#transport.send<Preview>(
       path(this.id),
       options,
@@ -177,7 +179,18 @@ export class Build {
     );
     if (fresh.id !== this.id || fresh.digest !== this.digest)
       throw new AomiError("digest_mismatch", "Build changed during refresh");
-    this.#preview = fresh;
+    // A long poll may have captured the Build before checkout or a newer read.
+    if (
+      version !== this.#refreshVersion ||
+      (this.#preview.commit && !fresh.commit)
+    )
+      return this;
+    if (
+      !this.purchased ||
+      fresh.state === "committed" ||
+      fresh.state === "purchased"
+    )
+      this.#preview = fresh;
     return this;
   }
   #checkout(action: "commit" | "retrieve", options: Checkout) {

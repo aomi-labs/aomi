@@ -24,64 +24,9 @@ export { AomiCreditApiError } from "./account/credits";
 export { AgentApiError, AgentTransport } from "./agent/transport";
 export type { AgentAccessErrorCode } from "./agent/transport";
 export { projectConversationEvents } from "./session/conversation";
-export {
-  EvmPipelineTransport,
-  PipelineApiError,
-  PipelineAgentTransport,
-  PipelineOperationsTransport,
-  PipelinePackageTransport,
-  PipelineTransport,
-  SvmPipelineTransport,
-} from "./pipeline/transport";
-export {
-  PipelineSchemaError,
-  validatePipelineArguments,
-} from "./pipeline/schema";
-export type {
-  EvmCommitResult,
-  EvmSimulatedBuild,
-  EvmStageActionInput,
-  EvmStageInput,
-  EvmStagedAction,
-  EvmStagedBuild,
-  PipelineActionSummary,
-  PipelineApprovalChange,
-  PipelineApprovalKind,
-  PipelineAssetStandard,
-  PipelineBalanceChange,
-  PipelineCommitOptions,
-  PipelineCommitResult,
-  PipelineBuildOrigin,
-  PipelineExecutionScope,
-  PipelineDirectory,
-  PipelineDirectoryEntry,
-  PipelineDirectoryEntryKind,
-  PipelineFeeEstimate,
-  PipelineFilesystemResource,
-  PipelineGasEstimate,
-  PipelineGuardResult,
-  PipelineInvokeOptions,
-  PipelineMutationOptions,
-  PipelineJsonSchema,
-  PipelineLog,
-  PipelineOperationBuildInput,
-  PipelineOperationDescriptor,
-  PipelineOperationInvocation,
-  PipelineSimulation,
-  PipelineSimulationStatus,
-  AssembledSvmInstruction,
-  SvmAccountMeta,
-  SvmAssembledAccountMeta,
-  SvmBuildAction,
-  SvmCommitResult,
-  SvmInstruction,
-  SvmInstructionBatch,
-  SvmSimulatedBuild,
-  SvmStageInput,
-  SvmStagedAction,
-  SvmStagedBuild,
-  SvmTransaction,
-} from "./pipeline/types";
+export { PipelineApiError } from "./pipeline/transport";
+export { PipelineSchemaError } from "./pipeline/schema";
+export type { PipelineDirectory } from "./pipeline/types";
 export type {
   Action,
   SessionAction,
@@ -417,7 +362,6 @@ export type {
   WalletSolanaSignPayload,
   WalletSolanaSignMessagePayload,
   SvmCluster,
-  SiwsChainId,
   ViemSignMessageArgs,
   ViemSignTypedDataArgs,
 } from "./wallet-utils";
