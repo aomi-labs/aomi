@@ -25,13 +25,15 @@ export function ScheduledFrame({
   >();
   const active =
     !!page && page.owner === viewer && page.chat === runtime.currentThreadId;
-  const { data, dataUpdatedAt, isError, refetch } = useDisplayQuery({
-    resource: "scheduled",
-    enabled: !!viewer,
-    staleTime: 0,
-    fetcher: async (signal) =>
-      (await runtime.account.listScheduled(signal)).scheduled_threads,
-  });
+  const { data, dataUpdatedAt, isError, isFetching, refetch } = useDisplayQuery(
+    {
+      resource: "scheduled",
+      enabled: !!viewer,
+      staleTime: 0,
+      fetcher: async (signal) =>
+        (await runtime.account.listScheduled(signal)).scheduled_threads,
+    },
+  );
   // Older account responses don't distinguish watches from one-off jobs.
   const tasks = useMemo(
     () =>
@@ -102,6 +104,7 @@ export function ScheduledFrame({
     if (viewer)
       setPage({ owner: viewer, chat: runtime.currentThreadId, id, run });
   };
+  const refresh = useMemo(() => () => void refetch(), [refetch]);
   return (
     <ScheduledContext.Provider
       value={
@@ -109,6 +112,7 @@ export function ScheduledFrame({
           ? {
               open,
               close,
+              refresh,
               active,
               count: data?.filter((task) => !task.retired && !task.paused)
                 .length,
@@ -130,6 +134,7 @@ export function ScheduledFrame({
           <ScheduledView
             tasks={tasks}
             loading={!data && !isError}
+            fetching={isFetching}
             error={isError}
             reload={refetch}
             id={page.id}

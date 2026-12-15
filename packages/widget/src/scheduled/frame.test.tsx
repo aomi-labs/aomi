@@ -58,6 +58,13 @@ it("refreshes idle chats, marks reports seen per viewer and deletes only on conf
   const tasks = [
     job,
     {
+      id: "watch",
+      intent: "Alert on SOL",
+      kind: "condition",
+      condition_summary: "SOL.price <= 150",
+      retired: null,
+    },
+    {
       id: "done",
       intent: "Expired watch",
       kind: "condition",
@@ -80,10 +87,14 @@ it("refreshes idle chats, marks reports seen per viewer and deletes only on conf
     </ScheduledFrame>
   );
   const { rerender } = render(frame("alice"));
-  fireEvent.click(await screen.findByText("Tasks 1 unread"));
+  fireEvent.click(await screen.findByText("Tasks 2 unread"));
   expect(runtime.refreshThread).toHaveBeenCalled();
   fireEvent.click(screen.getByText("Watches"));
   expect(screen.queryByText("Expired watch")).toBeNull();
+  expect(screen.getByText("SOL.price <= 150")).toBeTruthy();
+  fireEvent.click(screen.getByText("Alert on SOL"));
+  expect(screen.getByText("Condition: SOL.price <= 150")).toBeTruthy();
+  fireEvent.click(screen.getByText("All tasks"));
   fireEvent.click(screen.getByText("Track price"));
   expect(await screen.findByText("Price rose")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Pause" })).toHaveProperty(
@@ -94,12 +105,12 @@ it("refreshes idle chats, marks reports seen per viewer and deletes only on conf
   fireEvent.click(screen.getByText("Back to chat"));
   expect(screen.queryByText(/unread/)).toBeNull();
   rerender(frame("bob"));
-  fireEvent.click(await screen.findByText("Tasks 1 unread"));
+  fireEvent.click(await screen.findByText("Tasks 2 unread"));
   fireEvent.click(screen.getByText("Track price"));
   fireEvent.click(screen.getByText("Delete"));
   expect(runtime.account.deleteScheduled).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText("Confirm delete"));
-  await waitFor(() => expect(screen.getByText("Tasks 0")).toBeTruthy());
+  await waitFor(() => expect(screen.getByText("Tasks 1")).toBeTruthy());
   expect(runtime.account.deleteScheduled).toHaveBeenCalledWith("job");
 });
 

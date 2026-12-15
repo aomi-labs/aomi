@@ -54,6 +54,7 @@ function TaskStatus({ task }: { task: ScheduledThreadView }) {
 export function ScheduledView({
   tasks,
   loading,
+  fetching = false,
   error,
   reload,
   id,
@@ -63,6 +64,7 @@ export function ScheduledView({
 }: {
   tasks: ScheduledThreadView[];
   loading: boolean;
+  fetching?: boolean;
   error: boolean;
   reload: () => void;
   id?: string;
@@ -113,6 +115,8 @@ export function ScheduledView({
                 open();
               }}
             />
+          ) : fetching ? (
+            <p role="status">Loading task…</p>
           ) : (
             <p>This task is no longer available.</p>
           )
@@ -148,7 +152,7 @@ export function ScheduledView({
                         </span>
                         <span className="text-aomi-muted type-meta">
                           {t.kind === "condition"
-                            ? "Condition watch"
+                            ? t.condition_summary || "Condition watch"
                             : cadence(t.recurrence_seconds)}
                         </span>
                       </span>
@@ -203,6 +207,11 @@ function TaskDetail({
         <h3 className="type-section line-clamp-2 break-words">{task.intent}</h3>
         <TaskStatus task={task} />
       </div>
+      {task.condition_summary && (
+        <p className="text-aomi-muted type-meta">
+          Condition: {task.condition_summary}
+        </p>
+      )}
       {latest && (
         <ToolCard
           title="Latest report"
