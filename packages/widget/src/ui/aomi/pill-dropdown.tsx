@@ -41,55 +41,30 @@ export function PillDropdown({
   trigger?: ReactNode;
   className?: string;
 }) {
-  const [open, setOpen] = useState(false);
-  const pointerOpen = useRef(false);
   const current = options.find((o) => o.id === value);
-
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          onPointerDown={() => {
-            pointerOpen.current = true;
-          }}
-          onKeyDown={() => {
-            pointerOpen.current = false;
-          }}
-          aria-label={label}
-          type="button"
-          className={cn(
-            "bg-aomi-surface-2 text-aomi-fg hover:bg-aomi-fill-hover data-[state=open]:bg-aomi-fill-hover type-row flex min-w-0 max-w-full shrink-0 items-center gap-2 rounded-full px-3.5 py-[7px] font-normal transition-colors",
-            className,
-          )}
-        >
+    <PillMenu
+      label={label ?? current?.label}
+      align={align}
+      className={className}
+      contentClassName="grid w-max min-w-[185px] gap-0.5"
+      onChange={onChange}
+      trigger={
+        <>
           {prefix ? <span className="text-aomi-muted">{prefix}</span> : null}
           {trigger ?? (
             <span className="min-w-0 truncate">{current?.label ?? value}</span>
           )}
-          <CaretDownIcon size={14} aria-hidden="true" className="shrink-0" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent
-        align={align}
-        onOpenAutoFocus={(event) => {
-          if (pointerOpen.current) {
-            event.preventDefault();
-            (event.currentTarget as HTMLElement).focus({ preventScroll: true });
-          }
-        }}
-        collisionPadding={8}
-        aria-label={label ?? current?.label}
-        className="grid max-h-[var(--radix-popover-content-available-height)] w-max min-w-[185px] max-w-[var(--radix-popover-content-available-width)] gap-0.5 overflow-y-auto p-[5px]"
-      >
-        {options.map((option) => (
+        </>
+      }
+    >
+      {(select) =>
+        options.map((option) => (
           <button
             key={option.id}
             type="button"
             aria-pressed={option.id === value}
-            onClick={() => {
-              onChange(option.id);
-              setOpen(false);
-            }}
+            onClick={() => select(option.id)}
             className="aomi-menu-row text-aomi-fg type-row flex min-h-9 w-full items-center gap-[9px] px-[11px] py-[7px] text-left font-normal"
           >
             {option.leading ?? optionIcon}
@@ -108,7 +83,74 @@ export function PillDropdown({
               size={14}
             />
           </button>
-        ))}
+        ))
+      }
+    </PillMenu>
+  );
+}
+
+/** Rich menus can include controls that keep the popover open. Only selecting
+ * an option closes it. Pointer opens should not scroll to the first option. */
+export function PillMenu({
+  label,
+  trigger,
+  onChange,
+  children,
+  align,
+  className,
+  contentClassName,
+}: {
+  label?: string;
+  trigger: ReactNode;
+  onChange: (id: string) => void;
+  children: (select: (id: string) => void) => ReactNode;
+  align: "start" | "end";
+  className?: string;
+  contentClassName: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const pointerOpen = useRef(false);
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          onPointerDown={() => {
+            pointerOpen.current = true;
+          }}
+          onKeyDown={() => {
+            pointerOpen.current = false;
+          }}
+          aria-label={label}
+          type="button"
+          className={cn(
+            "bg-aomi-surface-2 text-aomi-fg hover:bg-aomi-fill-hover data-[state=open]:bg-aomi-fill-hover type-row flex min-w-0 max-w-full shrink-0 items-center gap-2 rounded-full px-3.5 py-[7px] font-normal transition-colors",
+            className,
+          )}
+        >
+          {trigger}
+          <CaretDownIcon size={14} aria-hidden="true" className="shrink-0" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        align={align}
+        onOpenAutoFocus={(event) => {
+          if (pointerOpen.current) {
+            event.preventDefault();
+            (event.currentTarget as HTMLElement).focus({ preventScroll: true });
+          }
+        }}
+        collisionPadding={8}
+        aria-label={label}
+        className={cn(
+          "max-h-[var(--radix-popover-content-available-height)] max-w-[var(--radix-popover-content-available-width)] overflow-y-auto p-[5px]",
+          contentClassName,
+        )}
+      >
+        {children((id) => {
+          onChange(id);
+          setOpen(false);
+        })}
       </PopoverContent>
     </Popover>
   );

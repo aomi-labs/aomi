@@ -33,7 +33,7 @@ import { aomiButton, AomiButton } from "@/ui/aomi/button";
 import { EmptyState } from "@/ui/aomi/empty-state";
 import { LoadingLine } from "@/ui/aomi/loading-pane";
 import { ListGroup } from "@/ui/aomi/list-group";
-import { PillDropdown } from "@/ui/aomi/pill-dropdown";
+import { PillDropdown, PillMenu } from "@/ui/aomi/pill-dropdown";
 import { SectionHeader } from "@/ui/aomi/section-header";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
@@ -954,7 +954,6 @@ function WalletSwitcher({
   onChange: (wallet: string) => void;
 }) {
   const portfolio = usePortfolio();
-  const [open, setOpen] = useState(false);
   const [watching, setWatching] = useState(false);
   const [address, setAddress] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -963,12 +962,13 @@ function WalletSwitcher({
   const row =
     "aomi-menu-row text-aomi-fg flex min-h-11 w-full items-center gap-2.5 px-2 py-1.5 text-left";
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger
-        aria-label="Choose wallet"
-        className="bg-aomi-surface-2 text-aomi-fg hover:bg-aomi-fill-hover data-[state=open]:bg-aomi-fill-hover type-row flex min-w-0 max-w-full shrink-0 items-center gap-2 rounded-full px-3.5 py-[7px] font-normal transition-colors"
-      >
-        {current ? (
+    <PillMenu
+      label="Choose wallet"
+      align="end"
+      contentClassName="max-h-[70dvh] w-80 max-w-[calc(100vw-1rem)]"
+      onChange={onChange}
+      trigger={
+        current ? (
           <span className="flex min-w-0 items-center gap-1.5">
             <BrandMark brand={current.brand ?? "Wallet"} size={14} box={16} />
             <span className={cn("truncate", !current.name && "type-address")}>
@@ -999,159 +999,156 @@ function WalletSwitcher({
               All wallets
             </span>
           </span>
-        )}
-        <CaretDownIcon size={14} aria-hidden className="shrink-0" />
-      </PopoverTrigger>
-      <PopoverContent
-        align="end"
-        className="max-h-[70dvh] w-80 max-w-[calc(100vw-1rem)] overflow-y-auto p-[5px]"
-      >
-        <button
-          type="button"
-          aria-pressed={value === "all"}
-          className={row}
-          onClick={() => {
-            onChange("all");
-            setOpen(false);
-          }}
-        >
-          <span className="text-aomi-muted flex size-[26px] shrink-0 items-center justify-center">
-            <StackIcon size={16} />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="type-meta block font-medium">All wallets</span>
-            <span className="text-aomi-muted type-label block font-normal">
-              {wallets.length} {wallets.length === 1 ? "wallet" : "wallets"}
+        )
+      }
+    >
+      {(select) => (
+        <>
+          <button
+            type="button"
+            aria-pressed={value === "all"}
+            className={row}
+            onClick={() => select("all")}
+          >
+            <span className="text-aomi-muted flex size-[26px] shrink-0 items-center justify-center">
+              <StackIcon size={16} />
             </span>
-          </span>
-          <span className="type-meta tabular-nums">
-            {totals.size ? formatUsd(all, true) : "–"}
-          </span>
-          <CheckIcon
-            size={14}
-            className={cn("shrink-0", value !== "all" && "invisible")}
-          />
-        </button>
-        {wallets.map((wallet) => (
-          <div key={wallet.id} className="flex min-w-0 items-center">
-            <button
-              type="button"
-              aria-pressed={value === wallet.id}
-              className={cn(row, "min-w-0 flex-1")}
-              onClick={() => {
-                onChange(wallet.id);
-                setOpen(false);
-              }}
-            >
-              <BrandMark brand={wallet.brand ?? "Wallet"} size={15} box={26} />
-              {wallet.name ? (
-                <span className="min-w-0 flex-1">
-                  <span className="type-meta block truncate font-medium">
-                    {wallet.name}
-                  </span>
-                  <span className="text-aomi-muted type-address block truncate">
-                    {wallet.agent ? (
-                      <span className="font-sans">Agent wallet · </span>
-                    ) : null}
-                    {wallet.addresses
-                      .map((address) => shortAddress(address))
-                      .join(" · ")}
-                  </span>
-                </span>
-              ) : (
-                <span className="min-w-0 flex-1">
-                  <span className="type-address block truncate">
-                    {walletTitle(wallet)}
-                  </span>
-                  <span className="text-aomi-muted type-label block font-normal">
-                    Watch only
-                  </span>
-                </span>
-              )}
-              <span className="type-meta tabular-nums">
-                {totals.has(wallet.id)
-                  ? formatUsd(totals.get(wallet.id)!, true)
-                  : "–"}
+            <span className="min-w-0 flex-1">
+              <span className="type-meta block font-medium">All wallets</span>
+              <span className="text-aomi-muted type-label block font-normal">
+                {plural(wallets.length, "wallet")}
               </span>
-              <CheckIcon
-                size={14}
-                className={cn("shrink-0", value !== wallet.id && "invisible")}
-              />
-            </button>
-            {wallet.id.startsWith("watch:") && (
-              <AomiButton
-                variant="ghost"
-                size="icon-sm"
-                title="Stop watching"
-                aria-label={`Stop watching ${walletTitle(wallet)}`}
-                onClick={() => {
-                  if (value === wallet.id) onChange("all");
-                  portfolio.unwatch(wallet.addresses[0]);
+            </span>
+            <span className="type-meta tabular-nums">
+              {totals.size ? formatUsd(all, true) : "–"}
+            </span>
+            <CheckIcon
+              size={14}
+              className={cn("shrink-0", value !== "all" && "invisible")}
+            />
+          </button>
+          {wallets.map((wallet) => (
+            <div key={wallet.id} className="flex min-w-0 items-center">
+              <button
+                type="button"
+                aria-pressed={value === wallet.id}
+                className={cn(row, "min-w-0 flex-1")}
+                onClick={() => select(wallet.id)}
+              >
+                <BrandMark
+                  brand={wallet.brand ?? "Wallet"}
+                  size={15}
+                  box={26}
+                />
+                {wallet.name ? (
+                  <span className="min-w-0 flex-1">
+                    <span className="type-meta block truncate font-medium">
+                      {wallet.name}
+                    </span>
+                    <span className="text-aomi-muted type-address block truncate">
+                      {wallet.agent ? (
+                        <span className="font-sans">Agent wallet · </span>
+                      ) : null}
+                      {wallet.addresses
+                        .map((address) => shortAddress(address))
+                        .join(" · ")}
+                    </span>
+                  </span>
+                ) : (
+                  <span className="min-w-0 flex-1">
+                    <span className="type-address block truncate">
+                      {walletTitle(wallet)}
+                    </span>
+                    <span className="text-aomi-muted type-label block font-normal">
+                      Watch only
+                    </span>
+                  </span>
+                )}
+                <span className="type-meta tabular-nums">
+                  {totals.has(wallet.id)
+                    ? formatUsd(totals.get(wallet.id)!, true)
+                    : "–"}
+                </span>
+                <CheckIcon
+                  size={14}
+                  className={cn("shrink-0", value !== wallet.id && "invisible")}
+                />
+              </button>
+              {wallet.id.startsWith("watch:") && (
+                <AomiButton
+                  variant="ghost"
+                  size="icon-sm"
+                  title="Stop watching"
+                  aria-label={`Stop watching ${walletTitle(wallet)}`}
+                  onClick={() => {
+                    if (value === wallet.id) onChange("all");
+                    portfolio.unwatch(wallet.addresses[0]);
+                  }}
+                >
+                  <EyeSlashIcon aria-hidden className="size-4" />
+                </AomiButton>
+              )}
+            </div>
+          ))}
+          <div className="border-aomi-border-soft mt-[5px] border-t pt-[5px]">
+            {watching ? (
+              <form
+                className="flex flex-wrap items-center gap-2 px-2 py-1.5"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const validation = portfolio.watch(address);
+                  setError(validation);
+                  if (validation) return;
+                  setAddress("");
+                  setWatching(false);
                 }}
               >
-                <EyeSlashIcon aria-hidden className="size-4" />
-              </AomiButton>
+                <input
+                  autoFocus
+                  value={address}
+                  onChange={(event) => {
+                    setAddress(event.target.value);
+                    setError(null);
+                  }}
+                  aria-label="Address to watch"
+                  placeholder="0x… or a Solana address"
+                  className="border-aomi-border bg-aomi-surface rounded-control type-address h-8 min-w-0 flex-1 border px-2 outline-none"
+                />
+                <AomiButton type="submit" size="sm" disabled={!address.trim()}>
+                  Watch
+                </AomiButton>
+                {error && (
+                  <span
+                    role="alert"
+                    className="text-aomi-danger type-meta basis-full"
+                  >
+                    {error}
+                  </span>
+                )}
+              </form>
+            ) : (
+              <button
+                type="button"
+                className={row}
+                onClick={() => setWatching(true)}
+              >
+                <span className="text-aomi-muted flex size-[26px] shrink-0 items-center justify-center">
+                  <EyeIcon size={16} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="type-meta block font-medium">
+                    Watch an address
+                  </span>
+                  <span className="text-aomi-muted type-label block font-normal">
+                    Any address, read only
+                  </span>
+                </span>
+              </button>
             )}
           </div>
-        ))}
-        <div className="border-aomi-border-soft mt-[5px] border-t pt-[5px]">
-          {watching ? (
-            <form
-              className="flex flex-wrap items-center gap-2 px-2 py-1.5"
-              onSubmit={(event) => {
-                event.preventDefault();
-                const validation = portfolio.watch(address);
-                setError(validation);
-                if (validation) return;
-                setAddress("");
-                setWatching(false);
-              }}
-            >
-              <input
-                autoFocus
-                value={address}
-                onChange={(event) => {
-                  setAddress(event.target.value);
-                  setError(null);
-                }}
-                aria-label="Address to watch"
-                placeholder="0x… or a Solana address"
-                className="border-aomi-border bg-aomi-surface rounded-control type-address h-8 min-w-0 flex-1 border px-2 outline-none"
-              />
-              <AomiButton type="submit" size="sm" disabled={!address.trim()}>
-                Watch
-              </AomiButton>
-              {error && (
-                <span
-                  role="alert"
-                  className="text-aomi-danger type-meta basis-full"
-                >
-                  {error}
-                </span>
-              )}
-            </form>
-          ) : (
-            <button
-              type="button"
-              className={row}
-              onClick={() => setWatching(true)}
-            >
-              <span className="text-aomi-muted flex size-[26px] shrink-0 items-center justify-center">
-                <EyeIcon size={16} />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="type-meta block font-medium">
-                  Watch an address
-                </span>
-                <span className="text-aomi-muted type-label block font-normal">
-                  Any address, read only
-                </span>
-              </span>
-            </button>
-          )}
-        </div>
-      </PopoverContent>
-    </Popover>
+        </>
+      )}
+    </PillMenu>
   );
 }
 

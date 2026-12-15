@@ -516,6 +516,19 @@ describe("holdings filters", () => {
       }),
     );
   }
+  it("keeps the wallet menu open for watching and closes it after a selection", () => {
+    data = response;
+    render(<PortfolioPage />);
+    click("Choose wallet");
+    const menu = within(screen.getByRole("dialog", { name: "Choose wallet" }));
+    fireEvent.click(menu.getByRole("button", { name: /Watch an address/ }));
+    expect(menu.getByLabelText("Address to watch")).toBeTruthy();
+    fireEvent.click(menu.getByRole("button", { name: /^MetaMask/ }));
+    expect(screen.queryByRole("dialog", { name: "Choose wallet" })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Choose wallet" }),
+    ).toHaveTextContent("MetaMask");
+  });
   it("includes pool-only assets and combines filters across both layouts", () => {
     data = response;
     render(<PortfolioPage />);
