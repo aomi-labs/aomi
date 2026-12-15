@@ -27,7 +27,6 @@ import {
   heldAs,
   kindLabel,
   legLabel,
-  packageName,
   positionState,
   positionTitle,
   positionAmount,
@@ -39,6 +38,7 @@ import {
   type PositionRow,
   type PositionGroup,
 } from "./model";
+import { packageName } from "@aomi-labs/client/trace";
 import {
   ChainLabel,
   PositionSummary,

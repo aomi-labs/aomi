@@ -8,7 +8,8 @@ import type {
   PortfolioToken,
   PortfolioTokenChoice,
 } from "@aomi-labs/client";
-import { addressKey, keepKnown } from "./model";
+import { addressKey } from "@aomi-labs/client/trace";
+import { keepKnown } from "./model";
 import { apiLoader } from "./source";
 
 /** A manual refresh at most this often (the backend re-reads every chain). */

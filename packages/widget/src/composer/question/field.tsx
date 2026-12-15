@@ -1,5 +1,6 @@
+import { tokenChainLabel } from "@aomi-labs/client";
 import { formatUnits, parseUnits } from "viem";
-import { chainName, formatUsd } from "@/portfolio/model";
+import { formatUsd } from "@/portfolio/model";
 import { traceIcon } from "@/thread/trace-icons";
 import { groupedExact, shownAmount } from "@aomi-labs/client/trace";
 import { useId, useLayoutEffect, useRef, useState } from "react";
@@ -7,7 +8,12 @@ import { cn } from "@/lib/cn";
 import { CheckIcon } from "@/icons/ui-icons";
 import { AomiButton } from "@/ui/aomi/button";
 import type { useChoices } from "./options";
-import { amountDraft, splitShares, type Answer, type Field } from "./model";
+import {
+  amountDraft,
+  splitShares,
+  type Answer,
+  type Field,
+} from "@aomi-labs/client/viem";
 
 type Props = {
   choices: ReturnType<typeof useChoices>;
@@ -388,7 +394,7 @@ function Choices({ field, draft, change, choices, sharedWallet }: Props) {
                 {chain && (
                   <span className="type-meta text-aomi-muted flex flex-wrap items-center gap-x-1">
                     {ChainIcon && <ChainIcon className="size-3" />}
-                    <span className="truncate">{chainName(chain)}</span>
+                    <span className="truncate">{tokenChainLabel(chain)}</span>
                     {wallet && !sharedWallet && (
                       <>
                         {" "}

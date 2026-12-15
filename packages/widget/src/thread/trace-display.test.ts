@@ -3,8 +3,6 @@ import type { Display } from "@aomi-labs/client";
 
 import {
   chipExact,
-  chipIcon,
-  chipMark,
   chipLabel,
   chipRank,
   chipTitle,
@@ -12,10 +10,10 @@ import {
   groupRows,
   placeMoves,
   showToolStep,
-  stepView,
   sumChips,
   withoutRepeats,
-} from "./trace-display";
+} from "@aomi-labs/client/trace";
+import { chipIcon, chipMark, stepView } from "./trace-display";
 import {
   allowance,
   amount,

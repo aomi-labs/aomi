@@ -1,12 +1,15 @@
 import { act, fireEvent, render, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { buildTraceItems } from "@aomi-labs/client/trace";
+import {
+  buildTraceItems,
+  chipLabel,
+  withoutRepeats,
+} from "@aomi-labs/client/trace";
 
 import { NetworkIcon } from "@/icons/ui-icons";
 import { ClockIcon } from "@/icons/ui-icons";
 import { hasIcon } from "@/test/icon-glyph";
 import { TraceAttributionContext } from "./trace-attribution";
-import { chipLabel, withoutRepeats } from "./trace-display";
 import type { Display, DisplayChip } from "@aomi-labs/client";
 import {
   address,

@@ -6,11 +6,25 @@ import {
   CHAINS_BY_ID,
   DEFAULT_EVM_CHAINS,
   packageChainLabel,
+  tokenChainLabel,
   SUPPORTED_CHAINS,
   SUPPORTED_CHAIN_IDS,
 } from "./index";
 
 describe("supported chain metadata", () => {
+  it.each([
+    ["eip155:8453", "Base"],
+    ["eip155:100", "Gnosis"],
+    ["eip155:130", "Unichain"],
+    ["eip155:999999999", "Chain 999999999"],
+    ["solana:mainnet", "Solana"],
+    ["solana:solana-devnet", "Solana Devnet"],
+    ["solana:testnet", "Solana Testnet"],
+    ["solana:unknown", "Solana"],
+  ])("labels token deployments on %s as %s", (chain, label) => {
+    expect(tokenChainLabel(chain)).toBe(label);
+  });
+
   it("keeps CLI chain IDs, names, and viem chain configs in sync", () => {
     expect(SUPPORTED_CHAIN_IDS).toEqual(
       SUPPORTED_CHAINS.map((chain) => chain.id),

@@ -31,7 +31,7 @@ import {
 import { visibleWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
 import { paint, plain, plainText, statusGlyph } from "../trace";
 import { questionReceipt } from "@aomi-labs/client/viem";
-import { network, References, type Labels } from "./references";
+import { References, type Labels } from "./references";
 import { reply } from "./reply";
 
 export type TurnView = {
@@ -275,7 +275,10 @@ export function timeline(
         return [
           {
             ...item,
-            tool: { ...tool, display: questionReceipt(action, network) },
+            tool: {
+              ...tool,
+              display: questionReceipt(action),
+            },
           },
         ];
       if (stepOutcome(tool.display, tool.result) !== "failed") return [];

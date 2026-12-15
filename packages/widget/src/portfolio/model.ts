@@ -3,19 +3,10 @@ import {
   packageName,
   addressKey,
   plural,
-  walletTitle,
   DUST_USD,
   walletOf,
+  shownAmount,
 } from "@aomi-labs/client/trace";
-export {
-  type PortfolioWalletInfo,
-  packageName,
-  addressKey,
-  plural,
-  walletTitle,
-  DUST_USD,
-  walletOf,
-};
 import {
   type PortfolioChain,
   type PortfolioKind,
@@ -26,9 +17,8 @@ import {
   type PortfolioToken,
   type PortfolioTokenChoice,
   type PortfolioWallet,
+  tokenChainLabel,
 } from "@aomi-labs/client";
-import { shownAmount } from "@aomi-labs/client/trace";
-import { tokenChainLabel } from "@/composer/capability-composer/tokens";
 
 /**
  * The Portfolio page's view of `GET /v1/portfolio`: every wallet's tokens and
@@ -61,8 +51,6 @@ const knownKind = (kind: string): kind is PortfolioKind => kind in KINDS;
 
 export const kindLabel = (kind: string) =>
   knownKind(kind) ? KINDS[kind].label : "Position";
-
-export const chainName = tokenChainLabel;
 
 const usdFormat = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -1076,7 +1064,7 @@ export function readingText(progress: ChainProgress): string | null {
 /** One chain by name, more as a count: chains are never joined. */
 const chainsPhrase = (ids: readonly string[], what: string) =>
   ids.length === 1
-    ? `${chainName(ids[0]!)} ${what}`
+    ? `${tokenChainLabel(ids[0]!)} ${what}`
     : `${ids.length} chains ${what}`;
 
 export type CoverageSummary = {
@@ -1097,7 +1085,7 @@ export function coverageSummary(
     ...new Set(
       chains.flatMap((chain) =>
         failedPackages(chain).map(
-          (name) => `${name} on ${chainName(chain.chain)}`,
+          (name) => `${name} on ${tokenChainLabel(chain.chain)}`,
         ),
       ),
     ),
@@ -1139,7 +1127,7 @@ export function pickerPositions(
       positionTitle(position, names),
       packageName(position.package, names),
       kindLabel(position.kind),
-      chainName(position.chain),
+      tokenChainLabel(position.chain),
       ...legs.map((leg) => leg.symbol ?? ""),
     ]
       .join(" ")
@@ -1164,7 +1152,7 @@ export function pickerTokens(
     [
       group.symbol,
       group.name ?? "",
-      ...group.chains.map((held) => chainName(held.chain)),
+      ...group.chains.map((held) => tokenChainLabel(held.chain)),
     ]
       .join(" ")
       .toLowerCase()

@@ -3,7 +3,6 @@ import type { PortfolioResponse } from "@aomi-labs/client";
 import fixture from "@/test/holdings.json";
 import {
   ago,
-  chainName,
   chainValues,
   chainProgress,
   chainReading,
@@ -29,12 +28,11 @@ import {
   tokenGroups,
   tokensChecking,
   verbPhrase,
-  walletOf,
-  walletTitle,
   walletTotals,
   type PositionBreakdown,
   type TokenRow,
 } from "./model";
+import { walletOf, walletTitle } from "@aomi-labs/client/trace";
 import { FIXTURE_WALLETS, shiftTimes } from "@/test/portfolio";
 
 const response = fixture as PortfolioResponse;
@@ -42,12 +40,6 @@ const all = { wallet: "all", chain: "all" };
 const view = portfolioView(response, FIXTURE_WALLETS, all);
 const byTitle = (title: string) =>
   view.positions.find((row) => positionTitle(row.position) === title)!;
-
-it("names portfolio networks outside the wallet switcher", () => {
-  expect(chainName("eip155:100")).toBe("Gnosis");
-  expect(chainName("eip155:130")).toBe("Unichain");
-  expect(chainName("eip155:999999999")).toBe("Chain 999999999");
-});
 
 describe("portfolio view", () => {
   it("totals as the API does: valued tokens plus fully priced positions", () => {

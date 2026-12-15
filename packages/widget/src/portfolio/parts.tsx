@@ -3,6 +3,7 @@
 import { MarkStack } from "@/icons/mark-stack";
 import type { KeyboardEvent, ReactNode } from "react";
 import {
+  tokenChainLabel,
   shortAddress,
   type PortfolioLeg,
   type PortfolioToken,
@@ -33,7 +34,6 @@ import { aomiButton } from "@/ui/aomi/button";
 import { LoadingLine } from "@/ui/aomi/loading-pane";
 import { positionMark } from "@/composer/capability-composer/positions";
 import {
-  chainName,
   changeTone,
   formatAmount,
   formatChange,
@@ -42,18 +42,17 @@ import {
   activeLeg,
   legLabel,
   legSymbol,
-  plural,
   positionState,
   positionTitle,
   positionTotals,
   type PositionBreakdown,
   type PositionGroup,
-  type PortfolioWalletInfo,
   type PositionRow,
   type TokenGroup,
   type TokenRow,
   type Tone,
 } from "./model";
+import { plural, type PortfolioWalletInfo } from "@aomi-labs/client/trace";
 
 /** One Phosphor icon per kind. */
 const KIND_ICONS: Record<string, IconComponent> = {
@@ -131,7 +130,7 @@ export function ChainLabel({ chain }: { chain: string }) {
   return (
     <span className="inline-flex min-w-0 items-center gap-1">
       <Mark aria-hidden className="size-3 shrink-0" />
-      <span className="truncate">{chainName(chain)}</span>
+      <span className="truncate">{tokenChainLabel(chain)}</span>
     </span>
   );
 }

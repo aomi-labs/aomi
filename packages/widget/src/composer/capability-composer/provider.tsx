@@ -22,7 +22,8 @@ import {
 import { capabilityHintPayload } from "@aomi-labs/client";
 import { useOptionalPortfolio } from "@/portfolio/portfolio-context";
 import { expandPositions, holder } from "./positions";
-import { isControlled, walletOf } from "@/portfolio/model";
+import { isControlled } from "@/portfolio/model";
+import { walletOf } from "@aomi-labs/client/trace";
 import {
   normalizeAomiRouting,
   routedAgent,

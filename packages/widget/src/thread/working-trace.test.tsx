@@ -2,7 +2,7 @@ import { act, fireEvent, render, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ToolCallMessagePart } from "@assistant-ui/react";
 
-import type { Event } from "@aomi-labs/client";
+import { type Event, type Display, type DisplayChip } from "@aomi-labs/client";
 import type { TaskRunState } from "@aomi-labs/react";
 import { ChatViewContext } from "../../../react/src/state/use-chat-view";
 import { createChatViewStore } from "../../../react/src/state/chat-view-store";
@@ -26,7 +26,7 @@ import {
   RenderedText,
   WorkingTrace,
 } from "./working-trace";
-import { buildTraceItems } from "@aomi-labs/client/trace";
+import { buildTraceItems, type StepView } from "@aomi-labs/client/trace";
 import { TraceAttributionContext } from "./trace-attribution";
 import { ToolStepRow } from "./working-trace-rows";
 import { ToolChipView } from "./tool-chip";
@@ -39,8 +39,7 @@ import {
   wallet,
 } from "@/test/trace-fixtures";
 import { TraceBurst } from "./trace-burst";
-import { stepView, type StepView } from "./trace-display";
-import type { Display, DisplayChip } from "@aomi-labs/client";
+import { stepView } from "./trace-display";
 
 const text = (icon: string, label: string): DisplayChip => ({
   kind: "text",

@@ -1,3 +1,4 @@
+import { tokenChainLabel } from "@aomi-labs/client";
 import { useState, type ReactNode } from "react";
 import { BrandMark } from "@/account/account-management/controls";
 import {
@@ -12,16 +13,17 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
 import {
   activeLeg,
-  chainName,
   deploymentKey,
-  packageName,
   legSymbol,
   shortKey,
-  walletTitle,
   type ChainValue,
   type PortfolioView,
-  type PortfolioWalletInfo,
 } from "./model";
+import {
+  packageName,
+  walletTitle,
+  type PortfolioWalletInfo,
+} from "@aomi-labs/client/trace";
 import { chainMark, PositionMarkIcon, TokenMark } from "./parts";
 
 export const allHoldings = {
@@ -80,8 +82,8 @@ export function holdingOptions(
             <TokenMark icon={leg.icon} symbol={leg.symbol} className="size-4" />
           ),
           detail: leg.symbol
-            ? chainName(p.chain) + " · " + shortKey(leg.asset)
-            : chainName(p.chain),
+            ? tokenChainLabel(p.chain) + " · " + shortKey(leg.asset)
+            : tokenChainLabel(p.chain),
         });
     }
   }
@@ -133,7 +135,7 @@ export function HoldingsFilter({
     chain: new Map(
       chains.map(({ chain }) => [
         chain,
-        { label: chainName(chain), mark: chainMark(chain) },
+        { label: tokenChainLabel(chain), mark: chainMark(chain) },
       ]),
     ),
   };

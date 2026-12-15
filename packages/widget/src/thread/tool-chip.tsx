@@ -1,18 +1,12 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { tokenChainLabel } from "@/composer/capability-composer/tokens";
+import { tokenChainLabel, type DisplayChip } from "@aomi-labs/client";
 import type { FC } from "react";
-import type { DisplayChip } from "@aomi-labs/client";
 import { MarkStack } from "@/icons/mark-stack";
 import { ExactAmount } from "@/ui/exact-amount";
-import {
-  chipExact,
-  chipIcon,
-  chipLabel,
-  chipMark,
-  chipTitle,
-} from "./trace-display";
+import { chipExact, chipLabel, chipTitle } from "@aomi-labs/client/trace";
+import { chipIcon, chipMark } from "./trace-display";
 import { traceIcon, type TracePackageIcon } from "./trace-icons";
 import { useTraceAttribution } from "./trace-attribution";
 

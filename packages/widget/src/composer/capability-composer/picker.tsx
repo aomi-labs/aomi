@@ -5,17 +5,13 @@ import { GlobeHemisphereWestIcon } from "@/icons/ui-icons";
 import type { FC } from "react";
 import { getChainInfo } from "@aomi-labs/react";
 import { getChainIcon } from "@/icons/chain-map";
-import { shortAddress } from "@aomi-labs/client";
+import { shortAddress, tokenChainLabel } from "@aomi-labs/client";
 import { ToolChipView } from "@/thread/tool-chip";
 import { traceIcon } from "@/thread/trace-icons";
 import { MENTION_NOUN, type CapabilityKind, type PickerItem } from "./model";
 import type { TriggerChar } from "./editor-dom";
-import {
-  NATIVE,
-  tokenChainLabel,
-  type TokenResult,
-  type TokenSearchState,
-} from "./tokens";
+import { NATIVE, type TokenResult } from "@aomi-labs/client/trace";
+import { type TokenSearchState } from "./tokens";
 import { usePickerPlacement } from "./use-picker-placement";
 
 type ChainMark = {
@@ -34,7 +30,11 @@ function ChainMarkStack({
 }) {
   if (chains.length === 0) return null;
   return (
-    <span aria-label={label} title={label} className="flex shrink-0 items-center pl-1">
+    <span
+      aria-label={label}
+      title={label}
+      className="flex shrink-0 items-center pl-1"
+    >
       <MarkStack
         marks={chains.map(({ key, Icon }) => (
           <Icon key={key} className="size-3" />

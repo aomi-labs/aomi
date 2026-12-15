@@ -1,19 +1,20 @@
 "use client";
-import type { CapabilityHint, PortfolioPosition } from "@aomi-labs/client";
+import {
+  tokenChainLabel,
+  type CapabilityHint,
+  type PortfolioPosition,
+} from "@aomi-labs/client";
 import { StackIcon } from "@/icons/ui-icons";
 import { traceIcon, type TracePackageIcon } from "@/thread/trace-icons";
+import { addressKey, packageName, plural } from "@aomi-labs/client/trace";
 import {
-  addressKey,
-  chainName,
   formatAmount,
   formatUsd,
   groupDeployments,
   kindLabel,
-  packageName,
   pickerPositions,
   pickerTokens,
   positionTitle,
-  plural,
   type PositionGroup,
   isControlled,
   type PositionRow,
@@ -65,12 +66,12 @@ export function positionPickerItem(
     description: [
       kindLabel(position.kind),
       ...(position.kind === "lending" ? [] : [pkg]),
-      chainName(position.chain),
+      tokenChainLabel(position.chain),
       usd === null ? "–" : formatUsd(usd),
       ...(wallets.length > 1 ? [plural(wallets.length, "wallet")] : []),
       ...(watched ? ["Watch only"] : []),
     ].join(" · "),
-    searchText: `${label} ${pkg} ${chainName(position.chain)}`,
+    searchText: `${label} ${pkg} ${tokenChainLabel(position.chain)}`,
     Icon: positionMark(position),
     position,
   };

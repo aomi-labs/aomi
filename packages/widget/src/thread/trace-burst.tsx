@@ -11,25 +11,23 @@ import {
   readOutputDetail,
   type TraceItem as TraceRowItem,
   type TraceToolPart,
+  portfolioReadScope,
+  groupMembers,
+  groupRows,
+  placeMoves,
+  type StepView,
+  type TraceRow,
+  withoutRepeats,
 } from "@aomi-labs/client/trace";
 
 import { cn } from "@/lib/cn";
-import { portfolioReadScope } from "@aomi-labs/client/trace";
 import { ToolChipView } from "./tool-chip";
 import {
   useTraceAttribution,
   type TraceAttribution,
 } from "./trace-attribution";
 import { traceIcon } from "./trace-icons";
-import {
-  groupMembers,
-  groupRows,
-  placeMoves,
-  stepView,
-  type StepView,
-  type TraceRow,
-  withoutRepeats,
-} from "./trace-display";
+import { stepView } from "./trace-display";
 import { Arrive, Fold, Grow, StepWindow, Swap, useFlip } from "./trace-motion";
 import { usePillFit } from "./use-pill-fit";
 import { agentStepCount, WorkingAgent } from "./working-agent";

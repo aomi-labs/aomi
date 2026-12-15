@@ -20,7 +20,7 @@ import {
 import { useScrollEdges } from "@/lib/use-scroll-edges";
 import { cn } from "@/lib/cn";
 import { AomiButton } from "@/ui/aomi/button";
-import { answerFor, fieldsFor, initialAnswer } from "./model";
+import { answerFor, fieldsFor, initialAnswer } from "@aomi-labs/client/viem";
 import { useChoices } from "./options";
 import { QuestionField } from "./field";
 

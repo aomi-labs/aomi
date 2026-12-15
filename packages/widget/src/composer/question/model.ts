@@ -1,16 +1,5 @@
-import type { Event, UserInputAction } from "@aomi-labs/client";
-import { tokenChainLabel } from "../capability-composer/tokens";
+import { type Event, type UserInputAction } from "@aomi-labs/client";
 import { questionReceipt } from "@aomi-labs/client/viem";
-export {
-  fieldsFor,
-  initialAnswer,
-  amountDraft,
-  answerFor,
-  splitShares,
-  type Field,
-  type Quantity,
-  type Answer,
-} from "@aomi-labs/client/viem";
 import type { DisplayToolPart } from "@/thread/trace-burst";
 import { parseToolResultRecord } from "@/thread/tool-result";
 
@@ -34,5 +23,5 @@ export function questionStep(
   );
   if (!action) return part.isError ? part : null;
   if (action.state === "pending") return null;
-  return { ...part, display: questionReceipt(action, tokenChainLabel) };
+  return { ...part, display: questionReceipt(action) };
 }

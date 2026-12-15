@@ -41,10 +41,12 @@ import {
 } from "@/composer/capability-composer/positions";
 import {
   addressKey as normalizeAddress,
+  type PortfolioWalletInfo,
+} from "@aomi-labs/client/trace";
+import {
   isControlled,
   portfolioView,
   positionGroups,
-  type PortfolioWalletInfo,
   type PositionRow,
   type TokenGroup,
 } from "./model";

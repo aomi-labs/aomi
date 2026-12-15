@@ -17,7 +17,8 @@ import {
   type TaskRunStep,
 } from "@aomi-labs/react";
 import { useTraceAttribution } from "./trace-attribution";
-import { showToolStep, stepView } from "./trace-display";
+import { showToolStep } from "@aomi-labs/client/trace";
+import { stepView } from "./trace-display";
 import {
   prefersReducedMotion,
   ToolStepRow,

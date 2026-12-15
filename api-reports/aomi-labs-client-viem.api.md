@@ -31,7 +31,7 @@ export function initialAnswer(field: Field): Answer;
 export type Quantity = NonNullable<Field["quantity"]>;
 
 // @public
-export function questionReceipt(action: UserInputAction, tokenChainLabel: (chain: string) => string): Display;
+export function questionReceipt(action: UserInputAction): Display;
 
 // @public (undocumented)
 export function splitShares(q: Quantity, percent: number): string[];

@@ -19,7 +19,7 @@ import {
   memberChips,
   statusLabel,
   type StepView,
-} from "./trace-display";
+} from "@aomi-labs/client/trace";
 import { testIds } from "@/test-ids";
 
 /**

@@ -1,12 +1,12 @@
 import {
+  tokenChainLabel,
   shortAddress,
   type Aomi,
   type AomiAccountWallet,
   type CapabilitySelection,
   type PortfolioWallet,
 } from "@aomi-labs/client";
-import { parseTokenSearch } from "@aomi-labs/client/trace";
-import { network } from "./references";
+import { addressKey, parseTokenSearch } from "@aomi-labs/client/trace";
 import { plain } from "../trace";
 
 type Choice = CapabilitySelection & { label: string; description: string };
@@ -20,10 +20,11 @@ const usd = (amount: number | null) =>
           minimumFractionDigits: 2,
           maximumFractionDigits: 2,
         });
-const key = (address: string) =>
-  address.startsWith("0x") ? address.toLowerCase() : address;
 const deployment = (chain: string, address: string) =>
-  chain + "/" + key(address);
+  chain + "/" + addressKey(address);
+
+const deploymentNetworks = (deployments: readonly string[]) =>
+  deployments.map((d) => tokenChainLabel(d.split("/")[0]!)).join(", ");
 
 /** One signed-in account. Only stored, valued assets can contribute holdings. */
 export class Assets {
@@ -73,7 +74,9 @@ export class Assets {
     return this.cache;
   }
   private owner(w: PortfolioWallet) {
-    return this.accounts().find((a) => key(a.address) === key(w.wallet));
+    return this.accounts().find(
+      (a) => addressKey(a.address) === addressKey(w.wallet),
+    );
   }
   async portfolio() {
     const rows = await this.stored(true);
@@ -92,7 +95,7 @@ export class Assets {
               "  " +
               (t.symbol ?? shortAddress(t.address)) +
               " · " +
-              network(t.chain) +
+              tokenChainLabel(t.chain) +
               "  " +
               (t.amount ?? "") +
               "  " +
@@ -104,7 +107,7 @@ export class Assets {
                 "  " +
                 (p.name || pkg.name || p.kind) +
                 " · " +
-                network(p.chain) +
+                tokenChainLabel(p.chain) +
                 "  " +
                 usd(p.usd),
             ),
@@ -159,7 +162,7 @@ export class Assets {
             description: [
               "Position",
               pkg.name,
-              network(p.chain),
+              tokenChainLabel(p.chain),
               owner.label,
               usd(p.usd),
             ]
@@ -188,9 +191,7 @@ export class Assets {
           deployments,
           holdings,
           label: plain(t.symbol),
-          description:
-            "Held · " +
-            deployments.map((d) => network(d.split("/")[0]!)).join(", "),
+          description: "Held · " + deploymentNetworks(deployments),
         });
       }
     }
@@ -216,10 +217,7 @@ export class Assets {
           deployments,
           label: plain(t.symbol),
           description:
-            "Token · " +
-            t.name +
-            " · " +
-            deployments.map((d) => network(d.split("/")[0]!)).join(", "),
+            "Token · " + t.name + " · " + deploymentNetworks(deployments),
         });
       }
     if (

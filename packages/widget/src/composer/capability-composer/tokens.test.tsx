@@ -2,8 +2,8 @@ import { act, cleanup, render, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CapabilityPicker } from "./picker";
 import { traceIcon } from "@/thread/trace-icons";
+import { parseTokenSearch } from "@aomi-labs/client/trace";
 import {
-  parseTokenSearch,
   tokenPickerItem,
   tokenSearchChain,
   useTokenResults,

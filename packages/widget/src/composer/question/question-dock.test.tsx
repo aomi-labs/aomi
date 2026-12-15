@@ -118,7 +118,8 @@ vi.mock("@/portfolio/portfolio-context", () => ({
 }));
 import { LazyMotion, domMax } from "motion/react";
 import { QuestionDock } from "./question-dock";
-import { questionStep, splitShares } from "./model";
+import { questionStep } from "./model";
+import { splitShares } from "@aomi-labs/client/viem";
 
 afterEach(() => {
   cleanup();

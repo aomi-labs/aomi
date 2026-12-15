@@ -3,7 +3,7 @@
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { usePackagePickerItems } from "@/composer/capability-composer/catalog";
 import { useOptionalPortfolio } from "@/portfolio/portfolio-context";
-import type { PortfolioWalletInfo } from "@/portfolio/model";
+import type { PortfolioWalletInfo } from "@aomi-labs/client/trace";
 import type { TracePackageIcon } from "./trace-icons";
 
 /** The Library's packages, so a `package:` icon key draws the icon it shows. */

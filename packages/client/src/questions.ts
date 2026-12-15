@@ -1,3 +1,4 @@
+import { tokenChainLabel } from "./package-chains";
 import { asRecord } from "./trace/portfolio";
 import { shortAddress } from "./short-address";
 import type { Display, UserInputAction, UserInputField } from "./agent/types";
@@ -93,18 +94,12 @@ export function answerFor(field: Field, draft: Answer): Answer {
     : text;
 }
 
-function receipt(
-  field: Field,
-  answer: unknown,
-  tokenChainLabel: (chain: string) => string,
-): string {
+function receipt(field: Field, answer: unknown): string {
   const custom = asRecord(answer);
   if (typeof custom?.reply === "string")
     return custom.selection === undefined
       ? custom.reply
-      : receipt(field, custom.selection, tokenChainLabel) +
-          " · " +
-          custom.reply;
+      : receipt(field, custom.selection) + " · " + custom.reply;
   const label = (id: unknown) => {
     const name = field.options?.find((o) => o.id === id)?.label ?? String(id);
     if (typeof id !== "string" || !id.startsWith("holding:")) return name;
@@ -125,10 +120,7 @@ function receipt(
 }
 
 /** The answer shown on a settled question, never a new interactive request. */
-export function questionReceipt(
-  action: UserInputAction,
-  tokenChainLabel: (chain: string) => string,
-): Display {
+export function questionReceipt(action: UserInputAction): Display {
   const value =
     action.result?.status === "user_input" ? action.result.value : undefined;
   const title =
@@ -143,9 +135,7 @@ export function questionReceipt(
   const values = asRecord(value);
   const details = fieldsFor(action).flatMap((f) => {
     const v = values ? values[f.name] : value;
-    return v == null
-      ? []
-      : [{ label: f.label, value: receipt(f, v, tokenChainLabel) }];
+    return v == null ? [] : [{ label: f.label, value: receipt(f, v) }];
   });
   return {
     icon: "glyph:agent",

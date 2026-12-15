@@ -1,7 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState, type PointerEvent } from "react";
-import type { PriceHistoryResponse, PriceHistorySpan } from "@aomi-labs/client";
+import {
+  type PriceHistoryResponse,
+  type PriceHistorySpan,
+  shortAddress,
+} from "@aomi-labs/client";
 import { cn } from "@/lib/cn";
 import { ChainDistribution, WalletDistribution, WalletFact } from "./holdings";
 import {
@@ -14,7 +18,6 @@ import {
 import { AomiButton } from "@/ui/aomi/button";
 import { Segmented } from "@/ui/aomi/segmented";
 import { CopyButton } from "@/account/account-management/controls";
-import { shortAddress } from "@aomi-labs/client";
 import {
   deploymentKey,
   ago,
@@ -25,10 +28,10 @@ import {
   formatChange,
   formatPrice,
   formatUsd,
-  plural,
   tokenGroups,
   type TokenGroup,
 } from "./model";
+import { plural } from "@aomi-labs/client/trace";
 import { ChainLabel, groupAmount, TokenMark, toneText } from "./parts";
 
 const SPANS: { value: PriceHistorySpan; label: string; words: string }[] = [

@@ -451,6 +451,7 @@ export {
   packageChainFamily,
   packageChainKey,
   packageChainLabel,
+  tokenChainLabel,
   wildcardFamily,
 } from "./package-chains";
 export type { ChainInfo } from "./chains";

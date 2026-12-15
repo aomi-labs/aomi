@@ -5233,6 +5233,9 @@ export function toAAWalletCalls(payload: WalletTxPayload, defaultChainId?: numbe
 // @public
 export function toBaseUnits(human: string, decimals: number): string | null;
 
+// @public
+export function tokenChainLabel(chain: string): string;
+
 // @public (undocumented)
 export type ToolCompleteEvent = Schemas$3["ToolCompleteEvent"];
 

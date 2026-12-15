@@ -1,5 +1,5 @@
 import {
-  CHAIN_NAMES,
+  tokenChainLabel,
   parseAomiReference,
   shortAddress,
   type ReplyFact,
@@ -7,10 +7,6 @@ import {
 import { chipTitle, packageName } from "@aomi-labs/client/trace";
 import { paint, plain } from "../trace";
 
-export const network = (chain: string) =>
-  chain.startsWith("solana:")
-    ? "Solana"
-    : (CHAIN_NAMES[Number(chain.replace(/^eip155:/, ""))] ?? chain);
 export type Labels = ReadonlyMap<string, string>;
 
 export class References {
@@ -58,7 +54,7 @@ export class References {
       case "wallet":
         return "Wallet " + ref.value.slice(2);
       case "chain":
-        return network(ref.value);
+        return tokenChainLabel(ref.value);
       case "package":
         return packageName(ref.value);
       case "position":
@@ -68,7 +64,7 @@ export class References {
         return (
           this.labels.get("token:" + ref.chain + "/" + ref.address) ??
           (ref.address === "native"
-            ? "Native coin · " + network(ref.chain)
+            ? "Native coin · " + tokenChainLabel(ref.chain)
             : shortAddress(ref.address))
         );
     }
@@ -84,11 +80,11 @@ export class References {
     const entity = parseAomiReference(fact?.entity ?? id);
     const details = [
       entity && "address" in entity
-        ? network(entity.chain) + " · " + entity.address
+        ? tokenChainLabel(entity.chain) + " · " + entity.address
         : undefined,
       entity && "address" in entity && entity.owner ? entity.owner : undefined,
       chip && chipTitle(chip) !== label ? chipTitle(chip) : undefined,
-      fact?.chain && network(fact.chain),
+      fact?.chain && tokenChainLabel(fact.chain),
       fact?.amount,
       fact?.value,
       fact?.unit,

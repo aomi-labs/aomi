@@ -14,11 +14,10 @@ import {
   type TaskRunState,
 } from "@aomi-labs/react";
 import type { Event, TurnState } from "@aomi-labs/client";
-import { buildTraceItems } from "@aomi-labs/client/trace";
+import { buildTraceItems, showToolStep } from "@aomi-labs/client/trace";
 import type { DisplayToolPart } from "./trace-burst";
 import { ReplyPromptsEnabled } from "./reply-prompts";
 import { questionStep } from "@/composer/question/model";
-import { showToolStep } from "./trace-display";
 import { workLimitNotice } from "./notice-codes";
 import {
   RenderedText,

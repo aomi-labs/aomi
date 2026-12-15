@@ -3,10 +3,10 @@ import {
   type CapabilityKind,
   type CapabilityHint,
   type MentionGroup,
+  type PortfolioPosition,
 } from "@aomi-labs/client";
 import type { FC } from "react";
-import type { PortfolioPosition } from "@aomi-labs/client";
-import type { TokenResult } from "./tokens";
+import type { TokenResult } from "@aomi-labs/client/trace";
 
 export type { CapabilityKind };
 

@@ -7,7 +7,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { appendCapabilityHints } from "@aomi-labs/client";
-import type { PortfolioWalletInfo } from "@/portfolio/model";
+import type { PortfolioWalletInfo } from "@aomi-labs/client/trace";
 import { testIds } from "@/test-ids";
 import { CapabilityMentionInput } from "./input";
 import { copySelection, registerMessageTag } from "./clipboard";

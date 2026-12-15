@@ -1,5 +1,5 @@
 import type { PortfolioResponse, PortfolioWallet } from "@aomi-labs/client";
-import type { PortfolioWalletInfo } from "../portfolio/model";
+import type { PortfolioWalletInfo } from "@aomi-labs/client/trace";
 
 export const FIXTURE_WALLETS: PortfolioWalletInfo[] = [
   {

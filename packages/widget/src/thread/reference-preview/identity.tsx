@@ -6,13 +6,15 @@ import { shortAddress } from "@aomi-labs/client";
 import { usePackagePickerItems } from "@/composer/capability-composer/catalog";
 import {
   deploymentKey,
-  NATIVE,
   tokenMark,
   useRegistryToken,
-  type TokenDeployment,
 } from "@/composer/capability-composer/tokens";
 import {
+  NATIVE,
+  type TokenDeployment,
   addressKey,
+} from "@aomi-labs/client/trace";
+import {
   formatAmount,
   formatUsd,
   isControlled,

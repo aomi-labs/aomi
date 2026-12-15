@@ -7,14 +7,8 @@ import {
 } from "@aomi-labs/client";
 import { formatUnits } from "viem";
 import type { PortfolioContextValue } from "@/portfolio/portfolio-context";
-import {
-  addressKey,
-  formatUsd,
-  formatAmount,
-  walletTitle,
-  packageName,
-  positionTitle,
-} from "@/portfolio/model";
+import { addressKey, walletTitle, packageName } from "@aomi-labs/client/trace";
+import { formatUsd, formatAmount, positionTitle } from "@/portfolio/model";
 import { LegMark } from "@/portfolio/parts";
 import { traceIcon } from "@/thread/trace-icons";
 import type { PickerItem } from "./model";

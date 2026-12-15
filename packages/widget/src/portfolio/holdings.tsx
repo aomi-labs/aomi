@@ -1,11 +1,11 @@
 "use client";
 
+import { tokenChainLabel } from "@aomi-labs/client";
 import type { ReactNode } from "react";
 import { CaretRightIcon } from "@/icons/ui-icons";
 import { traceIcon } from "@/thread/trace-icons";
 import { BackToHoldings, Fact } from "./detail-sheet";
 import {
-  chainName,
   formatAmount,
   formatUsd,
   isControlled,
@@ -219,7 +219,7 @@ export function ChainDistribution({
           name: (
             <span className="flex min-w-0 items-center gap-2.5">
               <Mark aria-hidden className="size-4 shrink-0" />
-              <span className="truncate">{chainName(chain)}</span>
+              <span className="truncate">{tokenChainLabel(chain)}</span>
             </span>
           ),
           usd,

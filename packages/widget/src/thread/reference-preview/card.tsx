@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { Popover, PopoverAnchor, PopoverContent } from "@/ui/popover";
-import { tokenChainLabel } from "@/composer/capability-composer/tokens";
+import { tokenChainLabel } from "@aomi-labs/client";
 import { traceIcon } from "../trace-icons";
 
 export type Mark = ComponentType<{ className?: string }>;

@@ -21,12 +21,11 @@ import {
   positionTitle,
   positionValue,
   type PositionRow,
-  type PortfolioWalletInfo,
   type InventoryCounts,
-  walletOf,
   type TokenGroup,
   type TokenRow,
 } from "./model";
+import { type PortfolioWalletInfo, walletOf } from "@aomi-labs/client/trace";
 import {
   ChainLabel,
   MetaLine,

@@ -1,13 +1,8 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, type FC } from "react";
-import { getChainInfo, useAomiDisplayCache } from "@aomi-labs/react";
+import { useAomiDisplayCache } from "@aomi-labs/react";
 import { QueryClient, useQuery } from "@tanstack/react-query";
-import {
-  PACKAGE_EVM_CHAINS,
-  normalizeSolanaCluster,
-  packageChainLabel,
-  type CapabilityHint,
-} from "@aomi-labs/client";
+import { normalizeSolanaCluster, type CapabilityHint } from "@aomi-labs/client";
 import { useAomi } from "@/account/transport";
 import { useHostAsset } from "@/lib/widget-storage";
 import { TokenIcon } from "@/icons/token-icon";
@@ -20,7 +15,6 @@ import {
   type TokenResult,
   type TokenDeployment,
 } from "@aomi-labs/client/trace";
-export { parseTokenSearch, NATIVE, type TokenResult, type TokenDeployment };
 
 export type TokenSearchParams = { q: string; chain?: string; limit: number };
 export type TokenSearch = (
@@ -43,23 +37,6 @@ export function tokenSearchChain(
   const chain = mentions.find((mention) => mention.kind === "chain")?.id;
   if (!chain?.startsWith("solana:")) return chain;
   return chain.includes("mainnet") ? "solana:mainnet" : undefined;
-}
-
-/** `eip155:8453` → "Base"; a Solana cluster → "Solana". */
-export function tokenChainLabel(chain: string): string {
-  const [namespace, reference = ""] = chain.split(":");
-  if (namespace === "solana")
-    return /devnet|testnet/u.test(reference) ? "Solana Devnet" : "Solana";
-  if (namespace === "eip155") {
-    const id = Number(reference);
-    const chain = getChainInfo(id);
-    if (chain) return chain.name;
-    // Portfolio also reads package networks outside the wallet switcher.
-    for (const [name, chainId] of PACKAGE_EVM_CHAINS)
-      if (chainId === id) return packageChainLabel(name);
-    return `Chain ${reference}`;
-  }
-  return chain;
 }
 
 const urlMarks = new Map<string, FC<{ className?: string }>>();

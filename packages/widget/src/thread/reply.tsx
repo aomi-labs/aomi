@@ -4,11 +4,11 @@ import {
   parseAomiReference,
   replyFacts,
   shortAddress,
+  tokenChainLabel,
 } from "@aomi-labs/client";
 import { useMessage, useThread } from "@assistant-ui/react";
-import { packageName } from "@/portfolio/model";
+import { packageName, type TraceToolPart } from "@aomi-labs/client/trace";
 import { useOptionalPortfolio } from "@/portfolio/portfolio-context";
-import { tokenChainLabel } from "@/composer/capability-composer/tokens";
 import { traceIcon } from "./trace-icons";
 import { ReplyFlow } from "./reply-flow";
 import { ReplyChart } from "./reply-chart";
@@ -23,7 +23,6 @@ import {
   linkFor,
 } from "./reference-preview/labels";
 import { NetworkDetail, PackageDetail } from "./reference-preview/identity";
-import type { TraceToolPart } from "@aomi-labs/client/trace";
 
 export function ReplyScope({ children }: { children: ReactNode }) {
   const selector = useMemo(() => {

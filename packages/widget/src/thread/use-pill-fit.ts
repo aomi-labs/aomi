@@ -1,6 +1,6 @@
 import { type RefObject, useRef } from "react";
 import type { DisplayChip } from "@aomi-labs/client";
-import { chipKey, chipRank, isPackageChip } from "./trace-display";
+import { chipKey, chipRank, isPackageChip } from "@aomi-labs/client/trace";
 import { useIsomorphicLayoutEffect } from "./trace-motion";
 
 /**

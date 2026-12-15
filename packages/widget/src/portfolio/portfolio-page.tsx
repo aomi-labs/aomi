@@ -2,7 +2,7 @@
 
 import { MarkStack } from "@/icons/mark-stack";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { shortAddress } from "@aomi-labs/client";
+import { tokenChainLabel, shortAddress } from "@aomi-labs/client";
 import { useScrollEdges } from "@/lib/use-scroll-edges";
 import { cn } from "@/lib/cn";
 import {
@@ -49,7 +49,6 @@ import { PortfolioTabs } from "./detail-sheet";
 import { usePortfolio } from "./portfolio-context";
 import {
   ago,
-  chainName,
   chainProgress,
   chainValues,
   coverageSummary,
@@ -58,27 +57,29 @@ import {
   formatUsd,
   kindLabel,
   inventoryCounts,
-  packageName,
   portfolioView,
   positionState,
   positionTitle,
-  plural,
   readingText,
   chainReading,
   tokensChecking,
   responseWallets,
   shownSplit,
-  walletTitle,
   walletTotals,
   type InventoryCounts,
   type ChainValue,
   activeLeg,
   type PortfolioView,
-  type PortfolioWalletInfo,
   type PositionGroup,
   positionGroups,
   type TokenGroup,
 } from "./model";
+import {
+  packageName,
+  plural,
+  walletTitle,
+  type PortfolioWalletInfo,
+} from "@aomi-labs/client/trace";
 import {
   ChainLabel,
   chainMark,
@@ -635,7 +636,9 @@ function PageHeader({
               picked ? (
                 <span className="flex min-w-0 items-center gap-1.5">
                   {chainMark(picked.chain)}
-                  <span className="truncate">{chainName(picked.chain)}</span>
+                  <span className="truncate">
+                    {tokenChainLabel(picked.chain)}
+                  </span>
                 </span>
               ) : (
                 <span className="flex min-w-0 items-center gap-1.5">
@@ -659,7 +662,7 @@ function PageHeader({
                 const Mark = traceIcon(`chain:${chain}`);
                 return {
                   id: chain,
-                  label: chainName(chain),
+                  label: tokenChainLabel(chain),
                   leading: <Mark aria-hidden className="size-4 shrink-0" />,
                   count: chainUsd(usd),
                 };
@@ -1375,7 +1378,7 @@ function Ledger({
                       </span>
                       <span
                         className="@[36rem]:hidden shrink-0"
-                        title={chains.map(chainName).join(", ")}
+                        title={chains.map(tokenChainLabel).join(", ")}
                       >
                         {chains.length > 1 ? (
                           <MarkStack marks={chains.map(chainMark)} />

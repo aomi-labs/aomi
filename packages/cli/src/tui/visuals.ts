@@ -6,7 +6,8 @@ import {
 } from "@aomi-labs/client/trace";
 import { visibleWidth } from "@earendil-works/pi-tui";
 import { paint, plain } from "../trace";
-import { network, type References } from "./references";
+import { tokenChainLabel } from "@aomi-labs/client";
+import type { References } from "./references";
 
 function plot(chart: Chart, refs: References, width: number) {
   const value = (n: string | number) =>
@@ -116,7 +117,7 @@ export function visual(
           ? plain(stop.amount) +
             " " +
             refs.draw(stop.entity) +
-            paint.dim(" · " + plain(network(stop.chain)))
+            paint.dim(" · " + plain(tokenChainLabel(stop.chain)))
           : label(n.label),
       ] as const;
     }),
