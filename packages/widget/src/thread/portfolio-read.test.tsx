@@ -80,7 +80,7 @@ describe("portfolio read", () => {
       portfolioReadScope(pending, { wallet: "SolWallet" }, known)?.chips,
     ).toMatchObject([{ kind: "wallet", label: "Phantom" }]);
   });
-  it("shows stacked identities and opens a single breakdown without repeating the step", () => {
+  it("shows stacked identities and expands to chips alone, including one plain logo for two positions in one protocol", () => {
     const tool: DisplayToolPart = {
       type: "tool-call",
       toolName: "portfolio_read",
@@ -122,10 +122,15 @@ describe("portfolio read", () => {
     ).toContain(privateIcon);
     fireEvent.click(line);
     expect(container.textContent?.match(/Checked holdings/g)).toHaveLength(1);
-    const details = container.querySelector('[data-testid="trace-details"]')!;
-    expect(details.textContent).toContain("USDC, ETH");
-    expect(details.textContent).toContain("Fluid");
-    expect(details.textContent).not.toMatch(/SPAM|UNVERIFIED|DUST/);
+    expect(container.querySelector('[data-testid="trace-details"]')).toBeNull();
+    expect(container.querySelector("pre")).toBeNull();
+    expect(container.textContent).not.toMatch(
+      /Tokens|Protocols|Address|SPAM|UNVERIFIED|DUST/,
+    );
+    expect(container.querySelector("[data-position-pile] .ring-2")).toBeNull();
+    expect(
+      container.querySelectorAll("[data-token-pile] .ring-2"),
+    ).toHaveLength(2);
   });
   it("keeps a single wallet's historical label and limits the token pile", () => {
     const wallet = {

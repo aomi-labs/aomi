@@ -110,16 +110,10 @@ const hasDetailOf = ({ details, argsText, detailText }: DetailProps) =>
 /** What the host decoded: the function, each typed result field by name (an
  * address as the chip that names it), the staged call (an argument a line),
  * setup. A long value wraps, never cut. */
-export const DecodedDetails: FC<{ details: Details; flat?: boolean }> = ({
-  details,
-  flat,
-}) => (
+const DecodedDetails: FC<{ details: Details }> = ({ details }) => (
   <dl
     data-testid="trace-details"
-    className={cn(
-      "type-label grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1.5",
-      !flat && "border-aomi-border bg-aomi-surface rounded-control border p-2",
-    )}
+    className="border-aomi-border bg-aomi-surface rounded-control type-label grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1.5 border p-2"
   >
     {details.map(({ label, value, chip }, index) => (
       <div key={index} className="contents">
@@ -128,14 +122,9 @@ export const DecodedDetails: FC<{ details: Details; flat?: boolean }> = ({
         </dt>
         <dd className="flex min-w-0 justify-start">
           {chip ? (
-            <ToolChipView chip={chip} compact={!flat} />
+            <ToolChipView chip={chip} compact />
           ) : (
-            <span
-              className={cn(
-                "text-aomi-fg min-w-0 [overflow-wrap:anywhere]",
-                (!flat || label === "Address") && "type-address",
-              )}
-            >
+            <span className="type-address text-aomi-fg min-w-0 [overflow-wrap:anywhere]">
               {value}
             </span>
           )}
@@ -204,7 +193,8 @@ export const ToolStepRow: FC<{
   );
   const details = view.display?.details;
   const hasDetail =
-    members !== undefined || hasDetailOf({ details, argsText, detailText });
+    members !== undefined ||
+    (!view.portfolio && hasDetailOf({ details, argsText, detailText }));
   const toggle = () => hasDetail && setOpen((o) => !o);
   const { packages } = useTraceAttribution();
   const Icon = traceIcon(view.icon, packages);
@@ -345,7 +335,8 @@ const GroupMemberRow: FC<{ member: GroupMember; group: StepView }> = ({
   const Who =
     (subject && chipGlyph(subject, packages)) ?? traceIcon(view.icon, packages);
   const details = view.display?.details;
-  const hasDetail = hasDetailOf({ details, argsText, detailText });
+  const hasDetail =
+    !view.portfolio && hasDetailOf({ details, argsText, detailText });
   return (
     <div>
       <button

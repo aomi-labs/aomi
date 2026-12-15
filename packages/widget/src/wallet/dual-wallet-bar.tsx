@@ -1,5 +1,6 @@
 "use client";
 
+import { MarkStack } from "@/icons/mark-stack";
 import { cn } from "@/lib/cn";
 import { accountCardClass } from "@/ui/aomi/sidebar-recipes";
 import { Fragment, useEffect, useState, type FC } from "react";
@@ -356,20 +357,19 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
                 {accountId ? (
                   <AccountAvatar seed={accountId} size={AVATAR_SIZE} />
                 ) : (
-                  connectedWallets.map((wallet, index) => (
-                    <WalletIconSlot
-                      key={wallet.family}
-                      label={
-                        wallet.walletName ??
-                        (wallet.family === "solana" ? "Solana" : "Ethereum")
-                      }
-                      size={AVATAR_SIZE}
-                      className={cn(
-                        "ring-aomi-border bg-aomi-surface-2 rounded-full ring-1",
-                        index > 0 && "-ml-2",
-                      )}
-                    />
-                  ))
+                  <MarkStack
+                    marks={connectedWallets.map((wallet) => (
+                      <WalletIconSlot
+                        key={wallet.family}
+                        label={
+                          wallet.walletName ??
+                          (wallet.family === "solana" ? "Solana" : "Ethereum")
+                        }
+                        size={AVATAR_SIZE}
+                        className="bg-transparent"
+                      />
+                    ))}
+                  />
                 )}
               </span>
               <span className="flex min-w-0 flex-col">

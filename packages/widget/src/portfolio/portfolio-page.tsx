@@ -1,5 +1,6 @@
 "use client";
 
+import { MarkStack } from "@/icons/mark-stack";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { shortAddress } from "@aomi-labs/client";
 import { useScrollEdges } from "@/lib/use-scroll-edges";
@@ -87,7 +88,6 @@ import {
   GroupChains,
   GroupWallets,
   groupAmount,
-  MarkStack,
   PositionMarkIcon,
   KindIcon,
   PositionTile,

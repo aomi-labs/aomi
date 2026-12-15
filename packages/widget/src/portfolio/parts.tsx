@@ -1,5 +1,6 @@
 "use client";
 
+import { MarkStack } from "@/icons/mark-stack";
 import type { KeyboardEvent, ReactNode } from "react";
 import {
   shortAddress,
@@ -167,30 +168,6 @@ export function WalletLabel({
       ) : (
         <span className="type-address truncate">{shortAddress(shown)}</span>
       )}
-    </span>
-  );
-}
-
-/** Up to three marks on ringed discs, then "+N". */
-export function MarkStack({ marks }: { marks: ReactNode[] }) {
-  return (
-    <span className="flex shrink-0 items-center pl-0.5">
-      {marks.slice(0, 3).map((mark, index) => (
-        <span
-          key={index}
-          className={cn(
-            "bg-aomi-surface-2 ring-aomi-raised text-aomi-fg relative flex size-[18px] items-center justify-center rounded-full ring-2",
-            index > 0 && "-ml-[3px]",
-          )}
-        >
-          {mark}
-        </span>
-      ))}
-      {marks.length > 3 ? (
-        <span className="bg-aomi-surface-2 ring-aomi-raised text-aomi-muted type-label relative -ml-[3px] flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 tabular-nums leading-none ring-2">
-          +{marks.length - 3}
-        </span>
-      ) : null}
     </span>
   );
 }

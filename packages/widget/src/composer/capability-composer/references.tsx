@@ -1,3 +1,4 @@
+import { MarkStack } from "@/icons/mark-stack";
 import {
   parseAomiReference,
   referenceChain,
@@ -14,7 +15,7 @@ import {
   packageName,
   positionTitle,
 } from "@/portfolio/model";
-import { LegMark, MarkStack } from "@/portfolio/parts";
+import { LegMark } from "@/portfolio/parts";
 import { traceIcon } from "@/thread/trace-icons";
 import type { PickerItem } from "./model";
 import { positionMark } from "./positions";

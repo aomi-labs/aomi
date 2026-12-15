@@ -33,11 +33,7 @@ import {
 import { Arrive, Fold, Grow, StepWindow, Swap, useFlip } from "./trace-motion";
 import { usePillFit } from "./use-pill-fit";
 import { agentStepCount, WorkingAgent } from "./working-agent";
-import {
-  DecodedDetails,
-  toDetailString,
-  ToolStepRow,
-} from "./working-trace-rows";
+import { toDetailString, ToolStepRow } from "./working-trace-rows";
 
 export type DisplayToolPart = ToolCallMessagePart &
   Pick<TraceToolPart, "display" | "running">;
@@ -73,7 +69,7 @@ function toStep(item: TraceItem, wallets: TraceAttribution["wallets"]): Step {
         item,
         view,
         groupable: true,
-        argsText: argsTextOf(tool),
+        argsText: view.portfolio ? undefined : argsTextOf(tool),
         detailText:
           done && !view.portfolio ? toDetailString(tool.result) : undefined,
       };
@@ -374,16 +370,11 @@ export const TraceBurst: FC<{
                   mounted.current > 0
                 }
               >
-                {steps.length === 1 &&
-                view.portfolio &&
-                view.display?.details ? (
-                  <div className="ml-[26px] flex min-w-0 flex-col items-start gap-2.5 pb-1">
-                    <div className="flex flex-wrap gap-1.5">
-                      {view.chips.map((chip, i) => (
-                        <ToolChipView key={i} chip={chip} />
-                      ))}
-                    </div>
-                    <DecodedDetails details={view.display.details} flat />
+                {steps.length === 1 && view.portfolio ? (
+                  <div className="ml-[26px] flex min-w-0 flex-wrap gap-1.5 pb-1">
+                    {view.chips.map((chip, i) => (
+                      <ToolChipView key={i} chip={chip} />
+                    ))}
                   </div>
                 ) : (
                   <RowView

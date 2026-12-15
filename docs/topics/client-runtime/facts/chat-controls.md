@@ -94,8 +94,9 @@ or flow. The composer owns questions and the commit flow owns approval.
 
 A completed `portfolio_read` shows wallet, token and position counts from
 that read. The trace groups tokens by registry identity across chains and
-omits dust, unverified tokens and suspected spam. Expand the row for wallet
-addresses, token symbols and protocols. Contract and position references
+omits dust, unverified tokens and suspected spam. Expanding a holdings step shows
+just its chips. A single logo stands alone. Only stacks of multiple logos
+use circular separators. Contract and position references
 use the Library artwork available to the account, including private packages.
 
 The client parses Aomi IDs with `parseAomiReference`. In prose, lists and GFM

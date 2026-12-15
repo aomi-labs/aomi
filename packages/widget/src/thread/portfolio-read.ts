@@ -1,8 +1,4 @@
-import {
-  shortAddress,
-  type Display,
-  type DisplayChip,
-} from "@aomi-labs/client";
+import { type Display, type DisplayChip } from "@aomi-labs/client";
 import {
   DUST_USD,
   packageName,
@@ -93,7 +89,6 @@ export function portfolioReadDisplay(
   const owners = new Map<string, PortfolioWalletInfo>();
   const tokens = new Map<string, Holding>();
   const positions = new Map<string, Holding>();
-  const details: NonNullable<Display["details"]> = [];
 
   for (const read of reads) {
     const address = asString(read?.wallet);
@@ -102,18 +97,6 @@ export function portfolioReadDisplay(
       return display;
     const owner = walletOf(address, wallets);
     owners.set(owner.id, { ...owner, addresses: [address] });
-    if (reads.length > 1)
-      details.push({
-        label: shortAddress(address),
-        chip: {
-          kind: "wallet",
-          label: owner.name ?? "Wallet",
-          icon: walletIcon(owner),
-          address,
-        },
-      });
-    else details.push({ label: "Address", value: shortAddress(address) });
-
     for (const token of valued) {
       const group = asString(token?.group);
       if (!group) return display;
@@ -184,19 +167,11 @@ export function portfolioReadDisplay(
       if (!marks.has(key)) marks.set(key, { icon, symbol });
     }
     chips.push(pile(noun, rows.length, [...marks.values()]));
-    const names = [...new Set(rows.map((r) => r.symbol).filter(Boolean))];
-    if (names.length)
-      details.push({
-        label: noun === "token" ? "Tokens" : "Protocols",
-        value:
-          names.slice(0, 6).join(", ") +
-          (names.length > 6 ? " +" + (names.length - 6) : ""),
-      });
   }
   return {
     ...display,
     title: { ...display.title, done: "Checked holdings" },
     chips,
-    details,
+    details: undefined,
   };
 }

@@ -1,4 +1,5 @@
 "use client";
+import { MarkStack } from "@/icons/mark-stack";
 import type { RefObject } from "react";
 import { GlobeHemisphereWestIcon } from "@/icons/ui-icons";
 import type { FC } from "react";
@@ -32,28 +33,13 @@ function ChainMarkStack({
   label: string;
 }) {
   if (chains.length === 0) return null;
-  const visible = chains.slice(0, 3);
-  const remaining = chains.length - visible.length;
   return (
-    <span
-      aria-label={label}
-      title={label}
-      className="flex shrink-0 items-center pl-1"
-    >
-      {visible.map(({ key, Icon }, index) => (
-        <span
-          key={key}
-          className={`border-aomi-raised bg-aomi-surface-2 text-aomi-muted flex size-5 items-center justify-center rounded-full border ${index > 0 ? "-ml-1" : ""}`}
-          style={{ zIndex: visible.length - index }}
-        >
-          <Icon className="size-3" />
-        </span>
-      ))}
-      {remaining > 0 ? (
-        <span className="bg-aomi-surface-2 text-aomi-muted type-label -ml-1 flex h-5 min-w-5 items-center justify-center rounded-full px-1">
-          +{remaining}
-        </span>
-      ) : null}
+    <span aria-label={label} title={label} className="flex shrink-0 items-center pl-1">
+      <MarkStack
+        marks={chains.map(({ key, Icon }) => (
+          <Icon key={key} className="size-3" />
+        ))}
+      />
     </span>
   );
 }

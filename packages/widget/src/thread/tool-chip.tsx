@@ -4,7 +4,7 @@ import { cn } from "@/lib/cn";
 import { tokenChainLabel } from "@/composer/capability-composer/tokens";
 import type { FC } from "react";
 import type { DisplayChip } from "@aomi-labs/client";
-import { MarkStack } from "@/portfolio/parts";
+import { MarkStack } from "@/icons/mark-stack";
 import { ExactAmount } from "@/ui/exact-amount";
 import {
   chipExact,
