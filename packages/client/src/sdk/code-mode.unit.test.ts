@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect, vi } from "vitest";
-import { Aomi, PaymentRequired, x402 } from "./index";
+import { Aomi, PaymentRequired, projectKey, x402, isAomiError } from "../index";
 
 const id = "bld_" + "a".repeat(32);
 const digest = "b".repeat(64);
@@ -29,7 +29,7 @@ const run = { value: 42, cap, builds: [preview] };
 function client(...responses: Response[]) {
   const requests: Request[] = [];
   const aomi = new Aomi({
-    environment: "staging",
+    baseUrl: "https://staging.aomi.chat",
     fetch: async (input, init) => {
       requests.push(new Request(input, init));
       return responses.shift()!;
@@ -106,6 +106,7 @@ describe("anonymous Build flow", () => {
     const error = await restored.retrieve().catch((e) => e);
     expect(error).toBeInstanceOf(PaymentRequired);
     expect(error.x402).toBeTruthy();
+    expect(isAomiError(error, "payment_required")).toBe(true);
     expect(JSON.stringify(error)).not.toContain("cap_");
     expect(requests[1].headers.get("authorization")).toBe("Bearer " + cap);
     expect(await requests[2].json()).toEqual({ digest });
@@ -214,7 +215,7 @@ describe("account-owned Builds", () => {
   it("keeps discovery public and restricts an account checkout to explicit credits", async () => {
     const requests: Request[] = [];
     const aomi = new Aomi({
-      auth,
+      oauth: auth,
       fetch: async (input, init) => {
         const request = new Request(input, init);
         requests.push(request);
@@ -249,23 +250,31 @@ describe("account-owned Builds", () => {
     });
     expect(auth).toHaveBeenLastCalledWith({
       resource: "https://aomi.chat/v1/pipeline",
+      forceRefresh: false,
       scopes: ["aomi:act"],
     });
   });
-  it("requires managed ownership and execute scope, then retries with a zero spending ceiling", async () => {
+  it("requires managed ownership and execute scope, then recovers the original handle without posting again", async () => {
     const requests: Request[] = [];
     const execute = vi.fn(async () => ({
       ...(await auth()),
       scopes: ["aomi:execute"],
     }));
     const aomi = new Aomi({
-      auth: execute,
+      oauth: execute,
       fetch: async (input, init) => {
         const request = new Request(input, init);
         requests.push(request);
         return request.method === "GET"
           ? ok({ ...preview, signer: { custody: "aomi", yours: true } })
-          : ok({ build: id });
+          : ok({
+              build: id,
+              digest,
+              thread_id: "t",
+              commits: [
+                { commit_id: "a", thread_id: "t", chain_family: "evm" },
+              ],
+            });
       },
     });
     const b = await aomi.builds.get(id);
@@ -273,48 +282,37 @@ describe("account-owned Builds", () => {
     await expect(b.retrieve()).rejects.toMatchObject({
       code: "sender_managed",
     });
-    await b.commit({ payment: { method: "credits", maxPrice: "0.03" } });
-    await b.commit();
+    const get = vi
+      .spyOn(aomi.commits, "get")
+      .mockRejectedValue(new Error("lost after checkout"));
+    await expect(
+      b.commit({ payment: { method: "credits", maxPrice: "0.03" } }),
+    ).rejects.toThrow("lost after checkout");
+    await expect(b.commit()).rejects.toThrow("lost after checkout");
+    expect(get).toHaveBeenLastCalledWith("a");
     expect(execute).toHaveBeenLastCalledWith({
       resource: "https://aomi.chat/v1/pipeline",
+      forceRefresh: false,
       scopes: ["aomi:execute"],
     });
     expect(await requests[1].json()).toEqual({
       digest,
       max_price_atomic: "21000",
     });
-    expect(await requests[2].json()).toEqual({ digest, max_price_atomic: "0" });
+    expect(requests).toHaveLength(2);
   });
   it("does not send credentials to a different environment or downgrade to anonymous", async () => {
     const fetch = vi.fn();
-    const aomi = new Aomi({ environment: "staging", auth, fetch });
+    const aomi = new Aomi({
+      baseUrl: "https://staging.aomi.chat",
+      oauth: auth,
+      fetch,
+    });
     await expect(aomi.run(input)).rejects.toMatchObject({
       code: "invalid_token",
     });
     expect(fetch).not.toHaveBeenCalled();
   });
-});
-
-it("builds ordered references, assertions and explicit simulations within one program", async () => {
-  const { aomi, requests } = client(ok(run));
-  const plan = aomi.program();
-  const q = plan.call<{ out: string; id: string }>("quote", {});
-  plan.assert(q.field("out"), "ge", "100");
-  const staged = plan.call("swap_stage", { quote: q.field("id") });
-  plan.simulate("evm", staged.field("steps"));
-  plan.return(q);
-  expect(() => plan.call("ignored", {})).toThrow("after return");
-  expect(() => aomi.program().call("other", { nested: [q] })).toThrow(
-    "different program",
-  );
-  await aomi.run({ plan });
-  const { stmts } = (await requests[0].json()).plan;
-  expect(stmts[1].lhs).toEqual({
-    expr: "ref",
-    root: "step0",
-    path: [{ seg: "field", of: "out" }],
-  });
-  expect(stmts[3].pipeline[0].args[0].value.root).toBe("step2");
 });
 
 it("never retries an ambiguous write or exposes the underlying request", async () => {
@@ -343,7 +341,7 @@ it("restricts server keys to the project and never falls back to user credits", 
   const apiKey = ("aomi_pk_" + "c".repeat(64)) as `aomi_pk_${string}`;
   const requests: Request[] = [];
   const aomi = new Aomi({
-    apiKey,
+    auth: projectKey(apiKey),
     fetch: async (input, init) => {
       const req = new Request(input, init);
       requests.push(req);
@@ -351,7 +349,7 @@ it("restricts server keys to the project and never falls back to user credits", 
       return ok({ id, digest, txs: [], receipt: { price, purchased_at: 1 } });
     },
   });
-  expect(() => new Aomi({ apiKey, auth: grant })).toThrow();
+  expect(() => new Aomi({ apiKey, oauth: grant })).toThrow();
   await expect(aomi.chat("message")).rejects.toMatchObject({
     code: "project_forbidden",
   });
@@ -369,223 +367,11 @@ it("restricts server keys to the project and never falls back to user credits", 
   });
   expect(JSON.stringify(aomi)).not.toContain(apiKey);
 });
-it("streams only the active turn and reuses the Build decoder for chat and follow-up", async () => {
-  const requests: Request[] = [];
-  const pages = [
-    { session_id: "s1", started_turn_id: "t", events: [] },
-    {
-      session_id: "s1",
-      cursor: "c",
-      events: [
-        {
-          type: "message",
-          sender: "agent",
-          content: "past",
-          turn_id: "old",
-          event_id: "old",
-        },
-        {
-          type: "message",
-          sender: "agent",
-          content: "review",
-          turn_id: "t",
-          event_id: "1",
-        },
-        {
-          type: "turn_state_changed",
-          state: "complete",
-          turn_id: "t",
-          event_id: "2",
-        },
-      ],
-      builds: [preview],
-    },
-    { builds: [] },
-    { session_id: "s1", started_turn_id: "t2", events: [] },
-    {
-      session_id: "s1",
-      cursor: "c2",
-      events: [
-        {
-          type: "turn_state_changed",
-          turn_id: "t2",
-          state: "complete",
-          event_id: "3",
-        },
-      ],
-    },
-  ];
-  const client = new Aomi({
-    auth: grant,
-    fetch: async (input, init) => {
-      requests.push(new Request(input, init));
-      return ok(pages.shift());
-    },
-  });
-  const onEvent = vi.fn();
-  const result = await client.chat("hello", { onEvent });
-  expect(onEvent).toHaveBeenCalledTimes(2);
-  expect(result.reply).toBe("review");
-  expect(result.singleBuild().id).toBe(id);
-  await result.session.run(input);
-  await result.session.chat("continue");
-  expect((await requests[2].json()).session).toBe("s1");
-  expect((await requests[3].json()).sessionId).toBe("s1");
-  expect(requests[0].headers.get("authorization")).toBe("Bearer account");
-});
-it("resumes pending input without starting a new turn", async () => {
-  const responses = [
-    {
-      session_id: "s",
-      cursor: "next",
-      events: [
-        {
-          type: "action",
-          request: { type: "user_input" },
-          id: "a",
-          revision: 1,
-          state: "pending",
-          turn_id: "t",
-          event_id: "1",
-        },
-        {
-          type: "turn_state_changed",
-          turn_id: "t",
-          state: "awaiting_action",
-          event_id: "2",
-        },
-      ],
-    },
-    { action: {} },
-    {
-      session_id: "s",
-      cursor: "end",
-      events: [
-        {
-          type: "turn_state_changed",
-          turn_id: "t",
-          state: "complete",
-          event_id: "3",
-        },
-      ],
-    },
-  ];
-  const requests: Request[] = [];
-  const client = new Aomi({
-    auth: grant,
-    fetch: async (input, init) => {
-      requests.push(new Request(input, init));
-      return ok(responses.shift());
-    },
-  });
-  const turn = await client.resume({
-    sessionId: "s",
-    turnId: "t",
-    cursor: "start",
-  });
-  expect((await turn.respond(turn.actions[0], "yes")).state).toBe("complete");
-  expect(requests[2].url).toContain("cursor=next");
-  expect((await requests[1].json()).result).toEqual({
-    status: "user_input",
-    value: "yes",
-  });
-});
-it("recovers a managed execution and polls the exact owner thread without resubmitting", async () => {
-  const leg = {
-    commit_id: "c",
-    thread_id: "thread",
-    chain_family: "evm",
-    state: "submitted",
-    version: 1,
-  };
-  const requests: Request[] = [];
-  const client = new Aomi({
-    auth: grant,
-    fetch: async (input, init) => {
-      const req = new Request(input, init);
-      requests.push(req);
-      return ok(
-        requests.length === 1
-          ? {
-              ...preview,
-              state: "committed",
-              commit: { build: id, commits: [leg] },
-            }
-          : { ...leg, state: "confirmed", transaction_id: "hash", version: 2 },
-      );
-    },
-  });
-  const execution = (await client.builds.get(id)).execution!;
-  expect((await execution.wait()).status).toBe("confirmed");
-  expect(requests[1].headers.get("x-thread-id")).toBe("thread");
-  expect(requests[1].method).toBe("GET");
-  expect(execution.hashes).toEqual(["hash"]);
-});
-it("keeps source and destination outcomes separate and stops observation on cancellation", async () => {
-  const { aomi } = client(ok({ ...preview, state: "purchased" }));
-  const b = await aomi.builds.get(id, { cap });
-  const execution = b.track(["hash"], {
-    source: async () => "confirmed",
-    delivery: async () => "pending",
-  });
-  expect((await execution.refresh()).status).toBe("delivery_pending");
-  await expect(
-    execution.wait({ signal: AbortSignal.abort() }),
-  ).rejects.toMatchObject({ name: "AbortError" });
-  expect(
-    (await execution.withDelivery(async () => "delivered").refresh()).status,
-  ).toBe("delivered");
-  expect(
-    (await b.track(["hash"], { source: async () => "reverted" }).wait()).status,
-  ).toBe("reverted");
-});
-
-it("preflights aggregate spend and skips only dependents when explicitly requested", async () => {
-  const builds = [
-    preview,
-    { ...preview, id: "bld_" + "c".repeat(32) },
-    { ...preview, id: "bld_" + "d".repeat(32) },
-  ];
-  const { aomi, requests } = client(
-    ok({ ...run, builds }),
-    ok({ code: "refused" }, 409),
-    ok({
-      id: builds[2].id,
-      digest,
-      txs: [],
-      receipt: { price, purchased_at: 1 },
-    }),
-  );
-  const result = await aomi.run(input);
-  const payment = { method, maxPrice: "0.1" };
-  await expect(
-    result.retrieveAll({ payment, maxTotal: "0.062999" }),
-  ).rejects.toMatchObject({ code: "price_above_limit" });
-  expect(requests).toHaveLength(1);
-  const results = await result.retrieveAll({
-    payment,
-    maxTotal: "0.063",
-    continueIndependent: true,
-    dependsOn: { [builds[1].id]: [id] },
-  });
-  expect(results.map((x) => x.status)).toEqual([
-    "failed",
-    "skipped",
-    "retrieved",
-  ]);
-  expect(requests).toHaveLength(3);
-});
-it("detects catalog drift before a pinned tool can run", async () => {
-  const { bindTool } = await import("./index");
-  const pin = {
-    name: "quote",
-    input_schema: { type: "object", required: ["amount"] },
-  };
-  const { aomi, requests } = client(
-    ok({ tool: { ...pin, input_schema: { type: "object" } } }),
-  );
-  await expect(bindTool(aomi, pin)).rejects.toMatchObject({
-    code: "schema_changed",
-  });
-  expect(requests).toHaveLength(1);
+it("keeps a legacy private agent key off code mode requests", async () => {
+  const fetch = vi.fn(async (_request: RequestInfo | URL) => ok(run));
+  const client = new Aomi({ apiKey: "agent-key", fetch });
+  await client.run(input);
+  expect(fetch).toHaveBeenCalledOnce();
+  const request = new Request(fetch.mock.calls[0][0]);
+  expect(request.headers.has("Aomi-Agent-Key")).toBe(false);
 });

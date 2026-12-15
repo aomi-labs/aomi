@@ -1,3 +1,4 @@
+import type { ThreadId } from "./ids";
 import type { ErrorEvent, Event, Session } from "../agent/types";
 import { AomiError } from "../api-error";
 import type { AgentTransport } from "../agent/transport";
@@ -7,6 +8,8 @@ import { isTerminalCommit } from "../commits";
 import { stripCapabilityHints } from "../mentions";
 import type { AgentRun, AgentRunOptions } from "./agent";
 import type { CommitHandle } from "./commits";
+import type { CodeMode, RunInput } from "./code-mode";
+import { singleBuild, type Build } from "./purchase";
 
 /** One tool call of a turn, as the wire reports it. */
 export type ToolStep = {
@@ -35,7 +38,10 @@ export type TurnResult = {
   reply: string;
   /** What the turn left to sign or approve, one per operation. */
   commits: CommitHandle[];
-  threadId: string;
+  /** Staged, uncommitted operations only. */
+  builds: readonly Build[];
+  singleBuild(): Build;
+  threadId: ThreadId;
   title?: string;
 };
 
@@ -52,11 +58,20 @@ export class Turn implements PromiseLike<TurnResult> {
   private readonly result: Promise<TurnResult>;
   private finished = false;
   private handedOff?: string;
+  /** Listen for pending user input and answer through the same Agent run. */
+  readonly on: AgentRun["on"];
+  readonly respond: AgentRun["respond"];
+  readonly reject: AgentRun["reject"];
 
   constructor(
     private readonly run: AgentRun,
     open: (ref: string) => Promise<CommitHandle>,
+    readonly thread: Thread,
+    code?: CodeMode,
   ) {
+    this.on = run.on.bind(run);
+    this.respond = run.respond.bind(run);
+    this.reject = run.reject.bind(run);
     this.result = run.result().then(async (done) => {
       const { turnId, turnState, events } = run.session.getSnapshot();
       if (turnState === "failed")
@@ -68,6 +83,10 @@ export class Turn implements PromiseLike<TurnResult> {
           )?.message ?? "The turn failed",
         );
       if (turnState === "awaiting_action") this.handedOff = turnId;
+      const builds =
+        code && turnState === "complete"
+          ? code.fromPage(await run.session.completedBuilds())
+          : [];
       return {
         state:
           turnState === "interrupted"
@@ -76,6 +95,8 @@ export class Turn implements PromiseLike<TurnResult> {
               ? "awaiting_approval"
               : "completed",
         reply: done.reply,
+        builds,
+        singleBuild: () => singleBuild(builds),
         threadId: done.threadId,
         title: done.title,
         commits: await Promise.all(
@@ -164,10 +185,23 @@ export type ThreadHistory<S = ToolStep> = {
   activeWallet: AomiActiveWallet;
 };
 
+/** Never let a call override the wallet bound by withWallet(). */
+export function pinWallet<
+  T extends { agentWalletId?: string; sender?: string },
+>(options: T, id?: string): T {
+  if (!id) return options;
+  if (
+    options.sender !== undefined ||
+    (options.agentWalletId !== undefined && options.agentWalletId !== id)
+  )
+    throw new AomiError("wallet_mismatch");
+  return { ...options, agentWalletId: id };
+}
+
 /** A conversation with the agent. */
 export class Thread {
   constructor(
-    readonly id: string,
+    readonly id: ThreadId,
     private readonly start: (
       text: string,
       threadId: string,
@@ -175,11 +209,29 @@ export class Thread {
     ) => AgentRun,
     private readonly open: (ref: string) => Promise<CommitHandle>,
     private readonly agent: AgentTransport,
+    private readonly code?: CodeMode,
+    private readonly agentWalletId?: string,
   ) {}
+
+  /** Run a program in this thread, retaining its agent and wallet selection. */
+  run<T = unknown>(input: RunInput) {
+    if (!this.code) throw new AomiError("code_mode_unavailable");
+    if (input.session !== undefined && input.session !== this.id)
+      throw new AomiError("thread_mismatch");
+    return this.code.run<T>({
+      ...pinWallet(input, this.agentWalletId),
+      session: this.id,
+    });
+  }
 
   /** Send `text`; `options` pick the agent, model and wallet state for this turn. */
   send(text: string, options?: Omit<AgentRunOptions, "sessionId">): Turn {
-    return new Turn(this.start(text, this.id, options), this.open);
+    return new Turn(
+      this.start(text, this.id, pinWallet(options ?? {}, this.agentWalletId)),
+      this.open,
+      this,
+      this.code,
+    );
   }
 
   rename(title: string): Promise<ThreadSummary> {

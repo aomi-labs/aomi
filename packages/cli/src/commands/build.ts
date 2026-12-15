@@ -448,7 +448,7 @@ export async function addContract(
     ...flags,
     chain: typeof chain === "number" ? chain : undefined,
   });
-  const { result } = await aomi.pipeline.invoke<{
+  const { result } = await aomi.raw.pipeline.agent().invoke<{
     result: unknown;
   }>(
     evm ? "evm_get_contract" : "svm_get_program",

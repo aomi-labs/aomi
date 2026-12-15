@@ -3,7 +3,7 @@ import type {
   CommitView,
   EvmCommitResult,
   EvmStagedBuild,
-  SvmBuild,
+  SvmSimulatedBuild,
   SvmCommitResult,
   SvmStageInput,
   SvmStagedBuild,
@@ -12,7 +12,7 @@ import type {
 declare const client: AomiClient;
 declare const evmStaged: EvmStagedBuild;
 declare const svmStaged: SvmStagedBuild;
-declare const svmBuild: SvmBuild;
+declare const svmBuild: SvmSimulatedBuild;
 
 function svmActionsNarrowByRecord() {
   for (const action of svmBuild.actions) {

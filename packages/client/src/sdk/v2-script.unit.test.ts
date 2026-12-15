@@ -195,7 +195,8 @@ const routes: Record<string, unknown> = {
     status: "DONE",
   },
   "POST /v1/pipeline/evm/build": {
-    version: 2,
+    version: 4,
+    family: "evm",
     status: "simulated",
     actions: [],
     origin: { agent: "aomi/main", operations: [] },
@@ -393,9 +394,9 @@ describe("the whole v2 SDK in one script", () => {
     expect(price).toBe("Swap is ready.");
 
     // 3 · Pipeline: call operations yourself, no model
-    const pipe = aomi.pipeline;
+    const pipe = aomi.raw.pipeline.agent();
     await pipe.operations();
-    const build = await pipe.build("stage_lifi_swap", {
+    const build = await aomi.pipeline.build("stage_lifi_swap", {
       chain_id: 8453,
       from_token: "ETH",
       to_token: "USDC",

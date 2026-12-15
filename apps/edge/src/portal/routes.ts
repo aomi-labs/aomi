@@ -224,7 +224,17 @@ async function toScopedApi(
   const upstreamResource = isMcp ? `${ctx.resources.portalOrigin}${upstreamPath}` : resource;
   const oauth = principal.kind === "oauth" ? principal : null;
   const checkout = spends(call);
-  const budget = checkout && oauth ? checkoutBudget(oauth, scopes) : undefined;
+  // MCP callers without a credit grant can still inspect an x402 challenge,
+  // pay explicitly or recover a paid Build. Older servers reject a zero budget.
+  const budget: Record<string,string> = {};
+  if (checkout && oauth) {
+    if (!oauth.guest && oauth.clientId && oauth.budget)
+      Object.assign(budget, checkoutBudget(oauth, scopes));
+    else {
+      budget["x-aomi-proof-only"] = "1";
+      budget["x-aomi-grant-budget-microusd"] = "0";
+    }
+  }
   // A token jti changes on refresh. Use the same account/client budget as REST.
   const bearer = await scopedBearer(ctx, request, principal, scopes, upstreamResource, service,
     checkout ? undefined : oauth?.grantId);

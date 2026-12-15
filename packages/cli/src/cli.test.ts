@@ -260,6 +260,7 @@ describe("help", () => {
     [["wallets"]],
     [["policy"]],
     [["pipeline", "stage"]],
+    [["pipeline", "run"]],
     [["build"]],
     [["build", "secret", "set"]],
     [["build", "secret", "clear"]],
@@ -551,7 +552,8 @@ describe("aomi pipeline", () => {
   const AGENT = "agent=acme%2Fprices";
   const operation = "/v1/pipeline/packages/acme%2Ffeeds/operations/stage_quote";
   const build = {
-    version: 2,
+    family: "evm",
+    version: 4,
     status: "simulated",
     actions: [],
     origin: { agent: "acme/prices", packages: ["acme/feeds"], operations: [] },
@@ -589,7 +591,62 @@ describe("aomi pipeline", () => {
   });
   afterEach(() => {
     for (const key of Object.keys(routes))
-      if (key.includes("/v1/pipeline")) delete routes[key];
+      if (key.includes("/v1/pipeline") || key === "POST /v1/run")
+        delete routes[key];
+  });
+
+  it("runs code through the unified client and omits the private run capability", async () => {
+    const program = 'a={"answer":42}\nreturn $a';
+    const sender = "0x1111111111111111111111111111111111111111";
+    const preview = {
+      id: "bld_" + "a".repeat(32),
+      digest: "b".repeat(64),
+      state: "ready",
+      sender,
+      price: { asset: "USDC", amount_atomic: "21000" },
+      effects: { balances: [], approvals: [] },
+      policy: { passes: true },
+      review_url: "https://aomi.dev/b/review#rcap_secret",
+    };
+    routes["POST /v1/run"] = {
+      value: { answer: 42 },
+      builds: [preview],
+      cap: "cap_private",
+    };
+    const file = join(dir, "test.aomi");
+    writeFileSync(file, program);
+    const result = await cli(
+      "pipeline",
+      "run",
+      "@" + file,
+      "--sender",
+      sender,
+      "--package",
+      "acme/feeds",
+      "--agent",
+      "acme/prices",
+    );
+    expect(result.code, result.stderr).toBe(0);
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      value: { answer: 42 },
+      builds: [
+        { id: preview.id, effects: preview.effects, policy: preview.policy },
+      ],
+      warnings: [],
+    });
+    expect(result.stdout).not.toMatch(/cap_private|rcap_secret/);
+    expect(requests.map((r) => r.key)).toEqual(["POST /v1/run"]);
+    expect(JSON.parse(requests[0]!.body)).toMatchObject({
+      program,
+      sender,
+      agent: "acme/prices",
+      packages: ["acme/feeds"],
+    });
+  });
+
+  it("refuses an empty program before connecting", async () => {
+    expect((await cli("pipeline", "run", "  ")).code).toBe(2);
+    expect(requests).toEqual([]);
   });
 
   it("reads an agent's package directories through the Library commands", async () => {
@@ -694,7 +751,7 @@ describe("aomi pipeline", () => {
       href: operation,
       inputSchema: { type: "object" },
     };
-    routes["POST /v1/pipeline/svm/build"] = build;
+    routes["POST /v1/pipeline/svm/build"] = { ...build, family: "svm" };
     const args = [
       "pipeline",
       "stage",

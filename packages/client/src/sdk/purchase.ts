@@ -1,45 +1,31 @@
-import { Execution, type ExternalTracker, type Submission } from "./execution";
+import type { BuildId, BuildCapability } from "./ids";
+import { AomiError } from "../api-error";
 import type { components } from "../generated/agent-v1/types";
-import {
-  AomiError,
-  Transport,
-  type Payment,
-  type RequestOptions,
-  type WriteOptions,
-} from "./transport";
+import { assertBuildBatch } from "./commit-batch";
+import type { BuildHttp, Payment, RequestOptions } from "./build-http";
 
-export type Preview = components["schemas"]["BuildPreview"];
-export type Handle = {
-  id: string;
+type Wire = components["schemas"];
+type Preview = Wire["BuildPreview"];
+export type BuildHandle = {
+  id: BuildId;
   digest: string;
-  cap?: string;
-  environment: Transport["environment"];
+  cap?: BuildCapability;
+  origin: string;
 };
-export type Transaction =
-  | {
-      id: number;
-      chain_id: number;
-      from: string;
-      to: string;
-      data: string;
-      value: string;
-      gas?: string;
-    }
-  | {
-      ids: number[];
-      payer: string;
-      cluster: string;
-      transaction: string;
-      recent_blockhash: string;
-      last_valid_block_height: number | null;
-    };
-type Receipt = { purchased_at: number; price: Preview["price"] };
-type Bundle = {
-  id: string;
-  digest: string;
-  txs: Transaction[];
-  receipt: Receipt;
+export type Purchase = {
+  transactions: Wire["BuildPurchase"]["txs"];
+  receipt: Wire["BuildPurchase"]["receipt"];
 };
+type Checkout = RequestOptions & { payment?: Payment };
+
+export function singleBuild(builds: readonly Build[]): Build {
+  if (builds.length !== 1)
+    throw new AomiError(
+      "not_single_build",
+      "Expected one Build, received " + builds.length,
+    );
+  return builds[0];
+}
 
 function price(raw: Preview["price"]) {
   const amount = raw.amount_atomic;
@@ -61,10 +47,10 @@ function path(id: string) {
 }
 
 export class Build {
-  #transport: Transport;
-  #cap?: string;
+  #transport: BuildHttp;
+  #cap?: BuildCapability;
   #preview: Preview;
-  constructor(transport: Transport, preview: Preview, cap?: string) {
+  constructor(transport: BuildHttp, preview: Preview, cap?: BuildCapability) {
     path(preview.id);
     if (
       (cap === undefined
@@ -80,7 +66,7 @@ export class Build {
     this.#cap = cap;
     this.#preview = preview;
   }
-  get id() {
+  get id(): BuildId {
     return this.#preview.id;
   }
   get digest() {
@@ -108,7 +94,7 @@ export class Build {
     return this.#preview.warnings ?? [];
   }
   get transactions() {
-    return this.#preview.txs as readonly Record<string, unknown>[];
+    return this.#preview.txs;
   }
   get expiresAt() {
     return this.#preview.expires_at;
@@ -125,12 +111,12 @@ export class Build {
   get purchased() {
     return ["purchased", "committed"].includes(this.#preview.state);
   }
-  get status() {
-    return this.#preview.state === "expired" ? "expired" : "ready";
+  get state() {
+    return this.#preview.state;
   }
   #checkoutBlock() {
     if (this.purchased) return;
-    if (this.status === "expired") return "build_expired";
+    if (this.state === "expired") return "build_expired";
     if (this.policy.blocked_by?.includes("sender")) return "sender_required";
     if (this.price.amountAtomic === null) return "simulation_required";
     if (!this.policy.passes) return "policy_blocked";
@@ -152,7 +138,7 @@ export class Build {
               : block;
     const review = !this.reviewUrl
       ? "review_unavailable"
-      : this.status === "expired"
+      : this.state === "expired"
         ? "build_expired"
         : undefined;
     return {
@@ -170,46 +156,16 @@ export class Build {
     };
   }
   toJSON() {
-    const {
-      id,
-      digest,
-      chain,
-      network,
-      sender,
-      effects,
-      fees,
-      warnings,
-      price,
-      policy,
-      status,
-      purchased,
-      expiresAt,
-      transactions,
-    } = this;
-    return {
-      id,
-      digest,
-      chain,
-      network,
-      sender,
-      effects,
-      fees,
-      warnings,
-      price,
-      policy,
-      status,
-      purchased,
-      expiresAt,
-      transactions,
-    };
+    const { id, digest, state, chain, sender, price, expiresAt } = this;
+    return { id, digest, state, chain, sender, price, expiresAt };
   }
   /** Secret. The capability authorizes every Build from this run. */
-  exportHandle(): Handle {
+  exportHandle(): BuildHandle {
     return {
       id: this.id,
       digest: this.digest,
       cap: this.#cap,
-      environment: this.#transport.environment,
+      origin: this.#transport.origin,
     };
   }
   async refresh(options: RequestOptions = {}) {
@@ -224,73 +180,42 @@ export class Build {
     this.#preview = fresh;
     return this;
   }
-  get execution() {
-    if (!this.#preview.commit) return undefined;
-    const submission = this.#preview.commit as unknown as Submission;
-    if (submission.build !== this.id)
-      throw new AomiError("invalid_commit", "Unexpected stored submission");
-    return new Execution(this.#transport, submission);
-  }
-  track(hashes: readonly string[], tracker: ExternalTracker) {
-    if (
-      !this.purchased ||
-      this.signer?.custody === "aomi" ||
-      !hashes.length ||
-      hashes.some((h) => !h.trim())
-    )
-      throw new AomiError(
-        "invalid_submission",
-        "Supply wallet hashes for a retrieved Build",
-      );
-    return new Execution(
-      this.#transport,
-      { build: this.id },
-      { hashes, tracker },
-    );
-  }
-  /** Sign and broadcast through the owning account under its wallet policy. */
-  async commit(options: WriteOptions & { payment?: Payment } = {}) {
-    const { reason } = this.actions.commit;
+  #checkout(action: "commit" | "retrieve", options: Checkout) {
+    const { reason } = this.actions[action];
     const amount = this.price.amountAtomic;
     if (reason || amount === null)
       throw new AomiError(
         reason ?? "missing_price",
-        this.policy.fix ?? "Build cannot be committed",
+        this.policy.fix ?? "Build cannot be finished",
       );
-    const result = await this.#transport.send<Submission>(
-      path(this.id) + "/commit",
-      options,
-      { digest: this.digest },
-      undefined,
-      this.purchased || BigInt(amount) === BigInt(0)
-        ? undefined
-        : { price: amount, payment: options.payment },
-    );
-    if (result.build !== this.id)
-      throw new AomiError("invalid_commit", "Unexpected commit response");
-    this.#preview = {
-      ...this.#preview,
-      state: "committed",
-      commit: result as unknown as Preview["commit"],
-    };
-    return new Execution(this.#transport, result);
+    return { amount: this.purchased ? "0" : amount, payment: options.payment };
   }
-  async retrieve(options: WriteOptions & { payment?: Payment } = {}) {
-    const { reason } = this.actions.retrieve;
-    const amount = this.price.amountAtomic;
-    if (reason || amount === null)
-      throw new AomiError(
-        reason ?? "missing_price",
-        this.policy.fix ?? "Build cannot be retrieved",
-      );
-    const bundle = await this.#transport.send<Bundle>(
+
+  /** Reopen a committed Build via its original batch. Never sign on the caller's behalf. */
+  async commit(options: Checkout = {}) {
+    const committed =
+      this.#preview.commit ??
+      (await this.#transport.send<Wire["BuildCommit"]>(
+        path(this.id) + "/commit",
+        options,
+        { digest: this.digest },
+        this.#cap,
+        this.#checkout("commit", options),
+      ));
+    if (committed.build !== this.id || committed.digest !== this.digest)
+      throw new AomiError("invalid_commit");
+    const leader = assertBuildBatch(committed);
+    this.#preview = { ...this.#preview, state: "committed", commit: committed };
+    return this.#transport.commits.get(leader.commit_id);
+  }
+
+  async retrieve(options: Checkout = {}): Promise<Purchase> {
+    const bundle = await this.#transport.send<Wire["BuildPurchase"]>(
       path(this.id) + "/retrieve",
       options,
       { digest: this.digest },
       this.#cap,
-      this.purchased || BigInt(amount) === BigInt(0)
-        ? undefined
-        : { price: amount, payment: options.payment },
+      this.#checkout("retrieve", options),
     );
     if (
       bundle.id !== this.id ||
@@ -304,10 +229,10 @@ export class Build {
   }
 }
 
-export function builds(transport: Transport) {
+export function builds(transport: BuildHttp) {
   async function get(
-    id: string,
-    { cap, ...options }: RequestOptions & { cap?: string } = {},
+    id: BuildId,
+    { cap, ...options }: RequestOptions & { cap?: BuildCapability } = {},
   ) {
     if (
       cap === undefined ? !transport.authenticated : !/^cap_[^\s]+$/.test(cap)
@@ -325,9 +250,9 @@ export function builds(transport: Transport) {
   }
   return {
     get,
-    async restore(handle: Handle, options: RequestOptions = {}) {
+    async restore(handle: BuildHandle, options: RequestOptions = {}) {
       if (
-        handle.environment !== transport.environment ||
+        handle.origin !== transport.origin ||
         (!handle.cap && !transport.authenticated)
       )
         throw new AomiError(

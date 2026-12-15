@@ -29,7 +29,8 @@ const simulation = {
   logs: [],
 };
 const evmBuild = {
-  version: 2,
+  version: 4,
+  family: "evm",
   status: "simulated",
   actions: [
     {
@@ -111,6 +112,7 @@ function backend(views: CommitView[] = [view]) {
     if (url.pathname === "/v1/pipeline/svm/build")
       return Response.json({
         ...evmBuild,
+        family: "svm",
         actions: [],
         origin: { agent: "acme/jupiter", operations: [] },
       } as unknown as SvmSimulatedBuild);
@@ -198,15 +200,73 @@ describe("aomi.pipeline", () => {
     commit.close();
   });
 
+  it("reads a portable commit with least scope and rejects it on its own thread", async () => {
+    const calls: { path: string; thread: string | null; body?: string }[] = [];
+    const scopes: string[][] = [];
+    const client = new Aomi({
+      baseUrl: "https://chat.example",
+      guest: false,
+      oauth: async (request) => {
+        scopes.push([...request.scopes]);
+        return {
+          accessToken: "test",
+          expiresAt: Date.now() + 60_000,
+          resource: request.resource,
+          scopes: request.scopes,
+        };
+      },
+      fetch: async (url, init) => {
+        const path = new URL(String(url)).pathname;
+        if (path.endsWith("/build")) return Response.json(evmBuild);
+        if (path.endsWith("/commit"))
+          return Response.json({
+            family: "evm",
+            status: "committed",
+            digest: evmBuild.digest,
+            thread_id: view.thread_id,
+            commits: [view],
+          });
+        if (path.includes("/operations/"))
+          return Response.json(operation("swap", ""));
+        calls.push({
+          path,
+          thread: new Headers(init?.headers).get("x-thread-id"),
+          body: init?.body as string | undefined,
+        });
+        return Response.json(
+          init?.method === "POST"
+            ? { ...view, state: "rejected", version: 2 }
+            : view,
+        );
+      },
+    });
+    const commit = await (
+      await client.pipeline.build("swap", { amount: "1" })
+    ).commit();
+    try {
+      await commit.refresh();
+      expect(scopes.at(-1)).toEqual(["aomi:read"]);
+      await commit.reject();
+      const path = `/v1/pipeline/evm/commits/${view.commit_id}`;
+      expect(calls.map((c) => c.path)).toEqual([path, path + "/manual"]);
+      expect(calls.every((c) => c.thread === view.thread_id)).toBe(true);
+      expect(JSON.parse(calls[1].body!)).toEqual({ kind: "rejected" });
+    } finally {
+      commit.close();
+    }
+  });
+
   it("lists and invokes the main agent's operations and its packages", async () => {
     const { aomi, calls } = backend();
-    await expect(aomi.pipeline.operations()).resolves.toMatchObject({
+    await expect(aomi.raw.pipeline.agent().operations()).resolves.toMatchObject(
+      {
+        kind: "directory",
+      },
+    );
+    await expect(aomi.raw.pipeline.agent().packages()).resolves.toMatchObject({
       kind: "directory",
     });
-    await expect(aomi.pipeline.packages()).resolves.toMatchObject({
-      kind: "directory",
-    });
-    await aomi.pipeline.invoke("lifi_get_status", { amount: "1" });
+    await aomi.raw.pipeline.agent().invoke("lifi_get_status", { amount: "1" });
     expect(calls.at(-1)).toMatchObject({
       method: "POST",
       path: "/v1/pipeline/operations/lifi_get_status",
