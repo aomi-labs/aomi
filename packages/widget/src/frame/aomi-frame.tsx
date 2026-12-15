@@ -232,7 +232,7 @@ const Root: FC<RootProps> = ({
                 <div
                   data-testid={testIds.frame}
                   className={cn(
-                    "rounded-shell bg-aomi-bg shadow-modal flex h-full w-full overflow-hidden",
+                    "rounded-shell bg-aomi-bg flex h-full w-full overflow-hidden shadow-modal",
                     className,
                   )}
                   style={frameStyle}

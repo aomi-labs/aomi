@@ -21,6 +21,6 @@ export type ScheduledThreadView = {
   paused: boolean;
   next_run_at: number | null;
   last_run: ScheduledRun | null;
-  kind?: "cron" | "condition";
+  kind: "cron" | "condition";
   condition_summary?: string | null;
 };

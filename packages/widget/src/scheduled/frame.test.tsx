@@ -45,6 +45,7 @@ const run = {
 const job = {
   id: "job",
   intent: "Track price",
+  kind: "cron" as const,
   root_thread_id: "chat",
   last_run: run,
 };
@@ -95,12 +96,9 @@ it("refreshes idle chats, marks reports seen per viewer and deletes only on conf
   fireEvent.click(screen.getByText("Alert on SOL"));
   expect(screen.getByText("Condition: SOL.price <= 150")).toBeTruthy();
   fireEvent.click(screen.getByText("All tasks"));
+  fireEvent.click(screen.getByText("All"));
   fireEvent.click(screen.getByText("Track price"));
   expect(await screen.findByText("Price rose")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Pause" })).toHaveProperty(
-    "disabled",
-    true,
-  );
   fireEvent.click(screen.getByText("All tasks"));
   fireEvent.click(screen.getByText("Back to chat"));
   expect(screen.queryByText(/unread/)).toBeNull();

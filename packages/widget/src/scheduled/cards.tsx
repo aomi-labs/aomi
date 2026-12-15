@@ -1,6 +1,5 @@
 "use client";
 
-import { useWidgetStorage } from "@/lib/widget-storage";
 import { createContext, useContext, useEffect } from "react";
 import type { SpawnedThreadCompletedEvent } from "@aomi-labs/client";
 import { AomiButton } from "@/ui/aomi/button";
@@ -47,11 +46,7 @@ export function ScheduledCard({ result }: { result: Record<string, unknown> }) {
   const intent = asString(result.intent);
   const at = asFiniteNumber(result.trigger_at);
   const watch = result.status === "armed";
-  const storage = useWidgetStorage();
   const refresh = scheduled?.refresh;
-  useEffect(() => {
-    if (watch && id) storage.set(`scheduled.watch.${id}`, "1");
-  }, [watch, id, storage]);
   useEffect(() => {
     if (id && refresh) refresh();
   }, [id, refresh]);

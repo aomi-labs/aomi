@@ -31,18 +31,10 @@ export type ErrorEvent = Schemas["ErrorEvent"];
 export type SessionAction = Schemas["Action"];
 /** The original wallet-only event exposed by AgentRun and actions.all(). */
 export type Action = SessionAction & { request: WalletActionRequest };
-export type UserInputAction = SessionAction & {
-  request: UserInputActionRequest;
-};
+export type UserInputAction = SessionAction & { request: UserInputActionRequest };
 export type ActionRequest = Schemas["ActionRequest"];
-export type WalletActionRequest = Exclude<
-  ActionRequest,
-  { type: "user_input" }
->;
-export type UserInputActionRequest = Extract<
-  ActionRequest,
-  { type: "user_input" }
->;
+export type WalletActionRequest = Exclude<ActionRequest, { type: "user_input" }>;
+export type UserInputActionRequest = Extract<ActionRequest, { type: "user_input" }>;
 export type UserInputRequest = Schemas["UserInputRequest"];
 export type UserInputOption = Schemas["UserInputOption"];
 export type UserInputField = Schemas["UserInputField"];

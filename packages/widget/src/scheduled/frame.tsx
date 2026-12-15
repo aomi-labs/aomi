@@ -34,18 +34,8 @@ export function ScheduledFrame({
         (await runtime.account.listScheduled(signal)).scheduled_threads,
     },
   );
-  // Older account responses don't distinguish watches from one-off jobs.
-  const tasks = useMemo(
-    () =>
-      !active
-        ? (data ?? [])
-        : (data ?? []).map((task) =>
-            !task.kind && storage.get(`scheduled.watch.${task.id}`)
-              ? { ...task, kind: "condition" as const }
-              : task,
-          ),
-    [data, storage, active],
-  );
+  const tasks = data ?? [];
+  const activeCount = tasks.filter((task) => !task.retired && !task.paused).length;
   const latest = tasks.reduce(
     (time, { last_run: run }) =>
       run && ["complete", "failed", "interrupted"].includes(run.status)
@@ -69,14 +59,16 @@ export function ScheduledFrame({
     [runtime.events],
   );
   const report = Array.from(reports).at(-1);
+  const shouldPoll = active || activeCount > 0;
   useEffect(() => {
     if (!viewer) return;
     if (report || active) void refetch();
+    if (!shouldPoll) return;
     const timer = setInterval(() => {
       if (!document.hidden) void refetch();
     }, 30000);
     return () => clearInterval(timer);
-  }, [viewer, refetch, report, active]);
+  }, [viewer, refetch, report, active, shouldPoll]);
   // The origin chat may already be idle when the background run finishes.
   const missing = tasks.find(
     (task) =>
@@ -114,8 +106,7 @@ export function ScheduledFrame({
               close,
               refresh,
               active,
-              count: data?.filter((task) => !task.retired && !task.paused)
-                .length,
+              count: data ? activeCount : undefined,
               unread: !active && latest > Number(storage.get(key)),
             }
           : null

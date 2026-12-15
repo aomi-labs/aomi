@@ -276,11 +276,6 @@ function TaskDetail({
       <h3 className="type-section">Original instructions</h3>
       <p className="type-row whitespace-pre-wrap break-words">{task.intent}</p>
       <div className="flex flex-wrap items-center gap-2">
-        {["Run now", "Pause", "Edit"].map((label) => (
-          <span key={label} title={`${label} isn’t available yet`}>
-            <AomiButton disabled>{label}</AomiButton>
-          </span>
-        ))}
         {removal && (
           <AomiButton
             disabled={removal === "busy"}
