@@ -818,16 +818,18 @@ export class ClientSession {
     let page = completion.page;
     // Only poll responses seal staged work. Replay the exact page that held
     // this turn's completion when it came through the start or SSE response.
-    if (
-      !page.builds &&
-      !page.builds_error &&
-      this.events.some(
-        (event) =>
-          event.turn_id === completion.turn &&
-          "tool_name" in event &&
-          event.tool_name?.includes("_stage_"),
-      )
-    ) {
+    if (!page.builds && !page.builds_error) {
+      // The server seals only uncommitted stages of this particular turn.
+      let staged = false;
+      for (const event of this.events) {
+        if (event.turn_id !== completion.turn || !("tool_name" in event))
+          continue;
+        const name = event.tool_name;
+        if (name?.endsWith("_commit_txs") || name?.endsWith("_commit_tx"))
+          return {};
+        if (name?.includes("_stage_")) staged = true;
+      }
+      if (!staged) return {};
       page = await this.client.agent.poll(this.sessionId, {
         cursor: completion.cursor,
         signal: this.signal,
