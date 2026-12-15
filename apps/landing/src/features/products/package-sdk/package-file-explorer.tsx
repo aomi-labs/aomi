@@ -133,7 +133,7 @@ const projectFiles: readonly ProjectFile[] = [
       "",
       "[dependencies.aomi-sdk]",
       'git = "https://github.com/aomi-labs/aomi-sdk"',
-      'rev = "de989375dbf8e8ef3906a1ed1ca0dac06f840c90"',
+      'rev = "935ead12c73e68cbbc85a234faf4e319d98797c3"',
     ],
   },
 ] as const;
