@@ -375,7 +375,8 @@ export function selectActivity(
           cluster: string(tx.cluster),
           raw: tx,
           bridge:
-            name === "bridge_prepare" && tx.kind === "bridge"
+            (name === "bridge_prepare" || name === "stage_bridge") &&
+            tx.kind === "bridge"
               ? "unverified"
               : undefined,
           stage: previous?.stage ?? "staged",
