@@ -17,7 +17,7 @@ const TIP = 4;
 type Line = { index: number; want: number; room: number; at: number };
 
 /** Moves labels that want the same spot apart, keeping them centred as a group. */
-function spread(lines: Line[]) {
+function spread(lines: Line[], available: number) {
   const sorted = [...lines].sort((a, b) => a.want - b.want);
   let taken = -Infinity;
   let drift = 0;
@@ -26,7 +26,19 @@ function spread(lines: Line[]) {
     drift += line.at - line.want;
     taken = line.at + line.room / 2 + CLEAR;
   }
-  for (const line of sorted) line.at -= drift / sorted.length;
+  if (!sorted.length) return;
+  // A fan near either side can push its outer label outside the figure.
+  let end = available;
+  for (let i = sorted.length - 1; i >= 0; i--) {
+    const line = sorted[i]!;
+    line.at = Math.min(line.at - drift / sorted.length, end - line.room / 2);
+    end = line.at - line.room / 2 - CLEAR;
+  }
+  let start = 0;
+  for (const line of sorted) {
+    line.at = Math.max(line.at, start + line.room / 2);
+    start = line.at + line.room / 2 + CLEAR;
+  }
 }
 
 const sum = (values: number[]) => values.reduce((total, n) => total + n, 0);
@@ -53,12 +65,14 @@ export function layoutFlow(root: HTMLElement, flow: Flow) {
   const boxes = keyed<HTMLElement>("node");
   const tags = keyed<HTMLElement>("edge");
   const paths = keyed<SVGPathElement>("path");
+  const tips = keyed<SVGPathElement>("tip");
 
   const labelSize = flow.edges.map((edge, index) => {
     const tag = edge.label && tags.get(String(index));
     return tag ? { w: tag.offsetWidth, h: tag.offsetHeight } : { w: 0, h: 0 };
   });
 
+  let stackedWidth = 0;
   /** Applies one orientation and returns the length the gaps need along it. */
   const orient = (vertical: boolean) => {
     root.toggleAttribute("data-vertical", vertical);
@@ -73,17 +87,51 @@ export function layoutFlow(root: HTMLElement, flow: Flow) {
             BARE_GAP,
             ...sizes.map((size) => (vertical ? size.h : size.w) + 2 * STUB),
           ) + (own.length > 1 ? (vertical ? 2 : 1) * FAN : 0);
+        const across = sum(
+          own.map(
+            (size) => Math.max(vertical ? size.w : size.h, CLEAR) + CLEAR,
+          ),
+        );
+        if (vertical) stackedWidth = Math.max(stackedWidth, across);
         gap.style.minWidth = vertical ? "" : `${along}px`;
-        gap.style.minHeight = vertical
-          ? `${along}px`
-          : `${sum(sizes.map((size) => size.h + CLEAR))}px`;
+        gap.style.minHeight = vertical ? `${along}px` : `${across}px`;
         return along;
       }),
     );
   };
-  const wide = orient(false) + sum(layers.map((layer) => layer.offsetWidth));
+  // Measure unconstrained before choosing an orientation on each resize.
+  // On phones, scroll only the diagram if even the stacked rows cannot fit.
+  root.style.minWidth = "";
+  const gapsWidth = orient(false);
+  const widths = layers.map((layer) => layer.offsetWidth);
+  const wide = gapsWidth + sum(widths);
   const vertical = flow.direction === "TD" || root.clientWidth < wide;
-  if (vertical) orient(true);
+  if (vertical) {
+    flow.layers.forEach((layer, index) => {
+      if (layer.length === 1) return;
+      // Crowded rows use compact padding. Measure the contents before
+      // stacking, while their intrinsic sizes are still available.
+      const compact =
+        layer.length >= 3 &&
+        !layer.some(({ label }) => label.ref?.startsWith("out:"));
+      let cell = widths[index]!;
+      if (compact) {
+        cell = 72;
+        for (const { name } of layer) {
+          for (const child of boxes.get(name)!.children) {
+            // Compact boxes add 4px of padding and a 1px border per side.
+            cell = Math.max(cell, child.getBoundingClientRect().width + 10);
+          }
+        }
+      }
+      stackedWidth = Math.max(
+        stackedWidth,
+        Math.ceil(cell) * layer.length + 8 * (layer.length - 1),
+      );
+    });
+    orient(true);
+    root.style.minWidth = `${stackedWidth}px`;
+  }
 
   // From here on `along` runs with the flow and `across` runs over it.
   const frame = root.getBoundingClientRect();
@@ -132,7 +180,7 @@ export function layoutFlow(root: HTMLElement, flow: Flow) {
       const room = Math.max(vertical ? size.w : size.h, CLEAR);
       return { index, want, room, at: want };
     });
-    spread(lines);
+    spread(lines, vertical ? frame.width : frame.height);
 
     const span = measure(gap);
     const centre = (span.start + span.end) / 2;
@@ -149,9 +197,13 @@ export function layoutFlow(root: HTMLElement, flow: Flow) {
           "d",
           `M${point(from, a.mid)}C${point(from + lead, a.mid)} ` +
             `${point(centre - lead, at)} ${point(centre, at)}` +
-            `C${point(centre + tail, at)} ${point(to - tail, b.mid)} ` +
-            `${point(to, b.mid)}` +
-            `m${point(-5, -4)}l${point(5, 4)} ${point(-5, 4)}`,
+            `C${point(centre + tail, at)} ${point(to - tail, b.mid)} ${point(to, b.mid)}`,
+        );
+      tips
+        .get(String(index))
+        ?.setAttribute(
+          "d",
+          `M${point(to, b.mid)}m${point(-5, -4)}l${point(5, 4)} ${point(-5, 4)}`,
         );
       const tag = tags.get(String(index));
       if (!tag || !flow.edges[index]!.label) continue;

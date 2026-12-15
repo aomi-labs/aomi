@@ -5,11 +5,10 @@
  *   A["{{out:t1/in}}"] -->|{{package:aomi/uniswap}} · 65%| B["{{out:t1/out}}"]
  *   A -->|{{package:aomi/aerodrome}} · 35%| B
  *
- * A header, then one statement per line: a node, or nodes joined by `-->`
- * with an optional `|label|`. A label is an entity reference or short plain
- * text, with at most one qualifier after a middle dot. Anything else (styles,
- * directives, links, HTML, subgraphs, other shapes) fails the whole parse:
- * the caller draws nothing rather than a guess.
+ * One statement per line. Aomi draws solid and dotted arrows and owns
+ * every box and color. Ignore recognized presentation annotations only.
+ * An unsupported statement invalidates the whole graph so we never draw
+ * a partial route.
  */
 
 export type FlowDirection = "LR" | "TD";
@@ -17,9 +16,11 @@ export type FlowDirection = "LR" | "TD";
 /** `ref` is the ID inside `{{…}}`. A label has a `ref` or a `text`, never both. */
 export type FlowLabel = { ref?: string; text?: string; note?: string };
 
-export type FlowNode = { name: string; label: FlowLabel };
+// Only illustrative nodes may interleave short prose and entity labels.
+type NodeLabel = FlowLabel & { parts?: (string | { ref: string })[] };
+export type FlowNode = { name: string; label: NodeLabel };
 
-type Arrow = { from: string; to: string; label?: FlowLabel };
+type Arrow = { from: string; to: string; label?: FlowLabel; dotted?: true };
 
 /** `step` is the layer the edge leaves. It always enters the next one. */
 export type FlowEdge = Arrow & { step: number };
@@ -37,17 +38,23 @@ export type FlowParse =
   | { ok: true; flow: Flow }
   | { ok: false; reason: FlowFailure };
 
-const MAX_NODES = 8;
-const MAX_EDGES = 10;
-const MAX_LAYERS = 5;
-const MAX_PER_LAYER = 3;
+const MAX_NODES = 12;
+const MAX_EDGES = 16;
+const MAX_LAYERS = 6;
+const MAX_PER_LAYER = 4;
 
 const HEADER = /^(?:flowchart|graph)\s+(LR|TD|TB)$/;
+// Consume only complete decoration statements. A semicolon or arrow must
+// never hide a second statement. Nothing in these lines reaches the DOM.
+const CLASS = /^class\s+[\w-]+(?:\s*,\s*[\w-]+)*\s+[\w-]+$/;
+const STYLE =
+  /^(?:(?:classDef|style)\s+[\w,-]+|linkStyle\s+(?:default|[\d,]+))\s+[a-zA-Z-]+\s*:[\w#.,% ()\\:-]+$/;
 const NODE =
-  /\s*([A-Za-z][A-Za-z0-9_]{0,23})(?:\[(?:"([^"]*)"|([^"[\]|]*))\])?\s*/y;
-const ARROW = /-->\s*(?:\|([^|]*)\|)?/y;
-const REFERENCE = /^\{\{([a-z][a-z0-9_-]*:[^{}\s]{1,160})\}\}$/;
-const PLAIN = /^[\p{L}\p{M}\p{N} $%+~.,/()'’′&:#-]{1,32}$/u;
+  /\s*([A-Za-z][A-Za-z0-9_]{0,23})(?:\[(?:"([^"]*)"|([^"[\]|]*))\]|\((?:"([^"]*)"|([^"()|]*))\))?(?::{3}\w+(?:-\w+)*)?\s*/y;
+const ARROW = /(-->|-\.->)\s*(?:\|([^|]*)\|)?/y;
+const LABELED_ARROW = /(?:--\s+([^|<>]+?)\s+-->|-\.\s+([^|<>]+?)\s+\.->)/y;
+const REFERENCE = /\{\{([a-z][a-z0-9_-]*:[^{}\s]{1,160})\}\}/;
+const PLAIN = /^[\p{L}\p{M}\p{N} $%+~.,/()'’′&:#?≈=-]{1,32}$/u;
 
 class Reject extends Error {
   constructor(readonly reason: FlowFailure) {
@@ -55,38 +62,57 @@ class Reject extends Error {
   }
 }
 
-function parseLabel(raw: string): FlowLabel {
+function parseLabel(raw: string, kind: "node" | "edge"): NodeLabel {
   const [main = "", note, ...rest] = raw.split("·").map((part) => part.trim());
   if (rest.length > 0 || (note !== undefined && !PLAIN.test(note)))
     throw new Reject("label");
-  const ref = REFERENCE.exec(main)?.[1];
-  if (!ref && !PLAIN.test(main)) throw new Reject("label");
-  return { ...(ref ? { ref } : { text: main }), ...(note ? { note } : {}) };
+  const parts = main.split(REFERENCE);
+  const qualifier = note ? { note } : {};
+  if (parts.length === 1) {
+    if (!PLAIN.test(main)) throw new Reject("label");
+    return { text: main, ...qualifier };
+  }
+  if (parts.length === 3 && !parts[0] && !parts[2])
+    return { ref: parts[1]!, ...qualifier };
+
+  // Captured IDs alternate with literal text. Bound both the number of
+  // entities and the total prose, including any unmatched markup.
+  const text = parts.filter((_, i) => i % 2 === 0).join("");
+  if (kind === "edge" || parts.length > 5 || (text && !PLAIN.test(text)))
+    throw new Reject("label");
+  return {
+    parts: parts.map((value, i) => (i % 2 === 0 ? value : { ref: value })),
+    ...qualifier,
+  };
 }
 
-const sameLabel = (a: FlowLabel | undefined, b: FlowLabel | undefined) =>
-  a?.ref === b?.ref && a?.text === b?.text && a?.note === b?.note;
+const sameLabel = (a: NodeLabel | undefined, b: NodeLabel | undefined) =>
+  a?.ref === b?.ref &&
+  a?.text === b?.text &&
+  a?.note === b?.note &&
+  JSON.stringify(a?.parts) === JSON.stringify(b?.parts);
 
 function readStatements(lines: string[]) {
   // The first sight of a name fixes its order. A label may arrive later.
-  const nodes = new Map<string, FlowLabel | undefined>();
+  const nodes = new Map<string, NodeLabel | undefined>();
   const edges: Arrow[] = [];
 
   for (const line of lines) {
     const source = line.replace(/;$/, "");
+    if (CLASS.test(source) || STYLE.test(source)) continue;
     let at = 0;
     const node = () => {
       NODE.lastIndex = at;
       const match = NODE.exec(source);
       if (!match) throw new Reject("syntax");
       at = NODE.lastIndex;
-      const [, name = "", quoted, bare] = match;
-      const text = quoted ?? bare;
+      const [, name = "", quoted, bare, roundQuoted, roundBare] = match;
+      const text = quoted ?? bare ?? roundQuoted ?? roundBare;
       const known = nodes.get(name);
       if (text === undefined) {
         if (!nodes.has(name)) nodes.set(name, undefined);
       } else {
-        const label = parseLabel(text);
+        const label = parseLabel(text, "node");
         if (known && !sameLabel(known, label)) throw new Reject("label");
         nodes.set(name, label);
       }
@@ -97,11 +123,19 @@ function readStatements(lines: string[]) {
     while (at < source.length) {
       ARROW.lastIndex = at;
       const arrow = ARROW.exec(source);
-      if (!arrow) throw new Reject("syntax");
-      at = ARROW.lastIndex;
-      const label = arrow[1] === undefined ? undefined : parseLabel(arrow[1]);
+      LABELED_ARROW.lastIndex = at;
+      const words = arrow ? null : LABELED_ARROW.exec(source);
+      if (!arrow && !words) throw new Reject("syntax");
+      at = arrow ? ARROW.lastIndex : LABELED_ARROW.lastIndex;
+      const raw = arrow?.[2] ?? words?.[1] ?? words?.[2];
+      const dotted = arrow?.[1] === "-.->" || words?.[2] !== undefined;
       const to = node();
-      edges.push({ from, to, ...(label ? { label } : {}) });
+      edges.push({
+        from,
+        to,
+        ...(raw !== undefined ? { label: parseLabel(raw, "edge") } : {}),
+        ...(dotted ? { dotted: true } : {}),
+      });
       from = to;
     }
   }
@@ -194,7 +228,7 @@ export function parseFlow(body: string): FlowParse {
   const lines = body
     .split("\n")
     .map((line) => line.trim())
-    .filter(Boolean);
+    .filter((line) => line && !/^%%(?!\s*\{)/.test(line));
   const heading = HEADER.exec(lines.shift() ?? "")?.[1];
   if (!heading) return { ok: false, reason: "syntax" };
   try {

@@ -98,15 +98,90 @@ describe("parseFlow", () => {
     ]);
   });
 
+  it("keeps the complete wallet fork while discarding model styling", () => {
+    const source = `flowchart LR
+    W["Example wallet"] -->|1,000| U["{{asset:USDC}}"]
+    W -->|0.5| E["{{asset:ETH}}"]
+    W -->|10| S["{{asset:SOL}}"]
+
+    U -->|600| A["{{package:aomi/aave}}"]
+    U -->|400| M["{{package:aomi/morpho}}"]
+    E -->|Stake| L["{{package:aomi/lido}}"]
+    S -->|Supply| K["{{package:aomi/kamino}}"]
+
+    classDef token fill:#e8f4ff,stroke:#3182ce,color:#153e75
+    classDef protocol fill:#eee8ff,stroke:#805ad5,color:#44337a
+    class U,E,S token
+    class A,M,L,K protocol`;
+    const parsed = parseFlow(source);
+    expect(parsed).toEqual(parseFlow(source.split("classDef")[0]!));
+    expect(parsed.ok && shape(parsed.flow)).toEqual(["W", "UES", "AMLK"]);
+  });
+
+  it("recognizes comments, common labels and annotations without importing presentation", () => {
+    const parsed = flow(
+      "%% provider alternatives",
+      "A(Wallet):::source -- Stake --> B[Pool]:::target",
+      "A -. Fallback .-> C[Refund]",
+      "B -.->|After 1 day| D",
+      "style A fill:#abc;",
+      "linkStyle 0 stroke:#223344,stroke-width:3px",
+    );
+    expect(parsed.layers[0]![0]!.label).toEqual({ text: "Wallet" });
+    expect(parsed.edges.map((e) => [e.label?.text, !!e.dotted])).toEqual([
+      ["Stake", false],
+      ["Fallback", true],
+      ["After 1 day", true],
+    ]);
+    expect(JSON.stringify(parsed)).not.toContain("#abc");
+  });
+
+  it("allows six steps, twelve nodes and sixteen edges at the limits", () => {
+    expect(shape(flow("A --> B --> C --> D --> E --> F"))).toHaveLength(6);
+    const layers = ["ABC", "DEF", "GHI", "JKL"];
+    const lanes = layers
+      .slice(1)
+      .flatMap((step, i) =>
+        [...step].map((id, j) => layers[i]![j] + " --> " + id),
+      );
+    const more = [
+      "A --> E",
+      "B --> F",
+      "C --> D",
+      "D --> H",
+      "E --> I",
+      "F --> G",
+      "G --> K",
+      "H --> L",
+    ];
+    expect(flow(...lanes, ...more.slice(0, 7)).edges).toHaveLength(16);
+    expect(reason(["flowchart LR", ...lanes, ...more].join("\n"))).toBe(
+      "shape",
+    );
+    expect(reason(["flowchart LR", ...lanes, "K --> M"].join("\n"))).toBe(
+      "shape",
+    );
+  });
+
   it.each([
     ["no header", "A --> B"],
     ["another diagram", "sequenceDiagram\nA->>B: hi"],
-    ["a style line", "flowchart LR\nA --> B\nstyle A fill:#f00"],
-    ["a class", "flowchart LR\nA:::danger --> B"],
+    [
+      "an edge hidden after a style",
+      "flowchart LR\nA --> B\nstyle A fill:#abc; B --> C",
+    ],
+    [
+      "an edge on a class line",
+      "flowchart LR\nA --> B\nclass A hidden B --> C",
+    ],
+    [
+      "a handler after a class",
+      "flowchart LR\nA --> B\nclass A danger; click A fn",
+    ],
     ["a click handler", 'flowchart LR\nA --> B\nclick A callback "tip"'],
     ["a directive", "flowchart LR\n%%{init: {}}%%\nA --> B"],
     ["a subgraph", "flowchart LR\nsubgraph one\nA --> B\nend"],
-    ["another shape", "flowchart LR\nA(Round) --> B"],
+    ["an unclosed shape", "flowchart LR\nA(Round --> B"],
     ["another arrow", "flowchart LR\nA --- B"],
     ["a dangling arrow", "flowchart LR\nA -->"],
   ])("rejects %s as syntax", (_, body) => {
@@ -120,7 +195,16 @@ describe("parseFlow", () => {
     ["an unclosed reference", 'A["{{asset:usdc"] --> B'],
     ["two qualifiers", 'A["{{asset:usdc}} · Base · Main"] --> B'],
     ["a reference as a qualifier", 'A["Base · {{asset:usdc}}"] --> B'],
-    ["text around a reference", 'A["Send {{asset:usdc}}"] --> B'],
+    ["markup around a reference", 'A["<b>{{asset:usdc}}</b>"] --> B'],
+    [
+      "an incomplete second reference",
+      'A["{{asset:usdc}} on {{chain:1"] --> B',
+    ],
+    ["too many entities", 'A["{{asset:a}} {{asset:b}} {{asset:c}}"] --> B'],
+    [
+      "changed prose",
+      'A["Send {{asset:usdc}}"] --> B\nA["Get {{asset:usdc}}"] --> C',
+    ],
     ["a long label", `A["${"x".repeat(33)}"] --> B`],
     ["two labels for one node", "A[One] --> B\nA[Two] --> C"],
   ])("rejects %s as a label", (_, line) => {
@@ -134,8 +218,8 @@ describe("parseFlow", () => {
     ["an edge that skips a step", "A --> B --> C\nA --> C"],
     ["an unconnected node", "A --> B\nC[Alone]"],
     ["a repeated edge", "A -->|Swap| B\nA -->|Swap| B"],
-    ["four nodes in one step", "A --> B\nA --> C\nA --> D\nA --> E"],
-    ["six steps", "A --> B --> C --> D --> E --> F"],
+    ["five nodes in one step", "A --> B\nA --> C\nA --> D\nA --> E\nA --> F"],
+    ["seven steps", "A --> B --> C --> D --> E --> F --> G"],
   ])("rejects %s as a shape", (_, lines) => {
     expect(reason(`flowchart LR\n${lines}`)).toBe("shape");
   });

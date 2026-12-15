@@ -118,6 +118,62 @@ describe("Markdown display publication", () => {
       expect(view.container.querySelector("pre")).toBeTruthy(),
     );
   });
+  it("draws styled Mermaid examples using Aomi boxes and arrows only", async () => {
+    const source = `~~~mermaid
+flowchart LR
+    E["{{asset:ETH}}"] -->|Stake| L["{{package:aomi/lido}}"]
+    L -->|Receive| W["{{asset:wstETH}}"]
+    W -->|Supply| A["{{package:aomi/aave}}"]
+
+    classDef token fill:#e6fffa,stroke:#319795,color:#234e52
+    classDef protocol fill:#fff5e6,stroke:#dd6b20,color:#744210
+    class E,W token
+    class L,A protocol
+~~~`;
+    const { container } = render(<Fixture result={{}} text={source} />);
+    const figure = await screen.findByLabelText("Illustrative flow");
+    expect(figure.querySelectorAll("[data-flow-node]")).toHaveLength(4);
+    expect(figure.querySelectorAll("[data-flow-path]")).toHaveLength(3);
+    expect(figure.innerHTML).not.toContain("#e6fffa");
+    expect(figure.innerHTML).not.toContain("classDef");
+    expect(container.querySelector("pre")).toBeNull();
+  });
+
+  it("draws both mock flows with inline assets and network labels", async () => {
+    const source = `~~~mermaid
+flowchart LR
+  A["Mock: {{asset:ETH}}"] -->|Stake| B["{{package:aomi/lido}}"]
+  B -->|Receive| C["{{asset:stETH}}"]
+  D["Mock: {{asset:USDC}}"] -->|Supply| E["{{package:aomi/aave}}"]
+  E -->|Receive| F["{{asset:aUSDC}}"]
+  D -->|Deposit| G["{{package:aomi/morpho}}"]
+  G -->|Receive| H["Vault shares"]
+~~~
+
+~~~mermaid
+flowchart LR
+  A["Mock: {{asset:USDC}} on {{chain:eip155:1}}"] -->|Bridge| B["{{asset:USDC}} on {{chain:eip155:8453}}"]
+  B -->|Swap| C["{{package:aomi/uniswap}}"]
+  C -->|Receive| D["{{asset:ETH}} on {{chain:eip155:8453}}"]
+~~~`;
+    const { container } = render(<Fixture result={{}} text={source} />);
+    const figures = await screen.findAllByLabelText("Illustrative flow");
+    expect(figures).toHaveLength(2);
+    expect(figures[0]!.querySelectorAll("[data-flow-path]")).toHaveLength(6);
+    expect(figures[0]!.querySelector('[data-flow-node="A"]')).toHaveTextContent(
+      /Mock:.*ETH/i,
+    );
+    expect(figures[1]!.querySelectorAll("[data-flow-path]")).toHaveLength(3);
+    expect(figures[1]!.querySelector('[data-flow-node="A"]')).toHaveTextContent(
+      /Mock:.*USDC.*on Ethereum/i,
+    );
+    expect(figures[1]!.querySelector('[data-flow-node="B"]')).toHaveTextContent(
+      /USDC.*on Base/i,
+    );
+    expect(container.textContent).not.toContain("{{");
+    expect(container.querySelector("pre")).toBeNull();
+  });
+
   it("only projects a principal stated in dollars", async () => {
     const text = "~~~chart bar apy principal_usd=5000\nA | 5\nB | 4\n~~~";
     const view = render(

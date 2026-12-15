@@ -11,6 +11,7 @@ afterEach(() => {
 });
 
 it.each([
+  "{{prompt:Compare yields|Compare USDC yields on Base}}",
   "{{wallet:w_example}}",
   "{{chain:eip155:8453}}",
   "{{asset:USDC}}",

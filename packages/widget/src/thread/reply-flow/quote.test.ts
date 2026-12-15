@@ -78,6 +78,27 @@ const swap = (lines: string[], from: string, to: string) =>
   lines.map((line) => line.replace(from, to));
 
 describe("readFlow with a quote", () => {
+  it("ignores presentation but rejects optional legs in a quote", () => {
+    expect(outcome([...HOPS, "style A fill:#345"], hops)).toBe("ok");
+    expect(outcome(swap(HOPS, "-->", "-.->"), hops)).toBe("mismatch");
+    expect(
+      outcome([...swap(SPLIT, "65%", "64%"), "class A token"], split),
+    ).toBe("mismatch");
+  });
+
+  it("checks every reference and never treats mixed labels as quoted stops", () => {
+    const lines = [
+      "flowchart LR",
+      'A["Send {{asset:usdc}} on {{chain:eip155:8453}}"] --> B',
+    ];
+    expect(outcome(lines)).toBe("ok");
+    expect(outcome(swap(lines, BASE, "chain:unknown"))).toBe("unknown");
+    expect(outcome(swap(lines, BASE, "out:t1/in"), hops)).toBe("mismatch");
+    expect(
+      outcome(swap(HOPS, "{{out:t1/in}}", "Mock: {{out:t1/in}}"), hops),
+    ).toBe("mismatch");
+  });
+
   it("binds a path that matches every leg", () => {
     const result = read(HOPS, hops);
     expect(result.ok && result.quote).toEqual({
@@ -222,7 +243,7 @@ describe("readFlow with a concept", () => {
   });
 
   it("passes a parse failure through", () => {
-    expect(outcome(["flowchart LR", "A --> B", "style A fill:red"])).toBe(
+    expect(outcome(["flowchart LR", "A --> B", "click A callback"])).toBe(
       "syntax",
     );
   });

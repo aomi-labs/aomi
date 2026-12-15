@@ -8,6 +8,7 @@ sources_of_truth:
   - packages/widget/src/thread/notice-codes.ts
   - packages/widget/src/thread/reply.tsx
   - packages/widget/src/thread/reply-markdown.ts
+  - packages/widget/src/thread/reply-prompts.tsx
   - packages/widget/src/thread/reference-preview/movement.ts
   - packages/widget/src/thread/reference-preview/labels.tsx
   - packages/client/src/session/index.ts
@@ -92,6 +93,13 @@ before checking new-admission concurrency.
 Tool calls stay in Working. Only a final answer can request an inline chart
 or flow. The composer owns questions and the commit flow owns approval.
 
+The latest completed answer can end with up to two optional follow-ups.
+After a blank line, use one plain `{{prompt:Compare USDC yields}}` or
+`{{prompt:Compare yields|Compare USDC yields on Base}}` per line.
+The button shows the exact message it sends. Clicking appends that text as
+a new user message in the current thread. Suggestions stay out of Working,
+earlier answers and pending reviews. They have no wallet privileges.
+
 A completed `portfolio_read` shows wallet, token and position counts from
 that read. The trace groups tokens by registry identity across chains and
 omits dust, unverified tokens and suspected spam. Expanding a holdings step shows
@@ -148,9 +156,14 @@ a one-year estimate only for an explicit USD assumption or a typed saved
 value. A line uses dated rows or one result ID. Candles require OHLC points.
 The current price history source supplies closes only.
 
-A `mermaid` fence supports bounded LR and TD flowcharts with named nodes,
-arrows and optional labels. Aomi lays these out with React. Every quoted
-edge and stop must match one host result. An explanatory flow has no
+A `mermaid` fence supports LR and TD flowcharts with up to 12 nodes,
+16 arrows, six steps and four nodes per step. Aomi draws its own boxes,
+solid arrows and optional dotted paths. Illustrative nodes can combine up
+to two references with short text, such as `Mock: {{asset:USDC}} on {{chain:eip155:1}}`.
+Quoted stops must use a single exact result reference. Aomi discards recognized `classDef`,
+`class`, `style`, `linkStyle` and `:::class` annotations. Narrow diagrams
+stack vertically and scroll within the answer if needed. Quoted paths use
+solid arrows and every edge and stop must match one host result. An explanatory flow has no
 authority over a transaction. No arbitrary Mermaid execution, HTML, external
 scripts or model-provided icon URLs are supported. Inline code and links
 retain their original meaning. The renderer never reads a raw tool result

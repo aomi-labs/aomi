@@ -18,6 +18,7 @@ import {
 import { useMessage } from "@assistant-ui/react";
 import { CheckIcon, CopyIcon } from "@/icons/ui-icons";
 
+import { ReplyPrompts } from "./reply-prompts";
 import { remarkReply } from "./reply-markdown";
 import { ReplyBlock, ReplyLabel, ReplyScope } from "./reply";
 import { TooltipIconButton } from "./tooltip-icon-button";
@@ -141,6 +142,8 @@ const defaultComponents = memoizeMarkdownComponents({
     );
   },
   div: ({ children, ...props }) => {
+    const prompts = (props as Record<string, unknown>)["data-reply-prompts"];
+    if (typeof prompts === "string") return <ReplyPrompts source={prompts} />;
     const pending = (props as Record<string, unknown>)["data-reply-pending"];
     if (pending)
       return (

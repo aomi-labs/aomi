@@ -103,6 +103,54 @@ export function remarkReply({ running = false } = {}) {
       if (i < node.value.length) parts.push(literal(node.value.slice(i)));
       return parts;
     }
+    const prompts = takeReplyPrompts(tree, source);
     visit(tree);
+    if (prompts.length && !running)
+      tree.children?.push({
+        type: "replyPrompts",
+        data: {
+          hName: "div",
+          hProperties: {
+            "data-reply-prompts": prompts.join("\n"),
+          },
+        },
+      });
   };
+}
+
+// Only trailing plain-text lines in top-level paragraphs are suggestions.
+// Never interpret examples inside links, code, tables, lists or quotations.
+function takeReplyPrompts(tree: Node, source: string) {
+  const lines: string[] = [];
+  while (tree.children?.length) {
+    const last = tree.children.at(-1)!;
+    if (
+      last.type !== "paragraph" ||
+      !last.position ||
+      !last.children?.every((c) => c.type === "text" || c.type === "break")
+    )
+      break;
+    const raw = source.slice(
+      last.position.start.offset,
+      last.position.end.offset,
+    );
+    const group = raw.trim().split(/\r?\n/);
+    if (!group.every((line) => /^\{\{prompt:[^{}]*\}\}$/.test(line.trim())))
+      break;
+    tree.children.pop();
+    for (const line of group.reverse()) lines.push(line.trim());
+  }
+  const prompts = new Set<string>();
+  for (const line of lines.reverse()) {
+    const payload = line.slice("{{prompt:".length, -2);
+    if (
+      !/^[^{}|]{1,48}(?:\|[^{}|]{1,160})?$/u.test(payload) ||
+      /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}<>]|https?:\/\//iu.test(payload)
+    )
+      continue;
+    const parts = payload.split("|").map((s) => s.trim());
+    if (parts.every(Boolean)) prompts.add(parts.join("|"));
+    if (prompts.size === 2) break;
+  }
+  return [...prompts];
 }

@@ -78,6 +78,7 @@ function FlowFigure({
     // Boxes and labels too: an icon that loads late changes their size.
     const observer = new ResizeObserver(draw);
     observer.observe(el);
+    if (el.parentElement) observer.observe(el.parentElement);
     el.querySelectorAll("[data-flow-node], [data-flow-edge]").forEach((part) =>
       observer.observe(part),
     );
@@ -87,7 +88,34 @@ function FlowFigure({
   const name = (node: FlowNode) => {
     const stop = quote?.stops.get(node.name);
     if (stop) return label(stop.entity, node.label.ref);
-    return node.label.ref ? label(node.label.ref) : node.label.text;
+    const { parts, ref, text } = node.label;
+    if (!parts) return ref ? label(ref) : text;
+    // Keep an asset and its network together, even in a narrow branch.
+    const [, , connector, network, suffix] = parts;
+    const onChain =
+      typeof connector === "string" &&
+      connector.trim() === "on" &&
+      network &&
+      typeof network !== "string" &&
+      network.ref.startsWith("chain:") &&
+      !suffix;
+    return (
+      <span>
+        {(onChain ? parts.slice(0, 2) : parts).map((part, i) =>
+          typeof part === "string" ? (
+            part
+          ) : (
+            <Fragment key={i}>{label(part.ref)}</Fragment>
+          ),
+        )}
+        {onChain && (
+          <span className="type-label text-aomi-muted mt-1 block font-normal">
+            {" on "}
+            {label(network.ref)}
+          </span>
+        )}
+      </span>
+    );
   };
   const names = new Map(
     flow.layers.flat().map((node) => [node.name, name(node)]),
@@ -102,66 +130,73 @@ function FlowFigure({
       aria-label={quote ? "Quoted route" : "Illustrative flow"}
       className="aui-reply-flow my-3"
     >
-      <div
-        ref={root}
-        className="group/flow relative flex items-center justify-between py-2 data-[vertical]:flex-col data-[vertical]:items-stretch"
-      >
-        {flow.layers.map((layer, step) => (
-          <Fragment key={step}>
-            {step > 0 && (
-              <div data-flow-gap="" className="flex-1 self-stretch">
-                {flow.edges.map(
-                  (edge, index) =>
-                    edge.step === step - 1 && (
-                      <EdgeTag
-                        key={index}
-                        index={index}
-                        edge={edge}
-                        from={names.get(edge.from)}
-                        to={names.get(edge.to)}
-                        label={label}
-                      />
-                    ),
-                )}
-              </div>
-            )}
-            <div
-              data-flow-layer=""
-              className="flex flex-none flex-col items-center gap-6 group-data-[vertical]/flow:flex-row group-data-[vertical]/flow:justify-around group-data-[vertical]/flow:gap-2"
-            >
-              {layer.map((node) => (
-                <NodeBox
-                  key={node.name}
-                  node={node}
-                  name={names.get(node.name)}
-                  stop={quote?.stops.get(node.name)}
-                  alone={layer.length === 1}
-                  label={label}
-                />
-              ))}
-            </div>
-          </Fragment>
-        ))}
-        <svg
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 size-full overflow-visible fill-none opacity-0 group-data-[ready]/flow:opacity-100"
+      <div className="max-w-full overflow-x-auto">
+        <div
+          ref={root}
+          className="group/flow relative flex items-center justify-between py-2 data-[vertical]:flex-col data-[vertical]:items-stretch"
         >
-          {flow.edges.map((edge, index) => (
-            <path
-              key={index}
-              data-flow-path={index}
-              className={
-                lane(edge, index) % 2
-                  ? "text-aomi-accent-strong"
-                  : "text-aomi-accent"
-              }
-              stroke="currentColor"
-              strokeWidth={1.5}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
+          {flow.layers.map((layer, step) => (
+            <Fragment key={step}>
+              {step > 0 && (
+                <div data-flow-gap="" className="flex-1 self-stretch">
+                  {flow.edges.map(
+                    (edge, index) =>
+                      edge.step === step - 1 && (
+                        <EdgeTag
+                          key={index}
+                          index={index}
+                          edge={edge}
+                          from={names.get(edge.from)}
+                          to={names.get(edge.to)}
+                          label={label}
+                        />
+                      ),
+                  )}
+                </div>
+              )}
+              <div
+                data-flow-layer=""
+                className="flex flex-none flex-col items-center gap-6 group-data-[vertical]/flow:flex-row group-data-[vertical]/flow:justify-around group-data-[vertical]/flow:gap-2"
+              >
+                {layer.map((node) => (
+                  <NodeBox
+                    key={node.name}
+                    node={node}
+                    name={names.get(node.name)}
+                    stop={quote?.stops.get(node.name)}
+                    peers={layer.length}
+                    label={label}
+                  />
+                ))}
+              </div>
+            </Fragment>
           ))}
-        </svg>
+          <svg
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 size-full overflow-visible fill-none opacity-0 group-data-[ready]/flow:opacity-100"
+          >
+            {flow.edges.map((edge, index) => (
+              <g
+                key={index}
+                className={
+                  lane(edge, index) % 2
+                    ? "text-aomi-accent-strong"
+                    : "text-aomi-accent"
+                }
+                stroke="currentColor"
+                strokeWidth={1.5}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path
+                  data-flow-path={index}
+                  strokeDasharray={edge.dotted ? "3 5" : undefined}
+                />
+                <path data-flow-tip={index} />
+              </g>
+            ))}
+          </svg>
+        </div>
       </div>
       {quote ? (
         quote.minimum && (
@@ -192,18 +227,17 @@ function NodeBox({
   node,
   name,
   stop,
-  alone,
+  peers,
   label,
 }: {
   node: FlowNode;
   name: ReactNode;
   stop?: QuoteStop;
-  /** The only box in its step, so it has the full width when stacked. */
-  alone: boolean;
+  peers: number;
   label: Label;
 }) {
   // Stacked with room to spare, a quoted stop puts its amount beside its name.
-  const beside = stop !== undefined && alone;
+  const beside = stop !== undefined && peers === 1;
   const caption = stop ? label(stop.chain) : node.label.note;
   return (
     <div
@@ -211,6 +245,7 @@ function NodeBox({
       className={cn(
         "rounded-card border-aomi-border bg-aomi-bg type-row relative z-10 grid min-w-[6.5rem] max-w-[10rem] content-center justify-center justify-items-center gap-1.5 border px-3 py-3 text-center [overflow-wrap:anywhere]",
         "group-data-[vertical]/flow:min-w-0 group-data-[vertical]/flow:max-w-[13.5rem] group-data-[vertical]/flow:flex-1",
+        peers >= 3 && !stop && "group-data-[vertical]/flow:px-1",
         beside &&
           "group-data-[vertical]/flow:grid-cols-[auto_auto] group-data-[vertical]/flow:items-center group-data-[vertical]/flow:gap-x-3",
       )}
@@ -270,7 +305,8 @@ function EdgeTag({
       {/* The arrow is drawn, so say where it runs. */}
       <span className="sr-only">
         <StaticLabel.Provider value={true}>
-          From {from} to {to}
+          {edge.dotted ? "Dotted arrow from " : "From "}
+          {from} to {to}
         </StaticLabel.Provider>
         {mark ? ": " : ""}
       </span>

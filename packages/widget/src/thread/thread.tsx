@@ -41,6 +41,7 @@ import { AomiButton } from "@/ui/aomi/button";
 import { Skeleton } from "@/ui/skeleton";
 import { MarkdownText } from "./markdown-text";
 import { ToolFallback } from "./tool-fallback";
+import { ReplySendBlocked } from "./reply-prompts";
 import { AssistantTurnParts } from "./assistant-turn-parts";
 import { workLimitNotice } from "./notice-codes";
 import { expandPositions } from "@/composer/capability-composer/positions";
@@ -170,6 +171,20 @@ const ThreadBody = memo(function ThreadBody({
 const ThreadGate = memo(PaymentRequiredGate);
 const ThreadActivity = memo(ActivitySidebar);
 
+function FollowUpGate({ children }: { children: React.ReactNode }) {
+  const { sendDisabled, opening } = useComposerControl();
+  const { hostError } = useCapabilityComposer();
+  const safety = useThreadSafety();
+  const blocked = Boolean(
+    sendDisabled || opening || hostError || (safety?.pending && safety.busy),
+  );
+  return (
+    <ReplySendBlocked.Provider value={blocked}>
+      {children}
+    </ReplySendBlocked.Provider>
+  );
+}
+
 const Transcript = memo(function Transcript() {
   return (
     <>
@@ -177,7 +192,9 @@ const Transcript = memo(function Transcript() {
         <ThreadWelcome />
       </ThreadPrimitive.If>
 
-      <ThreadPrimitive.Messages components={MESSAGE_COMPONENTS} />
+      <FollowUpGate>
+        <ThreadPrimitive.Messages components={MESSAGE_COMPONENTS} />
+      </FollowUpGate>
 
       <ThreadPrimitive.If empty={false}>
         <div className="aui-thread-viewport-spacer min-h-36 grow" />

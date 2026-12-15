@@ -16,6 +16,7 @@ import {
 import type { Event, TurnState } from "@aomi-labs/client";
 import { buildTraceItems } from "@aomi-labs/client/trace";
 import type { DisplayToolPart } from "./trace-burst";
+import { ReplyPromptsEnabled } from "./reply-prompts";
 import { questionStep } from "@/composer/question/model";
 import { showToolStep } from "./trace-display";
 import { workLimitNotice } from "./notice-codes";
@@ -363,7 +364,21 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
             )}
             key={`answer:${index}`}
           >
-            <RenderedText text={part.text} />
+            <ReplyPromptsEnabled.Provider
+              value={
+                isLast &&
+                outcome === "complete" &&
+                !running &&
+                !sending &&
+                !activity.reviewing &&
+                !runtime?.isStopping &&
+                !runtime?.isSubmitting &&
+                !runtime?.isStartUncertain &&
+                !runtime?.pendingActions?.length
+              }
+            >
+              <RenderedText text={part.text} />
+            </ReplyPromptsEnabled.Provider>
           </div>
         ) : null,
       )}

@@ -83,7 +83,8 @@ describe("ReplyFlow", () => {
     expect(part(container, "edge", 1)).toHaveTextContent(
       "From USDC to ETH: Aerodrome35%",
     );
-    expect(container.querySelectorAll("path")).toHaveLength(2);
+    expect(container.querySelectorAll("[data-flow-path]")).toHaveLength(2);
+    expect(container.querySelectorAll("[data-flow-tip]")).toHaveLength(2);
     expect(container.querySelector("svg")).toHaveAttribute(
       "aria-hidden",
       "true",
@@ -176,7 +177,11 @@ describe("layoutFlow", () => {
     expect(part(container, "edge", 0).style.top).toBe("27px");
     expect(part(container, "edge", 1).style.top).toBe("73px");
     expect(part(container, "path", 0).getAttribute("d")).toMatch(
-      /^M120 50C.* 300 27C.* 476 50m-5 -4l5 4 -5 4$/,
+      /^M120 50C.* 300 27C.* 476 50$/,
+    );
+    expect(part(container, "tip", 0)).toHaveAttribute(
+      "d",
+      "M476 50m-5 -4l5 4 -5 4",
     );
     // The gap makes room for its widest label, the fan and both rows.
     const gap = container.querySelector<HTMLElement>("[data-flow-gap]")!;
@@ -204,8 +209,34 @@ describe("layoutFlow", () => {
     expect(part(container, "edge", 0).style.left).toBe("102px");
     expect(part(container, "edge", 1).style.left).toBe("218px");
     expect(part(container, "path", 1).getAttribute("d")).toMatch(
-      /^M160 80C.* 218 130C.* 160 176m-4 -5l4 5 4 -5$/,
+      /^M160 80C.* 218 130C.* 160 176$/,
     );
+  });
+
+  it("keeps four destinations readable on a phone and releases the width when resized", () => {
+    const { flow, container, root, place } = stage(
+      "flowchart LR\nA --> B\nA --> C\nA --> D\nA -.->|Refund| E",
+      320,
+    );
+    place(root, 0, 0, 320, 260);
+    place(part(container, "edge", 3), 0, 0, 62, 24);
+    container
+      .querySelectorAll("[data-flow-layer]")
+      .forEach((layer) => place(layer, 0, 0, 104, 50));
+    layoutFlow(root, flow);
+    expect(root.style.minWidth).toBe("312px");
+    expect(part(container, "path", 3)).toHaveAttribute(
+      "stroke-dasharray",
+      "3 5",
+    );
+    expect(part(container, "tip", 3)).not.toHaveAttribute("stroke-dasharray");
+    expect(part(container, "edge", 3)).toHaveTextContent(
+      "Dotted arrow from A to E: Refund",
+    );
+    Object.defineProperty(root, "clientWidth", { value: 680 });
+    layoutFlow(root, flow);
+    expect(root.style.minWidth).toBe("");
+    expect(root).not.toHaveAttribute("data-vertical");
   });
 
   it("honours a top-down flow even when a row would fit", () => {

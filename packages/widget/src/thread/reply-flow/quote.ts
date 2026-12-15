@@ -136,7 +136,15 @@ export function readFlow(body: string, resolve: Resolve): ReadFlow {
   const { flow } = parsed;
 
   const refs = [
-    ...flow.layers.flat().map((node) => node.label.ref),
+    ...flow.layers
+      .flat()
+      .flatMap(({ label }) =>
+        label.parts
+          ? label.parts.flatMap((part) =>
+              typeof part === "string" ? [] : [part.ref],
+            )
+          : [label.ref],
+      ),
     ...flow.edges.map((edge) => edge.label?.ref),
   ].filter((ref): ref is string => ref !== undefined);
   const results = refs.filter((ref) => ref.startsWith("out:"));
@@ -146,6 +154,9 @@ export function readFlow(body: string, resolve: Resolve): ReadFlow {
       ? { ok: true, flow }
       : { ok: false, reason: "unknown" };
 
+  // Optional paths have no counterpart in a quoted, executable route.
+  if (flow.edges.some((edge) => edge.dotted))
+    return { ok: false, reason: "mismatch" };
   const sources = new Set(results.map((ref) => QUOTE_REF.exec(ref)?.[1]));
   const [source] = sources;
   const quote =

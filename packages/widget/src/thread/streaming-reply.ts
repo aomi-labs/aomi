@@ -13,7 +13,9 @@ export function replyFrame(text: string, from: number, budget: number) {
         // Match the reference grammar's 240-character bound, including
         // a closing delimiter split between two events.
         let j = i + 2;
-        while (j < text.length && j - i <= 242 && !/[{}\s]/.test(text[j]!)) j++;
+        const delimiter = text.startsWith("prompt:", j) ? /[{}\r\n]/ : /[{}\s]/;
+        while (j < text.length && j - i <= 242 && !delimiter.test(text[j]!))
+          j++;
         if (j === text.length || (text[j] === "}" && j + 1 === text.length))
           break;
         if (text.startsWith("}}", j)) {
