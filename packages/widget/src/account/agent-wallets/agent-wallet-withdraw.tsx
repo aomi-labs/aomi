@@ -607,10 +607,10 @@ function Choice({
         aria-hidden
         className={cn(
           "flex size-4 shrink-0 items-center justify-center rounded-full border-[1.5px]",
-          checked ? "border-aomi-fg" : "border-aomi-border",
+          checked ? "border-aomi-accent-strong" : "border-aomi-border",
         )}
       >
-        {checked ? <span className="bg-aomi-fg size-2 rounded-full" /> : null}
+        {checked ? <span className="bg-aomi-accent-strong size-2 rounded-full" /> : null}
       </span>
       {leading}
       <span className="flex min-w-0 flex-col gap-0.5">

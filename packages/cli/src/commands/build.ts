@@ -4,6 +4,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -11,7 +12,6 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { packageChainLabel } from "@aomi-labs/client";
 import { buildDescription } from "@aomi-labs/internal/release-format";
-import { parse as parseToml } from "smol-toml";
 import {
   core,
   coreReply,
@@ -21,6 +21,7 @@ import {
 import {
   CliError,
   connect,
+  headerSecret,
   json,
   messageOf,
   out,
@@ -31,15 +32,37 @@ import {
 /** A project root as `aomi-build-core manifest` reads it. */
 export type Project = {
   publisher: string;
-  packages: { path: string; package?: string; error?: string }[];
+  packages: {
+    path: string;
+    package?: string;
+    contracts?: boolean;
+    error?: string;
+  }[];
   agents: { name: string; voice: string | null }[];
 };
+
+export function readProject(root: string): Project {
+  const manifest = core<Project | { package: string }>(["manifest", root]);
+  if (!("packages" in manifest))
+    throw usage(
+      `Pass --root with a project folder. ${root}/aomi.yaml describes a single package.`,
+    );
+  return manifest;
+}
+
+/** List the root's package folders for dependency fetching, or the full project as JSON. */
+export async function manifest(flags: { root?: string; json?: boolean }) {
+  const project = readProject(resolve(flags.root ?? "."));
+  if (flags.json) return json(project);
+  for (const entry of project.packages) out(entry.path);
+}
 
 /** One listed package: its folder and name, or why it has none. */
 type Listed = {
   path: string;
   dir: string;
   name?: string;
+  contracts: boolean;
   failure?: string;
 };
 
@@ -56,14 +79,34 @@ export type Phase =
 /** How packages are built: `--no-build` and `--wasm <name>=<path>`. */
 export type BuildFlags = { build?: boolean; wasm?: string[] };
 
+/** `--key-file`, else `AOMI_BUILDER_KEY`: a builder API key, never printed.
+ * One header-safe token, or a fixed refusal: a bad header value would put
+ * the key in the transport's error. */
+export const builderKeyOf = (flags: { keyFile?: string }): string | undefined =>
+  headerSecret(
+    flags.keyFile
+      ? readFileSync(flags.keyFile, "utf8")
+      : process.env.AOMI_BUILDER_KEY,
+    "The builder key",
+  );
+
 type Packed = { digest: string };
+
+/** The Build edge: `--build-url`, else `AOMI_BUILD_URL`, else aomi.build. */
+export const buildOrigin = (flags: { buildUrl?: string }) =>
+  (
+    flags.buildUrl ??
+    process.env.AOMI_BUILD_URL ??
+    "https://aomi.build"
+  ).replace(/\/+$/, "");
 
 /** The root's packages, each with its folder and name. */
 export function packagesOf(root: string, project: Project): Listed[] {
-  return project.packages.map(({ path, package: name, error }) => ({
+  return project.packages.map(({ path, package: name, contracts, error }) => ({
     path,
     dir: join(root, path),
     name,
+    contracts: !!contracts,
     failure: error,
   }));
 }
@@ -74,7 +117,7 @@ export function selected(root: string, listed: Listed[], names: string[] = []) {
     if (!listed.some((entry) => entry.name === name))
       throw usage(
         [
-          `${name} is not a package of ${root}/aomi.toml`,
+          `${name} is not a package of ${root}/aomi.yaml`,
           ...listed.flatMap(({ path, failure }) =>
             failure ? [`${path}: ${failure}`] : [],
           ),
@@ -114,9 +157,9 @@ function cargoBuild(dir: string): string {
   return wasm;
 }
 
-type PackageEntry = { dir: string; name: string };
+type PackageEntry = { dir: string; name: string; contracts: boolean };
 
-function component({ dir, name }: PackageEntry, flags: BuildFlags) {
+function component({ dir, name, contracts }: PackageEntry, flags: BuildFlags) {
   const wasm = new Map(
     (flags.wasm ?? []).map((entry) => {
       const sign = entry.indexOf("=");
@@ -127,13 +170,10 @@ function component({ dir, name }: PackageEntry, flags: BuildFlags) {
   const source = existsSync(join(dir, "src"));
   if (source && flags.build === false && !wasm.has(name))
     throw usage(`--no-build needs --wasm ${name}=<path>`);
-  // `contracts!()` compiles `generated/descriptor.json`: refresh it from
-  // `aomi.toml` first, so the build never targets old contracts.
-  const manifest = parseToml(readFileSync(join(dir, "aomi.toml"), "utf8"), {
-    integersAsBigInt: true,
-  });
+  // `package!` compiles `generated/descriptor.json`: refresh it from
+  // `aomi.yaml` first, so the build never targets old contracts.
   if (
-    Object.keys(manifest.contracts ?? {}).length ||
+    contracts ||
     (source &&
       !wasm.has(name) &&
       existsSync(join(dir, "generated/descriptor.json")))
@@ -155,17 +195,26 @@ export function bundle(
 ): Packed {
   at("build");
   const built = component(entry, flags);
-  at("pack");
-  const packed = core<Packed>([
-    "pack",
-    entry.dir,
-    ...(built ? ["--wasm", built] : []),
-    "--out",
-    out,
-  ]);
-  at("check");
-  core(["check", out]);
-  return packed;
+  // Pack and check in a fresh directory beside `out`, then rename: a failed
+  // run never replaces the last bundle that passed.
+  const stage = mkdtempSync(join(dirname(out), ".aomi-pack-"));
+  const partial = join(stage, "bundle.tar");
+  try {
+    at("pack");
+    const packed = core<Packed>([
+      "pack",
+      entry.dir,
+      ...(built ? ["--wasm", built] : []),
+      "--out",
+      partial,
+    ]);
+    at("check");
+    core(["check", partial]);
+    renameSync(partial, out);
+    return packed;
+  } finally {
+    rmSync(stage, { recursive: true, force: true });
+  }
 }
 
 type Each = BuildFlags & { root?: string; package?: string[]; json?: boolean };
@@ -176,7 +225,7 @@ type Each = BuildFlags & { root?: string; package?: string[]; json?: boolean };
  */
 function each(flags: Each, step: (entry: PackageEntry) => void) {
   const root = resolve(flags.root ?? ".");
-  const listed = packagesOf(root, core<Project>(["manifest", root]));
+  const listed = packagesOf(root, readProject(root));
   const failed = flags.package?.length
     ? []
     : listed.flatMap(({ path, failure }) =>
@@ -185,7 +234,7 @@ function each(flags: Each, step: (entry: PackageEntry) => void) {
   for (const entry of selected(root, listed, flags.package)) {
     const name = entry.name!;
     try {
-      step({ dir: entry.dir, name });
+      step({ dir: entry.dir, name, contracts: entry.contracts });
     } catch (error) {
       failed.push(`${name}: ${messageOf(error)}`);
     }
@@ -212,23 +261,29 @@ function printVersion(release: CoreRelease) {
     );
 }
 
+/** Validate a package folder or bundle and show the checked release. */
 export async function check(
   flags: { json?: boolean; wasm?: string },
   path = ".",
 ) {
-  const reply = coreReply<{ release: CoreRelease }>([
+  const target = resolve(path);
+  const args = [
     "check",
-    resolve(path),
+    target,
     ...(flags.wasm ? ["--wasm", resolve(flags.wasm)] : []),
-  ]);
+  ];
+  const reply = coreReply<{ release: CoreRelease }>(args);
   if (flags.json) json(reply);
   if ("error" in reply)
     throw new CliError(`${reply.error.code}: ${reply.error.message}`);
   if (!flags.json) {
     out(reply.release.package);
     printVersion(reply.release);
-    const chains = reply.release.manifest?.package?.chains ?? reply.release.envelope?.contracts?.chains;
-    if (chains?.length) out(`Chains  ${chains.map(packageChainLabel).join(", ")}`);
+    const chains =
+      reply.release.manifest?.package?.chains ??
+      reply.release.envelope?.contracts?.chains;
+    if (chains?.length)
+      out(`Chains  ${chains.map(packageChainLabel).join(", ")}`);
   }
 }
 
@@ -284,7 +339,9 @@ function printFixtures(report: FixtureReport) {
   for (const check of report.host_checks.stage) out(`  ${check}`);
 }
 
-/** Run the selected packages' fixture cases on their compiled components. */
+/**
+ * Run the selected packages' fixture cases on their compiled components.
+ */
 export async function test(flags: Each & { case?: string[] }): Promise<void> {
   each(flags, (entry) => {
     const built = component(entry, flags);
@@ -307,11 +364,9 @@ type Finding = { level: string; subject: string; message: string };
 export async function doctor(flags: Each): Promise<void> {
   const root = resolve(flags.root ?? ".");
   const dirs = flags.package?.length
-    ? selected(
-        root,
-        packagesOf(root, core<Project>(["manifest", root])),
-        flags.package,
-      ).map((entry) => entry.dir)
+    ? selected(root, packagesOf(root, readProject(root)), flags.package).map(
+        (entry) => entry.dir,
+      )
     : [root];
   let ok = true;
   for (const dir of dirs) {
@@ -332,7 +387,7 @@ function packageFolder(flags: PackageFlags): string {
   const cwd = process.cwd();
   let dir = resolve(flags.root ?? cwd);
   while (true) {
-    if (existsSync(join(dir, "aomi.toml"))) {
+    if (existsSync(join(dir, "aomi.yaml"))) {
       const manifest = core<Project | { package: string }>(["manifest", dir]);
       if ("packages" in manifest) {
         const listed = packagesOf(dir, manifest);
@@ -352,7 +407,7 @@ function packageFolder(flags: PackageFlags): string {
       if (!flags.root && !flags.package) return dir;
     }
     if (flags.root || dirname(dir) === dir)
-      throw usage("No project aomi.toml; pass --root");
+      throw usage("No project aomi.yaml; pass --root");
     dir = dirname(dir);
   }
 }
@@ -396,7 +451,7 @@ export async function addTool(
   show(flags, core(["tool", "add", name, "--package", packageFolder(flags)]));
 }
 
-/** `aomi build gen`: `generated/` from the package's `[contracts]` sections. */
+/** `aomi build gen`: `generated/` from the package's `contracts`. */
 export async function gen(flags: PackageFlags): Promise<void> {
   show(flags, core(["gen", packageFolder(flags)]));
 }
@@ -410,8 +465,8 @@ type ContractFlags = ConnectFlags &
 /**
  * `aomi build contracts add <label> [address]`: the ABI or IDL from
  * Aomi's registry (`--chain` for an EVM address, optional for a Solana
- * program), or `--file`, written into the package with a
- * `[contracts.<label>]` stub.
+ * program), or `--file`, written into the package with an
+ * `contracts.<label>` stub.
  */
 export async function addContract(
   { chain, ...flags }: ContractFlags,
@@ -483,4 +538,14 @@ export async function addContract(
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+/** `aomi build migrate <dir> [--out <dir>]`: converts a 1.x package or
+ * project (`aomi.toml`) to 2.0 (`aomi.yaml`) with `aomi-build-core migrate`. */
+export async function migrate(
+  flags: { out?: string; json?: boolean },
+  dir = ".",
+): Promise<void> {
+  const out = flags.out ? ["--out", resolve(flags.out)] : [];
+  show(flags, core(["migrate", resolve(dir), ...out]));
 }

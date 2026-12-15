@@ -1,4 +1,10 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import {
   AssistantRuntimeProvider,
   MessagePrimitive,
@@ -34,7 +40,7 @@ function AssistantMessage() {
   return (
     <MessagePrimitive.Root>
       <TextMessagePartProvider text={text}>
-        <MarkdownText />
+        <MarkdownText reply />
       </TextMessagePartProvider>
     </MessagePrimitive.Root>
   );
@@ -42,11 +48,16 @@ function AssistantMessage() {
 function Fixture({
   result,
   text = displayedText,
+  display,
+  prompt = "",
 }: {
   result: unknown;
   text?: string;
+  display?: unknown;
+  prompt?: string;
 }) {
   const messages: ThreadMessageLike[] = [
+    { id: "question", role: "user", content: prompt },
     {
       id: "message",
       role: "assistant",
@@ -58,6 +69,7 @@ function Fixture({
           toolName: "balance",
           args: {},
           result,
+          ...(display ? { display } : {}),
         },
       ],
     },
@@ -80,6 +92,169 @@ function Fixture({
 }
 
 describe("Markdown display publication", () => {
+  it("keeps streaming drawings out of the code renderer, including split headers", async () => {
+    const view = render(<Fixture result={{}} text={"~~~ch"} />);
+    expect(view.container.querySelector("pre")).toBeNull();
+    for (const [source, label] of [
+      ["~~~chart bar usd\nETH | 1\nBTC | 2", "Drawing chart…"],
+      ["```mermaid\nflowchart LR\nA", "Drawing diagram…"],
+    ] as const) {
+      view.rerender(<Fixture result={{}} text={source} />);
+      expect(await screen.findByText(label)).toBeInTheDocument();
+      expect(view.container.querySelector("pre")).toBeNull();
+    }
+    view.rerender(
+      <Fixture
+        result={{}}
+        text={'```mermaid\nflowchart LR\nA["Send"] --> B["Receive"]\n```'}
+      />,
+    );
+    expect(
+      await screen.findByLabelText("Illustrative flow"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Drawing diagram…")).toBeNull();
+    view.rerender(<Fixture result={{}} text={"~~~js\nlet a = 1"} />);
+    await waitFor(() =>
+      expect(view.container.querySelector("pre")).toBeTruthy(),
+    );
+  });
+  it("draws styled Mermaid examples using Aomi boxes and arrows only", async () => {
+    const source = `~~~mermaid
+flowchart LR
+    E["{{asset:ETH}}"] -->|Stake| L["{{package:aomi/lido}}"]
+    L -->|Receive| W["{{asset:wstETH}}"]
+    W -->|Supply| A["{{package:aomi/aave}}"]
+
+    classDef token fill:#e6fffa,stroke:#319795,color:#234e52
+    classDef protocol fill:#fff5e6,stroke:#dd6b20,color:#744210
+    class E,W token
+    class L,A protocol
+~~~`;
+    const { container } = render(<Fixture result={{}} text={source} />);
+    const figure = await screen.findByLabelText("Illustrative flow");
+    expect(figure.querySelectorAll("[data-flow-node]")).toHaveLength(4);
+    expect(figure.querySelectorAll("[data-flow-path]")).toHaveLength(3);
+    expect(figure.innerHTML).not.toContain("#e6fffa");
+    expect(figure.innerHTML).not.toContain("classDef");
+    expect(container.querySelector("pre")).toBeNull();
+  });
+
+  it("draws both mock flows with inline assets and network labels", async () => {
+    const source = `~~~mermaid
+flowchart LR
+  A["Mock: {{asset:ETH}}"] -->|Stake| B["{{package:aomi/lido}}"]
+  B -->|Receive| C["{{asset:stETH}}"]
+  D["Mock: {{asset:USDC}}"] -->|Supply| E["{{package:aomi/aave}}"]
+  E -->|Receive| F["{{asset:aUSDC}}"]
+  D -->|Deposit| G["{{package:aomi/morpho}}"]
+  G -->|Receive| H["Vault shares"]
+~~~
+
+~~~mermaid
+flowchart LR
+  A["Mock: {{asset:USDC}} on {{chain:eip155:1}}"] -->|Bridge| B["{{asset:USDC}} on {{chain:eip155:8453}}"]
+  B -->|Swap| C["{{package:aomi/uniswap}}"]
+  C -->|Receive| D["{{asset:ETH}} on {{chain:eip155:8453}}"]
+~~~`;
+    const { container } = render(<Fixture result={{}} text={source} />);
+    const figures = await screen.findAllByLabelText("Illustrative flow");
+    expect(figures).toHaveLength(2);
+    expect(figures[0]!.querySelectorAll("[data-flow-path]")).toHaveLength(6);
+    expect(figures[0]!.querySelector('[data-flow-node="A"]')).toHaveTextContent(
+      /Mock:.*ETH/i,
+    );
+    expect(figures[1]!.querySelectorAll("[data-flow-path]")).toHaveLength(3);
+    expect(figures[1]!.querySelector('[data-flow-node="A"]')).toHaveTextContent(
+      /Mock:.*USDC.*on Ethereum/i,
+    );
+    expect(figures[1]!.querySelector('[data-flow-node="B"]')).toHaveTextContent(
+      /USDC.*on Base/i,
+    );
+    expect(container.textContent).not.toContain("{{");
+    expect(container.querySelector("pre")).toBeNull();
+  });
+
+  it("only projects a principal stated in dollars", async () => {
+    const text = "~~~chart bar apy principal_usd=5000\nA | 5\nB | 4\n~~~";
+    const view = render(
+      <Fixture result={{}} prompt="I have 5000 ETH" text={text} />,
+    );
+    await screen.findByText("Annual percentage yield");
+    expect(screen.queryByText("Yearly USD")).toBeNull();
+    view.unmount();
+    render(<Fixture result={{}} prompt="Assume $5,000 invested" text={text} />);
+    expect(await screen.findByText("Yearly USD")).toBeInTheDocument();
+  });
+  it("retains the host's tool display through the assistant runtime", async () => {
+    const display = {
+      references: {
+        "out:t1/in": {
+          entity: "asset:USDC",
+          amount: "100",
+          chain: "eip155:8453",
+        },
+        "out:t1/out": {
+          entity: "asset:WETH",
+          amount: "0.031",
+          chain: "eip155:8453",
+        },
+        "out:t1/route": {
+          edges: [
+            {
+              from: "out:t1/in",
+              to: "out:t1/out",
+              venue: "package:aomi/uniswap",
+            },
+          ],
+        },
+      },
+    };
+    render(
+      <Fixture
+        result={{}}
+        display={display}
+        text={
+          '~~~mermaid\nflowchart LR\nA["{{out:t1/in}}"] -->|{{package:aomi/uniswap}}| B["{{out:t1/out}}"]\n~~~'
+        }
+      />,
+    );
+    expect(await screen.findByLabelText("Quoted route")).toBeInTheDocument();
+    expect(screen.getByText("100")).toBeInTheDocument();
+  });
+  it("uses the same marks in tables and charts and leaves code alone", async () => {
+    render(
+      <Fixture
+        result={{}}
+        text={[
+          "Chain | P&L",
+          "--- | ---",
+          "{{chain:eip155:8453}} | {{pnl:+2.4%}}",
+          "",
+          "`{{chain:base}}`",
+          "",
+          "~~~chart bar usd",
+          "chain:base | 123",
+          "chain:ethereum | 42",
+          "~~~",
+        ].join("\n")}
+      />,
+    );
+    expect((await screen.findAllByText("Base")).length).toBeGreaterThanOrEqual(
+      2,
+    );
+    expect(screen.getByText("+2.4%")).toHaveClass("text-aomi-success");
+    expect(screen.getByText("{{chain:base}}").tagName).toBe("CODE");
+    expect(screen.getByText("Ethereum")).toBeInTheDocument();
+  });
+  it("does not turn a tool's arbitrary result into a verified chart", async () => {
+    render(
+      <Fixture
+        result={{ references: { "out:t1/price": { unit: "series" } } }}
+        text={"~~~chart line usd\nout:t1/price\n~~~"}
+      />,
+    );
+    expect(await screen.findByText(/Chart unavailable/)).toBeInTheDocument();
+  });
   it("does not parse unchanged text for unrelated tool updates, but renders changed text and explorer meaning immediately", async () => {
     parse.mockClear();
     const view = render(<Fixture result={{ rows: [{ balance: "1" }] }} />);
@@ -146,7 +321,7 @@ describe("Markdown display publication", () => {
     ).toBeNull();
   });
 
-  it("sandboxes fenced HTML and shows Mermaid as inert source", async () => {
+  it("keeps HTML inert and draws the supported flowchart subset", async () => {
     const htmlMarkdown = [
       "Here is a sketch:",
       "",
@@ -156,9 +331,8 @@ describe("Markdown display publication", () => {
     ].join("\n");
 
     const view = render(<Fixture result={{}} text={htmlMarkdown} />);
-    const htmlFrame = await screen.findByTitle("HTML Preview");
-    expect(htmlFrame.tagName).toBe("IFRAME");
-    expect(htmlFrame).toHaveAttribute("sandbox", "");
+    expect(await screen.findByText(/Onboarding Flow/)).toBeInTheDocument();
+    expect(view.container.querySelector("iframe")).toBeNull();
 
     const mermaidMarkdown = [
       "```mermaid",
@@ -167,11 +341,146 @@ describe("Markdown display publication", () => {
       "```",
     ].join("\n");
 
-    await act(async () =>
-      view.rerender(<Fixture result={{}} text={mermaidMarkdown} />),
+    view.unmount();
+    const diagram = render(<Fixture result={{}} text={mermaidMarkdown} />);
+    expect(
+      await screen.findByLabelText("Illustrative flow"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Sign In")).toBeInTheDocument();
+    expect(diagram.container.querySelector("iframe")).toBeNull();
+  });
+});
+describe("reference previews", () => {
+  const base = "eip155:8453";
+  const token = (label: string, chain: string, amount: string) => ({
+    chain,
+    amount,
+    entity: "token:" + chain + "/" + address,
+    chip: {
+      kind: "token",
+      chain,
+      address,
+      name: label,
+      label,
+      icon: "token:" + label.toLowerCase(),
+    },
+  });
+  const result = {};
+  it("keeps venues plain and reuses the quoted output token for the minimum", async () => {
+    const display = {
+      references: {
+        "out:t1/in": token("USDC", base, "9900"),
+        "out:t1/out": token("USDT", base, "9899"),
+        "out:t1/venue0": {
+          chip: { kind: "text", icon: "glyph:quote", label: "Nordstern" },
+        },
+        "out:t1/route": {
+          edges: [
+            { from: "out:t1/in", to: "out:t1/out", venue: "out:t1/venue0" },
+          ],
+          minimum: "9892.752433 USDT",
+        },
+      },
+    };
+    const { container } = render(
+      <Fixture
+        result={result}
+        display={display}
+        text={
+          '{{package:aomi/nordstern}}\n\n~~~mermaid\nflowchart LR\nA["{{out:t1/in}}"] -->|{{out:t1/venue0}}| B["{{out:t1/out}}"]\n~~~'
+        }
+      />,
     );
-    const source = await screen.findByText(/A\[Sign In\] --> B\[Fund Wallet\]/);
-    expect(source.tagName).toBe("CODE");
-    expect(view.container.querySelector("iframe")).toBeNull();
+    await screen.findByText("Quoted minimum");
+    expect(screen.getAllByText("Nordstern")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Nordstern" })).toBeNull();
+    expect(container.querySelector("figcaption")).toHaveTextContent(
+      "9892.752433 USDT",
+    );
+    expect(
+      container.querySelector("figcaption [role=button]"),
+    ).toHaveTextContent("USDT");
+  });
+  for (const [network, title] of [
+    [base, "Swap quote"],
+    ["eip155:42161", "Bridge quote"],
+  ] as const) {
+    it(
+      "opens a " + title + " without a route, and dismisses with Escape",
+      async () => {
+        const display = {
+          references: {
+            "out:t1/in": token("USDT", base, "250"),
+            "out:t1/out": {
+              ...token("USDC", network, "249.90"),
+              minimum: "248.65 USDC",
+            },
+          },
+        };
+        render(
+          <Fixture
+            result={result}
+            display={display}
+            text="Estimate: 249.90 {{out:t1/out}}."
+          />,
+        );
+        const ref = await screen.findByRole("button", { name: "USDC" });
+        expect(screen.queryByRole("dialog")).toBeNull();
+        fireEvent.click(ref);
+        const card = await screen.findByRole("dialog");
+        expect(card).toHaveTextContent(title);
+        expect(card).toHaveTextContent("250USDT in");
+        expect(card).toHaveTextContent("249.90USDC out");
+        expect(card).toHaveTextContent("248.65 USDC");
+        expect(card).not.toHaveTextContent(/Confirmed|sent|Dismiss/);
+        if (network !== base) expect(card).toHaveTextContent(/Base.*Arbitrum/);
+        fireEvent.keyDown(document, { key: "Escape" });
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      },
+    );
+  }
+  it("keeps a token link scoped to the deployment, without a nearby quote or the link's spoofed name", async () => {
+    const display = {
+      references: {
+        "out:t1/in": token("USDT", "eip155:1", "250"),
+        "out:t1/out": token("USDC", base, "249.90"),
+      },
+    };
+    const href = "https://basescan.org/token/" + address;
+    render(
+      <Fixture
+        result={result}
+        display={display}
+        text={"[FAKE](" + href + ")"}
+      />,
+    );
+    const link = await screen.findByRole("link", { name: "USDC" });
+    expect(link).toHaveAttribute("href", href);
+    fireEvent.pointerEnter(link, { pointerType: "mouse" });
+    const card = await screen.findByRole("dialog");
+    expect(card).toHaveTextContent("Base");
+    expect(card).not.toHaveTextContent(/quote|FAKE|249.90/);
+    fireEvent.pointerLeave(link);
+    fireEvent.pointerEnter(card);
+    await new Promise((resolve) => setTimeout(resolve, 220));
+    expect(card).toBeInTheDocument();
+    fireEvent.pointerLeave(card);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+  it("never combines endpoints from separate quotes", async () => {
+    render(
+      <Fixture
+        result={result}
+        text="{{out:t2/out}}"
+        display={{
+          references: {
+            "out:t1/in": token("USDT", base, "250"),
+            "out:t2/out": token("USDC", base, "249.90"),
+          },
+        }}
+      />,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "USDC" }));
+    expect(await screen.findByRole("dialog")).not.toHaveTextContent("quote");
   });
 });

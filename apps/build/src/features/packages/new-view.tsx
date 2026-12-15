@@ -100,7 +100,7 @@ export function NewView() {
               <RobotIcon className="size-3.5" aria-hidden />
               Agent
             </span>
-            Lives in the repo file. Add an [[agents]] table to aomi.toml.
+            Add it to the agents list in aomi.yaml.
           </span>
         </div>
       </div>
@@ -117,7 +117,7 @@ export function NewView() {
           href="/settings/integrations"
           icon={<GithubLogoIcon />}
           title="Import from GitHub"
-          body="Connect a repository that already has an aomi.toml file."
+          body="Connect a repository that already has an aomi.yaml file."
           tag="Your code"
         />
         <Choice

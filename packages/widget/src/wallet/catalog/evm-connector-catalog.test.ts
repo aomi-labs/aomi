@@ -1,3 +1,5 @@
+import { DEFAULT_EVM_CHAINS } from "@aomi-labs/client";
+import { renderHook } from "@testing-library/react";
 import { mainnet } from "viem/chains";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -30,7 +32,33 @@ vi.mock("wagmi/connectors", async (importOriginal) => {
   };
 });
 
-import { createAomiEvmConfig } from "./evm-connector-catalog";
+import { parseRpcOverrides, useFullTestnet } from "../full-testnet-config";
+import { createAomiEvmConfig, withRpcUrls } from "./evm-connector-catalog";
+
+it("keeps local fork URLs ahead of host overrides in the wallet config", () => {
+  const ids = [8453, 43114, 56, 999];
+  const rpcMap = parseRpcOverrides(
+    ids.map((id) => `${id}=http://localhost:8545/${id}`).join(","),
+  );
+  const { result } = renderHook(() =>
+    useFullTestnet(DEFAULT_EVM_CHAINS, { rpcMap }),
+  );
+  const { routedChains, routedChainIds } = result.current;
+  const config = createAomiEvmConfig({
+    chains: withRpcUrls(
+      routedChains,
+      { 56: "https://rpc.example" },
+      routedChainIds,
+    ),
+    wallets: ["metamask"],
+    appName: "fork-routes",
+  });
+  for (const id of ids)
+    expect(
+      config.chains.find((chain) => chain.id === id)?.rpcUrls.default.http,
+    ).toEqual([`http://localhost:8545/${id}`]);
+  expect(config.chains[0]).toBe(DEFAULT_EVM_CHAINS[0]);
+});
 
 function walletConnectConnector(persistConnections: boolean, appName: string) {
   const config = createAomiEvmConfig({

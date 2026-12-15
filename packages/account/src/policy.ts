@@ -770,6 +770,13 @@ export const ROUTES: readonly Route[] = [
   }),
   backend(/^\/api\/integrations\/github-app\/oauth\/start$/, { GET: chat }),
   backend(/^\/api\/agents\/resolve$/, { GET: "public" }),
+  // The composer's "$" token picker.
+  backend(/^\/api\/tokens\/search$/, { GET: chat }),
+  // Portfolio reads are available to chat. Personal choices require an account.
+  backend(/^\/v1\/portfolio(?:\/(?:position|tokens))?$/, { GET: chat }),
+  backend(/^\/v1\/portfolio\/token-choice$/, { POST: signedIn }),
+  // The Portfolio token sheet's price chart: one asset's USD history.
+  backend(/^\/v1\/prices\/history$/, { GET: chat }),
   backend(/^\/api\/thread\/catalog$/, { GET: signedIn }),
   backend(/^\/api\/thread\/models$/, { GET: "public" }),
   {

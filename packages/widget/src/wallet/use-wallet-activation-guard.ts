@@ -14,8 +14,11 @@ export function useWalletActivationGuard(): () => boolean {
     runtime.showNotification({
       type: "wallet",
       title: "Finish the pending action",
-      message:
-        "Approve or reject the current action before switching wallets or networks.",
+      message: runtime.pendingActions.some(
+        (action) => action.request.type === "user_input",
+      )
+        ? "Answer or skip the question before switching wallets or networks."
+        : "Approve or reject the current action before switching wallets or networks.",
     });
     return false;
   }, [runtime]);

@@ -21,12 +21,12 @@
 
 ## Package Entrypoints
 
-| Package              | Main exports                                                                                                                                                                       |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@aomi-labs/react`   | `AomiRuntimeProvider`, runtime hooks and handlers; client types come from `@aomi-labs/client`                                                                                      |
-| `@aomi-labs/client`  | `Aomi` (threads, turns, commits, `aomi.account`), `AomiClient`, `/viem`, `/solana`, `/node` signer helpers, `/trace` decoder. The terminal command is provided by `@aomi-labs/cli` |
-| `@aomi-labs/cli`     | `aomi` terminal command (Stricli commands, pi-tui chat; `aomi login` device code or `--private-key`)                                                                               |
-| `@aomi-labs/account` | `./build-session`, `./account`, `./better-auth`, `./policy`, `./principal`, `./providers`, `./widget-auth`                                                                         |
+| Package              | Main exports                                                                                                                                                                             |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@aomi-labs/react`   | `AomiRuntimeProvider`, runtime hooks and handlers; client types come from `@aomi-labs/client`                                                                                            |
+| `@aomi-labs/client`  | `Aomi` (threads, turns, commits, `aomi.account`), `AomiClient`, `/viem`, `/solana`, `/node` signer helpers, `/trace` turn assembly. The terminal command is provided by `@aomi-labs/cli` |
+| `@aomi-labs/cli`     | `aomi` terminal command (Stricli commands, pi-tui chat; `aomi login` device code or `--private-key`)                                                                                     |
+| `@aomi-labs/account` | `./build-session`, `./account`, `./better-auth`, `./policy`, `./principal`, `./providers`, `./widget-auth`                                                                               |
 
 ## Directory Structure
 

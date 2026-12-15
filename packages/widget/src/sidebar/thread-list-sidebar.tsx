@@ -45,7 +45,7 @@ export function ThreadListSidebar({
     <Sidebar
       collapsible="offcanvas"
       variant="inset"
-      className="bg-aomi-bg border-aomi-border relative border-r"
+      className="bg-aomi-well border-aomi-border relative border-r"
       data-testid={testIds.sidebar}
       {...props}
     >

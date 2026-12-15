@@ -11,7 +11,7 @@ import { personSlots } from "./model";
 
 // text-base (16px) below md: iOS zooms into smaller fields (allowed literal).
 const INPUT =
-  "border-aomi-border bg-aomi-raised placeholder:text-aomi-muted rounded-control h-10 w-full border px-3.5 text-base outline-none focus:border-aomi-muted md:type-control";
+  "bg-aomi-surface placeholder:text-aomi-muted rounded-control h-10 w-full px-3.5 text-base outline-none focus:ring-1 focus:ring-aomi-field-ring md:type-control";
 
 function Field({
   id,

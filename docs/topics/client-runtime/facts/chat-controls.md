@@ -3,6 +3,14 @@ title: Chat regeneration, editing, and cancellation
 owner: frontend
 status: authoritative
 sources_of_truth:
+  - packages/client/src/references.ts
+  - packages/widget/src/controls/payment-required-gate.tsx
+  - packages/widget/src/thread/notice-codes.ts
+  - packages/widget/src/thread/reply.tsx
+  - packages/widget/src/thread/reply-markdown.ts
+  - packages/widget/src/thread/reply-prompts.tsx
+  - packages/widget/src/thread/reference-preview/movement.ts
+  - packages/widget/src/thread/reference-preview/labels.tsx
   - packages/client/src/session/index.ts
   - packages/client/src/session/conversation.ts
   - packages/react/src/runtime/message-actions.ts
@@ -10,6 +18,12 @@ sources_of_truth:
 ---
 
 # Chat controls
+
+Insufficient credits show an inline **Add funds** action. Admission failures
+appear above the composer. Mid-turn failures stay with the work in the
+transcript. Checkout never resubmits a message. Temporary holds and spending
+limits show a short explanation without checkout. **Continue** remains
+available for the active-work timeout.
 
 Edit and Rerun work like a linear chat: they replace the conversation from a
 user message onward and continue it with a normal turn, with the same agent,
@@ -38,6 +52,12 @@ Interrupt responses carry `terminal_turn` with the requested turn's actual
 `complete`, `failed`, or `interrupted` outcome, independently of bounded event
 pages. `stopped_turn_id` is present only for an interrupted turn. These
 acknowledgements preserve the ordered cursor and do not fabricate ledger events.
+
+Reopening a turn waiting for user input resumes its stream so that expiry
+and answers from other tabs reach the composer. The session displays only
+the latest action revision and remembers every observed event ID. Replaying
+earlier revisions during Stop or cursor recovery cannot reopen the question.
+Unknown events still have to arrive in sequence.
 
 An interrupted outcome freezes partial text and restores the composer. If
 completion or failure wins the race with Stop, its answer and terminal status
@@ -68,15 +88,93 @@ and targets the recovered identity until acknowledgment. Newer or unrelated runs
 retain their state/stream. The guest backend resolves accepted/completed replay
 before checking new-admission concurrency.
 
-## Interactive prompts and visual results
+## Tool results and mentions
 
-`ask_user` pauses a turn until a matching `user_input` action is answered or
-dismissed. Answers use field names as keys, including single choices. The
-widget chooses a picker for one select or multi-select, pairs a lone bounded
-number with a slider, and groups multiple fields in a form. Replaying a
-resolved action shows its receipt. Wallet approvals stay in the commit flow.
+Tool calls stay in Working. Only a final answer can request an inline chart
+or flow. The composer owns questions and the commit flow owns approval.
 
-`display` is read-only. The widget renders a validated native view (including
-a Plan), static sandboxed HTML or SVG (scripts and navigation disabled), or the full Mermaid source. Saved calls to
-`ask_options`, `elicit_input`, `present_ui`, `present_plan` and `render_artifact`
-use the same action and display components as new calls.
+The latest completed answer can end with up to two optional follow-ups.
+After a blank line, use one plain `{{prompt:Compare USDC yields}}` or
+`{{prompt:Compare yields|Compare USDC yields on Base}}` per line.
+The button shows the exact message it sends. Clicking appends that text as
+a new user message in the current thread. Suggestions stay out of Working,
+earlier answers and pending reviews. They have no wallet privileges.
+
+The default `portfolio_read` overview shows wallet, token and position counts from
+that read. The trace groups tokens by registry identity across chains and
+omits dust, unverified tokens and suspected spam. Expanding an overview shows
+just its chips. A running overview scoped by wallet ID shows only the linked
+address for that ID, and skips wallet attribution when the ID is unknown.
+Balance, holdings and position views retain their own titles and details.
+Multichain balance rows show the network beside each amount. A selected
+position can be refreshed with `view="positions"`, its exact key and
+`fresh=true`. A single logo stands alone. Only stacks of multiple logos
+use circular separators. Contract and position references
+use the Library artwork available to the account, including private packages.
+
+Price charts in chat and the portfolio support pointer movement, arrow keys, Home and End. Leaving the chart or moving focus away returns to the latest observation.
+
+The client parses Aomi IDs with `parseAomiReference`. In prose, lists and GFM
+tables use `{{asset:USDC}}`, `{{chain:eip155:8453}}`, `{{package:aomi/aave}}`
+or a result ID supplied by the host. A general asset refers to a registry entry across its deployments.
+A deployment uses `token:<CAIP-2>/<address or native>`. A holding also
+requires an exact owner. Preserve case for mints and position keys. A
+`tx:<CAIP-2>/<hash>` or contract link uses the configured explorer.
+Use `{{pnl:+2.4%}}` only for signed performance. A question option takes
+the raw ID and keeps its original value on submission.
+
+During streaming, the latest working note reveals prose in small batches.
+Inline references and Markdown links appear together once complete. Reduced
+motion skips the pacing. Finished and interrupted messages show their full
+source through the same Markdown renderer.
+
+While the answer streams, incomplete chart and Mermaid fences show a
+drawing indicator. Other code blocks keep their normal rendering. Inline
+names share the sentence baseline. Hover, focus or tap a reference to see
+its details. Explorer links retain their destination. Known token links
+use the registry name and mark. Signed changes stay plain numbers.
+A wallet preview covers its linked address. Token balances include only
+controlled holdings on matching deployments. The price chart uses the
+portfolio history cache. Only packages in the picker or portfolio receive
+package previews. Other venue names stay plain. A package reference
+identifies no specific market.
+
+Swap and bridge estimates share an input and output preview. Both labels
+must come from the same quote in this answer. A route diagram also needs
+a complete matching path. A transaction link can show a confirmed swap
+when the successful receipt matches the URL, network, staged IDs and
+prepared token pair. Both amounts must be exact and both tokens verified.
+Chat links and History rows look up individual receipts even when one call
+commits several transactions. An isolated approval uses the token registry
+for the exact network and contract. The quoted minimum reuses the matched
+output token. A confirmed swap alone never adds a second graphic.
+
+Network references show the configured native gas currency and look up its
+icon by network and native asset in the token registry. Transaction
+previews in chat and History estimate the USD fee from the confirmed native
+cost and that network’s price history near the receipt time. Hover or tap
+the estimate for the exact native fee. Without a matching price or timestamp,
+the native amount stands alone.
+
+Use a closed `chart pie usd` or `chart bar apy` fence with one
+`asset:ETH | 500` or `package:aomi/aave | 5.12` row per line. Percentages
+use percentage points. An optional `principal_usd=5000` on APY bars enables
+a one-year estimate only for an explicit USD assumption or a typed saved
+value. A line uses dated rows or one result ID. Candles require OHLC points.
+The current price history source supplies closes only.
+
+A `mermaid` fence supports LR and TD flowcharts with up to 12 nodes,
+16 arrows, six steps and four nodes per step. Aomi draws its own boxes,
+solid arrows and optional dotted paths. Illustrative nodes can combine up
+to two references with short text, such as `Mock: {{asset:USDC}} on {{chain:eip155:1}}`.
+Quoted stops must use a single exact result reference. Aomi discards recognized `classDef`,
+`class`, `style`, `linkStyle` and `:::class` annotations. Narrow diagrams
+stack vertically and scroll within the answer if needed. Quoted paths use
+solid arrows and every edge and stop must match one host result. An explanatory flow has no
+authority over a transaction. No arbitrary Mermaid execution, HTML, external
+scripts or model-provided icon URLs are supported. Inline code and links
+retain their original meaning. The renderer never reads a raw tool result
+as a UI specification.
+
+Wallet, token, position and package mentions supply context. A mention alone
+does not activate a package. The model can load it when needed.

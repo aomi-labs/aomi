@@ -1,4 +1,10 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   AssistantRuntimeProvider,
@@ -43,11 +49,11 @@ function AssistantMessage() {
     </MessagePrimitive.Root>
   );
 }
-function Fixture() {
+function Fixture({ live }: { live?: SessionSnapshot["liveMessages"] }) {
   const messages = projectRuntimeMessages(
     transport.events,
     undefined,
-    [],
+    live,
     undefined,
     transport.terminalTurns,
   );
@@ -70,6 +76,43 @@ function Fixture() {
 afterEach(cleanup);
 
 describe("WorkingTrace scoped terminal ACK", () => {
+  it("keeps a single answer across a trace toggle, live promotion and wallet completion", async () => {
+    transport.events = callbackEvents.filter((event) => event.sequence < 31);
+    transport.turnState = "processing";
+    transport.terminalTurns = [];
+    const answer = callbackEvents.find((event) => event.sequence === 31)!;
+    if (answer.type !== "message") throw new Error("Missing callback answer");
+    const draft = {
+      ...answer,
+      message_key: `${callbackTurn}:draft:first`,
+      is_streaming: true,
+    };
+    const view = render(<Fixture live={[draft]} />);
+    const toggle = await screen.findByRole("button", { name: /Working/ });
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    view.rerender(<Fixture live={[{ ...answer, is_streaming: true }]} />);
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    const single = () =>
+      expect(view.container.textContent?.split(callbackFinalText)).toHaveLength(
+        2,
+      );
+    single();
+    transport.events = callbackEvents.filter((event) => event.sequence < 32);
+    view.rerender(<Fixture live={[draft]} />);
+    single();
+    transport.events = callbackEvents;
+    transport.turnState = "complete";
+    view.rerender(<Fixture />);
+    await waitFor(() =>
+      expect(
+        view.container.querySelector(".aui-working-answer")?.textContent,
+      ).toBe(callbackFinalText),
+    );
+    single();
+  });
+
   it("settles an owned callback from its bounded ACK while raw callback history remains processing", async () => {
     transport.events = callbackEvents.filter((event) => event.sequence < 32);
     transport.turnState = "complete";

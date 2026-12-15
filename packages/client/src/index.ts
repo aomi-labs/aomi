@@ -102,6 +102,8 @@ export type {
   WalletActionRequest,
   ContextCompactedEvent,
   ContextCompactingEvent,
+  Display,
+  DisplayChip,
   ErrorEvent,
   Event,
   EventPage,
@@ -218,7 +220,6 @@ export {
 export type { CommitKind, CommitSettlement, CommitSigner } from "./sdk/commits";
 export { Thread, Turn } from "./sdk/thread";
 export type {
-  StepDecoder,
   ThreadSummary,
   ToolStep,
   TurnResult,
@@ -434,6 +435,7 @@ export {
   ALCHEMY_CHAIN_SLUGS,
   CHAIN_NAMES,
   CHAINS_BY_ID,
+  DEFAULT_EVM_CHAINS,
   SUPPORTED_CHAINS,
   SUPPORTED_CHAIN_IDS,
   arc,
@@ -449,6 +451,7 @@ export {
   packageChainFamily,
   packageChainKey,
   packageChainLabel,
+  tokenChainLabel,
   wildcardFamily,
 } from "./package-chains";
 export type { ChainInfo } from "./chains";
@@ -485,6 +488,7 @@ export type {
 export { summarizeSimulation, SimulationApiError } from "./simulation";
 export * from "./commits";
 export * from "./mentions";
+export type * from "./portfolio";
 export * from "./commit-lifecycle";
 
 export {
@@ -645,3 +649,10 @@ export type {
 
 export { buildSiweMessage, buildWalletLinkMessage } from "./siwe";
 export type { SiweMessageInput } from "./siwe";
+export {
+  parseAomiReference,
+  referenceChain,
+  replyFacts,
+  type AomiReference,
+  type ReplyFact,
+} from "./references";

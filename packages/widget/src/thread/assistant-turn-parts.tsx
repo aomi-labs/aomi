@@ -6,7 +6,6 @@ import {
   useMessage,
   type TextMessagePart,
   type ThreadMessage,
-  type ToolCallMessagePart,
 } from "@assistant-ui/react";
 import {
   useOptionalAomiRuntime,
@@ -15,17 +14,16 @@ import {
   type TaskRunState,
 } from "@aomi-labs/react";
 import type { Event, TurnState } from "@aomi-labs/client";
-import { buildTraceItems } from "@aomi-labs/client/trace";
-import { isWorkLimitPause } from "./notice-codes";
+import { buildTraceItems, showToolStep } from "@aomi-labs/client/trace";
+import type { DisplayToolPart } from "./trace-burst";
+import { ReplyPromptsEnabled } from "./reply-prompts";
+import { questionStep } from "@/composer/question/model";
+import { workLimitNotice } from "./notice-codes";
 import {
   RenderedText,
   WorkingTrace,
   type WorkingTraceOutcome,
 } from "./working-trace";
-import {
-  PromotedToolParts,
-  resolvePromotedToolParts,
-} from "./tool-ui/registry";
 import { useActivityPanel } from "@/sidebar/activity/activity-panel-context";
 import { AomiButton } from "@/ui/aomi/button";
 
@@ -70,7 +68,7 @@ export function turnParts({
 }: TurnInput) {
   // A follow-up splits a turn: the work above it is a closed segment.
   const closed = metadata?.aomiTraceClosedAt !== undefined;
-  const pausedAtWorkLimit = isWorkLimitPause(metadata?.aomiNoticeCode);
+  const pausedAtWorkLimit = Boolean(workLimitNotice(metadata?.aomiNoticeCode));
   const finalAnswerStartIndex = metadata?.aomiFinalAnswerStartIndex;
   const continuationTurnIds = metadata?.aomiContinuationTurnIds ?? [];
   const projectedContinuationStates = metadata?.aomiContinuationTurnStates;
@@ -141,7 +139,7 @@ export function turnParts({
     ? Object.values(taskRuns).sort((a, b) => a.startedAt - b.startedAt)
     : [];
   const parts = content.filter(
-    (part): part is TextMessagePart | ToolCallMessagePart =>
+    (part): part is TextMessagePart | DisplayToolPart =>
       part.type === "text" || part.type === "tool-call",
   );
   const lastToolIndex = parts.findLastIndex(
@@ -210,30 +208,37 @@ export function turnParts({
     );
     if (lastTextIndex > firstToolIndex) answerIndexes.add(lastTextIndex);
   }
-  const traceItems = buildTraceItems<ToolCallMessagePart, TaskRunState>(
-    parts.filter((_, index) => !answerIndexes.has(index)),
+  const traceParts = parts.flatMap<TextMessagePart | DisplayToolPart>(
+    (part, index) => {
+      if (answerIndexes.has(index)) return [];
+      if (part.type !== "tool-call") return [part];
+      if (["ask_user", "ask_options", "elicit_input"].includes(part.toolName)) {
+        const step = questionStep(part, turnId, events);
+        return step ? [step] : [];
+      }
+      return showToolStep(part.toolName, part.display, part.result)
+        ? [part]
+        : [];
+    },
+  );
+  const traceItems = buildTraceItems<DisplayToolPart, TaskRunState>(
+    traceParts,
     delegations,
   );
   const answerParts = parts.filter(
     (part, index): part is TextMessagePart =>
       part.type === "text" && answerIndexes.has(index),
   );
-  const promotedParts = resolvePromotedToolParts(
-    parts.filter(
-      (part): part is ToolCallMessagePart => part.type === "tool-call",
-    ),
-    turnId,
-  );
   return {
     turnId,
     continuationTurnIds,
     live,
+    walletContinuation,
     waiting,
     outcome,
     pausedAtWorkLimit,
     delegations,
     traceItems,
-    promotedParts,
     answerParts,
     hasTrace: traceItems.length > 0 || (live && pending.length === 0),
   };
@@ -257,12 +262,12 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
     turnId,
     continuationTurnIds,
     live,
+    walletContinuation,
     waiting,
     outcome,
     pausedAtWorkLimit,
     delegations,
     traceItems,
-    promotedParts,
     answerParts,
     hasTrace,
   } = turnParts({
@@ -303,15 +308,22 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
   const leaving =
     !hasTrace && outcome === "complete" && lastLive.current === messageId;
   const activity = useActivityPanel();
-  const waitingForInput =
-    waiting &&
-    runtime?.pendingActions.some(
-      (action) =>
-        action.turn_id === turnId && action.request.type === "user_input",
-    );
+  // An answer or expiry can arrive before the next turn state. During that
+  // gap there is nothing to sign unless a wallet action actually remains.
+  const pending = waiting
+    ? runtime?.pendingActions.filter(
+        (action) =>
+          action.turn_id === turnId ||
+          (action.turn_id !== null &&
+            continuationTurnIds.includes(action.turn_id)),
+      )
+    : undefined;
+  const waitingForInput = pending?.some(
+    (action) => action.request.type === "user_input",
+  );
   return (
     <>
-      {(hasTrace || leaving) && (
+      {(hasTrace || waitingForInput || leaving) && (
         <WorkingTrace
           key="turn-trace"
           viewKey={messageId}
@@ -321,9 +333,8 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
           }
           paused={pausedAtWorkLimit}
           items={traceItems}
-          revealed={traceItems.length}
           collapseReady={!live}
-          waiting={waiting}
+          waiting={waiting && (Boolean(pending?.length) || walletContinuation)}
           waitingLabel={waitingForInput ? "Waiting for your input" : undefined}
           sending={sending}
           leaving={leaving}
@@ -336,7 +347,6 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
           }}
         />
       )}
-      <PromotedToolParts parts={promotedParts} />
       {isLast && activity.reviewing && !activity.open && (
         <AomiButton size="sm" onClick={() => activity.setOpen(true)}>
           Review in Activity
@@ -352,7 +362,21 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
             )}
             key={`answer:${index}`}
           >
-            <RenderedText text={part.text} />
+            <ReplyPromptsEnabled.Provider
+              value={
+                isLast &&
+                outcome === "complete" &&
+                !running &&
+                !sending &&
+                !activity.reviewing &&
+                !runtime?.isStopping &&
+                !runtime?.isSubmitting &&
+                !runtime?.isStartUncertain &&
+                !runtime?.pendingActions?.length
+              }
+            >
+              <RenderedText text={part.text} />
+            </ReplyPromptsEnabled.Provider>
           </div>
         ) : null,
       )}

@@ -136,7 +136,45 @@ beforeEach(() => {
 });
 
 describe("AssistantTurnParts lifecycle", () => {
-  it("keeps working prose in one trace and the completed answer outside it", () => {
+  it("omits internal tool lookup before grouping without moving the answer or hiding a failure", () => {
+    const search = {
+      type: "tool-call",
+      argsText: "{}",
+      args: {},
+      toolName: "tool_search",
+      toolCallId: "lookup",
+    } satisfies ToolCallMessagePart;
+    const answer = { type: "text", text: "Done." } as const;
+    const { traceItems, answerParts } = turnParts({
+      messageId: "turn:1",
+      metadata: { aomiFinalAnswerStartIndex: 4 },
+      content: [
+        {
+          ...search,
+          toolName: "activate_package",
+          toolCallId: "activation",
+          result: {},
+        },
+        { ...search, result: { tools: [] } },
+        { ...search, toolName: "evm_call", toolCallId: "read", result: {} },
+        { ...search, toolCallId: "failed", result: { error: "lookup failed" } },
+        answer,
+      ],
+      running: false,
+      isLast: true,
+      turnState: "complete",
+      events: [],
+      taskRuns: {},
+    });
+    expect(traceItems.map((item) => item.key)).toEqual([
+      "activation",
+      "read",
+      "failed",
+    ]);
+    expect(answerParts).toEqual([answer]);
+  });
+
+  it("keeps working prose in one trace and the completed answer outside it", async () => {
     state.includeTool = false;
     state.prefixText = "Your balance is 10 ETH.";
     const view = render(<AssistantTurnParts />);
@@ -147,7 +185,9 @@ describe("AssistantTurnParts lifecycle", () => {
     expect(view.container.querySelector(".aui-working-answer")).toBeNull();
     state.prefixText += " Checking whether it can be transferred.";
     view.rerender(<AssistantTurnParts />);
-    expect(initialTrace).toContainElement(view.getByText(state.prefixText));
+    expect(initialTrace).toContainElement(
+      await view.findByText(state.prefixText),
+    );
     expect(view.container.querySelector(".aui-working-answer")).toBeNull();
     state.includeTool = true;
     state.answerText = "The transfer needs your approval.";
@@ -604,7 +644,7 @@ describe("AssistantTurnParts lifecycle", () => {
     ).toBeTruthy();
   });
 
-  it("promotes registered crypto read tools and artifacts out of turnParts while preserving trace items", () => {
+  it("keeps crypto read tools in the trace without inserting answer cards", () => {
     const result = turnParts({
       messageId: "turn:turn-promoted",
       metadata: { aomiTurnState: "complete" },
@@ -617,10 +657,11 @@ describe("AssistantTurnParts lifecycle", () => {
         {
           type: "tool-call",
           toolCallId: "call-holdings",
-          toolName: "evm_get_token_holdings",
-          args: {},
-          argsText: "{}",
+          toolName: "portfolio_read",
+          args: { view: "holdings" },
+          argsText: '{"view":"holdings"}',
           result: {
+            view: "holdings",
             chain_id: 8453,
             chain_name: "Base",
             holder: "0x1111111111111111111111111111111111111111",
@@ -647,7 +688,7 @@ describe("AssistantTurnParts lifecycle", () => {
     });
 
     expect(result.traceItems.length).toBe(2);
-    expect(result.promotedParts).toHaveLength(1);
+    expect(result).not.toHaveProperty("promotedParts");
     expect(result.answerParts).toHaveLength(1);
   });
 
@@ -660,6 +701,29 @@ describe("AssistantTurnParts lifecycle", () => {
     state.isLast = false;
     view.rerender(<AssistantTurnParts />);
     expect(view.queryByText("Review in Activity")).toBeNull();
+  });
+
+  it("does not ask for a signature between question expiry and turn settlement", () => {
+    state.turnState = "awaiting_action";
+    state.events = [
+      {
+        type: "turn_state_changed",
+        turn_id: "turn-1",
+        state: "awaiting_action",
+      },
+      {
+        type: "action",
+        turn_id: "turn-1",
+        state: "expired",
+        request: { type: "user_input" },
+      },
+    ];
+    const view = render(<AssistantTurnParts />);
+    expect(view.queryByText("Waiting for your signature")).toBeNull();
+    expect(view.getByText("Working")).toBeInTheDocument();
+    state.pendingActions = [{ turn_id: "turn-1", request: { type: "sign" } }];
+    view.rerender(<AssistantTurnParts />);
+    expect(view.getByText("Waiting for your signature")).toBeInTheDocument();
   });
 
   it("shows 'Waiting for your input' instead of 'Waiting for your signature' when awaiting a user_input action", () => {

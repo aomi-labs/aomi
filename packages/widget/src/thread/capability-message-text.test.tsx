@@ -1,8 +1,14 @@
-import { render } from "@testing-library/react";
+import { render, waitFor } from "@testing-library/react";
 import { AppWindowIcon } from "@/icons/ui-icons";
 import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
 
+const searchTokens = vi.hoisted(() =>
+  vi.fn(async (_params: { q: string }) => ({ results: [] as unknown[] })),
+);
+vi.mock("@/account/transport", () => ({
+  useAomi: () => ({ raw: { searchTokens } }),
+}));
 const hints = vi.hoisted(() => ({ value: [] as unknown[] }));
 vi.mock("@assistant-ui/react", () => ({
   useMessage: (select: (state: unknown) => unknown) =>
@@ -46,6 +52,20 @@ describe("splitCapabilityText", () => {
       { type: "text", text: "Ask " },
       { type: "capability", capability },
       { type: "text", text: " to check Base" },
+    ]);
+  });
+
+  it("keeps the selected package when another publisher uses the same label", () => {
+    const saved = {
+      kind: "package" as const,
+      id: "aomi/aave",
+      label: "Aave",
+      token: "▣ Aave",
+      Icon: AppWindowIcon,
+    };
+    const catalog = { ...saved, id: "other/aave" };
+    expect(splitCapabilityText("▣ Aave", [saved, catalog], [saved])).toEqual([
+      { type: "capability", capability: saved },
     ]);
   });
 
@@ -101,8 +121,102 @@ it("old_skill_mention_renders_as_package", () => {
     status: { type: "complete" },
   } as unknown as ComponentProps<typeof CapabilityMessageText>;
   const { container } = render(<CapabilityMessageText {...props} />);
-  const chip = container.querySelector(".text-aomi-accent");
+  const chip = container.querySelector(".text-aomi-accent-strong");
   expect(chip?.textContent).toBe("Aave");
   expect(chip?.querySelector("svg")).not.toBeNull();
   expect(container.textContent).toBe("Aave supply 5 USDC");
+});
+
+it("token_hint_round_trip_renders_a_token_chip", async () => {
+  // A send's "$" pick: the hint block goes out with the text, and the bubble
+  // reads it back from history as a `$SYMBOL` chip; its chain shows only
+  // when the message tagged one (the search was scoped to it).
+  const {
+    appendCapabilityHints,
+    capabilityHintPayload,
+    extractCapabilityHints,
+  } = await import("@aomi-labs/client");
+  const id = "eip155:8453/0x9ded000000000000000000000000000000000001";
+  const solana =
+    "solana:mainnet-beta/So11111111111111111111111111111111111111112";
+  const props = {
+    type: "text",
+    text: "buy $SHIB",
+    status: { type: "complete" },
+  } as unknown as ComponentProps<typeof CapabilityMessageText>;
+
+  hints.value = extractCapabilityHints(
+    appendCapabilityHints(
+      "buy $SHIB",
+      capabilityHintPayload([
+        { kind: "token", id, label: "SHIB", deployments: [id, solana] },
+      ]),
+    ),
+  );
+  const asset = render(<CapabilityMessageText {...props} />);
+  const chip = asset.container.querySelector(".text-aomi-accent-strong");
+  expect(chip?.textContent).toBe("SHIB");
+  expect(chip?.querySelector('[data-token-mark="generic"]')).not.toBeNull();
+  expect(chip?.querySelectorAll("svg")).toHaveLength(0);
+  expect(asset.container.textContent).toBe("buy SHIB");
+  asset.unmount();
+
+  const scopedId = "eip155:8453/0x9ded000000000000000000000000000000000002";
+  hints.value = extractCapabilityHints(
+    appendCapabilityHints(
+      "buy $SHIB",
+      capabilityHintPayload([
+        { kind: "chain", id: "eip155:8453" },
+        { kind: "token", id: scopedId, label: "SHIB" },
+      ]),
+    ),
+  );
+  const scoped = render(<CapabilityMessageText {...props} />);
+  const scopedChip = [
+    ...scoped.container.querySelectorAll(".text-aomi-accent-strong"),
+  ].find((node) => node.textContent === "SHIB");
+  expect(scopedChip?.querySelectorAll("svg")).toHaveLength(1);
+});
+
+it("restores saved token marks by deployment and shares the lookup across tags", async () => {
+  const mint = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+  const chain = "solana:mainnet-beta";
+  searchTokens.mockClear().mockImplementation(async ({ q }) => ({
+    results: [
+      {
+        // Non-native lookups use the mint. Even if search returns USDC for
+        // a different case, the mark must match the exact saved deployment.
+        symbol: q === "SOL" ? "SOL" : "USDC",
+        icon: q === "SOL" ? "token:sol-registry" : "token:usdc-registry",
+        deployments: [{ chain, address: q === "SOL" ? "native" : mint }],
+      },
+    ],
+  }));
+  hints.value = [
+    { kind: "token", label: "USDC", id: chain + "/" + mint },
+    { kind: "token", label: "SOL", id: "solana:mainnet/native" },
+    { kind: "token", label: "USDC", id: chain + "/" + mint },
+    { kind: "token", label: "USDC", id: chain + "/" + mint.toLowerCase() },
+  ];
+  const props = {
+    type: "text",
+    text: "swap $USDC to $SOL, check $USDC and $USDC",
+    status: { type: "complete" },
+  } as unknown as ComponentProps<typeof CapabilityMessageText>;
+  const { container } = render(<CapabilityMessageText {...props} />);
+  await waitFor(() =>
+    expect(
+      Array.from(container.querySelectorAll("[data-token-mark]"), (node) =>
+        node.getAttribute("data-token-mark"),
+      ),
+    ).toEqual([
+      "/api/tokens/usdc-registry/icon",
+      "/api/tokens/sol-registry/icon",
+      "/api/tokens/usdc-registry/icon",
+      "generic",
+    ]),
+  );
+  expect(searchTokens.mock.calls.map(([params]) => params.q).sort()).toEqual(
+    [mint, "SOL", mint.toLowerCase()].sort(),
+  );
 });

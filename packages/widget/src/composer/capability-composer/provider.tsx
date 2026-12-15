@@ -20,6 +20,10 @@ import {
   useThreadContext,
 } from "@aomi-labs/react";
 import { capabilityHintPayload } from "@aomi-labs/client";
+import { useOptionalPortfolio } from "@/portfolio/portfolio-context";
+import { expandPositions, holder } from "./positions";
+import { isControlled } from "@/portfolio/model";
+import { walletOf } from "@aomi-labs/client/trace";
 import {
   normalizeAomiRouting,
   routedAgent,
@@ -142,13 +146,17 @@ export function CapabilityComposerProvider({
   const scope = `${cache?.scope.account?.id ?? ""}:${threadContext.currentThreadId}`;
   if (tagRequest?.scope !== undefined && tagRequest.scope !== scope)
     setTagRequest(null);
+  const threadId = threadContext.currentThreadId;
   useEffect(
     () =>
       frame &&
-      onCapabilityMentionRequest(frame, (request) =>
-        setTagRequest({ ...request, scope }),
-      ),
-    [frame, scope],
+      onCapabilityMentionRequest(frame, (request) => {
+        // A request for a new chat waits until that chat's composer is here.
+        if (request.thread && request.thread !== threadId) return false;
+        setTagRequest({ ...request, scope });
+        return true;
+      }),
+    [frame, scope, threadId],
   );
   const consumeTagRequest = useCallback(() => setTagRequest(null), []);
 
@@ -258,17 +266,43 @@ function useHintRunConfig(
   edit = false,
 ) {
   const composerRuntime = useComposerRuntime();
+  const { wallets } = useOptionalPortfolio() ?? {};
   useEffect(() => {
     const current = composerRuntime.getState().runConfig;
     const custom = { ...(current.custom ?? {}) };
+    // A draft can outlive a linked wallet. Never elevate a watch-only selection.
+    const currentMentions = expandPositions(mentions).map((mention) => {
+      if (mention.kind === "token" && mention.holdings) {
+        return {
+          ...mention,
+          holdings: mention.holdings.map((holding) => {
+            if (holding.ownership === "watched") return holding;
+            const address = holding.wallet;
+            const wallet = walletOf(address, wallets ?? []);
+            return isControlled({ wallet, address })
+              ? holding
+              : { ...holding, ownership: "watched" as const };
+          }),
+        };
+      }
+      if (mention.kind !== "position" || mention.ownership !== "controlled")
+        return mention;
+      // A reopened chat may not have loaded the portfolio yet. The last
+      // component of a position key is its holder, as checked by the server.
+      const address = holder(mention.id);
+      const wallet = walletOf(address, wallets ?? []);
+      return isControlled({ wallet, address })
+        ? mention
+        : { ...mention, ownership: "watched" as const };
+    });
     const payload = hintsEnabled
-      ? (capabilityHintPayload(mentions) ??
+      ? (capabilityHintPayload(currentMentions) ??
         (edit ? { capabilities: [] } : undefined))
       : undefined;
     if (payload) custom.aomiCapabilityHints = payload;
     else delete custom.aomiCapabilityHints;
     composerRuntime.setRunConfig({ ...current, custom });
-  }, [composerRuntime, edit, hintsEnabled, mentions]);
+  }, [composerRuntime, edit, hintsEnabled, mentions, wallets]);
 }
 
 const noop = () => {};

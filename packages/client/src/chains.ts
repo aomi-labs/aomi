@@ -2,6 +2,9 @@ import type { Chain } from "viem";
 import { defineChain } from "viem";
 import {
   mainnet,
+  avalanche,
+  bsc,
+  hyperEvm,
   polygon,
   arbitrum,
   optimism,
@@ -151,6 +154,8 @@ export const arcTestnet = defineChain({
   testnet: true,
 });
 
+const avalancheC = { ...avalanche, name: "Avalanche C-Chain" } as const;
+
 export const SUPPORTED_CHAINS = [
   { id: 1, name: "Ethereum", ticker: "ETH" },
   { id: 137, name: "Polygon", ticker: "MATIC" },
@@ -167,6 +172,17 @@ export const SUPPORTED_CHAINS = [
   { id: 4326, name: "MegaETH", ticker: "ETH" },
   { id: 5042, name: "Arc", ticker: "USDC" },
   { id: 5042002, name: "Arc Testnet", ticker: "USDC" },
+  {
+    id: avalancheC.id,
+    name: avalancheC.name,
+    ticker: avalancheC.nativeCurrency.symbol,
+  },
+  { id: bsc.id, name: bsc.name, ticker: bsc.nativeCurrency.symbol },
+  {
+    id: hyperEvm.id,
+    name: hyperEvm.name,
+    ticker: hyperEvm.nativeCurrency.symbol,
+  },
   { id: 31337, name: "Anvil (local)", ticker: "ETH" },
 ] as const satisfies readonly ChainInfo[];
 
@@ -189,23 +205,35 @@ export const ALCHEMY_CHAIN_SLUGS: Record<number, string> = {
   59141: "linea-sepolia",
   4663: "robinhood-mainnet",
   4326: "megaeth-mainnet",
+  [avalancheC.id]: "avax-mainnet",
+  [bsc.id]: "bnb-mainnet",
+  [hyperEvm.id]: "hyperliquid-mainnet",
 };
 
-export const CHAINS_BY_ID: Record<number, Chain> = {
-  1: mainnet,
-  137: polygon,
-  42161: arbitrum,
-  10: optimism,
-  8453: base,
-  84532: baseSepolia,
-  11155111: sepolia,
-  59144: linea,
-  59141: lineaSepolia,
-  143: monad,
-  10143: monadTestnet,
-  4663: robinhood,
-  4326: megaeth,
-  5042: arc,
-  5042002: arcTestnet,
-  31337: foundry,
-};
+/** Wallet defaults in header order. Hosts can supply their own network list. */
+export const DEFAULT_EVM_CHAINS: readonly [Chain, ...Chain[]] = [
+  mainnet,
+  arbitrum,
+  optimism,
+  base,
+  polygon,
+  sepolia,
+  linea,
+  lineaSepolia,
+  monad,
+  monadTestnet,
+  robinhood,
+  megaeth,
+  arc,
+  arcTestnet,
+  avalancheC,
+  bsc,
+  hyperEvm,
+];
+
+export const CHAINS_BY_ID: Record<number, Chain> = Object.fromEntries(
+  [...DEFAULT_EVM_CHAINS, baseSepolia, foundry].map((chain) => [
+    chain.id,
+    chain,
+  ]),
+);

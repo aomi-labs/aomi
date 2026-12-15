@@ -3,7 +3,7 @@
 import { LazyMotion, domMax } from "motion/react";
 import type { CommitHandle, CommitReview, CommitView } from "@aomi-labs/client";
 import { isMessageReview, projectCommitLifecycle } from "@aomi-labs/client";
-import type { ActivityTransaction } from "@/sidebar/activity/model";
+import { faceOf, type ActivityTransaction } from "@/sidebar/activity/model";
 import { svmTransactionLabel } from "@/sidebar/activity/transaction-label";
 import {
   HistoryRow,
@@ -74,13 +74,15 @@ export function CommitTransactions({
   history?: boolean;
 }) {
   const members = handle.members;
-  const transactions = commitTransactions(handle.view, review).map(
-    (tx, index) => {
-      const member =
-        members.length > 1 ? (members[index] ?? handle.next) : handle;
-      return { tx: { ...tx, commit: member.groupView }, member };
-    },
-  );
+  const legs = commitTransactions(handle.view, review);
+  const transactions = legs.map((leg, index) => {
+    const member =
+      members.length > 1 ? (members[index] ?? handle.next) : handle;
+    const tx = { ...leg, commit: member.groupView };
+    // A leg of a shared commit keeps its own heading, not the commit's.
+    const owns = members.length > 1 || legs.length === 1;
+    return { tx: { ...tx, face: faceOf(tx, owns) }, member };
+  });
   if (!transactions.length) return null;
   if (history)
     return (

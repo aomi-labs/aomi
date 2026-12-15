@@ -126,7 +126,7 @@ const ToolRow: FC<{ tool: Tool; title: string }> = ({ tool, title }) => {
         onClick={() => setOpen((value) => !value)}
         className={cn(
           row,
-          "group/tool focus-visible:outline-aomi-accent rounded-control outline-offset-2 focus-visible:outline-2",
+          "group/tool focus-visible:outline-aomi-ring rounded-control outline-offset-2 focus-visible:outline-2",
         )}
       >
         {line}
@@ -178,7 +178,7 @@ export const ToolList: FC<{ tools: readonly Tool[]; packageId: string }> = ({
             type="button"
             aria-expanded={all}
             onClick={() => setAll((value) => !value)}
-            className="text-aomi-muted hover:text-aomi-fg rounded-control focus-visible:outline-aomi-accent flex min-h-[34px] w-fit items-center gap-2.5 type-control outline-offset-2 transition-colors focus-visible:outline-2"
+            className="text-aomi-muted hover:text-aomi-fg rounded-control focus-visible:outline-aomi-ring flex min-h-[34px] w-fit items-center gap-2.5 type-control outline-offset-2 transition-colors focus-visible:outline-2"
           >
             <CaretDownIcon
               className={cn(

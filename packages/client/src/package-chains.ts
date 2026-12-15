@@ -85,6 +85,24 @@ export function packageChainLabel(chain: string): string {
   return titleCase(chain);
 }
 
+/** Network labels for token deployments and portfolio rows in chat. */
+export function tokenChainLabel(chain: string): string {
+  if (chain.startsWith("solana:")) {
+    const cluster = chain.slice(7).replace(/^solana-/, "");
+    return cluster === "devnet" || cluster === "testnet"
+      ? packageChainLabel("solana:" + cluster)
+      : "Solana";
+  }
+  if (!chain.startsWith("eip155:")) return chain;
+  const reference = chain.slice(7);
+  const id = Number(reference);
+  if (CHAIN_NAMES[id]) return CHAIN_NAMES[id];
+  // Portfolio includes package networks outside the wallet switcher.
+  for (const [name, chainId] of PACKAGE_EVM_CHAINS)
+    if (chainId === id) return packageChainLabel(name);
+  return `Chain ${reference}`;
+}
+
 /** Whether a row serving `chains` runs on `selected`: the same network (any
  * spelling), or a wildcard of its family. */
 export function matchesPackageChain(

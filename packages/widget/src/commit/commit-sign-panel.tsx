@@ -131,7 +131,8 @@ export function CommitSignPanel({ handle, onClose }: CommitSignPanelProps) {
   // A message is signed, never sent: no transaction or explorer link.
   const message = isMessageCommit(view);
   const parkedOrSigning = view.signing_mode === "auto";
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<"reject" | "proceed">();
+  const busy = pending !== undefined;
   const [error, setError] = useState<string>();
   const [olderRef, setOlderRef] = useState<string>();
   const review = leg.review;
@@ -184,9 +185,12 @@ export function CommitSignPanel({ handle, onClose }: CommitSignPanelProps) {
   const source = sourceOf(view, connections.data?.connections);
   const from = source?.name ?? ORIGIN_LABELS[view.origin] ?? view.origin;
 
-  const run = async (step: () => Promise<unknown>) => {
+  const run = async (
+    step: () => Promise<unknown>,
+    action: "reject" | "proceed" = "proceed",
+  ) => {
     if (busy) return false;
-    setBusy(true);
+    setPending(action);
     setError(undefined);
     setOlderRef(undefined);
     try {
@@ -205,7 +209,7 @@ export function CommitSignPanel({ handle, onClose }: CommitSignPanelProps) {
       }
       return false;
     } finally {
-      setBusy(false);
+      setPending(undefined);
     }
   };
 
@@ -364,10 +368,7 @@ export function CommitSignPanel({ handle, onClose }: CommitSignPanelProps) {
         )}
         {parkedOrSigning ? (
           <Suspense fallback={null}>
-            <CommitApprovePanel
-              handle={handle}
-              signing={inFlight}
-            />
+            <CommitApprovePanel handle={handle} signing={inFlight} />
           </Suspense>
         ) : null}
         {!parkedOrSigning && review ? (
@@ -377,6 +378,8 @@ export function CommitSignPanel({ handle, onClose }: CommitSignPanelProps) {
               id: handle.ref,
               revision: handle.view.review?.revision ?? handle.view.version,
               request: review,
+              details: handle.view.display?.details,
+              chips: handle.view.display?.chips,
             }}
             supportedChains={wallet.supportedChains}
             approving={
@@ -430,7 +433,8 @@ export function CommitSignPanel({ handle, onClose }: CommitSignPanelProps) {
               view.wallet_attempt || leg.recoveryRecord?.attemptId,
             )}
             onApprove={approve}
-            onReject={() => void run(() => leg.reject())}
+            rejecting={pending === "reject"}
+            onReject={() => void run(() => leg.reject(), "reject")}
           />
         ) : null}
         {awaitingWallet && !review ? (

@@ -7,6 +7,7 @@ import {
   Session,
   type Event,
   type EventPage,
+  type UserInputAction,
 } from "./";
 
 const sessionId = "terminal-race-session";
@@ -29,7 +30,12 @@ function meta(sequence: number, turnId = "turn-1") {
 }
 function state(
   sequence: number,
-  value: "processing" | "complete" | "failed" | "interrupted",
+  value:
+    | "processing"
+    | "awaiting_action"
+    | "complete"
+    | "failed"
+    | "interrupted",
   turnId = "turn-1",
 ): Event {
   return {
@@ -237,6 +243,79 @@ describe("ClientSession Stop terminal races", () => {
         { turnId: "turn-1", state: outcome },
       ]);
       expect(session.getSnapshot().messages).toContainEqual(answer(3));
+      session.close();
+    },
+  );
+
+  it.each(["pending", "expired", "rejected"] as const)(
+    "stops after the question is %s across overlapping stream and interrupt pages",
+    async (status) => {
+      vi.useFakeTimers();
+      const { session, client, interrupt, streams } = setup();
+      const pending: UserInputAction = {
+        ...meta(7),
+        type: "action",
+        id: "amount",
+        revision: 0,
+        state: "pending",
+        created_at: 7,
+        expires_at: 907,
+        result: null,
+        request: {
+          type: "user_input",
+          kind: "options",
+          call_id: "size",
+          prompt: "How much?",
+          options: [{ id: "half", label: "Half" }],
+        },
+      };
+      const history = [
+        state(1, "processing"),
+        pending,
+        state(8, "awaiting_action"),
+        answer(9),
+      ];
+      const resolved: UserInputAction = {
+        ...pending,
+        ...meta(10),
+        revision: 1,
+        state: status === "expired" ? "expired" : "rejected",
+        result: {
+          status: "rejected",
+          reason: status === "expired" ? "expired" : "Stopped",
+        },
+      };
+      const poll = vi
+        .spyOn(client.agent, "poll")
+        .mockResolvedValueOnce(page(history));
+      await session.fetchCurrentState();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(session.actions.pending()).toEqual([pending]);
+      const ack = deferred<EventPage>();
+      interrupt.mockReturnValue(ack.promise);
+      expect(streams).toHaveLength(1);
+      if (status === "expired") streams[0]!("page", page([resolved]));
+      const stop = session.interrupt();
+      await Promise.resolve();
+      if (status === "rejected") streams[0]!("page", page([resolved]));
+      const full = page([...history, resolved, state(11, "interrupted")], {
+        stopped_turn_id: "turn-1",
+        terminal_turn: { turn_id: "turn-1", state: "interrupted" },
+      });
+      ack.resolve(full);
+      await expect(stop).resolves.toBeUndefined();
+      expect(session.actions.pending()).toEqual([]);
+      expect(session.getSnapshot()).toMatchObject({
+        turnState: "interrupted",
+        isStopping: false,
+        isStreaming: false,
+        stoppedTurnId: "turn-1",
+      });
+      poll.mockResolvedValueOnce(full);
+      await session.sync();
+      expect(
+        session.getSnapshot().events.filter((e) => e.type === "action"),
+      ).toEqual([resolved]);
       session.close();
     },
   );

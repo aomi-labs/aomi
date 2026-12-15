@@ -33,7 +33,8 @@ import {
   controlMenuIconClass,
   controlMenuItemClass,
   controlMenuListClass,
-  controlSelectTriggerClass,
+  composerSelectLabelClass,
+  composerSelectTriggerClass,
   useControlMenuHighlight,
 } from "./control-menu";
 
@@ -77,8 +78,7 @@ export const ModelSelect: FC<ModelSelectProps> = ({
         onClick={failed ? () => void getAvailableModels() : undefined}
         title={failed ? "Couldn't load models. Click to retry." : undefined}
         className={cn(
-          controlSelectTriggerClass,
-          "w-auto justify-start",
+          composerSelectTriggerClass,
           !failed && "cursor-default hover:bg-transparent",
           className,
         )}
@@ -87,7 +87,7 @@ export const ModelSelect: FC<ModelSelectProps> = ({
           {isAuto ? (
             <AutoModeIcon className="h-3 w-3 shrink-0 opacity-60" />
           ) : null}
-          <span className="truncate">
+          <span className={composerSelectLabelClass}>
             {isAuto || !rawSelected
               ? AUTO_MODEL_LABEL
               : modelLabel(rawSelected)}
@@ -135,11 +135,11 @@ export const ModelSelect: FC<ModelSelectProps> = ({
         <Button
           variant="ghost"
           role="combobox"
+          aria-label={`Model: ${triggerLabel}`}
           aria-expanded={open}
           disabled={isRunning}
           className={cn(
-            controlSelectTriggerClass,
-            "w-auto justify-start",
+            composerSelectTriggerClass,
             isRunning && "cursor-not-allowed opacity-50",
             className,
           )}
@@ -157,7 +157,7 @@ export const ModelSelect: FC<ModelSelectProps> = ({
               }
               return null;
             })()}
-            <span className="truncate">{triggerLabel}</span>
+            <span className={composerSelectLabelClass}>{triggerLabel}</span>
           </div>
           <ControlSelectChevron />
         </Button>

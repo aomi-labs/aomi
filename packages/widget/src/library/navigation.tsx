@@ -26,7 +26,7 @@ export function SearchField({
   clearOnEscape?: boolean;
 }) {
   return (
-    <label className="border-aomi-border bg-aomi-surface focus-within:border-aomi-muted rounded-control flex h-9 min-w-0 items-center gap-2 border px-3">
+    <label className="bg-aomi-surface focus-within:ring-aomi-field-ring focus-within:ring-1 rounded-control flex h-10 min-w-0 items-center gap-2 px-3">
       <MagnifyingGlassIcon className="text-aomi-muted size-4 shrink-0" />
       <input
         ref={searchRef}
@@ -54,7 +54,7 @@ export function SearchField({
           <XIcon className="size-3" />
         </button>
       ) : shortcut ? (
-        <kbd className="border-aomi-border text-aomi-muted rounded-control border px-1.5 py-0.5 type-address leading-3">
+        <kbd className="text-aomi-muted px-1.5 py-0.5 type-address leading-3">
           {shortcut}
         </kbd>
       ) : null}

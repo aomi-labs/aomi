@@ -356,12 +356,12 @@ export const AOMI_BACKEND_ENDPOINTS = [
   {
     method: "GET",
     path: "/api/resource/packages",
-    auth: ["account","agent_gate"],
+    auth: ["optional_account","agent_gate"],
   },
   {
     method: "GET",
     path: "/api/resource/packages/:package",
-    auth: ["account","agent_gate"],
+    auth: ["optional_account","agent_gate"],
   },
   {
     method: "GET",
@@ -371,12 +371,12 @@ export const AOMI_BACKEND_ENDPOINTS = [
   {
     method: "GET",
     path: "/api/resource/tools",
-    auth: ["account","agent_gate"],
+    auth: ["optional_account","agent_gate"],
   },
   {
     method: "GET",
     path: "/api/resource/tools/:tool",
-    auth: ["account","agent_gate"],
+    auth: ["optional_account","agent_gate"],
   },
   {
     method: "GET",
@@ -415,6 +415,21 @@ export const AOMI_BACKEND_ENDPOINTS = [
   },
   {
     method: "GET",
+    path: "/api/tokens",
+    auth: ["builder"],
+  },
+  {
+    method: "GET",
+    path: "/api/tokens/:id/icon",
+    auth: [],
+  },
+  {
+    method: "GET",
+    path: "/api/tokens/search",
+    auth: [],
+  },
+  {
+    method: "GET",
     path: "/availability",
     auth: [],
   },
@@ -440,17 +455,17 @@ export const AOMI_BACKEND_ENDPOINTS = [
   },
   {
     method: "GET",
-    path: "/v1/account/agent-wallets/:wallet_id/rules",
+    path: "/v1/account/agent-wallets/:wallet_id/policy",
     auth: ["account"],
   },
   {
     method: "GET",
-    path: "/v1/account/rule-changes/:change_id",
+    path: "/v1/account/policy-changes/:change_id",
     auth: ["account"],
   },
   {
     method: "GET",
-    path: "/v1/account/rules/catalog",
+    path: "/v1/account/policy/catalog",
     auth: ["account"],
   },
   {
@@ -462,6 +477,26 @@ export const AOMI_BACKEND_ENDPOINTS = [
     method: "GET",
     path: "/v1/commits/:commit_ref",
     auth: ["account"],
+  },
+  {
+    method: "GET",
+    path: "/v1/portfolio",
+    auth: ["optional_account"],
+  },
+  {
+    method: "GET",
+    path: "/v1/portfolio/position",
+    auth: ["optional_account"],
+  },
+  {
+    method: "GET",
+    path: "/v1/portfolio/tokens",
+    auth: ["optional_account"],
+  },
+  {
+    method: "GET",
+    path: "/v1/prices/history",
+    auth: [],
   },
   {
     method: "PATCH",
@@ -585,18 +620,8 @@ export const AOMI_BACKEND_ENDPOINTS = [
   },
   {
     method: "POST",
-    path: "/api/exec/run",
-    auth: ["account","thread","agent_gate","delegated"],
-  },
-  {
-    method: "POST",
     path: "/api/exec/simulate",
     auth: ["thread"],
-  },
-  {
-    method: "POST",
-    path: "/api/exec/tool-call",
-    auth: ["account","thread","agent_gate","delegated"],
   },
   {
     method: "POST",
@@ -635,7 +660,22 @@ export const AOMI_BACKEND_ENDPOINTS = [
   },
   {
     method: "POST",
+    path: "/api/operator/packages/:publisher/:name/delist",
+    auth: ["admin"],
+  },
+  {
+    method: "POST",
+    path: "/api/operator/packages/:publisher/:name/relist",
+    auth: ["admin"],
+  },
+  {
+    method: "POST",
     path: "/api/operator/packages/:publisher/:name/rename",
+    auth: ["admin"],
+  },
+  {
+    method: "POST",
+    path: "/api/operator/packages/:publisher/:name/unverify",
     auth: ["admin"],
   },
   {
@@ -681,6 +721,11 @@ export const AOMI_BACKEND_ENDPOINTS = [
   {
     method: "POST",
     path: "/api/pipeline/packages/:package/operations/:operation",
+    auth: ["account","agent_gate","delegated"],
+  },
+  {
+    method: "POST",
+    path: "/api/pipeline/run",
     auth: ["account","agent_gate","delegated"],
   },
   {
@@ -765,12 +810,17 @@ export const AOMI_BACKEND_ENDPOINTS = [
   },
   {
     method: "POST",
-    path: "/v1/account/agent-wallets/:wallet_id/rules",
+    path: "/v1/account/agent-wallets/:wallet_id/policy",
     auth: ["account"],
   },
   {
     method: "POST",
-    path: "/v1/account/agent-wallets/:wallet_id/rules/enforcement/:provider/:step",
+    path: "/v1/account/agent-wallets/:wallet_id/policy/enforcement/:provider/:step",
+    auth: ["account"],
+  },
+  {
+    method: "POST",
+    path: "/v1/account/agent-wallets/:wallet_id/policy/propose",
     auth: ["account"],
   },
   {
@@ -795,12 +845,12 @@ export const AOMI_BACKEND_ENDPOINTS = [
   },
   {
     method: "POST",
-    path: "/v1/account/rule-changes/:change_id/approve",
+    path: "/v1/account/policy-changes/:change_id/approve",
     auth: ["account"],
   },
   {
     method: "POST",
-    path: "/v1/account/rule-changes/:change_id/decline",
+    path: "/v1/account/policy-changes/:change_id/decline",
     auth: ["account"],
   },
   {
@@ -839,6 +889,11 @@ export const AOMI_BACKEND_ENDPOINTS = [
     auth: ["account"],
   },
   {
+    method: "POST",
+    path: "/v1/portfolio/token-choice",
+    auth: ["account"],
+  },
+  {
     method: "PUT",
     path: "/api/account/packages/:package_id/choice",
     auth: ["account"],
@@ -862,6 +917,11 @@ export const AOMI_BACKEND_ENDPOINTS = [
     method: "PUT",
     path: "/api/integrations/github-app/user/model-keys/:key_id/grants",
     auth: ["service"],
+  },
+  {
+    method: "PUT",
+    path: "/api/packages/:name/listing",
+    auth: ["builder","package:publish"],
   },
   {
     method: "PUT",
