@@ -518,7 +518,7 @@ describe("WorkingAgent", () => {
       ],
     });
     const { container } = render(
-      <WorkingAgent agentId="a" run={run} order={0} active animate={false} />,
+      <WorkingAgent agentId="a" run={run} active animate={false} />,
     );
     expect(container.querySelector(".aui-working-agent-idle")).toBeNull();
 

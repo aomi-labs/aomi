@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { PortfolioResponse } from "@aomi-labs/client";
-import fixture from "./fixture.json";
+import fixture from "@/test/holdings.json";
 import { portfolioView, positionGroups, positionTitle } from "./model";
-import { FIXTURE_WALLETS } from "./source";
+import { FIXTURE_WALLETS } from "@/test/portfolio";
 import { MarketSheet } from "./position-sheet";
 import { PositionTile } from "./parts";
 import {
@@ -53,7 +53,7 @@ describe("position sheet", () => {
     fireEvent.click(within(sheet).getByRole("button", { name: "Details" }));
     expect(within(sheet).getByText("Wallet")).toBeTruthy();
     expect(within(sheet).getByText("MetaMask")).toBeTruthy();
-    expect(within(sheet).getAllByText("0xed08…57e4")).toHaveLength(1);
+    expect(within(sheet).getAllByText("0x1111…1111")).toHaveLength(1);
     expect(within(sheet).getByText("Chain")).toBeTruthy();
     expect(within(sheet).getByText("Ethereum")).toBeTruthy();
     expect(within(sheet).getByText("aEthWETH")).toBeTruthy();

@@ -9,7 +9,7 @@ import type {
   PortfolioTokenChoice,
 } from "@aomi-labs/client";
 import { addressKey, keepKnown } from "./model";
-import { apiLoader, fixtureLoader, type PortfolioSource } from "./source";
+import { apiLoader } from "./source";
 
 /** A manual refresh at most this often (the backend re-reads every chain). */
 const REFRESH_EVERY_MS = 30_000;
@@ -51,21 +51,16 @@ type ReadSession = {
 
 export function usePortfolioReads({
   client,
-  source,
   addresses,
   commits,
   open,
 }: {
   client: AomiClient;
-  source: PortfolioSource;
   addresses: string[];
   commits?: readonly CommitView[];
   open: boolean;
 }) {
-  const loader = useMemo(
-    () => (source === "fixture" ? fixtureLoader : apiLoader(client)),
-    [client, source],
-  );
+  const loader = useMemo(() => apiLoader(client), [client]);
   const key = addresses.join(",");
   const active = useRef<ReadSession>({ key: null, confirmed: false });
   const [data, setData] = useState<PortfolioResponse | null>(null);

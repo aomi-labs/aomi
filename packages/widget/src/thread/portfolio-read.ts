@@ -7,12 +7,7 @@ import {
   walletTitle,
   type PortfolioWalletInfo,
 } from "@/portfolio/model";
-import {
-  asFiniteNumber,
-  asRecord,
-  asString,
-  parseRecord,
-} from "./tool-ui/types";
+import { asFiniteNumber, asRecord, asString, parseRecord } from "./tool-result";
 
 type Mark = { icon: string; symbol?: string };
 type Holding = Mark & { usd: number | null };

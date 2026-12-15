@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PortfolioResponse } from "@aomi-labs/client";
-import fixture from "./fixture.json";
+import fixture from "@/test/holdings.json";
 import {
   ago,
   chainName,
@@ -12,7 +12,6 @@ import {
   formatAmount,
   formatUsd,
   FIRST_SHOWN,
-  hiddenTokens,
   inventoryCounts,
   isControlled,
   keepKnown,
@@ -36,7 +35,7 @@ import {
   type PositionBreakdown,
   type TokenRow,
 } from "./model";
-import { FIXTURE_WALLETS, shiftTimes } from "./source";
+import { FIXTURE_WALLETS, shiftTimes } from "@/test/portfolio";
 
 const response = fixture as PortfolioResponse;
 const all = { wallet: "all", chain: "all" };
@@ -60,8 +59,8 @@ describe("portfolio view", () => {
   });
 
   it("keeps unverified tokens and spam out of the total", () => {
-    expect(view.unverified.length).toBeGreaterThan(0);
-    expect(view.spam.length).toBeGreaterThan(0);
+    expect(inventoryCounts(view.chains).unverified).toBeGreaterThan(0);
+    expect(inventoryCounts(view.chains).spam).toBeGreaterThan(0);
     expect(view.tokens.every((group) => group.usd !== null)).toBe(true);
   });
 
@@ -91,7 +90,7 @@ describe("portfolio view", () => {
 });
 
 describe("a read over the last one", () => {
-  const safe = "0x2302f5350b056bacc96128297c599f294546017e";
+  const safe = "0x2222222222222222222222222222222222222222";
   /** The Safe re-read: Base not read yet, so nothing on it this time. */
   const rereading: PortfolioResponse = {
     wallets: response.wallets.map((wallet) =>
@@ -590,38 +589,6 @@ describe("show all", () => {
     expect(split.usd).toBe(2);
     expect(shownSplit([5, null], 1, (n) => n).usd).toBeNull();
     expect(shownSplit([1, 2], 6, (n) => n).rest).toEqual([]);
-  });
-});
-
-describe("hidden tokens", () => {
-  const none = { notSpam: new Set<string>(), hidden: new Set<string>() };
-  const key = (row: TokenRow) => `${row.token.chain}/${row.token.address}`;
-
-  it("lists named unverified tokens first, then unnamed, in API order", () => {
-    const named = { ...view.unverified[0]! };
-    const unnamed = {
-      ...named,
-      token: { ...named.token, symbol: null, address: "0xunnamed" },
-    };
-    const { unverified } = hiddenTokens(
-      { unverified: [unnamed, named], spam: [] },
-      none,
-    );
-    expect(unverified).toEqual([named, unnamed]);
-  });
-
-  it("moves Not spam to unverified and drops Hide from every list", () => {
-    const [freed, gone] = view.spam;
-    const before = hiddenTokens(view, none);
-    const after = hiddenTokens(view, {
-      notSpam: new Set([key(freed!)]),
-      hidden: new Set([key(gone!), key(view.unverified[0]!)]),
-    });
-    expect(after.spam).toHaveLength(before.spam.length - 2);
-    expect(after.unverified).toHaveLength(before.unverified.length);
-    expect(after.unverified).toContain(freed);
-    expect(after.unverified).not.toContain(view.unverified[0]);
-    expect([...after.spam, ...after.unverified]).not.toContain(gone);
   });
 });
 

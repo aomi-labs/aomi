@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { PortfolioResponse } from "@aomi-labs/client";
-import fixture from "@/portfolio/fixture.json";
+import fixture from "@/test/holdings.json";
 import { portfolioView, positionGroups, tokenGroups } from "@/portfolio/model";
-import { FIXTURE_WALLETS } from "@/portfolio/source";
+import { FIXTURE_WALLETS } from "@/test/portfolio";
 import {
   dollarPickerGroups,
   expandPositions,

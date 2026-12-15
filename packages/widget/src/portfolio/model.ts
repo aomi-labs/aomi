@@ -704,8 +704,6 @@ export const groupDeployments = (group: TokenGroup) => [
 export type PortfolioView = {
   /** Valued tokens, one group per asset. */
   tokens: TokenGroup[];
-  unverified: TokenRow[];
-  spam: TokenRow[];
   positions: PositionRow[];
   /** Valued tokens plus every priced position leg that adds. */
   assets: number;
@@ -753,8 +751,6 @@ export function portfolioView(
 ): PortfolioView {
   const view: PortfolioView = {
     tokens: [],
-    unverified: [],
-    spam: [],
     positions: [],
     assets: 0,
     debt: 0,
@@ -795,10 +791,6 @@ export function portfolioView(
       }
       valued.push({ token, ...row });
     }
-    for (const token of read.tokens.unverified)
-      if (inChain(token.chain)) view.unverified.push({ token, ...row });
-    for (const token of read.tokens.suspected_spam)
-      if (inChain(token.chain)) view.spam.push({ token, ...row });
     for (const group of read.packages)
       for (const position of group.positions) {
         if (!inChain(position.chain)) continue;
@@ -865,17 +857,6 @@ export function shownSplit<T>(
 export const deploymentKey = (token: PortfolioToken) =>
   `${token.chain}/${token.address}`;
 
-export type TokenChoices = {
-  notSpam: ReadonlySet<string>;
-  hidden: ReadonlySet<string>;
-};
-
-/**
- * Unverified and spam after the viewer's choices: Not spam moves a token to
- * the unverified list (never into the total), Hide drops it everywhere.
- * Unverified lists named tokens first, then unnamed, each in API order.
- */
-export type HiddenTokens = { unverified: TokenRow[]; spam: TokenRow[] };
 export type InventoryCounts = {
   unverified: number;
   spam: number;
@@ -891,24 +872,6 @@ export function inventoryCounts(
     counts.hidden += chain.hidden_count ?? 0;
   }
   return counts;
-}
-
-export function hiddenTokens(
-  view: Pick<PortfolioView, "unverified" | "spam">,
-  { notSpam, hidden }: TokenChoices,
-): HiddenTokens {
-  const keep = (row: TokenRow) => !hidden.has(deploymentKey(row.token));
-  const freed = (row: TokenRow) => notSpam.has(deploymentKey(row.token));
-  const unverified = [...view.unverified, ...view.spam.filter(freed)].filter(
-    keep,
-  );
-  return {
-    unverified: [
-      ...unverified.filter((row) => row.token.symbol),
-      ...unverified.filter((row) => !row.token.symbol),
-    ],
-    spam: view.spam.filter((row) => keep(row) && !freed(row)),
-  };
 }
 
 export type ChainValue = { chain: string; usd: number };

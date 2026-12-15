@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import {
   shortAddress,
-  type PortfolioToken,
   type PortfolioTokenChoice,
   type PortfolioInventory,
 } from "@aomi-labs/client";
@@ -93,24 +92,18 @@ function hiddenAmount(amount: number | null): string {
 const dustUsd = (usd: number) =>
   usd >= 0.0001 ? `$${usd.toFixed(4).replace(/0+$/, "")}` : "<$0.0001";
 
-/** By symbol, name or the start of the contract. */
-const matches = (token: PortfolioToken, query: string) =>
-  [token.symbol, token.name].some((text) =>
-    text?.toLowerCase().includes(query),
-  ) || token.address.toLowerCase().startsWith(query);
-
 /** Search on the server before taking a page. An aborted search cannot append to its successor. */
 function useInventory(
-  source: InventorySource | undefined,
+  source: InventorySource,
   tab: HiddenTab,
   query: string,
   version: number,
 ) {
-  const addresses = source?.wallets
+  const addresses = source.wallets
     .flatMap((wallet) => wallet.addresses)
     .join(",");
-  const chain = source?.chain;
-  const load = source?.inventory;
+  const chain = source.chain;
+  const load = source.inventory;
   const scope = JSON.stringify([addresses, chain, tab, version]);
   const key = JSON.stringify([addresses, chain, tab, version, query]);
   const [count, setCount] = useState<{ scope: string; total: number }>();
@@ -123,11 +116,11 @@ function useInventory(
   >();
   const list = saved?.key === key ? saved : { key, offset: 0, attempt: 0 };
   const { offset, attempt = 0, rows: taken, total = 0, error } = list;
-  const remote = !!load && tab !== "dust";
+  const remote = !!addresses && tab !== "dust";
   const loading =
     remote && !error && (!taken || (taken.length <= offset && total > offset));
   useEffect(() => {
-    if (!load || !addresses || tab === "dust") return;
+    if (!addresses || tab === "dust") return;
     const controller = new AbortController();
     const timer = setTimeout(
       () => {
@@ -178,7 +171,7 @@ function useInventory(
       controller.abort();
     };
   }, [addresses, attempt, chain, key, load, offset, query, scope, tab]);
-  if (!remote || !source) return null;
+  if (!remote) return null;
   const rows =
     taken?.map(({ wallet, token, choice }) => ({
       wallet: walletOf(wallet, source.wallets),
@@ -208,24 +201,16 @@ function useInventory(
 export function HiddenTokensSheet({
   initialTab,
   inventory,
-  unverified,
-  spam,
   dustTokens,
   dustPositions,
   names,
-  onNotSpam,
-  onHide,
   onClose,
 }: {
   initialTab: HiddenTab;
-  inventory?: InventorySource;
-  unverified: TokenRow[];
-  spam: TokenRow[];
+  inventory: InventorySource;
   dustTokens: TokenGroup[];
   dustPositions: PositionRow[];
   names: ReadonlyMap<string, string>;
-  onNotSpam: (row: TokenRow) => void;
-  onHide: (row: TokenRow) => void;
   onClose: () => void;
 }) {
   const [tab, setTab] = useState(initialTab);
@@ -233,11 +218,7 @@ export function HiddenTokensSheet({
   const [opened, setOpened] = useState<string | null>(null);
   const [limit, setLimit] = useState(STEP);
   const counts: Record<HiddenTab, number> = {
-    ...(inventory?.counts ?? {
-      unverified: unverified.length,
-      spam: spam.length,
-      hidden: 0,
-    }),
+    ...inventory.counts,
     dust: dustTokens.length + dustPositions.length,
   };
   const current = TABS.find((entry) => entry.value === tab)!;
@@ -248,21 +229,12 @@ export function HiddenTokensSheet({
   const [undo, setUndo] = useState<TokenRow | null>(null);
   const remote = useInventory(inventory, tab, q, change);
   if (remote?.count != null) counts[tab] = remote.count;
-  const source = tab === "spam" ? spam : tab === "unverified" ? unverified : [];
-  const rows =
-    remote?.rows ??
-    (q ? source.filter((row) => matches(row.token, q.toLowerCase())) : source);
+  const rows = remote?.rows ?? [];
   const choose = async (
     row: TokenRow,
     choice: PortfolioTokenChoice,
     restoring = false,
   ) => {
-    if (!inventory) {
-      if (choice === "not_spam") onNotSpam(row);
-      if (choice === "hidden") onHide(row);
-      setOpened(null);
-      return;
-    }
     if (!inventory.chooseToken) return;
     setFailure(false);
     setSaving(true);
@@ -342,7 +314,7 @@ export function HiddenTokensSheet({
                 />
               </span>
             </div>
-            {inventory && !inventory.chooseToken ? (
+            {!inventory.chooseToken ? (
               <span className="type-meta text-aomi-muted">
                 Sign in to change token visibility.
               </span>
@@ -541,9 +513,7 @@ export function HiddenTokensSheet({
             )}
             rowsClassName="divide-aomi-border divide-y"
           >
-            {tab === "dust"
-              ? dustRows.slice(0, limit)
-              : (remote ? rows : rows.slice(0, limit)).map(tokenRow)}
+            {tab === "dust" ? dustRows.slice(0, limit) : rows.map(tokenRow)}
           </CappedList>
         ) : remote?.error || remote?.loading ? null : (
           <p className="type-meta text-aomi-muted py-6 text-center">

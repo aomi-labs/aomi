@@ -417,6 +417,7 @@ export function HistoryRow({
         : undefined;
   const { signed, rejected, failed } = transactionProgress(tx);
   const confirmed = tx.commit?.state === "confirmed";
+  const bridge = confirmed && !failed && !rejected ? tx.bridge : undefined;
   // An expired commit whose wallet request went out can still land: Commit
   // Service reconciles a late hash. "Not sent" would invite a second payment.
   const unresolved = Boolean(tx.commit?.wallet_attempt);
@@ -425,7 +426,10 @@ export function HistoryRow({
     : failed
       ? { word: "Failed", tone: "danger" as const }
       : confirmed
-        ? { word: "Confirmed", tone: "done" as const }
+        ? {
+            word: bridge ? "Source confirmed" : "Confirmed",
+            tone: "done" as const,
+          }
         : signed
           ? { word: "Sent", tone: "done" as const }
           : unresolved
@@ -484,36 +488,83 @@ export function HistoryRow({
   );
   const rowClass = "group/row rounded-control flex min-h-9 items-center gap-2";
   const explorer = href && recognizeOnchainLink(href);
-  return href && explorer && hash && chain != null ? (
-    <Preview
-      link
-      block
-      card={
-        <Transaction
-          kind="tx"
-          identifier={shortAddress(hash)}
-          Icon={explorerIcon(explorer)}
-          chain={typeof chain === "number" ? "eip155:" + chain : chain}
-          href={href}
-          commitId={tx.commit?.commit_id}
-          confirmed={confirmed}
-        />
-      }
-    >
-      <a
-        href={href}
-        target="_blank"
-        rel="noreferrer"
-        aria-label={`${title}, ${status.word}. Open in the explorer`}
-        className={cn(focusRing, rowClass)}
-        data-testid="activity-history-row"
+  const row =
+    href && explorer && hash && chain != null ? (
+      <Preview
+        link
+        block
+        card={
+          <Transaction
+            kind="tx"
+            identifier={shortAddress(hash)}
+            Icon={explorerIcon(explorer)}
+            chain={typeof chain === "number" ? "eip155:" + chain : chain}
+            href={href}
+            commitId={tx.commit?.commit_id}
+            confirmed={confirmed}
+          />
+        }
       >
+        <a
+          href={href}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={`${title}, ${status.word}. Open in the explorer`}
+          className={cn(focusRing, rowClass)}
+          data-testid="activity-history-row"
+        >
+          {body}
+        </a>
+      </Preview>
+    ) : (
+      <div className={rowClass} data-testid="activity-history-row">
         {body}
-      </a>
-    </Preview>
-  ) : (
-    <div className={rowClass} data-testid="activity-history-row">
-      {body}
+      </div>
+    );
+  if (!bridge) return row;
+  const check = bridge === "unverified" ? undefined : bridge;
+  const destination =
+    check?.destination && check.hash
+      ? explorerUrl(check.destination, "tx", check.hash)
+      : null;
+  const labelByState = {
+    pending: "In transit",
+    unknown: "Delivery unknown",
+    failed: "Bridge failed",
+    refunded: "Refunded",
+    partial: "Partial delivery",
+    completed: "Destination received",
+  };
+  const delivery = (
+    <>
+      {check ? labelByState[check.state] : "Delivery unverified"}
+      {check?.amount && ` · ${check.amount.value}`}
+    </>
+  );
+  return (
+    <div>
+      {row}
+      <div
+        role="status"
+        className={cn(
+          "type-meta wrap-anywhere pb-1 pl-6",
+          check?.state === "failed" ? "text-aomi-danger" : "text-aomi-muted",
+        )}
+      >
+        {destination ? (
+          <a
+            href={destination}
+            target="_blank"
+            rel="noreferrer"
+            className={cn(focusRing, "hover:text-aomi-fg")}
+          >
+            {delivery}{" "}
+            <ArrowUpRightIcon className="inline size-3" aria-hidden="true" />
+          </a>
+        ) : (
+          delivery
+        )}
+      </div>
     </div>
   );
 }

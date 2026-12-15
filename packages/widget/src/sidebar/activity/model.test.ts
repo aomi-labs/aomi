@@ -110,6 +110,21 @@ const durableCommit = (
 });
 
 describe("activity projection", () => {
+  it("keeps the approval separate from a staged bridge awaiting delivery", () => {
+    const queued = { chain_id: 8453, current_lifecycle: "queued" };
+    const batch = tool(1, "stage_bridge", {
+      staged: [
+        { ...queued, pending_tx_id: 1, kind: "erc20_approve" },
+        { ...queued, pending_tx_id: 2, kind: "bridge" },
+      ],
+    });
+    const { transactions } = selectActivity([batch]);
+    expect(transactions.map((tx) => tx.bridge)).toEqual([
+      undefined,
+      "unverified",
+    ]);
+  });
+
   it("binds cards to scoped durable sources without changing visual order", () => {
     const supply = tool(2, "evm_stage_tx", {
       ...tx,

@@ -10,7 +10,7 @@ import {
   type TracePart,
 } from "@aomi-labs/client/trace";
 import { gasToken } from "@/controls/network-metadata";
-import { asRecord, parseRecord } from "../tool-ui/types";
+import { asRecord, parseRecord } from "../tool-result";
 
 type Amount = Extract<DisplayChip, { kind: "amount" }> & {
   symbol: string;

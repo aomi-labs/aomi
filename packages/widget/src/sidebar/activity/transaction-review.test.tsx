@@ -7,7 +7,6 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { WalletActionRequest } from "@aomi-labs/client";
-import type { ActionRequest } from "@aomi-labs/client";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
 import { TransactionReview } from "./transaction-review";
 import { simulation } from "./test-fixtures";
@@ -113,7 +112,7 @@ describe("TransactionReview labels", () => {
           { asset: "native", amount: "12345000", decimals: 9, symbol: "SOL" },
         ],
       },
-    } as ActionRequest);
+    } as WalletActionRequest);
     expect(screen.getByText("~0.01235 SOL fee")).toBeInTheDocument();
     expect(screen.getByText("· simulated 0.012345 SOL")).toBeInTheDocument();
   });
@@ -127,7 +126,7 @@ describe("TransactionReview labels", () => {
         networkFee: "0.0000014 ETH",
         networkFeeUsd: "< $0.01",
       },
-    } as ActionRequest);
+    } as WalletActionRequest);
     const fee = screen.getByTitle("Network fee ≈ 0.0000014 ETH (< $0.01)");
     expect(fee).toHaveTextContent("Network fee< $0.01");
     expect(fee.parentElement).toBe(
@@ -138,7 +137,7 @@ describe("TransactionReview labels", () => {
     show({
       ...request,
       simulation: { ...simulation(), networkFee: "0.000005 SOL" },
-    } as ActionRequest);
+    } as WalletActionRequest);
     expect(screen.getByTitle("Network fee ≈ 0.000005 SOL")).toHaveTextContent(
       "Network fee0.000005 SOL",
     );
@@ -152,7 +151,7 @@ describe("TransactionReview labels", () => {
         networkFee: "0.0000014 ETH",
         networkFeeUsd: "$0.03",
       },
-    } as ActionRequest;
+    } as WalletActionRequest;
     show(request, {
       review: {
         id: "review",
@@ -330,7 +329,7 @@ describe("TransactionReview signing wallet", () => {
       networkFee: "0.0000014 ETH",
       networkFeeUsd: "< $0.01",
     },
-  } as ActionRequest;
+  } as WalletActionRequest;
   const line = () =>
     screen.getByLabelText(`Signing wallet ${SIGNER}`).closest("p")!;
   const mark = () => line().querySelector("[data-wallet-brand]");
@@ -386,7 +385,7 @@ describe("TransactionReview signing wallet", () => {
         } as never,
       ],
       simulation: simulation(),
-    } as ActionRequest);
+    } as WalletActionRequest);
     const signer = screen.getByLabelText(`Signing wallet ${payer}`);
     expect(signer).toHaveTextContent("So11…1112");
     expect(signer.parentElement).toHaveTextContent("Phantom");

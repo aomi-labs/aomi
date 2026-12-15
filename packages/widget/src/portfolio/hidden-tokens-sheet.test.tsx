@@ -10,16 +10,17 @@ import type {
   PortfolioResponse,
   PortfolioInventoryQuery,
 } from "@aomi-labs/client";
-import fixture from "./fixture.json";
-import { portfolioView, tokenGroups, type TokenRow } from "./model";
-import { FIXTURE_WALLETS } from "./source";
+import fixture from "@/test/holdings.json";
+import { tokenGroups, type TokenRow } from "./model";
+import { FIXTURE_WALLETS } from "@/test/portfolio";
 import { HiddenTokensSheet } from "./hidden-tokens-sheet";
 
-const view = portfolioView(fixture as PortfolioResponse, FIXTURE_WALLETS, {
-  wallet: "all",
-  chain: "all",
-});
-const base = view.unverified[0]!;
+const wallet = (fixture as PortfolioResponse).wallets[0]!;
+const base = {
+  wallet: FIXTURE_WALLETS[0]!,
+  address: wallet.wallet,
+  token: wallet.tokens.unverified[0]!,
+};
 const many: TokenRow[] = Array.from({ length: 12_000 }, (_, i) => ({
   ...base,
   token: { ...base.token, address: `0x${i}`, symbol: `U${i}` },
@@ -29,22 +30,35 @@ const sheet = (props: Partial<Parameters<typeof HiddenTokensSheet>[0]>) =>
   render(
     <HiddenTokensSheet
       initialTab="unverified"
-      unverified={many}
-      spam={view.spam}
+      inventory={{
+        wallets: FIXTURE_WALLETS,
+        chain: "all",
+        counts: { hidden: 0, unverified: many.length, spam: 17 },
+        inventory: async ({ offset, limit }) => ({
+          total: many.length,
+          rows: many
+            .slice(offset, offset + limit)
+            .map(({ address, token }) => ({
+              wallet: address,
+              token,
+              choice: null,
+            })),
+        }),
+        chooseToken: null,
+      }}
       dustTokens={[]}
       dustPositions={[]}
       names={new Map()}
-      onNotSpam={vi.fn()}
-      onHide={vi.fn()}
       onClose={vi.fn()}
       {...props}
     />,
   );
 
 describe("hidden tokens sheet", () => {
-  it("draws the first rows of a long list and counts all of them", () => {
+  it("draws the first rows of a long list and counts all of them", async () => {
     sheet({});
     const body = screen.getByTestId("portfolio-hidden-sheet");
+    await within(body).findByText("U0");
     expect(screen.getByText("12,017 not listed on the page")).toBeTruthy();
     expect(
       within(body).getAllByRole("button", { expanded: false }),
@@ -70,8 +84,6 @@ describe("hidden tokens sheet", () => {
     );
     sheet({
       initialTab: "spam",
-      unverified: [],
-      spam: [],
       inventory: {
         wallets: [owner],
         chain: "eip155:1",
@@ -169,7 +181,7 @@ describe("hidden tokens sheet", () => {
         token: { ...base.token, symbol: "ALI", usd: 0.0064, amount: 7 },
       },
     ]);
-    sheet({ initialTab: "dust", unverified: [], dustTokens: dust });
+    sheet({ initialTab: "dust", dustTokens: dust });
     const body = screen.getByTestId("portfolio-hidden-sheet");
     expect(within(body).queryByRole("textbox")).toBeNull();
     expect(within(body).getByText("ALI")).toBeTruthy();

@@ -53,11 +53,9 @@ import {
   chainProgress,
   chainValues,
   coverageSummary,
-  deploymentKey,
   failedPackages,
   FIRST_SHOWN,
   formatUsd,
-  hiddenTokens,
   kindLabel,
   inventoryCounts,
   packageName,
@@ -100,7 +98,6 @@ import {
 } from "./parts";
 import { HiddenTokensSheet, type HiddenTab } from "./hidden-tokens-sheet";
 import { MarketSheet } from "./position-sheet";
-import { useFixtureChoices } from "./token-choices";
 import { TokenSheet } from "./token-sheet";
 
 type Layout = "cards" | "ledger";
@@ -115,8 +112,6 @@ export function PortfolioPage() {
   const [opened, setOpened] = useState<string | null>(null);
   const [openedToken, setOpenedToken] = useState<string | null>(null);
   const [hiddenTab, setHiddenTab] = useState<HiddenTab | null>(null);
-  const remote = portfolio.source === "api";
-  const choices = useFixtureChoices(!remote);
   // Keep the list of choices stable while filters narrow the results.
   const all = useMemo(
     () => (data ? portfolioView(data, portfolio.wallets, allHoldings) : null),
@@ -152,20 +147,7 @@ export function PortfolioPage() {
     () => (data ? walletTotals(data, portfolio.wallets) : new Map()),
     [data, portfolio.wallets],
   );
-  const hidden = useMemo(
-    () => (view ? hiddenTokens(view, choices) : null),
-    [view, choices.notSpam, choices.hidden],
-  );
-  const counts =
-    view && hidden
-      ? remote
-        ? inventoryCounts(view.chains)
-        : {
-            unverified: hidden.unverified.length,
-            spam: hidden.spam.length,
-            hidden: 0,
-          }
-      : null;
+  const counts = view ? inventoryCounts(view.chains) : null;
   const scopedWallets = shownWallets.filter(
     (wallet) => filter.wallet === "all" || filter.wallet === wallet.id,
   );
@@ -424,27 +406,19 @@ export function PortfolioPage() {
           }}
         />
       ) : null}
-      {hiddenTab && view && hidden ? (
+      {hiddenTab && view && counts ? (
         <HiddenTokensSheet
           initialTab={hiddenTab}
-          inventory={
-            remote && counts
-              ? {
-                  wallets: scopedWallets,
-                  chain: filter.chain,
-                  counts,
-                  inventory: portfolio.inventory,
-                  chooseToken: portfolio.chooseToken,
-                }
-              : undefined
-          }
-          unverified={hidden.unverified}
-          spam={hidden.spam}
+          inventory={{
+            wallets: scopedWallets,
+            chain: filter.chain,
+            counts,
+            inventory: portfolio.inventory,
+            chooseToken: portfolio.chooseToken,
+          }}
           dustTokens={view.dustTokens}
           dustPositions={view.dustPositions}
           names={packageNames}
-          onNotSpam={(row) => choices.markNotSpam(deploymentKey(row.token))}
-          onHide={(row) => choices.hide(deploymentKey(row.token))}
           onClose={() => setHiddenTab(null)}
         />
       ) : null}
@@ -537,8 +511,6 @@ function ShowAll<T>({
 const isEmpty = (view: PortfolioView) =>
   view.tokens.length === 0 &&
   view.positions.length === 0 &&
-  view.unverified.length === 0 &&
-  view.spam.length === 0 &&
   view.dust === 0 &&
   !view.chains.some(
     (chain) =>

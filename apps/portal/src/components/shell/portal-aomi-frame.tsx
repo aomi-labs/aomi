@@ -47,7 +47,6 @@ const MAIN_ROUTING: AomiRoutingConfig = {};
 
 /** Where the Portfolio page reads: the backend's `GET /v1/portfolio` ("api")
  * or the bundled fixture ("fixture"). This is the one switch. */
-const PORTFOLIO_SOURCE = "api";
 
 /**
  * Portal chats talk to aomi/main; users tag agents with the composer's + picker.
@@ -562,7 +561,7 @@ export function PortalAomiFrame() {
       <div data-testid="portal-frame-content" className="h-full w-full">
         <AomiFrame.Root
           products={DEFAULT_SIDEBAR_PRODUCTS}
-          portfolio={PORTFOLIO_SOURCE}
+          portfolio="api"
           apiKeyPersistence="session"
           width="100%"
           height="100%"

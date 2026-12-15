@@ -10,14 +10,14 @@ import type {
   PortfolioResponse,
   PriceHistoryResponse,
 } from "@aomi-labs/client";
-import fixture from "./fixture.json";
+import fixture from "@/test/holdings.json";
 import {
   formatPrice,
   portfolioView,
   positionGroups,
   tokenGroups,
 } from "./model";
-import { FIXTURE_WALLETS } from "./source";
+import { FIXTURE_WALLETS } from "@/test/portfolio";
 import { CappedList } from "./capped-list";
 import { PositionTile, TokenTile } from "./parts";
 import { TokenSheet } from "./token-sheet";
@@ -89,7 +89,7 @@ describe("the wallet shows once", () => {
       />,
     );
     expect(screen.getByText("MetaMask")).toBeTruthy();
-    expect(screen.queryByText("0xed08…57e4")).toBeNull();
+    expect(screen.queryByText("0x1111…1111")).toBeNull();
   });
 
   it("shows a watched address once, with the plain wallet glyph", () => {
@@ -106,7 +106,7 @@ describe("the wallet shows once", () => {
         onAsk={vi.fn()}
       />,
     );
-    expect(screen.getAllByText("0x2302…017e")).toHaveLength(1);
+    expect(screen.getAllByText("0x2222…2222")).toHaveLength(1);
   });
 });
 
@@ -163,7 +163,7 @@ describe("token sheet", () => {
     expect(within(holdings).getByText("By wallet")).toBeVisible();
     expect(within(holdings).getByText("91.3%")).toBeVisible();
     expect(within(holdings).queryByText("Base")).toBeNull();
-    expect(within(holdings).getByText("0x2302…017e")).toBeVisible();
+    expect(within(holdings).getByText("0x2222…2222")).toBeVisible();
     expect(
       within(sheet).getByText(/1 holding under \$0\.01 not listed/),
     ).toBeVisible();

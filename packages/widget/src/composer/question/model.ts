@@ -8,7 +8,7 @@ import { shortAddress } from "@aomi-labs/client";
 import { tokenChainLabel } from "../capability-composer/tokens";
 import { formatUnits, parseUnits } from "viem";
 import type { DisplayToolPart } from "@/thread/trace-burst";
-import { asRecord, parseToolResultRecord } from "@/thread/tool-ui/types";
+import { asRecord, parseToolResultRecord } from "@/thread/tool-result";
 
 export type Field = UserInputField;
 export type Answer = string | string[] | number | boolean | undefined;

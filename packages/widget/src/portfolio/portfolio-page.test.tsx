@@ -8,8 +8,8 @@ import {
   waitFor,
 } from "@testing-library/react";
 import type { PortfolioResponse } from "@aomi-labs/client";
-import fixture from "./fixture.json";
-import { emptyFixtureWallet, FIXTURE_WALLETS } from "./source";
+import fixture from "@/test/holdings.json";
+import { emptyFixtureWallet, FIXTURE_WALLETS } from "@/test/portfolio";
 import type { PortfolioContextValue } from "./portfolio-context";
 import { PortfolioPage } from "./portfolio-page";
 
@@ -53,6 +53,17 @@ vi.mock("./portfolio-context", () => ({
       source: "defillama",
       fetched_at: 1765411260,
     }),
+    inventory: async () => ({
+      total: 1,
+      rows: [
+        {
+          token: response.wallets[0]!.tokens.suspected_spam[0]!,
+          wallet: response.wallets[0]!.wallet,
+          choice: null,
+        },
+      ],
+    }),
+    chooseToken: null,
     ...api,
     ...busy,
     refreshFailed: false,
@@ -331,7 +342,7 @@ describe("portfolio header", () => {
       ],
       total: 1,
     }));
-    api = { source: "api", inventory, chooseToken: null };
+    api = { inventory, chooseToken: null };
     render(<PortfolioPage />);
     expect(screen.getByText("No listed holdings")).toBeVisible();
     expect(inventory).not.toHaveBeenCalled();
@@ -705,7 +716,7 @@ describe("hidden tokens", () => {
     expect(screen.getByText("Hidden tokens")).toBeVisible();
   });
 
-  it("opens the sheet on the kind's tab; Not priced is no link", () => {
+  it("opens the sheet on the kind's tab; Not priced is no link", async () => {
     data = response;
     render(<PortfolioPage />);
     openLeftOut();
@@ -719,97 +730,13 @@ describe("hidden tokens", () => {
     expect(within(sheet()).getByText(/Names show as plain text/)).toBeTruthy();
     // Spam names look like URLs: plain text, never links.
     expect(
-      within(sheet()).getByText(
-        "Visit https://usd-rewards.com to claim rewards",
+      await within(sheet()).findByText(
+        "Visit https://example.invalid to claim rewards",
       ),
     ).toBeTruthy();
     expect(sheet().querySelector("a")).toBeNull();
     fireEvent.click(tab(/^Unverified/));
     expect(tab(/^Unverified/).getAttribute("aria-checked")).toBe("true");
-  });
-
-  it("searches the open tab by symbol, name or contract start", () => {
-    data = response;
-    render(<PortfolioPage />);
-    openLeftOut();
-    fireEvent.click(screen.getByRole("button", { name: /Unverified/ }));
-    const search = within(sheet()).getByRole("textbox", {
-      name: "Search hidden tokens",
-    });
-    fireEvent.change(search, { target: { value: "ai chain" } });
-    expect(within(sheet()).getByText("1 of 56 match")).toBeTruthy();
-    expect(within(sheet()).getByText("AICC")).toBeTruthy();
-    fireEvent.change(search, { target: { value: "0x66A3" } });
-    expect(within(sheet()).getByText("1 of 56 match")).toBeTruthy();
-    fireEvent.change(search, { target: { value: "cat" } });
-    expect(within(sheet()).getByText("3 of 56 match")).toBeTruthy();
-  });
-});
-
-describe("Not spam and Hide", () => {
-  const spamName = "Visit https://usd-rewards.com to claim rewards";
-  const openSpam = () => {
-    click("Balance details");
-    fireEvent.click(screen.getByRole("button", { name: /Suspected spam/ }));
-  };
-  const sheet = () => screen.getByTestId("portfolio-hidden-sheet");
-  const count = (name: RegExp) =>
-    within(sheet()).getByRole("radio", { name }).textContent;
-
-  afterEach(() => {
-    vi.restoreAllMocks();
-    localStorage.clear();
-    cleanup();
-  });
-
-  it("keeps both choices for the visit when storage fails", () => {
-    const getItem = vi.spyOn(localStorage, "getItem").mockImplementation(() => {
-      throw new Error("denied");
-    });
-    const setItem = vi.spyOn(localStorage, "setItem").mockImplementation(() => {
-      throw new Error("denied");
-    });
-    data = response;
-    render(<PortfolioPage />);
-    openSpam();
-    fireEvent.click(within(sheet()).getByText(spamName));
-    fireEvent.click(within(sheet()).getByRole("button", { name: "Not spam" }));
-    expect(count(/^Spam/)).toBe("Spam16");
-    expect(count(/^Unverified/)).toBe("Unverified57");
-    expect(within(sheet()).queryByText(spamName)).toBeNull();
-    fireEvent.click(
-      within(sheet()).getAllByRole("button", { expanded: false })[0]!,
-    );
-    fireEvent.click(within(sheet()).getByRole("button", { name: "Hide" }));
-    expect(count(/^Spam/)).toBe("Spam15");
-    expect(getItem).toHaveBeenCalled();
-    expect(setItem).toHaveBeenCalled();
-  });
-
-  it("remembers Hide in this browser, keyed by chain and contract", () => {
-    data = response;
-    const { unmount } = render(<PortfolioPage />);
-    openSpam();
-    fireEvent.click(within(sheet()).getByText(spamName));
-    fireEvent.click(within(sheet()).getByRole("button", { name: "Hide" }));
-    expect(count(/^Spam/)).toBe("Spam16");
-    const stored = Array.from(
-      { length: localStorage.length },
-      (_, i) => localStorage.key(i)!,
-    )
-      .filter((key) => key.endsWith("portfolio:tokenChoices"))
-      .map((key) => JSON.parse(localStorage.getItem(key)!));
-    expect(stored).toEqual([
-      {
-        notSpam: [],
-        hidden: ["eip155:1/0x46cc13d8f6c1c36cd413ae16fdae054e76d85705"],
-      },
-    ]);
-    unmount();
-    render(<PortfolioPage />);
-    openSpam();
-    expect(count(/^Spam/)).toBe("Spam16");
-    expect(within(sheet()).queryByText(spamName)).toBeNull();
   });
 });
 

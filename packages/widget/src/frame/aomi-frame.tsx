@@ -46,7 +46,6 @@ import {
   useOptionalPortfolio,
 } from "@/portfolio/portfolio-context";
 import { PortfolioPage } from "@/portfolio/portfolio-page";
-import type { PortfolioSource } from "@/portfolio/source";
 
 // =============================================================================
 // Composer Control Context - signals Thread to show inline controls
@@ -117,10 +116,8 @@ type RootProps = {
   threadId?: string;
   /** Fired once for each user-initiated materialized thread change. */
   onThreadChange?: (threadId: string) => void;
-  /** Adds the Portfolio page under New chat, read from the backend's
-   * portfolio API (`"api"`) or the bundled fixture (`"fixture"`). Off when
-   * omitted. */
-  portfolio?: PortfolioSource;
+  /** Adds the Portfolio page under New chat using the portfolio API. */
+  portfolio?: "api";
 };
 
 type HeaderProps = {
@@ -278,14 +275,10 @@ function OptionalPortfolio({
   source,
   children,
 }: {
-  source?: PortfolioSource;
+  source?: "api";
   children: ReactNode;
 }) {
-  return source ? (
-    <PortfolioProvider source={source}>{children}</PortfolioProvider>
-  ) : (
-    children
-  );
+  return source ? <PortfolioProvider>{children}</PortfolioProvider> : children;
 }
 
 /**

@@ -54,8 +54,7 @@ React chat widget and for first-party host composition.
   `POST /api/account/packages/activate`; the code is never stored. The package
   then turns on, a not verified one after its notice.
 - The Portal passes `portfolio="api"` to `AomiFrame.Root`. Omitting the prop
-  removes the Portfolio row. `"fixture"` loads the bundled demo and accepts
-  `?portfolioFixture=loading|failed|empty|reading`. Opening Portfolio leaves
+  removes the Portfolio row. Opening Portfolio leaves
   the chat mounted, and choosing a chat brings it back. The Portal owns
   browser navigation. `/` opens New chat, `/?thread=<id>` opens an owned
   conversation, and `/?page=portfolio` opens Portfolio. A linked thread

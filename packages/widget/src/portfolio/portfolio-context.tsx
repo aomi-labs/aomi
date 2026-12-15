@@ -48,16 +48,15 @@ import {
   type PositionRow,
   type TokenGroup,
 } from "./model";
-import { FIXTURE_WALLETS, MAX_WALLETS, type PortfolioSource } from "./source";
+import { MAX_WALLETS } from "./source";
 import { usePortfolioReads, type PortfolioStatus } from "./use-portfolio-reads";
 
 export type PortfolioContextValue = {
-  source: PortfolioSource;
   /** Whether the frame's main area shows the Portfolio page. */
   open: boolean;
   openPage: () => void;
   closePage: () => void;
-  /** The account's wallets (the demo user's in fixture mode), then watched
+  /** The account's wallets, then watched
    * addresses. */
   wallets: PortfolioWalletInfo[];
   data: PortfolioResponse | null;
@@ -148,14 +147,13 @@ const isAddressList = (value: unknown): value is string[] =>
  * of every wallet, and the "Ask Aomi" hand-off into a new chat. The composer
  * reads the same positions for "$".
  */
-type PortfolioProps = { source: PortfolioSource; children: ReactNode };
+type PortfolioProps = { children: ReactNode };
 
 export function PortfolioProvider(props: PortfolioProps) {
   const account = useAomiDisplayCache()?.scope.account;
   const widget = useWidgetStorage();
   // A host can override the thread partition. Watches still belong to the account.
-  const owner =
-    props.source === "api" && account?.kind === "user" ? account.id : null;
+  const owner = account?.kind === "user" ? account.id : null;
   const storage = useMemo(
     () => (owner ? widget.withPrincipal(owner) : null),
     [owner, widget],
@@ -163,14 +161,13 @@ export function PortfolioProvider(props: PortfolioProps) {
   return (
     <WalletPortfolio
       {...props}
-      key={(storage ?? widget).key(props.source)}
+      key={(storage ?? widget).key("api")}
       storage={storage}
     />
   );
 }
 
 function WalletPortfolio({
-  source,
   children,
   storage,
 }: PortfolioProps & { storage: ScopedStorage | null }) {
@@ -178,10 +175,7 @@ function WalletPortfolio({
   const runtime = useOptionalAomiRuntime();
   const frame = useAomiDisplayCache()?.client;
   const { wallets: kit } = useAomiWalletKit();
-  const accountWallets = useMemo(
-    () => (source === "fixture" ? FIXTURE_WALLETS : accountGroups(kit)),
-    [source, kit],
-  );
+  const accountWallets = useMemo(() => accountGroups(kit), [kit]);
   const [watched, setWatched] = useState<string[]>(
     () => storage?.getJson(WATCH_KEY, isAddressList) ?? [],
   );
@@ -215,7 +209,6 @@ function WalletPortfolio({
     chooseToken,
     forget,
   } = usePortfolioReads({
-    source,
     client: aomi.raw,
     addresses,
     open,
@@ -317,12 +310,10 @@ function WalletPortfolio({
       aomi.raw.getPortfolioTokens(query, { signal }),
     [aomi],
   );
-  // Asked once per asset and span for the page's life; the fixture has none.
+  // Asked once per asset and span for the page's life.
   const histories = useRef(new Map<string, Promise<PriceHistoryResponse>>());
   const history = useCallback(
     (asset: string, span: PriceHistorySpan) => {
-      if (source === "fixture")
-        return Promise.reject(new Error("No price history in the fixture"));
       const key = `${asset}|${span}`;
       let read = histories.current.get(key);
       if (!read) {
@@ -333,7 +324,7 @@ function WalletPortfolio({
       }
       return read;
     },
-    [aomi, source],
+    [aomi],
   );
 
   const saveWatches = useCallback(
@@ -362,7 +353,11 @@ function WalletPortfolio({
   );
   const unwatch = useCallback(
     (address: string) => {
-      saveWatches(watched.filter((own) => own !== address));
+      saveWatches(
+        watched.filter(
+          (own) => normalizeAddress(own) !== normalizeAddress(address),
+        ),
+      );
       forget(address);
     },
     [forget, saveWatches, watched],
@@ -370,7 +365,6 @@ function WalletPortfolio({
 
   const value = useMemo<PortfolioContextValue>(
     () => ({
-      source,
       open,
       openPage,
       closePage,
@@ -407,7 +401,6 @@ function WalletPortfolio({
       refresh,
       refreshFailed,
       refreshing,
-      source,
       updating,
       status,
       tokens,

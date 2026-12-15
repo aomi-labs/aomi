@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render } from "@testing-library/react";
 import type { PortfolioResponse, PortfolioUpdate } from "@aomi-labs/client";
-import fixture from "./fixture.json";
+import fixture from "@/test/holdings.json";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
 import {
   onCapabilityMentionRequest,
@@ -87,7 +87,7 @@ function Probe() {
 }
 const mount = () =>
   render(
-    <PortfolioProvider source="api">
+    <PortfolioProvider>
       <Probe />
     </PortfolioProvider>,
   );
@@ -189,7 +189,7 @@ describe("portfolio reads across wallet changes", () => {
     const switchTo = (account: string | null) => {
       owner = account;
       view.rerender(
-        <PortfolioProvider source="api">
+        <PortfolioProvider>
           <Probe />
         </PortfolioProvider>,
       );
@@ -208,7 +208,7 @@ describe("portfolio reads across wallet changes", () => {
     });
     switchTo("alice");
     expect(ctx.wallets).toEqual([{ id: `watch:${A}`, addresses: [A] }]);
-    act(() => ctx.unwatch(A));
+    act(() => ctx.unwatch(A.replace("a1", "A1")));
     switchTo(null);
     expect(ctx.wallets).toEqual([]);
     switchTo("alice");
@@ -328,7 +328,7 @@ describe("when the stored answer is enough", () => {
       const old = calls.at(-1)!;
       runtime = { commits: [{ commit_id: "receipt", state: "confirmed" }] };
       view.rerender(
-        <PortfolioProvider source="api">
+        <PortfolioProvider>
           <Probe />
         </PortfolioProvider>,
       );
@@ -357,7 +357,7 @@ describe("when the stored answer is enough", () => {
     act(() => ctx.closePage());
     runtime = { commits: [{ commit_id: "c1", state: "confirmed" }] };
     view.rerender(
-      <PortfolioProvider source="api">
+      <PortfolioProvider>
         <Probe />
       </PortfolioProvider>,
     );

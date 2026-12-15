@@ -46,12 +46,7 @@ this breaking release on the release PR before it ships.
 The CLI prints each step's host title and chips (`--json`: `icon` is the
 host's icon key, `tool` the exact tool name; a step without display and no
 error is `status: "unknown"`, one whose result is an error `"failed"`).
-`aomi build check`, `test`, `pack` and `publish` hold a package's `[onchain]`
-token entries against the `aomi/tokens` registry: `--tokens <folder or bundle>`,
-else the Build API's tar bundle (fetched once per run with the builder key —
-`AOMI_BUILDER_KEY` or the new `--key-file` on `check`, `test` and `pack` —
-when the core asks for it, also for entries in a file `aomi.toml` includes).
-The platform packages carry `aomi-build-core` 8.1.0 from aomi-sdk a04cc2d.
+For package builds and migration, see the 2.0 CLI release notes.
 The model supplies titles, and `check` no longer reports title coverage.
 Repacking 1.0 packages preserves their descriptor titles.
 
