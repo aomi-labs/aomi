@@ -6,13 +6,14 @@ import {
 } from "@aomi-labs/client/trace";
 import { groupedExact, shownAmount } from "@/lib/amount";
 import { tokenChainLabel } from "@/composer/capability-composer/tokens";
+import { portfolioReadDisplay } from "./portfolio-read";
+import type { PortfolioWalletInfo } from "@/portfolio/model";
 import type { TokenMark } from "./trace-icons";
 
 /**
  * How the trace shows the host's `display`: one row per step, and steps
- * sharing a group key folded into one row. Every word comes from the host;
- * this module only picks and folds, and adds up only what the host's chips
- * prove can be added.
+ * sharing a group key folded into one row. Portfolio reads also carry
+ * wallet snapshots used to summarize their holdings.
  */
 
 /** One step as its row shows it. */
@@ -21,6 +22,7 @@ export type StepView = {
   icon: string;
   title: string;
   chips: readonly DisplayChip[];
+  portfolio?: boolean;
   quiet: boolean;
   done: boolean;
   outcome: StepOutcome;
@@ -49,6 +51,7 @@ export function stepView(
   display: Display | undefined,
   done: boolean,
   result?: unknown,
+  wallets?: readonly PortfolioWalletInfo[],
 ): StepView {
   const outcome = stepOutcome(display, done ? result : undefined);
   if (!display)
@@ -60,6 +63,9 @@ export function stepView(
       done,
       outcome,
     };
+  const original = display;
+  if (done && outcome === "success" && toolName === "portfolio_read")
+    display = portfolioReadDisplay(display, result, wallets);
   const { chips } = display;
   const multichain =
     toolName === "evm_get_token_holdings" &&
@@ -72,6 +78,7 @@ export function stepView(
       )
     : display.details;
   return {
+    ...(display !== original && { portfolio: true }),
     icon: display.icon,
     title: done ? display.title.done : display.title.running,
     chips,

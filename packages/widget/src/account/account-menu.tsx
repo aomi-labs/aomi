@@ -14,7 +14,7 @@ import {
   SignOutIcon,
 } from "@/icons/ui-icons";
 import { shortAddress } from "@aomi-labs/client";
-import { aomiButton } from "@/ui/aomi/button";
+import { AomiButton } from "@/ui/aomi/button";
 import { PendingMark, Tag } from "@/ui/aomi/status-pill";
 import { AccountAvatar } from "./account-avatar";
 import type { WalletFamily } from "@/wallet/types";
@@ -331,7 +331,7 @@ function SignsWithRows({
   return (
     <div className="bg-aomi-raised mt-2.5 overflow-hidden rounded-control border border-transparent">
       {unlinked ? (
-        <div className="bg-aomi-warning-tint flex items-center gap-2 px-2 py-1.5">
+        <div className="border-aomi-border-soft flex items-center gap-2 border-b px-2 py-1.5">
           <BrandMark
             brand={walletName(unlinked)}
             dot="off"
@@ -339,24 +339,28 @@ function SignsWithRows({
             box={26}
           />
           <span className="min-w-0 flex-1">
-            <span className="text-aomi-fg block truncate type-meta font-medium">
-              New address in {walletName(unlinked)}
+            <span
+              className="text-aomi-fg type-meta block font-medium"
+              title={`New address in ${walletName(unlinked)}`}
+            >
+              New address
+              <span className="sr-only"> in {walletName(unlinked)}</span>
             </span>
-            <span className="text-aomi-muted block truncate type-address">
+            <span className="text-aomi-muted type-address block truncate">
               {shortAddress(unlinked.address)}
             </span>
           </span>
           {onVerify ? (
-            <button
-              type="button"
+            <AomiButton
+              size="sm"
+              className="type-meta h-6 px-2.5"
               onClick={() => {
                 onClose();
                 onVerify();
               }}
-              className={aomiButton({ variant: "primary", size: "sm" })}
             >
               Verify
-            </button>
+            </AomiButton>
           ) : null}
         </div>
       ) : null}

@@ -4,6 +4,7 @@ import { cn } from "@/lib/cn";
 import { tokenChainLabel } from "@/composer/capability-composer/tokens";
 import type { FC } from "react";
 import type { DisplayChip } from "@aomi-labs/client";
+import { MarkStack } from "@/portfolio/parts";
 import { ExactAmount } from "@/ui/exact-amount";
 import {
   chipExact,
@@ -27,30 +28,31 @@ type Marks = NonNullable<Extract<DisplayChip, { kind: "count" }>["marks"]>;
 /** Representative marks only. The adjacent label already gives the total. */
 const CountMarks: FC<{
   marks: Marks;
-  chains: boolean;
+  of: string;
   packages?: readonly TracePackageIcon[];
   className: string;
-}> = ({ marks, chains, packages, className }) => (
+}> = ({ marks, of, packages, className }) => (
   <span
-    data-token-pile={!chains || undefined}
-    data-chain-pile={chains || undefined}
+    data-token-pile={of === "tokens" || undefined}
+    data-chain-pile={of === "chains" || undefined}
+    data-wallet-pile={of === "wallets" || undefined}
+    data-position-pile={of === "positions" || undefined}
     className="flex shrink-0 items-center"
   >
-    {marks.slice(0, 3).map(({ icon, badge, symbol }, index) => {
-      const Mark = traceIcon(icon, packages, { badge, symbol });
-      return (
-        <span
-          key={index}
-          title={chains ? tokenChainLabel(icon.slice("chain:".length)) : symbol}
-          className={cn(
-            "bg-aomi-surface-2 ring-aomi-surface-2 flex rounded-full ring-1",
-            index > 0 && "-ml-1",
-          )}
-        >
-          <Mark className={className} />
-        </span>
-      );
-    })}
+    <MarkStack
+      marks={marks.slice(0, 3).map(({ icon, badge, symbol }, index) => {
+        const Mark = traceIcon(icon, packages, { badge, symbol });
+        const title =
+          of === "chains"
+            ? tokenChainLabel(icon.slice("chain:".length))
+            : symbol;
+        return (
+          <span key={index} title={title} className="flex">
+            <Mark className={className} />
+          </span>
+        );
+      })}
+    />
   </span>
 );
 
@@ -109,7 +111,7 @@ export const ToolChipView: FC<{
       {chip.kind === "count" && chip.marks?.length ? (
         <CountMarks
           marks={chip.marks}
-          chains={chip.of === "chains"}
+          of={chip.of}
           packages={packages}
           className={markClass}
         />

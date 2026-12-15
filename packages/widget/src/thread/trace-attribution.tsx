@@ -2,10 +2,15 @@
 
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { usePackagePickerItems } from "@/composer/capability-composer/catalog";
+import { useOptionalPortfolio } from "@/portfolio/portfolio-context";
+import type { PortfolioWalletInfo } from "@/portfolio/model";
 import type { TracePackageIcon } from "./trace-icons";
 
 /** The Library's packages, so a `package:` icon key draws the icon it shows. */
-export type TraceAttribution = { packages?: readonly TracePackageIcon[] };
+export type TraceAttribution = {
+  packages?: readonly TracePackageIcon[];
+  wallets?: readonly PortfolioWalletInfo[];
+};
 
 export const TraceAttributionContext = createContext<TraceAttribution>({});
 export const useTraceAttribution = () => useContext(TraceAttributionContext);
@@ -16,8 +21,9 @@ export function TraceAttributionProvider({
 }: {
   children: ReactNode;
 }) {
-  const packages = usePackagePickerItems();
-  const value = useMemo(() => ({ packages }), [packages]);
+  const packages = usePackagePickerItems({ includeInactive: true });
+  const wallets = useOptionalPortfolio()?.wallets;
+  const value = useMemo(() => ({ packages, wallets }), [packages, wallets]);
   return (
     <TraceAttributionContext.Provider value={value}>
       {children}

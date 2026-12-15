@@ -1,7 +1,7 @@
 "use client";
 import type { CapabilityHint, PortfolioPosition } from "@aomi-labs/client";
 import { StackIcon } from "@/icons/ui-icons";
-import { traceIcon } from "@/thread/trace-icons";
+import { traceIcon, type TracePackageIcon } from "@/thread/trace-icons";
 import {
   addressKey,
   chainName,
@@ -26,9 +26,12 @@ import { tokenPickerItem } from "./tokens";
  * A position's mark: the API's icon (a protocol's logo, or a vault share's
  * token), else the package's logo. Never a token with a corner badge.
  */
-export function positionMark(position: PortfolioPosition) {
+export function positionMark(
+  position: PortfolioPosition,
+  packages?: readonly TracePackageIcon[],
+) {
   const symbol = position.legs.find((leg) => leg.sign > 0)?.symbol;
-  return traceIcon(position.icon ?? `package:${position.package}`, undefined, {
+  return traceIcon(position.icon ?? `package:${position.package}`, packages, {
     symbol: symbol ?? undefined,
   });
 }

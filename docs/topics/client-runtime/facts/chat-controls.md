@@ -92,6 +92,12 @@ before checking new-admission concurrency.
 Tool calls stay in Working. Only a final answer can request an inline chart
 or flow. The composer owns questions and the commit flow owns approval.
 
+A completed `portfolio_read` shows wallet, token and position counts from
+that read. The trace groups tokens by registry identity across chains and
+omits dust, unverified tokens and suspected spam. Expand the row for wallet
+addresses, token symbols and protocols. Contract and position references
+use the Library artwork available to the account, including private packages.
+
 The client parses Aomi IDs with `parseAomiReference`. In prose, lists and GFM
 tables use `{{asset:USDC}}`, `{{chain:eip155:8453}}`, `{{package:aomi/aave}}`
 or a result ID supplied by the host. A general asset refers to a registry entry across its deployments.

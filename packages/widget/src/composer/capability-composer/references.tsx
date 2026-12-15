@@ -64,7 +64,10 @@ export function resolveReference(
                 ))}
               />
             )
-          : positionMark(position),
+          : positionMark(
+              position,
+              catalog.filter((item) => item.kind === "package"),
+            ),
       label: positionTitle(position),
       chain: position.chain,
       owner: row.address,

@@ -1,3 +1,4 @@
+import { useTraceAttribution } from "@/thread/trace-attribution";
 import {
   type ReactNode,
   useEffect,
@@ -95,10 +96,11 @@ export function FactLabel({
   href?: string;
 }) {
   const context = useContext(Reply);
+  const { packages } = useTraceAttribution();
   const chip = fact.chip;
   if (chip?.kind !== "token" && chip?.kind !== "contract") return null;
   const { chain, address, label } = chip;
-  const Icon = traceIcon(chip.icon, undefined, {
+  const Icon = traceIcon(chip.icon, packages, {
     symbol: label,
     badge: chip.kind === "token" ? chip.badge : undefined,
   });

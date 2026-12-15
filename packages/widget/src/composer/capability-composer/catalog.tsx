@@ -126,7 +126,9 @@ export function packagePickerItems(
  * this chat (the Library's read; the runtime loads only those). A guest: the
  * public catalog, nothing tied to an account.
  */
-export function usePackagePickerItems(): PickerItem[] {
+export function usePackagePickerItems({
+  includeInactive = false,
+}: { includeInactive?: boolean } = {}): PickerItem[] {
   const accountUserId = useAccountOverview()?.user.user_id;
   const shell = useShellAomi();
   const aomi = useAomi();
@@ -147,9 +149,11 @@ export function usePackagePickerItems(): PickerItem[] {
   const rows = useMemo(
     () =>
       accountUserId != null
-        ? account.data?.packages.filter((row) => row.enabled)
+        ? account.data?.packages.filter(
+            (row) => row.enabled || (includeInactive && row.available),
+          )
         : publicRows.data,
-    [accountUserId, account.data, publicRows.data],
+    [accountUserId, account.data, publicRows.data, includeInactive],
   );
   // Sending a new chat's first message gives it a server id, so the account
   // read re-keys and reloads. Until it lands, keep this account's last rows:

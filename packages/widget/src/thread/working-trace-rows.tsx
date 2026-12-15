@@ -110,10 +110,16 @@ const hasDetailOf = ({ details, argsText, detailText }: DetailProps) =>
 /** What the host decoded: the function, each typed result field by name (an
  * address as the chip that names it), the staged call (an argument a line),
  * setup. A long value wraps, never cut. */
-const DecodedDetails: FC<{ details: Details }> = ({ details }) => (
+export const DecodedDetails: FC<{ details: Details; flat?: boolean }> = ({
+  details,
+  flat,
+}) => (
   <dl
     data-testid="trace-details"
-    className="border-aomi-border bg-aomi-surface rounded-control type-label grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1.5 border p-2"
+    className={cn(
+      "type-label grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1.5",
+      !flat && "border-aomi-border bg-aomi-surface rounded-control border p-2",
+    )}
   >
     {details.map(({ label, value, chip }, index) => (
       <div key={index} className="contents">
@@ -122,9 +128,14 @@ const DecodedDetails: FC<{ details: Details }> = ({ details }) => (
         </dt>
         <dd className="flex min-w-0 justify-start">
           {chip ? (
-            <ToolChipView chip={chip} compact />
+            <ToolChipView chip={chip} compact={!flat} />
           ) : (
-            <span className="type-address text-aomi-fg min-w-0 [overflow-wrap:anywhere]">
+            <span
+              className={cn(
+                "text-aomi-fg min-w-0 [overflow-wrap:anywhere]",
+                (!flat || label === "Address") && "type-address",
+              )}
+            >
               {value}
             </span>
           )}

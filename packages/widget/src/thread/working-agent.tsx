@@ -16,6 +16,7 @@ import {
   type TaskRunStatus,
   type TaskRunStep,
 } from "@aomi-labs/react";
+import { useTraceAttribution } from "./trace-attribution";
 import { showToolStep, stepView } from "./trace-display";
 import {
   prefersReducedMotion,
@@ -332,6 +333,7 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
   active,
   animate,
 }) => {
+  const { wallets } = useTraceAttribution();
   const args = readArgs(tool, agentId, run);
   const result = asRecord(tool?.result);
 
@@ -519,6 +521,7 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
                     step.display,
                     true,
                     step.resultPreview,
+                    wallets,
                   )}
                   argsText={argsText}
                   detailText={step.resultPreview}

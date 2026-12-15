@@ -1,3 +1,4 @@
+import { useTraceAttribution } from "@/thread/trace-attribution";
 import { useContext, useMemo, type ReactNode } from "react";
 import {
   parseAomiReference,
@@ -51,6 +52,7 @@ export function ReplyScope({ children }: { children: ReactNode }) {
 export function ReplyLabel({ id }: { id: string }) {
   const { facts } = useContext(Reply)!;
   const portfolio = useOptionalPortfolio();
+  const { packages } = useTraceAttribution();
   const ref = parseAomiReference(id);
   if (!ref) return <>{id}</>;
   const fact =
@@ -80,7 +82,7 @@ export function ReplyLabel({ id }: { id: string }) {
       // Only a catalog or portfolio match can supply package identity.
       const name = portfolio?.packageNames.get(ref.value);
       if (!name) return <>{packageName(ref.value)}</>;
-      const Icon = traceIcon(id);
+      const Icon = traceIcon(id, packages);
       return (
         <Preview
           card={<PackageDetail id={ref.value} name={name} Icon={Icon} />}

@@ -48,6 +48,8 @@ import { SolanaIcon } from "@/icons/chain-icons";
 import { PackageMark } from "@/icons/package-mark";
 import { TokenIcon } from "@/icons/token-icon";
 import { getSkillIcon } from "@/icons/skills/skill-icons";
+import { AGENT_WALLET } from "@/account/account-management/wallet-model";
+import { walletPickerIcon } from "@/composer/capability-composer/wallet-icon";
 import { getWalletIcon } from "@/icons/wallet-map";
 
 export type TraceIconComponent = FC<SVGProps<SVGSVGElement>>;
@@ -197,7 +199,9 @@ export function traceIcon(
     case "chain":
       return chainIcon(id);
     case "wallet":
-      return getWalletIcon(id) ?? WalletIcon;
+      return id === AGENT_WALLET
+        ? walletPickerIcon(id)
+        : (getWalletIcon(id) ?? WalletIcon);
     case "token":
       return tokenIcon(id, mark);
     case "package":

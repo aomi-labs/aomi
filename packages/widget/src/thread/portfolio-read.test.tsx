@@ -1,0 +1,196 @@
+import { fireEvent, render } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { buildTraceItems } from "@aomi-labs/client/trace";
+import { count, step } from "@/test/trace-fixtures";
+import { PackageMark } from "@/icons/package-mark";
+import { portfolioReadScope } from "./portfolio-read";
+import { FactLabel } from "./reference-preview/labels";
+import { TraceAttributionContext } from "./trace-attribution";
+import type { DisplayToolPart } from "./trace-burst";
+import { stepView } from "./trace-display";
+import { WorkingTrace } from "./working-trace";
+
+const address = "0x" + "ab".repeat(20);
+const wallets = [
+  { id: "1", name: "Rabby", brand: "Rabby", addresses: [address] },
+  { id: "2", name: "Phantom", brand: "Phantom", addresses: ["SolWallet"] },
+];
+const privateIcon = "/api/account/packages/42/icon";
+const packages = [
+  {
+    id: "aomi/fluid",
+    label: "Fluid",
+    Icon: () => <PackageMark iconUrl={privateIcon} />,
+  },
+];
+const display = step("Checked", "portfolio holdings", {
+  icon: "glyph:wallet",
+  chips: [count(2, "wallets")],
+});
+const eth = { group: "eth", symbol: "ETH", icon: "token:eth", usd: 0.006 };
+const read = {
+  wallet: address.toUpperCase(),
+  tokens: {
+    valued: [
+      eth,
+      eth,
+      { group: "usdc", symbol: "USDC", icon: "token:usdc", usd: 3 },
+    ],
+    unverified: [{ symbol: "UNVERIFIED" }],
+    suspected_spam: [{ symbol: "SPAM" }],
+  },
+  packages: [
+    {
+      package: "aomi/fluid",
+      name: "Fluid",
+      positions: [
+        { key: "a", usd: 0.3 },
+        { key: "b", usd: 0, legs: [{ usd: 3 }, { usd: 3 }] },
+        { key: "c", usd: 0.002 },
+      ],
+    },
+  ],
+};
+const result = {
+  wallets: [
+    read,
+    {
+      wallet: "SolWallet",
+      tokens: { valued: [{ group: "dust", symbol: "DUST", usd: 0.001 }] },
+      packages: [],
+    },
+  ],
+};
+
+describe("portfolio read", () => {
+  it("shows linked wallets while checking, excluding watches and respecting explicit scope", () => {
+    const known = wallets.map((w) => ({ ...w, controlled: w.addresses }));
+    const pending = { ...display, chips: [] };
+    const scope = portfolioReadScope(pending, {}, [
+      ...known,
+      { id: "watch", addresses: ["watched"] },
+    ]);
+    expect(scope?.chips).toMatchObject([
+      {
+        label: "2 wallets",
+        marks: [{ icon: "wallet:Rabby" }, { icon: "wallet:Phantom" }],
+      },
+    ]);
+    expect(
+      portfolioReadScope(pending, { wallet: "SolWallet" }, known)?.chips,
+    ).toMatchObject([{ kind: "wallet", label: "Phantom" }]);
+  });
+  it("shows stacked identities and opens a single breakdown without repeating the step", () => {
+    const tool: DisplayToolPart = {
+      type: "tool-call",
+      toolName: "portfolio_read",
+      toolCallId: "one",
+      args: {},
+      argsText: "{}",
+      result,
+      display,
+    };
+    const items = buildTraceItems([tool], []);
+    const { container } = render(
+      <TraceAttributionContext.Provider value={{ wallets, packages }}>
+        <WorkingTrace
+          running={false}
+          outcome="complete"
+          items={items}
+          revealed={items.length}
+        />
+      </TraceAttributionContext.Provider>,
+    );
+    const line = container.querySelector<HTMLButtonElement>(
+      ".aui-trace-burst > button",
+    )!;
+    expect(
+      [...line.querySelectorAll("[data-chip]")].map((c) => c.textContent),
+    ).toEqual(["2 wallets", "2 tokens", "2 positions"]);
+    expect(
+      [...line.querySelectorAll("[data-wallet-pile] [title]")].map((c) =>
+        c.getAttribute("title"),
+      ),
+    ).toEqual(["Rabby", "Phantom"]);
+    expect(
+      line.querySelectorAll("[data-token-pile] [data-token-mark]"),
+    ).toHaveLength(2);
+    expect(
+      line
+        .querySelector("[data-position-pile] [data-package-icon]")
+        ?.getAttribute("data-package-icon"),
+    ).toContain(privateIcon);
+    fireEvent.click(line);
+    expect(container.textContent?.match(/Checked holdings/g)).toHaveLength(1);
+    const details = container.querySelector('[data-testid="trace-details"]')!;
+    expect(details.textContent).toContain("USDC, ETH");
+    expect(details.textContent).toContain("Fluid");
+    expect(details.textContent).not.toMatch(/SPAM|UNVERIFIED|DUST/);
+  });
+  it("keeps a single wallet's historical label and limits the token pile", () => {
+    const wallet = {
+      kind: "wallet",
+      icon: "wallet:Rabby",
+      label: "Savings",
+      address,
+    } as const;
+    const tokens = {
+      valued: Array.from({ length: 5 }, (_, i) => ({
+        group: String(i),
+        symbol: String(i),
+        icon: "token:" + i,
+        usd: i + 1,
+      })),
+    };
+    const view = stepView(
+      "portfolio_read",
+      { ...display, chips: [wallet] },
+      true,
+      JSON.stringify({ wallets: [{ ...read, tokens }] }),
+      wallets,
+    );
+    expect(view.chips[0]).toEqual(wallet);
+    expect(view.chips[1]).toMatchObject({
+      label: "5 tokens",
+      marks: [{ symbol: "4" }, { symbol: "3" }, { symbol: "2" }],
+    });
+  });
+  it("keeps the host display for pending, failed, incomplete or unrelated reads", () => {
+    for (const view of [
+      stepView("portfolio_read", display, false, result),
+      stepView("portfolio_read", display, true, { ...result, is_error: true }),
+      stepView("portfolio_read", display, true, { wallets: [{}] }),
+      stepView("other", display, true, result),
+    ])
+      expect(view.display).toBe(display);
+  });
+  it("renders a recognized Fluid contract using the account's icon", () => {
+    const { container, getByText } = render(
+      <TraceAttributionContext.Provider value={{ packages }}>
+        <FactLabel
+          fact={{
+            chip: {
+              kind: "contract",
+              name: "Fluid USD Coin",
+              label: "Fluid",
+              icon: "package:aomi/fluid",
+              address,
+              chain: "eip155:8453",
+            },
+          }}
+        />
+      </TraceAttributionContext.Provider>,
+    );
+    expect(
+      container
+        .querySelector("[data-package-icon]")
+        ?.getAttribute("data-package-icon"),
+    ).toContain(privateIcon);
+    fireEvent.click(getByText("Fluid"));
+    expect(getByText("Fluid USD Coin")).toBeTruthy();
+    expect(
+      document.querySelectorAll('[data-package-icon$="' + privateIcon + '"]')
+        .length,
+    ).toBeGreaterThanOrEqual(2);
+  });
+});

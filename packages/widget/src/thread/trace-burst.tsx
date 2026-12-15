@@ -14,8 +14,12 @@ import {
 } from "@aomi-labs/client/trace";
 
 import { cn } from "@/lib/cn";
+import { portfolioReadScope } from "./portfolio-read";
 import { ToolChipView } from "./tool-chip";
-import { useTraceAttribution } from "./trace-attribution";
+import {
+  useTraceAttribution,
+  type TraceAttribution,
+} from "./trace-attribution";
 import { traceIcon } from "./trace-icons";
 import {
   groupMembers,
@@ -29,7 +33,11 @@ import {
 import { Arrive, Fold, Grow, StepWindow, Swap, useFlip } from "./trace-motion";
 import { usePillFit } from "./use-pill-fit";
 import { agentStepCount, WorkingAgent } from "./working-agent";
-import { toDetailString, ToolStepRow } from "./working-trace-rows";
+import {
+  DecodedDetails,
+  toDetailString,
+  ToolStepRow,
+} from "./working-trace-rows";
 
 export type DisplayToolPart = ToolCallMessagePart &
   Pick<TraceToolPart, "display" | "running">;
@@ -47,17 +55,27 @@ type Step = {
 const argsTextOf = (tool: DisplayToolPart) =>
   tool.argsText && tool.argsText !== "undefined" ? tool.argsText : undefined;
 
-function toStep(item: TraceItem): Step {
+function toStep(item: TraceItem, wallets: TraceAttribution["wallets"]): Step {
   switch (item.kind) {
     case "tool": {
       const { tool } = item;
       const done = isFinished(tool);
+      const view = stepView(
+        tool.toolName,
+        !done && tool.toolName === "portfolio_read"
+          ? portfolioReadScope(tool.display, tool.args, wallets)
+          : tool.display,
+        done,
+        tool.result,
+        wallets,
+      );
       return {
         item,
-        view: stepView(tool.toolName, tool.display, done, tool.result),
+        view,
         groupable: true,
         argsText: argsTextOf(tool),
-        detailText: done ? toDetailString(tool.result) : undefined,
+        detailText:
+          done && !view.portfolio ? toDetailString(tool.result) : undefined,
       };
     }
     case "read": {
@@ -107,7 +125,10 @@ const rowKey = (row: TraceRow<Step>) =>
 const rowView = (row: TraceRow<Step>) =>
   row.kind === "group" ? row.view : row.step.view;
 
-const stepsOf = (items: readonly TraceItem[]) => placeMoves(items.map(toStep));
+const stepsOf = (
+  items: readonly TraceItem[],
+  wallets: TraceAttribution["wallets"],
+) => placeMoves(items.map((item) => toStep(item, wallets)));
 
 /** Keep movements on the staged rows. Summarize consecutive simulations
  * together without attributing the last network's amounts to the others. */
@@ -223,15 +244,15 @@ export const TraceBurst: FC<{
   /** The reader opened or closed this line. */
   onTouch?: () => void;
 }> = ({ viewKey, items, above, live, animate, onTouch }) => {
-  const steps = useMemo(() => stepsOf(items), [items]);
+  const { packages, wallets } = useTraceAttribution();
+  const steps = useMemo(() => stepsOf(items, wallets), [items, wallets]);
   const said = useMemo(
     () =>
       (above ?? []).flatMap(
-        (items) => rowView(leadOf(groupRows(stepsOf(items)))).chips,
+        (items) => rowView(leadOf(groupRows(stepsOf(items, wallets)))).chips,
       ),
-    [above],
+    [above, wallets],
   );
-  const { packages } = useTraceAttribution();
   const [open, setOpen] = useChatViewFlag(`${viewKey}:line`, false);
   const [all, setAll] = useChatViewFlag(`${viewKey}:all`, false);
   const mounted = useRef(0);
@@ -353,11 +374,24 @@ export const TraceBurst: FC<{
                   mounted.current > 0
                 }
               >
-                <RowView
-                  row={row}
-                  active={live && index === rows.length - 1}
-                  live={live}
-                />
+                {steps.length === 1 &&
+                view.portfolio &&
+                view.display?.details ? (
+                  <div className="ml-[26px] flex min-w-0 flex-col items-start gap-2.5 pb-1">
+                    <div className="flex flex-wrap gap-1.5">
+                      {view.chips.map((chip, i) => (
+                        <ToolChipView key={i} chip={chip} />
+                      ))}
+                    </div>
+                    <DecodedDetails details={view.display.details} flat />
+                  </div>
+                ) : (
+                  <RowView
+                    row={row}
+                    active={live && index === rows.length - 1}
+                    live={live}
+                  />
+                )}
               </Grow>
             ))}
           </StepWindow>
