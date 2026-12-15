@@ -258,7 +258,6 @@ export type {
   AgentRunOptions,
   AgentRunResult,
 } from "./sdk/agent";
-export { AomiPipeline } from "./sdk/pipeline";
 export { Build } from "./sdk/purchase";
 export type {
   BuildId,

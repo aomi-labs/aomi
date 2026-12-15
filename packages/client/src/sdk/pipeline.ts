@@ -2,7 +2,6 @@ import { AomiError } from "../api-error";
 import type { AomiClient } from "../client";
 import { CommitController, type CommitCapabilities } from "../commits";
 import { validatePipelineArguments, withTopic } from "../pipeline/schema";
-import type { PipelineTransport } from "../pipeline/transport";
 import type {
   EvmSimulatedBuild,
   PipelineCommitOptions,
@@ -24,30 +23,24 @@ type PortablePreview = Pick<
     commit(options?: PipelineCommitOptions): Promise<CommitHandle>;
   };
 
-/**
- * @deprecated Compatibility for portable, attested Pipeline Builds. A portable
- * envelope has no Build id or checkout. Use Aomi.call or Aomi.run for new work.
- */
-export class AomiPipeline {
-  constructor(
-    private readonly raw: PipelineTransport,
-    private readonly client: AomiClient,
-    private readonly capabilities: CommitCapabilities = {},
-  ) {}
-
-  scope({ agent, package: id }: Scope = {}) {
-    const directory = this.raw.agent(agent);
+/** Local-signing compatibility for portable attestations without a Build id. */
+export function portablePipeline(
+  client: AomiClient,
+  capabilities: CommitCapabilities,
+) {
+  function scope({ agent, package: id }: Scope = {}) {
+    const directory = client.pipeline.agent(agent);
     return id ? directory.package(id) : directory;
   }
 
-  async build(
+  async function build(
     name: string,
     args: Record<string, unknown>,
     options: Scope &
       PipelineMutationOptions & { chainFamily?: "evm" | "svm" } = {},
   ): Promise<PortablePreview> {
     const { agent, package: id, chainFamily, ...mutation } = options;
-    const directory = this.scope({ agent, package: id });
+    const directory = scope({ agent, package: id });
     const descriptor = await directory.operation(name);
     args = withTopic(args, name, descriptor.inputSchema);
     validatePipelineArguments(args, descriptor.inputSchema);
@@ -67,7 +60,7 @@ export class AomiPipeline {
       operation: descriptor.href.split("?")[0]!,
       arguments: args,
     };
-    const raw = await this.raw[family].build(input, mutation);
+    const raw = await client.pipeline[family].build(input, mutation);
     if (raw.family !== family || raw.status !== "simulated" || !raw.digest)
       throw new AomiError(
         "invalid_build",
@@ -85,8 +78,8 @@ export class AomiPipeline {
       commit: async (options?: PipelineCommitOptions) => {
         const result =
           raw.family === "evm"
-            ? await this.raw.evm.commit(raw, options)
-            : await this.raw.svm.commit(raw, options);
+            ? await client.pipeline.evm.commit(raw, options)
+            : await client.pipeline.svm.commit(raw, options);
         const leader = assertBuildBatch(result);
         if (result.digest !== raw.digest || result.family !== family)
           throw new AomiError(
@@ -94,9 +87,9 @@ export class AomiPipeline {
             "Commit did not match the reviewed Build",
           );
         const controller = new CommitController(
-          this.client,
+          client,
           result.thread_id,
-          this.capabilities,
+          capabilities,
           "pipeline",
         );
         for (const view of result.commits) controller.ingest(view);
@@ -104,4 +97,5 @@ export class AomiPipeline {
       },
     };
   }
+  return { scope, build };
 }

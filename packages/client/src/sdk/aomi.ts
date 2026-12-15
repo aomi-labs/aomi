@@ -31,7 +31,7 @@ import {
   type AomiAuthController,
   type AomiAuthStrategy,
 } from "./auth";
-import { AomiPipeline } from "./pipeline";
+import { portablePipeline } from "./pipeline";
 import { AomiCommits } from "./commits";
 import { AomiWallets } from "./wallets";
 import type { TransactionSafetyTransport } from "../transaction-safety";
@@ -132,7 +132,8 @@ export class Aomi {
     return operations(this.agent, this.#code, wallet.id);
   }
 
-  readonly pipeline: AomiPipeline;
+  /** @deprecated For existing portable attestations only. Prefer call, tx and run. */
+  readonly pipeline: ReturnType<typeof portablePipeline>;
   readonly agent: AomiAgent;
   /** Thread-less commits by ref (`/v1/commits/:ref`). */
   readonly commits: AomiCommits;
@@ -182,21 +183,16 @@ export class Aomi {
       );
     if (clientOptions.apiKey?.startsWith("aomi_pk_"))
       throw new TypeError("Use auth: projectKey(key) for a project credential");
+    if (auth) paidClientOptions.guest = false;
     if (auth?.kind === "project") {
       if (clientOptions.apiKey || signer || paymentTerms)
         throw new TypeError(
           "A project key cannot be combined with an agent key or signer",
         );
       this.auth = createPassiveAuthController("none");
-      // Project credentials have no account, chat or signing privileges.
-      this.raw = new AomiClient({
-        baseUrl: clientOptions.baseUrl,
-        apiBaseUrl: clientOptions.apiBaseUrl,
-        guest: false,
-        fetch: async () => {
-          throw new AomiError("project_forbidden");
-        },
-      });
+      paidClientOptions.fetch = async () => {
+        throw new AomiError("project_forbidden");
+      };
     } else if (auth?.kind === "wallet") {
       const runtime = createWalletAuthRuntime({
         baseUrl: clientOptions.baseUrl,
@@ -204,22 +200,14 @@ export class Aomi {
         strategy: auth,
       });
       this.auth = runtime.controller;
-      this.raw = new AomiClient({
-        ...paidClientOptions,
-        getAccountBearer: runtime.bearer,
-        guest: false,
-      });
+      paidClientOptions.getAccountBearer = runtime.bearer;
     } else if (auth?.kind === "bearer") {
       this.auth = createPassiveAuthController("custom");
-      this.raw = new AomiClient({
-        ...paidClientOptions,
-        oauth: async ({ resource, scopes }) => ({
-          accessToken: auth.token,
-          resource,
-          scopes,
-          expiresAt: Number.MAX_SAFE_INTEGER,
-        }),
-        guest: false,
+      paidClientOptions.oauth = async ({ resource, scopes }) => ({
+        accessToken: auth.token,
+        resource,
+        scopes,
+        expiresAt: Number.MAX_SAFE_INTEGER,
       });
     } else if (auth) {
       const runtime = createOAuthAuthRuntime({
@@ -228,11 +216,7 @@ export class Aomi {
         strategy: auth,
       });
       this.auth = runtime.controller;
-      this.raw = new AomiClient({
-        ...paidClientOptions,
-        oauth: runtime.tokenProvider,
-        guest: false,
-      });
+      paidClientOptions.oauth = runtime.tokenProvider;
     } else if (
       !clientOptions.oauth &&
       !clientOptions.getAccountBearer?.required &&
@@ -247,7 +231,7 @@ export class Aomi {
               getCookieSessionAvailable: cookieSession,
             });
       this.auth = createGuestAuthController(guest);
-      this.raw = new AomiClient({ ...paidClientOptions, guest });
+      paidClientOptions.guest = guest;
     } else {
       this.auth = createPassiveAuthController(
         clientOptions.oauth
@@ -258,8 +242,8 @@ export class Aomi {
               ? "none"
               : "custom",
       );
-      this.raw = new AomiClient(paidClientOptions);
     }
+    this.raw = new AomiClient(paidClientOptions);
 
     this.wallet = wallet;
     const capabilities = wallet ? walletCapabilities(wallet) : (actions ?? {});
@@ -267,7 +251,7 @@ export class Aomi {
     // wallets send (and bundle with EIP-5792) instead of only signing.
     const commitOps =
       commits ?? (signer ? commitCapabilities(signer, memoryRecovery()) : {});
-    this.pipeline = new AomiPipeline(this.raw.pipeline, this.raw, commitOps);
+    this.pipeline = portablePipeline(this.raw, commitOps);
     this.commits = new AomiCommits(this.raw, commitOps);
     this.wallets = new AomiWallets(this.raw);
     const request = (...args: Parameters<AomiClient["requestResponse"]>) =>
@@ -284,7 +268,11 @@ export class Aomi {
       credits: new AccountCreditsTransport(request, "/v1/builder/credits"),
     };
     this.transactionSafety = this.raw.transactionSafety;
-    this.#code = new CodeMode(this.raw, this.commits, options);
+    this.#code = new CodeMode(
+      this.commits,
+      { ...paidClientOptions, fetch: fetchImpl },
+      auth?.kind === "project" ? auth : undefined,
+    );
     this.tools = this.#code.tools;
     this.builds = this.#code.builds;
     this.agent = new AomiAgent(

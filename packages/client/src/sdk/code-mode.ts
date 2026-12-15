@@ -1,9 +1,6 @@
 import type { ThreadId, AgentWalletId } from "./ids";
 import { AomiError } from "../api-error";
-import type { AomiClient } from "../client";
 import type { components } from "../generated/agent-v1/types";
-import type { AomiOptions } from "./aomi";
-import type { AomiCommits } from "./commits";
 import { validatePipelineArguments } from "../pipeline/schema";
 import { Build, builds, singleBuild, type BuildHandle } from "./purchase";
 import { BuildHttp, type RequestOptions } from "./build-http";
@@ -93,8 +90,8 @@ export class CodeMode {
   readonly tools;
   readonly builds;
   #transport: BuildHttp;
-  constructor(raw: AomiClient, commits: AomiCommits, options: AomiOptions) {
-    this.#transport = new BuildHttp(raw, commits, options);
+  constructor(...args: ConstructorParameters<typeof BuildHttp>) {
+    this.#transport = new BuildHttp(...args);
     this.tools = catalog(this.#transport);
     this.builds = builds(this.#transport);
   }
@@ -114,8 +111,12 @@ export class CodeMode {
         input.replay?.cap)
     )
       throw new AomiError("wallet_mismatch");
-    if (this.#transport.project && !sender)
-      throw new TypeError("Supply the customer sender for project runs");
+    if (this.#transport.project) {
+      if (!sender?.trim())
+        throw new TypeError("Supply the customer sender for project runs");
+      if (input.session || input.replay?.cap)
+        throw new AomiError("project_forbidden");
+    }
     if ((program === undefined) === (plan === undefined))
       throw new TypeError("Supply exactly one program or plan");
     if (

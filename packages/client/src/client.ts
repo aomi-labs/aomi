@@ -312,7 +312,7 @@ function publicApiPolicy(
   };
 }
 
-function absoluteBase(baseUrl: string): string {
+export function absoluteBase(baseUrl: string): string {
   if (/^https?:\/\//.test(baseUrl)) return baseUrl;
   if (typeof location !== "undefined")
     return new URL(baseUrl, location.origin).toString();
@@ -342,9 +342,6 @@ export class AomiClient {
   readonly pipeline: PipelineTransport;
   readonly account: AccountTransport;
   readonly transactionSafety: TransactionSafetyTransport;
-  /** @internal Build OAuth uses the Portal audience even on the separate public API host. */
-  readonly buildFetch?: typeof fetch;
-  readonly buildOrigin: string;
   private readonly baseUrl: string;
   private readonly apiKey?: string;
   private readonly fetchImpl: typeof fetch;
@@ -382,25 +379,6 @@ export class AomiClient {
     const publicApiGuest = options.getAccountBearer?.required
       ? undefined
       : guest;
-    const portal = new URL(absoluteBase(this.baseUrl));
-    const buildApi = new URL(
-      options.apiBaseUrl ??
-        (
-          {
-            "https://aomi.chat": "https://api.aomi.dev",
-            "https://staging.aomi.chat": "https://api-staging.aomi.dev",
-          } as Record<string, string>
-        )[portal.origin] ??
-        portal.href,
-    );
-    this.buildOrigin = buildApi.href.replace(/\/$/, "");
-    if (publicApiOauth)
-      this.buildFetch = wrapFetchWithPublicApiAuthorization({
-        fetch: fetchImpl,
-        baseUrl: this.baseUrl,
-        oauth: publicApiOauth,
-        buildApi,
-      });
     this.guestSession = publicApiGuest;
     const publicCommitAuth = Boolean(publicApiOauth || publicApiGuest);
     const authenticatedFetch = wrapFetchWithAccountBearer(

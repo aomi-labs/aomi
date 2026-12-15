@@ -635,8 +635,8 @@ export class Aomi {
     // (undocumented)
     readonly chat: (text: string, options?: Omit<AgentRunOptions, "sessionId">) => Turn;
     readonly commits: AomiCommits;
-    // (undocumented)
-    readonly pipeline: AomiPipeline;
+    // @deprecated (undocumented)
+    readonly pipeline: ReturnType<typeof portablePipeline>;
     // (undocumented)
     readonly raw: AomiClient;
     // (undocumented)
@@ -1104,10 +1104,6 @@ export class AomiClient {
     readonly account: AccountTransport;
     // (undocumented)
     readonly agent: AgentTransport;
-    // @internal
-    readonly buildFetch?: typeof fetch;
-    // (undocumented)
-    readonly buildOrigin: string;
     clearSecrets(sessionId: string, clientId: string): Promise<AomiClearSecretsResponse>;
     deleteSecret(sessionId: string, clientId: string, name: string): Promise<AomiDeleteSecretResponse>;
     fetchAccountProfile(sessionId: string): Promise<AomiAccountProfile | null>;
@@ -1705,17 +1701,6 @@ export interface AomiPackageSlot {
     required: boolean;
     // (undocumented)
     status: "ready" | "missing";
-}
-
-// @public @deprecated (undocumented)
-export class AomiPipeline {
-    constructor(raw: PipelineTransport, client: AomiClient, capabilities?: CommitCapabilities);
-    // (undocumented)
-    build(name: string, args: Record<string, unknown>, options?: Scope & PipelineMutationOptions & {
-        chainFamily?: "evm" | "svm";
-    }): Promise<PortablePreview>;
-    // (undocumented)
-    scope(input?: Scope): PipelineAgentTransport | PipelinePackageTransport;
 }
 
 // @public
@@ -3312,7 +3297,7 @@ export class GuestSignInError extends AomiApiError {
 }
 
 // @public
-export function handlePaymentChallenges(request: Request, initialResponse: Response, fetchImpl: typeof globalThis.fetch, client: x402Client | x402HTTPClient): Promise<Response>;
+export function handlePaymentChallenges(request: Request, initialResponse: Response, fetchImpl: typeof globalThis.fetch, client: x402Client | x402HTTPClient, maxChallenges?: number): Promise<Response>;
 
 // @public
 export const hasPolicies: (rules: AomiPolicySet) => boolean;
@@ -5231,7 +5216,7 @@ export function withBrowserSessionTransition<T>(transition: () => Promise<T>): P
 export const withoutPolicy: (policies: readonly AomiPolicy[], id: string) => AomiPolicy[];
 
 // @public
-export function wrapFetchWithPaymentChallenges(fetchImpl: typeof globalThis.fetch, client: x402Client | x402HTTPClient): typeof globalThis.fetch;
+export function wrapFetchWithPaymentChallenges(fetchImpl: typeof globalThis.fetch, client: x402Client | x402HTTPClient, maxChallenges?: number): typeof globalThis.fetch;
 
 // @public (undocumented)
 export function wrapFetchWithPublicApiAuthorization(input: {

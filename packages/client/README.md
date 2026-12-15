@@ -95,7 +95,7 @@ batch. Destination bridge delivery is separate.
 
 ### Migration from 3.x
 
-Use the root client for code mode. Replace high-level `pipeline.evm` and
+The standalone `AomiPipeline` class has been removed. Use the root client for code mode. Replace high-level `pipeline.evm` and
 `pipeline.svm` calls with `tx`, `call` or `run` for new proposals. Existing
 portable attestations and their raw family-specific operations remain
 available under `aomi.raw.pipeline`. Keep using the original protocol to

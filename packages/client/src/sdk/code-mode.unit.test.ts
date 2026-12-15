@@ -145,6 +145,21 @@ describe("anonymous Build flow", () => {
     expect(signTypedData).not.toHaveBeenCalled();
     expect(requests).toHaveLength(2);
   });
+  it("stops at a second offer even if the first proof settled", async () => {
+    signTypedData.mockClear();
+    const another = challenge();
+    another.headers.set(
+      "payment-response",
+      btoa(JSON.stringify({ success: true })),
+    );
+    const { aomi, requests } = client(ok(run), challenge(), another);
+    const build = (await aomi.run(input)).singleBuild();
+    await expect(
+      build.retrieve({ payment: { method, maxPrice: "1" } }),
+    ).rejects.toBeInstanceOf(PaymentRequired);
+    expect(signTypedData).toHaveBeenCalledTimes(1);
+    expect(requests).toHaveLength(3);
+  });
   it("signs one x402 retry, preserves request identity, and never pays again", async () => {
     signTypedData.mockClear();
     const bundle = {
@@ -354,6 +369,10 @@ it("restricts server keys to the project and never falls back to user credits", 
     code: "project_forbidden",
   });
   await expect(aomi.run(input)).rejects.toThrow("sender");
+  await expect(
+    aomi.run({ ...input, sender: payTo, session: "thread" }),
+  ).rejects.toMatchObject({ code: "project_forbidden" });
+  expect(requests).toHaveLength(0);
   const b = (await aomi.run({ ...input, sender: payTo })).singleBuild();
   await expect(
     b.retrieve({ payment: { method: "credits", maxPrice: "1" } }),
