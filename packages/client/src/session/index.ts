@@ -15,7 +15,7 @@ import {
   type CommitView,
 } from "../commits";
 import { AgentApiError } from "../agent/transport";
-import { isAomiError } from "../api-error";
+import { AomiError, isAomiError } from "../api-error";
 import { GuestSignInError } from "../guest-auth";
 import { AomiClient } from "../client";
 import { conversationMessages } from "./conversation";
@@ -71,6 +71,11 @@ export class ClientSession {
   private clientId: string;
   private logger?: { debug: (...args: unknown[]) => void };
   private cursor?: string;
+  private readonly agentWalletId?: string;
+  private readonly sender?: string;
+  readonly signal?: AbortSignal;
+  // Never include a Build capability in snapshots, logs or serialized sessions.
+  #completion?: { turn: string; cursor?: string; page: EventPage };
   private turnId?: string;
   private acceptedTurnId?: string;
   private turnState?: TurnState;
@@ -159,6 +164,9 @@ export class ClientSession {
         ? clientOrOptions
         : new AomiClient(clientOrOptions);
     this.sessionId = sessionOptions?.sessionId ?? crypto.randomUUID();
+    this.agentWalletId = sessionOptions?.agentWalletId;
+    this.sender = sessionOptions?.sender;
+    this.signal = sessionOptions?.signal;
     this.target = normalizeTarget(sessionOptions?.target);
     this.model = sessionOptions?.model;
     this.getUserState = sessionOptions?.getUserState;
@@ -622,6 +630,8 @@ export class ClientSession {
           ...(operation.regenerate ? { regenerate: operation.regenerate } : {}),
           ...(operation.edit ? { edit: operation.edit } : {}),
           ...this.target,
+          ...(this.agentWalletId && { agent_wallet_id: this.agentWalletId }),
+          ...(this.sender && { sender: this.sender }),
           ...(this.model ? { model: this.model } : {}),
           ...(state
             ? {
@@ -642,6 +652,7 @@ export class ClientSession {
         },
         {
           idempotencyKey: operation.idempotencyKey,
+          signal: this.signal,
           apiKey: operation.apiKey,
         },
       );
@@ -800,6 +811,42 @@ export class ClientSession {
     return operation.turnId;
   }
 
+  /** @internal Read the completion envelope once, even if the answer trailed it. */
+  async completedBuilds(): Promise<Pick<EventPage, "builds" | "cap">> {
+    const completion = this.#completion;
+    if (!completion || completion.turn !== this.turnId) return {};
+    let page = completion.page;
+    // Only poll responses seal staged work. Replay the exact page that held
+    // this turn's completion when it came through the start or SSE response.
+    if (
+      !page.builds &&
+      !page.builds_error &&
+      this.events.some(
+        (event) =>
+          event.turn_id === completion.turn &&
+          "tool_name" in event &&
+          event.tool_name?.includes("_stage_"),
+      )
+    ) {
+      page = await this.client.agent.poll(this.sessionId, {
+        cursor: completion.cursor,
+        signal: this.signal,
+      });
+    }
+    const last = page.events.findLast(
+      (event) =>
+        event.type === "turn_state_changed" && event.state === "complete",
+    );
+    if (page.session_id !== this.sessionId || last?.turn_id !== completion.turn)
+      throw new AomiError(
+        "turn_mismatch",
+        "The Build page belongs to a different turn",
+      );
+    if (page.builds_error)
+      throw new AomiError(page.builds_error.code, page.builds_error.message);
+    return { builds: page.builds, cap: page.cap };
+  }
+
   private async fetchPage(): Promise<EventPage> {
     try {
       const page = await this.client.agent.poll(this.sessionId, {
@@ -937,6 +984,12 @@ export class ClientSession {
           case "turn_state_changed":
             if (!ownsActiveTurn || staleBusyState) break;
             this.turnState = event.state;
+            if (event.state === "complete" && event.turn_id)
+              this.#completion = {
+                turn: event.turn_id,
+                cursor: this.cursor,
+                page,
+              };
             if (
               this.terminalAcknowledgments.has(event.turn_id ?? "") &&
               TERMINAL_TURN_STATES.has(event.state)

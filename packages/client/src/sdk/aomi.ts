@@ -11,7 +11,17 @@ import type { AomiClientOptions } from "../types";
 import { walletCapabilities } from "../wallet/capabilities";
 import type { Wallets } from "../wallet/types";
 import { walletUserState } from "../wallet/user-state";
-import { AomiAgent } from "./agent";
+import { AomiAgent, type AgentRunOptions } from "./agent";
+import type { AomiAgentWallet } from "../account/agent-wallets";
+import { AomiError } from "../api-error";
+import { pinWallet } from "./thread";
+import {
+  CodeMode,
+  type RunInput,
+  type RunOptions,
+  type Tool,
+  type TxInput,
+} from "./code-mode";
 import {
   createGuestAuthController,
   createOAuthAuthRuntime,
@@ -83,9 +93,44 @@ function memoryRecovery(): CommitRecoveryStore {
   };
 }
 
+// A scope captures only the wallet UUID. The server resolves ownership and
+// policy on each request. Multiple scopes share auth and never mutate a thread.
+function operations(agent: AomiAgent, code: CodeMode, agentWalletId?: string) {
+  const thread = (id?: string) => agent.thread(id, { agentWalletId });
+  return Object.freeze({
+    thread,
+    chat: (text: string, options?: Omit<AgentRunOptions, "sessionId">) =>
+      thread().send(text, options),
+    run: <T = unknown>(input: RunInput) =>
+      code.run<T>(pinWallet(input, agentWalletId)),
+    call: <T = unknown>(
+      tool: string | Tool,
+      args: Record<string, unknown>,
+      options: RunOptions & { simulate?: "evm" | "svm" } = {},
+    ) => code.call<T>(tool, args, pinWallet(options, agentWalletId)),
+    tx: (input: TxInput, options: RunOptions = {}) =>
+      code.tx(input, pinWallet(options, agentWalletId)),
+  });
+}
+
 /** Product-oriented SDK facade. Use `raw` for wire-close protocol control. */
 export class Aomi {
   readonly raw: AomiClient;
+  readonly #code: CodeMode;
+  readonly tools: CodeMode["tools"];
+  readonly builds: CodeMode["builds"];
+  readonly chat;
+  readonly thread;
+  readonly run;
+  readonly call;
+  readonly tx;
+
+  withWallet(wallet: AomiAgentWallet) {
+    if (!wallet?.id || wallet.paused || wallet.archived_at != null)
+      throw new AomiError("wallet_mismatch", "Choose an active agent wallet");
+    return operations(this.agent, this.#code, wallet.id);
+  }
+
   readonly pipeline: AomiPipeline;
   readonly agent: AomiAgent;
   /** Thread-less commits by ref (`/v1/commits/:ref`). */
@@ -134,7 +179,24 @@ export class Aomi {
       throw new TypeError(
         "Aomi auth cannot be combined with oauth, getAccountBearer, or guest",
       );
-    if (auth?.kind === "wallet") {
+    if (clientOptions.apiKey?.startsWith("aomi_pk_"))
+      throw new TypeError("Use auth: projectKey(key) for a project credential");
+    if (auth?.kind === "project") {
+      if (clientOptions.apiKey || signer || paymentTerms)
+        throw new TypeError(
+          "A project key cannot be combined with an agent key or signer",
+        );
+      this.auth = createPassiveAuthController("none");
+      // Project credentials have no account, chat or signing privileges.
+      this.raw = new AomiClient({
+        baseUrl: clientOptions.baseUrl,
+        apiBaseUrl: clientOptions.apiBaseUrl,
+        guest: false,
+        fetch: async () => {
+          throw new AomiError("project_forbidden");
+        },
+      });
+    } else if (auth?.kind === "wallet") {
       const runtime = createWalletAuthRuntime({
         baseUrl: clientOptions.baseUrl,
         fetch: fetchImpl,
@@ -221,12 +283,22 @@ export class Aomi {
       credits: new AccountCreditsTransport(request, "/v1/builder/credits"),
     };
     this.transactionSafety = this.raw.transactionSafety;
+    this.#code = new CodeMode(this.raw, this.commits, options);
+    this.tools = this.#code.tools;
+    this.builds = this.#code.builds;
     this.agent = new AomiAgent(
       this.raw.agent,
       this.raw,
       capabilities,
       () => (wallet ? walletUserState(wallet) : undefined),
       commitOps,
+      this.#code,
     );
+    const scope = operations(this.agent, this.#code);
+    this.thread = scope.thread;
+    this.chat = scope.chat;
+    this.run = scope.run;
+    this.call = scope.call;
+    this.tx = scope.tx;
   }
 }

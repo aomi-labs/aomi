@@ -1,6 +1,8 @@
 import type { Action, ActionResult, SessionAction, UserInputAction } from "../agent/types";
 import type { ActionCapabilities } from "../actions";
 import type { AomiClient } from "../client";
+import { AomiError } from "../api-error";
+import type { CodeMode } from "./code-mode";
 import {
   isTerminalCommit,
   type CommitCapabilities,
@@ -123,6 +125,10 @@ export class AgentRun
     prompt: string,
     packages: SendOptions["packages"],
   ): Promise<SendResult> {
+    const signal = this.session.signal;
+    signal?.throwIfAborted();
+    const abort = () => this.session.close();
+    signal?.addEventListener("abort", abort, { once: true });
     let unsubscribe: () => void = () => undefined;
     const handoff = new Promise<SendResult>((resolve) => {
       const check = () => {
@@ -139,11 +145,14 @@ export class AgentRun
       check();
     });
     try {
-      return await Promise.race([
+      const result = await Promise.race([
         this.session.send(prompt, { packages }),
         handoff,
       ]);
+      signal?.throwIfAborted();
+      return result;
     } finally {
+      signal?.removeEventListener("abort", abort);
       unsubscribe();
     }
   }
@@ -187,6 +196,7 @@ export class AomiAgent {
     private readonly defaultUserState: () => UserStateShape | undefined = () =>
       undefined,
     private readonly commits: CommitCapabilities = {},
+    private readonly code?: CodeMode,
   ) {
     this.threads = {
       list: async (options) => {
@@ -206,10 +216,11 @@ export class AomiAgent {
    */
   thread(
     id: string = crypto.randomUUID(),
-    options: { wallet?: AomiAgentWallet } = {},
+    options: { wallet?: AomiAgentWallet; agentWalletId?: string } = {},
   ): Thread {
     const commits = new AomiCommits(this.client, this.commits);
     const pick = options.wallet && agentWalletKeys(options.wallet);
+    const { agentWalletId } = options;
     return new Thread(
       id,
       (text, threadId, runOptions) =>
@@ -225,19 +236,36 @@ export class AomiAgent {
         }),
       (ref) => commits.get(ref),
       this.raw,
+      this.code,
+      agentWalletId,
     );
   }
 
   run(prompt: string, options?: AgentRunOptions): AgentRun {
     const normalized = prompt.trim();
     if (!normalized) throw new TypeError("prompt is required");
+    if (
+      options?.agentWalletId &&
+      (options.sender !== undefined ||
+        options.userState?.wallet_pick ||
+        options.userState?.evm?.address ||
+        options.userState?.svm?.address)
+    )
+      throw new AomiError(
+        "wallet_mismatch",
+        "A pinned wallet cannot take a sender override",
+      );
     return new AgentRun(
       this.client,
       normalized,
       options?.actions ?? this.actions,
       {
         ...options,
-        userState: options?.userState ?? this.defaultUserState(),
+        userState:
+          options?.userState ??
+          (options?.agentWalletId || options?.sender
+            ? undefined
+            : this.defaultUserState()),
         commits: options?.commits ?? this.commits,
       },
     );
