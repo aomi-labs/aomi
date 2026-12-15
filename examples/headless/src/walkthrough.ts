@@ -109,8 +109,8 @@ try {
 //   - simulates it,
 //   - returns a reviewable object.
 //
-// It does NOT commit. `await build.commit()` is always a separate explicit
-// boundary and is deliberately absent from this walkthrough.
+// Stop at review. To proceed, call the matching raw chain transport's
+// commit(build), then open the batch with aomi.commits.fromPipeline(build, result).
 const pipelinePackage = process.env.AOMI_PIPELINE_PACKAGE?.trim();
 const pipelineOperation = process.env.AOMI_PIPELINE_OPERATION?.trim();
 const pipelineArgs = process.env.AOMI_PIPELINE_ARGS?.trim();

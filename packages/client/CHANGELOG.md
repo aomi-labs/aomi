@@ -1,10 +1,11 @@
 # @aomi-labs/client
 
-## 4.0.0
+## 5.0.0
 
 - Use the root `Aomi` client for `chat`, `run`, `call` and `tx`. Use `withWallet(wallet)` to pin one agent wallet for conversation and code mode. A turn can contain proposals or existing commits.
 - Inspect `builds` or require one result with `singleBuild()`. Choose an explicit payer and USDC ceiling for priced purchases. `retrieve()` returns unsigned transactions, and `commit()` opens a durable CommitHandle.
-- **Breaking change**. Replace high-level `pipeline.evm` and `pipeline.svm` helpers and their staged and simulated classes with code mode. The former portable Build type is distinct from a server Build. Use the deprecated `pipeline.build` and `pipeline.scope` compatibility methods or `raw.pipeline` for existing attested operations.
+- Remove the root Pipeline facade and chain transport exports. Portable attestations use `raw.pipeline` and `commits.fromPipeline` for local signing.
+- Stop and tool streaming finish with generation, even while the client recovers staged Builds.
 
 ## 2.0.3
 

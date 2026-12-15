@@ -58,6 +58,10 @@ describe("one client for chat and code mode", () => {
   };
 
   it("uses the completion cursor once after SSE and keeps a guest capability private", async () => {
+    let release!: () => void;
+    const recovery = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     const cap = "cap_private";
     const seen: string[] = [];
     const aomi = new Aomi({
@@ -87,6 +91,7 @@ describe("one client for chat and code mode", () => {
             { headers: { "content-type": "text/event-stream" } },
           );
         expect(searchParams.get("cursor")).toBe("before");
+        await recovery;
         return Response.json({ ...data, builds: [preview], cap });
       },
     });
@@ -94,6 +99,9 @@ describe("one client for chat and code mode", () => {
     const steps = [];
     for await (const step of turn.steps()) steps.push(step.name);
     expect(steps).toEqual(["evm_stage_tx"]);
+    await vi.waitFor(() => expect(seen).toContain(chat + "/thread"));
+    await expect(turn.interrupt()).resolves.toBeUndefined();
+    release();
     const done = await turn;
     expect(done.singleBuild().id).toBe(preview.id);
     expect(done.singleBuild().exportHandle().cap).toBe(cap);

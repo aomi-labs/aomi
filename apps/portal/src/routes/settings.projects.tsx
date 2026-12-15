@@ -71,7 +71,7 @@ function Projects() {
     }
   }
   return (
-    <main className="text-foreground mx-auto max-w-2xl px-6 py-12">
+    <main className="text-foreground mx-auto h-full max-w-2xl overflow-y-auto px-6 py-12">
       <a className="type-row underline" href="/">
         Back to Aomi
       </a>

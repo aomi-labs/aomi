@@ -51,7 +51,7 @@ export type ThreadSummary = Session;
  */
 export class Turn implements PromiseLike<TurnResult> {
   private readonly result: Promise<TurnResult>;
-  private finished = false;
+  private generationDone = false;
   private handedOff?: string;
   /** Listen for pending user input and answer through the same Agent run. */
   readonly on: AgentRun["on"];
@@ -102,9 +102,11 @@ export class Turn implements PromiseLike<TurnResult> {
       };
     });
     const finish = () => {
-      this.finished = true;
+      this.generationDone = true;
     };
-    this.result.then(finish, finish);
+    // The session closes before Build recovery and commit hydration finish.
+    run.result().then(finish, finish);
+    void this.result.catch(() => undefined);
   }
 
   then<TResult1 = TurnResult, TResult2 = never>(
@@ -123,7 +125,7 @@ export class Turn implements PromiseLike<TurnResult> {
 
   /** Stop the turn, also one that handed off commits and waits for them. */
   async interrupt(): Promise<void> {
-    if (!this.finished) return this.run.interrupt();
+    if (!this.generationDone) return this.run.interrupt();
     const { client, sessionId } = this.run.session;
     if (this.handedOff) await client.agent.interrupt(sessionId, this.handedOff);
   }
@@ -133,7 +135,7 @@ export class Turn implements PromiseLike<TurnResult> {
     const session = this.run.session;
     let wake = () => {};
     const off = session.subscribe(() => wake());
-    this.result.then(
+    this.run.result().then(
       () => wake(),
       () => wake(),
     );
@@ -145,7 +147,7 @@ export class Turn implements PromiseLike<TurnResult> {
         const changed = new Promise<void>((resolve) => {
           wake = resolve;
         });
-        const over = this.finished;
+        const over = this.generationDone;
         const snapshot = session.getSnapshot();
         if (snapshot.turnId) turns.add(snapshot.turnId);
         for (const step of toolSteps(snapshot.events, turns, over).slice(
