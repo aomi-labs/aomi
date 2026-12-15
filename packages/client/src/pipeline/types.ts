@@ -91,17 +91,7 @@ export interface PipelineCommitOptions extends PipelineMutationOptions {
 }
 
 export type PipelineSimulation = Schemas["PipelineSimulation"];
-export type PipelineSimulationStatus = PipelineSimulation["status"];
 export type PipelineBalanceChange = Schemas["PipelineBalanceChange"];
-export type PipelineAssetStandard = NonNullable<
-  PipelineBalanceChange["standard"]
->;
-export type PipelineApprovalChange = Schemas["PipelineApprovalChange"];
-export type PipelineApprovalKind = PipelineApprovalChange["kind"];
-export type PipelineFeeEstimate = Schemas["PipelineFeeEstimate"];
-export type PipelineGuardResult = Schemas["PipelineGuardResult"];
-export type PipelineGasEstimate = Schemas["PipelineGasEstimate"];
-export type PipelineLog = Schemas["PipelineLog"];
 
 /** Server-authored Build summary. The wire schema leaves it open, so this is a
  * structural view of the fields the server emits today; unknown fields pass
@@ -183,12 +173,11 @@ export type EvmSimulatedBuild = Simulated<EvmEnvelope>;
 
 /** A committed Build: the Commit Service commits this call created, on the
  * Build's thread. Sign, approve and follow them like any commit. */
-export type PipelineCommitResult<
-  Family extends "evm" | "svm" = "evm" | "svm",
-> = Omit<Schemas["PipelineCommitResult"], "family" | "result"> & {
-  family: Family;
-  result: Record<string, unknown>;
-};
+export type PipelineCommitResult<Family extends "evm" | "svm" = "evm" | "svm"> =
+  Omit<Schemas["PipelineCommitResult"], "family" | "result"> & {
+    family: Family;
+    result: Record<string, unknown>;
+  };
 
 export type EvmCommitResult = PipelineCommitResult<"evm">;
 
@@ -242,7 +231,6 @@ export type SvmStageInput = PipelineExecutionScope &
     | { kind: "transaction"; transaction: SvmTransaction }
   );
 
-export type SvmAssembledAccountMeta = SvmAccountMeta;
 export type AssembledSvmInstruction = Schemas["AssembledSvmInstruction"];
 
 /** A Solana staged record: one instruction (`pending_ix_id`), or a venue
@@ -272,10 +260,8 @@ export type SvmStagedAction = StagedRecord & {
       }
   );
 
-export type SvmBuildAction = SvmStagedAction;
 type SvmEnvelope = PortableBuild<"svm", SvmStagedAction>;
 export type SvmStagedBuild = Staged<SvmEnvelope>;
 export type SvmSimulatedBuild = Simulated<SvmEnvelope>;
 
 export type SvmCommitResult = PipelineCommitResult<"svm">;
-export type PipelineErrorBody = Schemas["ErrorEnvelope"];

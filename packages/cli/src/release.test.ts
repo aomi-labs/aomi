@@ -833,15 +833,6 @@ agents:
       .split("\n")
       .map((line) => JSON.parse(line) as string[]);
 
-  /** A tool's schema as the Pipeline serves it: every key is required. */
-  const wants = (keys: Record<string, string | string[]>) => ({
-    type: "object",
-    properties: Object.fromEntries(
-      Object.entries(keys).map(([key, type]) => [key, { type }]),
-    ),
-    required: Object.keys(keys),
-  });
-
   it("migrate hands a 1.x folder to aomi-build-core migrate, with --out", async () => {
     const out = join(root, "converted");
     expect(
@@ -870,7 +861,6 @@ agents:
       JSON.stringify({ guest: { baseUrl: CHAT, token: "guest-token" } }),
     );
     process.env.AOMI_BACKEND_URL = CHAT;
-    const operation = "/v1/pipeline/operations/evm_get_contract";
     const found = {
       found: true,
       count: 1,
@@ -882,23 +872,7 @@ agents:
         },
       ],
     };
-    answers[`GET ${operation}`] = Response.json({
-      name: "evm_get_contract",
-      inputSchema: wants({
-        address: "string",
-        chain_id: "number",
-        mode: "string",
-        auto_resolve_proxy: "boolean",
-        function: "string",
-        symbol: "string",
-        name: "string",
-        protocol: "string",
-        contract_type: "string",
-        version: "string",
-        topic: "string",
-      }),
-    });
-    answers[`POST ${operation}`] = Response.json({ result: found });
+    answers["POST /v1/run"] = Response.json({ value: found, builds: [] });
 
     const refused = await cli("build", "contracts", "add", "usdc", "0xa0b8");
     expect(refused.code).toBe(2);
@@ -920,10 +894,26 @@ agents:
     );
     expect(stderr).toBe("");
     expect(code).toBe(0);
-    expect(sent.at(-1)!.auth).toBe("Bearer guest-token");
-    expect(
-      JSON.parse(new TextDecoder().decode(sent.at(-1)!.body)),
-    ).toMatchObject({ address: "0xa0b8", chain_id: 1, mode: "abi" });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.auth).toBeNull();
+    const { plan } = JSON.parse(new TextDecoder().decode(sent[0]!.body));
+    expect(plan.stmts[0].pipeline[0]).toMatchObject({
+      tool: "evm_get_contract",
+      args: expect.arrayContaining([
+        {
+          key: "address",
+          value: { arg: "expr", value: { expr: "str", value: "0xa0b8" } },
+        },
+        {
+          key: "chain_id",
+          value: { arg: "expr", value: { expr: "number", value: "1" } },
+        },
+        {
+          key: "mode",
+          value: { arg: "expr", value: { expr: "str", value: "abi" } },
+        },
+      ]),
+    });
     expect(JSON.parse(readFileSync(join(root, "lookup.json"), "utf8"))).toEqual(
       found,
     );
@@ -964,26 +954,10 @@ agents:
   it.each([{ chain: [] }, { chain: ["--chain", "solana"] }])(
     "contracts add looks a Solana program up ($chain)",
     async ({ chain }) => {
-      mkdirSync(STATE, { recursive: true });
-      writeFileSync(
-        join(STATE, "cli.json"),
-        JSON.stringify({ guest: { baseUrl: CHAT, token: "guest-token" } }),
-      );
       process.env.AOMI_BACKEND_URL = CHAT;
-      const operation = "/v1/pipeline/operations/svm_get_program";
-      answers[`GET ${operation}`] = Response.json({
-        name: "svm_get_program",
-        inputSchema: wants({
-          program_id: ["string", "null"],
-          name: ["string", "null"],
-          framework: ["string", "null"],
-          mode: "string",
-          instruction: ["string", "null"],
-          topic: "string",
-        }),
-      });
-      answers[`POST ${operation}`] = Response.json({
-        result: { programs: [] },
+      answers["POST /v1/run"] = Response.json({
+        value: { programs: [] },
+        builds: [],
       });
       const { code, stderr } = await cli(
         "build",
@@ -998,6 +972,10 @@ agents:
         "price",
       );
       expect(stderr).toBe("");
+      expect(
+        JSON.parse(new TextDecoder().decode(sent[0]!.body)).plan.stmts[0]
+          .pipeline[0].tool,
+      ).toBe("svm_get_program");
       expect(code).toBe(0);
     },
   );

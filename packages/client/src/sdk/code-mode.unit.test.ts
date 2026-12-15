@@ -126,7 +126,7 @@ describe("anonymous Build flow", () => {
       code: "digest_mismatch",
     });
     await b.refresh();
-    expect(b.can.retrieve).toBe(false);
+    expect(b.actions.retrieve.available).toBe(false);
     await expect(b.retrieve()).rejects.toMatchObject({
       code: "sender_managed",
     });
@@ -177,7 +177,7 @@ describe("anonymous Build flow", () => {
     const b = (await aomi.run(input)).singleBuild();
     const payment = { method, maxPrice: "0.021" };
     expect((await b.retrieve({ payment })).transactions).toEqual(bundle.txs);
-    expect(b.purchased).toBe(true);
+    expect(b.state).toBe("purchased");
     await b.retrieve({ payment });
     expect(signTypedData).toHaveBeenCalledTimes(1);
     expect(requests[2].headers.has("payment-signature")).toBe(true);
@@ -317,7 +317,7 @@ describe("account-owned Builds", () => {
       },
     });
     const b = await aomi.builds.get(id);
-    expect(b.can.commit).toBe(true);
+    expect(b.actions.commit.available).toBe(true);
     await expect(b.retrieve()).rejects.toMatchObject({
       code: "sender_managed",
     });

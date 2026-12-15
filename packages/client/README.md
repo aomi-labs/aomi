@@ -77,10 +77,10 @@ ownership and daily usage. The separate `apiKey` option is for private Agents.
 ```ts
 const payment = { method: "credits", maxPrice: "0.05" } as const;
 // After reviewing the exact digest, effects, sender, network and price:
-if (build.can.retrieve) {
+if (build.actions.retrieve.available) {
   const purchase = await build.retrieve({ payment });
   // Return purchase.transactions to the intended wallet and retain purchase.receipt.
-} else if (build.can.commit && approved) {
+} else if (build.actions.commit.available && approved) {
   const commit = await build.commit({ payment });
   // Follow the wallet's approval policy before waiting for settlement.
   console.log(commit.batch, commit.settlement);

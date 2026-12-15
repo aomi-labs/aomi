@@ -109,14 +109,14 @@ export class Build {
   get reviewUrl() {
     return this.#preview.review_url;
   }
-  get purchased() {
-    return ["purchased", "committed"].includes(this.#preview.state);
+  get #paid() {
+    return this.state === "purchased" || this.state === "committed";
   }
   get state() {
     return this.#preview.state;
   }
   #checkoutBlock() {
-    if (this.purchased) return;
+    if (this.#paid) return;
     if (this.state === "expired") return "build_expired";
     if (this.policy.blocked_by?.includes("sender")) return "sender_required";
     if (this.price.amountAtomic === null) return "simulation_required";
@@ -148,14 +148,6 @@ export class Build {
       commit: { available: !commit, reason: commit },
     };
   }
-  get can() {
-    const { retrieve, review, commit } = this.actions;
-    return {
-      retrieve: retrieve.available,
-      review: review.available,
-      commit: commit.available,
-    };
-  }
   toJSON() {
     const { id, digest, state, chain, sender, price, expiresAt } = this;
     return { id, digest, state, chain, sender, price, expiresAt };
@@ -185,12 +177,9 @@ export class Build {
       (this.#preview.commit && !fresh.commit)
     )
       return this;
-    if (
-      !this.purchased ||
-      fresh.state === "committed" ||
-      fresh.state === "purchased"
-    )
-      this.#preview = fresh;
+    if (this.#paid && fresh.state !== "committed" && fresh.state !== this.state)
+      return this;
+    this.#preview = fresh;
     return this;
   }
   #checkout(action: "commit" | "retrieve", options: Checkout) {
@@ -201,7 +190,7 @@ export class Build {
         reason ?? "missing_price",
         this.policy.fix ?? "Build cannot be finished",
       );
-    return { amount: this.purchased ? "0" : amount, payment: options.payment };
+    return { amount: this.#paid ? "0" : amount, payment: options.payment };
   }
 
   /** Reopen a committed Build via its original batch. Never sign on the caller's behalf. */
