@@ -23,6 +23,7 @@ export function readColorTheme(): ColorTheme {
 
 export function saveColorTheme(theme: ColorTheme) {
   applyColorTheme(theme);
+  window.dispatchEvent(new Event("aomi-build-theme"));
   try {
     window.localStorage.setItem(COLOR_THEME_STORAGE_KEY, theme);
   } catch {

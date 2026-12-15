@@ -305,7 +305,9 @@ describe("DualWalletBar account menu", () => {
     );
     expect(screen.getByText("Verify")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Open account menu" }));
-    expect(screen.getByText("New address in Rabby")).toBeInTheDocument();
+    expect(screen.getByText("New address")).toHaveTextContent(
+      "New address in Rabby",
+    );
     fireEvent.click(screen.getByRole("button", { name: "Verify" }));
     expect(adapterState.current.openVerify).toHaveBeenCalledTimes(1);
   });

@@ -1,0 +1,298 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type {
+  AomiClient,
+  CommitView,
+  PortfolioResponse,
+  PortfolioToken,
+  PortfolioTokenChoice,
+} from "@aomi-labs/client";
+import { addressKey } from "@aomi-labs/client/trace";
+import { keepKnown } from "./model";
+import { apiLoader } from "./source";
+
+/** A manual refresh at most this often (the backend re-reads every chain). */
+const REFRESH_EVERY_MS = 30_000;
+
+/** A stored answer this young is shown without starting a fresh read. */
+const FRESH_ENOUGH_MS = 60_000;
+
+/** While a fresh read lands in stages, what is stored is re-read this often. */
+export const STAGE_POLL_MS = 1_500;
+
+/** Whether any chain of `response` still has a fresh read running. */
+const staging = (response: PortfolioResponse | null) =>
+  !!response?.wallets.some((wallet) =>
+    wallet.chains.some((chain) => chain.stage && chain.stage !== "done"),
+  );
+
+/** Whether every chain of every wallet was read in full within
+ * `FRESH_ENOUGH_MS`. */
+const freshEnough = (response: PortfolioResponse | null) =>
+  !!response?.wallets.length &&
+  response.wallets.every((wallet) =>
+    wallet.chains.every(
+      (chain) =>
+        chain.coverage === "full" &&
+        Date.now() - chain.updated_at * 1000 < FRESH_ENOUGH_MS,
+    ),
+  );
+
+export type PortfolioStatus = "idle" | "loading" | "ready" | "failed";
+
+// A wallet change or confirmed transaction retires the whole session, including
+// follow-up work that has no request to abort yet.
+type ReadSession = {
+  key: string | null;
+  confirmed: boolean;
+  request?: AbortController;
+  poll?: AbortController;
+};
+
+export function usePortfolioReads({
+  client,
+  addresses,
+  commits,
+  open,
+}: {
+  client: AomiClient;
+  addresses: string[];
+  commits?: readonly CommitView[];
+  open: boolean;
+}) {
+  const loader = useMemo(() => apiLoader(client), [client]);
+  const key = addresses.join(",");
+  const active = useRef<ReadSession>({ key: null, confirmed: false });
+  const [data, setData] = useState<PortfolioResponse | null>(null);
+  const [status, setStatus] = useState<PortfolioStatus>("idle");
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  const [lastRead, setLastRead] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
+
+  const reset = useCallback((key: string | null, confirmed: boolean) => {
+    active.current.request?.abort();
+    active.current.poll?.abort();
+    active.current = { key, confirmed };
+  }, []);
+  useEffect(() => () => reset(null, false), [reset]);
+
+  const publish = useCallback((next: PortfolioResponse) => {
+    setData((last) => (last ? keepKnown(last, next) : next));
+  }, []);
+
+  const read = useCallback(
+    async (mode: "stored" | "fresh", revision?: string) => {
+      const session = active.current;
+      session.request?.abort();
+      if (!addresses.length) {
+        session.request = undefined;
+        setData({ wallets: [] });
+        setStatus("ready");
+        return null;
+      }
+
+      const request = new AbortController();
+      session.request = request;
+      const { signal } = request;
+      const fresh = mode === "fresh";
+      const confirmed = fresh && session.confirmed;
+      if (fresh) {
+        setRefreshing(true);
+        session.confirmed = false;
+      }
+      try {
+        const next = await loader(addresses, {
+          stored: !fresh,
+          confirmed,
+          revision,
+          signal,
+        });
+        if (signal.aborted || "unchanged" in next) return null;
+        // A stored poll that started before this answer cannot supersede it.
+        if (fresh) session.poll?.abort();
+        publish(next);
+        setStatus("ready");
+        setRefreshFailed(false);
+        return next;
+      } catch (error) {
+        if (
+          signal.aborted ||
+          (error instanceof DOMException && error.name === "AbortError")
+        )
+          return null;
+        setStatus((current) => (current === "ready" ? current : "failed"));
+        if (confirmed) session.confirmed = true;
+        if (fresh) setRefreshFailed(true);
+        return null;
+      } finally {
+        if (session.request === request) session.request = undefined;
+        if (fresh && !signal.aborted) {
+          setRefreshing(false);
+          setLastRead(Date.now());
+        }
+      }
+    },
+    [addresses, loader, publish],
+  );
+
+  const load = useCallback(() => {
+    const session = active.current;
+    if (session.key !== key) {
+      reset(key, session.confirmed);
+      const initial = active.current;
+      setRefreshing(false);
+      setRefreshFailed(false);
+      setLastRead(0);
+      setStatus((current) => (current === "ready" ? current : "loading"));
+      // Show stored data immediately. Only a recent full read avoids a refresh.
+      void read("stored").then((stored) => {
+        if (
+          initial === active.current &&
+          (initial.confirmed || !freshEnough(stored))
+        )
+          void read("fresh");
+      });
+      return;
+    }
+    if (
+      session.confirmed ||
+      (!session.request &&
+        Date.now() - lastRead >= FRESH_ENOUGH_MS &&
+        !freshEnough(data))
+    )
+      void read("fresh");
+  }, [data, key, lastRead, read, reset]);
+
+  useEffect(() => {
+    const session = active.current;
+    if (session.key === null || session.key === key) return;
+    if (open) load();
+    else {
+      reset(null, session.confirmed);
+      setRefreshing(false);
+    }
+  }, [key, load, open, reset]);
+
+  // A new confirmation bypasses the age limit now or on the next picker read.
+  const commitStates = useRef(new Map<string, string>());
+  useEffect(() => {
+    let confirmed = false;
+    for (const commit of commits ?? []) {
+      const before = commitStates.current.get(commit.commit_id);
+      if (commit.state === "confirmed" && before && before !== "confirmed")
+        confirmed = true;
+      commitStates.current.set(commit.commit_id, commit.state);
+    }
+    if (!confirmed) return;
+    reset(active.current.key, true);
+    if (open) void read("fresh");
+    else setRefreshing(false);
+  }, [commits, open, read, reset]);
+
+  const updating = refreshing || staging(data);
+  const revision = data?.revision;
+  useEffect(() => {
+    if (!open || !updating || !addresses.length) return;
+    let stopped = false;
+    let timer = setTimeout(poll, STAGE_POLL_MS);
+    async function poll() {
+      const session = active.current;
+      const request = new AbortController();
+      session.poll = request;
+      const { signal } = request;
+      try {
+        const next = await loader(addresses, {
+          stored: true,
+          revision,
+          signal,
+        });
+        if (!signal.aborted && !("unchanged" in next)) publish(next);
+      } catch {
+        // A failed poll keeps the last snapshot. Try again after the interval.
+      } finally {
+        if (session.poll === request) session.poll = undefined;
+        if (!stopped) timer = setTimeout(poll, STAGE_POLL_MS);
+      }
+    }
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      active.current.poll?.abort();
+    };
+  }, [addresses, loader, open, publish, revision, updating]);
+
+  // The cooldown never blocks a retry after a failed first read.
+  const canRefresh =
+    !refreshing && (!data || now - lastRead >= REFRESH_EVERY_MS);
+  useEffect(() => {
+    if (canRefresh || refreshing) return;
+    const timer = setTimeout(
+      () => setNow(Date.now()),
+      Math.max(0, lastRead + REFRESH_EVERY_MS - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [canRefresh, lastRead, refreshing]);
+
+  const refresh = useCallback(() => {
+    if (refreshing || (data && Date.now() - lastRead < REFRESH_EVERY_MS))
+      return false;
+    setNow(Date.now());
+    void read("fresh");
+    return true;
+  }, [data, lastRead, read, refreshing]);
+
+  const onOpen = useCallback(() => {
+    load();
+    // A different device may have changed a choice since the last visit.
+    if (!active.current.request && revision) void read("stored", revision);
+  }, [load, read, revision]);
+
+  const chooseToken = useCallback(
+    async (token: PortfolioToken, choice: PortfolioTokenChoice) => {
+      const session = active.current;
+      await client.setPortfolioTokenChoice(token.chain, token.address, choice);
+      if (session !== active.current) return;
+      // Refresh counts without cancelling a fresh read or losing Undo on error.
+      try {
+        const snapshot = await client.getPortfolio({
+          wallets: addresses,
+          stored: true,
+        });
+        if (session !== active.current) return;
+        session.poll?.abort();
+        publish(snapshot);
+        setRefreshFailed(false);
+      } catch {
+        if (session === active.current) setRefreshFailed(true);
+      }
+    },
+    [addresses, client, publish],
+  );
+
+  const forget = useCallback((address: string) => {
+    setData(
+      (last) =>
+        last && {
+          wallets: last.wallets.filter(
+            (wallet) => addressKey(wallet.wallet) !== addressKey(address),
+          ),
+        },
+    );
+  }, []);
+
+  return {
+    data,
+    status,
+    refreshing,
+    updating,
+    refreshFailed,
+    canRefresh,
+    refresh,
+    load,
+    onOpen,
+    chooseToken,
+    forget,
+  };
+}

@@ -2,10 +2,13 @@
 
 import { cn } from "@/lib/cn";
 import { useRef, type KeyboardEvent, type ReactNode } from "react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui/tooltip";
 
 export type SegmentedOption<T extends string> = {
   value: T;
   label: ReactNode;
+  /** An icon-only segment's name: its accessible name and its tooltip. */
+  tooltip?: string;
   disabled?: boolean;
 };
 
@@ -89,7 +92,7 @@ export function Segmented<T extends string>({
     >
       {options.map((option, index) => {
         const checked = index === selectedIndex;
-        return (
+        const button = (
           <button
             key={option.value}
             ref={(node) => {
@@ -98,6 +101,7 @@ export function Segmented<T extends string>({
             type="button"
             role="radio"
             aria-checked={checked}
+            aria-label={option.tooltip}
             disabled={!enabled(index)}
             tabIndex={index === tabStop ? 0 : -1}
             onClick={() => select(index)}
@@ -113,6 +117,16 @@ export function Segmented<T extends string>({
           >
             {option.label}
           </button>
+        );
+        return option.tooltip ? (
+          <Tooltip key={option.value}>
+            <TooltipTrigger asChild>{button}</TooltipTrigger>
+            <TooltipContent side="bottom" sideOffset={6}>
+              {option.tooltip}
+            </TooltipContent>
+          </Tooltip>
+        ) : (
+          button
         );
       })}
     </div>

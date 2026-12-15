@@ -64,7 +64,7 @@ function NotificationToast({
       <button
         type="button"
         aria-label="Close notification"
-        className="text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg focus-visible:ring-aomi-accent absolute right-2.5 top-2.5 inline-flex h-6 w-6 items-center justify-center rounded-full type-control opacity-70 transition-colors focus-visible:outline-none focus-visible:ring-2 group-hover:opacity-100"
+        className="text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg focus-visible:ring-aomi-ring absolute right-2.5 top-2.5 inline-flex h-6 w-6 items-center justify-center rounded-full type-control opacity-70 transition-colors focus-visible:outline-none focus-visible:ring-2 group-hover:opacity-100"
         onClick={() => {
           dismissNotification(notification.id);
         }}

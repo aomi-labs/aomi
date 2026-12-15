@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import Screen from "@/features/settings/settings-overview";
+import Screen from "@/features/settings/settings-section";
 
 export const Route = createFileRoute("/_control/settings/")({
-  component: () => <Screen />,
+  component: () => <Screen params={{ section: "general" }} />,
 });

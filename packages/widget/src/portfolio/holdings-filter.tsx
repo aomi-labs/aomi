@@ -1,0 +1,241 @@
+import { tokenChainLabel } from "@aomi-labs/client";
+import { useState, type ReactNode } from "react";
+import { BrandMark } from "@/account/account-management/controls";
+import {
+  BankIcon,
+  CaretDownIcon,
+  CheckIcon,
+  CoinsIcon,
+  FunnelSimpleIcon,
+  StackIcon,
+  WalletIcon,
+} from "@/icons/ui-icons";
+import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
+import {
+  activeLeg,
+  deploymentKey,
+  legSymbol,
+  shortKey,
+  type ChainValue,
+  type PortfolioView,
+} from "./model";
+import {
+  packageName,
+  walletTitle,
+  type PortfolioWalletInfo,
+} from "@aomi-labs/client/trace";
+import { chainMark, PositionMarkIcon, TokenMark } from "./parts";
+
+export const allHoldings = {
+  token: "all",
+  protocol: "all",
+  wallet: "all",
+  chain: "all",
+};
+export type Filters = typeof allHoldings;
+type Option = {
+  label: string;
+  mark: ReactNode;
+  detail?: string;
+  unnamed?: boolean;
+};
+
+// Match a position leg to the same deployment in a grouped balance. A ticker
+// alone cannot identify a token, especially for positions without wallet dust.
+export function holdingOptions(
+  view: PortfolioView | null,
+  names: ReadonlyMap<string, string>,
+) {
+  const token = new Map<string, Option>();
+  const protocol = new Map<string, Option>();
+  const deployments = new Map<string, string>();
+  const tokenId = (chain: string, asset: string) => {
+    const key = chain + "/" + asset;
+    return deployments.get(key) ?? key;
+  };
+  for (const group of view?.tokens ?? []) {
+    for (const row of group.rows)
+      deployments.set(deploymentKey(row.token), group.group);
+    token.set(group.group, {
+      label: group.symbol,
+      mark: (
+        <TokenMark icon={group.icon} symbol={group.symbol} className="size-4" />
+      ),
+      detail: group.name ?? undefined,
+    });
+  }
+  for (const row of view?.positions ?? []) {
+    const p = row.position;
+    if (!protocol.has(p.package))
+      protocol.set(p.package, {
+        label: packageName(p.package, names),
+        mark: <PositionMarkIcon row={row} className="size-4" />,
+      });
+    for (const leg of p.legs) {
+      if (!activeLeg(leg)) continue;
+      const id = tokenId(p.chain, leg.asset);
+      if (!token.has(id))
+        token.set(id, {
+          label: legSymbol(leg),
+          unnamed: !leg.symbol,
+          mark: (
+            <TokenMark icon={leg.icon} symbol={leg.symbol} className="size-4" />
+          ),
+          detail: leg.symbol
+            ? tokenChainLabel(p.chain) + " · " + shortKey(leg.asset)
+            : tokenChainLabel(p.chain),
+        });
+    }
+  }
+  const byName = (items: Map<string, Option>) =>
+    new Map(
+      [...items].sort(
+        (a, b) =>
+          Number(!!a[1].unnamed) - Number(!!b[1].unnamed) ||
+          a[1].label.localeCompare(b[1].label),
+      ),
+    );
+  return { token: byName(token), protocol: byName(protocol), tokenId };
+}
+
+const fields = [
+  ["token", "Token", CoinsIcon],
+  ["protocol", "Protocol", BankIcon],
+  ["wallet", "Wallet", WalletIcon],
+  ["chain", "Chain", StackIcon],
+] as const;
+
+export function HoldingsFilter({
+  options,
+  wallets,
+  chains,
+  value,
+  onChange,
+}: {
+  options: ReturnType<typeof holdingOptions>;
+  wallets: PortfolioWalletInfo[];
+  chains: ChainValue[];
+  value: Filters;
+  onChange: (value: Filters) => void;
+}) {
+  const [expanded, setExpanded] = useState<keyof Filters | null>(null);
+  const count = fields.filter(([key]) => value[key] !== "all").length;
+  const choices: Record<keyof Filters, Map<string, Option>> = {
+    token: options.token,
+    protocol: options.protocol,
+    wallet: new Map(
+      wallets.map((w) => [
+        w.id,
+        {
+          label: walletTitle(w),
+          mark: <BrandMark brand={w.brand ?? "Wallet"} size={15} box={16} />,
+        },
+      ]),
+    ),
+    chain: new Map(
+      chains.map(({ chain }) => [
+        chain,
+        { label: tokenChainLabel(chain), mark: chainMark(chain) },
+      ]),
+    ),
+  };
+  const entries = (key: keyof Filters): [string, Option][] => [
+    ["all", { label: "All " + key + "s", mark: null }],
+    ...choices[key],
+  ];
+  const row =
+    "aomi-menu-row type-row flex w-full items-center gap-2.5 px-3 py-2 font-normal";
+  return (
+    <Popover onOpenChange={() => setExpanded(null)}>
+      <PopoverTrigger
+        aria-label="Filter holdings"
+        title="Filter holdings"
+        className="aomi-icon-trigger text-aomi-muted relative ml-auto size-8 shrink-0"
+      >
+        <FunnelSimpleIcon className="size-[18px]" />
+        {count > 0 && (
+          <span className="bg-aomi-accent-strong text-aomi-bg type-label absolute -right-0.5 -top-0.5 grid size-4 place-items-center rounded-full font-medium">
+            {count}
+          </span>
+        )}
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
+        aria-label="Filter holdings"
+        className="max-h-[var(--radix-popover-content-available-height)] w-72 overflow-y-auto p-[5px]"
+      >
+        <div className="type-meta border-aomi-border mx-2 mb-1 flex items-center justify-between border-b px-1 py-2 font-medium">
+          Filters
+          <button
+            type="button"
+            className="text-aomi-muted hover:text-aomi-fg disabled:opacity-40"
+            disabled={!count}
+            onClick={() => {
+              onChange(allHoldings);
+              setExpanded(null);
+            }}
+          >
+            Clear all
+          </button>
+        </div>
+        {fields.map(([key, label, Icon]) => {
+          const open = expanded === key;
+          const selected = choices[key].get(value[key]);
+          return (
+            <div key={key}>
+              <button
+                type="button"
+                className={row}
+                aria-expanded={open}
+                onClick={() => setExpanded(open ? null : key)}
+              >
+                <Icon className="size-4 shrink-0" />
+                {label}
+                <span className="text-aomi-muted ml-auto truncate">
+                  {selected?.label ??
+                    (value[key] === "all" ? "All" : "Unavailable")}
+                </span>
+                <CaretDownIcon
+                  className={
+                    open ? "size-3 shrink-0 rotate-180" : "size-3 shrink-0"
+                  }
+                />
+              </button>
+              {open && (
+                <div
+                  role="group"
+                  aria-label={label}
+                  className="border-aomi-border ml-5 max-h-56 overflow-y-auto overscroll-contain border-l pl-1"
+                >
+                  {entries(key).map(([id, item]) => (
+                    <button
+                      type="button"
+                      key={id}
+                      aria-pressed={value[key] === id}
+                      className={row}
+                      onClick={() => {
+                        onChange({ ...value, [key]: id });
+                        setExpanded(null);
+                      }}
+                    >
+                      {item.mark}
+                      <span className="truncate">{item.label}</span>
+                      {item.detail && (
+                        <span className="type-label text-aomi-muted min-w-0 flex-1 truncate text-left">
+                          {item.detail}
+                        </span>
+                      )}
+                      {value[key] === id && (
+                        <CheckIcon className="ml-auto size-4 shrink-0" />
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </PopoverContent>
+    </Popover>
+  );
+}

@@ -486,8 +486,16 @@ export class ClientSession {
   async fetchCurrentState(): Promise<void> {
     const page = await this.sync();
     if (this.isTerminal()) this.finish();
-    else if (this.turnState && this.turnState !== "awaiting_action") {
-      this.startStreaming();
+    else if (this.turnState) {
+      // A restored question can expire or be answered in another tab.
+      // Keep listening for the action revision and the following turn state.
+      const lastAction = this.events.findLast(
+        (event) => event.type === "action" && event.turn_id === this.turnId,
+      );
+      if (
+        this.turnState !== "awaiting_action" ||
+        (lastAction?.type === "action" && lastAction.request.type === "user_input")
+      ) this.startStreaming();
     }
     if (page.has_more) this.startStreaming();
   }
@@ -951,18 +959,8 @@ export class ClientSession {
             if (event.message_key) {
               this.liveMessages.delete(event.message_key);
               this.liveRevisions.delete(event.message_key);
-              if (this.isCallbackResponse(event)) {
-                // The final stream is promoted from a temporary key of this
-                // callback turn (`:draft:<id>` or `:trace:<id>`) to the durable
-                // response key. Retire those drafts; earlier commentary has
-                // its own durable message and remains visible.
-                for (const key of this.liveMessages.keys()) {
-                  if (key.startsWith(`${event.turn_id}:`)) {
-                    this.liveMessages.delete(key);
-                    this.liveRevisions.delete(key);
-                  }
-                }
-              }
+              if (event.turn_id && this.isCallbackResponse(event))
+                this.retireCallbackDrafts(event.turn_id);
             }
             this.applyMessage(event);
             if (event.message_key?.includes(":steer:")) {
@@ -1192,7 +1190,8 @@ export class ClientSession {
       return false;
     }
     this.events.splice(index, 1);
-    this.eventIds.delete(current.event_id);
+    // Only the latest revision is displayed. Stop and cursor recovery replay
+    // earlier revisions, so their durable event IDs must remain seen.
     const insertion = this.events.findIndex(
       (event) => event.sequence > action.sequence,
     );
@@ -1262,6 +1261,17 @@ export class ClientSession {
     }
   }
 
+  // The live response can arrive before the ledger page. It replaces this
+  // callback's temporary stream on either path, even after a reconnect.
+  private retireCallbackDrafts(turn: string): void {
+    for (const [key, message] of this.liveMessages) {
+      if (message.turn_id === turn && key !== `${turn}:response`) {
+        this.liveMessages.delete(key);
+        this.liveRevisions.delete(key);
+      }
+    }
+  }
+
   private applyLiveMessage(value: unknown): void {
     const frame = value as {
       turn_id?: string;
@@ -1300,6 +1310,11 @@ export class ClientSession {
       )
     )
       return;
+    if (frame.turn_id?.startsWith("broadcast-terminal:")) {
+      const response = `${frame.turn_id}:response`;
+      if (key === response) this.retireCallbackDrafts(frame.turn_id);
+      else if (this.liveMessages.has(response)) return;
+    }
     if (message.content.trim()) this.recordTextReceipt();
     this.liveRevisions.set(key, frame.revision!);
     this.liveMessages.set(key, {
@@ -1317,7 +1332,9 @@ export class ClientSession {
       content: message.content,
       is_streaming: true,
     });
-    this.scheduleLivePublish();
+    // A final frame replaces its draft immediately, even inside a coalesced burst.
+    if (message.is_streaming === false) this.publish();
+    else this.scheduleLivePublish();
   }
 
   private resumeCompletedCallbacks(): void {

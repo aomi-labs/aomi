@@ -119,7 +119,7 @@ const building = {
     variadic: true,
   }),
 };
-const rootFlag = text("Folder with the root aomi.toml (default .)", {
+const rootFlag = text("Folder with the root aomi.yaml (default .)", {
   placeholder: "dir",
 });
 const packageFlag = text(
@@ -742,6 +742,12 @@ const commands = {
       [arg("Project folder (default .)", "dir", true)],
       build.init,
     ),
+    manifest: command(
+      "List package folders or show the project manifest as JSON",
+      { ...json, root: rootFlag },
+      [],
+      build.manifest,
+    ),
     new: routes("Add a package or an agent to the project", {
       package: command(
         "A text-only package under packages/",
@@ -756,7 +762,7 @@ const commands = {
         build.create("agent"),
       ),
     }),
-    contracts: routes("A package's [contracts] entries", {
+    contracts: routes("A package's contracts", {
       add: command(
         "Add an ABI or IDL from Aomi's registry, or --file",
         {
@@ -787,10 +793,21 @@ const commands = {
       ),
     }),
     gen: command(
-      "Write generated/ from the package's [contracts] sections",
+      "Write generated/ from the package's contracts",
       { ...json, root: rootFlag, package: packageFlag },
       [],
       build.gen,
+    ),
+    migrate: command(
+      "Convert a 1.x package or project (aomi.toml) to aomi.yaml",
+      {
+        ...json,
+        out: text("Write the converted copy here instead of in place", {
+          placeholder: "dir",
+        }),
+      },
+      [arg("Package or project folder (default .)", "dir", true)],
+      build.migrate,
     ),
     check: command(
       "Check a package folder or bundle and show its version and provenance",

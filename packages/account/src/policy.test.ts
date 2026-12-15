@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { authorize, mcpGrantBudget, MCP_TOOL_SCOPES, resourcePolicies, resourcesFor, withScopeLadder } from "./policy";
+import { authorize, mcpGrantBudget, MCP_TOOL_SCOPES, resourcePolicies, resourcesFor, ROUTES, withScopeLadder } from "./policy";
 
 const resources = resourcesFor("https://aomi.chat", "mcp.aomi.dev");
 const policyFor = (resource: string) =>
@@ -29,5 +29,14 @@ describe("an MCP grant's budget", () => {
     expect(mcpGrantBudget(["mcp", "aomi:act"])).toEqual({ microusd: 20_000_000, period: "day" });
     expect(mcpGrantBudget(["mcp", "aomi:execute"])).toEqual({ microusd: 20_000_000, period: "day" });
     expect(mcpGrantBudget(["mcp", "aomi:read"])).toBeUndefined();
+  });
+});
+
+describe("portfolio inventory", () => {
+  const methods = (url: string) => ROUTES.find(({ path }) => path.test(url))?.methods;
+  it("allows guest reads and reserves token choices for signed-in accounts", () => {
+    expect(methods("/v1/portfolio/tokens")).toEqual({ GET: { capability: "chat", anonymous: true } });
+    expect(methods("/v1/portfolio/token-choice")).toEqual({ POST: { capability: "account" } });
+    expect(methods("/v1/portfolio/tokens/other")).toBeUndefined();
   });
 });

@@ -2,6 +2,7 @@ import type {
   SessionAction as Action,
   CommitController,
   CommitView,
+  Display,
   Event,
 } from "@aomi-labs/client";
 import {
@@ -9,17 +10,12 @@ import {
   normalizeSolanaCluster,
   summarizeSimulation,
 } from "@aomi-labs/client";
+import { bridgeStatus } from "./bridge";
 import { selectTaskRuns } from "@aomi-labs/react";
-import {
-  bridgeStatus,
-  messageChainId,
-  packageOf,
-  unwrapToolStep,
-} from "@aomi-labs/client/trace";
 import { svmTransactionLabel } from "./transaction-label";
 
-type RecordValue = Record<string, unknown>;
 type BridgeStatus = NonNullable<ReturnType<typeof bridgeStatus>>;
+type RecordValue = Record<string, unknown>;
 export type ActivityTransaction = {
   id: string;
   sequence?: number;
@@ -27,6 +23,10 @@ export type ActivityTransaction = {
   family: "evm" | "svm";
   label: string;
   kind: string;
+  /** The heading and icon key of what this card stands for (`faceOf`). */
+  face?: { title: string; icon?: string };
+  /** The staging step's display, when that step staged only this card. */
+  display?: Display;
   chainId?: number;
   cluster?: string;
   raw: RecordValue;
@@ -99,11 +99,11 @@ const ids = (value: unknown): number[] =>
   Array.isArray(value)
     ? value.filter((id): id is number => typeof id === "number")
     : [];
-/** The pending ids a staged record stands for: a Solana bundle lists its
- * instructions' ids, every other record names one. */
 /** Staged rows and commits may spell a cluster differently. */
 const clusterRef = (value?: string) => normalizeSolanaCluster(value) ?? value;
 
+/** The pending ids a staged record stands for: a Solana bundle lists its
+ * instructions' ids, every other record names one. */
 const stagedIds = (tx: RecordValue): number[] => {
   if (Array.isArray(tx.pending_ix_ids)) return ids(tx.pending_ix_ids);
   const id = number(tx.pending_tx_id) ?? number(tx.pending_ix_id);
@@ -121,10 +121,48 @@ function instructionBundle(items: unknown[]): RecordValue | undefined {
   };
 }
 
+/** A tool result without the envelopes the host may wrap it in. */
+function unwrapResult(value: unknown): RecordValue | undefined {
+  const result = record(value);
+  if (!result || result.is_error === true || "error" in result) return result;
+  if ("__aomi_tool_value" in result)
+    return unwrapResult(result.__aomi_tool_value);
+  if ("__aomi_tool_return" in result)
+    return unwrapResult(result.__aomi_tool_return);
+  if (
+    ("__aomi_tool_routes" in result || "RoutedToolReturn" in result) &&
+    "value" in result
+  )
+    return unwrapResult(result.value);
+  return result;
+}
+
+/** The package an activated id belongs to: a hosted package's skill
+ * (`<publisher>/<package>/<skill>`) names its package, any other id is one. */
+const packageOf = (id: string): string =>
+  id.split("/").length === 3 ? id.slice(0, id.lastIndexOf("/")) : id;
+
+/**
+ * The network a message signature is for, only when the message itself names
+ * it: an EIP-712 `domain.chainId`. A commit's own chain id is the wallet's
+ * active chain for a plain-text message, so it never counts.
+ */
+function messageChainId(commit: CommitView): number | undefined {
+  const payloads = record(record(commit.review)?.request)?.payloads;
+  for (const payload of Array.isArray(payloads) ? payloads : []) {
+    const raw = record(record(record(payload)?.typed_data)?.domain)?.chainId;
+    const chainId =
+      typeof raw === "string" && /^\d+$/.test(raw) ? Number(raw) : raw;
+    if (typeof chainId === "number" && Number.isSafeInteger(chainId) && chainId)
+      return chainId;
+  }
+  return undefined;
+}
+
 /** Only complete tool records are projected; streamed child previews are not authoritative. */
 function toolRecord(
   event: Event,
-): { name: string; result: RecordValue } | undefined {
+): { name: string; result: RecordValue; display?: Display } | undefined {
   let name: string, result: unknown;
   if (event.type === "message" && event.tool_result) {
     name = event.tool_name ?? event.tool_result[0];
@@ -133,8 +171,10 @@ function toolRecord(
     name = event.tool_name;
     result = record(event.result);
   } else return;
-  const unwrapped = unwrapToolStep({ toolName: name, result }).resultRecord;
-  return unwrapped ? { name, result: unwrapped } : undefined;
+  const unwrapped = unwrapResult(result);
+  return unwrapped
+    ? { name, result: unwrapped, display: event.display }
+    : undefined;
 }
 
 /** A card's fields for transaction `index` of a wallet request. */
@@ -278,6 +318,18 @@ export function selectActivity(
   const checks: BridgeStatus[] = [];
   const actions = new Map<string, Action>();
   const actionOrder = new Map<string, number>();
+  // Pending ids are unique per family and thread across networks, not scoped
+  // to the turn that staged them, so replay removes the same drafts. A Solana
+  // bundle goes when any of its instructions does: what is left is not the
+  // transaction that was staged.
+  const discard = (family: "evm" | "svm", gone: readonly number[]) => {
+    for (const [key, tx] of staged)
+      if (
+        tx.family === family &&
+        stagedIds(tx.raw).some((id) => gone.includes(id))
+      )
+        staged.delete(key);
+  };
   for (const event of ordered) {
     if (event.type === "action") {
       if (event.request.type === "user_input") continue;
@@ -288,8 +340,17 @@ export function selectActivity(
       continue;
     }
     const tool = toolRecord(event);
-    if (!tool || tool.result.error || tool.result.is_error === true) continue;
-    const { name, result } = tool;
+    if (!tool) continue;
+    const { name, result, display } = tool;
+    // The host discards a failed step's drafts and names them on the failed
+    // call's result (`step_discarded`), error or not.
+    if (Array.isArray(result.step_discarded))
+      for (const entry of result.step_discarded) {
+        const value = record(entry);
+        if (value?.chain_kind === "evm" || value?.chain_kind === "svm")
+          discard(value.chain_kind, ids(value.ids));
+      }
+    if (result.error || result.is_error === true) continue;
     if (name === "bridge_status") {
       if (
         event.type === "tool_update" ||
@@ -330,19 +391,7 @@ export function selectActivity(
             : fallback;
     const family = familyOf(result, name.startsWith("svm_") ? "svm" : "evm");
     if (name === "evm_discard_tx" || name === "svm_discard_tx") {
-      const discarded = new Set(ids(result.discarded));
-      // Pending ids are unique per family and thread across networks, not
-      // scoped to the turn that staged them. Replay removes the same drafts.
-      for (const [key, tx] of staged) {
-        const pendingId =
-          number(tx.raw.pending_tx_id) ?? number(tx.raw.pending_ix_id);
-        if (
-          tx.family === family &&
-          pendingId != null &&
-          discarded.has(pendingId)
-        )
-          staged.delete(key);
-      }
+      discard(family, ids(result.discarded));
       continue;
     }
     // Protocol staging tools list their pending txs under `staged`; the
@@ -352,6 +401,8 @@ export function selectActivity(
       : Array.isArray(result.instructions)
         ? [instructionBundle(result.instructions)]
         : [record(result.tx) ?? record(result.ix) ?? result];
+    // A step's display speaks for its record only when it staged one.
+    const own = stagedRecords.length === 1 ? display : undefined;
     for (const raw of stagedRecords) {
       const tx = record(raw);
       if (!tx) continue;
@@ -366,11 +417,9 @@ export function selectActivity(
           sequence: previous?.sequence ?? event.sequence,
           turnId: event.turn_id,
           family: txFamily,
-          label:
-            string(tx.label) ??
-            string(tx.description) ??
-            `Transaction ${pendingId}`,
+          label: string(tx.label) ?? string(tx.description) ?? "",
           kind: string(tx.kind) ?? "transaction",
+          display: own,
           chainId: number(tx.chain_id),
           cluster: string(tx.cluster),
           raw: tx,
@@ -386,26 +435,6 @@ export function selectActivity(
           byId.set(`${event.turn_id}:${txFamily}:${member}`, item);
       }
     }
-    // Retired Jupiter tool: its staged ids came back as `ix_ids`.
-    if (name === "jupiter_prepare_swap")
-      for (const id of ids(result.ix_ids)) {
-        const key = `${event.turn_id}:svm:${id}`;
-        if (!staged.has(key)) {
-          const item: ActivityTransaction = {
-            id: key,
-            sequence: event.sequence,
-            turnId: event.turn_id,
-            family: "svm",
-            label: string(result.description) ?? "Jupiter swap instruction",
-            kind: "swap",
-            cluster: string(result.cluster),
-            raw: { ...result, pending_ix_id: id },
-            stage: "staged",
-          };
-          staged.set(key, item);
-          byId.set(key, item);
-        }
-      }
     const sim = record(result.simulation);
     if (sim) {
       const affected = ids(
@@ -505,6 +534,17 @@ export function selectActivity(
         if (request.type === "execute_svm") {
           const assembled = request.transactions[index];
           match.label = svmTransactionLabel(assembled, match.label);
+          // The surviving row stands for every staged id it absorbed, so its
+          // commit's declared sources still find it (`owns`).
+          if (matches.length > 1) {
+            match.raw = {
+              ...match.raw,
+              pending_ix_ids: [
+                ...new Set(matches.flatMap((tx) => stagedIds(tx.raw))),
+              ],
+            };
+            match.display = undefined;
+          }
           for (const duplicate of matches.slice(1))
             transactions.splice(transactions.indexOf(duplicate), 1);
         }
@@ -522,6 +562,9 @@ export function selectActivity(
       });
     }
   }
+  // The staged ids each commit declares, so a card knows whether it stands
+  // for all of its commit even when the event page holds only some legs.
+  const declared = new Map<string, number[]>();
   for (const commit of commits) {
     // The staged ids a commit carries: its batch's own sources, else its stage
     // id `<family>:<id>,<id>…` (a single commit, such as a Solana Ask).
@@ -540,6 +583,7 @@ export function selectActivity(
           .filter((part) => part !== "")
           .map(Number)
           .filter(Number.isInteger);
+    declared.set(commit.commit_id, sourceIds);
     for (const sourceId of sourceIds) {
       const match = transactions.find((tx) => {
         const sameChain =
@@ -555,7 +599,12 @@ export function selectActivity(
       if (match) {
         match.stage = "committed";
         match.commit = commit;
-        if (commit.state !== "confirmed" || !commit.transaction_id) continue;
+        if (
+          !match.bridge ||
+          commit.state !== "confirmed" ||
+          !commit.transaction_id
+        )
+          continue;
         const source =
           match.family === "svm" ? clusterRef(match.cluster) : match.chainId;
         for (const check of checks) {
@@ -598,7 +647,7 @@ export function selectActivity(
         // Only a chain the message names; the commit's own is the wallet's.
         ...(commit.chain_family === "svm"
           ? { cluster: commit.chain_ref }
-          : { chainId: messageChainId([commit as unknown as RecordValue]) }),
+          : { chainId: messageChainId(commit) }),
         raw: {},
       });
       continue;
@@ -612,6 +661,24 @@ export function selectActivity(
       ...requestCard(target, leg ? 0 : (commit.batch?.index ?? 0)),
     });
   }
+  const claims = new Map<string, number>();
+  for (const tx of transactions)
+    if (tx.commit)
+      claims.set(
+        tx.commit.commit_id,
+        (claims.get(tx.commit.commit_id) ?? 0) + 1,
+      );
+  // A card owns its commit when it is the commit's only card and stands for
+  // every source the commit declares (a commit's own row always does).
+  const owns = (tx: ActivityTransaction) => {
+    const id = tx.commit?.commit_id ?? "";
+    if (claims.get(id) !== 1) return false;
+    const sources = declared.get(id) ?? [];
+    if (sources.length <= 1 || tx.id.startsWith("commit:")) return true;
+    const staged = stagedIds(tx.raw);
+    return sources.every((source) => staged.includes(source));
+  };
+  for (const tx of transactions) tx.face = faceOf(tx, owns(tx));
   return {
     turnId,
     agents: Object.values(selectTaskRuns(ordered)),
@@ -622,6 +689,24 @@ export function selectActivity(
     transactions: transactions.filter(
       (tx) => tx.turnId === turnId || tx.action?.state === "pending",
     ),
+  };
+}
+
+/**
+ * A card's heading and icon, from one source: the commit's display when the
+ * card is the commit's only row; else the card's own label (a leg of a shared
+ * commit keeps its own); else the display of the step that staged just it.
+ */
+export function faceOf(
+  tx: ActivityTransaction,
+  ownsCommit: boolean,
+): NonNullable<ActivityTransaction["face"]> {
+  const commit = ownsCommit ? tx.commit?.display : undefined;
+  if (commit) return { title: commit.title.done, icon: commit.icon };
+  const label = tx.label.split("\n")[0]!.trim();
+  return {
+    title: label || tx.display?.title.done || "",
+    icon: tx.display?.icon,
   };
 }
 

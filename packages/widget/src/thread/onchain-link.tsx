@@ -95,27 +95,13 @@ export function OnchainLink({
       </a>
     );
   }
-  const explorerHost = new URL(explorer.href).hostname;
-  const Icon =
-    explorerHost === "solscan.io"
-      ? SolscanIcon
-      : [
-            "etherscan.io",
-            "robin.etherscan.io",
-            "basescan.org",
-            "arbiscan.io",
-            "optimistic.etherscan.io",
-            "bscscan.com",
-            "polygonscan.com",
-          ].includes(explorerHost)
-        ? EtherscanIcon
-        : ArrowSquareOutIcon;
+  const Icon = explorerIcon(explorer);
   return (
     <a
       href={explorer.href}
       {...props}
       className={cn(
-        "aui-md-a text-aomi-accent mx-0.5 inline max-w-full font-medium no-underline underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2",
+        "aui-md-a text-aomi-accent-strong mx-0.5 inline-block max-w-full font-[450] no-underline underline-offset-2 [overflow-wrap:anywhere] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2",
         className,
       )}
       target="_blank"
@@ -123,10 +109,27 @@ export function OnchainLink({
     >
       <Icon
         aria-hidden="true"
-        className="mr-1 inline-block size-3.5 align-[-0.175em]"
+        className="mr-[0.21em] inline-block size-[0.9em] align-[-0.095em]"
       />
       <span className="break-words">{children}</span>
       <span className="sr-only"> on {explorer.chainName} explorer</span>
     </a>
   );
+}
+
+export function explorerIcon(explorer: ExplorerLink) {
+  const explorerHost = new URL(explorer.href).hostname;
+  return explorerHost === "solscan.io"
+    ? SolscanIcon
+    : [
+          "etherscan.io",
+          "robin.etherscan.io",
+          "basescan.org",
+          "arbiscan.io",
+          "optimistic.etherscan.io",
+          "bscscan.com",
+          "polygonscan.com",
+        ].includes(explorerHost)
+      ? EtherscanIcon
+      : ArrowSquareOutIcon;
 }

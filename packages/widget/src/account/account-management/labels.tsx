@@ -49,7 +49,7 @@ export function AgentLabel({
   return (
     <span className="inline-flex items-center gap-1 whitespace-nowrap align-[-2px] font-sans">
       {Icon ? (
-        <Icon aria-hidden className="size-3.5 shrink-0 rounded-full" />
+        <Icon aria-hidden className="size-3.5 shrink-0" />
       ) : (
         <SquaresFourIcon aria-hidden className="size-3 shrink-0" />
       )}

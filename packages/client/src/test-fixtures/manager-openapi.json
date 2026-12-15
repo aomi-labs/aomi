@@ -488,6 +488,19 @@
         ]
       }
     },
+    "/api/tokens": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [],
+        "x-aomi-auth": [
+          "builder"
+        ]
+      }
+    },
     "/api/packages/{name}": {
       "get": {
         "responses": {
@@ -537,6 +550,20 @@
         "x-aomi-auth": [
           "builder",
           "package:promote"
+        ]
+      }
+    },
+    "/api/packages/{name}/listing": {
+      "put": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [],
+        "x-aomi-auth": [
+          "builder",
+          "package:publish"
         ]
       }
     },
@@ -787,6 +814,45 @@
       }
     },
     "/api/operator/packages/{publisher}/{name}/rename": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [],
+        "x-aomi-auth": [
+          "admin"
+        ]
+      }
+    },
+    "/api/operator/packages/{publisher}/{name}/unverify": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [],
+        "x-aomi-auth": [
+          "admin"
+        ]
+      }
+    },
+    "/api/operator/packages/{publisher}/{name}/delist": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [],
+        "x-aomi-auth": [
+          "admin"
+        ]
+      }
+    },
+    "/api/operator/packages/{publisher}/{name}/relist": {
       "post": {
         "responses": {
           "200": {

@@ -9,6 +9,9 @@ import {
 } from "viem";
 import {
   arbitrum,
+  avalanche,
+  bsc,
+  hyperEvm,
   arcTestnet,
   base,
   baseSepolia,
@@ -109,6 +112,9 @@ const VERIFY_CHAINS: readonly Chain[] = [
   linea,
   lineaSepolia,
   megaeth,
+  avalanche,
+  bsc,
+  hyperEvm,
   // This workspace's viem version does not yet export Arc Mainnet.
   defineChain({
     id: 5042,
@@ -143,6 +149,9 @@ const RPC_ENV_BY_CHAIN: Record<number, readonly string[]> = {
   [linea.id]: ["LINEA_RPC_URL"],
   [lineaSepolia.id]: ["LINEA_SEPOLIA_RPC_URL"],
   [megaeth.id]: ["MEGAETH_RPC_URL"],
+  [avalanche.id]: ["AVALANCHE_RPC_URL"],
+  [bsc.id]: ["BSC_RPC_URL"],
+  [hyperEvm.id]: ["HYPEREVM_RPC_URL"],
 };
 
 // Alchemy network slugs, mirroring ALCHEMY_CHAIN_SLUGS in `@aomi-labs/client`
@@ -158,6 +167,9 @@ const ALCHEMY_SLUG_BY_CHAIN: Record<number, string> = {
   [linea.id]: "linea-mainnet",
   [lineaSepolia.id]: "linea-sepolia",
   [megaeth.id]: "megaeth-mainnet",
+  [avalanche.id]: "avax-mainnet",
+  [bsc.id]: "bnb-mainnet",
+  [hyperEvm.id]: "hyperliquid-mainnet",
 };
 
 function rpcUrlForChain(chain: Chain): string | undefined {

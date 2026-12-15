@@ -13,7 +13,6 @@ import { fileGrants } from "../node";
 import { viemSigner } from "../viem";
 import type { AomiOAuthGrant, AomiOAuthGrantManager } from "../authorization";
 import type { CommitView } from "../commits";
-import { decode } from "../trace";
 import { createAomiDeviceGrantManager } from "../oauth";
 
 vi.mock("../oauth", () => ({ createAomiDeviceGrantManager: vi.fn() }));
@@ -261,8 +260,13 @@ describe("signed-in chat, code and account access", () => {
     // 2 · Agent: a thread, a turn, its commits
     const thread = aomi.agent.thread();
     const turn = thread.send("Swap 0.1 ETH to USDC on Base");
-    for await (const step of turn.steps({ decode })) {
-      log(step.outcome, step.title, step.chips.map((c) => c.label).join(" · "));
+    for await (const step of turn.steps()) {
+      const chips = step.display?.chips ?? [];
+      log(
+        step.name,
+        step.display?.title.done ?? step.name,
+        chips.map((c) => c.label).join(" · "),
+      );
     }
     expect(log.mock.calls[1]?.[1]).toEqual(expect.any(String));
     const { reply, commits } = await turn;

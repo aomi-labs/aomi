@@ -24,6 +24,8 @@ export const testIds = {
   threadItemTitle: "aomi-thread-item-title",
   threadItemMenu: "aomi-thread-item-menu",
   newChat: "aomi-new-chat",
+  portfolioNav: "aomi-portfolio-nav",
+  portfolioPage: "aomi-portfolio-page",
   rename: "aomi-thread-rename",
   renameInput: "aomi-thread-rename-input",
   archive: "aomi-thread-archive",

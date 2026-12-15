@@ -10,6 +10,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -25,7 +26,6 @@ const STATE = vi.hoisted(() => {
 });
 
 import { main } from "./app";
-import { core } from "./build-core";
 
 /** The real `aomi-build-core` and the official packages, when present. */
 const BUILT_CORE = process.env.AOMI_BUILD_CORE;
@@ -102,16 +102,16 @@ const builtWith = {
   build_core: "8.0.0",
   build_core_rev: "abc123",
   sdk: "8.0.0",
-  interfaces: ["aomi:package/types@1.0.0"],
+  interfaces: ["aomi:package/types@2.0.0"],
 };
-const builtLine = "built with build-core 8.0.0 · SDK 8.0.0 · needs engine ^1.0";
+const builtLine = "built with build-core 8.0.0 · SDK 8.0.0 · needs engine ^2.0";
 
 const release = (number: number) => ({
   number,
   digest: `sha256:${number}`,
   size: 1,
   version: `1.${number + 1}.0`,
-  engine: "^1.0",
+  engine: "^2.0",
   built_with: builtWith,
   envelope_hash: "sha256:e",
   tools: ["price"],
@@ -156,27 +156,36 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
+const packageYaml = (name: string) => `package:
+  name: ${name}
+  display_name: ${name}
+  description: Prices
+  version: 1.4.0
+  engine: ^2.0
+  skills:
+    - { id: quote, path: skills/quote.md, description: Quotes }
+`;
+
 describe("aomi build", () => {
   beforeEach(() => {
     write(
-      "aomi.toml",
-      `[project]\npublisher = "alice"\n\n[[packages]]\npath = "packages/price"\n\n[[agents]]\nname = "hoodit"\nvoice = "agents/hoodit.md"\ndisplay_name = "Hoodit"\nchains = ["evm"]\nmodel_cost = "builder"\naudience = "public"\n`,
+      "aomi.yaml",
+      `project:
+  publisher: alice
+packages:
+  - packages/price
+agents:
+  - name: hoodit
+    voice: agents/hoodit.md
+    display_name: Hoodit
+    packages: [alice/price]
+    chains: [evm]
+    model_cost: builder
+    audience: public
+`,
     );
     write("agents/hoodit.md", "Be brief.");
-    write(
-      "packages/price/aomi.toml",
-      [
-        "[package]",
-        'name = "price"',
-        'description = "Prices"',
-        'icon = "icon.svg"',
-        'version = "1.4.0"',
-        'engine = "^1.0"',
-        'skills = [{ id = "quote", path = "skills/quote.md", description = "Quotes" }]',
-        'guards = "guards.json"',
-        "",
-      ].join("\n"),
-    );
+    write("packages/price/aomi.yaml", packageYaml("price"));
     write(
       "packages/price/icon.svg",
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"/>',
@@ -199,7 +208,6 @@ fs.appendFileSync(__dirname + "/core.log", JSON.stringify(args) + "\n");
 const answer = (value) => process.stdout.write(JSON.stringify(value) + "\n");
 if (args.includes("--lookup"))
   fs.copyFileSync(args[args.indexOf("--lookup") + 1], __dirname + "/lookup.json");
-// A test's canned answer for a command; one with an error is a refusal.
 const canned = fs.existsSync(__dirname + "/canned.json")
   ? JSON.parse(fs.readFileSync(__dirname + "/canned.json", "utf8"))[args[0]]
   : undefined;
@@ -208,15 +216,15 @@ if (canned) {
   process.exit(canned.error ? 1 : 0);
 }
 if (args[0] === "manifest") {
-  const text = fs.readFileSync(join(args[1], "aomi.toml"), "utf8");
-  const packages = [...text.matchAll(/^path = "(.+)"$/gm)].map(([, path]) =>
+  const text = fs.readFileSync(join(args[1], "aomi.yaml"), "utf8");
+  const packages = [...text.matchAll(/^  - (packages\/[^\s]+)$/gm)].map(([, path]) =>
     basename(path) === "bad"
-      ? { path, error: "manifest_invalid: aomi.toml: bad" }
-      : { path, package: basename(path) },
+      ? { path, error: "manifest_invalid: aomi.yaml: bad" }
+      : { path, package: basename(path), contracts: false },
   );
-  const agents = [...text.matchAll(/^\[\[agents\]\]\nname = "(.+)"(?:\nvoice = "(.+)")?/gm)];
+  const agents = [...text.matchAll(/^  - name: (.+)(?:\n    voice: (.+))?/gm)];
   answer({
-    publisher: text.match(/^publisher = "(.+)"$/m)?.[1],
+    publisher: text.match(/^  publisher: (.+)$/m)?.[1],
     packages,
     agents: agents.map(([, name, voice]) => ({ name, voice: voice ?? null })),
   });
@@ -227,7 +235,10 @@ if (args[0] === "pack" && name === "broken") {
   process.exit(1);
 }
 if (args[0] === "pack") {
-  fs.writeFileSync(args[args.indexOf("--out") + 1], "bundle");
+  fs.writeFileSync(
+    args[args.indexOf("--out") + 1],
+    "bundle",
+  );
   answer({ digest: "sha256:b" });
   process.exit(0);
 }
@@ -242,6 +253,26 @@ answer({});
     if (BUILT_CORE) process.env.AOMI_BUILD_CORE = BUILT_CORE;
     else delete process.env.AOMI_BUILD_CORE;
   });
+
+  it.each(["hoodit", "alice/hoodit"])(
+    "resolves %s for release history and promotion inside a project",
+    async (name) => {
+      const path = "/api/build/agents/alice%2Fhoodit";
+      answers[`GET ${path}/releases`] = Response.json({
+        agent: "alice/hoodit",
+        live: null,
+        releases: [],
+      });
+      answers[`POST ${path}/promote`] = Response.json({
+        agent: "alice/hoodit",
+        live: 1,
+      });
+      vi.spyOn(process, "cwd").mockReturnValue(root);
+      expect((await cli("build", "releases", "agent", name)).code).toBe(0);
+      vi.spyOn(process, "cwd").mockReturnValue(root);
+      expect((await cli("build", "promote", "agent", name, "1")).code).toBe(0);
+    },
+  );
 
   it("lists and unlists through the package listing route", async () => {
     for (const [command, listed] of [
@@ -384,7 +415,7 @@ answer({});
       `${BUILD}/api/build/agents/alice%2Fhoodit/releases`,
     );
     expect(JSON.parse(new TextDecoder().decode(agent!.body))).toEqual({
-      root: expect.stringContaining('name = "hoodit"'),
+      root: expect.stringContaining("name: hoodit"),
       files: { "agents/hoodit.md": "Be brief." },
     });
     expect(sent).toHaveLength(2);
@@ -402,10 +433,6 @@ answer({});
       const bin = join(modules, platform, "bin");
       mkdirSync(bin, { recursive: true });
       copyFileSync(BUILT_CORE!, join(bin, "aomi-build-core"));
-      write(
-        "packages/price/aomi.toml",
-        '[package]\nname = "price"\ndescription = "Prices"\nversion = "1.4.0"\nengine = "^1.0"\nskills = [{ id = "quote", path = "skills/quote.md", description = "Quotes" }]',
-      );
       const uploads: Buffer[] = [];
       const server = createServer(async (req, res) => {
         if (
@@ -455,7 +482,7 @@ answer({});
         expect(stdout).toContain("published alice/price 1.2.0 (release 1");
         expect(uploads).toHaveLength(1);
         expect(Object.keys(untar(uploads[0]!)).sort()).toEqual([
-          "aomi.toml",
+          "aomi.yaml",
           "provenance.json",
           "skills/quote.md",
         ]);
@@ -518,16 +545,16 @@ answer({});
 
   it("publishes each selected package that packs, prints each success as it goes, and reports the rest", async () => {
     write(
-      "aomi.toml",
-      ["price", "broken", "coded"]
-        .map((name) => `[[packages]]\npath = "packages/${name}"\n`)
-        .concat('[[agents]]\nname = "hoodit"\n')
-        .join("\n"),
+      "aomi.yaml",
+      `packages:
+  - packages/price
+  - packages/broken
+  - packages/coded
+agents:
+  - name: hoodit
+`,
     );
-    write(
-      "packages/broken/aomi.toml",
-      '[package]\nname = "broken"\ndescription = "Missing skill file"\nversion = "1.4.0"\nengine = "^1.0"\nskills = [{ id = "x", path = "skills/x.md", description = "Missing" }]',
-    );
+    write("packages/broken/aomi.yaml", packageYaml("broken"));
     write("packages/coded/src/lib.rs", "");
     answers["POST /api/build/packages/price/releases"] = Response.json(
       { package: "alice/price", release: release(1), live: null },
@@ -620,17 +647,15 @@ answer({});
 
   it("leaves manifests to aomi-build-core and publishes the others when one does not pack", async () => {
     write(
-      "aomi.toml",
-      ["price", "aave", "bad"]
-        .map((name) => `[[packages]]\npath = "packages/${name}"\n`)
-        .join("\n"),
+      "aomi.yaml",
+      `packages:
+  - packages/price
+  - packages/aave
+  - packages/bad
+`,
     );
-    // Valid TOML the CLI's own parser refused (AB-T4c).
-    write(
-      "packages/aave/aomi.toml",
-      '[package]\nname = "aave"\n\n[contracts.gateway.check]\ndepositETH = { "0" = "$pool" }\n',
-    );
-    write("packages/bad/aomi.toml", "[package]\n");
+    write("packages/aave/aomi.yaml", "package: { name: aave }\n");
+    write("packages/bad/aomi.yaml", "package: {}\n");
     for (const name of ["price", "aave"])
       answers[`POST /api/build/packages/${name}/releases`] = Response.json(
         { package: `alice/${name}`, release: release(1), live: null },
@@ -646,7 +671,7 @@ answer({});
     expect(stdout).toContain("published alice/aave 1.2.0 (release 1");
     expect(code).toBe(1);
     expect(stderr).toBe(
-      "error: packages/bad: manifest_invalid: aomi.toml: bad\n",
+      "error: packages/bad: manifest_invalid: aomi.yaml: bad\n",
     );
   });
 
@@ -705,7 +730,7 @@ answer({});
       release: {
         number: 3,
         version: "1.4.0",
-        engine: "^1.0",
+        engine: "^2.0",
         built_with: builtWith,
       },
       live: 2,
@@ -723,23 +748,17 @@ answer({});
   });
 
   it.runIf(BUILT_CORE)(
-    "names a package by [package] name alone, so a manifest pack refuses fails alone",
+    "continues publishing after a named package fails validation",
     async () => {
       process.env.AOMI_BUILD_CORE = BUILT_CORE;
       write(
-        "aomi.toml",
-        ["price", "nodesc"]
-          .map((name) => `[[packages]]\npath = "packages/${name}"\n`)
-          .join("\n")
-          .replace(/^/, '[project]\npublisher = "alice"\n\n'),
+        "aomi.yaml",
+        "project: { publisher: alice }\npackages: [packages/price, packages/nodesc]\n",
       );
-      const manifest = (name: string, description: string) =>
-        `[package]\nname = "${name}"\n${description}version = "1.4.0"\nengine = "^1.0"\nskills = [{ id = "quote", path = "skills/quote.md", description = "Quotes" }]\n`;
       write(
-        "packages/price/aomi.toml",
-        manifest("price", 'description = "Prices"\n'),
+        "packages/nodesc/aomi.yaml",
+        packageYaml("nodesc").replace("  description: Prices\n", ""),
       );
-      write("packages/nodesc/aomi.toml", manifest("nodesc", ""));
       write("packages/nodesc/skills/quote.md", "# Quote");
       answers["POST /api/build/packages/alice%2Fprice/releases"] =
         Response.json(
@@ -821,6 +840,27 @@ answer({});
       Object.entries(keys).map(([key, type]) => [key, { type }]),
     ),
     required: Object.keys(keys),
+  });
+
+  it("migrate hands a 1.x folder to aomi-build-core migrate, with --out", async () => {
+    const out = join(root, "converted");
+    expect(
+      (
+        await cli(
+          "build",
+          "migrate",
+          join(root, "packages/price"),
+          "--out",
+          out,
+        )
+      ).code,
+    ).toBe(0);
+    expect(log().at(-1)).toEqual([
+      "migrate",
+      join(root, "packages/price"),
+      "--out",
+      out,
+    ]);
   });
 
   it("contracts add looks an address up in Aomi's registry and hands the answer to aomi-build-core", async () => {
@@ -1035,7 +1075,7 @@ answer({});
       release: {
         package: "price",
         version: "1.4.0",
-        engine: "^1.0",
+        engine: "^2.0",
         provenance: builtWith,
         manifest: { package: { chains: ["svm:*", "evm", "base"] } },
       },
@@ -1053,7 +1093,7 @@ answer({});
     const report = {
       package: "price",
       version: "1.4.0",
-      engine: "^1.0",
+      engine: "^2.0",
       provenance: builtWith,
       digest: "sha256:b",
       passed: 1,
@@ -1110,6 +1150,62 @@ answer({});
     );
   });
 
+  it("a pack that fails its check leaves the last checked bundle in place (RV-WIDGET3 B1)", async () => {
+    const out = join(root, "dist");
+    const tar = join(out, "price.tar");
+    const pack = () =>
+      cli("build", "pack", "--root", root, "--no-build", "--out", out);
+    expect((await pack()).code).toBe(0);
+    const checked = readFileSync(tar, "utf8");
+
+    write(
+      "canned.json",
+      JSON.stringify({
+        check: {
+          error: { code: "bundle_invalid", message: "descriptor mismatch" },
+        },
+      }),
+    );
+    const failed = await pack();
+    expect(failed.code).toBe(1);
+    expect(failed.stderr).toContain("descriptor mismatch");
+    expect(readFileSync(tar, "utf8")).toBe(checked);
+    expect(readdirSync(out)).toEqual(["price.tar"]);
+  });
+
+  it("leaves YAML to the core: an i64 literal packs, a malformed manifest gets the core's refusal", async () => {
+    write(
+      "packages/price/aomi.yaml",
+      "package: { name: price }\ncontracts: { big: { max: 9007199254740993 } }\n",
+    );
+    write("canned.json", JSON.stringify({ check: {} }));
+    const packed = await cli(
+      "build",
+      "pack",
+      "--root",
+      root,
+      "--no-build",
+      "--out",
+      join(root, "dist"),
+    );
+    expect(packed.stderr).toBe("");
+    expect(packed.code).toBe(0);
+
+    write("packages/price/aomi.yaml", "package: [");
+    const refusal = {
+      error: { code: "manifest_invalid", message: "aomi.yaml: expected ]" },
+    };
+    write("canned.json", JSON.stringify({ check: refusal }));
+    const checked = await cli(
+      "build",
+      "check",
+      join(root, "packages/price"),
+      "--json",
+    );
+    expect(checked.code).toBe(1);
+    expect(lines(checked.stdout)).toEqual([refusal]);
+  });
+
   it("requires a component when skipping a Rust package build", async () => {
     write("packages/price/src/lib.rs", "");
     const built = await cli("build", "test", "--root", root, "--no-build");
@@ -1125,12 +1221,12 @@ answer({});
     write(
       "canned.json",
       JSON.stringify({
-        gen: { error: { code: "contracts_missing", message: "no [contracts]" } },
+        gen: { error: { code: "contracts_missing", message: "no contracts" } },
       }),
     );
     const { code, stderr } = await cli("build", "test", "--root", root);
     expect(code).toBe(1);
-    expect(stderr).toContain("price: contracts_missing: no [contracts]");
+    expect(stderr).toContain("price: contracts_missing: no contracts");
     expect(log().map((call) => call[0])).toEqual(["manifest", "gen"]);
   });
 
@@ -1139,12 +1235,19 @@ answer({});
     async (command) => {
       write("packages/price/src/lib.rs", "");
       write(
-        "packages/price/aomi.toml",
-        '[package]\nname = "price"\n[contracts."price-feed"]\nabi = "missing.json"\n',
+        "packages/price/aomi.yaml",
+        "package: { name: price }\ncontracts: { price-feed: { abi: missing.json } }\n",
       );
       write(
         "canned.json",
         JSON.stringify({
+          manifest: {
+            publisher: "alice",
+            packages: [
+              { path: "packages/price", package: "price", contracts: true },
+            ],
+            agents: [],
+          },
           gen: { error: { code: "io", message: "missing.json" } },
         }),
       );
@@ -1222,7 +1325,7 @@ answer({});
       "canned.json",
       JSON.stringify({
         init: {
-          root: "r/aomi.toml",
+          root: "r/aomi.yaml",
           package: { package: "kit", path: "packages/kit" },
         },
         new: { package: "quotes", path: "packages/quotes" },
@@ -1242,7 +1345,7 @@ answer({});
       "--publisher",
       "alice",
     );
-    expect(made.stdout).toBe("r/aomi.toml  kit  packages/kit\n");
+    expect(made.stdout).toBe("r/aomi.yaml  kit  packages/kit\n");
     const added = await cli(
       "build",
       "new",
@@ -1287,27 +1390,6 @@ describe("aomi build rollback", () => {
     expect(stderr).not.toBe("");
     expect(sent).toHaveLength(0);
   });
-
-  it.each(["hoodit", "alice/hoodit"])(
-    "resolves %s for release history and promotion inside a project",
-    async (name) => {
-      write("aomi.toml", '[project]\npublisher = "alice"\n');
-      const path = "/api/build/agents/alice%2Fhoodit";
-      answers[`GET ${path}/releases`] = Response.json({
-        agent: "alice/hoodit",
-        live: null,
-        releases: [],
-      });
-      answers[`POST ${path}/promote`] = Response.json({
-        agent: "alice/hoodit",
-        live: 1,
-      });
-      vi.spyOn(process, "cwd").mockReturnValue(root);
-      expect((await cli("build", "releases", "agent", name)).code).toBe(0);
-      vi.spyOn(process, "cwd").mockReturnValue(root);
-      expect((await cli("build", "promote", "agent", name, "1")).code).toBe(0);
-    },
-  );
 
   it("promotes the named release and sends the live it read", async () => {
     answers["GET /api/build/packages/price/releases"] = Response.json({
@@ -1401,7 +1483,7 @@ describe("aomi build rollback", () => {
     const { stdout } = await cli(...args);
     expect(stdout).toContain(`1.4.0 · ${builtLine}`);
     expect(stdout).toContain(
-      "1.3.0 · built with build-core 8.0.0 · text-only · needs engine ^1.0",
+      "1.3.0 · built with build-core 8.0.0 · text-only · needs engine ^2.0",
     );
     expect(stdout).toContain("0.0.1 · published before versioning");
     expect(lines((await cli(...args, "--json")).stdout)[0].releases).toEqual(
@@ -1413,7 +1495,9 @@ describe("aomi build rollback", () => {
     answers["GET /api/build/agents/hoodit/releases"] = Response.json({
       agent: "alice/hoodit",
       live: 1,
-      releases: [{ number: 1, digest: null, created_at: "2026-11-11T14:02:00Z" }],
+      releases: [
+        { number: 1, digest: null, created_at: "2026-11-11T14:02:00Z" },
+      ],
     });
     const { code, stdout } = await cli("build", "releases", "agent", "hoodit");
     expect(code).toBe(0);
@@ -1544,6 +1628,85 @@ describe.runIf(BUILT_CORE)("aomi-build-core", () => {
     process.env.AOMI_BUILD_CORE = BUILT_CORE;
   });
 
+  it("migrates a copy of a 1.x project, then publishes its YAML package and agent", async () => {
+    const source = join(root, "legacy");
+    const target = join(root, "converted");
+    write(
+      "legacy/aomi.toml",
+      `[project]
+publisher = "alice"
+[[packages]]
+path = "packages/price"
+[[agents]]
+name = "desk"
+display_name = "Desk"
+voice = "agents/desk.md"
+packages = ["alice/price"]
+model_cost = "builder"
+audience = "public"
+`,
+    );
+    write("legacy/agents/desk.md", "Answer briefly.");
+    write(
+      "legacy/packages/price/aomi.toml",
+      `[package]
+name = "price"
+display_name = "Prices"
+description = "Look up prices"
+version = "1.4.0"
+engine = "^1.0"
+skills = [{ id = "quote", path = "skills/quote.md", description = "Quotes" }]
+`,
+    );
+    write("legacy/packages/price/skills/quote.md", "Quote a token.");
+    const before = await cli("build", "publish", "--root", source);
+    expect(before.stderr).toContain("aomi build migrate");
+    expect(sent).toHaveLength(0);
+    const migrated = await cli("build", "migrate", source, "--out", target);
+    expect(migrated.code, migrated.stderr).toBe(0);
+    expect(existsSync(join(source, "aomi.toml"))).toBe(true);
+    expect(existsSync(join(source, "aomi.yaml"))).toBe(false);
+    const folders = await cli("build", "manifest", "--root", target);
+    expect(folders.stdout).toBe("packages/price\n");
+    const manifest = await cli("build", "manifest", "--root", target, "--json");
+    expect(lines(manifest.stdout)).toMatchObject([
+      {
+        publisher: "alice",
+        packages: [
+          { package: "price", path: "packages/price", contracts: false },
+        ],
+        agents: [{ name: "desk" }],
+      },
+    ]);
+    const single = await cli(
+      "build",
+      "publish",
+      "--root",
+      join(target, "packages/price"),
+    );
+    expect(single.stderr).toContain("project folder");
+    expect(sent).toHaveLength(0);
+
+    answers["POST /api/build/packages/alice%2Fprice/releases"] = Response.json({
+      package: "alice/price",
+      release: release(1),
+      live: null,
+    });
+    answers["POST /api/build/agents/alice%2Fdesk/releases"] = Response.json({
+      agent: "alice/desk",
+      release: release(1),
+      live: null,
+    });
+    const published = await cli("build", "publish", "--root", target);
+    expect(published.code, published.stderr).toBe(0);
+    expect(sent).toHaveLength(2);
+    expect(untar(sent[0]!.body)["aomi.yaml"]!.toString()).toContain("^2.0");
+    expect(JSON.parse(new TextDecoder().decode(sent[1]!.body))).toEqual({
+      root: readFileSync(join(target, "aomi.yaml"), "utf8"),
+      files: { "agents/desk.md": "Answer briefly." },
+    });
+  });
+
   it("runs the authoring loop: init, new agent, contracts add, gen, doctor, test, pack", async () => {
     const project = join(root, "kit");
     const package_ = join(project, "packages/kit");
@@ -1598,20 +1761,22 @@ describe.runIf(BUILT_CORE)("aomi-build-core", () => {
         expect(existsSync(join(package_, "generated/contracts.ts"))).toBe(true);
       }
     }
-    const toml = readFileSync(join(package_, "aomi.toml"), "utf8");
-    expect(toml).toMatch(/^#:schema \.\.\/\.\.\/aomi\.schema\.json\n/);
-    expect(toml).toMatch(/^version = "0.1.0"$/m);
-    expect(toml).toMatch(/^engine = "\^1.0"$/m);
+    const yaml = readFileSync(join(package_, "aomi.yaml"), "utf8");
+    expect(yaml).toContain(
+      "yaml-language-server: $schema=../../aomi.schema.json",
+    );
+    expect(yaml).toContain("  version: 0.1.0");
+    expect(yaml).toContain("  engine: ^2.0");
     expect(
       (await cli("build", "new", "package", "extra", "--root", project)).code,
     ).toBe(0);
     const extra = readFileSync(
-      join(project, "packages/extra/aomi.toml"),
+      join(project, "packages/extra/aomi.yaml"),
       "utf8",
     );
-    expect(extra).toMatch(/^version = "0.1.0"$/m);
-    expect(extra).toMatch(/^engine = "\^1.0"$/m);
-    expect(toml).toContain("[contracts.usdc]");
+    expect(extra).toContain("  version: 0.1.0");
+    expect(extra).toContain("  engine: ^2.0");
+    expect(yaml).toContain("contracts:\n  usdc:");
     expect(existsSync(join(package_, "generated/descriptor.json"))).toBe(true);
     const bundle = untar(readFileSync(join(root, "dist/kit.tar")));
     expect(Object.keys(bundle)).toContain("abi/usdc.json");
@@ -1626,12 +1791,12 @@ describe.runIf(BUILT_CORE)("aomi-build-core", () => {
     { timeout: 60_000 },
     async () => {
       write(
-        "aomi.toml",
-        '[project]\npublisher = "alice"\n[[packages]]\npath = "members/reader"\n[[packages]]\npath = "members/notes"\n',
+        "aomi.yaml",
+        "project: { publisher: alice }\npackages: [members/reader, members/notes]\n",
       );
       write(
-        "members/notes/aomi.toml",
-        '[package]\nname = "notes"\ndescription = "Notes"\nversion = "1.4.0"\nengine = "^1.0"\n',
+        "members/notes/aomi.yaml",
+        "package: { name: notes, display_name: Notes, description: Notes, version: 1.4.0, engine: ^2.0 }\n",
       );
       cpSync(
         join(SDK, "sdk/examples/hello-reader"),
@@ -1726,10 +1891,7 @@ describe.runIf(BUILT_CORE)("aomi-build-core", () => {
   it.runIf(existsSync(OFFICIAL))(
     "publish refuses what aomi-build-core rejects, before any upload",
     async () => {
-      write(
-        "aomi.toml",
-        `[project]\npublisher = "aomi"\n\n[[packages]]\npath = "aave"\n`,
-      );
+      write("aomi.yaml", "project: { publisher: aomi }\npackages: [aave]\n");
       cpSync(join(OFFICIAL, "aave"), join(root, "aave"), { recursive: true });
       write("aave.wasm", "\0asm");
       const { code, stderr } = await cli(
@@ -1794,6 +1956,16 @@ describe("builder identity and secret slots", () => {
       code: 2,
       stderr: "error: Set AOMI_BUILDER_KEY or pass --key-file\n",
     });
+  });
+
+  it("release commands never print a malformed builder key", async () => {
+    const secret = "aomi_key_SECRET_9f3a";
+    process.env.AOMI_BUILDER_KEY = `${secret}\nsecond line`;
+    const result = await cli("build", "whoami");
+    expect(result.code).toBe(2);
+    expect(result.stdout + result.stderr).not.toContain(secret);
+    expect(result.stderr).toContain("The builder key is malformed");
+    expect(sent).toHaveLength(0);
   });
 
   it("includes the live version in whoami", async () => {

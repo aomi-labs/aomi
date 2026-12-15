@@ -5,29 +5,10 @@ import {
   useMemo,
   useState,
 } from "react";
-import {
-  arc,
-  arcTestnet,
-  createScopedStorage,
-  megaeth,
-  monad,
-  monadTestnet,
-  robinhood,
-} from "@aomi-labs/client";
+import { createScopedStorage, DEFAULT_EVM_CHAINS } from "@aomi-labs/client";
 import { ExtUserProvider } from "@aomi-labs/react";
 import { useSearchParams } from "@/lib/navigation";
-import {
-  mainnet,
-  arbitrum,
-  optimism,
-  base,
-  baseSepolia,
-  polygon,
-  sepolia,
-  linea,
-  lineaSepolia,
-} from "wagmi/chains";
-import { type Chain } from "viem";
+import { baseSepolia } from "wagmi/chains";
 import {
   AomiWalletKitProvider,
   parseRpcOverrides,
@@ -58,25 +39,7 @@ const fullTestnet =
       }
     : undefined;
 
-const defaultNetworks = [
-  mainnet,
-  arbitrum,
-  optimism,
-  base,
-  baseSepolia,
-  polygon,
-  sepolia,
-  linea,
-  lineaSepolia,
-  monad,
-  monadTestnet,
-  robinhood,
-  megaeth,
-  arc,
-  arcTestnet,
-] as const;
-
-export const networks = [...defaultNetworks] as readonly [Chain, ...Chain[]];
+export const networks = [...DEFAULT_EVM_CHAINS, baseSepolia] as const;
 
 const solanaNetworks = [
   {

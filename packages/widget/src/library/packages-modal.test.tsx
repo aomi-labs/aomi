@@ -253,7 +253,7 @@ describe("packages modal", () => {
     const headings = within(screen.getByRole("main"))
       .getAllByRole("heading", { level: 2 })
       .map((heading) => heading.textContent);
-    expect(headings.join("|")).toMatch(/Used by Aomi.*Verified.*Not verified/);
+    expect(headings.join("|")).toMatch(/Used by Aomi.*More packages.*Not verified/);
     expect(screen.queryAllByRole("switch")).toEqual([]);
     // The first package listed is open and locked on.
     const aave = within(details("Aave"));
@@ -899,13 +899,15 @@ describe("packages modal", () => {
   it("lists the packages to connect as one group", async () => {
     installBackend([NEEDS_KEY, VERIFIED]);
     await renderModal();
-    fireEvent.click(screen.getByRole("button", { name: /^To connect/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Needs a key/ }));
     expect(
       within(screen.getByRole("main"))
         .getAllByRole("heading", { level: 2 })
         .map((h) => h.textContent),
-    ).toEqual(["To connect"]);
+    ).toEqual(["Needs a key"]);
     expect(screen.getAllByRole("article")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(screen.getAllByRole("article")).toHaveLength(2);
   });
 
   it("opens the first package listed, then the one clicked", async () => {
@@ -928,7 +930,7 @@ describe("packages modal", () => {
     await renderModal();
     fireEvent.click(screen.getByLabelText("Open Aave details"));
     const chains = within(details("Aave"))
-      .getByRole("heading", { name: /^Chains/ })
+      .getByRole("heading", { name: /^Networks in Aomi/ })
       .closest("section")!;
     expect(
       within(chains)
@@ -1022,7 +1024,7 @@ describe("packages modal", () => {
     const panel = within(details("Jupiter"));
     expect(
       panel.getAllByRole("heading", { level: 3 }).map((h) => h.textContent),
-    ).toEqual(["Chains", "Wallet", "Instructions", "Tools", "Connects to"]);
+    ).toEqual(["Networks in Aomi", "Wallet", "Instructions", "Tools", "Connects to"]);
     // The tally sits beside the heading, not inside it.
     expect(
       panel.getByRole("heading", { name: "Tools" }).nextElementSibling,
@@ -1200,6 +1202,8 @@ describe("packages modal", () => {
     ).toBeTruthy();
     const panel = within(details("Secret Tool"));
     expect(panel.getByRole("status")).toHaveTextContent("Added and on");
+    expect(panel.getByRole("img", { name: "Private" })).toBeTruthy();
+    expect(panel.getByText("Private package")).toBeTruthy();
     expect(panel.getByRole("button", { name: "Use in chat" })).toBeTruthy();
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(backend.writes()).toEqual([

@@ -11,6 +11,22 @@ const StorageContext = createContext<ScopedStorage | null>(null);
 const defaultStorage = createScopedStorage({ backendUrl: "" });
 export const useWidgetStorage = () =>
   useContext(StorageContext) ?? defaultStorage;
+
+/** The Aomi origin the widget talks to; "" when it is the page's own (the Portal). */
+const OriginContext = createContext("");
+
+/**
+ * A host asset path (`/api/tokens/<id>/icon`, a Library `icon_url`) on the
+ * Aomi origin, so a widget embedded on a partner's page loads it from Aomi,
+ * not from that page. Any other URL is used as given.
+ */
+export function useHostAsset(url?: string | null): string | null {
+  const origin = useContext(OriginContext);
+  if (!url) return null;
+  return url.startsWith("/") && !url.startsWith("//") ? origin + url : url;
+}
+
+/** Scopes storage, and host asset paths, to the backend the widget is for. */
 export function WidgetStorageProvider({
   scope,
   children,
@@ -24,7 +40,9 @@ export function WidgetStorageProvider({
   );
   return (
     <StorageContext.Provider value={storage}>
-      {children}
+      <OriginContext.Provider value={scope.backendUrl.replace(/\/+$/, "")}>
+        {children}
+      </OriginContext.Provider>
     </StorageContext.Provider>
   );
 }

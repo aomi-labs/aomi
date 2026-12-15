@@ -21,6 +21,7 @@ import { CONTEXT_STEP_TOOL } from '@aomi-labs/client/trace';
 import { ContextStep } from '@aomi-labs/client/trace';
 import { CreditBalance } from '@aomi-labs/client';
 import { CreditLedger } from '@aomi-labs/client';
+import { Display } from '@aomi-labs/client';
 import { Event as Event_2 } from '@aomi-labs/client';
 import { QueryClient } from '@tanstack/react-query';
 import { QueryKey } from '@tanstack/react-query';
@@ -310,6 +311,7 @@ export type TaskRunStep = {
     toolName: string;
     args: unknown;
     resultPreview: string;
+    display?: Display;
     childSeq: number;
 } | {
     kind: "note";
@@ -362,9 +364,9 @@ export function useActions(session: Session | undefined): {
     pendingActions: SessionAction[];
     actionAttempts: ReadonlyMap<string, ActionAttempt>;
     hasBlockingActions: boolean;
-    executeAction: (id: string) => Promise<undefined>;
-    respondToAction: (id: string, result: ActionResult) => Promise<undefined>;
-    rejectAction: (id: string, reason?: string) => Promise<undefined>;
+    executeAction(id: string): Promise<undefined>;
+    respondToAction(id: string, result: ActionResult): Promise<undefined>;
+    rejectAction(id: string, reason?: string): Promise<undefined>;
 };
 
 // @public (undocumented)

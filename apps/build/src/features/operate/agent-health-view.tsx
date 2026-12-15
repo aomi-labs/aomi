@@ -130,7 +130,7 @@ export function LatencyChart({
       <svg
         viewBox={`0 0 100 ${height}`}
         preserveAspectRatio="none"
-        className="text-aomi-muted w-full"
+        className="text-aomi-accent w-full"
         style={{ height }}
         aria-hidden
       >
@@ -157,7 +157,7 @@ export function LatencyChart({
           <span
             key={index}
             title={label}
-            className="bg-aomi-fg absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full"
+            className="bg-aomi-accent-strong absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full"
             style={{ left: `${x}%`, top: y }}
           />
         );
@@ -377,7 +377,7 @@ export function AgentHealthView({
                 <span className="size-2 rounded-control bg-aomi-success" /> chats
               </span>
               <span className="flex items-center gap-1">
-                <span className="bg-aomi-muted-soft size-2 rounded-control" /> tool
+                <span className="bg-aomi-accent size-2 rounded-control" /> tool
                 calls
               </span>
             </span>
@@ -387,7 +387,7 @@ export function AgentHealthView({
             series={[
               {
                 values: detail.toolCallsHourly,
-                className: "fill-aomi-muted-soft",
+                className: "fill-aomi-accent",
               },
               { values: detail.chatsHourly, className: "fill-aomi-success" },
             ]}
@@ -431,7 +431,7 @@ export function AgentHealthView({
             series={[
               {
                 values: detail.creditsDaily.values,
-                className: "fill-aomi-warning",
+                className: "fill-aomi-accent",
               },
             ]}
           />
