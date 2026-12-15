@@ -2075,6 +2075,17 @@ export interface AomiPublicPackage {
     verified: boolean;
 }
 
+// @public (undocumented)
+export type AomiReference = {
+    kind: "asset" | "wallet" | "position" | "package" | "chain" | "out" | "pnl";
+    value: string;
+} | {
+    kind: "token" | "holding" | "contract" | "tx";
+    chain: string;
+    address: string;
+    owner?: string;
+};
+
 // @public
 export interface AomiReleaseVersion {
     // (undocumented)
@@ -3832,6 +3843,9 @@ export interface PackageScope {
 // @public
 export function packageScope(row: AomiPackage): PackageScope;
 
+// @public
+export function parseAomiReference(id: string): AomiReference | undefined;
+
 // @public (undocumented)
 export function parseChainId(value: unknown): number | undefined;
 
@@ -4354,6 +4368,9 @@ export type ProviderCredential = {
 };
 
 // @public (undocumented)
+export function referenceChain(input: string): string | undefined;
+
+// @public (undocumented)
 export function refreshAomiOAuthGrant(input: {
     metadata: AomiAuthorizationServerMetadata;
     grant: AomiOAuthGrant;
@@ -4362,6 +4379,30 @@ export function refreshAomiOAuthGrant(input: {
     now?: () => number;
     dpopProof?: NonNullable<AomiOAuthGrant["dpopProof"]>;
 }): Promise<AomiOAuthGrant>;
+
+// @public (undocumented)
+export type ReplyFact = NonNullable<Display["references"]>[string];
+
+// @public
+export function replyFacts(parts: readonly unknown[]): Map<string, {
+    entity?: string;
+    chain?: string;
+    amount?: string;
+    chip?: components["schemas"]["DisplayChip"];
+    unit?: "usd" | "pct" | "apy_pct" | "apy_fraction" | "series";
+    value?: string;
+    minimum?: string;
+    edges?: {
+        from: string;
+        to: string;
+        venue: string;
+        share?: string;
+    }[];
+    points?: {
+        t: number;
+        c: number;
+    }[];
+} | undefined>;
 
 // @public
 export function requiresSignatureAdmission(request: ActionRequest): boolean;
@@ -5139,7 +5180,9 @@ export type TelegramLinkResult = LinkResultShared & {
 // @public
 export class Thread {
     constructor(id: string, start: (text: string, threadId: string, options?: Omit<AgentRunOptions, "sessionId">) => AgentRun, open: (ref: string) => Promise<CommitHandle>, agent: AgentTransport);
-    history(): Promise<ThreadHistory>;
+    history(options?: {
+        includeEvents?: boolean;
+    }): Promise<ThreadHistory>;
     // (undocumented)
     readonly id: string;
     // (undocumented)
@@ -5165,6 +5208,7 @@ export type ThreadHistory = {
 
 // @public
 export type ThreadHistoryTurn = {
+    events?: readonly Event_2[];
     text: string;
     steps: ToolStep[];
     replies: string[];
@@ -5254,6 +5298,7 @@ export class TransactionSafetyTransport {
 export class Turn implements PromiseLike<TurnResult> {
     constructor(run: AgentRun, open: (ref: string) => Promise<CommitHandle>);
     interrupt(): Promise<void>;
+    get session(): Session;
     steps(): AsyncIterable<ToolStep>;
     // (undocumented)
     then<TResult1 = TurnResult, TResult2 = never>(onfulfilled?: ((value: TurnResult) => TResult1 | PromiseLike<TResult1>) | null, onrejected?: ((reason: unknown) => TResult2 | PromiseLike<TResult2>) | null): PromiseLike<TResult1 | TResult2>;

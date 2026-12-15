@@ -1,3 +1,4 @@
+import { replyPrompts } from "@aomi-labs/client/trace";
 import { parseAomiReference } from "@aomi-labs/client";
 
 type Node = {
@@ -140,17 +141,5 @@ function takeReplyPrompts(tree: Node, source: string) {
     tree.children.pop();
     for (const line of group.reverse()) lines.push(line.trim());
   }
-  const prompts = new Set<string>();
-  for (const line of lines.reverse()) {
-    const payload = line.slice("{{prompt:".length, -2);
-    if (
-      !/^[^{}|]{1,48}(?:\|[^{}|]{1,160})?$/u.test(payload) ||
-      /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}<>]|https?:\/\//iu.test(payload)
-    )
-      continue;
-    const parts = payload.split("|").map((s) => s.trim());
-    if (parts.every(Boolean)) prompts.add(parts.join("|"));
-    if (prompts.size === 2) break;
-  }
-  return [...prompts];
+  return replyPrompts(lines.reverse());
 }

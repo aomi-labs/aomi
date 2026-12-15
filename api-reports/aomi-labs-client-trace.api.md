@@ -5,10 +5,82 @@
 ```ts
 
 // @public
+export function activeWorkDurationMs(events: readonly Event_2[], turnIds: readonly string[], nowMs: number,
+bounds?: {
+    start?: number;
+    end?: number;
+}): number | null;
+
+// @public (undocumented)
+export const addressKey: (address: string) => string;
+
+// @public (undocumented)
+export function asFiniteNumber(value: unknown): number | undefined;
+
+// @public (undocumented)
+export function asRecord(value: unknown): Record<string, unknown> | null;
+
+// @public (undocumented)
+export function asString(value: unknown): string | undefined;
+
+// @public (undocumented)
+export type BarChart = {
+    kind: "bar";
+    metric: Metric;
+    rows: ChartRow[];
+    vertical: boolean;
+    principal?: string;
+};
+
+// @public
 export const buildTraceItems: <T extends TraceToolPart = TraceToolPart, R extends TraceRun = TraceRun>(content: readonly (TraceTextPart | T)[], liveDelegations: readonly R[]) => TraceItem<T, R>[];
+
+// @public (undocumented)
+export type Candle = SeriesPoint & {
+    o: number;
+    high: number;
+    low: number;
+};
+
+// @public (undocumented)
+export type CandleChart = TrendBase & {
+    kind: "candles";
+    points: Candle[];
+    volume: boolean;
+};
+
+// @public (undocumented)
+export type Chart = PieChart | BarChart | LineChart | CandleChart;
+
+// @public (undocumented)
+export type ChartResolve = (id: string) => unknown;
+
+// @public (undocumented)
+export type ChartRow = {
+    id: string;
+    entity: boolean;
+    text: string;
+    value: number;
+    sourced: boolean;
+};
+
+// @public
+export function chipExact(chip: DisplayChip): string | undefined;
+
+// @public
+export const chipKey: (chip: DisplayChip) => string;
+
+// @public
+export function chipLabel(chip: DisplayChip): string;
+
+// @public
+export function chipRank(chip: DisplayChip): number;
 
 // @public
 export function chipText(chip: DisplayChip): string;
+
+// @public
+export function chipTitle(chip: DisplayChip): string;
 
 // @public
 export const CONTEXT_STEP_TOOL = "aomi:context";
@@ -43,23 +115,403 @@ export type Display = Schemas["Display"];
 // @public (undocumented)
 export type DisplayChip = Schemas["DisplayChip"];
 
+// @public (undocumented)
+export const DUST_USD = 0.01;
+
+// @public (undocumented)
+export type Flow = {
+    direction: FlowDirection;
+    edges: FlowEdge[];
+    layers: FlowNode[][];
+};
+
+// @public
+export type FlowDirection = "LR" | "TD";
+
+// @public
+export type FlowEdge = Arrow & {
+    step: number;
+};
+
+// @public (undocumented)
+export type FlowFailure = "syntax" | "label" | "shape";
+
+// @public
+export type FlowLabel = {
+    ref?: string;
+    text?: string;
+    note?: string;
+};
+
+// @public (undocumented)
+export type FlowNode = {
+    name: string;
+    label: NodeLabel;
+};
+
+// @public (undocumented)
+export type FlowParse = {
+    ok: true;
+    flow: Flow;
+} | {
+    ok: false;
+    reason: FlowFailure;
+};
+
+// @public
+export type FlowQuote = {
+    stops: Map<string, QuoteStop>;
+    minimum?: string;
+    minimumToken?: {
+        entity: string;
+        source: string;
+        amount: string;
+    };
+};
+
+// @public (undocumented)
+export type FlowResolve = (id: string) => unknown;
+
+// @public
+export const groupedExact: (text: string) => string;
+
+// @public
+export function groupMembers<S extends {
+    view: StepView;
+}>(steps: readonly S[]): S[];
+
+// @public
+export function groupRows<S extends Groupable>(steps: readonly S[]): TraceRow<S>[];
+
+// @public (undocumented)
+export const isChartLanguage: (language: string) => boolean;
+
+// @public
+export const isEmptyAmount: (chip: DisplayChip) => boolean;
+
 // @public
 export function isFailedResult(result: unknown): boolean;
 
 // @public
 export const isFinished: (part: TraceToolPart) => boolean;
 
+// @public (undocumented)
+export const isPackageChip: (chip: DisplayChip) => boolean;
+
+// @public (undocumented)
+export const isSignatureStep: (item: TraceItem | undefined) => boolean;
+
+// @public (undocumented)
+export type LineChart = TrendBase & {
+    kind: "line";
+    points: SeriesPoint[];
+};
+
+// @public
+export const memberChips: (member: StepView, group: StepView) => ({
+    chain: string;
+    icon: string;
+    to?: string;
+    kind: "chain";
+    label: string;
+} | {
+    chain: string;
+    address?: string;
+    amount: string;
+    icon: string;
+    badge?: string;
+    vouched: boolean;
+    symbol?: string;
+    direction?: "in" | "out";
+    units?: string;
+    whole?: string;
+    decimals?: number;
+    all?: boolean;
+    count?: number;
+    basis?: "quoted" | "reported";
+    kind: "amount";
+    label: string;
+} | {
+    chain?: string;
+    amount: string;
+    symbol?: string;
+    units?: string;
+    whole?: string;
+    decimals?: number;
+    all?: boolean;
+    count?: number;
+    basis?: "quoted" | "reported";
+    kind: "unbound";
+    label: string;
+} | {
+    chain: string;
+    address: string;
+    name: string;
+    icon: string;
+    badge?: string;
+    vouched?: boolean;
+    lookalike?: boolean;
+    kind: "token";
+    label: string;
+} | {
+    chain: string;
+    address: string;
+    icon: string;
+    kind: "address";
+    label: string;
+} | {
+    chain: string;
+    address: string;
+    icon: string;
+    name?: string;
+    kind: "contract";
+    label: string;
+} | {
+    icon: string;
+    address?: string;
+    kind: "wallet";
+    label: string;
+} | {
+    n: number;
+    of: string;
+    icon?: string;
+    marks?: {
+        icon: string;
+        badge?: string;
+        symbol?: string;
+    }[];
+    kind: "count";
+    label: string;
+} | {
+    status: "staged" | "passed" | "failed" | "awaiting_signature" | "awaiting_approval" | "pending" | "signed" | "confirmed" | "done";
+    icon: string;
+    kind: "status";
+    label: string;
+} | {
+    icon: string;
+    kind: "text";
+    label: string;
+})[];
+
 // @public
 export const mergeTracePart: (previous: TracePart | undefined, part: TracePart) => TracePart;
 
 // @public
+export type Metric = "usd" | "pct" | "apy";
+
+// @public (undocumented)
+export const NATIVE = "native";
+
+// @public
+export function packageName(id: string, names?: ReadonlyMap<string, string>): string;
+
+// @public (undocumented)
+export function parseChart(language: string, body: string, resolve: ChartResolve): Chart | null;
+
+// @public
+export function parseFlow(body: string): FlowParse;
+
+// @public (undocumented)
+export function parseRecord(value: unknown): Record<string, unknown> | null;
+
+// @public
+export function parseTokenSearch(value: unknown): TokenResult[];
+
+// @public (undocumented)
+export const phaseTimeMs: (value: string | number | undefined) => number;
+
+// @public (undocumented)
+export type PieChart = {
+    kind: "pie";
+    metric: "usd" | "pct";
+    rows: ChartRow[];
+    total: number;
+};
+
+// @public
+export function placeMoves<S extends {
+    view: StepView;
+}>(steps: readonly S[]): S[];
+
+// @public (undocumented)
+export const plural: (count: number, word: string) => string;
+
+// @public (undocumented)
+export function portfolioReadDisplay(display: Display, result: unknown, wallets?: readonly PortfolioWalletInfo[]): Display;
+
+// @public (undocumented)
+export function portfolioReadScope(display: Display | undefined, args: unknown, wallets?: readonly PortfolioWalletInfo[]): {
+    icon: "glyph:contract-read" | "glyph:coins" | "glyph:search" | "glyph:quote" | "glyph:prepare" | "glyph:stage" | "glyph:simulate" | "glyph:sign" | "glyph:approve" | "glyph:package" | "glyph:globe" | "glyph:wallet" | "glyph:clock" | "glyph:agent" | "glyph:network" | "glyph:prohibit" | "glyph:tool" | "glyph:send" | "glyph:price" | "glyph:yield" | "glyph:protocol" | "glyph:chart" | "glyph:vault" | "glyph:market" | "glyph:order";
+    title: {
+        running: string;
+        done: string;
+        source: "host" | "package" | "model";
+        by?: string;
+    };
+    tier: number;
+    quiet?: boolean;
+    chips: components["schemas"]["DisplayChip"][];
+    details?: {
+        label: string;
+        value?: string;
+        chip?: components["schemas"]["DisplayChip"];
+    }[];
+    result?: {
+        kind: "answer" | "moved" | "problem";
+        chip: components["schemas"]["DisplayChip"];
+        received?: components["schemas"]["DisplayChip"];
+    };
+    group?: {
+        key: string;
+    };
+    absorb?: {
+        kind: "approve" | "simulate";
+        into: string[];
+    };
+    moves?: {
+        into: string[];
+        chips: components["schemas"]["DisplayChip"][];
+        details?: {
+            label: string;
+            value?: string;
+            chip?: components["schemas"]["DisplayChip"];
+        }[];
+    }[];
+    refs?: string[];
+    references?: {
+        [key: string]: {
+            entity?: string;
+            chain?: string;
+            amount?: string;
+            chip?: components["schemas"]["DisplayChip"];
+            unit?: "usd" | "pct" | "apy_pct" | "apy_fraction" | "series";
+            value?: string;
+            minimum?: string;
+            edges?: {
+                from: string;
+                to: string;
+                venue: string;
+                share?: string;
+            }[];
+            points?: {
+                t: number;
+                c: number;
+            }[];
+        };
+    };
+} | undefined;
+
+// @public
+export type PortfolioWalletInfo = {
+    id: string;
+    name?: string;
+    brand?: string;
+    agent?: boolean;
+    addresses: string[];
+    controlled?: string[];
+};
+
+// @public
+export type QuoteRoute = {
+    edges: Array<{
+        from: string;
+        to: string;
+        venue: string;
+        share?: string;
+    }>;
+    minimum?: string;
+};
+
+// @public
+export type QuoteStop = {
+    entity: string;
+    amount: string;
+    chain: string;
+};
+
+// @public (undocumented)
+export type ReadFlow =
+/** `quote` is set only when the whole drawing matches one quote. */
+    {
+    ok: true;
+    flow: Flow;
+    quote?: FlowQuote;
+} | {
+    ok: false;
+    reason: FlowFailure | "unknown" | "mismatch";
+};
+
+// @public
+export function readFlow(body: string, resolve: FlowResolve): ReadFlow;
+
+// @public
 export const readOutputDetail: (parts: readonly TraceToolPart[]) => string | undefined;
+
+// @public (undocumented)
+export function replyFrame(text: string, from: number, budget: number): string;
+
+// @public
+export function replyPrompts(lines: readonly string[]): string[];
+
+// @public
+export type Rounding = "nearest" | "up" | "down";
+
+// @public (undocumented)
+export type SeriesPoint = {
+    t: number;
+    c: number;
+    o?: number;
+    high?: number;
+    low?: number;
+    vol?: number;
+};
+
+// @public
+export function shiftDecimal(text: string, places: number): string;
+
+// @public
+export function shownAmount(exact: string, round?: Rounding): string;
+
+// @public
+export function showToolStep(toolName: string, display: Display | undefined, result: unknown): boolean;
+
+// @public
+export const statusLabel: (view: StepView) => string | undefined;
 
 // @public
 export type StepOutcome = "success" | "waiting" | "failed" | "unknown";
 
 // @public
 export function stepOutcome(display: Display | undefined, result?: unknown): StepOutcome;
+
+// @public
+export type StepView = {
+    icon: string;
+    title: string;
+    chips: readonly DisplayChip[];
+    portfolio?: boolean;
+    quiet: boolean;
+    done: boolean;
+    outcome: StepOutcome;
+    display?: Display;
+};
+
+// @public
+export function sumChips(chips: readonly DisplayChip[]): Chip<"amount"> | undefined;
+
+// @public
+export type TokenDeployment = {
+    chain: string;
+    address: string;
+};
+
+// @public
+export type TokenResult = {
+    symbol: string;
+    name: string;
+    icon: string | null;
+    deployments: TokenDeployment[];
+};
 
 // @public
 export const traceFromEvents: <R extends TraceRun = TraceRun>(events: readonly Event_2[], runs?: readonly R[]) => TraceItem<TraceToolPart, R>[];
@@ -101,10 +553,35 @@ export const tracePart: (event: Event_2) => {
 } | null;
 
 // @public
+export type TraceRow<S> = {
+    kind: "step";
+    step: S;
+} | {
+    kind: "group";
+    key: string;
+    steps: S[];
+    view: StepView;
+};
+
+// @public
 export type TraceRun = {
     agentId: string;
     callId: string;
 };
+
+// @public (undocumented)
+export type TraceSegment<T extends TraceItem = TraceItem> = {
+    kind: "text";
+    key: string;
+    text: string;
+} | {
+    kind: "burst";
+    key: string;
+    items: T[];
+};
+
+// @public
+export function traceSegments<T extends TraceItem>(items: readonly T[]): TraceSegment<T>[];
 
 // @public
 export type TraceTextPart = {
@@ -123,6 +600,15 @@ export type TraceToolPart = {
     running?: boolean;
     display?: Display;
 };
+
+// @public
+export function walletOf(address: string, wallets: readonly PortfolioWalletInfo[]): PortfolioWalletInfo;
+
+// @public
+export const walletTitle: (wallet: PortfolioWalletInfo) => string;
+
+// @public
+export const withoutRepeats: (chips: readonly DisplayChip[], above: readonly DisplayChip[]) => readonly DisplayChip[];
 
 // (No @packageDocumentation comment for this package)
 

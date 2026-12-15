@@ -11,7 +11,16 @@ import type {
 const NO_ACTIONS: Action[] = [];
 const NO_ATTEMPTS = new Map<string, ActionAttempt>();
 
-export function useActions(session: ClientSession | undefined) {
+// Keep the public declaration on the SDK types. Inferred action unions can
+// otherwise reference a private, content-hashed OpenAPI declaration file.
+export function useActions(session: ClientSession | undefined): {
+  pendingActions: Action[];
+  actionAttempts: ReadonlyMap<string, ActionAttempt>;
+  hasBlockingActions: boolean;
+  executeAction(id: string): Promise<undefined>;
+  respondToAction(id: string, result: ActionResult): Promise<undefined>;
+  rejectAction(id: string, reason?: string): Promise<undefined>;
+} {
   const subscribe = useCallback(
     (listener: () => void) => session?.subscribe(listener) ?? (() => undefined),
     [session],

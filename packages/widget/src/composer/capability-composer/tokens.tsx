@@ -14,21 +14,13 @@ import { TokenIcon } from "@/icons/token-icon";
 import { traceIcon } from "@/thread/trace-icons";
 import type { PickerItem } from "./model";
 
-/** Where an asset lives on one chain; `address` is `NATIVE` for the chain's
- * own coin (ETH, SOL), as the host writes it (`eip155:8453/native`). */
-export type TokenDeployment = { chain: string; address: string };
-
-export const NATIVE = "native";
-
-/** One `/api/tokens/search` row: an asset in Aomi's registry and its
- * deployments on the chains Aomi supports (only the tagged one when the
- * search named a chain). */
-export type TokenResult = {
-  symbol: string;
-  name: string;
-  icon: string | null;
-  deployments: TokenDeployment[];
-};
+import {
+  parseTokenSearch,
+  NATIVE,
+  type TokenResult,
+  type TokenDeployment,
+} from "@aomi-labs/client/trace";
+export { parseTokenSearch, NATIVE, type TokenResult, type TokenDeployment };
 
 export type TokenSearchParams = { q: string; chain?: string; limit: number };
 export type TokenSearch = (
@@ -39,35 +31,6 @@ export type TokenSearch = (
 export const TOKEN_SEARCH_DEBOUNCE_MS = 180;
 const TOKEN_SEARCH_LIMIT = 8;
 const CACHED_QUERIES = 32;
-
-const text = (value: unknown) => (typeof value === "string" ? value : "");
-
-/** The search's rows; a row without a symbol or a deployment is dropped. */
-export function parseTokenSearch(value: unknown): TokenResult[] {
-  const rows = (value as { results?: unknown } | null)?.results;
-  if (!Array.isArray(rows)) return [];
-  return rows.flatMap((raw): TokenResult[] => {
-    if (!raw || typeof raw !== "object") return [];
-    const row = raw as Record<string, unknown>;
-    const symbol = text(row.symbol);
-    const deployments = Array.isArray(row.deployments)
-      ? row.deployments.flatMap((entry): TokenDeployment[] => {
-          const chain = text(entry?.chain);
-          const address = text(entry?.address);
-          return chain && address ? [{ chain, address }] : [];
-        })
-      : [];
-    if (!symbol || deployments.length === 0) return [];
-    return [
-      {
-        symbol,
-        name: text(row.name),
-        icon: text(row.icon) || null,
-        deployments,
-      },
-    ];
-  });
-}
 
 /**
  * The chain an "@chain" tag scopes "$" to, as the search names it: an EVM

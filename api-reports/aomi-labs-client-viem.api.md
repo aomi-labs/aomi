@@ -6,6 +6,36 @@
 
 import { WalletClient } from 'viem';
 
+// @public (undocumented)
+export function amountDraft(value: string, q: Quantity): {
+    units?: bigint;
+    hint?: string;
+};
+
+// @public (undocumented)
+export type Answer = string | string[] | number | boolean | undefined;
+
+// @public (undocumented)
+export function answerFor(field: Field, draft: Answer): Answer;
+
+// @public (undocumented)
+export type Field = UserInputField;
+
+// @public (undocumented)
+export function fieldsFor(input: UserInputAction): Field[];
+
+// @public (undocumented)
+export function initialAnswer(field: Field): Answer;
+
+// @public (undocumented)
+export type Quantity = NonNullable<Field["quantity"]>;
+
+// @public
+export function questionReceipt(action: UserInputAction, tokenChainLabel: (chain: string) => string): Display;
+
+// @public (undocumented)
+export function splitShares(q: Quantity, percent: number): string[];
+
 // @public
 export function viemSigner(wallet: WalletClient): EvmWallet;
 

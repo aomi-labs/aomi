@@ -13,7 +13,7 @@ import { ReactNode } from 'react';
 import { VariantProps } from 'class-variance-authority';
 
 // @public
-export const accountCardClass = "border-aomi-border bg-aomi-raised text-aomi-fg hover:border-aomi-muted-soft shadow-lift rounded-card border p-2 transition-colors";
+export const accountCardClass = "border-aomi-border bg-aomi-raised text-aomi-fg hover:bg-aomi-hover rounded-account border p-2 transition-colors";
 
 // @public (undocumented)
 export function AomiButton(input: AomiButtonProps): JSX.Element;
@@ -110,7 +110,7 @@ export const sidebarHeaderClass = "flex shrink-0 items-center justify-between pb
 export const sidebarNewClass = "aomi-nav-row rounded-chip text-aomi-fg flex items-center justify-start gap-2 px-3 py-[9px] text-start type-row transition-colors";
 
 // @public
-export const sidebarRowClass = "aomi-nav-row rounded-chip transition-colors focus-visible:outline-none";
+export const sidebarRowClass = "aomi-nav-row rounded-chip transition-colors focus-visible:-outline-offset-2";
 
 // @public
 export function StatusPill(input: Omit<ComponentPropsWithoutRef<"span">, "children"> & {

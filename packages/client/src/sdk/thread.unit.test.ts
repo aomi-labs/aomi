@@ -431,6 +431,13 @@ describe("thread.history()", () => {
 
     const history = await aomi.agent.thread("thread-1").history();
 
+    const replay = await aomi.agent
+      .thread("thread-1")
+      .history({ includeEvents: true });
+    expect(replay.turns.map((turn) => turn.events)).toEqual([
+      page.events.slice(0, 3),
+      page.events.slice(3),
+    ]);
     expect(history.activeWallet).toEqual({ evm: "w_1" });
     expect(history.turns).toEqual([
       {

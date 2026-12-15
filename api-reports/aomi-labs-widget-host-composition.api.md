@@ -54,7 +54,7 @@ import { WalletTxPayload } from '@aomi-labs/client';
 export function AccountAvatar(input: AccountAvatarProps): JSX.Element;
 
 // @public
-export const accountCardClass = "border-aomi-border bg-aomi-raised text-aomi-fg hover:border-aomi-muted-soft shadow-lift rounded-card border p-2 transition-colors";
+export const accountCardClass = "border-aomi-border bg-aomi-raised text-aomi-fg hover:bg-aomi-hover rounded-account border p-2 transition-colors";
 
 // @public
 export function accountDisplayName(user: AomiUserRef | undefined, displayEmailHint?: string): string;
@@ -416,7 +416,7 @@ export const ControlMenuCheck: FC<{
 export const controlMenuContentClass = "aomi-menu-panel w-[248px] overflow-hidden p-2";
 
 // @public (undocumented)
-export const controlMenuItemClass = "aomi-menu-row aria-selected:bg-aomi-hover aria-selected:text-aomi-fg flex min-h-9 w-full items-center gap-2 px-2.5 py-1.5 text-left type-meta";
+export const controlMenuItemClass = "aomi-menu-row text-aomi-fg aria-selected:bg-aomi-hover aria-selected:text-aomi-fg flex min-h-9 w-full items-center gap-2 px-2.5 py-1.5 text-left type-meta";
 
 // @public (undocumented)
 export const ControlSelectChevron: FC<{
@@ -788,7 +788,7 @@ export type SidebarProduct = {
 };
 
 // @public
-export const sidebarRowClass = "aomi-nav-row rounded-chip transition-colors focus-visible:outline-none";
+export const sidebarRowClass = "aomi-nav-row rounded-chip transition-colors focus-visible:-outline-offset-2";
 
 // @public
 export function signOutAndDisconnect(adapter: AomiWalletKit): Promise<void>;
