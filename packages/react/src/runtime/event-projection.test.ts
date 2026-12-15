@@ -1602,3 +1602,25 @@ describe("rerun and wallet callbacks", () => {
     expect(again.split("Withdrew 0.1 USDC.").length - 1).toBe(1);
   });
 });
+
+it("preserves a background completion outside a turn during live projection and replay", () => {
+  const report: Event = {
+    ...meta(1, "spawned_thread_completed", null),
+    type: "spawned_thread_completed",
+    child_thread_id: "child",
+    origin_thread_id: "origin",
+    agent: "main",
+    cron_job_id: "job",
+    completed: false,
+    final_text: null,
+  };
+  const messages = projectRuntimeMessages([report]);
+  expect(messages).toEqual(projectAssistantMessages([report]));
+  expect(messages).toMatchObject([
+    {
+      role: "assistant",
+      content: "Run failed",
+      metadata: { custom: { aomiReport: report } },
+    },
+  ]);
+});

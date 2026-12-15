@@ -1,3 +1,4 @@
+import { ScheduledCard } from "@/scheduled/cards";
 import type { ToolCallMessagePart } from "@assistant-ui/react";
 import { Fragment, type ReactElement } from "react";
 import { normalizeArtifactKind, SandboxedArtifactCard } from "./artifact-frame";
@@ -10,6 +11,14 @@ import { asRecord, asString, parseToolResultRecord } from "./types";
 function inlineResult(part: ToolCallMessagePart, turnId?: string) {
   if (part.isError) return null;
   switch (part.toolName) {
+    case "schedule_cron":
+    case "spawn_thread":
+    case "wake_on_condition": {
+      const result = parseToolResultRecord(part);
+      return result?.cron_job_id && result.intent ? (
+        <ScheduledCard result={result} />
+      ) : null;
+    }
     case "ask_user":
     case "ask_options":
     case "elicit_input":

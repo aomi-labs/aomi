@@ -225,3 +225,29 @@ describe("Inline tool results", () => {
     expect(resolvePromotedToolParts(parts)).toEqual([]);
   });
 });
+
+it.each([
+  [
+    "schedule_cron",
+    { status: "scheduled", trigger_at: 1800000000, recurrence_seconds: 3600 },
+    "Every hour",
+  ],
+  [
+    "wake_on_condition",
+    { status: "armed", trigger_at: 1800000000, poll_seconds: 30 },
+    "Watching",
+  ],
+  ["spawn_thread", { status: "spawned" }, "Run now"],
+] as const)(
+  "promotes %s with its actual scheduling result",
+  (name, result, label) => {
+    const part = toolPart(
+      name,
+      JSON.stringify({ ...result, cron_job_id: "job", intent: "Check prices" }),
+    );
+    render(<PromotedToolParts parts={resolvePromotedToolParts([part])} />);
+    expect(screen.getByText("Scheduled")).toBeTruthy();
+    expect(screen.getByText("Check prices")).toBeTruthy();
+    expect(screen.getByText(new RegExp(label))).toBeTruthy();
+  },
+);

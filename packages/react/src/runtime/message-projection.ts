@@ -484,6 +484,17 @@ function projectVisibleEvents(
   };
 
   for (const [index, event] of events.entries()) {
+    if (event.type === "spawned_thread_completed") {
+      output.push({
+        id: event.event_id,
+        role: "assistant",
+        createdAt: new Date(parseTimestamp(event.occurred_at)),
+        content:
+          event.final_text || (event.completed ? "Report ready" : "Run failed"),
+        metadata: { custom: { aomiReport: event } },
+      });
+      continue;
+    }
     if (event.type === "message") {
       if (event.sender === "system") continue;
       if (event.sender === "agent") {
@@ -686,7 +697,10 @@ function sameValue(a: unknown, b: unknown): boolean {
 }
 
 function countUsers(messages: readonly ThreadMessageLike[]) {
-  return messages.reduce((n, message) => n + Number(message.role === "user"), 0);
+  return messages.reduce(
+    (n, message) => n + Number(message.role === "user"),
+    0,
+  );
 }
 
 function spliceLiveMessages(
@@ -791,7 +805,8 @@ export function projectDurableRuntimeState(
       ),
   );
   const owners = commitContinuationOwners(history);
-  const root = ({ turn_id }: Event) => turn_id ? rootTurn(turn_id, owners) : undefined;
+  const root = ({ turn_id }: Event) =>
+    turn_id ? rootTurn(turn_id, owners) : undefined;
   const messages = projectVisibleEvents(history, 0, owners);
   const userCount = countUsers(messages);
 
@@ -800,10 +815,14 @@ export function projectDurableRuntimeState(
   const known = new Set(roots);
   const last = roots.at(-1);
   const start = last !== undefined ? roots.indexOf(last) : -1;
-  const tail = start >= 0 && roots.slice(start).every(id => id === last)
-    ? history.slice(start) : [];
+  const tail =
+    start >= 0 && roots.slice(start).every((id) => id === last)
+      ? history.slice(start)
+      : [];
   const tailMessages = tail.length ? projectVisibleEvents(tail) : [];
-  const prefix = tail.length ? messages.slice(0, messages.length - tailMessages.length) : [];
+  const prefix = tail.length
+    ? messages.slice(0, messages.length - tailMessages.length)
+    : [];
   const prefixUsers = userCount - countUsers(tailMessages);
 
   function active(message: MessageEvent) {
@@ -812,19 +831,36 @@ export function projectDurableRuntimeState(
     if (storedKeys.has(key) || hiddenKeys.has(key)) return false;
     if (!turn) return true;
     // The stored wallet response also retires its draft and trace frames.
-    if (hiddenTurns.has(turn) || (key.startsWith(`${turn}:`) && storedKeys.has(`${turn}:response`)))
+    if (
+      hiddenTurns.has(turn) ||
+      (key.startsWith(`${turn}:`) && storedKeys.has(`${turn}:response`))
+    )
       return false;
     const stop = interruptedAtSequence.get(turn);
-    return !(message.is_streaming && stop !== undefined && message.sequence >= stop);
+    return !(
+      message.is_streaming &&
+      stop !== undefined &&
+      message.sequence >= stop
+    );
   }
 
   function overlay(frames: readonly MessageEvent[]) {
     const live = frames.filter(active);
     if (!live.length) return [...messages];
-    if (tail.length && live.every(m => root(m) === last))
-      return [...prefix, ...projectVisibleEvents(spliceLiveMessages(tail, live), prefixUsers)];
-    if (live.every(m => m.turn_id && m.sequence >= lastSequence && !known.has(root(m))))
-      return [...messages, ...projectVisibleEvents(spliceLiveMessages([], live), userCount)];
+    if (tail.length && live.every((m) => root(m) === last))
+      return [
+        ...prefix,
+        ...projectVisibleEvents(spliceLiveMessages(tail, live), prefixUsers),
+      ];
+    if (
+      live.every(
+        (m) => m.turn_id && m.sequence >= lastSequence && !known.has(root(m)),
+      )
+    )
+      return [
+        ...messages,
+        ...projectVisibleEvents(spliceLiveMessages([], live), userCount),
+      ];
     return projectVisibleEvents(spliceLiveMessages(history, live));
   }
 
@@ -839,7 +875,8 @@ export function projectLiveRuntimeMessages(
   pendingSteers: readonly string[] = [],
 ): ThreadMessageLike[] {
   const projected = durable.overlay(liveMessages);
-  if (pendingUserMessage === undefined && !pendingSteers.length) return projected;
+  if (pendingUserMessage === undefined && !pendingSteers.length)
+    return projected;
   const pending = [...pendingSteers];
   if (pendingUserMessage !== undefined) {
     // Edit and Rerun replace the conversation from this user message onward.

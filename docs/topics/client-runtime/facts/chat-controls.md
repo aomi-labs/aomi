@@ -80,3 +80,12 @@ resolved action shows its receipt. Wallet approvals stay in the commit flow.
 a Plan), static sandboxed HTML or SVG (scripts and navigation disabled), or the full Mermaid source. Saved calls to
 `ask_options`, `elicit_input`, `present_ui`, `present_plan` and `render_artifact`
 use the same action and display components as new calls.
+
+## Scheduled tasks
+
+Signed-in viewers open Scheduled below New chat. The account transport reads
+`/api/account/scheduled-intents` and each task's `/runs` history. A run opens
+as a read-only transcript without switching the active conversation. The
+widget stores the latest seen completion time per viewer. A durable
+`spawned_thread_completed` event adds a report to the originating chat.
+Deleting a schedule requires confirmation.

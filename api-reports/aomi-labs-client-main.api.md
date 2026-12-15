@@ -361,8 +361,22 @@ export class AccountTransport extends AccountGraphTransport {
     readonly connections: AccountConnectionsTransport;
     // (undocumented)
     readonly credits: AccountCreditsTransport;
+    // (undocumented)
+    deleteScheduled(id: string): Promise<{
+        deleted: boolean;
+    }>;
+    // (undocumented)
+    getScheduled(id: string, signal?: AbortSignal): Promise<ScheduledThreadView>;
     readonly keys: AccountKeysTransport;
     readonly link: AccountLinkTransport;
+    // (undocumented)
+    listScheduled(signal?: AbortSignal): Promise<{
+        scheduled_threads: ScheduledThreadView[];
+    }>;
+    // (undocumented)
+    listScheduledRuns(id: string, signal?: AbortSignal): Promise<{
+        runs: ScheduledRun[];
+    }>;
     readonly policy: AccountPolicyTransport;
     readonly wallets: AccountWalletsTransport;
 }
@@ -2960,11 +2974,13 @@ type ErrorEvent_2 = Schemas$3["ErrorEvent"];
 export { ErrorEvent_2 as ErrorEvent }
 
 // @public (undocumented)
-type Event_2 = Schemas$3["ConcreteEvent"];
+type Event_2 = Schemas$3["ConcreteEvent"] | SpawnedThreadCompletedEvent;
 export { Event_2 as Event }
 
 // @public (undocumented)
-export type EventPage = Schemas$3["EventPage"];
+export type EventPage = Omit<Schemas$3["EventPage"], "events"> & {
+    events: Event_2[];
+};
 
 // @public (undocumented)
 export class EvmBuild {
@@ -4217,6 +4233,34 @@ export const robinhood: {
 export function safeEnv(read: () => string | undefined): string | undefined;
 
 // @public (undocumented)
+export type ScheduledRun = {
+    thread_id: string;
+    started_at: number;
+    last_active_at: number;
+    status: "complete" | "failed" | "interrupted" | "processing" | "pending";
+    summary: string | null;
+};
+
+// @public (undocumented)
+export type ScheduledThreadView = {
+    id: string;
+    user_id: string;
+    root_thread_id: string;
+    agent_id: number | null;
+    intent: string;
+    trigger_at: number;
+    recurrence_seconds: number | null;
+    last_run_at: number | null;
+    created_at: number;
+    updated_at: number;
+    retired: "completed" | "expired" | "dead_lettered" | null;
+    paused: boolean;
+    next_run_at: number | null;
+    last_run: ScheduledRun | null;
+    kind?: "cron" | "condition";
+};
+
+// @public (undocumented)
 export type ScopedStorage = {
     key(name: string): string;
     get(name: string): string | null;
@@ -4496,6 +4540,17 @@ export function skillBrandLabel(id: string): string | undefined;
 export function skillLabel(skill: {
     name: string;
 }): string;
+
+// @public (undocumented)
+export type SpawnedThreadCompletedEvent = Schemas$3["EventMeta"] & {
+    type: "spawned_thread_completed";
+    child_thread_id: string;
+    origin_thread_id: string;
+    cron_job_id: string;
+    agent: string;
+    final_text: string | null;
+    completed: boolean;
+};
 
 // @public (undocumented)
 export type SponsorshipPaymasterServiceContext = Record<string, unknown> & {

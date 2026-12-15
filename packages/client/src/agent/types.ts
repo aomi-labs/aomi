@@ -3,8 +3,19 @@ import type { components } from "../generated/agent-v1/types";
 type Schemas = components["schemas"];
 
 export type MessageEvent = Schemas["MessageEvent"];
-export type Event = Schemas["ConcreteEvent"];
-export type EventPage = Schemas["EventPage"];
+export type SpawnedThreadCompletedEvent = Schemas["EventMeta"] & {
+  type: "spawned_thread_completed";
+  child_thread_id: string;
+  origin_thread_id: string;
+  cron_job_id: string;
+  agent: string;
+  final_text: string | null;
+  completed: boolean;
+};
+export type Event = Schemas["ConcreteEvent"] | SpawnedThreadCompletedEvent;
+export type EventPage = Omit<Schemas["EventPage"], "events"> & {
+  events: Event[];
+};
 export type TurnStateChangedEvent = Schemas["TurnStateChangedEvent"];
 export type ToolUpdateEvent = Schemas["ToolUpdateEvent"];
 export type ToolCompleteEvent = Schemas["ToolCompleteEvent"];
@@ -20,10 +31,18 @@ export type ErrorEvent = Schemas["ErrorEvent"];
 export type SessionAction = Schemas["Action"];
 /** The original wallet-only event exposed by AgentRun and actions.all(). */
 export type Action = SessionAction & { request: WalletActionRequest };
-export type UserInputAction = SessionAction & { request: UserInputActionRequest };
+export type UserInputAction = SessionAction & {
+  request: UserInputActionRequest;
+};
 export type ActionRequest = Schemas["ActionRequest"];
-export type WalletActionRequest = Exclude<ActionRequest, { type: "user_input" }>;
-export type UserInputActionRequest = Extract<ActionRequest, { type: "user_input" }>;
+export type WalletActionRequest = Exclude<
+  ActionRequest,
+  { type: "user_input" }
+>;
+export type UserInputActionRequest = Extract<
+  ActionRequest,
+  { type: "user_input" }
+>;
 export type UserInputRequest = Schemas["UserInputRequest"];
 export type UserInputOption = Schemas["UserInputOption"];
 export type UserInputField = Schemas["UserInputField"];

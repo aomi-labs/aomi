@@ -3,6 +3,7 @@
 import { cn } from "@/lib/cn";
 import {
   Fragment,
+  useContext,
   type FC,
   type RefObject,
   type PointerEvent,
@@ -28,12 +29,15 @@ import {
   PencilSimpleIcon,
   PlugIcon,
   PlusIcon,
+  CalendarBlankIcon,
   TerminalIcon,
   XIcon,
 } from "@/icons/ui-icons";
 import type { ThreadOrigin } from "@aomi-labs/client";
 
 import { useOptionalAomiRuntime } from "@aomi-labs/react";
+import { ScheduledContext } from "@/scheduled/cards";
+import { Tag } from "@/ui/aomi/status-pill";
 import { Button } from "@/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
 import { useOptionalSidebar } from "@/ui/sidebar";
@@ -47,7 +51,9 @@ import {
 /** Closes the mobile sidebar sheet; the desktop sidebar stays as it is. */
 function useCloseMobileSidebar() {
   const sidebar = useOptionalSidebar();
-  return () => {
+  const scheduled = useContext(ScheduledContext);
+  return (chat = true) => {
+    if (chat) scheduled?.close();
     if (sidebar?.isMobile) sidebar.setOpenMobile(false);
   };
 }
@@ -68,22 +74,48 @@ export const ThreadList: FC = () => {
 
 const ThreadListNew: FC = () => {
   const closeMobileSidebar = useCloseMobileSidebar();
+  const scheduled = useContext(ScheduledContext);
   return (
-    <ThreadListPrimitive.New asChild>
-      <button
-        type="button"
-        data-testid={testIds.newChat}
-        onClick={closeMobileSidebar}
-        className={cn(
-          "aui-thread-list-new",
-          sidebarNewClass,
-          "max-md:h-11 max-md:type-body",
-        )}
-      >
-        <PlusIcon className="size-4" />
-        New chat
-      </button>
-    </ThreadListPrimitive.New>
+    <>
+      <ThreadListPrimitive.New asChild>
+        <button
+          type="button"
+          data-testid={testIds.newChat}
+          onClick={() => closeMobileSidebar()}
+          className={cn(
+            "aui-thread-list-new",
+            sidebarNewClass,
+            "max-md:type-body max-md:h-11",
+          )}
+        >
+          <PlusIcon className="size-4" />
+          New chat
+        </button>
+      </ThreadListPrimitive.New>
+      {scheduled && (
+        <button
+          type="button"
+          className={cn(sidebarNewClass, "max-md:type-body max-md:h-11")}
+          data-active={scheduled.active || undefined}
+          onClick={() => {
+            scheduled.open();
+            closeMobileSidebar(false);
+          }}
+        >
+          <CalendarBlankIcon className="size-4" /> Scheduled
+          {scheduled.count != null && (
+            <Tag className="ml-auto">{scheduled.count}</Tag>
+          )}
+          {scheduled.unread && (
+            <span
+              role="img"
+              aria-label="New report"
+              className="bg-aomi-accent size-2 rounded-full"
+            />
+          )}
+        </button>
+      )}
+    </>
   );
 };
 
@@ -262,7 +294,7 @@ const ThreadListItem: FC = () => {
                 setEditing(false);
               }
             }}
-            className="border-aomi-border bg-aomi-bg text-aomi-fg focus-visible:ring-aomi-accent min-w-0 flex-1 rounded-control border px-2 py-1 type-row font-normal outline-none focus-visible:ring-1"
+            className="border-aomi-border bg-aomi-bg text-aomi-fg focus-visible:ring-aomi-accent rounded-control type-row min-w-0 flex-1 border px-2 py-1 font-normal outline-none focus-visible:ring-1"
           />
           <Button
             type="submit"
@@ -290,7 +322,7 @@ const ThreadListItem: FC = () => {
       ) : (
         <>
           <ThreadListItemPrimitive.Trigger
-            onClick={closeMobileSidebar}
+            onClick={() => closeMobileSidebar()}
             className="aui-thread-list-item-trigger relative flex min-w-0 flex-1 items-center gap-2 py-2 pl-4 pr-1 text-start max-md:py-2.5"
           >
             {/* Sky dot marks the active session; it blinks while Aomi works
@@ -317,7 +349,7 @@ const ThreadListItem: FC = () => {
         </>
       )}
       {editing && error && (
-        <p role="alert" className="text-destructive w-full px-3 pb-2 type-meta">
+        <p role="alert" className="text-destructive type-meta w-full px-3 pb-2">
           {error}
         </p>
       )}
@@ -370,7 +402,7 @@ const ThreadListItemTitle: FC = () => {
   return (
     <span
       data-testid={testIds.threadItemTitle}
-      className="aui-thread-list-item-title text-aomi-fg group-data-active/thread:font-medium block min-w-0 flex-1 truncate type-row font-normal transition-colors max-md:type-body"
+      className="aui-thread-list-item-title text-aomi-fg group-data-active/thread:font-medium type-row max-md:type-body block min-w-0 flex-1 truncate font-normal transition-colors"
     >
       <ThreadListItemPrimitive.Title fallback="New Chat" />
     </span>
@@ -410,7 +442,7 @@ const ThreadListItemMenu: FC<{
         <Button
           ref={triggerRef}
           className={cn(
-            "aui-thread-list-item-menu-trigger text-aomi-muted hover:text-aomi-fg h-7 shrink-0 overflow-hidden rounded-control transition-all max-md:h-9",
+            "aui-thread-list-item-menu-trigger text-aomi-muted hover:text-aomi-fg rounded-control h-7 shrink-0 overflow-hidden transition-all max-md:h-9",
             revealClass,
           )}
           variant="ghost"
@@ -440,7 +472,7 @@ const ThreadListItemMenu: FC<{
           <button
             type="button"
             disabled={!saved}
-            className="aui-thread-list-item-menu-item text-aomi-fg aomi-menu-row flex w-full items-center gap-2.5 px-2.5 py-2 text-start type-control font-medium outline-none transition-colors"
+            className="aui-thread-list-item-menu-item text-aomi-fg aomi-menu-row type-control flex w-full items-center gap-2.5 px-2.5 py-2 text-start font-medium outline-none transition-colors"
             data-testid={testIds.rename}
             onClick={onRename}
           >
@@ -456,7 +488,7 @@ const ThreadListItemMenu: FC<{
             type="button"
             disabled={!saved}
             data-testid={testIds.archive}
-            className="aui-thread-list-item-menu-item text-aomi-danger aomi-menu-row flex w-full items-center gap-2.5 px-2.5 py-2 text-start type-control font-medium outline-none transition-colors"
+            className="aui-thread-list-item-menu-item text-aomi-danger aomi-menu-row type-control flex w-full items-center gap-2.5 px-2.5 py-2 text-start font-medium outline-none transition-colors"
             onClick={(event) => {
               event.stopPropagation();
               onOpenChange(false);
