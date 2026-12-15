@@ -128,3 +128,5 @@ History distinguishes source confirmation from destination receipt. A completed
 and report `destination_available: true` to show receipt. History updates
 when the chat records a new result. A later pending or unknown result cannot
 replace a verified receipt.
+
+The session shares concurrent GETs per commit. Failed background reads retry after 2 seconds, doubling up to 60 seconds. A terminal commit only needs polling while continuation delivery is pending or retrying.
