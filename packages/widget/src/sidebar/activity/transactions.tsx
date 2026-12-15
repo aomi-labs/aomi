@@ -408,12 +408,16 @@ export function HistoryRow({
         : undefined;
   const { signed, rejected, failed } = transactionProgress(tx);
   const confirmed = tx.commit?.state === "confirmed";
+  const bridge = confirmed && !failed && !rejected ? tx.bridge : undefined;
   const status = rejected
     ? { word: "Rejected", tone: "muted" as const }
     : failed
       ? { word: "Failed", tone: "danger" as const }
       : confirmed
-        ? { word: "Confirmed", tone: "done" as const }
+        ? {
+            word: bridge ? "Source confirmed" : "Confirmed",
+            tone: "done" as const,
+          }
         : signed
           ? { word: "Sent", tone: "done" as const }
           : { word: "Not sent", tone: "muted" as const };
@@ -466,7 +470,7 @@ export function HistoryRow({
     </>
   );
   const rowClass = "group/row rounded-control flex min-h-9 items-center gap-2";
-  return href ? (
+  const row = href ? (
     <a
       href={href}
       target="_blank"
@@ -480,6 +484,52 @@ export function HistoryRow({
   ) : (
     <div className={rowClass} data-testid="activity-history-row">
       {body}
+    </div>
+  );
+  if (!bridge) return row;
+  const check = bridge === "unverified" ? undefined : bridge;
+  const destination =
+    check?.destination && check.hash
+      ? explorerUrl(check.destination, "tx", check.hash)
+      : null;
+  const labelByState = {
+    pending: "In transit",
+    unknown: "Delivery unknown",
+    failed: "Bridge failed",
+    refunded: "Refunded",
+    partial: "Partial delivery",
+    completed: "Destination received",
+  };
+  const delivery = (
+    <>
+      {check ? labelByState[check.state] : "Delivery unverified"}
+      {check?.amount && ` · ${check.amount.value}`}
+    </>
+  );
+  return (
+    <div>
+      {row}
+      <div
+        role="status"
+        className={cn(
+          "type-meta wrap-anywhere pb-1 pl-6",
+          check?.state === "failed" ? "text-aomi-danger" : "text-aomi-muted",
+        )}
+      >
+        {destination ? (
+          <a
+            href={destination}
+            target="_blank"
+            rel="noreferrer"
+            className={cn(focusRing, "hover:text-aomi-fg")}
+          >
+            {delivery}{" "}
+            <ArrowUpRightIcon className="inline size-3" aria-hidden="true" />
+          </a>
+        ) : (
+          delivery
+        )}
+      </div>
     </div>
   );
 }

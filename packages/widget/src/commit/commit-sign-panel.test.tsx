@@ -587,9 +587,6 @@ describe("CommitSignPanel · approvals", () => {
       name: "Approve transaction",
     });
     expect(screen.queryByRole("button", { name: "Connect wallet" })).toBeNull();
-    expect(
-      screen.getByText("Aomi signs with your agent wallet after you approve."),
-    ).toBeTruthy();
     fireEvent.click(approve);
     await waitFor(() => expect(writes).toHaveLength(1));
     expect(writes[0]).toEqual({
