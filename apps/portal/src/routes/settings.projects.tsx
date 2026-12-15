@@ -12,7 +12,7 @@ type Project = {
 };
 const endpoint = "/api/developer/projects";
 const button =
-  "rounded-lg border px-3 py-2 text-sm font-medium disabled:opacity-50 cursor-pointer";
+  "rounded-control border px-3 py-2 type-control font-medium disabled:opacity-50 cursor-pointer";
 async function request(body?: object) {
   const response = await fetch(
     endpoint,
@@ -72,11 +72,11 @@ function Projects() {
   }
   return (
     <main className="text-foreground mx-auto max-w-2xl px-6 py-12">
-      <a className="text-sm underline" href="/">
+      <a className="type-row underline" href="/">
         Back to Aomi
       </a>
-      <h1 className="mt-8 text-3xl font-semibold">Project keys</h1>
-      <p className="text-muted-foreground mt-3 text-sm leading-6">
+      <h1 className="mt-8 type-title-page font-semibold">Project keys</h1>
+      <p className="text-muted-foreground mt-3 type-row leading-6">
         Let a backend prepare unsigned transactions for customer wallets.
         Retrieval spends your credits up to each project’s daily limit. Limits
         reset at midnight UTC. Keys cannot sign transactions.
@@ -87,12 +87,12 @@ function Projects() {
         </p>
       )}
       {secret && (
-        <section className="mt-6 rounded-xl border p-4">
+        <section className="mt-6 rounded-card border p-4">
           <h2 className="font-semibold">Save this key now</h2>
-          <p className="my-2 text-sm">
+          <p className="my-2 type-row">
             Store it in your server’s secret manager. Aomi won’t show it again.
           </p>
-          <code data-private className="block select-all break-all text-sm">
+          <code data-private className="block select-all break-all type-address">
             {secret}
           </code>
           <button className={button + " mt-4"} onClick={() => setSecret("")}>
@@ -118,19 +118,19 @@ function Projects() {
           });
         }}
       >
-        <label className="flex-1 text-sm">
+        <label className="flex-1 type-row">
           Project name
           <input
-            className="mt-2 block w-full rounded-lg border px-3 py-2"
+            className="type-control mt-2 block w-full rounded-control border px-3 py-2"
             required
             name="name"
             maxLength={80}
           />
         </label>
-        <label className="text-sm">
+        <label className="type-row">
           Daily limit in USDC
           <input
-            className="mt-2 block w-40 rounded-lg border px-3 py-2"
+            className="type-control mt-2 block w-40 rounded-control border px-3 py-2"
             required
             name="limit"
             inputMode="decimal"
@@ -151,7 +151,7 @@ function Projects() {
         >
           <div className="mr-auto">
             <h2 className="font-medium">{p.name}</h2>
-            <p className="text-muted-foreground text-sm">
+            <p className="text-muted-foreground type-meta">
               {Number(p.daily_microusd) / 1e6} USDC per day
             </p>
           </div>
