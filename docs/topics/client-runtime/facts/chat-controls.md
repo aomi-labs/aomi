@@ -122,7 +122,8 @@ commits several transactions. An isolated approval uses the token registry
 for the exact network and contract. The quoted minimum reuses the matched
 output token. A confirmed swap alone never adds a second graphic.
 
-Network references show the configured native gas currency. Transaction
+Network references show the configured native gas currency and look up its
+icon by network and native asset in the token registry. Transaction
 previews in chat and History estimate the USD fee from the confirmed native
 cost and that network’s price history near the receipt time. Hover or tap
 the estimate for the exact native fee. Without a matching price or timestamp,

@@ -1,11 +1,14 @@
 import { gasToken } from "@/controls/network-metadata";
+import { EthereumIcon, SolanaIcon } from "@/icons/chain-icons";
 import { EVM_EXPLORERS } from "../explorer-links";
 import { useEffect } from "react";
 import { shortAddress } from "@aomi-labs/client";
 import { usePackagePickerItems } from "@/composer/capability-composer/catalog";
 import {
   deploymentKey,
+  NATIVE,
   tokenMark,
+  useRegistryToken,
   type TokenDeployment,
 } from "@/composer/capability-composer/tokens";
 import {
@@ -151,6 +154,15 @@ export function TokenDetail({
     </>
   );
 }
+
+function GasTokenIcon({ chain, symbol }: { chain: string; symbol: string }) {
+  const token = useRegistryToken(symbol, { chain, address: NATIVE });
+  const fallback =
+    symbol === "ETH" ? EthereumIcon : symbol === "SOL" ? SolanaIcon : null;
+  const Icon = token?.icon ? tokenMark(token.icon, symbol) : fallback;
+  return Icon && <Icon className="size-[1em]" />;
+}
+
 export function NetworkDetail({
   chain,
   name,
@@ -162,7 +174,6 @@ export function NetworkDetail({
 }) {
   const id = Number(chain.split(":")[1]);
   const ticker = gasToken(chain);
-  const Coin = ticker && tokenMark(ticker.toLowerCase(), ticker);
   const explorer =
     EVM_EXPLORERS[id]?.base ??
     (chain === "solana:mainnet" ? "https://solscan.io" : undefined);
@@ -170,10 +181,10 @@ export function NetworkDetail({
     <>
       <Header Icon={Icon} title={name} detail={id ? "Chain " + id : chain} />
       <Rows>
-        {Coin && (
+        {ticker && (
           <Row label="Gas token">
             <span className="inline-flex items-center gap-1 align-middle">
-              <Coin className="size-[1em]" />
+              <GasTokenIcon chain={chain} symbol={ticker} />
               {ticker}
             </span>
           </Row>

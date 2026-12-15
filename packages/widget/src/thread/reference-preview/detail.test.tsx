@@ -1,4 +1,10 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { CoinsIcon } from "@/icons/ui-icons";
 import { CHAINS_BY_ID } from "@aomi-labs/client";
@@ -9,8 +15,12 @@ import { receipt } from "./movement";
 
 const data = vi.hoisted(() => ({
   load: vi.fn(),
+  searchTokens: vi.fn(),
   history: vi.fn(),
   tokens: [] as unknown[],
+}));
+vi.mock("@/account/transport", () => ({
+  useAomi: () => ({ raw: { searchTokens: data.searchTokens } }),
 }));
 vi.mock("@/portfolio/portfolio-context", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/portfolio/portfolio-context")>()),
@@ -116,8 +126,28 @@ it("uses native currency on every configured network, independent of network tic
   expect(gasToken("eip155:999")).toBe("HYPE");
   expect(gasToken("eip155:46630")).toBe("ETH");
   expect(gasToken("eip155:99999999")).toBeUndefined();
+});
+
+it("uses the registry mark for native ETH on Base, even with a same-symbol contract", async () => {
+  data.searchTokens.mockResolvedValue({
+    results: [
+      { symbol: "ETH", icon: "token:other", deployments: [{ chain, address }] },
+      {
+        symbol: "ETH",
+        icon: "token:eth-r123",
+        deployments: [{ chain, address: "native" }],
+      },
+    ],
+  });
   render(<NetworkDetail chain={chain} name="Base" Icon={CoinsIcon} />);
-  expect(screen.getByText("ETH")).toBeTruthy();
+  const eth = screen.getByText("ETH");
+  expect(eth.querySelector('[data-token-mark="generic"]')).toBeNull();
+  await waitFor(() =>
+    expect(eth.querySelector("[data-token-mark]")).toHaveAttribute(
+      "data-token-mark",
+      "/api/tokens/eth-r123/icon",
+    ),
+  );
   expect(screen.queryByText("BASE")).toBeNull();
 });
 
