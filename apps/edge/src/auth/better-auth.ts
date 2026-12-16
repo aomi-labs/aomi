@@ -161,6 +161,7 @@ export async function handleBetterAuth(request: Request, ctx: PortalContext): Pr
   ) {
     const headers = new Headers(response.headers);
     headers.delete("content-length");
+    headers.delete("content-type");
     response = Response.json(
       {
         error: "server_error",

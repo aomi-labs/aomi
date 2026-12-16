@@ -202,6 +202,7 @@ it("rewrites empty null and empty-stream 500 responses to RFC 6749 server_error"
       }),
     );
     expect(response.status).toBe(500);
+    expect(response.headers.get("content-type")).toContain("application/json");
     expect(await response.json()).toEqual({
       error: "server_error",
       error_description: "The authorization server failed. Try again later.",
