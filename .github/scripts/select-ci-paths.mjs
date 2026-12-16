@@ -72,7 +72,10 @@ function classifyPath(selection, path) {
   if (
     path === ".github/workflows/ci.yml" ||
     path === ".github/workflows/ci-heavy.yml" ||
-    path === ".github/workflows/widget-package-contracts.yml"
+    path === ".github/workflows/widget-package-contracts.yml" ||
+    // The tag publish requires same-SHA widget package contracts, so a
+    // change to it must run them or its own commit can never be tagged.
+    path === ".github/workflows/publish-npm-tag.yml"
   ) {
     select(selection, "workflow_policy", "consumer_compat");
     return selection;
