@@ -19,6 +19,7 @@ PostHog holds product analytics: the acquisition and activation funnels for Chat
 ## Browser (Landing and Portal)
 
 - `@aomi-labs/app-kit/analytics` starts the pinned `posthog-js` SDK only after the visitor accepts cookies. The SDK is a separate chunk served from the app's own origin and loads no further PostHog scripts. Before consent nothing is requested, stored or sent; declining later opts out and clears PostHog's storage, and accepting again lifts that opt-out. Landing (aomi.dev) and Portal (aomi.chat) are separate sites, so each asks for consent itself.
+- On staging.aomi.chat the consented QA visit (`utm_source=aomi-qa`, `utm_medium=qa`, campaign `aomi-qa-` plus 12 lowercase hex digits) enables WebDriver event capture. All other visits keep the SDK bot filter.
 - Collection is pageviews with UTM attribution, never geolocated (`$geoip_disable`): no autocapture, session recording, surveys, heatmaps or feature flags.
 - Every URL an event carries keeps only its origin, path and `utm_*` parameters. PostHog keeps its state in the site's localStorage, never in a cookie, and the first URL it stores has fragments dropped and credential-bearing parameters (`code`, `state`, `token`, `return_to` and similar) masked.
 - Declining clears every `ph_*` key PostHog stored, including from an earlier visit.

@@ -283,6 +283,13 @@ export function useProductAnalytics(input: {
         if (!accepted) throw new Error("consent withdrawn");
         posthog.init(token, {
           api_host: POSTHOG_HOST,
+          // PostHog drops WebDriver events by default. Allow only the
+          // tagged staging visit after consent.
+          opt_out_useragent_filter:
+            window.location.hostname === "staging.aomi.chat" &&
+            firstTouch?.utm_source === "aomi-qa" &&
+            firstTouch.utm_medium === "qa" &&
+            /^aomi-qa-[a-f0-9]{12}$/.test(firstTouch.utm_campaign ?? ""),
           defaults: "2025-05-24",
           capture_pageview: "history_change",
           capture_pageleave: false,
