@@ -405,18 +405,20 @@ test("controlled delayed child activity follows inner layout growth without movi
       .locator(".aui-working-answer")
       .filter({ hasText: "Controlled progress" }),
   ).toHaveCount(0);
-  gates[0]!.release();
-  // Child steps carry no host display yet: plain rows with the tool's name.
-  await expect(trace).toContainText("get_chain_context");
-  // While the turn runs, the header shows Working and its time. A one-step
-  // burst folds like a longer one; opened, the agent row counts its child
-  // steps.
   const header = trace.locator(".aui-working-trace-header");
   await expect(header.getByLabel("Working time")).toBeVisible();
   await expect(header).not.toContainText("steps");
-  await trace.locator(".aui-trace-burst > button[aria-expanded]").click();
-  const burst = trace.getByRole("button", { name: /Controlled child/ }).last();
-  await expect(burst).toContainText("1 step ·");
+  const child = trace.getByTitle("Controlled child", { exact: true });
+  await expect(child).toHaveAttribute("aria-expanded", "false");
+  gates[0]!.release();
+  // Without host display metadata the child shows the raw tool names.
+  const context = trace.getByText("get_chain_context", { exact: true });
+  await expect(trace).toContainText("get_chain_context");
+  await expect(child).toHaveAttribute("aria-expanded", "false");
+  await expect(child).not.toContainText("step");
+  await child.click();
+  await expect(child).toHaveAttribute("aria-expanded", "true");
+  await expect(context).toBeVisible();
 
   const viewport = page.locator(".aui-thread-viewport");
   await expect
@@ -444,7 +446,7 @@ test("controlled delayed child activity follows inner layout growth without movi
       element.textContent = `Controlled progress stays visible while the child works. ${"Growing streamed paragraph with wrapped lines. ".repeat(100)} Last streamed line is visible.`;
     });
   await expect(trace).toContainText("Last streamed line is visible.");
-  await expect(burst).toContainText("1 step ·");
+  await expect(child).toHaveAttribute("aria-expanded", "true");
   // Since 3aa160d5a the trace has no inner scrolling viewport: the note grows
   // in place and only a burst of more than five steps scrolls in its own
   // window, which two child steps do not reach.
@@ -458,8 +460,10 @@ test("controlled delayed child activity follows inner layout growth without movi
   ).toBeLessThan(4);
 
   gates[1]!.release();
-  await expect(trace).toContainText("estimate_fee");
-  await expect(burst).toContainText("2 steps ·");
+  await expect(trace.getByText("estimate_fee", { exact: true })).toBeVisible();
+  await expect(context).toBeVisible();
+  await expect(child).toHaveAttribute("aria-expanded", "true");
+  await expect(child).not.toContainText("steps");
   await expect(header).not.toContainText("steps");
   await expect(trace).toContainText("Controlled progress stays visible");
   const after = await viewport.evaluate((element) => element.scrollTop);
@@ -471,6 +475,8 @@ test("controlled delayed child activity follows inner layout growth without movi
       .locator(".aui-working-answer")
       .filter({ hasText: "Controlled final answer is ready." }),
   ).toHaveCount(1);
+  await expect(child).toHaveAttribute("aria-expanded", "true");
+  await expect(context).toBeVisible();
 });
 
 test("unfinished callback transactions animate beside a completed sibling through later confirmation", async ({
