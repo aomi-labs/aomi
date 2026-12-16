@@ -186,4 +186,7 @@ Signed-in viewers open Scheduled below New chat. The account transport reads
 as a read-only transcript without switching the active conversation. The
 widget stores the latest seen completion time per viewer. A durable
 `spawned_thread_completed` event adds a report to the originating chat.
-Deleting a schedule requires confirmation.
+Report cards, latest summaries and assistant messages in run transcripts share
+the chat Markdown and reference renderer. Saved reports cannot add prompts to
+the current chat or borrow its tool results. The task detail retains the full
+instructions behind the short title. Deleting a schedule requires confirmation.

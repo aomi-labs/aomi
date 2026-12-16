@@ -1,5 +1,9 @@
 # @aomi-labs/widget
 
+## 6.0.44
+
+- Show formatted scheduled reports in chat, task details and read-only runs. Keep long task instructions in the detail view.
+
 ## 6.0.43
 
 - Allow repeated mentions of the same token, position, wallet or agent.

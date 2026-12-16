@@ -24,7 +24,7 @@ const literal = (value: string): Node => ({ type: "text", value });
 
 /** Parse only text leaves and completed, bounded fences. No raw HTML pass,
  * no SVG from the model, no rewriting inside URLs or code samples. */
-export function remarkReply({ running = false } = {}) {
+export function remarkReply({ running = false, readOnly = false } = {}) {
   return (tree: Node, file: { value: unknown }) => {
     const source = String(file.value);
     let remaining = 64;
@@ -32,6 +32,7 @@ export function remarkReply({ running = false } = {}) {
     function visit(node: Node): Node[] {
       if (skip.has(node.type)) return [node];
       if (node.type === "code") {
+        if (readOnly) return [node];
         const body = node.value ?? "";
         if (!node.position) return [node];
         const raw = source.slice(
@@ -106,7 +107,7 @@ export function remarkReply({ running = false } = {}) {
     }
     const prompts = takeReplyPrompts(tree, source);
     visit(tree);
-    if (prompts.length && !running)
+    if (prompts.length && !running && !readOnly)
       tree.children?.push({
         type: "replyPrompts",
         data: {

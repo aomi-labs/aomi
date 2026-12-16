@@ -15,14 +15,14 @@ import {
   useMemo,
   useState,
 } from "react";
-import { useMessage } from "@assistant-ui/react";
+import { TextMessagePartProvider, useMessage } from "@assistant-ui/react";
 import { CheckIcon, CopyIcon } from "@/icons/ui-icons";
 
 import { ReplyPrompts } from "./reply-prompts";
 import { remarkReply } from "./reply-markdown";
 import { ReplyBlock, ReplyLabel, ReplyScope } from "./reply";
 import { TooltipIconButton } from "./tooltip-icon-button";
-import { ReplyLink } from "./reference-preview/labels";
+import { Reply, ReplyLink } from "./reference-preview/labels";
 import { remarkExplorerLinks, toolExplorerLinks } from "./explorer-links";
 
 // Each renderer owns its selector cache. Text/tool updates with unchanged
@@ -92,6 +92,23 @@ const MarkdownDisplay = memo(function MarkdownDisplay({
 });
 
 export const MarkdownText = memo(MarkdownTextImpl);
+
+// A saved report has no live message. Never resolve its references against
+// another conversation's tools or attach suggestions to its composer.
+const reportScope = { tools: [], facts: new Map() };
+const reportPlugins: ComponentPropsWithoutRef<
+  typeof MarkdownTextPrimitive
+>["remarkPlugins"] = [remarkGfm, [remarkReply, { readOnly: true }]];
+
+export function ReportMarkdown({ text }: { text: string }) {
+  return (
+    <TextMessagePartProvider text={text}>
+      <Reply.Provider value={reportScope}>
+        <MarkdownDisplay remarkPlugins={reportPlugins} smooth={false} />
+      </Reply.Provider>
+    </TextMessagePartProvider>
+  );
+}
 
 const CodeHeader: FC<CodeHeaderProps> = ({ language, code }) => {
   const { isCopied, copyToClipboard } = useCopyToClipboard();

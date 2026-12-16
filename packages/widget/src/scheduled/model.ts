@@ -1,5 +1,12 @@
 import type { ScheduledRun } from "@aomi-labs/client";
 
+export function taskTitle(intent?: string | null) {
+  const text = intent?.trim();
+  if (!text) return "Untitled task";
+  const label = text.split(/\s+—\s+|\n|(?<=[.!?])\s+/, 1)[0]!;
+  return label.length <= 80 ? label : label.slice(0, 79).trimEnd() + "…";
+}
+
 export function runOutcome(run: ScheduledRun): "success" | "failure" | null {
   if (run.status === "processing" || run.status === "pending") return null;
   return run.status === "complete" ? "success" : "failure";

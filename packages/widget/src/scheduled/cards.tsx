@@ -2,10 +2,11 @@
 
 import { createContext, useContext, useEffect } from "react";
 import type { SpawnedThreadCompletedEvent } from "@aomi-labs/client";
+import { ReportMarkdown } from "@/thread/markdown-text";
 import { AomiButton } from "@/ui/aomi/button";
 import { asFiniteNumber, asString } from "@aomi-labs/client/trace";
 import { ListGroup, ListRow } from "@/ui/aomi/list-group";
-import { cadence, localTime } from "./model";
+import { cadence, localTime, taskTitle } from "./model";
 
 export const ScheduledContext = createContext<{
   open: (id?: string, run?: string) => void;
@@ -40,7 +41,7 @@ export function ScheduledCard({
     <ListGroup className="my-2">
       <ListRow
         title="Scheduled"
-        description={intent}
+        description={taskTitle(intent)}
         trailing={
           scheduled && (
             <AomiButton onClick={() => scheduled.open(id)}>
@@ -80,9 +81,9 @@ export function ReportCard({
         }
       />
       {report.final_text && (
-        <p className="type-row line-clamp-3 whitespace-pre-wrap break-words px-5 py-3">
-          {report.final_text}
-        </p>
+        <div className="type-body break-words px-5 py-3">
+          <ReportMarkdown text={report.final_text} />
+        </div>
       )}
     </ListGroup>
   );

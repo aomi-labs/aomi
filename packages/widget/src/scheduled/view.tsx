@@ -12,12 +12,13 @@ import {
   useDisplayQuery,
   projectAssistantMessages,
 } from "@aomi-labs/react";
+import { ReportMarkdown } from "@/thread/markdown-text";
 import { AomiButton } from "@/ui/aomi/button";
 import { ListGroup, ListRow } from "@/ui/aomi/list-group";
 import { StatusPill, Tag } from "@/ui/aomi/status-pill";
 import { Segmented } from "@/ui/aomi/segmented";
 import { ScheduledContext } from "./cards";
-import { cadence, localTime, runOutcome } from "./model";
+import { cadence, localTime, runOutcome, taskTitle } from "./model";
 
 const filters = ["All", "Recurring", "Watches", "Finished"] as const;
 
@@ -127,7 +128,7 @@ export function ScheduledView({
                     onClick={() => open(t.id)}
                   >
                     <ListRow
-                      title={t.intent || "Untitled task"}
+                      title={taskTitle(t.intent)}
                       description={
                         t.kind === "condition"
                           ? t.condition_summary || "Condition watch"
@@ -156,7 +157,7 @@ function Retry({ retry }: { retry: () => void }) {
 
 function TaskDetail({ task }: { task: ScheduledThreadView }) {
   const { open, refresh } = useContext(ScheduledContext)!;
-  const { account } = useAomiRuntime();
+  const { account, events } = useAomiRuntime();
   const [removal, setRemoval] = useState<"confirm" | "busy" | "failed">();
   const { data, isError, refetch } = useDisplayQuery({
     resource: "scheduled",
@@ -171,6 +172,18 @@ function TaskDetail({ task }: { task: ScheduledThreadView }) {
       (await account.listScheduledRuns(task.id, signal)).runs,
   });
   const latest = data?.[0] ?? task.last_run;
+  const report = events.find(
+    (event) =>
+      event.type === "spawned_thread_completed" &&
+      event.cron_job_id === task.id &&
+      event.child_thread_id === latest?.thread_id,
+  );
+  // The account API previews only the first 280 characters. Use the complete
+  // report when this task's origin chat is already loaded.
+  const summary = latest?.summary;
+  const text =
+    (report?.type === "spawned_thread_completed" && report.final_text) ||
+    (summary && Array.from(summary).length === 280 ? summary + "…" : summary);
   function runRow(run: ScheduledRun, title?: string) {
     const time = localTime(run.started_at);
     const outcome = runOutcome(run);
@@ -197,7 +210,9 @@ function TaskDetail({ task }: { task: ScheduledThreadView }) {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="type-section line-clamp-2 break-words">{task.intent}</h3>
+        <h3 className="type-section line-clamp-2 break-words">
+          {taskTitle(task.intent)}
+        </h3>
         <TaskStatus task={task} />
       </div>
       {task.condition_summary && (
@@ -208,9 +223,9 @@ function TaskDetail({ task }: { task: ScheduledThreadView }) {
       {latest && (
         <ListGroup>
           {runRow(latest, "Latest report")}
-          <p className="type-row whitespace-pre-wrap break-words px-5 py-4">
-            {latest.summary || "No summary available."}
-          </p>
+          <div className="type-body break-words px-5 py-4">
+            {text ? <ReportMarkdown text={text} /> : "No summary available."}
+          </div>
         </ListGroup>
       )}
       <h3 className="type-section">Run history</h3>
@@ -271,6 +286,14 @@ function TaskDetail({ task }: { task: ScheduledThreadView }) {
   );
 }
 
+function RunText({ text, role }: { text: string; role: string }) {
+  return role === "assistant" ? (
+    <ReportMarkdown text={text} />
+  ) : (
+    <p className="whitespace-pre-wrap">{text}</p>
+  );
+}
+
 function RunThread({ id }: { id: string }) {
   const cache = useAomiDisplayCache();
   const { data, isError, refetch } = useDisplayQuery({
@@ -304,16 +327,18 @@ function RunThread({ id }: { id: string }) {
           <h3 className="text-aomi-muted type-meta">
             {message.role === "user" ? "Instructions" : "Aomi"}
           </h3>
-          <div className="type-body whitespace-pre-wrap break-words">
-            {typeof message.content === "string"
-              ? message.content
-              : message.content.map((part, index) =>
-                  part.type === "text" ? (
-                    <p key={index}>{part.text}</p>
-                  ) : part.type === "tool-call" ? (
-                    <Tag key={part.toolCallId}>{part.toolName}</Tag>
-                  ) : null,
-                )}
+          <div className="type-body break-words">
+            {typeof message.content === "string" ? (
+              <RunText role={message.role} text={message.content} />
+            ) : (
+              message.content.map((part, index) =>
+                part.type === "text" ? (
+                  <RunText key={index} role={message.role} text={part.text} />
+                ) : part.type === "tool-call" ? (
+                  <Tag key={part.toolCallId}>{part.toolName}</Tag>
+                ) : null,
+              )
+            )}
           </div>
         </section>
       ))}

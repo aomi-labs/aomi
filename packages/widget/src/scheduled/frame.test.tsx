@@ -42,11 +42,11 @@ const run = {
   started_at: 20,
   last_active_at: 30,
   status: "complete",
-  summary: "Price rose",
+  summary: "**Price rose** for {{asset:BTC}}".padEnd(280, "."),
 };
 const job = {
   id: "job",
-  intent: "Track price",
+  intent: "Track price — Check the BTC close against the previous 20 days.",
   kind: "cron" as const,
   root_thread_id: "chat",
   last_run: run,
@@ -100,7 +100,10 @@ it("refreshes idle chats, marks reports seen per viewer and deletes only on conf
   fireEvent.click(screen.getByText("All tasks"));
   fireEvent.click(screen.getByText("All"));
   fireEvent.click(screen.getByText("Track price"));
-  expect(await screen.findByText("Price rose")).toBeTruthy();
+  expect((await screen.findByText("Price rose")).tagName).toBe("STRONG");
+  expect(screen.getByText("BTC")).toBeTruthy();
+  expect(screen.getByText(/…$/)).toBeTruthy();
+  expect(screen.getByText(job.intent)).toBeTruthy();
   fireEvent.click(screen.getByText("All tasks"));
   fireEvent.click(screen.getByText("Back to chat"));
   expect(screen.queryByText(/unread/)).toBeNull();
@@ -211,7 +214,8 @@ it("recovers a durable completed report on origin chat reload and opens its read
     turn_id: null,
     agent: "main",
     completed: true,
-    final_text: "ETH crossed $4,000",
+    final_text:
+      "{{asset:ETH}} **crossed $4,000**.\n\n{{prompt:Run this again}}",
     sequence: 4,
     occurred_at: 40,
   };
@@ -274,7 +278,7 @@ it("recovers a durable completed report on origin chat reload and opens its read
       {
         type: "message",
         sender: "agent",
-        content: "ETH is at $4,012.",
+        content: "{{asset:ETH}} is at **$4,012**.",
         event_id: "ra-1",
         sequence: 2,
         turn_id: "run-turn",
@@ -284,6 +288,9 @@ it("recovers a durable completed report on origin chat reload and opens its read
     has_more: false,
   });
 
+  runtime.account.listScheduledRuns.mockResolvedValue({
+    runs: [{ ...run, thread_id: "child-reloaded", summary: "Short preview" }],
+  });
   const projected = projectAssistantMessages(history);
   const recovered = projected
     .map(
@@ -307,18 +314,26 @@ it("recovers a durable completed report on origin chat reload and opens its read
   );
 
   expect(screen.getByText("Report ready")).toBeTruthy();
-  expect(screen.getByText("ETH crossed $4,000")).toBeTruthy();
+  expect(screen.getByText("crossed $4,000").tagName).toBe("STRONG");
+  expect(screen.getByText("ETH")).toBeTruthy();
+  expect(screen.queryByText(/Run this again/)).toBeNull();
   await waitFor(() => expect(runtime.account.listScheduled).toHaveBeenCalled());
   expect(runtime.refreshThread).not.toHaveBeenCalled();
 
   fireEvent.click(screen.getByText("Open report"));
-  expect(await screen.findByText("ETH is at $4,012.")).toBeTruthy();
+  expect((await screen.findByText("$4,012")).tagName).toBe("STRONG");
+  expect(screen.getAllByText("ETH")).toHaveLength(2);
+  expect(screen.getByText("Read only")).toBeTruthy();
+  expect(screen.queryByRole("textbox")).toBeNull();
+  fireEvent.click(screen.getByText("Back to task"));
+  await screen.findByLabelText("Run history");
+  expect(screen.getAllByText("crossed $4,000")).toHaveLength(2);
+  expect(screen.queryByText("Short preview")).toBeNull();
+
   expect(poll).toHaveBeenCalledWith("child-reloaded", {
     cursor: undefined,
     signal: expect.any(AbortSignal),
   });
-  expect(screen.getByText("Read only")).toBeTruthy();
-  expect(screen.queryByRole("textbox")).toBeNull();
 });
 
 it("counts an in-flight final attempt as active, keeps polling, and does not treat it as dead-lettered", async () => {
