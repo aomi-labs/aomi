@@ -85,6 +85,7 @@ export class BuildHttp {
   #oauth?: typeof fetch;
   #project?: ReturnType<typeof projectKey>;
   #sessionOnly: boolean;
+  readonly accountSession: boolean;
   constructor(
     readonly commits: AomiCommits,
     options: AomiClientOptions,
@@ -101,6 +102,7 @@ export class BuildHttp {
     this.origin = buildApi.href.replace(/\/$/, "");
     this.#public = options.fetch ?? globalThis.fetch.bind(globalThis);
     this.#project = project;
+    this.accountSession = !!options.getAccountBearer?.required;
     this.#sessionOnly = Boolean(options.getAccountBearer);
     if (options.oauth && !options.getAccountBearer?.required)
       this.#oauth = wrapFetchWithPublicApiAuthorization({

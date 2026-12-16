@@ -57,6 +57,26 @@ describe("one client for chat and code mode", () => {
     },
   };
 
+  const complete = {
+    session_id: "thread",
+    started_turn_id: "turn-1",
+    cursor: "after",
+    has_more: false,
+    events: [staged, ...answer],
+  };
+
+  it("keeps a wallet session's chat preview without granting REST access", async () => {
+    const aomi = new Aomi({
+      getAccountBearer: Object.assign(async () => "wallet", { required: true }),
+      fetch: async () => Response.json({ ...complete, builds: [preview] }),
+    });
+    const build = (await aomi.thread("thread").send("prepare")).singleBuild();
+    expect(build.actions.retrieve.available).toBe(false);
+    await expect(build.refresh()).rejects.toMatchObject({
+      code: "invalid_token",
+    });
+  });
+
   it("uses the completion cursor once after SSE and keeps a guest capability private", async () => {
     let release!: () => void;
     const recovery = new Promise<void>((resolve) => {
@@ -168,13 +188,7 @@ describe("one client for chat and code mode", () => {
   });
 
   it("never attaches another turn's Builds to this turn", async () => {
-    const data = {
-      session_id: "thread",
-      started_turn_id: "turn-1",
-      cursor: "after",
-      has_more: false,
-      events: [staged, ...answer],
-    };
+    const data = complete;
     const fetch = vi
       .fn()
       .mockResolvedValueOnce(Response.json(data))
