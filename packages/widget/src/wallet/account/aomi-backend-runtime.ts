@@ -300,6 +300,13 @@ export function useAomiBackendAccountRuntime(input: {
       account.session?.carrier === "better_auth"
         ? account.session.betterAuthUserId
         : undefined,
+    guestAccountId:
+      status === "ready" &&
+      account?.guest &&
+      account.session &&
+      "accountId" in account.session
+        ? account.session.accountId
+        : undefined,
     user: account?.guest ? undefined : (account?.user ?? undefined),
     linkedAccounts: account?.guest ? [] : (account?.linkedAccounts ?? []),
     wallets,

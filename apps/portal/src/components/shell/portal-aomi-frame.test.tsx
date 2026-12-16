@@ -31,6 +31,7 @@ const walletKitState = vi.hoisted(() => ({
     accountUser?: { id: string };
     accountGuest?: boolean;
     accountGuestUserId?: string;
+    accountGuestAccountId?: string;
   },
 }));
 const snapshotState = vi.hoisted(() => ({
@@ -64,9 +65,12 @@ const runtimeState = vi.hoisted(() => ({
     threadListRevalidating: undefined as boolean | undefined,
     threadListError: false,
     isRemoteThread: vi.fn(() => false),
+    isRunning: false,
     events: [],
   },
 }));
+const analytics = vi.hoisted(() => ({ identifyAccount: vi.fn() }));
+vi.mock("@aomi-labs/app-kit/analytics", () => analytics);
 const portfolio = vi.hoisted(() => ({
   open: false,
   openPage: vi.fn(() => {
@@ -268,6 +272,58 @@ describe("PortalAomiFrame account bootstrap", () => {
     runtimeState.current.getThreadMetadata = undefined;
     runtimeState.current.threadListLoading = false;
     runtimeState.current.threadListRevalidating = undefined;
+    runtimeState.current.isRunning = false;
+    analytics.identifyAccount.mockClear();
+  });
+
+  it("names a restored guest for analytics by its canonical account", async () => {
+    walletKitState.current = {
+      accountStatus: "ready",
+      accountGuest: true,
+      accountGuestUserId: "ba-guest",
+      accountGuestAccountId: "acct-guest",
+    };
+    render(<PortalAomiFrame />);
+    await waitFor(() =>
+      expect(analytics.identifyAccount).toHaveBeenCalledWith({
+        kind: "guest",
+        id: "acct-guest",
+      }),
+    );
+    expect(analytics.identifyAccount).not.toHaveBeenCalledWith(
+      expect.objectContaining({ id: "ba-guest" }),
+    );
+  });
+
+  it("names a visitor who becomes a guest on its first turn", async () => {
+    walletKitState.current = { accountStatus: "ready" };
+    const fetchAccount = vi.fn(async () =>
+      Response.json({
+        guest: true,
+        user: null,
+        linkedAccounts: [],
+        wallets: [],
+        session: {
+          carrier: "better_auth",
+          betterAuthUserId: "ba-guest",
+          accountId: "acct-guest",
+        },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchAccount);
+    const view = render(<PortalAomiFrame />);
+    expect(analytics.identifyAccount).toHaveBeenLastCalledWith(null);
+    expect(fetchAccount).not.toHaveBeenCalled();
+
+    runtimeState.current.isRunning = true;
+    await act(async () => view.rerender(<PortalAomiFrame />));
+    await waitFor(() =>
+      expect(analytics.identifyAccount).toHaveBeenLastCalledWith({
+        kind: "guest",
+        id: "acct-guest",
+      }),
+    );
+    expect(String(fetchAccount.mock.calls[0]?.[0])).toMatch(/\/v1\/account$/);
   });
 
   it("shows Settings from the scoped snapshot while pending and hides it on sign-out", () => {
