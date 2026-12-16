@@ -215,6 +215,26 @@ describe("loading PostHog", () => {
     hook.unmount();
   });
 
+  it.each([
+    ["staging.aomi.chat", "aomi-qa-123456abcdef", true],
+    ["aomi.chat", "aomi-qa-123456abcdef", false],
+    ["staging.aomi.chat", "ordinary", false],
+  ] as const)(
+    "limits automation capture to the QA visit on %s (%s)",
+    async (hostname, campaign, enabled) => {
+      const search = `?utm_source=aomi-qa&utm_medium=qa&utm_campaign=${campaign}`;
+      vi.stubGlobal("location", new URL(`https://${hostname}/${search}`));
+      try {
+        await render("accepted", `/${search}`);
+        expect(posthog.init.mock.calls[0]![1].opt_out_useragent_filter).toBe(
+          enabled,
+        );
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  );
+
   it("keeps the first-touch campaign through a late consent", async () => {
     window.history.replaceState(
       null,
@@ -239,7 +259,9 @@ describe("loading PostHog", () => {
       first_touch_at: expect.stringMatching(/^\d{4}-\d\d-\d\dT/),
     });
     // The visit's time, from page load, not the later consent.
-    const at = Date.parse(posthog.register_once.mock.calls[0]![0].first_touch_at);
+    const at = Date.parse(
+      posthog.register_once.mock.calls[0]![0].first_touch_at,
+    );
     expect(at).toBeLessThanOrEqual(Date.now());
   });
 
