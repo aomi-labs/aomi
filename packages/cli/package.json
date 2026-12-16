@@ -2,6 +2,11 @@
   "name": "@aomi-labs/cli",
   "version": "3.2.1",
   "description": "Aomi terminal client",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aomi-labs/aomi.git",
+    "directory": "packages/cli"
+  },
   "type": "module",
   "bin": {
     "aomi": "./dist/bin.js"
