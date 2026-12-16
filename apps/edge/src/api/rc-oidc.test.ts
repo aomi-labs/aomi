@@ -2,7 +2,7 @@
 import { exportPKCS8, generateKeyPair, SignJWT, decodeJwt, type CryptoKey } from "jose";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import type { EdgeEnv, ReplayStore } from "../env";
+import { localAdmission, type EdgeEnv, type ReplayStore } from "../env";
 import { RcReplayStore } from "./rc-replay";
 import { handleRequest } from "../handler";
 import { resetEdgeServices } from "../identity";
@@ -43,7 +43,7 @@ beforeEach(async () => {
     EDGE_TOPOLOGY: "rc",
     EDGE_SERVICE_PRIVATE_KEY: await exportPKCS8(edge.privateKey),
     API_SERVER_ORIGIN: "https://agent-rc.aomi.dev",
-    admitted: ["https://backend-rc-4.aomi.dev"],
+    [localAdmission]: () => ["https://backend-rc-4.aomi.dev"],
     CORS_ALLOWED_HOST_PATTERNS: "api-rc.aomi.dev",
     RC_OIDC_ACCOUNT_ID: ACCOUNT,
     RC_OIDC_SUBJECT: SUBJECT,

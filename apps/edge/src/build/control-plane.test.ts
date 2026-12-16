@@ -2,7 +2,7 @@
 import { SignJWT, jwtVerify, importSPKI, type KeyLike } from "jose";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import type { EdgeEnv } from "../env";
+import { localAdmission, type EdgeEnv } from "../env";
 import { handleRequest } from "../handler";
 import { resetEdgeServices } from "../identity";
 import type { FetchLike } from "../kernel/proxy";
@@ -27,7 +27,7 @@ const env: EdgeEnv = {
   BUILD_HOSTS: "build.example",
   BUILD_UPSTREAM_ORIGIN: UPSTREAM,
   BUILD_SESSION_SECRET: SECRET,
-  admitted: ["https://backend.example"],
+  [localAdmission]: () => ["https://backend.example"],
   MANAGER_ORIGIN: MANAGER,
   API_SERVER_ORIGIN: "https://agent.example",
   BUILD_DEFAULT_PLATFORM: "web",

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { EdgeEnv } from "./env";
+import { localAdmission, type EdgeEnv } from "./env";
 import { handleRequest } from "./handler";
 import { isAllowedCorsOrigin } from "./kernel/cors";
 import { config, portalHostRedirects } from "./kernel/config";
@@ -11,7 +11,7 @@ import type { FetchLike } from "./kernel/proxy";
 import { wellKnownX402 } from "./api/x402";
 
 const env: EdgeEnv = {
-  admitted: ["https://backend-staging-tunnel.aomi.dev"],
+  [localAdmission]: () => ["https://backend-staging-tunnel.aomi.dev"],
   API_SERVER_ORIGIN: "https://agent-staging-2.aomi.dev",
   PAYMENT_ORIGIN: "https://payment-staging.aomi.dev",
   CORS_ALLOWED_HOST_PATTERNS:
@@ -19,7 +19,7 @@ const env: EdgeEnv = {
 };
 
 const productionEnv: EdgeEnv = {
-  admitted: ["https://backend-tunnel.aomi.dev"],
+  [localAdmission]: () => ["https://backend-tunnel.aomi.dev"],
   API_SERVER_ORIGIN: "https://agent-2.aomi.dev",
   CORS_ALLOWED_HOST_PATTERNS: "*.aomi.dev,api.aomi.dev,*.vercel.app",
 };
@@ -382,7 +382,7 @@ const ORIGINS = [
   "https://backend-3.aomi.dev",
 ];
 const multiEnv: EdgeEnv = {
-  admitted: ORIGINS,
+  [localAdmission]: () => ORIGINS,
   CORS_ALLOWED_HOST_PATTERNS: "*.aomi.dev",
 };
 

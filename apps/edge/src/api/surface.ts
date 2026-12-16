@@ -132,7 +132,7 @@ export async function handleApiRequest(
 ): Promise<Response> {
   const url = new URL(request.url);
   if (url.pathname === RC_TOKEN_PATH) return handleRcToken(request, env);
-  const route = await resolveRoute(url, env);
+  const route = await resolveRoute(url, env, request.method);
   if (!route) return new Response("Not found", { status: 404 });
 
   // A preflight is checked against the method it asks about.

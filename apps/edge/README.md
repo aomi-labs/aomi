@@ -71,8 +71,9 @@ link}`), thread-less commits (`/v1/commits/:ref/**`), the agent, pipeline
   forwards the API consoles' public thread routes to the backend anonymously
   and passes every other path to the private Landing page Worker
   (`LANDING_PAGES`).
-- `src/dev.ts`: the local development entry (`wrangler dev --env dev`), the
-  Worker plus the E2E wallet harness (`/api/dev/e2e/*`). Never deployed.
+- `src/dev.ts` supplies local backend admission for browser contracts.
+  Interactive `wrangler dev --env dev` uses `src/dev/wallet-worker.ts` to add
+  the E2E wallet harness (`/api/dev/e2e/*`). Both entries are local only.
 
 - `src/build/*`: the Build surface (cutover 1, step 3). On a `BUILD_HOSTS`
   host the edge serves Build's GitHub sign-in (`/api/build/auth/github/*`), CLI
@@ -146,12 +147,18 @@ CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgresql://postgres:p
   pnpm --filter aomi-edge dev
 ```
 
-The dev entry accepts only loopback origins in `LOCAL_BACKENDS`. The deployed
-entry reads the environment's `Admission` service binding on each request.
-It chooses a random starting origin without thread affinity. An empty or
-failed read yields 503 for backend API requests. Unrelated services remain
-routable. Streaming responses pass through and reconnects carry the caller's
-cursor. Only safe methods can fail over after an uncertain upstream response.
+Set `LOCAL_BACKENDS` to a comma-separated list of loopback origins or explicit
+HTTPS `*.ts.net` origins for split development. Only the local entry reads it.
+
+When a route needs a backend, Edge calls `GET https://fleet/origins` through
+the private `FLEET` binding with a 1.5-second timeout. The response carries a
+positive safe integer `generation` and an `origins` array of
+`https://<intent>.origins.aomi.dev` origins. Each intent is one DNS label.
+Missing, invalid, unavailable or empty admission yields a non-cacheable 503.
+Independent routes remain available. Each read starts at a random origin
+without thread affinity. Reconnects retain the caller's cursor and read
+admission again. Safe requests, including public catalog reads, can fail over
+on transport or tunnel failures. Edge never replays an uncertain POST.
 
 Each hosted-agent availability probe has a 1.5-second deadline. A timed-out
 origin is unavailable for that attempt, so healthy pool members can serve
@@ -166,6 +173,11 @@ this repository:
 
 - `EDGE_WORKER_NAME` (`aomi-edge-<env>`), `EDGE_ROUTES` (comma-separated route
   patterns) and `EDGE_TOPOLOGY` (`staging`, `rc` or `production`);
+- `FLEET_SERVICE` must equal `aomi-fleet-<EDGE_TOPOLOGY>`. Release keeps each
+  environment on its prior pinned Edge until its Fleet service exposes the
+  `Admission` entrypoint. Only then does release supply this deploy setting
+  and advance that environment. The setting creates a service binding and
+  is never passed as a runtime var.
 - the origins `API_SERVER_ORIGIN`, `PAYMENT_ORIGIN`,
   `PORTAL_UPSTREAM_ORIGIN`, `BUILD_UPSTREAM_ORIGIN` and `MANAGER_ORIGIN`;
 - the hosts and policies `PORTAL_HOSTS`, `BUILD_HOSTS`, `LANDING_HOSTS`,

@@ -88,7 +88,7 @@ export async function proxy(
   let lastError: unknown;
   for (const [index, target] of list.entries()) {
     const last = index === list.length - 1;
-    const attempt = last ? request : request.clone();
+    const attempt = last || !replayable ? request : request.clone();
     let response: Response;
     try {
       response = await options.fetchImpl(outbound(attempt, target, options), { cache: "no-store" });

@@ -3,7 +3,7 @@ import { GitHubSessionSigner } from "@aomi-labs/account/build-session";
 import { decodeJwt, importSPKI, jwtVerify } from "jose";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import type { EdgeEnv } from "../env";
+import { localAdmission, type EdgeEnv } from "../env";
 import { resetEdgeServices } from "../identity";
 import { sha256Hex } from "../kernel/crypto";
 import type { FetchLike } from "../kernel/proxy";
@@ -33,7 +33,7 @@ const env: EdgeEnv = {
   BUILD_HOSTS: "build.example",
   BUILD_UPSTREAM_ORIGIN: "https://build-vercel.example",
   BUILD_SESSION_SECRET: SECRET,
-  admitted: ["https://backend.example"],
+  [localAdmission]: () => ["https://backend.example"],
   MANAGER_ORIGIN: MANAGER,
   PAYMENT_ORIGIN: "https://payment.example",
   BUILD_DEFAULT_PLATFORM: "web",

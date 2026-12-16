@@ -1,6 +1,9 @@
 // @vitest-environment node
 import { expect, it, vi } from "vitest";
-import worker from "../index";
+import worker, { handleRequest } from "../index";
+import dev from "../dev";
+import { localAdmission } from "../env";
+import { admission } from "./pool";
 
 it("re-reads admission on reconnect and fails closed on empty, invalid or unavailable state", async () => {
   const request = () => new Request("https://api.aomi.dev/api/stream?event_sequence=7", {
@@ -21,7 +24,10 @@ it("re-reads admission on reconnect and fails closed on empty, invalid or unavai
       } };
       const response = await worker.fetch(request(), { FLEET }, { waitUntil() {} });
       if (host === "a" || host === "b") expect(await response.text()).toBe("data: frame\n\n");
-      else expect(response.status).toBe(503);
+      else {
+        expect(response.status).toBe(503);
+        expect(response.headers.get("cache-control")).toBe("no-store");
+      }
     }
     expect(targets).toEqual(["https://a.origins.aomi.dev/api/stream?event_sequence=7",
       "https://b.origins.aomi.dev/api/stream?event_sequence=7"]);
@@ -36,5 +42,89 @@ it("never asks for backend admission on unrelated routes", async () => {
   for (const path of ["/.well-known/x402", "/unknown"]) {
     await worker.fetch(new Request("https://api.aomi.dev" + path), env, { waitUntil() {} });
   }
+  await handleRequest(new Request("https://api.aomi.dev/api/state", { method: "OPTIONS" }), env);
+  await handleRequest(new Request("https://api.aomi.dev/api/platforms"), {
+    ...env, MANAGER_ORIGIN: "https://manager.example",
+  }, async () => new Response("ok"));
   expect(fetch).not.toHaveBeenCalled();
+});
+
+it("rejects the entire admission response for a malformed or unscoped origin", async () => {
+  const valid = "https://intent-1.origins.aomi.dev";
+  for (const generation of [0, -1, 1.5, "1", null]) {
+    const FLEET = { fetch: async () => Response.json({ generation, origins: [valid] }) };
+    expect(await admission({ FLEET })).toEqual([]);
+  }
+  for (const origin of [
+    "https://-bad.origins.aomi.dev",
+    "https://nested.a.origins.aomi.dev",
+    "http://127.0.0.1:8080",
+    "https://host.tail.ts.net",
+    valid + ":443",
+    valid + "/",
+    valid + ".example",
+    valid + "@evil.example",
+  ]) {
+    const FLEET = { fetch: async () => Response.json({ generation: 1, origins: [valid, origin] }) };
+    expect(await admission({ FLEET }), origin).toEqual([]);
+  }
+});
+
+it("ignores string-keyed admission vars outside the local entry", async () => {
+  const env = {
+    admitted: ["https://evil.example"],
+    LOCAL_BACKENDS: "http://127.0.0.1:8080",
+    API_SERVER_ORIGIN: "https://agent.example",
+  };
+  const fetch = vi.fn(async () => new Response("unexpected"));
+  for (const path of ["/health", "/api/public/catalog/models"]) {
+    const response = await handleRequest(new Request("https://aomi.dev" + path), {
+      ...env, LANDING_HOSTS: path === "/health" ? "" : "aomi.dev",
+    }, fetch);
+    expect(response.status).toBe(503);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+  }
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it("accepts only configured loopback or HTTPS Tailscale origins in dev", async () => {
+  const fetch = vi.fn(async (req: Request) => new Response(req.url));
+  vi.stubGlobal("fetch", fetch);
+  try {
+    for (const origin of ["http://127.0.0.1:8080", "http://localhost:8080", "https://box.tail.ts.net:3453"]) {
+      const result = await dev.fetch(new Request("http://localhost/health"), { LOCAL_BACKENDS: origin }, { waitUntil() {} });
+      expect(await result.text()).toBe(origin + "/health");
+    }
+    for (const origin of ["http://box.tail.ts.net", "https://box.ts.net.example", "https://user@box.ts.net", "http://127.0.0.1:8080/path"]) {
+      const result = await dev.fetch(new Request("http://localhost/health"), { LOCAL_BACKENDS: origin }, { waitUntil() {} });
+      expect(result.status).toBe(503);
+    }
+    expect(fetch).toHaveBeenCalledTimes(3);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it("fails over anonymous catalog reads without forwarding credentials", async () => {
+  const origins = ["https://one.example", "https://two.example", "https://three.example"];
+  const attempts: Request[] = [];
+  const response = await handleRequest(
+    new Request("https://aomi.dev/api/public/catalog/models?agent=private", {
+      headers: { authorization: "Bearer private", cookie: "session=private" },
+    }),
+    { LANDING_HOSTS: "aomi.dev", [localAdmission]: () => origins },
+    async (req) => {
+      attempts.push(req);
+      if (attempts.length === 1) throw Error("offline");
+      if (attempts.length === 2) return new Response(null, { status: 503 });
+      return Response.json(["model"]);
+    },
+  );
+  expect(await response.json()).toEqual(["model"]);
+  expect(attempts.map(req => req.url)).toEqual(origins.map(origin => origin + "/api/thread/models"));
+  for (const req of attempts) {
+    expect(req.headers.has("authorization")).toBe(false);
+    expect(req.headers.has("cookie")).toBe(false);
+    expect(req.redirect).toBe("manual");
+  }
 });

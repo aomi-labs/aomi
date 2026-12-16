@@ -8,12 +8,22 @@ import { deployArgs, deployConfig } from "./deploy.mjs";
 
 const staging = {
   EDGE_TOPOLOGY: "staging",
+  FLEET_SERVICE: "aomi-fleet-staging",
   EDGE_WORKER_NAME: "aomi-edge-staging",
   EDGE_ROUTES: "api-staging.aomi.dev/*, staging.aomi.chat/api/*",
   API_SERVER_ORIGIN: "https://agent.example",
 };
 
 describe("edge deploy script", () => {
+  it.each(["staging", "rc", "production"])("requires explicit %s fleet cutover", (topology) => {
+    const env = { ...staging, EDGE_TOPOLOGY: topology };
+    const other = topology === "rc" ? "staging" : "rc";
+    for (const service of ["", "other", `aomi-fleet-${other}`])
+      expect(() => deployArgs({ ...env, FLEET_SERVICE: service })).toThrow(/FLEET_SERVICE/);
+    const service = `aomi-fleet-${topology}`;
+    expect(deployArgs({ ...env, FLEET_SERVICE: service }).join(" ")).not.toContain(service);
+  });
+
   it("binds the private Build, Portal and Landing Workers together", () => {
     const source = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8");
     const bound = deployConfig(source, "", "aomi-portal-staging", "aomi-build-staging", "", "aomi-landing-staging");
@@ -28,7 +38,7 @@ describe("edge deploy script", () => {
   it("binds the Portal page Worker without changing unrelated bindings", () => {
     const source = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8");
     const id = "9b2f30980123456789abcdef01234567";
-    const bound = deployConfig(source, id, "aomi-portal-staging", "", "", "", "staging");
+    const bound = deployConfig(source, id, "aomi-portal-staging", "", "", "", staging.FLEET_SERVICE);
     expect(ts.parseConfigFileTextToJson("wrangler.jsonc", bound).config.services).toEqual([
       { binding: "FLEET", service: "aomi-fleet-staging", entrypoint: "Admission" },
       { binding: "PORTAL_PAGES", service: "aomi-portal-staging" },
@@ -165,7 +175,7 @@ describe("edge deploy script", () => {
   });
 
   it("passes the RC test identity to the rc topology only, and only as a complete set", () => {
-    const rc = { ...staging, EDGE_TOPOLOGY: "rc", EDGE_WORKER_NAME: "aomi-edge-rc", EDGE_ROUTES: "api-rc.aomi.dev/*" };
+    const rc = { ...staging, EDGE_TOPOLOGY: "rc", FLEET_SERVICE: "aomi-fleet-rc", EDGE_WORKER_NAME: "aomi-edge-rc", EDGE_ROUTES: "api-rc.aomi.dev/*" };
     const identity = {
       RC_OIDC_ACCOUNT_ID: "acct-1",
       RC_OIDC_SUBJECT: "repo:o/r:environment:rc",

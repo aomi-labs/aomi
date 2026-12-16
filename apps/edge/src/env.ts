@@ -20,6 +20,9 @@ export interface RateLimiter {
   limit(options: { key: string }): Promise<{ success: boolean }>;
 }
 
+// Only code can supply this resolver. Worker vars always have string keys.
+export const localAdmission = Symbol("localAdmission");
+
 export type EdgeTopologyName = import("@aomi-labs/service-identity").Tier;
 
 /**
@@ -31,8 +34,7 @@ export type EdgeTopologyName = import("@aomi-labs/service-identity").Tier;
  */
 export interface EdgeEnv {
   FLEET?: { fetch(request: Request): Promise<Response> };
-  /** Request-scoped result of the private admission read. */
-  admitted?: string[];
+  [localAdmission]?: () => string[];
   /** The API Server origin; only its admitted public routes are exposed. */
   API_SERVER_ORIGIN?: string;
   /** The payment service origin; only exact public routes are exposed. */

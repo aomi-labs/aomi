@@ -80,6 +80,8 @@ export async function startEdgeHost(input: EdgeHostInput): Promise<EdgeHost> {
   const workerOrigin = `http://127.0.0.1:${workerPort}`;
   const args = [
     "dev",
+    // Use dev bindings with the wallet-free local entry.
+    "src/dev.ts",
     "--local",
     "--env",
     "dev",

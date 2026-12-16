@@ -236,9 +236,13 @@ async function backend(
 export async function resolveRoute(
   url: URL,
   env: EdgeEnv,
+  method = "GET",
 ): Promise<Route | null> {
   const cfg = config(env);
   const { pathname, search } = url;
+  // Preflight needs only the route's CORS policy.
+  const pool = (name: RouteName) =>
+    method === "OPTIONS" ? { name, targets: [] } : backend(name, url, env);
   const payment = PAYMENT_ROUTES.find(([path]) => path.test(pathname));
   if (payment)
     return one("payment", cfg.payment, pathname, search, {
@@ -271,15 +275,15 @@ export async function resolveRoute(
       });
   }
   if (BOT_MINI_APP_PATH.test(pathname))
-    return backend("bot-mini-app", url, env);
+    return pool("bot-mini-app");
   if (pathname.startsWith("/api/")) {
     // Manager cutover switch: MANAGER_ORIGIN moves the control-plane routes off
     // the backend pool. The manager is stateless, so one origin is enough.
     if (cfg.manager && isManagerPath(pathname))
       return one("api", cfg.manager, pathname, search);
-    return backend("api", url, env);
+    return pool("api");
   }
   if (pathname === "/health" || pathname === "/metrics")
-    return backend("health", url, env);
+    return pool("health");
   return null;
 }

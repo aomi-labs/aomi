@@ -3,6 +3,7 @@
 # in packages/service-identity/src/topologies.ts (default topology). Development only.
 EDGE_SERVICE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\nMC4CAQAwBQYDK2VwBCIEIAJez/5pUy9hG5xNVsHP+4GQ6ZgxHDdzFoZ2GwvkHgx/\n-----END PRIVATE KEY-----"
 EDGE_TOPOLOGY=default
+# Local only. List loopback origins or explicit https://<host>.<tailnet>.ts.net origins.
 LOCAL_BACKENDS=http://127.0.0.1:8080
 API_SERVER_ORIGIN=http://127.0.0.1:8083
 CORS_ALLOWED_HOST_PATTERNS=localhost:3000,127.0.0.1:3000

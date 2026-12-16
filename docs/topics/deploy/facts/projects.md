@@ -5,6 +5,12 @@ Edge routes resolve the caller before forwarding manager requests. The
 server-side client is `@aomi-labs/internal`; its input and response contracts
 come from `@aomi-labs/deploy`.
 
+With `MANAGER_ORIGIN` configured, manager routes bypass Fleet. Backend routes
+read the environment's private `FLEET` binding and return a non-cacheable 503
+when admission fails or the pool is empty. Hosted Edge deployment requires
+`FLEET_SERVICE=aomi-fleet-<topology>` for that environment's `Admission`
+entrypoint. Environments awaiting cutover keep their prior Edge revision.
+
 A package is an immutable WASI component release plus its manifest and slots.
 An agent config selects package releases and chains. Publishing creates a
 numbered release or config; promotion selects the live one. Builder keys carry

@@ -12,7 +12,7 @@ import {
 } from "jose";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { EdgeEnv } from "../env";
+import { localAdmission, type EdgeEnv } from "../env";
 import { handleRequest } from "../handler";
 import { resetEdgeServices } from "../identity";
 import type { FetchLike } from "../kernel/proxy";
@@ -129,7 +129,7 @@ const env: EdgeEnv = {
   PORTAL_UPSTREAM_ORIGIN: UPSTREAM,
   API_SERVER_ORIGIN: AGENT,
   PAYMENT_ORIGIN: PAYMENT,
-  admitted: [BACKEND],
+  [localAdmission]: () => [BACKEND],
   EDGE_TOPOLOGY: "default",
   EDGE_SERVICE_PRIVATE_KEY: DEV_PRIVATE_KEY,
 };
@@ -1665,7 +1665,7 @@ describe("portal surface: host selection", () => {
       new Request("https://api-staging.aomi.dev/api/thread/models", {
         headers: { cookie: "session=user" },
       }),
-      { ...env, admitted: [BACKEND] },
+      { ...env, [localAdmission]: () => [BACKEND] },
       world,
     );
     expect(response.status).toBe(200);

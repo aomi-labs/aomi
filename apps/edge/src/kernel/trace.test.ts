@@ -1,12 +1,12 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { EdgeEnv } from "../env";
+import { localAdmission, type EdgeEnv } from "../env";
 import { handleRequest } from "../handler";
 import { rootTraceparent, TRACE_SAMPLE_RATIO } from "./trace";
 
 const env: EdgeEnv = {
-  admitted: ["https://backend-staging-tunnel.aomi.dev"],
+  [localAdmission]: () => ["https://backend-staging-tunnel.aomi.dev"],
   API_SERVER_ORIGIN: "https://agent-staging-2.aomi.dev",
   CORS_ALLOWED_HOST_PATTERNS: "*.aomi.dev",
 };
