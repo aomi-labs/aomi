@@ -61,11 +61,11 @@ React chat widget and for first-party host composition.
   takes precedence if both parameters are present. Embedded frames keep
   their navigation local unless the host connects it to a URL.
 - The widget reads linked wallets and watched addresses from `GET /v1/portfolio`.
-  A single skeleton covers account restoration and the first read. A recent,
-  complete snapshot opens immediately. The filters, total and holdings appear
-  together when discovery settles. If background discovery takes more than 30
-  seconds, the page shows the available snapshot with its progress. During
-  discovery it polls the stored revision every 1.5 seconds while open, keeping
+  A single skeleton covers account restoration and the wait for the first
+  holdings. Cached tokens or positions appear immediately with the filters
+  and total, even if a chain is partial. An empty cache can also reveal the
+  first holdings from a poll before the fresh request finishes. During
+  discovery the page polls the stored revision every 1.5 seconds while open, keeping
   known holdings until the replacement arrives. Manual refresh has a 30-second
   cooldown. A confirmed transaction triggers a fresh read even during cooldown.
   Signed-in users keep watched addresses in account-scoped widget storage.
@@ -146,6 +146,8 @@ React chat widget and for first-party host composition.
   `{ defaultAgent }` for a locked project link.
 - Restored token tags use a registry logo only when the symbol, chain and
   token address match the saved token. Unknown tokens show initials.
+  Sent and restored position tags show the logo of the saved package.
+  Older tags without a package keep the generic position glyph.
 - Composer questions keep the action buttons visible as choices scroll.
   Fades show which edges have more content. Token options and slider units
   use registry marks. A symbol alone must have one exact match. Chain,
