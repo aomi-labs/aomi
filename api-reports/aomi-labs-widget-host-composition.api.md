@@ -208,6 +208,7 @@ export type AomiWalletKit = {
     accountConflict?: AccountConflict;
     accountGuest?: boolean;
     accountGuestUserId?: string;
+    accountGuestAccountId?: string;
     accountUser?: AomiUserRef;
     accountLinkedAccounts?: readonly LinkedAuthAccount[];
     accountWallets?: readonly AccountWallet[];
