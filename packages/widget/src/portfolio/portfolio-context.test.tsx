@@ -41,7 +41,11 @@ const aomi = {
   },
 };
 vi.mock("@/account/transport", () => ({ useAomi: () => aomi }));
-const kit = { wallets: [] as WalletRow[] };
+const kit = {
+  isReady: true,
+  accountStatus: "ready",
+  wallets: [] as WalletRow[],
+};
 const frame = {};
 vi.mock("@/wallet/context", () => ({ useAomiWalletKit: () => kit }));
 vi.mock("@/composer/capability-composer/catalog", async (original) => ({
@@ -103,6 +107,8 @@ const B = "0x00000000000000000000000000000000000000b2";
 
 beforeEach(() => {
   owner = null;
+  kit.isReady = true;
+  kit.accountStatus = "ready";
   kit.wallets = [];
   calls = [];
   runtime = { commits: [] };
@@ -322,6 +328,28 @@ describe("portfolio reads across wallet changes", () => {
 });
 
 describe("when the stored answer is enough", () => {
+  it("does not settle the empty adapter or the previous set of addresses", async () => {
+    kit.isReady = false;
+    const view = mount();
+    act(() => ctx.openPage());
+    expect(ctx.status).toBe("loading");
+    kit.isReady = true;
+    kit.accountStatus = "loading";
+    view.rerender(
+      <PortfolioProvider>
+        <Probe />
+      </PortfolioProvider>,
+    );
+    expect(ctx.status).toBe("loading");
+    kit.accountStatus = "ready";
+    act(() => ctx.watch(A));
+    expect(ctx.status).toBe("loading");
+    await settle(calls[0], answer([A], "partial", 120));
+    expect(ctx.status).toBe("loading");
+    await settle(calls[1], answer([A], "full"));
+    expect(ctx.status).toBe("ready");
+  });
+
   it("reads fresh behind a young but partial stored answer", async () => {
     mount();
     act(() => ctx.watch(A));

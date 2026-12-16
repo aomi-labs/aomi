@@ -105,6 +105,28 @@ type Section = "All" | "Tokens" | "Positions";
 
 export function PortfolioPage() {
   const portfolio = usePortfolio();
+  const { data, status } = portfolio;
+  // Keep the entire first paint together. Subsequent refreshes leave the
+  // controls, filters and current holdings in place.
+  const [revealed, setRevealed] = useState(false);
+  const hasSnapshot = status === "ready" && !!data;
+  const ready = hasSnapshot && (!portfolio.updating || portfolio.refreshFailed);
+  useEffect(() => {
+    if (revealed || !hasSnapshot) return;
+    if (ready) {
+      setRevealed(true);
+      return;
+    }
+    // A stalled background scan must not hide a usable snapshot forever.
+    const timer = setTimeout(() => setRevealed(true), 30_000);
+    return () => clearTimeout(timer);
+  }, [revealed, ready, hasSnapshot]);
+  if (!revealed && !ready && status !== "failed") return <LoadingSections />;
+  return <PortfolioContents />;
+}
+
+function PortfolioContents() {
+  const portfolio = usePortfolio();
   const { data, status, packageNames } = portfolio;
   const [filter, setFilter] = useState(allHoldings);
   const [layout, setLayout] = useState<Layout>("cards");
@@ -248,12 +270,7 @@ export function PortfolioPage() {
               </AomiButton>
             }
           />
-        ) : !view ||
-          (isEmpty(view) &&
-            ((!portfolio.refreshFailed && stillReading(view)) ||
-              (portfolio.refreshing && neverRead(view)))) ? (
-          <LoadingSections />
-        ) : !view.tokens.length && !view.positions.length ? (
+        ) : !view ? null : !view.tokens.length && !view.positions.length ? (
           <EmptyPortfolio wallets={scopedWallets} view={view} />
         ) : !tokens.length && !positions.length ? (
           <p className="text-aomi-muted type-meta text-center">
@@ -520,10 +537,6 @@ const isEmpty = (view: PortfolioView) =>
   );
 
 const stillReading = (view: PortfolioView) => view.chains.some(chainReading);
-
-/** Nothing was ever stored for these wallets: a first read. */
-const neverRead = (view: PortfolioView) =>
-  view.chains.every((chain) => chain.updated_at === 0);
 
 function PageHeader({
   view,
@@ -1391,20 +1404,35 @@ function Ledger({
 function LoadingSections() {
   return (
     <div
+      data-testid="portfolio-page"
+      className="min-h-0 flex-1 overflow-y-auto"
       role="status"
       aria-label="Reading your wallets"
-      className="flex flex-col gap-7"
+      aria-busy="true"
     >
-      {["Tokens", "Positions"].map((title) => (
-        <section key={title} className="flex flex-col gap-3">
-          <SectionHeader title={title} size="page" />
-          <ListGroup>
-            <SkeletonRow />
-            <SkeletonRow />
-            <SkeletonRow />
-          </ListGroup>
-        </section>
-      ))}
+      <div className="mx-auto flex w-full max-w-[60rem] flex-col gap-6 px-4 pb-16 pt-6 md:px-8 md:pt-8">
+        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div className="flex flex-col gap-2">
+            <LoadingLine className="w-20" />
+            <LoadingLine className="h-9 w-36" />
+          </div>
+          <div className="flex gap-2">
+            <LoadingLine className="h-9 w-36 rounded-full" />
+            <LoadingLine className="h-9 w-36 rounded-full" />
+          </div>
+        </div>
+        <LoadingLine className="my-3 w-56" />
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 6 }, (_, index) => (
+            <LoadingLine key={index} className="h-28 w-full rounded-2xl" />
+          ))}
+        </div>
+        <ListGroup>
+          <SkeletonRow />
+          <SkeletonRow />
+          <SkeletonRow />
+        </ListGroup>
+      </div>
     </div>
   );
 }

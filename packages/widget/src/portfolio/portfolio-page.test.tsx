@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -263,8 +264,10 @@ describe("one lending market in two wallets", () => {
 
 describe("portfolio header", () => {
   it("keeps per-chain progress behind the balance details control", () => {
+    data = response;
+    const page = render(<PortfolioPage />);
     data = reading;
-    render(<PortfolioPage />);
+    page.rerender(<PortfolioPage />);
     expect(screen.queryByTestId("portfolio-freshness")).toBeNull();
     click("Balance details");
     expect(screen.getByTestId("portfolio-freshness").textContent).toBe(
@@ -281,8 +284,10 @@ describe("portfolio header", () => {
   });
 
   it("keeps what is known on screen while chains are read", () => {
+    data = response;
+    const page = render(<PortfolioPage />);
     data = reading;
-    render(<PortfolioPage />);
+    page.rerender(<PortfolioPage />);
     expect(
       screen.getByRole("button", { name: "Refresh portfolio" }),
     ).toHaveAttribute("aria-busy", "true");
@@ -292,7 +297,8 @@ describe("portfolio header", () => {
     expect(screen.getByRole("heading", { name: /^Positions/ })).toBeTruthy();
   });
 
-  it("shows skeletons only while nothing is known", () => {
+  it("shows a skeleton while the first read is pending", () => {
+    api = { status: "loading" };
     data = {
       wallets: reading.wallets.map(emptyFixtureWallet),
     };
@@ -803,7 +809,63 @@ describe("a fresh read landing in stages", () => {
     busy = { refreshing: false, updating: false };
   });
 
-  it("shows skeletons for a new wallet until its known read lands", () => {
+  it("reveals controls and holdings together after wallet restoration and discovery", () => {
+    data = { wallets: [] };
+    api = { status: "loading", wallets: [] };
+    const page = render(<PortfolioPage />);
+    const expectSkeleton = () => {
+      expect(screen.getByLabelText("Reading your wallets")).toBeTruthy();
+      expect(screen.queryByText("No wallets yet")).toBeNull();
+      expect(screen.queryByTestId("portfolio-total")).toBeNull();
+      expect(screen.queryByText("All wallets")).toBeNull();
+      expect(screen.queryByText("All chains")).toBeNull();
+      expect(screen.queryByRole("heading", { name: /^Tokens/ })).toBeNull();
+    };
+    expectSkeleton();
+    api = {};
+    for (const stage of ["known", "first_page", "rest"] as const) {
+      busy = { refreshing: stage === "known", updating: true };
+      data = staged(stage);
+      page.rerender(<PortfolioPage />);
+      expectSkeleton();
+    }
+    busy = { refreshing: false, updating: false };
+    data = response;
+    page.rerender(<PortfolioPage />);
+    expect(screen.queryByLabelText("Reading your wallets")).toBeNull();
+    expect(screen.getByTestId("portfolio-total")).toBeTruthy();
+    expect(screen.getByText("All wallets")).toBeTruthy();
+    expect(screen.getByText("All chains")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /^Tokens/ })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /^Positions/ })).toBeTruthy();
+  });
+
+  it("does not trap a usable snapshot behind a stalled discovery", () => {
+    vi.useFakeTimers();
+    try {
+      busy = { refreshing: false, updating: true };
+      data = staged("rest", 3);
+      render(<PortfolioPage />);
+      expect(screen.queryByTestId("portfolio-total")).toBeNull();
+      act(() => vi.advanceTimersByTime(30_000));
+      expect(screen.getByTestId("portfolio-total")).toBeTruthy();
+      expect(
+        screen.getByRole("button", { name: "Refresh portfolio" }),
+      ).toHaveAttribute("aria-busy", "true");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows the empty state once the account has confirmed no wallets", () => {
+    data = { wallets: [] };
+    api = { wallets: [] };
+    render(<PortfolioPage />);
+    expect(screen.getByText("No wallets yet")).toBeTruthy();
+    expect(screen.queryByLabelText("Reading your wallets")).toBeNull();
+  });
+
+  it("shows skeletons for a new wallet until its read settles", () => {
     busy = { refreshing: true, updating: true };
     data = staged("known", undefined, true);
     render(<PortfolioPage />);
@@ -826,9 +888,11 @@ describe("a fresh read landing in stages", () => {
   });
 
   it("keeps the total with Updating… and counts the tokens still checked", () => {
+    data = response;
+    const page = render(<PortfolioPage />);
     busy = { refreshing: false, updating: true };
     data = staged("rest", 3);
-    render(<PortfolioPage />);
+    page.rerender(<PortfolioPage />);
     expect(screen.queryByTestId("portfolio-freshness")).toBeNull();
     click("Balance details");
     expect(screen.getByTestId("portfolio-freshness")).toHaveTextContent(

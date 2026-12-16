@@ -177,7 +177,14 @@ function WalletPortfolio({
   const aomi = useAomi();
   const runtime = useOptionalAomiRuntime();
   const frame = useAomiDisplayCache()?.client;
-  const { wallets: kit } = useAomiWalletKit();
+  const {
+    wallets: kit,
+    isReady,
+    accountStatus,
+    isSettling,
+  } = useAomiWalletKit();
+  const restoring =
+    isReady === false || accountStatus === "loading" || isSettling;
   const accountWallets = useMemo(() => accountGroups(kit), [kit]);
   const [watched, setWatched] = useState<string[]>(
     () => storage?.getJson(WATCH_KEY, isAddressList) ?? [],
@@ -383,7 +390,7 @@ function WalletPortfolio({
       closePage,
       wallets,
       data,
-      status,
+      status: restoring ? "loading" : status,
       refreshing,
       updating,
       refreshFailed,
@@ -415,6 +422,7 @@ function WalletPortfolio({
       refreshFailed,
       refreshing,
       updating,
+      restoring,
       status,
       tokens,
       wallets,
