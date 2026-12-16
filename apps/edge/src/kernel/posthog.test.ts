@@ -48,4 +48,18 @@ describe("PostHog account events", () => {
     const request = fetchImpl.mock.calls[0]![0] as unknown as Request;
     expect(request.url).toBe("https://us.i.posthog.com/batch/");
   });
+
+  it("logs a refused or failed delivery without the token or the account", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await sendAccountAnalytics("phc_secret", "staging", [signedIn], async () => new Response("", { status: 401 }));
+    await sendAccountAnalytics("phc_secret", "staging", [signedIn], async () => {
+      throw new TypeError("network");
+    });
+    await sendAccountAnalytics("phc_secret", "staging", [signedIn], async () => new Response("{}"));
+    expect(warn.mock.calls.map((call) => call[0])).toEqual([
+      "analytics_delivery_failed status=401 events=signed_in",
+      "analytics_delivery_failed error=TypeError events=signed_in",
+    ]);
+    warn.mockRestore();
+  });
 });

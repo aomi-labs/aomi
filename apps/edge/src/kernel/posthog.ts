@@ -49,7 +49,8 @@ export async function posthogBatch(
 
 /**
  * Send account events to PostHog. Without a project token nothing is sent.
- * Failures are swallowed: analytics never changes a response.
+ * Failures never change a response; each is logged once to Workers Logs,
+ * where the reconciliation against account records finds the gap.
  */
 export async function sendAccountAnalytics(
   token: string | undefined,
@@ -58,15 +59,20 @@ export async function sendAccountAnalytics(
   fetchImpl: FetchLike,
 ): Promise<void> {
   if (!token || events.length === 0) return;
+  const names = events.map((event) => event.event).join(",");
   try {
-    await fetchImpl(
+    const response = await fetchImpl(
       new Request(`${POSTHOG_HOST}/batch/`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(await posthogBatch(token, environment, events)),
       }),
     );
-  } catch {
-    // Best-effort.
+    if (!response.ok)
+      console.warn(`analytics_delivery_failed status=${response.status} events=${names}`);
+  } catch (error) {
+    console.warn(
+      `analytics_delivery_failed error=${error instanceof Error ? error.name : "unknown"} events=${names}`,
+    );
   }
 }
