@@ -137,7 +137,10 @@ beforeEach(() => {
   mkdirSync(join(directory, "scripts"));
   writeFileSync(
     join(directory, "scripts/publish-package-if-needed.mjs"),
-    'import{appendFileSync}from"node:fs";appendFileSync(process.env.PUBLISH_LOG,process.argv[2]+"\\n");',
+    `import { appendFileSync } from "node:fs";
+    if (process.env.EXPECT_DIST_TAG && process.env.NPM_DIST_TAG !== process.env.EXPECT_DIST_TAG)
+      throw new Error("Wrong npm tag for " + process.argv[2]);
+    appendFileSync(process.env.PUBLISH_LOG, process.argv[2] + "\\n");`,
   );
   writeFileSync(
     join(directory, "scripts/check-published-cli.mjs"),
@@ -201,8 +204,8 @@ describe("immutable package publication policy", () => {
     expect(result.stderr).toContain("only accepts a SHA merged into main");
   });
 
-  it("publishes every public package from the tested tag and checks the CLI install", () => {
-    const result = publish();
+  it("publishes every tagged package to next and checks the CLI install", () => {
+    const result = publish({ NPM_DIST_TAG: "latest", EXPECT_DIST_TAG: "next" });
     expect(result.status, result.stderr).toBe(0);
     expect(
       readFileSync(environment.PUBLISH_LOG, "utf8").trim().split("\n"),

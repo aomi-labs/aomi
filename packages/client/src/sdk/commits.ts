@@ -219,13 +219,16 @@ export class CommitHandle {
   }
 
   /** Refresh every member of the batch; answers this commit's view. */
-  async refresh(): Promise<CommitRefView> {
-    const view = (await this.controller.refresh(this.ref)) as CommitRefView;
+  async refresh(signal?: AbortSignal): Promise<CommitRefView> {
+    const view = (await this.controller.refresh(
+      this.ref,
+      signal,
+    )) as CommitRefView;
     this.reviewed = view;
     await Promise.all(
       (view.batch?.ordered_commit_ids ?? [])
         .filter((id) => id !== this.ref)
-        .map((id) => this.controller.refresh(id)),
+        .map((id) => this.controller.refresh(id, signal)),
     );
     return view;
   }
@@ -331,7 +334,7 @@ export class AomiCommits {
    */
   async get(
     ref: CommitId,
-    options: { signer?: CommitSigner } = {},
+    options: { signer?: CommitSigner; signal?: AbortSignal } = {},
   ): Promise<CommitHandle> {
     if (!ref.trim()) throw new TypeError("Commit ref is required");
     const controller = new CommitController(
@@ -344,7 +347,7 @@ export class AomiCommits {
     try {
       // The other members of its batch too, so approval and polling follow
       // the whole operation.
-      await handle.refresh();
+      await handle.refresh(options.signal);
     } catch (error) {
       controller.close();
       throw error;

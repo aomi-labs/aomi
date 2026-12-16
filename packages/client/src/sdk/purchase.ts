@@ -55,7 +55,7 @@ export class Build {
     path(preview.id);
     if (
       (cap === undefined
-        ? !transport.authenticated
+        ? !transport.authenticated && !transport.accountSession
         : !/^cap_[^\s]+$/.test(cap)) ||
       !/^[a-f0-9]{64}$/.test(preview.digest)
     )
@@ -116,6 +116,7 @@ export class Build {
     return this.#preview.state;
   }
   #checkoutBlock() {
+    if (!this.#cap && !this.#transport.authenticated) return "oauth_required";
     if (this.#paid) return;
     if (this.state === "expired") return "build_expired";
     if (this.policy.blocked_by?.includes("sender")) return "sender_required";
@@ -195,11 +196,15 @@ export class Build {
 
   /** Reopen a committed Build via its original batch. Never sign on the caller's behalf. */
   async commit(options: Checkout = {}) {
+    const timeout = AbortSignal.timeout(options.timeoutMs ?? 30000);
+    const signal = options.signal
+      ? AbortSignal.any([options.signal, timeout])
+      : timeout;
     const committed =
       this.#preview.commit ??
       (await this.#transport.send<Wire["BuildCommit"]>(
         path(this.id) + "/commit",
-        options,
+        { ...options, signal },
         { digest: this.digest },
         this.#cap,
         this.#checkout("commit", options),
@@ -208,7 +213,7 @@ export class Build {
       throw new AomiError("invalid_commit");
     const leader = assertBuildBatch(committed);
     this.#preview = { ...this.#preview, state: "committed", commit: committed };
-    return this.#transport.commits.get(leader.commit_id);
+    return this.#transport.commits.get(leader.commit_id, { signal });
   }
 
   async retrieve(options: Checkout = {}): Promise<Purchase> {

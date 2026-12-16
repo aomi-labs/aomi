@@ -76,7 +76,7 @@ export async function run(
 ): Promise<void> {
   const program = await readInput(input, !input.startsWith("@"));
   if (!program.trim()) throw usage("A program is required");
-  const aomi = await connect(flags);
+  const aomi = await connect({ ...flags, codeMode: true });
   const { value, builds, warnings } = await aomi.run({
     program,
     sender: flags.sender,

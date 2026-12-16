@@ -72,6 +72,7 @@ export const usage = (message: string) => new CliError(message, 2);
 export type ConnectFlags = {
   backendUrl?: string;
   apiKey?: string;
+  codeMode?: boolean;
   privateKey?: string;
   solanaPrivateKey?: string;
   cluster?: SvmCluster;
@@ -294,6 +295,8 @@ export async function connect(
     if (evmKey) EVM_KEYS.set(aomi, evmKey);
     return aomi;
   };
+  if ((flags.codeMode || (!key && !solanaKey)) && (await signedIn(baseUrl)))
+    return open({ auth: await deviceAuth(baseUrl, onCode) });
   if (key)
     return open({
       auth: wallet(privateKeyToAccount(key), {
@@ -301,8 +304,6 @@ export async function connect(
       }),
     });
   if (solanaKey && signer.svm) return open({ auth: wallet(signer.svm) });
-  if (await signedIn(baseUrl))
-    return open({ auth: await deviceAuth(baseUrl, onCode) });
   return open({ guest: persistedGuest(baseUrl, state) });
 }
 

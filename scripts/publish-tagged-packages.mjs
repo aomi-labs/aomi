@@ -79,7 +79,7 @@ for (const directory of publishable)
   execFileSync(
     process.execPath,
     ["scripts/publish-package-if-needed.mjs", directory],
-    { stdio: "inherit" },
+    { stdio: "inherit", env: { ...process.env, NPM_DIST_TAG: "next" } },
   );
 execFileSync(process.execPath, ["scripts/check-published-cli.mjs"], {
   stdio: "inherit",

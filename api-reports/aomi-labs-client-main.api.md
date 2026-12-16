@@ -1213,6 +1213,7 @@ export class AomiCommits {
     fromPipeline(build: EvmSimulatedBuild | SvmSimulatedBuild, result: PipelineCommitResult): CommitHandle;
     get(ref: CommitId, options?: {
         signer?: CommitSigner;
+        signal?: AbortSignal;
     }): Promise<CommitHandle>;
 }
 
@@ -2747,7 +2748,7 @@ export class CommitController {
     // (undocumented)
     recoveryRecord: (id: string) => CommitRecoveryRecord | undefined;
     // (undocumented)
-    refresh(id: string): Promise<CommitView>;
+    refresh(id: string, signal?: AbortSignal): Promise<CommitView>;
     refView(id: string): Promise<CommitRefView>;
     // (undocumented)
     reject(id: string): Promise<CommitView>;
@@ -2794,7 +2795,7 @@ export class CommitHandle {
     get recoveryRecord(): CommitRecoveryRecord | undefined;
     // (undocumented)
     readonly ref: CommitId;
-    refresh(): Promise<CommitRefView>;
+    refresh(signal?: AbortSignal): Promise<CommitRefView>;
     reject(): Promise<CommitRefView>;
     get review(): CommitReview | undefined;
     settled(options?: {
