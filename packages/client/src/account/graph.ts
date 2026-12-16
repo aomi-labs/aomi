@@ -75,7 +75,12 @@ export type AccountGraphResponse = {
       user: null;
       linkedAccounts: [];
       wallets: [];
-      session: null;
+      /** A guest's Better Auth session and canonical account; null when signed out. */
+      session: {
+        carrier: "better_auth";
+        betterAuthUserId: string;
+        accountId: string;
+      } | null;
     }
 );
 
