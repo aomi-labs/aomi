@@ -41,6 +41,8 @@ export type AomiRuntimeApi = {
   transactionSafety?: TransactionSafetyTransport;
   /** Reload the chat list, credits, usage and profile after the account changed in place. */
   refreshAccountData?: () => void;
+  /** Catch up on reports that arrived after the current turn's stream closed. */
+  refreshThread?: () => Promise<void>;
   // -------------------------------------------------------------------------
   // USER API
   // -------------------------------------------------------------------------

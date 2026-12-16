@@ -25,6 +25,7 @@ export type DisplayResource =
   | "packages"
   | "authorized-models"
   | "authorized-agents"
+  | "scheduled"
   | "threads"
   | "profile"
   | "credits"
@@ -54,6 +55,7 @@ const STALE_TIME: Partial<Record<DisplayResource, number>> = {
   connections: MINUTE,
 };
 const REFRESH_ON_FOCUS: ReadonlySet<DisplayResource> = new Set([
+  "scheduled",
   "profile",
   "account-wallets",
   "connections",

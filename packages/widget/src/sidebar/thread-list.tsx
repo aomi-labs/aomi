@@ -3,6 +3,7 @@
 import { cn } from "@/lib/cn";
 import {
   Fragment,
+  useContext,
   type FC,
   type RefObject,
   type PointerEvent,
@@ -21,6 +22,7 @@ import {
 } from "@assistant-ui/react";
 import {
   ArchiveIcon,
+  CalendarBlankIcon,
   ChartPieSliceIcon,
   CheckIcon,
   ClockIcon,
@@ -35,6 +37,8 @@ import {
 import type { ThreadOrigin } from "@aomi-labs/client";
 
 import { useOptionalAomiRuntime } from "@aomi-labs/react";
+import { ScheduledContext } from "@/scheduled/cards";
+import { Tag } from "@/ui/aomi/status-pill";
 import { Button } from "@/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
 import { useOptionalSidebar } from "@/ui/sidebar";
@@ -47,11 +51,13 @@ import {
 } from "@/ui/aomi/sidebar-recipes";
 
 /** Closes the mobile sidebar sheet; the desktop sidebar stays as it is.
- * Opening a chat also leaves the Portfolio page. */
+ * Opening a chat also leaves the current page. */
 function useCloseMobileSidebar() {
   const sidebar = useOptionalSidebar();
   const portfolio = useOptionalPortfolio();
+  const scheduled = useContext(ScheduledContext);
   return () => {
+    scheduled?.close();
     portfolio?.closePage();
     if (sidebar?.isMobile) sidebar.setOpenMobile(false);
   };
@@ -66,6 +72,7 @@ export const ThreadList: FC = () => {
       className="aui-root aui-thread-list-root flex w-full flex-1 list-none flex-col items-stretch gap-1 px-2"
     >
       <ThreadListNew />
+      <ScheduledRow />
       <PortfolioRow />
       <ThreadListItems />
     </ThreadListPrimitive.Root>
@@ -93,9 +100,39 @@ const ThreadListNew: FC = () => {
   );
 };
 
-/** "Portfolio", under New chat, when the host turned the page on. */
+const ScheduledRow: FC = () => {
+  const scheduled = useContext(ScheduledContext);
+  const closeMobileSidebar = useCloseMobileSidebar();
+  if (!scheduled) return null;
+  return (
+    <button
+      type="button"
+      className={cn(sidebarNewClass, "max-md:type-body max-md:h-11")}
+      data-active={scheduled.active || undefined}
+      aria-current={scheduled.active ? "page" : undefined}
+      onClick={() => {
+        closeMobileSidebar();
+        scheduled.open();
+      }}
+    >
+      <CalendarBlankIcon className="size-4" /> Scheduled
+      {scheduled.count != null && (
+        <Tag className="ml-auto">{scheduled.count}</Tag>
+      )}
+      {scheduled.unread && (
+        <span
+          role="img"
+          aria-label="New report"
+          className="bg-aomi-accent size-2 rounded-full"
+        />
+      )}
+    </button>
+  );
+};
+
 const PortfolioRow: FC = () => {
   const portfolio = useOptionalPortfolio();
+  const scheduled = useContext(ScheduledContext);
   const sidebar = useOptionalSidebar();
   if (!portfolio) return null;
   return (
@@ -105,6 +142,7 @@ const PortfolioRow: FC = () => {
       data-active={portfolio.open ? "true" : undefined}
       aria-current={portfolio.open ? "page" : undefined}
       onClick={() => {
+        scheduled?.close();
         portfolio.openPage();
         if (sidebar?.isMobile) sidebar.setOpenMobile(false);
       }}

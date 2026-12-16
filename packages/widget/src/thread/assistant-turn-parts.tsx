@@ -17,6 +17,8 @@ import type { Event, TurnState } from "@aomi-labs/client";
 import { buildTraceItems, showToolStep } from "@aomi-labs/client/trace";
 import type { DisplayToolPart } from "./trace-burst";
 import { ReplyPromptsEnabled } from "./reply-prompts";
+import { ScheduledCard } from "@/scheduled/cards";
+import { parseToolResultRecord } from "./tool-result";
 import { questionStep } from "@/composer/question/model";
 import { workLimitNotice } from "./notice-codes";
 import {
@@ -351,6 +353,17 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
         <AomiButton size="sm" onClick={() => activity.setOpen(true)}>
           Review in Activity
         </AomiButton>
+      )}
+      {content.map((part) =>
+        part.type === "tool-call" &&
+        ["schedule_cron", "spawn_thread", "wake_on_condition"].includes(
+          part.toolName,
+        ) ? (
+          <ScheduledCard
+            key={part.toolCallId}
+            result={parseToolResultRecord(part)}
+          />
+        ) : null,
       )}
       {answerParts.map((part, index) =>
         part.text ? (

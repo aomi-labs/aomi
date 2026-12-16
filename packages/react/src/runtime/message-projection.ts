@@ -484,6 +484,17 @@ function projectVisibleEvents(
   };
 
   for (const [index, event] of events.entries()) {
+    if (event.type === "spawned_thread_completed") {
+      output.push({
+        id: event.event_id,
+        role: "assistant",
+        createdAt: new Date(parseTimestamp(event.occurred_at)),
+        content:
+          event.final_text || (event.completed ? "Report ready" : "Run failed"),
+        metadata: { custom: { aomiReport: event } },
+      });
+      continue;
+    }
     if (event.type === "message") {
       if (event.sender === "system") continue;
       if (event.sender === "agent") {
