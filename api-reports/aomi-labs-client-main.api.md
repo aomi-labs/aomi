@@ -3825,6 +3825,7 @@ export function policyOnChain(policies: Held, id: string, provider?: string): Ao
 export type PortfolioChain = {
     chain: string;
     coverage: PortfolioCoverage;
+    balances_only?: boolean;
     note: string | null;
     block: number | null;
     pages: number;

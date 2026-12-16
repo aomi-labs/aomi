@@ -979,6 +979,7 @@ export type ChainProgress = {
   reading: string[];
   failed: string[];
   partial: string[];
+  balancesOnly: string[];
   /** Chains read in full or in part. */
   read: number;
 };
@@ -994,12 +995,16 @@ export const chainReading = (chain: PortfolioChain) =>
 export function chainProgress(
   chains: readonly PortfolioChain[],
 ): ChainProgress {
-  const seen = new Map<string, Set<PortfolioChain["coverage"]>>();
+  const seen = new Map<string, Set<PortfolioChain["coverage"] | "balances">>();
   const reads = new Set<string>();
   for (const chain of chains) {
     seen.set(
       chain.chain,
-      (seen.get(chain.chain) ?? new Set()).add(chain.coverage),
+      (seen.get(chain.chain) ?? new Set()).add(
+        chain.coverage === "partial" && chain.balances_only
+          ? "balances"
+          : chain.coverage,
+      ),
     );
     if (chainReading(chain)) reads.add(chain.chain);
   }
@@ -1012,13 +1017,81 @@ export function chainProgress(
   const partial = settled.flatMap(([id, coverage]) =>
     !failed.includes(id) && coverage.has("partial") ? [id] : [],
   );
+  const balancesOnly = settled.flatMap(([id, coverage]) =>
+    !failed.includes(id) && !partial.includes(id) && coverage.has("balances")
+      ? [id]
+      : [],
+  );
   return {
+    balancesOnly,
     chains: ids,
     reading,
     failed,
     partial,
     read: ids.length - reading.length - failed.length,
   };
+}
+
+/** Group the same observations as the summary, keeping each distinct
+ * provider or protocol problem once even when many wallets share it. */
+export function coverageDetails(chains: readonly ChainCoverage[]) {
+  const progress = chainProgress(chains);
+  return progress.chains.flatMap((id) => {
+    const rows = chains.filter((row) => row.chain === id);
+    const notes = new Set<string>();
+    const affected = new Set<string>();
+    const wallets = new Set<string>();
+    let packageFailure = false;
+    for (const row of rows) {
+      wallets.add(row.wallet.id);
+      if (chainReading(row) || row.coverage !== "full")
+        affected.add(row.wallet.id);
+      for (const pkg of row.packages ?? []) {
+        if (pkg.coverage !== "failed") continue;
+        affected.add(row.wallet.id);
+        packageFailure = true;
+        notes.add(
+          [
+            pkg.name ?? packageName(pkg.package),
+            pkg.note ?? "Position read failed",
+          ].join(" · "),
+        );
+      }
+      if (row.balances_only) {
+        notes.add("Position readers unavailable");
+      } else {
+        for (const part of row.note?.split("; ") ?? []) {
+          if (!part || part === "inventory incomplete, retry on next visit")
+            continue;
+          if (part === "no position readers loaded for this chain") {
+            notes.add("Position readers unavailable");
+          } else if (part.includes("HTTP 403")) {
+            notes.add("Provider denied access (HTTP 403)");
+          } else notes.add(part);
+        }
+      }
+    }
+    if (!affected.size) return [];
+    const label = progress.reading.includes(id)
+      ? "Reading"
+      : progress.failed.includes(id)
+        ? "Failed"
+        : progress.partial.includes(id)
+          ? "Partial"
+          : progress.balancesOnly.includes(id)
+            ? "Balances only"
+            : "Position read failed";
+    return [
+      {
+        id,
+        label,
+        danger: label === "Failed" || packageFailure,
+        affected: affected.size,
+        total: wallets.size,
+        notes: [...notes],
+      },
+    ];
+  });
 }
 
 /** Held tokens still waiting for a check in a background stage. */
@@ -1057,7 +1130,7 @@ export type CoverageSummary = {
 export function coverageSummary(
   chains: readonly ChainCoverage[],
 ): CoverageSummary {
-  const { failed, partial } = chainProgress(chains);
+  const { failed, partial, balancesOnly } = chainProgress(chains);
   const packages = [
     ...new Set(
       chains.flatMap((chain) =>
@@ -1070,6 +1143,13 @@ export function coverageSummary(
   const parts = [
     ...(failed.length ? [chainsPhrase(failed, "failed")] : []),
     ...(partial.length ? [chainsPhrase(partial, "partly read")] : []),
+    ...(balancesOnly.length
+      ? [
+          balancesOnly.length === 1
+            ? `Balances only on ${tokenChainLabel(balancesOnly[0]!)}`
+            : `Balances only on ${balancesOnly.length} chains`,
+        ]
+      : []),
     ...(packages.length === 1
       ? [`${packages[0]} failed`]
       : packages.length > 1
@@ -1081,10 +1161,10 @@ export function coverageSummary(
     tone:
       failed.length || packages.length
         ? "danger"
-        : partial.length
+        : partial.length || balancesOnly.length
           ? "warning"
           : "neutral",
-    chains: [...failed, ...partial],
+    chains: [...failed, ...partial, ...balancesOnly],
   };
 }
 

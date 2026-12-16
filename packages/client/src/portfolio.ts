@@ -10,6 +10,8 @@ export type PortfolioChain = {
   /** CAIP-2, e.g. `eip155:8453`. */
   chain: string;
   coverage: PortfolioCoverage;
+  /** A complete balance scan without position readers. Combined coverage stays partial. */
+  balances_only?: boolean;
   note: string | null;
   block: number | null;
   /** Discovery pages read this time. */

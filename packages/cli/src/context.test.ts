@@ -445,6 +445,7 @@ it("pins the package vocabulary's EVM words to their chain IDs", () => {
     worldchain: 480,
     stable: 988,
     hyperevm: 999,
+    plasma: 9745,
     tempo: 4217,
     avalanche: 43114,
     katana: 747474,

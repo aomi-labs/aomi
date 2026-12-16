@@ -6,7 +6,7 @@ import { PackageMark } from "@/icons/package-mark";
 import { FactLabel } from "./reference-preview/labels";
 import { TraceAttributionContext } from "./trace-attribution";
 import type { DisplayToolPart } from "./trace-burst";
-import { stepView } from "./trace-display";
+import { stepView, traceArgs } from "./trace-display";
 import { WorkingTrace } from "./working-trace";
 
 const address = "0x" + "ab".repeat(20);
@@ -224,6 +224,27 @@ describe("portfolio read", () => {
       label: "5 tokens",
       marks: [{ symbol: "4" }, { symbol: "3" }, { symbol: "2" }],
     });
+  });
+  it("labels failed reads and hides only unused top-level arguments in details", () => {
+    const failed = stepView("portfolio_read", display, true, {
+      ...result,
+      is_error: true,
+    });
+    expect(failed.title).toBe("Portfolio read failed");
+    const args = JSON.stringify({
+      topic: "Checked Fluid",
+      view: "positions",
+      limit: 100,
+      fresh: false,
+      mint: null,
+    });
+    expect(JSON.parse(traceArgs("portfolio_read", args)!)).toEqual({
+      view: "positions",
+      limit: 100,
+      fresh: false,
+    });
+    expect(traceArgs("other", args)).toBe(args);
+    expect(traceArgs("portfolio_read", "{")).toBe("{");
   });
   it("keeps the host display for pending, failed, incomplete or unrelated reads", () => {
     for (const view of [

@@ -61,7 +61,10 @@ React chat widget and for first-party host composition.
   takes precedence if both parameters are present. Embedded frames keep
   their navigation local unless the host connects it to a URL.
 - The widget reads linked wallets and watched addresses from `GET /v1/portfolio`.
-  It shows stored balances first and refreshes partial or old data. During
+  A single skeleton covers account restoration and the first read. A recent,
+  complete snapshot opens immediately. The filters, total and holdings appear
+  together when discovery settles. If background discovery takes more than 30
+  seconds, the page shows the available snapshot with its progress. During
   discovery it polls the stored revision every 1.5 seconds while open, keeping
   known holdings until the replacement arrives. Manual refresh has a 30-second
   cooldown. A confirmed transaction triggers a fresh read even during cooldown.
@@ -75,7 +78,9 @@ React chat widget and for first-party host composition.
   positions excluded from net worth.
   Balance details groups excluded holdings separately from included
   dust and shows the oldest balance and price observations in view. Expand
-  the status row for pending networks and incomplete reads. Unpriced debt and
+  the status row to see each network once, with affected wallet counts
+  and distinct errors. Balances only means inventory completed without
+  position readers. Those balances use the normal freshness window. Unpriced debt and
   failed refreshes stay visible beside the total. Both Portfolio settings and the footer open
   Hidden tokens. Only counts travel with the initial response.
   `GET /v1/portfolio/tokens` searches unverified, suspected spam or hidden

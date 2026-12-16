@@ -16,6 +16,7 @@ describe("supported chain metadata", () => {
     ["eip155:8453", "Base"],
     ["eip155:100", "Gnosis"],
     ["eip155:130", "Unichain"],
+    ["eip155:9745", "Plasma"],
     ["eip155:999999999", "Chain 999999999"],
     ["solana:mainnet", "Solana"],
     ["solana:solana-devnet", "Solana Devnet"],

@@ -244,7 +244,18 @@ export function ShowMoreButton({
           </>
         ) : (
           <>
-            {marks.length ? <MarkStack marks={marks.slice(0, 3)} /> : null}
+            {marks.length ? (
+              <MarkStack
+                marks={marks.slice(0, 3).map((mark, index) => (
+                  <span
+                    className="inline-flex size-[18px] shrink-0"
+                    key={index}
+                  >
+                    {mark}
+                  </span>
+                ))}
+              />
+            ) : null}
             <span className="text-aomi-fg font-medium">Show {count} more</span>
             {usd !== null && (
               <>

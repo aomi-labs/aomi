@@ -34,7 +34,12 @@ export function stepView(
   return {
     ...(display !== original && { portfolio: true }),
     icon: display.icon,
-    title: done ? display.title.done : display.title.running,
+    title:
+      done && outcome === "failed" && toolName === "portfolio_read"
+        ? "Portfolio read failed"
+        : done
+          ? display.title.done
+          : display.title.running,
     chips,
     quiet: display.quiet === true,
     done,
@@ -73,4 +78,27 @@ export function chipMark(chip: DisplayChip): TokenMark {
       symbol: chip.symbol,
     };
   return {};
+}
+
+/** Strict schemas fill every unused field with null. Keep the actual call intact. */
+export function traceArgs(toolName: string, raw?: string) {
+  if (!raw || raw === "undefined") return undefined;
+  if (toolName !== "portfolio_read") return raw;
+  try {
+    const args = JSON.parse(raw);
+    if (args && typeof args === "object" && !Array.isArray(args)) {
+      return JSON.stringify(
+        Object.fromEntries(
+          Object.entries(args).filter(
+            ([key, value]) => key !== "topic" && value !== null,
+          ),
+        ),
+        null,
+        2,
+      );
+    }
+  } catch {
+    // The arguments may still be streaming.
+  }
+  return raw;
 }

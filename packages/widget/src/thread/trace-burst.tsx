@@ -27,7 +27,7 @@ import {
   type TraceAttribution,
 } from "./trace-attribution";
 import { traceIcon } from "./trace-icons";
-import { stepView } from "./trace-display";
+import { stepView, traceArgs } from "./trace-display";
 import { Arrive, Fold, Grow, StepWindow, Swap, useFlip } from "./trace-motion";
 import { usePillFit } from "./use-pill-fit";
 import { agentStepCount, WorkingAgent } from "./working-agent";
@@ -45,9 +45,6 @@ type Step = {
   argsText?: string;
   detailText?: string;
 };
-
-const argsTextOf = (tool: DisplayToolPart) =>
-  tool.argsText && tool.argsText !== "undefined" ? tool.argsText : undefined;
 
 function toStep(item: TraceItem, wallets: TraceAttribution["wallets"]): Step {
   switch (item.kind) {
@@ -67,7 +64,9 @@ function toStep(item: TraceItem, wallets: TraceAttribution["wallets"]): Step {
         item,
         view,
         groupable: true,
-        argsText: view.portfolio ? undefined : argsTextOf(tool),
+        argsText: view.portfolio
+          ? undefined
+          : traceArgs(tool.toolName, tool.argsText),
         detailText:
           done && !view.portfolio ? toDetailString(tool.result) : undefined,
       };
@@ -150,10 +149,12 @@ function burstView(lead: StepView, steps: readonly Step[]): StepView {
 function leadOf(rows: readonly TraceRow<Step>[]) {
   const failure = rows.findLast((row, index) => {
     if (row.kind !== "step" || row.step.view.outcome !== "failed") return false;
-    const { item, argsText } = row.step;
+    const { item } = row.step;
+    if (item.kind !== "tool") return true;
+    const { argsText } = item.tool;
     if (
-      item.kind !== "tool" ||
       !argsText ||
+      argsText === "undefined" ||
       argsText === "{}" ||
       argsText === "null"
     )
@@ -161,7 +162,7 @@ function leadOf(rows: readonly TraceRow<Step>[]) {
     const retried = (step: Step) =>
       step.item.kind === "tool" &&
       step.item.tool.toolName === item.tool.toolName &&
-      step.argsText === argsText &&
+      step.item.tool.argsText === argsText &&
       step.view.done &&
       step.view.outcome === "success";
     return !rows

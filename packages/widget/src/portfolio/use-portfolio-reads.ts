@@ -34,7 +34,8 @@ const freshEnough = (response: PortfolioResponse | null) =>
   response.wallets.every((wallet) =>
     wallet.chains.every(
       (chain) =>
-        chain.coverage === "full" &&
+        (chain.coverage === "full" ||
+          (chain.coverage === "partial" && chain.balances_only)) &&
         Date.now() - chain.updated_at * 1000 < FRESH_ENOUGH_MS,
     ),
   );
@@ -66,6 +67,9 @@ export function usePortfolioReads({
   const active = useRef<ReadSession>({ key: null, confirmed: false });
   const [data, setData] = useState<PortfolioResponse | null>(null);
   const [status, setStatus] = useState<PortfolioStatus>("idle");
+  // A stored answer may be followed by a fresh read. Only settle the page
+  // for the address set that completed that decision.
+  const [answeredKey, setAnsweredKey] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshFailed, setRefreshFailed] = useState(false);
   const [lastRead, setLastRead] = useState(0);
@@ -89,6 +93,7 @@ export function usePortfolioReads({
       if (!addresses.length) {
         session.request = undefined;
         setData({ wallets: [] });
+        setAnsweredKey(key);
         setStatus("ready");
         return null;
       }
@@ -113,6 +118,8 @@ export function usePortfolioReads({
         // A stored poll that started before this answer cannot supersede it.
         if (fresh) session.poll?.abort();
         publish(next);
+        if (fresh || (!session.confirmed && freshEnough(next)))
+          setAnsweredKey(key);
         setStatus("ready");
         setRefreshFailed(false);
         return next;
@@ -124,7 +131,10 @@ export function usePortfolioReads({
           return null;
         setStatus((current) => (current === "ready" ? current : "failed"));
         if (confirmed) session.confirmed = true;
-        if (fresh) setRefreshFailed(true);
+        if (fresh) {
+          setAnsweredKey(key);
+          setRefreshFailed(true);
+        }
         return null;
       } finally {
         if (session.request === request) session.request = undefined;
@@ -134,7 +144,7 @@ export function usePortfolioReads({
         }
       }
     },
-    [addresses, loader, publish],
+    [addresses, key, loader, publish],
   );
 
   const load = useCallback(() => {
@@ -284,7 +294,8 @@ export function usePortfolioReads({
 
   return {
     data,
-    status,
+    status:
+      status !== "idle" && answeredKey !== key ? ("loading" as const) : status,
     refreshing,
     updating,
     refreshFailed,

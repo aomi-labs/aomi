@@ -2,6 +2,8 @@ import { act, fireEvent, render } from "@testing-library/react";
 import type { ToolCallMessagePart } from "@assistant-ui/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ChatViewContext } from "../../../react/src/state/use-chat-view";
+import { createChatViewStore } from "../../../react/src/state/chat-view-store";
 import type { TaskRunState } from "@aomi-labs/react";
 
 vi.mock("./markdown-text", () => ({
@@ -38,6 +40,33 @@ describe("WorkingAgent", () => {
   });
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it("opens only the selected child when two failures have the same display text", () => {
+    const run = makeRun({
+      steps: ["Read vaults", "Read deposits"].map((topic, i) => ({
+        kind: "tool_call" as const,
+        toolName: "portfolio_read",
+        args: { topic, view: "positions" },
+        display: step("Checked", topic, {
+          chips: [status("failed", "Failed")],
+        }),
+        resultPreview: '{"error":"unavailable"}',
+        childSeq: i + 1,
+      })),
+    });
+    const { container } = render(
+      <ChatViewContext.Provider
+        value={{ threadId: "chat", store: createChatViewStore() }}
+      >
+        <WorkingAgent agentId="a" run={run} active animate={false} />
+      </ChatViewContext.Provider>,
+    );
+    const rows = container.querySelectorAll(".aui-working-step-header");
+    expect(rows).toHaveLength(2);
+    fireEvent.click(rows[0]!);
+    expect(rows[0]).toHaveAttribute("aria-expanded", "true");
+    expect(rows[1]).toHaveAttribute("aria-expanded", "false");
   });
 
   it("mounts expanded while the run is live", () => {

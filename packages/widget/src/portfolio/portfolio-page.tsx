@@ -52,7 +52,7 @@ import {
   chainProgress,
   chainValues,
   coverageSummary,
-  failedPackages,
+  coverageDetails,
   FIRST_SHOWN,
   kindLabel,
   inventoryCounts,
@@ -75,7 +75,6 @@ import {
 } from "./model";
 import {
   formatUsd,
-  packageName,
   plural,
   walletTitle,
   type PortfolioWalletInfo,
@@ -104,7 +103,34 @@ import { TokenSheet } from "./token-sheet";
 type Layout = "cards" | "ledger";
 type Section = "All" | "Tokens" | "Positions";
 
+const PAGE_LAYOUT =
+  "mx-auto flex w-full max-w-[60rem] flex-col gap-6 px-4 pb-16 pt-6 md:px-8 md:pt-8";
+const TOKEN_GRID =
+  "@[34rem]:grid-cols-2 @[52rem]:grid-cols-3 grid grid-cols-1 gap-3";
+
 export function PortfolioPage() {
+  const portfolio = usePortfolio();
+  const { data, status } = portfolio;
+  // Keep the entire first paint together. Subsequent refreshes leave the
+  // controls, filters and current holdings in place.
+  const [revealed, setRevealed] = useState(false);
+  const hasSnapshot = status === "ready" && !!data;
+  const ready = hasSnapshot && (!portfolio.updating || portfolio.refreshFailed);
+  useEffect(() => {
+    if (revealed || !hasSnapshot) return;
+    if (ready) {
+      setRevealed(true);
+      return;
+    }
+    // A stalled background scan must not hide a usable snapshot forever.
+    const timer = setTimeout(() => setRevealed(true), 30_000);
+    return () => clearTimeout(timer);
+  }, [revealed, ready, hasSnapshot]);
+  if (!revealed && !ready && status !== "failed") return <LoadingSections />;
+  return <PortfolioContents />;
+}
+
+function PortfolioContents() {
   const portfolio = usePortfolio();
   const { data, status, packageNames } = portfolio;
   const [filter, setFilter] = useState(allHoldings);
@@ -199,7 +225,7 @@ export function PortfolioPage() {
       data-testid="portfolio-page"
       className="flex min-h-0 flex-1 flex-col overflow-y-auto"
     >
-      <div className="mx-auto flex w-full max-w-[60rem] flex-col gap-6 px-4 pb-16 pt-6 md:px-8 md:pt-8">
+      <div className={PAGE_LAYOUT}>
         <PageHeader
           view={view}
           hidden={counts}
@@ -249,12 +275,7 @@ export function PortfolioPage() {
               </AomiButton>
             }
           />
-        ) : !view ||
-          (isEmpty(view) &&
-            ((!portfolio.refreshFailed && stillReading(view)) ||
-              (portfolio.refreshing && neverRead(view)))) ? (
-          <LoadingSections />
-        ) : !view.tokens.length && !view.positions.length ? (
+        ) : !view ? null : !view.tokens.length && !view.positions.length ? (
           <EmptyPortfolio wallets={scopedWallets} view={view} />
         ) : !tokens.length && !positions.length ? (
           <p className="text-aomi-muted type-meta text-center">
@@ -303,7 +324,7 @@ export function PortfolioPage() {
                     <HoldingCards
                       expanded={expanded}
                       label="All tokens"
-                      className="@[34rem]:grid-cols-2 @[52rem]:grid-cols-3 grid grid-cols-1 gap-3"
+                      className={TOKEN_GRID}
                     >
                       {groups.map((group) => (
                         <TokenTile
@@ -521,10 +542,6 @@ const isEmpty = (view: PortfolioView) =>
   );
 
 const stillReading = (view: PortfolioView) => view.chains.some(chainReading);
-
-/** Nothing was ever stored for these wallets: a first read. */
-const neverRead = (view: PortfolioView) =>
-  view.chains.every((chain) => chain.updated_at === 0);
 
 function PageHeader({
   view,
@@ -830,7 +847,7 @@ function FreshnessLine({ view }: { view: PortfolioView }) {
     ) : null;
   const times = [
     updatedAt && "Balances " + ago(updatedAt, now),
-    quotedAt && "Prices " + ago(quotedAt, now),
+    quotedAt && "Oldest price " + ago(quotedAt, now),
   ].filter(Boolean);
   return (
     <div className="type-meta text-aomi-muted">
@@ -868,77 +885,39 @@ function FreshnessLine({ view }: { view: PortfolioView }) {
 }
 
 function CoverageDetails({ selected }: { selected: PortfolioView["chains"] }) {
-  const chains = selected.filter(
-    (chain) =>
-      chainReading(chain) ||
-      chain.coverage !== "full" ||
-      failedPackages(chain).length > 0,
-  );
-  const multiple = new Set(selected.map((chain) => chain.wallet.id)).size > 1;
+  const chains = coverageDetails(selected);
   return (
-    <>
-      <ul className="border-aomi-border-soft mt-1 border-t pt-1">
-        {chains.map((chain) => {
-          const state = chainReading(chain) ? "unread" : chain.coverage;
-          return (
-            <li
-              key={`${chain.chain}-${chain.wallet.id}`}
-              className="flex flex-col gap-1 py-1"
+    <ul className="border-aomi-border-soft mt-1 border-t pt-1">
+      {chains.map(({ id, label, affected, total, notes, danger }) => (
+        <li key={id} className="flex flex-col gap-1 py-1">
+          <span className="flex items-center justify-between gap-2">
+            <span className="type-meta text-aomi-fg flex min-w-0 items-center gap-1.5 font-medium">
+              <ChainLabel chain={id} />
+              {affected < total && (
+                <span className="text-aomi-muted font-normal">
+                  · {affected} of {total} wallets
+                </span>
+              )}
+            </span>
+            <span
+              className={cn(
+                "type-label shrink-0 font-normal",
+                danger
+                  ? "text-aomi-danger"
+                  : label !== "Reading" && "text-aomi-warning-ink",
+              )}
             >
-              <span className="flex items-center justify-between gap-2">
-                <span className="type-meta text-aomi-fg flex min-w-0 items-center gap-1.5 font-medium">
-                  <ChainLabel chain={chain.chain} />
-                  {multiple && (
-                    <span className="text-aomi-muted truncate font-normal">
-                      · {walletTitle(chain.wallet)}
-                    </span>
-                  )}
-                </span>
-                {state !== "full" ? (
-                  <span
-                    className={cn(
-                      "type-label shrink-0 font-normal",
-                      state === "failed" && "text-aomi-danger",
-                      state === "partial" && "text-aomi-warning-ink",
-                    )}
-                  >
-                    {state === "failed"
-                      ? "Failed"
-                      : state === "partial"
-                        ? "Partial"
-                        : "Reading"}
-                  </span>
-                ) : null}
-              </span>
-              {(chain.packages ?? [])
-                .filter((pkg) => pkg.coverage === "failed")
-                .map((pkg) => (
-                  <span
-                    key={pkg.package}
-                    className="flex items-start justify-between gap-2"
-                  >
-                    <span className="type-label text-aomi-muted min-w-0 font-normal">
-                      <span className="text-aomi-fg">
-                        {pkg.name ?? packageName(pkg.package)}
-                      </span>
-                      {pkg.note ? ` · ${pkg.note}` : null}
-                    </span>
-                    <span className="type-label text-aomi-danger">Failed</span>
-                  </span>
-                ))}
-              {chain.note ? (
-                <span className="text-aomi-muted type-label font-normal">
-                  {chain.note}
-                </span>
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
-      <p className="text-aomi-muted type-label mt-1 font-normal">
-        Some balances and positions may be from an earlier update.
-      </p>
-    </>
+              {label}
+            </span>
+          </span>
+          {notes.length > 0 && (
+            <span className="text-aomi-muted type-label break-words font-normal">
+              {notes.join(" · ")}
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -1430,20 +1409,39 @@ function Ledger({
 function LoadingSections() {
   return (
     <div
+      data-testid="portfolio-page"
+      className="min-h-0 flex-1 overflow-y-auto"
       role="status"
       aria-label="Reading your wallets"
-      className="flex flex-col gap-7"
+      aria-busy="true"
     >
-      {["Tokens", "Positions"].map((title) => (
-        <section key={title} className="flex flex-col gap-3">
-          <SectionHeader title={title} size="page" />
-          <ListGroup>
-            <SkeletonRow />
-            <SkeletonRow />
-            <SkeletonRow />
-          </ListGroup>
-        </section>
-      ))}
+      <div className={PAGE_LAYOUT}>
+        <div className="@[34rem]:flex-row @[34rem]:items-center @[34rem]:justify-between flex flex-col gap-4">
+          <div className="flex flex-col gap-2">
+            <LoadingLine className="w-20" />
+            <LoadingLine className="h-9 w-36" />
+          </div>
+          <div className="flex min-w-0 max-w-full gap-2">
+            <LoadingLine className="h-9 w-36 rounded-full" />
+            <LoadingLine className="h-9 w-36 rounded-full" />
+          </div>
+        </div>
+        <LoadingLine className="my-3 w-56" />
+        <div className="flex flex-col gap-3">
+          <LoadingLine className="my-1 h-4 w-20" />
+          <div className={TOKEN_GRID}>
+            {Array.from({ length: FIRST_SHOWN.cards.tokens }, (_, index) => (
+              <LoadingLine key={index} className="h-24 w-full rounded-2xl" />
+            ))}
+          </div>
+        </div>
+        <LoadingLine className="mt-1 h-4 w-24" />
+        <ListGroup>
+          <SkeletonRow />
+          <SkeletonRow />
+          <SkeletonRow />
+        </ListGroup>
+      </div>
     </div>
   );
 }
