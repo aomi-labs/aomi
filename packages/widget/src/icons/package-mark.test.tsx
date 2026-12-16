@@ -1,9 +1,10 @@
-import { render } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, render } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { PackageMark } from "./package-mark";
+import { PackageMark, PackageTile } from "./package-mark";
 import { PackageIcon } from "@/icons/ui-icons";
 import { hasIcon } from "@/test/icon-glyph";
+import { WidgetStorageProvider } from "@/lib/widget-storage";
 
 const URL = "/api/packages/aomi%2Fdefillama/icon";
 
@@ -21,5 +22,64 @@ describe("PackageMark", () => {
     const { container } = render(<PackageMark iconUrl={null} />);
     expect(hasIcon(container, PackageIcon)).toBe(true);
     expect(container.querySelector("[data-package-icon]")).toBeNull();
+  });
+
+  describe("in a widget embedded on another origin", () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    it("retries a transient error on remount and ignores stale errors", () => {
+      const probes: { onerror: null | (() => void) }[] = [];
+      vi.stubGlobal(
+        "Image",
+        class {
+          onerror = null;
+          constructor() {
+            probes.push(this);
+          }
+        },
+      );
+      const first = render(<PackageMark iconUrl={URL} />);
+      act(() => probes[0]!.onerror!());
+      expect(first.container.querySelector("[data-package-icon]")).toBeNull();
+      first.unmount();
+      const retry = render(<PackageMark iconUrl={URL} />);
+      expect(retry.container.querySelector("[data-package-icon]")).toBeTruthy();
+      retry.rerender(<PackageMark iconUrl="/new.svg" />);
+      expect(probes[1]!.onerror).toBeNull();
+    });
+
+    it("loads a host icon path from the configured Aomi origin, in CORS mode", () => {
+      const probes: { src: string; crossOrigin: string | null }[] = [];
+      vi.stubGlobal(
+        "Image",
+        class {
+          crossOrigin: string | null = null;
+          onerror: (() => void) | null = null;
+          set src(value: string) {
+            probes.push({ src: value, crossOrigin: this.crossOrigin });
+          }
+        },
+      );
+      const { container } = render(
+        <WidgetStorageProvider scope={{ backendUrl: "https://api.aomi.test" }}>
+          <PackageMark iconUrl={URL} />
+          <PackageTile iconUrl="https://cdn.example/icon.svg" />
+        </WidgetStorageProvider>,
+      );
+      const [mark, tile] = container.querySelectorAll<HTMLElement>(
+        "[data-package-icon]",
+      );
+      expect(mark!.dataset.packageIcon).toBe(`https://api.aomi.test${URL}`);
+      expect(mark!.getAttribute("style")).toContain(
+        `url("https://api.aomi.test${URL}")`,
+      );
+      // An absolute icon_url is used as given.
+      expect(tile!.dataset.packageIcon).toBe("https://cdn.example/icon.svg");
+      // The probe loads as the mask does, so a host without CORS falls back.
+      expect(probes).toContainEqual({
+        src: `https://api.aomi.test${URL}`,
+        crossOrigin: "anonymous",
+      });
+    });
   });
 });

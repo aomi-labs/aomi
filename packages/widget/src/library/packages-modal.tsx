@@ -17,7 +17,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { ArrowLeftIcon, PlusIcon } from "@/icons/ui-icons";
+import { ArrowLeftIcon, FunnelSimpleIcon, PlusIcon } from "@/icons/ui-icons";
 import { useShellTransport } from "@/account/transport";
 import { useAccountOverview } from "@/account/account-overview";
 import { requestCapabilityMention } from "@/composer/capability-composer/model";
@@ -83,6 +83,7 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
   const [view, setView] = useState<LibraryView>("all");
   const [chain, setChain] = useState<string | null>(null);
   const [tag, setTag] = useState<string | null>(null);
+  const [showFilters, setShowFilters] = useState(false);
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
@@ -279,6 +280,17 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
     if (listRef.current) listRef.current.scrollTop = 0;
   }, [view, chain, tag, query]);
 
+  const networks = useMemo(() => networkItems(rows), [rows]);
+  const tags = useMemo(() => tagItems(rows), [rows]);
+  const filters = [
+    view !== "all" && NAV_ITEMS.find((item) => item.id === view)?.label,
+    networks.find((item) => item.id === chain)?.label,
+    tags.find((item) => item.id === tag)?.label,
+  ].filter(Boolean);
+  const groupTitle = (group: keyof typeof GROUP_TITLES) =>
+    signedIn && group === "verified" && view === "all"
+      ? "More packages"
+      : GROUP_TITLES[group](agent);
   const loading = loaded === null && !failure;
   const count = (predicate: (row: AomiPublicPackage) => boolean) =>
     failure
@@ -290,6 +302,22 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
     next();
     setSelectedId(null);
   };
+
+  const views = NAV_ITEMS.filter(
+    (item) => signedIn || GUEST_VIEWS.includes(item.id),
+  );
+  const quickView = ({ id }: (typeof NAV_ITEMS)[number]) =>
+    id === "all" || id === "on" || id === "verified";
+  const viewButton = (item: (typeof NAV_ITEMS)[number]) => (
+    <ModalNavItem
+      key={item.id}
+      label={item.label}
+      icon={item.icon}
+      active={view === item.id}
+      onClick={() => pick(() => setView(item.id))}
+      count={count((row) => inView(row, item.id))}
+    />
+  );
 
   return (
     <ModalShell
@@ -305,36 +333,69 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
         titleId="library-title"
         className={mobileDetailOpen ? "max-md:hidden" : undefined}
       >
-        <ModalNav label="Library sections" className="mt-2 md:mt-[17px]">
-          {NAV_ITEMS.filter(
-            (item) => signedIn || GUEST_VIEWS.includes(item.id),
-          ).map((item) => (
-            <ModalNavItem
-              key={item.id}
-              label={item.label}
-              icon={item.icon}
-              active={view === item.id}
-              onClick={() => pick(() => setView(item.id))}
-              count={count((row) => inView(row, item.id))}
-            />
-          ))}
-        </ModalNav>
-        <FilterNav
-          title="Networks"
-          label="Library networks"
-          items={networkItems(rows)}
-          active={chain}
-          onPick={(id) => pick(() => setChain(id))}
-          count={(id) => count((row) => matchesPackageChain(row.chains, id))}
-        />
-        <FilterNav
-          title="Tags"
-          label="Library tags"
-          items={tagItems(rows)}
-          active={tag}
-          onPick={(id) => pick(() => setTag(id))}
-          count={(id) => count((row) => row.tags.includes(id))}
-        />
+        {desktop ? (
+          <ModalNav label="Library sections" className="mt-[17px]">
+            {views.map(viewButton)}
+          </ModalNav>
+        ) : (
+          <nav
+            aria-label="Library sections"
+            className="flex flex-wrap items-center gap-1 px-3"
+          >
+            {views.filter(quickView).map((item) => (
+              <AomiButton
+                key={item.id}
+                variant="ghost"
+                aria-pressed={view === item.id}
+                className="aomi-nav-row h-9 px-2.5"
+                onClick={() => pick(() => setView(item.id))}
+              >
+                {item.id === "all" ? "All" : item.label}
+                {item.id === "all" && loaded && !failure && (
+                  <span className="font-normal tabular-nums">
+                    {rows.length}
+                  </span>
+                )}
+              </AomiButton>
+            ))}
+            <AomiButton
+              className="ml-auto h-9 px-2.5"
+              aria-expanded={showFilters}
+              onClick={() => setShowFilters(!showFilters)}
+            >
+              <FunnelSimpleIcon /> Filters
+            </AomiButton>
+          </nav>
+        )}
+        <div
+          className={
+            showFilters
+              ? "max-md:max-h-[30dvh] max-md:overflow-y-auto"
+              : "max-md:hidden"
+          }
+        >
+          {!desktop && showFilters && (
+            <ModalNav label="More library sections" className="mt-2">
+              {views.filter((item) => !quickView(item)).map(viewButton)}
+            </ModalNav>
+          )}
+          <FilterNav
+            title="Networks"
+            label="Library networks"
+            items={networks}
+            active={chain}
+            onPick={(id) => pick(() => setChain(id))}
+            count={(id) => count((row) => matchesPackageChain(row.chains, id))}
+          />
+          <FilterNav
+            title="Tags"
+            label="Library tags"
+            items={tags}
+            active={tag}
+            onPick={(id) => pick(() => setTag(id))}
+            count={(id) => count((row) => row.tags.includes(id))}
+          />
+        </div>
       </ModalSidebar>
 
       <main
@@ -352,13 +413,31 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
           </div>
           {signedIn ? (
             <AomiButton
-              className="h-9 pl-2.5"
+              className="h-10 max-md:size-10 max-md:p-0"
               onClick={() => setCodeOpen(true)}
             >
               <PlusIcon /> <span className="max-md:sr-only">Add with code</span>
             </AomiButton>
           ) : null}
         </div>
+        {filters.length > 0 && (
+          <div className="type-meta text-aomi-muted mt-2 flex items-center justify-between gap-2 px-1">
+            <span className="truncate">{filters.join(" · ")}</span>
+            <button
+              type="button"
+              className="text-aomi-accent-strong shrink-0 py-1 font-medium hover:underline"
+              onClick={() =>
+                pick(() => {
+                  setView("all");
+                  setChain(null);
+                  setTag(null);
+                })
+              }
+            >
+              Clear filters
+            </button>
+          </div>
+        )}
         {signedIn ? null : (
           <div className="bg-aomi-surface-2 rounded-control mt-3 flex min-h-8 items-center justify-between gap-3 py-1 pl-3 pr-1 md:hidden">
             <span className="type-meta text-aomi-muted">
@@ -392,14 +471,14 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
             groups.map(({ group, rows: members }, index) => (
               <section
                 key={group}
-                aria-label={GROUP_TITLES[group](agent)}
+                aria-label={groupTitle(group)}
                 className={
                   index === 0 ? "mt-4" : "border-aomi-border mt-3 border-t pt-3"
                 }
               >
                 <SectionHeader
                   as="h2"
-                  title={GROUP_TITLES[group](agent)}
+                  title={groupTitle(group)}
                   count={members.length}
                   className="px-1"
                 />

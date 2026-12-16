@@ -72,6 +72,7 @@ export const usage = (message: string) => new CliError(message, 2);
 export type ConnectFlags = {
   backendUrl?: string;
   apiKey?: string;
+  codeMode?: boolean;
   privateKey?: string;
   solanaPrivateKey?: string;
   cluster?: SvmCluster;
@@ -151,6 +152,26 @@ export function parseCluster(value: string): SvmCluster {
 
 const clusterOf = (flags: { cluster?: SvmCluster }, state: CliState) =>
   flags.cluster ?? state.cluster ?? "solana:mainnet";
+
+/**
+ * A secret sent as a header, trimmed: one line of visible ASCII with no
+ * spaces, else a refusal that names `what` and never the value (`fetch`
+ * copies an invalid header value into its error).
+ */
+export function headerSecret(
+  value: string | undefined,
+  what: string,
+): string | undefined {
+  const secret = value?.trim();
+  if (!secret) return undefined;
+  if (!/^[\x21-\x7e]+$/.test(secret))
+    throw usage(`${what} is malformed: it must be one line with no spaces`);
+  return secret;
+}
+
+/** `--api-key` (or AOMI_API_KEY): a private agent's key, sent as a header. */
+const agentKeyOf = (flags: ConnectFlags) =>
+  headerSecret(flags.apiKey ?? process.env.AOMI_API_KEY, "The agent key");
 
 /** `--private-key` (or AOMI_PRIVATE_KEY): signs in headlessly and signs. */
 export function privateKeyOf(flags: ConnectFlags): `0x${string}` | undefined {
@@ -263,7 +284,7 @@ export async function connect(
   ) => {
     const aomi = new Aomi({
       baseUrl,
-      apiKey: flags.apiKey ?? process.env.AOMI_API_KEY,
+      apiKey: agentKeyOf(flags),
       ...(signer.evm || signer.svm
         ? // At most 1 USDC per payment unless --max-pay says otherwise.
           { signer, paymentTerms: { amount: flags.maxPay ?? "1000000" } }
@@ -274,6 +295,8 @@ export async function connect(
     if (evmKey) EVM_KEYS.set(aomi, evmKey);
     return aomi;
   };
+  if ((flags.codeMode || (!key && !solanaKey)) && (await signedIn(baseUrl)))
+    return open({ auth: await deviceAuth(baseUrl, onCode) });
   if (key)
     return open({
       auth: wallet(privateKeyToAccount(key), {
@@ -281,8 +304,6 @@ export async function connect(
       }),
     });
   if (solanaKey && signer.svm) return open({ auth: wallet(signer.svm) });
-  if (await signedIn(baseUrl))
-    return open({ auth: await deviceAuth(baseUrl, onCode) });
   return open({ guest: persistedGuest(baseUrl, state) });
 }
 
@@ -603,7 +624,7 @@ export async function agentsOf(
   flags: ConnectFlags,
   aomi: Aomi,
 ): Promise<AgentCard[]> {
-  const key = flags.apiKey ?? process.env.AOMI_API_KEY;
+  const key = agentKeyOf(flags);
   return key
     ? aomi.raw.resolveAgentKey(key).then(
         (card) => [card],

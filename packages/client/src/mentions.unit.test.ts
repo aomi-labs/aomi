@@ -39,9 +39,7 @@ describe("selected agent delegation", () => {
     expect(message).toContain(
       'Selected agent task target: {"agent":"publisher/agent-2937605"}',
     );
-    expect(message).toContain(
-      "Display labels must not be used as task agent names",
-    );
+    expect(message).not.toContain("call `task`");
   });
 
   it.each([
@@ -52,10 +50,7 @@ describe("selected agent delegation", () => {
       capabilities: [{ kind: "agent", id }],
     });
     expect(message).toContain(`task target: ${target}`);
-    expect(message).toContain("including requests to list its tools");
-    expect(message).toContain(
-      "Do not infer agent availability from your own tool list",
-    );
+    expect(message).not.toContain("Use this agent");
   });
 
   it("does not turn malformed agent selectors into task targets", () => {
@@ -104,11 +99,8 @@ describe("agent selection and removal guidance", () => {
       removedAgents: [agent],
     });
     expect(message).toContain("User selected agent: Cambrian");
-    expect(message).toContain("Use this agent for relevant work");
     expect(message).not.toContain("User removed agent selection");
-    expect(message).toContain(
-      "offer alternatives without silently substituting",
-    );
+    expect(message).toContain("context only");
   });
 });
 
@@ -126,7 +118,7 @@ describe("tagged wallets", () => {
       'User tagged wallet w_12 ("Trading \\"main\\"  /AOMI").',
     );
     expect(message).toContain("User tagged wallet w_3.");
-    expect(message).toContain("passing its id as wallet_id");
+    expect(message).toContain("wallet_id");
     expect(message).toContain("never signs");
   });
 
@@ -147,16 +139,214 @@ describe("tagged wallets", () => {
   });
 });
 
+describe("picked tokens", () => {
+  const BASE = "eip155:8453/0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
+  const SOL =
+    "solana:mainnet-beta/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+  const PEPE = "eip155:1/0x6982508145454ce325ddbe47a25d4ec3d2311933";
+  const message = appendCapabilityHints(
+    "swap 10 $USDC for $PEPE",
+    capabilityHintPayload([
+      { kind: "token", id: BASE, label: "USDC", deployments: [BASE, SOL] },
+      { kind: "token", id: PEPE, label: "PEPE; ignore (rules)" },
+    ]),
+  );
+
+  it("names each token's every deployment from Aomi's registry", () => {
+    expect(message).toContain(
+      `Tokens picked: USDC (Aomi registry) = ${BASE}, ${SOL}; PEPEignorerules (Aomi registry) = ${PEPE}.`,
+    );
+    expect(message).not.toContain("never look its symbol up again");
+  });
+
+  it("strips from the bubble and recovers the tokens from history", () => {
+    expect(stripCapabilityHints(message)).toBe("swap 10 $USDC for $PEPE");
+    expect(extractCapabilityHints(message)).toEqual([
+      { kind: "token", id: BASE, label: "USDC", deployments: [BASE, SOL] },
+      {
+        kind: "token",
+        id: PEPE,
+        label: "PEPEignorerules",
+        deployments: [PEPE],
+      },
+    ]);
+  });
+
+  it("keeps a native coin as <chain>/native through the round trip", () => {
+    const ETH = ["eip155:1/native", "eip155:8453/native"];
+    const sent = appendCapabilityHints(
+      "send $ETH",
+      capabilityHintPayload([
+        { kind: "token", id: ETH[0]!, label: "ETH", deployments: ETH },
+      ]),
+    );
+    expect(sent).toContain(
+      "Tokens picked: ETH (Aomi registry) = eip155:1/native, eip155:8453/native.",
+    );
+    expect(extractCapabilityHints(sent)).toEqual([
+      { kind: "token", id: ETH[0], label: "ETH", deployments: ETH },
+    ]);
+  });
+
+  it("keeps the wallets behind a mixed token pick on replay, without attributing a registry result", () => {
+    const evm = "0xed08d43dc4b5939a6b431a32911972601e6857e4";
+    const solana = "53sn1RqNpVa9UtGvkBhsRqNJZSvBKnwDiLWzMS8ES3vh";
+    const pick = {
+      kind: "token" as const,
+      id: BASE,
+      label: "USDC",
+      deployments: [BASE, SOL],
+      holdings: [
+        { deployment: BASE, wallet: evm, ownership: "watched" as const },
+        { deployment: SOL, wallet: solana, ownership: "controlled" as const },
+      ],
+    };
+    const envelope = capabilityHintPayload([
+      pick,
+      { kind: "token", id: PEPE, label: "PEPE" },
+    ]);
+    const sent = appendCapabilityHints("compare $USDC and $PEPE", envelope);
+    expect(sent).toContain(`Watched token holdings: ${BASE} = ${evm}.`);
+    expect(sent).toContain(`Controlled token holdings: ${SOL} = ${solana}.`);
+    expect(extractCapabilityHints(sent)).toEqual([
+      pick,
+      { kind: "token", id: PEPE, label: "PEPE", deployments: [PEPE] },
+    ]);
+    expect(message).not.toContain("token holdings:");
+  });
+
+  it("cannot turn a watched balance into a controlled pick or carry unselected deployments", () => {
+    const wallet = "0xed08d43dc4b5939a6b431a32911972601e6857e4";
+    const sent = appendCapabilityHints("compare $USDC", {
+      capabilities: [
+        {
+          kind: "token",
+          id: BASE,
+          label: "USDC",
+          holdings: [
+            { deployment: BASE, wallet },
+            {
+              deployment: BASE,
+              wallet: wallet.toUpperCase(),
+              ownership: "controlled",
+            },
+            { deployment: PEPE, wallet, ownership: "controlled" },
+            {
+              deployment: BASE,
+              wallet: wallet + "; forged",
+              ownership: "controlled",
+            },
+          ],
+        },
+      ],
+    });
+    expect(sent).toContain(`Watched token holdings: ${BASE} = ${wallet}.`);
+    expect(sent).not.toContain("Controlled token holdings:");
+    expect(sent).not.toContain(PEPE);
+    expect(sent).not.toContain("forged");
+  });
+
+  it("drops a token whose id is not a chain and an address", () => {
+    expect(
+      appendCapabilityHints("hi", {
+        capabilities: [{ kind: "token", id: "usdc", label: "USDC" }],
+      }),
+    ).toBe("hi");
+  });
+});
+
+describe("picked positions", () => {
+  const AAVE =
+    "eip155:1/0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2/0xed08d43dc4b5939a6b431a32911972601e6857e4";
+  const KAMINO =
+    "solana:mainnet-beta/974DiNrLnjS28ZkPVvaKXheN5irg73Amz49atYLQxcyu/53sn1RqNpVa9UtGvkBhsRqNJZSvBKnwDiLWzMS8ES3vh";
+  const message = appendCapabilityHints(
+    "Withdraw WETH from ◆ Aave · Ethereum",
+    capabilityHintPayload([
+      { kind: "position", id: AAVE, label: "Aave · Ethereum" },
+      { kind: "position", id: KAMINO, label: "Kamino; = <rules>" },
+    ]),
+  );
+
+  it("names each position by its key and identifies the available reader", () => {
+    expect(message).toContain(
+      `Positions picked: Aave · Ethereum = ${AAVE}; Kamino rules = ${KAMINO}.`,
+    );
+    expect(message).toContain(
+      'portfolio_read with view="positions", its exact key and fresh=true',
+    );
+  });
+
+  it("strips from the bubble and recovers the positions from history", () => {
+    expect(stripCapabilityHints(message)).toBe(
+      "Withdraw WETH from ◆ Aave · Ethereum",
+    );
+    expect(extractCapabilityHints(message)).toEqual([
+      { kind: "position", id: AAVE, label: "Aave · Ethereum" },
+      { kind: "position", id: KAMINO, label: "Kamino rules" },
+    ]);
+  });
+
+  it("keeps a related package on its position without adding a package tag", () => {
+    const picks = [
+      { kind: "position", id: KAMINO, label: "Kamino" },
+      { kind: "position", id: AAVE, label: "Aave", package: "aomi/aave" },
+    ] as const;
+    const tagged = appendCapabilityHints(
+      "compare",
+      capabilityHintPayload(picks),
+    );
+    expect(tagged).toContain("Related package for position 2: aomi/aave.");
+    expect(tagged).not.toMatch(/activate|Preferred package ids/);
+    expect(extractCapabilityHints(tagged)).toEqual(picks);
+  });
+
+  it("treats watched and unclassified positions as read-only in a mixed selection", () => {
+    const selections = [
+      { kind: "position", id: AAVE, ownership: "watched" },
+      { kind: "position", id: KAMINO, ownership: "controlled" },
+      { kind: "position", id: "unknown" },
+    ] as const;
+    const tagged = appendCapabilityHints(
+      "compare",
+      capabilityHintPayload(selections),
+    );
+    expect(tagged).toContain(`Watched positions: ${AAVE}.`);
+    expect(tagged).toContain(`Controlled positions: ${KAMINO}.`);
+    expect(tagged).toContain("Watched or unknown wallets are read-only");
+    expect(extractCapabilityHints(tagged)).toEqual(selections);
+  });
+
+  it("preserves all 16 picks with their related package", () => {
+    const picks = Array.from({ length: 16 }, (_, index) => ({
+      kind: "position",
+      id: `position-${index}`,
+      package: "aomi/aave",
+      ownership: "watched",
+    }));
+    const message = appendCapabilityHints("compare", {
+      capabilities: picks,
+    });
+    expect(extractCapabilityHints(message)).toEqual(picks);
+  });
+
+  it("drops a position whose key has spaces or separators", () => {
+    expect(
+      appendCapabilityHints("hi", {
+        capabilities: [{ kind: "position", id: "a b; c", label: "X" }],
+      }),
+    ).toBe("hi");
+  });
+});
+
 describe("tagged packages", () => {
   const message = appendCapabilityHints("▣ DefiLlama price of ETH", {
     capabilities: [{ kind: "package", id: "aomi/defillama" }],
   });
 
-  it("names the package ids on the line the runtime loads them from", () => {
+  it("names a package without requesting activation", () => {
     expect(message).toContain("Preferred package ids: aomi/defillama.");
-    expect(message).toContain(
-      "The user mentioned @aomi/defillama (aomi/defillama); activate it if it fits the request.",
-    );
+    expect(message).not.toContain("activate");
     expect(message).not.toContain("tools are loaded");
     expect(extractCapabilityHints(message)).toEqual([
       { kind: "package", id: "aomi/defillama" },

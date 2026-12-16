@@ -68,6 +68,10 @@ const publishable = directories.filter((directory) => {
     throw new Error(`Missing publishable manifest: ${directory}`);
   const manifest = JSON.parse(readFileSync(path, "utf8"));
   if (manifest.private) return false;
+  // npm rejects a provenance publish whose repository differs from the
+  // GitHub repository that built it.
+  if (manifest.repository?.url !== "git+https://github.com/aomi-labs/aomi.git")
+    throw new Error(`${manifest.name} must name the aomi-labs/aomi repository`);
   // npm leaves a missing listed file out silently: a binary package would
   // publish empty.
   for (const file of manifest.files ?? [])
@@ -79,7 +83,7 @@ for (const directory of publishable)
   execFileSync(
     process.execPath,
     ["scripts/publish-package-if-needed.mjs", directory],
-    { stdio: "inherit" },
+    { stdio: "inherit", env: { ...process.env, NPM_DIST_TAG: "next" } },
   );
 execFileSync(process.execPath, ["scripts/check-published-cli.mjs"], {
   stdio: "inherit",

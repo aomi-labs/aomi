@@ -42,15 +42,16 @@ describe("out-of-credit recovery", () => {
     mocks.dismissNotification.mockClear();
   });
 
-  it("only subscribes to the balance while the payment gate is visible", () => {
+  it("shows a quiet inline notice and loads billing only on demand", () => {
     mocks.notifications = [];
     const view = render(<PaymentRequiredGate />);
     expect(mocks.credits).not.toHaveBeenCalled();
 
     mocks.notifications = [{ id: "payment", kind: "payment_required" }];
     view.rerender(<PaymentRequiredGate />);
-    expect(mocks.credits).toHaveBeenCalled();
-    expect(screen.getByRole("dialog")).toBeVisible();
+    expect(mocks.credits).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent("enough credits");
   });
 
   it("opens checkout in the widget without saving a key", async () => {
@@ -73,9 +74,9 @@ describe("out-of-credit recovery", () => {
     expect(mocks.refetch).toHaveBeenCalled();
   });
 
-  it("dismisses on Not now", () => {
+  it("dismisses on Dismiss", () => {
     render(<PaymentRequiredGate />);
-    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
     expect(mocks.dismissNotification).toHaveBeenCalledWith("payment");
   });
 });

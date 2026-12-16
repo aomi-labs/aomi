@@ -85,6 +85,23 @@ beforeEach(() => {
   delete process.env.AOMI_PRIVATE_KEY;
 });
 
+it("prefers saved OAuth only for code mode and keeps the signer", async () => {
+  const backendUrl = "https://aomi.chat";
+  mkdirSync(dir, { recursive: true });
+  const grant = {
+    issuer: backendUrl + "/api/auth",
+    resource: backendUrl + "/v1",
+  };
+  writeFileSync(join(dir, "grants.json"), JSON.stringify([grant]));
+  const flags = { backendUrl, privateKey: CHECKED };
+  const client = await connect({ ...flags, codeMode: true });
+  expect(client.auth.mode).toBe("oauth");
+  expect(client.wallet?.evm?.address).toBe(
+    privateKeyToAccount(CHECKED).address,
+  );
+  expect((await connect(flags)).auth.mode).toBe("wallet");
+});
+
 it("sends a policy transaction with the key the client was connected with, not one saved since", async () => {
   save(CHECKED);
   const aomi = await connect({ backendUrl: "https://aomi.chat" });
@@ -428,6 +445,7 @@ it("pins the package vocabulary's EVM words to their chain IDs", () => {
     worldchain: 480,
     stable: 988,
     hyperevm: 999,
+    plasma: 9745,
     tempo: 4217,
     avalanche: 43114,
     katana: 747474,

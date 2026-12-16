@@ -9,18 +9,8 @@ import { SmartWalletsProvider } from "@privy-io/react-auth/smart-wallets";
 import { WagmiProvider } from "@privy-io/wagmi";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Chain } from "viem";
-import {
-  arbitrum,
-  base,
-  linea,
-  lineaSepolia,
-  mainnet,
-  optimism,
-  polygon,
-  sepolia,
-} from "wagmi/chains";
 import { ExtUserProvider } from "@aomi-labs/react";
-import { arc, arcTestnet, megaeth, robinhood } from "@aomi-labs/client";
+import { DEFAULT_EVM_CHAINS, monad, monadTestnet } from "@aomi-labs/client";
 import {
   createAomiEvmConfig,
   withRpcUrls,
@@ -35,20 +25,11 @@ import type { EvmWalletsConfig, ExecutionConfig } from "@/wallet/config/types";
 import { AomiPrivyAdapterProvider } from "./privy-adapter-provider";
 import { buildPrivyClientConfig } from "./privy-auth";
 
+const [ethereum, ...otherChains] = DEFAULT_EVM_CHAINS;
 const defaultNetworks = [
-  mainnet,
-  arbitrum,
-  optimism,
-  base,
-  polygon,
-  sepolia,
-  linea,
-  lineaSepolia,
-  robinhood,
-  megaeth,
-  arc,
-  arcTestnet,
-] as const;
+  ethereum,
+  ...otherChains.filter(({ id }) => id !== monad.id && id !== monadTestnet.id),
+] as const satisfies readonly [Chain, ...Chain[]];
 
 export type AomiPrivyProviderProps = {
   children: ReactNode;

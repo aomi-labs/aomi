@@ -1,34 +1,25 @@
 import type { ReactNode } from "react";
 import type { Chain } from "viem";
 import {
-  arbitrum,
-  base,
-  linea,
-  lineaSepolia,
-  mainnet,
-  optimism,
-  polygon,
-  sepolia,
-} from "wagmi/chains";
-import { arc, arcTestnet, megaeth } from "@aomi-labs/client";
+  DEFAULT_EVM_CHAINS,
+  monad,
+  monadTestnet,
+  robinhood,
+} from "@aomi-labs/client";
 import { AomiWalletKitProvider } from "@aomi-labs/widget/host-composition";
 
 const privyAppId = process.env.NEXT_PUBLIC_PRIVY_APP_ID;
 const walletConnectProjectId = process.env.NEXT_PUBLIC_PROJECT_ID;
 
+const [ethereum, ...otherChains] = DEFAULT_EVM_CHAINS;
 const networks = [
-  mainnet,
-  arbitrum,
-  optimism,
-  base,
-  polygon,
-  sepolia,
-  linea,
-  lineaSepolia,
-  megaeth,
-  arc,
-  arcTestnet,
+  ethereum,
+  ...otherChains.filter(
+    ({ id }) =>
+      id !== monad.id && id !== monadTestnet.id && id !== robinhood.id,
+  ),
 ] as const satisfies readonly [Chain, ...Chain[]];
+
 const solanaNetworks = [
   {
     id: "solana-devnet",

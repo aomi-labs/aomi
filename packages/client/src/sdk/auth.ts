@@ -176,7 +176,15 @@ export function wallet(
   };
 }
 
+/** Server only. This credential can retrieve a project's Builds but cannot sign. */
+export function projectKey(key: string) {
+  if (typeof window !== "undefined" || !/^aomi_pk_[a-f0-9]{64}$/.test(key))
+    throw new TypeError("Expected a server-side Aomi project key");
+  return { kind: "project" as const, getKey: () => key };
+}
+
 export type AomiAuthStrategy =
+  | ReturnType<typeof projectKey>
   | AomiOAuthStrategy
   | AomiBearerStrategy
   | AomiWalletStrategy;
@@ -451,7 +459,12 @@ export function createPassiveAuthController(
 }
 
 /** What the SDK asks for at sign-in: the whole ladder, for Agent and Pipeline alike. */
-const SIGN_IN_SCOPES = ["aomi:read", "aomi:act", "aomi:execute", "offline_access"];
+const SIGN_IN_SCOPES = [
+  "aomi:read",
+  "aomi:act",
+  "aomi:execute",
+  "offline_access",
+];
 
 function resourceFor(
   portalBaseUrl: string,

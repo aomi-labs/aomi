@@ -1,34 +1,45 @@
-import { useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useState } from "react";
 import { PackageIcon } from "@/icons/ui-icons";
 
 import { cn } from "@/lib/cn";
+import { useHostAsset } from "@/lib/widget-storage";
 
-const failed = new Set<string>();
+/** An SVG url drawn as a CSS mask, so it paints in `currentColor`. */
+export const maskStyle = (url: string): CSSProperties => ({
+  maskImage: `url(${JSON.stringify(url)})`,
+  maskSize: "contain",
+  maskRepeat: "no-repeat",
+  maskPosition: "center",
+});
 
-/** The icon url once it is known to load; null while unknown-bad or failed. */
-function useIcon(iconUrl?: string | null): string | null {
-  const [bad, setBad] = useState(() => !!iconUrl && failed.has(iconUrl));
+/**
+ * The icon url, on the Aomi origin when it is a host path, once it is known to
+ * load; null while unknown-bad or failed.
+ */
+export function useIcon(icon?: string | null): string | null {
+  const iconUrl = useHostAsset(icon);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
   useEffect(() => {
-    if (!iconUrl || failed.has(iconUrl)) {
-      setBad(!!iconUrl);
-      return;
-    }
-    setBad(false);
+    setFailedUrl(null);
+    if (!iconUrl) return;
     const img = new Image();
-    img.onerror = () => {
-      failed.add(iconUrl);
-      setBad(true);
-    };
+    // A CSS mask uses CORS. Retry on remount or a changed URL, and ignore
+    // late failures from a previously selected release.
+    img.crossOrigin = "anonymous";
+    img.onerror = () => setFailedUrl(iconUrl);
     img.src = iconUrl;
+    return () => {
+      img.onerror = null;
+    };
   }, [iconUrl]);
-  return iconUrl && !bad ? iconUrl : null;
+  return iconUrl && failedUrl !== iconUrl ? iconUrl : null;
 }
 
 /**
  * A package's icon: the SVG its bundle ships (`icon_url`), drawn as a CSS mask
  * in `currentColor`, else the generic package glyph. The one way the UI draws
- * a package; the release check holds the SVG to a square shape in
- * `currentColor`, so only its silhouette matters here. It has no colour of its
+ * a package (a token's `TokenIcon` draws the same way); the release check
+ * holds the SVG to a square shape in `currentColor`, so only its silhouette matters here. It has no colour of its
  * own: the surface around it decides, as the curated marks did (accent in the
  * Library tile and a sent tag, muted in the picker, grey in trace chips).
  */
@@ -50,12 +61,7 @@ export function PackageMark({
       aria-hidden="true"
       data-package-icon={url}
       className={cn("inline-block shrink-0 bg-current", className)}
-      style={{
-        maskImage: `url(${JSON.stringify(url)})`,
-        maskSize: "contain",
-        maskRepeat: "no-repeat",
-        maskPosition: "center",
-      }}
+      style={maskStyle(url)}
     />
   );
 }
@@ -72,16 +78,17 @@ export function PackageTile({
   size?: "row" | "detail";
 }) {
   const detail = size === "detail";
-  const url = useIcon(iconUrl);
   return (
     <span
       className={cn(
         "flex shrink-0 items-center justify-center",
-        // The detail header's mark is blue; a row's stays ink.
-        detail ? "text-aomi-fg size-12" : "text-aomi-fg size-8",
+        detail ? "text-aomi-fg size-12" : "size-8",
       )}
     >
-      <PackageMark iconUrl={url} className={detail ? "size-10" : "size-6"} />
+      <PackageMark
+        iconUrl={iconUrl}
+        className={detail ? "size-10" : "size-6"}
+      />
     </span>
   );
 }

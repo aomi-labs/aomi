@@ -55,6 +55,7 @@ vi.mock("./trace-attribution", () => ({
 }));
 vi.mock("@/controls/payment-required-gate", () => ({
   PaymentRequiredGate: () => null,
+  CreditNotice: () => <button>Add funds</button>,
 }));
 vi.mock("@/controls/safety-select", () => ({
   ThreadSafetyProvider: ({ children }: { children: ReactNode }) => children,
@@ -68,8 +69,24 @@ vi.mock("@/composer/capability-composer/provider", () => ({
     hintsEnabled: false,
   }),
 }));
+vi.mock("@/composer/capability-composer/catalog", () => ({
+  useCapabilityCatalog: () => [],
+}));
 vi.mock("@/composer/capability-composer/input", () => ({
-  CapabilityMentionInput: () => <ComposerPrimitive.Input />,
+  CapabilityMentionInput: ({
+    reply,
+  }: {
+    reply?: import("@/composer/question/question-dock").QuestionReply;
+  }) =>
+    reply ? (
+      <input
+        aria-label="Reply"
+        value={reply.value}
+        onChange={(e) => reply.setText(e.target.value)}
+      />
+    ) : (
+      <ComposerPrimitive.Input />
+    ),
 }));
 vi.mock("./assistant-turn-parts", () => ({
   AssistantTurnParts: () => {
@@ -127,7 +144,8 @@ function Fixture({
   const native = useExternalStoreRuntime({
     messages,
     isLoading: loading,
-    isRunning: false,
+    isRunning: api?.isRunning ?? false,
+    onCancel: async () => {},
     onNew,
     convertMessage: identity,
   });
@@ -181,7 +199,65 @@ afterEach(() => {
     Object.defineProperty(HTMLElement.prototype, "scrollTo", originalScrollTo);
   else Reflect.deleteProperty(HTMLElement.prototype, "scrollTo");
 });
+const pendingResponse = (): ThreadMessageLike[] => [
+  {
+    id: "live",
+    role: "assistant",
+    content: [],
+    status: { type: "running" },
+  },
+];
+
 describe("thread rendering under live runtime updates", () => {
+  it("keeps Stop available for unanswered questions even with a draft reply", () => {
+    const cancelGeneration = vi.fn();
+    const respondToAction = vi.fn();
+    const view = render(
+      <Fixture
+        api={api({
+          isRunning: true,
+          isSubmitting: false,
+          turnState: "awaiting_action",
+          cancelGeneration,
+          respondToAction,
+          actionAttempts: new Map(),
+          pendingActions: [
+            {
+              type: "action",
+              id: "question",
+              state: "pending",
+              revision: 0,
+              turn_id: "turn-1",
+              request: {
+                type: "user_input",
+                kind: "form",
+                title: "Swap",
+                call_id: "amount",
+                fields: [
+                  {
+                    name: "size",
+                    label: "Size",
+                    field_type: "text",
+                    required: true,
+                  },
+                ],
+              },
+            } as AomiRuntimeApi["pendingActions"][number],
+          ],
+        })}
+      />,
+    );
+    const stop = () => view.getByRole("button", { name: "Stop generating" });
+    expect(stop()).toBeEnabled();
+    fireEvent.change(view.getByLabelText("Reply"), {
+      target: { value: "Wait" },
+    });
+    expect(view.getByRole("button", { name: "Submit answer" })).toBeEnabled();
+    fireEvent.click(stop());
+    expect(cancelGeneration).toHaveBeenCalledTimes(1);
+    expect(respondToAction).not.toHaveBeenCalled();
+  });
+
   it("keeps catalog/provider work stable on unrelated event/status snapshots while native messages still update", async () => {
     const view = render(<Fixture api={api()} />);
     await waitFor(() => expect(view.getByText("Saved answer")).toBeVisible());
@@ -224,14 +300,7 @@ describe("thread rendering under live runtime updates", () => {
     expect(work.catalog.mock.calls.length).toBe(before);
   });
   it("publishes task presence, native terminal text, and notices while skipping unchanged message rows", async () => {
-    const empty: ThreadMessageLike[] = [
-      {
-        id: "live",
-        role: "assistant",
-        content: [],
-        status: { type: "running" },
-      },
-    ];
+    const empty = pendingResponse();
     const view = render(<Fixture api={api()} messages={empty} />);
     await act(
       () =>
@@ -319,14 +388,7 @@ describe("thread rendering under live runtime updates", () => {
     expect(view.getByText("Admission failed")).toBeVisible();
   });
   it("hands the dot to the working trace once the send is accepted", () => {
-    const empty: ThreadMessageLike[] = [
-      {
-        id: "live",
-        role: "assistant",
-        content: [],
-        status: { type: "running" },
-      },
-    ];
+    const empty = pendingResponse();
     const view = render(<Fixture api={api()} messages={empty} />);
     expect(
       view.getByRole("status", { name: "Waiting for response" }),
@@ -350,7 +412,13 @@ describe("thread rendering under live runtime updates", () => {
       view.getByRole("status", { name: "Waiting for response" }),
     ).toBeVisible();
   });
-  it("shows a work-limit notice as paused with Continue", async () => {
+  it.each([
+    [
+      "execution_active_timeout",
+      "Paused at the work time limit",
+      "Finished steps are saved.",
+    ],
+  ])("offers Continue for %s", (code, title, detail) => {
     const view = render(
       <Fixture
         api={api({ isSubmitting: false })}
@@ -358,25 +426,55 @@ describe("thread rendering under live runtime updates", () => {
           {
             id: "aomi-notice-1",
             role: "assistant",
-            content: [{ type: "text", text: "Execution timed out" }],
+            content: [{ type: "text", text: code }],
             metadata: {
               custom: {
                 aomiNoticeKind: "error",
                 aomiNoticeTitle: "Error",
-                aomiNoticeCode: "execution_active_timeout",
+                aomiNoticeCode: code,
               },
             },
           },
         ]}
       />,
     );
-    expect(view.getByText("Paused at the work time limit")).toBeVisible();
-    expect(view.getByText("Finished steps are saved.")).toBeVisible();
+    expect(view.getByText(title)).toBeVisible();
+    expect(view.getByText(detail)).toBeVisible();
+    expect(view.queryByText(code)).toBeNull();
     expect(view.getByTestId(testIds.notice)).not.toHaveClass(
       "border-destructive/40",
     );
     expect(view.getByTestId(testIds.continueAfterPause)).toBeEnabled();
   });
+  it.each([
+    ["execution_budget_exhausted", /spending limit/],
+    ["execution_credits_held", /reserved/],
+    ["execution_credits_insufficient", /Add funds/],
+  ] as const)(
+    "shows %s inline without a second assistant row",
+    (code, text) => {
+      const view = render(
+        <Fixture
+          api={api({ isSubmitting: false })}
+          messages={[
+            {
+              id: "notice",
+              role: "assistant",
+              content: [{ type: "text", text: code }],
+              metadata: {
+                custom: { aomiNoticeKind: "error", aomiNoticeCode: code },
+              },
+            },
+          ]}
+        />,
+      );
+      expect(view.getByTestId(testIds.notice)).toHaveTextContent(text);
+      expect(view.queryByTestId(testIds.continueAfterPause)).toBeNull();
+      expect(view.queryByTestId(testIds.assistantMessage)).toBeNull();
+      if (code !== "execution_credits_insufficient")
+        expect(view.queryByText("Add funds")).toBeNull();
+    },
+  );
   it("shows a failed saved chat as an error with Retry, not the welcome", () => {
     const retryThreadLoad = vi.fn();
     const view = render(
@@ -391,14 +489,7 @@ describe("thread rendering under live runtime updates", () => {
     expect(retryThreadLoad).toHaveBeenCalledOnce();
   });
   it("updates a native message when it is no longer the last message", async () => {
-    const empty: ThreadMessageLike[] = [
-      {
-        id: "live",
-        role: "assistant",
-        content: [],
-        status: { type: "running" },
-      },
-    ];
+    const empty = pendingResponse();
     const view = render(<Fixture api={api()} messages={empty} />);
     expect(
       view.getByRole("status", { name: "Waiting for response" }),

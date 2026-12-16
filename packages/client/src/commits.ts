@@ -691,6 +691,8 @@ export class CommitController {
   private pending = new Map<string, CommitManual>();
   private timer?: ReturnType<typeof setTimeout>;
   private polling = false;
+  private reads = new Map<string, Promise<CommitView>>();
+  private retries = new Map<string, { delay: number; after: number }>();
   private capabilityChangeScheduled = false;
   private closed = false;
   private walletCapabilities: Pick<
@@ -867,11 +869,25 @@ export class CommitController {
         return false;
     }
   }
-  async refresh(id: string): Promise<CommitView> {
-    const view = await this.send<CommitView>("GET", this.paths(id).view);
+  refresh(id: string, signal?: AbortSignal): Promise<CommitView> {
+    if (signal) return this.read(id, signal);
+    const running = this.reads.get(id);
+    if (running) return running;
+    const read = this.read(id).finally(() => this.reads.delete(id));
+    this.reads.set(id, read);
+    return read;
+  }
+  private async read(id: string, signal?: AbortSignal): Promise<CommitView> {
+    const view = await this.send<CommitView>(
+      "GET",
+      this.paths(id).view,
+      undefined,
+      signal,
+    );
     if (view.commit_id !== id)
       throw new Error("Commit response identity mismatch");
     const current = this.store(view);
+    this.retries.delete(id);
     this.schedule();
     return current;
   }
@@ -1071,20 +1087,26 @@ export class CommitController {
     method: "GET" | "POST",
     path: string,
     body?: unknown,
+    signal?: AbortSignal,
   ): Promise<T> {
     if (this.threadBound)
       return this.client.request<T>(method, path, {
         sessionId: this.threadId,
+        signal,
         body,
       });
-    return this.sendRef<T>(method, path, body);
+    return this.sendRef<T>(method, path, body, signal);
   }
   private async sendRef<T>(
     method: "GET" | "POST",
     path: string,
     body?: unknown,
+    signal?: AbortSignal,
   ): Promise<T> {
-    const response = await this.client.requestResponse(method, path, { body });
+    const response = await this.client.requestResponse(method, path, {
+      body,
+      signal,
+    });
     if (!response.ok) {
       const text = await response.text().catch(() => "");
       let parsed: unknown = text;
@@ -1577,7 +1599,22 @@ export class CommitController {
       void Promise.all(
         this.snapshot
           .filter(needsCommitRefresh)
-          .map((view) => this.refresh(view.commit_id).catch(() => undefined)),
+          .filter(
+            ({ commit_id }) =>
+              (this.retries.get(commit_id)?.after ?? 0) <= Date.now(),
+          )
+          .map(async ({ commit_id }) => {
+            try {
+              await this.refresh(commit_id);
+            } catch {
+              if (this.closed) return;
+              const previous = this.retries.get(commit_id);
+              if (!previous)
+                console.warn("Commit refresh failed. Retrying with backoff.");
+              const delay = Math.min(60_000, (previous?.delay ?? 1000) * 2);
+              this.retries.set(commit_id, { delay, after: Date.now() + delay });
+            }
+          }),
       ).finally(() => {
         this.polling = false;
         this.schedule();

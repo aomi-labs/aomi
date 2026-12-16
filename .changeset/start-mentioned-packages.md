@@ -5,4 +5,4 @@
 "@aomi-labs/widget": patch
 ---
 
-Send enabled packages selected in the chat picker with the turn so their tools are available on the first model request. Guest and pasted mentions remain hints.
+Allow explicit package selection through the SDK. Chat and CLI mentions remain hints, so the agent decides when to activate a package.

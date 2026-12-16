@@ -26,7 +26,8 @@ import { Thread } from "@/thread/thread";
 import { useShallowStable } from "@/lib/use-shallow-stable";
 import { ThreadListSidebar } from "@/sidebar/thread-list-sidebar";
 import type { SidebarProduct } from "@/sidebar/product-switcher";
-import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/ui/sidebar";
+import { ScheduledFrame } from "@/scheduled/frame";
+import { SidebarProvider, SidebarTrigger } from "@/ui/sidebar";
 import { NotificationToaster } from "./notification";
 import { ControlBar, type ControlBarProps } from "@/controls";
 import type { WalletAccountMenuOptions } from "@/account/account-menu-types";
@@ -41,6 +42,11 @@ import { useRuntimeAccount } from "./runtime-account";
 import { useAgentIncludesUnverified } from "../library/use-package-catalog";
 import { UnverifiedAgentMark } from "../library/catalog-row";
 import { CurrentThreadStatus } from "./current-thread-status";
+import {
+  PortfolioProvider,
+  useOptionalPortfolio,
+} from "@/portfolio/portfolio-context";
+import { PortfolioPage } from "@/portfolio/portfolio-page";
 
 // =============================================================================
 // Composer Control Context - signals Thread to show inline controls
@@ -111,6 +117,8 @@ type RootProps = {
   threadId?: string;
   /** Fired once for each user-initiated materialized thread change. */
   onThreadChange?: (threadId: string) => void;
+  /** Adds the Portfolio page under New chat using the portfolio API. */
+  portfolio?: "api";
 };
 
 type HeaderProps = {
@@ -183,6 +191,7 @@ const Root: FC<RootProps> = ({
   displayPersistence,
   threadId,
   onThreadChange,
+  portfolio,
 }) => {
   if (backendUrl === undefined)
     throw new Error(
@@ -224,33 +233,37 @@ const Root: FC<RootProps> = ({
           <WalletPickerProvider>
             <DisplayPrefetch />
             <ActivityPanelProvider>
-              <SidebarProvider
-                defaultOpen={defaultSidebarOpen}
-                className="min-h-0! h-full"
-              >
-                <div
-                  data-testid={testIds.frame}
-                  className={cn(
-                    "rounded-shell bg-aomi-bg flex h-full w-full overflow-hidden shadow-modal",
-                    className,
-                  )}
-                  style={frameStyle}
+              <OptionalPortfolio source={portfolio}>
+                <SidebarProvider
+                  defaultOpen={defaultSidebarOpen}
+                  className="min-h-0! h-full"
                 >
-                  {showSidebar && (
-                    <ThreadListSidebar
-                      walletPosition={walletPosition}
-                      walletFamilies={walletFamilies}
-                      walletConnectLabel={walletConnectLabel}
-                      walletAccountMenu={walletAccountMenu}
-                      products={products}
-                      currentProductId={currentProductId}
-                    />
-                  )}
-                  <SidebarInset className="@container relative flex min-h-0 flex-col">
-                    {children}
-                  </SidebarInset>
-                </div>
-              </SidebarProvider>
+                  <div
+                    data-testid={testIds.frame}
+                    className={cn(
+                      "rounded-shell bg-aomi-bg shadow-modal flex h-full w-full overflow-hidden",
+                      className,
+                    )}
+                    style={frameStyle}
+                  >
+                    <ScheduledFrame
+                      viewer={account?.kind === "user" ? account.id : undefined}
+                      chat={children}
+                    >
+                      {showSidebar && (
+                        <ThreadListSidebar
+                          walletPosition={walletPosition}
+                          walletFamilies={walletFamilies}
+                          walletConnectLabel={walletConnectLabel}
+                          walletAccountMenu={walletAccountMenu}
+                          products={products}
+                          currentProductId={currentProductId}
+                        />
+                      )}
+                    </ScheduledFrame>
+                  </div>
+                </SidebarProvider>
+              </OptionalPortfolio>
               <NotificationToaster />
             </ActivityPanelProvider>
             <WalletPicker />
@@ -260,6 +273,16 @@ const Root: FC<RootProps> = ({
     </WidgetStorageProvider>
   );
 };
+
+function OptionalPortfolio({
+  source,
+  children,
+}: {
+  source?: "api";
+  children: ReactNode;
+}) {
+  return source ? <PortfolioProvider>{children}</PortfolioProvider> : children;
+}
 
 /**
  * Header component - renders the header with optional control bar
@@ -274,8 +297,12 @@ const Header: FC<HeaderProps> = ({
   const { currentThreadId, getThreadMetadata } = useAomiRuntime();
   const marked = useAgentIncludesUnverified();
   const meta = getThreadMetadata(currentThreadId);
-  const currentTitle =
-    meta?.title && meta.title !== "New Chat" ? meta.title : null;
+  const portfolioOpen = useOptionalPortfolio()?.open ?? false;
+  const currentTitle = portfolioOpen
+    ? "Portfolio"
+    : meta?.title && meta.title !== "New Chat"
+      ? meta.title
+      : null;
 
   return (
     <header
@@ -326,6 +353,7 @@ const Composer: FC<ComposerProps> = ({
   className,
 }) => {
   const stableControlBarProps = useShallowStable(controlBarProps);
+  const portfolioOpen = useOptionalPortfolio()?.open ?? false;
   // Every thread part reads this context: a new value per host render would
   // re-render the whole transcript on each runtime update.
   const control = useMemo(
@@ -340,7 +368,16 @@ const Composer: FC<ComposerProps> = ({
   );
   return (
     <ComposerControlContext.Provider value={control}>
-      <div className={cn("flex flex-1 flex-col overflow-hidden", className)}>
+      {portfolioOpen ? <PortfolioPage /> : null}
+      {/* The chat stays mounted under the page, so its draft and scroll
+          survive a visit to Portfolio. */}
+      <div
+        className={cn(
+          "flex flex-1 flex-col overflow-hidden",
+          portfolioOpen && "hidden",
+          className,
+        )}
+      >
         {CHAT}
         {children}
       </div>

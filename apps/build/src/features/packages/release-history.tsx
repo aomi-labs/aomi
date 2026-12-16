@@ -68,7 +68,7 @@ export function ReleaseHistory({
       help={
         kind === "package"
           ? "Each release is built by your CI and uploaded with aomi build publish. Which one is live is set here."
-          : "Releases come from aomi.toml. Which one is live is set here."
+          : "Publish releases from aomi.yaml and choose which one is live here."
       }
       footer={
         refusal ? (

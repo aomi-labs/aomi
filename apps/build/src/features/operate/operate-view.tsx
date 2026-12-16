@@ -170,7 +170,7 @@ function Sparkline({ points }: { points: number[] }) {
     <svg
       viewBox="0 0 100 24"
       preserveAspectRatio="none"
-      className="text-aomi-muted h-6 w-full"
+      className="text-aomi-accent h-6 w-full"
       aria-hidden
     >
       <polyline

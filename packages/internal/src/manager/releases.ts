@@ -89,7 +89,7 @@ export type Publisher = {
   packages: (ListingState & {
     id: string;
     display_name: string;
-    /** The live release's icon route, or null when it sets no `[package] icon`. */
+    /** The live release's icon route, or null when it sets no `package.icon`. */
     icon_url: string | null;
     live_release: number | null;
     live_version?: string | null;
@@ -270,7 +270,7 @@ export type PublishPackageInput = {
 
 export type PublishAgentInput = {
   name: string;
-  /** The root `aomi.toml` text. */
+  /** The root `aomi.yaml` text. */
   root: string;
   /** The voice files the agent references, by their path in the root folder. */
   files: Record<string, string>;

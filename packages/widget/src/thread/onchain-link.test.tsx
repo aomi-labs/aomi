@@ -18,6 +18,7 @@ vi.mock("@aomi-labs/client", async (original) => {
   };
 });
 
+import { explorerUrl } from "./explorer-links";
 import { OnchainLink, recognizeOnchainLink } from "./onchain-link";
 
 const HASH = `0x${"a".repeat(64)}`;
@@ -28,6 +29,19 @@ const SOLANA_TX =
   "uzUc9i1WChEcyuQFT5v7Bn9s4WzGnbNqg8NPyDA8r7GRpmUsctac7hLvyvbiM1Cz3GC9KZZPvKD6RMAdoroX2Aj";
 
 describe("on-chain explorer links", () => {
+  it.each([
+    [43114, "Avalanche C-Chain", "snowtrace.io"],
+    [56, "BNB Smart Chain", "bscscan.com"],
+    [999, "HyperEVM", "hyperevmscan.io"],
+  ] as const)(
+    "links and recognizes %s transactions",
+    (chainId, chainName, host) => {
+      const href = `https://${host}/tx/${HASH}`;
+      expect(explorerUrl(chainId, "tx", HASH)).toBe(href);
+      expect(recognizeOnchainLink(href)).toEqual({ chainId, chainName, href });
+    },
+  );
+
   it("recognizes exact Solscan account, token and transaction paths", () => {
     for (const href of [
       `https://solscan.io/account/${SOLANA_ACCOUNT}`,

@@ -8,7 +8,7 @@ type Checked = { name: string; url: string } | { name: string; error: string };
 
 /**
  * The package's icon as the Library draws it, and a check for a new one. The
- * icon ships in the repo (`[package] icon` in aomi.toml); this runs the
+ * icon ships in the repo (`package.icon` in aomi.yaml); this runs the
  * release check's icon rule before the builder commits it.
  */
 export function IconCard({ iconUrl }: { iconUrl: string | null }) {
@@ -61,7 +61,7 @@ export function IconCard({ iconUrl }: { iconUrl: string | null }) {
             </span>
           ) : checked ? (
             <span className="text-aomi-muted">
-              {checked.name} passes. Commit it and set <code>icon</code> in aomi.toml.
+              {checked.name} passes. Commit it and set <code>icon</code> in aomi.yaml.
             </span>
           ) : null}
         </div>

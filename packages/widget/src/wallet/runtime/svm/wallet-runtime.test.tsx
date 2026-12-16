@@ -165,21 +165,32 @@ describe("v1 signing capability", () => {
 
   // The StandardWalletAdapter shape the signer reads; the adapter derives
   // supportedTransactionVersions from the wallet's features.
-  function standardAdapter(versions: readonly (string | number)[]) {
+  function standardAdapter(
+    versions: readonly (string | number)[],
+    aggregate = versions,
+  ) {
     const signTransaction = vi.fn(
-      async (...inputs: { transaction: Uint8Array }[]) =>
+      async (...inputs: { transaction: Uint8Array; account: unknown }[]) =>
         inputs.map(({ transaction }) => ({ signedTransaction: transaction })),
     );
     const account = { address, features: ["solana:signTransaction"] };
+    const accounts = [account];
+    const publicKey = { toBase58: vi.fn(() => address) };
     const adapter = {
       standard: true,
-      supportedTransactionVersions: new Set(versions),
+      publicKey,
+      supportedTransactionVersions: new Set(aggregate),
       wallet: {
-        accounts: [account],
-        features: { "solana:signTransaction": { signTransaction } },
+        accounts,
+        features: {
+          "solana:signTransaction": {
+            signTransaction,
+            supportedTransactionVersions: versions,
+          },
+        },
       },
     } as unknown as Adapter;
-    return { adapter, account, signTransaction };
+    return { adapter, account, accounts, publicKey, signTransaction };
   }
 
   it("signs raw bytes when the wallet lists version 1", async () => {
@@ -218,6 +229,33 @@ describe("v1 signing capability", () => {
     ["is disconnected", standardAdapter([1]).adapter, undefined],
   ])("gives no v1 signer when the wallet %s", (_case, adapter, key) => {
     expect(standardV1Signer(adapter, key)).toBeUndefined();
+  });
+
+  it("uses sign-only versions and permissions even when sign-and-send differs", () => {
+    expect(
+      standardV1Signer(standardAdapter([0], [0, 1]).adapter, address),
+    ).toBeUndefined();
+    const { adapter, account } = standardAdapter([1], [0]);
+    expect(standardV1Signer(adapter, address)).toBeTypeOf("function");
+    account.features = [];
+    expect(standardV1Signer(adapter, address)).toBeUndefined();
+  });
+
+  it("resolves the current account and stops if the active key changed", async () => {
+    const { adapter, accounts, account, publicKey, signTransaction } =
+      standardAdapter([1]);
+    const signer = standardV1Signer(adapter, address)!;
+    accounts[0] = { ...account };
+    await signer([new Uint8Array([0x81])]);
+    expect(signTransaction.mock.calls[0][0].account).toBe(accounts[0]);
+    publicKey.toBase58.mockReturnValue("another");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await expect(signer([new Uint8Array([0x81])])).rejects.toThrow("Reconnect");
+    expect(warn).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ stage: "session" }),
+    );
+    expect(signTransaction).toHaveBeenCalledOnce();
   });
 
   it("reports canSignV1Transaction only with a v1 signer", () => {

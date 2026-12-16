@@ -3,16 +3,14 @@ import {
   Editor,
   isKeyRelease,
   isKeyRepeat,
-  Markdown,
   matchesKey,
   ProcessTerminal,
   SelectList,
   truncateToWidth,
-  TuiMainScreen,
+  TuiAltScreen,
   visibleWidth,
   wrapTextWithAnsi,
   type Component,
-  type MarkdownTheme,
   type SelectItem,
 } from "@earendil-works/pi-tui";
 import {
@@ -35,7 +33,6 @@ import {
   type MentionItem,
   type TransactionSafetyMode,
 } from "@aomi-labs/client";
-import { decode, type InterpretedToolStep } from "@aomi-labs/client/trace";
 import { MentionAutocomplete, mentionCatalog, walletGroups } from "./mentions";
 import packageJson from "../../package.json";
 import type { ChatFlags } from "../commands/chat";
@@ -58,56 +55,16 @@ import {
 } from "../context";
 import { Card } from "../review";
 import { loadState, updateState } from "../state";
-import {
-  GLYPHS,
-  chipsOf,
-  paint,
-  plain,
-  plainText,
-  statusOf,
-  titleOf,
-} from "../trace";
-
-type TurnView = {
-  text?: string;
-  note?: string;
-  /** A turn from the thread's history: its text and reply only. */
-  past?: boolean;
-  steps: InterpretedToolStep[];
-  started: number;
-  ms?: number;
-  reply?: string;
-  markdown?: Markdown;
-  commits: CommitHandle[];
-  /** Where your decision on its commit stands, as one line. */
-  decision?: string;
-  error?: string;
-};
-
-const MARKDOWN: MarkdownTheme = {
-  heading: (text) => paint.bold(paint.cyan(text)),
-  link: paint.cyan,
-  linkUrl: paint.dim,
-  code: paint.yellow,
-  codeBlock: (text) => text,
-  codeBlockBorder: paint.dim,
-  quote: paint.dim,
-  quoteBorder: paint.dim,
-  hr: paint.dim,
-  listBullet: paint.cyan,
-  bold: paint.bold,
-  italic: paint.italic,
-  strikethrough: paint.strike,
-  underline: paint.underline,
-};
-
-/** A reply as rendered markdown, parsed once per turn. */
-function replyLines(turn: TurnView, width: number): string[] {
-  turn.markdown ??= new Markdown(plainText(turn.reply ?? ""), 0, 0, MARKDOWN);
-  return turn.markdown.render(width);
-}
+import { paint, plain, plainText } from "../trace";
+import { timeline, type TurnView } from "./timeline";
+import { Assets } from "./assets";
+import { pendingQuestion, Question } from "./question";
 
 const SLASH = [
+  { name: "portfolio", description: "Stored tokens and protocol positions" },
+  { name: "steps", description: "Inspect a group of steps" },
+  { name: "refs", description: "Inspect references and exact amounts" },
+  { name: "followup", description: "Choose a follow-up question" },
   { name: "model", description: "Pick the model for this thread" },
   { name: "wallet", description: "Pick the wallet this thread trades with" },
   { name: "agent", description: "Pin an agent, or go back to Auto" },
@@ -122,6 +79,10 @@ const SLASH = [
 ];
 
 const HELP = [
+  "@ agents, packages, networks and wallets · $ tokens and positions",
+  "/portfolio  stored wallet balances and positions",
+  "ctrl+t /steps   inspect a group · ctrl+r /refs   inspect references",
+  "ctrl+g /followup   choose a suggested message",
   "/model [name | auto]   pick the model",
   "/wallet                the wallet this thread trades with, and how it signs",
   "/agent [name | auto]   pin an agent, publisher/name, for this run",
@@ -141,9 +102,6 @@ const short = (address: string) =>
 
 /** The chat screen: turns with their steps, approvals, the input and a status bar. */
 export async function runTui(flags: ChatFlags): Promise<void> {
-  // Links render as clickable OSC 8 hyperlinks: terminals that lack them show
-  // the text, and over SSH none of pi-tui's detection variables arrive.
-  process.env.PI_HYPERLINKS ??= "1";
   /** A device sign-in in progress: drawn as a panel until it is approved. */
   let signing: { url: string; code: string } | undefined;
   const showCode: ShowCode = (prompt) => {
@@ -157,7 +115,7 @@ export async function runTui(flags: ChatFlags): Promise<void> {
   let title = "new thread";
   const turns: TurnView[] = [];
   let running: Turn | undefined;
-  /** ctrl+o opens or closes every turn's steps; until then only the latest is open. */
+  /** ctrl+o opens or closes every turn's steps; until then only live work is open. */
   let expanded: boolean | undefined;
   const bar = { who: aomi.auth.mode === "guest" ? "guest" : "", credits: "" };
   let wallets: AomiAccountWallet[] = [];
@@ -186,7 +144,7 @@ export async function runTui(flags: ChatFlags): Promise<void> {
   };
 
   const terminal = new ProcessTerminal();
-  const tui = new TuiMainScreen(terminal);
+  const tui = new TuiAltScreen(terminal);
   const listTheme = {
     selectedPrefix: paint.cyan,
     selectedText: paint.cyan,
@@ -201,6 +159,7 @@ export async function runTui(flags: ChatFlags): Promise<void> {
 
   /** A list has the keys. */
   let picking = false;
+  let preview: string[] = [];
   /** A list above the input; enter picks, esc leaves things as they are. */
   function pick(
     items: SelectItem[],
@@ -223,8 +182,10 @@ export async function runTui(flags: ChatFlags): Promise<void> {
       ),
     );
     picking = true;
+    tui.scrollToBottom?.();
     const close = () => {
       picking = false;
+      preview = [];
       tui.removeChild(list);
       tui.setFocus(editor);
       tui.requestRender();
@@ -237,15 +198,40 @@ export async function runTui(flags: ChatFlags): Promise<void> {
   }
   /** What "@" can tag; filled in once the screen is up. */
   let catalog: MentionItem[] = [];
+  let assets = new Assets(aomi, () => wallets);
+  let ready = Promise.resolve();
+  let accountsReady = Promise.resolve();
+  let searchStatus = "";
+  let question: Question | undefined;
+  const labels = new Map<string, string>();
+  function invalidate() {
+    for (const turn of turns) turn.rendered = undefined;
+    tui.requestRender();
+  }
   const loadMentions = () => {
     const own = revision;
-    void agentsOf(flags, aomi)
+    ready = agentsOf(flags, aomi)
       .then((agents) => mentionCatalog(aomi, thread, agents))
       .then((items) => {
-        if (own === revision && !closing.signal.aborted) catalog = items;
-      });
+        if (own !== revision || closing.signal.aborted) return;
+        catalog = items;
+        for (const item of items)
+          for (const id of item.walletIds ?? [item.id])
+            labels.set(item.kind + ":" + id, item.label);
+        invalidate();
+      })
+      .catch(() => undefined);
   };
-  const mentions = new MentionAutocomplete(SLASH, () => catalog);
+  const mentions = new MentionAutocomplete(SLASH, () => catalog, {
+    ready: async () => {
+      await Promise.all([ready, accountsReady]);
+    },
+    assets: () => assets,
+    status(message) {
+      searchStatus = message;
+      tui.requestRender();
+    },
+  });
   editor.setAutocompleteProvider(mentions);
 
   /** Commits being approved, signed or rejected: one decision at a time. */
@@ -265,15 +251,56 @@ export async function runTui(flags: ChatFlags): Promise<void> {
   /** The card as last drawn: keys decide that version, not a newer one. */
   let drawn: { commit: CommitHandle; card: Card } | undefined;
 
+  let lastWidth = 0;
   const transcript: Component = {
     invalidate() {},
     render(width) {
       const lines = [
         paint.dim(`aomi ${packageJson.version} · thread "${plain(title)}"`),
       ];
-      turns.forEach((turn, index) =>
-        lines.push("", ...turnLines(turn, index === turns.length - 1, width)),
-      );
+      if (lastWidth !== width) {
+        lastWidth = width;
+        for (const turn of turns) turn.rendered = undefined;
+      }
+      if (!turns.length && !loadingThread && !signing)
+        lines.push(
+          "",
+          paint.bold("What should happen on-chain?"),
+          paint.dim(
+            "@ wallets, chains, packages and agents · $ tokens and positions",
+          ),
+        );
+      const names = new Map([...assets.names, ...labels]);
+      const owners = wallets.length
+        ? walletGroups(wallets).map((group) => ({
+            id: group[0]!.id,
+            walletIds: group.map((w) => w.id),
+            name: group[0]!.label,
+            addresses: group.map((w) => w.address),
+            controlled: group.map((w) => w.address),
+          }))
+        : [];
+      const latest = turns.findLast((t) => !t.note);
+      for (const turn of turns) {
+        if (turn.note) {
+          lines.push("", ...plainText(turn.note).split("\n").map(paint.dim));
+          continue;
+        }
+        if (!turn.rendered || (!turn.past && turn.ms === undefined))
+          turn.rendered = timeline(turn, width, names, expanded, owners);
+        lines.push("", ...turn.rendered.lines);
+      }
+      if (latest?.rendered?.prompts.length && !pending() && !running) {
+        lines.push(
+          "",
+          paint.dim("ctrl+g  ") +
+            latest.rendered.prompts
+              .map((p) => paint.cyan(p.split("|")[0]!))
+              .join("    "),
+        );
+      }
+      if (preview.length) lines.push("", ...preview);
+      if (question) lines.push("", ...question.render());
       const commit = pending();
       drawn = commit && { commit, card: new Card(commit.view, commit.review) };
       if (drawn)
@@ -289,43 +316,68 @@ export async function runTui(flags: ChatFlags): Promise<void> {
     },
   };
 
-  function turnLines(turn: TurnView, last: boolean, width: number): string[] {
-    if (turn.note) return plainText(turn.note).split("\n").map(paint.dim);
-    const text = plainText(turn.text ?? "");
-    if (turn.past)
-      return [
-        ...(text ? [`${paint.cyan(paint.bold("›"))} ${text}`, ""] : []),
-        ...(turn.reply ? replyLines(turn, width) : []),
-      ];
-    const seconds = Math.round(
-      ((turn.ms ?? Date.now() - turn.started) as number) / 1000,
+  function inspect(kind: "steps" | "refs" | "followup") {
+    const views = turns.filter((t) => !t.note).reverse();
+    if (kind === "followup") {
+      if (running || loadingThread || pending() || editor.getText()) return;
+      const prompts = views[0]?.rendered?.prompts;
+      if (!prompts?.length) return note("No follow-ups available");
+      const items = prompts.map((p) => {
+        const [label, message = label] = p.split("|");
+        return {
+          value: message!,
+          label: label!,
+          description: message === label ? undefined : message,
+        };
+      });
+      preview = items
+        .filter((item) => item.description)
+        .map((item) => paint.dim(item.label + "  ") + item.value);
+      return pick(
+        items.map(({ label, value }) => ({ label, value })),
+        "",
+        (message) => {
+          if (
+            !running &&
+            !pending() &&
+            views[0] === turns.findLast((t) => !t.note)
+          )
+            void send(message);
+        },
+      );
+    }
+    const items = views.flatMap((turn) => {
+      const data = turn.rendered;
+      if (!data) return [];
+      if (kind === "refs")
+        return Array.from(data.refs.values(), (ref) => ({
+          label: ref.label,
+          description: ref.detail,
+          select: () => note(ref.label + " · " + ref.detail),
+        }));
+      return Array.from(data.groups, ([key, label]) => ({
+        label,
+        description: turn.text,
+        select: () => {
+          turn.open ??= new Set();
+          if (turn.open.has(key)) turn.open.delete(key);
+          else turn.open.add(key);
+          expanded = true;
+          invalidate();
+        },
+      }));
+    });
+    if (!items.length)
+      return note(kind === "refs" ? "No references yet" : "No steps yet");
+    pick(
+      items.map(({ label, description }, i) => ({
+        label,
+        description,
+        value: String(i),
+      })),
+      "",
+      (value) => items[Number(value)]!.select(),
     );
-    const head =
-      turn.ms === undefined
-        ? `${paint.yellow("●")} ${paint.bold(`Working ${seconds}s`)}`
-        : `${paint.green("●")} ${paint.bold(`Worked ${seconds}s`)}`;
-    const lines = [`${paint.cyan(paint.bold("›"))} ${text}`, ""];
-    const open = turn.ms === undefined || (expanded ?? last);
-    lines.push(
-      `${head} ${paint.dim(`· ${turn.steps.length} step${turn.steps.length === 1 ? "" : "s"}`)}  ${paint.dim(`ctrl+o ${open ? "collapse" : "expand"}`)}`,
-    );
-    if (open)
-      for (const step of turn.steps) {
-        const status = statusOf(step);
-        const glyph =
-          status === "success"
-            ? paint.green(GLYPHS.success)
-            : status === "waiting"
-              ? paint.yellow(GLYPHS.waiting)
-              : paint.red(GLYPHS.failed);
-        lines.push(
-          `  ${glyph} ${titleOf(step).padEnd(22)} ${paint.dim(chipsOf(step))}`,
-        );
-      }
-    if (turn.reply) lines.push("", ...replyLines(turn, width));
-    if (turn.error) lines.push("", paint.red(turn.error));
-    if (turn.decision) lines.push("", turn.decision);
-    return lines;
   }
 
   const status: Component = {
@@ -357,10 +409,14 @@ export async function runTui(flags: ChatFlags): Promise<void> {
       ]
         .filter(Boolean)
         .join(" · ");
+      if (searchStatus)
+        return [truncateToWidth(paint.dim(searchStatus), width)];
       const right = `${running ? "esc stop" : "ctrl+c quit"} · /help`;
-      const gap = Math.max(1, width - visibleWidth(left) - visibleWidth(right));
+      const room = width - visibleWidth(right) - 1;
+      const clipped = room > 0 ? truncateToWidth(plain(left), room) : "";
+      const gap = Math.max(0, room + 1 - visibleWidth(clipped));
       return [
-        truncateToWidth(paint.dim(`${left}${" ".repeat(gap)}${right}`), width),
+        truncateToWidth(paint.dim(clipped + " ".repeat(gap) + right), width),
       ];
     },
   };
@@ -381,6 +437,7 @@ export async function runTui(flags: ChatFlags): Promise<void> {
   const closing = new AbortController();
   const exit = () => {
     closing.abort();
+    assets.close();
     revision++;
     for (const turn of turns) for (const commit of turn.commits) commit.close();
     tui.stop();
@@ -391,12 +448,25 @@ export async function runTui(flags: ChatFlags): Promise<void> {
     // The kitty keyboard protocol also reports releases and repeats: act on presses.
     if (isKeyRelease(data) || isKeyRepeat(data)) return undefined;
     if (matchesKey(data, "ctrl+c")) return (exit(), { consume: true });
+    if (picking || editor.isShowingAutocomplete?.()) return undefined;
     if (matchesKey(data, "escape") && running)
       return (void running.interrupt(), { consume: true });
+    if (question) {
+      if (!editor.getText() && question.key(data)) return { consume: true };
+      return undefined;
+    }
     if (matchesKey(data, "ctrl+o")) {
-      expanded = !(expanded ?? false);
-      tui.requestRender();
+      expanded = !(expanded ?? Boolean(running));
+      invalidate();
       return { consume: true };
+    }
+    if (!editor.getText()) {
+      if (matchesKey(data, "ctrl+t"))
+        return (inspect("steps"), { consume: true });
+      if (matchesKey(data, "ctrl+r"))
+        return (inspect("refs"), { consume: true });
+      if (matchesKey(data, "ctrl+g"))
+        return (inspect("followup"), { consume: true });
     }
     const key = decodeKittyPrintable(data) ?? data;
     if (signing && key === "o" && !editor.getText() && !pending()) {
@@ -458,6 +528,7 @@ export async function runTui(flags: ChatFlags): Promise<void> {
     if (how !== "elsewhere") deciding.add(commit.ref);
     const follows = following.has(leader);
     const show = (line: string) => {
+      turn.rendered = undefined;
       turn.decision = line;
       tui.requestRender();
     };
@@ -521,20 +592,29 @@ export async function runTui(flags: ChatFlags): Promise<void> {
       await new Promise((resolve) => setTimeout(resolve, 2000));
       const history = await aomi.agent
         .thread(source)
-        .history()
+        .history({ includeEvents: true })
         .catch(() => undefined);
       if (own !== revision || closing.signal.aborted) return;
       const fresh = history?.messages.slice(said) ?? [];
+      if (fresh.some((message) => message.sender === "user")) return;
       if (!fresh.some((message) => message.sender === "agent")) continue;
-      for (const message of fresh)
-        if (message.sender === "agent")
-          turns.push({
-            past: true,
-            reply: message.text,
-            steps: [],
-            started: 0,
-            commits: [],
-          });
+      const saved = history?.turns.at(-1);
+      const view = turns.findLast((t) => !t.note);
+      if (view && saved?.events?.length && saved.text === view.text) {
+        view.events = saved.events;
+        view.reply = saved.replies.at(-1);
+        view.steps = saved.steps;
+        view.rendered = undefined;
+      } else
+        for (const message of fresh)
+          if (message.sender === "agent")
+            turns.push({
+              past: true,
+              reply: message.text,
+              steps: [],
+              started: 0,
+              commits: [],
+            });
       return tui.requestRender();
     }
   }
@@ -547,7 +627,16 @@ export async function runTui(flags: ChatFlags): Promise<void> {
       commits: [],
     };
     turns.push(view);
-    const ticker = setInterval(() => tui.requestRender(), 1000);
+    tui.scrollToBottom?.();
+    let off: (() => void) | undefined;
+    let dirty = true;
+    let lastDraw = 0;
+    const ticker = setInterval(() => {
+      if (!dirty && Date.now() - lastDraw < 100) return;
+      dirty = false;
+      lastDraw = Date.now();
+      tui.requestRender();
+    }, 40);
     try {
       const options = turnOptions(aomi, loadState(), {
         thread,
@@ -558,20 +647,50 @@ export async function runTui(flags: ChatFlags): Promise<void> {
       });
       thread = options.sessionId;
       // Like the composer, mentions only steer Auto.
-      const { message, packages } = mentions.take(text);
+      const hinted = mentions.hint(text);
       running = aomi.agent
         .thread(thread)
-        .send(
-          flags.agent ? text : message,
-          flags.agent ? options : { ...options, packages },
+        .send(flags.agent ? text : hinted, options);
+      const turn = running;
+      const update = () => {
+        if (!turn.session || closing.signal.aborted || turn !== running) return;
+        const snap = turn.session.getSnapshot();
+        const user = snap.events.findLastIndex(
+          (e) => e.type === "message" && e.sender === "user",
         );
-      for await (const step of running.steps({ decode })) {
+        if (!snap.pendingUserMessage && snap.turnId) {
+          const start =
+            user >= 0 && snap.events[user]?.turn_id === snap.turnId
+              ? user
+              : snap.events.findIndex((e) => e.turn_id === snap.turnId);
+          view.events = [
+            ...(start >= 0 ? snap.events.slice(start) : []),
+            ...(snap.liveMessages ?? []).filter(
+              (e) => e.turn_id === snap.turnId,
+            ),
+          ];
+        }
+        const action = pendingQuestion(turn);
+        if (!action) question = undefined;
+        else if (
+          action.id !== question?.action.id ||
+          action.revision !== question.action.revision
+        )
+          question = new Question(action, turn, () => tui.requestRender());
+        dirty = true;
+      };
+      off = turn.session?.subscribe(update);
+      update();
+      for await (const step of turn.steps()) {
         signing = undefined;
         view.steps.push(step);
         tui.requestRender();
       }
-      const result = await running;
-      view.reply = result.reply;
+      const result = await turn;
+      update();
+      // The SDK result may contain the last assistant text from before an
+      // interruption. The current turn's ledger is authoritative when present.
+      view.reply = view.events?.length ? undefined : result.reply;
       view.commits = result.commits;
       for (const commit of result.commits)
         commit.subscribe(() => tui.requestRender());
@@ -583,6 +702,9 @@ export async function runTui(flags: ChatFlags): Promise<void> {
     } catch (error) {
       view.error = messageOf(error);
     } finally {
+      off?.();
+      question = undefined;
+      view.rendered = undefined;
       clearInterval(ticker);
       signing = undefined;
       view.ms = Date.now() - view.started;
@@ -595,6 +717,16 @@ export async function runTui(flags: ChatFlags): Promise<void> {
     const arg = rest.join(" ");
     if (name === "exit") return exit();
     if (running && name !== "help") return note("Still working; esc stops it");
+    if (name === "portfolio") {
+      if (aomi.auth.mode === "guest")
+        return note("Sign in for holdings · /login");
+      await accountsReady;
+      const summary = await assets.portfolio();
+      invalidate();
+      return note(summary);
+    }
+    if (name === "steps" || name === "refs" || name === "followup")
+      return inspect(name);
     if (name === "help") return note(HELP);
     if (name === "login") {
       if (aomi.auth.mode !== "guest") return note("Already signed in");
@@ -616,10 +748,7 @@ export async function runTui(flags: ChatFlags): Promise<void> {
       bar.who = "";
       loadGuard();
       loadMentions();
-      void statusBar(aomi, bar).then((list) => {
-        wallets = list;
-        tui.requestRender();
-      });
+      loadAccounts();
       return note("Signed in");
     }
     if (name === "new") {
@@ -868,10 +997,19 @@ export async function runTui(flags: ChatFlags): Promise<void> {
 
   editor.onSubmit = (raw) => {
     const text = raw.trim();
+    searchStatus = "";
+    if (question) {
+      mentions.reset?.();
+      question.answer(text);
+      return;
+    }
     if (!text) return;
     const command = text.startsWith("/") && text.slice(1).trim().split(/\s+/);
     // A code or an RPC's key stays out of recall.
-    if (!command || !/^(library (?:activate|add)|rpc)\b/u.test(command.join(" ")))
+    if (
+      !command ||
+      !/^(library (?:activate|add)|rpc)\b/u.test(command.join(" "))
+    )
       editor.addToHistory?.(text);
     if (command) {
       if (commandRunning) return note("A command is still working");
@@ -893,6 +1031,15 @@ export async function runTui(flags: ChatFlags): Promise<void> {
     walletPick = undefined;
     guard = undefined;
     catalog = [];
+    labels.clear();
+    assets.close();
+    assets = new Assets(aomi, () => wallets);
+    void assets
+      .stored()
+      .then(invalidate)
+      .catch(() => undefined);
+    mentions.reset?.();
+    expanded = undefined;
   }
 
   /** Trade with the wallet `id` belongs to: each of its keys for its family. */
@@ -935,7 +1082,7 @@ export async function runTui(flags: ChatFlags): Promise<void> {
     tui.requestRender();
     const history = await aomi.agent
       .thread(thread)
-      .history({ decode })
+      .history({ includeEvents: true })
       .catch(() => undefined);
     if (own !== revision || closing.signal.aborted) return;
     loadingThread = false;
@@ -948,18 +1095,29 @@ export async function runTui(flags: ChatFlags): Promise<void> {
         steps: turn.steps,
         started: 0,
         ms: turn.seconds * 1000,
-        reply: turn.replies.join("\n\n"),
+        events: turn.events,
+        reply: turn.events?.length
+          ? turn.replies.at(-1)
+          : turn.replies.join("\n\n"),
         commits: [],
       });
     tui.requestRender();
   }
 
-  void statusBar(aomi, bar).then((list) => {
-    // Its requests wait for any sign-in the saved grant needed.
-    signing = undefined;
-    wallets = list;
-    tui.requestRender();
-  });
+  function loadAccounts() {
+    const account = aomi;
+    accountsReady = statusBar(account, bar).then((list) => {
+      if (aomi !== account || closing.signal.aborted) return;
+      signing = undefined;
+      wallets = list;
+      invalidate();
+      void assets
+        .stored()
+        .then(invalidate)
+        .catch(() => undefined);
+    });
+  }
+  loadAccounts();
   loadGuard();
   loadMentions();
   if (resume) {

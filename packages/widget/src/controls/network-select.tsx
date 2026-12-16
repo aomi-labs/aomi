@@ -1,5 +1,6 @@
 "use client";
 
+import { MarkStack } from "@/icons/mark-stack";
 import { cn } from "@/lib/cn";
 import {
   useEffect,
@@ -105,6 +106,18 @@ export const NetworkSelect: FC<NetworkSelectProps> = ({
       ]
     : shown.slice(0, STACK_SIZE);
   const testnetCount = networks.length - mainnets.length;
+  const marks = stack.map((network) => (
+    <span
+      key={network.key}
+      data-network={network.key}
+      className={cn(
+        "type-label flex items-center justify-center font-semibold uppercase",
+        flat && "text-aomi-muted w-4",
+      )}
+    >
+      {network.Icon ? <network.Icon className="size-3" /> : network.fallback}
+    </span>
+  ));
 
   if (networks.length <= 1) return null;
 
@@ -152,30 +165,11 @@ export const NetworkSelect: FC<NetworkSelectProps> = ({
             className={cn("flex items-center", flat && "gap-0.5")}
             aria-hidden="true"
           >
-            {stack.map((network, index) => (
-              <span
-                key={network.key}
-                data-network={network.key}
-                style={{
-                  zIndex: STACK_SIZE - index,
-                  // Keep closed geometry stable before hydration/CSS settles.
-                  marginLeft:
-                    !flat && index > 0 ? (open ? 1 : -3) : undefined,
-                }}
-                className={cn(
-                  "relative flex h-[18px] items-center justify-center rounded-full type-label font-semibold uppercase",
-                  flat
-                    ? "text-aomi-muted w-4"
-                    : "border-aomi-border-soft bg-aomi-raised text-aomi-fg w-[18px] border transition-[margin] duration-slow ease-aomi motion-reduce:transition-none",
-                )}
-              >
-                {network.Icon ? (
-                  <network.Icon className="size-3" />
-                ) : (
-                  network.fallback
-                )}
-              </span>
-            ))}
+            {flat ? (
+              marks
+            ) : (
+              <MarkStack marks={marks} limit={STACK_SIZE} expanded={open} />
+            )}
           </span>
           <span className="truncate">All networks</span>
           <CaretDownIcon

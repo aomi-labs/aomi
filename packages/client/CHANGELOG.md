@@ -1,5 +1,12 @@
 # @aomi-labs/client
 
+## 5.0.0
+
+- Use the root `Aomi` client for `chat`, `run`, `call` and `tx`. Use `withWallet(wallet)` to pin one agent wallet for conversation and code mode. A turn can contain proposals or existing commits.
+- Inspect `builds` or require one result with `singleBuild()`. Choose an explicit payer and USDC ceiling for priced purchases. `retrieve()` returns unsigned transactions, and `commit()` opens a durable CommitHandle.
+- Remove the root Pipeline facade and chain transport exports. Portable attestations use `raw.pipeline` and `commits.fromPipeline` for local signing.
+- Stop and tool streaming finish with generation, even while the client recovers staged Builds.
+
 ## 2.0.3
 
 - Expose package release versions, build provenance and agent package resolutions.

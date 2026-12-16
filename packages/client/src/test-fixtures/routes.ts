@@ -5,6 +5,7 @@ export const AOMI_AUTH_CLASSES = [
   "public",
   "thread",
   "account",
+  "optional_account",
   "agent_gate",
   "delegated",
   "service",

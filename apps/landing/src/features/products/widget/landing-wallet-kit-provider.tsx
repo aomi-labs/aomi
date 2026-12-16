@@ -1,29 +1,12 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { defineChain, type Chain } from "viem";
-import {
-  arc,
-  arcTestnet,
-  megaeth,
-  monad,
-  monadTestnet,
-  robinhood,
-} from "@aomi-labs/client";
+import { DEFAULT_EVM_CHAINS } from "@aomi-labs/client";
 import {
   AomiWalletKitProvider,
   isFullTestnet,
   useAomiWalletKit,
 } from "@aomi-labs/widget/host-composition";
-import {
-  arbitrum,
-  base,
-  baseSepolia,
-  linea,
-  lineaSepolia,
-  mainnet,
-  optimism,
-  polygon,
-  sepolia,
-} from "wagmi/chains";
+import { baseSepolia } from "wagmi/chains";
 
 const useAnvilForWallet = process.env.NEXT_PUBLIC_ANVIL_FOR_WALLET === "true";
 const LOCALHOST_CHAIN_ID = 31337;
@@ -54,23 +37,7 @@ const localhost = defineChain({
   },
 });
 
-const defaultNetworks = [
-  mainnet,
-  arbitrum,
-  optimism,
-  base,
-  baseSepolia,
-  polygon,
-  sepolia,
-  linea,
-  lineaSepolia,
-  monad,
-  monadTestnet,
-  robinhood,
-  megaeth,
-  arc,
-  arcTestnet,
-] as const;
+const defaultNetworks = [...DEFAULT_EVM_CHAINS, baseSepolia] as const;
 
 const networks = (
   useAnvilForWallet ? [localhost, ...defaultNetworks] : [...defaultNetworks]

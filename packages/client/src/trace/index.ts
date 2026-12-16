@@ -1,9 +1,10 @@
-// @aomi-labs/client/trace: tool calls and turns as trace steps, without React.
-// Renderers map each step's icon key to their own glyph.
+// @aomi-labs/client/trace: a turn's events as trace rows, without React.
+// Each tool step carries the host's `display`; renderers draw it as given.
 
-export { decode } from "./decode";
 export {
   buildTraceItems,
+  isFailedResult,
+  isFinished,
   mergeTracePart,
   traceFromEvents,
   tracePart,
@@ -11,25 +12,63 @@ export {
 } from "./items";
 export {
   CONTEXT_STEP_TOOL,
+  contextDisplay,
   contextStepDetail,
-  interpretContextStep,
   type ContextStep,
 } from "./context";
-export { interpretReadOutput, readOutputDetail } from "./read-output";
-export { unwrapToolStep } from "./unwrap";
-export { messageChainId } from "./families/general/commit-view";
-export { packageOf } from "./families/general/skills";
-export { STAGED_ACTION_ICON_REGISTRY } from "./registry";
+export { stepOutcome, type StepOutcome } from "./display";
+export { readOutputDetail } from "./read-output";
 export type {
-  InterpretedToolStep,
-  ToolChip,
-  ToolConfidence,
-  ToolOutcome,
-  ToolStepInput,
-  TraceGlyph,
-  TraceIcon,
+  Display,
+  DisplayChip,
   TracePart,
   TraceRun,
   TraceTextPart,
   TraceToolPart,
 } from "./types";
+export {
+  parseFlow,
+  type Flow,
+  type FlowDirection,
+  type FlowLabel,
+  type FlowNode,
+  type FlowEdge,
+  type FlowFailure,
+  type FlowParse,
+} from "./flow";
+export {
+  readFlow,
+  type QuoteStop,
+  type FlowQuote,
+  type ReadFlow,
+  type QuoteRoute,
+  type Resolve as FlowResolve,
+} from "./quote";
+export {
+  isChartLanguage,
+  parseChart,
+  shiftDecimal,
+  type Chart,
+  type BarChart,
+  type LineChart,
+  type CandleChart,
+  type PieChart,
+  type SeriesPoint,
+  type Candle,
+  type Metric,
+  type Row as ChartRow,
+  type Resolve as ChartResolve,
+} from "./chart";
+export { replyFrame } from "./frame";
+export { traceSegments, isSignatureStep, type TraceSegment } from "./segments";
+export {
+  parseTokenSearch,
+  NATIVE,
+  type TokenResult,
+  type TokenDeployment,
+} from "./tokens";
+export { replyPrompts } from "./prompts";
+export * from "./rows";
+export * from "./amount";
+export { activeWorkDurationMs, phaseTimeMs } from "./duration";
+export * from "./portfolio";

@@ -8,7 +8,7 @@ export function SettingsSecretsPanel() {
     <div className="border-aomi-border bg-aomi-raised rounded-card border p-4">
       <div className="text-aomi-fg type-row font-normal">Package secrets</div>
       <p className="text-aomi-muted mt-2 type-meta">
-        The secrets a package&apos;s tools need are declared in its aomi.toml
+        The secrets a package&apos;s tools need are declared in its aomi.yaml
         and set on the package page, under Secrets.
       </p>
       <Link

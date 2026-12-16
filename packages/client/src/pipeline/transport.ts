@@ -1,3 +1,4 @@
+import type { AomiClient } from "../client";
 import type { AomiHttpMethod, AomiRequestOptions } from "../types";
 import { AomiApiError, apiErrorFields, isRetryableStatus } from "../api-error";
 import { validatePipelineArguments, withTopic } from "./schema";
@@ -21,11 +22,7 @@ import type {
   SvmStagedBuild,
 } from "./types";
 
-type RequestResponse = (
-  method: AomiHttpMethod,
-  path: string,
-  options?: AomiRequestOptions,
-) => Promise<Response>;
+type RequestResponse = AomiClient["requestResponse"];
 
 export class PipelineApiError extends AomiApiError {
   override name = "PipelineApiError";
@@ -51,30 +48,21 @@ class ChainPipelineTransport<
     { agent, ...input }: PipelineOperationBuildInput,
     options: PipelineMutationOptions = {},
   ): Promise<Simulated> {
-    return this.post("build", agent, mutationHeaders(options), {
-      ...jsonBody(input),
-      ...safetyMode(options),
-    });
+    return this.post("build", agent, input, options);
   }
 
   stage(
     { agent, ...input }: StageInput,
     options: PipelineMutationOptions = {},
   ): Promise<Staged> {
-    return this.post("stage", agent, mutationHeaders(options), {
-      ...jsonBody(input),
-      ...safetyMode(options),
-    });
+    return this.post("stage", agent, input, options);
   }
 
   simulate(
     build: Staged,
     options: PipelineMutationOptions = {},
   ): Promise<Simulated> {
-    return this.post("simulate", build.origin.agent, mutationHeaders(options), {
-      build: jsonBody(build),
-      ...safetyMode(options),
-    });
+    return this.post("simulate", build.origin.agent, { build }, options);
   }
 
   commit(
@@ -84,52 +72,35 @@ class ChainPipelineTransport<
     return this.post(
       "commit",
       build.origin.agent,
-      commitHeaders(build.digest, options),
-      { build: jsonBody(build), ...safetyMode(options) },
+      { build },
+      {
+        ...options,
+        idempotencyKey: options.idempotencyKey ?? build.digest,
+      },
     );
   }
 
   private post<T>(
     step: "build" | "stage" | "simulate" | "commit",
     agent: string | undefined,
-    headers: HeadersInit,
-    body: Record<string, unknown>,
+    input: object,
+    options: PipelineMutationOptions,
   ): Promise<T> {
+    const { transactionSafetyMode } = options;
     return json(
       this.requestResponse,
       "POST",
       asAgent(`/v1/pipeline/${this.family}/${step}`, agent),
-      { headers, body },
+      {
+        headers: mutationHeaders(options),
+        body: normalizeJson(
+          transactionSafetyMode === undefined
+            ? input
+            : { ...input, transactionSafetyMode },
+        ),
+      },
     );
   }
-}
-
-export class EvmPipelineTransport extends ChainPipelineTransport<
-  EvmStageInput,
-  EvmStagedBuild,
-  EvmSimulatedBuild,
-  EvmCommitResult
-> {
-  constructor(requestResponse: RequestResponse) {
-    super(requestResponse, "evm");
-  }
-}
-
-export class SvmPipelineTransport extends ChainPipelineTransport<
-  SvmStageInput,
-  SvmStagedBuild,
-  SvmSimulatedBuild,
-  SvmCommitResult
-> {
-  constructor(requestResponse: RequestResponse) {
-    super(requestResponse, "svm");
-  }
-}
-
-function safetyMode(options: PipelineMutationOptions) {
-  return options.transactionSafetyMode === undefined
-    ? {}
-    : { transactionSafetyMode: options.transactionSafetyMode };
 }
 
 /** `path` as `agent`, `publisher/name`; none is `aomi/main`. */
@@ -164,6 +135,18 @@ export class PipelineOperationsTransport {
 
   operation(name: string): Promise<PipelineOperationDescriptor> {
     return json(this.requestResponse, "GET", this.operationPath(name));
+  }
+
+  /** Validate a discovered operation before sending it to the chain's build endpoint. */
+  buildInput(
+    operation: PipelineOperationDescriptor,
+    args: Record<string, unknown>,
+  ): PipelineOperationBuildInput {
+    return {
+      ...this.executionScope,
+      operation: operation.href.split("?")[0]!,
+      arguments: checkedArgs(operation, args),
+    };
   }
 
   invoke<T = unknown>(
@@ -241,12 +224,22 @@ export class PipelinePackageTransport extends PipelineOperationsTransport {
 
 /** The wire-close typed transport for every first-party Pipeline consumer. */
 export class PipelineTransport {
-  readonly evm: EvmPipelineTransport;
-  readonly svm: SvmPipelineTransport;
+  readonly evm;
+  readonly svm;
 
   constructor(private readonly requestResponse: RequestResponse) {
-    this.evm = new EvmPipelineTransport(requestResponse);
-    this.svm = new SvmPipelineTransport(requestResponse);
+    this.evm = new ChainPipelineTransport<
+      EvmStageInput,
+      EvmStagedBuild,
+      EvmSimulatedBuild,
+      EvmCommitResult
+    >(requestResponse, "evm");
+    this.svm = new ChainPipelineTransport<
+      SvmStageInput,
+      SvmStagedBuild,
+      SvmSimulatedBuild,
+      SvmCommitResult
+    >(requestResponse, "svm");
   }
 
   root(): Promise<PipelineDirectory> {
@@ -276,6 +269,15 @@ export class PipelineTransport {
   }
 }
 
+function checkedArgs(
+  descriptor: PipelineOperationDescriptor,
+  args: Record<string, unknown>,
+) {
+  const input = withTopic(args, descriptor.name, descriptor.inputSchema);
+  validatePipelineArguments(input, descriptor.inputSchema);
+  return input;
+}
+
 async function invokeOperation<T>(
   requestResponse: RequestResponse,
   path: string,
@@ -288,12 +290,11 @@ async function invokeOperation<T>(
       "GET",
       path,
     );
-    args = withTopic(args, descriptor.name, descriptor.inputSchema);
-    validatePipelineArguments(args, descriptor.inputSchema);
+    args = checkedArgs(descriptor, args);
   }
   return json(requestResponse, "POST", path, {
     headers: mutationHeaders(options),
-    body: jsonBody(args),
+    body: normalizeJson(args),
   });
 }
 
@@ -303,10 +304,7 @@ async function json<T>(
   path: string,
   options?: AomiRequestOptions,
 ): Promise<T> {
-  return parsePipelineResponse<T>(await requestResponse(method, path, options));
-}
-
-async function parsePipelineResponse<T>(response: Response): Promise<T> {
+  const response = await requestResponse(method, path, options);
   if (response.ok) {
     if (response.status === 204) return undefined as T;
     return (await response.json()) as T;
@@ -324,10 +322,6 @@ async function pipelineError(response: Response): Promise<PipelineApiError> {
     error.requestId ?? response.headers.get("x-request-id") ?? undefined,
     error.details,
   );
-}
-
-function jsonBody<T>(value: T): T {
-  return normalizeJson(value) as T;
 }
 
 function normalizeJson(value: unknown): unknown {
@@ -366,20 +360,7 @@ function operationPath(path: string): string {
   return full;
 }
 
-function commitHeaders(
-  digest: string,
-  options: PipelineCommitOptions,
-): HeadersInit {
-  return mutationHeaders({
-    ...options,
-    idempotencyKey: options.idempotencyKey ?? digest,
-  });
-}
-
-function mutationHeaders(options: {
-  idempotencyKey?: string;
-  paymentSignature?: string;
-}): HeadersInit {
+function mutationHeaders(options: PipelineMutationOptions): HeadersInit {
   return {
     "idempotency-key": required(
       "idempotencyKey",

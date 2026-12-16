@@ -1,5 +1,5 @@
 # A reusable workflow for builder repositories: build each package of the
-# root aomi.toml for wasm32-wasip2 on the runner, upload it with `aomi build publish`
+# root aomi.yaml for wasm32-wasip2 on the runner, upload it with `aomi build publish`
 # and make the new releases live. It runs only when a builder repository calls
 # it, for example:
 #
@@ -29,7 +29,7 @@ on:
   workflow_call:
     inputs:
       root:
-        description: Folder with the root aomi.toml
+        description: Folder with the root aomi.yaml
         type: string
         default: .
       promote:
@@ -39,7 +39,7 @@ on:
       cli-version:
         description: The exact @aomi-labs/cli version to run
         type: string
-        default: 2.0.2
+        default: 3.0.0
       rust-toolchain:
         description: The Rust toolchain when the repository has no rust-toolchain.toml
         type: string
@@ -122,11 +122,8 @@ jobs:
         env:
           AOMI_GIT_READ_TOKEN: ${{ secrets.AOMI_GIT_READ_TOKEN }}
         run: |
-          # The manifest's package paths, read by isolated Python (no
-          # caller-local modules) that never sees the token.
-          paths=$(env -u AOMI_GIT_READ_TOKEN python3 -I -c 'import tomllib
-          for entry in tomllib.load(open("aomi.toml", "rb")).get("packages", []):
-              print(entry["path"])')
+          # Use the same YAML reader as publish, without exposing the Git token.
+          paths=$(env -u AOMI_GIT_READ_TOKEN aomi build manifest)
           # Git reads the token from this step's environment only; nothing is
           # written to git config for later steps.
           if [ -n "${AOMI_GIT_READ_TOKEN}" ]; then

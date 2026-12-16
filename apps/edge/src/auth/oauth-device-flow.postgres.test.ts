@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { randomUUID } from "node:crypto";
+import { generateKeyPairSync, randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -74,11 +74,7 @@ describePostgres("production Better Auth OAuth device route", () => {
 
   it.each([
     ["Agent REST", `${origin}/v1/agent`, "aomi:read offline_access"],
-    [
-      "Pipeline REST",
-      `${origin}/v1/pipeline`,
-      "aomi:read offline_access",
-    ],
+    ["Pipeline REST", `${origin}/v1/pipeline`, "aomi:read offline_access"],
   ])("completes DCR through token for %s", async (_name, resource, scope) => {
     const registration = await jsonRequest("/oauth2/register", {
       client_name: `Aomi CLI integration ${randomUUID()}`,
@@ -151,6 +147,139 @@ describePostgres("production Better Auth OAuth device route", () => {
       }),
     ]);
   });
+
+  it("uses one device grant for wallet selection, a priced run and commit recovery", async () => {
+    // Real OAuth, database and Edge. Only the upstream wallet, execution and chain are fixtures.
+    const { Aomi, oauth } = await import("@aomi-labs/client");
+    const user = await jsonRequest("/guest", {});
+    const cookie = responseCookie(user.response);
+    await pool.query("update ba_users set is_anonymous=false where id=$1", [
+      requiredString(recordValue(user.body, "user"), "id"),
+    ]);
+    const wallet = {
+      id: randomUUID(),
+      name: "Test",
+      addresses: [],
+      connections: [],
+    };
+    const id = "bld_" + randomUUID().replaceAll("-", "");
+    const digest = "d".repeat(64);
+    const commit = {
+      commit_id: randomUUID(),
+      thread_id: randomUUID(),
+      chain_family: "evm",
+      chain_ref: "8453",
+      version: 1,
+      state: "confirmed",
+      transaction_id: "local",
+    };
+    const checkout = "/v1/builds/" + id + "/commit";
+    let posts = 0;
+    const upstream = async (request: Request) => {
+      const path = new URL(request.url).pathname;
+      switch (path) {
+        case "/v1/account/agent-wallets":
+          return Response.json({ wallets: [wallet], pause_all: false });
+        case "/v1/run":
+          expect(await request.json()).toMatchObject({
+            agent_wallet_id: wallet.id,
+          });
+          return Response.json({
+            builds: [
+              {
+                id,
+                digest,
+                state: "ready",
+                policy: { passes: true },
+                signer: { custody: "aomi", yours: true },
+                price: { asset: "USDC", amount_atomic: "21000" },
+              },
+            ],
+          });
+        case checkout:
+          posts++;
+          expect(request.headers.get("x-aomi-grant-budget-microusd")).toBe(
+            "20000000",
+          );
+          expect(await request.json()).toEqual({
+            digest,
+            max_price_atomic: "21000",
+          });
+          return Response.json({
+            build: id,
+            digest,
+            thread_id: commit.thread_id,
+            commits: [commit],
+          });
+        case "/v1/commits/" + commit.commit_id:
+          return Response.json(commit);
+        default:
+          throw new Error("Unexpected upstream " + path);
+      }
+    };
+    const env = {
+      ...process.env,
+      NODE_ENV: "development",
+      PORTAL_HOSTS: new URL(origin).host,
+      PORTAL_UPSTREAM_ORIGIN: "http://pages.invalid",
+      API_SERVER_ORIGIN: "https://agent.invalid",
+      BACKEND_ORIGINS: "https://backend.invalid",
+      EDGE_TOPOLOGY: "default",
+      EDGE_SERVICE_PRIVATE_KEY: generateKeyPairSync("ed25519")
+        .privateKey.export({ format: "pem", type: "pkcs8" })
+        .toString(),
+    } as EdgeEnv;
+    let approvals = 0;
+    const aomi = new Aomi({
+      baseUrl: origin,
+      apiBaseUrl: "https://api.example",
+      auth: oauth({
+        onCode: async ({ code }) => {
+          approvals++;
+          const verification = await getRequest(
+            `/device?${new URLSearchParams({ user_code: code })}`,
+            cookie,
+          );
+          expect(verification.response.status).toBe(200);
+          const approved = await jsonRequest(
+            "/device/approve",
+            { userCode: code },
+            cookie,
+          );
+          expect(approved.response.status).toBe(200);
+        },
+      }),
+      fetch: async (input, init) => {
+        const request = new Request(input, init);
+        const path = new URL(request.url).pathname;
+        if (!path.startsWith("/v1/"))
+          return request.method === "GET"
+            ? route.GET(request)
+            : route.POST(request);
+        return handleRequest(request, env, upstream);
+      },
+    });
+    const { wallets } = await aomi.account.wallets.agentWallets();
+    const trader = aomi.withWallet(wallets[0]!);
+    const result = await trader.tx({
+      chain: 8453,
+      to: "0x" + "1".repeat(40),
+      value: "0",
+    });
+    const build = result.singleBuild();
+    const handle = await build.commit({
+      payment: { method: "credits", maxPrice: "0.05" },
+    });
+    try {
+      expect((await handle.settled()).state).toBe("confirmed");
+      const resumed = await build.commit();
+      expect(resumed.ref).toBe(handle.ref);
+      resumed.close();
+      expect([approvals, posts]).toEqual([1, 1]);
+    } finally {
+      handle.close();
+    }
+  }, 20_000);
 
   async function jsonRequest(
     path: string,
@@ -483,7 +612,8 @@ function edgeRoute(origin: string, nodeEnv = "development") {
   } as unknown as EdgeEnv;
   const route = (request: Request) =>
     handleRequest(request, env, async (outbound) => {
-      if (outbound.url !== "https://us.i.posthog.com/batch/") return fetch(outbound);
+      if (outbound.url !== "https://us.i.posthog.com/batch/")
+        return fetch(outbound);
       posthogEvents.push(...((await outbound.json()) as { batch: [] }).batch);
       return Response.json({ status: 1 });
     });

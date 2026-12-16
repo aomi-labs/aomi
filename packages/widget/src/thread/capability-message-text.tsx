@@ -5,7 +5,7 @@ import { AppWindowIcon, GlobeHemisphereWestIcon } from "@/icons/ui-icons";
 import { useMemo, type FC } from "react";
 import { SUPPORTED_CHAINS, getChainInfo, useControl } from "@aomi-labs/react";
 
-import { resolveAgentIdentity } from "@aomi-labs/client";
+import { resolveAgentIdentity, type CapabilityHint } from "@aomi-labs/client";
 import { getAgentIcon } from "@/icons/agent-map";
 import { getChainIcon } from "@/icons/chain-map";
 import { getSkillIcon } from "@/icons/skills/skill-icons";
@@ -18,16 +18,15 @@ import {
   usePackagePickerItems,
   walletPickerItems,
 } from "@/composer/capability-composer/catalog";
-
-type CapabilityHint = {
-  kind: "agent" | "package" | "chain" | "wallet";
-  id: string;
-};
+import { assetTags, takeTag } from "@/composer/capability-composer/asset-tags";
+import { registerMessageTag } from "@/composer/capability-composer/clipboard";
 
 export type RenderedCapability = CapabilityHint & {
   label: string;
   token: string;
   Icon: FC<{ className?: string }>;
+  /** A token's chain, drawn after its `$SYMBOL` when a chain was tagged. */
+  ChainMark?: FC<{ className?: string }>;
 };
 
 export type CapabilityTextSegment =
@@ -43,7 +42,9 @@ function capabilityHints(value: unknown): CapabilityHint[] {
       (candidate.kind === "agent" ||
         candidate.kind === "package" ||
         candidate.kind === "chain" ||
-        candidate.kind === "wallet") &&
+        candidate.kind === "wallet" ||
+        candidate.kind === "token" ||
+        candidate.kind === "position") &&
       typeof candidate.id === "string"
     );
   });
@@ -69,6 +70,9 @@ export function splitCapabilityText(
   text = [...missingAgents.map((agent) => agent.token), text].join(" ");
   const byToken = new Map<string, RenderedCapability>();
   for (const capability of capabilities) {
+    // Saved hints precede the catalog. A second publisher with the same
+    // display name must not take over a copied package.
+    if (byToken.has(capability.token)) continue;
     byToken.set(capability.token, capability);
     // Messages saved before skills folded into packages wrote "✦ Name".
     if (capability.kind === "package")
@@ -91,20 +95,25 @@ export function splitCapabilityText(
     });
 }
 
-export const CapabilityMessageText: TextMessagePartComponent = ({ text }) => {
+export function useMessageCapabilityHints() {
   const rawHints = useMessage((state) => {
     const custom = state.metadata?.custom as
       | { aomiCapabilityHints?: unknown }
       | undefined;
     return custom?.aomiCapabilityHints;
   });
-  const hints = useMemo(() => capabilityHints(rawHints), [rawHints]);
+  return useMemo(() => capabilityHints(rawHints), [rawHints]);
+}
+
+export const CapabilityMessageText: TextMessagePartComponent = ({ text }) => {
+  const hints = useMessageCapabilityHints();
   const { state } = useControl();
   const packageItems = usePackagePickerItems();
   const networkPreferences = useOptionalAomiWalletNetworkPreferences();
   const { wallets } = useAomiWalletKit();
 
-  const capabilities = useMemo<RenderedCapability[]>(() => {
+  const segments = useMemo(() => {
+    const assets = assetTags(hints);
     const walletItems = walletPickerItems(wallets);
     const catalogHints: CapabilityHint[] = [
       ...state.agentCards.map((agent) => ({
@@ -127,7 +136,10 @@ export const CapabilityMessageText: TextMessagePartComponent = ({ text }) => {
       ),
     ];
     const seen = new Set<string>();
-    return [...hints, ...catalogHints].flatMap((hint) => {
+    const capabilities = [
+      ...hints,
+      ...catalogHints,
+    ].flatMap<RenderedCapability>((hint) => {
       const identity = `${hint.kind}:${hint.id}`;
       if (seen.has(identity)) return [];
       seen.add(identity);
@@ -163,6 +175,8 @@ export const CapabilityMessageText: TextMessagePartComponent = ({ text }) => {
           },
         ];
       }
+
+      if (hint.kind === "token" || hint.kind === "position") return [];
 
       if (hint.kind === "wallet") {
         const wallet = walletItems.find((item) =>
@@ -207,11 +221,25 @@ export const CapabilityMessageText: TextMessagePartComponent = ({ text }) => {
         },
       ];
     });
-  }, [hints, networkPreferences, packageItems, state.agentCards, wallets]);
-  const segments = useMemo(
-    () => splitCapabilityText(text, capabilities, hints),
-    [capabilities, hints, text],
-  );
+    for (const [token, matches] of assets)
+      capabilities.push({ ...matches[0], token });
+    return splitCapabilityText(text, capabilities, hints).map((segment) => {
+      if (segment.type === "text") return segment;
+      const asset = takeTag(assets, segment.capability.token);
+      // Repeated tickers can refer to different deployments.
+      const capability = asset
+        ? { ...asset, token: segment.capability.token }
+        : segment.capability;
+      return { ...segment, capability, asset };
+    });
+  }, [
+    hints,
+    networkPreferences,
+    packageItems,
+    state.agentCards,
+    text,
+    wallets,
+  ]);
 
   return (
     <span className="whitespace-pre-wrap">
@@ -221,15 +249,30 @@ export const CapabilityMessageText: TextMessagePartComponent = ({ text }) => {
         ) : (
           <span
             key={`${segment.capability.kind}-${segment.capability.id}-${index}`}
+            data-message-tag=""
+            ref={(node) =>
+              registerMessageTag(node, {
+                kind: segment.capability.kind,
+                id: segment.capability.id,
+                label: segment.capability.label,
+                asset: segment.asset,
+              })
+            }
             // Plain inline text on the line's baseline; an inline-flex box
             // would take its baseline from the icon and ride high.
-            className="text-aomi-accent mx-0.5 whitespace-nowrap font-medium"
+            className="text-aomi-accent-strong mx-0.5 whitespace-nowrap font-medium"
           >
             <segment.capability.Icon
               aria-hidden="true"
               className="mr-1 inline-block size-3.5 align-[-0.175em]"
             />
             {segment.capability.label}
+            {segment.capability.ChainMark ? (
+              <segment.capability.ChainMark
+                aria-hidden="true"
+                className="text-aomi-muted ml-1 inline-block size-3 align-[-0.1em]"
+              />
+            ) : null}
           </span>
         ),
       )}

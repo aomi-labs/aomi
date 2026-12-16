@@ -4,11 +4,28 @@ import {
   ALCHEMY_CHAIN_SLUGS,
   CHAIN_NAMES,
   CHAINS_BY_ID,
+  DEFAULT_EVM_CHAINS,
+  packageChainLabel,
+  tokenChainLabel,
   SUPPORTED_CHAINS,
   SUPPORTED_CHAIN_IDS,
 } from "./index";
 
 describe("supported chain metadata", () => {
+  it.each([
+    ["eip155:8453", "Base"],
+    ["eip155:100", "Gnosis"],
+    ["eip155:130", "Unichain"],
+    ["eip155:9745", "Plasma"],
+    ["eip155:999999999", "Chain 999999999"],
+    ["solana:mainnet", "Solana"],
+    ["solana:solana-devnet", "Solana Devnet"],
+    ["solana:testnet", "Solana Testnet"],
+    ["solana:unknown", "Solana"],
+  ])("labels token deployments on %s as %s", (chain, label) => {
+    expect(tokenChainLabel(chain)).toBe(label);
+  });
+
   it("keeps CLI chain IDs, names, and viem chain configs in sync", () => {
     expect(SUPPORTED_CHAIN_IDS).toEqual(
       SUPPORTED_CHAINS.map((chain) => chain.id),
@@ -28,6 +45,22 @@ describe("supported chain metadata", () => {
       ]),
     );
   });
+
+  it.each([
+    [43114, "avalanche", "AVAX", "avax-mainnet"],
+    [56, "bsc", "BNB", "bnb-mainnet"],
+    [999, "hyperevm", "HYPE", "hyperliquid-mainnet"],
+  ] as const)(
+    "routes %s through the same chain in wallet and package lists",
+    (id, word, symbol, slug) => {
+      const chain = CHAINS_BY_ID[id]!;
+      expect(DEFAULT_EVM_CHAINS).toContain(chain);
+      expect(chain.nativeCurrency).toMatchObject({ symbol, decimals: 18 });
+      expect(chain.rpcUrls.default.http[0]).toMatch(/^https:\/\//);
+      expect(packageChainLabel(word)).toBe(chain.name);
+      expect(ALCHEMY_CHAIN_SLUGS[id]).toBe(slug);
+    },
+  );
 
   it("defines Alchemy slugs for supported Alchemy-backed RPC chains", () => {
     expect(ALCHEMY_CHAIN_SLUGS[84532]).toBe("base-sepolia");

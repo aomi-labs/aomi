@@ -1,18 +1,17 @@
+import type { AomiClient, CommitView } from "./";
 import type {
-  AomiClient,
-  CommitView,
   EvmCommitResult,
   EvmStagedBuild,
-  SvmBuild,
+  SvmSimulatedBuild,
   SvmCommitResult,
   SvmStageInput,
   SvmStagedBuild,
-} from "./";
+} from "./pipeline/types";
 
 declare const client: AomiClient;
 declare const evmStaged: EvmStagedBuild;
 declare const svmStaged: SvmStagedBuild;
-declare const svmBuild: SvmBuild;
+declare const svmBuild: SvmSimulatedBuild;
 
 function svmActionsNarrowByRecord() {
   for (const action of svmBuild.actions) {

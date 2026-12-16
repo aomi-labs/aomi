@@ -2,6 +2,97 @@
 
 TypeScript client for the Aomi on-chain agent backend. Works in Node.js and browsers.
 
+## Run code or chat with one client
+
+Import `Aomi` from `@aomi-labs/client`. A program returns a value and zero or
+more Builds. A chat turn can also propose Builds, or hand back commits
+already waiting for approval. Always inspect the result before checkout.
+
+### Sign in and choose an agent wallet
+
+```ts
+import { Aomi, oauth } from "@aomi-labs/client";
+
+const aomi = new Aomi({ auth: oauth({ clientId, onCode, initial: grants, store }) });
+const { wallets, pause_all } = await aomi.account.wallets.agentWallets();
+const wallet = wallets.find(w => w.id === storedWalletId);
+if (!wallet || pause_all) throw new Error("Agent wallet unavailable");
+
+const trader = aomi.withWallet(wallet);
+const thread = trader.thread();
+const turn = await thread.send("Which chains do you support?");
+const result = await thread.run({ program });
+```
+
+Choose the UUID saved when you created the wallet. A pinned wallet applies to
+`chat`, `run`, `call`, `tx` and threads. A conflicting sender or wallet fails.
+To switch an existing thread's default, call `aomi.account.wallets.use(wallet,
+{ thread: threadId })` outside the pinned client and reopen it.
+
+`aomi.chat(text)` starts a thread and returns a Turn. Iterate `turn.steps()`
+for progress or await the result for its reply, commits and Builds. Code and
+chat share `builds` and `singleBuild()`. The latter throws on zero or many.
+
+### Simulate anonymously
+
+```ts
+import { Aomi } from "@aomi-labs/client";
+
+const aomi = new Aomi({ baseUrl: "https://staging.aomi.chat" });
+const result = await aomi.tx(
+  { chain: 8453, to: "0x000000000000000000000000000000000000dEaD", value: "0" },
+  { sender: process.env.SENDER! },
+);
+const build = result.singleBuild();
+console.log(build.effects, build.price, build.actions);
+```
+
+Use `aomi.tools.search("swap")`, `get(name)` and `dsl()` to discover tools.
+Pass a descriptor to `aomi.call(tool, args)` for schema validation.
+Core stage calls simulate automatically. For a package tool returning staged
+steps, supply `{ simulate: "evm" }` or `{ simulate: "svm" }`. With
+`aomi.run({ program, sender })` or `aomi.run({ plan, sender })`, include
+simulation in the program or JSON plan. For a custom deployment configure
+the Portal `baseUrl` and public Build service `apiBaseUrl` together.
+
+Store `build.exportHandle()` in secret storage. An anonymous capability
+covers the entire run. `aomi.builds.restore(handle)` checks the origin and
+digest. Replay the original inputs with `idempotencyKey` and `replay: handle`.
+An anonymous request key alone cannot recover a lost capability.
+Share `build.reviewUrl` privately with the intended reviewer only.
+
+### Choose the payer and signing path
+
+| Caller | Payment for a priced Build | Authority |
+| --- | --- | --- |
+| Anonymous | Inspect the `PaymentRequired.x402` challenge, then explicitly supply `x402(wallet, { network, asset, payTo })` as the method | Retrieve unsigned transactions or hand off for review |
+| REST OAuth | `{ method: "credits", maxPrice: "0.05" }` under a signed grant budget | Retrieve for an external sender or commit for an eligible managed wallet |
+| Server project | `{ method: "project", maxPrice: "0.05" }` within the daily limit | Retrieve only the project's own Builds for external senders |
+
+For projects, create a key at `/settings/projects` on the Portal. Keep the
+one-time secret server-side and use `new Aomi({ auth: projectKey(key) })`.
+Keep each Build bound to the authenticated customer's order. Rotation retains
+ownership and daily usage. The separate `apiKey` option is for private Agents.
+
+```ts
+const payment = { method: "credits", maxPrice: "0.05" } as const;
+// After reviewing the exact digest, effects, sender, network and price:
+if (build.actions.retrieve.available) {
+  const purchase = await build.retrieve({ payment });
+  // Return purchase.transactions to the intended wallet and retain purchase.receipt.
+} else if (build.actions.commit.available && approved) {
+  const commit = await build.commit({ payment });
+  // Follow the wallet's approval policy before waiting for settlement.
+  console.log(commit.batch, commit.settlement);
+}
+```
+
+Prices are decimal USDC strings. Check payment terms independently, including
+the network on staging. No other payment method is tried automatically. A
+purchase is charged once per Build and digest. After an uncertain response,
+read the Build again before retrying. `settled()` follows the complete source
+batch. Destination bridge delivery is separate.
+
 The production API is `https://aomi.chat`; pass it as `baseUrl` (the CLI
 uses it by default).
 
@@ -13,7 +104,7 @@ a call asks for one.
 | Credential      | When you need it                                                  | How to get it                                                                                                                          | How to pass it                                                |
 | --------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | None (guest)    | Default. Guest-safe Agent and Pipeline calls.                     | Nothing to do — the SDK creates an anonymous session on the first request.                                                             | Omit `auth`.                                                  |
-| OAuth client ID | A user signs in your CLI, agent, or server process (device flow). | Register a public device client once — see [Register an OAuth client](#register-an-oauth-client). No secret.                           | `auth: oauth({ clientId: process.env.AOMI_OAUTH_CLIENT_ID })` |
+| OAuth client ID | A user signs in your CLI, agent, or server process (device flow). | Register a public device client once — see [Register an OAuth client](#register-an-oauth-client). No secret.                           | `auth: oauth({ clientId: process.env.AOMI_OAUTH_CLIENT_ID, onCode })` |
 | Agent key       | Only for **private** Agents. Public Agents never need one.        | Get it from the Agent's owner. The Aomi team issues the first key to the owner, who can rotate it with `POST /api/account/agent-keys`. | `apiKey` option, CLI `--api-key`, or `AOMI_API_KEY`.          |
 | Account bearer  | Account-scoped calls (credits, Agent keys, linked identities).    | `aomi login`, or your own signed-in session.                                                                                           | `getAccountBearer`, CLI `--account-bearer`.                   |
 
@@ -45,8 +136,7 @@ const aomi = new Aomi({
   }),
 });
 
-// This client registration is bound to the Agent REST resource.
-// Agent calls can also acquire its grant lazily.
+// One /v1 device grant covers chat and code mode.
 await aomi.auth.login({ for: "agent" });
 console.log(await aomi.auth.status());
 await aomi.auth.logout();
@@ -54,9 +144,8 @@ await aomi.auth.logout();
 
 ### Register an OAuth client
 
-`oauth()` needs a public client ID. The `aomi` CLI registers one for itself;
-for your own integration, register a device client once and keep its
-`client_id` (it is not a secret, and there is no client secret):
+Omit `clientId` to register a public device client automatically. To reuse
+a registration, supply the public ID returned by this request.
 
 ```bash
 curl -sX POST https://aomi.chat/api/auth/oauth2/register \
@@ -65,23 +154,16 @@ curl -sX POST https://aomi.chat/api/auth/oauth2/register \
     "client_name": "My Aomi agent",
     "token_endpoint_auth_method": "none",
     "grant_types": ["urn:ietf:params:oauth:grant-type:device_code", "refresh_token"],
-    "resources": ["https://aomi.chat/v1/agent"],
+    "resources": ["https://aomi.chat/v1"],
     "scope": "aomi:read aomi:act aomi:execute offline_access"
   }'
 # => { "client_id": "...", ... }  → export AOMI_OAUTH_CLIENT_ID=<client_id>
 ```
 
-Registration only accepts public clients (`token_endpoint_auth_method: "none"`)
-with exactly the device-code and refresh-token grants, and exactly one REST
-resource. For Pipeline, register a second client with resource
-`https://aomi.chat/v1/pipeline` and the same scopes.
-
-Agent REST uses the exact OAuth resource `https://<portal>/v1/agent`; Pipeline
-REST uses `https://<portal>/v1/pipeline`. Use a separately registered client
-for each resource; one device client cannot request both audiences. A host that already owns token
-acquisition can still supply a low-level `oauth` token provider to
-`AomiClient`. Headless grant stores contain rotating refresh tokens and must
-be treated as secrets.
+Use the Portal origin for the environment. The SDK registers one REST
+resource (`/v1`) for chat, code mode and account access. The Edge checks the
+scopes for each route. Narrower grants are restricted to their own routes.
+Store refresh tokens in secret storage. MCP uses a separate audience.
 
 The public MCP resource is `https://mcp.aomi.dev/` (scopes `mcp`,
 `aomi:read`, `aomi:act`, `aomi:execute`, where a higher rung holds the lower
@@ -123,10 +205,9 @@ const sessions = await client.agent.sessions.list();
 console.log(sessions.sessions);
 ```
 
-### High-level SDK
+### Local signers
 
-`Aomi` is the product-oriented facade. Pipeline carries a portable Build
-without a conversation; Agent owns its session and turn lifecycle. Supplying
+Use `chat` and `run` for new proposals. Supplying
 `signer` once exposes `aomi.wallet`, derives canonical `UserState`, and
 configures durable Commit execution and legacy Action handling from primitive
 wallet capabilities. `viemSigner(walletClient)` (`@aomi-labs/client/viem`) and
@@ -153,30 +234,8 @@ const aomi = new Aomi({
   },
 });
 
-const build = await aomi.pipeline.build(
-  "supply",
-  { asset: "USDC", amount: "100" },
-  { package: "aomi/aave" },
-);
-
-renderPreview(build.summary, build.actions, build.simulation);
-// Commit is always explicit. On EVM it prepares a durable execution group
-// (status "committed", provider_invoked: false); nothing is sent yet.
-const preparation = await build.commit();
-if ("commits" in preparation) {
-  const commits = aomi.pipeline.evm.commits(preparation);
-  for (const view of commits.all()) {
-    if (commits.canExecute(view)) await commits.execute(view.commit_id);
-  }
-  commits.close();
-}
-
-const agentResult = await aomi.agent.run("Supply 100 USDC to Aave");
-console.log(agentResult.messages);
-console.log(agentResult.commits); // durable CommitView snapshots
-
-// The wire-close client is always available without a second instance.
-await aomi.raw.pipeline.root();
+const turn = await aomi.chat("Supply 100 USDC to Aave");
+console.log(turn.reply, turn.builds, turn.commits);
 ```
 
 Agent runs talk to `aomi/main` by default. Name another agent by its
@@ -340,105 +399,14 @@ Solana clusters are `solana:mainnet`, `solana:devnet` and `solana:testnet`
 (`mainnet-beta`, `solana`, bare names) to these; they are accepted for one
 more release.
 
-### Low-level Pipeline API
+### Portable Pipeline Builds
 
-`AomiClient` stays close to the stateless public protocol. Stable EVM and SVM
-primitives have distinct DTOs and lifecycle transitions; TypeScript rejects a
-commit of a merely staged Build.
-
-Build V2 values retain the server's native action records, `origin`, `expiresAt`,
-`digest`, and `attestation`. Pass the complete value through simulate/commit;
-do not reconstruct it from displayed calls. Commit never executes a wallet
-request itself, and an expired Build requires fresh preparation.
-
-Commit prepares or recovers a durable execution group on both families. It
-returns the owned `thread_id` and the Commit Service `commits`; nothing is
-signed or sent yet.
-
-- **EVM** returns `status: "committed"` with `provider_invoked: false` and the
-  original `actions`. Pass the result to `aomi.pipeline.evm.commits(preparation)`
-  to get a `CommitController`, then `execute`, `reject` or `refresh` each
-  returned `commit_id` through `/v1/pipeline/evm/commits/{id}`. Do not send the
-  returned `requests` to a wallet directly.
-- **SVM** works the same way through `aomi.pipeline.svm.commits(preparation)`.
-  A Solana transaction is renewed on a fresh blockhash right before it is
-  signed.
-
-`aomi.pipeline.build(name, args)` hides the family: its `commit()` returns a
-`CommitHandle` for the first Commit to sign.
-
-The direct staging helpers translate calls into Catalog staging parameters.
-Pipeline chooses the authorizing account from account policy: a caller `from`
-override is rejected. SVM cluster/payer overrides and non-base64 instruction
-data are currently unsupported and rejected rather than ignored.
-
-```ts
-import { encodeFunctionData, parseAbi, type Address, type Hex } from "viem";
-
-// Any contract you own; here an anchor registry storing Merkle roots.
-const anchorAbi = parseAbi(["function registerRoot(bytes32 root)"]);
-const registry: Address = "0xYourAnchorRegistry";
-const root: Hex = "0xYour32ByteMerkleRoot";
-
-const staged = await client.pipeline.evm.stage({
-  actions: [
-    {
-      to: registry,
-      chain_id: 84532,
-      description: "Register Merkle root",
-      data: {
-        signature: "registerRoot(bytes32)",
-        args: [root],
-        raw: encodeFunctionData({
-          abi: anchorAbi,
-          functionName: "registerRoot",
-          args: [root],
-        }),
-      },
-      value: 0n,
-    },
-  ],
-});
-const simulated = await client.pipeline.evm.simulate(staged);
-const committed = await client.pipeline.evm.commit(simulated);
-
-const svmStaged = await client.pipeline.svm.stage({
-  kind: "instructions",
-  instructions: [
-    {
-      description: "Transfer",
-      instructions: [{ program_id: "...", accounts: [], data_base64: "..." }],
-    },
-  ],
-});
-```
-
-Portable builds preserve backend transaction records and operation provenance.
-Commit returns Commit Service `commits` and their `thread_id`, plus operation
-output in `result`; EVM also returns its `requests` (`ActionRequest[]`). The
-SDK never signs them automatically. Continue either family through
-`aomi.pipeline.evm.commits()` or `aomi.pipeline.svm.commits()`, as above.
-
-The Catalog is filesystem-like and arbitrary live operations deliberately stay
-runtime-schema-driven:
-
-```ts
-const root = await client.pipeline.root();
-// An agent by slug; none is aomi/main.
-const lender = client.pipeline.agent("acme/lender");
-const operation = await lender.operation("supply");
-
-const result = await lender.invoke("supply", {
-  asset: "USDC",
-  amount: "100",
-}); // arguments are checked against operation.inputSchema before POST
-
-const skillMarkdown = await lender.package("acme/aave").skill("lending.md");
-```
-
-Integrations use filesystem discovery, scoped operations, and chain-specific Builds.
-The base package does not claim compile-time knowledge of live package
-operations; Catalog-specific generation remains a separate later capability.
+For local signing with a portable attestation, keep the original simulation
+intact. Pass it to the same chain transport that created it, for example
+`const result = await aomi.raw.pipeline.svm.commit(build)`. Open the batch
+with `aomi.commits.fromPipeline(build, result)` and close it when finished.
+Review the wallet request before signing. An expired attestation requires a
+fresh simulation.
 
 ### Verify before you sign
 
@@ -460,8 +428,8 @@ import { createPublicClient, http, parseAbi, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { baseSepolia } from "viem/chains";
 
-// `registry` and `root` as in the Pipeline example above.
-const baseUrl = process.env.AOMI_BASE_URL ?? "https://api.aomi.dev";
+// Supply the expected registry address and bytes32 root from your own order.
+const baseUrl = process.env.AOMI_BASE_URL ?? "https://aomi.chat";
 const expected = new ExpectedCalls({
   chainId: baseSepolia.id,
   to: registry,

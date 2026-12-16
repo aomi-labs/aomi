@@ -80,9 +80,9 @@ sign-in, 4 sent but not settled yet.
 | `tx`                              | `list`, `review <ref>`, `approve <ref>`, `reject <ref>`, `sign <ref>`, `export <ref>`                                                                                                                                                                                                                                                                                    |
 | `guard [strict\|balanced\|yolo]`  | The thread's guard, or `--account`'s default                                                                                                                                                                                                                                                                                                                             |
 | `library`                        | `list [--agent --search --chain --tag --on]`, `show <id> [--agent --instructions]`, `on <id>`, `off <id>`, `reset <id>` (each with `--thread`), `activate`, `remove <id>`, `connect <id> <slot>`, `disconnect <id> <slot>`                                                                                                                                               |
-| `pipeline`                       | `ops`, `op`, `invoke`, `stage [--commit]`                                                                                                                                                                                                                                                                                                                                |
-| `build`                          | Author packages and agents: `init`, `new package\|agent`, `contracts add`, `tool add`, `gen`, `doctor`, `test`, `pack`                                                                                                                                                                                                                                                   |
-| `build publish`                   | Build and upload the root `aomi.toml`'s packages and agents. `--promote`, `--package`, `--agent`, `--no-build`, `--wasm name=path`                                                                                                                                                                                                                                       |
+| `pipeline`                       | `run`, `ops`, `op`, `invoke`, `stage [--commit]`                                                                                                                                                                                                                                                                                                                                |
+| `build`                          | Author packages and agents: `init`, `new package\|agent`, `contracts add`, `tool add`, `gen`, `doctor`, `test`, `pack`                                                                                                                                                                                                                                                     |
+| `build publish`                   | Build and upload the root `aomi.yaml`'s packages and agents. `--promote`, `--package`, `--agent`, `--no-build`, `--wasm name=path`                                                                                                                                                                                                                                       |
 | `build promote`                  | `<package\|agent> <name> <number>`: make any release live, including an earlier one                                                                                                                                                                                                                                                                                      |
 | `build codes`                     | `create <package> [--agent <id>]`, `list <package>`, `revoke <package> <id>`: activation codes for a private package                                                                                                                                                                                                                                                     |
 | `build secret`                   | `set <package> <slot>` (stdin or hidden prompt), `clear <package> <slot>`, `list <package>`                                                                                                                                                                                                                                                                              |
@@ -97,12 +97,30 @@ sign-in, 4 sent but not settled yet.
 Pass secret values on stdin or enter them at a hidden prompt. For `aomi secrets add NAME…`, pipe one line per name. The old `aomi secret` spelling still works. Passing `NAME=value` writes the value to shell history.
 `--chain` accepts chain words such as `solana` and `base`, and decimal EVM ids such as `8453`. For a Solana program lookup, `--chain solana` is optional. Use `--cluster` to select the Solana network.
 
+## Run a program
+
+```sh
+aomi pipeline run 'a={"answer":42}
+return $a'
+aomi pipeline run @swap.aomi --sender "$SENDER"
+```
+
+Pass a program directly, read `@file` or use `-` for stdin. Include simulation
+in the program for staged work. Use `aomi login` for account runs. Without
+a login, use `--sender` to preview a transaction for an external wallet.
+A private key or agent API key does not grant account access to code mode.
+The CLI prints the result, Build previews
+and warnings as JSON. It never checks out a Build or exports the private
+run capability. Use the client SDK to keep that capability for later
+retrieval. The existing `pipeline stage` command still produces a portable
+Build for local review and signing.
+
 ## Build and publish packages
 
-`aomi build init <dir> --publisher <slug>` starts a project; each package's
-`aomi.toml` points at `aomi.schema.json` for editor checks. `new`,
+`aomi build init <dir> --publisher <slug>` starts a project. Each package's
+`aomi.yaml` points at `aomi.schema.json` for editor checks. `new`,
 `contracts add` (from Aomi's registry or `--file`), `tool add` and `gen` write
-the files. `doctor` runs publish's checks without building. The `package-builder` skill in aomi-sdk walks a
+the files. `aomi build manifest` lists package folders. Add `--json` for names, contract generation flags and agents. `doctor` runs publish's checks without building. Migrate a 1.x project with `aomi build migrate <dir> --out <new-dir>`. The `package-builder` skill in aomi-sdk walks a
 coding agent through the loop. Select a package by its manifest name with `--root <dir> --package <name>`. Without a name, `contracts add`, `tool add` and `gen` use the current package. `doctor` checks the project or the packages named by repeated `--package` flags.
 
 `aomi build test` builds each Rust package, packs and checks it, then runs
@@ -141,19 +159,34 @@ and pin and review your dependencies.
 
 ## The chat screen
 
-`aomi` opens it. Each turn shows "Worked Ns · N steps" (ctrl+o expands the
-steps), the reply, and a card for a commit that waits for you: its decoded
-steps, what they change, the simulation and whether guards cover it. After a
-second, explicit yes `a` approves, `s` signs with the key on this machine and
-`r` rejects; `o` opens the sign page, the only key on a card that can't show
-everything. A commit that changed meanwhile is shown again, never decided.
+Run `aomi` to open a full-screen chat. Page Up and Page Down scroll the
+conversation. Work expands as it happens and folds when the answer arrives.
+
+| Key                   | Action                                                                 |
+| --------------------- | ---------------------------------------------------------------------- |
+| Ctrl+O                | Toggle grouped work across the thread                                  |
+| Ctrl+T or `/steps`    | Select a group to see all its rows and details                         |
+| Ctrl+R or `/refs`     | Inspect an address, result or exact amount                             |
+| Ctrl+G or `/followup` | Preview a suggested message and press Enter to send                    |
+| `$`                   | Pick a held token or position, or type a symbol to search the registry |
+| `/portfolio`          | Read stored wallet balances and positions                              |
+
+Charts use bars and sparklines. Flowcharts show one directed path per edge.
+Narrow tables switch to labeled rows. For a question, use ↑/↓ to choose,
+Space to toggle multiple answers, Enter to continue, Ctrl+B to go back or
+Ctrl+S to skip. You can also type a form answer or amount.
+
+A separate transaction card shows decoded steps, wallet changes, simulation
+and guard coverage. Press `a` to approve, `s` to sign with the local key, or
+`r` to reject. Each requires a second confirmation. Press `o` to open the
+sign page. If the card cannot show everything, only `o` is available. If a
+commit changes, the CLI shows it again for review.
 
 Type `/` for `/model` (a list, Auto first), `/guard` (Strict, Balanced or Yolo
 for the thread), `/library` (search, turn on or off, show, remove;
 `/library activate <code>`), `/agent` (pin one for this run, or Auto), `/rpc <url>`,
-`/new`, `/help`. `@` tags agents, packages, chains and wallets. In Auto, selecting
-an enabled package makes its tools available from the start of the turn.
-Guest picks remain suggestions. An agent key (`--api-key`) limits the picker
+`/new`, `/help`. `@` tags agents, packages, chains and wallets. In Auto, package
+tags are hints. The agent chooses when to load their tools. An agent key (`--api-key`) limits the picker
 to the agent it opens. Esc stops a turn and ctrl+c quits.
 
 ## State

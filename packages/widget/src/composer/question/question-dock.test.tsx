@@ -1,0 +1,780 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import type { ToolCallMessagePart } from "@assistant-ui/react";
+import type {
+  SessionAction as Action,
+  UserInputRequest,
+} from "@aomi-labs/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const runtimeState = vi.hoisted(() => ({
+  currentThreadId: "a",
+  pendingActions: [] as Action[],
+  actionAttempts: new Map(),
+  respondToAction: vi.fn(async () => undefined),
+  rejectAction: vi.fn(async () => undefined),
+}));
+
+const searchTokens = vi.hoisted(() => vi.fn());
+vi.mock("@/account/transport", () => ({
+  useAomi: () => ({ raw: { searchTokens } }),
+}));
+
+vi.mock("@aomi-labs/react", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@aomi-labs/react")>()),
+  useOptionalAomiRuntime: () => runtimeState,
+}));
+
+vi.mock("@/composer/capability-composer/catalog", () => ({
+  useCapabilityCatalog: () => [
+    {
+      kind: "wallet",
+      key: "wallet:w_1",
+      id: "w_1",
+      walletIds: ["w_1", "w_2"],
+      walletAddresses: ["0x1", "0x2"],
+      label: "Rabby",
+      Icon: () => <span data-testid="wallet" />,
+    },
+    {
+      kind: "package",
+      id: "aomi/aave",
+      key: "package:aomi/aave",
+      label: "Aave",
+      Icon: () => <span data-testid="package" />,
+    },
+    {
+      kind: "chain",
+      id: "eip155:8453",
+      key: "chain:eip155:8453",
+      label: "Base",
+      Icon: () => <span data-testid="network" />,
+    },
+  ],
+}));
+vi.mock("@/portfolio/portfolio-context", () => ({
+  useOptionalPortfolio: () => ({
+    positions: [
+      {
+        address: "0x1",
+        wallet: { name: "Rabby" },
+        position: {
+          chain: "eip155:1",
+          legs: [
+            {
+              role: "held",
+              asset: "0xshare",
+              symbol: "SHARE",
+              raw: "12345",
+              decimals: 4,
+              amount: 1.2345,
+            },
+            {
+              role: "underlying",
+              asset: "0xasset",
+              symbol: "ASSET",
+              amount: 600,
+            },
+          ],
+        },
+      },
+    ],
+    tokens: [
+      {
+        symbol: "USDC",
+        name: "USD Coin",
+        icon: "token:usdc",
+        amount: 25,
+        price: { usd: 1.001 },
+        rows: [
+          {
+            address: "0x1",
+            token: {
+              amount: 10,
+              usd: 10.01,
+              raw: "10000001",
+              decimals: 6,
+              chain: "eip155:8453",
+              address: "0xabababababababababababababababababababab",
+            },
+          },
+          {
+            address: "0x3",
+            token: {
+              amount: 15,
+              chain: "eip155:8453",
+              address: "0xabababababababababababababababababababab",
+            },
+          },
+        ],
+      },
+    ],
+  }),
+}));
+import { LazyMotion, domMax } from "motion/react";
+import { QuestionDock } from "./question-dock";
+import { questionStep } from "./model";
+import { splitShares } from "@aomi-labs/client/viem";
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+beforeEach(() => {
+  vi.stubGlobal("scrollTo", vi.fn());
+  runtimeState.pendingActions = [];
+  runtimeState.actionAttempts.clear();
+  vi.clearAllMocks();
+});
+
+const options = {
+  kind: "options",
+  call_id: "call-opt-1",
+  prompt: "Which execution strategy?",
+  options: [
+    { id: "best_price", label: "Best price", badge: "Recommended" },
+    { id: "fastest", label: "Fastest execution" },
+  ],
+} satisfies UserInputRequest;
+
+const formRequest = {
+  kind: "form",
+  call_id: "call-form-1",
+  title: "Configure swap",
+  fields: [
+    {
+      name: "network",
+      label: "Network",
+      field_type: "select",
+      required: true,
+      default_value: "base",
+      options: [{ id: "base", label: "Base" }],
+    },
+    {
+      name: "amount",
+      label: "Amount",
+      field_type: "number",
+      required: true,
+      default_value: 100,
+    },
+  ],
+} satisfies UserInputRequest;
+
+function pending(request: UserInputRequest): Action {
+  return {
+    type: "action",
+    event_id: "evt-1",
+    sequence: 1,
+    turn_id: "turn-1",
+    occurred_at: 1700000000,
+    id: "act-1",
+    revision: 1,
+    state: "pending",
+    created_at: 1700000000,
+    expires_at: 1700003600,
+    request: { type: "user_input", ...request },
+  };
+}
+
+function toolPart(
+  result: UserInputRequest,
+  toolCallId = result.call_id,
+): ToolCallMessagePart {
+  return {
+    type: "tool-call",
+    toolCallId,
+    toolName: result.kind === "options" ? "ask_options" : "elicit_input",
+    args: {},
+    argsText: "{}",
+    result,
+  };
+}
+
+const panel = () => (
+  <LazyMotion features={domMax}>
+    <QuestionDock
+      composer={(r) =>
+        r && (
+          <input
+            aria-label="Reply"
+            value={r.value}
+            onChange={(e) => r.setText(e.target.value)}
+          />
+        )
+      }
+    />
+  </LazyMotion>
+);
+function open(request: UserInputRequest) {
+  runtimeState.pendingActions = [pending(request)];
+  return render(panel());
+}
+function click(name: string | RegExp) {
+  fireEvent.click(screen.getByRole("button", { name }));
+}
+function reply(value: unknown) {
+  expect(runtimeState.respondToAction).toHaveBeenCalledWith("act-1", {
+    status: "user_input",
+    value,
+  });
+}
+
+describe("Composer questions", () => {
+  it("resolves bare and typed tickers through the registry and keeps wallet and answer IDs", async () => {
+    searchTokens.mockResolvedValue({
+      results: [
+        {
+          symbol: "SOL",
+          name: "Solana",
+          icon: "token:sol-r123",
+          deployments: [{ chain: "solana:mainnet", address: "native" }],
+        },
+        {
+          symbol: "SOLV",
+          name: "Solv",
+          icon: "token:solv",
+          deployments: [{ chain: "eip155:1", address: "native" }],
+        },
+      ],
+    });
+    const { container } = open({
+      ...options,
+      options: [
+        { id: "sol", label: "SOL" },
+        { id: "token:SOL", label: "Solana coin" },
+        { id: "wallet:w_2", label: "Second account" },
+        { id: "other", label: "Other" },
+      ],
+    });
+    await waitFor(() =>
+      expect(
+        container.querySelectorAll(
+          '[data-token-mark="/api/tokens/sol-r123/icon"]',
+        ),
+      ).toHaveLength(2),
+    );
+    expect(searchTokens).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("wallet")).toBeInTheDocument();
+    click("SOL");
+    click("Continue");
+    reply({ selected: "sol" });
+  });
+  it("uses the chain and case-sensitive mint for a deployment, never the ticker alone", async () => {
+    const mint = "So11111111111111111111111111111111111111112";
+    searchTokens.mockResolvedValue({
+      results: [
+        {
+          symbol: "WSOL",
+          name: "Wrapped SOL",
+          icon: "token:sol-r987",
+          deployments: [{ chain: "solana:mainnet", address: mint }],
+        },
+      ],
+    });
+    const exact = "token:solana:mainnet/" + mint;
+    const { container } = open({
+      ...options,
+      options: [
+        { id: exact, label: "WSOL on Solana" },
+        {
+          id: "token:solana:mainnet/" + mint.toLowerCase(),
+          label: "WSOL (another mint)",
+        },
+      ],
+    });
+    await waitFor(() =>
+      expect(
+        container.querySelectorAll(
+          '[data-token-mark="/api/tokens/sol-r987/icon"]',
+        ),
+      ).toHaveLength(1),
+    );
+    expect(
+      screen
+        .getByRole("button", { name: "WSOL (another mint) Solana" })
+        .querySelector('[data-token-mark="generic"]'),
+    ).toBeTruthy();
+    click(/WSOL on Solana/);
+    click("Continue");
+    reply({ selected: exact });
+  });
+  it("fades only scrollable edges and keeps the submit button outside the list", () => {
+    const { container } = open({
+      ...options,
+      options: Array.from({ length: 10 }, (_, i) => ({
+        id: String(i),
+        label: "Choice " + i,
+      })),
+    });
+    const list = container.querySelector("fieldset")!;
+    expect(
+      list.contains(screen.getByRole("button", { name: "Continue" })),
+    ).toBe(false);
+    Object.defineProperties(list, {
+      scrollHeight: { value: 540 },
+      clientHeight: { value: 200 },
+    });
+    for (const [scrollTop, top, bottom] of [
+      [0, 0, 36],
+      [170, 36, 36],
+      [340, 36, 0],
+    ]) {
+      list.scrollTop = scrollTop;
+      fireEvent.scroll(list);
+      expect(list.style.maskImage).toContain(
+        `black ${top}px, black calc(100% - ${bottom}px)`,
+      );
+    }
+  });
+  it("shares the parent mark across markets but returns the selected market ID", () => {
+    open({
+      ...options,
+      options: [
+        { id: "package:aomi/aave/v3", label: "V3" },
+        { id: "package:aomi/aave/v4", label: "V4" },
+        { id: "package:aomi/aave-other", label: "Different package" },
+      ],
+    });
+    expect(screen.getAllByTestId("package")).toHaveLength(2);
+    click("V4");
+    click("Continue");
+    reply({ selected: "package:aomi/aave/v4" });
+  });
+  it("uses catalog marks and exact deployment metadata without rewriting option IDs", () => {
+    open({
+      ...options,
+      multi_select: true,
+      options: [
+        { id: "aave", label: "Aave" },
+        { id: "chain:eip155:8453", label: "Base" },
+        {
+          id: "token:eip155:8453/0xABABABABABABABABABABABABABABABABABABABAB",
+          label: "USD Coin",
+        },
+        { id: "other", label: "Other" },
+      ],
+    });
+    expect(screen.getByTestId("package")).toBeInTheDocument();
+    expect(screen.getByTestId("network")).toBeInTheDocument();
+    expect(screen.queryByText("25 USDC")).toBeNull();
+    click(/USD Coin/);
+    click("Other");
+    click("Continue");
+    reply({
+      selected: [
+        "token:eip155:8453/0xABABABABABABABABABABABABABABABABABABABAB",
+        "other",
+      ],
+    });
+  });
+  it("uses only the selected account balance and keeps deployments distinct from holdings", () => {
+    const source =
+      "holding:w_1/eip155:8453/0xabababababababababababababababababababab";
+    open({
+      ...options,
+      options: [
+        { id: source, label: "USDC" },
+        { id: source.replace("w_1", "w_2"), label: "USDC" },
+        { id: "token:USDC", label: "USDC" },
+      ],
+    });
+    expect(screen.getByText("10 USDC")).toHaveTextContent("$10.01");
+    expect(screen.getByTitle("10.000001 USDC")).toHaveTextContent(
+      "Base · Rabby",
+    );
+    expect(screen.queryByText("25 USDC")).toBeNull();
+    click(/10 USDC/);
+    click("Continue");
+    reply({ selected: source });
+  });
+  it("uses a receipt's held units, never the underlying or an aggregate", () => {
+    open({
+      ...options,
+      options: [
+        { label: "SHARE", id: "holding:w_1/eip155:1/0xshare" },
+        { label: "ASSET", id: "holding:w_1/eip155:1/0xasset" },
+      ],
+    });
+    expect(screen.getAllByText("Rabby")).toHaveLength(1);
+    expect(screen.getByTitle("1.2345 SHARE")).toBeInTheDocument();
+    expect(screen.queryByText(/600/)).toBeNull();
+  });
+  it("submits a custom reply and a selection with a note as one form", () => {
+    open({
+      ...formRequest,
+      fields: [
+        { ...formRequest.fields[0], default_value: undefined },
+        formRequest.fields[1],
+      ],
+    });
+    const write = (value: string) =>
+      fireEvent.change(screen.getByLabelText("Reply"), { target: { value } });
+    write("Use another network");
+    click("Next");
+    expect(screen.getByLabelText("Reply")).toHaveValue("");
+    write("only if fees are low");
+    click("Previous question");
+    expect(screen.getByLabelText("Reply")).toHaveValue("Use another network");
+    click("Next");
+    click("Continue");
+    reply({
+      network: { reply: "Use another network" },
+      amount: { selection: 100, reply: "only if fees are low" },
+    });
+  });
+  it.each(["select", "multi_select"] as const)(
+    "keeps the original %s key until explicit submission",
+    (field_type) => {
+      open({
+        ...formRequest,
+        fields: [
+          {
+            name: "route",
+            label: "Route",
+            field_type,
+            required: true,
+            options: options.options,
+          },
+        ],
+      });
+      expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+      click(/Best price/);
+      click("Fastest execution");
+      expect(runtimeState.respondToAction).not.toHaveBeenCalled();
+      click("Continue");
+      reply({
+        route: field_type === "select" ? "fastest" : ["best_price", "fastest"],
+      });
+      expect(screen.getByText("Sending…").closest("button")).toBeDisabled();
+    },
+  );
+  it("keeps a legacy selection while folded and resets it on a thread change", () => {
+    const view = open(options);
+    click(/Best price/);
+    click(options.prompt);
+    expect(screen.getByText(options.prompt).closest("button")).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    click(options.prompt);
+    expect(screen.getByRole("button", { name: /Best price/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    runtimeState.currentThreadId = "b";
+    view.rerender(panel());
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+    click("Fastest execution");
+    click("Continue");
+    reply({ selected: "fastest" });
+  });
+  it("preserves drafts on back, returns false and zero, and leaves suggestions editable", () => {
+    open({
+      ...formRequest,
+      fields: [
+        ...formRequest.fields,
+        {
+          name: "dry",
+          label: "Dry run?",
+          field_type: "boolean",
+          required: true,
+        },
+        {
+          name: "memo",
+          label: "Notes",
+          field_type: "text",
+          options: [{ id: "urgent", label: "Urgent" }],
+        },
+      ],
+    });
+    click("Next");
+    fireEvent.change(screen.getByRole("spinbutton"), {
+      target: { value: "0" },
+    });
+    click("Next");
+    click("No");
+    click("Previous question");
+    expect(screen.getByRole("spinbutton")).toHaveValue(0);
+    click("Next");
+    click("Next");
+    click("Urgent");
+    const textarea = screen.getByRole("textbox");
+    expect(textarea).toHaveValue("Urgent");
+    fireEvent.change(textarea, { target: { value: "Urgent today" } });
+    click("Continue");
+    reply({ network: "base", amount: 0, dry: false, memo: "Urgent today" });
+  });
+  it("keeps bounded number controls synchronized", () => {
+    open({
+      ...formRequest,
+      fields: [{ ...formRequest.fields[1], min: 0, max: 100 }],
+    });
+    fireEvent.change(screen.getByRole("slider"), { target: { value: "42.5" } });
+    expect(screen.getByRole("spinbutton")).toHaveValue(42.5);
+    fireEvent.change(screen.getByRole("spinbutton"), {
+      target: { value: "101" },
+    });
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+  });
+  it.each(["0", "0.", "0.00000", "2", "0.125"])(
+    "allows a reply with amount draft %s and includes only valid amounts",
+    (value) => {
+      open({
+        ...formRequest,
+        fields: [
+          {
+            name: "size",
+            label: "Size",
+            field_type: "amount",
+            required: true,
+            quantity: { token: "ETH", decimals: 18, max: "1" },
+          },
+        ],
+      });
+      click("50%");
+      fireEvent.change(
+        value === "0"
+          ? screen.getByRole("slider")
+          : screen.getByRole("textbox", { name: "Size" }),
+        { target: { value } },
+      );
+      const valid = value === "0.125";
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(screen.getByRole("textbox", { name: "Size" })).toHaveAttribute(
+        "aria-invalid",
+        String(value === "2"),
+      );
+      expect(screen.queryByRole("status") !== null).toBe(value === "2");
+      expect(screen.queryByText(/\$/)).toBeNull();
+      const submit = screen.getByRole("button", { name: "Continue" });
+      expect(submit).toHaveProperty("disabled", !valid);
+      const input = screen.getByLabelText("Reply");
+      fireEvent.change(input, { target: { value: "  " } });
+      expect(submit).toHaveProperty("disabled", !valid);
+      fireEvent.change(input, { target: { value: "Check fees first" } });
+      expect(submit).toBeEnabled();
+      expect(screen.queryByText("Message only") !== null).toBe(!valid);
+      click("Continue");
+      reply({
+        size: { reply: "Check fees first", ...(valid && { selection: value }) },
+      });
+    },
+  );
+  it("keeps partial decimals quiet, shows known USD values and explains invalid amounts in place", async () => {
+    open({
+      ...formRequest,
+      fields: [
+        {
+          name: "size",
+          label: "Size",
+          field_type: "amount",
+          required: true,
+          quantity: {
+            token: "token:USDC",
+            decimals: 6,
+            min: "0.000001",
+            max: "20",
+          },
+        },
+      ],
+    });
+    const input = screen.getByRole("textbox", { name: "Size" });
+    const submit = screen.getByRole("button", { name: "Continue" });
+    const type = (value: string) =>
+      fireEvent.change(input, { target: { value } });
+    for (const draft of ["0.", "0.00000", "1."]) {
+      type(draft);
+      expect(input).toHaveAttribute("aria-invalid", "false");
+      expect(screen.queryByRole("status")).toBeNull();
+      expect(submit).toBeDisabled();
+    }
+    type("0.000001");
+    await waitFor(() => expect(screen.getByText("<$0.01")).toBeVisible());
+    type("0.0000001");
+    expect(input).toHaveAccessibleDescription("Up to 6 decimals");
+    expect(submit).toBeDisabled();
+    expect(screen.queryByText(/\$/)).toBeNull();
+    type("21");
+    expect(input).toHaveAccessibleDescription("Max 20");
+    expect(submit).toBeDisabled();
+    click("50%");
+    expect(screen.getByText("≈ $10.01")).toBeVisible();
+    type("1.234567");
+    expect(screen.getByText("≈ $1.24")).toBeVisible();
+    click("Continue");
+    reply({ size: "1.234567" });
+  });
+  it("snaps pointer drags to exact preset amounts while keyboard steps stay free", () => {
+    open({
+      ...formRequest,
+      fields: [
+        {
+          name: "size",
+          label: "Size",
+          field_type: "amount",
+          required: true,
+          quantity: {
+            token: "ETH",
+            decimals: 18,
+            min: "0.1",
+            max: "1.000000000000000002",
+          },
+        },
+      ],
+    });
+    const slider = screen.getByRole("slider");
+    const input = screen.getByRole("textbox", { name: "Size" });
+    const move = (value: string) =>
+      fireEvent.change(slider, { target: { value } });
+    // 50% of the maximum falls at step 44 on this track.
+    fireEvent.pointerDown(slider);
+    move("43");
+    expect(input).toHaveValue("0.5000");
+    expect(screen.getAllByText("50%")).toHaveLength(2);
+    move("46");
+    expect(input).toHaveValue("0.5140");
+    move("45");
+    fireEvent.pointerUp(slider);
+    expect(input).toHaveValue("0.5000");
+    fireEvent.keyDown(slider, { key: "ArrowRight" });
+    move("45");
+    expect(input).toHaveValue("0.5050");
+    click("50%");
+    expect(input).toHaveValue("0.5000");
+    expect(input).toHaveAttribute("title", "0.500000000000000001 ETH");
+    fireEvent.focus(input);
+    expect(input).toHaveValue("0.500000000000000001");
+    fireEvent.blur(input);
+    expect(input).toHaveValue("0.5000");
+    click("Continue");
+    reply({ size: "0.500000000000000001" });
+  });
+  it("keeps the decimal width of small ETH amounts steady through snaps and Max", () => {
+    open({
+      ...formRequest,
+      fields: [
+        {
+          name: "size",
+          label: "Size",
+          field_type: "amount",
+          required: true,
+          quantity: { token: "ETH", decimals: 18, max: "0.000527214599" },
+        },
+      ],
+    });
+    const slider = screen.getByRole("slider");
+    const input = screen.getByRole("textbox", { name: "Size" });
+    fireEvent.pointerDown(slider);
+    for (const [step, shown] of [
+      ["47", "0.0002477"],
+      ["49", "0.0002636"],
+      ["51", "0.0002636"],
+      ["53", "0.0002794"],
+      ["100", "0.0005272"],
+    ]) {
+      fireEvent.change(slider, { target: { value: step } });
+      expect(input).toHaveValue(shown);
+      expect(input).toHaveClass("type-amount");
+    }
+    fireEvent.pointerUp(slider);
+    fireEvent.focus(input);
+    expect(input).toHaveValue("0.000527214599");
+    expect(input).toMatchObject({
+      selectionStart: 0,
+      selectionEnd: "0.000527214599".length,
+    });
+    fireEvent.change(input, { target: { value: "0.0002636072994" } });
+    fireEvent.blur(input);
+    expect(input).toHaveValue("0.0002636072994");
+    click("Continue");
+    reply({ size: "0.0002636072994" });
+  });
+  it("requires explicit values and preserves exact token units with a two-way split", () => {
+    const quantity = {
+      token: "ETH",
+      decimals: 18,
+      max: "1.000000000000000001",
+    };
+    open({
+      ...formRequest,
+      fields: [
+        {
+          name: "size",
+          label: "Size",
+          field_type: "amount",
+          quantity,
+          required: true,
+        },
+        {
+          name: "allocation",
+          label: "Allocation",
+          field_type: "split",
+          quantity,
+          options: options.options,
+          required: true,
+        },
+      ],
+    });
+    fireEvent.change(screen.getByRole("textbox", { name: "Size" }), {
+      target: { value: "1.000000000000000002" },
+    });
+    expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+    click("Max");
+    click("Next");
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+    const splitSlider = screen.getByRole("slider");
+    fireEvent.pointerDown(splitSlider);
+    fireEvent.change(splitSlider, { target: { value: "49" } });
+    fireEvent.pointerUp(splitSlider);
+    expect(splitSlider).toHaveValue("50");
+    expect(splitShares(quantity, 50)).toEqual(["0.5", "0.500000000000000001"]);
+    click("Continue");
+    reply({ size: quantity.max, allocation: 50 });
+  });
+  it("honors SDK busy state, retries a failed skip, and animates out on confirmation", async () => {
+    runtimeState.actionAttempts.set("act-1", { state: "responding" });
+    const view = open(options);
+    expect(screen.getByText("Skip").closest("button")).toBeDisabled();
+    runtimeState.actionAttempts.clear();
+    view.rerender(panel());
+    runtimeState.rejectAction.mockRejectedValueOnce(new Error("Please retry"));
+    click("Skip");
+    await screen.findByText("Please retry");
+    click("Skip");
+    expect(runtimeState.rejectAction).toHaveBeenCalledWith(
+      "act-1",
+      "Skipped by user",
+    );
+    runtimeState.pendingActions = [];
+    view.rerender(panel());
+    await waitFor(() => expect(screen.queryByText(options.prompt)).toBeNull());
+  });
+  it("only shows receipts for confirmed actions with matching turn and call IDs", () => {
+    const action = pending(options);
+    const part = toolPart(options);
+    expect(questionStep(part, "turn-1", [action])).toBeNull();
+    const done: Action = {
+      ...action,
+      state: "completed",
+      revision: 2,
+      result: { status: "user_input", value: { selected: "fastest" } },
+    };
+    expect(questionStep(part, "turn-2", [done])).toBeNull();
+    expect(
+      questionStep(toolPart(options, "different"), "turn-1", [done]),
+    ).toBeNull();
+    for (const p of [part, toolPart(options, "inline:old")])
+      expect(
+        questionStep(p, "turn-1", [action, done])?.display?.details,
+      ).toEqual([{ label: options.prompt, value: "Fastest execution" }]);
+    expect(
+      questionStep(part, "turn-1", [{ ...action, state: "rejected" }])?.display
+        ?.title.done,
+    ).toBe("Skipped question");
+  });
+});

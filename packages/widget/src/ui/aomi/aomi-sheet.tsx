@@ -22,11 +22,16 @@ export function AomiSheet({
   children,
   onClose,
   backdrop = true,
+  fullMobile = false,
+  className,
 }: {
   children: ReactNode;
   /** Backdrop click and Escape; omitted, only the header's close button closes. */
   onClose?: () => void;
   backdrop?: boolean;
+  /** Use the available phone viewport for long, scrollable content. */
+  fullMobile?: boolean;
+  className?: string;
 }) {
   const overlay = useWidgetOverlay();
   const openerRef = useRef<HTMLElement | null>(null);
@@ -58,15 +63,28 @@ export function AomiSheet({
           aria-modal="true"
           onInteractOutside={(event) => event.preventDefault()}
           className={cn(
-            "animate-in fade-in-0 z-modal fixed inset-0 flex items-center justify-center p-4 outline-none duration-fast",
+            // Fading this parent would isolate the backdrop blur from the page.
+            "z-modal fixed inset-0 flex items-center justify-center p-4 outline-none",
+            fullMobile && "max-sm:p-0",
             backdrop ? "pointer-events-auto" : "pointer-events-none",
           )}
         >
           {backdrop ? (
-            <ModalBackdrop aria-label="Close" onClick={onClose} />
+            <ModalBackdrop
+              aria-label="Close"
+              onClick={onClose}
+              className="starting:bg-transparent duration-fast transition-colors motion-reduce:transition-none"
+            />
           ) : null}
           {/* z-10: local stacking, the sheet above its backdrop. */}
-          <div className="border-aomi-border bg-aomi-raised text-aomi-fg rounded-shell shadow-modal animate-in zoom-in-95 fade-in-0 pointer-events-auto relative z-10 flex max-h-[min(720px,92vh)] w-full max-w-[400px] flex-col overflow-hidden border text-left duration-base">
+          <div
+            className={cn(
+              "border-aomi-border bg-aomi-raised text-aomi-fg rounded-shell shadow-modal animate-in zoom-in-98 fade-in-0 duration-(--aomi-duration-base) ease-aomi pointer-events-auto relative z-10 flex max-h-[min(720px,92vh)] w-full max-w-[400px] flex-col overflow-hidden border text-left motion-reduce:animate-none",
+              className,
+              fullMobile &&
+                "max-sm:h-dvh max-sm:max-h-dvh max-sm:max-w-none max-sm:rounded-none max-sm:border-0 max-sm:pb-[env(safe-area-inset-bottom)] max-sm:pt-[env(safe-area-inset-top)]",
+            )}
+          >
             <InSheetContext.Provider value>{children}</InSheetContext.Provider>
           </div>
         </Dialog.Content>

@@ -33,11 +33,11 @@ export function withScopeLadder(scopes: readonly string[]): readonly string[] {
 /** A grant's spending budget: at most `microusd` of credits per UTC `period`. */
 export type GrantBudget = { microusd: number; period: "day" };
 
-/** The access-token claim that carries an MCP grant's budget. */
+/** The access-token claim that carries a Build checkout budget. */
 export const AOMI_GRANT_BUDGET_CLAIM = "https://aomi.dev/grant_budget" as const;
 
 /**
- * The budget an MCP grant carries: $20 per UTC day once it may spend
+ * REST and MCP share $20 per account and OAuth client per UTC day
  * (`aomi:act` or higher), none for a read-only grant.
  */
 export function mcpGrantBudget(scopes: readonly string[]): GrantBudget | undefined {
@@ -770,6 +770,13 @@ export const ROUTES: readonly Route[] = [
   }),
   backend(/^\/api\/integrations\/github-app\/oauth\/start$/, { GET: chat }),
   backend(/^\/api\/agents\/resolve$/, { GET: "public" }),
+  // The composer's "$" token picker.
+  backend(/^\/api\/tokens\/search$/, { GET: chat }),
+  // Portfolio reads are available to chat. Personal choices require an account.
+  backend(/^\/v1\/portfolio(?:\/(?:position|tokens))?$/, { GET: chat }),
+  backend(/^\/v1\/portfolio\/token-choice$/, { POST: signedIn }),
+  // The Portfolio token sheet's price chart: one asset's USD history.
+  backend(/^\/v1\/prices\/history$/, { GET: chat }),
   backend(/^\/api\/thread\/catalog$/, { GET: signedIn }),
   backend(/^\/api\/thread\/models$/, { GET: "public" }),
   {

@@ -679,8 +679,23 @@ describe("Agent live delivery", () => {
         event_id: "separate-note-1",
         sequence: 4,
       };
+      // The response also arrives on the live channel before its saved page.
+      // A reconnect may replay the temporary key on either side of it.
       if (order === "live-first")
         controller.enqueue(frame("message", temporary));
+      controller.enqueue(
+        frame("message", {
+          ...temporary,
+          revision: 11,
+          message: final,
+        }),
+      );
+      if (order === "final-first")
+        controller.enqueue(frame("message", temporary));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(
+        session.getSnapshot().liveMessages?.map((row) => row.message_key),
+      ).toEqual([final.message_key]);
       controller.enqueue(
         frame("page", page([final, commentary, equalText], "cursor-2")),
       );

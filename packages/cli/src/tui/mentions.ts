@@ -5,7 +5,7 @@ import {
   type SlashCommand,
 } from "@earendil-works/pi-tui";
 import {
-  mentionTurn,
+  appendCapabilityHints,
   capabilityHintPayload,
   CHAIN_NAMES,
   isTestnetChain,
@@ -20,7 +20,9 @@ import {
   type AomiAccountWallet,
   type AomiPublicPackage,
   type MentionItem,
+  type CapabilitySelection,
 } from "@aomi-labs/client";
+import type { Assets } from "./assets";
 import { plain } from "../trace";
 
 /** Everything "@" can tag, as the composer's picker lists it. */
@@ -59,7 +61,7 @@ export async function mentionCatalog(
         searchText: `${card.agent} ${card.display_name}`,
       };
     }),
-    ...packageMentions(packages, aomi.auth.mode !== "guest"),
+    ...packageMentions(packages),
     ...SUPPORTED_CHAIN_IDS.map(
       (id): MentionItem => ({
         kind: "chain",
@@ -135,13 +137,23 @@ const AT = /(?:^|[\s([{<`])@([^\s@]*)$/u;
  * until `hint` turns them into the send's model hint.
  */
 export class MentionAutocomplete implements AutocompleteProvider {
-  readonly triggerCharacters = ["@"];
+  readonly triggerCharacters = ["@", "$"];
+  private choices = new Map<string, CapabilitySelection>();
+  reset() {
+    this.choices.clear();
+    this.picked.clear();
+  }
   private readonly slash: CombinedAutocompleteProvider;
-  private readonly picked = new Map<string, MentionItem>();
+  private readonly picked = new Map<string, CapabilitySelection>();
 
   constructor(
     commands: SlashCommand[],
     private readonly catalog: () => readonly MentionItem[],
+    private readonly source?: {
+      ready: () => Promise<void>;
+      assets: () => Assets;
+      status: (message: string) => void;
+    },
   ) {
     this.slash = new CombinedAutocompleteProvider(commands, process.cwd());
   }
@@ -154,6 +166,46 @@ export class MentionAutocomplete implements AutocompleteProvider {
   ) {
     const before = (lines[cursorLine] ?? "").slice(0, cursorCol);
     const at = AT.exec(before);
+    const dollar = /(?:^|[\s([{<])\$(?!\d)([^\s$]*)$/u.exec(before);
+    if ((at || dollar) && this.source) {
+      const { signal } = options;
+      const status = this.source.status;
+      status(dollar ? "Loading assets…" : "Loading mentions…");
+      const clear = () => status("");
+      signal.addEventListener("abort", clear, { once: true });
+      try {
+        await this.source.ready();
+        if (signal.aborted) return null;
+        if (dollar) {
+          const rows = await this.source
+            .assets()
+            .search(dollar[1]!, signal, this.kept(lines.join("\n")));
+          if (signal.aborted) return null;
+          this.choices.clear();
+          const items = rows.map((row) => {
+            const value = row.kind + ":" + row.id;
+            this.choices.set(value, row);
+            return {
+              value,
+              label: "$" + row.label,
+              description: plain(row.description),
+            };
+          });
+          status(
+            items.length
+              ? ""
+              : dollar[1]
+                ? "No matching assets"
+                : "Type a token symbol to search",
+          );
+          return items.length ? { items, prefix: "$" + dollar[1] } : null;
+        }
+        clear();
+      } catch {
+        if (!signal.aborted) status("Search unavailable · try again");
+        return null;
+      }
+    }
     if (!at)
       return lines.join("\n").trimStart().startsWith("/")
         ? this.slash.getSuggestions(lines, cursorLine, cursorCol, options)
@@ -179,7 +231,7 @@ export class MentionAutocomplete implements AutocompleteProvider {
     item: AutocompleteItem,
     prefix: string,
   ) {
-    if (!prefix.startsWith("@"))
+    if (!prefix.startsWith("@") && !prefix.startsWith("$"))
       return this.slash.applyCompletion(
         lines,
         cursorLine,
@@ -187,26 +239,50 @@ export class MentionAutocomplete implements AutocompleteProvider {
         item,
         prefix,
       );
-    const mention = this.catalog().find(
-      (entry) => `${entry.kind}:${entry.id}` === item.value,
-    );
-    if (mention) this.picked.set(mention.label, mention);
+    const mention = prefix.startsWith("$")
+      ? this.choices.get(item.value)
+      : this.catalog().find(
+          (entry) => `${entry.kind}:${entry.id}` === item.value,
+        );
+    let tag = item.label;
+    if (mention) {
+      const prior = this.picked.get(tag);
+      if (prior && prior.id !== mention.id && lines.join("\n").includes(tag)) {
+        let n = 2;
+        while (this.picked.has(tag + "#" + n)) n++;
+        tag += "#" + n;
+      }
+      this.picked.set(tag, mention);
+    }
     const line = lines[cursorLine] ?? "";
     const start = cursorCol - prefix.length;
-    const text = `${item.label} `;
+    const text = tag + " ";
     const next = [...lines];
     next[cursorLine] = line.slice(0, start) + text + line.slice(cursorCol);
     return { lines: next, cursorLine, cursorCol: start + text.length };
   }
 
-  /** Consume the picks still in the draft and the current thread's catalog. */
-  take(text: string) {
-    const kept = [...this.picked.values()].filter(
-      (item) =>
-        text.includes(`@${item.label}`) &&
-        (!item.packageEnabled || this.catalog().includes(item)),
-    );
+  private kept(text: string) {
+    const tags = [...this.picked.keys()].sort((a, b) => b.length - a.length);
+    const kept = new Set<CapabilitySelection>();
+    for (let i = 0; i < text.length; i++) {
+      if (!"@$".includes(text[i]!) || (i && !/[\s([{<]/u.test(text[i - 1]!)))
+        continue;
+      const tag = tags.find(
+        (t) =>
+          text.startsWith(t, i) &&
+          !/[\p{L}\p{N}_#-]/u.test(text[i + t.length] ?? ""),
+      );
+      if (tag) {
+        kept.add(this.picked.get(tag)!);
+        i += tag.length - 1;
+      }
+    }
+    return [...kept];
+  }
+  hint(text: string): string {
+    const kept = this.kept(text);
     this.picked.clear();
-    return mentionTurn(text, capabilityHintPayload(kept));
+    return appendCapabilityHints(text, capabilityHintPayload(kept));
   }
 }

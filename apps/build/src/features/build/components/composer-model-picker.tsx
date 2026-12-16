@@ -75,7 +75,7 @@ export function ComposerModelPicker({
         )}
         title="Model for Create (Preview)"
       >
-        <span className="font-medium text-aomi-fg">{current.label}</span>
+        <span className="font-medium">{current.label}</span>
         <CaretDownIcon
           className={cn(
             "size-3.5 opacity-60 transition-transform duration-fast",
@@ -111,11 +111,10 @@ export function ComposerModelPicker({
                       setOpen(false);
                     }}
                     className={cn(
-                      "flex w-full items-center gap-2 rounded-card px-2.5 py-2 text-left type-meta transition-colors duration-fast",
+                      "flex w-full items-center gap-2 rounded-control px-2.5 py-2 text-left type-meta transition-colors duration-fast",
                       option.available
-                        ? "text-aomi-fg hover:bg-aomi-hover"
+                        ? "aomi-menu-row text-aomi-fg"
                         : "text-aomi-muted cursor-not-allowed opacity-70",
-                      selected && "menu-item--selected",
                     )}
                   >
                     <span className="flex size-4 shrink-0 items-center justify-center">

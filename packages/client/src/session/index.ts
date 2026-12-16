@@ -15,7 +15,7 @@ import {
   type CommitView,
 } from "../commits";
 import { AgentApiError } from "../agent/transport";
-import { isAomiError } from "../api-error";
+import { AomiError, isAomiError } from "../api-error";
 import { GuestSignInError } from "../guest-auth";
 import { AomiClient } from "../client";
 import { conversationMessages } from "./conversation";
@@ -71,6 +71,11 @@ export class ClientSession {
   private clientId: string;
   private logger?: { debug: (...args: unknown[]) => void };
   private cursor?: string;
+  private readonly agentWalletId?: string;
+  private readonly sender?: string;
+  readonly signal?: AbortSignal;
+  // Never include a Build capability in snapshots, logs or serialized sessions.
+  #completion?: { turn: string; cursor?: string; page: EventPage };
   private turnId?: string;
   private acceptedTurnId?: string;
   private turnState?: TurnState;
@@ -159,6 +164,9 @@ export class ClientSession {
         ? clientOrOptions
         : new AomiClient(clientOrOptions);
     this.sessionId = sessionOptions?.sessionId ?? crypto.randomUUID();
+    this.agentWalletId = sessionOptions?.agentWalletId;
+    this.sender = sessionOptions?.sender;
+    this.signal = sessionOptions?.signal;
     this.target = normalizeTarget(sessionOptions?.target);
     this.model = sessionOptions?.model;
     this.getUserState = sessionOptions?.getUserState;
@@ -478,8 +486,16 @@ export class ClientSession {
   async fetchCurrentState(): Promise<void> {
     const page = await this.sync();
     if (this.isTerminal()) this.finish();
-    else if (this.turnState && this.turnState !== "awaiting_action") {
-      this.startStreaming();
+    else if (this.turnState) {
+      // A restored question can expire or be answered in another tab.
+      // Keep listening for the action revision and the following turn state.
+      const lastAction = this.events.findLast(
+        (event) => event.type === "action" && event.turn_id === this.turnId,
+      );
+      if (
+        this.turnState !== "awaiting_action" ||
+        (lastAction?.type === "action" && lastAction.request.type === "user_input")
+      ) this.startStreaming();
     }
     if (page.has_more) this.startStreaming();
   }
@@ -622,6 +638,8 @@ export class ClientSession {
           ...(operation.regenerate ? { regenerate: operation.regenerate } : {}),
           ...(operation.edit ? { edit: operation.edit } : {}),
           ...this.target,
+          ...(this.agentWalletId && { agent_wallet_id: this.agentWalletId }),
+          ...(this.sender && { sender: this.sender }),
           ...(this.model ? { model: this.model } : {}),
           ...(state
             ? {
@@ -642,6 +660,7 @@ export class ClientSession {
         },
         {
           idempotencyKey: operation.idempotencyKey,
+          signal: this.signal,
           apiKey: operation.apiKey,
         },
       );
@@ -800,6 +819,44 @@ export class ClientSession {
     return operation.turnId;
   }
 
+  /** @internal Read the completion envelope once, even if the answer trailed it. */
+  async completedBuilds(): Promise<Pick<EventPage, "builds" | "cap">> {
+    const completion = this.#completion;
+    if (!completion || completion.turn !== this.turnId) return {};
+    let page = completion.page;
+    // Only poll responses seal staged work. Replay the exact page that held
+    // this turn's completion when it came through the start or SSE response.
+    if (!page.builds && !page.builds_error) {
+      // The server seals only uncommitted stages of this particular turn.
+      let staged = false;
+      for (const event of this.events) {
+        if (event.turn_id !== completion.turn || !("tool_name" in event))
+          continue;
+        const name = event.tool_name;
+        if (name?.endsWith("_commit_txs") || name?.endsWith("_commit_tx"))
+          return {};
+        if (name?.includes("_stage_")) staged = true;
+      }
+      if (!staged) return {};
+      page = await this.client.agent.poll(this.sessionId, {
+        cursor: completion.cursor,
+        signal: this.signal,
+      });
+    }
+    const last = page.events.findLast(
+      (event) =>
+        event.type === "turn_state_changed" && event.state === "complete",
+    );
+    if (page.session_id !== this.sessionId || last?.turn_id !== completion.turn)
+      throw new AomiError(
+        "turn_mismatch",
+        "The Build page belongs to a different turn",
+      );
+    if (page.builds_error)
+      throw new AomiError(page.builds_error.code, page.builds_error.message);
+    return { builds: page.builds, cap: page.cap };
+  }
+
   private async fetchPage(): Promise<EventPage> {
     try {
       const page = await this.client.agent.poll(this.sessionId, {
@@ -902,18 +959,8 @@ export class ClientSession {
             if (event.message_key) {
               this.liveMessages.delete(event.message_key);
               this.liveRevisions.delete(event.message_key);
-              if (this.isCallbackResponse(event)) {
-                // The final stream is promoted from a temporary key of this
-                // callback turn (`:draft:<id>` or `:trace:<id>`) to the durable
-                // response key. Retire those drafts; earlier commentary has
-                // its own durable message and remains visible.
-                for (const key of this.liveMessages.keys()) {
-                  if (key.startsWith(`${event.turn_id}:`)) {
-                    this.liveMessages.delete(key);
-                    this.liveRevisions.delete(key);
-                  }
-                }
-              }
+              if (event.turn_id && this.isCallbackResponse(event))
+                this.retireCallbackDrafts(event.turn_id);
             }
             this.applyMessage(event);
             if (event.message_key?.includes(":steer:")) {
@@ -937,6 +984,12 @@ export class ClientSession {
           case "turn_state_changed":
             if (!ownsActiveTurn || staleBusyState) break;
             this.turnState = event.state;
+            if (event.state === "complete" && event.turn_id)
+              this.#completion = {
+                turn: event.turn_id,
+                cursor: this.cursor,
+                page,
+              };
             if (
               this.terminalAcknowledgments.has(event.turn_id ?? "") &&
               TERMINAL_TURN_STATES.has(event.state)
@@ -1137,7 +1190,8 @@ export class ClientSession {
       return false;
     }
     this.events.splice(index, 1);
-    this.eventIds.delete(current.event_id);
+    // Only the latest revision is displayed. Stop and cursor recovery replay
+    // earlier revisions, so their durable event IDs must remain seen.
     const insertion = this.events.findIndex(
       (event) => event.sequence > action.sequence,
     );
@@ -1207,6 +1261,17 @@ export class ClientSession {
     }
   }
 
+  // The live response can arrive before the ledger page. It replaces this
+  // callback's temporary stream on either path, even after a reconnect.
+  private retireCallbackDrafts(turn: string): void {
+    for (const [key, message] of this.liveMessages) {
+      if (message.turn_id === turn && key !== `${turn}:response`) {
+        this.liveMessages.delete(key);
+        this.liveRevisions.delete(key);
+      }
+    }
+  }
+
   private applyLiveMessage(value: unknown): void {
     const frame = value as {
       turn_id?: string;
@@ -1245,6 +1310,11 @@ export class ClientSession {
       )
     )
       return;
+    if (frame.turn_id?.startsWith("broadcast-terminal:")) {
+      const response = `${frame.turn_id}:response`;
+      if (key === response) this.retireCallbackDrafts(frame.turn_id);
+      else if (this.liveMessages.has(response)) return;
+    }
     if (message.content.trim()) this.recordTextReceipt();
     this.liveRevisions.set(key, frame.revision!);
     this.liveMessages.set(key, {
@@ -1262,7 +1332,9 @@ export class ClientSession {
       content: message.content,
       is_streaming: true,
     });
-    this.scheduleLivePublish();
+    // A final frame replaces its draft immediately, even inside a coalesced burst.
+    if (message.is_streaming === false) this.publish();
+    else this.scheduleLivePublish();
   }
 
   private resumeCompletedCallbacks(): void {

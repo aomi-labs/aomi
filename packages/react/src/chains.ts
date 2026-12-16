@@ -25,6 +25,12 @@ export const getNetworkName = (
       return "monad";
     case 10143:
       return "monad-testnet";
+    case 43114:
+      return "avalanche";
+    case 56:
+      return "bsc";
+    case 999:
+      return "hyperevm";
     case 4326:
       return "megaeth";
     case 5042:

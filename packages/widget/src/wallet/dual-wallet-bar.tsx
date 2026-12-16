@@ -1,5 +1,6 @@
 "use client";
 
+import { MarkStack } from "@/icons/mark-stack";
 import { cn } from "@/lib/cn";
 import { accountCardClass } from "@/ui/aomi/sidebar-recipes";
 import { Fragment, useEffect, useState, type FC } from "react";
@@ -265,7 +266,7 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
     "inline-flex w-full items-center justify-between gap-2.5 whitespace-nowrap text-left",
     accountCardClass,
     "@container",
-    "focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
+    "focus-visible:ring-aomi-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
     className,
   );
 
@@ -312,7 +313,7 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
                 </>
               ) : (
                 <>
-                  <LoadingLine className="size-[30px] shrink-0 rounded-control" />
+                  <LoadingLine className="size-[30px] shrink-0 rounded-chip" />
                   <span className="flex min-w-0 flex-1 flex-col gap-1.5">
                     <LoadingLine className="h-[11px] w-28" />
                     <LoadingLine className="h-[11px] w-16" />
@@ -356,20 +357,19 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
                 {accountId ? (
                   <AccountAvatar seed={accountId} size={AVATAR_SIZE} />
                 ) : (
-                  connectedWallets.map((wallet, index) => (
-                    <WalletIconSlot
-                      key={wallet.family}
-                      label={
-                        wallet.walletName ??
-                        (wallet.family === "solana" ? "Solana" : "Ethereum")
-                      }
-                      size={AVATAR_SIZE}
-                      className={cn(
-                        "ring-aomi-border bg-aomi-surface-2 rounded-full ring-1",
-                        index > 0 && "-ml-2",
-                      )}
-                    />
-                  ))
+                  <MarkStack
+                    marks={connectedWallets.map((wallet) => (
+                      <WalletIconSlot
+                        key={wallet.family}
+                        label={
+                          wallet.walletName ??
+                          (wallet.family === "solana" ? "Solana" : "Ethereum")
+                        }
+                        size={AVATAR_SIZE}
+                        className="bg-transparent"
+                      />
+                    ))}
+                  />
                 )}
               </span>
               <span className="flex min-w-0 flex-col">
@@ -410,7 +410,7 @@ export const DualWalletBar: FC<DualWalletBarProps> = ({
                 <AccountAvatar seed={accountId} size={AVATAR_SIZE} />
               ) : (
                 // Same footprint as the signed-in avatar so the card keeps its shape.
-                <span className="bg-aomi-surface-2 text-aomi-muted rounded-control flex size-[30px] shrink-0 items-center justify-center">
+                <span className="bg-aomi-surface-2 text-aomi-muted rounded-chip flex size-[30px] shrink-0 items-center justify-center">
                   <UserIcon className="size-4" />
                 </span>
               )}
