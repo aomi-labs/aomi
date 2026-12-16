@@ -60,8 +60,9 @@ export class AomiOAuthError extends AomiError {
   constructor(
     readonly code: string,
     message = code,
+    status?: number,
   ) {
-    super(code, message);
+    super(code, message, status);
     this.name = "AomiOAuthError";
   }
 }

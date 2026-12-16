@@ -1434,7 +1434,7 @@ export interface AomiListSecretsResponse {
 
 // @public (undocumented)
 export class AomiOAuthError extends AomiError {
-    constructor(code: string, message?: string);
+    constructor(code: string, message?: string, status?: number);
     // (undocumented)
     readonly code: string;
 }
