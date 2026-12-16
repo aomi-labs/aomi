@@ -479,6 +479,40 @@ it("tags a package from the Packages group and sends its id", async () => {
   });
 });
 
+it("keeps a repeated @ selection available and removes only its last hint", async () => {
+  fixture.items = [
+    {
+      kind: "chain",
+      id: "eip155:8453",
+      key: "chain:eip155:8453",
+      label: "Base",
+      searchText: "Base",
+      Icon: () => null,
+    },
+  ];
+  render(<Harness />);
+  const editor = screen.getByRole("textbox", { name: "Message input" });
+  for (let i = 0; i < 2; i++) {
+    const trigger = document.createTextNode("@base");
+    editor.append(trigger);
+    window.getSelection()?.collapse(trigger, trigger.length);
+    fireEvent.input(editor);
+    await act(async () =>
+      fireEvent.click(screen.getByRole("option", { name: /Base/ })),
+    );
+  }
+  const tags = editor.querySelectorAll("[data-capability-key]");
+  expect(tags).toHaveLength(2);
+  tags[0]!.remove();
+  await act(async () => fireEvent.input(editor));
+  expect(fixture.runConfig.custom.aomiCapabilityHints).toEqual({
+    capabilities: [{ kind: "chain", id: "eip155:8453" }],
+  });
+  tags[1]!.remove();
+  await act(async () => fireEvent.input(editor));
+  expect(fixture.runConfig.custom.aomiCapabilityHints).toBeUndefined();
+});
+
 it("tags a wallet from the picker with its w_N id and name", async () => {
   fixture.items = [
     {
@@ -867,7 +901,7 @@ describe("the Library's Use in chat", () => {
     expect(fixture.sent).toHaveLength(0);
   });
 
-  it("tags the package after the draft and takes the focus, once", async () => {
+  it("appends each explicit package request and keeps just one hint", async () => {
     fixture.text = "Supply 5 USDC on";
     fixture.items = [aave];
     render(<Harness />);
@@ -880,8 +914,11 @@ describe("the Library's Use in chat", () => {
 
     act(() => editor().blur());
     await use();
-    expect(tags()).toHaveLength(1);
+    expect(tags()).toHaveLength(2);
     expect(editor()).toHaveFocus();
+    expect(fixture.runConfig.custom.aomiCapabilityHints).toEqual({
+      capabilities: [{ kind: "package", id: "aomi/aave" }],
+    });
   });
 
   it("waits for a package the catalog is still reading", async () => {

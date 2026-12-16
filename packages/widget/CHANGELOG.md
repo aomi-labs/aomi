@@ -1,5 +1,11 @@
 # @aomi-labs/widget
 
+## 6.0.43
+
+- Allow repeated mentions of the same token, position, wallet or agent.
+- Show each delegated task as a compact, independently expandable trace row with simulation amounts when available.
+- Keep holdings titles visible and offer Continue after interrupted work.
+
 ## 6.0.2
 
 - Show release verification and what an unverified package can do before it turns on in the Library.

@@ -22,7 +22,9 @@ import type { Event } from "@aomi-labs/client";
 import {
   activeWorkDurationMs,
   phaseTimeMs,
-  traceSegments as toSegments,
+  traceSegments,
+  isFinished,
+  stepOutcome,
   isSignatureStep as signature,
   type TraceSegment,
   type TraceItem as TraceRow,
@@ -30,10 +32,14 @@ import {
 import { useStreamingReply } from "./streaming-reply";
 import { MarkdownText } from "./markdown-text";
 import { testIds } from "@/test-ids";
-import { TraceBurst, type DisplayToolPart } from "./trace-burst";
+import {
+  TraceBurst,
+  type BurstItem,
+  type DisplayToolPart,
+} from "./trace-burst";
 import { Fold, Swap, useFlip } from "./trace-motion";
 import { holdStill } from "./use-follow";
-import { agentStepCount } from "./working-agent";
+import { WorkingAgent, agentStepCount } from "./working-agent";
 
 /** Interstitial prose and tool progress share one chronological trace. */
 
@@ -56,7 +62,45 @@ const childStepCount = (item: TraceItem): number =>
 /** No news for this long and the header says so. */
 const QUIET_MS = 8_000;
 
-type Segment = TraceSegment<TraceItem>;
+type Segment =
+  | TraceSegment<BurstItem>
+  | (Extract<TraceItem, { kind: "agent" }> & { review?: DisplayToolPart });
+
+/** A child is a line of its own, even while sibling results are arriving.
+ * Keep a successful post-task wallet refresh in the details. Errors, new
+ * actions, and signature requests keep their own parent rows. */
+function traceLines(items: readonly TraceItem[]): Segment[] {
+  const lines: Segment[] = [];
+  const pending: BurstItem[] = [];
+  const flush = () => {
+    lines.push(...traceSegments(pending));
+    pending.length = 0;
+  };
+  for (const item of items) {
+    if (item.kind === "agent") {
+      flush();
+      lines.push({ ...item });
+      continue;
+    }
+    const last = lines.at(-1);
+    if (
+      !pending.length &&
+      last?.kind === "agent" &&
+      !last.review &&
+      item.kind === "tool" &&
+      item.tool.toolName === "get_user_state" &&
+      item.tool.display?.quiet &&
+      isFinished(item.tool) &&
+      stepOutcome(item.tool.display, item.tool.result) === "success"
+    ) {
+      last.review = item.tool;
+      continue;
+    }
+    pending.push(item);
+  }
+  flush();
+  return lines;
+}
 
 /** For each segment, the calls of every burst before it. */
 const burstsBefore = (segments: readonly Segment[]) =>
@@ -116,7 +160,18 @@ export const WorkingTrace: FC<{
 }) => {
   // A signature request is part of the work, like a question in a coding
   // harness: the trace stays open and closes when the last turn ends.
-  const [open, setOpen] = useChatViewFlag(`${viewKey}:open`, running);
+  // The final message can replace the temporary streaming message. Its
+  // children keep their invocation keys across that remount. Respect an
+  // explicitly expanded child, unless the reader closed the trace itself.
+  const chat = useChatView();
+  const flags = chat?.store.get(chat.threadId)?.flags;
+  const readingChild = items.some(
+    (item) => item.kind === "agent" && flags?.[`child:${item.key}`],
+  );
+  const [open, setOpen] = useChatViewFlag(
+    `${viewKey}:open`,
+    running || readingChild,
+  );
   const header = useFlip<HTMLButtonElement>();
   const touched = useRef(false);
   const touchedKey = useRef(viewKey);
@@ -169,7 +224,7 @@ export const WorkingTrace: FC<{
     Math.floor((persistedActiveMs ?? clockMs - startedAt.current) / 1_000),
   );
 
-  const segments = useMemo(() => toSegments(items), [items]);
+  const segments = useMemo(() => traceLines(items), [items]);
   const before = useMemo(() => burstsBefore(segments), [segments]);
   // Repeat network and wallet on each request when more than one is present.
   const multipleRequests = items.filter(signature).length > 1;
@@ -230,12 +285,13 @@ export const WorkingTrace: FC<{
       outcome !== "complete" ||
       !collapseReady ||
       // What the reader opened during the turn stays open.
-      touched.current
+      touched.current ||
+      readingChild
     )
       return;
     holdStill(header.current, 260);
     setOpen(false);
-  }, [collapseReady, outcome, running, setOpen]);
+  }, [collapseReady, outcome, running, setOpen, readingChild]);
 
   const completedSeconds =
     persistedActiveMs === null ? elapsed : persistedActiveMs / 1_000;
@@ -250,12 +306,10 @@ export const WorkingTrace: FC<{
           : "Stopped"
         : undefined;
 
-  // Step count rule: every shown call counts as one step, and a delegated agent
-  // row additionally contributes its child steps (its reported `stepCount`, or
-  // the steps actually observed).
+  // A delegation counts its work once. A child without tools is one step.
   const stepCount = items.reduce(
     (total, item) =>
-      total + (item.kind === "note" ? 0 : 1 + childStepCount(item)),
+      total + (item.kind === "note" ? 0 : Math.max(1, childStepCount(item))),
     0,
   );
   const foldable = segments.length > 0;
@@ -390,7 +444,7 @@ export const WorkingTrace: FC<{
                 className={cn(
                   "flex flex-col gap-3",
                   // Two 28 px rows in a row carry their own air.
-                  segments[0]?.kind === "burst" ? "pt-2" : "pt-3",
+                  segments[0]?.kind === "text" ? "pt-3" : "pt-2",
                 )}
               >
                 {segments.map((segment, index) =>
@@ -403,6 +457,20 @@ export const WorkingTrace: FC<{
                         }
                       />
                     </div>
+                  ) : segment.kind === "agent" ? (
+                    <WorkingAgent
+                      key={segment.key}
+                      viewKey={segment.key}
+                      agentId={segment.agentId}
+                      run={segment.run}
+                      tool={segment.tool}
+                      review={segment.review}
+                      active={running && segment.run?.status === "running"}
+                      animate={running}
+                      onTouch={() => {
+                        touched.current = true;
+                      }}
+                    />
                   ) : (
                     <TraceBurst
                       key={segment.key}
@@ -438,6 +506,14 @@ export const RenderedText = memo(function RenderedText({
   streaming?: boolean;
 }) {
   const text = useStreamingReply(source, streaming);
+  // A turn stays live across tool calls and idle gaps. The cursor follows
+  // visible text changes. Buffered Markdown alone does not restart it.
+  const [idleText, setIdleText] = useState<string>();
+  useEffect(() => {
+    if (!streaming) return;
+    const timeout = setTimeout(() => setIdleText(text), 650);
+    return () => clearTimeout(timeout);
+  }, [streaming, text]);
   const threadId = useChatView()?.threadId;
   const recorded = useRef(false);
   useLayoutEffect(() => {
@@ -450,7 +526,10 @@ export const RenderedText = memo(function RenderedText({
     }
   }, [text, threadId]);
   return (
-    <TextMessagePartProvider text={text} isRunning={streaming}>
+    <TextMessagePartProvider
+      text={text}
+      isRunning={streaming && !!text && idleText !== text}
+    >
       <MarkdownText reply />
     </TextMessagePartProvider>
   );

@@ -414,6 +414,11 @@ describe("thread rendering under live runtime updates", () => {
   });
   it.each([
     [
+      "execution_interrupted",
+      "Work interrupted",
+      "Check the last completed step before continuing.",
+    ],
+    [
       "execution_active_timeout",
       "Paused at the work time limit",
       "Finished steps are saved.",

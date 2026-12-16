@@ -9,6 +9,8 @@ sources_of_truth:
   - packages/widget/src/thread/trace-display.ts
   - packages/widget/src/thread/trace-icons.tsx
   - packages/widget/src/thread/trace-burst.tsx
+  - packages/widget/src/thread/trace-line.tsx
+  - packages/widget/src/thread/working-agent.tsx
   - packages/widget/src/thread/working-trace-rows.tsx
   - packages/widget/src/sidebar/activity/transactions.tsx
 ---
@@ -79,7 +81,20 @@ claimed success. Child-agent steps render the child's own `display` from
 names the newest step by its done title; the host pushes a child's tool row only
 once the call finished, so each is complete (never "Running") even while the
 child still works.
-The delegated agent row is monochrome and its name shrinks before the count.
+Each child starts folded on an independent robot line. It uses the same
+header, pill fitting and disclosure as grouped tool calls. The newest
+meaningful step supplies the title and chips. Successful simulations show
+wallet movements and transaction count. A single preparation whose references
+cover those movements can supply the final title after handoff. Failures
+stay visible. A quiet successful parent wallet refresh immediately after
+a delegation appears in the details.
+
+Expanding shows steps and Markdown notes directly. New steps, completion and
+changes in sibling order preserve each disclosure. Consecutive attempts by
+the same child share a row, with the latest outcome and earlier activity
+inside. Parent narration or another step separates attempts. The main trace
+counts each child's visible tools, with a minimum of one. Child headers omit
+step counts, elapsed time and return prose.
 
 Icon keys resolve to monochrome marks in the text colour: `glyph:<name>`
 (Phosphor), `chain:<caip2>`, `wallet:<brand>`, `package:<id>` (the Library's
@@ -99,9 +114,16 @@ Opening a multichain read shows each balance beside its network name.
 Balances excluded from the total follow the counted ones under “Not counted”.
 Wallet chips draw the provider's logo (`wallet:<brand>`) and name. Long amounts can wrap in an expanded row.
 
+## Live text and interruptions
+
+The generation cursor follows visible text updates and disappears after
+650 ms of silence. The working timer continues through tool waits.
+An `execution_interrupted` notice asks the reader to check the last completed
+step and offers Continue. The widget never retries automatically.
+
 ## Bursts
 
-A burst contains every consecutive step between two pieces of the agent's
+A burst groups consecutive steps between child rows, wallet requests and
 prose. Package activations appear in order alongside the calls before and
 after them. Open the burst to see each activation's package name and icon.
 The five-row window follows the newest work while running and opens at the
@@ -116,6 +138,8 @@ the heading animates. A single step has no count.
 The old title fades up and out as the new row slides in from below.
 The heading updates as soon as the step arrives. The open
 header keeps only the icon, title and count because the list shows the pills.
+An expanded holdings step keeps its own title above the balance chips, even
+when it is the only step.
 
 A closed header fits the icon, title, pills, count and caret on one line.
 It drops a chain or wallet pill matching the last one named by an earlier

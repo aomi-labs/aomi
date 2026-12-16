@@ -2,6 +2,11 @@ export const allowanceExhausted = "execution_budget_exhausted";
 
 export function workLimitNotice(code: string | undefined) {
   switch (code) {
+    case "execution_interrupted":
+      return {
+        title: "Work interrupted",
+        detail: "Check the last completed step before continuing.",
+      };
     case "execution_active_timeout":
       return {
         title: "Paused at the work time limit",

@@ -8,6 +8,7 @@ import {
   type ThreadMessage,
 } from "@assistant-ui/react";
 import {
+  selectTaskRuns,
   useOptionalAomiRuntime,
   useThreadTaskRuns,
   walletContinuationPending,
@@ -15,6 +16,7 @@ import {
 } from "@aomi-labs/react";
 import type { Event, TurnState } from "@aomi-labs/client";
 import { buildTraceItems, showToolStep } from "@aomi-labs/client/trace";
+import { transcriptAgent, visibleAgentSteps } from "./working-agent";
 import type { DisplayToolPart } from "./trace-burst";
 import { ReplyPromptsEnabled } from "./reply-prompts";
 import { ScheduledCard } from "@/scheduled/cards";
@@ -53,6 +55,98 @@ export type TurnInput = {
   events: readonly Event[];
   taskRuns: Readonly<Record<string, TaskRunState>>;
 };
+
+type TracePart = TextMessagePart | DisplayToolPart;
+
+function turnDelegations(
+  parts: readonly TracePart[],
+  taskRuns: TurnInput["taskRuns"],
+  events: TurnInput["events"],
+  turnId: string | undefined,
+  continuationTurnIds: readonly string[],
+) {
+  const represented = new Set(
+    parts.flatMap((part) =>
+      part.type === "tool-call" && part.toolName === "task"
+        ? [part.toolCallId]
+        : [],
+    ),
+  );
+  const delegations = Object.values(taskRuns);
+  // The live selector keeps only the newest invocation of a child. Recover
+  // earlier attempts from their own call's events, including batch members.
+  if (represented.size) {
+    const known = new Set(delegations.map((run) => run.callId));
+    const calls = new Map<string, Event[]>();
+    for (const event of events) {
+      if (
+        event.type !== "task_started" &&
+        event.type !== "task_activity" &&
+        event.type !== "task_completed" &&
+        event.type !== "task_phase"
+      )
+        continue;
+      if (
+        turnId &&
+        event.turn_id &&
+        event.turn_id !== turnId &&
+        !continuationTurnIds.includes(event.turn_id)
+      )
+        continue;
+      const id = event.call_id;
+      if (
+        known.has(id) ||
+        !(represented.has(id) || represented.has(id.replace(/:\d+$/, "")))
+      )
+        continue;
+      const group = calls.get(id) ?? [];
+      group.push(event);
+      calls.set(id, group);
+    }
+    for (const group of calls.values())
+      delegations.push(...Object.values(selectTaskRuns(group)));
+  }
+  return delegations.sort((a, b) => a.startedAt - b.startedAt);
+}
+
+function traceWithRetries(
+  traceParts: TracePart[],
+  delegations: TaskRunState[],
+) {
+  const rows = buildTraceItems<DisplayToolPart, TaskRunState>(
+    traceParts,
+    delegations,
+  );
+  // Consecutive retries of one child share a disclosure. Keep the final
+  // status and summary, and preserve the work that led up to the retry.
+  const traceItems: typeof rows = [];
+  for (const row of rows) {
+    const previous = traceItems.at(-1);
+    if (
+      previous?.kind !== "agent" ||
+      row.kind !== "agent" ||
+      previous.agentId !== row.agentId
+    ) {
+      traceItems.push(row);
+      continue;
+    }
+    const before =
+      previous.run ?? transcriptAgent(previous.agentId, previous.tool);
+    const after = row.run ?? transcriptAgent(row.agentId, row.tool);
+    previous.tool = row.tool ?? previous.tool;
+    previous.run = {
+      ...after,
+      label: after.label || before.label,
+      startedAt: before.startedAt || after.startedAt,
+      steps: [...visibleAgentSteps(before), ...after.steps],
+      durationMs:
+        after.durationMs == null
+          ? undefined
+          : (before.durationMs ?? 0) + after.durationMs,
+    };
+  }
+  return traceItems;
+}
 
 /**
  * One assistant message as a trace and an answer: whether its work is live,
@@ -137,9 +231,6 @@ export function turnParts({
         : ownStatus === "interrupted" || (isLast && turnState === "interrupted")
           ? "interrupted"
           : "complete";
-  const delegations = isLast
-    ? Object.values(taskRuns).sort((a, b) => a.startedAt - b.startedAt)
-    : [];
   const parts = content.filter(
     (part): part is TextMessagePart | DisplayToolPart =>
       part.type === "text" || part.type === "tool-call",
@@ -163,14 +254,6 @@ export function turnParts({
       !ownStopped &&
       (ownStatus === "complete" ||
         (ownStatus === undefined && isLast && turnState === "complete")));
-  const represented = new Set(
-    parts
-      .filter((part) => part.type === "tool-call")
-      .map((part) => part.toolCallId),
-  );
-  const pending = delegations.filter(
-    (run) => !run.callId || !represented.has(run.callId),
-  );
   // Any live text, including the first part, may still precede a tool call.
   // Completion is the boundary that identifies the final answer; until then
   // keep prose in the trace rather than moving it back when a tool arrives.
@@ -210,23 +293,23 @@ export function turnParts({
     );
     if (lastTextIndex > firstToolIndex) answerIndexes.add(lastTextIndex);
   }
-  const traceParts = parts.flatMap<TextMessagePart | DisplayToolPart>(
-    (part, index) => {
-      if (answerIndexes.has(index)) return [];
-      if (part.type !== "tool-call") return [part];
-      if (["ask_user", "ask_options", "elicit_input"].includes(part.toolName)) {
-        const step = questionStep(part, turnId, events);
-        return step ? [step] : [];
-      }
-      return showToolStep(part.toolName, part.display, part.result)
-        ? [part]
-        : [];
-    },
-  );
-  const traceItems = buildTraceItems<DisplayToolPart, TaskRunState>(
+  const traceParts = parts.flatMap<TracePart>((part, index) => {
+    if (answerIndexes.has(index)) return [];
+    if (part.type !== "tool-call") return [part];
+    if (["ask_user", "ask_options", "elicit_input"].includes(part.toolName)) {
+      const step = questionStep(part, turnId, events);
+      return step ? [step] : [];
+    }
+    return showToolStep(part.toolName, part.display, part.result) ? [part] : [];
+  });
+  const delegations = turnDelegations(
     traceParts,
-    delegations,
+    isLast ? taskRuns : {},
+    events,
+    turnId,
+    continuationTurnIds,
   );
+  const traceItems = traceWithRetries(traceParts, delegations);
   const answerParts = parts.filter(
     (part, index): part is TextMessagePart =>
       part.type === "text" && answerIndexes.has(index),
@@ -242,7 +325,7 @@ export function turnParts({
     delegations,
     traceItems,
     answerParts,
-    hasTrace: traceItems.length > 0 || (live && pending.length === 0),
+    hasTrace: traceItems.length > 0 || live,
   };
 }
 

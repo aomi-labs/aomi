@@ -229,6 +229,8 @@ function useMentionEdits(
   setMentions: Dispatch<SetStateAction<CapabilityMention[]>>,
   hintsEnabled: boolean,
 ) {
+  // The editor owns individual occurrences. Keep one model hint per key
+  // until the last occurrence is removed.
   const addMention = useCallback(
     (mention: CapabilityMention) => {
       if (!hintsEnabled) return;

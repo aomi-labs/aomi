@@ -40,13 +40,12 @@ const registry = [
   }),
 ];
 
-const groups = (query: string, taken = new Set<string>()) =>
+const groups = (query: string) =>
   dollarPickerGroups({
     query,
     positions: view.positions,
     tokens: view.tokens,
     registry,
-    taken,
   });
 
 describe('"$" picker', () => {
@@ -86,20 +85,19 @@ describe('"$" picker', () => {
         },
       };
     });
-    const picker = (query: string, taken = new Set<string>()) =>
+    const picker = (query: string) =>
       dollarPickerGroups({
         query,
         positions: rows,
         tokens: [],
         registry: [],
-        taken,
       });
     const [item] = picker("")[0]!.items;
     expect(picker("")[0]!.items).toHaveLength(1);
     expect(item!.label).toBe("Aave");
     expect(item!.description).toContain("$0.20 · 2 wallets");
     expect(picker("usdc")[0]!.items[0]!.description).toBe(item!.description);
-    expect(picker("aave", new Set([item!.key]))).toEqual([]);
+    expect(picker("aave")[0]!.items[0]!.key).toBe(item!.key);
     const tags = rows.map(({ address }, index) => ({
       kind: "wallet" as const,
       key: "wallet:w_" + index,
@@ -169,7 +167,6 @@ describe('"$" picker', () => {
       positions: [],
       tokens,
       registry: [],
-      taken: new Set(),
     });
     expect(held!.items).toHaveLength(1);
     expect(held!.items[0]!.holding).toBe("3.781 USDC · $3.78");
@@ -236,14 +233,7 @@ describe('"$" picker', () => {
         { ...view.tokens[1]!, symbol: "DUST", usd: 0.004 },
       ],
       registry: [],
-      taken: new Set(),
     });
     expect(unpriced).toEqual([]);
-  });
-
-  it("leaves out what the draft already tags", () => {
-    const usdc = groups("")[1]!.items[0]!;
-    const held = groups("", new Set([usdc.key]))[1]!;
-    expect(held.items.map((item) => item.label)).not.toContain("USDC");
   });
 });
