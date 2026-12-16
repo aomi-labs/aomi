@@ -248,7 +248,11 @@ describe("principal × route family", () => {
       user: null,
       linkedAccounts: [],
       wallets: [],
-      session: { carrier: "better_auth", betterAuthUserId: "guest" },
+      session: {
+        carrier: "better_auth",
+        betterAuthUserId: "guest",
+        accountId: "acct-guest",
+      },
     });
   });
 });

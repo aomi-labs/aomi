@@ -28,6 +28,7 @@ import {
 import { identifyAccount } from "@aomi-labs/app-kit/analytics";
 import { useAomiRuntime } from "@aomi-labs/react";
 import { OverlayPortal } from "@/components/shell/overlay-portal";
+import { createPortalAomi } from "@/lib/portal-client";
 import {
   usePortalClientOptions,
   useRequestedAgentConfig,
@@ -347,11 +348,26 @@ function PortalHeaderControls({
   );
 }
 
+/**
+ * Names a visitor who just became a guest for analytics. The account read
+ * that would name it ran before the guest existed, so read it once more.
+ */
+async function identifyNewGuest() {
+  try {
+    const read = await createPortalAomi().account.me();
+    if (read.guest && read.session && "accountId" in read.session)
+      identifyAccount({ kind: "guest", id: read.session.accountId });
+  } catch {
+    // Analytics never blocks the page.
+  }
+}
+
 function PortalFrameContents({
   openSettings,
   onWalletAccountMenuChange,
   ready,
   navigation,
+  signedOut,
 }: {
   openSettings: (tab: SettingsTab) => void;
   onWalletAccountMenuChange: (
@@ -359,7 +375,16 @@ function PortalFrameContents({
   ) => void;
   ready: boolean;
   navigation: ThreadUrlNavigation;
+  signedOut: boolean;
 }) {
+  // The first message makes a signed-out visitor a guest, but the account
+  // read only sees it on the next load. Name the guest once its turn runs,
+  // so a visit that never reloads still joins its campaign to its tasks.
+  const { isRunning } = useAomiRuntime();
+  useEffect(() => {
+    if (signedOut && isRunning) void identifyNewGuest();
+  }, [signedOut, isRunning]);
+
   // AomiFrame.Root creates the runtime provider. Keep this hook in its
   // subtree; calling it in PortalAomiFrame would read the provider before it
   // exists and make the real portal route fail during server rendering.
@@ -376,13 +401,20 @@ function PortalFrameContents({
 }
 
 export function PortalAomiFrame() {
-  const { accountStatus, isReady } = useAomiWalletKit();
+  const { accountStatus, isReady, accountGuestAccountId } = useAomiWalletKit();
   const account = useRuntimeAccount();
-  // Portal is where a visitor's analytics identity meets their account.
+  // Portal is where a visitor's analytics identity meets their account. A
+  // guest is named by its canonical account, the id its task events carry,
+  // not the cookie identity the runtime scopes its chats by.
   useEffect(() => {
     if (account === undefined) return;
+    if (account?.kind === "guest") {
+      if (accountGuestAccountId)
+        identifyAccount({ kind: "guest", id: accountGuestAccountId });
+      return;
+    }
     identifyAccount(account ? { kind: account.kind, id: account.id } : null);
-  }, [account]);
+  }, [account, accountGuestAccountId]);
   const [accountFrameScope, setAccountFrameScope] = useState(() => ({
     account,
     initialized: false,
@@ -584,6 +616,7 @@ export function PortalAomiFrame() {
           <PortalFrameContents
             navigation={threadUrlState.navigation}
             ready={!restoringSession}
+            signedOut={account === null}
             openSettings={openSettings}
             onWalletAccountMenuChange={setWalletAccountMenu}
           />

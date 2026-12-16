@@ -98,6 +98,9 @@ export async function readAccount({ principal }: Call): Promise<Response> {
         ? {
             carrier: "better_auth",
             betterAuthUserId: principal.betterAuthUserId,
+            // The guest's canonical account: the backend's principal, and the
+            // distinct id of its task events.
+            accountId: principal.accountId,
           }
         : null,
     });

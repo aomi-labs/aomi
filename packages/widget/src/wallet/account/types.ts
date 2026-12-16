@@ -69,6 +69,8 @@ export type AccountRuntime = {
   guest?: boolean;
   /** Confirmed temporary cookie-session identity; never an account owner. */
   guestUserId?: string;
+  /** The guest's canonical account: the backend principal its tasks run as. */
+  guestAccountId?: string;
   user?: AomiUserRef;
   linkedAccounts: LinkedAuthAccount[];
   wallets: AccountWallet[];

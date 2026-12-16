@@ -170,7 +170,11 @@ export type AccountGraphResponse = {
     user: null;
     linkedAccounts: [];
     wallets: [];
-    session: null;
+    session: {
+        carrier: "better_auth";
+        betterAuthUserId: string;
+        accountId: string;
+    } | null;
 });
 
 // @public

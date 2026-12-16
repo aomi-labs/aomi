@@ -202,6 +202,7 @@ export function AomiWalletKitComposer({
     [
       account.guest,
       account.guestUserId,
+      account.guestAccountId,
       account.linkedAccounts,
       account.status,
       account.user,
@@ -440,6 +441,7 @@ export function AomiWalletKitComposer({
       accountConflict: account.conflict,
       accountGuest: account.guest,
       accountGuestUserId: account.guest ? account.guestUserId : undefined,
+      accountGuestAccountId: account.guest ? account.guestAccountId : undefined,
       // Temporary Better Auth guests are a transport principal, never an
       // account-management principal. Keep that boundary at the adapter too,
       // so stale or non-canonical account responses cannot expose guest chrome.

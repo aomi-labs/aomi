@@ -292,6 +292,8 @@ export type AomiWalletKit = {
   accountGuest?: boolean;
   /** Confirmed guest cookie identity for restoring that browser's chats. */
   accountGuestUserId?: string;
+  /** The guest's canonical account id, as the backend and analytics name it. */
+  accountGuestAccountId?: string;
   accountUser?: AomiUserRef;
   accountLinkedAccounts?: readonly LinkedAuthAccount[];
   accountWallets?: readonly AccountWallet[];

@@ -11,7 +11,10 @@ const service = vi.hoisted(() => ({
   verifyWalletLinkSignature: vi.fn(),
 }));
 
-vi.mock("@aomi-labs/account/account", () => ({ ...service, shortAddress: (value: string) => value }));
+vi.mock("@aomi-labs/account/account", () => ({
+  ...service,
+  shortAddress: (value: string) => value,
+}));
 vi.mock("@aomi-labs/account/better-auth", () => ({
   SIWS_CLUSTERS: ["solana:mainnet", "solana:devnet", "solana:testnet"],
   readAccountAuthEnv: () => ({
@@ -28,7 +31,12 @@ vi.mock("../server", () => ({
   sessionUserSeed: () => ({ betterAuthUserId: "ba-a" }),
 }));
 
-import { linkProvider, linkWallet, mergeAccount } from "./handlers";
+import {
+  linkProvider,
+  linkWallet,
+  mergeAccount,
+  readAccount,
+} from "./handlers";
 
 const principal = {
   kind: "cookie",
@@ -202,5 +210,26 @@ describe("account merge handlers", () => {
 
     expect(response.status).toBe(409);
     expect(await response.json()).toEqual({ error: code });
+  });
+
+  it("names a guest by its canonical account as well as its Better Auth user", async () => {
+    const response = await readAccount({
+      request: new Request("https://portal.test/v1/account"),
+      principal: { ...principal, guest: true },
+      params: {},
+      auth: {},
+    } as never);
+
+    expect(await response.json()).toEqual({
+      guest: true,
+      user: null,
+      linkedAccounts: [],
+      wallets: [],
+      session: {
+        carrier: "better_auth",
+        betterAuthUserId: "ba-a",
+        accountId: "acct-a",
+      },
+    });
   });
 });
