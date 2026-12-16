@@ -9,8 +9,9 @@ import {
 import type { Event, SpawnedThreadCompletedEvent } from "@aomi-labs/client";
 import { projectAssistantMessages } from "@aomi-labs/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { ScheduledFrame } from "./frame";
-import { ScheduledContext, ReportCard, ScheduledCard } from "./cards";
+import { ScheduledContext, ScheduledProvider } from "./frame";
+import { ScheduledView } from "./view";
+import { ReportCard, ScheduledCard } from "./cards";
 
 const runtime = vi.hoisted(() => ({
   currentThreadId: "chat",
@@ -29,12 +30,20 @@ vi.mock("@aomi-labs/react", async () => ({
   useAomiDisplayCache: () => ({ aomi: { raw: { agent: { poll } } } }),
 }));
 
+const openPicker = vi.hoisted(() => vi.fn());
+vi.mock("@/wallet/picker/wallet-picker-context", () => ({
+  useWalletPicker: () => ({ openPicker }),
+}));
+
 function Nav() {
   const scheduled = useContext(ScheduledContext)!;
   return (
-    <button onClick={() => scheduled.open()}>
-      Tasks {scheduled.count} {scheduled.unread ? "unread" : ""}
-    </button>
+    <>
+      <button onClick={() => scheduled.open()}>
+        Tasks {scheduled.count} {scheduled.unread ? "unread" : ""}
+      </button>
+      {scheduled.page && <ScheduledView {...scheduled.page} />}
+    </>
   );
 }
 const run = {
@@ -57,6 +66,28 @@ afterEach(() => {
   localStorage.clear();
   runtime.events = [];
   vi.clearAllMocks();
+});
+
+it("keeps Scheduled available before sign-in and clears private data on sign-out", async () => {
+  runtime.account.listScheduled.mockResolvedValue({ scheduled_threads: [job] });
+  const frame = (viewer?: string) => (
+    <ScheduledProvider viewer={viewer}>
+      <Nav />
+    </ScheduledProvider>
+  );
+  const { rerender } = render(frame());
+  fireEvent.click(screen.getByText("Tasks"));
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  expect(openPicker).toHaveBeenCalledOnce();
+  expect(runtime.account.listScheduled).not.toHaveBeenCalled();
+  expect(runtime.account.listScheduledRuns).not.toHaveBeenCalled();
+  rerender(frame("alice"));
+  expect(await screen.findByText("Track price")).toBeTruthy();
+  rerender(frame());
+  expect(screen.queryByText("Track price")).toBeNull();
+  expect(screen.getByText("Tasks")).toBeTruthy();
+  fireEvent.click(screen.getByText("Back to chat"));
+  expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
 });
 
 it("refreshes idle chats, marks reports seen per viewer and deletes only on confirmation", async () => {
@@ -85,9 +116,9 @@ it("refreshes idle chats, marks reports seen per viewer and deletes only on conf
     return { deleted: true };
   });
   const frame = (viewer: string) => (
-    <ScheduledFrame viewer={viewer} chat={null}>
+    <ScheduledProvider viewer={viewer}>
       <Nav />
-    </ScheduledFrame>
+    </ScheduledProvider>
   );
   const { rerender } = render(frame("alice"));
   fireEvent.click(await screen.findByText("Tasks 2 unread"));
@@ -139,28 +170,24 @@ it("opens the reported child read-only, including subsequent pages, even after d
       has_more: false,
     });
   render(
-    <ScheduledFrame
-      viewer="alice"
-      chat={
-        <ReportCard
-          report={{
-            type: "spawned_thread_completed",
-            event_id: "e",
-            origin_thread_id: "chat",
-            child_thread_id: "child",
-            cron_job_id: "job",
-            turn_id: null,
-            agent: "main",
-            completed: false,
-            final_text: "Partial answer",
-            sequence: 1,
-            occurred_at: 30,
-          }}
-        />
-      }
-    >
+    <ScheduledProvider viewer="alice">
+      <ReportCard
+        report={{
+          type: "spawned_thread_completed",
+          event_id: "e",
+          origin_thread_id: "chat",
+          child_thread_id: "child",
+          cron_job_id: "job",
+          turn_id: null,
+          agent: "main",
+          completed: false,
+          final_text: "Partial answer",
+          sequence: 1,
+          occurred_at: 30,
+        }}
+      />
       <Nav />
-    </ScheduledFrame>,
+    </ScheduledProvider>,
   );
   expect(screen.getByText("Run failed")).toBeTruthy();
   fireEvent.click(screen.getByText("Open report"));
@@ -178,12 +205,10 @@ it("refreshes on card mount and waits for a new task before declaring it missing
   list.mockResolvedValue({ scheduled_threads: [] });
   const result = { status: "armed", cron_job_id: "job", intent: "Watch armed" };
   const frame = (show: boolean) => (
-    <ScheduledFrame
-      viewer="alice"
-      chat={show && <ScheduledCard result={result} />}
-    >
+    <ScheduledProvider viewer="alice">
+      {show && <ScheduledCard result={result} />}
       <Nav />
-    </ScheduledFrame>
+    </ScheduledProvider>
   );
   const { rerender } = render(frame(false));
   await screen.findByText("Tasks 0");
@@ -298,12 +323,10 @@ it("recovers a durable completed report on origin chat reload and opens its read
   expect(recovered).toEqual(report);
 
   render(
-    <ScheduledFrame
-      viewer="alice"
-      chat={recovered ? <ReportCard report={recovered} /> : null}
-    >
+    <ScheduledProvider viewer="alice">
+      {recovered ? <ReportCard report={recovered} /> : null}
       <Nav />
-    </ScheduledFrame>,
+    </ScheduledProvider>,
   );
 
   expect(screen.getByText("Report ready")).toBeTruthy();
@@ -344,9 +367,9 @@ it("counts an in-flight final attempt as active, keeps polling, and does not tre
   });
 
   render(
-    <ScheduledFrame viewer="alice" chat={null}>
+    <ScheduledProvider viewer="alice">
       <Nav />
-    </ScheduledFrame>,
+    </ScheduledProvider>,
   );
 
   const navButton = await screen.findByText("Tasks 1");

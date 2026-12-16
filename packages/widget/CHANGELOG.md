@@ -1,5 +1,9 @@
 # @aomi-labs/widget
 
+## 6.0.44
+
+- Keep Scheduled visible before sign-in and show it alongside Portfolio in the chat frame.
+
 ## 6.0.43
 
 - Allow repeated mentions of the same token, position, wallet or agent.
