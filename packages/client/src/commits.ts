@@ -869,15 +869,21 @@ export class CommitController {
         return false;
     }
   }
-  refresh(id: string): Promise<CommitView> {
+  refresh(id: string, signal?: AbortSignal): Promise<CommitView> {
+    if (signal) return this.read(id, signal);
     const running = this.reads.get(id);
     if (running) return running;
     const read = this.read(id).finally(() => this.reads.delete(id));
     this.reads.set(id, read);
     return read;
   }
-  private async read(id: string): Promise<CommitView> {
-    const view = await this.send<CommitView>("GET", this.paths(id).view);
+  private async read(id: string, signal?: AbortSignal): Promise<CommitView> {
+    const view = await this.send<CommitView>(
+      "GET",
+      this.paths(id).view,
+      undefined,
+      signal,
+    );
     if (view.commit_id !== id)
       throw new Error("Commit response identity mismatch");
     const current = this.store(view);
@@ -1081,20 +1087,26 @@ export class CommitController {
     method: "GET" | "POST",
     path: string,
     body?: unknown,
+    signal?: AbortSignal,
   ): Promise<T> {
     if (this.threadBound)
       return this.client.request<T>(method, path, {
         sessionId: this.threadId,
+        signal,
         body,
       });
-    return this.sendRef<T>(method, path, body);
+    return this.sendRef<T>(method, path, body, signal);
   }
   private async sendRef<T>(
     method: "GET" | "POST",
     path: string,
     body?: unknown,
+    signal?: AbortSignal,
   ): Promise<T> {
-    const response = await this.client.requestResponse(method, path, { body });
+    const response = await this.client.requestResponse(method, path, {
+      body,
+      signal,
+    });
     if (!response.ok) {
       const text = await response.text().catch(() => "");
       let parsed: unknown = text;

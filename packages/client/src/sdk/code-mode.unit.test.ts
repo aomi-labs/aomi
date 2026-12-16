@@ -334,8 +334,14 @@ describe("account-owned Builds", () => {
     });
     await b.refresh();
     expect(b.state).toBe("committed");
-    await expect(b.commit()).rejects.toThrow("lost after checkout");
-    expect(get).toHaveBeenLastCalledWith("a");
+    const caller = new AbortController();
+    await expect(b.commit({ signal: caller.signal })).rejects.toThrow(
+      "lost after checkout",
+    );
+    caller.abort();
+    expect(get).toHaveBeenLastCalledWith("a", {
+      signal: expect.objectContaining({ aborted: true }),
+    });
     expect(await requests[1].json()).toEqual({
       digest,
       max_price_atomic: "21000",

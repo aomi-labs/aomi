@@ -35,6 +35,7 @@ code of its own.
   client on first sign-in. Wallet and provider choice is on the web page.
 - `--private-key` / `AOMI_PRIVATE_KEY`: the SDK's `wallet()` strategy (SIWE)
   and the EVM signer (`viemSigner`).
+- `pipeline run` prefers a saved REST grant for the target backend even when a local signing key is set. Wallet sessions can preview chat Builds but need REST OAuth for checkout.
 - Otherwise a guest, whose bearer is kept in `~/.aomi/cli.json`.
 
 ## Packages
