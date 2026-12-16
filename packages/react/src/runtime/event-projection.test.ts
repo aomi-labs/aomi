@@ -1626,3 +1626,56 @@ it("preserves a background completion outside a turn during live projection and 
     },
   ]);
 });
+
+it("recovers a durable completed report after reloading an origin chat with prior turns", () => {
+  const report: Event = {
+    ...meta(4, "spawned_thread_completed", null),
+    type: "spawned_thread_completed",
+    child_thread_id: "child-reloaded",
+    origin_thread_id: "origin",
+    agent: "main",
+    cron_job_id: "job",
+    completed: true,
+    final_text: "ETH crossed $4,000",
+  };
+  const history: Event[] = [
+    {
+      ...meta(1, "message", "turn-1"),
+      type: "message",
+      sender: "user",
+      message_key: "u-1",
+      content: "Watch ETH price",
+    },
+    {
+      ...meta(2, "message", "turn-1"),
+      type: "message",
+      sender: "agent",
+      message_key: "a-1",
+      content: "Scheduled your watch.",
+    },
+    {
+      ...meta(3, "turn_state_changed", "turn-1"),
+      type: "turn_state_changed",
+      state: "complete",
+    },
+    report,
+  ];
+  const reloaded = projectRuntimeMessages(history);
+  expect(reloaded).toEqual(projectAssistantMessages(history));
+  expect(reloaded).toHaveLength(3);
+  expect(reloaded[0]).toMatchObject({
+    role: "user",
+    content: [{ type: "text", text: "Watch ETH price" }],
+  });
+  expect(reloaded[1]).toMatchObject({
+    id: "turn:turn-1",
+    role: "assistant",
+    content: [{ type: "text", text: "Scheduled your watch." }],
+  });
+  expect(reloaded[2]).toMatchObject({
+    id: "event-4",
+    role: "assistant",
+    content: "ETH crossed $4,000",
+    metadata: { custom: { aomiReport: report } },
+  });
+});

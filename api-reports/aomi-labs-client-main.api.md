@@ -2503,12 +2503,12 @@ export class Build {
         approve_url?: string;
     } | undefined;
     // (undocumented)
-    get state(): "ready" | "expired" | "committed" | "purchased";
+    get state(): "expired" | "ready" | "committed" | "purchased";
     // (undocumented)
     toJSON(): {
         id: BuildId;
         digest: string;
-        state: "ready" | "expired" | "committed" | "purchased";
+        state: "expired" | "ready" | "committed" | "purchased";
         chain: string;
         sender: string | null | undefined;
         price: {
@@ -4209,29 +4209,6 @@ export class RunResult<T = unknown> {
 export function safeEnv(read: () => string | undefined): string | undefined;
 
 // @public (undocumented)
-export type ScopedStorage = {
-    key(name: string): string;
-    get(name: string): string | null;
-    set(name: string, value: string): void;
-    remove(name: string): void;
-    getJson<T>(name: string, guard: (value: unknown) => value is T): T | null;
-    setJson(name: string, value: unknown): void;
-    migrate(name: string, legacyKey: string): string | null;
-    withPrincipal(principal: string | null): ScopedStorage;
-};
-
-// @public (undocumented)
-export function secretNamesFrom(response: AomiListSecretsResponse): string[];
-
-// @public
-export type SendOptions = {
-    packages?: readonly string[];
-    regenerate?: string;
-    edit?: string;
-    apiKey?: string;
-};
-
-// @public (undocumented)
 export type ScheduledRun = {
     thread_id: string;
     started_at: number;
@@ -4258,6 +4235,29 @@ export type ScheduledThreadView = {
     last_run: ScheduledRun | null;
     kind: "cron" | "condition";
     condition_summary?: string | null;
+};
+
+// @public (undocumented)
+export type ScopedStorage = {
+    key(name: string): string;
+    get(name: string): string | null;
+    set(name: string, value: string): void;
+    remove(name: string): void;
+    getJson<T>(name: string, guard: (value: unknown) => value is T): T | null;
+    setJson(name: string, value: unknown): void;
+    migrate(name: string, legacyKey: string): string | null;
+    withPrincipal(principal: string | null): ScopedStorage;
+};
+
+// @public (undocumented)
+export function secretNamesFrom(response: AomiListSecretsResponse): string[];
+
+// @public
+export type SendOptions = {
+    packages?: readonly string[];
+    regenerate?: string;
+    edit?: string;
+    apiKey?: string;
 };
 
 // @public (undocumented)
@@ -4523,6 +4523,17 @@ export function skillLabel(skill: {
 }): string;
 
 // @public (undocumented)
+export type SpawnedThreadCompletedEvent = Schemas$2["EventMeta"] & {
+    type: "spawned_thread_completed";
+    child_thread_id: string;
+    origin_thread_id: string;
+    cron_job_id: string;
+    agent: string;
+    final_text: string | null;
+    completed: boolean;
+};
+
+// @public (undocumented)
 export type SponsorshipPaymasterServiceContext = Record<string, unknown> & {
     erc20?: never;
     paymasterAddress?: never;
@@ -4548,17 +4559,6 @@ export function summarizeSimulation(value: unknown): {
     steps: number;
     chainIds: number[];
 } | undefined;
-
-// @public (undocumented)
-export type SpawnedThreadCompletedEvent = Schemas$2["EventMeta"] & {
-    type: "spawned_thread_completed";
-    child_thread_id: string;
-    origin_thread_id: string;
-    cron_job_id: string;
-    agent: string;
-    final_text: string | null;
-    completed: boolean;
-};
 
 // @public (undocumented)
 export const SUPPORTED_CHAIN_IDS: (1 | 10 | 56 | 143 | 10143 | 4663 | 4326 | 5042 | 5042002 | 43114 | 137 | 42161 | 8453 | 84532 | 11155111 | 59144 | 59141 | 999 | 31337)[];
