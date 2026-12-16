@@ -1,3 +1,4 @@
+import type { FetchLike } from "./proxy";
 import { localAdmission, type EdgeEnv } from "../env";
 
 const ORIGIN =
@@ -35,4 +36,19 @@ export async function admission(env: EdgeEnv): Promise<string[]> {
   } catch {
     return [];
   }
+}
+
+// Use a data-only Access identity. Never follow a redirect with those credentials.
+export function originFetch(env: EdgeEnv, send: FetchLike): FetchLike {
+  if (!env.FLEET) return send;
+  return (request, init) => {
+    const url = new URL(request.url);
+    if (!ORIGIN.test(url.origin)) return send(request, init);
+    if (!env.FLEET_ACCESS_ID || !env.FLEET_ACCESS_SECRET || url.pathname === "/_fleet")
+      return Promise.resolve(new Response(null, { status: 503, headers: { "cache-control": "no-store" } }));
+    const headers = new Headers(init?.headers ?? request.headers);
+    headers.set("CF-Access-Client-Id", env.FLEET_ACCESS_ID);
+    headers.set("CF-Access-Client-Secret", env.FLEET_ACCESS_SECRET);
+    return send(new Request(request, { headers, redirect: "manual" }), { ...init, headers, redirect: "manual" });
+  };
 }

@@ -3,7 +3,7 @@ import { expect, it, vi } from "vitest";
 import worker, { handleRequest } from "../index";
 import dev from "../dev";
 import { localAdmission } from "../env";
-import { admission } from "./pool";
+import { admission, originFetch } from "./pool";
 
 it("re-reads admission on reconnect and fails closed on empty, invalid or unavailable state", async () => {
   const request = () => new Request("https://api.aomi.dev/api/stream?event_sequence=7", {
@@ -12,6 +12,8 @@ it("re-reads admission on reconnect and fails closed on empty, invalid or unavai
   const targets: string[] = [];
   vi.stubGlobal("fetch", async (req: Request) => {
     targets.push(req.url);
+    expect(req.headers.get("CF-Access-Client-Secret")).toBe("fixture");
+    expect(req.redirect).toBe("manual");
     expect(req.headers.get("last-event-id")).toBe("7");
     return new Response("data: frame\n\n", { headers: { "content-type": "text/event-stream" } });
   });
@@ -22,7 +24,7 @@ it("re-reads admission on reconnect and fails closed on empty, invalid or unavai
         const origins = host === "empty" ? [] : [host === "invalid" ? "https://evil.example" : `https://${host}.origins.aomi.dev`];
         return Response.json({ generation: 1, origins });
       } };
-      const response = await worker.fetch(request(), { FLEET }, { waitUntil() {} });
+      const response = await worker.fetch(request(), { FLEET, FLEET_ACCESS_ID: "edge", FLEET_ACCESS_SECRET: "fixture" }, { waitUntil() {} });
       if (host === "a" || host === "b") expect(await response.text()).toBe("data: frame\n\n");
       else {
         expect(response.status).toBe(503);
@@ -127,4 +129,16 @@ it("fails over anonymous catalog reads without forwarding credentials", async ()
     expect(req.headers.has("cookie")).toBe(false);
     expect(req.redirect).toBe("manual");
   }
+});
+
+it("keeps origin credentials off unrelated hosts and blocks the control path", async () => {
+  const send = vi.fn(async (r: Request) => new Response(r.headers.get("CF-Access-Client-Secret")));
+  const env = { FLEET: { fetch: send } };
+  const origin = "https://a.origins.aomi.dev";
+  const request = new Request(origin);
+  expect((await originFetch(env, send)(request)).status).toBe(503);
+  const wrapped = originFetch({ ...env, FLEET_ACCESS_ID: "data", FLEET_ACCESS_SECRET: "fixture" }, send);
+  expect((await wrapped(new Request(origin + "/_fleet"))).status).toBe(503);
+  expect(send).not.toHaveBeenCalled();
+  expect(await (await wrapped(new Request(origin + ".example"))).text()).toBe("");
 });

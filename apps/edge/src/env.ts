@@ -33,6 +33,8 @@ export type EdgeTopologyName = import("@aomi-labs/service-identity").Tier;
  * Constants live in code.
  */
 export interface EdgeEnv {
+  FLEET_ACCESS_ID?: string;
+  FLEET_ACCESS_SECRET?: string;
   FLEET?: { fetch(request: Request): Promise<Response> };
   [localAdmission]?: () => string[];
   /** The API Server origin; only its admitted public routes are exposed. */
