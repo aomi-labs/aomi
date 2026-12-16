@@ -220,3 +220,38 @@ it("restores saved token marks by deployment and shares the lookup across tags",
     [mint, "SOL", mint.toLowerCase()].sort(),
   );
 });
+
+it("restores a position logo by its saved package, never by its label", async () => {
+  const {
+    appendCapabilityHints,
+    capabilityHintPayload,
+    extractCapabilityHints,
+  } = await import("@aomi-labs/client");
+  const label = "Aave V3 Pool";
+  const id = "eip155:8453/pool/0x1111111111111111111111111111111111111111";
+  hints.value = extractCapabilityHints(
+    appendCapabilityHints(
+      "◆ Aave V3 Pool withdraw",
+      capabilityHintPayload([
+        { kind: "position", id, label, package: "aomi/aave" },
+      ]),
+    ),
+  );
+  const props = {
+    type: "text",
+    text: "◆ Aave V3 Pool withdraw",
+    status: { type: "complete" },
+  } as unknown as ComponentProps<typeof CapabilityMessageText>;
+  const page = render(<CapabilityMessageText {...props} />);
+  const tag = () => page.container.querySelector("[data-message-tag]");
+  expect(tag()?.textContent).toBe(label);
+  expect(tag()?.querySelector("[data-package-icon]")).toHaveAttribute(
+    "data-package-icon",
+    "/api/packages/aomi%2Faave/icon",
+  );
+
+  hints.value = [{ kind: "position", id, label }];
+  page.rerender(<CapabilityMessageText {...props} />);
+  expect(tag()?.querySelector("[data-package-icon]")).toBeNull();
+  expect(tag()?.querySelector("svg")).not.toBeNull();
+});
