@@ -197,6 +197,6 @@ export function positionItemFromHint(
     ownership: hint.ownership,
     package: hint.package,
     searchText: hint.label ?? "",
-    Icon: StackIcon,
+    Icon: hint.package ? traceIcon(`package:${hint.package}`) : StackIcon,
   };
 }

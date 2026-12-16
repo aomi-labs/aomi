@@ -146,6 +146,8 @@ React chat widget and for first-party host composition.
   `{ defaultAgent }` for a locked project link.
 - Restored token tags use a registry logo only when the symbol, chain and
   token address match the saved token. Unknown tokens show initials.
+  Sent and restored position tags show the logo of the saved package.
+  Older tags without a package keep the generic position glyph.
 - Composer questions keep the action buttons visible as choices scroll.
   Fades show which edges have more content. Token options and slider units
   use registry marks. A symbol alone must have one exact match. Chain,
