@@ -550,6 +550,36 @@ describe("review scenarios, rendered", () => {
     expect(container.querySelectorAll(".aui-working-step")).toHaveLength(2);
   });
 
+  it("matches default portfolio retries using the recorded call, before formatting", () => {
+    const args = { topic: "Read balances", wallet: null };
+    const input = {
+      toolName: "portfolio_read",
+      args,
+      argsText: JSON.stringify(args),
+    };
+    const failed = part(
+      "1",
+      step("Checked", "portfolio", { chips: [status("failed", "Failed")] }),
+      input,
+    );
+    const retry = part("2", step("Checked", "retry"), input);
+    const view = renderParts([failed, retry]);
+    const line = () =>
+      view.container.querySelector(".aui-trace-burst > button")!;
+    expect(titleOf(line())).toHaveTextContent("Checked retry");
+    const other = { topic: "Read another portfolio", wallet: null };
+    view.rerender(
+      <WorkingTrace
+        running={false}
+        items={buildTraceItems(
+          [failed, { ...retry, args: other, argsText: JSON.stringify(other) }],
+          [],
+        )}
+      />,
+    );
+    expect(titleOf(line())).toHaveTextContent("Portfolio read failed");
+  });
+
   it("lets a matching successful retry supersede only its own failure", () => {
     const failed = step("Simulated", "withdrawal", {
       chips: [BASE, status("failed", "Failed")],

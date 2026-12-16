@@ -103,6 +103,11 @@ import { TokenSheet } from "./token-sheet";
 type Layout = "cards" | "ledger";
 type Section = "All" | "Tokens" | "Positions";
 
+const PAGE_LAYOUT =
+  "mx-auto flex w-full max-w-[60rem] flex-col gap-6 px-4 pb-16 pt-6 md:px-8 md:pt-8";
+const TOKEN_GRID =
+  "@[34rem]:grid-cols-2 @[52rem]:grid-cols-3 grid grid-cols-1 gap-3";
+
 export function PortfolioPage() {
   const portfolio = usePortfolio();
   const { data, status } = portfolio;
@@ -220,7 +225,7 @@ function PortfolioContents() {
       data-testid="portfolio-page"
       className="flex min-h-0 flex-1 flex-col overflow-y-auto"
     >
-      <div className="mx-auto flex w-full max-w-[60rem] flex-col gap-6 px-4 pb-16 pt-6 md:px-8 md:pt-8">
+      <div className={PAGE_LAYOUT}>
         <PageHeader
           view={view}
           hidden={counts}
@@ -319,7 +324,7 @@ function PortfolioContents() {
                     <HoldingCards
                       expanded={expanded}
                       label="All tokens"
-                      className="@[34rem]:grid-cols-2 @[52rem]:grid-cols-3 grid grid-cols-1 gap-3"
+                      className={TOKEN_GRID}
                     >
                       {groups.map((group) => (
                         <TokenTile
@@ -1410,23 +1415,27 @@ function LoadingSections() {
       aria-label="Reading your wallets"
       aria-busy="true"
     >
-      <div className="mx-auto flex w-full max-w-[60rem] flex-col gap-6 px-4 pb-16 pt-6 md:px-8 md:pt-8">
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+      <div className={PAGE_LAYOUT}>
+        <div className="@[34rem]:flex-row @[34rem]:items-center @[34rem]:justify-between flex flex-col gap-4">
           <div className="flex flex-col gap-2">
             <LoadingLine className="w-20" />
             <LoadingLine className="h-9 w-36" />
           </div>
-          <div className="flex gap-2">
+          <div className="flex min-w-0 max-w-full gap-2">
             <LoadingLine className="h-9 w-36 rounded-full" />
             <LoadingLine className="h-9 w-36 rounded-full" />
           </div>
         </div>
         <LoadingLine className="my-3 w-56" />
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: 6 }, (_, index) => (
-            <LoadingLine key={index} className="h-28 w-full rounded-2xl" />
-          ))}
+        <div className="flex flex-col gap-3">
+          <LoadingLine className="my-1 h-4 w-20" />
+          <div className={TOKEN_GRID}>
+            {Array.from({ length: FIRST_SHOWN.cards.tokens }, (_, index) => (
+              <LoadingLine key={index} className="h-24 w-full rounded-2xl" />
+            ))}
+          </div>
         </div>
+        <LoadingLine className="mt-1 h-4 w-24" />
         <ListGroup>
           <SkeletonRow />
           <SkeletonRow />

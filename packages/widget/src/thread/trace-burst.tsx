@@ -149,10 +149,12 @@ function burstView(lead: StepView, steps: readonly Step[]): StepView {
 function leadOf(rows: readonly TraceRow<Step>[]) {
   const failure = rows.findLast((row, index) => {
     if (row.kind !== "step" || row.step.view.outcome !== "failed") return false;
-    const { item, argsText } = row.step;
+    const { item } = row.step;
+    if (item.kind !== "tool") return true;
+    const { argsText } = item.tool;
     if (
-      item.kind !== "tool" ||
       !argsText ||
+      argsText === "undefined" ||
       argsText === "{}" ||
       argsText === "null"
     )
@@ -160,7 +162,7 @@ function leadOf(rows: readonly TraceRow<Step>[]) {
     const retried = (step: Step) =>
       step.item.kind === "tool" &&
       step.item.tool.toolName === item.tool.toolName &&
-      step.argsText === argsText &&
+      step.item.tool.argsText === argsText &&
       step.view.done &&
       step.view.outcome === "success";
     return !rows
