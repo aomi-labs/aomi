@@ -16,7 +16,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const TOPOLOGIES = ["staging", "rc", "production"];
 
 // Origins: required, or optional where the environment runs that surface.
-const REQUIRED_ORIGINS = ["BACKEND_ORIGINS", "API_SERVER_ORIGIN"];
+const REQUIRED_ORIGINS = ["API_SERVER_ORIGIN"];
 const OPTIONAL_ORIGINS = [
   "PAYMENT_ORIGIN",
   "PORTAL_UPSTREAM_ORIGIN",
@@ -200,8 +200,8 @@ export function deployArgs(env = process.env) {
 }
 
 /** The config a deploy runs: the checked-in one with the environment's Hyperdrive binding, or none. */
-export function deployConfig(source, hyperdriveId, portalPagesService = "", buildPagesService = "", runnerService = "", landingPagesService = "") {
-  const services = [];
+export function deployConfig(source, hyperdriveId, portalPagesService = "", buildPagesService = "", runnerService = "", landingPagesService = "", topology) {
+  const services = topology ? [{ binding: "FLEET", service: `aomi-fleet-${topology}`, entrypoint: "Admission" }] : [];
   for (const [binding, service] of [["PORTAL_PAGES", portalPagesService], ["BUILD_PAGES", buildPagesService], ["BUILD_RUNNER", runnerService], ["LANDING_PAGES", landingPagesService]]) {
     if (!service) continue;
     if (!/^[a-zA-Z0-9_-]+$/.test(service)) throw new Error(`${binding}_SERVICE must be a Worker service name`);
@@ -235,7 +235,7 @@ export function deploy(env = process.env) {
     const args = deployArgs(env);
     // rc alone binds the replay Durable Object; see wrangler.rc.jsonc.
     const source = value("EDGE_TOPOLOGY", env) === "rc" ? "wrangler.rc.jsonc" : "wrangler.jsonc";
-    writeFileSync(output, deployConfig(readFileSync(resolve(ROOT, source), "utf8"), value("EDGE_HYPERDRIVE_ID", env), value("PORTAL_PAGES_SERVICE", env), value("BUILD_PAGES_SERVICE", env), value("BUILD_RUNNER_SERVICE", env), value("LANDING_PAGES_SERVICE", env)));
+    writeFileSync(output, deployConfig(readFileSync(resolve(ROOT, source), "utf8"), value("EDGE_HYPERDRIVE_ID", env), value("PORTAL_PAGES_SERVICE", env), value("BUILD_PAGES_SERVICE", env), value("BUILD_RUNNER_SERVICE", env), value("LANDING_PAGES_SERVICE", env), required("EDGE_TOPOLOGY", env)));
     return spawnSync("pnpm", args, { cwd: ROOT, stdio: "inherit", env }).status ?? 1;
   } catch (error) {
     console.error(error.message);

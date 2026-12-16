@@ -52,7 +52,7 @@ export function edgeVars(input: EdgeHostInput): Record<string, string> {
   return {
     EDGE_TOPOLOGY: "default",
     EDGE_SERVICE_PRIVATE_KEY: edgePrivateKey,
-    BACKEND_ORIGINS: input.agentUpstream,
+    admitted: [input.agentUpstream],
     API_SERVER_ORIGIN: input.agentUpstream,
     PAYMENT_ORIGIN: input.agentUpstream,
     PORTAL_HOSTS: publicHost,

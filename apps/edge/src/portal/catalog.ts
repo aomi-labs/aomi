@@ -1,6 +1,5 @@
 import { sha256Hex } from "../kernel/crypto";
 import type { EdgeEnv } from "../env";
-import { rankedPool } from "../kernel/pool";
 import type { FetchLike } from "../kernel/proxy";
 
 export type PublicCatalogKind = "models" | "packages";
@@ -154,10 +153,10 @@ export async function servePublicCatalog(
     (request.method !== "GET" && request.method !== "HEAD")
   )
     return Response.json({ error: "not_found" }, { status: 404 });
-  const [origin] = rankedPool(request, env);
+  const [origin] = env.admitted ?? [];
   return origin
     ? publicCatalog(request, kind, origin, fetchImpl)
-    : Response.json({ error: "catalog_unavailable" }, { status: 502 });
+    : Response.json({ error: "catalog_unavailable" }, { status: 503 });
 }
 
 /** The kind a `/api/public/catalog/<kind>` path names. */

@@ -50,7 +50,7 @@ describe.each([
     const env: EdgeEnv = {
       BUILD_HOSTS: "build.example",
       BUILD_UPSTREAM_ORIGIN: "https://build-vercel.example",
-      BACKEND_ORIGINS: backend,
+      admitted: [backend],
       MANAGER_ORIGIN: manager,
       EDGE_TOPOLOGY: "default",
       EDGE_SERVICE_PRIVATE_KEY: DEV_PRIVATE_KEY,

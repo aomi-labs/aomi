@@ -43,7 +43,7 @@ beforeEach(async () => {
     EDGE_TOPOLOGY: "rc",
     EDGE_SERVICE_PRIVATE_KEY: await exportPKCS8(edge.privateKey),
     API_SERVER_ORIGIN: "https://agent-rc.aomi.dev",
-    BACKEND_ORIGINS: "https://backend-rc-4.aomi.dev",
+    admitted: ["https://backend-rc-4.aomi.dev"],
     CORS_ALLOWED_HOST_PATTERNS: "api-rc.aomi.dev",
     RC_OIDC_ACCOUNT_ID: ACCOUNT,
     RC_OIDC_SUBJECT: SUBJECT,

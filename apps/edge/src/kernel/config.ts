@@ -9,7 +9,7 @@ import { EdgeError } from "./errors";
  * origin turns its routes into 404s or 502s, never into a crash).
  */
 export type Config = {
-  /** The backend fleet in BACKEND_ORIGINS order (rendezvous-ranked per request). */
+  /** Healthy origins admitted for this request. */
   pool: readonly string[];
   apiServer: string | null;
   payment: string | null;
@@ -116,7 +116,7 @@ export function config(env: EdgeEnv): Config {
   if (cached) return cached;
   const portalHosts = hosts(env.PORTAL_HOSTS);
   const value: Config = {
-    pool: list(env.BACKEND_ORIGINS),
+    pool: env.admitted ?? [],
     apiServer: origin(env.API_SERVER_ORIGIN),
     payment: origin(env.PAYMENT_ORIGIN),
     manager: origin(env.MANAGER_ORIGIN),

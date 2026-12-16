@@ -129,7 +129,7 @@ const env: EdgeEnv = {
   PORTAL_UPSTREAM_ORIGIN: UPSTREAM,
   API_SERVER_ORIGIN: AGENT,
   PAYMENT_ORIGIN: PAYMENT,
-  BACKEND_ORIGINS: BACKEND,
+  admitted: [BACKEND],
   EDGE_TOPOLOGY: "default",
   EDGE_SERVICE_PRIVATE_KEY: DEV_PRIVATE_KEY,
 };
@@ -1665,7 +1665,7 @@ describe("portal surface: host selection", () => {
       new Request("https://api-staging.aomi.dev/api/thread/models", {
         headers: { cookie: "session=user" },
       }),
-      { ...env, BACKEND_ORIGINS: BACKEND },
+      { ...env, admitted: [BACKEND] },
       world,
     );
     expect(response.status).toBe(200);

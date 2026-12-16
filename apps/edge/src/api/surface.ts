@@ -11,7 +11,6 @@ import type { EdgeEnv } from "../env";
 import { config } from "../kernel/config";
 import { preflight, withCors } from "../kernel/cors";
 import { EdgeError, errorResponse } from "../kernel/errors";
-import { routingKeyFor } from "../kernel/pool";
 import { admitRun, runRateLimited } from "../kernel/run-limit";
 import { FAILOVER_STATUSES, SAFE_METHODS, proxy, target, type FetchLike, type WaitLike } from "../kernel/proxy";
 import { exchangeRcToken, RC_TOKEN_PATH, rcOidcConfig } from "./rc-oidc";
@@ -93,6 +92,7 @@ async function proxyRoute(
   fetchImpl: FetchLike,
   waitImpl: WaitLike,
 ): Promise<Response> {
+  if (!route.targets.length) throw new EdgeError(503, "fleet_unavailable");
   const opts = { fetchImpl, headers: route.headers, forwarded: true as const };
   if (!route.agent) return proxy(request, route.targets, opts);
 
@@ -132,7 +132,7 @@ export async function handleApiRequest(
 ): Promise<Response> {
   const url = new URL(request.url);
   if (url.pathname === RC_TOKEN_PATH) return handleRcToken(request, env);
-  const route = resolveRoute(url, env, routingKeyFor(request, url));
+  const route = resolveRoute(url, env);
   if (!route) return new Response("Not found", { status: 404 });
 
   // A preflight is checked against the method it asks about.

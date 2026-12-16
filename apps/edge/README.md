@@ -13,7 +13,7 @@ venue-specific URL.
 ## Route ownership after cutover 1
 
 - `src/api/*` and `src/kernel/*`: the routing core ported from product-mono: route allowlist,
-  CORS profiles, rendezvous hashing over `BACKEND_ORIGINS`, tunnel failover,
+  CORS profiles, healthy origins from the private `FLEET` binding, tunnel failover,
   the hosted-agent availability probe and the manager cutover switch.
 - `src/api/routes.ts`: the One Aomi HTTP mirror on the API Server
   (`/v1/catalog*`, `/v1/run`, `/v1/builds/bld_…` and its `retrieve` and
@@ -146,10 +146,12 @@ CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgresql://postgres:p
   pnpm --filter aomi-edge dev
 ```
 
-To test staging origins, run `pnpm --filter aomi-edge dev --env-file
-.dev.vars.staging` with an ignored `apps/edge/.dev.vars.staging` holding the staging `BACKEND_ORIGINS`, `API_SERVER_ORIGIN`, `PAYMENT_ORIGIN`,
-`EDGE_TOPOLOGY=staging` and the matching staging service private key. Obtain
-origins from the staging inventory and credentials from its secret store.
+The dev entry accepts only loopback origins in `LOCAL_BACKENDS`. The deployed
+entry reads the environment's `Admission` service binding on each request.
+It chooses a random starting origin without thread affinity. An empty or
+failed read yields 503 for backend API requests. Unrelated services remain
+routable. Streaming responses pass through and reconnects carry the caller's
+cursor. Only safe methods can fail over after an uncertain upstream response.
 
 Each hosted-agent availability probe has a 1.5-second deadline. A timed-out
 origin is unavailable for that attempt, so healthy pool members can serve
@@ -164,7 +166,7 @@ this repository:
 
 - `EDGE_WORKER_NAME` (`aomi-edge-<env>`), `EDGE_ROUTES` (comma-separated route
   patterns) and `EDGE_TOPOLOGY` (`staging`, `rc` or `production`);
-- the origins `BACKEND_ORIGINS`, `API_SERVER_ORIGIN`, `PAYMENT_ORIGIN`,
+- the origins `API_SERVER_ORIGIN`, `PAYMENT_ORIGIN`,
   `PORTAL_UPSTREAM_ORIGIN`, `BUILD_UPSTREAM_ORIGIN` and `MANAGER_ORIGIN`;
 - the hosts and policies `PORTAL_HOSTS`, `BUILD_HOSTS`, `LANDING_HOSTS`,
   `CORS_ALLOWED_HOST_PATTERNS` and `BUILD_DEFAULT_PLATFORM`;

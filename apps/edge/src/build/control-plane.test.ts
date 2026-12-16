@@ -27,7 +27,7 @@ const env: EdgeEnv = {
   BUILD_HOSTS: "build.example",
   BUILD_UPSTREAM_ORIGIN: UPSTREAM,
   BUILD_SESSION_SECRET: SECRET,
-  BACKEND_ORIGINS: "https://backend.example",
+  admitted: ["https://backend.example"],
   MANAGER_ORIGIN: MANAGER,
   API_SERVER_ORIGIN: "https://agent.example",
   BUILD_DEFAULT_PLATFORM: "web",

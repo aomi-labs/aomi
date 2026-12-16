@@ -9,7 +9,7 @@ function call(method: string, path: string, headers: HeadersInit = {}) {
   );
   const pages = vi.fn(async (_request: Request) => new Response("page"));
   const env: EdgeEnv = {
-    BACKEND_ORIGINS: "https://backend.example",
+    admitted: ["https://backend.example"],
     LANDING_HOSTS: "aomi.dev",
     LANDING_PAGES: { fetch: pages },
   };

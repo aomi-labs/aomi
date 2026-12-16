@@ -5,14 +5,13 @@ import type { EdgeEnv } from "./env";
 import { handleRequest } from "./handler";
 import { isAllowedCorsOrigin } from "./kernel/cors";
 import { config, portalHostRedirects } from "./kernel/config";
-import { rankOrigins, resolvePool, routingKeyFor } from "./kernel/pool";
 import { resolveRoute } from "./api/routes";
 import { PLACEMENT_TTL_MS, resetPlacementCache } from "./api/surface";
 import type { FetchLike } from "./kernel/proxy";
 import { wellKnownX402 } from "./api/x402";
 
 const env: EdgeEnv = {
-  BACKEND_ORIGINS: "https://backend-staging-tunnel.aomi.dev",
+  admitted: ["https://backend-staging-tunnel.aomi.dev"],
   API_SERVER_ORIGIN: "https://agent-staging-2.aomi.dev",
   PAYMENT_ORIGIN: "https://payment-staging.aomi.dev",
   CORS_ALLOWED_HOST_PATTERNS:
@@ -20,7 +19,7 @@ const env: EdgeEnv = {
 };
 
 const productionEnv: EdgeEnv = {
-  BACKEND_ORIGINS: "https://backend-tunnel.aomi.dev",
+  admitted: ["https://backend-tunnel.aomi.dev"],
   API_SERVER_ORIGIN: "https://agent-2.aomi.dev",
   CORS_ALLOWED_HOST_PATTERNS: "*.aomi.dev,api.aomi.dev,*.vercel.app",
 };
@@ -383,25 +382,17 @@ const ORIGINS = [
   "https://backend-3.aomi.dev",
 ];
 const multiEnv: EdgeEnv = {
-  BACKEND_ORIGINS: `${ORIGINS[0]}, ${ORIGINS[1]},${ORIGINS[2]}`,
+  admitted: ORIGINS,
   CORS_ALLOWED_HOST_PATTERNS: "*.aomi.dev",
 };
 
 describe("multi-origin load balancing", () => {
   beforeEach(resetPlacementCache);
 
-  it("parses BACKEND_ORIGINS and has no single-origin fallback", () => {
-    expect(resolvePool(multiEnv)).toEqual(ORIGINS);
-    expect(resolvePool(env)).toEqual([
-      "https://backend-staging-tunnel.aomi.dev",
-    ]);
-    expect(resolvePool({})).toEqual([]);
-  });
-
   it("only routes a hosted agent to origins whose availability probe succeeds", async () => {
     const origins: string[] = [];
     const probes: string[] = [];
-    const staticHome = rankOrigins("42", ORIGINS)[0];
+    const staticHome = ORIGINS[0];
     const onlyAvailableHere = ORIGINS.find((origin) => origin !== staticHome);
     const response = await handleRequest(
       new Request("https://api.aomi.dev/api/thread/state?agent=acme%2Ftrader", {
@@ -630,71 +621,8 @@ describe("multi-origin load balancing", () => {
     }
   });
 
-  it("rankOrigins is deterministic and uses every origin across keys", () => {
-    const first = rankOrigins("session-abc", ORIGINS);
-    expect(rankOrigins("session-abc", ORIGINS)).toEqual(first);
-    expect([...first].sort()).toEqual([...ORIGINS].sort());
-    const primaries = new Set<string>();
-    for (let i = 0; i < 60; i += 1)
-      primaries.add(rankOrigins(`session-${i}`, ORIGINS)[0]);
-    expect(primaries.size).toBe(ORIGINS.length);
-    expect(rankOrigins(null, ORIGINS)).toEqual(ORIGINS);
-  });
-
-  it("routingKeyFor prefers a thread path id, then headers, then client IP", () => {
-    for (const path of [
-      "/api/threads/target-thread",
-      "/api/sessions/target-thread",
-      "/v1/agent/chat/target-thread",
-      "/v1/agent/chat/target-thread/interrupt",
-    ]) {
-      const url = new URL(`https://api.aomi.dev${path}`);
-      const request = new Request(url, {
-        method: "DELETE",
-        headers: { "X-Session-Id": "caller-thread" },
-      });
-      expect(routingKeyFor(request, url)).toBe("target-thread");
-    }
-    const url = new URL("https://api.aomi.dev/api/chat");
-    expect(
-      routingKeyFor(
-        new Request(url, {
-          headers: { "X-Thread-Id": "t-1", "X-Session-Id": "s-1" },
-        }),
-        url,
-      ),
-    ).toBe("t-1");
-    expect(
-      routingKeyFor(
-        new Request(url, {
-          headers: {
-            "X-Session-Id": "s-1",
-            "CF-Connecting-IP": "203.0.113.10",
-          },
-        }),
-        url,
-      ),
-    ).toBe("s-1");
-    expect(
-      routingKeyFor(
-        new Request(url, { headers: { "CF-Connecting-IP": "203.0.113.10" } }),
-        url,
-      ),
-    ).toBe("203.0.113.10");
-    expect(routingKeyFor(new Request(url), url)).toBeNull();
-    const webhook = new URL("https://api.aomi.dev/api/bots/telegram/a-secret");
-    expect(
-      routingKeyFor(
-        new Request(webhook, {
-          headers: { "CF-Connecting-IP": "203.0.113.10" },
-        }),
-        webhook,
-      ),
-    ).toBe("a-secret");
-  });
-
-  it("pins a session to its rendezvous owner and fails over only idempotent requests", async () => {
-    const ranked = rankOrigins("session-abc", ORIGINS);
+  it("uses admission order and fails over only safe requests", async () => {
+    const ranked = ORIGINS;
     const hosts: string[] = [];
     for (let i = 0; i < 2; i += 1) {
       const response = await handleRequest(

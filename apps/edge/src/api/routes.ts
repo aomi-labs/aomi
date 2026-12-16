@@ -4,7 +4,6 @@ import type { CorsPolicy } from "../kernel/cors";
 import type { HeaderPolicy } from "../kernel/proxy";
 import { target } from "../kernel/proxy";
 import { isManagerPath } from "../kernel/manager";
-import { rankOrigins } from "../kernel/pool";
 import { rcOidcConfig } from "./rc-oidc";
 
 /** The api surface (api.aomi.dev): which upstream a path goes to and under which CORS policy. */
@@ -211,7 +210,7 @@ function one(
 }
 
 /**
- * The backend pool in rendezvous order for this request's thread. Only hosted-agent
+ * The backend pool in admission order. Only hosted-agent
  * API traffic is placement-constrained: /health and /metrics are per-host
  * signals, and /api/_internal/* is control-plane traffic about an agent that must
  * reach a backend even while the agent is loaded nowhere.
@@ -220,17 +219,15 @@ function backend(
   name: RouteName,
   url: URL,
   env: EdgeEnv,
-  routingKey: string | null,
 ): Route | null {
-  const ranked = rankOrigins(routingKey, config(env).pool);
-  if (ranked.length === 0) return null;
+  const origins = config(env).pool;
   const agent =
     name === "api" && !url.pathname.startsWith("/api/_internal/")
       ? url.searchParams.get("agent")
       : null;
   return {
     name,
-    targets: ranked.map((origin) => target(origin, url.pathname, url.search)),
+    targets: origins.map((origin) => target(origin, url.pathname, url.search)),
     ...(agent && /^[^/\s]+\/[^/\s]+$/.test(agent) ? { agent } : {}),
   };
 }
@@ -238,7 +235,6 @@ function backend(
 export function resolveRoute(
   url: URL,
   env: EdgeEnv,
-  routingKey: string | null = null,
 ): Route | null {
   const cfg = config(env);
   const { pathname, search } = url;
@@ -274,15 +270,15 @@ export function resolveRoute(
       });
   }
   if (BOT_MINI_APP_PATH.test(pathname))
-    return backend("bot-mini-app", url, env, routingKey);
+    return backend("bot-mini-app", url, env);
   if (pathname.startsWith("/api/")) {
     // Manager cutover switch: MANAGER_ORIGIN moves the control-plane routes off
     // the backend pool. The manager is stateless, so one origin is enough.
     if (cfg.manager && isManagerPath(pathname))
       return one("api", cfg.manager, pathname, search);
-    return backend("api", url, env, routingKey);
+    return backend("api", url, env);
   }
   if (pathname === "/health" || pathname === "/metrics")
-    return backend("health", url, env, routingKey);
+    return backend("health", url, env);
   return null;
 }

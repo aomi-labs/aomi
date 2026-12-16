@@ -30,8 +30,9 @@ export type EdgeTopologyName = import("@aomi-labs/service-identity").Tier;
  * Constants live in code.
  */
 export interface EdgeEnv {
-  /** Comma-separated backend fleet, in rollout order. */
-  BACKEND_ORIGINS?: string;
+  FLEET?: { fetch(request: Request): Promise<Response> };
+  /** Request-scoped result of the private admission read. */
+  admitted?: string[];
   /** The API Server origin; only its admitted public routes are exposed. */
   API_SERVER_ORIGIN?: string;
   /** The payment service origin; only exact public routes are exposed. */

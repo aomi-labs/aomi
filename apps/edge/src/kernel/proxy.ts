@@ -1,4 +1,4 @@
-import { errorResponse, unreachable } from "./errors";
+import { EdgeError, errorResponse, unreachable } from "./errors";
 
 export type FetchLike = (request: Request, init?: RequestInit) => Promise<Response>;
 export type WaitLike = (delayMs: number) => Promise<unknown>;
@@ -83,7 +83,7 @@ export async function proxy(
   options: ProxyOptions,
 ): Promise<Response> {
   const list = Array.isArray(targets) ? targets : [targets as URL];
-  if (list.length === 0) throw unreachable(new Error("no upstream origin configured"));
+  if (list.length === 0) throw new EdgeError(503, "fleet_unavailable");
   const replayable = SAFE_METHODS.has(request.method);
   let lastError: unknown;
   for (const [index, target] of list.entries()) {

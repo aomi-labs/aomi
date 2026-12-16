@@ -27,7 +27,7 @@ export const env: EdgeEnv = {
   BUILD_UPSTREAM_ORIGIN: "http://build-vercel.invalid",
   BUILD_SESSION_SECRET: SECRET,
   BUILD_GITHUB_TOKEN: "gh-token",
-  BACKEND_ORIGINS: MANAGER_ORIGIN,
+  admitted: [MANAGER_ORIGIN],
   MANAGER_ORIGIN,
   BUILD_DEFAULT_PLATFORM: "community",
   EDGE_TOPOLOGY: "default",

@@ -6,7 +6,6 @@
 import type { EdgeEnv } from "./env";
 import { config } from "./kernel/config";
 import { errorResponse } from "./kernel/errors";
-import { rankedPool } from "./kernel/pool";
 import { passThrough, proxy, target, type FetchLike } from "./kernel/proxy";
 import { PUBLIC_CATALOG, servePublicCatalog } from "./portal/catalog";
 import { BACKEND_API_HEADERS } from "./portal/headers";
@@ -40,7 +39,7 @@ export async function handleLandingRequest(
   )
     return passThrough(request, null, fetchImpl, "landing", env.LANDING_PAGES);
   try {
-    const targets = rankedPool(request, env).map((origin) =>
+    const targets = (env.admitted ?? []).map((origin) =>
       target(origin, pathname, search),
     );
     return await proxy(request, targets, {

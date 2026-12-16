@@ -33,7 +33,7 @@ const env: EdgeEnv = {
   BUILD_HOSTS: "build.example",
   BUILD_UPSTREAM_ORIGIN: "https://build-vercel.example",
   BUILD_SESSION_SECRET: SECRET,
-  BACKEND_ORIGINS: "https://backend.example",
+  admitted: ["https://backend.example"],
   MANAGER_ORIGIN: MANAGER,
   PAYMENT_ORIGIN: "https://payment.example",
   BUILD_DEFAULT_PLATFORM: "web",

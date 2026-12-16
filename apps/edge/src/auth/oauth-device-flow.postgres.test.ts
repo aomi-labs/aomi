@@ -223,7 +223,7 @@ describePostgres("production Better Auth OAuth device route", () => {
       PORTAL_HOSTS: new URL(origin).host,
       PORTAL_UPSTREAM_ORIGIN: "http://pages.invalid",
       API_SERVER_ORIGIN: "https://agent.invalid",
-      BACKEND_ORIGINS: "https://backend.invalid",
+      admitted: ["https://backend.invalid"],
       EDGE_TOPOLOGY: "default",
       EDGE_SERVICE_PRIVATE_KEY: generateKeyPairSync("ed25519")
         .privateKey.export({ format: "pem", type: "pkcs8" })

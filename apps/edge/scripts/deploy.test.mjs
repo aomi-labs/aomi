@@ -10,7 +10,6 @@ const staging = {
   EDGE_TOPOLOGY: "staging",
   EDGE_WORKER_NAME: "aomi-edge-staging",
   EDGE_ROUTES: "api-staging.aomi.dev/*, staging.aomi.chat/api/*",
-  BACKEND_ORIGINS: "https://b1.example, https://b2.example",
   API_SERVER_ORIGIN: "https://agent.example",
 };
 
@@ -29,8 +28,9 @@ describe("edge deploy script", () => {
   it("binds the Portal page Worker without changing unrelated bindings", () => {
     const source = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8");
     const id = "9b2f30980123456789abcdef01234567";
-    const bound = deployConfig(source, id, "aomi-portal-staging");
+    const bound = deployConfig(source, id, "aomi-portal-staging", "", "", "", "staging");
     expect(ts.parseConfigFileTextToJson("wrangler.jsonc", bound).config.services).toEqual([
+      { binding: "FLEET", service: "aomi-fleet-staging", entrypoint: "Admission" },
       { binding: "PORTAL_PAGES", service: "aomi-portal-staging" },
     ]);
     expect(bound).toContain(id);
@@ -82,8 +82,6 @@ describe("edge deploy script", () => {
       "--var",
       "EDGE_TOPOLOGY:staging",
       "--var",
-      "BACKEND_ORIGINS:https://b1.example, https://b2.example",
-      "--var",
       "API_SERVER_ORIGIN:https://agent.example",
       "--var",
       "PAYMENT_ORIGIN:https://payment.example",
@@ -126,8 +124,6 @@ describe("edge deploy script", () => {
     expect(() => deployArgs({ ...staging, EDGE_WORKER_NAME: "" })).toThrow(/EDGE_WORKER_NAME must be set/);
     expect(() => deployArgs({ ...staging, EDGE_ROUTES: " , " })).toThrow(/at least one route/);
     expect(() => deployArgs({ ...staging, EDGE_ROUTES: "https://api.aomi.dev/*" })).toThrow(/not a route pattern/);
-    expect(() => deployArgs({ ...staging, BACKEND_ORIGINS: "" })).toThrow(/BACKEND_ORIGINS must be set/);
-    expect(() => deployArgs({ ...staging, BACKEND_ORIGINS: "http://b1.example" })).toThrow(/not https/);
     expect(() => deployArgs({ ...staging, MANAGER_ORIGIN: "http://manager.example" })).toThrow(/not https/);
     expect(() => deployArgs({ ...staging, PORTAL_HOSTS: "staging.aomi.chat" })).toThrow(/EDGE_HYPERDRIVE_ID must be set/);
     expect(() => deployArgs({ ...staging, LANDING_HOSTS: "aomi.dev" })).toThrow(/LANDING_PAGES_SERVICE must be set/);
