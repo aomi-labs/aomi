@@ -75,7 +75,9 @@ React chat widget and for first-party host composition.
   positions excluded from net worth.
   Balance details groups excluded holdings separately from included
   dust and shows the oldest balance and price observations in view. Expand
-  the status row for pending networks and incomplete reads. Unpriced debt and
+  the status row to see each network once, with affected wallet counts
+  and distinct errors. Balances only means inventory completed without
+  position readers. Those balances use the normal freshness window. Unpriced debt and
   failed refreshes stay visible beside the total. Both Portfolio settings and the footer open
   Hidden tokens. Only counts travel with the initial response.
   `GET /v1/portfolio/tokens` searches unverified, suspected spam or hidden

@@ -34,7 +34,8 @@ const freshEnough = (response: PortfolioResponse | null) =>
   response.wallets.every((wallet) =>
     wallet.chains.every(
       (chain) =>
-        chain.coverage === "full" &&
+        (chain.coverage === "full" ||
+          (chain.coverage === "partial" && chain.balances_only)) &&
         Date.now() - chain.updated_at * 1000 < FRESH_ENOUGH_MS,
     ),
   );

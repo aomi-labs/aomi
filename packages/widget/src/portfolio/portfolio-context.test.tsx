@@ -254,6 +254,18 @@ describe("portfolio reads across wallet changes", () => {
     ]);
   });
 
+  it("keeps a recent complete inventory when only position readers are absent", async () => {
+    mount();
+    act(() => ctx.watch(A));
+    act(() => ctx.openPage());
+    const snapshot = answer([A], "partial");
+    for (const wallet of snapshot.wallets)
+      for (const chain of wallet.chains) chain.balances_only = true;
+    await settle(calls[0], snapshot);
+    expect(calls).toHaveLength(1);
+    expect(ctx.refreshing).toBe(false);
+  });
+
   it("checks the stored revision when a fresh portfolio is reopened", async () => {
     mount();
     act(() => {

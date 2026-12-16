@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { act, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { PackageMark, PackageTile } from "./package-mark";
@@ -26,6 +26,27 @@ describe("PackageMark", () => {
 
   describe("in a widget embedded on another origin", () => {
     afterEach(() => vi.unstubAllGlobals());
+
+    it("retries a transient error on remount and ignores stale errors", () => {
+      const probes: { onerror: null | (() => void) }[] = [];
+      vi.stubGlobal(
+        "Image",
+        class {
+          onerror = null;
+          constructor() {
+            probes.push(this);
+          }
+        },
+      );
+      const first = render(<PackageMark iconUrl={URL} />);
+      act(() => probes[0]!.onerror!());
+      expect(first.container.querySelector("[data-package-icon]")).toBeNull();
+      first.unmount();
+      const retry = render(<PackageMark iconUrl={URL} />);
+      expect(retry.container.querySelector("[data-package-icon]")).toBeTruthy();
+      retry.rerender(<PackageMark iconUrl="/new.svg" />);
+      expect(probes[1]!.onerror).toBeNull();
+    });
 
     it("loads a host icon path from the configured Aomi origin, in CORS mode", () => {
       const probes: { src: string; crossOrigin: string | null }[] = [];

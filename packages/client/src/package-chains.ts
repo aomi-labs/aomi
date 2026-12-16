@@ -26,6 +26,7 @@ export const PACKAGE_EVM_CHAINS: ReadonlyMap<string, number> = new Map<
   ["worldchain", 480],
   ["stable", 988],
   ["hyperevm", 999],
+  ["plasma", 9745],
   ["tempo", 4217],
   ["avalanche", 43114],
   ["katana", 747474],

@@ -4,8 +4,6 @@ import { PackageIcon } from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
 import { useHostAsset } from "@/lib/widget-storage";
 
-const failed = new Set<string>();
-
 /** An SVG url drawn as a CSS mask, so it paints in `currentColor`. */
 export const maskStyle = (url: string): CSSProperties => ({
   maskImage: `url(${JSON.stringify(url)})`,
@@ -20,24 +18,21 @@ export const maskStyle = (url: string): CSSProperties => ({
  */
 export function useIcon(icon?: string | null): string | null {
   const iconUrl = useHostAsset(icon);
-  const [bad, setBad] = useState(() => !!iconUrl && failed.has(iconUrl));
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
   useEffect(() => {
-    if (!iconUrl || failed.has(iconUrl)) {
-      setBad(!!iconUrl);
-      return;
-    }
-    setBad(false);
+    setFailedUrl(null);
+    if (!iconUrl) return;
     const img = new Image();
-    // A mask image loads in CORS mode; probe the same way, so an origin that
-    // does not allow it shows the fallback rather than an empty mask.
+    // A CSS mask uses CORS. Retry on remount or a changed URL, and ignore
+    // late failures from a previously selected release.
     img.crossOrigin = "anonymous";
-    img.onerror = () => {
-      failed.add(iconUrl);
-      setBad(true);
-    };
+    img.onerror = () => setFailedUrl(iconUrl);
     img.src = iconUrl;
+    return () => {
+      img.onerror = null;
+    };
   }, [iconUrl]);
-  return iconUrl && !bad ? iconUrl : null;
+  return iconUrl && failedUrl !== iconUrl ? iconUrl : null;
 }
 
 /**

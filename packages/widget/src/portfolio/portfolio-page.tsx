@@ -52,7 +52,7 @@ import {
   chainProgress,
   chainValues,
   coverageSummary,
-  failedPackages,
+  coverageDetails,
   FIRST_SHOWN,
   kindLabel,
   inventoryCounts,
@@ -75,7 +75,6 @@ import {
 } from "./model";
 import {
   formatUsd,
-  packageName,
   plural,
   walletTitle,
   type PortfolioWalletInfo,
@@ -830,7 +829,7 @@ function FreshnessLine({ view }: { view: PortfolioView }) {
     ) : null;
   const times = [
     updatedAt && "Balances " + ago(updatedAt, now),
-    quotedAt && "Prices " + ago(quotedAt, now),
+    quotedAt && "Oldest price " + ago(quotedAt, now),
   ].filter(Boolean);
   return (
     <div className="type-meta text-aomi-muted">
@@ -868,77 +867,39 @@ function FreshnessLine({ view }: { view: PortfolioView }) {
 }
 
 function CoverageDetails({ selected }: { selected: PortfolioView["chains"] }) {
-  const chains = selected.filter(
-    (chain) =>
-      chainReading(chain) ||
-      chain.coverage !== "full" ||
-      failedPackages(chain).length > 0,
-  );
-  const multiple = new Set(selected.map((chain) => chain.wallet.id)).size > 1;
+  const chains = coverageDetails(selected);
   return (
-    <>
-      <ul className="border-aomi-border-soft mt-1 border-t pt-1">
-        {chains.map((chain) => {
-          const state = chainReading(chain) ? "unread" : chain.coverage;
-          return (
-            <li
-              key={`${chain.chain}-${chain.wallet.id}`}
-              className="flex flex-col gap-1 py-1"
+    <ul className="border-aomi-border-soft mt-1 border-t pt-1">
+      {chains.map(({ id, label, affected, total, notes, danger }) => (
+        <li key={id} className="flex flex-col gap-1 py-1">
+          <span className="flex items-center justify-between gap-2">
+            <span className="type-meta text-aomi-fg flex min-w-0 items-center gap-1.5 font-medium">
+              <ChainLabel chain={id} />
+              {affected < total && (
+                <span className="text-aomi-muted font-normal">
+                  · {affected} of {total} wallets
+                </span>
+              )}
+            </span>
+            <span
+              className={cn(
+                "type-label shrink-0 font-normal",
+                danger
+                  ? "text-aomi-danger"
+                  : label !== "Reading" && "text-aomi-warning-ink",
+              )}
             >
-              <span className="flex items-center justify-between gap-2">
-                <span className="type-meta text-aomi-fg flex min-w-0 items-center gap-1.5 font-medium">
-                  <ChainLabel chain={chain.chain} />
-                  {multiple && (
-                    <span className="text-aomi-muted truncate font-normal">
-                      · {walletTitle(chain.wallet)}
-                    </span>
-                  )}
-                </span>
-                {state !== "full" ? (
-                  <span
-                    className={cn(
-                      "type-label shrink-0 font-normal",
-                      state === "failed" && "text-aomi-danger",
-                      state === "partial" && "text-aomi-warning-ink",
-                    )}
-                  >
-                    {state === "failed"
-                      ? "Failed"
-                      : state === "partial"
-                        ? "Partial"
-                        : "Reading"}
-                  </span>
-                ) : null}
-              </span>
-              {(chain.packages ?? [])
-                .filter((pkg) => pkg.coverage === "failed")
-                .map((pkg) => (
-                  <span
-                    key={pkg.package}
-                    className="flex items-start justify-between gap-2"
-                  >
-                    <span className="type-label text-aomi-muted min-w-0 font-normal">
-                      <span className="text-aomi-fg">
-                        {pkg.name ?? packageName(pkg.package)}
-                      </span>
-                      {pkg.note ? ` · ${pkg.note}` : null}
-                    </span>
-                    <span className="type-label text-aomi-danger">Failed</span>
-                  </span>
-                ))}
-              {chain.note ? (
-                <span className="text-aomi-muted type-label font-normal">
-                  {chain.note}
-                </span>
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
-      <p className="text-aomi-muted type-label mt-1 font-normal">
-        Some balances and positions may be from an earlier update.
-      </p>
-    </>
+              {label}
+            </span>
+          </span>
+          {notes.length > 0 && (
+            <span className="text-aomi-muted type-label break-words font-normal">
+              {notes.join(" · ")}
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }
 

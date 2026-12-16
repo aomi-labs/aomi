@@ -18,7 +18,7 @@ import {
 } from "@aomi-labs/react";
 import { useTraceAttribution } from "./trace-attribution";
 import { showToolStep } from "@aomi-labs/client/trace";
-import { stepView } from "./trace-display";
+import { stepView, traceArgs } from "./trace-display";
 import {
   prefersReducedMotion,
   ToolStepRow,
@@ -281,7 +281,7 @@ const stepKey = (step: TaskRunStep, index: number): string =>
   `${step.kind}-${step.childSeq}-${index}`;
 
 const argsTextOf = (step: Extract<TaskRunStep, { kind: "tool_call" }>) =>
-  step.args !== undefined ? JSON.stringify(step.args, null, 2) : undefined;
+  traceArgs(step.toolName, JSON.stringify(step.args, null, 2));
 
 const titleOf = (step: TaskRunStep): string =>
   step.kind === "note"

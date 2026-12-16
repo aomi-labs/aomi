@@ -12,6 +12,7 @@ import { holdings as response } from "@/test/holdings";
 import { emptyFixtureWallet, FIXTURE_WALLETS } from "@/test/portfolio";
 import type { PortfolioContextValue } from "./portfolio-context";
 import { PortfolioPage } from "./portfolio-page";
+import { ShowMoreButton } from "./parts";
 
 /** The fixture with Arbitrum and Optimism not read yet. */
 const reading: PortfolioResponse = {
@@ -436,7 +437,7 @@ describe("portfolio header", () => {
     expect(screen.getByText(/with unpriced debt/)).toBeVisible();
     expect(screen.queryByText("$999,999.00")).toBeNull();
     click("Balance details");
-    expect(screen.getByText(/Prices /)).toBeVisible();
+    expect(screen.getByText(/Oldest price /)).toBeVisible();
   });
 
   it("filters both layouts and keeps the selected section on a layout change", () => {
@@ -586,6 +587,23 @@ describe("holdings filters", () => {
 });
 
 describe("show all", () => {
+  it("bounds a lone position logo when there is no stack ring", () => {
+    render(
+      <ShowMoreButton
+        open={false}
+        count={1}
+        usd={0.02}
+        marks={[
+          <span className="size-full" data-testid="position-mark" key="one" />,
+        ]}
+        onToggle={() => {}}
+      />,
+    );
+    expect(screen.getByTestId("position-mark").parentElement).toHaveClass(
+      "size-[18px]",
+      "shrink-0",
+    );
+  });
   it("lists two rows of token tiles and one of positions, then counts the rest", () => {
     data = withTokens(16);
     render(<PortfolioPage />);
@@ -598,6 +616,9 @@ describe("show all", () => {
     expect(showMore("portfolio-positions").textContent).toBe(
       "Show 4 more·$15,304.64",
     );
+    expect(
+      showMore("portfolio-tokens").querySelectorAll('[class*="size-[18px]"]'),
+    ).toHaveLength(3);
     fireEvent.click(showMore("portfolio-tokens"));
     expect(opens("portfolio-tokens")).toHaveLength(22);
     expect(showMore("portfolio-tokens").textContent).toBe("Show fewer");

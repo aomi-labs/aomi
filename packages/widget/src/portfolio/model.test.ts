@@ -8,6 +8,7 @@ import {
   chainReading,
   addPosition,
   coverageSummary,
+  coverageDetails,
   formatAmount,
   FIRST_SHOWN,
   inventoryCounts,
@@ -185,6 +186,53 @@ describe("positions", () => {
 });
 
 describe("freshness and coverage", () => {
+  it("groups eight wallets by chain and separates missing readers from failed discovery", () => {
+    const base = view.chains[0]!;
+    const rows = Array.from({ length: 8 }, (_, i) => ({
+      ...base,
+      chain: "eip155:1",
+      wallet: { ...base.wallet, id: String(i) },
+      coverage: "partial" as const,
+      stage: "done" as const,
+      packages: [],
+      balances_only: true,
+    }));
+    const failed = rows.map((row) => ({
+      ...row,
+      chain: "eip155:5042",
+      balances_only: false,
+      coverage: "failed" as const,
+      note: "head: HTTP 403 Forbidden; head: HTTP 403 Forbidden; inventory incomplete, retry on next visit",
+    }));
+    expect(coverageSummary([...rows, ...failed]).text).toBe(
+      "Arc failed · Balances only on Ethereum",
+    );
+    expect(coverageDetails([...rows, ...failed])).toMatchObject([
+      {
+        id: "eip155:1",
+        label: "Balances only",
+        affected: 8,
+        total: 8,
+        notes: ["Position readers unavailable"],
+      },
+      {
+        id: "eip155:5042",
+        label: "Failed",
+        affected: 8,
+        total: 8,
+        notes: ["Provider denied access (HTTP 403)"],
+      },
+    ]);
+    const mixed = rows.map((row, i) =>
+      i ? { ...row, coverage: "full" as const, balances_only: false } : row,
+    );
+    expect(coverageDetails(mixed)[0]).toMatchObject({ affected: 1, total: 8 });
+    expect(
+      coverageDetails([...rows, { ...rows[0]!, balances_only: false }])[0]
+        ?.label,
+    ).toBe("Partial");
+  });
+
   it("says which chain was read in part", () => {
     expect(coverageSummary(view.chains)).toEqual({
       text: "Ethereum partly read",
