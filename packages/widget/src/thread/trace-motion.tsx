@@ -221,7 +221,9 @@ export const Fold: FC<{
   >
     {/* The clip box reaches 8px past each side so the rows' focus outlines and
         optically nudged icons are not cut; content keeps its position. */}
-    <div className="-mx-2 min-h-0 overflow-hidden px-2">{children}</div>
+    <div className="relative -mx-2 min-h-0 overflow-hidden px-2">
+      {children}
+    </div>
   </div>
 );
 

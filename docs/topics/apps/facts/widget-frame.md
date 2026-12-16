@@ -144,6 +144,7 @@ React chat widget and for first-party host composition.
   `aomi/main`. The composer's @ tags are model hints for `aomi/main`, so they
   are offered only while the chat talks to it. Portal passes `{}`, or
   `{ defaultAgent }` for a locked project link.
+- The composer accepts repeated $ and @ tags. Each occurrence can be edited independently. The same selection contributes one model hint until its last occurrence is removed. When distinct assets share a label and one repeats, the hint block also records their order so editing and copying preserve each identity.
 - Restored token tags use a registry logo only when the symbol, chain and
   token address match the saved token. Unknown tokens show initials.
   Sent and restored position tags show the logo of the saved package.

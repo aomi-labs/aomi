@@ -2611,6 +2611,7 @@ export type CapabilityHint = {
     id: string;
     label?: string;
     agentName?: string;
+    tagPositions?: number[];
     deployments?: string[];
     holdings?: {
         deployment: string;
@@ -2642,6 +2643,7 @@ export type CapabilitySelection = {
     walletIds?: readonly string[];
     deployments?: readonly string[];
     holdings?: CapabilityHint["holdings"];
+    tagPositions?: CapabilityHint["tagPositions"];
     package?: string;
     ownership?: "controlled" | "watched";
 };

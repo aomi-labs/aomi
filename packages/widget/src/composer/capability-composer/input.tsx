@@ -183,11 +183,10 @@ export const CapabilityMentionInput: FC<{
     if (picking) loadPortfolio?.();
   }, [loadPortfolio, picking]);
 
-  useEffect(() => () => retainMentions(new Set()), [retainMentions]);
+  useEffect(() => () => retainMentions([]), [retainMentions]);
 
   const visibleGroups = useMemo(() => {
     if (!hintsEnabled || query === null) return [];
-    const selectedKeys = new Set(mentions.map((mention) => mention.key));
     if (trigger === "$")
       return dollarPickerGroups({
         query,
@@ -195,13 +194,9 @@ export const CapabilityMentionInput: FC<{
         tokens: portfolio?.tokens ?? [],
         registry: tokens.items,
         names: portfolio?.packageNames,
-        taken: selectedKeys,
       });
-    return pickerGroups(
-      items.filter((item) => !selectedKeys.has(item.key)),
-      query,
-    );
-  }, [hintsEnabled, items, mentions, portfolio, query, tokens.items, trigger]);
+    return pickerGroups(items, query);
+  }, [hintsEnabled, items, portfolio, query, tokens.items, trigger]);
 
   const visibleItems = useMemo(
     () => visibleGroups.flatMap((group) => group.items),
@@ -528,9 +523,6 @@ export const CapabilityMentionInput: FC<{
       if (tagRequest.replace) {
         editor.replaceChildren();
         syncEditor();
-      } else if (mentions.some((mention) => mention.key === item.key)) {
-        if (item.kind !== "agent") editor.focus();
-        return;
       }
       closePicker();
       clearEmptyEditorStructure(editor);
@@ -553,7 +545,6 @@ export const CapabilityMentionInput: FC<{
     insertItemAtRange,
     isDisabled,
     items,
-    mentions,
     picked,
     syncEditor,
     tagRequest,

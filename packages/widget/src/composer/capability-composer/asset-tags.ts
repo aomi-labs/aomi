@@ -13,6 +13,7 @@ export function assetTags(hints: readonly CapabilityHint[]) {
       hint.kind === "token"
         ? tokenItemFromHint(hint, scoped)
         : positionItemFromHint(hint);
+    item.tagPositions = hint.tagPositions;
     const token = item.kind === "token" ? `$${item.label}` : `◆ ${item.label}`;
     const matches = byToken.get(token) ?? [];
     matches.push(item);
@@ -23,13 +24,30 @@ export function assetTags(hints: readonly CapabilityHint[]) {
     if (matches[0]?.kind !== "position" || matches.length < 2) continue;
     const markets = new Map<string, PickerItem>();
     for (const item of matches) {
-      const key = item.id.slice(0, item.id.lastIndexOf("/"));
+      const key = item.id.includes("/")
+        ? item.id.slice(0, item.id.lastIndexOf("/"))
+        : item.id;
       const member = { id: item.id, ownership: item.ownership };
       const members = markets.get(key)?.positionMembers;
       if (members) members.push(member);
       else markets.set(key, { ...item, positionMembers: [member] });
     }
     byToken.set(token, [...markets.values()]);
+  }
+  for (const [token, matches] of byToken) {
+    if (
+      matches.length < 2 ||
+      !matches.every((item) => item.tagPositions?.length)
+    )
+      continue;
+    const ordered = matches
+      .flatMap((item) => item.tagPositions!.map((index) => ({ index, item })))
+      .sort((a, b) => a.index - b.index);
+    if (ordered.every(({ index }, i) => index === i + 1))
+      byToken.set(
+        token,
+        ordered.map(({ item }) => item),
+      );
   }
   return byToken;
 }

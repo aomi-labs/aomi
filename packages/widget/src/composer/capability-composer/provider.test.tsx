@@ -6,7 +6,10 @@ import {
   screen,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { appendCapabilityHints } from "@aomi-labs/client";
+import {
+  appendCapabilityHints,
+  extractCapabilityHints,
+} from "@aomi-labs/client";
 import type { PortfolioWalletInfo } from "@aomi-labs/client/trace";
 import { testIds } from "@/test-ids";
 import { CapabilityMentionInput } from "./input";
@@ -136,9 +139,7 @@ function Composer() {
       >
         Choose Base
       </button>
-      <button onClick={() => composer.retainMentions(new Set())}>
-        Remove Base
-      </button>
+      <button onClick={() => composer.retainMentions([])}>Remove Base</button>
       <button
         onClick={() =>
           composer.addMention({
@@ -477,6 +478,40 @@ it("tags a package from the Packages group and sends its id", async () => {
   expect(fixture.runConfig.custom.aomiCapabilityHints).toEqual({
     capabilities: [{ kind: "package", id: "aomi/defillama" }],
   });
+});
+
+it("keeps a repeated @ selection available and removes only its last hint", async () => {
+  fixture.items = [
+    {
+      kind: "chain",
+      id: "eip155:8453",
+      key: "chain:eip155:8453",
+      label: "Base",
+      searchText: "Base",
+      Icon: () => null,
+    },
+  ];
+  render(<Harness />);
+  const editor = screen.getByRole("textbox", { name: "Message input" });
+  for (let i = 0; i < 2; i++) {
+    const trigger = document.createTextNode("@base");
+    editor.append(trigger);
+    window.getSelection()?.collapse(trigger, trigger.length);
+    fireEvent.input(editor);
+    await act(async () =>
+      fireEvent.click(screen.getByRole("option", { name: /Base/ })),
+    );
+  }
+  const tags = editor.querySelectorAll("[data-capability-key]");
+  expect(tags).toHaveLength(2);
+  tags[0]!.remove();
+  await act(async () => fireEvent.input(editor));
+  expect(fixture.runConfig.custom.aomiCapabilityHints).toEqual({
+    capabilities: [{ kind: "chain", id: "eip155:8453" }],
+  });
+  tags[1]!.remove();
+  await act(async () => fireEvent.input(editor));
+  expect(fixture.runConfig.custom.aomiCapabilityHints).toBeUndefined();
 });
 
 it("tags a wallet from the picker with its w_N id and name", async () => {
@@ -818,6 +853,71 @@ describe("the Library's Use in chat", () => {
     expect(prompt()).not.toContain("Controlled positions:");
   });
 
+  it.each(["position", "token"] as const)(
+    "preserves repeated %s identities when labels collide",
+    async (kind) => {
+      const [first, second] = ["1", "8453"].map((chain) => {
+        const id =
+          kind === "token"
+            ? `eip155:${chain}/native`
+            : `eip155:${chain}/pool/holder`;
+        return {
+          ...aave,
+          kind,
+          id,
+          key: `${kind}:${id}`,
+          label: kind === "token" ? "ETH" : "Aave",
+        };
+      });
+      const view = render(<Harness />);
+      await act(async () =>
+        requestCapabilityMention(
+          {
+            kind,
+            id: first!.id,
+            tags: [first!, first!, second!],
+            replace: true,
+          },
+          fixture.frame,
+        ),
+      );
+      const text = fixture.setText.mock.calls.at(-1)![0];
+      const message = appendCapabilityHints(
+        text,
+        fixture.runConfig.custom.aomiCapabilityHints,
+      );
+      const hints = extractCapabilityHints(message);
+      expect(hints.map((h) => h.id)).toEqual([first!.id, second!.id]);
+      view.unmount();
+      fixture.text = text;
+      render(
+        <CapabilityComposerProvider>
+          <EditCapabilityComposerProvider>
+            <CapabilityMentionInput
+              placeholder=""
+              className=""
+              originalHints={hints}
+            />
+          </EditCapabilityComposerProvider>
+        </CapabilityComposerProvider>,
+      );
+      const ids = () =>
+        [...tags()].map((node) =>
+          node
+            .getAttribute("data-capability-key")
+            ?.split(":")
+            .slice(-2)
+            .join(":"),
+        );
+      expect(ids()).toEqual([first!.id, first!.id, second!.id]);
+      tags()[0]!.remove();
+      await act(async () => fireEvent.input(editor()));
+      expect(fixture.runConfig.custom.aomiCapabilityHints).toMatchObject({
+        capabilities: [{ id: first!.id }, { id: second!.id }],
+      });
+    },
+  );
+
   it("replaces a draft with all selected holdings and keeps the watched position read-only", async () => {
     fixture.text = "earlier draft";
     render(<Harness />);
@@ -867,7 +967,7 @@ describe("the Library's Use in chat", () => {
     expect(fixture.sent).toHaveLength(0);
   });
 
-  it("tags the package after the draft and takes the focus, once", async () => {
+  it("appends each explicit package request and keeps just one hint", async () => {
     fixture.text = "Supply 5 USDC on";
     fixture.items = [aave];
     render(<Harness />);
@@ -880,8 +980,11 @@ describe("the Library's Use in chat", () => {
 
     act(() => editor().blur());
     await use();
-    expect(tags()).toHaveLength(1);
+    expect(tags()).toHaveLength(2);
     expect(editor()).toHaveFocus();
+    expect(fixture.runConfig.custom.aomiCapabilityHints).toEqual({
+      capabilities: [{ kind: "package", id: "aomi/aave" }],
+    });
   });
 
   it("waits for a package the catalog is still reading", async () => {

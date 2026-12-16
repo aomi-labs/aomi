@@ -16,7 +16,11 @@ vi.mock("./markdown-text", async () => {
   return {
     MarkdownText: () => {
       const part = useMessagePartText();
-      return <span data-testid="rendered-text">{part.text}</span>;
+      return (
+        <span data-testid="rendered-text" data-status={part.status.type}>
+          {part.text}
+        </span>
+      );
     },
   };
 });
@@ -35,10 +39,10 @@ import {
   BASE,
   chain,
   count,
+  step,
   ETHEREUM,
   wallet,
 } from "@/test/trace-fixtures";
-import { TraceBurst } from "./trace-burst";
 import { stepView } from "./trace-display";
 
 const text = (icon: string, label: string): DisplayChip => ({
@@ -731,6 +735,128 @@ describe("WorkingTrace", () => {
     }
   });
 
+  it("keeps the subagent section open when a sibling arrives, results reorder, and a parent step follows", () => {
+    const view = { threadId: "chat", store: createChatViewStore() };
+    const first = {
+      ...run([]),
+      agentId: "a",
+      callId: "batch:1",
+      label: "Read price",
+    };
+    const second = {
+      ...run([]),
+      agentId: "b",
+      callId: "batch:2",
+      label: "Read gas",
+    };
+    const trace = (runs: TaskRunState[], tools: ToolCallMessagePart[] = []) => (
+      <ChatViewContext.Provider value={view}>
+        <WorkingTrace running items={buildTraceItems(tools, runs)} />
+      </ChatViewContext.Provider>
+    );
+    const { container, rerender } = render(trace([second]));
+    const child = (id: string) =>
+      container.querySelector<HTMLElement>(
+        `[data-agent-id="${id}"] .aui-working-agent-header`,
+      )!;
+    expect(child("b")).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(child("b"));
+    rerender(trace([second, first]));
+    expect(container.querySelector(".aui-trace-burst")).toBeNull();
+    expect(child("a")).toHaveAttribute("aria-expanded", "false");
+    expect(child("b")).toHaveAttribute("aria-expanded", "true");
+    const batch = tool("batch", "task", {
+      results: [{ agent_id: "a" }, { agent_id: "b" }],
+    });
+    const done = [first, second].map((child) => ({
+      ...child,
+      status: "completed" as const,
+      message: "Finished",
+    }));
+    rerender(trace(done, [batch, tool("read", "evm_call")]));
+    expect(child("b")).toHaveAttribute("aria-expanded", "true");
+    expect(child("a")).toHaveAttribute("aria-expanded", "false");
+    expect(container.querySelectorAll(".aui-working-agent")).toHaveLength(2);
+    expect(
+      container.querySelector(".aui-trace-burst > button"),
+    ).toHaveTextContent("evm_call");
+  });
+
+  it("keeps an opened child visible when the final message remounts the trace", () => {
+    const view = { threadId: "chat", store: createChatViewStore() };
+    const trace = (live: boolean) => (
+      <ChatViewContext.Provider value={view}>
+        <WorkingTrace
+          key={String(live)}
+          viewKey={live ? "temp" : "final"}
+          running={live}
+          items={buildTraceItems(
+            [],
+            [
+              {
+                ...run([]),
+                status: live ? ("running" as const) : ("completed" as const),
+                message: "Checked",
+              },
+            ],
+          )}
+        />
+      </ChatViewContext.Provider>
+    );
+    const { container, rerender, unmount } = render(trace(true));
+    fireEvent.click(container.querySelector(".aui-working-agent-header")!);
+    rerender(trace(false));
+    const parent = container.querySelector(".aui-working-trace-header")!;
+    expect(parent).toHaveAttribute("aria-expanded", "true");
+    expect(
+      container.querySelector(".aui-working-agent-header"),
+    ).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(parent);
+    unmount();
+    expect(
+      render(trace(false)).container.querySelector(".aui-working-trace-header"),
+    ).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("keeps successful wallet refreshes in details and failed parent checks visible", () => {
+    const child = {
+      ...run([]),
+      status: "completed" as const,
+      message: "Ready",
+    };
+    const task = tool("call-1", "task", {
+      results: [{ agent_id: child.agentId }],
+    });
+    const renderRows = (result: unknown) => {
+      const review = {
+        ...tool("review", "get_user_state", result),
+        display: step("Reviewed", "Base swap", {
+          quiet: true,
+          icon: "glyph:wallet",
+        }),
+      };
+      return (
+        <WorkingTrace
+          running
+          items={buildTraceItems([task, review], [child])}
+        />
+      );
+    };
+    const { container, rerender } = render(renderRows({ ok: true }));
+    expect(container.querySelector(".aui-trace-burst")).toBeNull();
+    const header = container.querySelector(".aui-working-agent-header")!;
+    expect(header).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(header);
+    expect(
+      container.querySelector(".aui-working-agent-rail"),
+    ).toHaveTextContent("Reviewed Base swap");
+    rerender(renderRows({ error: "failed" }));
+    expect(
+      container.querySelector(".aui-trace-burst > button"),
+    ).toHaveTextContent("Reviewed Base swap");
+    expect(header).toHaveAttribute("aria-expanded", "true");
+  });
+
   it("names each batched child from its own work order", () => {
     // History carries the mother's `{tasks: […]}` batch and the per-child
     // results, but no live sidecar. Each row still belongs to one work order,
@@ -931,18 +1057,16 @@ describe("step window", () => {
     expect(replay.body.children[2]).toHaveTextContent("ActivatedDoneAave");
   });
 
-  it("follows nested subagent steps while the trace is pinned to latest", () => {
-    // Tall rows, so the window reaches its 320 px cap and a growing agent row
-    // scrolls the window instead of widening it.
+  it("keeps subagent activity outside the parent step window", () => {
     rowPx = 60;
     const delegated = (steps: TaskRunState["steps"]) =>
-      buildTraceItems(tools(5), [run(steps)]);
+      buildTraceItems(tools(6), [run(steps)]);
     const { viewport, body, container, rerender } = openBurst(
       <WorkingTrace running items={delegated([])} />,
     );
     frames();
     const before = viewport.scrollTop;
-    expect(before).toBe(bottom(viewport));
+    expect(before).toBe(0);
 
     rerender(
       <WorkingTrace
@@ -961,8 +1085,11 @@ describe("step window", () => {
     publishLayout(body);
     frames();
 
-    expect(viewport.scrollTop).toBeGreaterThan(before);
-    expect(viewport.scrollTop).toBe(bottom(viewport));
+    expect(viewport.scrollTop).toBe(before);
+    expect(viewport.querySelector(".aui-working-agent")).toBeNull();
+    expect(
+      container.querySelector(".aui-working-agent-header"),
+    ).toHaveAttribute("aria-expanded", "false");
     expect(viewport).toHaveAttribute("tabindex", "0");
     expect(container).toHaveTextContent("Show all 6 steps");
   });
@@ -1239,4 +1366,22 @@ describe("reading a shortened output", () => {
       "read_tool_output",
     );
   });
+});
+
+it("retires the cursor during a gap in live narration and restores it on new text", () => {
+  vi.useFakeTimers();
+  try {
+    const view = render(<RenderedText text="Checking." streaming />);
+    const status = () => view.getByTestId("rendered-text").dataset.status;
+    expect(status()).toBe("running");
+    act(() => vi.advanceTimersByTime(700));
+    expect(status()).toBe("complete");
+    view.rerender(<RenderedText text="Checking. More." streaming />);
+    act(() => vi.advanceTimersByTime(48));
+    expect(status()).toBe("running");
+    view.rerender(<RenderedText text="Checking. More." />);
+    expect(status()).toBe("complete");
+  } finally {
+    vi.useRealTimers();
+  }
 });

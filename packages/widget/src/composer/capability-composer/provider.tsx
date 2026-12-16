@@ -50,7 +50,7 @@ type CapabilityComposerContextValue = {
   openCapabilityPicker: () => void;
   consumeCapabilityPickerRequest: () => void;
   addMention: (mention: CapabilityMention) => void;
-  retainMentions: (keys: ReadonlySet<string>) => void;
+  retainMentions: (keys: readonly string[]) => void;
   prepareSubmit: (event: FormEvent<HTMLFormElement>) => void;
   allowAgentMentions: boolean;
 };
@@ -225,10 +225,53 @@ export function CapabilityComposerProvider({
   );
 }
 
+// Keep one hint per identity in editor order. For A, A, B with the same
+// visible label, two unique hints alone cannot identify the middle chip.
+function orderedMentions(
+  current: CapabilityMention[],
+  keys: readonly string[],
+) {
+  const byKey = new Map(current.map((mention) => [mention.key, mention]));
+  const groups = new Map<string, string[]>();
+  const ordered = new Set<CapabilityMention>();
+  for (const key of keys) {
+    const item = byKey.get(key);
+    if (!item) continue;
+    ordered.add(item);
+    if (item.kind !== "position" && item.kind !== "token") continue;
+    const label = `${item.kind}:${item.label}`;
+    const group = groups.get(label) ?? [];
+    group.push(key);
+    groups.set(label, group);
+  }
+  const positions = new Map<string, number[]>();
+  for (const group of groups.values()) {
+    const distinct = new Set(group).size;
+    if (distinct < 2 || distinct === group.length) continue;
+    group.forEach((key, index) => {
+      const list = positions.get(key) ?? [];
+      list.push(index + 1);
+      positions.set(key, list);
+    });
+  }
+  const next = [...ordered].map((item) => {
+    const tagPositions = positions.get(item.key);
+    return item.tagPositions?.join() === tagPositions?.join()
+      ? item
+      : { ...item, tagPositions };
+  });
+  return next.length === current.length &&
+    next.every((item, i) => item === current[i])
+    ? current
+    : next;
+}
+
 function useMentionEdits(
   setMentions: Dispatch<SetStateAction<CapabilityMention[]>>,
   hintsEnabled: boolean,
 ) {
+  // The editor owns individual occurrences. Keep one model hint per key
+  // until the last occurrence is removed.
   const addMention = useCallback(
     (mention: CapabilityMention) => {
       if (!hintsEnabled) return;
@@ -241,12 +284,8 @@ function useMentionEdits(
     [hintsEnabled, setMentions],
   );
   const retainMentions = useCallback(
-    (keys: ReadonlySet<string>) =>
-      setMentions((current) =>
-        current.every((item) => keys.has(item.key))
-          ? current
-          : current.filter((item) => keys.has(item.key)),
-      ),
+    (keys: readonly string[]) =>
+      setMentions((current) => orderedMentions(current, keys)),
     [setMentions],
   );
   return { addMention, retainMentions };

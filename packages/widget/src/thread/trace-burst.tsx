@@ -2,7 +2,7 @@
 
 import { type FC, useEffect, useMemo, useRef } from "react";
 import type { ToolCallMessagePart } from "@assistant-ui/react";
-import { CaretDownIcon, CaretRightIcon } from "@/icons/ui-icons";
+import { CaretDownIcon } from "@/icons/ui-icons";
 import { useChatViewFlag, type TaskRunState } from "@aomi-labs/react";
 import {
   contextDisplay,
@@ -21,24 +21,24 @@ import {
 } from "@aomi-labs/client/trace";
 
 import { cn } from "@/lib/cn";
-import { ToolChipView } from "./tool-chip";
+import { TraceLine } from "./trace-line";
 import {
   useTraceAttribution,
   type TraceAttribution,
 } from "./trace-attribution";
-import { traceIcon } from "./trace-icons";
 import { stepView, traceArgs } from "./trace-display";
-import { Arrive, Fold, Grow, StepWindow, Swap, useFlip } from "./trace-motion";
-import { usePillFit } from "./use-pill-fit";
-import { agentStepCount, WorkingAgent } from "./working-agent";
+import { Arrive, Fold, Grow, StepWindow } from "./trace-motion";
 import { toDetailString, ToolStepRow } from "./working-trace-rows";
 
 export type DisplayToolPart = ToolCallMessagePart &
   Pick<TraceToolPart, "display" | "running">;
-type TraceItem = TraceRowItem<DisplayToolPart, TaskRunState>;
+export type BurstItem = Exclude<
+  TraceRowItem<DisplayToolPart, TaskRunState>,
+  { kind: "agent" }
+>;
 
 type Step = {
-  item: TraceItem;
+  item: BurstItem;
   view: StepView;
   /** A tool step may fold into a group row. */
   groupable: boolean;
@@ -46,7 +46,7 @@ type Step = {
   detailText?: string;
 };
 
-function toStep(item: TraceItem, wallets: TraceAttribution["wallets"]): Step {
+function toStep(item: BurstItem, wallets: TraceAttribution["wallets"]): Step {
   switch (item.kind) {
     case "tool": {
       const { tool } = item;
@@ -92,21 +92,6 @@ function toStep(item: TraceItem, wallets: TraceAttribution["wallets"]): Step {
         groupable: false,
         detailText: contextStepDetail(item.step),
       };
-    case "agent": {
-      const done = item.run?.status !== "running";
-      return {
-        item,
-        view: {
-          ...stepView(
-            item.run?.label || item.tool?.toolName || "task",
-            item.tool?.display,
-            done,
-          ),
-          outcome: item.run?.status === "failed" ? "failed" : "success",
-        },
-        groupable: false,
-      };
-    }
     case "note":
       throw new Error("notes are not steps");
   }
@@ -119,7 +104,7 @@ const rowView = (row: TraceRow<Step>) =>
   row.kind === "group" ? row.view : row.step.view;
 
 const stepsOf = (
-  items: readonly TraceItem[],
+  items: readonly BurstItem[],
   wallets: TraceAttribution["wallets"],
 ) => placeMoves(items.map((item) => toStep(item, wallets)));
 
@@ -174,7 +159,7 @@ function leadOf(rows: readonly TraceRow<Step>[]) {
   return failure ?? rows.findLast((row) => !rowView(row).quiet) ?? rows.at(-1)!;
 }
 
-/** One open row: a step, an agent, or a group whose members open beneath it. */
+/** One open row: a step or a group whose members open beneath it. */
 const RowView: FC<{ row: TraceRow<Step>; active: boolean; live: boolean }> = ({
   row,
   active,
@@ -197,18 +182,6 @@ const RowView: FC<{ row: TraceRow<Step>; active: boolean; live: boolean }> = ({
       />
     );
   const { item, view, argsText, detailText } = row.step;
-  if (item.kind === "agent")
-    return (
-      <div className="py-[7px]">
-        <WorkingAgent
-          agentId={item.agentId}
-          run={item.run}
-          tool={item.tool}
-          active={active}
-          animate={false}
-        />
-      </div>
-    );
   return (
     <ToolStepRow
       viewKey={item.key}
@@ -228,10 +201,10 @@ const RowView: FC<{ row: TraceRow<Step>; active: boolean; live: boolean }> = ({
  * steps there are. */
 export const TraceBurst: FC<{
   viewKey: string;
-  items: readonly TraceItem[];
+  items: readonly BurstItem[];
   /** The bursts before it in the same message: the chain and wallet their
    * headers last named are not repeated. */
-  above?: readonly (readonly TraceItem[])[];
+  above?: readonly (readonly BurstItem[])[];
   /** The newest burst of a running turn. */
   live: boolean;
   /** The turn is still running, so new rows may animate. */
@@ -239,7 +212,7 @@ export const TraceBurst: FC<{
   /** The reader opened or closed this line. */
   onTouch?: () => void;
 }> = ({ viewKey, items, above, live, animate, onTouch }) => {
-  const { packages, wallets } = useTraceAttribution();
+  const { wallets } = useTraceAttribution();
   const steps = useMemo(() => stepsOf(items, wallets), [items, wallets]);
   const said = useMemo(
     () =>
@@ -259,85 +232,23 @@ export const TraceBurst: FC<{
   const latest = leadOf(rows);
   const key = rowKey(latest);
   const view = burstView(rowView(latest), steps);
-  const Icon = traceIcon(view.icon, packages);
-  const firstKey = useRef(key);
-  const count = steps.reduce(
-    (total, { item }) =>
-      total + 1 + (item.kind === "agent" ? agentStepCount(item.run) : 0),
-    0,
-  );
-  const flip = useFlip<HTMLButtonElement>();
-  // Open, the list below shows the pills.
   const chips = open ? [] : withoutRepeats(view.chips, said);
-  const fit = usePillFit(flip, key, view.title, chips, view.icon);
-
   return (
     <Arrive animate={animate} className="aui-trace-burst -ml-[1.5px]">
-      <button
-        ref={flip}
-        type="button"
-        aria-expanded={open}
-        onClick={() => {
+      <TraceLine
+        lineId={key}
+        heading={view.title}
+        icon={view.icon}
+        failed={view.outcome === "failed"}
+        chips={chips}
+        count={steps.length}
+        open={open}
+        animate={animate}
+        onToggle={() => {
           onTouch?.();
           setOpen((value) => !value);
         }}
-        className="group/line focus-visible:outline-aomi-ring rounded-control type-row relative flex min-h-7 w-fit max-w-full items-center gap-x-2.5 text-left font-normal outline-offset-[3px] focus-visible:outline-2"
-      >
-        <span className="text-aomi-muted group-hover/line:text-aomi-fg flex w-4 shrink-0 justify-center transition-colors">
-          <Swap id={key}>
-            <span className="flex size-4 items-center justify-center">
-              <Icon className="block size-4 shrink-0" />
-            </span>
-          </Swap>
-        </span>
-        <Swap id={key}>
-          <span
-            ref={fit.title}
-            data-testid="trace-burst-title"
-            className="text-aomi-fg block truncate"
-          >
-            {view.title}
-          </span>
-        </Swap>
-        {chips.length > 0 && (
-          <span
-            key={key}
-            ref={fit.pills}
-            data-testid="trace-burst-chips"
-            className={cn(
-              "flex shrink-0 items-center gap-1.5",
-              (view.icon === "glyph:package" || view.outcome === "failed") &&
-                "max-w-[50%] [&>*]:shrink-0",
-            )}
-          >
-            {chips.map((chip, index) => (
-              <ToolChipView
-                key={index}
-                chip={chip}
-                index={index}
-                inControl
-                animate={animate && key !== firstKey.current}
-              />
-            ))}
-          </span>
-        )}
-        {count > 1 && (
-          <span
-            data-flip="count"
-            className="text-aomi-muted type-meta shrink-0 whitespace-nowrap tabular-nums"
-          >
-            {count} steps
-          </span>
-        )}
-        <span data-flip="arrow" className="shrink-0">
-          <CaretRightIcon
-            className={cn(
-              "text-aomi-muted group-hover/line:text-aomi-fg duration-slow size-3 opacity-75 transition-[rotate,opacity,color] group-hover/line:opacity-100",
-              open && "rotate-90",
-            )}
-          />
-        </span>
-      </button>
+      />
       <Fold open={open}>
         <div className="pb-1 pt-1.5">
           <StepWindow
@@ -369,19 +280,11 @@ export const TraceBurst: FC<{
                   mounted.current > 0
                 }
               >
-                {steps.length === 1 && view.portfolio ? (
-                  <div className="ml-[26px] flex min-w-0 flex-wrap gap-1.5 pb-1">
-                    {view.chips.map((chip, i) => (
-                      <ToolChipView key={i} chip={chip} />
-                    ))}
-                  </div>
-                ) : (
-                  <RowView
-                    row={row}
-                    active={live && index === rows.length - 1}
-                    live={live}
-                  />
-                )}
+                <RowView
+                  row={row}
+                  active={live && index === rows.length - 1}
+                  live={live}
+                />
               </Grow>
             ))}
           </StepWindow>

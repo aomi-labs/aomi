@@ -150,7 +150,7 @@ describe("portfolio read", () => {
     ).toBe(single);
   });
 
-  it("shows stacked identities and expands to chips alone, including one plain logo for two positions in one protocol", () => {
+  it("shows stacked identities and expands to a titled step, including one plain logo for two positions in one protocol", () => {
     const tool: DisplayToolPart = {
       type: "tool-call",
       toolName: "portfolio_read",
@@ -186,7 +186,9 @@ describe("portfolio read", () => {
         ?.getAttribute("data-package-icon"),
     ).toContain(privateIcon);
     fireEvent.click(line);
-    expect(container.textContent?.match(/Checked holdings/g)).toHaveLength(1);
+    expect(
+      container.querySelector(".aui-working-step-header"),
+    ).toHaveTextContent("Checked holdings");
     expect(container.querySelector('[data-testid="trace-details"]')).toBeNull();
     expect(container.querySelector("pre")).toBeNull();
     expect(container.textContent).not.toMatch(

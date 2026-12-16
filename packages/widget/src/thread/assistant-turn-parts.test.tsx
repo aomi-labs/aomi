@@ -761,3 +761,79 @@ describe("AssistantTurnParts lifecycle", () => {
     ).not.toBeInTheDocument();
   });
 });
+
+it("keeps earlier work under one child when it resumes, without folding across a note", () => {
+  const calls = ["first", "retry", "last"];
+  const tasks = calls.map((id) => ({
+    type: "tool-call" as const,
+    toolName: "task",
+    toolCallId: id,
+    argsText: "{}",
+    args: {
+      tasks: [{ label: id === "retry" ? null : "Prepare Fluid withdrawal" }],
+    },
+    result: {
+      results: [
+        { agent_id: "fluid", status: id === "first" ? "failed" : "completed" },
+      ],
+    },
+  }));
+  const events = calls.flatMap((id, index) => {
+    const base = {
+      agent_id: "fluid",
+      call_id: id + ":1",
+      turn_id: "t",
+      occurred_at: 100 + index,
+    };
+    return [
+      {
+        ...base,
+        type: "task_started",
+        label: index === 1 ? null : "Prepare Fluid withdrawal",
+      },
+      {
+        ...base,
+        type: "task_completed",
+        status: index === 0 ? "failed" : "completed",
+        message: id,
+        duration_ms: 1000,
+      },
+    ];
+  }) as unknown as import("@aomi-labs/client").Event[];
+  const input = {
+    messageId: "turn:t",
+    metadata: undefined,
+    content: tasks,
+    running: false,
+    isLast: false,
+    turnState: "complete",
+    events,
+    taskRuns: {},
+  };
+  expect(turnParts(input).traceItems).toMatchObject([
+    {
+      kind: "agent",
+      run: {
+        status: "completed",
+        label: "Prepare Fluid withdrawal",
+        message: "last",
+        durationMs: 3000,
+        earlier: [
+          { callId: "first:1", message: "first" },
+          { callId: "retry:1", message: "retry" },
+        ],
+        steps: [],
+      },
+    },
+  ]);
+  expect(
+    turnParts({
+      ...input,
+      content: [
+        tasks[0]!,
+        { type: "text", text: "Trying again" },
+        ...tasks.slice(1),
+      ],
+    }).traceItems.map((x) => x.kind),
+  ).toEqual(["agent", "note", "agent"]);
+});

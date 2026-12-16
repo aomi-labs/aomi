@@ -144,25 +144,20 @@ export function dollarPickerGroups({
   tokens,
   registry,
   names,
-  taken,
 }: {
   query: string;
   positions: readonly PositionRow[];
   tokens: readonly TokenGroup[];
   registry: readonly PickerItem[];
   names?: ReadonlyMap<string, string>;
-  /** Keys already tagged in the draft. */
-  taken: ReadonlySet<string>;
 }): PickerGroup[] {
-  const own = pickerPositions(positions, query, names)
-    .map((market) => positionPickerItem(market, names))
-    .filter((item) => !taken.has(item.key));
+  const own = pickerPositions(positions, query, names).map((market) =>
+    positionPickerItem(market, names),
+  );
   const held = pickerTokens(tokens, query).map(heldTokenItem);
   const heldAt = new Set(held.flatMap((item) => item.deployments ?? []));
   const rest = registry.filter(
-    (item) =>
-      !taken.has(item.key) &&
-      !(item.deployments ?? []).some((entry) => heldAt.has(entry)),
+    (item) => !(item.deployments ?? []).some((entry) => heldAt.has(entry)),
   );
   const groups: PickerGroup[] = [
     {
@@ -179,7 +174,7 @@ export function dollarPickerGroups({
       )
         ? "Held tokens"
         : "Your tokens",
-      items: held.filter((item) => !taken.has(item.key)),
+      items: held,
     },
     { kind: "token", label: "Tokens", items: rest },
   ];

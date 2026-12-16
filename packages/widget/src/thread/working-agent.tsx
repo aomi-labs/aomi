@@ -3,27 +3,24 @@
 import { cn } from "@/lib/cn";
 import { type FC, useEffect, useMemo, useRef, useState } from "react";
 import type { ToolCallMessagePart } from "@assistant-ui/react";
+import type { DisplayChip } from "@aomi-labs/client";
+import type { DisplayToolPart } from "./trace-burst";
+import { TraceLine } from "./trace-line";
+import { Fold } from "./trace-motion";
 import {
-  CaretRightIcon,
-  CheckIcon,
-  RobotIcon,
-  StackIcon,
-  XIcon,
-} from "@/icons/ui-icons";
-
-import {
+  useChatViewFlag,
   type TaskRunState,
   type TaskRunStatus,
   type TaskRunStep,
 } from "@aomi-labs/react";
 import { useTraceAttribution } from "./trace-attribution";
-import { showToolStep } from "@aomi-labs/client/trace";
-import { stepView, traceArgs } from "./trace-display";
 import {
-  prefersReducedMotion,
-  ToolStepRow,
-  WorkingNote,
-} from "./working-trace-rows";
+  showToolStep,
+  placeMoves,
+  type StepView,
+} from "@aomi-labs/client/trace";
+import { stepView, traceArgs } from "./trace-display";
+import { ToolStepRow, WorkingNote, toDetailString } from "./working-trace-rows";
 
 /**
  * A delegated child agent, as one row of the working trace.
@@ -32,16 +29,13 @@ import {
  * contract in `@aomi-labs/react`'s `TaskRunState`):
  *   • while the child runs there is **no** transcript part — the trace renders
  *     a synthetic row straight off the `taskRuns` sidecar (`run`);
- *   • when the mother's `task` tool-call part lands it renders the same row
+ *   • when the parent's `task` tool-call part lands it renders the same row
  *     (`tool`), with the sidecar still supplying steps and the summary;
  *   • on reload of an older thread there is no sidecar at all, so the row
  *     degrades to what the transcript carries — label from the args, staged
- *     count from the result, no steps ("Phase 0").
+ *     count from the result, no steps.
  *
- * Behaviour is the decided one: mounts expanded while live, folds itself away
- * ~900ms after it finishes — unless the reader has touched it, in which case it
- * stays exactly as they left it. Children hang off a vertical rail, which is
- * the only marker of whose steps you are reading.
+ * Each child starts folded. Only the reader changes its disclosure.
  */
 
 const STATUS_TEXT: Record<TaskRunStatus, string> = {
@@ -51,9 +45,6 @@ const STATUS_TEXT: Record<TaskRunStatus, string> = {
   stalled: "Stalled",
   cancelled: "Cancelled",
 };
-
-/** Beat after completion before an untouched row folds (lets the check land). */
-const FOLD_DELAY_MS = 900;
 
 /**
  * Quiet time after the newest step before the row says the child is still
@@ -149,7 +140,7 @@ const readArgs = (
   if (!tool) return undefined;
   const parse = () => {
     const direct = asRecord(tool.args);
-    if (direct) return direct;
+    if (direct && Object.keys(direct).length) return direct;
     if (tool.argsText && tool.argsText !== "undefined") {
       try {
         return asRecord(JSON.parse(tool.argsText));
@@ -194,6 +185,39 @@ const toStatus = (value: unknown): TaskRunStatus | undefined => {
   }
 };
 
+/** The public transcript records per-child status and counts, never private answers. */
+export function transcriptAgent(
+  agentId: string,
+  tool?: ToolCallMessagePart,
+  run?: TaskRunState,
+): TaskRunState {
+  const batch = asRecord(tool?.result);
+  const result = Array.isArray(batch?.results)
+    ? (batch.results
+        .map(asRecord)
+        .find(
+          (child) =>
+            (child?.agent_id ?? asRecord(child?.error)?.agent_id) === agentId,
+        ) ?? batch)
+    : batch;
+
+  const status: TaskRunStatus =
+    toStatus(result?.status) ?? (tool ? "completed" : "running");
+  return {
+    agentId,
+    status,
+    agent: "",
+    callId: tool?.toolCallId ?? "",
+    startedAt: 0,
+    steps: [],
+    label: asText(readArgs(tool, agentId, run)?.label) ?? "",
+    stagedCount: asCount(result?.staged_count),
+  };
+}
+
+/** Keep prior invocations separate. Only the current attempt determines the header. */
+export type AgentRun = TaskRunState & { earlier?: readonly TaskRunState[] };
+
 type TerminalNote = { index: number; text: string };
 
 /** Read the child's post-`thread_return` transcript note at its larger budget. */
@@ -216,10 +240,6 @@ const terminalReturnNote = (run?: TaskRunState): TerminalNote | undefined => {
   }
   return undefined;
 };
-
-/** Best human-readable form of the exact result returned to the mother. */
-const agentFinalMessage = (run?: TaskRunState): string | undefined =>
-  terminalReturnNote(run)?.text ?? completionSummary(run?.message);
 
 /**
  * The child steps the row actually shows. Protocol `thread_return` stays
@@ -268,33 +288,21 @@ export const visibleAgentSteps = (run?: TaskRunState): TaskRunStep[] => {
 
 /**
  * The step count shown for an agent row — visible tool calls when we have the
- * step stream, the backend's terminal count otherwise (Phase 0). Shared with
+ * step stream, the backend's terminal count otherwise. Shared with
  * the trace header so "N steps" always matches what expanding reveals.
  */
-export const agentStepCount = (run?: TaskRunState): number => {
-  if (!run?.steps.length) return run?.stepCount ?? 0;
-  return visibleAgentSteps(run).filter((step) => step.kind === "tool_call")
-    .length;
+export const agentStepCount = (run?: AgentRun): number => {
+  if (!run) return 0;
+  return [...(run.earlier ?? []), run].reduce(
+    (total, attempt) =>
+      total +
+      (attempt.steps.length
+        ? visibleAgentSteps(attempt).filter((step) => step.kind === "tool_call")
+            .length
+        : (attempt.stepCount ?? 0)),
+    0,
+  );
 };
-
-const stepKey = (step: TaskRunStep, index: number): string =>
-  `${step.kind}-${step.childSeq}-${index}`;
-
-const argsTextOf = (step: Extract<TaskRunStep, { kind: "tool_call" }>) =>
-  traceArgs(step.toolName, JSON.stringify(step.args, null, 2));
-
-const titleOf = (step: TaskRunStep): string =>
-  step.kind === "note"
-    ? step.text
-    : (step.display?.title.done ?? step.toolName);
-
-const formatCounter = (steps: number, seconds: number | null): string =>
-  [
-    steps > 0 ? `${steps} step${steps === 1 ? "" : "s"}` : null,
-    seconds != null ? `${seconds}s` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
 
 /**
  * Wall-clock, re-read once a second while the run is live. The tick is
@@ -315,13 +323,89 @@ const useNow = (live: boolean): number => {
 const secondsSince = (now: number, at: number): number =>
   Math.max(0, Math.round((now - at) / 1000));
 
+function agentHeader(
+  rows: readonly { view?: StepView }[],
+  label: string,
+  status: TaskRunStatus,
+  stagedCount: number,
+  open: boolean,
+) {
+  // A read-only child may have only quiet context reads. Like a grouped
+  // action, use the last of those when there is no more informative row.
+  const latest =
+    rows.findLast(
+      ({ view }) => view && (!view.quiet || view.outcome === "failed"),
+    )?.view ?? rows.findLast(({ view }) => view?.display)?.view;
+  const endedEarly = status !== "running" && status !== "completed";
+  const failed = endedEarly || latest?.outcome === "failed";
+  // Name the preparation only if exactly one step owns all simulated movements.
+  const moves = latest?.display?.moves;
+  const preparations =
+    status === "completed" && !failed && stagedCount > 0 && moves?.length
+      ? rows.filter(({ view }) => {
+          const refs = view?.display?.refs;
+          return (
+            view?.outcome === "success" &&
+            refs &&
+            moves.every(
+              ({ into }) =>
+                into.length > 0 && into.every((ref) => refs.includes(ref)),
+            )
+          );
+        })
+      : [];
+  const prepared =
+    preparations.length === 1 ? preparations[0]?.view : undefined;
+  const heading =
+    open || endedEarly || !latest?.display
+      ? label
+      : (prepared?.title ?? latest.title);
+  let chips: readonly DisplayChip[] = open ? [] : (latest?.chips ?? []);
+  if (
+    endedEarly ||
+    (failed &&
+      !chips.some((chip) => chip.kind === "status" && chip.status === "failed"))
+  ) {
+    chips = [
+      {
+        kind: "status",
+        status: "failed",
+        icon: "glyph:x",
+        label: endedEarly ? STATUS_TEXT[status] : "Failed",
+      },
+    ];
+  } else if (
+    !open &&
+    status === "completed" &&
+    stagedCount > 0 &&
+    !failed &&
+    !chips.some((chip) => chip.kind === "count" && chip.of === "transactions")
+  ) {
+    chips = [
+      ...chips,
+      {
+        kind: "count",
+        icon: "glyph:receipt",
+        of: "transactions",
+        n: stagedCount,
+        label: `${stagedCount} transaction${stagedCount === 1 ? "" : "s"}`,
+      },
+    ];
+  }
+
+  return { heading, chips, failed, lineId: latest?.title ?? label };
+}
+
 export type WorkingAgentProps = {
+  review?: DisplayToolPart;
+  viewKey: string;
+  onTouch?: () => void;
   agentId: string;
-  /** Live sidecar state; absent on a reloaded thread (Phase 0 degradation). */
-  run?: TaskRunState;
-  /** The mother's `task` tool-call part, once the delegation has landed. */
+  /** Reconstructed from task events when available. */
+  run?: AgentRun;
+  /** The parent's `task` tool-call part, once the delegation has landed. */
   tool?: ToolCallMessagePart;
-  /** This row holds the trace's single live signal (it is the newest item). */
+  /** The child is running in the live turn. */
   active: boolean;
   /** Play the entrance animation (false for scrollback / reloaded turns). */
   animate: boolean;
@@ -331,91 +415,83 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
   agentId,
   run,
   tool,
+  review,
+  viewKey,
+  onTouch,
   active,
   animate,
 }) => {
   const { wallets } = useTraceAttribution();
-  const args = readArgs(tool, agentId, run);
-  const result = asRecord(tool?.result);
-
-  const status: TaskRunStatus =
-    run?.status ?? toStatus(result?.status) ?? (tool ? "completed" : "running");
+  const fallback = transcriptAgent(agentId, tool, run);
+  const status = run?.status ?? fallback.status;
   const live = status === "running";
-  const label = asText(run?.label) ?? asText(args?.label) ?? "agent";
-  const steps = useMemo(() => visibleAgentSteps(run), [run]);
-  const stepCount = agentStepCount(run);
-  const stagedCount = run?.stagedCount ?? asCount(result?.staged_count) ?? 0;
-  const startedAt = run?.startedAt ?? 0;
+  const label = asText(run?.label) || fallback.label || "Subagent";
 
-  const [open, setOpen] = useState(live);
-  const userToggled = useRef(false);
-
-  // Auto-expand while live, auto-fold a beat after the run goes terminal — but
-  // never once the reader has taken the row over.
-  useEffect(() => {
-    if (userToggled.current) return;
-    if (live) {
-      setOpen(true);
-      return;
-    }
-    const timer = setTimeout(
-      () => {
-        if (!userToggled.current) setOpen(false);
-      },
-      prefersReducedMotion() ? 0 : FOLD_DELAY_MS,
-    );
-    return () => clearTimeout(timer);
-  }, [live]);
+  const stagedCount = run?.stagedCount ?? fallback.stagedCount ?? 0;
+  // Resolve each simulation in isolation. Its movements stay with the
+  // simulation that produced them, even on a retry with new transaction IDs.
+  const { rows, current } = useMemo(() => {
+    const renderSteps = (attempt: TaskRunState) =>
+      visibleAgentSteps(attempt).map((step) => {
+        const key = `${attempt.callId}:${step.kind}:${step.childSeq}`;
+        if (step.kind === "note") return { step, key, view: undefined };
+        const view = stepView(
+          step.toolName,
+          step.display,
+          true,
+          step.resultPreview,
+          wallets,
+        );
+        return {
+          step,
+          key,
+          view:
+            view.icon === "glyph:simulate"
+              ? placeMoves([{ view }])[0]!.view
+              : view,
+        };
+      });
+    const current = run ? renderSteps(run) : [];
+    const rows = run?.earlier
+      ? [...run.earlier.flatMap(renderSteps), ...current]
+      : current;
+    return { rows, current };
+  }, [run, wallets]);
+  const expandable = live || rows.length > 0 || !!review;
+  const [expanded, setOpen] = useChatViewFlag(`child:${viewKey}`, false);
+  const open = expandable && expanded;
+  const { heading, chips, failed, lineId } = agentHeader(
+    current,
+    label,
+    status,
+    stagedCount,
+    open,
+  );
 
   // Children only animate the first time they are shown, so reopening a folded
   // row replays nothing. A row that mounted already-finished never animates.
   const animatedCount = useRef(animate ? 0 : Number.MAX_SAFE_INTEGER);
   useEffect(() => {
     if (!animate) return;
-    animatedCount.current = Math.max(animatedCount.current, steps.length);
-  }, [animate, steps.length]);
+    animatedCount.current = Math.max(animatedCount.current, rows.length);
+  }, [animate, rows.length]);
 
-  const now = useNow(live);
-  const seconds = live
-    ? startedAt > 0
-      ? secondsSince(now, startedAt)
-      : null
-    : run?.durationMs != null
-      ? Math.max(1, Math.round(run.durationMs / 1000))
-      : null;
-
+  const now = useNow(live && open);
   // Between steps the child is waiting on its model or a tool; say so once the
   // quiet outlasts a normal step, so a long reply never reads as a hang.
   const idleSeconds =
-    live && run?.lastActivityAt ? secondsSince(now, run.lastActivityAt) : 0;
+    live && open && run?.lastActivityAt
+      ? secondsSince(now, run.lastActivityAt)
+      : 0;
   const idleHint =
     idleSeconds >= IDLE_HINT_SECONDS
       ? `working · last step ${idleSeconds}s ago`
       : undefined;
 
-  const latest = steps.length > 0 ? steps[steps.length - 1] : undefined;
-  const latestTitle = useMemo(
-    () => (latest ? titleOf(latest) : undefined),
-    [latest],
-  );
-
-  // While live and expanded the children tell the story, so the slot is empty;
-  // collapsed, it carries the latest intent as the row's live signal; once the
-  // run is done it settles into the child's summary line.
-  const completedSummary = agentFinalMessage(run);
-  const showsStagedSummary = !live && !completedSummary && stagedCount > 0;
-  const summary = live
-    ? open
-      ? undefined
-      : (idleHint ?? latestTitle ?? "starting…")
-    : (completedSummary ??
-      (showsStagedSummary ? `Staged ${stagedCount}` : undefined));
-  const summaryShimmers = live && !open && active;
-
   return (
     <div
       className={cn(
-        "aui-working-agent flex flex-col",
+        "aui-working-agent -ml-[1.5px] flex flex-col",
         animate &&
           "animate-in fade-in-0 slide-in-from-bottom-1 duration-slow motion-reduce:animate-none",
       )}
@@ -423,130 +499,85 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
       data-live={live}
       data-open={open}
     >
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => {
-          userToggled.current = true;
-          setOpen((o) => !o);
+      <TraceLine
+        lineId={lineId}
+        icon="glyph:agent"
+        heading={heading}
+        chips={chips}
+        failed={failed}
+        open={open}
+        expandable={expandable}
+        agent={{
+          label,
+          status: STATUS_TEXT[status],
+          running: live && active && !open,
         }}
-        className="aui-working-agent-header group/agent flex w-full items-center gap-2.5 py-1 text-left"
-      >
-        <span className="relative flex size-4 shrink-0 items-center justify-center">
-          {live ? (
-            // The robot IS the marker while the child works — same contract as
-            // a tool row's icon (identity while running, check when done), and
-            // the one glyph that says "a subagent is doing this" at a glance.
-            <RobotIcon
-              className="aui-working-agent-bot text-aomi-muted size-3.5 animate-pulse motion-reduce:animate-none"
-              aria-hidden="true"
-            />
-          ) : status === "completed" ? (
-            <CheckIcon
-              className="text-aomi-muted size-3.5"
-              aria-hidden="true"
-            />
-          ) : (
-            <XIcon className="text-aomi-muted size-3.5" aria-hidden="true" />
-          )}
-          <span className="sr-only">{STATUS_TEXT[status]}</span>
-        </span>
-        <span className="aui-working-agent-label text-aomi-fg type-meta min-w-0 max-w-[60%] shrink truncate whitespace-nowrap font-medium">
-          {label}
-        </span>
-        <span
-          className={cn(
-            "aui-working-agent-summary type-meta flex min-w-0 flex-1 items-center gap-1.5",
-            summaryShimmers
-              ? "aui-working-shimmer font-medium"
-              : "text-aomi-muted",
-          )}
-        >
-          {showsStagedSummary && (
-            <StackIcon
-              className="aui-working-agent-staged-icon size-3.5 shrink-0"
-              aria-hidden="true"
-            />
-          )}
-          <span className="truncate">{summary}</span>
-        </span>
-        <span className="aui-working-agent-count text-aomi-muted type-label shrink-0 tabular-nums">
-          {formatCounter(stepCount, seconds)}
-        </span>
-        <CaretRightIcon
-          className={cn(
-            "text-aomi-muted-soft size-3 shrink-0 transition-[transform,opacity]",
-            open
-              ? "rotate-90 opacity-100"
-              : "opacity-0 group-hover/agent:opacity-100",
-          )}
-        />
-      </button>
-
-      {/* The subtree animates its height open/closed and stays mounted, so a
-          fold never remounts (and never restarts) the child rows. `relative`
-          makes the clip the containing block for absolute descendants (an
-          explorer link's sr-only label); otherwise they escape the fold and
-          stretch the trace's scroll height, which then follows into blank. */}
-      <div
-        className={cn(
-          "duration-slow ease-aomi grid transition-[grid-template-rows,opacity] motion-reduce:transition-none",
-          open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
-        )}
-      >
-        <div className="relative min-h-0 overflow-hidden">
-          {/* The rail: the only thing marking whose steps these are. */}
-          <div className="aui-working-agent-rail border-aomi-border mb-1.5 ml-[7px] mt-0.5 flex flex-col gap-0.5 border-l pl-[17px]">
-            {steps.map((step, i) => {
-              const newest = i === steps.length - 1 && !idleHint;
-              const childActive = active && live && open && newest;
-              const childAnimate = i >= animatedCount.current;
-              if (step.kind === "note") {
-                return (
-                  <WorkingNote
-                    key={stepKey(step, i)}
-                    text={step.text}
-                    animate={childAnimate}
-                    active={childActive}
-                  />
-                );
-              }
-              const argsText = argsTextOf(step);
+        animate={animate}
+        onToggle={() => {
+          onTouch?.();
+          setOpen(!open);
+        }}
+      />
+      <Fold open={open}>
+        <div className="aui-working-agent-rail border-aomi-border mb-1.5 ml-[7px] mt-0.5 flex flex-col gap-0.5 border-l pl-[17px]">
+          {rows.map(({ step, key, view }, i) => {
+            const newest =
+              current.length > 0 && i === rows.length - 1 && !idleHint;
+            const childActive = active && live && open && newest;
+            const childAnimate = i >= animatedCount.current;
+            if (step.kind === "note") {
               return (
-                <ToolStepRow
-                  key={stepKey(step, i)}
-                  viewKey={`agent:${agentId}:${run?.callId}:${step.childSeq}`}
-                  // The host pushes a child's tool row only once the call
-                  // has finished, so every one is complete.
-                  view={stepView(
-                    step.toolName,
-                    step.display,
-                    true,
-                    step.resultPreview,
-                    wallets,
-                  )}
-                  argsText={argsText}
-                  detailText={step.resultPreview}
-                  active={childActive}
+                <WorkingNote
+                  key={key}
+                  text={step.text}
                   animate={childAnimate}
+                  active={childActive}
                 />
               );
-            })}
-            {idleHint && (
-              <div
-                className={cn(
-                  "aui-working-agent-idle type-meta py-1 pl-6 leading-5",
-                  active
-                    ? "aui-working-shimmer font-medium"
-                    : "text-aomi-muted",
-                )}
-              >
-                {idleHint}
-              </div>
-            )}
-          </div>
+            }
+            const argsText =
+              step.args == null
+                ? undefined
+                : traceArgs(step.toolName, JSON.stringify(step.args, null, 2));
+            return (
+              <ToolStepRow
+                key={key}
+                viewKey={`${viewKey}:${key}`}
+                view={view!}
+                argsText={argsText}
+                detailText={step.resultPreview}
+                active={childActive}
+                animate={childAnimate}
+              />
+            );
+          })}
+          {review && (
+            <ToolStepRow
+              viewKey={review.toolCallId}
+              view={stepView(
+                review.toolName,
+                review.display,
+                true,
+                review.result,
+                wallets,
+              )}
+              detailText={toDetailString(review.result)}
+              active={false}
+              animate={false}
+            />
+          )}
+          {idleHint && (
+            <div
+              className={cn(
+                "aui-working-agent-idle type-meta py-1 pl-6 leading-5",
+                active ? "aui-working-shimmer font-medium" : "text-aomi-muted",
+              )}
+            >
+              {idleHint}
+            </div>
+          )}
         </div>
-      </div>
+      </Fold>
     </div>
   );
 };
