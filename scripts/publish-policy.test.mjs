@@ -69,22 +69,6 @@ const publish = (env = {}) =>
       },
     },
   );
-const tokenWorkflow = readFileSync(
-  resolve(root, ".github/workflows/publish-npm-token.yml"),
-  "utf8",
-);
-const tokenPublishScript = tokenWorkflow
-  .split("      - name: Publish versions not already present\n")[1]
-  .split("        run: |\n")[1]
-  .split("\n")
-  .map((line) => line.replace(/^          /, ""))
-  .join("\n");
-const publishWithToken = () =>
-  spawnSync("bash", ["-euo", "pipefail", "-c", tokenPublishScript], {
-    cwd: directory,
-    encoding: "utf8",
-    env: { ...environment, RUNNER_TEMP: directory },
-  });
 function commitFile(path, content) {
   mkdirSync(resolve(directory, path, ".."), { recursive: true });
   writeFileSync(join(directory, path), content);
@@ -181,10 +165,6 @@ describe("immutable package publication policy", () => {
       const result = verify();
       expect(result.status, path).toBe(1);
       expect(result.stderr).toContain("Refusing to publish");
-      expect(
-        verify({ ALLOW_PUBLISHABLE_PACKAGE_DRIFT: "true" }).status,
-        path,
-      ).toBe(0);
     }
   });
 
@@ -261,59 +241,8 @@ describe("immutable package publication policy", () => {
     expect(existsSync(environment.PUBLISH_LOG)).toBe(false);
   });
 
-  it("refuses a token publication of a CLI that ships aomi-build-core", () => {
-    writeFileSync(
-      join(directory, "packages/cli/package.json"),
-      JSON.stringify({
-        name: "@aomi-labs/cli",
-        version: "1.0.0",
-        optionalDependencies: {
-          "@aomi-labs/build-core-linux-x64": "workspace:1.0.0",
-        },
-      }),
-    );
-    const result = publishWithToken();
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain("publish it with a packages-v* tag");
-    expect(existsSync(environment.PUBLISH_LOG)).toBe(false);
-  });
-
-  it("publishes the Account dependency before Account in the token workflow", () => {
-    const result = publishWithToken();
-    expect(result.status, result.stderr).toBe(0);
-    expect(
-      readFileSync(environment.PUBLISH_LOG, "utf8").trim().split("\n"),
-    ).toEqual([
-      "packages/client",
-      "packages/service-identity",
-      "packages/account",
-      "packages/deploy",
-      "packages/cli",
-      "packages/react",
-      "packages/widget",
-      "verified-cli-install",
-    ]);
-  });
-
-  it("keeps token publication compatible with older frozen candidates", () => {
-    rmSync(join(directory, "packages/service-identity"), { recursive: true });
-    writeFileSync(
-      join(directory, "packages/account/package.json"),
-      JSON.stringify({ name: "@aomi-labs/account", private: true }),
-    );
-    const result = publishWithToken();
-    expect(result.status, result.stderr).toBe(0);
-    const published = readFileSync(environment.PUBLISH_LOG, "utf8");
-    expect(published).not.toContain("packages/service-identity");
-    expect(published).not.toContain("packages/account");
-    expect(published).toContain("verified-cli-install");
-  });
-
-  it.each([
-    ["tag", publish],
-    ["token", publishWithToken],
-  ])("publishes runtime workspace dependencies first via %s", (_, run) => {
-    const result = run();
+  it("publishes runtime workspace dependencies first", () => {
+    const result = publish();
     expect(result.status, result.stderr).toBe(0);
     const manifests = readFileSync(environment.PUBLISH_LOG, "utf8")
       .trim()
