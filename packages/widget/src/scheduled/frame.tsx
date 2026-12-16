@@ -1,6 +1,17 @@
 "use client";
 
-import { useEffect, useState, useMemo, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Dispatch,
+  type MutableRefObject,
+  type ReactNode,
+  type SetStateAction,
+} from "react";
+import type { ScheduledThreadView } from "@aomi-labs/client";
 import { useAomiRuntime, useDisplayQuery } from "@aomi-labs/react";
 import { useWidgetStorage } from "@/lib/widget-storage";
 import { SidebarInset } from "@/ui/sidebar";
@@ -10,24 +21,36 @@ import { ScheduledView } from "./view";
 
 type Selection = { owner: string; chat: string; id?: string; run?: string };
 
-export function ScheduledFrame({
+type SyncedState = {
+  chat: string;
+  tasks?: ScheduledThreadView[];
+  fetching: boolean;
+  error: boolean;
+  count?: number;
+  unread: boolean;
+};
+
+function ScheduledSync({
   viewer,
-  chat,
-  children,
+  page,
+  chatRef,
+  refreshRef,
+  onSync,
 }: {
-  viewer?: string;
-  chat: ReactNode;
-  children: ReactNode;
+  viewer: string;
+  page?: Selection;
+  chatRef: MutableRefObject<string>;
+  refreshRef: MutableRefObject<() => void>;
+  onSync: Dispatch<SetStateAction<SyncedState | undefined>>;
 }) {
   const runtime = useAomiRuntime();
   const storage = useWidgetStorage();
-  const [page, setPage] = useState<Selection>();
   const active =
     !!page && page.owner === viewer && page.chat === runtime.currentThreadId;
   const { data, dataUpdatedAt, isError, isFetching, refetch } = useDisplayQuery(
     {
       resource: "scheduled",
-      enabled: !!viewer,
+      enabled: true,
       staleTime: 0,
       fetcher: async (signal) =>
         (await runtime.account.listScheduled(signal)).scheduled_threads,
@@ -56,12 +79,17 @@ export function ScheduledFrame({
       missingId = run.thread_id;
   }
   const key = `scheduled.seen.${viewer}`;
+  const unread = !active && latest > Number(storage.get(key));
+  const count = data ? activeCount : undefined;
+  useEffect(() => {
+    chatRef.current = runtime.currentThreadId;
+    refreshRef.current = () => void refetch();
+  }, [chatRef, refreshRef, runtime.currentThreadId, refetch]);
   useEffect(() => {
     if (active && latest) storage.set(key, String(latest));
   }, [active, latest, key, storage]);
   const shouldPoll = active || activeCount > 0;
   useEffect(() => {
-    if (!viewer) return;
     if (report || active) void refetch();
     if (!shouldPoll) return;
     const timer = setInterval(() => {
@@ -74,26 +102,78 @@ export function ScheduledFrame({
   useEffect(() => {
     if (missingId && !isRunning) void refreshThread?.().catch(() => {});
   }, [missingId, dataUpdatedAt, isRunning, refreshThread]);
-  const close = () => setPage(undefined);
-  const open = (id?: string, run?: string) => {
-    if (viewer)
-      setPage({ owner: viewer, chat: runtime.currentThreadId, id, run });
-  };
+  useEffect(() => {
+    const next: SyncedState = {
+      chat: runtime.currentThreadId,
+      tasks: data,
+      fetching: isFetching,
+      error: isError,
+      count,
+      unread,
+    };
+    onSync((prev) =>
+      prev &&
+      prev.chat === next.chat &&
+      prev.tasks === next.tasks &&
+      prev.fetching === next.fetching &&
+      prev.error === next.error &&
+      prev.count === next.count &&
+      prev.unread === next.unread
+        ? prev
+        : next,
+    );
+  }, [
+    runtime.currentThreadId,
+    data,
+    isFetching,
+    isError,
+    count,
+    unread,
+    onSync,
+  ]);
+  return null;
+}
+
+export function ScheduledFrame({
+  viewer,
+  chat,
+  children,
+}: {
+  viewer?: string;
+  chat: ReactNode;
+  children: ReactNode;
+}) {
+  const [page, setPage] = useState<Selection>();
+  const [state, setState] = useState<SyncedState>();
+  const chatRef = useRef("");
+  const refreshRef = useRef<() => void>(() => {});
+  const active =
+    !!viewer && !!page && page.owner === viewer && page.chat === state?.chat;
+  const close = useCallback(() => setPage(undefined), []);
+  const open = useCallback(
+    (id?: string, run?: string) => {
+      if (viewer) setPage({ owner: viewer, chat: chatRef.current, id, run });
+    },
+    [viewer],
+  );
+  const refresh = useCallback(() => refreshRef.current(), []);
+  const count = viewer ? state?.count : undefined;
+  const unread = viewer ? (state?.unread ?? false) : false;
+  const contextValue = useMemo(
+    () => (viewer ? { open, close, refresh, active, count, unread } : null),
+    [viewer, open, close, refresh, active, count, unread],
+  );
   return (
-    <ScheduledContext.Provider
-      value={
-        viewer
-          ? {
-              open,
-              close,
-              refresh: refetch,
-              active,
-              count: data ? activeCount : undefined,
-              unread: !active && latest > Number(storage.get(key)),
-            }
-          : null
-      }
-    >
+    <ScheduledContext.Provider value={contextValue}>
+      {viewer && (
+        <ScheduledSync
+          viewer={viewer}
+          page={page}
+          chatRef={chatRef}
+          refreshRef={refreshRef}
+          onSync={setState}
+        />
+      )}
       {children}
       <SidebarInset
         className={
@@ -105,9 +185,9 @@ export function ScheduledFrame({
       {active && (
         <SidebarInset className="@container min-h-0 min-w-0">
           <ScheduledView
-            tasks={data}
-            fetching={isFetching}
-            error={isError}
+            tasks={state?.tasks}
+            fetching={state?.fetching ?? false}
+            error={state?.error ?? false}
             id={page.id}
             run={page.run}
           />
