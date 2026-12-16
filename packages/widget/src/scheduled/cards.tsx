@@ -1,20 +1,12 @@
 "use client";
 
-import { createContext, useContext, useEffect } from "react";
+import { useContext, useEffect } from "react";
 import type { SpawnedThreadCompletedEvent } from "@aomi-labs/client";
 import { AomiButton } from "@/ui/aomi/button";
 import { asFiniteNumber, asString } from "@aomi-labs/client/trace";
 import { ListGroup, ListRow } from "@/ui/aomi/list-group";
+import { ScheduledContext } from "./frame";
 import { cadence, localTime } from "./model";
-
-export const ScheduledContext = createContext<{
-  open: (id?: string, run?: string) => void;
-  close: () => void;
-  refresh: () => void;
-  active: boolean;
-  count?: number;
-  unread: boolean;
-} | null>(null);
 
 export function ScheduledCard({
   result,

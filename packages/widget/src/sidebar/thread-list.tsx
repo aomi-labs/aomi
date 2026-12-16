@@ -37,7 +37,7 @@ import {
 import type { ThreadOrigin } from "@aomi-labs/client";
 
 import { useOptionalAomiRuntime } from "@aomi-labs/react";
-import { ScheduledContext } from "@/scheduled/cards";
+import { ScheduledContext } from "@/scheduled/frame";
 import { Tag } from "@/ui/aomi/status-pill";
 import { Button } from "@/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
@@ -50,17 +50,16 @@ import {
   sidebarRowClass,
 } from "@/ui/aomi/sidebar-recipes";
 
-/** Closes the mobile sidebar sheet; the desktop sidebar stays as it is.
- * Opening a chat also leaves the current page. */
-function useCloseMobileSidebar() {
+function useSidebarNavigation() {
   const sidebar = useOptionalSidebar();
   const portfolio = useOptionalPortfolio();
   const scheduled = useContext(ScheduledContext);
-  return () => {
+  function leavePage() {
     scheduled?.close();
     portfolio?.closePage();
     if (sidebar?.isMobile) sidebar.setOpenMobile(false);
-  };
+  }
+  return { scheduled, portfolio, leavePage };
 }
 
 export { sidebarRowClass };
@@ -80,13 +79,13 @@ export const ThreadList: FC = () => {
 };
 
 const ThreadListNew: FC = () => {
-  const closeMobileSidebar = useCloseMobileSidebar();
+  const { leavePage } = useSidebarNavigation();
   return (
     <ThreadListPrimitive.New asChild>
       <button
         type="button"
         data-testid={testIds.newChat}
-        onClick={closeMobileSidebar}
+        onClick={leavePage}
         className={cn(
           "aui-thread-list-new",
           sidebarNewClass,
@@ -101,17 +100,16 @@ const ThreadListNew: FC = () => {
 };
 
 const ScheduledRow: FC = () => {
-  const scheduled = useContext(ScheduledContext);
-  const closeMobileSidebar = useCloseMobileSidebar();
+  const { scheduled, leavePage } = useSidebarNavigation();
   if (!scheduled) return null;
   return (
     <button
       type="button"
       className={cn(sidebarNewClass, "max-md:type-body max-md:h-11")}
-      data-active={scheduled.active || undefined}
-      aria-current={scheduled.active ? "page" : undefined}
+      data-active={scheduled.page ? "true" : undefined}
+      aria-current={scheduled.page ? "page" : undefined}
       onClick={() => {
-        closeMobileSidebar();
+        leavePage();
         scheduled.open();
       }}
     >
@@ -131,9 +129,7 @@ const ScheduledRow: FC = () => {
 };
 
 const PortfolioRow: FC = () => {
-  const portfolio = useOptionalPortfolio();
-  const scheduled = useContext(ScheduledContext);
-  const sidebar = useOptionalSidebar();
+  const { portfolio, leavePage } = useSidebarNavigation();
   if (!portfolio) return null;
   return (
     <button
@@ -142,9 +138,8 @@ const PortfolioRow: FC = () => {
       data-active={portfolio.open ? "true" : undefined}
       aria-current={portfolio.open ? "page" : undefined}
       onClick={() => {
-        scheduled?.close();
+        leavePage();
         portfolio.openPage();
-        if (sidebar?.isMobile) sidebar.setOpenMobile(false);
       }}
       className={cn(sidebarNewClass, "max-md:type-body max-md:h-11")}
     >
@@ -224,8 +219,7 @@ const ThreadListRow: FC<{ id: string }> = ({ id }) => {
 
 const ThreadListItem: FC = () => {
   const thread = useThreadListItem();
-  const portfolio = useOptionalPortfolio();
-  const closeMobileSidebar = useCloseMobileSidebar();
+  const { portfolio, scheduled, leavePage } = useSidebarNavigation();
   const runtime = useOptionalAomiRuntime();
   const saved = runtime?.isRemoteThread?.(thread.id) !== false;
   const metadata = runtime?.getThreadMetadata(thread.id);
@@ -295,7 +289,7 @@ const ThreadListItem: FC = () => {
 
   return (
     <ThreadListItemPrimitive.Root
-      {...(portfolio?.open
+      {...(portfolio?.open || scheduled?.page
         ? { "data-active": undefined, "aria-current": undefined }
         : {})}
       data-thread-id={thread.id}
@@ -361,7 +355,7 @@ const ThreadListItem: FC = () => {
       ) : (
         <>
           <ThreadListItemPrimitive.Trigger
-            onClick={closeMobileSidebar}
+            onClick={leavePage}
             className="aui-thread-list-item-trigger relative flex min-w-0 flex-1 items-center gap-2 py-2 pl-4 pr-1 text-start max-md:py-2.5"
           >
             {/* The dot pulses while Aomi works and turns amber for pending
