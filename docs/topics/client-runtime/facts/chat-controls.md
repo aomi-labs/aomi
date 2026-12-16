@@ -178,3 +178,12 @@ as a UI specification.
 
 Wallet, token, position and package mentions supply context. A mention alone
 does not activate a package. The model can load it when needed.
+
+## Scheduled tasks
+
+Signed-in viewers open Scheduled below New chat. The account transport reads
+`/api/account/scheduled-intents` and each task's `/runs` history. A run opens
+as a read-only transcript without switching the active conversation. The
+widget stores the latest seen completion time per viewer. A durable
+`spawned_thread_completed` event adds a report to the originating chat.
+Deleting a schedule requires confirmation.

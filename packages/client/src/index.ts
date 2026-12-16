@@ -1,5 +1,6 @@
 // ======================================================================// Client
 // ======================================================================
+export type { ScheduledRun, ScheduledThreadView } from "./account/scheduled";
 export { AomiClient, secretNamesFrom } from "./client";
 export {
   AccountCreditsTransport,
@@ -53,6 +54,7 @@ export type {
   SessionPage,
   StartTurnIntent,
   TaskActivityEvent,
+  SpawnedThreadCompletedEvent,
   TaskCompletedEvent,
   TaskPhaseEvent,
   TaskStartedEvent,

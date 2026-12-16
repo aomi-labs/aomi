@@ -47,3 +47,40 @@ describe("shared account graph transport", () => {
     } satisfies Partial<AccountGraphApiError>);
   });
 });
+
+it("reads account schedules and sends CSRF intent when deleting an encoded job id", async () => {
+  const job = {
+    id: "id/1",
+    paused: false,
+    retired: null,
+    next_run_at: 100,
+    last_run: null,
+  };
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ scheduled_threads: [job] }))
+    .mockResolvedValueOnce(Response.json(job))
+    .mockResolvedValueOnce(Response.json({ runs: [] }))
+    .mockResolvedValueOnce(Response.json({ deleted: true }));
+  const { account } = new AomiClient({
+    baseUrl: "https://aomi.chat",
+    fetch,
+    getAccountBearer: async () => "session",
+  });
+  expect(await account.listScheduled()).toEqual({ scheduled_threads: [job] });
+  expect(await account.getScheduled(job.id)).toEqual(job);
+  expect(await account.listScheduledRuns(job.id)).toEqual({ runs: [] });
+  expect(await account.deleteScheduled(job.id)).toEqual({ deleted: true });
+  const path = "/api/account/scheduled-intents";
+  expect(
+    fetch.mock.calls.map(([url, init]) => [new URL(url).pathname, init.method]),
+  ).toEqual([
+    [path, "GET"],
+    [path + "/id%2F1", "GET"],
+    [path + "/id%2F1/runs", "GET"],
+    [path + "/id%2F1", "DELETE"],
+  ]);
+  const headers = new Headers(fetch.mock.calls[3][1].headers);
+  expect(headers.get("Authorization")).toBe("Bearer session");
+  expect(headers.get("X-Aomi-CSRF")).toBe("1");
+});

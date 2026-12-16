@@ -43,6 +43,8 @@ import { MarkdownText } from "./markdown-text";
 import { ToolFallback } from "./tool-fallback";
 import { ReplySendBlocked } from "./reply-prompts";
 import { AssistantTurnParts } from "./assistant-turn-parts";
+import { ReportCard } from "@/scheduled/cards";
+import type { SpawnedThreadCompletedEvent } from "@aomi-labs/client";
 import { workLimitNotice } from "./notice-codes";
 import { expandPositions } from "@/composer/capability-composer/positions";
 import { QuestionDock } from "@/composer/question/question-dock";
@@ -739,6 +741,7 @@ const AssistantMessageBody = memo(function AssistantMessageBody({
   const isLast = useMessage((state) => state.isLast);
   const notice = useMessage((state) => state.metadata?.custom) as
     | {
+        aomiReport?: SpawnedThreadCompletedEvent;
         aomiNoticeKind?: string;
         aomiNoticeTitle?: string;
         aomiNoticeCode?: string;
@@ -760,6 +763,15 @@ const AssistantMessageBody = memo(function AssistantMessageBody({
     [isBeingSent],
   );
 
+  if (notice?.aomiReport) {
+    return (
+      <MessagePrimitive.Root className="mx-auto w-full max-w-[var(--thread-max-width)] py-4">
+        <AssistantMessageRow showMark>
+          <ReportCard report={notice.aomiReport} />
+        </AssistantMessageRow>
+      </MessagePrimitive.Root>
+    );
+  }
   // Billing is a status of the preceding work. It has no author, timestamp
   // or message actions. Older notices stay readable without a stale CTA.
   if (isNotice && (noticeKind === "payment_required" || pause?.billing)) {

@@ -3,8 +3,19 @@ import type { components } from "../generated/agent-v1/types";
 type Schemas = components["schemas"];
 
 export type MessageEvent = Schemas["MessageEvent"];
-export type Event = Schemas["ConcreteEvent"];
-export type EventPage = Schemas["EventPage"];
+export type SpawnedThreadCompletedEvent = Schemas["EventMeta"] & {
+  type: "spawned_thread_completed";
+  child_thread_id: string;
+  origin_thread_id: string;
+  cron_job_id: string;
+  agent: string;
+  final_text: string | null;
+  completed: boolean;
+};
+export type Event = Schemas["ConcreteEvent"] | SpawnedThreadCompletedEvent;
+export type EventPage = Omit<Schemas["EventPage"], "events"> & {
+  events: Event[];
+};
 export type TurnStateChangedEvent = Schemas["TurnStateChangedEvent"];
 export type ToolUpdateEvent = Schemas["ToolUpdateEvent"];
 export type ToolCompleteEvent = Schemas["ToolCompleteEvent"];

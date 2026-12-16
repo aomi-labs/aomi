@@ -26,7 +26,8 @@ import { Thread } from "@/thread/thread";
 import { useShallowStable } from "@/lib/use-shallow-stable";
 import { ThreadListSidebar } from "@/sidebar/thread-list-sidebar";
 import type { SidebarProduct } from "@/sidebar/product-switcher";
-import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/ui/sidebar";
+import { ScheduledFrame } from "@/scheduled/frame";
+import { SidebarProvider, SidebarTrigger } from "@/ui/sidebar";
 import { NotificationToaster } from "./notification";
 import { ControlBar, type ControlBarProps } from "@/controls";
 import type { WalletAccountMenuOptions } from "@/account/account-menu-types";
@@ -245,19 +246,21 @@ const Root: FC<RootProps> = ({
                     )}
                     style={frameStyle}
                   >
-                    {showSidebar && (
-                      <ThreadListSidebar
-                        walletPosition={walletPosition}
-                        walletFamilies={walletFamilies}
-                        walletConnectLabel={walletConnectLabel}
-                        walletAccountMenu={walletAccountMenu}
-                        products={products}
-                        currentProductId={currentProductId}
-                      />
-                    )}
-                    <SidebarInset className="@container relative flex min-h-0 flex-col">
-                      {children}
-                    </SidebarInset>
+                    <ScheduledFrame
+                      viewer={account?.kind === "user" ? account.id : undefined}
+                      chat={children}
+                    >
+                      {showSidebar && (
+                        <ThreadListSidebar
+                          walletPosition={walletPosition}
+                          walletFamilies={walletFamilies}
+                          walletConnectLabel={walletConnectLabel}
+                          walletAccountMenu={walletAccountMenu}
+                          products={products}
+                          currentProductId={currentProductId}
+                        />
+                      )}
+                    </ScheduledFrame>
                   </div>
                 </SidebarProvider>
               </OptionalPortfolio>
