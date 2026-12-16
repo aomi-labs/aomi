@@ -1,4 +1,5 @@
 import type { EdgeEnv } from "../env";
+import { admission } from "../kernel/pool";
 import { config } from "../kernel/config";
 import type { CorsPolicy } from "../kernel/cors";
 import type { HeaderPolicy } from "../kernel/proxy";
@@ -215,12 +216,12 @@ function one(
  * signals, and /api/_internal/* is control-plane traffic about an agent that must
  * reach a backend even while the agent is loaded nowhere.
  */
-function backend(
+async function backend(
   name: RouteName,
   url: URL,
   env: EdgeEnv,
-): Route | null {
-  const origins = config(env).pool;
+): Promise<Route> {
+  const origins = await admission(env);
   const agent =
     name === "api" && !url.pathname.startsWith("/api/_internal/")
       ? url.searchParams.get("agent")
@@ -232,10 +233,10 @@ function backend(
   };
 }
 
-export function resolveRoute(
+export async function resolveRoute(
   url: URL,
   env: EdgeEnv,
-): Route | null {
+): Promise<Route | null> {
   const cfg = config(env);
   const { pathname, search } = url;
   const payment = PAYMENT_ROUTES.find(([path]) => path.test(pathname));

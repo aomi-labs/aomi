@@ -168,7 +168,7 @@ async function toBackend(
           delegated: callerClaims(principal),
         })
       : undefined;
-  const targets = apiOrigins(request, ctx.env, pathname).map((origin) => {
+  const targets = (await apiOrigins(request, ctx.env, pathname)).map((origin) => {
     const url = target(origin, pathname, search);
     return url;
   });

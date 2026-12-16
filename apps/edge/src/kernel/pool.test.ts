@@ -29,3 +29,12 @@ it("re-reads admission on reconnect and fails closed on empty, invalid or unavai
     vi.unstubAllGlobals();
   }
 });
+
+it("never asks for backend admission on unrelated routes", async () => {
+  const fetch = vi.fn(async () => new Response(null, { status: 503 }));
+  const env = { FLEET: { fetch }, API_SERVER_ORIGIN: "https://agent.example" };
+  for (const path of ["/.well-known/x402", "/unknown"]) {
+    await worker.fetch(new Request("https://api.aomi.dev" + path), env, { waitUntil() {} });
+  }
+  expect(fetch).not.toHaveBeenCalled();
+});

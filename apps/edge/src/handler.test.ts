@@ -88,8 +88,8 @@ describe("route resolution", () => {
     expect(response.status).toBe(200);
   });
 
-  it("keeps /api paths intact for backend", () => {
-    const route = resolveRoute(
+  it("keeps /api paths intact for backend", async () => {
+    const route = await resolveRoute(
       new URL("https://api-staging.aomi.dev/api/chat"),
       env,
     );
@@ -99,8 +99,8 @@ describe("route resolution", () => {
     expect(route?.name).toBe("api");
   });
 
-  it("exposes only the admitted API Server routes", () => {
-    const route = resolveRoute(
+  it("exposes only the admitted API Server routes", async () => {
+    const route = await resolveRoute(
       new URL("https://api-staging.aomi.dev/v1/run?trace=one"),
       env,
     );
@@ -110,35 +110,35 @@ describe("route resolution", () => {
     expect(route?.name).toBe("builds");
     expect(route?.targets.slice(1)).toEqual([]);
     for (const path of ["/v1/task/build", "/v1/task/openapi.json", "/openapi.json", "/.well-known/agent.json", "/v1/runs"])
-      expect(resolveRoute(new URL(`https://api-staging.aomi.dev${path}`), env), path).toBeNull();
+      expect(await resolveRoute(new URL(`https://api-staging.aomi.dev${path}`), env), path).toBeNull();
     expect(
-      resolveRoute(
+      (await resolveRoute(
         new URL("https://api.aomi.dev/v1/catalog?q=swap"),
         productionEnv,
-      )?.targets[0].toString(),
+      ))?.targets[0].toString(),
     ).toBe("https://agent-2.aomi.dev/v1/catalog?q=swap");
     expect(
-      resolveRoute(new URL("https://api.aomi.dev/v1/run"), {
+      await resolveRoute(new URL("https://api.aomi.dev/v1/run"), {
         ...productionEnv,
         API_SERVER_ORIGIN: "",
       }),
     ).toBeNull();
     expect(
-      resolveRoute(
+      await resolveRoute(
         new URL("https://api.aomi.dev/.well-known/jwks.json"),
         productionEnv,
       ),
     ).toBeNull();
     expect(
-      resolveRoute(
+      await resolveRoute(
         new URL("https://api.aomi.dev/.well-known/other.json"),
         productionEnv,
       ),
     ).toBeNull();
   });
 
-  it("forwards /metrics to backend", () => {
-    const route = resolveRoute(
+  it("forwards /metrics to backend", async () => {
+    const route = await resolveRoute(
       new URL("https://api-staging.aomi.dev/metrics"),
       env,
     );
@@ -148,8 +148,8 @@ describe("route resolution", () => {
     expect(route?.name).toBe("health");
   });
 
-  it("forwards registered Telegram webhooks through the backend api route", () => {
-    const route = resolveRoute(
+  it("forwards registered Telegram webhooks through the backend api route", async () => {
+    const route = await resolveRoute(
       new URL("https://api.aomi.dev/api/bots/telegram/secret-123?update_id=1"),
       productionEnv,
     );
@@ -159,24 +159,24 @@ describe("route resolution", () => {
     expect(route?.name).toBe("api");
   });
 
-  it("admits exactly the One Aomi HTTP mirror, with each path's methods", () => {
+  it("admits exactly the One Aomi HTTP mirror, with each path's methods", async () => {
     const mirrorEnv = { API_SERVER_ORIGIN: "https://api-server.example" };
     const id = "bld_00000000000000000000000000000001";
-    const methods = (path: string) =>
-      resolveRoute(new URL(`https://api.example${path}`), mirrorEnv)?.methods;
-    expect(methods("/v1/catalog")).toEqual(["GET", "HEAD", "OPTIONS"]);
+    const methods = async (path: string) =>
+      (await resolveRoute(new URL(`https://api.example${path}`), mirrorEnv))?.methods;
+    expect(await methods("/v1/catalog")).toEqual(["GET", "HEAD", "OPTIONS"]);
     for (const path of [
       "/v1/catalog/dsl",
       "/v1/catalog/swap_prepare",
       "/v1/catalog/aomi/swap/swap_prepare",
     ]) {
-      expect(methods(path)).toEqual(["GET", "HEAD", "OPTIONS"]);
+      expect(await methods(path)).toEqual(["GET", "HEAD", "OPTIONS"]);
     }
-    expect(methods("/v1/catalog/aomi/jupiter")).toEqual(["GET", "HEAD", "OPTIONS"]);
-    expect(methods("/v1/run")).toEqual(["POST", "OPTIONS"]);
-    expect(methods(`/v1/builds/${id}`)).toEqual(["GET", "HEAD", "OPTIONS"]);
-    expect(methods(`/v1/builds/${id}/retrieve`)).toEqual(["POST", "OPTIONS"]);
-    expect(methods(`/v1/builds/${id}/commit`)).toEqual(["POST", "OPTIONS"]);
+    expect(await methods("/v1/catalog/aomi/jupiter")).toEqual(["GET", "HEAD", "OPTIONS"]);
+    expect(await methods("/v1/run")).toEqual(["POST", "OPTIONS"]);
+    expect(await methods(`/v1/builds/${id}`)).toEqual(["GET", "HEAD", "OPTIONS"]);
+    expect(await methods(`/v1/builds/${id}/retrieve`)).toEqual(["POST", "OPTIONS"]);
+    expect(await methods(`/v1/builds/${id}/commit`)).toEqual(["POST", "OPTIONS"]);
     for (const path of [
       "/v1/catalog/aomi/jupiter/swap/extra",
       "/v1/builds/not-a-build",
@@ -184,7 +184,7 @@ describe("route resolution", () => {
       `/v1/builds/${id}/execute`,
       "/v1/builds",
     ])
-      expect(methods(path), path).toBeUndefined();
+      expect(await methods(path), path).toBeUndefined();
   });
 });
 
@@ -706,8 +706,8 @@ describe("manager cutover routing", () => {
     MANAGER_ORIGIN: "https://manager-staging-tunnel.aomi.dev",
   };
 
-  it("is inert while MANAGER_ORIGIN is unset", () => {
-    const route = resolveRoute(
+  it("is inert while MANAGER_ORIGIN is unset", async () => {
+    const route = await resolveRoute(
       new URL("https://api-staging.aomi.dev/api/platforms/community/deploy"),
       env,
     );
@@ -716,7 +716,7 @@ describe("manager cutover routing", () => {
     );
   });
 
-  it("moves manager-owned routes to MANAGER_ORIGIN when set", () => {
+  it("moves manager-owned routes to MANAGER_ORIGIN when set", async () => {
     for (const path of [
       "/api/platforms",
       "/api/platforms/community/activate",
@@ -731,7 +731,7 @@ describe("manager cutover routing", () => {
       "/api/account/channels/channel-42",
       "/api/integrations/github-app/builder/agents/42/agent-key",
     ]) {
-      const route = resolveRoute(
+      const route = await resolveRoute(
         new URL(`https://api-staging.aomi.dev${path}`),
         managerEnv,
       );
@@ -743,7 +743,7 @@ describe("manager cutover routing", () => {
     }
   });
 
-  it("keeps non-manager routes on the backend", () => {
+  it("keeps non-manager routes on the backend", async () => {
     for (const path of [
       "/api/not-manager/42/detail",
       "/api/platforms/community/deploy",
@@ -754,7 +754,7 @@ describe("manager cutover routing", () => {
       "/api/account/channels/channel_1/extra",
       "/api/account/providers/para/agent-wallet",
     ]) {
-      const route = resolveRoute(
+      const route = await resolveRoute(
         new URL(`https://api-staging.aomi.dev${path}`),
         managerEnv,
       );
@@ -1031,7 +1031,7 @@ describe("payment edge", () => {
       `/v1/account/credits/funding-events/${id}/fulfill`,
     ]) {
       expect(
-        resolveRoute(new URL(`https://api.aomi.dev${path}`), paymentEnv),
+        await resolveRoute(new URL(`https://api.aomi.dev${path}`), paymentEnv),
       ).toBeNull();
     }
   });

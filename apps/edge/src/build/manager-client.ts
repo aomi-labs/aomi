@@ -1,7 +1,6 @@
 import { ManagerClient } from "@aomi-labs/internal";
 
 import { edgeService, EDGE_SERVICE_NAME } from "../identity";
-import { config } from "../kernel/config";
 import { EdgeError, minted } from "../kernel/errors";
 import { apiOrigins, isManagerPath } from "../kernel/manager";
 import { target } from "../kernel/proxy";
@@ -12,15 +11,10 @@ import type { BuildContext } from "./context";
 const SERVICE_BEARER_TTL_SECONDS = 5 * 60;
 
 /** Resolve the actual endpoint: manager control plane or backend-owned vault. */
-export function apiOrigin(request: Request, ctx: BuildContext, pathname: string): string {
-  const [origin] = apiOrigins(request, ctx.env, pathname);
+export async function apiOrigin(request: Request, ctx: BuildContext, pathname: string): Promise<string> {
+  const [origin] = await apiOrigins(request, ctx.env, pathname);
   if (!origin) throw new EdgeError(503, "fleet_unavailable");
   return origin;
-}
-
-/** The backend the CLI's `sdk fix` hint names; the first origin of the pool. */
-export function sdkBackendUrl(ctx: BuildContext): string {
-  return config(ctx.env).pool[0] ?? "";
 }
 
 /**
@@ -81,14 +75,14 @@ export async function managerClient(request: Request, ctx: BuildContext, caller?
     // The client assembles paths here; its fetch adapter selects their upstream.
     url: ctx.buildOrigin,
     bearer: accessToken,
-    fetch: (input, init) => {
+    fetch: async (input, init) => {
       // The bearer must never follow a redirect to another host.
       const outgoing = new Request(input, { ...init, redirect: "manual" });
       const url = new URL(outgoing.url);
       // Answered here as the upstream would, so the client reports an ordinary 403.
       if (key && !isManagerPath(url.pathname))
         return Promise.resolve(Response.json({ error: "api_key_not_allowed" }, { status: 403 }));
-      const upstream = target(apiOrigin(request, ctx, url.pathname), url.pathname, url.search);
+      const upstream = target(await apiOrigin(request, ctx, url.pathname), url.pathname, url.search);
       return ctx.fetchImpl(new Request(upstream, outgoing), { cache: "no-store" });
     },
   });

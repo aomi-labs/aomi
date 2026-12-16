@@ -1,3 +1,4 @@
+import { admission } from "./pool";
 import type { EdgeEnv } from "../env";
 import { config } from "./config";
 import { publicRead, withCors } from "./cors";
@@ -39,7 +40,7 @@ export async function publicIcon(
   try {
     const icon = await proxy(
       request,
-      (env.admitted ?? []).map((origin) => target(origin, pathname)),
+      (await admission(env)).map((origin) => target(origin, pathname)),
       { fetchImpl, headers: HEADERS },
     );
     return withCors(publicRead(), request, icon, config(env));

@@ -3,7 +3,7 @@ import type { EdgeEnv } from "../env";
 // No isolate cache. A withdrawn origin must disappear on the next request.
 // A failed read leaves independent Edge and service routes available.
 export async function admission(env: EdgeEnv): Promise<string[]> {
-  if (!env.FLEET) return [];
+  if (!env.FLEET) return env.admitted ?? [];
   try {
     const response = await env.FLEET.fetch(new Request("https://fleet/origins", {
       signal: AbortSignal.timeout(1500),

@@ -4,7 +4,6 @@
 import { setAccountInternalFailureObserver } from "@aomi-labs/account/observability";
 import { setBetterAuthFailureObserver } from "@aomi-labs/account/better-auth";
 
-import { admission } from "./kernel/pool";
 import { handleRequest, type EdgeEnv } from "./handler";
 
 export { handleRequest } from "./handler";
@@ -28,6 +27,6 @@ setBetterAuthFailureObserver(({ error, status }) => {
 
 export default {
   async fetch(request: Request, env: EdgeEnv, ctx: WaitUntil): Promise<Response> {
-    return handleRequest(request, { ...env, admitted: await admission(env) }, undefined, undefined, (promise) => ctx.waitUntil(promise));
+    return handleRequest(request, env, undefined, undefined, (promise) => ctx.waitUntil(promise));
   },
 };

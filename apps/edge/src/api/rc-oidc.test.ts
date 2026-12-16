@@ -210,12 +210,12 @@ describe("rc identity gating", () => {
     expect(rcOidcConfig({ ...env, RC_OIDC_WORKFLOWS: undefined })).toBeNull();
   });
 
-  it("routes agent REST only on rc", () => {
+  it("routes agent REST only on rc", async () => {
     const route = (e: EdgeEnv, host: string, path: string) => resolveRoute(new URL(`https://${host}${path}`), e);
-    expect(route(env, "api-rc.aomi.dev", "/v1/agent/chat")?.name).toBe("agent");
-    expect(route(env, "api-rc.aomi.dev", "/v1/agent/chat/abc/stream")?.name).toBe("agent");
+    expect((await route(env, "api-rc.aomi.dev", "/v1/agent/chat"))?.name).toBe("agent");
+    expect((await route(env, "api-rc.aomi.dev", "/v1/agent/chat/abc/stream"))?.name).toBe("agent");
     const production = { ...env, EDGE_TOPOLOGY: "production" as const };
-    expect(route(production, "api.aomi.dev", "/v1/agent/chat")).toBeNull();
+    expect(await route(production, "api.aomi.dev", "/v1/agent/chat")).toBeNull();
   });
 
   it("answers the token route with 404 off rc and forwards agent calls with the caller's bearer only", async () => {

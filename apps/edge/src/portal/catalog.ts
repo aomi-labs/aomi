@@ -1,4 +1,5 @@
 import { sha256Hex } from "../kernel/crypto";
+import { admission } from "../kernel/pool";
 import type { EdgeEnv } from "../env";
 import type { FetchLike } from "../kernel/proxy";
 
@@ -153,7 +154,7 @@ export async function servePublicCatalog(
     (request.method !== "GET" && request.method !== "HEAD")
   )
     return Response.json({ error: "not_found" }, { status: 404 });
-  const [origin] = env.admitted ?? [];
+  const [origin] = await admission(env);
   return origin
     ? publicCatalog(request, kind, origin, fetchImpl)
     : Response.json({ error: "catalog_unavailable" }, { status: 503 });
