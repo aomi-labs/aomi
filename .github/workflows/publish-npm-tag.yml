@@ -40,6 +40,13 @@ jobs:
   publish:
     needs: build-core
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      # npm Trusted Publishing: npm trades this job's OIDC token for a
+      # short-lived publish token and signs provenance. Each package's
+      # trusted publisher on npmjs.com names this workflow file.
+      id-token: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -56,6 +63,9 @@ jobs:
           node-version: 22
           package-manager-cache: false
           registry-url: https://registry.npmjs.org
+      # pnpm publish hands the tarball to npm, and Node 22's npm 10 has no
+      # Trusted Publishing; it needs npm 11.5.1 or later.
+      - run: npm install -g npm@11.6.2
       - run: pnpm install --frozen-lockfile
       - uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16 # v4.1.8
         with:
@@ -71,6 +81,5 @@ jobs:
       - run: pnpm run check:package-api
       - name: Publish only the tested package versions
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           GH_TOKEN: ${{ github.token }}
         run: node scripts/publish-tagged-packages.mjs
