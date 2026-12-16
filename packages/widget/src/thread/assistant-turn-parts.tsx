@@ -16,7 +16,7 @@ import {
 } from "@aomi-labs/react";
 import type { Event, TurnState } from "@aomi-labs/client";
 import { buildTraceItems, showToolStep } from "@aomi-labs/client/trace";
-import { transcriptAgent, visibleAgentSteps } from "./working-agent";
+import { transcriptAgent, type AgentRun } from "./working-agent";
 import type { DisplayToolPart } from "./trace-burst";
 import { ReplyPromptsEnabled } from "./reply-prompts";
 import { ScheduledCard } from "@/scheduled/cards";
@@ -113,7 +113,7 @@ function traceWithRetries(
   traceParts: TracePart[],
   delegations: TaskRunState[],
 ) {
-  const rows = buildTraceItems<DisplayToolPart, TaskRunState>(
+  const rows = buildTraceItems<DisplayToolPart, AgentRun>(
     traceParts,
     delegations,
   );
@@ -130,7 +130,7 @@ function traceWithRetries(
       traceItems.push(row);
       continue;
     }
-    const before =
+    const { earlier = [], ...before }: AgentRun =
       previous.run ?? transcriptAgent(previous.agentId, previous.tool);
     const after = row.run ?? transcriptAgent(row.agentId, row.tool);
     previous.tool = row.tool ?? previous.tool;
@@ -138,7 +138,7 @@ function traceWithRetries(
       ...after,
       label: after.label || before.label,
       startedAt: before.startedAt || after.startedAt,
-      steps: [...visibleAgentSteps(before), ...after.steps],
+      earlier: [...earlier, before],
       durationMs:
         after.durationMs == null
           ? undefined

@@ -818,7 +818,11 @@ it("keeps earlier work under one child when it resumes, without folding across a
         label: "Prepare Fluid withdrawal",
         message: "last",
         durationMs: 3000,
-        steps: [{ text: "first" }, { text: "retry" }],
+        earlier: [
+          { callId: "first:1", message: "first" },
+          { callId: "retry:1", message: "retry" },
+        ],
+        steps: [],
       },
     },
   ]);

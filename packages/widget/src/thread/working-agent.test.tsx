@@ -52,42 +52,71 @@ describe("WorkingAgent", () => {
     vi.useRealTimers();
   });
 
-  it.each([1, 2])(
-    "keeps repeated errors independent when the second step has sequence %i",
-    (secondSeq) => {
-      const run = makeRun({
-        steps: ["Read vaults", "Read deposits"].map((topic, i) => ({
+  it("keeps a retry detail open when an earlier invocation gains a late note", () => {
+    const failed = (topic: string) => ({
+      kind: "tool_call" as const,
+      toolName: "portfolio_read",
+      args: { topic, view: "positions" },
+      display: step("Checked", topic, { chips: [status("failed", "Failed")] }),
+      resultPreview: '{"error":"unavailable"}',
+      childSeq: 1,
+    });
+    const first = makeRun({ status: "failed", steps: [failed("Read vaults")] });
+    const retry = makeRun({
+      callId: "call-2",
+      steps: [failed("Read deposits")],
+    });
+    const store = createChatViewStore();
+    const child = (prior: TaskRunState, latest: TaskRunState) => (
+      <ChatViewContext.Provider value={{ threadId: "chat", store }}>
+        <WorkingAgent
+          viewKey="call-1"
+          agentId="a"
+          run={{ ...latest, earlier: [prior] }}
+          active={latest.status === "running"}
+          animate={false}
+        />
+      </ChatViewContext.Provider>
+    );
+    const { container, rerender } = render(child(first, retry));
+    const header = container.querySelector(".aui-working-agent-header")!;
+    expect(header).toHaveTextContent("Failed");
+    fireEvent.click(header);
+    const tools = () => container.querySelectorAll(".aui-working-step-header");
+    expect(tools()).toHaveLength(2);
+    fireEvent.click(tools()[1]!);
+    const late = {
+      ...first,
+      steps: [
+        ...first.steps,
+        {
           kind: "tool_call" as const,
-          toolName: "portfolio_read",
-          args: { topic, view: "positions" },
-          display: step("Checked", topic, {
-            chips: [status("failed", "Failed")],
-          }),
-          resultPreview: '{"error":"unavailable"}',
-          childSeq: i === 0 ? 1 : secondSeq,
-        })),
-      });
-      const { container } = render(
-        <ChatViewContext.Provider
-          value={{ threadId: "chat", store: createChatViewStore() }}
-        >
-          <WorkingAgent
-            viewKey="call-1"
-            agentId="a"
-            run={run}
-            active
-            animate={false}
-          />
-        </ChatViewContext.Provider>,
-      );
-      fireEvent.click(container.querySelector(".aui-working-agent-header")!);
-      const rows = container.querySelectorAll(".aui-working-step-header");
-      expect(rows).toHaveLength(2);
-      fireEvent.click(rows[0]!);
-      expect(rows[0]).toHaveAttribute("aria-expanded", "true");
-      expect(rows[1]).toHaveAttribute("aria-expanded", "false");
-    },
-  );
+          toolName: "thread_return",
+          args: null,
+          resultPreview: "",
+          childSeq: 2,
+        },
+        {
+          kind: "note" as const,
+          text: '{"summary":"[Report](https://example.com)"}',
+          childSeq: 3,
+        },
+      ],
+    };
+    rerender(child(late, retry));
+    expect(tools()[0]).toHaveAttribute("aria-expanded", "false");
+    expect(tools()[1]).toHaveAttribute("aria-expanded", "true");
+    expect(container).toHaveTextContent("[Report](https://example.com)");
+    fireEvent.click(header);
+    rerender(
+      child(
+        late,
+        makeRun({ callId: "call-2", status: "completed", message: "Resolved" }),
+      ),
+    );
+    expect(header).toHaveTextContent("Done");
+    expect(header).not.toHaveTextContent("Failed");
+  });
 
   it("starts collapsed while the run is live", () => {
     const { container } = render(

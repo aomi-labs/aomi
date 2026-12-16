@@ -22,6 +22,8 @@ export type CapabilityHint = {
   id: string;
   label?: string;
   agentName?: string;
+  /** One-based occurrences among tags sharing the same asset label. */
+  tagPositions?: number[];
   /** A token: every deployment picked, `<chain>/<address>`; `id` is the first. */
   deployments?: string[];
   /** A portfolio pick carries the holders visible under the selected filters.
@@ -96,6 +98,14 @@ function tokenHoldings(raw: unknown, deployments: readonly string[]) {
   return [...holdings.values()].slice(0, deployments.length * 10);
 }
 
+function tagPositions(raw: unknown) {
+  if (!Array.isArray(raw)) return {};
+  const positions = raw
+    .slice(0, 256)
+    .filter((n): n is number => Number.isSafeInteger(n) && n > 0 && n <= 256);
+  return positions.length ? { tagPositions: positions } : {};
+}
+
 function parseHint(raw: unknown): CapabilityHint | null {
   if (!raw || typeof raw !== "object") return null;
   const candidate = raw as Record<string, unknown>;
@@ -113,6 +123,7 @@ function parseHint(raw: unknown): CapabilityHint | null {
     return {
       kind,
       id,
+      ...tagPositions(candidate.tagPositions),
       ...(label ? { label } : {}),
       ...(pkg ? { package: pkg } : {}),
       ...(candidate.ownership === "controlled" ||
@@ -155,6 +166,7 @@ function parseHint(raw: unknown): CapabilityHint | null {
     return {
       kind,
       id,
+      ...tagPositions(candidate.tagPositions),
       ...(label ? { label } : {}),
       deployments,
       ...(holdings.length ? { holdings } : {}),
@@ -300,6 +312,14 @@ export function appendCapabilityHints(text: string, raw: unknown): string {
       if (keys.length) lines.push(`${prefix}${keys.join(", ")}.`);
     }
   }
+  // Keep the unique asset records above, including their ownership information.
+  // Only ambiguous repeated labels need a separate occurrence order.
+  [...tokens, ...positions].forEach((hint, index) => {
+    if (hint.tagPositions?.length)
+      lines.push(
+        `Asset ${index + 1} tag positions: ${hint.tagPositions.join(", ")}.`,
+      );
+  });
   lines.push(HINTS_END);
   return `${text.trimEnd()}\n\n${lines.join("\n")}`;
 }
@@ -418,6 +438,13 @@ export function extractCapabilityHints(text: string): CapabilityHint[] {
 
   const lines = suffix.split("\n");
   const picks = [...tokenHints(lines), ...positionHints(lines)];
+  for (const line of lines) {
+    const order = /^Asset (\d+) tag positions: ([\d, ]+)\.$/u.exec(line);
+    if (!order) continue;
+    const hint = picks[Number(order[1]) - 1];
+    if (hint)
+      Object.assign(hint, tagPositions(order[2].split(", ", 256).map(Number)));
+  }
   const preferences = HINT_LINES.flatMap(([kind, prefix]) => {
     const line = lines.find((candidate) => candidate.startsWith(prefix));
     if (!line?.endsWith(".")) return [];
@@ -571,6 +598,7 @@ export type CapabilitySelection = {
   /** A token: every deployment, `<chain>/<address>`. */
   deployments?: readonly string[];
   holdings?: CapabilityHint["holdings"];
+  tagPositions?: CapabilityHint["tagPositions"];
   /** A position: the package that reads it. */
   package?: string;
   /** Display context only. Action permissions are checked by the server. */
@@ -604,6 +632,7 @@ export function capabilityHintPayload(
         walletIds,
         deployments,
         holdings,
+        tagPositions,
         package: pkg,
         ownership,
       }) =>
@@ -611,6 +640,7 @@ export function capabilityHintPayload(
           (hintId) => ({
             kind,
             id: hintId,
+            ...(tagPositions?.length ? { tagPositions } : {}),
             ...((kind === "agent" ||
               kind === "wallet" ||
               kind === "token" ||

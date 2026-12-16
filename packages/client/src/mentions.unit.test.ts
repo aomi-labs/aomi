@@ -21,6 +21,44 @@ describe("Solana skill labels", () => {
   });
 });
 
+it("keeps occurrence order separate from validated, unique asset hints on replay", () => {
+  const hints = [
+    {
+      kind: "position",
+      id: "eip155:1/aave/owner",
+      label: "Aave",
+      tagPositions: [1, 3],
+    },
+    {
+      kind: "token",
+      id: "eip155:1/native",
+      label: "ETH",
+      tagPositions: ["invalid", -1, 257],
+    },
+    {
+      kind: "position",
+      id: "eip155:8453/aave/owner",
+      label: "Aave",
+      tagPositions: [2],
+    },
+  ];
+  const message = appendCapabilityHints("compare", { capabilities: hints });
+  const restored = extractCapabilityHints(message);
+  expect(restored).toEqual([
+    {
+      kind: "token",
+      id: "eip155:1/native",
+      label: "ETH",
+      deployments: ["eip155:1/native"],
+    },
+    hints[0],
+    hints[2],
+  ]);
+  expect(appendCapabilityHints("compare", { capabilities: restored })).toBe(
+    message,
+  );
+});
+
 describe("selected agent delegation", () => {
   it("keeps a branded agent's registered name in the task target", () => {
     const message = appendCapabilityHints(

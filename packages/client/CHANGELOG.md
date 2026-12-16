@@ -1,5 +1,9 @@
 # @aomi-labs/client
 
+## 5.0.3
+
+- Preserve the order of repeated asset tags sharing a label across sends and edits.
+
 ## 5.0.0
 
 - Use the root `Aomi` client for `chat`, `run`, `call` and `tx`. Use `withWallet(wallet)` to pin one agent wallet for conversation and code mode. A turn can contain proposals or existing commits.

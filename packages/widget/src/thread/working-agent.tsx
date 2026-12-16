@@ -215,6 +215,9 @@ export function transcriptAgent(
   };
 }
 
+/** Keep prior invocations separate. Only the current attempt determines the header. */
+export type AgentRun = TaskRunState & { earlier?: readonly TaskRunState[] };
+
 type TerminalNote = { index: number; text: string };
 
 /** Read the child's post-`thread_return` transcript note at its larger budget. */
@@ -288,14 +291,18 @@ export const visibleAgentSteps = (run?: TaskRunState): TaskRunStep[] => {
  * step stream, the backend's terminal count otherwise. Shared with
  * the trace header so "N steps" always matches what expanding reveals.
  */
-export const agentStepCount = (run?: TaskRunState): number => {
-  if (!run?.steps.length) return run?.stepCount ?? 0;
-  return visibleAgentSteps(run).filter((step) => step.kind === "tool_call")
-    .length;
+export const agentStepCount = (run?: AgentRun): number => {
+  if (!run) return 0;
+  return [...(run.earlier ?? []), run].reduce(
+    (total, attempt) =>
+      total +
+      (attempt.steps.length
+        ? visibleAgentSteps(attempt).filter((step) => step.kind === "tool_call")
+            .length
+        : (attempt.stepCount ?? 0)),
+    0,
+  );
 };
-
-const stepKey = (step: TaskRunStep, index: number): string =>
-  `${step.kind}-${step.childSeq}-${index}`;
 
 /**
  * Wall-clock, re-read once a second while the run is live. The tick is
@@ -395,7 +402,7 @@ export type WorkingAgentProps = {
   onTouch?: () => void;
   agentId: string;
   /** Reconstructed from task events when available. */
-  run?: TaskRunState;
+  run?: AgentRun;
   /** The parent's `task` tool-call part, once the delegation has landed. */
   tool?: ToolCallMessagePart;
   /** The child is running in the live turn. */
@@ -419,18 +426,15 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
   const status = run?.status ?? fallback.status;
   const live = status === "running";
   const label = asText(run?.label) || fallback.label || "Subagent";
-  const steps = useMemo(() => visibleAgentSteps(run), [run]);
 
   const stagedCount = run?.stagedCount ?? fallback.stagedCount ?? 0;
-  const expandable = live || steps.length > 0 || !!review;
-  const [expanded, setOpen] = useChatViewFlag(`child:${viewKey}`, false);
-  const open = expandable && expanded;
   // Resolve each simulation in isolation. Its movements stay with the
   // simulation that produced them, even on a retry with new transaction IDs.
-  const rows = useMemo(
-    () =>
-      steps.map((step) => {
-        if (step.kind === "note") return { step, view: undefined };
+  const { rows, current } = useMemo(() => {
+    const renderSteps = (attempt: TaskRunState) =>
+      visibleAgentSteps(attempt).map((step) => {
+        const key = `${attempt.callId}:${step.kind}:${step.childSeq}`;
+        if (step.kind === "note") return { step, key, view: undefined };
         const view = stepView(
           step.toolName,
           step.display,
@@ -440,16 +444,24 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
         );
         return {
           step,
+          key,
           view:
             view.icon === "glyph:simulate"
               ? placeMoves([{ view }])[0]!.view
               : view,
         };
-      }),
-    [steps, wallets],
-  );
+      });
+    const current = run ? renderSteps(run) : [];
+    const rows = run?.earlier
+      ? [...run.earlier.flatMap(renderSteps), ...current]
+      : current;
+    return { rows, current };
+  }, [run, wallets]);
+  const expandable = live || rows.length > 0 || !!review;
+  const [expanded, setOpen] = useChatViewFlag(`child:${viewKey}`, false);
+  const open = expandable && expanded;
   const { heading, chips, failed, lineId } = agentHeader(
-    rows,
+    current,
     label,
     status,
     stagedCount,
@@ -461,8 +473,8 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
   const animatedCount = useRef(animate ? 0 : Number.MAX_SAFE_INTEGER);
   useEffect(() => {
     if (!animate) return;
-    animatedCount.current = Math.max(animatedCount.current, steps.length);
-  }, [animate, steps.length]);
+    animatedCount.current = Math.max(animatedCount.current, rows.length);
+  }, [animate, rows.length]);
 
   const now = useNow(live && open);
   // Between steps the child is waiting on its model or a tool; say so once the
@@ -508,10 +520,9 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
       />
       <Fold open={open}>
         <div className="aui-working-agent-rail border-aomi-border mb-1.5 ml-[7px] mt-0.5 flex flex-col gap-0.5 border-l pl-[17px]">
-          {rows.map(({ step, view }, i) => {
-            // Retries can restart childSeq within this same disclosure.
-            const key = stepKey(step, i);
-            const newest = i === steps.length - 1 && !idleHint;
+          {rows.map(({ step, key, view }, i) => {
+            const newest =
+              current.length > 0 && i === rows.length - 1 && !idleHint;
             const childActive = active && live && open && newest;
             const childAnimate = i >= animatedCount.current;
             if (step.kind === "note") {

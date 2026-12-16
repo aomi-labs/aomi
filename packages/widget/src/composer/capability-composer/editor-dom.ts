@@ -125,12 +125,10 @@ export function clearEmptyEditorStructure(editor: HTMLDivElement): boolean {
   return hadStructure;
 }
 
-export function mentionKeysFromEditor(editor: HTMLDivElement): Set<string> {
-  return new Set(
-    [...editor.querySelectorAll<HTMLElement>("[data-capability-key]")]
-      .map((node) => node.dataset.capabilityKey)
-      .filter((key): key is string => Boolean(key)),
-  );
+export function mentionKeysFromEditor(editor: HTMLDivElement): string[] {
+  return [...editor.querySelectorAll<HTMLElement>("[data-capability-key]")]
+    .map((node) => node.dataset.capabilityKey)
+    .filter((key): key is string => Boolean(key));
 }
 
 function isCapabilityMention(node: Node | null): node is HTMLElement {

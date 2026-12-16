@@ -6,7 +6,10 @@ import {
   screen,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { appendCapabilityHints } from "@aomi-labs/client";
+import {
+  appendCapabilityHints,
+  extractCapabilityHints,
+} from "@aomi-labs/client";
 import type { PortfolioWalletInfo } from "@aomi-labs/client/trace";
 import { testIds } from "@/test-ids";
 import { CapabilityMentionInput } from "./input";
@@ -136,9 +139,7 @@ function Composer() {
       >
         Choose Base
       </button>
-      <button onClick={() => composer.retainMentions(new Set())}>
-        Remove Base
-      </button>
+      <button onClick={() => composer.retainMentions([])}>Remove Base</button>
       <button
         onClick={() =>
           composer.addMention({
@@ -851,6 +852,71 @@ describe("the Library's Use in chat", () => {
     expect(prompt()).toContain(`Watched positions: ${id}.`);
     expect(prompt()).not.toContain("Controlled positions:");
   });
+
+  it.each(["position", "token"] as const)(
+    "preserves repeated %s identities when labels collide",
+    async (kind) => {
+      const [first, second] = ["1", "8453"].map((chain) => {
+        const id =
+          kind === "token"
+            ? `eip155:${chain}/native`
+            : `eip155:${chain}/pool/holder`;
+        return {
+          ...aave,
+          kind,
+          id,
+          key: `${kind}:${id}`,
+          label: kind === "token" ? "ETH" : "Aave",
+        };
+      });
+      const view = render(<Harness />);
+      await act(async () =>
+        requestCapabilityMention(
+          {
+            kind,
+            id: first!.id,
+            tags: [first!, first!, second!],
+            replace: true,
+          },
+          fixture.frame,
+        ),
+      );
+      const text = fixture.setText.mock.calls.at(-1)![0];
+      const message = appendCapabilityHints(
+        text,
+        fixture.runConfig.custom.aomiCapabilityHints,
+      );
+      const hints = extractCapabilityHints(message);
+      expect(hints.map((h) => h.id)).toEqual([first!.id, second!.id]);
+      view.unmount();
+      fixture.text = text;
+      render(
+        <CapabilityComposerProvider>
+          <EditCapabilityComposerProvider>
+            <CapabilityMentionInput
+              placeholder=""
+              className=""
+              originalHints={hints}
+            />
+          </EditCapabilityComposerProvider>
+        </CapabilityComposerProvider>,
+      );
+      const ids = () =>
+        [...tags()].map((node) =>
+          node
+            .getAttribute("data-capability-key")
+            ?.split(":")
+            .slice(-2)
+            .join(":"),
+        );
+      expect(ids()).toEqual([first!.id, first!.id, second!.id]);
+      tags()[0]!.remove();
+      await act(async () => fireEvent.input(editor()));
+      expect(fixture.runConfig.custom.aomiCapabilityHints).toMatchObject({
+        capabilities: [{ id: first!.id }, { id: second!.id }],
+      });
+    },
+  );
 
   it("replaces a draft with all selected holdings and keeps the watched position read-only", async () => {
     fixture.text = "earlier draft";

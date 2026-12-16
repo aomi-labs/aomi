@@ -183,7 +183,7 @@ export const CapabilityMentionInput: FC<{
     if (picking) loadPortfolio?.();
   }, [loadPortfolio, picking]);
 
-  useEffect(() => () => retainMentions(new Set()), [retainMentions]);
+  useEffect(() => () => retainMentions([]), [retainMentions]);
 
   const visibleGroups = useMemo(() => {
     if (!hintsEnabled || query === null) return [];

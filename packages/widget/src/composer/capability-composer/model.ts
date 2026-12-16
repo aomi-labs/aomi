@@ -29,6 +29,7 @@ export type CapabilityMention = {
   /** A token: every deployment, `<chain>/<address>`; `id` is the first. */
   deployments?: string[];
   holdings?: CapabilityHint["holdings"];
+  tagPositions?: CapabilityHint["tagPositions"];
   /** A position: the package that reads it. */
   package?: string;
   ownership?: "controlled" | "watched";
