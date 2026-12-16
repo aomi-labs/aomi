@@ -3,6 +3,10 @@
  * A pure router over the backend pool, the API Server, the manager and the
  * payment service. It serves `/.well-known/x402` itself (`./x402`).
  */
+import { withDatabase } from "@aomi-labs/account";
+import { portalContext } from "../portal/context";
+import { portalError } from "../portal/errors";
+import { forwardBuildOAuth, presentsOAuth } from "./build-oauth";
 import type { EdgeEnv } from "../env";
 import { config } from "../kernel/config";
 import { preflight, withCors } from "../kernel/cors";
@@ -161,7 +165,24 @@ export async function handleApiRequest(
         return withCors(policy, request, runRateLimited(refusal, { signIn }), cfg);
       }
     }
-    response = await proxyRoute(request, route, fetchImpl, waitImpl);
+    const tool = route.buildTool;
+    if (/^bearer\s+aomi_pk_/i.test(request.headers.get("authorization")?.trim() ?? "") &&
+        (!tool || tool === "aomi_commit" || request.headers.has("origin") || request.headers.has("payment-signature") || request.headers.has("aomi-cap")))
+      return withCors(policy, request, Response.json({code:"project_forbidden"},{status:403}), cfg);
+
+    if (tool && presentsOAuth(request) && !rcOidcConfig(env)) {
+      if (!env.BETTER_AUTH_URL) throw new EdgeError(503, "auth_unavailable");
+      const ctx = portalContext(request, env, fetchImpl, waitImpl, true)!;
+      const forward = () => forwardBuildOAuth(request, route, tool, ctx);
+      const database = env.HYPERDRIVE?.connectionString;
+      try {
+        response = await (database ? withDatabase(database, forward) : forward());
+      } catch (error) {
+        response = portalError(error, request, tool, { resource: ctx.resources.pipelineRest });
+      }
+    } else {
+      response = await proxyRoute(request, route, fetchImpl, waitImpl);
+    }
   } catch (error) {
     response = errorResponse(error, {
       surface: "api",

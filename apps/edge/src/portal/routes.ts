@@ -28,6 +28,7 @@ import { handleAuthRequest } from "../auth/routes";
 import { PUBLIC_CATALOG, servePublicCatalog } from "./catalog";
 import { PUBLIC_ICON, publicIcon } from "../kernel/public-icon";
 import type { PortalContext } from "./context";
+import { projects } from "./projects";
 import { portalError } from "./errors";
 import { callScopes, isRunCall, mcpBadRequest, passesWithoutToken, readMcpCall, spends, type McpCall } from "./mcp";
 import { admitRun, runRateLimited } from "../kernel/run-limit";
@@ -180,6 +181,32 @@ async function toBackend(
   });
 }
 
+export function scopedBearer(
+  ctx: PortalContext,
+  request: Request,
+  principal: Exclude<Principal, { kind: "none" }>,
+  scopes: readonly string[],
+  resource: string,
+  service: "agent" | "payment",
+  grantId?: string,
+) {
+  const oauth = principal.kind === "oauth" ? principal : null;
+  return mint(ctx, request, {
+    role: "user",
+    subject: principal.accountId,
+    audience: service === "payment" ? "aomi-payment" : "aomi-api-server",
+    ttlSeconds: ACCOUNT_BEARER_TTL_SECONDS,
+    delegated: {
+      scope: scopes.join(" "),
+      resource,
+      ...callerClaims(principal),
+      grant_id: grantId,
+      // A raw session token never enters an internal assertion; only the fact that one exists.
+      sid: !oauth || oauth.sessionBound ? "session-bound" : undefined,
+    },
+  });
+}
+
 /** The agent API or payment service, with a bearer scoped to both the resource and the service. */
 async function toScopedApi(
   request: Request,
@@ -196,26 +223,27 @@ async function toScopedApi(
   const upstreamPath = locked ? `/v1/mcp/${locked}` : isMcp ? "/v1/mcp" : pathname;
   const upstreamResource = isMcp ? `${ctx.resources.portalOrigin}${upstreamPath}` : resource;
   const oauth = principal.kind === "oauth" ? principal : null;
-  const bearer = await mint(ctx, request, {
-    role: "user",
-    subject: principal.accountId,
-    audience: service === "payment" ? "aomi-payment" : "aomi-api-server",
-    ttlSeconds: ACCOUNT_BEARER_TTL_SECONDS,
-    delegated: {
-      scope: scopes.join(" "),
-      resource: upstreamResource,
-      ...callerClaims(principal),
-      grant_id: oauth?.grantId,
-      // A raw session token never enters an internal assertion; only the fact that one exists.
-      sid: !oauth || oauth.sessionBound ? "session-bound" : undefined,
-    },
-  });
+  const checkout = spends(call);
+  // MCP callers without a credit grant can still inspect an x402 challenge,
+  // pay explicitly or recover a paid Build. Older servers reject a zero budget.
+  const budget: Record<string,string> = {};
+  if (checkout && oauth) {
+    if (!oauth.guest && oauth.clientId && oauth.budget)
+      Object.assign(budget, checkoutBudget(oauth, scopes));
+    else {
+      budget["x-aomi-proof-only"] = "1";
+      budget["x-aomi-grant-budget-microusd"] = "0";
+    }
+  }
+  // A token jti changes on refresh. Use the same account/client budget as REST.
+  const bearer = await scopedBearer(ctx, request, principal, scopes, upstreamResource, service,
+    checkout ? undefined : oauth?.grantId);
   const send = (attempt: Request) =>
     proxy(attempt, target(serviceOrigin(ctx, service), upstreamPath, search), {
       fetchImpl: ctx.fetchImpl,
       headers: AGENT_API_HEADERS,
       bearer,
-      set: { ...threadId(request), ...grantBudget(oauth, call) },
+      set: { ...threadId(request), ...budget },
     });
   return service === "agent"
     ? untilLoaded(request, send, ctx.wait)
@@ -227,8 +255,9 @@ async function toScopedApi(
  * `x-aomi-run-budget-microusd`. From the verified token only: clients cannot
  * send these headers, which are not on `AGENT_API_HEADERS`.
  */
-function grantBudget(principal: Extract<Principal, { kind: "oauth" }> | null, call: McpCall | null) {
-  if (!principal?.budget || !spends(call)) return undefined;
+export function checkoutBudget(principal: Extract<Principal, { kind: "oauth" }>, scopes: readonly string[]) {
+  if (!principal.budget || !principal.clientId || principal.guest)
+    throw new PrincipalError(403, "insufficient_scope", [...scopes]);
   return {
     "x-aomi-grant-budget-microusd": String(principal.budget.microusd),
     "x-aomi-grant-budget-period": principal.budget.period,
@@ -461,6 +490,19 @@ export async function handlePortalRequest(request: Request, ctx: PortalContext):
   }
   if (ctx.env.AGENT_MCP_HOST && (pathname === "/v1/mcp" || pathname.startsWith("/v1/mcp/")))
     return new Response(null, { status: 404 });
+  if (pathname === "/api/developer/projects") {
+    try {
+      if (request.headers.has("authorization") || (request.method !== "GET" && request.headers.get("origin") !== new URL(request.url).origin))
+        throw new PrincipalError(403, "csrf_failed");
+      const principal = await resolvePrincipal(request, {resource:ctx.resources.pipelineRest, scopes:[]}, ctx);
+      if (principal.kind !== "cookie" || principal.guest) throw new PrincipalError(401, "unauthenticated");
+      if (request.method !== "GET" && !signedInRecently(principal, ctx.now()))
+        return Response.json({code:"login_stale"},{status:403});
+      return await projects(request,principal.accountId);
+    } catch (error) {
+      return portalError(error,request,"projects");
+    }
+  }
   const account = await handleAuthRequest(request, ctx);
   if (account) return account;
   if (pathname === "/.well-known/api-catalog") return discovery(request, ctx);

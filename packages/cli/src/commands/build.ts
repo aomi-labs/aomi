@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
-import { packageChainLabel } from "@aomi-labs/client";
+import { Aomi, packageChainLabel } from "@aomi-labs/client";
 import { buildDescription } from "@aomi-labs/internal/release-format";
 import {
   core,
@@ -20,7 +20,7 @@ import {
 } from "../build-core";
 import {
   CliError,
-  connect,
+  baseUrlOf,
   headerSecret,
   json,
   messageOf,
@@ -499,37 +499,17 @@ export async function addContract(
   ];
   if (flags.file)
     return show(flags, core([...args, "--file", resolve(flags.file)]));
-  const aomi = await connect({
-    ...flags,
-    chain: typeof chain === "number" ? chain : undefined,
-  });
-  const { result } = await aomi.pipeline.invoke<{
-    result: unknown;
-  }>(
-    evm ? "evm_get_contract" : "svm_get_program",
-    // Both schemas want every key: the EVM one takes "" for "any", the
-    // Solana one null.
-    evm
-      ? {
-          address,
-          chain_id: chain,
-          mode: "abi",
-          auto_resolve_proxy: true,
-          function: "",
-          symbol: "",
-          name: "",
-          protocol: "",
-          contract_type: "",
-          version: "",
-        }
-      : {
-          program_id: address,
-          mode: "idl",
-          name: null,
-          framework: null,
-          instruction: null,
-        },
-  );
+  // Registry metadata is public. Do not initialize a signer for this read.
+  const aomi = new Aomi({ baseUrl: baseUrlOf(flags) });
+  const { value: result } = evm
+    ? await aomi.call("evm_get_contract", {
+        address,
+        chain_id: chain,
+        mode: "abi",
+        auto_resolve_proxy: true,
+      })
+    : await aomi.call("svm_get_program", { program_id: address, mode: "idl" });
+  if (!result) throw new CliError("Empty contract registry response");
   const dir = mkdtempSync(join(tmpdir(), "aomi-lookup-"));
   try {
     const lookup = join(dir, "lookup.json");

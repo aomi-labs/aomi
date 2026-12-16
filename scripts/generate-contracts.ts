@@ -53,6 +53,11 @@ const handoffTools = new Set([
   "aomi_retrieve",
   "aomi_commit",
 ]);
+const buildRows = operations.flatMap((op) => {
+  if (!handoffTools.has(op.tool) || !op.http) return [];
+  const path = new RegExp("^" + op.http.path.replace("{id}", "bld_[a-f0-9]{32}") + "$");
+  return [row(path, resources.pipelineRest, op.price === "build", [`${op.http.method}: ${JSON.stringify(scopeOf(op) ?? "aomi:read")}`])];
+});
 const table = [
   "| `next.tool` | HTTP |",
   "|---|---|",
@@ -92,6 +97,11 @@ export const ROUTE_SCOPES: readonly {
   methods: Readonly<Partial<Record<string, string>>>;
 }[] = [
 ${rows.join("\n")}
+];
+
+/** Only applied to authenticated Build requests on the configured API host. */
+export const BUILD_SCOPES: typeof ROUTE_SCOPES = [
+${buildRows.join("\n")}
 ];
 `,
   "apps/landing/content/agents/skill.md": doc("apps/landing/content/agents/skill.md", table),

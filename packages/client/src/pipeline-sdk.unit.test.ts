@@ -4,18 +4,16 @@ import {
   Aomi,
   AomiClient,
   ActionHandler,
-  EvmBuild,
   PipelineSchemaError,
-  SvmBuild,
   walletCapabilities,
 } from "./";
+import type { Action } from "./";
 import type {
-  Action,
   EvmSimulatedBuild,
   EvmStagedBuild,
   SvmSimulatedBuild,
   SvmStagedBuild,
-} from "./";
+} from "./pipeline/types";
 
 function pendingAction(request: Action["request"]): Action {
   return {
@@ -35,7 +33,8 @@ function pendingAction(request: Action["request"]): Action {
 }
 
 const evmStaged: EvmStagedBuild = {
-  version: 2,
+  family: "evm",
+  version: 4,
   status: "staged",
   actions: [
     {
@@ -110,7 +109,8 @@ const evmSimulated: EvmSimulatedBuild = {
 };
 
 const svmStaged: SvmStagedBuild = {
-  version: 2,
+  family: "svm",
+  version: 4,
   status: "staged",
   actions: [
     {
@@ -167,15 +167,16 @@ describe("Pipeline SDK lifecycle", () => {
         return Response.json({
           family: "evm",
           status: "committed",
-          preparation_status: "prepared",
-          provider_invoked: false,
-          next_required_action: "submit_wallet_request",
           digest: evmSimulated.digest,
-          result: {
-            provider_invoked: false,
-            next_required_action: "submit_wallet_request",
-          },
-          requests: [],
+          result: {},
+          thread_id: "pipeline:evm:1",
+          commits: [
+            {
+              commit_id: "c1",
+              thread_id: "pipeline:evm:1",
+              chain_family: "evm",
+            },
+          ],
         });
       }
       throw new Error(`Unexpected request ${url} ${init?.method}`);
@@ -207,8 +208,8 @@ describe("Pipeline SDK lifecycle", () => {
     expect(simulated.expiresAt).toBe(evmSimulated.expiresAt);
     expect(simulated.attestation).toBe(evmSimulated.attestation);
     expect(receipt.status).toBe("committed");
-    expect(receipt.preparation_status).toBe("prepared");
-    expect(receipt.provider_invoked).toBe(false);
+    expect(receipt.commits[0]?.thread_id).toBe(receipt.thread_id);
+    expect(receipt.commits[0]?.commit_id).toBe("c1");
     const keys = fetch.mock.calls.map(([, init]) =>
       new Headers(init?.headers).get("idempotency-key"),
     );
@@ -233,7 +234,7 @@ describe("Pipeline SDK lifecycle", () => {
     ).toBe(evmSimulated.digest);
   });
 
-  it("preserves SVM instruction semantics through the fluent lifecycle", async () => {
+  it("preserves SVM instruction semantics through the portable lifecycle", async () => {
     const fetch = vi.fn(async (url: string, _init?: RequestInit) => {
       const { pathname } = new URL(url);
       if (pathname.endsWith("/stage")) return Response.json(svmStaged);
@@ -255,10 +256,9 @@ describe("Pipeline SDK lifecycle", () => {
         },
       ],
     };
-    const staged = await aomi.pipeline.svm.stage(input);
-    const build = await staged.simulate();
+    const staged = await aomi.raw.pipeline.svm.stage(input);
+    const build = await aomi.raw.pipeline.svm.simulate(staged);
 
-    expect(build).toBeInstanceOf(SvmBuild);
     expect(build.status).toBe("simulated");
     expect(staged.origin).toEqual(svmStaged.origin);
     expect(staged.expiresAt).toBe(svmStaged.expiresAt);
@@ -276,46 +276,6 @@ describe("Pipeline SDK lifecycle", () => {
     expect(JSON.parse(fetch.mock.calls[1][1]?.body as string)).toEqual({
       build: svmStaged,
     });
-  });
-
-  it("converts every fluent EVM call without changing order or semantic kinds", async () => {
-    const fetch = vi.fn().mockResolvedValue(Response.json(evmStaged));
-    const aomi = new Aomi({
-      baseUrl: "https://api.example",
-      fetch,
-      guest: false,
-    });
-    const staged = await aomi.pipeline.evm.stage({
-      packages: ["acme/transfers"],
-      chainId: 8453,
-      description: "Batch transfer",
-      calls: [
-        { to: "0x1111", value: 3n, gas: 21000n },
-        { to: "0x2222", data: "0xabcd", description: "Second call" },
-      ],
-    });
-
-    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
-      packages: ["acme/transfers"],
-      actions: [
-        {
-          to: "0x1111",
-          chain_id: 8453,
-          description: "Batch transfer",
-          data: { signature: "", args: [], raw: "0x" },
-          value: "3",
-          gas_limit: "21000",
-        },
-        {
-          to: "0x2222",
-          chain_id: 8453,
-          description: "Second call",
-          data: { signature: "", args: [], raw: "0xabcd" },
-        },
-      ],
-    });
-    expect(staged.actions[0].kind).toBe("native_transfer");
-    expect(staged.toJSON()).toEqual(evmStaged);
   });
 
   it("preserves staged transaction bytes and returns Solana commits", async () => {
@@ -508,7 +468,7 @@ describe("Pipeline SDK lifecycle", () => {
     );
   });
 
-  it("provides the golden package Build path and raw escape hatch", async () => {
+  it("rejects a package commit missing its batch", async () => {
     const descriptor = {
       kind: "operation",
       name: "supply",
@@ -548,93 +508,32 @@ describe("Pipeline SDK lifecycle", () => {
       guest: false,
     });
 
-    const build = await aomi.pipeline
-      .scope({ package: "acme/aave" })
-      .build("supply", { asset: "USDC", amount: "100" });
+    const directory = aomi.raw.pipeline.agent().package("acme/aave");
+    const build = await aomi.raw.pipeline.evm.build(
+      directory.buildInput(await directory.operation("supply"), {
+        asset: "USDC",
+        amount: "100",
+      }),
+    );
 
-    expect(build).toBeInstanceOf(EvmBuild);
     expect(build.summary?.title).toBe("Supply USDC");
-    expect(build.balanceChanges[0]?.symbol).toBe("USDC");
-    expect(build.approvals[0]).toMatchObject({
+    expect(build.simulation.balanceChanges[0]?.symbol).toBe("USDC");
+    expect(build.simulation.approvals[0]).toMatchObject({
       kind: "allowance",
       amount: "100",
       unlimited: false,
     });
-    await expect(build.commit()).resolves.toMatchObject({
-      status: "committed",
-    });
+    const result = await aomi.raw.pipeline.evm.commit(build);
+    expect(() => aomi.commits.fromPipeline(build, result)).toThrowError(
+      expect.objectContaining({
+        code: "invalid_commit",
+      }),
+    );
     expect(aomi.raw).toBeInstanceOf(AomiClient);
     expect(JSON.parse(fetch.mock.calls[1][1]?.body as string)).toEqual({
       packages: ["acme/aave"],
       operation: descriptor.href,
       arguments: { asset: "USDC", amount: "100" },
-    });
-  });
-
-  it("returns stateless commit requests without implicitly executing them", async () => {
-    const action = pendingAction({
-      type: "execute_evm",
-      simulation: evmSimulated.simulation,
-      transactions: [
-        {
-          chain_id: 1,
-          from: "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-          to: "0x1111111111111111111111111111111111111111",
-          value: "0",
-          data: "0x",
-          label: "Transfer",
-          kind: "transfer",
-        },
-      ],
-    });
-    const sendCalls = vi.fn().mockResolvedValue({ hashes: ["0xsubmitted"] });
-    const fetch = vi.fn(async (url: string) => {
-      const { pathname } = new URL(url);
-      if (pathname.endsWith("/stage")) return Response.json(evmStaged);
-      if (pathname.endsWith("/simulate")) return Response.json(evmSimulated);
-      if (pathname.endsWith("/commit")) {
-        return Response.json({
-          family: "evm",
-          status: "committed",
-          digest: evmSimulated.digest,
-          result: {
-            provider_invoked: false,
-            next_required_action: "submit_wallet_request",
-          },
-          requests: [action.request],
-        });
-      }
-      throw new Error(`Unexpected request ${url}`);
-    });
-    const aomi = new Aomi({
-      baseUrl: "https://api.example",
-      fetch: fetch as typeof globalThis.fetch,
-      guest: false,
-    });
-
-    const build = await aomi.pipeline.evm.build({
-      chainId: 1,
-      calls: [
-        {
-          to: "0x1111111111111111111111111111111111111111",
-          value: 0n,
-        },
-      ],
-    });
-    const result = await build.commit();
-
-    expect(sendCalls).not.toHaveBeenCalled();
-    expect(result.requests).toEqual([action.request]);
-    expect(JSON.parse(fetch.mock.calls[0][1]?.body as string)).toEqual({
-      actions: [
-        {
-          to: "0x1111111111111111111111111111111111111111",
-          chain_id: 1,
-          description: "Transaction",
-          data: { signature: "", args: [], raw: "0x" },
-          value: "0",
-        },
-      ],
     });
   });
 });

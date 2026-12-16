@@ -1,13 +1,4 @@
 // @vitest-environment node
-/**
- * The plan's "whole v2 SDK in one script", run against a mocked backend.
- * Differences from the plan text, each because the backend has no such thing:
- * a test `baseUrl` and `fetch`; a step carries the host's `display`, so the
- * log line reads its title and chip labels;
- * `w.label` (wallets have no name); no `account.keys.set` (BYOK is /api
- * only); and a guard mode instead of `maxPerTx` (the guard has modes, no
- * spending limit).
- */
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -71,43 +62,9 @@ const submitted = (view: CommitView): CommitView => ({
   state: "submitted",
   action: null,
 });
-const confirmed = (view: CommitView): CommitView => ({
-  ...view,
-  version: view.version + 2,
-  state: "confirmed",
-  action: null,
-});
-
 const swap = commit("c-swap");
 const parked = commit("c-park", { state: "awaiting_approval", action: null });
 const other = commit("7f3c");
-const piped = commit("c-pipe", { thread_id: "pipeline:evm:d", stage_id: "s" });
-const simulation = {
-  status: "passed",
-  balanceChanges: [{ asset: "USDC", delta: "312.48" }],
-  approvals: [{ token: "ETH" }],
-  warnings: [],
-  fees: [],
-  guards: [],
-  gas: null,
-  logs: [],
-};
-const executeEvm = {
-  type: "execute_evm",
-  commitStages: ["s"],
-  transactions: [
-    {
-      chain_id: 8453,
-      from: me,
-      to: "0x2222222222222222222222222222222222222222",
-      data: "0x",
-      label: "Swap",
-      kind: "swap",
-    },
-  ],
-  simulation,
-};
-
 /** One finished turn on whichever thread asked. */
 const turnPage = (sessionId: string) => ({
   session_id: sessionId,
@@ -161,74 +118,7 @@ const routes: Record<string, unknown> = {
     archived: false,
   },
   "GET /v1/agent/sessions": { sessions: [], nextCursor: null },
-  "GET /v1/pipeline/operations": {
-    kind: "directory",
-    path: "/v1/pipeline/operations",
-    entries: [],
-  },
-  "GET /v1/pipeline/operations/stage_lifi_swap": {
-    kind: "operation",
-    name: "stage_lifi_swap",
-    description: "",
-    method: "POST",
-    href: "/v1/pipeline/operations/stage_lifi_swap",
-    inputSchema: {
-      type: "object",
-      required: ["topic"],
-      properties: { topic: {} },
-    },
-  },
-  "GET /v1/pipeline/operations/lifi_get_status": {
-    kind: "operation",
-    name: "lifi_get_status",
-    description: "",
-    method: "POST",
-    href: "/v1/pipeline/operations/lifi_get_status",
-    inputSchema: {
-      type: "object",
-      required: ["topic"],
-      properties: { topic: {} },
-    },
-  },
-  "POST /v1/pipeline/operations/lifi_get_status": {
-    status: "DONE",
-  },
-  "POST /v1/pipeline/evm/build": {
-    version: 2,
-    status: "simulated",
-    actions: [],
-    origin: { agent: "aomi/main", operations: [] },
-    simulation,
-    expiresAt: at,
-    digest: "d",
-    attestation: "a",
-  },
-  "POST /v1/pipeline/evm/commit": {
-    family: "evm",
-    status: "committed",
-    digest: "d",
-    result: {},
-    requests: [executeEvm],
-    thread_id: piped.thread_id,
-    actions: [
-      {
-        type: "action",
-        event_id: "a",
-        sequence: 1,
-        turn_id: "t",
-        occurred_at: at,
-        id: "a-1",
-        revision: 1,
-        state: "pending",
-        request: executeEvm,
-        created_at: at,
-        expires_at: null,
-      },
-    ],
-    commits: [piped],
-  },
-  "GET /v1/pipeline/evm/commits/c-pipe": [piped, piped, confirmed(piped)],
-  "POST /v1/pipeline/evm/commits/c-pipe/manual": submitted(piped),
+  "POST /v1/run": { value: { status: "DONE" }, builds: [] },
   "GET /v1/account": {
     user: { id: "u1" },
     linkedAccounts: [],
@@ -327,7 +217,7 @@ function deviceManager(): AomiOAuthGrantManager {
   };
 }
 
-describe("the whole v2 SDK in one script", () => {
+describe("signed-in chat, code and account access", () => {
   it("runs", async () => {
     const { fetch, seen } = backend();
     const log = vi.fn();
@@ -396,28 +286,12 @@ describe("the whole v2 SDK in one script", () => {
     const { reply: price } = await aomi.agent.run("ETH price?");
     expect(price).toBe("Swap is ready.");
 
-    // 3 · Pipeline: call operations yourself, no model
-    const pipe = aomi.pipeline;
-    await pipe.operations();
-    const build = await pipe.build("stage_lifi_swap", {
-      chain_id: 8453,
-      from_token: "ETH",
-      to_token: "USDC",
-      amount: "0.1",
-      slippage_bps: 50,
+    // 3 · Code mode
+    const status = await aomi.call("lifi_get_status", {
+      commit_id: swap.commit_id,
     });
-    for (const change of build.balanceChanges) log(change);
-    for (const approval of build.approvals) log(approval);
-    log(build.digest, new Date(build.expiresAt));
-    const commit = await build.commit();
-    await commit.sign();
-    await expect(commit.settled()).resolves.toMatchObject({
-      state: "confirmed",
-    });
-    const status = await pipe.invoke("lifi_get_status", {
-      commit_id: commit.ref,
-    });
-    expect(status).toEqual({ status: "DONE" });
+    expect(status.value).toEqual({ status: "DONE" });
+    expect(seen).toContain("POST /v1/run");
 
     // 4 · Account
     await aomi.account.me();
@@ -448,6 +322,6 @@ describe("the whole v2 SDK in one script", () => {
     expect(refreshed).toBe(true);
     expect(byRef.view.version).toBe(2);
 
-    for (const open of [...commits, commit, byRef]) open.close();
+    for (const open of [...commits, byRef]) open.close();
   });
 });

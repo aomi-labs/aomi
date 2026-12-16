@@ -1,5 +1,5 @@
 {
-  "version": "packaging-v1",
-  "commit": "02f7bad7eb6650737e8d5c7a61adc9ba636bf674",
-  "ref": "refs/tags/consumer-baseline/packaging-v1"
+  "version": "local-signing",
+  "commit": "565d4b8d3cd8ef78ca8c30d8c7b15da5f1f1d197",
+  "ref": "refs/tags/consumer-baseline/local-signing"
 }

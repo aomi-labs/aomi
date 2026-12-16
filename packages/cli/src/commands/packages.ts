@@ -111,7 +111,7 @@ export async function list(
   const { chain, ...rest } = flags;
   const aomi = await connect(rest);
   if (flags.agent) {
-    const directory = await aomi.pipeline.packages({ agent: flags.agent });
+    const directory = await aomi.raw.pipeline.agent(flags.agent).packages();
     let entries = directory.entries;
     if (chain || flags.tag) {
       const library = await aomi.account.packages.list({
@@ -202,7 +202,7 @@ export async function show(
 ): Promise<void> {
   const aomi = await connect(flags);
   if (flags.agent || flags.instructions) {
-    const pkg = aomi.pipeline.raw.agent(flags.agent).package(ref);
+    const pkg = aomi.raw.pipeline.agent(flags.agent).package(ref);
     const directory = await pkg.directory();
     if (!flags.instructions) return printDirectory(flags, directory);
     for (const entry of directory.entries)

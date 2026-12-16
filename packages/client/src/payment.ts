@@ -240,6 +240,7 @@ export async function handlePaymentChallenges(
   initialResponse: Response,
   fetchImpl: typeof globalThis.fetch,
   client: x402Client | x402HTTPClient,
+  maxChallenges = MAX_PAYMENT_CHALLENGES,
 ): Promise<Response> {
   let response = initialResponse;
   let attempts = 0;
@@ -249,7 +250,7 @@ export async function handlePaymentChallenges(
     if (attempts > 0 && paymentResponseHeader(response) === null) {
       return response;
     }
-    if (attempts === MAX_PAYMENT_CHALLENGES) {
+    if (attempts >= maxChallenges || attempts >= MAX_PAYMENT_CHALLENGES) {
       return response;
     }
 
@@ -267,10 +268,17 @@ export async function handlePaymentChallenges(
 export function wrapFetchWithPaymentChallenges(
   fetchImpl: typeof globalThis.fetch,
   client: x402Client | x402HTTPClient,
+  maxChallenges = MAX_PAYMENT_CHALLENGES,
 ): typeof globalThis.fetch {
   return async (input, init) => {
     const request = new Request(input, init);
     const response = await fetchImpl(request.clone());
-    return handlePaymentChallenges(request, response, fetchImpl, client);
+    return handlePaymentChallenges(
+      request,
+      response,
+      fetchImpl,
+      client,
+      maxChallenges,
+    );
   };
 }

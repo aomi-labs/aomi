@@ -79,6 +79,11 @@ export type SessionSnapshot = Readonly<{
 }>;
 
 export type SessionOptions = {
+  /** Server-side wallet pin. Distinct from the initial wallet_pick default. */
+  agentWalletId?: string;
+  /** External address for unsigned transaction handoff. */
+  sender?: string;
+  signal?: AbortSignal;
   commits?: CommitCapabilities;
   sessionId?: string;
   /** Typed execution target. Omission is Auto. */

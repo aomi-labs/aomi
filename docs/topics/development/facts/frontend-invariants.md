@@ -217,14 +217,11 @@ are introduced. Retired widget paths/props, the SDK wallet option, CLI aliases
 and old session files are outside this release's contract. Boundary, auth,
 account isolation and package-install checks remain required.
 
-## Packaging cutover
+## Consumer contracts
 
-The unified-packages release removes Pipeline's `apps()`, `skills()` and
-`app()`. The `packaging-v1` baseline freezes the headless and Vite
-consumers at commit `02f7bad7eb6650737e8d5c7a61adc9ba636bf674`, tagged
-`consumer-baseline/packaging-v1`, where they discover and scope by package
-(`aomi.pipeline.build(operation, args, { package })`). It replaces the
-`ts-reform-clean-cutover-v2` pin.
+The `consumer-baseline/local-signing` tag changes only the Solana signing and
+walkthrough examples. Both exercise the raw family transports. The pinned
+consumer source stays independent of candidate edits.
 
 Portal and Build share the interaction palette and layout scale in `@aomi-labs/widget/design-tokens.css`. Use G1 for neutral controls, labels and outlines, G2 for hover, G3 for secondary copy, B2 for navigation selection, and B3 with white ink for table group headers and summary footers. Segmented controls have a white selected segment. On-band actions use white with black ink. Primary actions use brand blue with white text and icons in both themes. Keep color literals in the shared palette. Use semantic theme aliases in feature code.
 
