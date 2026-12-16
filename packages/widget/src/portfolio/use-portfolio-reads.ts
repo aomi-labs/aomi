@@ -9,7 +9,7 @@ import type {
   PortfolioTokenChoice,
 } from "@aomi-labs/client";
 import { addressKey } from "@aomi-labs/client/trace";
-import { keepKnown } from "./model";
+import { hasHoldings, keepKnown } from "./model";
 import { apiLoader } from "./source";
 
 /** A manual refresh at most this often (the backend re-reads every chain). */
@@ -67,8 +67,7 @@ export function usePortfolioReads({
   const active = useRef<ReadSession>({ key: null, confirmed: false });
   const [data, setData] = useState<PortfolioResponse | null>(null);
   const [status, setStatus] = useState<PortfolioStatus>("idle");
-  // A stored answer may be followed by a fresh read. Only settle the page
-  // for the address set that completed that decision.
+  // A previous wallet set must not unlock the current page.
   const [answeredKey, setAnsweredKey] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshFailed, setRefreshFailed] = useState(false);
@@ -82,9 +81,15 @@ export function usePortfolioReads({
   }, []);
   useEffect(() => () => reset(null, false), [reset]);
 
-  const publish = useCallback((next: PortfolioResponse) => {
-    setData((last) => (last ? keepKnown(last, next) : next));
-  }, []);
+  const publish = useCallback(
+    (next: PortfolioResponse, settled = false) => {
+      setData((last) => (last ? keepKnown(last, next) : next));
+      // A stored read or poll can beat a slow multi-wallet refresh.
+      if (settled || hasHoldings(next)) setAnsweredKey(key);
+      setStatus("ready");
+    },
+    [key],
+  );
 
   const read = useCallback(
     async (mode: "stored" | "fresh", revision?: string) => {
@@ -117,10 +122,7 @@ export function usePortfolioReads({
         if (signal.aborted || "unchanged" in next) return null;
         // A stored poll that started before this answer cannot supersede it.
         if (fresh) session.poll?.abort();
-        publish(next);
-        if (fresh || (!session.confirmed && freshEnough(next)))
-          setAnsweredKey(key);
-        setStatus("ready");
+        publish(next, fresh || (!session.confirmed && freshEnough(next)));
         setRefreshFailed(false);
         return next;
       } catch (error) {

@@ -54,6 +54,7 @@ import {
   coverageSummary,
   coverageDetails,
   FIRST_SHOWN,
+  hasHoldings,
   kindLabel,
   inventoryCounts,
   portfolioView,
@@ -115,14 +116,16 @@ export function PortfolioPage() {
   // controls, filters and current holdings in place.
   const [revealed, setRevealed] = useState(false);
   const hasSnapshot = status === "ready" && !!data;
-  const ready = hasSnapshot && (!portfolio.updating || portfolio.refreshFailed);
+  const ready =
+    hasSnapshot &&
+    (!portfolio.updating || portfolio.refreshFailed || hasHoldings(data));
   useEffect(() => {
     if (revealed || !hasSnapshot) return;
     if (ready) {
       setRevealed(true);
       return;
     }
-    // A stalled background scan must not hide a usable snapshot forever.
+    // Bound the wait for an empty first result while discovery continues.
     const timer = setTimeout(() => setRevealed(true), 30_000);
     return () => clearTimeout(timer);
   }, [revealed, ready, hasSnapshot]);

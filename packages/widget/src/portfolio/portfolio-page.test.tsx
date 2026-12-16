@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  act,
   cleanup,
   fireEvent,
   render,
@@ -809,7 +808,7 @@ describe("a fresh read landing in stages", () => {
     busy = { refreshing: false, updating: false };
   });
 
-  it("reveals controls and holdings together after wallet restoration and discovery", () => {
+  it("reveals controls with the first holdings and keeps them during discovery", () => {
     data = { wallets: [] };
     api = { status: "loading", wallets: [] };
     const page = render(<PortfolioPage />);
@@ -822,39 +821,36 @@ describe("a fresh read landing in stages", () => {
       expect(screen.queryByRole("heading", { name: /^Tokens/ })).toBeNull();
     };
     expectSkeleton();
+    data = staged("known");
+    page.rerender(<PortfolioPage />);
+    expectSkeleton();
     api = {};
     for (const stage of ["known", "first_page", "rest"] as const) {
       busy = { refreshing: stage === "known", updating: true };
       data = staged(stage);
       page.rerender(<PortfolioPage />);
-      expectSkeleton();
+      expect(screen.queryByLabelText("Reading your wallets")).toBeNull();
+      expect(screen.getByTestId("portfolio-total")).toBeTruthy();
+      expect(screen.getByText("All wallets")).toBeTruthy();
+      expect(screen.getByText("All chains")).toBeTruthy();
+      expect(screen.getByRole("heading", { name: /^Tokens/ })).toBeTruthy();
+      expect(screen.getByRole("heading", { name: /^Positions/ })).toBeTruthy();
     }
-    busy = { refreshing: false, updating: false };
-    data = response;
-    page.rerender(<PortfolioPage />);
-    expect(screen.queryByLabelText("Reading your wallets")).toBeNull();
-    expect(screen.getByTestId("portfolio-total")).toBeTruthy();
-    expect(screen.getByText("All wallets")).toBeTruthy();
-    expect(screen.getByText("All chains")).toBeTruthy();
-    expect(screen.getByRole("heading", { name: /^Tokens/ })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: /^Positions/ })).toBeTruthy();
   });
 
-  it("does not trap a usable snapshot behind a stalled discovery", () => {
-    vi.useFakeTimers();
-    try {
-      busy = { refreshing: false, updating: true };
-      data = staged("rest", 3);
-      render(<PortfolioPage />);
-      expect(screen.queryByTestId("portfolio-total")).toBeNull();
-      act(() => vi.advanceTimersByTime(30_000));
-      expect(screen.getByTestId("portfolio-total")).toBeTruthy();
-      expect(
-        screen.getByRole("button", { name: "Refresh portfolio" }),
-      ).toHaveAttribute("aria-busy", "true");
-    } finally {
-      vi.useRealTimers();
-    }
+  it("shows cached positions even without tokens while a refresh is pending", () => {
+    busy = { refreshing: true, updating: true };
+    data = {
+      wallets: response.wallets.map((wallet) => ({
+        ...emptyFixtureWallet(wallet),
+        packages: wallet.packages,
+      })),
+    };
+    render(<PortfolioPage />);
+    expect(screen.getByRole("heading", { name: /^Positions/ })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Refresh portfolio" }),
+    ).toHaveAttribute("aria-busy", "true");
   });
 
   it("shows the empty state once the account has confirmed no wallets", () => {

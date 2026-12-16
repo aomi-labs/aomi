@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render } from "@testing-library/react";
 import type { PortfolioResponse, PortfolioUpdate } from "@aomi-labs/client";
 import { holdings } from "@/test/holdings";
+import { emptyFixtureWallet } from "@/test/portfolio";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
 import {
   onCapabilityMentionRequest,
@@ -345,7 +346,8 @@ describe("when the stored answer is enough", () => {
     act(() => ctx.watch(A));
     expect(ctx.status).toBe("loading");
     await settle(calls[0], answer([A], "partial", 120));
-    expect(ctx.status).toBe("loading");
+    expect(ctx.status).toBe("ready");
+    expect(ctx.refreshing).toBe(true);
     await settle(calls[1], answer([A], "full"));
     expect(ctx.status).toBe("ready");
   });
@@ -456,6 +458,42 @@ describe("a fresh read landing in stages", () => {
     });
   };
   const storedCalls = () => calls.filter((c) => c.stored);
+
+  it("shows a partial cache while the ten-address refresh is still pending", async () => {
+    mount();
+    const addresses = Array.from(
+      { length: 10 },
+      (_, i) => "0x" + (i + 1).toString(16).padStart(40, "0"),
+    );
+    for (const address of addresses) act(() => ctx.watch(address));
+    act(() => ctx.openPage());
+    const cached = answer(addresses, "partial", 120);
+    await settle(calls[0], cached);
+    expect(calls[1]).toMatchObject({ stored: false, addresses });
+    expect(ctx.status).toBe("ready");
+    expect(ctx.data).toBe(cached);
+    expect(ctx.updating).toBe(true);
+    await tick();
+    await settle(calls[2], at(addresses, "first_page", "NEW"));
+    expect(ctx.data?.wallets[0]?.tokens.valued[0]?.symbol).toBe("NEW");
+    expect(ctx.refreshing).toBe(true);
+    expect(ctx.status).toBe("ready");
+  });
+
+  it("reveals the first nonempty poll even before the fresh request answers", async () => {
+    mount();
+    act(() => ctx.watch(A));
+    act(() => ctx.openPage());
+    await settle(calls[0], {
+      wallets: answer([A], "partial", 120).wallets.map(emptyFixtureWallet),
+    });
+    expect(ctx.status).toBe("loading");
+    await tick();
+    await settle(calls[2], at([A], "known", "FIRST"));
+    expect(ctx.status).toBe("ready");
+    expect(ctx.refreshing).toBe(true);
+    expect(ctx.data?.wallets[0]?.tokens.valued[0]?.symbol).toBe("FIRST");
+  });
 
   it("retains the snapshot by identity on an unchanged revision and polls until complete", async () => {
     mount();

@@ -27,6 +27,15 @@ import {
  * the page's wallet and chain pickers, totalled the way the API totals.
  */
 
+/** A balance or position can be shown before every chain has answered. */
+export function hasHoldings(data: PortfolioResponse): boolean {
+  return data.wallets.some(
+    (wallet) =>
+      wallet.tokens.valued.length > 0 ||
+      wallet.packages.some((pkg) => pkg.positions.length > 0),
+  );
+}
+
 export type KindMeta = {
   label: string;
   /** What the kind's buttons do, after "Ask Aomi". */
