@@ -34,6 +34,10 @@ const tagOrder = [
   "cli",
   "widget",
 ];
+const repository = {
+  type: "git",
+  url: "git+https://github.com/aomi-labs/aomi.git",
+};
 const realGit = execFileSync("which", ["git"], { encoding: "utf8" }).trim();
 let directory;
 let candidate;
@@ -98,7 +102,11 @@ beforeEach(() => {
     mkdirSync(join(directory, "packages", name), { recursive: true });
     writeFileSync(
       join(directory, "packages", name, "package.json"),
-      JSON.stringify({ name: `@aomi-labs/${name}`, version: "1.0.0" }),
+      JSON.stringify({
+        name: `@aomi-labs/${name}`,
+        version: "1.0.0",
+        repository,
+      }),
     );
   }
   for (const name of buildCorePackages) {
@@ -108,6 +116,7 @@ beforeEach(() => {
       JSON.stringify({
         name: `@aomi-labs/${name}`,
         version: "1.0.0",
+        repository,
         files: ["bin/aomi-build-core"],
       }),
     );
@@ -231,6 +240,24 @@ describe("immutable package publication policy", () => {
       "@aomi-labs/build-core-darwin-arm64 is missing bin/aomi-build-core",
     );
     // Checked before the first registry write: nothing is published.
+    expect(existsSync(environment.PUBLISH_LOG)).toBe(false);
+  });
+
+  it("refuses a package whose repository npm provenance would reject", () => {
+    // Account sits after Client in publish order, so a late check would
+    // already have published Client.
+    writeFileSync(
+      join(directory, "packages/account/package.json"),
+      JSON.stringify({ name: "@aomi-labs/account", version: "1.0.0" }),
+    );
+    git("commit", "-qam", "Drop Account repository");
+    candidate = git("rev-parse", "HEAD");
+    git("tag", "-f", "packages-v3.1.0", candidate);
+    const result = publish();
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain(
+      "@aomi-labs/account must name the aomi-labs/aomi repository",
+    );
     expect(existsSync(environment.PUBLISH_LOG)).toBe(false);
   });
 
