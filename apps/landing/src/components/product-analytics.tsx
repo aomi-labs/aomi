@@ -1,5 +1,7 @@
 import { Link } from "@tanstack/react-router";
+import { useEffect } from "react";
 import {
+  forwardCampaign,
   useCookieConsent,
   useProductAnalytics,
 } from "@aomi-labs/app-kit/analytics";
@@ -22,6 +24,8 @@ export function ProductAnalytics() {
     app: "landing",
     excluded: excludedFromAnalytics,
   });
+  // Portal is another site: the visitor's campaign travels in the link.
+  useEffect(() => forwardCampaign(["aomi.chat"]), []);
   // No banner without analytics to consent to, or on a review page.
   if (
     !showBanner ||
