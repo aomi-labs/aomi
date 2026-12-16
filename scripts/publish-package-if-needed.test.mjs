@@ -98,6 +98,9 @@ describe("publishPackageIfNeeded", () => {
     ["build-core-darwin-arm64", "", "next"],
     ["deploy", "", undefined],
     ["account", " preview ", "preview"],
+    ["account", "next", "next"],
+    ["deploy", "next", "next"],
+    ["service-identity", "next", "next"],
   ])(
     "publishes %s with the expected dist-tag",
     async (name, tag, expectedTag) => {
