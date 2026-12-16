@@ -22,6 +22,7 @@ import {
   DEFAULT_SVM_RPC_HTTP_URLS,
 } from "@/wallet/catalog/svm-networks";
 import { useSvmRegistrySource } from "./registry-source";
+import { signingFailure } from "./signing-errors";
 import { buildSvmTransactionMethods } from "./transactions";
 
 export type SafeSvmWalletState = {
@@ -120,21 +121,33 @@ export function standardV1Signer(
     | undefined,
   address: string | undefined,
 ): SafeSvmWalletState["signV1Transactions"] {
-  // TransactionVersion is typed `"legacy" | 0`; v1 wallets add 1.
-  const versions = adapter?.supportedTransactionVersions as
-    | ReadonlySet<unknown>
-    | null
-    | undefined;
-  if (!adapter || !("standard" in adapter) || !versions?.has(1)) return;
-  const { features, accounts } = adapter.wallet;
-  const account = accounts.find((candidate) => candidate.address === address);
-  if (!account || !("solana:signTransaction" in features)) return;
-  return async (transactions) =>
-    (
-      await features["solana:signTransaction"].signTransaction(
-        ...transactions.map((transaction) => ({ account, transaction })),
-      )
-    ).map((output) => output.signedTransaction);
+  if (!adapter || !("standard" in adapter) || !address) return;
+  // The adapter's aggregate versions can come from signAndSendTransaction.
+  // We need the sign-only feature, including after a session change.
+  const current = () => {
+    if (adapter.publicKey?.toBase58() !== address) return;
+    const { accounts, features } = adapter.wallet;
+    const key = "solana:signTransaction";
+    if (!(key in features)) return;
+    const feature = features[key];
+    // Wallet Standard's installed types still list only legacy and v0.
+    const versions: readonly unknown[] = feature.supportedTransactionVersions;
+    const account = accounts.find((candidate) => candidate.address === address);
+    if (versions?.includes(1) && account?.features.includes(key))
+      return { feature, account };
+  };
+  if (!current()) return;
+  return async (transactions) => {
+    const session = current();
+    if (!session) throw signingFailure("session");
+    const outputs = await session.feature.signTransaction(
+      ...transactions.map((transaction) => ({
+        account: session.account,
+        transaction,
+      })),
+    );
+    return outputs.map((output) => output.signedTransaction);
+  };
 }
 
 export function useSafeSvmWallet(): SafeSvmWalletState {

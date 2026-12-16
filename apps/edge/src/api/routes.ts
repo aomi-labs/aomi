@@ -22,6 +22,7 @@ export type Route = {
   /** In failover order. */
   targets: URL[];
   headers?: HeaderPolicy;
+  buildTool?: "aomi_run" | "aomi_read" | "aomi_retrieve" | "aomi_commit";
   /** Hosted-agent placement: probe the targets for this `publisher/name`. */
   agent?: string;
   /** Payment routes admit exact methods only. */
@@ -127,8 +128,7 @@ export const X402_DISCOVERY_PATH = "/.well-known/x402";
 /**
  * The One Aomi HTTP mirror on the API Server, with the methods each path
  * admits: the public catalog and run, and the Build reads and writes. The
- * edge checks no credential here: api-server verifies the account token or
- * the Build `cap_` in Authorization, and prices `retrieve` and `commit`.
+ * API server verifies capabilities and scoped Edge assertions.
  */
 const BUILD_ID = "bld_[0-9a-f]{32}";
 const MIRROR_ROUTES: readonly [RegExp, readonly string[]][] = [
@@ -139,8 +139,8 @@ const MIRROR_ROUTES: readonly [RegExp, readonly string[]][] = [
 ];
 
 /**
- * What the mirror forwards: the caller's own Authorization (an account token
- * or `Bearer cap_…`, untouched), its `Aomi-Cap` review cap and the x402
+ * The mirror forwards a scoped assertion for OAuth or an unchanged Build
+ * capability, the caller's `Aomi-Cap` review cap and the x402
  * payment signature. Cookies and
  * router headers never reach the API Server; every response header comes
  * back, `Payment-Required` and `Payment-Response` included.
@@ -266,6 +266,10 @@ export function resolveRoute(
     if (mirror)
       return one("builds", cfg.apiServer, pathname, search, {
         headers: MIRROR_HEADERS,
+        buildTool: pathname === "/v1/run" ? "aomi_run"
+          : !pathname.startsWith("/v1/builds/") ? undefined
+          : pathname.endsWith("/retrieve") ? "aomi_retrieve"
+          : pathname.endsWith("/commit") ? "aomi_commit" : "aomi_read",
         methods: mirror[1],
       });
   }

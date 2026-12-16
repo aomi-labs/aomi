@@ -27,6 +27,8 @@ export type Logger = {
 // =============================================================================
 
 export type AomiClientOptions = {
+  /** Code mode service for custom deployments. Defaults to the corresponding public API host. */
+  apiBaseUrl?: string;
   /** Base URL of the public Aomi API (e.g. "https://aomi.chat" or "/" for same-origin proxying) */
   baseUrl: string;
   /** Optional fetch implementation for payment-aware browser transports and tests. */

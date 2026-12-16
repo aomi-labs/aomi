@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useContext, useState } from "react";
 import type {
   Event,
   ScheduledThreadView,
@@ -12,72 +12,61 @@ import {
   useDisplayQuery,
   projectAssistantMessages,
 } from "@aomi-labs/react";
-import { ToolCard, pickRow } from "@/thread/tool-ui/tool-card";
 import { AomiButton } from "@/ui/aomi/button";
-import { ListGroup } from "@/ui/aomi/list-group";
-import { StatusPill, statusTone, Tag } from "@/ui/aomi/status-pill";
+import { ListGroup, ListRow } from "@/ui/aomi/list-group";
+import { StatusPill, Tag } from "@/ui/aomi/status-pill";
 import { Segmented } from "@/ui/aomi/segmented";
-import { dataTable } from "@/ui/aomi/data-table";
-import { cadence, localTime } from "./cards";
+import { ScheduledContext } from "./cards";
+import { cadence, localTime, runOutcome } from "./model";
 
 const filters = ["All", "Recurring", "Watches", "Finished"] as const;
 
 function TaskStatus({ task }: { task: ScheduledThreadView }) {
-  const status = task.last_run?.status;
+  const run = task.last_run;
+  const outcome = run && runOutcome(run);
   if (task.paused) return <StatusPill>Paused</StatusPill>;
-  if (
-    status === "failed" ||
-    status === "interrupted" ||
-    task.retired === "dead_lettered"
-  )
+  if (task.retired === "dead_lettered" || outcome === "failure")
     return <StatusPill tone="danger">Last run failed</StatusPill>;
   if (task.retired === "expired") return <StatusPill>Expired</StatusPill>;
-  if (status === "processing" || status === "pending")
+  if (run && !outcome)
     return (
       <StatusPill tone="warning">
-        {status === "processing" ? "Running" : "Pending"}
+        {run.status === "processing" ? "Running" : "Pending"}
       </StatusPill>
     );
   if (task.kind === "condition" && !task.retired)
     return <StatusPill tone="accent">Watching</StatusPill>;
-  if (task.next_run_at != null && !task.retired)
+  if (task.next_run_at != null)
     return (
       <StatusPill tone="accent">
         Next run {localTime(task.next_run_at)}
       </StatusPill>
     );
-  if (status === "complete")
+  if (outcome === "success")
     return <StatusPill tone="success">Report ready</StatusPill>;
   return <StatusPill>{task.retired ? "Finished" : "Scheduled"}</StatusPill>;
 }
 
 export function ScheduledView({
   tasks,
-  loading,
-  fetching = false,
+  fetching,
   error,
-  reload,
   id,
   run,
-  open,
-  close,
 }: {
-  tasks: ScheduledThreadView[];
-  loading: boolean;
-  fetching?: boolean;
+  tasks?: ScheduledThreadView[];
+  fetching: boolean;
   error: boolean;
-  reload: () => void;
   id?: string;
   run?: string;
-  open: (id?: string, run?: string) => void;
-  close: () => void;
 }) {
+  const { open, close, refresh } = useContext(ScheduledContext)!;
   const [filter, setFilter] = useState<(typeof filters)[number]>("All");
-  const task = tasks.find((t) => t.id === id);
-  const visible = tasks.filter((t) => {
+  const task = tasks?.find((t) => t.id === id);
+  const visible = (tasks ?? []).filter((t) => {
     switch (filter) {
       case "Recurring":
-        return !t.retired && !!t.recurrence_seconds && t.kind !== "condition";
+        return !t.retired && t.kind === "cron" && !!t.recurrence_seconds;
       case "Watches":
         return !t.retired && t.kind === "condition";
       case "Finished":
@@ -101,20 +90,12 @@ export function ScheduledView({
         {run ? (
           <RunThread id={run} />
         ) : error ? (
-          <Retry retry={reload} />
-        ) : loading ? (
+          <Retry retry={refresh} />
+        ) : !tasks && !id ? (
           <p role="status">Loading tasks…</p>
         ) : id ? (
           task ? (
-            <TaskDetail
-              key={task.id}
-              task={task}
-              openRun={(thread) => open(id, thread)}
-              deleted={() => {
-                reload();
-                open();
-              }}
-            />
+            <TaskDetail key={task.id} task={task} />
           ) : fetching ? (
             <p role="status">Loading task…</p>
           ) : (
@@ -132,7 +113,7 @@ export function ScheduledView({
             </div>
             {!visible.length ? (
               <p className="text-aomi-muted type-row">
-                {tasks.length
+                {tasks?.length
                   ? "No tasks match this filter."
                   : "No scheduled tasks yet. Ask Aomi in chat to schedule a task or watch a condition."}
               </p>
@@ -141,23 +122,19 @@ export function ScheduledView({
                 {visible.map((t) => (
                   <button
                     type="button"
-                    className={pickRow}
+                    className="hover:bg-aomi-surface w-full cursor-pointer text-left"
                     key={t.id}
                     onClick={() => open(t.id)}
                   >
-                    <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2">
-                      <span className="min-w-0 flex-1 basis-48">
-                        <span className="type-row block truncate">
-                          {t.intent || "Untitled task"}
-                        </span>
-                        <span className="text-aomi-muted type-meta">
-                          {t.kind === "condition"
-                            ? t.condition_summary || "Condition watch"
-                            : cadence(t.recurrence_seconds)}
-                        </span>
-                      </span>
-                      <TaskStatus task={t} />
-                    </span>
+                    <ListRow
+                      title={t.intent || "Untitled task"}
+                      description={
+                        t.kind === "condition"
+                          ? t.condition_summary || "Condition watch"
+                          : cadence(t.recurrence_seconds)
+                      }
+                      trailing={<TaskStatus task={t} />}
+                    />
                   </button>
                 ))}
               </ListGroup>
@@ -177,15 +154,8 @@ function Retry({ retry }: { retry: () => void }) {
   );
 }
 
-function TaskDetail({
-  task,
-  openRun,
-  deleted,
-}: {
-  task: ScheduledThreadView;
-  openRun: (id: string) => void;
-  deleted: () => void;
-}) {
+function TaskDetail({ task }: { task: ScheduledThreadView }) {
+  const { open, refresh } = useContext(ScheduledContext)!;
   const { account } = useAomiRuntime();
   const [removal, setRemoval] = useState<"confirm" | "busy" | "failed">();
   const { data, isError, refetch } = useDisplayQuery({
@@ -201,6 +171,29 @@ function TaskDetail({
       (await account.listScheduledRuns(task.id, signal)).runs,
   });
   const latest = data?.[0] ?? task.last_run;
+  function runRow(run: ScheduledRun, title?: string) {
+    const time = localTime(run.started_at);
+    const outcome = runOutcome(run);
+    const tone = outcome === "failure" ? "danger" : (outcome ?? "warning");
+    const duration = outcome
+      ? `${Math.max(0, run.last_active_at - run.started_at)}s`
+      : "—";
+    return (
+      <ListRow
+        key={run.thread_id}
+        title={title ?? time}
+        description={title ? time : duration}
+        trailing={
+          <>
+            <StatusPill tone={tone}>{run.status}</StatusPill>
+            <AomiButton size="sm" onClick={() => open(task.id, run.thread_id)}>
+              {title ? "Open run" : "Open"}
+            </AomiButton>
+          </>
+        }
+      />
+    );
+  }
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -213,20 +206,12 @@ function TaskDetail({
         </p>
       )}
       {latest && (
-        <ToolCard
-          title="Latest report"
-          description={localTime(latest.started_at)}
-          aside={<RunStatus run={latest} />}
-          footer={
-            <AomiButton onClick={() => openRun(latest.thread_id)}>
-              Open run
-            </AomiButton>
-          }
-        >
-          <p className="type-row whitespace-pre-wrap break-words px-5 pb-4">
+        <ListGroup>
+          {runRow(latest, "Latest report")}
+          <p className="type-row whitespace-pre-wrap break-words px-5 py-4">
             {latest.summary || "No summary available."}
           </p>
-        </ToolCard>
+        </ListGroup>
       )}
       <h3 className="type-section">Run history</h3>
       {isError ? (
@@ -236,42 +221,9 @@ function TaskDetail({
       ) : !data.length ? (
         <p className="text-aomi-muted">No runs yet.</p>
       ) : (
-        <div className={dataTable.frame}>
-          <table className={dataTable.table} aria-label="Run history">
-            <thead className={dataTable.head}>
-              <tr>
-                {["Time", "Status", "Duration", "Open"].map((label) => (
-                  <th key={label} className={dataTable.th}>
-                    {label}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className={dataTable.body}>
-              {data.map((run) => (
-                <tr key={run.thread_id} className={dataTable.row}>
-                  <td className={dataTable.td}>{localTime(run.started_at)}</td>
-                  <td className={dataTable.td}>
-                    <RunStatus run={run} />
-                  </td>
-                  <td className={dataTable.td}>
-                    {run.status === "processing" || run.status === "pending"
-                      ? "—"
-                      : `${Math.max(0, run.last_active_at - run.started_at)}s`}
-                  </td>
-                  <td className={dataTable.td}>
-                    <AomiButton
-                      size="sm"
-                      onClick={() => openRun(run.thread_id)}
-                    >
-                      Open
-                    </AomiButton>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ListGroup aria-label="Run history">
+          {data.map((run) => runRow(run))}
+        </ListGroup>
       )}
       <h3 className="type-section">Original instructions</h3>
       <p className="type-row whitespace-pre-wrap break-words">{task.intent}</p>
@@ -295,7 +247,8 @@ function TaskDetail({
             setRemoval("busy");
             try {
               if ((await account.deleteScheduled(task.id)).deleted) {
-                deleted();
+                refresh();
+                open();
                 return;
               }
             } catch {
@@ -318,16 +271,6 @@ function TaskDetail({
   );
 }
 
-function RunStatus({ run }: { run: ScheduledRun }) {
-  return (
-    <StatusPill
-      tone={run.status === "complete" ? "success" : statusTone(run.status)}
-    >
-      {run.status}
-    </StatusPill>
-  );
-}
-
 function RunThread({ id }: { id: string }) {
   const cache = useAomiDisplayCache();
   const { data, isError, refetch } = useDisplayQuery({
@@ -339,8 +282,7 @@ function RunThread({ id }: { id: string }) {
       const events: Event[] = [];
       let cursor: string | undefined;
       do {
-        signal.throwIfAborted();
-        const page = await cache.aomi.raw.agent.poll(id, { cursor });
+        const page = await cache.aomi.raw.agent.poll(id, { cursor, signal });
         if (page.session_id !== id || (page.has_more && page.cursor === cursor))
           throw new Error("Invalid run history");
         events.push(...page.events);

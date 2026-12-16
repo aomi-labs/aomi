@@ -50,7 +50,10 @@ test("live status styles stay inside their widget without sidebar writes", async
         (node, value) => node.setAttribute("data-current-thread-status", value),
         value,
       );
+  await expect(active).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(mobile).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await state("run");
+  await expect(active).toHaveCSS("background-color", "rgb(0, 100, 200)");
   await expect(active).toHaveCSS(
     "animation-name",
     "aomi-widget-auiThreadStatusPulse",
@@ -68,12 +71,14 @@ test("live status styles stay inside their widget without sidebar writes", async
   await state("sign");
   await expect(active).toHaveCSS("background-color", "rgb(200, 120, 0)");
   await expect(mobile).toHaveCSS("background-color", "rgb(200, 120, 0)");
-  await expect(other).toHaveCSS("background-color", "rgb(0, 100, 200)");
+  await expect(other).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(active).toHaveCSS("animation-name", "none");
   await state("run");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(active).toHaveCSS("animation-name", "none");
-  await state("idle");
   await expect(active).toHaveCSS("background-color", "rgb(0, 100, 200)");
+  await state("idle");
+  await expect(active).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(mobile).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   expect(await page.evaluate("window.sidebarWriteCounters.writes")).toBe(0);
 });

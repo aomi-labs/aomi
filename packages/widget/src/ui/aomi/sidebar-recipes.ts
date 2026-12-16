@@ -10,10 +10,10 @@
 export const sidebarHeaderClass =
   "flex shrink-0 items-center justify-between pb-5 pl-6 pr-2 pt-6";
 
-/** A sidebar row (the shared nav row: grey hover, pale blue selection);
+/** A sidebar row (the shared nav row: grey hover, blue selection);
  * `data-active` marks the current one. */
 export const sidebarRowClass =
-  "aomi-nav-row rounded-chip transition-colors focus-visible:outline-none";
+  "aomi-nav-row rounded-chip transition-colors focus-visible:-outline-offset-2";
 
 /** "New chat" / "New": a borderless row with a leading plus. */
 export const sidebarNewClass =
@@ -29,4 +29,4 @@ export const sidebarFooterClass = "shrink-0 px-5 pb-6 pt-3";
 
 /** The account card at the foot of the sidebar. */
 export const accountCardClass =
-  "border-aomi-border bg-aomi-raised text-aomi-fg hover:border-aomi-muted-soft shadow-lift rounded-card border p-2 transition-colors";
+  "border-aomi-border bg-aomi-raised text-aomi-fg hover:bg-aomi-hover rounded-account border p-2 transition-colors";

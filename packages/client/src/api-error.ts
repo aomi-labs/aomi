@@ -65,9 +65,17 @@ export class AomiApiError extends AomiError {
     readonly retryable: boolean = isRetryableStatus(status),
     readonly requestId?: string,
     readonly details?: unknown,
+    readonly fix?: string,
+    next: readonly unknown[] = [],
   ) {
     super(code, message, status);
     this.name = "AomiApiError";
+    this.#next = next;
+  }
+  // Action links may contain a private capability. Keep them out of JSON and logs.
+  #next: readonly unknown[];
+  get next() {
+    return this.#next;
   }
 }
 

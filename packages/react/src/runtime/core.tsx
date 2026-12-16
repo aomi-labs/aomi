@@ -603,14 +603,16 @@ export function AomiRuntimeCore({
     [getSession, sessionManager, currentThreadId],
   );
 
+  const refreshThread = useCallback(async () => {
+    await currentSession?.sync();
+  }, [currentSession]);
+
   const aomiRuntimeApi: AomiRuntimeApi = useMemo(
     () => ({
       account: aomiClient.account,
       transactionSafety: aomiClient.transactionSafety,
       refreshAccountData,
-      refreshThread: async () => {
-        await currentSession?.sync();
-      },
+      refreshThread,
       // User API
       user: userContext.user,
       getUserState: userContext.getUserState,
@@ -674,6 +676,7 @@ export function AomiRuntimeCore({
       aomiClient.account,
       aomiClient.transactionSafety,
       refreshAccountData,
+      refreshThread,
       currentThreadId,
       threadContext.threadViewKey,
       threadContext.allThreadsMetadata,

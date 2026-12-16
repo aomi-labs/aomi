@@ -1,5 +1,5 @@
 import { MoonIcon, SunIcon } from "@aomi-labs/widget/icons";
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
 import {
   readColorTheme,
@@ -7,26 +7,28 @@ import {
   type ColorTheme,
 } from "@/lib/color-theme";
 
+function subscribe(listener: () => void) {
+  window.addEventListener("aomi-build-theme", listener);
+  return () => window.removeEventListener("aomi-build-theme", listener);
+}
+
+export function useColorTheme() {
+  return useSyncExternalStore<ColorTheme | null>(
+    subscribe,
+    readColorTheme,
+    () => null,
+  );
+}
+
 export function ColorThemeToggle({ className }: { className?: string }) {
-  const [theme, setTheme] = useState<ColorTheme | null>(null);
-
-  useEffect(() => {
-    setTheme(readColorTheme());
-  }, []);
-
-  function toggleTheme() {
-    const nextTheme = readColorTheme() === "dark" ? "light" : "dark";
-    saveColorTheme(nextTheme);
-    setTheme(nextTheme);
-  }
-
+  const theme = useColorTheme();
   const nextTheme = theme === "dark" ? "light" : "dark";
   const label = theme ? `Switch to ${nextTheme} mode` : "Toggle color theme";
 
   return (
     <button
       type="button"
-      onClick={toggleTheme}
+      onClick={() => saveColorTheme(nextTheme)}
       aria-label={label}
       title={label}
       className={className}

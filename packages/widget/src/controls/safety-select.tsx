@@ -37,6 +37,8 @@ import {
   controlMenuContentClass,
   controlMenuIconClass,
   controlMenuItemClass,
+  composerSelectLabelClass,
+  composerSelectTriggerClass,
   controlSelectTriggerClass,
 } from "./control-menu";
 
@@ -173,7 +175,14 @@ export const SafetySelect: FC<SafetySelectProps> = ({ className }) => {
           <level.Icon
             className={cn("h-3 w-3 shrink-0", !level.danger && "opacity-60")}
           />
-          <span className="truncate">{level.label}</span>
+          <span
+            className={cn(
+              "truncate",
+              signedIn && !level.danger && "text-aomi-muted",
+            )}
+          >
+            {level.label}
+          </span>
         </div>
         <ControlSelectChevron />
       </Button>
@@ -216,8 +225,7 @@ export const SafetySelect: FC<SafetySelectProps> = ({ className }) => {
           aria-label={`Guard policy: ${level?.label ?? "Unavailable"}`}
           disabled={safety.busy}
           className={cn(
-            controlSelectTriggerClass,
-            "w-auto justify-start",
+            composerSelectTriggerClass,
             (!level || level.danger) &&
               "text-aomi-danger hover:text-aomi-danger",
             className,
@@ -234,7 +242,13 @@ export const SafetySelect: FC<SafetySelectProps> = ({ className }) => {
             ) : (
               <WarningIcon className="h-3 w-3 shrink-0" />
             )}
-            <span className="truncate">{level?.label ?? "Unavailable"}</span>
+            <span
+              className={
+                level && !level.danger ? composerSelectLabelClass : "truncate"
+              }
+            >
+              {level?.label ?? "Unavailable"}
+            </span>
           </div>
           <ControlSelectChevron />
         </Button>

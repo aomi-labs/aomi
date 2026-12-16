@@ -25,70 +25,9 @@ export { AomiCreditApiError } from "./account/credits";
 export { AgentApiError, AgentTransport } from "./agent/transport";
 export type { AgentAccessErrorCode } from "./agent/transport";
 export { projectConversationEvents } from "./session/conversation";
-export {
-  EvmPipelineTransport,
-  PipelineApiError,
-  PipelineAgentTransport,
-  PipelineOperationsTransport,
-  PipelinePackageTransport,
-  PipelineTransport,
-  SvmPipelineTransport,
-} from "./pipeline/transport";
-export {
-  PipelineSchemaError,
-  validatePipelineArguments,
-} from "./pipeline/schema";
-export type {
-  EvmCall,
-  EvmCallInput,
-  EvmCommitResult,
-  EvmDirectInput,
-  EvmPresentedAction,
-  EvmSimulatedBuild,
-  EvmStageActionInput,
-  EvmStageInput,
-  EvmStagedAction,
-  EvmStagedBuild,
-  PipelineActionSummary,
-  PipelineApprovalChange,
-  PipelineApprovalKind,
-  PipelineAssetStandard,
-  PipelineBalanceChange,
-  PipelineCommitOptions,
-  PipelineCommitResult,
-  PipelineBuildOrigin,
-  PipelineExecutionScope,
-  PipelineDirectory,
-  PipelineDirectoryEntry,
-  PipelineDirectoryEntryKind,
-  PipelineFeeEstimate,
-  PipelineFilesystemResource,
-  PipelineGasEstimate,
-  PipelineGuardResult,
-  PipelineInvokeOptions,
-  PipelineMutationOptions,
-  PipelineJsonSchema,
-  PipelineLog,
-  PipelineOperationBuildInput,
-  PipelineOperationDescriptor,
-  PipelineOperationInvocation,
-  PipelineSimulation,
-  PipelineSimulationStatus,
-  AssembledSvmInstruction,
-  SvmAccountMeta,
-  SvmAssembledAccountMeta,
-  SvmBuildAction,
-  SvmCommitResult,
-  SvmDirectInput,
-  SvmInstruction,
-  SvmInstructionBatch,
-  SvmPresentedAction,
-  SvmSimulatedBuild,
-  SvmStageInput,
-  SvmStagedAction,
-  SvmStagedBuild,
-  SvmTransaction,
-} from "./pipeline/types";
+export { PipelineApiError } from "./pipeline/transport";
+export { PipelineSchemaError } from "./pipeline/schema";
+export type { PipelineDirectory } from "./pipeline/types";
 export type {
   Action,
   SessionAction,
@@ -103,6 +42,8 @@ export type {
   WalletActionRequest,
   ContextCompactedEvent,
   ContextCompactingEvent,
+  Display,
+  DisplayChip,
   ErrorEvent,
   Event,
   EventPage,
@@ -195,7 +136,7 @@ export {
 // ======================================================================
 export { Aomi } from "./sdk/aomi";
 export type { AomiOptions } from "./sdk/aomi";
-export { bearer, oauth, wallet } from "./sdk/auth";
+export { bearer, oauth, wallet, projectKey } from "./sdk/auth";
 export type {
   AomiBearerStrategy,
   AomiAuthController,
@@ -220,7 +161,6 @@ export {
 export type { CommitKind, CommitSettlement, CommitSigner } from "./sdk/commits";
 export { Thread, Turn } from "./sdk/thread";
 export type {
-  StepDecoder,
   ThreadSummary,
   ToolStep,
   TurnResult,
@@ -266,17 +206,19 @@ export type {
   AgentRunOptions,
   AgentRunResult,
 } from "./sdk/agent";
-export { Build, EvmBuild, EvmStaged, SvmBuild, SvmStaged } from "./sdk/build";
-export {
-  AomiEvmPipeline,
-  AomiPipeline,
-  AomiPipelineOperationScope,
-  AomiSvmPipeline,
-} from "./sdk/pipeline";
+export { Build } from "./sdk/purchase";
 export type {
-  AomiOperationBuildOptions,
-  AomiPipelineScope,
-} from "./sdk/pipeline";
+  BuildId,
+  BuildCapability,
+  ThreadId,
+  CommitId,
+  AgentWalletId,
+} from "./sdk/ids";
+export type { BuildHandle, Purchase } from "./sdk/purchase";
+export { RunResult } from "./sdk/code-mode";
+export type { RunOptions, RunInput, TxInput, Tool } from "./sdk/code-mode";
+export { PaymentRequired, x402 } from "./sdk/build-http";
+export type { Payment } from "./sdk/build-http";
 export { buildSiwsMessage } from "./siws";
 export type { SiwsIntent } from "./siws";
 export {
@@ -423,7 +365,6 @@ export type {
   WalletSolanaSignPayload,
   WalletSolanaSignMessagePayload,
   SvmCluster,
-  SiwsChainId,
   ViemSignMessageArgs,
   ViemSignTypedDataArgs,
 } from "./wallet-utils";
@@ -436,6 +377,7 @@ export {
   ALCHEMY_CHAIN_SLUGS,
   CHAIN_NAMES,
   CHAINS_BY_ID,
+  DEFAULT_EVM_CHAINS,
   SUPPORTED_CHAINS,
   SUPPORTED_CHAIN_IDS,
   arc,
@@ -451,6 +393,7 @@ export {
   packageChainFamily,
   packageChainKey,
   packageChainLabel,
+  tokenChainLabel,
   wildcardFamily,
 } from "./package-chains";
 export type { ChainInfo } from "./chains";
@@ -487,6 +430,7 @@ export type {
 export { summarizeSimulation, SimulationApiError } from "./simulation";
 export * from "./commits";
 export * from "./mentions";
+export type * from "./portfolio";
 export * from "./commit-lifecycle";
 
 export {
@@ -647,3 +591,10 @@ export type {
 
 export { buildSiweMessage, buildWalletLinkMessage } from "./siwe";
 export type { SiweMessageInput } from "./siwe";
+export {
+  parseAomiReference,
+  referenceChain,
+  replyFacts,
+  type AomiReference,
+  type ReplyFact,
+} from "./references";

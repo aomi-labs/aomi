@@ -1,0 +1,157 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import {
+  AssistantRuntimeProvider,
+  MessagePrimitive,
+  ThreadPrimitive,
+  useExternalStoreRuntime,
+  type ThreadMessageLike,
+} from "@assistant-ui/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { ReplySendBlocked } from "./reply-prompts";
+import { AssistantTurnParts } from "./assistant-turn-parts";
+
+const state = vi.hoisted(() => ({
+  pendingActions: [] as unknown[],
+  sendDisabled: false,
+}));
+vi.mock("@aomi-labs/react", async (original) => ({
+  ...(await original<typeof import("@aomi-labs/react")>()),
+  useOptionalAomiRuntime: () => ({
+    ...state,
+    turnState: "complete",
+    events: [],
+  }),
+  useThreadTaskRuns: () => ({}),
+}));
+
+const onNew = vi.fn(async () => {});
+function Answer() {
+  return (
+    <MessagePrimitive.Root>
+      <ReplySendBlocked.Provider value={state.sendDisabled}>
+        <AssistantTurnParts />
+      </ReplySendBlocked.Provider>
+    </MessagePrimitive.Root>
+  );
+}
+const text =
+  "Two pools found.\n\n{{prompt:Compare yields}}\n{{prompt:Review approval|Review USDC allowance for Permit2 on Base}}";
+function Fixture({
+  source = text,
+  running = false,
+  stale = false,
+}: {
+  source?: string;
+  running?: boolean;
+  stale?: boolean;
+}) {
+  const messages: ThreadMessageLike[] = [
+    { id: "q", role: "user", content: "My pools" },
+    {
+      id: "a",
+      role: "assistant",
+      content: source,
+      metadata: {
+        custom: { aomiTurnState: running ? "processing" : "complete" },
+      },
+    },
+  ];
+  if (stale)
+    messages.push({ id: "next", role: "user", content: "Something else" });
+  const runtime = useExternalStoreRuntime({
+    messages,
+    isRunning: running,
+    onNew,
+    convertMessage: (message) => message,
+  });
+  return (
+    <AssistantRuntimeProvider runtime={runtime}>
+      <ThreadPrimitive.Root>
+        <ThreadPrimitive.Messages
+          components={{ UserMessage: () => null, AssistantMessage: Answer }}
+        />
+      </ThreadPrimitive.Root>
+    </AssistantRuntimeProvider>
+  );
+}
+
+afterEach(() => {
+  cleanup();
+  onNew.mockClear();
+  state.pendingActions = [];
+  state.sendDisabled = false;
+});
+
+it.each(["Compare yields", "Review USDC allowance for Permit2 on Base"])(
+  "sends the visible prompt once as normal user text (%s)",
+  async (prompt) => {
+    render(<Fixture />);
+    const target = await screen.findByText(prompt);
+    expect(screen.getByText("Review approval")).toBeVisible();
+    expect(screen.queryByText(/\{\{prompt:/)).toBeNull();
+    expect(onNew).not.toHaveBeenCalled();
+    fireEvent.click(target);
+    await waitFor(() =>
+      expect(onNew).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          role: "user",
+          content: [{ type: "text", text: prompt }],
+        }),
+      ),
+    );
+    expect(
+      screen.queryByRole("group", { name: "Suggested follow-ups" }),
+    ).toBeNull();
+  },
+);
+
+it.each(["old", "busy", "review", "disabled"])(
+  "suppresses suggestions while %s",
+  async (mode) => {
+    state.pendingActions =
+      mode === "review" ? [{ request: { type: "user_input" } }] : [];
+    state.sendDisabled = mode === "disabled";
+    render(<Fixture stale={mode === "old"} running={mode === "busy"} />);
+    await screen.findByText("Two pools found.");
+    expect(screen.queryByText("Compare yields")).toBeNull();
+    expect(screen.queryByText(/\{\{prompt:/)).toBeNull();
+  },
+);
+it("never activates code, quoted examples, malformed or hidden prompts", async () => {
+  render(
+    <Fixture
+      source={[
+        "Answer",
+        "~~~text\n{{prompt:Inside code}}\n~~~",
+        "> {{prompt:Quoted}}",
+        "[{{prompt:Link}}](https://example.com)",
+        "{{prompt:Empty| }}",
+        "{{prompt:Extra|One|Two}}",
+        "{{prompt:Hidden|abc\u202edef}}",
+        "{{prompt:Long|" + "a".repeat(161) + "}}",
+      ].join("\n\n")}
+    />,
+  );
+  await screen.findByText("Answer");
+  expect(
+    screen.queryByRole("group", { name: "Suggested follow-ups" }),
+  ).toBeNull();
+});
+it("limits a reply to two distinct follow-ups", async () => {
+  render(
+    <Fixture
+      source={
+        "Answer\n\n{{prompt:One}}\n\n{{prompt:One}}\n{{prompt:Two}}\n{{prompt:Three}}"
+      }
+    />,
+  );
+  expect(await screen.findByText("One")).toBeVisible();
+  expect(screen.getByText("Two")).toBeVisible();
+  expect(screen.queryByText("Three")).toBeNull();
+});

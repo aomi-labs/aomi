@@ -143,13 +143,13 @@ function Avatar({ account }: { account: GitHubAccountState }) {
         src={avatar}
         alt=""
         onError={() => setFailed(true)}
-        className="bg-aomi-surface-2 size-[30px] shrink-0 rounded-control object-cover"
+        className="bg-aomi-surface-2 size-[30px] shrink-0 rounded-chip object-cover"
       />
     );
   }
 
   return (
-    <span className="bg-aomi-surface-2 text-aomi-fg flex size-[30px] shrink-0 items-center justify-center rounded-control">
+    <span className="bg-aomi-surface-2 text-aomi-fg flex size-[30px] shrink-0 items-center justify-center rounded-chip">
       <GithubLogoIcon className="size-4" aria-hidden />
     </span>
   );
@@ -333,7 +333,7 @@ function Sidebar({
                     aria-current={active ? "page" : undefined}
                     className={cn(
                       sidebarRowClass,
-                      "text-aomi-muted hover:text-aomi-fg data-active:text-aomi-fg data-active:font-medium flex items-center gap-2.5 px-3 py-2 type-row font-normal",
+                      "text-aomi-muted hover:text-aomi-fg data-active:text-aomi-accent-strong data-active:font-medium flex items-center gap-2.5 px-3 py-2 type-row font-normal",
                     )}
                   >
                     <Icon className="size-4 shrink-0" />
@@ -424,7 +424,7 @@ function ControlPlaneShellContent({ children }: { children: React.ReactNode }) {
   return (
     <div className="bg-aomi-bg text-aomi-fg flex h-screen min-h-0">
       {expanded ? (
-        <aside className="border-aomi-border bg-aomi-surface hidden w-[252px] shrink-0 flex-col border-r lg:flex">
+        <aside className="border-aomi-border bg-aomi-well hidden w-[252px] shrink-0 flex-col border-r lg:flex">
           <Sidebar
             pathname={pathname}
             account={account}
@@ -435,7 +435,7 @@ function ControlPlaneShellContent({ children }: { children: React.ReactNode }) {
 
       {mobileOpen ? (
         <div className="z-modal fixed inset-0 flex lg:hidden">
-          <aside className="border-aomi-border bg-aomi-surface flex h-full w-[252px] flex-col border-r">
+          <aside className="border-aomi-border bg-aomi-well flex h-full w-[252px] flex-col border-r">
             <Sidebar
               pathname={pathname}
               account={account}

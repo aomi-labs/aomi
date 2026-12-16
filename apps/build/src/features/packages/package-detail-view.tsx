@@ -148,7 +148,7 @@ function ReleaseStrip({ live }: { live: NonNullable<Package["live"]> }) {
         <span className="text-aomi-muted">no source recorded</span>
       )}
       {dot}
-      <Mono>aomi.toml</Mono>
+      <Mono>aomi.yaml</Mono>
       {live.commit ? (
         <>
           {dot}
@@ -167,7 +167,7 @@ function ReleaseStrip({ live }: { live: NonNullable<Package["live"]> }) {
       </span>
       {live.source_repo ? (
         <a
-          href={`${repoUrl(live.source_repo)}/blob/${live.commit ?? "HEAD"}/aomi.toml`}
+          href={`${repoUrl(live.source_repo)}/blob/${live.commit ?? "HEAD"}/aomi.yaml`}
           target="_blank"
           rel="noreferrer"
           className="text-aomi-muted hover:text-aomi-fg ml-auto flex items-center gap-1"

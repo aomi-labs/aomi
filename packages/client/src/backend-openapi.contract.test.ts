@@ -22,7 +22,16 @@ describe("backend OpenAPI route contract", () => {
 
     // This is deliberately an explicit review point: silently dropping the
     // manager exporter from the generator must not shrink rollback safety.
-    expect(managerRoutes).toHaveLength(62);
+    expect(managerRoutes).toHaveLength(67);
+    expect(managerRoutes).toEqual(
+      expect.arrayContaining([
+        "GET /api/tokens [builder]",
+        "PUT /api/packages/{name}/listing [builder, package:publish]",
+        "POST /api/operator/packages/{publisher}/{name}/unverify [admin]",
+        "POST /api/operator/packages/{publisher}/{name}/delist [admin]",
+        "POST /api/operator/packages/{publisher}/{name}/relist [admin]",
+      ]),
+    );
     expect(managerRoutes.every((route) => mergedRoutes.has(route))).toBe(true);
   });
 });

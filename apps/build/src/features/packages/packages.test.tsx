@@ -16,7 +16,7 @@ import { InventoryView } from "./inventory-view";
 import { OverviewView } from "./overview-view";
 import { PackageDetailView } from "./package-detail-view";
 import { ReleasesView } from "./releases-view";
-import { callsLabel } from "./usage-view";
+import { callsLabel, fromDate } from "./usage-view";
 
 type Answer = { status?: number; body: unknown };
 let routes: Record<string, Answer>;
@@ -540,12 +540,28 @@ it("shows a package's call counts, unavailable before counting started", () => {
   expect(callsLabel(null, today).count).toBe("Unavailable");
 });
 
-it("handles releases whose digest is null without crashing", async () => {
+it("shows the real seven-day usage totals including zero billed calls", async () => {
+  routes[`GET /api/build/operate/usage?fromDate=${fromDate("7 days")}`] = {
+    body: {
+      daily: [{ creditsUsed: 15 }, { creditsUsed: 25 }],
+      statement: { available: true, revenue: [] },
+    },
+  };
+  renderWithQueries(<OverviewView />);
+  const summary = within(await screen.findByRole("region", { name: "Summary" }));
+  expect(await summary.findByRole("link", { name: "Credits used 40 Last 7 days" })).toHaveAttribute("href", "/operate/usage");
+  expect(summary.getByRole("link", { name: "Tool calls 0 Last 7 days" })).toHaveAttribute("href", "/operate/usage");
+});
+
+it("keeps the summary usable with a missing statement and null release digest", async () => {
   const first = packageReleasesFixture.releases[0];
   routes["GET /api/build/packages/trade/releases"] = {
     body: { live: first.number, releases: [{ ...first, digest: null }] },
   };
   renderWithQueries(<OverviewView />);
   expect(await screen.findByText(`trade #${first.number}`)).toBeInTheDocument();
-  expect(screen.getByText("—")).toBeInTheDocument();
+  const summary = within(screen.getByRole("region", { name: "Summary" }));
+  expect(summary.getByRole("link", { name: /Packages 2 1 live/ })).toHaveAttribute("href", "/packages");
+  expect(summary.getByRole("link", { name: /Agents 2 1 live/ })).toHaveAttribute("href", "/agents");
+  expect(await summary.findByRole("link", { name: /Tool calls.*Unavailable/ })).toHaveAttribute("href", "/operate/usage");
 });

@@ -11,7 +11,12 @@ import {
   VersionedTransaction,
 } from "@solana/web3.js";
 import type { SafeSvmWalletState } from "./wallet-runtime";
-import { buildSvmTransactionMethods, sendSolana } from "./transactions";
+import {
+  buildSvmTransactionMethods,
+  sendSolana,
+  extractPayerSignature,
+  encodeBase64,
+} from "./transactions";
 
 function wallet(
   overrides: Partial<SafeSvmWalletState> = {},
@@ -88,6 +93,9 @@ describe("buildSvmTransactionMethods", () => {
       expect(Buffer.from(signed.serialize()).toString("base64")).not.toBe(
         unsignedTx,
       );
+      expect(
+        extractPayerSignature(encodeBase64(signed.serialize()), unsignedTx),
+      ).toBe(encodeBase64(signed.signatures[0]));
       expect(signTransaction).toHaveBeenCalledOnce();
     },
   );
@@ -197,6 +205,25 @@ describe("buildSvmTransactionMethods", () => {
     const v1Signed = Uint8Array.from([0x81, 9, 9, 9]);
     const v1Base64 = Buffer.from(v1Unsigned).toString("base64");
 
+    it("reads the first trailing signature and rejects a missing payer or truncated response", () => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      const bytes = new Uint8Array(42 + 2 * 32 + 2 * 64);
+      bytes.set([0x81, 2]);
+      bytes[41] = 2;
+      const request = encodeBase64(bytes);
+      bytes.fill(8, -64);
+      expect(() => extractPayerSignature(encodeBase64(bytes), request)).toThrow(
+        "payer signature",
+      );
+      bytes.fill(7, -128, -64);
+      expect(extractPayerSignature(encodeBase64(bytes), request)).toBe(
+        encodeBase64(new Uint8Array(64).fill(7)),
+      );
+      expect(() =>
+        extractPayerSignature(encodeBase64(bytes.slice(0, -1)), request),
+      ).toThrow("payer signature");
+    });
+
     it("signs v1 bytes through the raw signer, never through web3.js", async () => {
       const signTransaction = vi.fn();
       const signV1Transactions = vi.fn(async (txs: readonly Uint8Array[]) =>
@@ -227,6 +254,22 @@ describe("buildSvmTransactionMethods", () => {
         execution.signSolanaTransaction!({ unsignedTx: v1Base64 }),
       ).rejects.toThrow("cannot sign v1");
       expect(signTransaction).not.toHaveBeenCalled();
+    });
+
+    it("distinguishes a nested wallet decline from an unknown provider error", async () => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      const execution = buildSvmTransactionMethods(
+        wallet({
+          signTransaction: vi.fn(),
+          signV1Transactions: vi
+            .fn()
+            .mockRejectedValue({ error: { code: "4001" } }),
+        }),
+        { preferDirectSend: false, rpcHttpUrl: "https://solana.example" },
+      );
+      await expect(
+        execution.signSolanaTransaction!({ unsignedTx: v1Base64 }),
+      ).rejects.toThrow("declined");
     });
 
     it("signs a batch holding v1 in one raw prompt", async () => {

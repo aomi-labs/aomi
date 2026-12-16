@@ -24,7 +24,14 @@ export function printDirectory(
 
 /** The agent's operations (none is the main agent), or one package's of them. */
 function scope(aomi: Awaited<ReturnType<typeof connect>>, flags: Flags) {
-  return aomi.pipeline.scope({ agent: flags.agent, package: flags.package });
+  const agent = aomi.raw.pipeline.agent(flags.agent);
+  return flags.package ? agent.package(flags.package) : agent;
+}
+
+async function readInput(input: string, inline: boolean): Promise<string> {
+  if (input === "-")
+    return new Response(process.stdin as unknown as ReadableStream).text();
+  return inline ? input : readFile(input.replace(/^@/, ""), "utf8");
 }
 
 /** A JSON object, a file, @file, or - for stdin. */
@@ -32,12 +39,7 @@ export async function readArgs(
   input?: string,
 ): Promise<Record<string, unknown>> {
   if (!input) return {};
-  const text =
-    input === "-"
-      ? await new Response(process.stdin as unknown as ReadableStream).text()
-      : input.trim().startsWith("{")
-        ? input
-        : await readFile(input.replace(/^@/, ""), "utf8");
+  const text = await readInput(input, input.trim().startsWith("{"));
   const value: unknown = JSON.parse(text);
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw usage("Arguments must be a JSON object");
@@ -67,7 +69,34 @@ export async function invoke(
   );
 }
 
-/** Stage and simulate; with --commit, also make the commit to sign. */
+/** Run code without retrieving, approving or signing any resulting Build. */
+export async function run(
+  flags: Flags & { sender?: string; idempotencyKey?: string },
+  input: string,
+): Promise<void> {
+  const program = await readInput(input, !input.startsWith("@"));
+  if (!program.trim()) throw usage("A program is required");
+  const aomi = await connect(flags);
+  const { value, builds, warnings } = await aomi.run({
+    program,
+    sender: flags.sender,
+    idempotencyKey: flags.idempotencyKey,
+    agent: flags.agent,
+    packages: flags.package ? [flags.package] : undefined,
+  });
+  json({
+    value,
+    builds: builds.map((build) => ({
+      ...build.toJSON(),
+      effects: build.effects,
+      fees: build.fees,
+      policy: build.policy,
+    })),
+    warnings,
+  });
+}
+
+/** Preserve the portable Build and local-signing contract of pipeline stage. */
 export async function stage(
   flags: Flags & { commit?: boolean; chainFamily?: "evm" | "svm" },
   name: string,
@@ -76,23 +105,42 @@ export async function stage(
   if (flags.chain === "solana" && flags.chainFamily === "evm")
     throw usage("--chain solana conflicts with --chain-family evm");
   const aomi = await connect(flags);
-  const built = await aomi.pipeline.build(name, await readArgs(args), {
-    agent: flags.agent,
-    package: flags.package,
-    chainFamily: flags.chain === "solana" ? "svm" : flags.chainFamily,
-  });
-  if (flags.json) json({ type: "build", ...built.raw.toJSON() });
+  const directory = scope(aomi, flags);
+  const operation = await directory.operation(name);
+  const input = await readArgs(args);
+  const family =
+    flags.chain === "solana"
+      ? "svm"
+      : (flags.chainFamily ??
+        operation.chainFamily ??
+        (name.startsWith("svm_") ||
+        "cluster" in input ||
+        "instructions" in input ||
+        "transaction" in input
+          ? "svm"
+          : "evm"));
+  const pipeline = aomi.raw.pipeline;
+  const built = await pipeline[family].build(
+    directory.buildInput(operation, input),
+  );
+  if (built.family !== family || built.status !== "simulated" || !built.digest)
+    throw new Error("Expected a simulated Build for the requested family");
+  if (flags.json) json({ type: "build", ...built });
   else {
     out(
-      `Build ${built.digest}  ${built.chainFamily}  expires ${new Date(built.expiresAt).toISOString()}`,
+      `Build ${built.digest}  ${built.family}  expires ${new Date(built.expiresAt).toISOString()}`,
     );
-    for (const change of built.balanceChanges)
+    for (const change of built.simulation.balanceChanges)
       out(`Balance   ${JSON.stringify(change)}`);
-    for (const approval of built.approvals)
+    for (const approval of built.simulation.approvals)
       out(`Approval  ${JSON.stringify(approval)}`);
   }
   if (!flags.commit) return;
-  const commit = await built.commit();
+  const result =
+    built.family === "evm"
+      ? await pipeline.evm.commit(built)
+      : await pipeline.svm.commit(built);
+  const commit = aomi.commits.fromPipeline(built, result);
   try {
     if (flags.json) json({ type: "commit", ...commitEvent(commit) });
     else err(commitHint(commit, Boolean(process.stderr.isTTY)));

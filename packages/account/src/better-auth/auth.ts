@@ -138,9 +138,10 @@ export function createAuth(input: Env) {
   const env = readAccountAuthEnv(input);
   const resources = aomiOAuthResources(input);
   const resourcePolicies = aomiOAuthResourcePolicies(input);
-  const isMcpAudience = (audience: readonly string[] | undefined) =>
+  const isBuildAudience = (audience: readonly string[] | undefined) =>
     audience?.length === 1 &&
-    (audience[0] === resources.mcp || agentMcpName(resources, audience[0]!) !== undefined);
+    (audience[0] === resources.apiRest || audience[0] === resources.pipelineRest ||
+      audience[0] === resources.mcp || agentMcpName(resources, audience[0]!) !== undefined);
   const isLoopbackAuthRuntime = [
     "localhost",
     "127.0.0.1",
@@ -389,9 +390,9 @@ export function createAuth(input: Env) {
                   [AOMI_CANONICAL_USER_CLAIM]: canonical.id,
                   [AOMI_PRINCIPAL_CLASS_CLAIM]:
                     user.isAnonymous === true ? "guest" : "user",
-                  // An MCP grant that may spend carries its budget; Edge
+                  // A Build grant that may spend carries its budget; Edge
                   // forwards it to api-server on every spending call.
-                  ...(isMcpAudience(audience)
+                  ...(isBuildAudience(audience)
                     ? { [AOMI_GRANT_BUDGET_CLAIM]: mcpGrantBudget(scopes) }
                     : {}),
                 };

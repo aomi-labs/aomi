@@ -15,21 +15,18 @@
    Each widget sets its own variables, including portaled mobile rows, so one
    embedded widget cannot animate another widget's active chat. */
 .aomi-widget {
-  --aui-thread-status-color: var(--aomi-accent-strong);
+  --aui-thread-status-color: transparent;
   --animate-aui-thread-status: none;
 }
 
 .aomi-widget:has(> [data-current-thread-status="run"]) {
+  --aui-thread-status-color: var(--aomi-accent-strong);
   --animate-aui-thread-status: auiThreadStatusPulse var(--aomi-loop-pulse)
     cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
 .aomi-widget:has(> [data-current-thread-status="sign"]) {
   --aui-thread-status-color: var(--aomi-warning);
-}
-
-.aui-thread-status {
-  background-color: var(--aomi-accent-strong);
 }
 
 .aui-thread-list-item[data-active] .aui-thread-status {
@@ -113,6 +110,8 @@
      `bg-[var(--aomi-…)]`. The palette primitives (g1, b2, …) get none on
      purpose: components go through a role. */
   --color-aomi-bg: var(--aomi-bg);
+  --color-aomi-well: var(--aomi-well);
+  --color-aomi-field-ring: var(--aomi-field-ring);
   --color-aomi-surface: var(--aomi-surface);
   --color-aomi-surface-2: var(--aomi-surface-2);
   --color-aomi-raised: var(--aomi-raised);
@@ -180,6 +179,7 @@
   --radius-shell: var(--aomi-radius-shell);
   --radius-card: var(--aomi-radius-card);
   --radius-control: var(--aomi-radius-control);
+  --radius-account: var(--aomi-radius-account);
   --radius-chip: var(--aomi-radius-chip);
   --radius-check: var(--aomi-radius-check);
   --radius-segment: var(--aomi-radius-segment);
@@ -217,10 +217,8 @@
    Shared recipes (from Cecilia's design layer)
    ============================================ */
 
-/* Navigation rows: sidebar threads, tabs, menu rows, modal nav. Hover is the
-   grey hover fill; the selected row is the pale blue accent-subtle, in every
-   place. `data-active="false"` (React's rendering of a false prop) is not
-   selected. */
+/* Navigation uses blue for the active destination. React may render a
+   false data-active prop as the string "false". */
 @utility aomi-nav-row {
   &:hover,
   &:focus-visible {
@@ -230,6 +228,7 @@
   &[data-active]:not([data-active="false"]),
   &[aria-pressed="true"],
   &[aria-checked="true"] {
+    color: var(--aomi-accent-strong);
     background-color: var(--aomi-accent-subtle);
   }
 }
@@ -239,8 +238,14 @@
   @apply rounded-card border-aomi-border bg-aomi-raised text-aomi-fg shadow-popover border;
 }
 
+/* A checkmark identifies the chosen option. Only hover and focus fill a row. */
 @utility aomi-menu-row {
-  @apply aomi-nav-row rounded-control;
+  @apply rounded-control;
+
+  &:hover,
+  &:focus-visible {
+    background-color: var(--aomi-hover);
+  }
 }
 
 /* Icon-only controls use the same interaction colors in toolbars and help hints. */
@@ -492,11 +497,12 @@
   /* surfaces */
   --aomi-bg: var(--aomi-paper);
   --aomi-raised: var(--aomi-panel); /* menus, modals, panels */
-  --aomi-surface: var(--aomi-g1); /* wells, the composer, recessed areas, bands */
+  --aomi-well: var(--aomi-g0); /* sidebars, chat input and transaction steps */
+  --aomi-surface: var(--aomi-g1); /* messages, bands and tonal fills */
   --aomi-surface-2: var(--aomi-g1); /* fills that sit on a panel */
   --aomi-border: var(--aomi-line); /* hairlines: never a fill grey */
   /* a quieter hairline: dividers inside a menu, card or table */
-  --aomi-border-soft: color-mix(in srgb, var(--aomi-border) 60%, transparent);
+  --aomi-border-soft: color-mix(in srgb, var(--aomi-border) 75%, transparent);
   /* a panel's backdrop while something blocks it (a gate, a busy overlay) */
   --aomi-scrim: color-mix(in srgb, var(--aomi-bg) 85%, transparent);
 
@@ -510,16 +516,21 @@
   /* accent: sky is the interactive accent; brand blue marks what is active */
   --aomi-accent: var(--aomi-sky);
   --aomi-accent-strong: var(--aomi-sky-strong);
-  --aomi-accent-subtle: var(--aomi-g2); /* the selected row, everywhere: neutral grey */
+  --aomi-accent-subtle: var(--aomi-b2);
   --aomi-accent-tint: color-mix(in srgb, var(--aomi-accent) 10%, transparent);
-  --aomi-accent-outline: color-mix(in srgb, var(--aomi-accent) 45%, transparent);
+  --aomi-accent-outline: color-mix(
+    in srgb,
+    var(--aomi-accent-strong) 24%,
+    var(--aomi-border)
+  );
 
   /* state */
   /* the hover fill on rows and icon buttons: one step below the g1 fill,
      so g1 tiles inside a hovered row stay visible */
   --aomi-hover: var(--aomi-g1-soft);
   --aomi-fill-hover: var(--aomi-g2); /* the hover on something already filled g1 */
-  --aomi-ring: var(--aomi-accent); /* one focus ring for the whole system */
+  --aomi-ring: var(--aomi-accent-strong);
+  --aomi-field-ring: color-mix(in srgb, var(--aomi-ring) 78%, var(--aomi-border));
 
   /* status (success, warning, danger, danger-strong and pink are palette
      names used as they are) */
@@ -539,7 +550,7 @@
 
   /* actions, all neutral: primary is near-black with white ink (flips to
      near-white with black ink in dark); tonal is the g1 fill with ink text
-     (add, open, manage); ghost has ink text and a g1 hover; then the
+     (add, open, manage); ghost uses the row hover fill; then the
      pale-pink Reject with red text. Blue is left for state: focus, switches,
      progress. */
   --aomi-action-primary: var(--aomi-g4);
@@ -548,7 +559,7 @@
   --aomi-action-tonal: var(--aomi-g1);
   --aomi-action-tonal-hover: var(--aomi-g2);
   --aomi-action-tonal-ink: var(--aomi-fg);
-  --aomi-action-ghost-hover: var(--aomi-g1);
+  --aomi-action-ghost-hover: var(--aomi-hover);
   --aomi-action-danger-bg: var(--aomi-r1);
   --aomi-action-danger-fg: var(--aomi-r3);
   --aomi-action-danger-hover: var(--aomi-r2);
@@ -557,10 +568,10 @@
   --aomi-tag: var(--aomi-g1); /* borderless tags */
   --aomi-tag-ink: var(--aomi-g3);
   --aomi-segment: var(--aomi-segment-fill); /* the selected segment on its track */
-  --aomi-on-segment: var(--aomi-control-ink);
+  --aomi-on-segment: var(--aomi-fg);
   --aomi-on-band: var(--aomi-white); /* white on a blue band */
   --aomi-on-band-ink: var(--aomi-black);
-  --aomi-tooltip: var(--aomi-brand-blue); /* not tied to the primary */
+  --aomi-tooltip: var(--aomi-tip); /* neutral grey, never blue */
   --aomi-tooltip-ink: var(--aomi-white);
 }
 
@@ -589,6 +600,11 @@
   ):focus-visible {
     outline: var(--aomi-ring-width) solid var(--aomi-ring);
     outline-offset: var(--aomi-ring-offset);
+  }
+
+  :where(input, textarea, [contenteditable="true"]):focus-visible {
+    outline: 1px solid var(--aomi-field-ring);
+    outline-offset: 0;
   }
 
   :root {
@@ -692,52 +708,12 @@
 .aui-suggestions-marquee .aui-thread-welcome-suggestions {
   order: 1;
   display: flex;
-  width: 88%;
-  margin-right: auto;
-  margin-left: auto;
   flex-direction: column;
   gap: 0.875rem;
-  overflow: hidden;
   padding-bottom: 0;
-  mask-image: linear-gradient(
-    to right,
-    transparent,
-    black 10%,
-    black 90%,
-    transparent
-  );
-  -webkit-mask-image: linear-gradient(
-    to right,
-    transparent,
-    black 10%,
-    black 90%,
-    transparent
-  );
-}
-
-.aui-suggestions-marquee .aui-thread-welcome-suggestions-track {
-  display: flex;
-  width: max-content;
-  animation: aui-suggestion-marquee 30s linear infinite;
-  will-change: transform;
 }
 
 .aui-suggestions-marquee .aui-thread-welcome-suggestions-track-secondary {
-  display: flex;
-  animation-duration: 72s;
-  animation-delay: -17s;
-}
-
-.aui-suggestions-marquee .aui-thread-welcome-suggestions-group {
-  width: max-content;
-  flex-shrink: 0;
-  flex-wrap: nowrap;
-  justify-content: flex-start;
-  gap: 1.25rem;
-  padding-right: 1.25rem;
-}
-
-.aui-suggestions-marquee .aui-thread-welcome-suggestions-duplicate {
   display: flex;
 }
 
@@ -756,24 +732,52 @@
   height: 0.875rem;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .aui-suggestions-marquee .aui-thread-welcome-suggestions-track {
-    width: 100%;
-    animation: none;
-  }
+/* Wrap the real buttons for keyboard navigation and reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .aui-suggestions-marquee
+    .aui-thread-welcome-suggestions:not(:has(:focus-visible)) {
+    width: 88%;
+    margin-inline: auto;
+    overflow: hidden;
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      black 10%,
+      black 90%,
+      transparent
+    );
 
-  .aui-suggestions-marquee .aui-thread-welcome-suggestions-track-secondary {
-    display: flex;
-  }
+    & .aui-thread-welcome-suggestions-track {
+      display: flex;
+      width: max-content;
+      animation: aui-suggestion-marquee 30s linear infinite;
+      will-change: transform;
+    }
 
-  .aui-suggestions-marquee .aui-thread-welcome-suggestions-group {
-    width: 100%;
-    flex-wrap: wrap;
-    justify-content: center;
-  }
+    & .aui-thread-welcome-suggestions-track-secondary {
+      animation-duration: 72s;
+      animation-delay: -17s;
+    }
 
-  .aui-suggestions-marquee .aui-thread-welcome-suggestions-duplicate {
-    display: none;
+    & .aui-thread-welcome-suggestions-group {
+      max-width: none;
+      width: max-content;
+      flex-shrink: 0;
+      flex-wrap: nowrap;
+      justify-content: flex-start;
+      gap: 1.25rem;
+      padding-right: 1.25rem;
+    }
+
+    & .aui-thread-welcome-suggestions-duplicate {
+      display: flex;
+    }
+
+    @media (hover: hover) {
+      &:hover .aui-thread-welcome-suggestions-track {
+        animation-play-state: paused;
+      }
+    }
   }
 }
 

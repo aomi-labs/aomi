@@ -42,3 +42,11 @@ export const ROUTE_SCOPES: readonly {
   { path: /^\/api\/thread\/model$/, resource: "/v1/agent", paid: false, methods: { POST: "aomi:act" } },
   { path: /^\/api\/thread\/sim\/world$/, resource: "/v1/agent", paid: false, methods: { POST: "aomi:act" } },
 ];
+
+/** Only applied to authenticated Build requests on the configured API host. */
+export const BUILD_SCOPES: typeof ROUTE_SCOPES = [
+  { path: /^\/v1\/run$/, resource: "/v1/pipeline", paid: false, methods: { POST: "aomi:read" } },
+  { path: /^\/v1\/builds\/bld_[a-f0-9]{32}$/, resource: "/v1/pipeline", paid: false, methods: { GET: "aomi:read" } },
+  { path: /^\/v1\/builds\/bld_[a-f0-9]{32}\/retrieve$/, resource: "/v1/pipeline", paid: true, methods: { POST: "aomi:act" } },
+  { path: /^\/v1\/builds\/bld_[a-f0-9]{32}\/commit$/, resource: "/v1/pipeline", paid: true, methods: { POST: "aomi:execute" } },
+];

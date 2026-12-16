@@ -7,6 +7,14 @@ import { CaretDownIcon, CheckIcon } from "@/icons/ui-icons";
 export const controlSelectTriggerClass =
   "text-aomi-fg hover:bg-aomi-hover rounded-control h-8 min-w-0 gap-1.5 px-2.5 type-meta";
 
+export const composerSelectTriggerClass = cn(
+  controlSelectTriggerClass,
+  "group/composer-select w-auto justify-start",
+);
+
+export const composerSelectLabelClass =
+  "text-aomi-muted group-hover/composer-select:text-aomi-fg group-focus-visible/composer-select:text-aomi-fg group-aria-expanded/composer-select:text-aomi-fg truncate transition-colors";
+
 export const controlMenuContentClass =
   "aomi-menu-panel w-[248px] overflow-hidden p-2";
 
@@ -20,7 +28,7 @@ export const controlMenuGroupClass =
   "p-0 [&_[cmdk-group-heading]]:text-aomi-muted [&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:type-label [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]: [&_[cmdk-group-items]]:flex [&_[cmdk-group-items]]:flex-col [&_[cmdk-group-items]]:gap-0.5";
 
 export const controlMenuItemClass =
-  "aomi-menu-row aria-selected:bg-aomi-hover aria-selected:text-aomi-fg flex min-h-9 w-full items-center gap-2 px-2.5 py-1.5 text-left type-meta";
+  "aomi-menu-row text-aomi-fg aria-selected:bg-aomi-hover aria-selected:text-aomi-fg flex min-h-9 w-full items-center gap-2 px-2.5 py-1.5 text-left type-meta";
 
 export const controlMenuIconClass =
   "text-aomi-muted flex size-6 shrink-0 items-center justify-center";

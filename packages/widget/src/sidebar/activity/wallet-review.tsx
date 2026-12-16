@@ -147,7 +147,8 @@ export function WalletReview() {
     },
     [commitController],
   );
-  const [deciding, setDeciding] = useState(false);
+  const [decision, setDecision] = useState<"approve" | "reject">();
+  const deciding = decision !== undefined;
   // The commit a signature was refused on until `ref`, an earlier review, is
   // decided: said under the review, with the way there.
   const [waiting, setWaiting] = useState<{
@@ -204,7 +205,7 @@ export function WalletReview() {
       )
         return false;
       lock.current = true;
-      setDeciding(true);
+      setDecision(approved ? "approve" : "reject");
       setWaiting(undefined);
       try {
         if (batchCommitId && commitController) {
@@ -234,7 +235,7 @@ export function WalletReview() {
         return false;
       } finally {
         lock.current = false;
-        setDeciding(false);
+        setDecision(undefined);
       }
     },
     [
@@ -393,6 +394,8 @@ export function WalletReview() {
           id: liveCommit.commit_id,
           revision: liveCommit.review?.revision ?? liveCommit.version,
           request: commitReview,
+          details: liveCommit.display?.details,
+          chips: liveCommit.display?.chips,
         }
       : undefined);
   // Parked for approval: Aomi signs after Approve, so no wallet step here.
@@ -434,7 +437,6 @@ export function WalletReview() {
     groups.length > 1 &&
     groupIndex >= 0 &&
     (queueIsReviewed || Boolean(batchSubmission));
-  const plan = liveCommit && commitController?.plan?.(liveCommit);
 
   const remaining = showBatchControls
     ? groups
@@ -455,8 +457,8 @@ export function WalletReview() {
         approveAllDisabled={cohortBlocked}
         supportedChains={wallet.supportedChains}
         approving={approving}
+        rejecting={decision === "reject"}
         submitting={Boolean(batchSubmission)}
-        prompts={plan?.prompts}
         approveDisabled={
           (Boolean(liveCommit) && !commitCanExecute && !checkingSubmission) ||
           eligibilityBlocksNewAttempt ||

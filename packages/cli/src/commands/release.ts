@@ -11,13 +11,15 @@ import {
   buildDescription,
   packageVersion,
 } from "@aomi-labs/internal/release-format";
-import { parse as parseToml } from "smol-toml";
 import { readSecret } from "./packages";
 import { core } from "../build-core";
 import { CliError, json, messageOf, out, table, usage } from "../context";
 import {
   bundle,
+  buildOrigin,
+  builderKeyOf,
   packagesOf,
+  readProject,
   selected,
   type BuildFlags,
   type Phase,
@@ -27,13 +29,9 @@ import {
 /** How a release command reaches Build, and as whom. */
 type BuilderFlags = { keyFile?: string; buildUrl?: string; json?: boolean };
 
-/** `AOMI_BUILDER_KEY` or `--key-file`: a builder API key, never printed. */
+/** The builder key, which every release command needs. */
 function builderKey(flags: BuilderFlags): string {
-  const key = (
-    flags.keyFile
-      ? readFileSync(flags.keyFile, "utf8")
-      : process.env.AOMI_BUILDER_KEY
-  )?.trim();
+  const key = builderKeyOf(flags);
   if (!key) throw usage("Set AOMI_BUILDER_KEY or pass --key-file");
   return key;
 }
@@ -43,13 +41,8 @@ function builderKey(flags: BuilderFlags): string {
  * at `/api/build/<path>` and swaps the key for a builder bearer.
  */
 function builder(flags: BuilderFlags): ManagerClient {
-  const origin = (
-    flags.buildUrl ??
-    process.env.AOMI_BUILD_URL ??
-    "https://aomi.build"
-  ).replace(/\/+$/, "");
   return new ManagerClient({
-    url: origin,
+    url: buildOrigin(flags),
     bearer: builderKey(flags),
     fetch: async (input, init) => {
       const url = new URL(String(input));
@@ -100,14 +93,15 @@ function qualified(name: string, publisher: unknown): string {
     : name;
 }
 
-/** `name`, qualified by the publisher of `./aomi.toml` when there is one. */
+/** `name`, qualified by the publisher of `./aomi.yaml` when it is a project root. */
 function localName(name: string): string {
-  const manifest = resolve("aomi.toml");
+  const manifest = resolve("aomi.yaml");
   if (name.includes("/") || !existsSync(manifest)) return name;
-  const { project } = parseToml(readFileSync(manifest, "utf8")) as {
-    project?: { publisher?: unknown };
-  };
-  return qualified(name, project?.publisher);
+  const project = core<Project | { package: string }>([
+    "manifest",
+    resolve("."),
+  ]);
+  return "publisher" in project ? qualified(name, project.publisher) : name;
 }
 
 function numberOf(value: string): number {
@@ -159,7 +153,7 @@ type Failure = {
 const line = ({ name, message }: Failure) => `${name}: ${message}`;
 
 /**
- * `aomi build publish`: build each package of the root `aomi.toml`, pack and check
+ * `aomi build publish`: build each package of the root `aomi.yaml`, pack and check
  * it with `aomi-build-core`, upload it, then publish the root's agents;
  * `--promote` makes each new release live. Without `--package` or `--agent`
  * it publishes everything the root lists. Each upload prints as it lands,
@@ -170,8 +164,8 @@ const line = ({ name, message }: Failure) => `${name}: ${message}`;
  */
 export async function publish(flags: PublishFlags): Promise<void> {
   const root = resolve(flags.root ?? ".");
-  const rootText = readFileSync(join(root, "aomi.toml"), "utf8");
-  const project = core<Project>(["manifest", root]);
+  const project = readProject(root);
+  const rootText = readFileSync(join(root, "aomi.yaml"), "utf8");
   const everything = !flags.package?.length && !flags.agent?.length;
   const listed =
     everything || flags.package?.length ? packagesOf(root, project) : [];
@@ -184,7 +178,7 @@ export async function publish(flags: PublishFlags): Promise<void> {
   );
   for (const name of flags.agent ?? [])
     if (!agents.some((agent) => agent.name === name))
-      throw usage(`${name} is not an agent of ${root}/aomi.toml`);
+      throw usage(`${name} is not an agent of ${root}/aomi.yaml`);
 
   const client = builder(flags);
   const failed = everything ? unnamed : [];
@@ -232,10 +226,10 @@ export async function publish(flags: PublishFlags): Promise<void> {
   };
   const bundles = mkdtempSync(join(tmpdir(), "aomi-bundles-"));
   try {
-    for (const { name, dir } of packages) {
+    for (const { name, dir, contracts } of packages) {
       await release("package", name!, async (id, at) => {
         const file = join(bundles, `${name}.tar`);
-        bundle({ dir, name: name! }, flags, file, at);
+        bundle({ dir, name: name!, contracts }, flags, file, at);
         at("upload");
         return refused(
           client.publishPackage({

@@ -1,11 +1,5 @@
 "use client";
 
-/* Motion exception (documented in TOKEN-AUDIT §4.9): the working-trace
-   choreography keeps its own timings and curve (200/340/420ms,
-   cubic-bezier(.22,.8,.26,1)) instead of duration-fast/base/slow and
-   ease-aomi. The sticky header's bg-coloured fade shadow belongs to the same
-   choreography. Its rows, sizes and colours still use the shared tokens. */
-
 import { cn } from "@/lib/cn";
 import {
   type FC,
@@ -16,10 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
-import {
-  TextMessagePartProvider,
-  type ToolCallMessagePart,
-} from "@assistant-ui/react";
+import { TextMessagePartProvider } from "@assistant-ui/react";
 import { CaretRightIcon } from "@/icons/ui-icons";
 
 import {
@@ -28,10 +19,18 @@ import {
   type TaskRunState,
 } from "@aomi-labs/react";
 import type { Event } from "@aomi-labs/client";
-import type { TraceItem as TraceRow } from "@aomi-labs/client/trace";
+import {
+  activeWorkDurationMs,
+  phaseTimeMs,
+  traceSegments as toSegments,
+  isSignatureStep as signature,
+  type TraceSegment,
+  type TraceItem as TraceRow,
+} from "@aomi-labs/client/trace";
+import { useStreamingReply } from "./streaming-reply";
 import { MarkdownText } from "./markdown-text";
 import { testIds } from "@/test-ids";
-import { TraceBurst } from "./trace-burst";
+import { TraceBurst, type DisplayToolPart } from "./trace-burst";
 import { Fold, Swap, useFlip } from "./trace-motion";
 import { holdStill } from "./use-follow";
 import { agentStepCount } from "./working-agent";
@@ -46,58 +45,9 @@ const formatDuration = (seconds: number): string => {
   return `${m}m ${s}s`;
 };
 
-const phaseTimeMs = (value: string | number | undefined): number => {
-  if (typeof value === "number") return value < 1e12 ? value * 1_000 : value;
-  if (typeof value !== "string") return 0;
-  const numeric = Number(value);
-  return Number.isFinite(numeric)
-    ? numeric < 1e12
-      ? numeric * 1_000
-      : numeric
-    : Date.parse(value);
-};
-
-/** Sum persisted processing intervals; awaiting wallet approval pauses time. */
-export function activeWorkDurationMs(
-  events: readonly Event[],
-  turnIds: readonly string[],
-  nowMs: number,
-  /** Clip to one segment of a turn a follow-up split. */
-  bounds: { start?: number; end?: number } = {},
-): number | null {
-  const ids = new Set(turnIds);
-  const started = new Map<string, number>();
-  let total = 0;
-  let observed = false;
-  const span = (from: number, to: number) =>
-    Math.max(
-      0,
-      Math.min(to, bounds.end ?? to) - Math.max(from, bounds.start ?? from),
-    );
-  for (const event of events) {
-    if (
-      event.type !== "turn_state_changed" ||
-      !event.turn_id ||
-      !ids.has(event.turn_id)
-    )
-      continue;
-    const at = phaseTimeMs(event.occurred_at);
-    if (!Number.isFinite(at) || at <= 0) continue;
-    if (event.state === "processing") {
-      observed = true;
-      if (!started.has(event.turn_id)) started.set(event.turn_id, at);
-    } else {
-      const from = started.get(event.turn_id);
-      if (from !== undefined) total += span(from, at);
-      started.delete(event.turn_id);
-    }
-  }
-  for (const from of started.values()) total += span(from, nowMs);
-  return observed ? total : null;
-}
-
+export { activeWorkDurationMs };
 /** One rendered row of the trace, over this transcript's parts and runs. */
-type TraceItem = TraceRow<ToolCallMessagePart, TaskRunState>;
+type TraceItem = TraceRow<DisplayToolPart, TaskRunState>;
 
 /** Child steps an agent row contributes to the header step count. */
 const childStepCount = (item: TraceItem): number =>
@@ -106,30 +56,15 @@ const childStepCount = (item: TraceItem): number =>
 /** No news for this long and the header says so. */
 const QUIET_MS = 8_000;
 
-type Segment =
-  | { kind: "text"; key: string; text: string }
-  | { kind: "burst"; key: string; items: TraceItem[]; earlier: unknown[] };
+type Segment = TraceSegment<TraceItem>;
 
-/** The story of a turn: the agent's words, and the calls between them. */
-function toSegments(items: readonly TraceItem[]): Segment[] {
-  const segments: Segment[] = [];
-  const results: unknown[] = [];
-  for (const item of items) {
-    const last = segments.at(-1);
-    if (item.kind === "note")
-      segments.push({ kind: "text", key: item.key, text: item.text });
-    else if (last?.kind === "burst") last.items.push(item);
-    else
-      segments.push({
-        kind: "burst",
-        key: item.key,
-        items: [item],
-        earlier: [...results],
-      });
-    if (item.kind === "tool") results.push(item.tool.result);
-  }
-  return segments;
-}
+/** For each segment, the calls of every burst before it. */
+const burstsBefore = (segments: readonly Segment[]) =>
+  segments.map((_, index) =>
+    segments
+      .slice(0, index)
+      .flatMap((segment) => (segment.kind === "burst" ? [segment.items] : [])),
+  );
 
 export type WorkingTraceOutcome =
   | "running"
@@ -142,7 +77,6 @@ export const WorkingTrace: FC<{
   running: boolean;
   outcome?: WorkingTraceOutcome;
   items: TraceItem[];
-  revealed: number;
   /** Final-answer playback has begun, so the open trace may fold away. */
   collapseReady?: boolean;
   /**
@@ -169,7 +103,6 @@ export const WorkingTrace: FC<{
   running,
   outcome = running ? "running" : "complete",
   items,
-  revealed,
   collapseReady = true,
   startedAtMs,
   phaseEvents,
@@ -236,14 +169,13 @@ export const WorkingTrace: FC<{
     Math.floor((persistedActiveMs ?? clockMs - startedAt.current) / 1_000),
   );
 
-  const visibleItems = useMemo(
-    () => items.slice(0, revealed),
-    [items, revealed],
-  );
-  const segments = useMemo(() => toSegments(visibleItems), [visibleItems]);
+  const segments = useMemo(() => toSegments(items), [items]);
+  const before = useMemo(() => burstsBefore(segments), [segments]);
+  // Repeat network and wallet on each request when more than one is present.
+  const multipleRequests = items.filter(signature).length > 1;
 
   // Anything new, a step or more text, counts as news.
-  const news = visibleItems.reduce(
+  const news = items.reduce(
     (total, item) =>
       total +
       (item.kind === "note"
@@ -262,12 +194,8 @@ export const WorkingTrace: FC<{
     !waiting &&
     clockMs - lastNews.current.at >= QUIET_MS;
 
-  // The trace has fully caught up once every queued item has been revealed.
-  const fullyRevealed = !running && revealed >= items.length;
-
   useEffect(() => {
     if (wasRunning.current && !running) {
-      // turn just finished: freeze the timer (collapse waits for full reveal)
       setElapsed((Date.now() - startedAt.current) / 1000);
     }
     // The work goes on after a signature, so its steps are in view again.
@@ -298,7 +226,7 @@ export const WorkingTrace: FC<{
   useEffect(() => {
     if (
       !observedLiveWork.current ||
-      !fullyRevealed ||
+      running ||
       outcome !== "complete" ||
       !collapseReady ||
       // What the reader opened during the turn stays open.
@@ -307,7 +235,7 @@ export const WorkingTrace: FC<{
       return;
     holdStill(header.current, 260);
     setOpen(false);
-  }, [collapseReady, fullyRevealed, outcome, setOpen]);
+  }, [collapseReady, outcome, running, setOpen]);
 
   const completedSeconds =
     persistedActiveMs === null ? elapsed : persistedActiveMs / 1_000;
@@ -325,7 +253,7 @@ export const WorkingTrace: FC<{
   // Step count rule: every shown call counts as one step, and a delegated agent
   // row additionally contributes its child steps (its reported `stepCount`, or
   // the steps actually observed).
-  const stepCount = visibleItems.reduce(
+  const stepCount = items.reduce(
     (total, item) =>
       total + (item.kind === "note" ? 0 : 1 + childStepCount(item)),
     0,
@@ -359,12 +287,12 @@ export const WorkingTrace: FC<{
             }}
             aria-expanded={foldable ? open : undefined}
             className={cn(
-              "aui-working-trace-header animate-in fade-in group/head bg-aomi-bg relative flex min-h-7 items-center gap-2.5 text-left type-row font-normal duration-500 motion-reduce:animate-none",
+              "aui-working-trace-header animate-in fade-in group/head bg-aomi-bg type-row relative flex min-h-7 items-center gap-2.5 text-left font-normal duration-500 motion-reduce:animate-none",
               running || leaving
                 ? // The padding covers steps scrolling under it; the text stays where
                   // the finished header has it.
-                  "sticky -top-2 z-5 -mb-1 -mt-2 min-h-10 w-full pb-1 pt-2 shadow-[0_6px_6px_-2px_var(--aomi-bg)]"
-                : "focus-visible:outline-aomi-accent rounded-control w-fit outline-offset-[3px] focus-visible:outline-2",
+                  "z-5 sticky -top-2 -mb-1 -mt-2 min-h-10 w-full pb-1 pt-2 shadow-[0_6px_6px_-2px_var(--aomi-bg)]"
+                : "focus-visible:outline-aomi-ring rounded-control w-fit outline-offset-[3px] focus-visible:outline-2",
             )}
           >
             {(running || leaving) && (
@@ -468,14 +396,23 @@ export const WorkingTrace: FC<{
                 {segments.map((segment, index) =>
                   segment.kind === "text" ? (
                     <div key={segment.key} className="aui-working-note">
-                      <RenderedText text={segment.text} />
+                      <RenderedText
+                        text={segment.text}
+                        streaming={
+                          running && !waiting && index === segments.length - 1
+                        }
+                      />
                     </div>
                   ) : (
                     <TraceBurst
                       key={segment.key}
                       viewKey={`${viewKey}:${segment.key}`}
                       items={segment.items}
-                      earlier={segment.earlier}
+                      above={
+                        multipleRequests && signature(segment.items[0])
+                          ? undefined
+                          : before[index]
+                      }
                       live={running && index === segments.length - 1}
                       animate={running}
                       onTouch={() => {
@@ -493,26 +430,14 @@ export const WorkingTrace: FC<{
   );
 };
 
-/** Before the first words or steps: the same header, already counting. */
-export const MinimalWorkingTrace: FC<{ startedAtMs?: number }> = ({
-  startedAtMs,
-}) => (
-  <div role="status" aria-label="Aomi is working">
-    <WorkingTrace
-      viewKey="start"
-      running
-      items={[]}
-      revealed={0}
-      startedAtMs={startedAtMs}
-    />
-  </div>
-);
-
-export const RenderedText: FC<{ text: string }> = memo(function RenderedText({
-  text,
+export const RenderedText = memo(function RenderedText({
+  text: source,
+  streaming = false,
 }: {
   text: string;
+  streaming?: boolean;
 }) {
+  const text = useStreamingReply(source, streaming);
   const threadId = useChatView()?.threadId;
   const recorded = useRef(false);
   useLayoutEffect(() => {
@@ -525,8 +450,8 @@ export const RenderedText: FC<{ text: string }> = memo(function RenderedText({
     }
   }, [text, threadId]);
   return (
-    <TextMessagePartProvider text={text}>
-      <MarkdownText />
+    <TextMessagePartProvider text={text} isRunning={streaming}>
+      <MarkdownText reply />
     </TextMessagePartProvider>
   );
 });

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { AomiClient, PipelineApiError, type EvmStagedBuild } from "./";
+import { AomiClient, PipelineApiError } from "./";
+import type { EvmStagedBuild } from "./pipeline/types";
 
 describe("PipelineTransport", () => {
   it("uses the canonical filesystem discovery routes", async () => {

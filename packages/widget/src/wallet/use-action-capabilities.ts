@@ -1,11 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import {
-  Connection as SolanaConnection,
-  Transaction as SolanaLegacyTransaction,
-  VersionedTransaction,
-} from "@solana/web3.js";
+import { Connection as SolanaConnection } from "@solana/web3.js";
 import {
   normalizeSolanaCluster,
   parseChainId,
@@ -25,7 +21,12 @@ import { useWidgetStorage } from "@/lib/widget-storage";
 import type { ScopedStorage } from "@aomi-labs/client";
 import { useAomiWalletKit } from "./context";
 import { agentFamilies } from "./composer/wallet-state";
-import { canSendSolana, sendSolana } from "./runtime/svm/transactions";
+import {
+  canSendSolana,
+  sendSolana,
+  decodeBase64,
+  extractPayerSignature,
+} from "./runtime/svm/transactions";
 import { createPublicClient, http } from "viem";
 
 export function useCommitCapabilities(): CommitCapabilities {
@@ -34,7 +35,7 @@ export function useCommitCapabilities(): CommitCapabilities {
   return useMemo(
     () =>
       commitCapabilities(
-        localWallets(wallet),
+        localWallets(wallet, "commit"),
         browserCommitRecoveryStore(storage),
       ),
     [wallet, storage],
@@ -45,14 +46,17 @@ export function useCommitCapabilities(): CommitCapabilities {
  * The wallets this browser signs with. A family whose operating wallet is an
  * agent wallet is left out: the server signs for it under its rule.
  */
-function localWallets(wallet: ReturnType<typeof useAomiWalletKit>) {
+function localWallets(
+  wallet: ReturnType<typeof useAomiWalletKit>,
+  purpose: "commit" | "action",
+) {
   const agents = agentFamilies(wallet.wallets);
   return {
     ...(wallet.identity.address && !agents.has("evm")
       ? { evm: evmWallet(wallet) }
       : {}),
     ...(wallet.identity.svmAddress && !agents.has("svm")
-      ? { svm: svmWallet(wallet) }
+      ? { svm: svmWallet(wallet, purpose) }
       : {}),
   };
 }
@@ -121,7 +125,10 @@ function browserCommitRecoveryStore(
 /** Adapts wallet-kit methods into the wallet subroutines used by ActionHandler. */
 export function useActionCapabilities(): ActionCapabilities {
   const wallet = useAomiWalletKit();
-  return useMemo(() => walletCapabilities(localWallets(wallet)), [wallet]);
+  return useMemo(
+    () => walletCapabilities(localWallets(wallet, "action")),
+    [wallet],
+  );
 }
 
 function evmWallet(wallet: ReturnType<typeof useAomiWalletKit>): EvmWallet {
@@ -194,7 +201,10 @@ function evmWallet(wallet: ReturnType<typeof useAomiWalletKit>): EvmWallet {
   };
 }
 
-function svmWallet(wallet: ReturnType<typeof useAomiWalletKit>): SvmWallet {
+function svmWallet(
+  wallet: ReturnType<typeof useAomiWalletKit>,
+  purpose: "commit" | "action",
+): SvmWallet {
   const address = wallet.identity.svmAddress;
   if (!address) throw new Error("No SVM wallet is active");
   const payload = (
@@ -230,7 +240,11 @@ function svmWallet(wallet: ReturnType<typeof useAomiWalletKit>): SvmWallet {
           );
           return {
             signedTransaction: result.signedTx,
-            signature: extractPayerSignature(result.signedTx),
+            signature: extractPayerSignature(
+              result.signedTx,
+              transactionBase64,
+              purpose,
+            ),
           };
         }
       : undefined,
@@ -241,9 +255,13 @@ function svmWallet(wallet: ReturnType<typeof useAomiWalletKit>): SvmWallet {
               payload(transactionBase64, cluster),
             ),
           );
-          return results.map(({ signedTx }) => ({
+          return results.map(({ signedTx }, index) => ({
             signedTransaction: signedTx,
-            signature: extractPayerSignature(signedTx),
+            signature: extractPayerSignature(
+              signedTx,
+              inputs[index].transactionBase64,
+              purpose,
+            ),
           }));
         }
       : undefined,
@@ -301,32 +319,4 @@ async function switchSvm(
     );
   }
   await wallet.selectNetwork({ family: "svm", networkId: target.id });
-}
-
-function extractPayerSignature(signedTransaction: string): string {
-  const bytes = decodeBase64(signedTransaction);
-  let signature: Uint8Array | null = null;
-  try {
-    signature = VersionedTransaction.deserialize(bytes).signatures[0] ?? null;
-  } catch {
-    const legacy = SolanaLegacyTransaction.from(bytes).signature;
-    signature = legacy ? new Uint8Array(legacy) : null;
-  }
-  if (!signature || signature.every((byte) => byte === 0)) {
-    throw new Error("The signed transaction carries no payer signature");
-  }
-  return encodeBase64(signature);
-}
-
-function decodeBase64(value: string): Uint8Array {
-  if (typeof Buffer !== "undefined") {
-    return new Uint8Array(Buffer.from(value, "base64"));
-  }
-  return Uint8Array.from(atob(value), (character) => character.charCodeAt(0));
-}
-
-function encodeBase64(bytes: Uint8Array): string {
-  if (typeof Buffer !== "undefined")
-    return Buffer.from(bytes).toString("base64");
-  return btoa(String.fromCharCode(...bytes));
 }

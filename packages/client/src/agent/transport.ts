@@ -75,11 +75,13 @@ export class AgentTransport {
       idempotencyKey?: string;
       paymentSignature?: string;
       apiKey?: string;
+      signal?: AbortSignal;
     } = {},
   ): Promise<EventPage> {
     const sessionId = intent.sessionId;
     return this.json("POST", "/v1/agent/chat", {
       apiKey: options.apiKey,
+      signal: options.signal,
       headers: {
         ...mutationHeaders(options),
         ...threadHeaders(sessionId),
@@ -90,10 +92,11 @@ export class AgentTransport {
 
   poll(
     sessionId: string,
-    options: { cursor?: string; waitMs?: number } = {},
+    options: { cursor?: string; waitMs?: number; signal?: AbortSignal } = {},
   ): Promise<EventPage> {
     return this.json("GET", `/v1/agent/chat/${encodeURIComponent(sessionId)}`, {
       headers: threadHeaders(sessionId),
+      signal: options.signal,
       query: {
         cursor: options.cursor,
         wait: Math.min(Math.max(options.waitMs ?? 0, 0), 25_000),

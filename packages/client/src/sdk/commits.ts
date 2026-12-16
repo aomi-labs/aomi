@@ -1,3 +1,10 @@
+import { assertBuildBatch } from "./commit-batch";
+import type {
+  EvmSimulatedBuild,
+  SvmSimulatedBuild,
+  PipelineCommitResult,
+} from "../pipeline/types";
+import type { CommitId } from "./ids";
 import { AomiError } from "../api-error";
 import type { AomiClient } from "../client";
 import {
@@ -45,7 +52,7 @@ export class CommitHandle {
   private reviewed?: CommitView;
 
   constructor(
-    readonly ref: string,
+    readonly ref: CommitId,
     private readonly controller: CommitController,
   ) {
     this.reviewed = controller.all().find((view) => view.commit_id === ref);
@@ -293,12 +300,37 @@ export class AomiCommits {
     private readonly capabilities: CommitCapabilities = {},
   ) {}
 
+  /** Attach the local signer to a portable batch on its original Pipeline thread. */
+  fromPipeline(
+    build: EvmSimulatedBuild | SvmSimulatedBuild,
+    result: PipelineCommitResult,
+  ): CommitHandle {
+    if (
+      !build.digest ||
+      result.digest !== build.digest ||
+      result.family !== build.family
+    )
+      throw new AomiError(
+        "invalid_commit",
+        "Commit did not match the reviewed Build",
+      );
+    const leader = assertBuildBatch(result);
+    const controller = new CommitController(
+      this.client,
+      result.thread_id,
+      this.capabilities,
+      "pipeline",
+    );
+    for (const view of result.commits) controller.ingest(view);
+    return new CommitHandle(leader.commit_id, controller);
+  }
+
   /**
    * Open a commit by ref. A ref that does not exist or belongs to another
    * account raises CommitNotFoundError.
    */
   async get(
-    ref: string,
+    ref: CommitId,
     options: { signer?: CommitSigner } = {},
   ): Promise<CommitHandle> {
     if (!ref.trim()) throw new TypeError("Commit ref is required");

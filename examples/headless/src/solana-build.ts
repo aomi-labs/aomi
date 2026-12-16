@@ -51,19 +51,25 @@ const turn = await aomi.agent.thread().send("What is my SOL balance?");
 console.log(`2. aomi> ${turn.reply}`);
 
 // 3. Build: stage and simulate one operation. Nothing is signed yet.
-const build = await aomi.pipeline.build(
-  operation,
-  JSON.parse(args) as Record<string, unknown>,
-  { package: pkg },
+const pipeline = aomi.raw.pipeline;
+const directory = pipeline.agent().package(pkg);
+const descriptor = await directory.operation(operation);
+const build = await pipeline.svm.build(
+  directory.buildInput(descriptor, JSON.parse(args)),
 );
-console.log(`3. Built ${build.chainFamily} ${operation}`);
+if (build.family !== "svm" || build.status !== "simulated" || !build.digest)
+  throw new Error("Expected a simulated Solana Build");
+console.log(`3. Built ${build.family} ${operation}`);
 console.log(`   simulation: ${build.simulation.status}`);
-for (const change of build.balanceChanges)
+for (const change of build.simulation.balanceChanges)
   console.log(`   ${change.asset} ${change.amount}`);
 
 // 4. Commit, review, sign. Commit Service renews the blockhash right before
 // the key signs, then sends and confirms it.
-const commit = await build.commit();
+const commit = aomi.commits.fromPipeline(
+  build,
+  await pipeline.svm.commit(build),
+);
 try {
   console.log(`4. Commit ${commit.view.commit_id} · ${commit.kind}`);
   const terminal = createInterface({ input: stdin, output: stdout });

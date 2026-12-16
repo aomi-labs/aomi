@@ -96,16 +96,15 @@ Portable Builds may include server-authored `guardEvidence`. SDK mutation calls
 carry this evidence unchanged with the sealed Build. Provider provenance alone
 does not establish protocol coverage of opaque nested calldata.
 
-Public EVM Pipeline commit preparation also returns its original `actions`,
-canonical `commits` and owned `thread_id`. Use
-`aomi.pipeline.evm.commits(preparation, capabilities)` to open the existing
-Commit controller, then explicitly execute, reject or refresh the selected
-commit. Close the controller when finished. It uses the public
-`/v1/pipeline/evm/commits` continuation routes with `aomi:act` scope.
-That scope only accesses saved standalone Pipeline cohorts owned by the caller;
-it does not grant access to chat commits. Incomplete or mismatched cohort
-references fail before wallet invocation. The generic wallet capability rejects
-requests carrying durable stage references.
+For portable Builds, the raw chain transport stages, simulates and commits
+the operation. `aomi.commits.fromPipeline(build, result)` checks the digest and opens a
+`CommitHandle` on the returned `thread_id` using the Pipeline continuation
+routes. Read-only refresh uses `aomi:read`. The client checks that each
+commit belongs to the same family and thread, and that one complete ordered
+batch accounts for all members. Incomplete or mismatched references fail
+before wallet invocation. The caller reviews the handle, explicitly signs
+or rejects when permitted, and closes it when finished. The generic wallet
+capability rejects requests carrying durable stage references.
 
 The preparation response's `provider_invoked: false` describes that endpoint
 call. Returned CommitViews show the actual saved cohort state, including any

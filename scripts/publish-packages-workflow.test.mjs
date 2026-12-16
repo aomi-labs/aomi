@@ -1,7 +1,6 @@
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,
-  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -64,32 +63,24 @@ describe("publish-packages workflow", () => {
     expect(result.stdout + result.stderr).not.toMatch(/pa55word|t0ken|evil/);
   });
 
-  it("reads the manifest with isolated Python that never sees the git token", () => {
+  it("uses the CLI manifest reader without sharing the git token", () => {
     const bin = join(directory, "bin");
     mkdirSync(bin);
     mkdirSync(join(directory, "packages/price"), { recursive: true });
     writeFileSync(join(directory, "packages/price/Cargo.toml"), "");
     writeFileSync(
-      join(directory, "aomi.toml"),
-      '[[packages]]\npath = "packages/price"\n',
-    );
-    // A caller-local module that would shadow the standard library.
-    writeFileSync(
-      join(directory, "tomllib.py"),
-      'open("planted", "w").write("imported")\nraise SystemExit(3)\n',
-    );
-    const realPython = spawnSync("which", ["python3"], {
-      encoding: "utf8",
-    }).stdout.trim();
-    writeFileSync(
-      join(bin, "python3"),
-      `#!/bin/sh\nprintf '%s\\n' "\${AOMI_GIT_READ_TOKEN-unset}" >> python-env\nexec ${realPython} "$@"\n`,
+      join(bin, "aomi"),
+      `#!/bin/sh
+test "$*" = "build manifest" || exit 1
+test "\${AOMI_GIT_READ_TOKEN-unset}" = "unset" || exit 2
+printf '%s\\n' packages/price packages/text
+`,
     );
     writeFileSync(
       join(bin, "cargo"),
       `#!/bin/sh\nprintf '%s\\n' "$*" >> cargo-calls\n`,
     );
-    chmodSync(join(bin, "python3"), 0o755);
+    chmodSync(join(bin, "aomi"), 0o755);
     chmodSync(join(bin, "cargo"), 0o755);
 
     const result = run(step("Fetch Rust dependencies"), {
@@ -98,8 +89,6 @@ describe("publish-packages workflow", () => {
     });
     expect(result.stderr).toBe("");
     expect(result.status).toBe(0);
-    expect(existsSync(join(directory, "planted"))).toBe(false);
-    expect(readFileSync(join(directory, "python-env"), "utf8")).toBe("unset\n");
     expect(readFileSync(join(directory, "cargo-calls"), "utf8")).toBe(
       "fetch --manifest-path packages/price/Cargo.toml\n",
     );

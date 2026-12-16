@@ -37,6 +37,13 @@ never falls back to challenge-linking. Linked embedded wallets whose provider
 is not mounted remain visible with an explanation and Unlink, but no dead-end
 Connect action. Guests may operate connected external wallets only.
 
+Solana v1 signing requires the connected account's Wallet Standard
+`solana:signTransaction` feature to support v1. The widget rechecks the
+account before prompting and checks the signers and renewed blockhash. For
+commits, it passes the wallet's full signed response to Commit Service, which
+checks the reviewed instructions, wallet assertions, fee limits and signatures
+before broadcast. Other v1 signing actions require the exact requested message.
+
 Selection is stored in localStorage by canonical account id and family. A
 valid stored selection wins; temporary unavailability retains it and produces
 no operating wallet. A permanently invalid selection is cleared. With no

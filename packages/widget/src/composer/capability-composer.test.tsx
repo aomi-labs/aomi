@@ -32,6 +32,7 @@ describe("SupportedChainStack", () => {
 describe("matchCapabilityMentionTrigger", () => {
   it("keeps a multi-word capability query active", () => {
     expect(matchCapabilityMentionTrigger("Use @arbitrum bridge")).toEqual({
+      trigger: "@",
       query: "arbitrum bridge",
       start: 4,
     });
@@ -39,6 +40,7 @@ describe("matchCapabilityMentionTrigger", () => {
 
   it("starts a fresh query after a later at sign", () => {
     expect(matchCapabilityMentionTrigger("@aave v3 then @base sep")).toEqual({
+      trigger: "@",
       query: "base sep",
       start: 14,
     });
@@ -46,6 +48,34 @@ describe("matchCapabilityMentionTrigger", () => {
 
   it("does not continue a trigger across a new line", () => {
     expect(matchCapabilityMentionTrigger("@aave v3\nnext line")).toBeNull();
+  });
+
+  it("opens the token picker on $ and a letter", () => {
+    expect(matchCapabilityMentionTrigger("swap $USDC")).toEqual({
+      trigger: "$",
+      query: "USDC",
+      start: 5,
+    });
+    expect(matchCapabilityMentionTrigger("$")).toEqual({
+      trigger: "$",
+      query: "",
+      start: 0,
+    });
+  });
+
+  it("leaves a dollar amount and a mid-word $ as text", () => {
+    expect(matchCapabilityMentionTrigger("buy $50")).toBeNull();
+    expect(matchCapabilityMentionTrigger("buy $50 of ETH")).toBeNull();
+    expect(matchCapabilityMentionTrigger("US$USDC")).toBeNull();
+    expect(matchCapabilityMentionTrigger("$USDC now")).toBeNull();
+  });
+
+  it("follows the trigger nearest the caret", () => {
+    expect(matchCapabilityMentionTrigger("@Base $US")).toEqual({
+      trigger: "$",
+      query: "US",
+      start: 6,
+    });
   });
 });
 

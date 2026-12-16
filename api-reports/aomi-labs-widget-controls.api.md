@@ -13,7 +13,7 @@ import { ReactNode } from 'react';
 import { VariantProps } from 'class-variance-authority';
 
 // @public
-export const accountCardClass = "border-aomi-border bg-aomi-raised text-aomi-fg hover:border-aomi-muted-soft shadow-lift rounded-card border p-2 transition-colors";
+export const accountCardClass = "border-aomi-border bg-aomi-raised text-aomi-fg hover:bg-aomi-hover rounded-account border p-2 transition-colors";
 
 // @public (undocumented)
 export function AomiButton(input: AomiButtonProps): JSX.Element;
@@ -65,6 +65,7 @@ export function PillDropdown(input: {
     value: string;
     options: PillDropdownOption[];
     onChange: (id: string) => void;
+    trigger?: ReactNode;
     className?: string;
 }): JSX.Element;
 
@@ -72,7 +73,7 @@ export function PillDropdown(input: {
 export type PillDropdownOption = {
     id: string;
     label: string;
-    count?: number;
+    count?: number | string;
     leading?: ReactNode;
 };
 
@@ -92,6 +93,7 @@ export function Segmented<T extends string>(input: {
 export type SegmentedOption<T extends string> = {
     value: T;
     label: ReactNode;
+    tooltip?: string;
     disabled?: boolean;
 };
 
@@ -108,7 +110,7 @@ export const sidebarHeaderClass = "flex shrink-0 items-center justify-between pb
 export const sidebarNewClass = "aomi-nav-row rounded-chip text-aomi-fg flex items-center justify-start gap-2 px-3 py-[9px] text-start type-row transition-colors";
 
 // @public
-export const sidebarRowClass = "aomi-nav-row rounded-chip transition-colors focus-visible:outline-none";
+export const sidebarRowClass = "aomi-nav-row rounded-chip transition-colors focus-visible:-outline-offset-2";
 
 // @public
 export function StatusPill(input: Omit<ComponentPropsWithoutRef<"span">, "children"> & {

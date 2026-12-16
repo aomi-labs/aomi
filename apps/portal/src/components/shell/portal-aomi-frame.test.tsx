@@ -67,6 +67,15 @@ const runtimeState = vi.hoisted(() => ({
     events: [],
   },
 }));
+const portfolio = vi.hoisted(() => ({
+  open: false,
+  openPage: vi.fn(() => {
+    portfolio.open = true;
+  }),
+  closePage: vi.fn(() => {
+    portfolio.open = false;
+  }),
+}));
 const settingsOpenRequest = vi.hoisted(() => ({
   current: undefined as undefined | ((tab: string) => void),
 }));
@@ -158,6 +167,7 @@ vi.mock("@aomi-labs/widget/host-composition", async () => {
   const React = await vi.importActual<typeof import("react")>("react");
   return {
     DEFAULT_SIDEBAR_PRODUCTS: [],
+    usePortfolioNavigation: () => portfolio,
     useAomiWalletKit: () => walletKitState.current,
     getBackendUrl: () => backendUrlState.current,
     SvmWalletBindingGate: () => null,
@@ -875,6 +885,7 @@ describe("ThreadUrlBootstrap", () => {
   }
 
   afterEach(() => {
+    portfolio.open = false;
     window.history.replaceState({}, "", "/");
     runtimeState.current = {
       currentThreadId: "initial",
@@ -888,6 +899,73 @@ describe("ThreadUrlBootstrap", () => {
       isRemoteThread: vi.fn(() => false),
       events: [],
     };
+  });
+
+  it("keeps Portfolio open when account restoration replaces the wallet provider", () => {
+    window.history.replaceState({}, "", "/?page=portfolio&agent=default");
+    runtimeState.current.threadListLoading = true;
+    const navigation = createThreadUrlNavigation();
+    const view = render(
+      <ThreadUrlBootstrap ready={false} navigation={navigation} />,
+    );
+    expect(portfolio.open).toBe(true);
+    portfolio.open = false;
+    view.rerender(<ThreadUrlBootstrap key="account" navigation={navigation} />);
+    expect(portfolio.open).toBe(true);
+    runtimeState.current.threadListLoading = false;
+    view.rerender(<ThreadUrlBootstrap key="account" navigation={navigation} />);
+    expect(window.location.search).toBe("?page=portfolio&agent=default");
+    expect(runtimeState.current.selectThread).not.toHaveBeenCalled();
+    expect(runtimeState.current.createThread).not.toHaveBeenCalled();
+  });
+
+  it("keeps Portfolio, the saved chat and New chat in separate history entries", async () => {
+    window.history.replaceState({}, "", "/?agent=default&thread=saved#anchor");
+    const push = vi.spyOn(window.history, "pushState");
+    const view = render(<RuntimeUrlHarness />);
+    portfolio.open = true;
+    view.rerender(<RuntimeUrlHarness />);
+    expect(window.location.search).toBe("?agent=default&page=portfolio");
+    expect(window.location.hash).toBe("#anchor");
+    expect(screen.getByText("saved-message")).toBeInTheDocument();
+    portfolio.open = false;
+    fireEvent.click(screen.getByRole("button", { name: "New chat" }));
+    expect(window.location.search).toBe("?agent=default");
+    await act(async () => window.history.back());
+    await waitFor(() => expect(portfolio.open).toBe(true));
+    await act(async () => window.history.back());
+    await waitFor(() =>
+      expect(screen.getByText("saved-message")).toBeVisible(),
+    );
+    expect(portfolio.open).toBe(false);
+    expect(window.location.search).toBe("?agent=default&thread=saved");
+    await act(async () => window.history.forward());
+    await waitFor(() => expect(portfolio.open).toBe(true));
+    await act(async () => window.history.forward());
+    await waitFor(() => expect(screen.queryByText("saved-message")).toBeNull());
+    expect(portfolio.open).toBe(false);
+    expect(push).toHaveBeenCalledTimes(2);
+    push.mockRestore();
+  });
+
+  it("lets a Portfolio click supersede a linked chat still being validated", () => {
+    window.history.replaceState({}, "", "/?thread=saved");
+    runtimeState.current.threadListLoading = true;
+    const view = render(<ThreadUrlBootstrap />);
+    portfolio.open = true;
+    view.rerender(<ThreadUrlBootstrap />);
+    expect(window.location.search).toBe("?page=portfolio");
+    runtimeState.current.threadListLoading = false;
+    view.rerender(<ThreadUrlBootstrap />);
+    expect(portfolio.open).toBe(true);
+    expect(runtimeState.current.showNotification).not.toHaveBeenCalled();
+  });
+
+  it("prioritizes linked chat handoffs over a stale page parameter", () => {
+    window.history.replaceState({}, "", "/?page=portfolio&thread=saved");
+    render(<RuntimeUrlHarness />);
+    expect(portfolio.open).toBe(false);
+    expect(window.location.search).toBe("?thread=saved");
   });
 
   it("waits for remote metadata before selecting a linked MCP thread", async () => {

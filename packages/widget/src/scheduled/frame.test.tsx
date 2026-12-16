@@ -13,7 +13,7 @@ import { ScheduledContext, ReportCard, ScheduledCard } from "./cards";
 const runtime = vi.hoisted(() => ({
   currentThreadId: "chat",
   events: [],
-  refreshThread: vi.fn(),
+  refreshThread: vi.fn(async () => {}),
   account: {
     listScheduled: vi.fn(),
     listScheduledRuns: vi.fn(),
@@ -55,7 +55,6 @@ afterEach(() => {
 });
 
 it("refreshes idle chats, marks reports seen per viewer and deletes only on confirmation", async () => {
-  runtime.refreshThread.mockResolvedValue(undefined);
   const tasks = [
     job,
     {
@@ -81,10 +80,8 @@ it("refreshes idle chats, marks reports seen per viewer and deletes only on conf
     return { deleted: true };
   });
   const frame = (viewer: string) => (
-    <ScheduledFrame viewer={viewer} sidebar={<Nav />}>
-      <ScheduledCard
-        result={{ status: "armed", cron_job_id: "job", intent: "Watch armed" }}
-      />
+    <ScheduledFrame viewer={viewer} chat={null}>
+      <Nav />
     </ScheduledFrame>
   );
   const { rerender } = render(frame("alice"));
@@ -137,28 +134,64 @@ it("opens the reported child read-only, including subsequent pages, even after d
       has_more: false,
     });
   render(
-    <ScheduledFrame viewer="alice" sidebar={<Nav />}>
-      <ReportCard
-        report={{
-          type: "spawned_thread_completed",
-          event_id: "e",
-          origin_thread_id: "chat",
-          child_thread_id: "child",
-          cron_job_id: "job",
-          turn_id: null,
-          agent: "main",
-          completed: false,
-          final_text: "Partial answer",
-          sequence: 1,
-          occurred_at: 30,
-        }}
-      />
+    <ScheduledFrame
+      viewer="alice"
+      chat={
+        <ReportCard
+          report={{
+            type: "spawned_thread_completed",
+            event_id: "e",
+            origin_thread_id: "chat",
+            child_thread_id: "child",
+            cron_job_id: "job",
+            turn_id: null,
+            agent: "main",
+            completed: false,
+            final_text: "Partial answer",
+            sequence: 1,
+            occurred_at: 30,
+          }}
+        />
+      }
+    >
+      <Nav />
     </ScheduledFrame>,
   );
   expect(screen.getByText("Run failed")).toBeTruthy();
   fireEvent.click(screen.getByText("Open report"));
   expect(await screen.findByText("Final answer")).toBeTruthy();
-  expect(poll).toHaveBeenLastCalledWith("child", { cursor: "more" });
+  expect(poll).toHaveBeenLastCalledWith("child", {
+    cursor: "more",
+    signal: expect.any(AbortSignal),
+  });
   expect(screen.getByText("Read only")).toBeTruthy();
   expect(screen.queryByRole("textbox")).toBeNull();
+});
+
+it("refreshes on card mount and waits for a new task before declaring it missing", async () => {
+  const list = runtime.account.listScheduled;
+  list.mockResolvedValue({ scheduled_threads: [] });
+  const result = { status: "armed", cron_job_id: "job", intent: "Watch armed" };
+  const frame = (show: boolean) => (
+    <ScheduledFrame
+      viewer="alice"
+      chat={show && <ScheduledCard result={result} />}
+    >
+      <Nav />
+    </ScheduledFrame>
+  );
+  const { rerender } = render(frame(false));
+  await screen.findByText("Tasks 0");
+  const pending = Promise.withResolvers<{
+    scheduled_threads: (typeof job)[];
+  }>();
+  list.mockReturnValue(pending.promise);
+  list.mockClear();
+  rerender(frame(true));
+  expect(list).toHaveBeenCalledOnce();
+  expect(screen.getByText("Watching")).toBeTruthy();
+  fireEvent.click(screen.getByText("View in Scheduled"));
+  expect(await screen.findByText("Loading task…")).toBeTruthy();
+  pending.resolve({ scheduled_threads: [job] });
+  expect(await screen.findByText("Original instructions")).toBeTruthy();
 });

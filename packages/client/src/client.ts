@@ -1,6 +1,6 @@
 import { AomiApiError, AomiError } from "./api-error";
 import { SimulationApiError } from "./simulation";
-import { ROUTE_SCOPES } from "./generated/route-scopes";
+import { BUILD_SCOPES, ROUTE_SCOPES } from "./generated/route-scopes";
 import type {
   AomiAccountProfile,
   AomiAccountResponse,
@@ -18,6 +18,17 @@ import type {
   AomiHttpMethod,
 } from "./types";
 import { normalizeAgentCard } from "./agent-card";
+import type {
+  PortfolioInventory,
+  PortfolioInventoryQuery,
+  PortfolioTokenChoice,
+  PortfolioUpdate,
+  PortfolioPositionResponse,
+  PortfolioQuery,
+  PortfolioResponse,
+  PriceHistoryQuery,
+  PriceHistoryResponse,
+} from "./portfolio";
 import { UserState } from "./user-state";
 import { AgentApiError, AgentTransport } from "./agent/transport";
 import { PipelineTransport } from "./pipeline/transport";
@@ -170,6 +181,7 @@ export function wrapFetchWithPublicApiAuthorization(input: {
   baseUrl: string;
   oauth?: AomiOAuthTokenProvider;
   guest?: GuestSessionProvider;
+  buildApi?: URL;
 }): typeof fetch {
   if (!input.oauth && !input.guest) return input.fetch;
   return async (requestInput, init) => {
@@ -178,11 +190,24 @@ export function wrapFetchWithPublicApiAuthorization(input: {
       String(request?.url ?? requestInput),
       absoluteBase(input.baseUrl),
     );
+    const routeUrl = new URL(url);
+    if (input.buildApi) {
+      const prefix = input.buildApi.pathname.replace(/\/$/, "");
+      if (
+        url.origin !== input.buildApi.origin ||
+        !url.pathname.startsWith(prefix + "/")
+      )
+        throw new AomiError("wrong_environment");
+      routeUrl.pathname = url.pathname.slice(prefix.length);
+    }
     const policy = publicApiPolicy(
-      url,
+      routeUrl,
       init?.method ?? request?.method ?? "GET",
       init?.headers ?? request?.headers,
+      input.buildApi ? BUILD_SCOPES : ROUTE_SCOPES,
+      input.buildApi ? new URL(absoluteBase(input.baseUrl)).origin : url.origin,
     );
+    if (!policy && input.buildApi) throw new AomiError("unknown_build_route");
     if (!policy) return input.fetch(requestInput, init);
     const baseHeaders = new Headers(init?.headers ?? request?.headers);
     const attempt = async (forceRefresh: boolean, dpopNonce?: string) => {
@@ -197,6 +222,17 @@ export function wrapFetchWithPublicApiAuthorization(input: {
           throw new AomiError(
             "insufficient_scope",
             "No OAuth grant covers this Aomi resource and scope set",
+          );
+        if (
+          input.buildApi &&
+          (!token.accessToken ||
+            !(token.expiresAt > Date.now()) ||
+            (token.resource !== policy.resource &&
+              token.resource !== new URL(policy.resource).origin + "/v1"))
+        )
+          throw new AomiError(
+            "invalid_token",
+            "Expected an unexpired REST grant for this environment",
           );
         const tokenType = token.tokenType ?? "Bearer";
         headers.set("authorization", `${tokenType} ${token.accessToken}`);
@@ -235,6 +271,10 @@ export function wrapFetchWithPublicApiAuthorization(input: {
       }
       return input.fetch(request ? request.clone() : requestInput, {
         ...init,
+        ...(input.buildApi && {
+          redirect: "error" as const,
+          credentials: "omit" as const,
+        }),
         headers,
       });
     };
@@ -260,9 +300,15 @@ export function wrapFetchWithPublicApiAuthorization(input: {
 }
 
 /** The OAuth resource and scopes a route needs, from the edge's own table. */
-function publicApiPolicy(url: URL, method: string, headers?: HeadersInit) {
+function publicApiPolicy(
+  url: URL,
+  method: string,
+  headers?: HeadersInit,
+  routes = ROUTE_SCOPES,
+  origin = url.origin,
+) {
   const upper = method.toUpperCase();
-  const route = ROUTE_SCOPES.find(
+  const route = routes.find(
     (row) => row.path.test(url.pathname) && row.methods[upper],
   );
   if (!route) return null;
@@ -271,13 +317,13 @@ function publicApiPolicy(url: URL, method: string, headers?: HeadersInit) {
       ? ["payments:submit"]
       : [];
   return {
-    resource: `${url.origin}${route.resource}` as AomiOAuthResource,
+    resource: `${origin}${route.resource}` as AomiOAuthResource,
     scopes: [...route.methods[upper]!.split(" "), ...payment],
     method: upper,
   };
 }
 
-function absoluteBase(baseUrl: string): string {
+export function absoluteBase(baseUrl: string): string {
   if (/^https?:\/\//.test(baseUrl)) return baseUrl;
   if (typeof location !== "undefined")
     return new URL(baseUrl, location.origin).toString();
@@ -547,6 +593,95 @@ export class AomiClient {
     if (!response.ok)
       throw new Error(`Public catalog request failed: HTTP ${response.status}`);
     return (await response.json()) as T;
+  }
+
+  /**
+   * `/api/tokens/search`: tokens matching `q` (a symbol, name or address),
+   * on `chain` (CAIP-2) when given. The raw JSON; the composer's "$" picker
+   * reads its `results`.
+   */
+  async searchTokens(
+    params: { q: string; chain?: string; limit?: number },
+    options: { signal?: AbortSignal } = {},
+  ): Promise<unknown> {
+    return this.request("GET", "/api/tokens/search", {
+      query: params,
+      signal: options.signal,
+    });
+  }
+
+  /** `GET /v1/portfolio`: each wallet's tokens and positions, stored first. */
+  async getPortfolio(
+    query: PortfolioQuery,
+    options: { signal?: AbortSignal } = {},
+  ): Promise<PortfolioResponse> {
+    return this.request<PortfolioResponse>("GET", "/v1/portfolio", {
+      query: {
+        wallets: query.wallets.join(","),
+        ...(query.full ? { full: "1" } : {}),
+        ...(query.stored ? { stored: "1" } : {}),
+        ...(query.confirmed ? { confirmed: "1" } : {}),
+      },
+      signal: options.signal,
+    });
+  }
+
+  /** Check stored balances, quotes and scan progress without starting a refresh. */
+  async pollPortfolio(
+    wallets: readonly string[],
+    revision: string,
+    options: { signal?: AbortSignal } = {},
+  ): Promise<PortfolioUpdate> {
+    return this.request("GET", "/v1/portfolio", {
+      query: { wallets: wallets.join(","), stored: "1", revision },
+      signal: options.signal,
+    });
+  }
+
+  /** Search the stored inventory before pagination. */
+  async getPortfolioTokens(
+    query: PortfolioInventoryQuery,
+    options: { signal?: AbortSignal } = {},
+  ): Promise<PortfolioInventory> {
+    return this.request("GET", "/v1/portfolio/tokens", {
+      query: { ...query, wallets: query.wallets.join(",") },
+      signal: options.signal,
+    });
+  }
+
+  /** Set or clear this account's display choice for one deployment. */
+  async setPortfolioTokenChoice(
+    chain: string,
+    address: string,
+    choice: PortfolioTokenChoice,
+  ): Promise<void> {
+    await this.request("POST", "/v1/portfolio/token-choice", {
+      body: { chain, address, choice },
+    });
+  }
+
+  /** `GET /v1/portfolio/position`: one stored position by key, valued now. */
+  async getPortfolioPosition(
+    key: string,
+    options: { signal?: AbortSignal } = {},
+  ): Promise<PortfolioPositionResponse> {
+    return this.request<PortfolioPositionResponse>(
+      "GET",
+      "/v1/portfolio/position",
+      { query: { key }, signal: options.signal },
+    );
+  }
+
+  /** `GET /v1/prices/history`: one asset's USD price over `span`; 404 when
+   * the asset has no price. */
+  async getPriceHistory(
+    query: PriceHistoryQuery,
+    options: { signal?: AbortSignal } = {},
+  ): Promise<PriceHistoryResponse> {
+    return this.request<PriceHistoryResponse>("GET", "/v1/prices/history", {
+      query: { asset: query.asset, span: query.span },
+      signal: options.signal,
+    });
   }
 
   // ===========================================================================

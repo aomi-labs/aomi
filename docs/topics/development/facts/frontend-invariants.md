@@ -46,9 +46,9 @@ Frontend owners: @CeciliaZ030 and @arixoneth.
 
 ## Shared UI and host policy
 
-Widget and Portal action buttons use `AomiButton`. For links and slotted triggers inside the widget, use `aomiButton`. Actions are neutral, with no blue. Primary actions are near-black with white ink, inverted in dark mode. The composer send button uses the same fill. Secondary actions are the grey `g1` fill with ink text. Ghost actions have no fill, ink text and a grey hover. Blue is reserved for state such as focus and progress, and destructive actions use `danger` for entry and `danger-fill` for confirmation. Action buttons have an 8 px radius.
+Widget and Portal action buttons use `AomiButton`. For links and slotted triggers inside the widget, use `aomiButton`. Actions are neutral, with no blue. Primary actions are near-black with white ink, inverted in dark mode. The composer send button uses the same fill. Secondary actions are the grey `g1` fill with ink text. Ghost actions have no fill, ink text and a grey hover. Blue is reserved for state such as progress, and destructive actions use `danger` for entry and `danger-fill` for confirmation. Action buttons have an 8 px radius.
 
-Dropdowns use the shared `PopoverContent` surface or `aomi-menu-panel` for inline pickers. Use `aomi-menu-row` for neutral hover and `aomi-wallet-choice` for default-wallet triggers and choices. Wallet choices show a blue selection check and a keyboard focus outline.
+Dropdowns use the shared `PopoverContent` surface or `aomi-menu-panel` for inline pickers, with `aomi-menu-row` rows. A dropdown or menu trigger, its open state and its hovered, highlighted or selected row are neutral grey, never blue. Keyboard focus is one grey ring everywhere, `--aomi-ring` (`g3`), never the sky accent. Tooltips use the shared `TooltipContent`, whose `--aomi-tooltip` fill is the neutral `tip` grey with white ink, never blue.
 
 Widget interface icons use Phosphor Regular from `@/icons/ui-icons`. To add a glyph, find its name in the [Phosphor catalog](https://phosphoricons.com/) and re-export its individual React icon module in that file. Use the catalog for UI symbols and the existing brand maps for wallet, chain, and provider identities. Icon-only actions use `aomi-icon-trigger` with an accessible name and the shared tooltip. Explanatory question marks use `HelpHint`, which supports tap, hover, and keyboard focus.
 
@@ -217,14 +217,11 @@ are introduced. Retired widget paths/props, the SDK wallet option, CLI aliases
 and old session files are outside this release's contract. Boundary, auth,
 account isolation and package-install checks remain required.
 
-## Packaging cutover
+## Consumer contracts
 
-The unified-packages release removes Pipeline's `apps()`, `skills()` and
-`app()`. The `packaging-v1` baseline freezes the headless and Vite
-consumers at commit `02f7bad7eb6650737e8d5c7a61adc9ba636bf674`, tagged
-`consumer-baseline/packaging-v1`, where they discover and scope by package
-(`aomi.pipeline.build(operation, args, { package })`). It replaces the
-`ts-reform-clean-cutover-v2` pin.
+The `consumer-baseline/local-signing` tag changes only the Solana signing and
+walkthrough examples. Both exercise the raw family transports. The pinned
+consumer source stays independent of candidate edits.
 
 Portal and Build share the interaction palette and layout scale in `@aomi-labs/widget/design-tokens.css`. Use G1 for neutral controls, labels and outlines, G2 for hover, G3 for secondary copy, B2 for navigation selection, and B3 with white ink for table group headers and summary footers. Segmented controls have a white selected segment. On-band actions use white with black ink. Primary actions use brand blue with white text and icons in both themes. Keep color literals in the shared palette. Use semantic theme aliases in feature code.
 

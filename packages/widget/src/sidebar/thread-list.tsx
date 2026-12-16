@@ -22,6 +22,8 @@ import {
 } from "@assistant-ui/react";
 import {
   ArchiveIcon,
+  CalendarBlankIcon,
+  ChartPieSliceIcon,
   CheckIcon,
   ClockIcon,
   DotsThreeIcon,
@@ -29,7 +31,6 @@ import {
   PencilSimpleIcon,
   PlugIcon,
   PlusIcon,
-  CalendarBlankIcon,
   TerminalIcon,
   XIcon,
 } from "@/icons/ui-icons";
@@ -42,18 +43,22 @@ import { Button } from "@/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
 import { useOptionalSidebar } from "@/ui/sidebar";
 import { testIds } from "@/test-ids";
+import { useOptionalPortfolio } from "@/portfolio/portfolio-context";
 import {
   sidebarNewClass,
   sidebarGroupLabelClass,
   sidebarRowClass,
 } from "@/ui/aomi/sidebar-recipes";
 
-/** Closes the mobile sidebar sheet; the desktop sidebar stays as it is. */
+/** Closes the mobile sidebar sheet; the desktop sidebar stays as it is.
+ * Opening a chat also leaves the current page. */
 function useCloseMobileSidebar() {
   const sidebar = useOptionalSidebar();
+  const portfolio = useOptionalPortfolio();
   const scheduled = useContext(ScheduledContext);
-  return (chat = true) => {
-    if (chat) scheduled?.close();
+  return () => {
+    scheduled?.close();
+    portfolio?.closePage();
     if (sidebar?.isMobile) sidebar.setOpenMobile(false);
   };
 }
@@ -67,6 +72,8 @@ export const ThreadList: FC = () => {
       className="aui-root aui-thread-list-root flex w-full flex-1 list-none flex-col items-stretch gap-1 px-2"
     >
       <ThreadListNew />
+      <ScheduledRow />
+      <PortfolioRow />
       <ThreadListItems />
     </ThreadListPrimitive.Root>
   );
@@ -74,48 +81,76 @@ export const ThreadList: FC = () => {
 
 const ThreadListNew: FC = () => {
   const closeMobileSidebar = useCloseMobileSidebar();
-  const scheduled = useContext(ScheduledContext);
   return (
-    <>
-      <ThreadListPrimitive.New asChild>
-        <button
-          type="button"
-          data-testid={testIds.newChat}
-          onClick={() => closeMobileSidebar()}
-          className={cn(
-            "aui-thread-list-new",
-            sidebarNewClass,
-            "max-md:h-11 max-md:type-body",
-          )}
-        >
-          <PlusIcon className="size-4" />
-          New chat
-        </button>
-      </ThreadListPrimitive.New>
-      {scheduled && (
-        <button
-          type="button"
-          className={cn(sidebarNewClass, "max-md:h-11 max-md:type-body")}
-          data-active={scheduled.active || undefined}
-          onClick={() => {
-            scheduled.open();
-            closeMobileSidebar(false);
-          }}
-        >
-          <CalendarBlankIcon className="size-4" /> Scheduled
-          {scheduled.count != null && (
-            <Tag className="ml-auto">{scheduled.count}</Tag>
-          )}
-          {scheduled.unread && (
-            <span
-              role="img"
-              aria-label="New report"
-              className="bg-aomi-accent size-2 rounded-full"
-            />
-          )}
-        </button>
+    <ThreadListPrimitive.New asChild>
+      <button
+        type="button"
+        data-testid={testIds.newChat}
+        onClick={closeMobileSidebar}
+        className={cn(
+          "aui-thread-list-new",
+          sidebarNewClass,
+          "max-md:type-body max-md:h-11",
+        )}
+      >
+        <PlusIcon className="size-4" />
+        New chat
+      </button>
+    </ThreadListPrimitive.New>
+  );
+};
+
+const ScheduledRow: FC = () => {
+  const scheduled = useContext(ScheduledContext);
+  const closeMobileSidebar = useCloseMobileSidebar();
+  if (!scheduled) return null;
+  return (
+    <button
+      type="button"
+      className={cn(sidebarNewClass, "max-md:type-body max-md:h-11")}
+      data-active={scheduled.active || undefined}
+      aria-current={scheduled.active ? "page" : undefined}
+      onClick={() => {
+        closeMobileSidebar();
+        scheduled.open();
+      }}
+    >
+      <CalendarBlankIcon className="size-4" /> Scheduled
+      {scheduled.count != null && (
+        <Tag className="ml-auto">{scheduled.count}</Tag>
       )}
-    </>
+      {scheduled.unread && (
+        <span
+          role="img"
+          aria-label="New report"
+          className="bg-aomi-accent size-2 rounded-full"
+        />
+      )}
+    </button>
+  );
+};
+
+const PortfolioRow: FC = () => {
+  const portfolio = useOptionalPortfolio();
+  const scheduled = useContext(ScheduledContext);
+  const sidebar = useOptionalSidebar();
+  if (!portfolio) return null;
+  return (
+    <button
+      type="button"
+      data-testid={testIds.portfolioNav}
+      data-active={portfolio.open ? "true" : undefined}
+      aria-current={portfolio.open ? "page" : undefined}
+      onClick={() => {
+        scheduled?.close();
+        portfolio.openPage();
+        if (sidebar?.isMobile) sidebar.setOpenMobile(false);
+      }}
+      className={cn(sidebarNewClass, "max-md:type-body max-md:h-11")}
+    >
+      <ChartPieSliceIcon className="size-4" />
+      Portfolio
+    </button>
   );
 };
 
@@ -189,6 +224,7 @@ const ThreadListRow: FC<{ id: string }> = ({ id }) => {
 
 const ThreadListItem: FC = () => {
   const thread = useThreadListItem();
+  const portfolio = useOptionalPortfolio();
   const closeMobileSidebar = useCloseMobileSidebar();
   const runtime = useOptionalAomiRuntime();
   const saved = runtime?.isRemoteThread?.(thread.id) !== false;
@@ -259,6 +295,9 @@ const ThreadListItem: FC = () => {
 
   return (
     <ThreadListItemPrimitive.Root
+      {...(portfolio?.open
+        ? { "data-active": undefined, "aria-current": undefined }
+        : {})}
       data-thread-id={thread.id}
       data-awaiting-approval={
         metadata?.awaitingApproval?.length ? "" : undefined
@@ -294,7 +333,7 @@ const ThreadListItem: FC = () => {
                 setEditing(false);
               }
             }}
-            className="border-aomi-border bg-aomi-bg text-aomi-fg focus-visible:ring-aomi-accent min-w-0 flex-1 rounded-control border px-2 py-1 type-row font-normal outline-none focus-visible:ring-1"
+            className="border-aomi-border bg-aomi-bg text-aomi-fg focus-visible:ring-aomi-ring rounded-control type-row min-w-0 flex-1 border px-2 py-1 font-normal outline-none focus-visible:ring-1"
           />
           <Button
             type="submit"
@@ -322,12 +361,11 @@ const ThreadListItem: FC = () => {
       ) : (
         <>
           <ThreadListItemPrimitive.Trigger
-            onClick={() => closeMobileSidebar()}
+            onClick={closeMobileSidebar}
             className="aui-thread-list-item-trigger relative flex min-w-0 flex-1 items-center gap-2 py-2 pl-4 pr-1 text-start max-md:py-2.5"
           >
-            {/* Sky dot marks the active session; it blinks while Aomi works
-                and turns amber while a wallet request waits on the user. Any
-                chat with a trade waiting for approval keeps an amber dot. */}
+            {/* The dot pulses while Aomi works and turns amber for pending
+                signatures or approvals. Idle chats have no dot. */}
             <span
               aria-hidden="true"
               className="aui-thread-status group-data-active/thread:opacity-100 absolute left-[5px] top-1/2 size-1.5 -translate-y-1/2 rounded-full opacity-0"
@@ -349,7 +387,7 @@ const ThreadListItem: FC = () => {
         </>
       )}
       {editing && error && (
-        <p role="alert" className="text-destructive w-full px-3 pb-2 type-meta">
+        <p role="alert" className="text-destructive type-meta w-full px-3 pb-2">
           {error}
         </p>
       )}
@@ -402,7 +440,7 @@ const ThreadListItemTitle: FC = () => {
   return (
     <span
       data-testid={testIds.threadItemTitle}
-      className="aui-thread-list-item-title text-aomi-fg group-data-active/thread:font-medium block min-w-0 flex-1 truncate type-row font-normal transition-colors max-md:type-body"
+      className="aui-thread-list-item-title text-aomi-fg group-data-active/thread:text-aomi-accent-strong group-data-active/thread:font-medium type-row max-md:type-body block min-w-0 flex-1 truncate font-normal transition-colors"
     >
       <ThreadListItemPrimitive.Title fallback="New Chat" />
     </span>
@@ -442,7 +480,7 @@ const ThreadListItemMenu: FC<{
         <Button
           ref={triggerRef}
           className={cn(
-            "aui-thread-list-item-menu-trigger text-aomi-muted hover:text-aomi-fg h-7 shrink-0 overflow-hidden rounded-control transition-all max-md:h-9",
+            "aui-thread-list-item-menu-trigger text-aomi-muted hover:text-aomi-fg rounded-control h-7 shrink-0 overflow-hidden transition-all max-md:h-9",
             revealClass,
           )}
           variant="ghost"
@@ -472,7 +510,7 @@ const ThreadListItemMenu: FC<{
           <button
             type="button"
             disabled={!saved}
-            className="aui-thread-list-item-menu-item text-aomi-fg aomi-menu-row flex w-full items-center gap-2.5 px-2.5 py-2 text-start type-control font-medium outline-none transition-colors"
+            className="aui-thread-list-item-menu-item text-aomi-fg aomi-menu-row type-control flex w-full items-center gap-2.5 px-2.5 py-2 text-start font-medium outline-none transition-colors"
             data-testid={testIds.rename}
             onClick={onRename}
           >
@@ -488,7 +526,7 @@ const ThreadListItemMenu: FC<{
             type="button"
             disabled={!saved}
             data-testid={testIds.archive}
-            className="aui-thread-list-item-menu-item text-aomi-danger aomi-menu-row flex w-full items-center gap-2.5 px-2.5 py-2 text-start type-control font-medium outline-none transition-colors"
+            className="aui-thread-list-item-menu-item text-aomi-danger aomi-menu-row type-control flex w-full items-center gap-2.5 px-2.5 py-2 text-start font-medium outline-none transition-colors"
             onClick={(event) => {
               event.stopPropagation();
               onOpenChange(false);
