@@ -38,17 +38,32 @@ export async function admission(env: EdgeEnv): Promise<string[]> {
   }
 }
 
+// Normalize encoded separators and dot segments before attaching Access credentials.
+function controlPath(pathname: string): boolean {
+  try {
+    const path = decodeURIComponent(pathname).replaceAll("\\", "/");
+    // A second decoding pass downstream must not change the path.
+    if (/%[0-9a-f]{2}/i.test(path)) return true;
+    const normalized = new URL("https://origin.invalid" + path).pathname;
+    return /^\/+_fleet(?:\/|$)/i.test(normalized);
+  } catch {
+    return true;
+  }
+}
+
 // Use a data-only Access identity. Never follow a redirect with those credentials.
 export function originFetch(env: EdgeEnv, send: FetchLike): FetchLike {
   if (!env.FLEET) return send;
   return (request, init) => {
     const url = new URL(request.url);
     if (!ORIGIN.test(url.origin)) return send(request, init);
-    if (!env.FLEET_ACCESS_ID || !env.FLEET_ACCESS_SECRET || url.pathname === "/_fleet")
+    if (!env.FLEET_ACCESS_ID || !env.FLEET_ACCESS_SECRET || controlPath(url.pathname))
       return Promise.resolve(new Response(null, { status: 503, headers: { "cache-control": "no-store" } }));
     const headers = new Headers(init?.headers ?? request.headers);
     headers.set("CF-Access-Client-Id", env.FLEET_ACCESS_ID);
     headers.set("CF-Access-Client-Secret", env.FLEET_ACCESS_SECRET);
-    return send(new Request(request, { headers, redirect: "manual" }), { ...init, headers, redirect: "manual" });
+    const options: RequestInit & { duplex?: "half" } = { headers, redirect: "manual" };
+    if (request.body) options.duplex = "half";
+    return send(new Request(request, options), { ...init, ...options });
   };
 }

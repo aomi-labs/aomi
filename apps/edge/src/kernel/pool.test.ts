@@ -6,16 +6,15 @@ import { localAdmission } from "../env";
 import { admission, originFetch } from "./pool";
 
 it("re-reads admission on reconnect and fails closed on empty, invalid or unavailable state", async () => {
-  const request = () => new Request("https://api.aomi.dev/api/stream?event_sequence=7", {
-    headers: { "X-Thread-Id": "same", "Last-Event-ID": "7" },
-  });
+  const path = "/api/_internal/agent/sessions/same/stream?stream_epoch=e1&event_sequence=7";
+  const request = () => new Request("https://api.aomi.dev" + path, { headers: { "X-Thread-Id": "same" } });
+  const frame = '{"type":"resync"}\n';
   const targets: string[] = [];
   vi.stubGlobal("fetch", async (req: Request) => {
     targets.push(req.url);
     expect(req.headers.get("CF-Access-Client-Secret")).toBe("fixture");
     expect(req.redirect).toBe("manual");
-    expect(req.headers.get("last-event-id")).toBe("7");
-    return new Response("data: frame\n\n", { headers: { "content-type": "text/event-stream" } });
+    return new Response(frame, { headers: { "content-type": "application/x-ndjson" } });
   });
   try {
     for (const host of ["a", "b", "invalid", "empty", "down"]) {
@@ -25,14 +24,13 @@ it("re-reads admission on reconnect and fails closed on empty, invalid or unavai
         return Response.json({ generation: 1, origins });
       } };
       const response = await worker.fetch(request(), { FLEET, FLEET_ACCESS_ID: "edge", FLEET_ACCESS_SECRET: "fixture" }, { waitUntil() {} });
-      if (host === "a" || host === "b") expect(await response.text()).toBe("data: frame\n\n");
+      if (host === "a" || host === "b") expect(await response.text()).toBe(frame);
       else {
         expect(response.status).toBe(503);
         expect(response.headers.get("cache-control")).toBe("no-store");
       }
     }
-    expect(targets).toEqual(["https://a.origins.aomi.dev/api/stream?event_sequence=7",
-      "https://b.origins.aomi.dev/api/stream?event_sequence=7"]);
+    expect(targets).toEqual(["https://a.origins.aomi.dev" + path, "https://b.origins.aomi.dev" + path]);
   } finally {
     vi.unstubAllGlobals();
   }
@@ -138,7 +136,12 @@ it("keeps origin credentials off unrelated hosts and blocks the control path", a
   const request = new Request(origin);
   expect((await originFetch(env, send)(request)).status).toBe(503);
   const wrapped = originFetch({ ...env, FLEET_ACCESS_ID: "data", FLEET_ACCESS_SECRET: "fixture" }, send);
-  expect((await wrapped(new Request(origin + "/_fleet"))).status).toBe(503);
+  for (const path of [
+    "/_fleet", "/_fleet/", "/_fleet?probe", "//_fleet", "/%5ffleet", "/%255ffleet", "/_fl%65et",
+    "/_fleet%2Fdrain", "/%2F_fleet", "/%5C_fleet", "/api%2F..%2F_fleet", "/%zz",
+  ]) {
+    expect((await wrapped(new Request(origin + path))).status, path).toBe(503);
+  }
   expect(send).not.toHaveBeenCalled();
   expect(await (await wrapped(new Request(origin + ".example"))).text()).toBe("");
 });
