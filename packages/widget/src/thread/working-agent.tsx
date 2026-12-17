@@ -1,19 +1,10 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import {
-  type FC,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type FC, useEffect, useMemo, useRef, useState } from "react";
 import type { ToolCallMessagePart } from "@assistant-ui/react";
 import type { DisplayChip } from "@aomi-labs/client";
 import type { DisplayToolPart } from "./trace-burst";
-import { ScheduledContext } from "@/scheduled/frame";
-import { useWorkflows } from "@/scheduled/use-workflows";
 import { TraceLine } from "./trace-line";
 import { Fold } from "./trace-motion";
 import {
@@ -241,18 +232,19 @@ export function transcriptAgent(
   return {
     agentId,
     status,
-    agent: tool?.toolName === "run_program" ? "program" : "",
+    agent:
+      tool?.toolName === "run_program"
+        ? "program"
+        : tool?.toolName === "run_workflow"
+          ? "workflow"
+          : "",
     callId: tool?.toolCallId ?? "",
     startedAt: 0,
     steps,
     label: program
       ? tool.toolName === "run_program"
         ? "Run program"
-        : result?.status === "scheduled"
-          ? "Schedule workflow"
-          : result?.status === "queued"
-            ? "Queue workflow"
-            : "Run workflow"
+        : (asText(batch?.workflow_name) ?? "Run workflow")
       : (asText(readArgs(tool, agentId, run)?.label) ?? ""),
     stagedCount: asCount(result?.staged_count),
   };
@@ -315,11 +307,19 @@ export const visibleAgentSteps = (run?: TaskRunState): TaskRunStep[] => {
 
   const finalMessage = terminal?.text ?? completionSummary(run?.message);
   const last = visible[visible.length - 1];
-  if (
-    finalMessage &&
-    terminal === undefined &&
-    !(last?.kind === "note" && last.text.trim() === finalMessage.trim())
-  ) {
+  if (finalMessage && terminal === undefined) {
+    if (last?.kind === "note") {
+      const note = last.text.trim();
+      // The completion and activity channels cap prose at different lengths.
+      if (
+        note === finalMessage ||
+        (finalMessage.endsWith("…") &&
+          note.startsWith(finalMessage.slice(0, -1)))
+      )
+        return visible;
+      if (note.endsWith("…") && finalMessage.startsWith(note.slice(0, -1)))
+        visible.pop();
+    }
     visible.push({
       kind: "note",
       text: finalMessage,
@@ -454,61 +454,7 @@ export type WorkingAgentProps = {
   animate: boolean;
 };
 
-/** Chat only starts the job. The same owned receipt that drives Runs supplies
- * the isolated worker's progress after the parent turn has ended. */
-function WorkflowAgent({
-  props,
-  viewer,
-  id,
-}: {
-  props: WorkingAgentProps;
-  viewer: string;
-  id: string;
-}) {
-  const { receipt } = useWorkflows(viewer, false, id);
-  const run = useMemo<AgentRun | undefined>(() => {
-    if (!receipt) return undefined;
-    const status =
-      receipt.status === "complete"
-        ? "completed"
-        : receipt.status === "failed"
-          ? "failed"
-          : receipt.status === "interrupted"
-            ? "cancelled"
-            : "running";
-    const steps = receipt.steps.map((step, childSeq) => ({
-      kind: "note" as const,
-      childSeq,
-      text: step.label + " · " + step.status.replaceAll("_", " "),
-    }));
-    return {
-      agentId: props.agentId,
-      callId: props.tool?.toolCallId ?? id,
-      startedAt: receipt.started_at * 1000,
-      lastActivityAt: receipt.last_active_at * 1000,
-      agent: "workflow",
-      label: receipt.name,
-      status,
-      steps,
-      message: receipt.summary ?? undefined,
-    };
-  }, [receipt, props.agentId, props.tool?.toolCallId, id]);
-  return <AgentRow {...props} run={run ?? props.run} />;
-}
-
-export const WorkingAgent: FC<WorkingAgentProps> = (props) => {
-  const viewer = useContext(ScheduledContext)?.viewer;
-  const result =
-    props.tool?.toolName === "run_workflow"
-      ? asRecord(props.tool.result)
-      : undefined;
-  const id = asText(result?.id);
-  if (viewer && id && result?.status === "queued")
-    return <WorkflowAgent props={props} viewer={viewer} id={id} />;
-  return <AgentRow {...props} />;
-};
-
-const AgentRow: FC<WorkingAgentProps> = ({
+export const WorkingAgent: FC<WorkingAgentProps> = ({
   agentId,
   run,
   tool,
@@ -525,7 +471,13 @@ const AgentRow: FC<WorkingAgentProps> = ({
   );
   const status = run?.status ?? fallback.status;
   const live = status === "running";
-  const label = asText(run?.label) || fallback.label || "Subagent";
+  const workflow =
+    tool?.toolName === "run_workflow" || run?.agent === "workflow";
+  const label =
+    asText(asRecord(tool?.result)?.workflow_name) ||
+    asText(run?.label) ||
+    fallback.label ||
+    "Subagent";
 
   const stagedCount = run?.stagedCount ?? fallback.stagedCount ?? 0;
   // Resolve each simulation in isolation. Its movements stay with the
@@ -561,6 +513,22 @@ const AgentRow: FC<WorkingAgentProps> = ({
       : current;
     return { rows, current };
   }, [run, wallets, fallback]);
+  const childTools = useMemo(
+    () =>
+      current.flatMap(({ step, key }) =>
+        step.kind === "tool_call"
+          ? [
+              {
+                type: "tool-call" as const,
+                toolName: step.toolName,
+                toolCallId: key,
+                display: step.display,
+              },
+            ]
+          : [],
+      ),
+    [current],
+  );
   const expandable = live || rows.length > 0 || !!review;
   const [expanded, setOpen] = useChatViewFlag(`child:${viewKey}`, false);
   const open = expandable && expanded;
@@ -605,8 +573,8 @@ const AgentRow: FC<WorkingAgentProps> = ({
     >
       <TraceLine
         lineId={lineId}
-        icon="glyph:agent"
-        heading={heading}
+        icon={workflow ? "glyph:workflow" : "glyph:agent"}
+        heading={workflow ? label : heading}
         chips={chips}
         failed={failed}
         open={open}
@@ -634,6 +602,7 @@ const AgentRow: FC<WorkingAgentProps> = ({
                 <WorkingNote
                   key={key}
                   text={step.text}
+                  tools={childTools}
                   animate={childAnimate}
                   active={childActive}
                 />

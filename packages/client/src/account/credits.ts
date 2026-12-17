@@ -197,6 +197,13 @@ export class AccountTransport extends AccountGraphTransport {
     });
   }
 
+  removeWorkflow(id: string, version: number) {
+    return this.request<{ removed: true }>(
+      `/api/account/workflows/${encodeURIComponent(id)}?version=${encodeURIComponent(version)}`,
+      { method: "DELETE" },
+    );
+  }
+
   runWorkflow(id: string, binding: WorkflowBinding) {
     return this.request<{ id: string }>(
       `/api/account/workflows/${encodeURIComponent(id)}/run`,

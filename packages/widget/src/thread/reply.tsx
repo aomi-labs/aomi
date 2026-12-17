@@ -25,7 +25,13 @@ import {
 } from "./reference-preview/labels";
 import { NetworkDetail, PackageDetail } from "./reference-preview/identity";
 
-export function ReplyScope({ children }: { children: ReactNode }) {
+export function ReplyScope({
+  children,
+  tools: scoped,
+}: {
+  children: ReactNode;
+  tools?: readonly TraceToolPart[];
+}) {
   const selector = useMemo(() => {
     let previous: TraceToolPart[] = [];
     return ({ content }: { content: readonly unknown[] }) => {
@@ -44,7 +50,8 @@ export function ReplyScope({ children }: { children: ReactNode }) {
       return previous;
     };
   }, []);
-  const tools = useMessage(selector);
+  const parent = useMessage({ optional: true, selector });
+  const tools = scoped ?? parent ?? [];
   const scope = useMemo(() => ({ tools, facts: replyFacts(tools) }), [tools]);
   return <Reply.Provider value={scope}>{children}</Reply.Provider>;
 }
@@ -151,7 +158,10 @@ function ChartBlock({
   body: string;
   resolve: (id: string) => unknown;
 }) {
-  const messageId = useMessage((s) => s.id);
+  const messageId = useMessage({
+    optional: true,
+    selector: (s: { id: string }) => s.id,
+  });
   const prompt = useThread(({ messages }) => {
     const current = messages.findIndex((m) => m.id === messageId);
     for (let i = current - 1; i >= 0; i--) {

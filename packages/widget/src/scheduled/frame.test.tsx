@@ -11,7 +11,7 @@ import { projectAssistantMessages } from "@aomi-labs/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ScheduledContext, ScheduledProvider } from "./frame";
 import { onCapabilityMentionRequest } from "@/composer/capability-composer/model";
-import { WorkflowLink } from "./workflows";
+import { RemoveWorkflow, WorkflowLink } from "./workflows";
 import { nextTrigger } from "./launch";
 import { ScheduledView } from "./view";
 import { ReportCard, ScheduledCard } from "./cards";
@@ -28,6 +28,7 @@ const runtime = vi.hoisted(() => ({
     listScheduled: vi.fn(),
     listWorkflows: vi.fn().mockResolvedValue({ workflows: [], runs: [] }),
     saveWorkflow: vi.fn(),
+    removeWorkflow: vi.fn(),
     scheduleWorkflow: vi.fn(),
     runWorkflow: vi.fn(),
     listScheduledRuns: vi.fn(),
@@ -35,18 +36,34 @@ const runtime = vi.hoisted(() => ({
   },
 }));
 const poll = vi.hoisted(() => vi.fn());
+const searchTokens = vi.hoisted(() => vi.fn());
+const aomi = vi.hoisted(() => ({ raw: { agent: { poll }, searchTokens } }));
 vi.mock("@aomi-labs/react", async () => ({
   ...(await vi.importActual("@aomi-labs/react")),
   useAomiRuntime: () => runtime,
   useAomiDisplayCache: () => ({
     client: runtime.client,
-    aomi: { raw: { agent: { poll } } },
+    aomi,
   }),
+}));
+
+vi.mock("@/composer/capability-composer/catalog", async () => ({
+  ...(await vi.importActual("@/composer/capability-composer/catalog")),
+  usePackagePickerItems: () => [],
 }));
 
 vi.mock("@/wallet/context", async () => ({
   ...(await vi.importActual("@/wallet/context")),
-  useAomiWalletKit: () => ({ wallets: runtime.walletRows }),
+  useAomiWalletKit: () => ({
+    wallets: runtime.walletRows,
+    supportedNetworks: {
+      evm: [
+        { id: 8453, name: "Base" },
+        { id: 1, name: "Ethereum" },
+      ],
+      solana: [{ id: "mainnet", label: "Solana", cluster: "solana:mainnet" }],
+    },
+  }),
 }));
 const openPicker = vi.hoisted(() => vi.fn());
 vi.mock("@/wallet/picker/wallet-picker-context", () => ({
@@ -501,7 +518,6 @@ it("reviews a pinned isolated run before submission and opens a receipt", async 
       permission: "read",
     }),
   );
-  fireEvent.click(await screen.findByText(run.summary));
   expect(await screen.findByText("Checked portfolio")).toBeTruthy();
   expect(poll).not.toHaveBeenCalled();
 });
@@ -615,7 +631,7 @@ it("opens a new chat with Workflow tagged for agent composition", async () => {
           thread: "new-chat",
           id: "aomi/workflows",
           tags: [
-            expect.objectContaining({ kind: "package", label: "Workflow" }),
+            expect.objectContaining({ kind: "package", label: "Workflows" }),
           ],
         }),
       ),
@@ -636,6 +652,7 @@ it("resolves a chat job id to the right receipt without switching threads", asyn
         job_id: "queue-id",
         source: "chat",
         name: "Job from chat",
+        summary: "Checked {{wallet:w_100}}",
         inputs: {},
         permission: "read",
         steps: [{ status: "ok", label: "Read health factor" }],
@@ -650,6 +667,7 @@ it("resolves a chat job id to the right receipt without switching threads", asyn
   );
   fireEvent.click(await screen.findByText("Job from chat"));
   expect(await screen.findByText("Read health factor")).toBeTruthy();
+  expect(screen.getByText("Reference unavailable")).toBeTruthy();
   expect(runtime.createThread).not.toHaveBeenCalled();
   expect(poll).not.toHaveBeenCalled();
 });
@@ -665,7 +683,7 @@ it.each(["Time", "Condition"])(
         linked: true,
         linkedWalletId: 5,
         label: "Trading wallet",
-        capability: "write",
+        capability: "read",
         family: "evm",
       },
     ];
@@ -673,14 +691,18 @@ it.each(["Time", "Condition"])(
       pause_all: false,
       wallets: [
         {
-          addresses: [{ address, wallet_id: "w_5" }],
+          addresses: [{ family: "evm", address, wallet_id: "w_5" }],
           connections: [{ key: "portal", ask_mode: "instant" }],
         },
       ],
     });
     runtime.account.scheduleWorkflow.mockResolvedValue({ id: "daily" });
     openWorkflows(
-      { ...workflow, inputs: [{ name: "wallet", type: "wallet" }] },
+      {
+        ...workflow,
+        kind: "script",
+        inputs: [{ name: "wallet", type: "wallet" }],
+      },
       [conditionJob],
     );
     fireEvent.click(await screen.findByText(workflow.name));
@@ -732,5 +754,127 @@ it("calculates future local schedules and rejects a past one-off", () => {
   );
   expect(() => nextTrigger("Once", "2026-02-02", "08:00", 1, now)).toThrow(
     /future/,
+  );
+});
+
+it("confirms removal of the inspected version and explains what happens to schedules and receipts", async () => {
+  const onRemoved = vi.fn();
+  const item = { ...workflow, kind: "instructions" as const };
+  runtime.account.removeWorkflow.mockResolvedValue({ removed: true });
+  render(<RemoveWorkflow workflow={item} onRemoved={onRemoved} />);
+  fireEvent.click(screen.getByRole("button", { name: "Remove workflow" }));
+  expect(screen.getByRole("alertdialog")).toHaveTextContent(
+    /cancels its schedules.*Past runs stay/,
+  );
+  fireEvent.click(screen.getByText("Cancel"));
+  expect(runtime.account.removeWorkflow).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Remove workflow" }));
+  fireEvent.click(screen.getByText("Remove"));
+  await waitFor(() => expect(onRemoved).toHaveBeenCalledOnce());
+  expect(runtime.account.removeWorkflow).toHaveBeenCalledWith(
+    workflow.id,
+    workflow.version,
+  );
+});
+
+it("requires an explicit write wallet for approval and hides automatic signing on instructions", async () => {
+  const address = "0x" + "cd".repeat(20);
+  runtime.walletRows = [
+    {
+      address,
+      kind: "embedded",
+      linked: true,
+      linkedWalletId: 5,
+      label: "Trading wallet",
+      capability: "write",
+      family: "evm",
+    },
+  ];
+  runtime.account.scheduleWorkflow.mockResolvedValue({ id: "job" });
+  openWorkflows({ ...workflow, inputs: [{ name: "wallet", type: "wallet" }] });
+  fireEvent.click(await screen.findByText(workflow.name));
+  fireEvent.click(await screen.findByText("Schedule"));
+  expect(screen.queryByRole("radio", { name: "Automatic" })).toBeNull();
+  expect(screen.getByRole("radio", { name: "Ask first" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "wallet" }));
+  fireEvent.click(await screen.findByText("Trading wallet"));
+  fireEvent.click(screen.getByRole("radio", { name: "Ask first" }));
+  fireEvent.click(screen.getByText("Review"));
+  expect(runtime.account.wallets.agentWallets).not.toHaveBeenCalled();
+  fireEvent.click(await screen.findByText("Save schedule"));
+  await waitFor(() =>
+    expect(runtime.account.scheduleWorkflow).toHaveBeenCalledWith(
+      workflow.id,
+      expect.objectContaining({
+        wallet: address,
+        inputs: { wallet: address },
+        permission: "ask",
+      }),
+    ),
+  );
+});
+
+it("only binds registry deployments on the chosen network and clears the token when that changes", async () => {
+  const address = "0x" + "aB".repeat(20);
+  searchTokens.mockResolvedValue({
+    results: [
+      {
+        name: "USD Coin",
+        symbol: "USDC",
+        icon: null,
+        deployments: [
+          { chain: "eip155:1", address: "0x" + "da".repeat(20) },
+          { chain: "eip155:8453", address: "not-an-address" },
+          { chain: "eip155:8453", address },
+        ],
+      },
+    ],
+  });
+  runtime.account.runWorkflow.mockResolvedValue({ id: "job" });
+  openWorkflows({
+    ...workflow,
+    inputs: [
+      { name: "network", type: "chain" },
+      { name: "asset", type: "token" },
+    ],
+  });
+  fireEvent.click(await screen.findByText(workflow.name));
+  fireEvent.click(await screen.findByText("Run now"));
+  expect(screen.getByRole("button", { name: "asset" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "network" }));
+  fireEvent.click(await screen.findByText("Base"));
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "asset" })).toBeEnabled(),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "asset" }));
+  expect(await screen.findByLabelText("Search tokens")).toBeTruthy();
+  await waitFor(() => expect(searchTokens).toHaveBeenCalled());
+  fireEvent.click(await screen.findByText("USDC"));
+  expect(searchTokens).toHaveBeenCalledWith(
+    expect.objectContaining({ chain: "eip155:8453" }),
+    expect.anything(),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "network" }));
+  fireEvent.click(await screen.findByText("Ethereum"));
+  expect(screen.getByRole("button", { name: "asset" })).toHaveTextContent(
+    "Select token",
+  );
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "asset" })).toBeEnabled(),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "asset" }));
+  expect(await screen.findByLabelText("Search tokens")).toBeTruthy();
+  await waitFor(() => expect(searchTokens).toHaveBeenCalled());
+  fireEvent.click(await screen.findByText("USDC"));
+  fireEvent.click(screen.getByText("Review"));
+  const key = "eip155:1/0x" + "da".repeat(20);
+  expect(screen.getByText("USDC · " + key)).toBeTruthy();
+  fireEvent.click(screen.getByText("Run now"));
+  await waitFor(() =>
+    expect(runtime.account.runWorkflow).toHaveBeenCalledWith(workflow.id, {
+      version: 2,
+      inputs: { network: "eip155:1", asset: key },
+      permission: "read",
+    }),
   );
 });

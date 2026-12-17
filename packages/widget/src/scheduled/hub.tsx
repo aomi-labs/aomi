@@ -15,6 +15,11 @@ import {
   PencilSimpleIcon,
   WarningCircleIcon,
 } from "@/icons/ui-icons";
+import { TextMessagePartProvider } from "@assistant-ui/react";
+import { MarkdownText } from "@/thread/markdown-text";
+import { ToolStepRow } from "@/thread/working-trace-rows";
+import { stepView } from "@/thread/trace-display";
+import { TraceAttributionProvider } from "@/thread/trace-attribution";
 import { cn } from "@/lib/cn";
 import { ScheduledContext, type ScheduledViewProps } from "./frame";
 import {
@@ -22,6 +27,7 @@ import {
   Mark,
   NewWorkflow,
   Saved,
+  RemoveWorkflow,
   useAskWorkflow,
   Write,
   type Ask,
@@ -103,10 +109,39 @@ function Receipt({
           {run.status !== "processing" && secs + "s"}
         </span>
       </div>
-      {run.summary && (
-        <div className="rounded-card bg-aomi-surface-2 whitespace-pre-wrap break-words p-3">
-          {run.summary}
+      {run.status === "processing" && (
+        <div
+          role="status"
+          className="type-meta text-aomi-muted flex items-center gap-2"
+        >
+          <AomiMark size={16} />
+          Running {run.name}…
         </div>
+      )}
+      {run.summary && (
+        <div className="type-row min-w-0 break-words">
+          <TextMessagePartProvider text={run.summary}>
+            <MarkdownText
+              reply
+              replyTools={run.steps.map((step, i) => ({
+                type: "tool-call",
+                toolName: step.tool ?? step.label,
+                toolCallId: String(i),
+                display: step.display ?? undefined,
+              }))}
+            />
+          </TextMessagePartProvider>
+        </div>
+      )}
+      {!!run.staged_count && (
+        <Pair
+          name="Prepared in chat"
+          value={
+            String(run.staged_count) +
+            " transaction" +
+            (run.staged_count === 1 ? "" : "s")
+          }
+        />
       )}
       {!!run.awaiting_approval?.length && (
         <Suspense fallback={<p role="status">Loading approval…</p>}>
@@ -117,6 +152,22 @@ function Receipt({
         <div className="flex flex-col gap-3">
           <h4 className="type-meta text-aomi-muted">Activity</h4>
           {run.steps.map((s, i) => {
+            if (s.display && s.tool)
+              return (
+                <ToolStepRow
+                  key={i}
+                  viewKey={run.thread_id + ":" + i}
+                  active={false}
+                  animate={false}
+                  view={stepView(
+                    s.tool,
+                    s.display,
+                    true,
+                    s.status === "error" ? { is_error: true } : "Completed",
+                  )}
+                  detailText={s.detail ?? undefined}
+                />
+              );
             const failed = [
               "failed",
               "error",
@@ -191,9 +242,11 @@ function Receipt({
           <Pair key={k} name={k} value={v} />
         ))}
       </div>
-      <AomiButton onClick={() => setShow(!show)}>
-        {show ? "Hide messages" : "View messages"}
-      </AomiButton>
+      {!run.parent_thread_id && (
+        <AomiButton onClick={() => setShow(!show)}>
+          {show ? "Hide messages" : "View messages"}
+        </AomiButton>
+      )}
       {show && history}
     </Dialog>
   );
@@ -203,7 +256,9 @@ const permission = (mode: string) =>
     ? "Read only"
     : mode === "automatic"
       ? "Automatic"
-      : "Ask first";
+      : mode === "prepare"
+        ? "Prepare for chat"
+        : "Ask first";
 
 function Detail({
   item,
@@ -211,12 +266,14 @@ function Detail({
   close,
   ask,
   change,
+  onRemoved,
 }: {
   item: Workflow;
   tasks: ScheduledThreadView[];
   close: () => void;
   ask: Ask;
   change: (p: Panel) => void;
+  onRemoved: () => void;
 }) {
   const script = item.kind === "script";
   const { open } = useContext(ScheduledContext)!;
@@ -233,6 +290,7 @@ function Detail({
       close={close}
       actions={
         <>
+          <RemoveWorkflow workflow={item} onRemoved={onRemoved} />
           <AomiButton
             variant="ghost"
             onClick={() =>
@@ -384,6 +442,7 @@ export function Hub({
   useEffect(() => {
     if (!pending) return;
     if (pendingRun) {
+      open(pendingRun.job_id, pendingRun.thread_id);
       setPending(undefined);
       setNotice("");
       return;
@@ -399,7 +458,7 @@ export function Hub({
       clearInterval(timer);
       clearTimeout(until);
     };
-  }, [pending, pendingRun, refetch]);
+  }, [pending, pendingRun, refetch, open]);
   const [linked, version] = page.workflow?.split("@") ?? [];
   const linkedWorkflow = linked && data?.workflows.find((w) => w.id === linked);
   const detail =
@@ -479,7 +538,11 @@ export function Hub({
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium">{r.name}</span>
                 <span className="type-meta text-aomi-muted block truncate">
-                  {r.summary || sources[r.source]}
+                  {r.summary
+                    ?.replace(/(?:~~~|```)[\s\S]*?(?:~~~|```)/g, "")
+                    .replace(/\{\{[^}]+\}\}/g, "")
+                    .replace(/\*\*/g, "")
+                    .trim() || sources[r.source]}
                 </span>
                 <span className="type-meta text-aomi-muted @2xl:hidden">
                   {localTime(r.started_at)}
@@ -503,13 +566,15 @@ export function Hub({
         Back to chat
       </AomiButton>
       {receipt && (
-        <Receipt
-          run={receipt}
-          task={active.find((t) => t.id === receipt.job_id)}
-          ask={ask}
-          close={() => route("Runs")}
-          history={runThread(receipt.thread_id)}
-        />
+        <TraceAttributionProvider>
+          <Receipt
+            run={receipt}
+            task={active.find((t) => t.id === receipt.job_id)}
+            ask={ask}
+            close={() => route("Runs")}
+            history={runThread(receipt.thread_id)}
+          />
+        </TraceAttributionProvider>
       )}
       {panel?.step === "write" ? (
         <Write
@@ -539,6 +604,11 @@ export function Hub({
           close={dismiss}
           ask={ask}
           change={setPanel}
+          onRemoved={() => {
+            dismiss();
+            refresh();
+            void refetch();
+          }}
         />
       ) : linked && data ? (
         <Dialog

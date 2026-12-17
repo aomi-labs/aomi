@@ -135,3 +135,20 @@ it("posts reviewed workflows, read conditions and pause changes through the acco
     );
   }
 });
+
+it("removes precisely the reviewed workflow version through authenticated account transport", async () => {
+  const fetch = vi.fn().mockResolvedValue(Response.json({ removed: true }));
+  const { account } = new AomiClient({
+    baseUrl: "https://aomi.chat",
+    fetch,
+    getAccountBearer: async () => "session",
+  });
+  expect(await account.removeWorkflow("wf/1", 3)).toEqual({ removed: true });
+  const [url, init] = fetch.mock.calls[0];
+  expect(String(url)).toBe(
+    "https://aomi.chat/api/account/workflows/wf%2F1?version=3",
+  );
+  expect(init.method).toBe("DELETE");
+  expect(new Headers(init.headers).get("X-Aomi-CSRF")).toBe("1");
+  expect(new Headers(init.headers).get("Authorization")).toBe("Bearer session");
+});
