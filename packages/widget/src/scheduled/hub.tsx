@@ -284,9 +284,6 @@ function Detail({
       >
         {item.body}
       </div>
-      {!!item.packages?.length && (
-        <Pair name="Packages" value={item.packages.join(", ")} />
-      )}
       {item.inputs.length > 0 && (
         <div>
           <h4 className="type-meta text-aomi-muted mb-2">Inputs</h4>
@@ -526,6 +523,7 @@ export function Hub({
       ) : panel && (panel.step === "schedule" || panel.step === "launch") ? (
         <Launch
           workflow={panel.item}
+          schedules={active}
           scheduled={panel.step === "schedule"}
           close={dismiss}
           back={() => view(panel.item!)}

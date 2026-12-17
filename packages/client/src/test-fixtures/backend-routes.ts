@@ -180,11 +180,6 @@ export const AOMI_BACKEND_ENDPOINTS = [
   },
   {
     method: "GET",
-    path: "/api/account/workflows/prices",
-    auth: ["account"],
-  },
-  {
-    method: "GET",
     path: "/api/admin/release",
     auth: ["admin"],
   },

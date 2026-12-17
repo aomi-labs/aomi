@@ -13,7 +13,7 @@ import {
   projectAssistantMessages,
 } from "@aomi-labs/react";
 import { Hub } from "./hub";
-import { Dialog, workflowError } from "./workflows";
+import { ConditionProgram, Dialog, workflowError } from "./workflows";
 import { useWalletPicker } from "@/wallet/picker/wallet-picker-context";
 import { AomiButton } from "@/ui/aomi/button";
 import { ListGroup, ListRow } from "@/ui/aomi/list-group";
@@ -22,7 +22,7 @@ import { Segmented } from "@/ui/aomi/segmented";
 import { ScheduledContext, type ScheduledViewProps } from "./frame";
 import { cadence, localTime, runOutcome } from "./model";
 
-const filters = ["All", "Recurring", "Watches", "Finished"] as const;
+const filters = ["All", "Time", "Condition", "Finished"] as const;
 
 function TaskStatus({ task }: { task: ScheduledThreadView }) {
   const run = task.last_run;
@@ -30,6 +30,12 @@ function TaskStatus({ task }: { task: ScheduledThreadView }) {
   if (task.paused) return <StatusPill>Paused</StatusPill>;
   if (task.retired === "dead_lettered" || outcome === "failure")
     return <StatusPill tone="danger">Last run failed</StatusPill>;
+  if (task.last_error)
+    return (
+      <StatusPill tone="danger">
+        {task.kind === "condition" ? "Check failed" : "Schedule error"}
+      </StatusPill>
+    );
   if (task.retired === "expired") return <StatusPill>Expired</StatusPill>;
   if (run && !outcome)
     return (
@@ -78,9 +84,9 @@ export function ScheduledView({
   const visible = (tasks ?? []).filter((t) => {
     if (t.manual) return false;
     switch (filter) {
-      case "Recurring":
-        return !t.retired && t.kind === "cron" && !!t.recurrence_seconds;
-      case "Watches":
+      case "Time":
+        return !t.retired && t.kind === "cron";
+      case "Condition":
         return !t.retired && t.kind === "condition";
       case "Finished":
         return !!t.retired;
@@ -124,7 +130,11 @@ export function ScheduledView({
                     (task ? (
                       <Dialog
                         title={task.intent || "Schedule"}
-                        description="Schedule"
+                        description={
+                          task.kind === "condition"
+                            ? "Condition schedule"
+                            : "Time schedule"
+                        }
                         close={() => open()}
                       >
                         <TaskDetail key={task.id} task={task} />
@@ -164,8 +174,11 @@ export function ScheduledView({
                             title={t.intent || "Untitled task"}
                             description={
                               t.kind === "condition"
-                                ? t.condition_summary || "Condition watch"
-                                : cadence(t.recurrence_seconds)
+                                ? t.condition_summary ||
+                                  (t.condition_recurring
+                                    ? "Recurring condition"
+                                    : "Condition")
+                                : "Time · " + cadence(t.recurrence_seconds)
                             }
                             trailing={<TaskStatus task={t} />}
                           />
@@ -243,6 +256,21 @@ function TaskDetail({ task }: { task: ScheduledThreadView }) {
       {task.condition_summary && (
         <p className="text-aomi-muted type-meta">
           Condition: {task.condition_summary}
+        </p>
+      )}
+      {task.condition_program && (
+        <>
+          <p className="type-meta text-aomi-muted">
+            {task.condition_recurring
+              ? "Recurring · Re-arms after a false check"
+              : "Once · Runs on the first true check"}
+          </p>
+          <ConditionProgram program={task.condition_program} />
+        </>
+      )}
+      {task.last_error && (
+        <p role="alert" className="text-aomi-danger type-meta break-words">
+          {task.last_error}
         </p>
       )}
       {task.workflow_id && (

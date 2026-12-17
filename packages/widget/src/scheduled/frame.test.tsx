@@ -29,7 +29,6 @@ const runtime = vi.hoisted(() => ({
     listWorkflows: vi.fn().mockResolvedValue({ workflows: [], runs: [] }),
     saveWorkflow: vi.fn(),
     scheduleWorkflow: vi.fn(),
-    workflowPrices: vi.fn(),
     runWorkflow: vi.fn(),
     listScheduledRuns: vi.fn(),
     deleteScheduled: vi.fn(),
@@ -145,7 +144,7 @@ it("refreshes idle chats, marks reports seen per viewer and deletes only on conf
   fireEvent.click(await screen.findByText("Tasks 2 unread"));
   fireEvent.click(await screen.findByText("Scheduled"));
   expect(runtime.refreshThread).toHaveBeenCalled();
-  fireEvent.click(screen.getByText("Watches"));
+  fireEvent.click(screen.getByRole("radio", { name: "Condition" }));
   expect(screen.queryByText("Expired watch")).toBeNull();
   expect(screen.getByText("SOL.price <= 150")).toBeTruthy();
   fireEvent.click(screen.getByText("Alert on SOL"));
@@ -427,8 +426,11 @@ const workflow = {
   version: 2,
   updated_at: 20,
 };
-function openWorkflows(item: Record<string, unknown> = workflow) {
-  runtime.account.listScheduled.mockResolvedValue({ scheduled_threads: [] });
+function openWorkflows(
+  item: Record<string, unknown> = workflow,
+  tasks: unknown[] = [],
+) {
+  runtime.account.listScheduled.mockResolvedValue({ scheduled_threads: tasks });
   runtime.account.listWorkflows.mockResolvedValue({
     workflows: [item],
     runs: [],
@@ -504,39 +506,98 @@ it("reviews a pinned isolated run before submission and opens a receipt", async 
   expect(poll).not.toHaveBeenCalled();
 });
 
-it("binds only the backend price feed and keeps the decimal threshold exact", async () => {
-  openWorkflows();
-  runtime.account.workflowPrices.mockResolvedValue({
-    prices: [
-      {
-        symbol: "ETH",
-        quote: "USD",
-        chain_id: 8453,
-        price: "3100.01",
-        updated_at: 100,
-        proxy: "0xabc",
-      },
-    ],
-  });
-  runtime.account.scheduleWorkflow.mockResolvedValue({ id: "watch" });
+it("asks Aomi in a tagged chat for a live condition on the exact workflow version", async () => {
+  const receive = vi.fn(() => true);
+  const stop = onCapabilityMentionRequest(runtime.client, receive);
+  try {
+    openWorkflows();
+    fireEvent.click(await screen.findByText(workflow.name));
+    fireEvent.click(await screen.findByText("Schedule"));
+    fireEvent.click(screen.getByRole("radio", { name: "Condition" }));
+    expect(screen.queryByRole("textbox")).toBeNull();
+    fireEvent.click(screen.getByText("Compose with Aomi"));
+    await waitFor(() =>
+      expect(receive).toHaveBeenCalledWith(
+        expect.objectContaining({
+          thread: "new-chat",
+          id: "aomi/workflows",
+          text: expect.stringMatching(
+            /read-only condition.*live reads.*wf_01.*version 2/,
+          ),
+        }),
+      ),
+    );
+    expect(runtime.account.scheduleWorkflow).not.toHaveBeenCalled();
+  } finally {
+    stop();
+  }
+});
+
+const conditionJob = {
+  ...job,
+  id: "watch",
+  intent: "Monitor lending",
+  kind: "condition",
+  workflow_id: workflow.id,
+  workflow_version: 2,
+  condition_program: "return balance > 0",
+  condition_recurring: true,
+  condition_summary: "Balance is positive",
+  created_at: 100,
+  inputs: { amount: "100" },
+  permission: "automatic",
+  last_run: null,
+};
+
+it("reuses just the program from the same version and requires fresh bindings at review", async () => {
+  openWorkflows({ ...workflow, inputs: [{ name: "amount", type: "amount" }] }, [
+    conditionJob,
+    { ...conditionJob, id: "old", workflow_version: 1 },
+  ]);
+  runtime.account.scheduleWorkflow.mockResolvedValue({ id: "new-watch" });
   fireEvent.click(await screen.findByText(workflow.name));
   fireEvent.click(await screen.findByText("Schedule"));
-  expect(runtime.account.workflowPrices).not.toHaveBeenCalled();
-  fireEvent.click(await screen.findByText("Price"));
-  fireEvent.change(await screen.findByLabelText("Price in USD"), {
-    target: { value: "3200.05000" },
+  fireEvent.click(screen.getByRole("radio", { name: "Condition" }));
+  fireEvent.click(await screen.findByText("Use condition"));
+  expect(screen.getByText(conditionJob.condition_program)).toBeTruthy();
+  expect(screen.getByLabelText("amount")).toHaveValue("");
+  fireEvent.change(screen.getByLabelText("amount"), {
+    target: { value: "42.50" },
   });
   fireEvent.click(screen.getByText("Review"));
   expect(runtime.account.scheduleWorkflow).not.toHaveBeenCalled();
+  expect(screen.getByText(conditionJob.condition_program)).toBeTruthy();
+  expect(screen.getByText("42.50")).toBeTruthy();
   fireEvent.click(await screen.findByText("Save schedule"));
   await waitFor(() =>
     expect(runtime.account.scheduleWorkflow).toHaveBeenCalledWith(workflow.id, {
       version: 2,
-      inputs: {},
+      inputs: { amount: "42.50" },
       permission: "read",
-      price: { symbol: "ETH", chain_id: 8453, op: ">=", value: "3200.05000" },
+      condition: { program: conditionJob.condition_program, recurring: true },
     }),
   );
+});
+
+it("shows the saved condition, recurrence and last error in schedule detail", async () => {
+  runtime.account.listScheduledRuns.mockResolvedValue({ runs: [] });
+  openWorkflows(workflow, [{ ...conditionJob, last_error: "Read timed out" }]);
+  fireEvent.click(await screen.findByText("Scheduled"));
+  fireEvent.click(await screen.findByText(conditionJob.intent));
+  expect(screen.getByText(conditionJob.condition_program)).toBeTruthy();
+  expect(screen.getByText(/Re-arms after/)).toBeTruthy();
+  expect(screen.getByText("Read timed out")).toBeTruthy();
+});
+
+it("keeps script source out of Saved rows", async () => {
+  openWorkflows({
+    ...workflow,
+    kind: "script",
+    description: "",
+    body: "return 100",
+  });
+  expect(await screen.findByText("Runs without an agent")).toBeTruthy();
+  expect(screen.queryByText("return 100")).toBeNull();
 });
 
 it("opens a new chat with Workflow tagged for agent composition", async () => {
@@ -593,55 +654,73 @@ it("resolves a chat job id to the right receipt without switching threads", asyn
   expect(poll).not.toHaveBeenCalled();
 });
 
-it("binds the selected agent wallet after checking Portal Instant access", async () => {
-  const address = "0x" + "ab".repeat(20);
-  runtime.walletRows = [
-    {
-      address,
-      kind: "agent",
-      linked: true,
-      linkedWalletId: 5,
-      label: "Trading wallet",
-      capability: "write",
-      family: "evm",
-    },
-  ];
-  runtime.account.wallets.agentWallets.mockResolvedValue({
-    pause_all: false,
-    wallets: [
+it.each(["Time", "Condition"])(
+  "binds the selected agent wallet after checking Portal Instant access for %s",
+  async (trigger) => {
+    const address = "0x" + "ab".repeat(20);
+    runtime.walletRows = [
       {
-        addresses: [{ address, wallet_id: "w_5" }],
-        connections: [{ key: "portal", ask_mode: "instant" }],
+        address,
+        kind: "agent",
+        linked: true,
+        linkedWalletId: 5,
+        label: "Trading wallet",
+        capability: "write",
+        family: "evm",
       },
-    ],
-  });
-  runtime.account.scheduleWorkflow.mockResolvedValue({ id: "daily" });
-  openWorkflows({ ...workflow, inputs: [{ name: "wallet", type: "wallet" }] });
-  fireEvent.click(await screen.findByText(workflow.name));
-  fireEvent.click(await screen.findByText("Schedule"));
-  expect(screen.getByRole("radio", { name: "Automatic" })).toBeDisabled();
-  fireEvent.click(screen.getByRole("button", { name: "wallet" }));
-  fireEvent.click(await screen.findByText("Trading wallet"));
-  await waitFor(() =>
-    expect(screen.getByRole("radio", { name: "Automatic" })).toBeEnabled(),
-  );
-  fireEvent.click(screen.getByRole("radio", { name: "Automatic" }));
-  fireEvent.click(screen.getByText("Review"));
-  expect(runtime.account.scheduleWorkflow).not.toHaveBeenCalled();
-  fireEvent.click(await screen.findByText("Enable and save"));
-  await waitFor(() =>
-    expect(runtime.account.scheduleWorkflow).toHaveBeenCalledWith(
-      workflow.id,
-      expect.objectContaining({
-        version: 2,
-        inputs: { wallet: address },
-        wallet: address,
-        permission: "automatic",
-        recurrence_seconds: 86400,
-      }),
-    ),
-  );
-});
+    ];
+    runtime.account.wallets.agentWallets.mockResolvedValue({
+      pause_all: false,
+      wallets: [
+        {
+          addresses: [{ address, wallet_id: "w_5" }],
+          connections: [{ key: "portal", ask_mode: "instant" }],
+        },
+      ],
+    });
+    runtime.account.scheduleWorkflow.mockResolvedValue({ id: "daily" });
+    openWorkflows(
+      { ...workflow, inputs: [{ name: "wallet", type: "wallet" }] },
+      [conditionJob],
+    );
+    fireEvent.click(await screen.findByText(workflow.name));
+    fireEvent.click(await screen.findByText("Schedule"));
+    if (trigger === "Condition") {
+      fireEvent.click(screen.getByRole("radio", { name: "Condition" }));
+      fireEvent.click(await screen.findByText("Use condition"));
+      fireEvent.click(screen.getByRole("radio", { name: "Once" }));
+    }
+    expect(screen.getByRole("radio", { name: "Automatic" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "wallet" }));
+    fireEvent.click(await screen.findByText("Trading wallet"));
+    await waitFor(() =>
+      expect(screen.getByRole("radio", { name: "Automatic" })).toBeEnabled(),
+    );
+    fireEvent.click(screen.getByRole("radio", { name: "Automatic" }));
+    fireEvent.click(screen.getByText("Review"));
+    expect(runtime.account.scheduleWorkflow).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByText("Enable and save"));
+    await waitFor(() =>
+      expect(runtime.account.scheduleWorkflow).toHaveBeenCalledWith(
+        workflow.id,
+        expect.objectContaining({
+          version: 2,
+          inputs: { wallet: address },
+          wallet: address,
+          permission: "automatic",
+          ...(trigger === "Condition"
+            ? {
+                condition: {
+                  program: conditionJob.condition_program,
+                  recurring: false,
+                },
+              }
+            : { recurrence_seconds: 86400 }),
+        }),
+      ),
+    );
+  },
+);
 
 it("calculates future local schedules and rejects a past one-off", () => {
   const now = new Date(2026, 1, 2, 9, 0);

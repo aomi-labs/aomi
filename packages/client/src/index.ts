@@ -7,7 +7,6 @@ export type {
   WorkflowDraft,
   WorkflowInput,
   WorkflowRun,
-  WorkflowPrice,
   WorkflowBinding,
   WorkflowSchedule,
 } from "./account/scheduled";

@@ -2792,23 +2792,6 @@
         ]
       }
     },
-    "/api/account/workflows/prices": {
-      "get": {
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "accountBearer": []
-          }
-        ],
-        "x-aomi-auth": [
-          "account"
-        ]
-      }
-    },
     "/api/account/workflows/{id}/run": {
       "post": {
         "responses": {

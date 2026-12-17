@@ -109,42 +109,51 @@ function OwnedLink({
   );
 }
 
-export type Ask = (text?: string, scheduling?: boolean) => void;
+export function ConditionProgram({ program }: { program: string }) {
+  return (
+    <pre className="bg-aomi-surface-2 type-meta rounded-control max-h-52 overflow-auto whitespace-pre-wrap break-words p-3 font-mono">
+      {program}
+    </pre>
+  );
+}
+
+export type Ask = (text?: string) => void;
 export function useAskWorkflow() {
-  const { createThread } = useAomiRuntime();
+  const runtime = useAomiRuntime();
   const cache = useAomiDisplayCache();
   const { close } = useContext(ScheduledContext)!;
   const [failure, setFailure] = useState(false);
   const [busy, setBusy] = useState(false);
-  const ask = async (text?: string, scheduling = false) => {
+  const ask = async (text?: string) => {
     if (busy) return;
     setBusy(true);
     setFailure(false);
     try {
       if (!cache?.client) throw new Error("Chat unavailable");
-      const thread = await createThread();
-      const id = scheduling ? "aomi/scheduling" : "aomi/workflows";
+      const thread = await runtime.createThread();
+      close();
+      const id = "aomi/workflows";
       requestCapabilityMention(
         {
           kind: "package",
           id,
           thread,
           text,
-          replace: true,
+          // The runtime reuses an unsent local chat. Keep its draft intact.
+          replace: thread !== runtime.currentThreadId,
           tags: [
             {
               kind: "package",
               id,
               key: "package:" + id,
-              label: scheduling ? "Scheduling" : "Workflow",
+              label: "Workflow",
               searchText: id,
-              Icon: scheduling ? ClockIcon : FlowArrowIcon,
+              Icon: FlowArrowIcon,
             },
           ],
         },
         cache.client,
       );
-      close();
     } catch {
       setFailure(true);
     } finally {
@@ -417,7 +426,8 @@ export function Saved({
             <span className="min-w-0 flex-1">
               <span className="block truncate font-medium">{w.name}</span>
               <span className="text-aomi-muted block truncate">
-                {w.description || w.body}
+                {w.description?.trim() ||
+                  (w.kind === "script" ? "Runs without an agent" : w.body)}
               </span>
             </span>
             <span className="text-aomi-muted @2xl:flex hidden w-28 items-center gap-2">
@@ -507,7 +517,6 @@ export function Write({
       body: body.trim(),
       description: body.trim().split("\n")[0].slice(0, 100),
       kind: "instructions",
-      packages: initial?.packages,
       inputs: inputs.map((i) => ({ ...i, name: i.name.trim() })),
     };
     const draft: WorkflowDraft = initial

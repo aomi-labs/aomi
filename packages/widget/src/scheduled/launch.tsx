@@ -1,41 +1,34 @@
 "use client";
 
 import { useState } from "react";
-import {
-  getChainInfo,
-  useAomiRuntime,
-  useDisplayQuery,
-} from "@aomi-labs/react";
+import { useAomiRuntime, useDisplayQuery } from "@aomi-labs/react";
 import {
   shortAddress,
   type Workflow,
   type WorkflowBinding,
-  type WorkflowPrice,
+  type ScheduledThreadView,
   type WorkflowSchedule,
 } from "@aomi-labs/client";
 import { agentWalletsQuery } from "@/account/account-queries";
 import { walletPickerItems } from "@/composer/capability-composer/catalog";
 import { TokenRowBody } from "@/composer/capability-composer/picker";
+import { useTokenSearch } from "@/composer/capability-composer/tokens";
 import {
-  tokenPickerItem,
-  useTokenSearch,
-} from "@/composer/capability-composer/tokens";
-import {
-  ArrowRightIcon,
   CaretDownIcon,
-  ChartLineUpIcon,
+  FlowArrowIcon,
   ClockIcon,
   LightningIcon,
   ShieldCheckIcon,
 } from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
 import { AomiButton } from "@/ui/aomi/button";
-import { PillDropdown, PillMenu } from "@/ui/aomi/pill-dropdown";
+import { PillDropdown } from "@/ui/aomi/pill-dropdown";
 import { Segmented } from "@/ui/aomi/segmented";
 import { AomiMark } from "@/ui/aomi-mark";
 import { Popover, PopoverTrigger, PopoverContent } from "@/ui/popover";
 import { useAomiWalletKit } from "@/wallet/context";
 import {
+  ConditionProgram,
   Dialog,
   Field,
   Mark,
@@ -46,95 +39,6 @@ import {
 import { localTime } from "./model";
 
 const selectClass = "rounded-control type-row h-10 w-full justify-between px-3";
-const priceKey = (feed: WorkflowPrice) => feed.symbol + ":" + feed.chain_id;
-const network = (id: number) => getChainInfo(id)?.name ?? "Chain " + id;
-function priceToken(p: WorkflowPrice) {
-  return {
-    symbol: p.symbol,
-    name:
-      p.quote +
-      " · " +
-      Number(p.price).toLocaleString(undefined, {
-        maximumSignificantDigits: 8,
-      }),
-    icon: "token:" + p.symbol.toLowerCase(),
-    deployments: [{ chain: "eip155:" + p.chain_id, address: p.proxy }],
-  };
-}
-
-function PricePicker({
-  items,
-  selected,
-  change,
-}: {
-  items: WorkflowPrice[];
-  selected?: WorkflowPrice;
-  change: (key: string) => void;
-}) {
-  const [query, search] = useState("");
-  const shown = items.filter((p) =>
-    (p.symbol + " " + p.quote + " " + network(p.chain_id))
-      .toLowerCase()
-      .includes(query.trim().toLowerCase()),
-  );
-  const Mark = selected && tokenPickerItem(priceToken(selected)).Icon;
-  return (
-    <div className="min-w-0 flex-1">
-      <div className="type-meta text-aomi-muted mb-1.5">Price</div>
-      <PillMenu
-        label="Choose a price feed"
-        trigger={
-          selected && Mark ? (
-            <span className="flex items-center gap-2">
-              <Mark className="size-4" />
-              {selected.symbol} / {selected.quote}
-            </span>
-          ) : (
-            "Select token"
-          )
-        }
-        align="start"
-        onChange={change}
-        className={selectClass}
-        contentClassName="w-[min(320px,80vw)] p-1.5"
-      >
-        {(select) => (
-          <>
-            <input
-              aria-label="Find a priced token"
-              className={cn(fieldClass, "mb-1.5")}
-              placeholder="Search priced tokens"
-              value={query}
-              onChange={(e) => search(e.target.value)}
-            />
-            {shown.map((p) => (
-              <button
-                type="button"
-                key={priceKey(p)}
-                className="aomi-menu-row flex w-full items-center gap-1 px-2 py-2"
-                onClick={() => {
-                  search("");
-                  select(priceKey(p));
-                }}
-              >
-                <TokenRowBody
-                  item={tokenPickerItem(priceToken(p))}
-                  token={priceToken(p)}
-                />
-              </button>
-            ))}
-            {!shown.length && (
-              <p className="type-meta text-aomi-muted p-3">
-                No available feed.
-              </p>
-            )}
-          </>
-        )}
-      </PillMenu>
-    </div>
-  );
-}
-
 function TokenField({
   name,
   value,
@@ -233,6 +137,7 @@ export function nextTrigger(
 }
 export function Launch({
   workflow,
+  schedules,
   scheduled,
   close,
   back,
@@ -240,6 +145,7 @@ export function Launch({
   done,
 }: {
   workflow: Workflow;
+  schedules: ScheduledThreadView[];
   scheduled: boolean;
   close: () => void;
   back: () => void;
@@ -249,33 +155,35 @@ export function Launch({
   const { account } = useAomiRuntime();
   const kit = useAomiWalletKit();
   const [values, setValues] = useState<Record<string, string>>({});
-  const [trigger, setTrigger] = useState<"Time" | "Price">("Time");
+  const [trigger, setTrigger] = useState<"Time" | "Condition">("Time");
   const [frequency, setFrequency] = useState<Frequency>("Daily");
   const [date, setDate] = useState(""),
     [time, setTime] = useState("08:00"),
     [day, setDay] = useState(1);
-  const [feedKey, setFeed] = useState(""),
-    [threshold, setThreshold] = useState("");
-  const [op, setOp] = useState<">=" | "<=">(">=");
+  const [reuse, setReuse] = useState<ScheduledThreadView>();
+  const [repeat, setRepeat] = useState<"Once" | "Recurring">("Once");
   const [mode, setMode] = useState<WorkflowBinding["permission"]>("read");
   const [review, setReview] = useState<WorkflowBinding | WorkflowSchedule>();
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
-  const pricing = scheduled && trigger === "Price";
-  const {
-    data: priceData,
-    isError,
-    refetch,
-  } = useDisplayQuery({
-    resource: "scheduled",
-    parameters: ["price-feeds"],
-    enabled: pricing,
-    staleTime: 15000,
-    fetcher: async (signal) => (await account.workflowPrices(signal)).prices,
-  });
-  const feed = feedKey
-    ? priceData?.find((p) => priceKey(p) === feedKey)
-    : (priceData?.find((p) => p.chain_id === 8453) ?? priceData?.[0]);
+  const byCondition = scheduled && trigger === "Condition";
+  const compose = byCondition && !reuse?.condition_program;
+  const previous = schedules.filter(
+    (t) =>
+      t.workflow_id === workflow.id &&
+      t.workflow_version === workflow.version &&
+      t.kind === "condition" &&
+      !!t.condition_program,
+  );
+  function composeCondition() {
+    ask(
+      "Compose a read-only condition program using live reads for workflow " +
+        workflow.id +
+        " (version " +
+        workflow.version +
+        "). Ask for missing inputs and show me the program before scheduling. Run it when ",
+    );
+  }
   const rows = kit.wallets.filter((w) => w.linked && w.linkedWalletId);
   const wallets = rows.flatMap((row) => {
     const [item] = walletPickerItems([row]);
@@ -357,17 +265,14 @@ export function Launch({
       permission: mode,
     };
     if (!scheduled) return setReview(binding);
-    if (pricing) {
-      if (!feed) return setError("Choose an available price feed.");
-      if (!/^\d+(?:\.\d+)?$/.test(threshold) || !(Number(threshold) > 0))
-        return setError("Enter a positive price.");
+    if (byCondition) {
+      if (!reuse?.condition_program)
+        return setError("Choose a condition first.");
       return setReview({
         ...binding,
-        price: {
-          symbol: feed.symbol,
-          chain_id: feed.chain_id,
-          op,
-          value: threshold,
+        condition: {
+          program: reuse.condition_program,
+          recurring: repeat === "Recurring",
         },
       });
     }
@@ -397,7 +302,7 @@ export function Launch({
     setError("");
     try {
       const result =
-        "price" in review || "trigger_at" in review
+        "condition" in review || "trigger_at" in review
           ? await account.scheduleWorkflow(workflow.id, review)
           : await account.runWorkflow(workflow.id, review);
       done(result.id);
@@ -435,17 +340,23 @@ export function Launch({
           <AomiButton
             variant="primary"
             disabled={busy}
-            onClick={review ? submit : prepare}
+            onClick={review ? submit : compose ? composeCondition : prepare}
           >
-            {busy
-              ? "Submitting…"
-              : !review
-                ? "Review"
-                : !scheduled
-                  ? "Run now"
-                  : mode === "automatic"
-                    ? "Enable and save"
-                    : "Save schedule"}
+            {busy ? (
+              "Submitting…"
+            ) : compose && !review ? (
+              <>
+                <AomiMark size={16} /> Compose with Aomi
+              </>
+            ) : !review ? (
+              "Review"
+            ) : !scheduled ? (
+              "Run now"
+            ) : mode === "automatic" ? (
+              "Enable and save"
+            ) : (
+              "Save schedule"
+            )}
           </AomiButton>
         </>
       }
@@ -453,27 +364,19 @@ export function Launch({
       {review ? (
         <>
           <div className="bg-aomi-surface-2 rounded-card grid gap-2 p-4">
-            {"trigger_at" in review && (
+            {"trigger_at" in review && review.trigger_at != null && (
               <>
+                <Pair name="Trigger" value="Time" />
                 <Pair name="Starts" value={localTime(review.trigger_at)} />
                 <Pair name="Frequency" value={frequency} />
               </>
             )}
-            {"price" in review && (
+            {"condition" in review && review.condition && (
               <>
+                <Pair name="Trigger" value="Condition" />
                 <Pair
-                  name="When"
-                  value={
-                    review.price.symbol +
-                    " / USD " +
-                    review.price.op +
-                    " " +
-                    review.price.value
-                  }
-                />
-                <Pair
-                  name="Source"
-                  value={"Chainlink · " + network(review.price.chain_id)}
+                  name="Frequency"
+                  value={review.condition.recurring ? "Recurring" : "Once"}
                 />
               </>
             )}
@@ -498,11 +401,14 @@ export function Launch({
               agent wallet allows Instant. Wallet Rules still apply at signing.
             </p>
           )}
-          {"price" in review && (
-            <p className="type-meta text-aomi-muted">
-              The observed price starts a run once. Execution depends on the
-              live quote and your limits.
-            </p>
+          {"condition" in review && review.condition && (
+            <>
+              <ConditionProgram program={review.condition.program} />
+              <p className="type-meta text-aomi-muted">
+                This creates a separate schedule. The original schedule stays
+                unchanged.
+              </p>
+            </>
           )}
           <p className="type-meta text-aomi-muted">
             Follow progress in Runs. Each execution is isolated from chat.
@@ -516,7 +422,11 @@ export function Launch({
                 label="Run when"
                 fullWidth
                 value={trigger}
-                onChange={setTrigger}
+                onChange={(next) => {
+                  setTrigger(next);
+                  setMode("read");
+                  setError("");
+                }}
                 options={[
                   {
                     value: "Time",
@@ -528,76 +438,92 @@ export function Launch({
                     ),
                   },
                   {
-                    value: "Price",
+                    value: "Condition",
                     label: (
                       <>
-                        <ChartLineUpIcon className="mr-1.5 size-4" />
-                        Price
+                        <FlowArrowIcon className="mr-1.5 size-4" />
+                        Condition
                       </>
                     ),
                   },
                 ]}
               />
-              {pricing ? (
-                <>
-                  {isError ? (
-                    <div role="alert">
-                      Couldn’t load feeds.{" "}
-                      <AomiButton onClick={() => void refetch()}>
-                        Retry
+              {byCondition ? (
+                reuse?.condition_program ? (
+                  <>
+                    <div className="flex items-center justify-between">
+                      <span className="font-medium">Read-only condition</span>
+                      <AomiButton
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setReuse(undefined);
+                          setMode("read");
+                          setError("");
+                        }}
+                      >
+                        Change
                       </AomiButton>
                     </div>
-                  ) : !priceData ? (
-                    <p role="status">Loading prices…</p>
-                  ) : priceData.length === 0 ? (
-                    <p role="status">
-                      No fresh prices available.{" "}
-                      <AomiButton onClick={() => void refetch()}>
-                        Retry
-                      </AomiButton>
+                    <ConditionProgram program={reuse.condition_program} />
+                    <Segmented
+                      label="Repeat"
+                      fullWidth
+                      value={repeat}
+                      onChange={setRepeat}
+                      options={[
+                        { value: "Once", label: "Once" },
+                        { value: "Recurring", label: "Recurring" },
+                      ]}
+                    />
+                    <p className="type-meta text-aomi-muted">
+                      {repeat === "Once"
+                        ? "Runs the first time the check returns true."
+                        : "Runs when the check first returns true. It must return false before it can trigger again."}
                     </p>
-                  ) : (
-                    <>
-                      <div className="flex gap-3">
-                        <PricePicker
-                          items={priceData}
-                          selected={feed}
-                          change={setFeed}
-                        />
-                        <div className="min-w-0 flex-1">
-                          <div className="type-meta text-aomi-muted mb-1.5">
-                            When it
-                          </div>
-                          <PillDropdown
-                            className={selectClass}
-                            label="Price direction"
-                            options={[
-                              { id: ">=", label: "Rises to" },
-                              { id: "<=", label: "Falls to" },
-                            ]}
-                            value={op}
-                            onChange={(id) => setOp(id === ">=" ? ">=" : "<=")}
-                          />
-                        </div>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-aomi-muted">
+                      Describe what to check in chat. Aomi can read live
+                      balances, loan health or other on-chain data and show you
+                      the condition before scheduling.
+                    </p>
+                    {!!previous.length && (
+                      <div>
+                        <h4 className="type-meta text-aomi-muted mb-1">
+                          Reuse a condition from this version
+                        </h4>
+                        {previous.map((t) => (
+                          <button
+                            type="button"
+                            className="aomi-menu-row flex w-full items-center gap-2 p-2 text-left"
+                            key={t.id}
+                            onClick={() => {
+                              setReuse(t);
+                              setRepeat(
+                                t.condition_recurring ? "Recurring" : "Once",
+                              );
+                              setMode("read");
+                            }}
+                          >
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate">
+                                {t.condition_summary || t.condition_program}
+                              </span>
+                              <span className="type-meta text-aomi-muted">
+                                {localTime(t.created_at)}
+                              </span>
+                            </span>
+                            <span className="type-meta font-medium">
+                              Use condition
+                            </span>
+                          </button>
+                        ))}
                       </div>
-                      <Field label="Price in USD">
-                        <input
-                          inputMode="decimal"
-                          className={fieldClass}
-                          placeholder="0.00"
-                          value={threshold}
-                          onChange={(e) => setThreshold(e.target.value)}
-                        />
-                      </Field>
-                      {feed && (
-                        <p className="type-meta text-aomi-muted">
-                          Chainlink · {network(feed.chain_id)} · {feed.price}{" "}
-                          USD at {localTime(feed.updated_at)}
-                        </p>
-                      )}
-                    </>
-                  )}
-                </>
+                    )}
+                  </>
+                )
               ) : (
                 <>
                   <Segmented
@@ -651,156 +577,138 @@ export function Launch({
                   )}
                 </>
               )}
-              <button
-                type="button"
-                className="rounded-control border-aomi-border hover:bg-aomi-fill-hover flex items-center gap-3 border p-3 text-left"
-                onClick={() =>
-                  ask(
-                    "Schedule " +
-                      workflow.name +
-                      " (workflow " +
-                      workflow.id +
-                      ", version " +
-                      workflow.version +
-                      ") when",
-                    true,
-                  )
-                }
-              >
-                <AomiMark size={17} />
-                <span className="flex-1">
-                  More triggers with Aomi
-                  <span className="type-meta text-aomi-muted block">
-                    Health factor, transfers and other conditions
-                  </span>
-                </span>
-                <ArrowRightIcon size={16} />
-              </button>
             </>
           )}
-          {workflow.inputs.length > 0 && (
-            <div className="grid gap-3 sm:grid-cols-2">
-              {workflow.inputs.map((i) => (
-                <div
-                  key={i.name}
-                  className={cn(
-                    "min-w-0",
-                    i.type === "wallet" && "sm:col-span-2",
-                  )}
-                >
-                  {i.type === "wallet" ? (
-                    <>
-                      <div className="type-meta text-aomi-muted mb-1.5">
-                        {i.name}
-                      </div>
-                      {wallets.length ? (
-                        <PillDropdown
-                          label={i.name}
-                          className={selectClass}
-                          options={wallets}
-                          value={values[i.name] ?? ""}
-                          trigger={(() => {
-                            const w = wallets.find(
-                              (w) => w.id === values[i.name],
-                            );
-                            return w ? (
-                              <span className="flex min-w-0 items-center gap-2">
-                                {w.leading}
-                                <span className="truncate">{w.label}</span>
-                                <span className="type-meta text-aomi-muted">
-                                  {w.count}
-                                </span>
-                              </span>
-                            ) : (
-                              "Choose wallet"
-                            );
-                          })()}
-                          onChange={(v) => setInputValue(i.name, v)}
-                        />
-                      ) : (
-                        <p className="type-meta">
-                          Link a wallet to use this workflow.
-                        </p>
-                      )}
-                    </>
-                  ) : i.type === "token" ? (
-                    <>
-                      <div className="type-meta text-aomi-muted mb-1.5">
-                        {i.name}
-                      </div>
-                      <TokenField
-                        name={i.name}
-                        value={values[i.name] ?? ""}
-                        onChange={(v) => setInputValue(i.name, v)}
-                      />
-                    </>
-                  ) : i.type === "chain" ? (
-                    <>
-                      <div className="type-meta text-aomi-muted mb-1.5">
-                        {i.name}
-                      </div>
-                      <PillDropdown
-                        label={i.name}
-                        className={selectClass}
-                        options={(
-                          kit.supportedNetworks?.evm ??
-                          kit.supportedChains ??
-                          []
-                        ).map((c) => ({ id: String(c.id), label: c.name }))}
-                        value={values[i.name] ?? "Choose network"}
-                        onChange={(v) => setInputValue(i.name, v)}
-                      />
-                    </>
-                  ) : (
-                    <Field label={i.name}>
-                      <input
-                        className={fieldClass}
-                        value={values[i.name] ?? ""}
-                        inputMode={i.type === "text" ? "text" : "decimal"}
-                        onChange={(e) => setInputValue(i.name, e.target.value)}
-                      />
-                    </Field>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-          {walletKey ? (
+          {!compose && (
             <>
-              <Segmented
-                label="Permission"
-                value={mode}
-                onChange={setMode}
-                fullWidth
-                options={[
-                  { value: "read", label: "Read only" },
-                  { value: "ask", label: "Ask first" },
-                  ...(scheduled
-                    ? [
-                        {
-                          value: "automatic" as const,
-                          label: "Automatic",
-                          disabled: !automatic,
-                        },
-                      ]
-                    : []),
-                ]}
-              />
-              <p className="type-meta text-aomi-muted flex items-center gap-2">
-                <ShieldCheckIcon size={15} />
-                {mode === "automatic"
-                  ? "Only within live wallet Rules."
-                  : mode === "ask"
-                    ? "You review any action before it is sent."
-                    : scheduled && !automatic
-                      ? "Automatic requires an active agent wallet with Instant enabled for Aomi."
-                      : "No transactions will be signed."}
-              </p>
+              {" "}
+              {workflow.inputs.length > 0 && (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {workflow.inputs.map((i) => (
+                    <div
+                      key={i.name}
+                      className={cn(
+                        "min-w-0",
+                        i.type === "wallet" && "sm:col-span-2",
+                      )}
+                    >
+                      {i.type === "wallet" ? (
+                        <>
+                          <div className="type-meta text-aomi-muted mb-1.5">
+                            {i.name}
+                          </div>
+                          {wallets.length ? (
+                            <PillDropdown
+                              label={i.name}
+                              className={selectClass}
+                              options={wallets}
+                              value={values[i.name] ?? ""}
+                              trigger={(() => {
+                                const w = wallets.find(
+                                  (w) => w.id === values[i.name],
+                                );
+                                return w ? (
+                                  <span className="flex min-w-0 items-center gap-2">
+                                    {w.leading}
+                                    <span className="truncate">{w.label}</span>
+                                    <span className="type-meta text-aomi-muted">
+                                      {w.count}
+                                    </span>
+                                  </span>
+                                ) : (
+                                  "Choose wallet"
+                                );
+                              })()}
+                              onChange={(v) => setInputValue(i.name, v)}
+                            />
+                          ) : (
+                            <p className="type-meta">
+                              Link a wallet to use this workflow.
+                            </p>
+                          )}
+                        </>
+                      ) : i.type === "token" ? (
+                        <>
+                          <div className="type-meta text-aomi-muted mb-1.5">
+                            {i.name}
+                          </div>
+                          <TokenField
+                            name={i.name}
+                            value={values[i.name] ?? ""}
+                            onChange={(v) => setInputValue(i.name, v)}
+                          />
+                        </>
+                      ) : i.type === "chain" ? (
+                        <>
+                          <div className="type-meta text-aomi-muted mb-1.5">
+                            {i.name}
+                          </div>
+                          <PillDropdown
+                            label={i.name}
+                            className={selectClass}
+                            options={(
+                              kit.supportedNetworks?.evm ??
+                              kit.supportedChains ??
+                              []
+                            ).map((c) => ({ id: String(c.id), label: c.name }))}
+                            value={values[i.name] ?? "Choose network"}
+                            onChange={(v) => setInputValue(i.name, v)}
+                          />
+                        </>
+                      ) : (
+                        <Field label={i.name}>
+                          <input
+                            className={fieldClass}
+                            value={values[i.name] ?? ""}
+                            inputMode={i.type === "text" ? "text" : "decimal"}
+                            onChange={(e) =>
+                              setInputValue(i.name, e.target.value)
+                            }
+                          />
+                        </Field>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+              {walletKey ? (
+                <>
+                  <Segmented
+                    label="Permission"
+                    value={mode}
+                    onChange={setMode}
+                    fullWidth
+                    options={[
+                      { value: "read", label: "Read only" },
+                      { value: "ask", label: "Ask first" },
+                      ...(scheduled
+                        ? [
+                            {
+                              value: "automatic" as const,
+                              label: "Automatic",
+                              disabled: !automatic,
+                            },
+                          ]
+                        : []),
+                    ]}
+                  />
+                  <p className="type-meta text-aomi-muted flex items-center gap-2">
+                    <ShieldCheckIcon size={15} />
+                    {mode === "automatic"
+                      ? "Only within live wallet Rules."
+                      : mode === "ask"
+                        ? "You review any action before it is sent."
+                        : scheduled && !automatic
+                          ? "Automatic requires an active agent wallet with Instant enabled for Aomi."
+                          : "No transactions will be signed."}
+                  </p>
+                </>
+              ) : (
+                <p className="type-meta text-aomi-muted">
+                  Read only. Add a wallet input to prepare transactions.
+                </p>
+              )}
             </>
-          ) : (
-            <p className="type-meta text-aomi-muted">
-              Read only. Add a wallet input to prepare transactions.
-            </p>
           )}
         </>
       )}

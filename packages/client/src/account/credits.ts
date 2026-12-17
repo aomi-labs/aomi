@@ -4,7 +4,6 @@ import type {
   WorkflowBinding,
   WorkflowRun,
   WorkflowSchedule,
-  WorkflowPrice,
   ScheduledRun,
   ScheduledThreadView,
 } from "./scheduled";
@@ -187,13 +186,6 @@ export class AccountTransport extends AccountGraphTransport {
   listWorkflows(signal?: AbortSignal) {
     return this.request<{ workflows: Workflow[]; runs: WorkflowRun[] }>(
       "/api/account/workflows",
-      { signal },
-    );
-  }
-
-  workflowPrices(signal?: AbortSignal) {
-    return this.request<{ prices: WorkflowPrice[] }>(
-      "/api/account/workflows/prices",
       { signal },
     );
   }
