@@ -3,6 +3,13 @@ name: Publish tested package tag
 on:
   push:
     tags: ["packages-v*"]
+  # Moves latest for a tag that already published to next, such as the
+  # first correction after latest fell behind. It publishes nothing.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: packages-v* tag whose versions become latest
+        required: true
 
 permissions:
   contents: read
@@ -14,6 +21,7 @@ concurrency:
 
 jobs:
   build-core:
+    if: github.event_name == 'push'
     strategy:
       matrix:
         include:
@@ -38,6 +46,7 @@ jobs:
           if-no-files-found: error
 
   publish:
+    if: github.event_name == 'push'
     needs: build-core
     runs-on: ubuntu-latest
     permissions:
@@ -83,3 +92,49 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/publish-tagged-packages.mjs
+
+  promote-latest:
+    needs: publish
+    if: >-
+      !cancelled() && (needs.publish.result == 'success' ||
+      (github.event_name == 'workflow_dispatch' && needs.publish.result == 'skipped'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # npm authorizes `dist-tag add` through the same trusted publisher as
+      # publish, once its "Allow npm dist-tag" option is on.
+      id-token: write
+    env:
+      PACKAGES_TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
+    steps:
+      - name: Accept only a packages-v tag dispatched from main
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          test "$GITHUB_REF" = refs/heads/main
+          [[ "$PACKAGES_TAG" == packages-v* ]]
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: refs/tags/${{ env.PACKAGES_TAG }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require the tag on main
+        run: git merge-base --is-ancestor HEAD origin/main
+      - run: corepack enable
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+          registry-url: https://registry.npmjs.org
+      # Trusted Publishing covers dist-tag changes from npm 11.21.0.
+      - run: npm install -g npm@11.21.3
+      - run: pnpm install --frozen-lockfile
+      # latest is what an untagged install gets, so it waits until production
+      # serves every route this client calls.
+      - name: Require production to serve the client's routes
+        env:
+          AOMI_SERVED_ROUTES_BASE_URL: https://api.aomi.dev
+        run: pnpm run test:served-routes
+      - name: Move latest and verify untagged installs
+        env:
+          NPM_LATEST_APPLY: "true"
+        run: node scripts/promote-tagged-packages.mjs

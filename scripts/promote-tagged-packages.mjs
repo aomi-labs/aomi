@@ -1,0 +1,110 @@
+#!/usr/bin/env node
+// Moves npm `latest` to the versions a packages-v* tag published to `next`.
+// npm authorizes `dist-tag add` through this workflow's trusted publisher
+// (OIDC), so no npm token is stored anywhere.
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { NPM_PACKAGE_DIRECTORIES } from "./npm-package-directories.mjs";
+
+const REPOSITORY = "https://github.com/aomi-labs/aomi";
+const WORKFLOW = ".github/workflows/publish-npm-tag.yml";
+const REGISTRY = "https://registry.npmjs.org";
+
+const tag = process.env.PACKAGES_TAG;
+if (!/^packages-v/.test(tag ?? ""))
+  throw new Error("PACKAGES_TAG must name a packages-v* tag");
+const apply = process.env.NPM_LATEST_APPLY === "true";
+
+// Every package is checked before the first registry write.
+const moves = [];
+for (const directory of NPM_PACKAGE_DIRECTORIES) {
+  const manifest = JSON.parse(
+    readFileSync(resolve(directory, "package.json"), "utf8"),
+  );
+  if (manifest.private) continue;
+  const { name, version } = manifest;
+  const latest = (await registryJson(`/${encode(name)}`))["dist-tags"]?.latest;
+  if (latest === version) {
+    console.log(`${name}: latest is already ${version}`);
+    continue;
+  }
+  if (latest && compareVersions(latest, version) > 0)
+    throw new Error(
+      `${name}: refuse to move latest back from ${latest} to ${version}`,
+    );
+  await requireProvenance(name, version);
+  console.log(`${name}: latest ${latest ?? "(none)"} -> ${version}`);
+  moves.push({ name, version });
+}
+
+if (!apply) {
+  console.log("Dry run: set NPM_LATEST_APPLY=true to move latest.");
+  process.exit(0);
+}
+
+for (const { name, version } of moves)
+  execFileSync("npm", ["dist-tag", "add", `${name}@${version}`, "latest"], {
+    stdio: "inherit",
+  });
+
+// An untagged install reads the packument, which can lag the write.
+for (const { name, version } of moves) {
+  for (let attempt = 1; ; attempt++) {
+    const latest = (await registryJson(`/${encode(name)}`))["dist-tags"]
+      ?.latest;
+    if (latest === version) break;
+    if (attempt === 10)
+      throw new Error(
+        `${name}: registry still serves latest ${latest}, not ${version}`,
+      );
+    await new Promise((done) => setTimeout(done, 6_000));
+  }
+  console.log(`${name}: untagged installs resolve ${version}`);
+}
+
+// Only a version this workflow built from a packages-v* tag may become
+// latest. An unchanged package keeps the version an earlier tag published.
+async function requireProvenance(name, version) {
+  const { attestations = [] } = await registryJson(
+    `/-/npm/v1/attestations/${encode(name)}@${version}`,
+  );
+  const built = attestations.some(({ predicateType, bundle }) => {
+    if (!predicateType?.startsWith("https://slsa.dev/provenance/"))
+      return false;
+    const statement = JSON.parse(
+      Buffer.from(bundle.dsseEnvelope.payload, "base64").toString("utf8"),
+    );
+    const workflow =
+      statement.predicate?.buildDefinition?.externalParameters?.workflow;
+    return (
+      workflow?.repository === REPOSITORY &&
+      workflow?.path === WORKFLOW &&
+      workflow?.ref?.startsWith("refs/tags/packages-v")
+    );
+  });
+  if (!built)
+    throw new Error(
+      `${name}@${version} has no provenance from ${WORKFLOW} at a packages-v* tag`,
+    );
+}
+
+async function registryJson(path) {
+  const response = await fetch(`${REGISTRY}${path}`, {
+    headers: { "cache-control": "no-cache" },
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!response.ok) throw new Error(`GET ${path} answered ${response.status}`);
+  return response.json();
+}
+
+function encode(name) {
+  return name.replace("/", "%2f");
+}
+
+function compareVersions(left, right) {
+  const a = left.split(/[.-]/).map(Number);
+  const b = right.split(/[.-]/).map(Number);
+  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] - b[i];
+  return 0;
+}

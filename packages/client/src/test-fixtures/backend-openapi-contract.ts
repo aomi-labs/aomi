@@ -55,6 +55,15 @@ export function expectLiveRouteContract(openApi: OpenApiDocument) {
   );
 }
 
+// A client may go to npm latest only once production serves every route it calls.
+export function expectServedRouteContract(openApi: OpenApiDocument) {
+  const served = new Set(routeContractFromOpenApi(openApi));
+  const notServed = routeContractFromClientManifest().filter(
+    (route) => !served.has(route),
+  );
+  expect(notServed).toEqual([]);
+}
+
 function routeContractFromClientManifest() {
   return AOMI_BACKEND_ENDPOINTS.map(
     ({ method, path, auth }) =>
