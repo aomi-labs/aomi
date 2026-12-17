@@ -20,6 +20,7 @@ import { ArrowUpIcon } from '@phosphor-icons/react/dist/icons/ArrowUp';
 import { ArrowUpRightIcon } from '@phosphor-icons/react/dist/icons/ArrowUpRight';
 import { BankIcon } from '@phosphor-icons/react/dist/icons/Bank';
 import { BellIcon } from '@phosphor-icons/react/dist/icons/Bell';
+import { BinocularsIcon } from '@phosphor-icons/react/dist/icons/Binoculars';
 import { BookOpenIcon } from '@phosphor-icons/react/dist/icons/BookOpen';
 import { BooksIcon } from '@phosphor-icons/react/dist/icons/Books';
 import { BoxArrowUpIcon } from '@phosphor-icons/react/dist/icons/BoxArrowUp';
@@ -61,6 +62,7 @@ import { FilesIcon } from '@phosphor-icons/react/dist/icons/Files';
 import { FileTextIcon } from '@phosphor-icons/react/dist/icons/FileText';
 import { FlameIcon } from '@phosphor-icons/react/dist/icons/Flame';
 import { FlaskIcon } from '@phosphor-icons/react/dist/icons/Flask';
+import { FlowArrowIcon } from '@phosphor-icons/react/dist/icons/FlowArrow';
 import { FolderIcon } from '@phosphor-icons/react/dist/icons/Folder';
 import { FunnelSimpleIcon } from '@phosphor-icons/react/dist/icons/FunnelSimple';
 import { GasPumpIcon } from '@phosphor-icons/react/dist/icons/GasPump';
@@ -76,6 +78,7 @@ import { HourglassMediumIcon } from '@phosphor-icons/react/dist/icons/HourglassM
 import { HouseIcon } from '@phosphor-icons/react/dist/icons/House';
 import { Icon as IconComponent } from '@phosphor-icons/react';
 import { ImageIcon } from '@phosphor-icons/react/dist/icons/Image';
+import { InfinityIcon } from '@phosphor-icons/react/dist/icons/Infinity';
 import { InfoIcon } from '@phosphor-icons/react/dist/icons/Info';
 import { KeyIcon } from '@phosphor-icons/react/dist/icons/Key';
 import { LaptopIcon } from '@phosphor-icons/react/dist/icons/Laptop';
@@ -184,6 +187,8 @@ export { BankIcon }
 
 export { BellIcon }
 
+export { BinocularsIcon }
+
 export { BookOpenIcon }
 
 export { BooksIcon }
@@ -266,6 +271,8 @@ export { FlameIcon }
 
 export { FlaskIcon }
 
+export { FlowArrowIcon }
+
 export { FolderIcon }
 
 export { FunnelSimpleIcon }
@@ -295,6 +302,8 @@ export { HouseIcon }
 export { IconComponent }
 
 export { ImageIcon }
+
+export { InfinityIcon }
 
 export { InfoIcon }
 

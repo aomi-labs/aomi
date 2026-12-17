@@ -381,7 +381,26 @@ export class AccountTransport extends AccountGraphTransport {
     listScheduledRuns(id: string, signal?: AbortSignal): Promise<{
         runs: ScheduledRun[];
     }>;
+    // (undocumented)
+    listWorkflows(signal?: AbortSignal): Promise<{
+        workflows: Workflow[];
+        runs: WorkflowRun[];
+    }>;
+    // (undocumented)
+    pauseScheduled(id: string, paused: boolean): Promise<{
+        paused: boolean;
+    }>;
     readonly policy: AccountPolicyTransport;
+    // (undocumented)
+    runWorkflow(id: string, binding: WorkflowBinding): Promise<{
+        id: string;
+    }>;
+    // (undocumented)
+    saveWorkflow(draft: WorkflowDraft): Promise<Workflow>;
+    // (undocumented)
+    scheduleWorkflow(id: string, schedule: WorkflowSchedule): Promise<{
+        id: string;
+    }>;
     readonly wallets: AccountWalletsTransport;
 }
 
@@ -2067,7 +2086,7 @@ export interface AomiPublicPackage {
 
 // @public (undocumented)
 export type AomiReference = {
-    kind: "asset" | "wallet" | "position" | "package" | "chain" | "out" | "pnl";
+    kind: "asset" | "wallet" | "workflow" | "schedule" | "run" | "position" | "package" | "chain" | "out" | "pnl";
     value: string;
 } | {
     kind: "token" | "holding" | "contract" | "tx";
@@ -4227,6 +4246,11 @@ export type ScheduledRun = {
 
 // @public (undocumented)
 export type ScheduledThreadView = {
+    workflow_id?: string | null;
+    workflow_version?: number | null;
+    inputs?: Record<string, string>;
+    permission?: string;
+    manual?: boolean;
     id: string;
     user_id: string;
     root_thread_id: string;
@@ -4243,6 +4267,9 @@ export type ScheduledThreadView = {
     last_run: ScheduledRun | null;
     kind: "cron" | "condition";
     condition_summary?: string | null;
+    condition_program?: string | null;
+    condition_recurring?: boolean | null;
+    last_error?: string | null;
 };
 
 // @public (undocumented)
@@ -5173,6 +5200,72 @@ export function withBrowserSessionTransition<T>(transition: () => Promise<T>): P
 
 // @public
 export const withoutPolicy: (policies: readonly AomiPolicy[], id: string) => AomiPolicy[];
+
+// @public (undocumented)
+export type Workflow = {
+    id: string;
+    version: number;
+    name: string;
+    description: string;
+    kind: "instructions" | "script";
+    body: string;
+    inputs: WorkflowInput[];
+    updated_at: number;
+};
+
+// @public (undocumented)
+export type WorkflowBinding = {
+    version: number;
+    inputs: Record<string, string>;
+    wallet?: string;
+    permission: "ask" | "automatic" | "read";
+};
+
+// @public (undocumented)
+export type WorkflowDraft = Omit<Workflow, "id" | "version" | "updated_at"> & ({
+    id?: never;
+    version?: never;
+} | Pick<Workflow, "id" | "version">);
+
+// @public (undocumented)
+export type WorkflowInput = {
+    name: string;
+    type: "wallet" | "token" | "amount" | "text" | "chain" | "number";
+};
+
+// @public (undocumented)
+export type WorkflowRun = ScheduledRun & {
+    job_id: string;
+    workflow_id?: string | null;
+    workflow_version?: number | null;
+    name: string;
+    inputs: Record<string, string>;
+    permission: string;
+    source: "chat" | "manual" | "schedule";
+    steps: {
+        label: string;
+        status: string;
+        at?: number | null;
+        detail?: string | null;
+    }[];
+    awaiting_approval?: string[];
+};
+
+// @public (undocumented)
+export type WorkflowSchedule = WorkflowBinding & ({
+    trigger_at: number;
+    recurrence_seconds?: number;
+    tz?: string;
+    condition?: never;
+} | {
+    condition: {
+        program: string;
+        recurring?: boolean;
+    };
+    trigger_at?: never;
+    recurrence_seconds?: never;
+    tz?: never;
+});
 
 // @public
 export function wrapFetchWithPaymentChallenges(fetchImpl: typeof globalThis.fetch, client: x402Client | x402HTTPClient, maxChallenges?: number): typeof globalThis.fetch;
