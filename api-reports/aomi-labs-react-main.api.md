@@ -287,6 +287,7 @@ export const SUPPORTED_CHAINS: ChainInfo[];
 
 // @public (undocumented)
 export type TaskRunState = {
+    turnId?: string;
     agentId: string;
     callId: string;
     label: string;
