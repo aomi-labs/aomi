@@ -18,12 +18,16 @@ export type ScheduledViewProps = {
   tasks?: ScheduledThreadView[];
   fetching?: boolean;
   error?: boolean;
+  workflow?: string;
+  owner?: string;
   id?: string;
   run?: string;
 };
 
 export const ScheduledContext = createContext<{
-  open: (id?: string, run?: string) => void;
+  open: (id?: string, run?: string, workflow?: string) => void;
+  viewer?: string;
+  tasks?: ScheduledThreadView[];
   close: () => void;
   refresh: () => void;
   page: ScheduledViewProps | null;
@@ -31,7 +35,13 @@ export const ScheduledContext = createContext<{
   unread: boolean;
 } | null>(null);
 
-type Selection = { owner?: string; chat?: string; id?: string; run?: string };
+type Selection = {
+  workflow?: string;
+  owner?: string;
+  chat?: string;
+  id?: string;
+  run?: string;
+};
 
 type SyncedState = {
   owner: string;
@@ -76,11 +86,12 @@ function ScheduledSync({
   let latest = 0;
   let missingId: string | undefined;
   for (const task of data ?? []) {
-    if (!task.retired && !task.paused) activeCount++;
+    if (!task.manual && !task.retired && !task.paused) activeCount++;
     const run = task.last_run;
     if (!run || !runOutcome(run)) continue;
     latest = Math.max(latest, run.last_active_at);
     if (
+      !task.workflow_id &&
       task.root_thread_id === runtime.currentThreadId &&
       !reports.includes(run.thread_id)
     )
@@ -92,7 +103,8 @@ function ScheduledSync({
   useEffect(() => {
     if (active && latest) storage.set(key, String(latest));
   }, [active, latest, key, storage]);
-  const shouldPoll = active || activeCount > 0;
+  const shouldPoll =
+    active || activeCount > 0 || data?.some((t) => t.manual && !t.retired);
   useEffect(() => {
     if (report || active) void refetch();
     if (!shouldPoll) return;
@@ -143,8 +155,10 @@ export function ScheduledProvider({
   const state = viewer && synced?.owner === viewer ? synced : undefined;
   const close = useCallback(() => setSelection(undefined), []);
   const open = useCallback(
-    (id?: string, run?: string) => {
-      setSelection(viewer ? { owner: viewer, chat: state?.chat, id, run } : {});
+    (id?: string, run?: string, workflow?: string) => {
+      setSelection(
+        viewer ? { owner: viewer, chat: state?.chat, id, run, workflow } : {},
+      );
     },
     [viewer, state?.chat],
   );
@@ -160,6 +174,8 @@ export function ScheduledProvider({
     if (selection.chat && selection.chat !== state?.chat) return null;
     return {
       signedIn: true,
+      owner: viewer,
+      workflow: selection.workflow,
       tasks: state?.tasks,
       fetching: state?.fetching ?? false,
       error: state?.error ?? false,
@@ -170,8 +186,17 @@ export function ScheduledProvider({
   const count = state?.count;
   const unread = state?.unread ?? false;
   const value = useMemo(
-    () => ({ open, close, refresh, page, count, unread }),
-    [open, close, refresh, page, count, unread],
+    () => ({
+      open,
+      close,
+      refresh,
+      page,
+      count,
+      unread,
+      viewer,
+      tasks: state?.tasks,
+    }),
+    [open, close, refresh, page, count, unread, viewer, state?.tasks],
   );
   return (
     <ScheduledContext.Provider value={value}>

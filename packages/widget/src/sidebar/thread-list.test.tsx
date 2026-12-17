@@ -51,13 +51,13 @@ function Harness() {
   );
 }
 
-it("keeps Scheduled in guest navigation and leaves it when selecting a chat", () => {
+it("keeps Workflows in guest navigation and leaves it when selecting a chat", () => {
   render(
     <ScheduledProvider>
       <Harness />
     </ScheduledProvider>,
   );
-  const scheduled = screen.getByRole("button", { name: "Scheduled" });
+  const scheduled = screen.getByRole("button", { name: "Workflows" });
   fireEvent.click(scheduled);
   expect(scheduled).toHaveAttribute("aria-current", "page");
   fireEvent.click(screen.getByText("Original title"));

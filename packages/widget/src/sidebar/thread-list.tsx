@@ -22,7 +22,7 @@ import {
 } from "@assistant-ui/react";
 import {
   ArchiveIcon,
-  CalendarBlankIcon,
+  FlowArrowIcon,
   ChartPieSliceIcon,
   CheckIcon,
   ClockIcon,
@@ -38,7 +38,6 @@ import type { ThreadOrigin } from "@aomi-labs/client";
 
 import { useOptionalAomiRuntime } from "@aomi-labs/react";
 import { ScheduledContext } from "@/scheduled/frame";
-import { Tag } from "@/ui/aomi/status-pill";
 import { Button } from "@/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
 import { useOptionalSidebar } from "@/ui/sidebar";
@@ -113,15 +112,12 @@ const ScheduledRow: FC = () => {
         scheduled.open();
       }}
     >
-      <CalendarBlankIcon className="size-4" /> Scheduled
-      {scheduled.count != null && (
-        <Tag className="ml-auto">{scheduled.count}</Tag>
-      )}
+      <FlowArrowIcon className="size-4" /> Workflows
       {scheduled.unread && (
         <span
           role="img"
           aria-label="New report"
-          className="bg-aomi-accent size-2 rounded-full"
+          className="bg-aomi-accent ml-auto size-2 rounded-full"
         />
       )}
     </button>

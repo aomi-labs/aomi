@@ -23,6 +23,7 @@ import {
 } from "@/test/trace-fixtures";
 import {
   agentStepCount,
+  transcriptAgent,
   visibleAgentSteps,
   WorkingAgent,
 } from "./working-agent";
@@ -884,4 +885,34 @@ describe("WorkingAgent", () => {
       container.querySelector(".aui-working-agent-rail")?.children.length,
     ).toBe(0);
   });
+});
+
+it("restores program steps from public results without echoing private arguments", () => {
+  const result = {
+    status: "failed",
+    agent_id: "program:call-1",
+    steps: [
+      { tool: "wallets", ok: true },
+      { tool: "swap", ok: false, error: "private details" },
+    ],
+    staged_count: 1,
+  };
+  const restored = transcriptAgent(result.agent_id, {
+    type: "tool-call",
+    toolName: "run_program",
+    toolCallId: "call-1",
+    args: { program: "private program" },
+    argsText: "{}",
+    result,
+  });
+  expect(restored).toMatchObject({
+    label: "Run program",
+    status: "failed",
+    stagedCount: 1,
+    steps: [
+      { toolName: "wallets", resultPreview: "Completed" },
+      { toolName: "swap", resultPreview: "Failed" },
+    ],
+  });
+  expect(JSON.stringify(restored)).not.toContain("private");
 });
