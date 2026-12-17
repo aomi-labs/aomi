@@ -11,6 +11,7 @@ import {
   useExternalStoreRuntime,
   type ThreadMessageLike,
 } from "@assistant-ui/react";
+import { ScheduledProvider } from "@/scheduled/frame";
 import { ThreadList, ThreadOriginBadge } from "./thread-list";
 
 const actions = vi.hoisted(() => ({
@@ -49,6 +50,19 @@ function Harness() {
     </AssistantRuntimeProvider>
   );
 }
+
+it("keeps Scheduled in guest navigation and leaves it when selecting a chat", () => {
+  render(
+    <ScheduledProvider>
+      <Harness />
+    </ScheduledProvider>,
+  );
+  const scheduled = screen.getByRole("button", { name: "Scheduled" });
+  fireEvent.click(scheduled);
+  expect(scheduled).toHaveAttribute("aria-current", "page");
+  fireEvent.click(screen.getByText("Original title"));
+  expect(scheduled).not.toHaveAttribute("aria-current");
+});
 
 async function openRename() {
   fireEvent.click(screen.getByRole("button", { name: "Chat options" }));

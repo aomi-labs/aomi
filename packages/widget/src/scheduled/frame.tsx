@@ -1,28 +1,42 @@
 "use client";
 
 import {
+  createContext,
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
-  type Dispatch,
-  type MutableRefObject,
   type ReactNode,
-  type SetStateAction,
 } from "react";
 import type { ScheduledThreadView } from "@aomi-labs/client";
 import { useAomiRuntime, useDisplayQuery } from "@aomi-labs/react";
 import { useWidgetStorage } from "@/lib/widget-storage";
-import { SidebarInset } from "@/ui/sidebar";
-import { ScheduledContext } from "./cards";
 import { runOutcome } from "./model";
-import { ScheduledView } from "./view";
 
-type Selection = { owner: string; chat: string; id?: string; run?: string };
+export type ScheduledViewProps = {
+  signedIn: boolean;
+  tasks?: ScheduledThreadView[];
+  fetching?: boolean;
+  error?: boolean;
+  id?: string;
+  run?: string;
+};
+
+export const ScheduledContext = createContext<{
+  open: (id?: string, run?: string) => void;
+  close: () => void;
+  refresh: () => void;
+  page: ScheduledViewProps | null;
+  count?: number;
+  unread: boolean;
+} | null>(null);
+
+type Selection = { owner?: string; chat?: string; id?: string; run?: string };
 
 type SyncedState = {
+  owner: string;
   chat: string;
+  refresh: () => void;
   tasks?: ScheduledThreadView[];
   fetching: boolean;
   error: boolean;
@@ -32,21 +46,15 @@ type SyncedState = {
 
 function ScheduledSync({
   viewer,
-  page,
-  chatRef,
-  refreshRef,
+  active,
   onSync,
 }: {
   viewer: string;
-  page?: Selection;
-  chatRef: MutableRefObject<string>;
-  refreshRef: MutableRefObject<() => void>;
-  onSync: Dispatch<SetStateAction<SyncedState | undefined>>;
+  active: boolean;
+  onSync: (state: SyncedState) => void;
 }) {
   const runtime = useAomiRuntime();
   const storage = useWidgetStorage();
-  const active =
-    !!page && page.owner === viewer && page.chat === runtime.currentThreadId;
   const { data, dataUpdatedAt, isError, isFetching, refetch } = useDisplayQuery(
     {
       resource: "scheduled",
@@ -82,10 +90,6 @@ function ScheduledSync({
   const unread = !active && latest > Number(storage.get(key));
   const count = data ? activeCount : undefined;
   useEffect(() => {
-    chatRef.current = runtime.currentThreadId;
-    refreshRef.current = () => void refetch();
-  }, [chatRef, refreshRef, runtime.currentThreadId, refetch]);
-  useEffect(() => {
     if (active && latest) storage.set(key, String(latest));
   }, [active, latest, key, storage]);
   const shouldPoll = active || activeCount > 0;
@@ -103,26 +107,19 @@ function ScheduledSync({
     if (missingId && !isRunning) void refreshThread?.().catch(() => {});
   }, [missingId, dataUpdatedAt, isRunning, refreshThread]);
   useEffect(() => {
-    const next: SyncedState = {
+    onSync({
+      refresh: refetch,
+      owner: viewer,
       chat: runtime.currentThreadId,
       tasks: data,
       fetching: isFetching,
       error: isError,
       count,
       unread,
-    };
-    onSync((prev) =>
-      prev &&
-      prev.chat === next.chat &&
-      prev.tasks === next.tasks &&
-      prev.fetching === next.fetching &&
-      prev.error === next.error &&
-      prev.count === next.count &&
-      prev.unread === next.unread
-        ? prev
-        : next,
-    );
+    });
   }, [
+    refetch,
+    viewer,
     runtime.currentThreadId,
     data,
     isFetching,
@@ -134,65 +131,59 @@ function ScheduledSync({
   return null;
 }
 
-export function ScheduledFrame({
+export function ScheduledProvider({
   viewer,
-  chat,
   children,
 }: {
   viewer?: string;
-  chat: ReactNode;
   children: ReactNode;
 }) {
-  const [page, setPage] = useState<Selection>();
-  const [state, setState] = useState<SyncedState>();
-  const chatRef = useRef("");
-  const refreshRef = useRef<() => void>(() => {});
-  const active =
-    !!viewer && !!page && page.owner === viewer && page.chat === state?.chat;
-  const close = useCallback(() => setPage(undefined), []);
+  const [selection, setSelection] = useState<Selection>();
+  const [synced, setSynced] = useState<SyncedState>();
+  const state = viewer && synced?.owner === viewer ? synced : undefined;
+  const close = useCallback(() => setSelection(undefined), []);
   const open = useCallback(
     (id?: string, run?: string) => {
-      if (viewer) setPage({ owner: viewer, chat: chatRef.current, id, run });
+      setSelection(viewer ? { owner: viewer, chat: state?.chat, id, run } : {});
     },
-    [viewer],
+    [viewer, state?.chat],
   );
-  const refresh = useCallback(() => refreshRef.current(), []);
-  const count = viewer ? state?.count : undefined;
-  const unread = viewer ? (state?.unread ?? false) : false;
-  const contextValue = useMemo(
-    () => (viewer ? { open, close, refresh, active, count, unread } : null),
-    [viewer, open, close, refresh, active, count, unread],
+  const refetch = state?.refresh;
+  const refresh = useCallback(() => {
+    void refetch?.();
+  }, [refetch]);
+  // The destination is public. Task data and run links belong to one viewer.
+  const page = useMemo<ScheduledViewProps | null>(() => {
+    if (!selection) return null;
+    if (!viewer) return { signedIn: false };
+    if (selection.owner && selection.owner !== viewer) return null;
+    if (selection.chat && selection.chat !== state?.chat) return null;
+    return {
+      signedIn: true,
+      tasks: state?.tasks,
+      fetching: state?.fetching ?? false,
+      error: state?.error ?? false,
+      id: selection.id,
+      run: selection.run,
+    };
+  }, [selection, viewer, state]);
+  const count = state?.count;
+  const unread = state?.unread ?? false;
+  const value = useMemo(
+    () => ({ open, close, refresh, page, count, unread }),
+    [open, close, refresh, page, count, unread],
   );
   return (
-    <ScheduledContext.Provider value={contextValue}>
+    <ScheduledContext.Provider value={value}>
       {viewer && (
         <ScheduledSync
+          key={viewer}
           viewer={viewer}
-          page={page}
-          chatRef={chatRef}
-          refreshRef={refreshRef}
-          onSync={setState}
+          active={!!page}
+          onSync={setSynced}
         />
       )}
       {children}
-      <SidebarInset
-        className={
-          active ? "hidden" : "@container relative flex min-h-0 flex-col"
-        }
-      >
-        {chat}
-      </SidebarInset>
-      {active && (
-        <SidebarInset className="@container min-h-0 min-w-0">
-          <ScheduledView
-            tasks={state?.tasks}
-            fetching={state?.fetching ?? false}
-            error={state?.error ?? false}
-            id={page.id}
-            run={page.run}
-          />
-        </SidebarInset>
-      )}
     </ScheduledContext.Provider>
   );
 }
