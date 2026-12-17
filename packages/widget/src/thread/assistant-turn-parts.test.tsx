@@ -810,6 +810,56 @@ it("keeps earlier work under one child when it resumes, without folding across a
     events,
     taskRuns: {},
   };
+  const previous = Object.fromEntries(
+    ["one", "two", "three"].map((id) => [
+      id,
+      {
+        agentId: id,
+        callId: id,
+        turnId: "t",
+        label: id,
+        status: "completed",
+        startedAt: 1,
+        steps: [],
+        agent: "test",
+      },
+    ]),
+  ) as unknown as Parameters<typeof turnParts>[0]["taskRuns"];
+  for (const messageId of ["placeholder", "turn:next"]) {
+    expect(
+      turnParts({
+        ...input,
+        messageId,
+        isLast: true,
+        running: true,
+        content: [],
+        taskRuns: previous,
+      }).traceItems,
+    ).toEqual([]);
+  }
+  const placeholder = {
+    ...input,
+    messageId: "placeholder",
+    content: [],
+    running: true,
+    isLast: true,
+    turnState: "processing",
+    taskRuns: previous,
+    events: [
+      {
+        type: "turn_state_changed",
+        state: "processing",
+        turn_id: "t",
+        event_id: "ack",
+        occurred_at: 100,
+        sequence: 1,
+      } as const,
+    ],
+  };
+  expect(turnParts({ ...placeholder, isSubmitting: true }).traceItems).toEqual(
+    [],
+  );
+  expect(turnParts(placeholder).traceItems).toHaveLength(3);
   expect(turnParts(input).traceItems).toMatchObject([
     {
       kind: "agent",

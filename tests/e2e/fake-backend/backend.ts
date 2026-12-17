@@ -141,6 +141,37 @@ export class FakeAgentBackend {
     return page;
   }
 
+  /** Terminal callbacks keep their own turn IDs in the original session. */
+  finishWithCallbacks(
+    sessionId: string,
+    operationIds: string[],
+    content: string,
+  ) {
+    const thread = this.threads.get(sessionId);
+    if (!thread?.activeTurn) throw new Error("No active fixture turn");
+    const cursor = this.sequence;
+    thread.events.push(
+      this.envelope(thread.activeTurn, {
+        type: "turn_state_changed",
+        state: "complete",
+      }),
+    );
+    thread.activeTurn = null;
+    for (const id of operationIds) {
+      const turn = `broadcast-terminal:${id}`;
+      thread.events.push(
+        this.envelope(turn, {
+          type: "message",
+          sender: "agent",
+          content,
+          message_key: `${turn}:response`,
+        }),
+        this.envelope(turn, { type: "turn_state_changed", state: "complete" }),
+      );
+    }
+    this.publish(sessionId, { event: "page", data: this.page(thread, cursor) });
+  }
+
   seed(thread: SeedThread): void {
     const t = this.thread(thread.id, true);
     t.session = {

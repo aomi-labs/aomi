@@ -54,6 +54,7 @@ export type TurnInput = {
   turnState: string | undefined;
   events: readonly Event[];
   taskRuns: Readonly<Record<string, TaskRunState>>;
+  isSubmitting?: boolean;
 };
 
 type TracePart = TextMessagePart | DisplayToolPart;
@@ -72,7 +73,14 @@ function turnDelegations(
         : [],
     ),
   );
-  const delegations = Object.values(taskRuns);
+  // An optimistic assistant placeholder can be last before the next
+  // user event arrives. The live selector still belongs to the old turn.
+  const delegations = Object.values(taskRuns).filter((run) =>
+    run.turnId
+      ? run.turnId === turnId || continuationTurnIds.includes(run.turnId)
+      : represented.has(run.callId) ||
+        represented.has(run.callId.replace(/:\d+$/, "")),
+  );
   // The live selector keeps only the newest invocation of a child. Recover
   // earlier attempts from their own call's events, including batch members.
   if (represented.size) {
@@ -161,6 +169,7 @@ export function turnParts({
   turnState,
   events,
   taskRuns,
+  isSubmitting,
 }: TurnInput) {
   // A follow-up splits a turn: the work above it is a closed segment.
   const closed = metadata?.aomiTraceClosedAt !== undefined;
@@ -302,11 +311,21 @@ export function turnParts({
     }
     return showToolStep(part.toolName, part.display, part.result) ? [part] : [];
   });
+  // Before the first transcript part, assistant-ui uses a placeholder
+  // without a turn ID. Only a live, acknowledged turn may supply its runs.
+  const processing =
+    !turnId && isLast && !isSubmitting && turnState === "processing"
+      ? events.findLast((event) => event.type === "turn_state_changed")
+      : undefined;
   const delegations = turnDelegations(
     traceParts,
     isLast ? taskRuns : {},
     events,
-    turnId,
+    turnId ??
+      (processing?.type === "turn_state_changed" &&
+      processing.state === "processing"
+        ? (processing.turn_id ?? undefined)
+        : undefined),
     continuationTurnIds,
   );
   const traceItems = traceWithRetries(traceParts, delegations);
@@ -362,6 +381,7 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
     running,
     isLast,
     turnState: runtime?.turnState,
+    isSubmitting: runtime?.isSubmitting,
     events,
     taskRuns,
   });

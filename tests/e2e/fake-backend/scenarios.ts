@@ -4,6 +4,7 @@
 import type { EventBody } from "./protocol";
 
 export const markers = {
+  wallets: "[wallets]",
   tool: "[tool]",
   tx: "[tx]",
   pay: "[pay]",
@@ -103,6 +104,28 @@ export function turnBody(
     state: "processing",
   };
   switch (scenario) {
+    case "wallets":
+      return {
+        events: [
+          processing,
+          {
+            type: "tool_update",
+            id: "portfolio",
+            call_id: "portfolio",
+            tool_name: "portfolio_read",
+            result: { elapsed_seconds: 0 },
+            display: {
+              ...balanceRunningDisplay,
+              title: {
+                running: "Checking holdings",
+                done: "Checked holdings",
+                source: "host",
+              },
+            },
+          },
+        ],
+        terminal: null,
+      };
     case "tool":
       return {
         events: [

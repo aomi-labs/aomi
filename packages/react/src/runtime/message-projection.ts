@@ -483,6 +483,27 @@ function projectVisibleEvents(
     return projection;
   };
 
+  // Only fold the host's fixed expiry receipts for sibling operations.
+  // Keep the last receipt in place so later confirmations and other answers
+  // retain their true position in the conversation.
+  const expiries = new Map<string, Set<string>>();
+  const expiryOwner = (event: Event) =>
+    event.type === "message" &&
+    event.sender === "agent" &&
+    event.turn_id &&
+    event.message_key === `${event.turn_id}:response` &&
+    event.content === "Wallet request expired before signing." &&
+    !parentsWithCallbacks.has(event.turn_id)
+      ? continuationOwners.get(event.turn_id)
+      : undefined;
+  for (const event of events) {
+    const owner = expiryOwner(event);
+    if (!owner || !event.turn_id) continue;
+    const ids = expiries.get(owner) ?? new Set<string>();
+    ids.add(event.turn_id);
+    expiries.set(owner, ids);
+  }
+
   for (const [index, event] of events.entries()) {
     if (event.type === "spawned_thread_completed") {
       output.push({
@@ -508,6 +529,12 @@ function projectVisibleEvents(
             part as MessageContentPart,
           );
         } else {
+          const owner = expiryOwner(event);
+          const expired = owner && expiries.get(owner);
+          if (expired && expired.size > 1 && part.type === "text") {
+            if (event.turn_id !== [...expired].at(-1)) continue;
+            part.text = `${expired.size} wallet requests expired before signing.`;
+          }
           const terminal = terminalTurns.get(event.turn_id ?? "");
           if (
             continuationOwners.has(event.turn_id ?? "") &&

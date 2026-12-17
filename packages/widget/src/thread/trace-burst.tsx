@@ -67,8 +67,16 @@ function toStep(item: BurstItem, wallets: TraceAttribution["wallets"]): Step {
         argsText: view.portfolio
           ? undefined
           : traceArgs(tool.toolName, tool.argsText),
-        detailText:
-          done && !view.portfolio ? toDetailString(tool.result) : undefined,
+        detailText: item.reads
+          ? [
+              !view.portfolio && toDetailString(tool.result),
+              readOutputDetail(item.reads),
+            ]
+              .filter(Boolean)
+              .join("\n\n")
+          : done && !view.portfolio
+            ? toDetailString(tool.result)
+            : undefined,
       };
     }
     case "read": {
@@ -111,6 +119,13 @@ const stepsOf = (
 /** Keep movements on the staged rows. Summarize consecutive simulations
  * together without attributing the last network's amounts to the others. */
 function burstView(lead: StepView, steps: readonly Step[]): StepView {
+  if (
+    lead.outcome !== "failed" &&
+    steps.length > 1 &&
+    steps.every(({ view }) => view.icon === "glyph:sign")
+  ) {
+    return { ...lead, title: "Wallet requests", chips: [] };
+  }
   if (lead.icon !== "glyph:simulate" || lead.outcome !== "success") return lead;
   const chains = new Map<string, string>();
   for (let i = steps.length - 1; i >= 0; i--) {

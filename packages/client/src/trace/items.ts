@@ -26,7 +26,7 @@ export type TraceItem<
   T extends TraceToolPart = TraceToolPart,
   R extends TraceRun = TraceRun,
 > =
-  | { kind: "tool"; tool: T; key: string }
+  | { kind: "tool"; tool: T; key: string; reads?: T[] }
   | { kind: "note"; text: string; key: string }
   | { kind: "context"; step: ContextStep; key: string }
   | {
@@ -145,6 +145,31 @@ export const buildTraceItems = <
       }
 
       if (isReadOutputTool(part.toolName)) {
+        // The host binds a saved output to its producer. Never guess by
+        // adjacency: another wallet may have been requested in between.
+        const result = part.result;
+        if (
+          isFinished(part) &&
+          result &&
+          typeof result === "object" &&
+          "source_call_id" in result &&
+          typeof result.source_call_id === "string" &&
+          !isFailedResult(result) &&
+          part.display?.result?.kind !== "problem" &&
+          !part.display?.chips.some(
+            (chip) => chip.kind === "status" && chip.status === "failed",
+          )
+        ) {
+          const producer = items.findLast(
+            (item) =>
+              item.kind === "tool" &&
+              item.tool.toolCallId === result.source_call_id,
+          );
+          if (producer?.kind === "tool") {
+            (producer.reads ??= []).push(part);
+            return;
+          }
+        }
         const id = readOutputId(part);
         const prev = items[items.length - 1];
         // Paging one output is one step. A read still streaming its args most
