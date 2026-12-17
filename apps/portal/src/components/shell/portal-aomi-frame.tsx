@@ -378,12 +378,14 @@ function PortalFrameContents({
   signedOut: boolean;
 }) {
   // The first message makes a signed-out visitor a guest, but the account
-  // read only sees it on the next load. Name the guest once its turn runs,
-  // so a visit that never reloads still joins its campaign to its tasks.
+  // read only sees it on the next load. Name the guest when its first turn
+  // ends: a turn starts before the guest exists, so a read then finds none.
   const { isRunning } = useAomiRuntime();
+  const [turnRan, setTurnRan] = useState(false);
+  if (isRunning && !turnRan) setTurnRan(true);
   useEffect(() => {
-    if (signedOut && isRunning) void identifyNewGuest();
-  }, [signedOut, isRunning]);
+    if (signedOut && turnRan && !isRunning) void identifyNewGuest();
+  }, [signedOut, turnRan, isRunning]);
 
   // AomiFrame.Root creates the runtime provider. Keep this hook in its
   // subtree; calling it in PortalAomiFrame would read the provider before it
