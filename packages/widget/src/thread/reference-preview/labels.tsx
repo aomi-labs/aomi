@@ -2,6 +2,7 @@ import { useTraceAttribution } from "@/thread/trace-attribution";
 import {
   type ReactNode,
   useEffect,
+  useMemo,
   type ComponentPropsWithoutRef,
   useContext,
   createContext,
@@ -20,9 +21,12 @@ import {
 } from "@/composer/capability-composer/tokens";
 import { resolveReference } from "@/composer/capability-composer/references";
 import {
+  useCapabilityCatalog,
   usePackagePickerItems,
   walletPickerItems,
 } from "@/composer/capability-composer/catalog";
+import type { PickerItem } from "@/composer/capability-composer/model";
+import { useOptionalCapabilityComposer } from "@/composer/capability-composer/provider";
 import { useAomiWalletKit } from "@/wallet/context";
 import { traceIcon } from "../trace-icons";
 import { explorerUrl } from "../explorer-links";
@@ -193,11 +197,36 @@ export function RegistryLabel({
 }
 
 export function OwnedLabel({ id }: { id: string }) {
-  const portfolio = useOptionalPortfolio();
-  // Run receipts render outside the chat composer.
+  return useOptionalCapabilityComposer() ? (
+    <ChatOwnedLabel id={id} />
+  ) : (
+    <ReceiptOwnedLabel id={id} />
+  );
+}
+
+function ChatOwnedLabel({ id }: { id: string }) {
+  return <CatalogOwnedLabel id={id} catalog={useCapabilityCatalog()} />;
+}
+
+/** Run receipts render outside the chat composer, so read wallets and packages directly. */
+function ReceiptOwnedLabel({ id }: { id: string }) {
   const { wallets } = useAomiWalletKit();
   const packages = usePackagePickerItems({ includeInactive: true });
-  const catalog = [...walletPickerItems(wallets), ...packages];
+  const catalog = useMemo(
+    () => [...walletPickerItems(wallets), ...packages],
+    [wallets, packages],
+  );
+  return <CatalogOwnedLabel id={id} catalog={catalog} />;
+}
+
+function CatalogOwnedLabel({
+  id,
+  catalog,
+}: {
+  id: string;
+  catalog: readonly PickerItem[];
+}) {
+  const portfolio = useOptionalPortfolio();
   const load = portfolio?.load;
   useEffect(() => {
     load?.();

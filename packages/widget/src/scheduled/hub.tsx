@@ -34,7 +34,7 @@ import {
 } from "./workflows";
 import { useWorkflows } from "./use-workflows";
 import { Launch, Pair } from "./launch";
-import { cadence, localTime } from "./model";
+import { cadence, localTime, permissionLabel } from "./model";
 
 const ScheduledApproval = lazy(() =>
   import("@/commit/approval").then((m) => ({ default: m.ScheduledApproval })),
@@ -69,6 +69,13 @@ function outcome(r: WorkflowRun) {
     </StatusPill>
   );
 }
+/** A run summary as one plain line: no code blocks, reply tokens or bold marks. */
+const plainSummary = (text?: string | null) =>
+  text
+    ?.replace(/(?:~~~|```)[\s\S]*?(?:~~~|```)/g, "")
+    .replace(/\{\{[^}]+\}\}/g, "")
+    .replace(/\*\*/g, "")
+    .trim();
 function Receipt({
   run,
   task,
@@ -236,7 +243,7 @@ function Receipt({
           <Pair name="Version" value={"v" + run.workflow_version} />
         )}
         {run.permission && (
-          <Pair name="Permission" value={permission(run.permission)} />
+          <Pair name="Permission" value={permissionLabel(run.permission)} />
         )}
         {Object.entries(run.inputs ?? {}).map(([k, v]) => (
           <Pair key={k} name={k} value={v} />
@@ -251,14 +258,6 @@ function Receipt({
     </Dialog>
   );
 }
-const permission = (mode: string) =>
-  mode === "read"
-    ? "Read only"
-    : mode === "automatic"
-      ? "Automatic"
-      : mode === "prepare"
-        ? "Prepare for chat"
-        : "Ask first";
 
 function Detail({
   item,
@@ -376,7 +375,9 @@ function Detail({
                 {t.next_run_at ? " · " + localTime(t.next_run_at) : ""}
               </span>
               <span className="type-meta text-aomi-muted">
-                {t.paused ? "Paused" : t.permission && permission(t.permission)}{" "}
+                {t.paused
+                  ? "Paused"
+                  : t.permission && permissionLabel(t.permission)}{" "}
                 · v{t.workflow_version}
               </span>
               <CaretRightIcon size={14} />
@@ -402,12 +403,15 @@ export function Hub({
   runThread: (id: string) => React.ReactNode;
 }) {
   const { open, close, refresh, count, unread } = useContext(ScheduledContext)!;
-  const { data, isError, refetch } = useWorkflows(page.owner, true);
+  const [pending, setPending] = useState<string>();
+  const { data, isError, refetch } = useWorkflows(page.owner, {
+    active: true,
+    pending: !!pending,
+  });
   const [selected, select] = useState<Tab>(
     page.run ? "Runs" : page.id ? "Scheduled" : "Saved",
   );
   const [panel, setPanel] = useState<Panel>();
-  const [pending, setPending] = useState<string>();
   const [notice, setNotice] = useState("");
   const { ask, failure } = useAskWorkflow();
   const tab = page.run ? "Runs" : page.id ? "Scheduled" : selected;
@@ -447,18 +451,12 @@ export function Hub({
       setNotice("");
       return;
     }
-    const timer = setInterval(() => {
-      if (!document.hidden) void refetch();
-    }, 3000);
     const until = setTimeout(() => {
       setPending(undefined);
       setNotice("Still waiting for the run. Check Runs again shortly.");
     }, 90000);
-    return () => {
-      clearInterval(timer);
-      clearTimeout(until);
-    };
-  }, [pending, pendingRun, refetch, open]);
+    return () => clearTimeout(until);
+  }, [pending, pendingRun, open]);
   const [linked, version] = page.workflow?.split("@") ?? [];
   const linkedWorkflow = linked && data?.workflows.find((w) => w.id === linked);
   const detail =
@@ -538,11 +536,7 @@ export function Hub({
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium">{r.name}</span>
                 <span className="type-meta text-aomi-muted block truncate">
-                  {r.summary
-                    ?.replace(/(?:~~~|```)[\s\S]*?(?:~~~|```)/g, "")
-                    .replace(/\{\{[^}]+\}\}/g, "")
-                    .replace(/\*\*/g, "")
-                    .trim() || sources[r.source]}
+                  {plainSummary(r.summary) || sources[r.source]}
                 </span>
                 <span className="type-meta text-aomi-muted @2xl:hidden">
                   {localTime(r.started_at)}

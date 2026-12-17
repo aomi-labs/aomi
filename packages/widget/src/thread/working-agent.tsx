@@ -473,6 +473,8 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
   const live = status === "running";
   const workflow =
     tool?.toolName === "run_workflow" || run?.agent === "workflow";
+  // Only program and workflow runs render their notes as replies.
+  const program = workflow || fallback.agent !== "" || run?.agent === "program";
   const label =
     asText(asRecord(tool?.result)?.workflow_name) ||
     asText(run?.label) ||
@@ -515,19 +517,21 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
   }, [run, wallets, fallback]);
   const childTools = useMemo(
     () =>
-      current.flatMap(({ step, key }) =>
-        step.kind === "tool_call"
-          ? [
-              {
-                type: "tool-call" as const,
-                toolName: step.toolName,
-                toolCallId: key,
-                display: step.display,
-              },
-            ]
-          : [],
-      ),
-    [current],
+      program
+        ? current.flatMap(({ step, key }) =>
+            step.kind === "tool_call"
+              ? [
+                  {
+                    type: "tool-call" as const,
+                    toolName: step.toolName,
+                    toolCallId: key,
+                    display: step.display,
+                  },
+                ]
+              : [],
+          )
+        : undefined,
+    [current, program],
   );
   const expandable = live || rows.length > 0 || !!review;
   const [expanded, setOpen] = useChatViewFlag(`child:${viewKey}`, false);

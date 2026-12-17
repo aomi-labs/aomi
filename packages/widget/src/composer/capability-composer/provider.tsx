@@ -58,6 +58,11 @@ type CapabilityComposerContextValue = {
 const CapabilityComposerContext =
   createContext<CapabilityComposerContextValue | null>(null);
 
+/** The composer state, or null where the chat composer is not mounted. */
+export function useOptionalCapabilityComposer(): CapabilityComposerContextValue | null {
+  return useContext(CapabilityComposerContext);
+}
+
 export function useCapabilityComposer(): CapabilityComposerContextValue {
   const value = useContext(CapabilityComposerContext);
   if (!value) {

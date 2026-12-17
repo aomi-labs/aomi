@@ -1,5 +1,5 @@
 import { useTraceAttribution } from "@/thread/trace-attribution";
-import { WorkflowLink } from "@/scheduled/workflows";
+import { WorkflowLink } from "@/scheduled/workflow-link";
 import { useContext, useMemo, type ReactNode } from "react";
 import {
   parseAomiReference,

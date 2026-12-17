@@ -1,6 +1,6 @@
 "use client";
 
-import { useContext, useEffect, useState, type ReactNode } from "react";
+import { useContext, useState, type ReactNode } from "react";
 import {
   AomiApiError,
   type Workflow,
@@ -14,7 +14,6 @@ import {
   ArrowUpRightIcon,
   BinocularsIcon,
   CaretRightIcon,
-  ClockIcon,
   CodeIcon,
   FileTextIcon,
   FlowArrowIcon,
@@ -23,7 +22,6 @@ import {
   MagnifyingGlassIcon,
   PencilSimpleIcon,
   PlusIcon,
-  ReceiptIcon,
   ShieldCheckIcon,
   SunIcon,
   TrashIcon,
@@ -38,78 +36,7 @@ import { PillMenu } from "@/ui/aomi/pill-dropdown";
 import { AomiMark } from "@/ui/aomi-mark";
 import { SheetHeader } from "@/wallet/picker/sheet-parts";
 import { ScheduledContext } from "./frame";
-import { cadence } from "./model";
 
-import { useWorkflows } from "./use-workflows";
-
-export function WorkflowLink({
-  kind,
-  value,
-}: {
-  kind: "schedule" | "workflow" | "run";
-  value: string;
-}) {
-  const context = useContext(ScheduledContext);
-  if (!context?.viewer) return <>Reference unavailable</>;
-  return <OwnedLink kind={kind} value={value} />;
-}
-
-function OwnedLink({
-  kind,
-  value,
-}: {
-  kind: "schedule" | "workflow" | "run";
-  value: string;
-}) {
-  const { viewer, tasks, open, refresh } = useContext(ScheduledContext)!;
-  useEffect(() => {
-    if (kind === "schedule") refresh();
-  }, [kind, refresh]);
-  const [id] = value.split("@");
-  const {
-    data,
-    receipt: run,
-    isLoading,
-  } = useWorkflows(
-    kind === "schedule" ? undefined : viewer,
-    false,
-    kind === "run" ? id : undefined,
-  );
-  const task = kind === "schedule" && tasks?.find((t) => t.id === id);
-  const wf = kind === "workflow" && data?.workflows.find((w) => w.id === id);
-  const name = task ? task.intent : wf ? wf.name : run ? run.name : null;
-  const Icon = task ? ClockIcon : wf ? FlowArrowIcon : ReceiptIcon;
-  if (!name) {
-    const pending = kind === "schedule" ? !tasks : isLoading;
-    return (
-      <span className="text-aomi-muted">
-        {pending
-          ? "Loading…"
-          : kind === "run"
-            ? "Waiting for run details…"
-            : "Reference unavailable"}
-      </span>
-    );
-  }
-  return (
-    <button
-      type="button"
-      className="border-aomi-border hover:bg-aomi-fill-hover text-aomi-fg rounded-control type-control inline-flex max-w-full items-center gap-2 border px-2.5 py-1.5 align-middle"
-      onClick={() => {
-        if (task) open(task.id);
-        if (wf) open(undefined, undefined, value);
-        if (run) open(run.job_id, run.thread_id);
-      }}
-    >
-      <Icon size={15} />
-      <span className="truncate font-medium">{name}</span>
-      <span className="text-aomi-muted">
-        {wf ? "Workflow" : run ? "Run" : "Schedule"}
-      </span>
-      <ArrowUpRightIcon size={14} />
-    </button>
-  );
-}
 
 export function ConditionProgram({ program }: { program: string }) {
   return (
@@ -133,7 +60,6 @@ export function useAskWorkflow() {
     try {
       if (!cache?.client) throw new Error("Chat unavailable");
       const thread = await runtime.createThread();
-      close();
       const id = "aomi/workflows";
       requestCapabilityMention(
         {
@@ -156,6 +82,8 @@ export function useAskWorkflow() {
         },
         cache.client,
       );
+      // Close only once the chat has the request, so a failure stays visible.
+      close();
     } catch {
       setFailure(true);
     } finally {

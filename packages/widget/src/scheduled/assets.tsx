@@ -6,7 +6,7 @@ import {
   parseAomiReference,
   tokenChainLabel,
 } from "@aomi-labs/client";
-import { SUPPORTED_CHAINS } from "@aomi-labs/react";
+import { useChatNetworks } from "@/composer/capability-composer/catalog";
 import { TokenRowBody } from "@/composer/capability-composer/picker";
 import {
   deploymentKey,
@@ -18,21 +18,11 @@ import { getChainIcon } from "@/icons/chain-map";
 import { CaretDownIcon, GlobeHemisphereWestIcon } from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
 import { Popover, PopoverTrigger, PopoverContent } from "@/ui/popover";
-import { useAomiWalletKit } from "@/wallet/context";
-import { useOptionalAomiWalletNetworkPreferences } from "@/wallet/network-preferences";
 import { fieldClass } from "./workflows";
 
-// Resolve the same networks as the chat composer. Persist canonical ids, never display names.
+// The chat composer's networks. Persist canonical ids, never display names.
 export function useWorkflowNetworks() {
-  const preferences = useOptionalAomiWalletNetworkPreferences();
-  const kit = useAomiWalletKit();
-  const evm =
-    preferences?.supportedEvmChains ??
-    kit.supportedNetworks?.evm ??
-    kit.supportedChains ??
-    SUPPORTED_CHAINS;
-  const solana =
-    preferences?.supportedSolanaNetworks ?? kit.supportedNetworks?.solana ?? [];
+  const { evm, solana } = useChatNetworks();
   return [
     ...evm.map((chain) => {
       const Icon = getChainIcon(chain.id) ?? GlobeHemisphereWestIcon;
