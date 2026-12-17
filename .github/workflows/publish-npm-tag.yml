@@ -112,13 +112,19 @@ jobs:
         run: |
           test "$GITHUB_REF" = refs/heads/main
           [[ "$PACKAGES_TAG" == packages-v* ]]
+      # The tools come from this workflow's commit, so a manual run can
+      # correct a tag cut before they existed. The tag supplies only the
+      # package versions and the client routes being checked.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: refs/tags/${{ env.PACKAGES_TAG }}
           fetch-depth: 0
           persist-credentials: false
-      - name: Require the tag on main
-        run: git merge-base --is-ancestor HEAD origin/main
+      - name: Check out the tag beside the tools
+        run: |
+          git merge-base --is-ancestor "refs/tags/$PACKAGES_TAG^{commit}" origin/main
+          git worktree add --detach tagged "refs/tags/$PACKAGES_TAG^{commit}"
+          cp tagged/packages/client/src/test-fixtures/routes.ts \
+            packages/client/src/test-fixtures/routes.ts
       - run: corepack enable
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
@@ -137,4 +143,5 @@ jobs:
       - name: Move latest and verify untagged installs
         env:
           NPM_LATEST_APPLY: "true"
+          PACKAGES_ROOT: tagged
         run: node scripts/promote-tagged-packages.mjs

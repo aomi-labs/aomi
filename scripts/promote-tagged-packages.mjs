@@ -15,12 +15,14 @@ const tag = process.env.PACKAGES_TAG;
 if (!/^packages-v/.test(tag ?? ""))
   throw new Error("PACKAGES_TAG must name a packages-v* tag");
 const apply = process.env.NPM_LATEST_APPLY === "true";
+// The tag's checkout, which may be older than this script.
+const root = process.env.PACKAGES_ROOT ?? ".";
 
 // Every package is checked before the first registry write.
 const moves = [];
 for (const directory of NPM_PACKAGE_DIRECTORIES) {
   const manifest = JSON.parse(
-    readFileSync(resolve(directory, "package.json"), "utf8"),
+    readFileSync(resolve(root, directory, "package.json"), "utf8"),
   );
   if (manifest.private) continue;
   const { name, version } = manifest;
@@ -29,7 +31,12 @@ for (const directory of NPM_PACKAGE_DIRECTORIES) {
     console.log(`${name}: latest is already ${version}`);
     continue;
   }
-  if (latest && compareVersions(latest, version) > 0)
+  // latest is what an untagged install gets, so a prerelease never takes it.
+  if (!/^\d+\.\d+\.\d+$/.test(version))
+    throw new Error(`${name}: ${version} is not a stable release`);
+  // A stable version sorts above any prerelease of its own core, so only a
+  // higher core can make the current latest newer.
+  if (latest && compareCores(latest, version) > 0)
     throw new Error(
       `${name}: refuse to move latest back from ${latest} to ${version}`,
     );
@@ -102,9 +109,9 @@ function encode(name) {
   return name.replace("/", "%2f");
 }
 
-function compareVersions(left, right) {
-  const a = left.split(/[.-]/).map(Number);
-  const b = right.split(/[.-]/).map(Number);
+function compareCores(left, right) {
+  const core = (version) => version.split(/[-+]/)[0].split(".").map(Number);
+  const [a, b] = [core(left), core(right)];
   for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] - b[i];
   return 0;
 }
