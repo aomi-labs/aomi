@@ -84,3 +84,61 @@ it("reads account schedules and sends CSRF intent when deleting an encoded job i
   expect(headers.get("Authorization")).toBe("Bearer session");
   expect(headers.get("X-Aomi-CSRF")).toBe("1");
 });
+
+it("posts reviewed workflows, exact prices and pause changes through the account transport", async () => {
+  const fetch = vi
+    .fn()
+    .mockImplementation(async () => Response.json({ id: "job" }));
+  const { account } = new AomiClient({
+    baseUrl: "https://aomi.chat",
+    fetch,
+    getAccountBearer: async () => "session",
+  });
+  const draft = {
+    name: "Brief",
+    kind: "instructions" as const,
+    body: "Check my holdings",
+    inputs: [],
+    description: "Daily summary",
+  };
+  const binding = { version: 2, inputs: {}, permission: "read" as const };
+  const watch = {
+    ...binding,
+    price: {
+      symbol: "ETH",
+      chain_id: 8453,
+      op: ">=" as const,
+      value: "3800.001",
+    },
+  };
+  await account.listWorkflows();
+  await account.workflowPrices();
+  await account.saveWorkflow(draft);
+  await account.runWorkflow("wf/1", binding);
+  await account.scheduleWorkflow("wf/1", watch);
+  await account.pauseScheduled("job/1", true);
+  const path = "/api/account/workflows";
+  expect(
+    fetch.mock.calls.map(([url, init]) => [
+      new URL(url).pathname,
+      init.method,
+      init.body ? JSON.parse(init.body) : null,
+    ]),
+  ).toEqual([
+    [path, "GET", null],
+    [path + "/prices", "GET", null],
+    [path, "POST", draft],
+    [path + "/wf%2F1/run", "POST", binding],
+    [path + "/wf%2F1/schedule", "POST", watch],
+    ["/api/account/scheduled-intents/job%2F1/pause", "POST", { paused: true }],
+  ]);
+  for (const [, init] of fetch.mock.calls.slice(2)) {
+    expect(new Headers(init.headers).get("Authorization")).toBe(
+      "Bearer session",
+    );
+    expect(new Headers(init.headers).get("X-Aomi-CSRF")).toBe("1");
+    expect(new Headers(init.headers).get("Content-Type")).toContain(
+      "application/json",
+    );
+  }
+});

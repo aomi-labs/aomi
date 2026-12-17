@@ -7,6 +7,11 @@ export type ScheduledRun = {
 };
 
 export type ScheduledThreadView = {
+  workflow_id?: string | null;
+  workflow_version?: number | null;
+  inputs?: Record<string, string>;
+  permission?: string;
+  manual?: boolean;
   id: string;
   user_id: string;
   root_thread_id: string;
@@ -23,4 +28,63 @@ export type ScheduledThreadView = {
   last_run: ScheduledRun | null;
   kind: "cron" | "condition";
   condition_summary?: string | null;
+};
+
+export type WorkflowInput = {
+  name: string;
+  type: "wallet" | "token" | "amount" | "text" | "chain" | "number";
+};
+export type Workflow = {
+  id: string;
+  version: number;
+  name: string;
+  description: string;
+  kind: "instructions" | "script";
+  body: string;
+  packages?: string[];
+  inputs: WorkflowInput[];
+  updated_at: number;
+};
+
+export type WorkflowDraft = Omit<Workflow, "id" | "version" | "updated_at"> &
+  ({ id?: never; version?: never } | Pick<Workflow, "id" | "version">);
+export type WorkflowPrice = {
+  chain_id: number;
+  symbol: string;
+  quote: "USD";
+  price: string;
+  updated_at: number;
+  proxy: string;
+};
+export type WorkflowBinding = {
+  version: number;
+  inputs: Record<string, string>;
+  wallet?: string;
+  permission: "ask" | "automatic" | "read";
+};
+export type WorkflowSchedule = WorkflowBinding &
+  (
+    | { trigger_at: number; recurrence_seconds?: number; tz?: string }
+    | {
+        price: Pick<WorkflowPrice, "symbol" | "chain_id"> & {
+          op: ">=" | "<=";
+          value: string;
+        };
+      }
+  );
+export type WorkflowRun = ScheduledRun & {
+  job_id: string;
+  workflow_id?: string | null;
+  workflow_version?: number | null;
+  name: string;
+  inputs: Record<string, string>;
+  permission: string;
+  source: "chat" | "manual" | "schedule";
+  steps: {
+    label: string;
+    status: string;
+    at?: number | null;
+    detail?: string | null;
+  }[];
+  awaiting_approval?: string[];
 };

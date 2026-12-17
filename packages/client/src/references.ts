@@ -16,6 +16,9 @@ export type AomiReference =
       kind:
         | "asset"
         | "wallet"
+        | "workflow"
+        | "schedule"
+        | "run"
         | "position"
         | "package"
         | "chain"
@@ -38,6 +41,18 @@ export function parseAomiReference(id: string): AomiReference | undefined {
   const kind = id.slice(0, colon);
   const value = id.slice(colon + 1);
   switch (kind) {
+    case "workflow":
+      return /^wf_[a-zA-Z0-9_-]{1,80}@[1-9]\d{0,8}$/.test(value)
+        ? { kind, value }
+        : undefined;
+    case "schedule":
+      return /^[a-zA-Z0-9_-]{1,96}(@[1-9]\d{0,8})?$/.test(value)
+        ? { kind, value }
+        : undefined;
+    case "run":
+      return /^[a-zA-Z0-9_:-]{1,150}$/.test(value)
+        ? { kind, value }
+        : undefined;
     case "pnl":
       return /^[+\-]\d{1,12}(?:\.\d{1,8})?(?:%|USD)$/.test(value)
         ? { kind, value }

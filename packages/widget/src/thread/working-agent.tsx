@@ -1,10 +1,19 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { type FC, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type FC,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { ToolCallMessagePart } from "@assistant-ui/react";
 import type { DisplayChip } from "@aomi-labs/client";
 import type { DisplayToolPart } from "./trace-burst";
+import { ScheduledContext } from "@/scheduled/frame";
+import { useWorkflows } from "@/scheduled/use-workflows";
 import { TraceLine } from "./trace-line";
 import { Fold } from "./trace-motion";
 import {
@@ -201,16 +210,50 @@ export function transcriptAgent(
         ) ?? batch)
     : batch;
 
+  const program =
+    tool?.toolName === "run_program" || tool?.toolName === "run_workflow";
   const status: TaskRunStatus =
-    toStatus(result?.status) ?? (tool ? "completed" : "running");
+    toStatus(result?.status) ??
+    (program
+      ? tool.result === undefined
+        ? "running"
+        : result?.error
+          ? "failed"
+          : "completed"
+      : tool
+        ? "completed"
+        : "running");
+  const steps: TaskRunStep[] = [];
+  if (program && Array.isArray(result?.steps)) {
+    for (const raw of result.steps) {
+      const step = asRecord(raw);
+      const toolName = asText(step?.tool);
+      if (!toolName) continue;
+      steps.push({
+        kind: "tool_call",
+        toolName,
+        args: {},
+        resultPreview: step?.ok === false ? "Failed" : "Completed",
+        childSeq: steps.length + 1,
+      });
+    }
+  }
   return {
     agentId,
     status,
-    agent: "",
+    agent: tool?.toolName === "run_program" ? "program" : "",
     callId: tool?.toolCallId ?? "",
     startedAt: 0,
-    steps: [],
-    label: asText(readArgs(tool, agentId, run)?.label) ?? "",
+    steps,
+    label: program
+      ? tool.toolName === "run_program"
+        ? "Run program"
+        : result?.status === "scheduled"
+          ? "Schedule workflow"
+          : result?.status === "queued"
+            ? "Queue workflow"
+            : "Run workflow"
+      : (asText(readArgs(tool, agentId, run)?.label) ?? ""),
     stagedCount: asCount(result?.staged_count),
   };
 }
@@ -411,7 +454,61 @@ export type WorkingAgentProps = {
   animate: boolean;
 };
 
-export const WorkingAgent: FC<WorkingAgentProps> = ({
+/** Chat only starts the job. The same owned receipt that drives Runs supplies
+ * the isolated worker's progress after the parent turn has ended. */
+function WorkflowAgent({
+  props,
+  viewer,
+  id,
+}: {
+  props: WorkingAgentProps;
+  viewer: string;
+  id: string;
+}) {
+  const { receipt } = useWorkflows(viewer, false, id);
+  const run = useMemo<AgentRun | undefined>(() => {
+    if (!receipt) return undefined;
+    const status =
+      receipt.status === "complete"
+        ? "completed"
+        : receipt.status === "failed"
+          ? "failed"
+          : receipt.status === "interrupted"
+            ? "cancelled"
+            : "running";
+    const steps = receipt.steps.map((step, childSeq) => ({
+      kind: "note" as const,
+      childSeq,
+      text: step.label + " · " + step.status.replaceAll("_", " "),
+    }));
+    return {
+      agentId: props.agentId,
+      callId: props.tool?.toolCallId ?? id,
+      startedAt: receipt.started_at * 1000,
+      lastActivityAt: receipt.last_active_at * 1000,
+      agent: "workflow",
+      label: receipt.name,
+      status,
+      steps,
+      message: receipt.summary ?? undefined,
+    };
+  }, [receipt, props.agentId, props.tool?.toolCallId, id]);
+  return <AgentRow {...props} run={run ?? props.run} />;
+}
+
+export const WorkingAgent: FC<WorkingAgentProps> = (props) => {
+  const viewer = useContext(ScheduledContext)?.viewer;
+  const result =
+    props.tool?.toolName === "run_workflow"
+      ? asRecord(props.tool.result)
+      : undefined;
+  const id = asText(result?.id);
+  if (viewer && id && result?.status === "queued")
+    return <WorkflowAgent props={props} viewer={viewer} id={id} />;
+  return <AgentRow {...props} />;
+};
+
+const AgentRow: FC<WorkingAgentProps> = ({
   agentId,
   run,
   tool,
@@ -422,7 +519,10 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
   animate,
 }) => {
   const { wallets } = useTraceAttribution();
-  const fallback = transcriptAgent(agentId, tool, run);
+  const fallback = useMemo(
+    () => transcriptAgent(agentId, tool, run),
+    [agentId, tool, run],
+  );
   const status = run?.status ?? fallback.status;
   const live = status === "running";
   const label = asText(run?.label) || fallback.label || "Subagent";
@@ -439,7 +539,9 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
           step.toolName,
           step.display,
           true,
-          step.resultPreview,
+          attempt.agent === "program" && step.resultPreview === "Failed"
+            ? { is_error: true }
+            : step.resultPreview,
           wallets,
         );
         return {
@@ -451,12 +553,14 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
               : view,
         };
       });
-    const current = run ? renderSteps(run) : [];
+    const current = renderSteps(
+      run && (run.steps.length || !fallback.steps.length) ? run : fallback,
+    );
     const rows = run?.earlier
       ? [...run.earlier.flatMap(renderSteps), ...current]
       : current;
     return { rows, current };
-  }, [run, wallets]);
+  }, [run, wallets, fallback]);
   const expandable = live || rows.length > 0 || !!review;
   const [expanded, setOpen] = useChatViewFlag(`child:${viewKey}`, false);
   const open = expandable && expanded;

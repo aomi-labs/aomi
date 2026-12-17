@@ -54,3 +54,14 @@ describe("answer references", () => {
       expect(parseAomiReference(id)).toBeUndefined();
   });
 });
+
+it("recognizes pinned private workflows, schedules and run receipts", () => {
+  const value = "{{workflow:wf_01@2}} {{schedule:job-1@1}} {{run:job-1}}";
+  const tree = { type: "root", children: [{ type: "text", value }] };
+  remarkReply()(tree, { value });
+  expect(
+    tree.children.filter((child) => child.type === "replyLabel"),
+  ).toHaveLength(3);
+  expect(parseAomiReference("workflow:wf_01")).toBeUndefined();
+  expect(parseAomiReference("run:../../other")).toBeUndefined();
+});

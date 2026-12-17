@@ -1,6 +1,16 @@
 // ======================================================================// Client
 // ======================================================================
-export type { ScheduledRun, ScheduledThreadView } from "./account/scheduled";
+export type {
+  ScheduledRun,
+  ScheduledThreadView,
+  Workflow,
+  WorkflowDraft,
+  WorkflowInput,
+  WorkflowRun,
+  WorkflowPrice,
+  WorkflowBinding,
+  WorkflowSchedule,
+} from "./account/scheduled";
 export { AomiClient, secretNamesFrom } from "./client";
 export {
   AccountCreditsTransport,

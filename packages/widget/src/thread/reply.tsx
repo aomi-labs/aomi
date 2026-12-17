@@ -1,4 +1,5 @@
 import { useTraceAttribution } from "@/thread/trace-attribution";
+import { WorkflowLink } from "@/scheduled/workflows";
 import { useContext, useMemo, type ReactNode } from "react";
 import {
   parseAomiReference,
@@ -64,6 +65,10 @@ export function ReplyLabel({ id }: { id: string }) {
     return <FactLabel fact={fact!} id={id} />;
   }
   switch (ref.kind) {
+    case "workflow":
+    case "schedule":
+    case "run":
+      return <WorkflowLink kind={ref.kind} value={ref.value} />;
     case "pnl":
       return (
         <span

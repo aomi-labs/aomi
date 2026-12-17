@@ -1,0 +1,640 @@
+"use client";
+
+import { useContext, useEffect, useState, type ReactNode } from "react";
+import {
+  AomiApiError,
+  type Workflow,
+  type WorkflowDraft,
+  type WorkflowInput,
+  type ScheduledThreadView,
+} from "@aomi-labs/client";
+import { useAomiDisplayCache, useAomiRuntime } from "@aomi-labs/react";
+import { requestCapabilityMention } from "@/composer/capability-composer/model";
+import {
+  ArrowUpRightIcon,
+  BinocularsIcon,
+  CaretRightIcon,
+  ClockIcon,
+  CodeIcon,
+  FileTextIcon,
+  FlowArrowIcon,
+  InfinityIcon,
+  LockSimpleIcon,
+  MagnifyingGlassIcon,
+  PencilSimpleIcon,
+  PlusIcon,
+  ReceiptIcon,
+  ShieldCheckIcon,
+  SunIcon,
+  ArrowsLeftRightIcon,
+  XIcon,
+} from "@/icons/ui-icons";
+import { cn } from "@/lib/cn";
+import { AomiButton } from "@/ui/aomi/button";
+import { AomiSheet } from "@/ui/aomi/aomi-sheet";
+import { PillMenu } from "@/ui/aomi/pill-dropdown";
+import { AomiMark } from "@/ui/aomi-mark";
+import { SheetHeader } from "@/wallet/picker/sheet-parts";
+import { ScheduledContext } from "./frame";
+import { cadence } from "./model";
+
+import { useWorkflows } from "./use-workflows";
+
+export function WorkflowLink({
+  kind,
+  value,
+}: {
+  kind: "schedule" | "workflow" | "run";
+  value: string;
+}) {
+  const context = useContext(ScheduledContext);
+  if (!context?.viewer) return <>Reference unavailable</>;
+  return <OwnedLink kind={kind} value={value} />;
+}
+
+function OwnedLink({
+  kind,
+  value,
+}: {
+  kind: "schedule" | "workflow" | "run";
+  value: string;
+}) {
+  const { viewer, tasks, open, refresh } = useContext(ScheduledContext)!;
+  useEffect(() => {
+    if (kind === "schedule") refresh();
+  }, [kind, refresh]);
+  const [id] = value.split("@");
+  const {
+    data,
+    receipt: run,
+    isLoading,
+  } = useWorkflows(
+    kind === "schedule" ? undefined : viewer,
+    false,
+    kind === "run" ? id : undefined,
+  );
+  const task = kind === "schedule" && tasks?.find((t) => t.id === id);
+  const wf = kind === "workflow" && data?.workflows.find((w) => w.id === id);
+  const name = task ? task.intent : wf ? wf.name : run ? run.name : null;
+  const Icon = task ? ClockIcon : wf ? FlowArrowIcon : ReceiptIcon;
+  if (!name) {
+    const pending = kind === "schedule" ? !tasks : isLoading;
+    return (
+      <span className="text-aomi-muted">
+        {pending
+          ? "Loading…"
+          : kind === "run"
+            ? "Waiting for run details…"
+            : "Reference unavailable"}
+      </span>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className="border-aomi-border hover:bg-aomi-fill-hover text-aomi-fg rounded-control type-control inline-flex max-w-full items-center gap-2 border px-2.5 py-1.5 align-middle"
+      onClick={() => {
+        if (task) open(task.id);
+        if (wf) open(undefined, undefined, value);
+        if (run) open(run.job_id, run.thread_id);
+      }}
+    >
+      <Icon size={15} />
+      <span className="truncate font-medium">{name}</span>
+      <span className="text-aomi-muted">
+        {wf ? "Workflow" : run ? "Run" : "Schedule"}
+      </span>
+      <ArrowUpRightIcon size={14} />
+    </button>
+  );
+}
+
+export type Ask = (text?: string, scheduling?: boolean) => void;
+export function useAskWorkflow() {
+  const { createThread } = useAomiRuntime();
+  const cache = useAomiDisplayCache();
+  const { close } = useContext(ScheduledContext)!;
+  const [failure, setFailure] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const ask = async (text?: string, scheduling = false) => {
+    if (busy) return;
+    setBusy(true);
+    setFailure(false);
+    try {
+      if (!cache?.client) throw new Error("Chat unavailable");
+      const thread = await createThread();
+      const id = scheduling ? "aomi/scheduling" : "aomi/workflows";
+      requestCapabilityMention(
+        {
+          kind: "package",
+          id,
+          thread,
+          text,
+          replace: true,
+          tags: [
+            {
+              kind: "package",
+              id,
+              key: "package:" + id,
+              label: scheduling ? "Scheduling" : "Workflow",
+              searchText: id,
+              Icon: scheduling ? ClockIcon : FlowArrowIcon,
+            },
+          ],
+        },
+        cache.client,
+      );
+      close();
+    } catch {
+      setFailure(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { ask, busy, failure };
+}
+
+export function Dialog({
+  title,
+  description,
+  leading,
+  children,
+  actions,
+  close,
+}: {
+  title: string;
+  description: string;
+  leading?: ReactNode;
+  children: ReactNode;
+  actions?: ReactNode;
+  close: () => void;
+}) {
+  return (
+    <AomiSheet
+      className="max-h-[min(820px,94dvh)] max-w-[480px]"
+      onClose={close}
+    >
+      <SheetHeader
+        title={title}
+        description={description}
+        leading={leading}
+        onClose={close}
+      />
+      <div className="type-row flex min-h-0 flex-col gap-4 overflow-y-auto px-5 pb-5 pt-1">
+        {children}
+      </div>
+      {actions && (
+        <footer className="border-aomi-border flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3">
+          {actions}
+        </footer>
+      )}
+    </AomiSheet>
+  );
+}
+export const fieldClass =
+  "bg-aomi-surface-2 type-row rounded-control text-aomi-fg focus-visible:ring-aomi-ring w-full min-w-0 px-3 py-2.5 outline-none focus-visible:ring-2";
+export function Field({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <label className="type-meta text-aomi-muted flex min-w-0 flex-col gap-1.5">
+      {label}
+      {children}
+    </label>
+  );
+}
+export function workflowError(e: unknown) {
+  if (e instanceof AomiApiError) {
+    if (e.status === 409)
+      return "This version has changed. Reopen the workflow to review it.";
+    if (e.status === 403) return "You don’t have permission for this action.";
+    if (e.status === 400 || e.status === 422)
+      return "Check your inputs and wallet access. Reopen the workflow if its version has changed.";
+  }
+  return "Couldn’t complete the request. Check Runs and Scheduled before retrying.";
+}
+
+function markFor(title: string) {
+  if (/brief|morning/i.test(title)) return SunIcon;
+  if (/loan|protect/i.test(title)) return ShieldCheckIcon;
+  if (/swap|sell|buy/i.test(title)) return ArrowsLeftRightIcon;
+  if (/loop/i.test(title)) return InfinityIcon;
+  if (/research/i.test(title)) return BinocularsIcon;
+  return FlowArrowIcon;
+}
+export function Mark({
+  name,
+  accent = false,
+}: {
+  name: string;
+  accent?: boolean;
+}) {
+  const Icon = markFor(name);
+  return (
+    <span
+      className={cn(
+        "rounded-control grid size-9 shrink-0 place-items-center",
+        accent
+          ? "bg-aomi-accent-subtle text-aomi-accent-strong"
+          : "bg-aomi-surface-2 text-aomi-fg",
+      )}
+    >
+      <Icon size={19} />
+    </span>
+  );
+}
+
+export function NewWorkflow({ ask, write }: { ask: Ask; write: () => void }) {
+  return (
+    <PillMenu
+      label="New workflow"
+      align="end"
+      trigger={
+        <>
+          <PlusIcon size={14} />
+          New workflow
+        </>
+      }
+      className="bg-aomi-action-primary text-aomi-action-ink hover:bg-aomi-action-primary-hover data-[state=open]:bg-aomi-action-primary-hover h-8 gap-1.5 font-medium"
+      contentClassName="w-[254px] p-1"
+      onChange={(choice) => (choice === "agent" ? ask() : write())}
+    >
+      {(select) => (
+        <>
+          {[
+            {
+              id: "agent",
+              icon: <AomiMark size={18} />,
+              name: "With Aomi",
+              hint: "Describe it in chat.",
+            },
+            {
+              id: "write",
+              icon: <PencilSimpleIcon size={18} />,
+              name: "Write manually",
+              hint: "Save plain-text instructions.",
+            },
+          ].map((o) => (
+            <button
+              type="button"
+              key={o.id}
+              onClick={() => select(o.id)}
+              className="aomi-menu-row type-row flex w-full items-center gap-3 p-3 text-left"
+            >
+              {o.icon}
+              <span>
+                {o.name}
+                <span className="type-meta text-aomi-muted block">
+                  {o.hint}
+                </span>
+              </span>
+            </button>
+          ))}
+        </>
+      )}
+    </PillMenu>
+  );
+}
+
+const examples = [
+  [
+    "Loop a lending position",
+    "Borrow, swap and resupply with a health floor.",
+    "Script",
+    "Create a private lending loop workflow. Ask me for the market, number of cycles, collateral and minimum health factor, then test the script.",
+  ],
+  [
+    "Research a new token",
+    "Compare liquidity, holders and available routes.",
+    "Instructions",
+    "Create a private token research workflow with token and network inputs. Compare liquidity, holders and available routes.",
+  ],
+  [
+    "Protect a loan",
+    "Prepare a repayment from available cash.",
+    "Script",
+    "Create a lending repayment workflow using the minimum of live debt, available cash and my repayment cap. Ask which position to use.",
+  ],
+];
+
+function scheduleHint(tasks: ScheduledThreadView[]) {
+  if (!tasks.length) return "On demand";
+  const first = tasks[0];
+  if (
+    tasks.length === 1 &&
+    first.recurrence_seconds === 86400 &&
+    first.next_run_at
+  )
+    return (
+      "Daily · " +
+      new Date(first.next_run_at * 1000).toLocaleTimeString(undefined, {
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    );
+  return tasks.length === 1 ? "1 schedule" : tasks.length + " schedules";
+}
+
+export function Saved({
+  workflows,
+  tasks,
+  view,
+  ask,
+}: {
+  workflows: Workflow[];
+  tasks: ScheduledThreadView[];
+  view: (item: Workflow) => void;
+  ask: Ask;
+}) {
+  const [query, search] = useState<string | null>(null);
+  const visible = workflows.filter((w) =>
+    (w.name + " " + w.description)
+      .toLowerCase()
+      .includes(query?.trim().toLowerCase() ?? ""),
+  );
+  return (
+    <>
+      <h3 className="type-row font-medium">Start with a template</h3>
+      <div className="@2xl:grid-cols-3 grid gap-3">
+        {examples.map(([name, desc, kind, prompt]) => (
+          <button
+            type="button"
+            key={name}
+            onClick={() => ask(prompt)}
+            className="border-aomi-border hover:bg-aomi-fill-hover rounded-card flex min-w-0 flex-col gap-3 border p-4 text-left"
+          >
+            <span className="type-meta text-aomi-muted flex w-full items-center gap-1">
+              <Mark name={name} accent />
+              <span className="ml-auto">{kind}</span>
+              <ArrowUpRightIcon size={14} />
+            </span>
+            <span>
+              <span className="type-row block font-medium">{name}</span>
+              <span className="type-row text-aomi-muted mt-1 block">
+                {desc}
+              </span>
+            </span>
+          </button>
+        ))}
+      </div>
+      <div className="mt-3 flex items-center justify-between gap-2">
+        <h3 className="type-row shrink-0 font-medium">
+          Your workflows{" "}
+          <span className="text-aomi-muted ml-1">{workflows.length}</span>
+        </h3>
+        <div className="flex min-w-0 items-center gap-1">
+          {query !== null && (
+            <input
+              className={cn(fieldClass, "h-8 max-w-48")}
+              aria-label="Search workflows"
+              placeholder="Search workflows"
+              value={query}
+              onChange={(e) => search(e.target.value)}
+            />
+          )}
+          <AomiButton
+            size="icon"
+            aria-label={query === null ? "Search workflows" : "Clear search"}
+            onClick={() => search(query === null ? "" : null)}
+          >
+            {query === null ? <MagnifyingGlassIcon /> : <XIcon />}
+          </AomiButton>
+        </div>
+      </div>
+      <div className="divide-aomi-border -mt-2 divide-y">
+        {visible.map((w) => (
+          <button
+            type="button"
+            key={w.id}
+            className="hover:bg-aomi-fill-hover type-row flex w-full items-center gap-3 px-1 py-4 text-left"
+            onClick={() => view(w)}
+          >
+            <Mark name={w.name} />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-medium">{w.name}</span>
+              <span className="text-aomi-muted block truncate">
+                {w.description || w.body}
+              </span>
+            </span>
+            <span className="text-aomi-muted @2xl:flex hidden w-28 items-center gap-2">
+              {w.kind === "script" ? (
+                <>
+                  <CodeIcon size={16} />
+                  Script
+                </>
+              ) : (
+                <>
+                  <FileTextIcon size={16} />
+                  Instructions
+                </>
+              )}
+            </span>
+            <span className="text-aomi-muted @3xl:flex hidden w-24 items-center gap-2">
+              <LockSimpleIcon size={15} />
+              Private
+            </span>
+            <span className="text-aomi-muted @lg:block hidden w-32 text-right">
+              {scheduleHint(
+                tasks.filter(
+                  (t) => t.workflow_id === w.id && !t.retired && !t.paused,
+                ),
+              )}
+            </span>
+            <CaretRightIcon size={14} />
+          </button>
+        ))}
+        {!visible.length && (
+          <p className="type-row text-aomi-muted py-5">
+            {workflows.length
+              ? "No matching workflows."
+              : "Create your first workflow or choose a template to get started."}
+          </p>
+        )}
+      </div>
+    </>
+  );
+}
+
+const inputTypes: WorkflowInput["type"][] = [
+  "wallet",
+  "token",
+  "chain",
+  "amount",
+  "number",
+  "text",
+];
+export function Write({
+  initial,
+  close,
+  done,
+}: {
+  initial?: Workflow;
+  close: () => void;
+  done: (workflow: Workflow) => void;
+}) {
+  const [name, setName] = useState(initial?.name ?? "");
+  const [body, setBody] = useState(initial?.body ?? "");
+  const [inputs, setInputs] = useState(initial?.inputs ?? []);
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  const { account } = useAomiRuntime();
+  const save = async () => {
+    if (busy) return;
+    if (inputs.length > 24) {
+      setError("Use up to 24 inputs.");
+      return;
+    }
+    if (
+      inputs.some(
+        (i, index) =>
+          !i.name.trim() ||
+          inputs.findIndex(
+            (v) => v.name.trim().toLowerCase() === i.name.trim().toLowerCase(),
+          ) !== index,
+      )
+    ) {
+      setError("Give each input a unique name.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    const fields: Omit<WorkflowDraft, "id" | "version"> = {
+      name: name.trim(),
+      body: body.trim(),
+      description: body.trim().split("\n")[0].slice(0, 100),
+      kind: "instructions",
+      packages: initial?.packages,
+      inputs: inputs.map((i) => ({ ...i, name: i.name.trim() })),
+    };
+    const draft: WorkflowDraft = initial
+      ? { ...fields, id: initial.id, version: initial.version }
+      : fields;
+    try {
+      done(await account.saveWorkflow(draft));
+    } catch (e) {
+      setError(workflowError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog
+      title={initial ? "Edit workflow" : "New workflow"}
+      description="Instructions · Private"
+      leading={<Mark name={name} />}
+      close={close}
+      actions={
+        <>
+          <AomiButton onClick={close}>Cancel</AomiButton>
+          <AomiButton
+            variant="primary"
+            disabled={!name.trim() || !body.trim() || busy}
+            onClick={save}
+          >
+            {busy ? "Saving…" : "Save"}
+          </AomiButton>
+        </>
+      }
+    >
+      <Field label="Name">
+        <input
+          className={fieldClass}
+          value={name}
+          maxLength={80}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Morning brief"
+        />
+      </Field>
+      <Field label="Instructions">
+        <textarea
+          className={cn(fieldClass, "min-h-32 resize-y")}
+          value={body}
+          maxLength={8000}
+          onChange={(e) => setBody(e.target.value)}
+          placeholder="Summarize my holdings and flag changes in debt."
+        />
+      </Field>
+      <div className="flex items-center justify-between">
+        <span className="type-meta text-aomi-muted">Inputs · Optional</span>
+        <PillMenu
+          align="end"
+          trigger={
+            <>
+              <PlusIcon size={14} /> Add input
+            </>
+          }
+          contentClassName="w-40 p-1"
+          className="h-7"
+          onChange={(type) => {
+            const names = new Set(inputs.map((i) => i.name));
+            let name = type;
+            for (let i = 2; names.has(name); i++) name = type + "_" + i;
+            setInputs([
+              ...inputs,
+              { name, type: type as WorkflowInput["type"] },
+            ]);
+          }}
+        >
+          {(select) => (
+            <>
+              {inputTypes.map((t) => (
+                <button
+                  type="button"
+                  key={t}
+                  className="aomi-menu-row type-row w-full px-3 py-2 text-left capitalize"
+                  onClick={() => select(t)}
+                >
+                  {t}
+                </button>
+              ))}
+            </>
+          )}
+        </PillMenu>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {inputs.map((input, i) => (
+          <span
+            key={i}
+            className="bg-aomi-surface-2 rounded-control type-meta inline-flex max-w-full items-center gap-1 px-2 py-1.5"
+          >
+            <span className="text-aomi-muted">{input.type}</span>
+            <input
+              aria-label={"Input " + (i + 1) + " name"}
+              className="rounded-chip min-w-0 max-w-32 bg-transparent px-1 font-medium"
+              size={Math.max(4, input.name.length)}
+              maxLength={64}
+              value={input.name}
+              onChange={(e) =>
+                setInputs(
+                  inputs.map((x, j) =>
+                    j === i ? { ...x, name: e.target.value } : x,
+                  ),
+                )
+              }
+            />
+            <button
+              type="button"
+              aria-label={"Remove " + input.name}
+              onClick={() => setInputs(inputs.filter((_, idx) => idx !== i))}
+            >
+              <XIcon size={13} />
+            </button>
+          </span>
+        ))}
+      </div>
+      <p className="type-meta text-aomi-muted">
+        Choose input values at run time or when you schedule.{" "}
+        {initial && "Existing schedules stay pinned to their current version."}
+      </p>
+      {error && (
+        <p role="alert" className="text-aomi-danger">
+          {error}
+        </p>
+      )}
+    </Dialog>
+  );
+}

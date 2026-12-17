@@ -113,7 +113,11 @@ export const buildTraceItems = <
         });
         return;
       }
-      if (part.toolName === "task") {
+      if (
+        part.toolName === "task" ||
+        part.toolName === "run_program" ||
+        part.toolName === "run_workflow"
+      ) {
         const resultAgentIds = taskResultAgentIds(part.result);
         const callId = part.toolCallId ?? `task-${i}`;
         // Batch children use <tool call>:<one-based index> on the wire.

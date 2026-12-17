@@ -482,3 +482,21 @@ describe("isFailedResult", () => {
     expect(isFailedResult('{"error": "rpc down","data":"abc')).toBe(true);
   });
 });
+
+it("reconciles live program steps with the single persisted program call", () => {
+  const program = { ...run(), agentId: "program:call-1" };
+  const part = {
+    type: "tool-call" as const,
+    argsText: "{}",
+    args: {},
+    toolName: "run_program",
+    toolCallId: program.callId,
+    result: { agent_id: program.agentId, steps: [{ tool: "read", ok: true }] },
+  };
+  expect(buildTraceItems([part], [program])).toMatchObject([
+    { kind: "agent", agentId: program.agentId, run: program, tool: part },
+  ]);
+  expect(buildTraceItems([part], [])).toMatchObject([
+    { kind: "agent", agentId: program.agentId, tool: part },
+  ]);
+});

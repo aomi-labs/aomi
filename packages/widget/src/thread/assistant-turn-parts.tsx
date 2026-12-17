@@ -68,7 +68,10 @@ function turnDelegations(
 ) {
   const represented = new Set(
     parts.flatMap((part) =>
-      part.type === "tool-call" && part.toolName === "task"
+      part.type === "tool-call" &&
+      (part.toolName === "task" ||
+        part.toolName === "run_program" ||
+        part.toolName === "run_workflow")
         ? [part.toolCallId]
         : [],
     ),

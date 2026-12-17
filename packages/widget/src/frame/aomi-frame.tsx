@@ -303,7 +303,7 @@ const Header: FC<HeaderProps> = ({
   const portfolioOpen = useOptionalPortfolio()?.open ?? false;
   const scheduledPage = useContext(ScheduledContext)?.page;
   const currentTitle = scheduledPage
-    ? "Scheduled"
+    ? "Workflows"
     : portfolioOpen
       ? "Portfolio"
       : meta?.title && meta.title !== "New Chat"

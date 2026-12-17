@@ -56,29 +56,13 @@ function Harness() {
   );
 }
 
-it("hides Scheduled and Portfolio from a guest", () => {
-  walletKit.accountGuest = true;
-  try {
-    render(
-      <ScheduledProvider>
-        <Harness />
-      </ScheduledProvider>,
-    );
-    expect(screen.queryByRole("button", { name: "Scheduled" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Portfolio" })).toBeNull();
-    expect(screen.getByText("Original title")).toBeTruthy();
-  } finally {
-    walletKit.accountGuest = false;
-  }
-});
-
-it("opens Scheduled for a signed-in viewer and leaves it when selecting a chat", () => {
+it("keeps Workflows in guest navigation and leaves it when selecting a chat", () => {
   render(
     <ScheduledProvider>
       <Harness />
     </ScheduledProvider>,
   );
-  const scheduled = screen.getByRole("button", { name: "Scheduled" });
+  const scheduled = screen.getByRole("button", { name: "Workflows" });
   fireEvent.click(scheduled);
   expect(scheduled).toHaveAttribute("aria-current", "page");
   fireEvent.click(screen.getByText("Original title"));

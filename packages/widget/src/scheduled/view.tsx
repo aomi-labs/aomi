@@ -12,6 +12,8 @@ import {
   useDisplayQuery,
   projectAssistantMessages,
 } from "@aomi-labs/react";
+import { Hub } from "./hub";
+import { Dialog, workflowError } from "./workflows";
 import { useWalletPicker } from "@/wallet/picker/wallet-picker-context";
 import { AomiButton } from "@/ui/aomi/button";
 import { ListGroup, ListRow } from "@/ui/aomi/list-group";
@@ -53,7 +55,7 @@ function SignInPrompt() {
   return (
     <div className="flex flex-col items-start gap-3">
       <p className="text-aomi-muted type-row">
-        Sign in to see your scheduled tasks, watches, and reports.
+        Sign in to manage your private workflows, schedules and runs.
       </p>
       <AomiButton onClick={() => openPicker()}>Sign in</AomiButton>
     </div>
@@ -67,11 +69,14 @@ export function ScheduledView({
   error,
   id,
   run,
+  owner,
+  workflow,
 }: ScheduledViewProps) {
   const { open, close, refresh } = useContext(ScheduledContext)!;
   const [filter, setFilter] = useState<(typeof filters)[number]>("All");
   const task = tasks?.find((t) => t.id === id);
   const visible = (tasks ?? []).filter((t) => {
+    if (t.manual) return false;
     switch (filter) {
       case "Recurring":
         return !t.retired && t.kind === "cron" && !!t.recurrence_seconds;
@@ -84,74 +89,94 @@ export function ScheduledView({
     }
   });
   return (
-    <div className="text-aomi-fg min-h-0 flex-1 overflow-y-auto">
-      <div className="@lg:p-8 mx-auto flex max-w-3xl flex-col gap-5 p-4">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="type-section">
-            {run ? "Run thread" : id ? "Task details" : "Scheduled tasks"}
-          </h2>
-          <AomiButton
-            variant="ghost"
-            onClick={() => (run ? open(id) : id ? open() : close())}
-          >
-            {run ? "Back to task" : id ? "All tasks" : "Back to chat"}
-          </AomiButton>
-        </div>
+    <div className="text-aomi-fg @container min-h-0 flex-1 overflow-y-auto">
+      <div className="@lg:p-8 mx-auto flex max-w-[920px] flex-col gap-5 p-4">
         {!signedIn ? (
-          <SignInPrompt />
-        ) : run ? (
-          <RunThread id={run} />
-        ) : error ? (
-          <Retry retry={refresh} />
-        ) : !tasks && !id ? (
-          <p role="status">Loading tasks…</p>
-        ) : id ? (
-          task ? (
-            <TaskDetail key={task.id} task={task} />
-          ) : fetching ? (
-            <p role="status">Loading task…</p>
-          ) : (
-            <p>This task is no longer available.</p>
-          )
-        ) : (
           <>
-            <div className="overflow-x-auto">
-              <Segmented
-                label="Scheduled tasks"
-                value={filter}
-                onChange={setFilter}
-                options={filters.map((value) => ({ value, label: value }))}
-              />
-            </div>
-            {!visible.length ? (
-              <p className="text-aomi-muted type-row">
-                {tasks?.length
-                  ? "No tasks match this filter."
-                  : "No scheduled tasks yet. Ask Aomi in chat to schedule a task or watch a condition."}
-              </p>
-            ) : (
-              <ListGroup>
-                {visible.map((t) => (
-                  <button
-                    type="button"
-                    className="hover:bg-aomi-surface w-full cursor-pointer text-left"
-                    key={t.id}
-                    onClick={() => open(t.id)}
-                  >
-                    <ListRow
-                      title={t.intent || "Untitled task"}
-                      description={
-                        t.kind === "condition"
-                          ? t.condition_summary || "Condition watch"
-                          : cadence(t.recurrence_seconds)
-                      }
-                      trailing={<TaskStatus task={t} />}
-                    />
-                  </button>
-                ))}
-              </ListGroup>
-            )}
+            <h2 className="type-title-page">Workflows</h2>
+            <SignInPrompt />
+            <AomiButton className="self-start" variant="ghost" onClick={close}>
+              Back to chat
+            </AomiButton>
           </>
+        ) : (
+          <Hub
+            key={owner}
+            page={{
+              signedIn,
+              tasks,
+              fetching,
+              error,
+              id,
+              run,
+              owner,
+              workflow,
+            }}
+            runThread={(id) => <RunThread id={id} />}
+            schedules={
+              error ? (
+                <Retry retry={refresh} />
+              ) : !tasks && !id ? (
+                <p role="status">Loading tasks…</p>
+              ) : (
+                <>
+                  {id &&
+                    (task ? (
+                      <Dialog
+                        title={task.intent || "Schedule"}
+                        description="Schedule"
+                        close={() => open()}
+                      >
+                        <TaskDetail key={task.id} task={task} />
+                      </Dialog>
+                    ) : fetching ? (
+                      <p role="status">Loading task…</p>
+                    ) : (
+                      <p>This task is no longer available.</p>
+                    ))}
+                  <div className="overflow-x-auto">
+                    <Segmented
+                      label="Scheduled tasks"
+                      value={filter}
+                      onChange={setFilter}
+                      options={filters.map((value) => ({
+                        value,
+                        label: value,
+                      }))}
+                    />
+                  </div>
+                  {!visible.length ? (
+                    <p className="text-aomi-muted type-row">
+                      {tasks?.some((t) => !t.manual)
+                        ? "No tasks match this filter."
+                        : "No scheduled tasks yet. Ask Aomi in chat to schedule a task or watch a condition."}
+                    </p>
+                  ) : (
+                    <ListGroup>
+                      {visible.map((t) => (
+                        <button
+                          type="button"
+                          className="hover:bg-aomi-surface w-full cursor-pointer text-left"
+                          key={t.id}
+                          onClick={() => open(t.id)}
+                        >
+                          <ListRow
+                            title={t.intent || "Untitled task"}
+                            description={
+                              t.kind === "condition"
+                                ? t.condition_summary || "Condition watch"
+                                : cadence(t.recurrence_seconds)
+                            }
+                            trailing={<TaskStatus task={t} />}
+                          />
+                        </button>
+                      ))}
+                    </ListGroup>
+                  )}
+                </>
+              )
+            }
+          />
         )}
       </div>
     </div>
@@ -169,6 +194,7 @@ function Retry({ retry }: { retry: () => void }) {
 function TaskDetail({ task }: { task: ScheduledThreadView }) {
   const { open, refresh } = useContext(ScheduledContext)!;
   const { account } = useAomiRuntime();
+  const [toggle, toggling] = useState("");
   const [removal, setRemoval] = useState<"confirm" | "busy" | "failed">();
   const { data, isError, refetch } = useDisplayQuery({
     resource: "scheduled",
@@ -209,13 +235,32 @@ function TaskDetail({ task }: { task: ScheduledThreadView }) {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="type-section line-clamp-2 break-words">{task.intent}</h3>
+        <AomiButton variant="ghost" onClick={() => open()}>
+          All tasks
+        </AomiButton>
         <TaskStatus task={task} />
       </div>
       {task.condition_summary && (
         <p className="text-aomi-muted type-meta">
           Condition: {task.condition_summary}
         </p>
+      )}
+      {task.workflow_id && (
+        <div className="type-meta text-aomi-muted">
+          <p>
+            Workflow v{task.workflow_version} ·{" "}
+            {task.permission === "automatic"
+              ? "Automatic"
+              : task.permission === "read"
+                ? "Read only"
+                : "Ask first"}
+          </p>
+          {Object.entries(task.inputs ?? {}).map(([name, value]) => (
+            <p className="break-words" key={name}>
+              {name} · {value}
+            </p>
+          ))}
+        </div>
       )}
       {latest && (
         <ListGroup>
@@ -237,9 +282,45 @@ function TaskDetail({ task }: { task: ScheduledThreadView }) {
           {data.map((run) => runRow(run))}
         </ListGroup>
       )}
-      <h3 className="type-section">Original instructions</h3>
-      <p className="type-row whitespace-pre-wrap break-words">{task.intent}</p>
+      {task.workflow_id ? (
+        <AomiButton
+          onClick={() =>
+            open(
+              undefined,
+              undefined,
+              task.workflow_id + "@" + task.workflow_version,
+            )
+          }
+        >
+          View workflow
+        </AomiButton>
+      ) : (
+        <>
+          <h3 className="type-section">Original instructions</h3>
+          <p className="type-row whitespace-pre-wrap break-words">
+            {task.intent}
+          </p>
+        </>
+      )}
       <div className="flex flex-wrap items-center gap-2">
+        {!task.retired && !removal && (
+          <AomiButton
+            disabled={toggle === "busy"}
+            onClick={async () => {
+              toggling("busy");
+              try {
+                await account.pauseScheduled(task.id, !task.paused);
+                refresh();
+                open();
+              } catch (e) {
+                toggling(workflowError(e));
+              }
+            }}
+          >
+            {task.paused ? "Resume" : "Pause"}
+          </AomiButton>
+        )}
+        {toggle && toggle !== "busy" && <p role="alert">{toggle}</p>}
         {removal && (
           <AomiButton
             disabled={removal === "busy"}

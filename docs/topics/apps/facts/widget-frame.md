@@ -53,8 +53,8 @@ React chat widget and for first-party host composition.
   guests see a sign-in prompt) redeems a private package code through
   `POST /api/account/packages/activate`; the code is never stored. The package
   then turns on, a not verified one after its notice.
-- Scheduled and Portfolio share the frame header and main content area.
-  Both keep the chat mounted so a draft survives navigation. Scheduled
+- Workflows and Portfolio share the frame header and main content area.
+  Both keep the chat mounted so a draft survives navigation. Workflows
   stays visible while the account loads and when signed out. Only signed-in
   users fetch tasks, run history, and reports. Guests can sign in from the page.
 - The Portal passes `portfolio="api"` to `AomiFrame.Root`. Omitting the prop

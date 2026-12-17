@@ -39,7 +39,7 @@ import {
 } from "./trace-burst";
 import { Fold, Swap, useFlip } from "./trace-motion";
 import { holdStill } from "./use-follow";
-import { WorkingAgent, agentStepCount } from "./working-agent";
+import { WorkingAgent, agentStepCount, transcriptAgent } from "./working-agent";
 
 /** Interstitial prose and tool progress share one chronological trace. */
 
@@ -57,7 +57,9 @@ type TraceItem = TraceRow<DisplayToolPart, TaskRunState>;
 
 /** Child steps an agent row contributes to the header step count. */
 const childStepCount = (item: TraceItem): number =>
-  item.kind === "agent" ? agentStepCount(item.run) : 0;
+  item.kind === "agent"
+    ? agentStepCount(item.run ?? transcriptAgent(item.agentId, item.tool))
+    : 0;
 
 /** No news for this long and the header says so. */
 const QUIET_MS = 8_000;
