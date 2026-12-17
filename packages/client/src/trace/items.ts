@@ -154,11 +154,7 @@ export const buildTraceItems = <
           typeof result === "object" &&
           "source_call_id" in result &&
           typeof result.source_call_id === "string" &&
-          !isFailedResult(result) &&
-          part.display?.result?.kind !== "problem" &&
-          !part.display?.chips.some(
-            (chip) => chip.kind === "status" && chip.status === "failed",
-          )
+          !isFailedStep(part.display, result)
         ) {
           const producer = items.findLast(
             (item) =>
@@ -217,6 +213,19 @@ export const buildTraceItems = <
 
   return items;
 };
+
+export function isFailedStep(
+  display: TraceToolPart["display"],
+  result: unknown,
+) {
+  return (
+    isFailedResult(result) ||
+    display?.result?.kind === "problem" ||
+    display?.chips.some(
+      (chip) => chip.kind === "status" && chip.status === "failed",
+    )
+  );
+}
 
 /** A clipped serialized answer that opens with `"is_error": true` or an
  * `"error"` that is not null, false or empty. */

@@ -102,6 +102,7 @@ export type AomiRuntimeApi = {
         chainId?: number;
     }) => Promise<AomiSimulateResponse["result"]>;
     events: readonly Event_2[];
+    turnId?: string | null;
     turnState?: TurnState;
 };
 

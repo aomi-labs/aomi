@@ -60,6 +60,16 @@ function toStep(item: BurstItem, wallets: TraceAttribution["wallets"]): Step {
         tool.result,
         wallets,
       );
+      const reads = item.reads && readOutputDetail(item.reads);
+      if (reads && view.display?.details?.length) {
+        view.display = {
+          ...view.display,
+          details: [
+            ...view.display.details,
+            { label: "Tool output", value: reads },
+          ],
+        };
+      }
       return {
         item,
         view,
@@ -67,16 +77,10 @@ function toStep(item: BurstItem, wallets: TraceAttribution["wallets"]): Step {
         argsText: view.portfolio
           ? undefined
           : traceArgs(tool.toolName, tool.argsText),
-        detailText: item.reads
-          ? [
-              !view.portfolio && toDetailString(tool.result),
-              readOutputDetail(item.reads),
-            ]
-              .filter(Boolean)
-              .join("\n\n")
-          : done && !view.portfolio
-            ? toDetailString(tool.result)
-            : undefined,
+        detailText:
+          [done && !view.portfolio && toDetailString(tool.result), reads]
+            .filter(Boolean)
+            .join("\n\n") || undefined,
       };
     }
     case "read": {
@@ -150,7 +154,8 @@ function leadOf(rows: readonly TraceRow<Step>[]) {
   const failure = rows.findLast((row, index) => {
     if (row.kind !== "step" || row.step.view.outcome !== "failed") return false;
     const { item } = row.step;
-    if (item.kind !== "tool") return true;
+    if (item.kind !== "tool" || row.step.view.icon === "glyph:sign")
+      return true;
     const { argsText } = item.tool;
     if (
       !argsText ||

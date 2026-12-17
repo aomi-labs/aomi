@@ -122,7 +122,11 @@ export class FakeAgentBackend {
   }
 
   /** Append delayed events to the admitted turn. Poll and SSE use one ledger. */
-  appendTurnEvents(sessionId: string, bodies: readonly EventBody[]): EventPage {
+  appendTurnEvents(
+    sessionId: string,
+    bodies: readonly EventBody[],
+    callbacks: readonly { turn: string; content: string }[] = [],
+  ): EventPage {
     const thread = this.threads.get(sessionId);
     if (!thread?.activeTurn) throw new Error("No active fixture turn");
     const cursor = this.sequence;
@@ -136,29 +140,7 @@ export class FakeAgentBackend {
         break;
       }
     }
-    const page = this.page(thread, cursor);
-    this.publish(sessionId, { event: "page", data: page });
-    return page;
-  }
-
-  /** Terminal callbacks keep their own turn IDs in the original session. */
-  finishWithCallbacks(
-    sessionId: string,
-    operationIds: string[],
-    content: string,
-  ) {
-    const thread = this.threads.get(sessionId);
-    if (!thread?.activeTurn) throw new Error("No active fixture turn");
-    const cursor = this.sequence;
-    thread.events.push(
-      this.envelope(thread.activeTurn, {
-        type: "turn_state_changed",
-        state: "complete",
-      }),
-    );
-    thread.activeTurn = null;
-    for (const id of operationIds) {
-      const turn = `broadcast-terminal:${id}`;
+    for (const { turn, content } of callbacks) {
       thread.events.push(
         this.envelope(turn, {
           type: "message",
@@ -169,7 +151,9 @@ export class FakeAgentBackend {
         this.envelope(turn, { type: "turn_state_changed", state: "complete" }),
       );
     }
-    this.publish(sessionId, { event: "page", data: this.page(thread, cursor) });
+    const page = this.page(thread, cursor);
+    this.publish(sessionId, { event: "page", data: page });
+    return page;
   }
 
   seed(thread: SeedThread): void {

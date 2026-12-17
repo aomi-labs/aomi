@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { selectTaskRuns } from "@aomi-labs/react";
 import type { ToolCallMessagePart } from "@assistant-ui/react";
 
 const state = vi.hoisted(() => ({
@@ -810,33 +811,6 @@ it("keeps earlier work under one child when it resumes, without folding across a
     events,
     taskRuns: {},
   };
-  const previous = Object.fromEntries(
-    ["one", "two", "three"].map((id) => [
-      id,
-      {
-        agentId: id,
-        callId: id,
-        turnId: "t",
-        label: id,
-        status: "completed",
-        startedAt: 1,
-        steps: [],
-        agent: "test",
-      },
-    ]),
-  ) as unknown as Parameters<typeof turnParts>[0]["taskRuns"];
-  for (const messageId of ["placeholder", "turn:next"]) {
-    expect(
-      turnParts({
-        ...input,
-        messageId,
-        isLast: true,
-        running: true,
-        content: [],
-        taskRuns: previous,
-      }).traceItems,
-    ).toEqual([]);
-  }
   const placeholder = {
     ...input,
     messageId: "placeholder",
@@ -844,22 +818,18 @@ it("keeps earlier work under one child when it resumes, without folding across a
     running: true,
     isLast: true,
     turnState: "processing",
-    taskRuns: previous,
-    events: [
-      {
-        type: "turn_state_changed",
-        state: "processing",
-        turn_id: "t",
-        event_id: "ack",
-        occurred_at: 100,
-        sequence: 1,
-      } as const,
-    ],
+    taskRuns: selectTaskRuns(events),
   };
-  expect(turnParts({ ...placeholder, isSubmitting: true }).traceItems).toEqual(
-    [],
-  );
-  expect(turnParts(placeholder).traceItems).toHaveLength(3);
+  expect(turnParts(placeholder).traceItems).toEqual([]);
+  expect(
+    turnParts({ ...placeholder, activeTurnId: "next" }).traceItems,
+  ).toEqual([]);
+  expect(
+    turnParts({ ...placeholder, messageId: "turn:next" }).traceItems,
+  ).toEqual([]);
+  expect(
+    turnParts({ ...placeholder, activeTurnId: "t" }).traceItems,
+  ).toHaveLength(1);
   expect(turnParts(input).traceItems).toMatchObject([
     {
       kind: "agent",

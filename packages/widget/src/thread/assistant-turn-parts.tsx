@@ -54,7 +54,7 @@ export type TurnInput = {
   turnState: string | undefined;
   events: readonly Event[];
   taskRuns: Readonly<Record<string, TaskRunState>>;
-  isSubmitting?: boolean;
+  activeTurnId?: string;
 };
 
 type TracePart = TextMessagePart | DisplayToolPart;
@@ -73,13 +73,12 @@ function turnDelegations(
         : [],
     ),
   );
-  // An optimistic assistant placeholder can be last before the next
-  // user event arrives. The live selector still belongs to the old turn.
+  const hasCall = (id: string) =>
+    represented.has(id) || represented.has(id.replace(/:\d+$/, ""));
+  const belongs = (id: string) =>
+    id === turnId || continuationTurnIds.includes(id);
   const delegations = Object.values(taskRuns).filter((run) =>
-    run.turnId
-      ? run.turnId === turnId || continuationTurnIds.includes(run.turnId)
-      : represented.has(run.callId) ||
-        represented.has(run.callId.replace(/:\d+$/, "")),
+    run.turnId ? belongs(run.turnId) : hasCall(run.callId),
   );
   // The live selector keeps only the newest invocation of a child. Recover
   // earlier attempts from their own call's events, including batch members.
@@ -94,19 +93,9 @@ function turnDelegations(
         event.type !== "task_phase"
       )
         continue;
-      if (
-        turnId &&
-        event.turn_id &&
-        event.turn_id !== turnId &&
-        !continuationTurnIds.includes(event.turn_id)
-      )
-        continue;
+      if (turnId && event.turn_id && !belongs(event.turn_id)) continue;
       const id = event.call_id;
-      if (
-        known.has(id) ||
-        !(represented.has(id) || represented.has(id.replace(/:\d+$/, "")))
-      )
-        continue;
+      if (known.has(id) || !hasCall(id)) continue;
       const group = calls.get(id) ?? [];
       group.push(event);
       calls.set(id, group);
@@ -169,7 +158,7 @@ export function turnParts({
   turnState,
   events,
   taskRuns,
-  isSubmitting,
+  activeTurnId,
 }: TurnInput) {
   // A follow-up splits a turn: the work above it is a closed segment.
   const closed = metadata?.aomiTraceClosedAt !== undefined;
@@ -311,21 +300,12 @@ export function turnParts({
     }
     return showToolStep(part.toolName, part.display, part.result) ? [part] : [];
   });
-  // Before the first transcript part, assistant-ui uses a placeholder
-  // without a turn ID. Only a live, acknowledged turn may supply its runs.
-  const processing =
-    !turnId && isLast && !isSubmitting && turnState === "processing"
-      ? events.findLast((event) => event.type === "turn_state_changed")
-      : undefined;
+  // A placeholder has no transcript ID. Never borrow the last ledger turn.
   const delegations = turnDelegations(
     traceParts,
     isLast ? taskRuns : {},
     events,
-    turnId ??
-      (processing?.type === "turn_state_changed" &&
-      processing.state === "processing"
-        ? (processing.turn_id ?? undefined)
-        : undefined),
+    turnId ?? (isLast && turnState === "processing" ? activeTurnId : undefined),
     continuationTurnIds,
   );
   const traceItems = traceWithRetries(traceParts, delegations);
@@ -381,7 +361,9 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
     running,
     isLast,
     turnState: runtime?.turnState,
-    isSubmitting: runtime?.isSubmitting,
+    activeTurnId: runtime?.isSubmitting
+      ? undefined
+      : (runtime?.turnId ?? undefined),
     events,
     taskRuns,
   });

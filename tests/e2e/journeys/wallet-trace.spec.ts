@@ -1,3 +1,4 @@
+import { holdingsRead } from "../fake-backend/scenarios";
 import { test, expect } from "../journey-fixture";
 import type { EventBody } from "../fake-backend/protocol";
 
@@ -22,38 +23,20 @@ test("wallet requests stay together and child runs stay with their turn", async 
   ).toBeVisible();
   const id = agent.sessions()[0]!.id;
   agent.appendTurnEvents(id, [
-    {
-      type: "tool_complete",
-      id: "portfolio",
-      call_id: "portfolio",
-      tool_name: "portfolio_read",
-      result: {},
-      display: {
-        icon: "glyph:wallet",
-        title: {
-          running: "Checking holdings",
-          done: "Checked holdings",
-          source: "host",
-        },
-        tier: 3,
-        chips: [],
-      },
-    },
-    ...calls.flatMap(({ agent_id, call_id, label }): EventBody[] => [
+    { ...holdingsRead, type: "tool_complete", result: {} },
+    ...calls.flatMap((call): EventBody[] => [
       {
         type: "task_started",
-        agent_id,
-        call_id,
-        label,
+        ...call,
         agent: "aomi/main",
         resumed: false,
       },
       {
         type: "task_completed",
-        agent_id,
-        call_id,
+        agent_id: call.agent_id,
+        call_id: call.call_id,
         status: "completed",
-        message: label,
+        message: call.label,
         staged_count: 0,
         steps: 1,
         duration_ms: 300,
@@ -84,6 +67,7 @@ test("wallet requests stay together and child runs stay with their turn", async 
             done: "Asked " + name + " USDC send",
             source: "host",
           },
+          details: [{ label: "Wallet", value: name }],
           chips: [
             {
               kind: "chain",
@@ -112,16 +96,6 @@ test("wallet requests stay together and child runs stay with their turn", async 
         slice: "First wallet",
         eof: true,
       },
-      display: {
-        icon: "glyph:tool",
-        tier: 4,
-        title: {
-          running: "Reading tool output",
-          done: "Read tool output",
-          source: "host",
-        },
-        chips: [],
-      },
     },
   ]);
   const group = widget.trace.getByText("Wallet requests", { exact: true });
@@ -140,10 +114,17 @@ test("wallet requests stay together and child runs stay with their turn", async 
     widget.trace.getByText("Awaiting signature", { exact: true }),
   ).toHaveCount(4);
   await expect(widget.trace).toContainText(tasks[0]!);
-  agent.finishWithCallbacks(
+  await widget.trace
+    .getByText("Asked Rabby 1 USDC send", { exact: true })
+    .click();
+  await expect(widget.trace).toContainText("First wallet");
+  agent.appendTurnEvents(
     id,
-    names.map((_, index) => "commit-" + index),
-    "Wallet request expired before signing.",
+    [{ type: "turn_state_changed", state: "complete" }],
+    names.map((_, index) => ({
+      turn: `broadcast-terminal:commit-${index}`,
+      content: "Wallet request expired before signing.",
+    })),
   );
   await expect(widget.replies.last()).toContainText(
     "5 wallet requests expired before signing.",
@@ -156,10 +137,7 @@ test("wallet requests stay together and child runs stay with their turn", async 
   await expect(widget.stop).toBeHidden();
   // Hold the second prompt before acknowledgement. The selector still has all
   // three completed children while the new assistant placeholder mounts.
-  let resume!: () => void;
-  const gate = new Promise<void>((resolve) => {
-    resume = resolve;
-  });
+  const { promise: gate, resolve: resume } = Promise.withResolvers<void>();
   await page.route(/\/v1\/agent\/chat(?:\/|$)/, async (route) => {
     if (route.request().method() === "POST") await gate;
     await route.fallback();
