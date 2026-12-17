@@ -10,7 +10,13 @@ vi.mock("./markdown-text", async () => {
   const { useMessagePartText } = await vi.importActual<
     typeof import("@assistant-ui/react")
   >("@assistant-ui/react");
-  return { MarkdownText: () => <span>{useMessagePartText().text}</span> };
+  return {
+    MarkdownText: ({ reply }: { reply?: boolean }) => (
+      <span data-reply={reply ? "true" : undefined}>
+        {useMessagePartText().text}
+      </span>
+    ),
+  };
 });
 
 import {
@@ -944,4 +950,39 @@ it("keeps the saved name on a workflow with a nested task result", () => {
     agent: "workflow",
     status: "completed",
   });
+});
+
+it("renders child notes as replies only inside program and workflow runs", () => {
+  const steps = [{ kind: "note" as const, text: "Checked {{x}}", childSeq: 1 }];
+  const replies = (run: TaskRunState, tool?: ToolCallMessagePart): number => {
+    const { container, unmount } = render(
+      <ChatViewContext.Provider
+        value={{ threadId: "chat", store: createChatViewStore() }}
+      >
+        <WorkingAgent
+          viewKey={run.callId}
+          agentId={run.agentId}
+          run={run}
+          tool={tool}
+          active={false}
+          animate={false}
+        />
+      </ChatViewContext.Provider>,
+    );
+    fireEvent.click(container.querySelector(".aui-working-agent-header")!);
+    const count = container.querySelectorAll("[data-reply]").length;
+    unmount();
+    return count;
+  };
+  expect(replies(makeRun({ status: "completed", steps }))).toBe(0);
+  expect(
+    replies(makeRun({ status: "completed", steps }), {
+      type: "tool-call",
+      toolName: "run_workflow",
+      toolCallId: "call-1",
+      args: {},
+      argsText: "{}",
+      result: { workflow_name: "Brief", status: "completed" },
+    } as ToolCallMessagePart),
+  ).toBe(1);
 });

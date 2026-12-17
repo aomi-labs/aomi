@@ -5,6 +5,16 @@ export function runOutcome(run: ScheduledRun): "success" | "failure" | null {
   return run.status === "complete" ? "success" : "failure";
 }
 
+/** How a run or schedule's permission reads everywhere in Workflows. */
+export const permissionLabel = (mode: string) =>
+  mode === "read"
+    ? "Read only"
+    : mode === "automatic"
+      ? "Automatic"
+      : mode === "prepare"
+        ? "Prepare for chat"
+        : "Ask first";
+
 export function localTime(seconds: number) {
   return new Date(seconds * 1000).toLocaleString(undefined, {
     month: "short",

@@ -81,7 +81,8 @@ export type WorkflowRun = ScheduledRun & {
   workflow_version?: number | null;
   name: string;
   inputs: Record<string, string>;
-  permission: string;
+  /** Absent for a plain scheduled run, which follows the wallet's own signing mode. */
+  permission?: string | null;
   source: "chat" | "manual" | "schedule";
   steps: {
     label: string;

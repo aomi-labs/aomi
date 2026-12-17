@@ -20,7 +20,7 @@ import { ListGroup, ListRow } from "@/ui/aomi/list-group";
 import { StatusPill, Tag } from "@/ui/aomi/status-pill";
 import { Segmented } from "@/ui/aomi/segmented";
 import { ScheduledContext, type ScheduledViewProps } from "./frame";
-import { cadence, localTime, runOutcome } from "./model";
+import { cadence, localTime, permissionLabel, runOutcome } from "./model";
 
 const filters = ["All", "Time", "Condition", "Finished"] as const;
 
@@ -248,9 +248,6 @@ function TaskDetail({ task }: { task: ScheduledThreadView }) {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <AomiButton variant="ghost" onClick={() => open()}>
-          All tasks
-        </AomiButton>
         <TaskStatus task={task} />
       </div>
       {task.condition_summary && (
@@ -277,11 +274,7 @@ function TaskDetail({ task }: { task: ScheduledThreadView }) {
         <div className="type-meta text-aomi-muted">
           <p>
             Workflow v{task.workflow_version} ·{" "}
-            {task.permission === "automatic"
-              ? "Automatic"
-              : task.permission === "read"
-                ? "Read only"
-                : "Ask first"}
+            {permissionLabel(task.permission ?? "")}
           </p>
           {Object.entries(task.inputs ?? {}).map(([name, value]) => (
             <p className="break-words" key={name}>

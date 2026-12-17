@@ -33,7 +33,7 @@ import {
   workflowError,
   type Ask,
 } from "./workflows";
-import { localTime } from "./model";
+import { localTime, permissionLabel } from "./model";
 
 const selectClass = "rounded-control type-row h-10 w-full justify-between px-3";
 type Frequency = "Once" | "Daily" | "Weekly";
@@ -72,61 +72,45 @@ export function nextTrigger(
     throw new Error("Choose a valid time in the future.");
   return Math.floor(target.getTime() / 1000);
 }
-export function Launch({
-  workflow,
-  schedules,
-  scheduled,
-  close,
-  back,
-  ask,
-  done,
-}: {
-  workflow: Workflow;
-  schedules: ScheduledThreadView[];
-  scheduled: boolean;
-  close: () => void;
-  back: () => void;
-  ask: Ask;
-  done: (id: string) => void;
-}) {
-  const { account } = useAomiRuntime();
-  const kit = useAomiWalletKit();
-  const networks = useWorkflowNetworks();
-  const [symbols, setSymbols] = useState<Record<string, string>>({});
-  const [values, setValues] = useState<Record<string, string>>({});
+
+type Networks = ReturnType<typeof useWorkflowNetworks>;
+type Permission = WorkflowBinding["permission"];
+
+function useScheduleForm() {
   const [trigger, setTrigger] = useState<"Time" | "Condition">("Time");
   const [frequency, setFrequency] = useState<Frequency>("Daily");
-  const [date, setDate] = useState(""),
-    [time, setTime] = useState("08:00"),
-    [day, setDay] = useState(1);
+  const [date, setDate] = useState("");
+  const [time, setTime] = useState("08:00");
+  const [day, setDay] = useState(1);
   const [reuse, setReuse] = useState<ScheduledThreadView>();
   const [repeat, setRepeat] = useState<"Once" | "Recurring">("Once");
-  const [mode, setMode] = useState<WorkflowBinding["permission"]>("read");
-  const [review, setReview] = useState<WorkflowBinding | WorkflowSchedule>();
-  const [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
-  const chainFields = workflow.inputs.filter((i) => i.type === "chain");
-  const chainKey = chainFields.length === 1 ? chainFields[0]?.name : undefined;
-  const chain = chainKey ? (values[chainKey] ?? "") : undefined;
-  const scriptsCanSign = scheduled && workflow.kind === "script";
-  const byCondition = scheduled && trigger === "Condition";
-  const compose = byCondition && !reuse?.condition_program;
-  const previous = schedules.filter(
-    (t) =>
-      t.workflow_id === workflow.id &&
-      t.workflow_version === workflow.version &&
-      t.kind === "condition" &&
-      !!t.condition_program,
-  );
-  function composeCondition() {
-    ask(
-      "Compose a read-only condition program using live reads for workflow " +
-        workflow.id +
-        " (version " +
-        workflow.version +
-        "). Ask for missing inputs and show me the program before scheduling. Run it when ",
-    );
-  }
+  return {
+    trigger,
+    setTrigger,
+    frequency,
+    setFrequency,
+    date,
+    setDate,
+    time,
+    setTime,
+    day,
+    setDay,
+    reuse,
+    setReuse,
+    repeat,
+    setRepeat,
+  };
+}
+type ScheduleForm = ReturnType<typeof useScheduleForm>;
+
+/** Linked wallets a run can bind, and what the chosen one may sign. */
+function useLaunchWallet(
+  workflow: Workflow,
+  values: Record<string, string>,
+  scriptsCanSign: boolean,
+) {
+  const { account } = useAomiRuntime();
+  const kit = useAomiWalletKit();
   const rows = kit.wallets.filter((w) => w.linked && w.linkedWalletId);
   const wallets = rows.flatMap((row) => {
     const [item] = walletPickerItems([row]);
@@ -175,6 +159,69 @@ export function Launch({
     activeAgent?.connections.some(
       (c) => c.key === "portal" && c.ask_mode === "instant",
     );
+  return {
+    wallets,
+    walletKey,
+    selected,
+    agent: !!agent,
+    checking: !!agent && access.isFetching,
+    writable,
+    automatic,
+  };
+}
+type Wallets = ReturnType<typeof useLaunchWallet>["wallets"];
+
+export function Launch({
+  workflow,
+  schedules,
+  scheduled,
+  close,
+  back,
+  ask,
+  done,
+}: {
+  workflow: Workflow;
+  schedules: ScheduledThreadView[];
+  scheduled: boolean;
+  close: () => void;
+  back: () => void;
+  ask: Ask;
+  done: (id: string) => void;
+}) {
+  const { account } = useAomiRuntime();
+  const networks = useWorkflowNetworks();
+  const [symbols, setSymbols] = useState<Record<string, string>>({});
+  const [values, setValues] = useState<Record<string, string>>({});
+  const form = useScheduleForm();
+  const { trigger, frequency, date, time, day, reuse, repeat } = form;
+  const [mode, setMode] = useState<Permission>("read");
+  const [review, setReview] = useState<WorkflowBinding | WorkflowSchedule>();
+  const [error, setError] = useState(""),
+    [busy, setBusy] = useState(false);
+  const chainFields = workflow.inputs.filter((i) => i.type === "chain");
+  const chainKey = chainFields.length === 1 ? chainFields[0]?.name : undefined;
+  const chain = chainKey ? (values[chainKey] ?? "") : undefined;
+  const scriptsCanSign = scheduled && workflow.kind === "script";
+  const byCondition = scheduled && trigger === "Condition";
+  const compose = byCondition && !reuse?.condition_program;
+  const previous = schedules.filter(
+    (t) =>
+      t.workflow_id === workflow.id &&
+      t.workflow_version === workflow.version &&
+      t.kind === "condition" &&
+      !!t.condition_program,
+  );
+  const { wallets, walletKey, selected, agent, checking, writable, automatic } =
+    useLaunchWallet(workflow, values, scriptsCanSign);
+  function composeCondition() {
+    ask(
+      "Compose a read-only condition program using live reads for workflow " +
+        workflow.id +
+        " (version " +
+        workflow.version +
+        "). Ask for missing inputs and show me the program before scheduling. Run it when ",
+    );
+  }
   const setInputValue = (name: string, value: string) => {
     const next = { ...values, [name]: value };
     // A symbol on the old network must not authorize its namesake on the new one.
@@ -187,7 +234,7 @@ export function Launch({
     if (name === walletKey) setMode("read");
     setError("");
   };
-  function bindingError(permission: WorkflowBinding["permission"]) {
+  function bindingError(permission: Permission) {
     for (const input of workflow.inputs) {
       const value = values[input.name];
       if (input.type === "chain" && !networks.some((n) => n.id === value))
@@ -221,6 +268,12 @@ export function Launch({
       )
     )
       return setError("Enter a decimal number.");
+    if (
+      workflow.inputs.some(
+        (i) => i.type === "amount" && Number(values[i.name]) <= 0,
+      )
+    )
+      return setError("Enter an amount above zero.");
     const issue = bindingError(mode);
     if (issue) return setError(issue);
     const binding: WorkflowBinding = {
@@ -284,6 +337,22 @@ export function Launch({
     : scheduled
       ? "New schedule"
       : "Run now";
+  const primary = busy ? (
+    "Submitting…"
+  ) : compose && !review ? (
+    <>
+      <AomiMark size={16} /> Compose with Aomi
+    </>
+  ) : !review ? (
+    "Review"
+  ) : !scheduled ? (
+    "Run now"
+  ) : mode === "automatic" ? (
+    "Enable and save"
+  ) : (
+    "Save schedule"
+  );
+  const resetPermission = () => setMode("read");
   return (
     <Dialog
       title={title}
@@ -307,369 +376,54 @@ export function Launch({
             disabled={busy}
             onClick={review ? submit : compose ? composeCondition : prepare}
           >
-            {busy ? (
-              "Submitting…"
-            ) : compose && !review ? (
-              <>
-                <AomiMark size={16} /> Compose with Aomi
-              </>
-            ) : !review ? (
-              "Review"
-            ) : !scheduled ? (
-              "Run now"
-            ) : mode === "automatic" ? (
-              "Enable and save"
-            ) : (
-              "Save schedule"
-            )}
+            {primary}
           </AomiButton>
         </>
       }
     >
       {review ? (
-        <>
-          <div className="bg-aomi-surface-2 rounded-card grid gap-2 p-4">
-            {"trigger_at" in review && review.trigger_at != null && (
-              <>
-                <Pair name="Trigger" value="Time" />
-                <Pair name="Starts" value={localTime(review.trigger_at)} />
-                <Pair name="Frequency" value={frequency} />
-              </>
-            )}
-            {"condition" in review && review.condition && (
-              <>
-                <Pair name="Trigger" value="Condition" />
-                <Pair
-                  name="Frequency"
-                  value={review.condition.recurring ? "Recurring" : "Once"}
-                />
-              </>
-            )}
-            {workflow.inputs.map((i) => (
-              <Pair
-                key={i.name}
-                name={i.name}
-                value={
-                  i.type === "token"
-                    ? symbols[i.name] + " · " + review.inputs[i.name]
-                    : review.inputs[i.name]
-                }
-              />
-            ))}
-            <Pair
-              name="Permission"
-              value={
-                review.permission === "automatic"
-                  ? "Automatic"
-                  : review.permission === "ask"
-                    ? "Ask first"
-                    : "Read only"
-              }
-            />
-          </div>
-          {review.permission === "automatic" && (
-            <p className="type-row flex gap-2">
-              <LightningIcon className="mt-0.5 size-4 shrink-0" />
-              Allow this version and inputs to run without asking when your
-              agent wallet allows Instant. Wallet Rules still apply at signing.
-            </p>
-          )}
-          {"condition" in review && review.condition && (
-            <>
-              <ConditionProgram program={review.condition.program} />
-              <p className="type-meta text-aomi-muted">
-                This creates a separate schedule. The original schedule stays
-                unchanged.
-              </p>
-            </>
-          )}
-          <p className="type-meta text-aomi-muted">
-            Follow progress in Runs. Each execution is isolated from chat.
-          </p>
-        </>
+        <ReviewSummary
+          review={review}
+          workflow={workflow}
+          frequency={frequency}
+          symbols={symbols}
+        />
       ) : (
         <>
           {scheduled && (
-            <>
-              <Segmented
-                label="Run when"
-                fullWidth
-                value={trigger}
-                onChange={(next) => {
-                  setTrigger(next);
-                  setMode("read");
-                  setError("");
-                }}
-                options={[
-                  {
-                    value: "Time",
-                    label: (
-                      <>
-                        <ClockIcon className="mr-1.5 size-4" />
-                        Time
-                      </>
-                    ),
-                  },
-                  {
-                    value: "Condition",
-                    label: (
-                      <>
-                        <FlowArrowIcon className="mr-1.5 size-4" />
-                        Condition
-                      </>
-                    ),
-                  },
-                ]}
-              />
-              {byCondition ? (
-                reuse?.condition_program ? (
-                  <>
-                    <div className="flex items-center justify-between">
-                      <span className="font-medium">Read-only condition</span>
-                      <AomiButton
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => {
-                          setReuse(undefined);
-                          setMode("read");
-                          setError("");
-                        }}
-                      >
-                        Change
-                      </AomiButton>
-                    </div>
-                    <ConditionProgram program={reuse.condition_program} />
-                    <Segmented
-                      label="Repeat"
-                      fullWidth
-                      value={repeat}
-                      onChange={setRepeat}
-                      options={[
-                        { value: "Once", label: "Once" },
-                        { value: "Recurring", label: "Recurring" },
-                      ]}
-                    />
-                    <p className="type-meta text-aomi-muted">
-                      {repeat === "Once"
-                        ? "Runs the first time the check returns true."
-                        : "Runs when the check first returns true. It must return false before it can trigger again."}
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <p className="text-aomi-muted">
-                      Describe what to check in chat. Aomi can read live
-                      balances, loan health or other on-chain data and show you
-                      the condition before scheduling.
-                    </p>
-                    {!!previous.length && (
-                      <div>
-                        <h4 className="type-meta text-aomi-muted mb-1">
-                          Reuse a condition from this version
-                        </h4>
-                        {previous.map((t) => (
-                          <button
-                            type="button"
-                            className="aomi-menu-row flex w-full items-center gap-2 p-2 text-left"
-                            key={t.id}
-                            onClick={() => {
-                              setReuse(t);
-                              setRepeat(
-                                t.condition_recurring ? "Recurring" : "Once",
-                              );
-                              setMode("read");
-                            }}
-                          >
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate">
-                                {t.condition_summary || t.condition_program}
-                              </span>
-                              <span className="type-meta text-aomi-muted">
-                                {localTime(t.created_at)}
-                              </span>
-                            </span>
-                            <span className="type-meta font-medium">
-                              Use condition
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </>
-                )
-              ) : (
-                <>
-                  <Segmented
-                    fullWidth
-                    label="Repeat"
-                    value={frequency}
-                    onChange={setFrequency}
-                    options={["Once", "Daily", "Weekly"].map((f) => ({
-                      value: f as Frequency,
-                      label: f,
-                    }))}
-                  />
-                  <div className="flex gap-3">
-                    {frequency === "Once" && (
-                      <Field label="Date">
-                        <input
-                          className={fieldClass}
-                          type="date"
-                          value={date}
-                          onChange={(e) => setDate(e.target.value)}
-                        />
-                      </Field>
-                    )}
-                    {frequency === "Weekly" && (
-                      <PillDropdown
-                        label="Day of week"
-                        className="rounded-control mt-6 h-10"
-                        value={String(day)}
-                        options={days.map((label, i) => ({
-                          label,
-                          id: String(i),
-                        }))}
-                        onChange={(id) => setDay(Number(id))}
-                      />
-                    )}
-                    <Field label="Local time">
-                      <input
-                        className={fieldClass}
-                        type="time"
-                        value={time}
-                        onChange={(e) => setTime(e.target.value)}
-                      />
-                    </Field>
-                  </div>
-                  {frequency !== "Once" && (
-                    <p className="type-meta text-aomi-muted">
-                      Repeats every{" "}
-                      {frequency === "Daily" ? "24 hours" : "7 days"}. Local
-                      time may shift with daylight saving.
-                    </p>
-                  )}
-                </>
-              )}
-            </>
+            <ScheduleFields
+              form={form}
+              previous={previous}
+              resetPermission={resetPermission}
+              clearError={() => setError("")}
+            />
           )}
           {!compose && (
             <>
-              {" "}
               {workflow.inputs.length > 0 && (
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {workflow.inputs.map((i) => (
-                    <div
-                      key={i.name}
-                      className={cn(
-                        "min-w-0",
-                        i.type === "wallet" && "sm:col-span-2",
-                      )}
-                    >
-                      {i.type === "wallet" ? (
-                        <>
-                          <div className="type-meta text-aomi-muted mb-1.5">
-                            {i.name}
-                          </div>
-                          {wallets.length ? (
-                            <PillDropdown
-                              label={i.name}
-                              className={selectClass}
-                              options={wallets}
-                              value={values[i.name] ?? ""}
-                              trigger={(() => {
-                                const w = wallets.find(
-                                  (w) => w.id === values[i.name],
-                                );
-                                return w ? (
-                                  <span className="flex min-w-0 items-center gap-2">
-                                    {w.leading}
-                                    <span className="truncate">{w.label}</span>
-                                    <span className="type-meta text-aomi-muted">
-                                      {w.count}
-                                    </span>
-                                  </span>
-                                ) : (
-                                  "Choose wallet"
-                                );
-                              })()}
-                              onChange={(v) => setInputValue(i.name, v)}
-                            />
-                          ) : (
-                            <p className="type-meta">
-                              Link a wallet to use this workflow.
-                            </p>
-                          )}
-                        </>
-                      ) : i.type === "token" ? (
-                        <>
-                          <div className="type-meta text-aomi-muted mb-1.5">
-                            {i.name}
-                          </div>
-                          <TokenField
-                            name={i.name}
-                            chain={chain}
-                            networks={networks}
-                            symbol={symbols[i.name]}
-                            value={values[i.name] ?? ""}
-                            onChange={(v, symbol) => {
-                              setSymbols({ ...symbols, [i.name]: symbol });
-                              setInputValue(i.name, v);
-                            }}
-                          />
-                        </>
-                      ) : i.type === "chain" ? (
-                        <>
-                          <div className="type-meta text-aomi-muted mb-1.5">
-                            {i.name}
-                          </div>
-                          <PillDropdown
-                            label={i.name}
-                            className={selectClass}
-                            options={networks}
-                            value={values[i.name] ?? "Choose network"}
-                            onChange={(v) => setInputValue(i.name, v)}
-                          />
-                        </>
-                      ) : (
-                        <Field label={i.name}>
-                          <input
-                            className={fieldClass}
-                            value={values[i.name] ?? ""}
-                            inputMode={i.type === "text" ? "text" : "decimal"}
-                            onChange={(e) =>
-                              setInputValue(i.name, e.target.value)
-                            }
-                          />
-                        </Field>
-                      )}
-                    </div>
-                  ))}
-                </div>
+                <InputFields
+                  workflow={workflow}
+                  values={values}
+                  wallets={wallets}
+                  networks={networks}
+                  chain={chain}
+                  symbols={symbols}
+                  onInput={setInputValue}
+                  onToken={(name, value, symbol) => {
+                    setSymbols({ ...symbols, [name]: symbol });
+                    setInputValue(name, value);
+                  }}
+                />
               )}
               {walletKey ? (
-                <>
-                  <Segmented
-                    label="Permission"
-                    value={mode}
-                    onChange={setMode}
-                    fullWidth
-                    options={[
-                      { value: "read", label: "Read only" },
-                      { value: "ask", label: "Ask first", disabled: !writable },
-                      ...(scriptsCanSign
-                        ? [
-                            {
-                              value: "automatic" as const,
-                              label: "Automatic",
-                              disabled: !automatic,
-                            },
-                          ]
-                        : []),
-                    ]}
-                  />
-                  <p className="type-meta text-aomi-muted flex items-center gap-2">
-                    <ShieldCheckIcon size={15} />
-                    {agent && access.isFetching
+                <PermissionField
+                  mode={mode}
+                  setMode={setMode}
+                  writable={writable}
+                  automatic={!!automatic}
+                  scriptsCanSign={scriptsCanSign}
+                  hint={
+                    checking
                       ? "Checking agent wallet access…"
                       : selected && !writable
                         ? agent
@@ -681,9 +435,9 @@ export function Launch({
                             ? "You review any action before it is sent."
                             : scriptsCanSign && !automatic
                               ? "Automatic requires an active agent wallet with Instant enabled for Aomi."
-                              : "No transactions will be signed."}
-                  </p>
-                </>
+                              : "No transactions will be signed."
+                  }
+                />
               ) : (
                 <p className="type-meta text-aomi-muted">
                   Read only. Add a wallet input to prepare transactions.
@@ -699,6 +453,404 @@ export function Launch({
         </p>
       )}
     </Dialog>
+  );
+}
+
+function ReviewSummary({
+  review,
+  workflow,
+  frequency,
+  symbols,
+}: {
+  review: WorkflowBinding | WorkflowSchedule;
+  workflow: Workflow;
+  frequency: Frequency;
+  symbols: Record<string, string>;
+}) {
+  return (
+    <>
+      <div className="bg-aomi-surface-2 rounded-card grid gap-2 p-4">
+        {"trigger_at" in review && review.trigger_at != null && (
+          <>
+            <Pair name="Trigger" value="Time" />
+            <Pair name="Starts" value={localTime(review.trigger_at)} />
+            <Pair name="Frequency" value={frequency} />
+          </>
+        )}
+        {"condition" in review && review.condition && (
+          <>
+            <Pair name="Trigger" value="Condition" />
+            <Pair
+              name="Frequency"
+              value={review.condition.recurring ? "Recurring" : "Once"}
+            />
+          </>
+        )}
+        {workflow.inputs.map((i) => (
+          <Pair
+            key={i.name}
+            name={i.name}
+            value={
+              i.type === "token"
+                ? symbols[i.name] + " · " + review.inputs[i.name]
+                : review.inputs[i.name]
+            }
+          />
+        ))}
+        <Pair name="Permission" value={permissionLabel(review.permission)} />
+      </div>
+      {review.permission === "automatic" && (
+        <p className="type-row flex gap-2">
+          <LightningIcon className="mt-0.5 size-4 shrink-0" />
+          Allow this version and inputs to run without asking when your agent
+          wallet allows Instant. Wallet Rules still apply at signing.
+        </p>
+      )}
+      {"condition" in review && review.condition && (
+        <>
+          <ConditionProgram program={review.condition.program} />
+          <p className="type-meta text-aomi-muted">
+            This creates a separate schedule. The original schedule stays
+            unchanged.
+          </p>
+        </>
+      )}
+      <p className="type-meta text-aomi-muted">
+        Follow progress in Runs. Each execution is isolated from chat.
+      </p>
+    </>
+  );
+}
+
+function ScheduleFields({
+  form,
+  previous,
+  resetPermission,
+  clearError,
+}: {
+  form: ScheduleForm;
+  previous: ScheduledThreadView[];
+  resetPermission: () => void;
+  clearError: () => void;
+}) {
+  return (
+    <>
+      <Segmented
+        label="Run when"
+        fullWidth
+        value={form.trigger}
+        onChange={(next) => {
+          form.setTrigger(next);
+          resetPermission();
+          clearError();
+        }}
+        options={[
+          {
+            value: "Time",
+            label: (
+              <>
+                <ClockIcon className="mr-1.5 size-4" />
+                Time
+              </>
+            ),
+          },
+          {
+            value: "Condition",
+            label: (
+              <>
+                <FlowArrowIcon className="mr-1.5 size-4" />
+                Condition
+              </>
+            ),
+          },
+        ]}
+      />
+      {form.trigger === "Time" ? (
+        <TimeFields form={form} />
+      ) : form.reuse?.condition_program ? (
+        <ChosenCondition
+          form={form}
+          program={form.reuse.condition_program}
+          change={() => {
+            form.setReuse(undefined);
+            resetPermission();
+            clearError();
+          }}
+        />
+      ) : (
+        <>
+          <p className="text-aomi-muted">
+            Describe what to check in chat. Aomi can read live balances, loan
+            health or other on-chain data and show you the condition before
+            scheduling.
+          </p>
+          {!!previous.length && (
+            <div>
+              <h4 className="type-meta text-aomi-muted mb-1">
+                Reuse a condition from this version
+              </h4>
+              {previous.map((t) => (
+                <button
+                  type="button"
+                  className="aomi-menu-row flex w-full items-center gap-2 p-2 text-left"
+                  key={t.id}
+                  onClick={() => {
+                    form.setReuse(t);
+                    form.setRepeat(
+                      t.condition_recurring ? "Recurring" : "Once",
+                    );
+                    resetPermission();
+                  }}
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">
+                      {t.condition_summary || t.condition_program}
+                    </span>
+                    <span className="type-meta text-aomi-muted">
+                      {localTime(t.created_at)}
+                    </span>
+                  </span>
+                  <span className="type-meta font-medium">Use condition</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
+function ChosenCondition({
+  form,
+  program,
+  change,
+}: {
+  form: ScheduleForm;
+  program: string;
+  change: () => void;
+}) {
+  return (
+    <>
+      <div className="flex items-center justify-between">
+        <span className="font-medium">Read-only condition</span>
+        <AomiButton variant="ghost" size="sm" onClick={change}>
+          Change
+        </AomiButton>
+      </div>
+      <ConditionProgram program={program} />
+      <Segmented
+        label="Repeat"
+        fullWidth
+        value={form.repeat}
+        onChange={form.setRepeat}
+        options={[
+          { value: "Once", label: "Once" },
+          { value: "Recurring", label: "Recurring" },
+        ]}
+      />
+      <p className="type-meta text-aomi-muted">
+        {form.repeat === "Once"
+          ? "Runs the first time the check returns true."
+          : "Runs when the check first returns true. It must return false before it can trigger again."}
+      </p>
+    </>
+  );
+}
+
+function TimeFields({ form }: { form: ScheduleForm }) {
+  const { frequency } = form;
+  return (
+    <>
+      <Segmented
+        fullWidth
+        label="Repeat"
+        value={frequency}
+        onChange={form.setFrequency}
+        options={["Once", "Daily", "Weekly"].map((f) => ({
+          value: f as Frequency,
+          label: f,
+        }))}
+      />
+      <div className="flex gap-3">
+        {frequency === "Once" && (
+          <Field label="Date">
+            <input
+              className={fieldClass}
+              type="date"
+              value={form.date}
+              onChange={(e) => form.setDate(e.target.value)}
+            />
+          </Field>
+        )}
+        {frequency === "Weekly" && (
+          <PillDropdown
+            label="Day of week"
+            className="rounded-control mt-6 h-10"
+            value={String(form.day)}
+            options={days.map((label, i) => ({
+              label,
+              id: String(i),
+            }))}
+            onChange={(id) => form.setDay(Number(id))}
+          />
+        )}
+        <Field label="Local time">
+          <input
+            className={fieldClass}
+            type="time"
+            value={form.time}
+            onChange={(e) => form.setTime(e.target.value)}
+          />
+        </Field>
+      </div>
+      {frequency !== "Once" && (
+        <p className="type-meta text-aomi-muted">
+          Repeats every {frequency === "Daily" ? "24 hours" : "7 days"}. Local
+          time may shift with daylight saving.
+        </p>
+      )}
+    </>
+  );
+}
+
+function InputFields({
+  workflow,
+  values,
+  wallets,
+  networks,
+  chain,
+  symbols,
+  onInput,
+  onToken,
+}: {
+  workflow: Workflow;
+  values: Record<string, string>;
+  wallets: Wallets;
+  networks: Networks;
+  chain?: string;
+  symbols: Record<string, string>;
+  onInput: (name: string, value: string) => void;
+  onToken: (name: string, value: string, symbol: string) => void;
+}) {
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      {workflow.inputs.map((i) => (
+        <div
+          key={i.name}
+          className={cn("min-w-0", i.type === "wallet" && "sm:col-span-2")}
+        >
+          {i.type === "wallet" ? (
+            <>
+              <div className="type-meta text-aomi-muted mb-1.5">{i.name}</div>
+              {wallets.length ? (
+                <PillDropdown
+                  label={i.name}
+                  className={selectClass}
+                  options={wallets}
+                  value={values[i.name] ?? ""}
+                  trigger={
+                    <WalletChoice
+                      wallet={wallets.find((w) => w.id === values[i.name])}
+                    />
+                  }
+                  onChange={(v) => onInput(i.name, v)}
+                />
+              ) : (
+                <p className="type-meta">Link a wallet to use this workflow.</p>
+              )}
+            </>
+          ) : i.type === "token" ? (
+            <>
+              <div className="type-meta text-aomi-muted mb-1.5">{i.name}</div>
+              <TokenField
+                name={i.name}
+                chain={chain}
+                networks={networks}
+                symbol={symbols[i.name]}
+                value={values[i.name] ?? ""}
+                onChange={(v, symbol) => onToken(i.name, v, symbol)}
+              />
+            </>
+          ) : i.type === "chain" ? (
+            <>
+              <div className="type-meta text-aomi-muted mb-1.5">{i.name}</div>
+              <PillDropdown
+                label={i.name}
+                className={selectClass}
+                options={networks}
+                value={values[i.name] ?? "Choose network"}
+                onChange={(v) => onInput(i.name, v)}
+              />
+            </>
+          ) : (
+            <Field label={i.name}>
+              <input
+                className={fieldClass}
+                value={values[i.name] ?? ""}
+                inputMode={i.type === "text" ? "text" : "decimal"}
+                onChange={(e) => onInput(i.name, e.target.value)}
+              />
+            </Field>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function WalletChoice({ wallet }: { wallet?: Wallets[number] }) {
+  if (!wallet) return <>Choose wallet</>;
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      {wallet.leading}
+      <span className="truncate">{wallet.label}</span>
+      <span className="type-meta text-aomi-muted">{wallet.count}</span>
+    </span>
+  );
+}
+
+function PermissionField({
+  mode,
+  setMode,
+  writable,
+  automatic,
+  scriptsCanSign,
+  hint,
+}: {
+  mode: Permission;
+  setMode: (mode: Permission) => void;
+  writable: boolean;
+  automatic: boolean;
+  scriptsCanSign: boolean;
+  hint: string;
+}) {
+  return (
+    <>
+      <Segmented
+        label="Permission"
+        value={mode}
+        onChange={setMode}
+        fullWidth
+        options={[
+          { value: "read", label: "Read only" },
+          { value: "ask", label: "Ask first", disabled: !writable },
+          ...(scriptsCanSign
+            ? [
+                {
+                  value: "automatic" as const,
+                  label: "Automatic",
+                  disabled: !automatic,
+                },
+              ]
+            : []),
+        ]}
+      />
+      <p className="type-meta text-aomi-muted flex items-center gap-2">
+        <ShieldCheckIcon size={15} />
+        {hint}
+      </p>
+    </>
   );
 }
 
