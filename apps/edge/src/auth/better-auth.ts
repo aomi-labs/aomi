@@ -155,14 +155,21 @@ export async function handleBetterAuth(request: Request, ctx: PortalContext): Pr
   }
   // Better Auth answers an unexpected throw with an empty 500. Clients get
   // RFC 6749's `server_error` instead; the cause is in the Worker log.
-  if (response.status >= 500 && response.body === null)
+  if (
+    response.status >= 500 &&
+    (response.body === null || (await response.clone().text()).trim() === "")
+  ) {
+    const headers = new Headers(response.headers);
+    headers.delete("content-length");
+    headers.delete("content-type");
     response = Response.json(
       {
         error: "server_error",
         error_description: "The authorization server failed. Try again later.",
       },
-      { status: response.status, headers: response.headers },
+      { status: response.status, headers },
     );
+  }
   if (grant) await recordTokenGrant(grant, response, ctx.resources);
   if (isObservedOAuthPath(path)) {
     console.info("better_auth_oauth_endpoint", {

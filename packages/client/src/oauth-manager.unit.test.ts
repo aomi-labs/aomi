@@ -6,7 +6,7 @@ import {
   type AomiOAuthGrant,
   type AomiOAuthTokenRequest,
 } from "./authorization";
-import { createAomiDeviceGrantManager } from "./oauth";
+import { acquireAomiDeviceGrant, createAomiDeviceGrantManager } from "./oauth";
 
 const issuer = "https://portal.example/api/auth";
 const clientId = "managed-client";
@@ -302,4 +302,60 @@ describe("createAomiDeviceGrantManager", () => {
       expect(fetch).toHaveBeenCalledTimes(1);
     },
   );
+
+  it("preserves HTTP status and descriptions on OAuth token errors", async () => {
+    const metadata = {
+      issuer,
+      authorization_endpoint: "https://portal.example/api/auth/oauth2/authorize",
+      token_endpoint: "https://portal.example/api/auth/oauth2/token",
+      revocation_endpoint: "https://portal.example/api/auth/oauth2/revoke",
+      device_authorization_endpoint: "https://portal.example/api/auth/device/code",
+      jwks_uri: "https://portal.example/api/auth/jwks",
+    };
+    const runWithTokenResponse = (tokenResponse: Response) => {
+      let calls = 0;
+      return acquireAomiDeviceGrant({
+        metadata,
+        clientId,
+        request: { resource: apiResource, scopes: ["aomi:read"] },
+        onVerification: () => {},
+        fetch: vi.fn(async () => {
+          calls += 1;
+          if (calls === 1) {
+            return Response.json({
+              device_code: "dev-1",
+              user_code: "ABCD",
+              verification_uri: "https://portal.example/oauth/device",
+              expires_in: 60,
+              interval: 0,
+            });
+          }
+          return tokenResponse;
+        }),
+      });
+    };
+
+    await expect(
+      runWithTokenResponse(new Response("", { status: 500 })),
+    ).rejects.toMatchObject({
+      name: "AomiOAuthError",
+      code: "token_error",
+      status: 500,
+      message: "token_error (HTTP 500)",
+    });
+
+    await expect(
+      runWithTokenResponse(
+        Response.json(
+          { error: "access_denied", error_description: "User denied" },
+          { status: 400 },
+        ),
+      ),
+    ).rejects.toMatchObject({
+      name: "AomiOAuthError",
+      code: "access_denied",
+      status: 400,
+      message: "User denied",
+    });
+  });
 });

@@ -187,3 +187,25 @@ it("treats an allowed transport alias as its own browser origin at token exchang
   expect((mocks.handler.mock.calls[0][0] as Request).url).toBe("https://portal.example/api/auth/oauth2/token");
   expect((await handleBetterAuth(request("https://unrelated.example"), aliasContext)).status).toBe(403);
 });
+
+it("rewrites empty null and empty-stream 500 responses to RFC 6749 server_error", async () => {
+  for (const raw of [
+    new Response(null, { status: 500 }),
+    new Response("", { status: 500, headers: { "content-length": "0" } }),
+  ]) {
+    mocks.handler.mockResolvedValueOnce(raw);
+    const response = await POST(
+      new Request("https://portal.example/api/auth/oauth2/token", {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: "grant_type=authorization_code&code=fixture",
+      }),
+    );
+    expect(response.status).toBe(500);
+    expect(response.headers.get("content-type")).toContain("application/json");
+    expect(await response.json()).toEqual({
+      error: "server_error",
+      error_description: "The authorization server failed. Try again later.",
+    });
+  }
+});

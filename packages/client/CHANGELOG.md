@@ -1,5 +1,9 @@
 # @aomi-labs/client
 
+## 5.0.4
+
+- Preserve the HTTP status on OAuth errors, including failures with an empty response body.
+
 ## 5.0.3
 
 - Preserve the order of repeated asset tags sharing a label across sends and edits.
