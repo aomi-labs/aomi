@@ -40,8 +40,17 @@ test.use({ trace: "off", video: "off" });
 // the widget. AOMI_PERF_PROFILE=1 attaches a CPU profile of the 4x CPU turn.
 test("an ordinary tool turn has no long tasks, sidebar writes or remounts", async ({
   widget,
+  guestOwner,
 }, info) => {
-  // Warm the runtime and the first thread's metadata first.
+  // Portal can show the composer before it has restored the guest cookie.
+  // Wait for the settled account before warming the thread.
+  if (guestOwner.kind === "cookie") {
+    await expect(widget.page.getByTestId("portal-shell")).toHaveAttribute(
+      "aria-busy",
+      "false",
+    );
+  }
+
   await widget.sendAndSettle("hi");
   await widget.page.evaluate(perfObserverScript);
   const cdp = await widget.page.context().newCDPSession(widget.page);
