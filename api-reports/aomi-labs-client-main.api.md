@@ -5246,7 +5246,7 @@ export type WorkflowRun = ScheduledRun & {
     workflow_version?: number | null;
     name: string;
     inputs: Record<string, string>;
-    permission: string;
+    permission?: string | null;
     source: "chat" | "manual" | "schedule";
     steps: {
         label: string;
