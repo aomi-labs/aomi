@@ -3,10 +3,11 @@
 import { useContext, useEffect } from "react";
 import type { SpawnedThreadCompletedEvent } from "@aomi-labs/client";
 import { AomiButton } from "@/ui/aomi/button";
-import { asFiniteNumber, asString } from "@aomi-labs/client/trace";
+import { asString } from "@aomi-labs/client/trace";
 import { ListGroup, ListRow } from "@/ui/aomi/list-group";
 import { ScheduledContext } from "./frame";
-import { cadence, localTime } from "./model";
+import { TextMessagePartProvider } from "@assistant-ui/react";
+import { MarkdownText } from "@/thread/markdown-text";
 
 export function ScheduledCard({
   result,
@@ -16,22 +17,15 @@ export function ScheduledCard({
   const scheduled = useContext(ScheduledContext);
   const id = asString(result?.cron_job_id);
   const intent = asString(result?.intent);
-  const at = asFiniteNumber(result?.trigger_at);
-  const watch = result?.status === "armed";
   const refresh = scheduled?.refresh;
   useEffect(() => {
     if (id) refresh?.();
   }, [id, refresh]);
   if (!id || !intent) return null;
-  const frequency = watch
-    ? "Watching"
-    : result?.status === "spawned"
-      ? "Run now"
-      : cadence(asFiniteNumber(result?.recurrence_seconds));
   return (
     <ListGroup className="my-2">
       <ListRow
-        title="Scheduled"
+        title="Run now"
         description={intent}
         trailing={
           scheduled && (
@@ -41,10 +35,6 @@ export function ScheduledCard({
           )
         }
       />
-      <p className="type-meta px-5 py-3">
-        {frequency}
-        {at != null && ` · Next ${watch ? "check" : "run"} ${localTime(at)}`}
-      </p>
     </ListGroup>
   );
 }
@@ -72,9 +62,11 @@ export function ReportCard({
         }
       />
       {report.final_text && (
-        <p className="type-row line-clamp-3 whitespace-pre-wrap break-words px-5 py-3">
-          {report.final_text}
-        </p>
+        <div className="type-row min-w-0 break-words px-5 py-3">
+          <TextMessagePartProvider text={report.final_text}>
+            <MarkdownText reply replyTools={[]} />
+          </TextMessagePartProvider>
+        </div>
       )}
     </ListGroup>
   );

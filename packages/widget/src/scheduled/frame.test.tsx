@@ -134,6 +134,8 @@ it("refreshes idle chats, marks reports seen per viewer and deletes only on conf
     {
       id: "watch",
       intent: "Alert on SOL",
+      action_kind: "notify",
+      inline_text: "Review your SOL position.",
       kind: "condition",
       condition_summary: "SOL.price <= 150",
       retired: null,
@@ -167,6 +169,8 @@ it("refreshes idle chats, marks reports seen per viewer and deletes only on conf
   expect(screen.getByText("SOL.price <= 150")).toBeTruthy();
   fireEvent.click(screen.getByText("Alert on SOL"));
   expect(screen.getByText("Condition: SOL.price <= 150")).toBeTruthy();
+  expect(screen.getByText("Review your SOL position.")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Edit with Aomi" })).toBeTruthy();
   fireEvent.click(screen.getAllByRole("button", { name: "Close" }).at(-1)!);
   fireEvent.click(screen.getByText("All"));
   fireEvent.click(screen.getByText("Track price"));
@@ -243,7 +247,11 @@ it("opens the reported child read-only, including subsequent pages, even after d
 it("refreshes on card mount and waits for a new task before declaring it missing", async () => {
   const list = runtime.account.listScheduled;
   list.mockResolvedValue({ scheduled_threads: [] });
-  const result = { status: "armed", cron_job_id: "job", intent: "Watch armed" };
+  const result = {
+    status: "spawned",
+    cron_job_id: "job",
+    intent: "Review assets",
+  };
   const frame = (show: boolean) => (
     <ScheduledProvider viewer="alice">
       {show && <ScheduledCard result={result} />}
@@ -259,7 +267,7 @@ it("refreshes on card mount and waits for a new task before declaring it missing
   list.mockClear();
   rerender(frame(true));
   expect(list).toHaveBeenCalledOnce();
-  expect(screen.getByText("Watching")).toBeTruthy();
+  expect(screen.getByText("Run now")).toBeTruthy();
   fireEvent.click(screen.getByText("View in Scheduled"));
   expect(await screen.findByText("Loading task…")).toBeTruthy();
   pending.resolve({ scheduled_threads: [job] });
@@ -384,6 +392,34 @@ it("recovers a durable completed report on origin chat reload and opens its read
   expect(screen.queryByRole("textbox")).toBeNull();
 });
 
+it("refreshes after a schedule tool completes without a reference in the reply", async () => {
+  const list = runtime.account.listScheduled;
+  list.mockResolvedValue({ scheduled_threads: [] });
+  const frame = () => (
+    <ScheduledProvider viewer="alice">
+      <Nav />
+    </ScheduledProvider>
+  );
+  const { rerender } = render(frame());
+  await screen.findByText("Tasks 0");
+  list.mockResolvedValue({ scheduled_threads: [{ ...job, last_run: null }] });
+  runtime.events = [
+    {
+      type: "tool_complete",
+      event_id: "change",
+      sequence: 1,
+      occurred_at: 20,
+      turn_id: "turn",
+      id: "save",
+      call_id: "call",
+      tool_name: "save_schedule",
+      result: {},
+    },
+  ];
+  rerender(frame());
+  expect(await screen.findByText("Tasks 1")).toBeTruthy();
+});
+
 it("counts an in-flight final attempt as active, keeps polling, and does not treat it as dead-lettered", async () => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   const inFlightTask = {
@@ -417,7 +453,7 @@ it("counts an in-flight final attempt as active, keeps polling, and does not tre
   expect(runtime.refreshThread).not.toHaveBeenCalled();
 
   const callsBeforeTick = runtime.account.listScheduled.mock.calls.length;
-  vi.advanceTimersByTime(30_000);
+  vi.advanceTimersByTime(6_000);
   await waitFor(() =>
     expect(runtime.account.listScheduled.mock.calls.length).toBeGreaterThan(
       callsBeforeTick,

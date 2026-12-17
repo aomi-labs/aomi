@@ -13,7 +13,12 @@ import {
   projectAssistantMessages,
 } from "@aomi-labs/react";
 import { Hub } from "./hub";
-import { ConditionProgram, Dialog, workflowError } from "./workflows";
+import {
+  ConditionProgram,
+  Dialog,
+  useAskWorkflow,
+  workflowError,
+} from "./workflows";
 import { useWalletPicker } from "@/wallet/picker/wallet-picker-context";
 import { AomiButton } from "@/ui/aomi/button";
 import { ListGroup, ListRow } from "@/ui/aomi/list-group";
@@ -207,6 +212,7 @@ function Retry({ retry }: { retry: () => void }) {
 function TaskDetail({ task }: { task: ScheduledThreadView }) {
   const { open, refresh } = useContext(ScheduledContext)!;
   const { account } = useAomiRuntime();
+  const { ask, failure } = useAskWorkflow();
   const [toggle, toggling] = useState("");
   const [removal, setRemoval] = useState<"confirm" | "busy" | "failed">();
   const { data, isError, refetch } = useDisplayQuery({
@@ -317,13 +323,23 @@ function TaskDetail({ task }: { task: ScheduledThreadView }) {
         </AomiButton>
       ) : (
         <>
-          <h3 className="type-section">Original instructions</h3>
+          <h3 className="type-section">
+            {task.action_kind === "notify"
+              ? "Notification"
+              : "Original instructions"}
+          </h3>
           <p className="type-row whitespace-pre-wrap break-words">
-            {task.intent}
+            {task.inline_text ?? task.intent}
           </p>
         </>
       )}
       <div className="flex flex-wrap items-center gap-2">
+        {task.action_kind && !task.retired && !removal && (
+          <AomiButton onClick={() => ask("Edit schedule " + task.id + " to ")}>
+            Edit with Aomi
+          </AomiButton>
+        )}
+        {failure && <p role="alert">Couldn’t open chat. Try again.</p>}
         {!task.retired && !removal && (
           <AomiButton
             disabled={toggle === "busy"}

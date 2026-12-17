@@ -4250,6 +4250,8 @@ export type ScheduledRun = {
 
 // @public (undocumented)
 export type ScheduledThreadView = {
+    action_kind?: "instructions" | "script" | "notify" | null;
+    inline_text?: string | null;
     workflow_id?: string | null;
     workflow_version?: number | null;
     inputs?: Record<string, string>;
