@@ -2792,6 +2792,23 @@
         ]
       }
     },
+    "/api/account/workflows/{id}": {
+      "delete": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "accountBearer": []
+          }
+        ],
+        "x-aomi-auth": [
+          "account"
+        ]
+      }
+    },
     "/api/account/workflows/{id}/run": {
       "post": {
         "responses": {

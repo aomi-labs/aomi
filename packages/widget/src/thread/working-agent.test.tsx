@@ -916,3 +916,32 @@ it("restores program steps from public results without echoing private arguments
   });
   expect(JSON.stringify(restored)).not.toContain("private");
 });
+
+it("keeps a single child answer when completion repeats a truncated table", () => {
+  const text = "Rabby portfolio\n\n| Network | USD |\n|---|---|\n| Base | 5 |";
+  const steps = [{ kind: "note" as const, childSeq: 1, text }];
+  expect(
+    visibleAgentSteps(makeRun({ steps, message: text.slice(0, 30) + "…" })),
+  ).toEqual(steps);
+});
+
+it("keeps the saved name on a workflow with a nested task result", () => {
+  const result = {
+    workflow_name: "Brief",
+    status: "completed",
+    results: [{ agent_id: "child", status: "completed", staged_count: 0 }],
+  };
+  const restored = transcriptAgent("child", {
+    type: "tool-call",
+    toolName: "run_workflow",
+    toolCallId: "workflow-1",
+    args: {},
+    argsText: "{}",
+    result,
+  });
+  expect(restored).toMatchObject({
+    label: "Brief",
+    agent: "workflow",
+    status: "completed",
+  });
+});

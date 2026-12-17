@@ -50,6 +50,11 @@ export const AOMI_BACKEND_ENDPOINTS = [
   },
   {
     method: "DELETE",
+    path: "/api/account/workflows/:id",
+    auth: ["account"],
+  },
+  {
+    method: "DELETE",
     path: "/api/agents/:name/tokens/:id",
     auth: ["builder","agent:promote"],
   },

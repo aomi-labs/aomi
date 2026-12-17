@@ -1,3 +1,5 @@
+import type { Display } from "../agent/types";
+
 export type ScheduledRun = {
   thread_id: string;
   started_at: number;
@@ -73,6 +75,8 @@ export type WorkflowSchedule = WorkflowBinding &
   );
 export type WorkflowRun = ScheduledRun & {
   job_id: string;
+  parent_thread_id?: string | null;
+  staged_count?: number;
   workflow_id?: string | null;
   workflow_version?: number | null;
   name: string;
@@ -81,6 +85,8 @@ export type WorkflowRun = ScheduledRun & {
   source: "chat" | "manual" | "schedule";
   steps: {
     label: string;
+    tool?: string;
+    display?: Display;
     status: string;
     at?: number | null;
     detail?: string | null;

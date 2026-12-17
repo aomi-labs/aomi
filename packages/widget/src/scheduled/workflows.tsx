@@ -26,10 +26,12 @@ import {
   ReceiptIcon,
   ShieldCheckIcon,
   SunIcon,
+  TrashIcon,
   ArrowsLeftRightIcon,
   XIcon,
 } from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
+import { ConfirmDialog } from "@/ui/aomi/confirm-dialog";
 import { AomiButton } from "@/ui/aomi/button";
 import { AomiSheet } from "@/ui/aomi/aomi-sheet";
 import { PillMenu } from "@/ui/aomi/pill-dropdown";
@@ -146,7 +148,7 @@ export function useAskWorkflow() {
               kind: "package",
               id,
               key: "package:" + id,
-              label: "Workflow",
+              label: "Workflows",
               searchText: id,
               Icon: FlowArrowIcon,
             },
@@ -254,6 +256,80 @@ export function Mark({
     >
       <Icon size={19} />
     </span>
+  );
+}
+
+export function RemoveWorkflow({
+  workflow,
+  onRemoved,
+}: {
+  workflow: Workflow;
+  onRemoved: () => void;
+}) {
+  const { account } = useAomiRuntime();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const remove = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const result = await account.removeWorkflow(
+        workflow.id,
+        workflow.version,
+      );
+      if (!result.removed) throw new Error();
+      setOpen(false);
+      onRemoved();
+    } catch (error) {
+      setError(
+        error instanceof AomiApiError && error.status === 409
+          ? "This workflow changed. Reopen it before removing it."
+          : "Couldn’t remove the workflow. Refresh and try again.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <AomiButton
+        variant="ghost"
+        size="icon"
+        aria-label="Remove workflow"
+        title="Remove workflow"
+        onClick={() => {
+          setError("");
+          setOpen(true);
+        }}
+      >
+        <TrashIcon size={16} />
+      </AomiButton>
+      <ConfirmDialog
+        title="Remove workflow?"
+        description={
+          <>
+            Removing <strong className="break-words">{workflow.name}</strong>{" "}
+            cancels its schedules. Past runs stay in Runs.
+          </>
+        }
+        tone="danger"
+        confirmLabel="Remove"
+        busyLabel="Removing…"
+        closeOnConfirm={false}
+        open={open}
+        onOpenChange={setOpen}
+        busy={busy}
+        onConfirm={remove}
+      >
+        {error && (
+          <p role="alert" className="type-meta text-aomi-danger">
+            {error}
+          </p>
+        )}
+      </ConfirmDialog>
+    </>
   );
 }
 

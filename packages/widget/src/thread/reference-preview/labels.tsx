@@ -19,7 +19,11 @@ import {
   useRegistryToken,
 } from "@/composer/capability-composer/tokens";
 import { resolveReference } from "@/composer/capability-composer/references";
-import { useCapabilityCatalog } from "@/composer/capability-composer/catalog";
+import {
+  usePackagePickerItems,
+  walletPickerItems,
+} from "@/composer/capability-composer/catalog";
+import { useAomiWalletKit } from "@/wallet/context";
 import { traceIcon } from "../trace-icons";
 import { explorerUrl } from "../explorer-links";
 import {
@@ -190,7 +194,10 @@ export function RegistryLabel({
 
 export function OwnedLabel({ id }: { id: string }) {
   const portfolio = useOptionalPortfolio();
-  const catalog = useCapabilityCatalog();
+  // Run receipts render outside the chat composer.
+  const { wallets } = useAomiWalletKit();
+  const packages = usePackagePickerItems({ includeInactive: true });
+  const catalog = [...walletPickerItems(wallets), ...packages];
   const load = portfolio?.load;
   useEffect(() => {
     load?.();

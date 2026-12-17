@@ -11,10 +11,8 @@ import {
 } from "@aomi-labs/client";
 import { agentWalletsQuery } from "@/account/account-queries";
 import { walletPickerItems } from "@/composer/capability-composer/catalog";
-import { TokenRowBody } from "@/composer/capability-composer/picker";
-import { useTokenSearch } from "@/composer/capability-composer/tokens";
+import { TokenField, useWorkflowNetworks, validDeployment } from "./assets";
 import {
-  CaretDownIcon,
   FlowArrowIcon,
   ClockIcon,
   LightningIcon,
@@ -25,7 +23,6 @@ import { AomiButton } from "@/ui/aomi/button";
 import { PillDropdown } from "@/ui/aomi/pill-dropdown";
 import { Segmented } from "@/ui/aomi/segmented";
 import { AomiMark } from "@/ui/aomi-mark";
-import { Popover, PopoverTrigger, PopoverContent } from "@/ui/popover";
 import { useAomiWalletKit } from "@/wallet/context";
 import {
   ConditionProgram,
@@ -39,66 +36,6 @@ import {
 import { localTime } from "./model";
 
 const selectClass = "rounded-control type-row h-10 w-full justify-between px-3";
-function TokenField({
-  name,
-  value,
-  onChange,
-}: {
-  name: string;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const [search, query] = useState("");
-  const results = useTokenSearch(open ? search : null, undefined);
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger
-        className={cn(fieldClass, "flex items-center justify-between")}
-        aria-label={name}
-      >
-        <span className="truncate">{value || "Select token"}</span>
-        <CaretDownIcon size={14} />
-      </PopoverTrigger>
-      <PopoverContent
-        align="start"
-        className="max-h-80 max-w-[80vw] overflow-auto p-1.5"
-      >
-        <input
-          className={fieldClass}
-          value={search}
-          aria-label="Search tokens"
-          onChange={(e) => query(e.target.value)}
-          placeholder="Search tokens"
-        />
-        {results.status === "loading" ? (
-          <p className="type-meta p-2">Finding tokens…</p>
-        ) : results.items.length ? (
-          results.items.map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              className="aomi-menu-row flex w-full items-center gap-1 p-2"
-              onClick={() => {
-                onChange(item.label);
-                setOpen(false);
-              }}
-            >
-              <TokenRowBody item={item} token={item.token!} />
-            </button>
-          ))
-        ) : (
-          <p className="type-meta text-aomi-muted p-2">
-            {results.status === "failed"
-              ? "Couldn’t load tokens."
-              : "No matching tokens."}
-          </p>
-        )}
-      </PopoverContent>
-    </Popover>
-  );
-}
-
 type Frequency = "Once" | "Daily" | "Weekly";
 const days = [
   "Sunday",
@@ -154,6 +91,8 @@ export function Launch({
 }) {
   const { account } = useAomiRuntime();
   const kit = useAomiWalletKit();
+  const networks = useWorkflowNetworks();
+  const [symbols, setSymbols] = useState<Record<string, string>>({});
   const [values, setValues] = useState<Record<string, string>>({});
   const [trigger, setTrigger] = useState<"Time" | "Condition">("Time");
   const [frequency, setFrequency] = useState<Frequency>("Daily");
@@ -166,6 +105,10 @@ export function Launch({
   const [review, setReview] = useState<WorkflowBinding | WorkflowSchedule>();
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
+  const chainFields = workflow.inputs.filter((i) => i.type === "chain");
+  const chainKey = chainFields.length === 1 ? chainFields[0]?.name : undefined;
+  const chain = chainKey ? (values[chainKey] ?? "") : undefined;
+  const scriptsCanSign = scheduled && workflow.kind === "script";
   const byCondition = scheduled && trigger === "Condition";
   const compose = byCondition && !reuse?.condition_program;
   const previous = schedules.filter(
@@ -200,39 +143,68 @@ export function Launch({
       : [];
   });
   const walletKey = workflow.inputs.find((i) => i.type === "wallet")?.name;
-  const selected = wallets.find((w) => w.id === values[walletKey ?? ""]);
-  const agent =
-    scheduled &&
-    selected?.row.kind === "agent" &&
-    selected.row.capability !== "read"
-      ? selected.row
-      : undefined;
+  const selected = walletKey
+    ? wallets.find((w) => w.id === values[walletKey])
+    : undefined;
+  // Browser capability only reflects signing on this device. A linked agent
+  // wallet signs on the server and requires an active entry there.
+  const agent = selected?.row.kind === "agent" ? selected.row : undefined;
   const access = useDisplayQuery({
     ...agentWalletsQuery({ account }),
     enabled: !!agent,
     staleTime: 0,
   });
+  const activeAgent =
+    agent && !access.isError && !access.isFetching && !access.data?.pause_all
+      ? access.data?.wallets.find(
+          (w) =>
+            !w.paused &&
+            !w.archived_at &&
+            w.addresses.some(
+              (a) =>
+                a.family === agent.family &&
+                (agent.family === "evm"
+                  ? a.address.toLowerCase() === agent.address.toLowerCase()
+                  : a.address === agent.address),
+            ),
+        )
+      : undefined;
+  const writable = agent ? !!activeAgent : selected?.row.capability === "write";
   const automatic =
-    !!agent &&
-    !access.isError &&
-    !access.data?.pause_all &&
-    access.data?.wallets.some(
-      (w) =>
-        !w.paused &&
-        !w.archived_at &&
-        w.addresses.some(
-          (a) =>
-            a.wallet_id === "w_" + agent.linkedWalletId ||
-            a.address === agent.address,
-        ) &&
-        w.connections.some(
-          (c) => c.key === "portal" && c.ask_mode === "instant",
-        ),
+    scriptsCanSign &&
+    activeAgent?.connections.some(
+      (c) => c.key === "portal" && c.ask_mode === "instant",
     );
   const setInputValue = (name: string, value: string) => {
-    setValues({ ...values, [name]: value });
+    const next = { ...values, [name]: value };
+    // A symbol on the old network must not authorize its namesake on the new one.
+    if (name === chainKey && value !== chain) {
+      for (const field of workflow.inputs)
+        if (field.type === "token") delete next[field.name];
+      setSymbols({});
+    }
+    setValues(next);
     if (name === walletKey) setMode("read");
+    setError("");
   };
+  function bindingError(permission: WorkflowBinding["permission"]) {
+    for (const input of workflow.inputs) {
+      const value = values[input.name];
+      if (input.type === "chain" && !networks.some((n) => n.id === value))
+        return "Choose an available network.";
+      if (
+        input.type === "token" &&
+        (!symbols[input.name] || !validDeployment(value, networks, chain))
+      )
+        return "Choose a token on an available network.";
+      if (input.type === "wallet" && (!selected || value !== selected.id))
+        return "Choose the same linked wallet for every wallet input.";
+    }
+    if (permission !== "read" && !writable)
+      return "Choose a linked wallet with write access.";
+    if (permission === "automatic" && !automatic)
+      return "Choose an agent wallet with Instant enabled.";
+  }
   function prepare() {
     setError("");
     if (
@@ -249,15 +221,8 @@ export function Launch({
       )
     )
       return setError("Enter a decimal number.");
-    if (walletKey && !selected) return setError("Select an available wallet.");
-    if (
-      workflow.inputs.some(
-        (i) => i.type === "wallet" && values[i.name] !== selected?.id,
-      )
-    )
-      return setError("Use the same wallet for all wallet inputs.");
-    if (mode === "automatic" && !automatic)
-      return setError("Choose an agent wallet with Instant enabled.");
+    const issue = bindingError(mode);
+    if (issue) return setError(issue);
     const binding: WorkflowBinding = {
       version: workflow.version,
       inputs: values,
@@ -294,10 +259,10 @@ export function Launch({
   }
   async function submit() {
     if (!review || busy) return;
-    if (walletKey && (!selected || review.wallet !== selected.id))
-      return setError("Select an available wallet.");
-    if (review.permission === "automatic" && !automatic)
-      return setError("The selected wallet cannot run automatically.");
+    const issue = bindingError(review.permission);
+    if (issue) return setError(issue);
+    if (review.wallet !== selected?.id)
+      return setError("Review the selected wallet again.");
     setBusy(true);
     setError("");
     try {
@@ -381,7 +346,15 @@ export function Launch({
               </>
             )}
             {workflow.inputs.map((i) => (
-              <Pair key={i.name} name={i.name} value={values[i.name]} />
+              <Pair
+                key={i.name}
+                name={i.name}
+                value={
+                  i.type === "token"
+                    ? symbols[i.name] + " · " + review.inputs[i.name]
+                    : review.inputs[i.name]
+                }
+              />
             ))}
             <Pair
               name="Permission"
@@ -634,8 +607,14 @@ export function Launch({
                           </div>
                           <TokenField
                             name={i.name}
+                            chain={chain}
+                            networks={networks}
+                            symbol={symbols[i.name]}
                             value={values[i.name] ?? ""}
-                            onChange={(v) => setInputValue(i.name, v)}
+                            onChange={(v, symbol) => {
+                              setSymbols({ ...symbols, [i.name]: symbol });
+                              setInputValue(i.name, v);
+                            }}
                           />
                         </>
                       ) : i.type === "chain" ? (
@@ -646,11 +625,7 @@ export function Launch({
                           <PillDropdown
                             label={i.name}
                             className={selectClass}
-                            options={(
-                              kit.supportedNetworks?.evm ??
-                              kit.supportedChains ??
-                              []
-                            ).map((c) => ({ id: String(c.id), label: c.name }))}
+                            options={networks}
                             value={values[i.name] ?? "Choose network"}
                             onChange={(v) => setInputValue(i.name, v)}
                           />
@@ -680,8 +655,8 @@ export function Launch({
                     fullWidth
                     options={[
                       { value: "read", label: "Read only" },
-                      { value: "ask", label: "Ask first" },
-                      ...(scheduled
+                      { value: "ask", label: "Ask first", disabled: !writable },
+                      ...(scriptsCanSign
                         ? [
                             {
                               value: "automatic" as const,
@@ -694,13 +669,19 @@ export function Launch({
                   />
                   <p className="type-meta text-aomi-muted flex items-center gap-2">
                     <ShieldCheckIcon size={15} />
-                    {mode === "automatic"
-                      ? "Only within live wallet Rules."
-                      : mode === "ask"
-                        ? "You review any action before it is sent."
-                        : scheduled && !automatic
-                          ? "Automatic requires an active agent wallet with Instant enabled for Aomi."
-                          : "No transactions will be signed."}
+                    {agent && access.isFetching
+                      ? "Checking agent wallet access…"
+                      : selected && !writable
+                        ? agent
+                          ? "This agent wallet is unavailable for signing."
+                          : "Connect this wallet to prepare transactions."
+                        : mode === "automatic"
+                          ? "Only within live wallet Rules."
+                          : mode === "ask"
+                            ? "You review any action before it is sent."
+                            : scriptsCanSign && !automatic
+                              ? "Automatic requires an active agent wallet with Instant enabled for Aomi."
+                              : "No transactions will be signed."}
                   </p>
                 </>
               ) : (
