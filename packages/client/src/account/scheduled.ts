@@ -28,6 +28,9 @@ export type ScheduledThreadView = {
   last_run: ScheduledRun | null;
   kind: "cron" | "condition";
   condition_summary?: string | null;
+  condition_program?: string | null;
+  condition_recurring?: boolean | null;
+  last_error?: string | null;
 };
 
 export type WorkflowInput = {
@@ -41,21 +44,12 @@ export type Workflow = {
   description: string;
   kind: "instructions" | "script";
   body: string;
-  packages?: string[];
   inputs: WorkflowInput[];
   updated_at: number;
 };
 
 export type WorkflowDraft = Omit<Workflow, "id" | "version" | "updated_at"> &
   ({ id?: never; version?: never } | Pick<Workflow, "id" | "version">);
-export type WorkflowPrice = {
-  chain_id: number;
-  symbol: string;
-  quote: "USD";
-  price: string;
-  updated_at: number;
-  proxy: string;
-};
 export type WorkflowBinding = {
   version: number;
   inputs: Record<string, string>;
@@ -64,12 +58,17 @@ export type WorkflowBinding = {
 };
 export type WorkflowSchedule = WorkflowBinding &
   (
-    | { trigger_at: number; recurrence_seconds?: number; tz?: string }
     | {
-        price: Pick<WorkflowPrice, "symbol" | "chain_id"> & {
-          op: ">=" | "<=";
-          value: string;
-        };
+        trigger_at: number;
+        recurrence_seconds?: number;
+        tz?: string;
+        condition?: never;
+      }
+    | {
+        condition: { program: string; recurring?: boolean };
+        trigger_at?: never;
+        recurrence_seconds?: never;
+        tz?: never;
       }
   );
 export type WorkflowRun = ScheduledRun & {

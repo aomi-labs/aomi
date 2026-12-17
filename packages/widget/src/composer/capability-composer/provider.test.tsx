@@ -803,6 +803,39 @@ describe("the Library's Use in chat", () => {
       requestCapabilityMention({ kind: "package", id: aave.id }, frame),
     );
 
+  it("delivers a Workflow tag only to the new chat even before the catalog loads", async () => {
+    const view = render(<Harness />);
+    const id = "aomi/workflows";
+    const tag = {
+      ...aave,
+      key: "package:" + id,
+      id,
+      label: "Workflow",
+      searchText: id,
+    };
+    await act(async () =>
+      requestCapabilityMention(
+        {
+          kind: "package",
+          id,
+          thread: "new-workflow-chat",
+          tags: [tag],
+          replace: true,
+        },
+        fixture.frame,
+      ),
+    );
+    expect(tags()).toHaveLength(0);
+    fixture.threadId = "new-workflow-chat";
+    await act(async () => view.rerender(<Harness />));
+    expect(editor().textContent).toBe("Workflow ");
+    expect(tags()).toHaveLength(1);
+    expect(fixture.runConfig.custom.aomiCapabilityHints).toMatchObject({
+      capabilities: [{ kind: "package", id }],
+    });
+    expect(fixture.sent).toHaveLength(0);
+  });
+
   it("keeps an Ask tag controlled before a portfolio reload, then removes control when the wallet is unlinked", async () => {
     const address = "0x00000000000000000000000000000000000000aB";
     const id = `eip155:8453/aave/${address.toLowerCase()}`;
