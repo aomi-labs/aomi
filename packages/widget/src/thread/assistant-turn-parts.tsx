@@ -443,10 +443,7 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
         </AomiButton>
       )}
       {content.map((part) =>
-        part.type === "tool-call" &&
-        ["schedule_cron", "spawn_thread", "wake_on_condition"].includes(
-          part.toolName,
-        ) ? (
+        part.type === "tool-call" && part.toolName === "spawn_thread" ? (
           <ScheduledCard
             key={part.toolCallId}
             result={parseToolResultRecord(part)}

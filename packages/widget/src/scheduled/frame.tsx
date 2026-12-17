@@ -82,16 +82,38 @@ function ScheduledSync({
     [runtime.events],
   );
   const report = reports.at(-1);
+  // A chat can edit or cancel a schedule without rendering a link.
+  const mutation = runtime.events.findLast(
+    (event) =>
+      (event.type === "tool_complete" ||
+        (event.type === "message" && event.tool_result)) &&
+      /^(save_schedule|manage_schedule)$/.test(
+        event.tool_name?.split("::").at(-1) ?? "",
+      ),
+  )?.event_id;
+  useEffect(() => {
+    if (mutation) void refetch();
+  }, [mutation, refetch]);
   let activeCount = 0;
+  let pollMs = 30_000;
   let latest = 0;
   let missingId: string | undefined;
   for (const task of data ?? []) {
-    if (!task.manual && !task.retired && !task.paused) activeCount++;
+    if (!task.manual && !task.retired && !task.paused) {
+      activeCount++;
+      // Only poll faster near a due report in the open conversation.
+      if (
+        task.root_thread_id === runtime.currentThreadId &&
+        (task.next_run_at == null ||
+          task.next_run_at * 1000 <= dataUpdatedAt + 30_000)
+      )
+        pollMs = 6_000;
+    }
     const run = task.last_run;
     if (!run || !runOutcome(run)) continue;
     latest = Math.max(latest, run.last_active_at);
     if (
-      !task.workflow_id &&
+      !task.manual &&
       task.root_thread_id === runtime.currentThreadId &&
       !reports.includes(run.thread_id)
     )
@@ -110,9 +132,9 @@ function ScheduledSync({
     if (!shouldPoll) return;
     const timer = setInterval(() => {
       if (!document.hidden) void refetch();
-    }, 30000);
+    }, pollMs);
     return () => clearInterval(timer);
-  }, [viewer, refetch, report, active, shouldPoll]);
+  }, [viewer, refetch, report, active, shouldPoll, pollMs]);
   // The origin chat may already be idle when the background run finishes.
   const { isRunning, refreshThread } = runtime;
   useEffect(() => {
