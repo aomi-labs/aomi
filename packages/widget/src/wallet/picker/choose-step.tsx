@@ -57,16 +57,27 @@ export function ChooseStep({
       mode !== "add" ||
       !linkedProviders.has((option.brand ?? option.id).toLowerCase()),
   );
-  const connector =
-    mode === "sign-in" &&
-    purpose?.title &&
-    social.some((option) => option.id === "wallet");
-  const google = connector
+  const wallet =
+    mode === "sign-in" && purpose?.title
+      ? social.find((option) => option.id === "wallet")
+      : undefined;
+  const google = wallet
     ? social.find((option) => option.id === "google")
     : undefined;
-  const alternatives = google
-    ? social.filter((option) => option !== google)
-    : social;
+  const alternatives = social.filter(
+    (option) => option !== google && option !== wallet,
+  );
+  const choiceRow = (option: (typeof social)[number]) => (
+    <ChoiceRow
+      key={option.id}
+      leading={<BrandMark brand={option.brand ?? option.id} />}
+      title={option.label}
+      description={option.description}
+      disabled={flow.busy}
+      onPointerEnter={option.preload}
+      onClick={() => void flow.pickSocial(option.connect)}
+    />
+  );
   // Adding to a signed-in account can also create a wallet Aomi hosts, from
   // the portal only: an embed on a partner site can't create one.
   const agent = mode === "add" && !kit.accountGuest && approvalAuthority;
@@ -147,28 +158,20 @@ export function ChooseStep({
         )}
         {alternatives.length ? (
           <section className="flex flex-col gap-2">
-            {google ? (
-              <SectionHeader title="Other ways to sign in" />
-            ) : (
-              !connector && <SectionHeader title="Social sign-in" />
-            )}
-            <ListGroup>
-              {alternatives.map((option) => (
-                <ChoiceRow
-                  key={option.id}
-                  leading={<BrandMark brand={option.brand ?? option.id} />}
-                  title={option.label}
-                  description={option.description}
-                  disabled={flow.busy}
-                  onPointerEnter={option.preload}
-                  onClick={() => void flow.pickSocial(option.connect)}
-                />
-              ))}
-            </ListGroup>
+            <SectionHeader
+              title={wallet ? "Other ways to sign in" : "Social sign-in"}
+            />
+            <ListGroup>{alternatives.map(choiceRow)}</ListGroup>
           </section>
         ) : null}
-        {connector && (
-          <SheetFootnote>You don’t need a wallet to connect.</SheetFootnote>
+        {wallet && (
+          <>
+            <section className="flex flex-col gap-2">
+              <SectionHeader title="Wallets" detail="Optional" />
+              <ListGroup>{choiceRow(wallet)}</ListGroup>
+            </section>
+            <SheetFootnote>You don’t need a wallet to connect.</SheetFootnote>
+          </>
         )}
         {detected.length ? (
           <section className="flex flex-col gap-2">

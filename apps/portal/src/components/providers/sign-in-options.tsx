@@ -3,7 +3,7 @@ import { WalletSignInOptionsContext } from "@aomi-labs/widget/host-composition";
 
 const descriptions: Record<string, string> = {
   email: "We send you a one-time code",
-  wallet: "Optional",
+  wallet: "Choose a wallet to sign in",
   para: "Recover your Para account",
 };
 
