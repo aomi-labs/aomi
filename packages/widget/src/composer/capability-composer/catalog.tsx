@@ -24,6 +24,7 @@ import { useAomi, useShellAomi } from "@/account/transport";
 import {
   walletName,
   familyTag,
+  savedBrand,
   walletGroups,
 } from "@/account/account-management/wallet-model";
 import { resolveAgentIdentity } from "@aomi-labs/client";
@@ -54,7 +55,7 @@ const chainWords = new Map(
  */
 export function walletPickerItems(rows: readonly WalletRow[]): PickerItem[] {
   const groups = walletGroups(
-    rows.filter((row) => row.linked && row.linkedWalletId),
+    rows.filter((row) => row.linked && row.linkedWalletId).map(savedBrand),
   );
   return groups.map(({ title, rows: own }) => {
     const walletIds = own.map((row) => `w_${row.linkedWalletId}`);

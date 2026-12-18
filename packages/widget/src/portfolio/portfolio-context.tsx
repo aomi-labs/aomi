@@ -27,6 +27,7 @@ import { useAomi } from "@/account/transport";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
 import { useAomiWalletKit } from "@/wallet/context";
 import {
+  savedBrand,
   walletGroups,
   walletName,
 } from "@/account/account-management/wallet-model";
@@ -121,7 +122,7 @@ export function usePortfolio(): PortfolioContextValue {
 
 /** The account's wallets as the page names them, one per wallet group. */
 function accountGroups(wallets: readonly WalletRow[]): PortfolioWalletInfo[] {
-  return walletGroups(wallets.filter((row) => row.linked)).map(
+  return walletGroups(wallets.filter((row) => row.linked).map(savedBrand)).map(
     ({ title, rows }) => {
       const addresses = rows.map((row) => row.address);
       return {
