@@ -5,8 +5,8 @@
  * the MANAGER_ORIGIN cutover switch moves all of them at once.
  */
 import type { EdgeEnv } from "../env";
+import { admission } from "./pool";
 import { config } from "./config";
-import { rankedPool } from "./pool";
 
 // Manager-owned paths follow its published route contract.
 const MANAGER_ROUTE_PATTERNS: readonly RegExp[] = [
@@ -76,15 +76,15 @@ export function isManagerPath(pathname: string): boolean {
 /**
  * The origins a backend /api request goes to, best first: the manager alone for
  * its control-plane routes once MANAGER_ORIGIN is set (it is stateless, so one
- * origin is enough), else the ranked backend pool.
+ * origin is enough), else the admitted backend pool.
  */
-export function apiOrigins(
+export async function apiOrigins(
   request: Request,
   env: EdgeEnv,
   pathname = new URL(request.url).pathname,
-): string[] {
+): Promise<string[]> {
   const { manager } = config(env);
   return manager && isManagerPath(pathname)
     ? [manager]
-    : rankedPool(request, env);
+    : admission(env);
 }

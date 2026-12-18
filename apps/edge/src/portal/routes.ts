@@ -21,7 +21,6 @@ import { config } from "../kernel/config";
 import { openWidget, preflight, publicRead, withCors, withFrameAncestors } from "../kernel/cors";
 import { minted, unreachable } from "../kernel/errors";
 import { apiOrigins } from "../kernel/manager";
-import { rankedPool } from "../kernel/pool";
 import { passThrough, proxy, target } from "../kernel/proxy";
 import { oauthDiscovery } from "../auth/well-known";
 import { handleAuthRequest } from "../auth/routes";
@@ -169,7 +168,7 @@ async function toBackend(
           delegated: callerClaims(principal),
         })
       : undefined;
-  const targets = apiOrigins(request, ctx.env, pathname).map((origin) => {
+  const targets = (await apiOrigins(request, ctx.env, pathname)).map((origin) => {
     const url = target(origin, pathname, search);
     return url;
   });

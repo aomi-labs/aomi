@@ -11,6 +11,7 @@ import { withSecurityHeaders } from "./kernel/cors";
 import { config } from "./kernel/config";
 import { EdgeError, errorResponse } from "./kernel/errors";
 import { sendAccountAnalytics } from "./kernel/posthog";
+import { originFetch } from "./kernel/pool";
 import { wait, type FetchLike, type WaitLike } from "./kernel/proxy";
 import { startTrace } from "./kernel/trace";
 import { handleLandingRequest, isLandingHost } from "./landing";
@@ -31,6 +32,7 @@ export async function handleRequest(
   waitImpl: WaitLike = wait,
   waitUntil?: (promise: Promise<unknown>) => void,
 ): Promise<Response> {
+  fetchImpl = originFetch(env, fetchImpl);
   const request = startTrace(incoming);
   const requestUrl = new URL(request.url);
   const redirect = config(env).portal.redirects.get(requestUrl.host.toLowerCase());

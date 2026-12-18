@@ -1,7 +1,7 @@
 import { sha256Hex } from "../kernel/crypto";
+import { admission } from "../kernel/pool";
 import type { EdgeEnv } from "../env";
-import { rankedPool } from "../kernel/pool";
-import type { FetchLike } from "../kernel/proxy";
+import { proxy, type FetchLike } from "../kernel/proxy";
 
 export type PublicCatalogKind = "models" | "packages";
 const PATHS: Record<PublicCatalogKind, string> = {
@@ -82,14 +82,21 @@ export function isPublicCatalogKind(kind: string): kind is PublicCatalogKind {
   return Object.hasOwn(PATHS, kind);
 }
 
-/** The public catalog: a projected, cacheable read of the backend's public feeds. */
-export async function publicCatalog(
+function unavailable(status: number): Response {
+  return Response.json(
+    { error: "catalog_unavailable" },
+    { status, headers: { "cache-control": "no-store" } },
+  );
+}
+
+/** Read the public feed through the same safe failover path as other GETs. */
+async function publicCatalog(
   request: Request,
   kind: PublicCatalogKind,
-  backendOrigin: string,
+  origins: string[],
   fetchImpl: FetchLike,
 ): Promise<Response> {
-  const upstreamUrl = new URL(PATHS[kind], backendOrigin);
+  if (!origins.length) return unavailable(503);
   // Never copy account, agent key, session, or auth query fields.
   const upstreamHeaders = new Headers({ accept: "application/json" });
   // The backend's thread extractors require a transport id even for reads.
@@ -97,36 +104,22 @@ export async function publicCatalog(
   // caller's account-bound thread. These routes require no bearer assertion.
   if (kind === "models")
     upstreamHeaders.set("x-thread-id", `public-catalog-${crypto.randomUUID()}`);
-  let upstream: Response;
+  let body: string;
   try {
-    upstream = await fetchImpl(
-      // workerd supports only "follow" and "manual"; a redirecting backend is unavailable.
-      new Request(upstreamUrl, {
-        method: "GET",
-        headers: upstreamHeaders,
-        redirect: "manual",
-      }),
-      { cache: "no-store" },
+    const targets = origins.map((origin) => new URL(PATHS[kind], origin));
+    const upstream = await proxy(
+      new Request(targets[0], { headers: upstreamHeaders }),
+      targets,
+      { fetchImpl },
     );
+    if (!upstream.ok) {
+      void upstream.body?.cancel();
+      return unavailable(upstream.status < 400 ? 502 : upstream.status);
+    }
+    body = JSON.stringify(projectPublicCatalog(kind, await upstream.json()));
   } catch {
-    return Response.json(
-      { error: "catalog_unavailable" },
-      { status: 502, headers: { "cache-control": "no-store" } },
-    );
+    return unavailable(502);
   }
-  if (upstream.status >= 300 && upstream.status < 400)
-    return Response.json(
-      { error: "catalog_unavailable" },
-      { status: 502, headers: { "cache-control": "no-store" } },
-    );
-  if (!upstream.ok)
-    return Response.json(
-      { error: "catalog_unavailable" },
-      { status: upstream.status, headers: { "cache-control": "no-store" } },
-    );
-  const body = JSON.stringify(
-    projectPublicCatalog(kind, await upstream.json()),
-  );
   const etag = `"${await sha256Hex(body)}"`;
   const headers = {
     "content-type": "application/json",
@@ -154,10 +147,7 @@ export async function servePublicCatalog(
     (request.method !== "GET" && request.method !== "HEAD")
   )
     return Response.json({ error: "not_found" }, { status: 404 });
-  const [origin] = rankedPool(request, env);
-  return origin
-    ? publicCatalog(request, kind, origin, fetchImpl)
-    : Response.json({ error: "catalog_unavailable" }, { status: 502 });
+  return publicCatalog(request, kind, await admission(env), fetchImpl);
 }
 
 /** The kind a `/api/public/catalog/<kind>` path names. */

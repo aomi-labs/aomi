@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { EdgeEnv } from "./env";
+import { localAdmission, type EdgeEnv } from "./env";
 import { handleRequest } from "./handler";
 
 function call(method: string, path: string, headers: HeadersInit = {}) {
@@ -9,7 +9,7 @@ function call(method: string, path: string, headers: HeadersInit = {}) {
   );
   const pages = vi.fn(async (_request: Request) => new Response("page"));
   const env: EdgeEnv = {
-    BACKEND_ORIGINS: "https://backend.example",
+    [localAdmission]: () => ["https://backend.example"],
     LANDING_HOSTS: "aomi.dev",
     LANDING_PAGES: { fetch: pages },
   };

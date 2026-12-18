@@ -3,7 +3,7 @@ import { generateKeyPairSync, randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import type { EdgeEnv } from "../env";
+import { localAdmission, type EdgeEnv } from "../env";
 import { handleRequest } from "../handler";
 
 const baseDatabaseUrl = process.env.AOMI_AUTH_TEST_DATABASE_URL?.trim();
@@ -223,7 +223,7 @@ describePostgres("production Better Auth OAuth device route", () => {
       PORTAL_HOSTS: new URL(origin).host,
       PORTAL_UPSTREAM_ORIGIN: "http://pages.invalid",
       API_SERVER_ORIGIN: "https://agent.invalid",
-      BACKEND_ORIGINS: "https://backend.invalid",
+      [localAdmission]: () => ["https://backend.invalid"],
       EDGE_TOPOLOGY: "default",
       EDGE_SERVICE_PRIVATE_KEY: generateKeyPairSync("ed25519")
         .privateKey.export({ format: "pem", type: "pkcs8" })

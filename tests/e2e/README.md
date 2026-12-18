@@ -11,7 +11,8 @@ pnpm run test:journeys --project=portal
 
 Playwright starts the fake upstream (port 3462), builds and starts the Portal
 (3463) and puts the edge Worker in front of it on the public origin (3460,
-`edge-host.ts`: `apps/edge` under `wrangler dev --local`, routed on `/api/*`,
+`edge-host.ts` runs `wrangler dev src/dev.ts --local --env dev` with the fake
+upstream in `LOCAL_BACKENDS` and no wallet harness, routed on `/api/*`,
 `/v1/*` and `/.well-known/*` exactly as Cloudflare routes a portal host), then
 starts the Vite embed example (3461) and runs `journeys/` against them. Drop
 `--project` to run the `portal`, `embed-vite` and `mobile` projects. Specs use

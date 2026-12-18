@@ -46,7 +46,7 @@ async function installStart(
   ctx: BuildContext,
 ): Promise<Response> {
   const url = target(
-    apiOrigin(request, ctx, GITHUB_APP_INSTALL_START_PATH),
+    await apiOrigin(request, ctx, GITHUB_APP_INSTALL_START_PATH),
     GITHUB_APP_INSTALL_START_PATH,
     new URL(request.url).search,
   );

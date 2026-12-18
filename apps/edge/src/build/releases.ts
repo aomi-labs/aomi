@@ -70,7 +70,7 @@ function forward(capability: Capability | null, cliScope: GitHubCliScope): Handl
     const url = new URL(request.url);
     const path = url.pathname.replace(/^\/api\/build\//, "/api/");
     const outgoing = new Request(request.url, { method: request.method, headers: request.headers, body });
-    return proxy(outgoing, target(apiOrigin(request, ctx, path), path, url.search), {
+    return proxy(outgoing, target(await apiOrigin(request, ctx, path), path, url.search), {
       fetchImpl: ctx.fetchImpl,
       headers: HEADERS,
       bearer: accessToken,

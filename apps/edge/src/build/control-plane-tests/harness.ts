@@ -8,7 +8,7 @@
  */
 import { vi } from "vitest";
 
-import type { EdgeEnv } from "../../env";
+import { localAdmission, type EdgeEnv } from "../../env";
 import { handleRequest } from "../../handler";
 import { GitHubSessionSigner, type GitHubSession } from "@aomi-labs/account/build-session";
 
@@ -27,7 +27,7 @@ export const env: EdgeEnv = {
   BUILD_UPSTREAM_ORIGIN: "http://build-vercel.invalid",
   BUILD_SESSION_SECRET: SECRET,
   BUILD_GITHUB_TOKEN: "gh-token",
-  BACKEND_ORIGINS: MANAGER_ORIGIN,
+  [localAdmission]: () => [MANAGER_ORIGIN],
   MANAGER_ORIGIN,
   BUILD_DEFAULT_PLATFORM: "community",
   EDGE_TOPOLOGY: "default",

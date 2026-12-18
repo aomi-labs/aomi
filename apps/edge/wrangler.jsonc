@@ -43,9 +43,9 @@
   // configuration. No service is bound until its page Worker is deployed.
   "vars": {},
   "env": {
-    // Local development only: adds the E2E wallet harness (src/dev.ts). Never deployed.
+    // Local development only: adds the E2E wallet harness (src/dev/wallet-worker.ts). Never deployed.
     "dev": {
-      "main": "src/dev.ts",
+      "main": "src/dev/wallet-worker.ts",
       "version_metadata": { "binding": "CF_VERSION_METADATA" },
       "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "local" }]
     }

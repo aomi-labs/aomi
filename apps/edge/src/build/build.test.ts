@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { SignJWT, decodeJwt, importSPKI, jwtVerify, type KeyLike } from "jose";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import type { EdgeEnv } from "../env";
+import { localAdmission, type EdgeEnv } from "../env";
 import { handleRequest } from "../handler";
 import { resetEdgeServices } from "../identity";
 import type { FetchLike } from "../kernel/proxy";
@@ -31,7 +31,7 @@ const env: EdgeEnv = {
   BUILD_GITHUB_CLIENT_ID: "Iv23staging",
   BUILD_UPSTREAM_ORIGIN: UPSTREAM,
   BUILD_SESSION_SECRET: SECRET,
-  BACKEND_ORIGINS: BACKEND,
+  [localAdmission]: () => [BACKEND],
   API_SERVER_ORIGIN: "https://agent.example",
   PAYMENT_ORIGIN: PAYMENT,
   BUILD_DEFAULT_PLATFORM: "web",

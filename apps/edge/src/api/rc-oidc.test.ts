@@ -2,7 +2,7 @@
 import { exportPKCS8, generateKeyPair, SignJWT, decodeJwt, type CryptoKey } from "jose";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import type { EdgeEnv, ReplayStore } from "../env";
+import { localAdmission, type EdgeEnv, type ReplayStore } from "../env";
 import { RcReplayStore } from "./rc-replay";
 import { handleRequest } from "../handler";
 import { resetEdgeServices } from "../identity";
@@ -43,7 +43,7 @@ beforeEach(async () => {
     EDGE_TOPOLOGY: "rc",
     EDGE_SERVICE_PRIVATE_KEY: await exportPKCS8(edge.privateKey),
     API_SERVER_ORIGIN: "https://agent-rc.aomi.dev",
-    BACKEND_ORIGINS: "https://backend-rc-4.aomi.dev",
+    [localAdmission]: () => ["https://backend-rc-4.aomi.dev"],
     CORS_ALLOWED_HOST_PATTERNS: "api-rc.aomi.dev",
     RC_OIDC_ACCOUNT_ID: ACCOUNT,
     RC_OIDC_SUBJECT: SUBJECT,
@@ -210,12 +210,12 @@ describe("rc identity gating", () => {
     expect(rcOidcConfig({ ...env, RC_OIDC_WORKFLOWS: undefined })).toBeNull();
   });
 
-  it("routes agent REST only on rc", () => {
+  it("routes agent REST only on rc", async () => {
     const route = (e: EdgeEnv, host: string, path: string) => resolveRoute(new URL(`https://${host}${path}`), e);
-    expect(route(env, "api-rc.aomi.dev", "/v1/agent/chat")?.name).toBe("agent");
-    expect(route(env, "api-rc.aomi.dev", "/v1/agent/chat/abc/stream")?.name).toBe("agent");
+    expect((await route(env, "api-rc.aomi.dev", "/v1/agent/chat"))?.name).toBe("agent");
+    expect((await route(env, "api-rc.aomi.dev", "/v1/agent/chat/abc/stream"))?.name).toBe("agent");
     const production = { ...env, EDGE_TOPOLOGY: "production" as const };
-    expect(route(production, "api.aomi.dev", "/v1/agent/chat")).toBeNull();
+    expect(await route(production, "api.aomi.dev", "/v1/agent/chat")).toBeNull();
   });
 
   it("answers the token route with 404 off rc and forwards agent calls with the caller's bearer only", async () => {

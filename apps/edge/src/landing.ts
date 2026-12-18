@@ -3,10 +3,10 @@
  * routes anonymously (no account, no bearer); every other path, pages
  * included, goes to the private Landing page Worker.
  */
+import { admission } from "./kernel/pool";
 import type { EdgeEnv } from "./env";
 import { config } from "./kernel/config";
 import { errorResponse } from "./kernel/errors";
-import { rankedPool } from "./kernel/pool";
 import { passThrough, proxy, target, type FetchLike } from "./kernel/proxy";
 import { PUBLIC_CATALOG, servePublicCatalog } from "./portal/catalog";
 import { BACKEND_API_HEADERS } from "./portal/headers";
@@ -40,7 +40,7 @@ export async function handleLandingRequest(
   )
     return passThrough(request, null, fetchImpl, "landing", env.LANDING_PAGES);
   try {
-    const targets = rankedPool(request, env).map((origin) =>
+    const targets = (await admission(env)).map((origin) =>
       target(origin, pathname, search),
     );
     return await proxy(request, targets, {

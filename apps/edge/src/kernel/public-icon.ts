@@ -1,8 +1,8 @@
+import { admission } from "./pool";
 import type { EdgeEnv } from "../env";
 import { config } from "./config";
 import { publicRead, withCors } from "./cors";
 import { errorResponse } from "./errors";
-import { rankedPool } from "./pool";
 import { proxy, target, type FetchLike } from "./proxy";
 
 /**
@@ -40,7 +40,7 @@ export async function publicIcon(
   try {
     const icon = await proxy(
       request,
-      rankedPool(request, env).map((origin) => target(origin, pathname)),
+      (await admission(env)).map((origin) => target(origin, pathname)),
       { fetchImpl, headers: HEADERS },
     );
     return withCors(publicRead(), request, icon, config(env));

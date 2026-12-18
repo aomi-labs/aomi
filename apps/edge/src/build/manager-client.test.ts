@@ -2,7 +2,7 @@
 import { importSPKI, jwtVerify } from "jose";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import type { EdgeEnv } from "../env";
+import { localAdmission, type EdgeEnv } from "../env";
 import { resetEdgeServices } from "../identity";
 import { buildContext } from "./context";
 import { managerClient } from "./manager-client";
@@ -50,7 +50,7 @@ describe.each([
     const env: EdgeEnv = {
       BUILD_HOSTS: "build.example",
       BUILD_UPSTREAM_ORIGIN: "https://build-vercel.example",
-      BACKEND_ORIGINS: backend,
+      [localAdmission]: () => [backend],
       MANAGER_ORIGIN: manager,
       EDGE_TOPOLOGY: "default",
       EDGE_SERVICE_PRIVATE_KEY: DEV_PRIVATE_KEY,

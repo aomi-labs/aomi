@@ -16,7 +16,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const TOPOLOGIES = ["staging", "rc", "production"];
 
 // Origins: required, or optional where the environment runs that surface.
-const REQUIRED_ORIGINS = ["BACKEND_ORIGINS", "API_SERVER_ORIGIN"];
+const REQUIRED_ORIGINS = ["API_SERVER_ORIGIN"];
 const OPTIONAL_ORIGINS = [
   "PAYMENT_ORIGIN",
   "PORTAL_UPSTREAM_ORIGIN",
@@ -147,8 +147,10 @@ export function deployArgs(env = process.env) {
     throw new Error(
       `EDGE_TOPOLOGY must be one of ${TOPOLOGIES.join(", ")}, not ${topology}`,
     );
+  if (required("FLEET_SERVICE", env) !== `aomi-fleet-${topology}`)
+    throw new Error(`FLEET_SERVICE must equal aomi-fleet-${topology}`);
   const name = required("EDGE_WORKER_NAME", env);
-  for (const key of ["PORTAL_PAGES_SERVICE", "BUILD_PAGES_SERVICE", "BUILD_RUNNER_SERVICE", "LANDING_PAGES_SERVICE"])
+  for (const key of ["FLEET_SERVICE", "PORTAL_PAGES_SERVICE", "BUILD_PAGES_SERVICE", "BUILD_RUNNER_SERVICE", "LANDING_PAGES_SERVICE"])
     if (value(key, env) === name) throw new Error(`${key} must not target the Edge Worker itself`);
   const vars = { EDGE_TOPOLOGY: topology };
   for (const key of REQUIRED_ORIGINS)
@@ -200,8 +202,8 @@ export function deployArgs(env = process.env) {
 }
 
 /** The config a deploy runs: the checked-in one with the environment's Hyperdrive binding, or none. */
-export function deployConfig(source, hyperdriveId, portalPagesService = "", buildPagesService = "", runnerService = "", landingPagesService = "") {
-  const services = [];
+export function deployConfig(source, hyperdriveId, portalPagesService = "", buildPagesService = "", runnerService = "", landingPagesService = "", fleetService) {
+  const services = fleetService ? [{ binding: "FLEET", service: fleetService, entrypoint: "Admission" }] : [];
   for (const [binding, service] of [["PORTAL_PAGES", portalPagesService], ["BUILD_PAGES", buildPagesService], ["BUILD_RUNNER", runnerService], ["LANDING_PAGES", landingPagesService]]) {
     if (!service) continue;
     if (!/^[a-zA-Z0-9_-]+$/.test(service)) throw new Error(`${binding}_SERVICE must be a Worker service name`);
@@ -235,7 +237,7 @@ export function deploy(env = process.env) {
     const args = deployArgs(env);
     // rc alone binds the replay Durable Object; see wrangler.rc.jsonc.
     const source = value("EDGE_TOPOLOGY", env) === "rc" ? "wrangler.rc.jsonc" : "wrangler.jsonc";
-    writeFileSync(output, deployConfig(readFileSync(resolve(ROOT, source), "utf8"), value("EDGE_HYPERDRIVE_ID", env), value("PORTAL_PAGES_SERVICE", env), value("BUILD_PAGES_SERVICE", env), value("BUILD_RUNNER_SERVICE", env), value("LANDING_PAGES_SERVICE", env)));
+    writeFileSync(output, deployConfig(readFileSync(resolve(ROOT, source), "utf8"), value("EDGE_HYPERDRIVE_ID", env), value("PORTAL_PAGES_SERVICE", env), value("BUILD_PAGES_SERVICE", env), value("BUILD_RUNNER_SERVICE", env), value("LANDING_PAGES_SERVICE", env), required("FLEET_SERVICE", env)));
     return spawnSync("pnpm", args, { cwd: ROOT, stdio: "inherit", env }).status ?? 1;
   } catch (error) {
     console.error(error.message);

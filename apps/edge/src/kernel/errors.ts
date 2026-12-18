@@ -58,6 +58,7 @@ export function errorResponse(error: unknown, scope: FailureScope, fallback = "i
   }
   if (error.status >= 500) logFailure(error, scope);
   const headers = new Headers(error.headers);
+  if (error.status === 503) headers.set("cache-control", "no-store");
   headers.set("content-type", "application/json");
   return new Response(JSON.stringify({ error: error.code, ...error.body }), {
     status: error.status,

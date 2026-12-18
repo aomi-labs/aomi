@@ -52,7 +52,7 @@ export function edgeVars(input: EdgeHostInput): Record<string, string> {
   return {
     EDGE_TOPOLOGY: "default",
     EDGE_SERVICE_PRIVATE_KEY: edgePrivateKey,
-    BACKEND_ORIGINS: input.agentUpstream,
+    LOCAL_BACKENDS: input.agentUpstream,
     API_SERVER_ORIGIN: input.agentUpstream,
     PAYMENT_ORIGIN: input.agentUpstream,
     PORTAL_HOSTS: publicHost,
@@ -80,7 +80,11 @@ export async function startEdgeHost(input: EdgeHostInput): Promise<EdgeHost> {
   const workerOrigin = `http://127.0.0.1:${workerPort}`;
   const args = [
     "dev",
+    // Use dev bindings with the wallet-free local entry.
+    "src/dev.ts",
     "--local",
+    "--env",
+    "dev",
     "--ip",
     "127.0.0.1",
     "--port",

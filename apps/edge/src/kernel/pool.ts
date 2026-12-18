@@ -1,77 +1,69 @@
-import type { EdgeEnv } from "../env";
-import { config } from "./config";
+import type { FetchLike } from "./proxy";
+import { localAdmission, type EdgeEnv } from "../env";
 
-// The whole backend fleet, in BACKEND_ORIGINS order: the Terraform backend
-// inventory, injected by scripts/deploy.mjs. Routing never narrows this
-// statically: a hosted-agent request (one carrying ?agent=publisher/name) is probed
-// against every origin and sent only to one that holds the agent's artifact
-// right now (constrainRouteToAvailableAgent). Static home-set placement stays a
-// backend prefetch concern, so an agent that is ready on a non-home host is never
-// made unreachable by placement.
-//
-// Public session requests use their thread binding and rendezvous routing.
-export function resolvePool(env: EdgeEnv): readonly string[] {
-  return config(env).pool;
-}
+const ORIGIN =
+  /^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.origins\.aomi\.dev$/;
 
-function fnv1a(input: string): number {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < input.length; i += 1) {
-    hash ^= input.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return hash >>> 0;
-}
-
-// Rendezvous (highest-random-weight) order: index 0 owns the key, the rest
-// are the failover order. Adding or removing one origin only moves the keys
-// that hashed to it. A null key keeps the configured order.
-export function rankOrigins(
-  routingKey: string | null,
-  origins: readonly string[],
-): string[] {
-  if (routingKey === null || origins.length <= 1) {
-    return [...origins];
-  }
-  return [...origins].sort(
-    (a, b) => fnv1a(`${routingKey}|${b}`) - fnv1a(`${routingKey}|${a}`),
-  );
-}
-
-function decoded(segment: string): string {
+// Never cache admission across requests. A withdrawn origin must disappear
+// on reconnect, even when the caller resumes the same thread.
+export async function admission(env: EdgeEnv): Promise<string[]> {
+  if (!env.FLEET) return env[localAdmission]?.() ?? [];
   try {
-    return decodeURIComponent(segment);
+    const response = await env.FLEET.fetch(
+      new Request("https://fleet/origins", {
+        redirect: "manual",
+        signal: AbortSignal.timeout(1500),
+      }),
+    );
+    if (!response.ok) return [];
+    const { origins, generation } = (await response.json()) as {
+      origins: unknown;
+      generation: number;
+    };
+    if (
+      !Number.isSafeInteger(generation) ||
+      generation < 1 ||
+      !Array.isArray(origins) ||
+      origins.length === 0 ||
+      !origins.every(
+        (origin) => typeof origin === "string" && ORIGIN.test(origin),
+      )
+    )
+      return [];
+    const pool = [...new Set<string>(origins)];
+    const start = Math.floor(Math.random() * pool.length);
+    return pool.slice(start).concat(pool.slice(0, start));
   } catch {
-    return segment;
+    return [];
   }
 }
 
-// Threads are pinned to one origin: live conversation state is in-memory on
-// the owning backend host, so every request for a thread must land there. A
-// thread id in the request path wins over the caller's routing header because
-// it addresses a thread that may live on a different host.
-export function routingKeyFor(request: Request, url: URL): string | null {
-  // Telegram does not send our thread/session headers. Pin every update for
-  // one registered bot by its opaque webhook secret, rather than Telegram's
-  // rotating delivery IP, so the bot's in-memory session state stays local.
-  const botWebhook = url.pathname.match(/^\/api\/bots\/[^/]+\/([^/]+)$/);
-  if (botWebhook) return decoded(botWebhook[1]);
-  const pathSession = url.pathname.match(
-    /^(?:\/api\/(?:threads|sessions)|\/v1\/agent\/chat)\/([^/]+)/,
-  );
-  if (pathSession) return decoded(pathSession[1]);
-  return (
-    request.headers.get("X-Thread-Id") ||
-    request.headers.get("X-Session-Id") ||
-    request.headers.get("CF-Connecting-IP") ||
-    null
-  );
+// Normalize encoded separators and dot segments before attaching Access credentials.
+function controlPath(pathname: string): boolean {
+  try {
+    const path = decodeURIComponent(pathname).replaceAll("\\", "/");
+    // A second decoding pass downstream must not change the path.
+    if (/%[0-9a-f]{2}/i.test(path)) return true;
+    const normalized = new URL("https://origin.invalid" + path).pathname;
+    return /^\/+_fleet(?:\/|$)/i.test(normalized);
+  } catch {
+    return true;
+  }
 }
 
-/** The pool ranked for this request: index 0 owns its thread, the rest are failover. */
-export function rankedPool(request: Request, env: EdgeEnv): string[] {
-  return rankOrigins(
-    routingKeyFor(request, new URL(request.url)),
-    resolvePool(env),
-  );
+// Use a data-only Access identity. Never follow a redirect with those credentials.
+export function originFetch(env: EdgeEnv, send: FetchLike): FetchLike {
+  if (!env.FLEET) return send;
+  return (request, init) => {
+    const url = new URL(request.url);
+    if (!ORIGIN.test(url.origin)) return send(request, init);
+    if (!env.FLEET_ACCESS_ID || !env.FLEET_ACCESS_SECRET || controlPath(url.pathname))
+      return Promise.resolve(new Response(null, { status: 503, headers: { "cache-control": "no-store" } }));
+    const headers = new Headers(init?.headers ?? request.headers);
+    headers.set("CF-Access-Client-Id", env.FLEET_ACCESS_ID);
+    headers.set("CF-Access-Client-Secret", env.FLEET_ACCESS_SECRET);
+    const options: RequestInit & { duplex?: "half" } = { headers, redirect: "manual" };
+    if (request.body) options.duplex = "half";
+    return send(new Request(request, options), { ...init, ...options });
+  };
 }
