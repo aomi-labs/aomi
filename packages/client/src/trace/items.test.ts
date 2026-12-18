@@ -483,7 +483,7 @@ describe("isFailedResult", () => {
   });
 });
 
-it("reconciles live program steps with the single persisted program call", () => {
+it("renders inline programs as a tool even with historical task events", () => {
   const program = { ...run(), agentId: "program:call-1" };
   const part = {
     type: "tool-call" as const,
@@ -494,9 +494,9 @@ it("reconciles live program steps with the single persisted program call", () =>
     result: { agent_id: program.agentId, steps: [{ tool: "read", ok: true }] },
   };
   expect(buildTraceItems([part], [program])).toMatchObject([
-    { kind: "agent", agentId: program.agentId, run: program, tool: part },
+    { kind: "tool", tool: part },
   ]);
   expect(buildTraceItems([part], [])).toMatchObject([
-    { kind: "agent", agentId: program.agentId, tool: part },
+    { kind: "tool", tool: part },
   ]);
 });

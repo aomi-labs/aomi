@@ -684,8 +684,21 @@ describe("active transaction presentation", () => {
       tool_name: "run_workflow",
       resumed: false,
     } as const;
-    runtime.events = [start];
+    runtime.events = [
+      start,
+      {
+        ...start,
+        tool_name: "run_program",
+        agent: "program",
+        agent_id: "program:old",
+        event_id: "old",
+        call_id: "old",
+        sequence: 2,
+        label: "Run program",
+      },
+    ];
     const { rerender } = render(<ActivitySidebar />);
+    expect(screen.queryByText("Run program")).toBeNull();
     expect(screen.queryByRole("button", { name: "Subagents" })).toBeNull();
     const workflows = within(screen.getByRole("region", { name: "Workflows" }));
     const arrow = render(<FlowArrowIcon />).container.querySelector("svg")!;

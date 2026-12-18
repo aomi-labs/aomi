@@ -201,11 +201,10 @@ export function transcriptAgent(
         ) ?? batch)
     : batch;
 
-  const program =
-    tool?.toolName === "run_program" || tool?.toolName === "run_workflow";
+  const workflow = tool?.toolName === "run_workflow";
   const status: TaskRunStatus =
     toStatus(result?.status) ??
-    (program
+    (workflow
       ? tool.result === undefined
         ? "running"
         : result?.error
@@ -215,7 +214,7 @@ export function transcriptAgent(
         ? "completed"
         : "running");
   const steps: TaskRunStep[] = [];
-  if (program && Array.isArray(result?.steps)) {
+  if (workflow && Array.isArray(result?.steps)) {
     for (const raw of result.steps) {
       const step = asRecord(raw);
       const toolName = asText(step?.tool);
@@ -232,19 +231,12 @@ export function transcriptAgent(
   return {
     agentId,
     status,
-    agent:
-      tool?.toolName === "run_program"
-        ? "program"
-        : tool?.toolName === "run_workflow"
-          ? "workflow"
-          : "",
+    agent: workflow ? "workflow" : "",
     callId: tool?.toolCallId ?? "",
     startedAt: 0,
     steps,
-    label: program
-      ? tool.toolName === "run_program"
-        ? "Run program"
-        : (asText(batch?.workflow_name) ?? "Run workflow")
+    label: workflow
+      ? (asText(batch?.workflow_name) ?? "Run workflow")
       : (asText(readArgs(tool, agentId, run)?.label) ?? ""),
     stagedCount: asCount(result?.staged_count),
   };
