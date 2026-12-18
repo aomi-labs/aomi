@@ -97,14 +97,10 @@ export function consentAgent(resource: string | null): string | undefined {
 
 export function OAuthConsentClient() {
   const params = useSearchParams();
-  const { name, destination, purpose } = useOAuthClient(params);
+  const { purpose, ...client } = useOAuthClient(params);
   return (
     <StandalonePage purpose={purpose}>
-      <ConsentSheet
-        key={params.toString()}
-        name={name}
-        destination={destination}
-      />
+      <ConsentSheet key={params.toString()} {...client} />
     </StandalonePage>
   );
 }
@@ -173,10 +169,9 @@ type Outcome =
 export function ConsentSheet({
   name,
   destination,
-}: {
-  name: string;
-  destination?: string;
-}) {
+  verification,
+  retry,
+}: Omit<ReturnType<typeof useOAuthClient>, "purpose">) {
   const params = useSearchParams();
   const kit = useAomiWalletKit();
   const oauthQuery = params.toString();
@@ -220,8 +215,9 @@ export function ConsentSheet({
     setPending(false);
   };
 
+  const verified = verification === "verified";
   const decide = async (accept: boolean) => {
-    if (locked.current || !clientId) return;
+    if (locked.current || !clientId || (accept && !verified)) return;
     locked.current = true;
     setPending(true);
     performance.mark?.(accept ? "aomi:oauth-allow" : "aomi:oauth-deny");
@@ -374,11 +370,22 @@ export function ConsentSheet({
         </SheetFootnote>
       </div>
       <div className="flex shrink-0 flex-col gap-2 px-5 pb-5 pt-1">
+        {verification === "expired" && (
+          <SheetAlert>
+            This link expired. Start a new connection from your app.
+          </SheetAlert>
+        )}
+        {verification === "failed" && (
+          <SheetAlert>
+            Couldn’t verify the app.{" "}
+            <FootnoteLink onClick={retry}>Try again</FootnoteLink>
+          </SheetAlert>
+        )}
         {error ? <SheetAlert>{error}</SheetAlert> : null}
         <AomiButton
           variant="primary"
           className="h-10 w-full"
-          disabled={pending || !clientId || (constrained && !askModes.ready)}
+          disabled={pending || !verified || (constrained && !askModes.ready)}
           onClick={() => void decide(true)}
         >
           Allow

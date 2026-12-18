@@ -38,6 +38,11 @@ async function allowButton() {
   return allow;
 }
 
+const verified = {
+  verification: "verified",
+  retry: vi.fn(),
+  destination: undefined,
+};
 const agentQuery = SEARCH.replace(
   "%2Fv1%2Fmcp&",
   "%2Fv1%2Fmcp%2Faomi%2Fworld&",
@@ -111,7 +116,7 @@ describe("OAuthConsentClient", () => {
   });
 
   it("names the client and words its scopes plainly", () => {
-    render(<ConsentSheet name="Codex" />);
+    render(<ConsentSheet {...verified} name="Codex" />);
     expect(screen.getByRole("heading", { name: "Allow Codex?" })).toBeTruthy();
     expect(
       screen.getByText("Codex will use your Aomi account."),
@@ -145,7 +150,13 @@ describe("OAuthConsentClient", () => {
           .fn()
           .mockResolvedValue(Response.json({ redirect: true, url: callback })),
       );
-      render(<ConsentSheet name="ChatGPT" destination="https://host.test" />);
+      render(
+        <ConsentSheet
+          {...verified}
+          name="ChatGPT"
+          destination="https://host.test"
+        />,
+      );
       expect(screen.getByText("me@example.com")).toBeInTheDocument();
       expect(screen.getByText("https://host.test")).toBeInTheDocument();
       expect(screen.getByText(/Existing wallet settings/)).toHaveTextContent(
@@ -187,7 +198,7 @@ describe("OAuthConsentClient", () => {
         connections: [{ key: "oauth:other", ask_mode: "instant" }],
       },
     ]);
-    render(<ConsentSheet name="Claude" />);
+    render(<ConsentSheet {...verified} name="Claude" />);
     expect(fetch).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText("Review wallet approvals"));
     expect(
@@ -200,12 +211,39 @@ describe("OAuthConsentClient", () => {
     expect(screen.getByRole("button", { name: "Allow" })).toBeEnabled();
   });
 
+  it("blocks Allow until the signed request resolves to the same client, but keeps Deny available", async () => {
+    function Review() {
+      const client = useOAuthClient(new URLSearchParams(mocks.search));
+      return <ConsentSheet {...client} />;
+    }
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          Response.json({ client_id: "other", client_name: "Other" }),
+        )
+        .mockResolvedValueOnce(
+          Response.json({ client_id: "codex-mcp", client_name: "Codex" }),
+        ),
+    );
+    render(<Review />);
+    const allow = screen.getByRole("button", { name: "Allow" });
+    expect(allow).toBeDisabled();
+    fireEvent.click(await screen.findByText("Try again"));
+    expect(screen.getByRole("button", { name: "Deny" })).toBeEnabled();
+    await screen.findByText("Allow Codex?");
+    expect(allow).toBeEnabled();
+  });
+
   it("shows only the signed destination origin and drops the previous client on a new request", async () => {
     vi.stubGlobal(
       "fetch",
       vi
         .fn()
-        .mockResolvedValueOnce(Response.json({ client_name: "Claude" }))
+        .mockResolvedValueOnce(
+          Response.json({ client_id: "codex-mcp", client_name: "Claude" }),
+        )
         .mockResolvedValueOnce(Response.json({}, { status: 401 })),
     );
     const { result, rerender } = renderHook(
@@ -221,6 +259,7 @@ describe("OAuthConsentClient", () => {
     rerender(SEARCH.replace("codex-mcp", "different"));
     expect(result.current.name).toBe("Your app");
     expect(result.current.destination).toBeUndefined();
+    await waitFor(() => expect(result.current.verification).toBe("failed"));
   });
 
   it("warns before signing out and lets the user cancel the switch", () => {
@@ -229,7 +268,7 @@ describe("OAuthConsentClient", () => {
       .mockReturnValueOnce(false)
       .mockReturnValueOnce(true);
     vi.stubGlobal("confirm", confirm);
-    render(<ConsentSheet name="Claude" />);
+    render(<ConsentSheet {...verified} name="Claude" />);
     const button = screen.getByText("Use another account");
     fireEvent.click(button);
     expect(confirm).toHaveBeenCalledWith(
@@ -250,7 +289,7 @@ describe("OAuthConsentClient", () => {
         ? vi.fn().mockRejectedValue(new Error())
         : vi.fn().mockResolvedValue(Response.json({ error }, { status: 400 })),
     );
-    render(<ConsentSheet name="Codex" />);
+    render(<ConsentSheet {...verified} name="Codex" />);
     fireEvent.click(await allowButton());
     expect(await screen.findByText(title)).toBeInTheDocument();
     expect(screen.getByText(/Start a new connection/)).toBeInTheDocument();
@@ -259,7 +298,7 @@ describe("OAuthConsentClient", () => {
 
   it("blocks approval when a required wallet read fails but still allows denial", async () => {
     mocks.search = SEARCH + "&mode=ask";
-    render(<ConsentSheet name="Codex" />);
+    render(<ConsentSheet {...verified} name="Codex" />);
     await screen.findByText(/Couldn’t load the required wallet settings/);
     expect(screen.getByRole("button", { name: "Allow" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Deny" })).toBeEnabled();
@@ -279,7 +318,7 @@ describe("OAuthConsentClient", () => {
   it("locks an agent's client to its wallet on an Ask-only link, then writes the pairs after the grant", async () => {
     mocks.search = agentQuery + "&mode=ask";
     const { writes } = walletServer();
-    render(<ConsentSheet name="Codex" />);
+    render(<ConsentSheet {...verified} name="Codex" />);
     expect(
       screen.getByText("Codex will use aomi/world with your Aomi account."),
     ).toBeInTheDocument();
@@ -308,7 +347,7 @@ describe("OAuthConsentClient", () => {
   it("caps existing Instant access on an Ask-only request", async () => {
     mocks.search = SEARCH + "&mode=ask";
     const { writes } = walletServer([trading]);
-    render(<ConsentSheet name="Codex" />);
+    render(<ConsentSheet {...verified} name="Codex" />);
     expect(await screen.findByText("Trading")).toBeInTheDocument();
     fireEvent.click(await allowButton());
     await waitFor(() =>
@@ -324,7 +363,7 @@ describe("OAuthConsentClient", () => {
       [],
       Response.json({ error: "internal" }, { status: 500 }),
     );
-    render(<ConsentSheet name="Codex" />);
+    render(<ConsentSheet {...verified} name="Codex" />);
     await screen.findByText("Your wallets");
     fireEvent.click(await allowButton());
     expect(
@@ -358,7 +397,7 @@ describe("Instant on a wallet whose admin is a wallet", () => {
       [wallet],
       Response.json({ error: "rules_signature_required" }, { status: 403 }),
     );
-    render(<ConsentSheet name="Codex" />);
+    render(<ConsentSheet {...verified} name="Codex" />);
     fireEvent.click(
       await screen.findByRole("combobox", { name: /^MetaMask: / }),
     );

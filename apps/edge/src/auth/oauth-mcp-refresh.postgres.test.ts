@@ -294,6 +294,17 @@ describePostgres("MCP grants keep a refresh token", () => {
       );
       expect(consentQuery.pathname).toBe("/oauth/consent");
 
+      const metadata = await jsonRequest(
+        "/oauth2/public-client-prelogin",
+        {
+          client_id: clientId,
+          oauth_query: consentQuery.searchParams.toString(),
+        },
+        sessionCookie,
+      );
+      expect(metadata.response.status).toBe(200);
+      expect(metadata.body).toMatchObject({ client_id: clientId });
+
       // Allow clicked after the signed request expired is refused as
       // `invalid_signature`. The client can initiate another authorization.
       vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 11 * 60_000 });

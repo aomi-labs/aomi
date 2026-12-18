@@ -4,7 +4,12 @@ import { useEffect, useState } from "react";
 export function useOAuthClient(query: URLSearchParams) {
   const clientId = query.get("client_id");
   const oauthQuery = query.toString();
-  const [client, setClient] = useState<{ query: string; name: string }>();
+  const [client, setClient] = useState<{
+    query: string;
+    name?: string;
+    expired?: boolean;
+  }>();
+  const [revision, retry] = useState(0);
   useEffect(() => {
     if (!clientId) return;
     const controller = new AbortController();
@@ -13,12 +18,17 @@ export function useOAuthClient(query: URLSearchParams) {
       method: "POST",
       headers: { "content-type": "application/json" },
       credentials: "include",
-      signal: controller.signal,
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
       body: JSON.stringify({ client_id: clientId, oauth_query: oauthQuery }),
     })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((fields: { client_name?: unknown } | null) => {
-        if (!fields || controller.signal.aborted) return;
+      .then(async (response) => {
+        const fields = await response.json();
+        if (controller.signal.aborted) return;
+        if (!response.ok || fields?.client_id !== clientId)
+          return setClient({
+            query: oauthQuery,
+            expired: fields?.error === "invalid_signature",
+          });
         const name =
           typeof fields.client_name === "string"
             ? fields.client_name
@@ -28,14 +38,30 @@ export function useOAuthClient(query: URLSearchParams) {
             : "";
         setClient({ query: oauthQuery, name: name || "Your app" });
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!controller.signal.aborted) setClient({ query: oauthQuery });
+      });
     return () => controller.abort();
-  }, [clientId, oauthQuery]);
+  }, [clientId, oauthQuery, revision]);
   const current = client?.query === oauthQuery ? client : undefined;
   const name = current?.name ?? "Your app";
-  const redirect = current && URL.parse(query.get("redirect_uri") ?? "");
+  const redirect = current?.name
+    ? URL.parse(query.get("redirect_uri") ?? "")
+    : null;
   return {
     name,
+    verification:
+      !clientId || current?.expired
+        ? "expired"
+        : !current
+          ? "loading"
+          : current.name
+            ? "verified"
+            : "failed",
+    retry: () => {
+      setClient(undefined);
+      retry((n) => n + 1);
+    },
     purpose: {
       title: name === "Your app" ? "Connect Aomi" : `Connect Aomi to ${name}`,
       text: "Sign in to access your Aomi account.",
