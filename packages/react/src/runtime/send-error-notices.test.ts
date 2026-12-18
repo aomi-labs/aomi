@@ -6,6 +6,15 @@ const apiError = (status: number, code: string) =>
   new AgentApiError(status, code, `${code} from server`, false);
 
 describe("send failure notices", () => {
+  it("distinguishes an exhausted guest from a temporary rate limit", () => {
+    expect(
+      describeSendFailure(apiError(429, "guest_allowance_exhausted"), false)
+        .notice.kind,
+    ).toBe("payment_required");
+    expect(
+      describeSendFailure(apiError(429, "rate_limited"), false).notice.kind,
+    ).toBeUndefined();
+  });
   it("keeps a send rate-limit refusal visible without suggesting acceptance", () => {
     expect(
       describeSendFailure(apiError(429, "rate_limited"), false).notice,

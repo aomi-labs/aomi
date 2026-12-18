@@ -9,6 +9,7 @@ import {
 } from "react";
 import type { AomiRoutingConfig } from "@aomi-labs/widget";
 import { AomiFrame } from "@aomi-labs/widget/frame";
+import { usePortalOnboarding } from "./use-onboarding";
 import {
   DEFAULT_SIDEBAR_PRODUCTS,
   getBackendUrl,
@@ -424,6 +425,10 @@ export function PortalAomiFrame() {
     clearThreadUrl: false,
   }));
   const requestedAgent = useRequestedAgentConfig();
+  const onboarding = usePortalOnboarding(
+    account !== undefined && account?.kind !== "user" && !requestedAgent.agent,
+    account?.kind === "user",
+  );
   const lockedAgent = requestedAgent.locked ? requestedAgent.agent : null;
   const lockedTarget = useMemo(
     () => (lockedAgent ? { agent: lockedAgent } : undefined),
@@ -594,6 +599,7 @@ export function PortalAomiFrame() {
       )}
       <div data-testid="portal-frame-content" className="h-full w-full">
         <AomiFrame.Root
+          onboarding={onboarding}
           products={DEFAULT_SIDEBAR_PRODUCTS}
           portfolio="api"
           apiKeyPersistence="session"

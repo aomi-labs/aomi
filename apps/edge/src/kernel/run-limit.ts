@@ -9,11 +9,12 @@ import { sha256Hex } from "./crypto";
 
 /** The binding's period must be 10 or 60 seconds; run-limit.test.ts checks wrangler binds these. */
 export const RUN_LIMITS = {
+  opening: { binding: "OPENING_LIMIT", limit: 2, period: 60 },
   anonymous: { binding: "RUN_LIMIT_ANONYMOUS", limit: 10, period: 60 },
   signedIn: { binding: "RUN_LIMIT_SIGNED_IN", limit: 20, period: 60 },
 } as const;
 
-type Rule = keyof typeof RUN_LIMITS;
+type Rule = Exclude<keyof typeof RUN_LIMITS, "opening">;
 
 /** IPv4 whole (IPv4-mapped included), IPv6 as its /64. */
 export function clientNetwork(ip: string): string {

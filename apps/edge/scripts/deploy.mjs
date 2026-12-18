@@ -201,6 +201,8 @@ export function deployArgs(env = process.env) {
 
 /** The config a deploy runs: the checked-in one with the environment's Hyperdrive binding, or none. */
 export function deployConfig(source, hyperdriveId, portalPagesService = "", buildPagesService = "", runnerService = "", landingPagesService = "") {
+  // Local Wrangler must never call hosted inference. Only Portal deployments bind AI.
+  if (portalPagesService) source = source.replace('"vars": {},', '"ai": { "binding": "AI" },\n  "vars": {},');
   const services = [];
   for (const [binding, service] of [["PORTAL_PAGES", portalPagesService], ["BUILD_PAGES", buildPagesService], ["BUILD_RUNNER", runnerService], ["LANDING_PAGES", landingPagesService]]) {
     if (!service) continue;

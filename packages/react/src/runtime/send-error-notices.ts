@@ -69,6 +69,14 @@ export function describeSendFailure(
           "This Agent is temporarily unavailable because its builder needs to add funds. Your own balance isn't affected.",
       },
     };
+  if (isAomiError(error, "guest_allowance_exhausted"))
+    return {
+      notice: {
+        type: "error",
+        kind: "payment_required",
+        title: "Guest allowance used up",
+      },
+    };
   // Too many guest sign-ins from this network; the message was never sent.
   if (isAomiError(error, "guest_rate_limited")) {
     const seconds = (error as { retryAfterSeconds?: number }).retryAfterSeconds;
