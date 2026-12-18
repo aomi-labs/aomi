@@ -58,7 +58,10 @@ const trading = {
   ],
 };
 
-function walletServer(wallets: unknown[] = [], firstFailure?: Response) {
+function walletServer(
+  wallets: unknown[] = [],
+  firstFailure?: Response | ((signal: AbortSignal) => Promise<Response>),
+) {
   const writes: unknown[] = [];
   const filed: unknown[] = [];
   const assign = vi.fn();
@@ -77,7 +80,10 @@ function walletServer(wallets: unknown[] = [], firstFailure?: Response) {
           "/v1/account/connections/oauth%3Acodex-mcp/wallets",
         );
         writes.push(JSON.parse(String(init.body)));
-        if (writes.length === 1 && firstFailure) return firstFailure;
+        if (writes.length === 1 && firstFailure)
+          return typeof firstFailure === "function"
+            ? firstFailure(init.signal!)
+            : firstFailure;
       }
       if (url.endsWith("/g-mm/policy")) {
         const rules = {
@@ -188,6 +194,7 @@ describe("OAuthConsentClient", () => {
             accept: action === "Allow",
             oauth_query: mocks.search,
             scope: "aomi:read aomi:act aomi:execute offline_access",
+            expected_account_id: "1",
           }),
         }),
       );
@@ -310,6 +317,7 @@ describe("OAuthConsentClient", () => {
 
   it.each([
     ["invalid_signature", "This link expired"],
+    ["account_changed", "Your account changed"],
     ["unknown", "Couldn’t confirm your decision"],
   ])("requires a fresh request after %s", async (error, title) => {
     vi.stubGlobal(
@@ -341,6 +349,8 @@ describe("OAuthConsentClient", () => {
     expect(consentAgent("https://mcp.aomi.dev/")).toBeUndefined();
     expect(consentAgent("https://aomi.chat/v1/mcp")).toBeUndefined();
     expect(consentAgent("https://mcp.aomi.dev/aomi/World")).toBeUndefined();
+    expect(consentAgent("https://mcp.aomi.dev/v1/world")).toBe("v1/world");
+    expect(consentAgent("https://aomi.chat/v1/world")).toBeUndefined();
     expect(consentAgent(null)).toBeUndefined();
   });
 
@@ -385,6 +395,45 @@ describe("OAuthConsentClient", () => {
       ]),
     );
   });
+
+  it.each(["close", "timeout"])(
+    "cancels the wallet save on %s",
+    async (reason) => {
+      mocks.search = agentQuery;
+      let pending: AbortSignal | undefined;
+      const { writes, consent } = walletServer([], async (signal) => {
+        pending = signal;
+        await new Promise((resolve) =>
+          signal.addEventListener("abort", resolve),
+        );
+        return Response.json(
+          { error: "rules_signature_required" },
+          { status: 403 },
+        );
+      });
+      const view = render(<ConsentSheet {...verified} name="Codex" />);
+      const allow = await allowButton();
+      const timer = new AbortController();
+      const deadline = vi
+        .spyOn(AbortSignal, "timeout")
+        .mockReturnValueOnce(timer.signal);
+      fireEvent.click(allow);
+      expect(deadline).toHaveBeenCalledWith(30_000);
+      deadline.mockRestore();
+      await waitFor(() => expect(pending?.aborted).toBe(false));
+      if (reason === "close") view.unmount();
+      else {
+        timer.abort();
+        await screen.findByText(/Wallet settings didn’t save/);
+        expect(allow).toBeEnabled();
+        expect(screen.getByRole("button", { name: "Deny" })).toBeEnabled();
+      }
+      expect(pending?.aborted).toBe(true);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(writes).toHaveLength(1);
+      expect(consent).not.toHaveBeenCalled();
+    },
+  );
 
   it("never shows success when the wallet settings fail to save, and retries the same write", async () => {
     mocks.search = agentQuery;
@@ -447,6 +496,8 @@ describe("Instant on a wallet whose admin is a wallet", () => {
       { agent: "aomi/world", wallets: [{ id: "g-mm", ask_mode: "ask_aomi" }] },
     ]);
     expect(filed).toEqual([{ instant: ["oauth:codex-mcp"] }]);
+    expect(assign).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Return to Codex" }));
     expect(assign).toHaveBeenCalledWith("https://codex.test");
   });
 });

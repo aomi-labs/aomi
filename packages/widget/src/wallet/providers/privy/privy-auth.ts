@@ -274,7 +274,13 @@ export function privyLoginMethodsToOptions(
 ): AomiWalletOption[] {
   const enabledMethods = (methods ?? [])
     .map((method) =>
-      asAomiLoginMethod(method === "twitter" ? "x" : String(method)),
+      asAomiLoginMethod(
+        method === "twitter"
+          ? "x"
+          : method === "sms"
+            ? "phone"
+            : String(method),
+      ),
     )
     .filter((method): method is AomiLoginMethod => Boolean(method));
 

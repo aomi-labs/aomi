@@ -17,6 +17,15 @@ describe("privyLoginMethodsToOptions", () => {
     ]);
   });
 
+  it("counts SMS as phone when choosing the sign-in label", () => {
+    expect(privyLoginMethodsToOptions(["sms"])[0]?.label).toBe(
+      "Continue with Phone",
+    );
+    expect(privyLoginMethodsToOptions(["email", "sms"])[0]?.label).toBe(
+      "Continue with Privy",
+    );
+  });
+
   it("only advertises the configured method", () => {
     expect(privyLoginMethodsToOptions(["google"])[0]?.label).toBe(
       "Continue with Google",

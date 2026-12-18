@@ -333,6 +333,14 @@ describePostgres("MCP grants keep a refresh token", () => {
       }
       expect(consentQuery.pathname).toBe("/oauth/consent");
 
+      const session = await getRequest("/get-session", sessionCookie);
+      const owner = await getOrCreateAomiUserForBetterAuthSession({
+        betterAuthUserId: requiredString(recordValue(session.body).user, "id"),
+      });
+      const switched = await jsonRequest("/oauth2/consent", {
+        accept: true, oauth_query: consentQuery.search.slice(1), scope, expected_account_id: "another-account",
+      }, sessionCookie);
+      expect(switched.body).toEqual({ error: "account_changed" });
       if (askOnly) expect(consentQuery.searchParams.get("mode")).toBe("ask");
       if (path === "/aomi/world" || askOnly) {
         const blocked = await jsonRequest("/oauth2/consent", {
@@ -340,10 +348,6 @@ describePostgres("MCP grants keep a refresh token", () => {
         }, sessionCookie);
         expect(blocked.response.status).toBe(409);
         expect(blocked.body).toEqual({ error: "wallet_policy_required" });
-        const session = await getRequest("/get-session", sessionCookie);
-        const owner = await getOrCreateAomiUserForBetterAuthSession({
-          betterAuthUserId: requiredString(recordValue(session.body).user, "id"),
-        });
         await pool.query(
           "insert into account_connections (user_id, key, agent_id, ask_only) values ($1, $2, $3, $4)",
           [owner.id, `oauth:${clientId}`, askOnly ? null : 90, askOnly],
@@ -354,6 +358,7 @@ describePostgres("MCP grants keep a refresh token", () => {
         {
           accept: true,
           oauth_query: consentQuery.search.slice(1),
+          expected_account_id: owner.id,
           scope: consentQuery.searchParams.get("scope") ?? "",
         },
         sessionCookie,

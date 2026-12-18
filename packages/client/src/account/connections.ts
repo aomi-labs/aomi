@@ -146,9 +146,13 @@ export class AccountConnectionsTransport {
   async setConnectionWallets(
     key: string,
     update: AomiConnectionWalletsUpdate,
+    options: { signal?: AbortSignal } = {},
   ): Promise<{ ask_only: boolean; wallets: AomiConnectionWallet[] }> {
     const record = asRecord(
-      await this.request("PUT", connectionPaths.wallets(key), { body: update }),
+      await this.request("PUT", connectionPaths.wallets(key), {
+        ...options,
+        body: update,
+      }),
     );
     return {
       ask_only: record?.ask_only === true,

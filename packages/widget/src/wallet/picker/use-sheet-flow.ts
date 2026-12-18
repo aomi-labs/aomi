@@ -138,6 +138,7 @@ export function useSheetFlow(
   );
 
   const start = useCallback(() => {
+    setBusy(false);
     setError(null);
     const token = ++flowToken.current;
     return () =>
@@ -384,7 +385,6 @@ export function useSheetFlow(
     if (shownOffer.current === providerOffer.ticket) return;
     shownOffer.current = providerOffer.ticket;
     start();
-    setBusy(false);
     // A login has no address of its own; the sheet names the provider.
     const label = formatWalletProvider(providerOfferFor) ?? providerOfferFor;
     dispatch({

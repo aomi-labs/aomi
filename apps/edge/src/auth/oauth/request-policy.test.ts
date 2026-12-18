@@ -116,6 +116,16 @@ describe("OAuth request policy", () => {
     );
   });
 
+  it("requires fresh consent for Ask-only without changing ordinary grants", async () => {
+    const authorize = (extra: string) => enforceAomiOAuthRequestPolicy(new Request(
+      "https://portal.example/api/auth/oauth2/authorize?resource=https://portal.example/v1/mcp&scope=aomi:act" + extra,
+    ));
+    const ask = await expectContinue(authorize("&mode=ask&prompt=login"));
+    expect(new URL(ask.url).searchParams.get("prompt")).toBe("login consent");
+    await expectReject(authorize("&mode=ask&prompt=none"));
+    expect(new URL((await expectContinue(authorize(""))).url).searchParams.has("prompt")).toBe(false);
+  });
+
   it("requires exactly one exact resource and matching scopes", async () => {
     const authorize = (query: string) =>
       enforceAomiOAuthRequestPolicy(

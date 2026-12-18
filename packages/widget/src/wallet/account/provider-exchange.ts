@@ -64,7 +64,11 @@ export function useProviderCredentialExchange(input: {
   const inFlight = useRef<string | null>(null);
   const [sessionBusy, setSessionBusy] = useState(false);
   const exchanged = useRef<string | null>(null);
-  const failed = useRef<{ attempt: string; at: number } | null>(null);
+  const failed = useRef<{
+    attempt: string;
+    at: number;
+    staleTokenTail?: string;
+  } | null>(null);
   const pendingLink = useRef<LinkIntent | null | undefined>(undefined);
   if (pendingLink.current === undefined) pendingLink.current = readLinkIntent();
   const setPendingLink = useCallback((intent: LinkIntent | null) => {
@@ -154,7 +158,10 @@ export function useProviderCredentialExchange(input: {
         inFlight.current === attempt ||
         exchanged.current === attempt ||
         (failed.current?.attempt === attempt &&
-          Date.now() - failed.current.at < FAILED_EXCHANGE_RETRY_MS)
+          Date.now() - failed.current.at < FAILED_EXCHANGE_RETRY_MS &&
+          (failed.current.staleTokenTail === undefined ||
+            failed.current.staleTokenTail ===
+              credential.providerToken.slice(-32)))
       )
         return;
       const intent = pendingLink.current;
@@ -236,7 +243,19 @@ export function useProviderCredentialExchange(input: {
           });
           return;
         }
-        failed.current = { attempt, at: Date.now() };
+        // The SDK may publish the new subject before its token. Only back
+        // off that stale credential, keeping the subject check on every retry.
+        const stale =
+          cause instanceof AccountGraphApiError &&
+          cause.status === 409 &&
+          cause.message === "provider_session_changed";
+        failed.current = {
+          attempt,
+          at: Date.now(),
+          staleTokenTail: stale
+            ? credential.providerToken.slice(-32)
+            : undefined,
+        };
         if (
           cause instanceof AccountGraphApiError &&
           cause.status === 409 &&

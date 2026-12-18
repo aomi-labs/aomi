@@ -444,7 +444,7 @@ describe("useAomiBackendAccountRuntime", () => {
     expect(signMessageAsync).not.toHaveBeenCalled();
   });
 
-  it("keeps the guest session through provider sign-in", async () => {
+  it.each([false, true])("Privy guest login, stale: %s", async (stale) => {
     const credential: AomiAccountCredential = {
       provider: "privy",
       tokenKind: "access_token",
@@ -459,21 +459,32 @@ describe("useAomiBackendAccountRuntime", () => {
       wallets: [],
       session: null,
     };
-    client.getAccount
-      .mockResolvedValueOnce({
-        guest: true,
-        user: { id: "temporary-guest" },
-        linkedAccounts: [],
-        wallets: [],
-        session: null,
-      })
-      .mockResolvedValue(owner);
-    client.exchangeProviderCredential.mockResolvedValue({
-      status: "linked",
-      account: owner,
+    client.getAccount.mockResolvedValue({
+      guest: true,
+      user: { id: "temporary-guest" },
+      linkedAccounts: [],
+      wallets: [],
+      session: null,
+    });
+    client.exchangeProviderCredential.mockImplementation(async () => {
+      client.getAccount.mockResolvedValue(owner);
+      return { status: "linked", account: owner };
     });
     let authenticated = false;
     const getCredential = vi.fn().mockResolvedValue(credential);
+    if (stale) {
+      getCredential.mockResolvedValueOnce({
+        ...credential,
+        providerToken: "previous",
+      });
+      client.exchangeProviderCredential.mockRejectedValueOnce(
+        new AccountGraphApiError(
+          409,
+          { message: "provider_session_changed" },
+          "",
+        ),
+      );
+    }
     const { result, rerender } = renderHook(() =>
       useAomiBackendAccountRuntime({
         enabled: true,

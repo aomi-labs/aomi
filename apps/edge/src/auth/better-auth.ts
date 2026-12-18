@@ -68,14 +68,25 @@ export async function handleBetterAuth(request: Request, ctx: PortalContext): Pr
     return Response.json({ error: "origin_not_allowed" }, { status: 403 });
   }
   const policy = await enforceAomiOAuthRequestPolicy(request);
-  if (policy.kind === "reject") return policy.response;
+  if (policy.kind === "reject") return observed(policy.response);
   request = policy.request;
   if (request.method === "POST" && path.endsWith("/oauth2/consent")) {
     const session = await auth.api.getSession({ headers: request.headers });
     const body = await request.clone().json().catch(() => null) as Record<string, unknown> | null;
     const oauthQuery = typeof body?.oauth_query === "string" ? new URLSearchParams(body.oauth_query) : null;
     if (!oauthQuery || typeof body?.accept !== "boolean")
-      return Response.json({ error: "invalid_request" }, { status: 400 });
+      return observed(Response.json({ error: "invalid_request" }, { status: 400 }));
+    if (body.expected_account_id !== undefined) {
+      const match = session && typeof body.expected_account_id === "string" &&
+        await getPool().query(
+          `select 1 from auth_providers where provider = 'betterauth'
+             and issuer_environment = 'aomi' and tenant_id = 'portal'
+             and subject = $1 and user_id = $2`,
+          [session.user.id, body.expected_account_id],
+        );
+      if (!match || !match.rows.length)
+        return observed(Response.json({ error: "account_changed" }, { status: 409 }));
+    }
     const consentResources = oauthQuery.getAll("resource");
     // Only the persisted restrictions for this account and client count.
     // Better Auth still verifies the signed request before issuing a code.
@@ -89,9 +100,9 @@ export async function handleBetterAuth(request: Request, ctx: PortalContext): Pr
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ client_id: clientId, oauth_query: body.oauth_query }),
         }));
-        if (!check.ok) return check;
+        if (!check.ok) return observed(check);
         if (oauthQuery.getAll("client_id").length !== 1 || consentResources.length > 1)
-          return Response.json({ error: "invalid_request" }, { status: 400 });
+          return observed(Response.json({ error: "invalid_request" }, { status: 400 }));
         const { rows } = await getPool().query(
           `select 1 from account_connections c
              join auth_providers p on p.user_id = c.user_id
@@ -103,7 +114,7 @@ export async function handleBetterAuth(request: Request, ctx: PortalContext): Pr
           [session.user.id, `oauth:${clientId}`, agent ?? null, ask],
         );
         if (!rows.length)
-          return Response.json({ error: "wallet_policy_required" }, { status: 409 });
+          return observed(Response.json({ error: "wallet_policy_required" }, { status: 409 }));
       }
     }
     if (session?.user.isAnonymous === true) {
@@ -199,25 +210,29 @@ export async function handleBetterAuth(request: Request, ctx: PortalContext): Pr
     );
   }
   if (grant) await recordTokenGrant(grant, response, ctx.resources);
-  if (isObservedOAuthPath(path)) {
-    console.info("better_auth_oauth_endpoint", {
-      durationMs: Date.now() - started,
-      ...(grant && {
-        grant: grant.grantType === "refresh_token" ? "refresh"
-          : grant.grantType === "authorization_code" ? "exchange" : "other",
-      }),
-      endpoint: path.slice(path.lastIndexOf("/api/auth") + "/api/auth".length),
-      method: request.method,
-      resultClass:
-        response.status < 400
-          ? "success"
-          : response.status < 500
-            ? "client_error"
-            : "server_error",
-      status: response.status,
-    });
+  return observed(response, grant);
+
+  function observed(response: Response, grant?: Awaited<ReturnType<typeof oauthGrant>>) {
+    if (isObservedOAuthPath(path)) {
+      console.info("better_auth_oauth_endpoint", {
+        durationMs: Date.now() - started,
+        ...(grant && {
+          grant: grant.grantType === "refresh_token" ? "refresh"
+            : grant.grantType === "authorization_code" ? "exchange" : "other",
+        }),
+        endpoint: path.slice(path.lastIndexOf("/api/auth") + "/api/auth".length),
+        method: request.method,
+        resultClass:
+          response.status < 400
+            ? "success"
+            : response.status < 500
+              ? "client_error"
+              : "server_error",
+        status: response.status,
+      });
+    }
+    return response;
   }
-  return response;
 }
 
 async function observeOAuthRedirectFailure(request: Request, deploymentSha: string): Promise<void> {

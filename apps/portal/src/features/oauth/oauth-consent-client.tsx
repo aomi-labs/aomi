@@ -85,10 +85,11 @@ const AGENT_SLUG = /^[a-z0-9][a-z0-9_-]{0,62}\/[a-z0-9][a-z0-9_-]{0,62}$/;
 export function consentAgent(resource: string | null): string | undefined {
   if (!resource) return undefined;
   try {
-    const pathname = new URL(resource).pathname;
+    const { pathname, hostname } = new URL(resource);
     const candidate = pathname.startsWith("/v1/mcp/")
       ? pathname.slice("/v1/mcp/".length)
-      : pathname.startsWith("/v1/")
+      : pathname.startsWith("/v1/") &&
+          !/^(?:staging-)?mcp\.aomi\.dev$/.test(hostname)
         ? undefined
         : pathname.slice(1);
     return candidate && AGENT_SLUG.test(candidate) ? candidate : undefined;
@@ -179,7 +180,7 @@ export function ConsentSheet({
   const scope = params.get("scope") ?? "";
   const scopes = scope.split(/\s+/).filter(Boolean);
   const agent = consentAgent(params.get("resource"));
-  const askOnly = params.get("mode") === "ask";
+  const askOnly = params.getAll("mode").includes("ask");
   const constrained = Boolean(agent || askOnly);
   const clientId = params.get("client_id");
   const connectionKey = `oauth:${clientId}`;
@@ -200,6 +201,7 @@ export function ConsentSheet({
   const handBack = (redirect: string, note?: string) => {
     if (controller.current?.signal.aborted) return;
     setOutcome({ kind: "return", redirect, note });
+    if (note) return;
     performance.mark?.("aomi:oauth-callback");
     try {
       window.location.assign(redirect);
@@ -227,7 +229,10 @@ export function ConsentSheet({
         setOutcome({ kind: "restart", title: "This link expired" });
         return;
       }
-      const result = await askModes.save(connectionKey);
+      const result = await askModes.save(
+        connectionKey,
+        AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
+      );
       if (signal.aborted) return;
       if (!result.saved) {
         locked.current = false;
@@ -244,7 +249,12 @@ export function ConsentSheet({
       headers: { "content-type": "application/json" },
       credentials: "include",
       signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
-      body: JSON.stringify({ accept, oauth_query: oauthQuery, scope }),
+      body: JSON.stringify({
+        accept,
+        oauth_query: oauthQuery,
+        scope,
+        expected_account_id: kit.accountUser?.id,
+      }),
     }).catch(() => null);
     const body = await response?.json().catch(() => null);
     if (signal.aborted) return;
@@ -256,7 +266,9 @@ export function ConsentSheet({
         title:
           body?.error === "invalid_signature"
             ? "This link expired"
-            : "Couldn’t confirm your decision",
+            : body?.error === "account_changed"
+              ? "Your account changed"
+              : "Couldn’t confirm your decision",
       });
       return;
     }
@@ -265,7 +277,11 @@ export function ConsentSheet({
 
   if (outcome) {
     const title =
-      outcome.kind === "restart" ? outcome.title : `Returning to ${name}`;
+      outcome.kind === "restart"
+        ? outcome.title
+        : outcome.note
+          ? "Wallet approval needed"
+          : `Returning to ${name}`;
     return (
       <AomiSheet backdrop={false}>
         <SheetHeader title={title} onClose={() => window.close()} />
