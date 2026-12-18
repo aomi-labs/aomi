@@ -6,6 +6,7 @@ import {
   AomiButton,
   AomiSheet,
   ConsentWallets,
+  ConnectionMark,
   FootnoteLink,
   SheetAlert,
   SheetFootnote,
@@ -218,6 +219,11 @@ export function ConsentSheet({
   const decide = async (accept: boolean) => {
     const signal = controller.current?.signal;
     if (locked.current || !clientId || !signal || (accept && !verified)) return;
+    if (!navigator.onLine) {
+      setError("You’re offline. Reconnect and try again.");
+      return;
+    }
+    setError(undefined);
     locked.current = true;
     setPending(true);
     performance.mark?.(accept ? "aomi:oauth-allow" : "aomi:oauth-deny");
@@ -232,6 +238,7 @@ export function ConsentSheet({
     if (signal.aborted) return;
     const redirect = oauthConsentRedirect(body);
     if (!response?.ok || !redirect) {
+      performance.mark?.("aomi:oauth-restart");
       setOutcome({
         kind: "restart",
         title:
@@ -261,9 +268,14 @@ export function ConsentSheet({
         <SheetHeader title={title} onClose={() => window.close()} />
         <div className="flex flex-col gap-4 px-5 pb-5">
           {outcome.kind === "restart" ? (
-            <SheetFootnote>
-              Start a new connection from {name} to review the request again.
-            </SheetFootnote>
+            <>
+              <SheetFootnote>
+                Start a new connection from {name} to review the request again.
+              </SheetFootnote>
+              <AomiButton onClick={() => window.close()}>
+                Close window
+              </AomiButton>
+            </>
           ) : (
             <>
               {retry ? (
@@ -302,19 +314,31 @@ export function ConsentSheet({
         onClose={() => void decide(false)}
       />
       <div className="flex min-h-0 flex-col items-center gap-4 overflow-y-auto px-5 pb-4">
+        {/* Registration names are caller-controlled. Only brand recognized return origins. */}
+        {destination && (
+          <ConnectionMark
+            kind="ai"
+            size={36}
+            name={
+              ["https://chatgpt.com", "https://claude.ai"].includes(destination)
+                ? destination
+                : ""
+            }
+          />
+        )}
         {destination && (
           <SheetFootnote>
             Return to <bdi>{destination}</bdi>
           </SheetFootnote>
         )}
         <span className="rounded-control bg-aomi-surface-2 type-meta max-w-full truncate px-2.5 py-1">
-          {accountDisplayName(kit.accountUser)}
+          Signed in as <bdi>{accountDisplayName(kit.accountUser)}</bdi>
         </span>
         <ul className="type-control flex w-full flex-col gap-1.5">
           {scopeLines(scopes).map((line) => (
             <li key={line} className="flex items-start gap-2">
               <CheckIcon className="text-aomi-success mt-0.5 size-4 shrink-0" />
-              {line}
+              {line === BUDGET ? <strong>{line}</strong> : line}
             </li>
           ))}
         </ul>

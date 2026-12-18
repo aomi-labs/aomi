@@ -12,6 +12,7 @@ import {
 } from "jose";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { POSTHOG_HOST } from "../kernel/posthog";
 import type { EdgeEnv } from "../env";
 import { handleRequest } from "../handler";
 import { resetEdgeServices } from "../identity";
@@ -225,6 +226,7 @@ const world: FetchLike = async (request) => {
     request.method === "GET" || request.method === "HEAD"
       ? ""
       : await request.text();
+  if (url.origin === POSTHOG_HOST) return echo(request, body, "analytics");
   if (url.origin === UPSTREAM) {
     return echo(request, body, "vercel");
   }
@@ -1019,6 +1021,24 @@ describe("portal surface: per-tool scopes on the one Aomi MCP", () => {
       body: JSON.stringify({ jsonrpc: "2.0", id: 7, method: "tools/call", params: { name, arguments: args } }),
     });
   const token = (scope: string) => oauthToken({ sub: "user", scope, aud: `${PORTAL}/v1/mcp`, budget: { microusd: 20_000_000, period: "day" } });
+
+  it("counts authenticated read handoffs without tool inputs or write calls", async () => {
+    const bearer = await token("aomi:act");
+    env.POSTHOG_PROJECT_TOKEN = "test";
+    try {
+      await call(bearer, "aomi_wallet", { label: "private" });
+      await call(bearer, "aomi_wallet_set");
+      await call(null, "aomi_wallet");
+    } finally {
+      delete env.POSTHOG_PROJECT_TOKEN;
+    }
+    const batches = seen.filter(({ url }) => url.startsWith(POSTHOG_HOST));
+    expect(batches).toHaveLength(1);
+    expect(JSON.parse(batches[0].body).batch).toMatchObject([
+      { event: "mcp_read_forwarded", distinct_id: "acct-user", properties: { client_id_hash: expect.any(String) } },
+    ]);
+    expect(batches[0].body).not.toMatch(/private|client-1|grant-1/);
+  });
 
   it.each([
     ["a batch", '[{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"aomi_commit"}}]'],

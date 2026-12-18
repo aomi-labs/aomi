@@ -39,6 +39,12 @@ audience. The Edge forwards an accepted request to api-server's `/v1/mcp` or
 sees no difference. Sign-in, consent and token
 refresh stay on the portal host.
 
+For onboarding, pair `mcp_connected` with the first subsequent
+`mcp_read_forwarded` for the same account and hashed client ID. The latter
+uses a stable event UUID per access token and records an upstream HTTP 2xx
+for a signed-in user's read tool. JSON-RPC errors can still occur within a
+2xx response. Edge analytics never reads the tool result.
+
 On the one Aomi MCP (`apps/edge/src/portal/mcp.ts`), a request without a
 token is forwarded when it is `initialize`, `ping`, `tools/list`,
 `server/discover` or a notification, a public tool (`aomi_search`,

@@ -188,6 +188,23 @@ describe("OAuthConsentClient", () => {
     },
   );
 
+  it("retries offline decisions but never replays an uncertain submission", async () => {
+    vi.stubGlobal("navigator", { onLine: false });
+    render(<ConsentSheet {...verified} name="Claude" />);
+    const allow = await allowButton();
+    fireEvent.click(allow);
+    expect(screen.getByText(/offline/)).toBeInTheDocument();
+    expect(fetch).not.toHaveBeenCalled();
+    vi.stubGlobal("navigator", { onLine: true });
+    vi.mocked(fetch).mockRejectedValueOnce(new TypeError("disconnected"));
+    fireEvent.click(allow);
+    expect(
+      await screen.findByText(/Start a new connection from Claude/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Allow" })).toBeNull();
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
   it("shows current approvals on demand without changing them", async () => {
     walletServer([
       trading,
