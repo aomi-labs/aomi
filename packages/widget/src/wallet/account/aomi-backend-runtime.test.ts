@@ -1006,9 +1006,7 @@ describe("useAomiBackendAccountRuntime", () => {
       }),
     );
     await waitFor(() =>
-      expect(result.current.error).toBe(
-        "Your wallet is connected, but Aomi sign-in failed. Try signing in again.",
-      ),
+      expect(result.current.error).toBe("Aomi sign-in failed. Try again."),
     );
     expect(result.current.user).toBeUndefined();
   });

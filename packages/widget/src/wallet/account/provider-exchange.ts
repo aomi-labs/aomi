@@ -6,18 +6,9 @@ import { AccountGraphApiError, type AomiAccount } from "@aomi-labs/client";
 import {
   mergeOfferFrom,
   type AccountConflict,
-  type AccountConflictSignal,
   type AccountRuntime,
   type AomiBackendAccountResponse,
 } from "./types";
-
-// Links that hit another account return a merge offer instead; these remain
-// for sign-ins that match two accounts at once.
-const CONFLICT_MESSAGES: Record<AccountConflictSignal, string> = {
-  wallet: "This wallet already signs in to another Aomi account.",
-  identity: "This sign-in method already opens another Aomi account.",
-  email: "This email already belongs to another Aomi account.",
-};
 
 const FAILED_EXCHANGE_RETRY_MS = 30_000;
 const LINK_INTENT_MS = 5 * 60_000;
@@ -216,7 +207,7 @@ export function useProviderCredentialExchange(input: {
         );
         if (!current()) return;
         if (result.status !== "linked" || !result.account?.user)
-          throw new Error("Provider exchange did not resolve an account");
+          throw new Error("Invalid provider session");
         const verified = await accountClient.getAccount();
         if (!current()) return;
         if (
@@ -225,7 +216,7 @@ export function useProviderCredentialExchange(input: {
           verified.user?.id !== result.account.user.id ||
           (hasAccount && verified.user.id !== account?.user?.id)
         )
-          throw new Error("Provider session could not be verified");
+          throw new Error("Invalid provider session");
         exchanged.current = attempt;
         latest.current.onAccount(verified);
       } catch (cause) {
@@ -257,10 +248,11 @@ export function useProviderCredentialExchange(input: {
             signal === "wallet" || signal === "identity" || signal === "email"
               ? signal
               : null;
-          setError(
-            (signalType && CONFLICT_MESSAGES[signalType]) ??
-              "This wallet or sign-in method already opens another Aomi account.",
-          );
+          const method =
+            signalType === "identity"
+              ? "sign-in method"
+              : (signalType ?? "login");
+          setError(`This ${method} already signs in to another Aomi account.`);
           setConflict({
             code: "already_linked_to_another_account",
             signalType,
@@ -268,9 +260,7 @@ export function useProviderCredentialExchange(input: {
           });
         } else {
           setConflict(undefined);
-          setError(
-            "Your wallet is connected, but Aomi sign-in failed. Try signing in again.",
-          );
+          setError("Aomi sign-in failed. Try again.");
         }
         latest.current.onFailure();
       } finally {
@@ -303,19 +293,11 @@ export function useProviderCredentialExchange(input: {
     reset();
   }, [auth, reset]);
 
-  /** After a merge, try the same login again: it may need linking still. */
-  const resumeAfterMerge = useCallback(() => {
-    exchanged.current = null;
-    failed.current = null;
-    setError(undefined);
-    setConflict(undefined);
-  }, []);
-
   return {
     error,
     conflict,
     forgetCredential,
-    resumeAfterMerge,
+    resumeAfterMerge: reset,
     loginProvider: auth.login ? loginProvider : undefined,
   };
 }
