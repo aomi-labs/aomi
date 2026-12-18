@@ -9,8 +9,7 @@ sandbox. A hard sandbox lifetime bounds everything else.
 
 A seed is a stopped, persistent sandbox holding main's warm caches. A run of
 the seed workflow on main refreshes a fork of the previous seed; when its job
-succeeds that sandbox is sanitized, stopped and sealed as the newest seed
-(README.md).
+succeeds that sandbox is sanitized, stopped and sealed as the newest seed.
 
 This process holds no state outside one run attempt. It exits once no
 non-Daytona job is left that could still queue a Daytona job.
@@ -36,7 +35,6 @@ LABEL = "daytona-16vcpu-ubuntu-2404"
 SEED_LABEL = f"{LABEL}-seed"
 CORES = 8
 MEMORY_GIB = 32
-BASE_IMAGE = "aomi-ci-ubuntu2404-rust1980-v7"
 # Sealed seeds kept; older ones are deleted once a new one is sealed.
 SEED_KEEP = 2
 # Daytona caps a lifetime at a day, and a start re-arms it: a sealed seed's
@@ -53,7 +51,6 @@ SEED_WORKFLOW = ".github/workflows/ci-daytona-seed.yml"
 MAIN_EVENTS = {"push", "schedule", "workflow_dispatch"}
 # Repository -> workflow file -> events whose runs may use Daytona job runners.
 # Pull requests from forks are refused below; other events must run on main.
-# Every repository may also run SEED_WORKFLOW on main.
 WORKFLOWS = {
     "aomi-labs/product-mono": {
         ".github/workflows/ci-core.yml": {"pull_request"},
@@ -71,13 +68,12 @@ SETTLE_SECONDS = 30
 BOOT_SECONDS = 600
 # A fork starts in about five seconds; now and then Daytona leaves one stopped,
 # and a fresh fork starts at once.
-START_SECONDS = 120
+START_SECONDS = 45
 # GitHub marks a runner busy a moment before the jobs API shows its job
 # started. A busy runner whose job is not visible yet covers a queued job for
 # this long; after that it is taken to run another run's job.
 ASSIGN_SECONDS = 60
-# Launch failures after which this run attempt stops asking Daytona; its
-# Daytona jobs then wait until cancelled or rerun (a rerun uses Blacksmith).
+# Failed attempts with queued work trigger the separate recovery job.
 MAX_LAUNCH_FAILURES = 5
 DAYTONA_API = "https://api.daytona.com"
 GITHUB_API = "https://api.github.com"
@@ -208,7 +204,7 @@ def admit(run: dict, repository: str, main: str) -> str | None:
     if (run["repository"]["full_name"] != repository
             or (run.get("head_repository") or {}).get("full_name") != repository):
         return None
-    if path == SEED_WORKFLOW:
+    if repository == "aomi-labs/product-mono" and path == SEED_WORKFLOW:
         return "seed" if run["event"] in MAIN_EVENTS and run["head_branch"] == main else None
     event = run["event"]
     if event not in WORKFLOWS.get(repository, {}).get(path, ()):
@@ -263,7 +259,7 @@ class Provisioner:
         # Daytona runs one fork of a sandbox at a time.
         self.fork_lock = threading.Lock()
 
-    def seeds(self, base: str | None = BASE_IMAGE) -> list:
+    def seeds(self, base: str | None) -> list:
         """This repository's sealed seeds, newest first; of one base image unless base is None."""
         labels = {"aomi-ci": "seed", "repo": self.repository.split("/")[1]} | ({"base": base} if base else {})
         found = self.daytona.search(labels=labels, limit=100).items
@@ -282,7 +278,7 @@ class Provisioner:
         deadline = time.monotonic() + 120
         with self.fork_lock:
             while True:
-                parent = seed_parent(self.seeds(), self.mode)
+                parent = seed_parent(self.seeds(self.args.image), self.mode)
                 if parent is None:
                     return None
                 try:
@@ -320,6 +316,7 @@ class Provisioner:
 
     def launch(self, runner: Runner) -> None:
         from daytona.v2 import Resources
+        from daytona.v2.errors import ConflictError
 
         name = runner.name
         labels = {"aomi-ci": "runner", "repo": self.repository.split("/")[1], "run": str(self.args.run_id),
@@ -334,17 +331,24 @@ class Provisioner:
                 # left unlabelled.
                 sandbox.set_labels(labels)
                 sandbox.update_lifecycle_policy(**lifecycle)
-                sandbox.start(timeout=START_SECONDS)
+                for attempt in range(15):
+                    try:
+                        sandbox.start(timeout=START_SECONDS)
+                        break
+                    except ConflictError:
+                        if attempt == 14:
+                            raise
+                        time.sleep(2)
             else:
                 # A captured base image sets the disk size.
                 runner.sandbox = sandbox = self.daytona.create(
-                    BASE_IMAGE, name=name, cpu_arch="amd64", region="earth", labels=labels,
+                    self.args.image, name=name, cpu_arch="amd64", region="earth", labels=labels,
                     lifecycle_policy=lifecycle,
                     resources=Resources(cpu=CORES, cpu_max=CORES, memory=MEMORY_GIB, memory_max=MEMORY_GIB),
                     # Only a persistent sandbox can be forked: a seed must be one.
                     persistent=self.mode == "seed", wait_seconds=0, create_timeout_seconds=BOOT_SECONDS,
                 )
-                log("sandbox_created", runner=name, sandbox=sandbox.id, image=BASE_IMAGE)
+                log("sandbox_created", runner=name, sandbox=sandbox.id, image=self.args.image)
                 sandbox.wait(until="started", timeout=BOOT_SECONDS)
             sandbox.docker.wait_until_ready(timeout=120)
             preflight = sandbox.process.run(DOCKER_PREFLIGHT, user="root", timeout=30, execution_timeout=20)
@@ -365,6 +369,7 @@ class Provisioner:
             agent.write_stdin(f"{jit['encoded_jit_config']}\n{token}\n")
             agent.close_stdin()
             del jit, token
+            self.failures = 0
             log("runner_started", runner=name, runner_id=runner.runner_id,
                 boot_s=round(time.monotonic() - runner.created, 1))
         except Exception as error:
@@ -418,7 +423,7 @@ class Provisioner:
             sandbox.update_lifecycle_policy(timeout_seconds=SEED_LIFETIME_SECONDS, on_timeout="stop")
             sandbox.stop(timeout=600)
             # The seed label comes last: jobs fork only stopped, labelled seeds.
-            sandbox.set_labels({"aomi-ci": "seed", "repo": self.repository.split("/")[1], "base": BASE_IMAGE,
+            sandbox.set_labels({"aomi-ci": "seed", "repo": self.repository.split("/")[1], "base": self.args.image,
                                 "sealed": str(int(time.time())), "generation": str(runner.generation),
                                 "disk": str(disk), "run": str(self.args.run_id), "attempt": str(self.args.attempt)})
         except Exception as error:
@@ -428,7 +433,7 @@ class Provisioner:
             seal_s=round(time.monotonic() - started, 1))
         # A search may not list the seed just labelled yet. A fork outlives
         # its deleted seed, and a fork in progress retries on the next seed.
-        older = [seed for seed in self.seeds() if seed.id != sandbox.id]
+        older = [seed for seed in self.seeds(self.args.image) if seed.id != sandbox.id]
         keep = {sandbox.id} | {seed.id for seed in older[:SEED_KEEP - 1]}
         for old in self.seeds(base=None):
             if old.id not in keep:
@@ -436,15 +441,17 @@ class Provisioner:
                 log("seed_deleted", sandbox=old.id, run=old.labels.get("run"))
         return True
 
-    def serve(self) -> None:
+    def serve(self) -> int:
         log("serving", repository=self.repository, mode=self.mode, label=self.label)
         self.existing = set(self.github.runners(self.scope, self.prefix))
         # The App installation token lasts an hour.
         deadline = time.monotonic() + 55 * 60
         settled_since = None
         sealed = set()
-        while time.monotonic() < deadline:
+        while True:
             run = self.github.call("GET", f"repos/{self.repository}/actions/runs/{self.args.run_id}")
+            if run["run_attempt"] != self.args.attempt:
+                return 0
             jobs = self.github.call("GET", f"repos/{self.repository}/actions/runs/{self.args.run_id}"
                                     f"/attempts/{self.args.attempt}/jobs?per_page=100")["jobs"]
             registered = self.github.runners(self.scope, self.prefix) if self.runners else {}
@@ -486,17 +493,18 @@ class Provisioner:
                         # It ran some other run's job; nothing to seal.
                         sealed.add(runner.name)
                         self.retire(runner)
-            for _ in range(queued(jobs, self.label) - available):
+            demand = queued(jobs, self.label)
+            exhausted = self.failures >= MAX_LAUNCH_FAILURES
+            if time.monotonic() >= deadline or (exhausted and not self.runners):
+                log("launches_stopped", failures=self.failures, queued=demand)
+                return int(demand > 0 and run["status"] != "completed")
+            for _ in range(demand - available):
                 if self.failures >= MAX_LAUNCH_FAILURES:
                     break
                 if self.active_sandboxes() >= MAX_SANDBOXES:
                     log("capacity_reached", limit=MAX_SANDBOXES)
                     break
                 self.reserve()
-            # Nothing more will start: leave the jobs queued until cancelled.
-            if self.failures >= MAX_LAUNCH_FAILURES and not self.runners:
-                log("launches_stopped", failures=self.failures)
-                break
             if settled(run, jobs, self.label) and not (self.mode == "seed" and set(self.runners) - sealed):
                 settled_since = settled_since or time.monotonic()
                 if time.monotonic() - settled_since >= SETTLE_SECONDS:
@@ -504,6 +512,7 @@ class Provisioner:
             else:
                 settled_since = None
             time.sleep(POLL_SECONDS)
+        return 0
 
     def finish(self) -> None:
         """Retire runners nobody took, then forget runners and sandboxes of finished runs."""
@@ -539,6 +548,7 @@ class Provisioner:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--image", required=True)
     parser.add_argument("--run-id", type=int, required=True)
     parser.add_argument("--attempt", type=int, required=True)
     parser.add_argument("--runner-group", type=int,
@@ -559,17 +569,16 @@ def main() -> int:
         # for its label: a PR's job could take a seed runner, and a fork PR's
         # job could take a public repository's runner.
         log("not_admitted", reason="seed and public repository runners need --runner-group")
-        return 0
+        return 1
     from daytona import Daytona
 
     with Daytona() as client:
         provisioner = Provisioner(github, client.v2, args, repository, mode)
         try:
-            provisioner.serve()
+            return provisioner.serve()
         finally:
             # Also after a crash: retire what this attempt booted.
             provisioner.finish()
-    return 0
 
 
 if __name__ == "__main__":

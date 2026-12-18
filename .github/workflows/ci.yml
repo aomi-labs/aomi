@@ -213,6 +213,9 @@ jobs:
       - name: Checkout exact source
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
+      - name: Test runner provisioning and recovery
+        run: python3 -m unittest discover -s .github/daytona
+
       - name: Install policy tools
         run: |
           python3 -m venv /tmp/aomi-workflow-policy
