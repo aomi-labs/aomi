@@ -77,6 +77,47 @@ describe("tenant-scoped identity resolution", () => {
     },
   );
 
+  it.each(["unconfigured", "unavailable"] as const)(
+    "allows only conflict-free Privy social signup when lookup is %s",
+    async (status) => {
+      const email = "new@example.com";
+      const social = { type: "google_oauth", email };
+      const input = {
+        identity: {
+          ...identity("app"),
+          provider: "privy",
+          issuerEnvironment: "privy:prod",
+          email: { value: email, verified: true },
+          metadata: { linkedAccounts: [social] },
+        },
+        policy: globalPolicy,
+        nativeWalletLookup: status,
+        recoverySignals: [{ type: "email" as const, email }],
+      };
+      for (const metadata of [
+        {},
+        { linkedAccounts: [social, { type: "wallet" }] },
+      ]) {
+        await expect(
+          resolveVerifiedProviderIdentity({
+            ...input,
+            identity: { ...input.identity, metadata },
+          }),
+        ).rejects.toThrow(`provider_wallet_lookup_${status}`);
+      }
+      await expect(
+        resolveVerifiedProviderIdentity(input),
+      ).resolves.toMatchObject({ created: true });
+      queryMocks.findSignalOwner.mockImplementation(async (signal) =>
+        signal.type === "email" ? "existing" : null,
+      );
+      await expect(
+        resolveVerifiedProviderIdentity(input),
+      ).rejects.toBeInstanceOf(IdentityConflictError);
+      expect(queryMocks.createAomiUser).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it("rejects shared email as the only evidence for a new native provider subject", async () => {
     queryMocks.findSignalOwner.mockImplementation(async (signal) =>
       signal.type === "email" ||

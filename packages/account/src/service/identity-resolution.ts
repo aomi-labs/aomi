@@ -232,7 +232,20 @@ async function resolveLocked(
   // record found by that email are a collision check, never independent proof.
   if (input.nativeWalletLookup && !provedOwner) {
     if (owners.size) throw new IdentityConflictError([...owners], "email");
-    if (input.nativeWalletLookup !== "attested")
+    // A verified Privy social login can create an account without claiming
+    // any wallet. Missing or partial wallet evidence never proves ownership.
+    const { provider, email, metadata, walletAttestations } = input.identity;
+    const linked = metadata.linkedAccounts;
+    const socialOnly =
+      provider === "privy" &&
+      email?.verified &&
+      !walletAttestations.length &&
+      Array.isArray(linked) &&
+      linked.length > 0 &&
+      linked.every(
+        (item) => item?.type === "google_oauth" || item?.type === "email",
+      );
+    if (input.nativeWalletLookup !== "attested" && !socialOnly)
       throw new Error(`provider_wallet_lookup_${input.nativeWalletLookup}`);
   }
   const ownerId = owners.values().next().value as string | undefined;
