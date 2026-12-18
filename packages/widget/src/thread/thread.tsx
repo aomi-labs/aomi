@@ -101,7 +101,10 @@ import { CapabilityMentionInput } from "@/composer/capability-composer/input";
 import { TraceAttributionProvider } from "./trace-attribution";
 import { testIds } from "@/test-ids";
 import { useChatScroll } from "./use-chat-scroll";
-import { useOnboarding } from "@/frame/onboarding";
+import { AomiLogo } from "@/ui/aomi-logo";
+import { requestWalletPickerOpen } from "@/wallet/picker/wallet-picker-context";
+import { OnboardingAmbient } from "@/frame/onboarding-ambient";
+import { useOnboarding, type Onboarding } from "@/frame/onboarding";
 import { conversationPages } from "./conversation-pages";
 import { move, useIsomorphicLayoutEffect } from "./trace-motion";
 import { questionReceipt } from "@aomi-labs/client/viem";
@@ -163,7 +166,7 @@ const ThreadBody = memo(function ThreadBody({
                     {onboarding ? (
                       <PagedTranscript
                         viewportProps={viewportProps}
-                        onAdvance={onboarding.onAdvance}
+                        onboarding={onboarding}
                       />
                     ) : (
                       <ThreadPrimitive.Viewport
@@ -215,11 +218,12 @@ function FollowUpGate({ children }: { children: React.ReactNode }) {
 // message context used by the vertical transcript (including edits and retries).
 function PagedTranscript({
   viewportProps,
-  onAdvance,
+  onboarding,
 }: {
   viewportProps: ReturnType<typeof useChatScroll>["viewportProps"];
-  onAdvance: () => void;
+  onboarding: Onboarding;
 }) {
+  const { onAdvance } = onboarding;
   const runtime = useOptionalAomiRuntime();
   const messages = useThread((state) => state.messages);
   const loading = useThread((state) => state.isLoading);
@@ -260,32 +264,49 @@ function PagedTranscript({
   const request = page.question?.request;
   return (
     <>
-      {latest > 0 && (
-        <nav
-          aria-label="Conversation pages"
-          className="text-aomi-muted type-meta flex shrink-0 items-center justify-center gap-2 py-1"
+      <OnboardingAmbient
+        index={index}
+        ticker={onboarding.suggestions.flatMap((idea) =>
+          idea.context ? [idea.context] : [],
+        )}
+      />
+      <header className="relative grid shrink-0 grid-cols-[1fr_auto_1fr] items-center px-5 py-3 md:px-9 md:py-5">
+        <AomiLogo className="type-title md:type-title-page" />
+        {latest > 0 && (
+          <nav
+            aria-label="Conversation history"
+            className="text-aomi-muted type-meta flex shrink-0 items-center justify-center gap-2 py-1"
+          >
+            <TooltipIconButton
+              tooltip="Previous page"
+              disabled={index === 0}
+              onClick={() => select(index - 1)}
+              className="size-9"
+            >
+              <ArrowLeftIcon />
+            </TooltipIconButton>
+
+            <TooltipIconButton
+              tooltip="Next page"
+              disabled={index === latest}
+              onClick={() => select(index + 1)}
+              className="size-9"
+            >
+              <ArrowRightIcon />
+            </TooltipIconButton>
+          </nav>
+        )}
+        <AomiButton
+          variant="ghost"
+          className="bg-aomi-bg border-aomi-border col-start-3 h-10 justify-self-end px-4"
+          onClick={() => {
+            onboarding.onInvite("started");
+            requestWalletPickerOpen();
+          }}
         >
-          <TooltipIconButton
-            tooltip="Previous page"
-            disabled={index === 0}
-            onClick={() => select(index - 1)}
-            className="size-9"
-          >
-            <ArrowLeftIcon />
-          </TooltipIconButton>
-          <span aria-live="polite" className="tabular-nums">
-            {index + 1} / {latest + 1}
-          </span>
-          <TooltipIconButton
-            tooltip="Next page"
-            disabled={index === latest}
-            onClick={() => select(index + 1)}
-            className="size-9"
-          >
-            <ArrowRightIcon />
-          </TooltipIconButton>
-        </nav>
-      )}
+          Sign in
+        </AomiButton>
+      </header>
       <ThreadPrimitive.Viewport
         {...viewportProps}
         data-testid={testIds.messageList}
@@ -318,33 +339,37 @@ function PagedTranscript({
         }}
       >
         {index === 0 && <ThreadWelcome />}
-        {answer && (
-          <div className="mx-auto flex w-full max-w-[var(--thread-max-width)] justify-end py-4">
-            <div className="aui-user-message-content bg-aomi-surface text-aomi-fg rounded-shell type-body px-[15px] py-[11px] [overflow-wrap:anywhere]">
-              {answer.details?.length
-                ? answer.details.map(({ label, value }) => (
-                    <div key={label}>
-                      {label} {value}
-                    </div>
-                  ))
-                : answer.title.done}
-            </div>
-          </div>
-        )}
-        <FollowUpGate>
-          {page.messages.map((i) => (
-            <ThreadPrimitive.Unstable_MessageById
-              key={messages[i]!.id}
-              messageId={messages[i]!.id}
-              components={MESSAGE_COMPONENTS}
-            />
-          ))}
-        </FollowUpGate>
-        {request && (
-          <div className="mx-auto w-full max-w-[var(--thread-max-width)] py-4">
-            <AssistantMessageRow showMark>
-              {request.kind === "form" ? request.title : request.prompt}
-            </AssistantMessageRow>
+        {index > 0 && (
+          <div className="aui-exchange">
+            {answer && (
+              <div className="mx-auto flex w-full max-w-[var(--thread-max-width)] justify-end py-4">
+                <div className="aui-user-message-content bg-aomi-surface text-aomi-fg rounded-shell type-body px-[15px] py-[11px] [overflow-wrap:anywhere]">
+                  {answer.details?.length
+                    ? answer.details.map(({ label, value }) => (
+                        <div key={label}>
+                          {label} {value}
+                        </div>
+                      ))
+                    : answer.title.done}
+                </div>
+              </div>
+            )}
+            <FollowUpGate>
+              {page.messages.map((i) => (
+                <ThreadPrimitive.Unstable_MessageById
+                  key={messages[i]!.id}
+                  messageId={messages[i]!.id}
+                  components={MESSAGE_COMPONENTS}
+                />
+              ))}
+            </FollowUpGate>
+            {request && (
+              <div className="mx-auto w-full max-w-[var(--thread-max-width)] py-4">
+                <AssistantMessageRow showMark>
+                  {request.kind === "form" ? request.title : request.prompt}
+                </AssistantMessageRow>
+              </div>
+            )}
           </div>
         )}
       </ThreadPrimitive.Viewport>
@@ -781,10 +806,15 @@ const ComposerSafetyStatus: FC = () => {
 };
 
 const Composer: FC = () => {
+  const onboarding = useOnboarding();
   return (
     <div className="aui-composer-wrapper bg-aomi-bg mx-auto flex w-full max-w-[var(--thread-max-width)] shrink-0 flex-col gap-4 overflow-visible px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1 md:pb-6">
-      <ThreadScrollToBottom />
-      <ComposerBox placeholder="Reply to Aomi…" />
+      {!onboarding && <ThreadScrollToBottom />}
+      <ComposerBox
+        placeholder={
+          onboarding ? "Tell me in your own words…" : "Reply to Aomi…"
+        }
+      />
     </div>
   );
 };
@@ -813,6 +843,7 @@ const CapabilityPickerButton: FC = () => {
 
 const ComposerAction: FC<{ answering?: boolean }> = ({ answering }) => {
   const composerControl = useComposerControl();
+  const onboarding = useOnboarding();
   const aomiRuntime = useOptionalAomiRuntime();
   const controlBarProps = composerControl.controlBarProps ?? {};
   const hideModel = controlBarProps.hideModel ?? false;
@@ -836,7 +867,7 @@ const ComposerAction: FC<{ answering?: boolean }> = ({ answering }) => {
   return (
     <div className="aui-composer-action-wrapper relative mx-1 mb-3 mt-2 flex min-h-[38px] items-center gap-1">
       {/* Inline controls — horizontally scrollable on mobile */}
-      {composerControl.enabled && (
+      {composerControl.enabled && !onboarding && (
         <ComposerControls
           hideNetwork={hideNetwork}
           hideModel={hideModel}

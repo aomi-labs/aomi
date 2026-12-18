@@ -83,6 +83,12 @@ test("refreshing ideas keeps the same guest, selecting one and following up adva
   await expect(button(page, suggestions[0]!.label)).toContainText(
     "ETH −3.21% · 24h",
   );
+  await expect(
+    page
+      .locator(".aui-chat-column header")
+      .getByRole("button", { name: "Sign in" }),
+  ).toBeVisible();
+  await expect(page.locator(".aomi-tape").first()).toContainText("ETH −3.21%");
   const initial = await visible();
   await button(page, "New ideas").click();
   await expect.poll(visible).not.toEqual(initial);
@@ -133,6 +139,7 @@ Example prices.`,
   const slider = widget.replies.getByRole("slider");
   await expect(slider).toBeVisible();
   await hold(page);
+  await expect(page.locator(".aomi-curves")).toHaveCSS("opacity", "0.22");
   await slider.press("Home");
   await expect(slider).toHaveAttribute("aria-valuetext", /2,810/);
   await at(page, 1);
@@ -152,6 +159,7 @@ Example allocation.`,
     .filter({ hasText: "USDC" });
   await expect(slice).toContainText("25%");
   await hold(page);
+  await expect(page.locator(".aomi-orbits")).toHaveCSS("opacity", "0.13");
   await widget.activate(slice);
   await expect(slice).toHaveAttribute("data-active", "true");
   await at(page, 2);
@@ -175,6 +183,7 @@ Illustrative swap only.`,
     widget.replies.getByLabel("Illustrative flow").locator("[data-flow-node]"),
   ).toHaveCount(2);
   await at(page, 3);
+  await expect(page.locator(".aomi-links")).toHaveCSS("opacity", "0.22");
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,

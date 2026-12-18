@@ -115,3 +115,65 @@
     transform: translateY(-4px);
   }
 }
+
+.aui-exchange {
+  flex: none;
+  width: min(100%, 48rem);
+  margin: auto;
+  padding-block: 1.5rem;
+}
+.aui-exchange .aui-user-message-root {
+  display: flex;
+  justify-content: center;
+  margin-top: 0;
+  padding-inline: 1.75rem;
+}
+.aui-exchange .aui-user-message-content-wrapper {
+  max-width: 100%;
+}
+.aui-exchange .aui-user-message-content {
+  font: 400 clamp(1.6rem, 3.4cqi, 2.7rem)/1.18
+    var(--font-pt-serif, "PT Serif", Georgia, serif);
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+  text-align: center;
+  background: transparent;
+  padding: 0;
+}
+.aui-exchange .aui-assistant-message-root {
+  background: color-mix(in srgb, var(--aomi-bg) 92%, transparent);
+  padding: clamp(0.85rem, 2cqi, 1.5rem);
+  border-radius: 1.5rem;
+}
+.aui-chat-column:has(.aomi-ambient) .aui-composer-wrapper {
+  position: relative;
+  background: transparent;
+  max-width: 48rem;
+  padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+}
+.aui-chat-column:has(.aomi-ambient) .aui-composer-wrapper > div {
+  background: var(--aomi-bg);
+  border-radius: 1.5rem;
+}
+.aui-chat-column:has(.aomi-ambient) .aui-composer-root {
+  flex-flow: row wrap;
+  align-items: center;
+  padding: 0.5rem;
+}
+.aui-chat-column:has(.aomi-ambient) .aui-composer-root > div:first-child {
+  min-width: 0;
+  flex: 1;
+}
+.aui-chat-column:has(.aomi-ambient) .aui-composer-input {
+  padding-block: 0.25rem;
+  line-height: 1.875rem;
+}
+.aui-chat-column:has(.aomi-ambient) .aui-composer-action-wrapper {
+  margin: 0;
+}
+.aui-chat-column:has(.aomi-ambient)
+  :is(.aui-composer-send, .aui-composer-cancel) {
+  width: 2.625rem;
+  height: 2.625rem;
+  margin: 0;
+}

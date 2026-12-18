@@ -8,7 +8,8 @@
  */
 
 import { type AomiClientOptions } from "@aomi-labs/client";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { useLocation } from "@tanstack/react-router";
 import {
   createWidgetX402Client,
   useAomiWalletKit,
@@ -31,13 +32,10 @@ export function getRequestedAgentConfig(search: string): RequestedAgentConfig {
 }
 
 export function useRequestedAgentConfig(): RequestedAgentConfig {
-  const [config, setConfig] = useState<RequestedAgentConfig>({
-    agent: null,
-    locked: false,
-  });
-  useEffect(() => {
-    setConfig(getRequestedAgentConfig(window.location.search));
-  }, []);
+  // Read the entry URL on both server and client. Thread navigation can
+  // rewrite the query later without changing the current conversation mode.
+  const search = useLocation({ select: (location) => location.searchStr });
+  const [config] = useState(() => getRequestedAgentConfig(search));
   return config;
 }
 

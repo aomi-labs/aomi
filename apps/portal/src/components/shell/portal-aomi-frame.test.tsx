@@ -51,6 +51,7 @@ const requestedAgentState = vi.hoisted(() => ({
   } as {
     agent: string | null;
     locked: boolean;
+    guided?: boolean;
   },
 }));
 const runtimeState = vi.hoisted(() => ({
@@ -492,6 +493,26 @@ describe("PortalAomiFrame account bootstrap", () => {
     expect(screen.getByTestId("aomi-frame")).toHaveAttribute(
       "data-persist-thread",
       "false",
+    );
+  });
+
+  it("keeps regular chat controls out of the guided startup until a user is known", () => {
+    requestedAgentState.current = { agent: null, locked: false, guided: true };
+    walletKitState.current = { accountStatus: "loading" };
+    const view = render(<PortalAomiFrame />);
+    expect(screen.getByTestId("aomi-frame")).toHaveAttribute(
+      "data-show-sidebar",
+      "false",
+    );
+    expect(screen.queryByText("Open capability library")).toBeNull();
+    walletKitState.current = {
+      accountStatus: "ready",
+      accountUser: { id: "acct-a" },
+    };
+    view.rerender(<PortalAomiFrame />);
+    expect(screen.getByTestId("aomi-frame")).toHaveAttribute(
+      "data-show-sidebar",
+      "true",
     );
   });
 
