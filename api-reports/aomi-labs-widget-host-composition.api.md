@@ -664,6 +664,7 @@ export function requestWalletPickerOpen(): void;
 // @public
 export function SearchField(input: {
     query: string;
+    compact?: boolean;
     onQueryChange: (query: string) => void;
     searchRef?: RefObject<HTMLInputElement | null>;
     label?: string;
@@ -738,6 +739,7 @@ export function SheetHeader(input: {
     title: ReactNode;
     description?: ReactNode;
     leading?: ReactNode;
+    actions?: ReactNode;
     onClose: () => void;
 }): JSX.Element;
 

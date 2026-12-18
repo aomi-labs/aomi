@@ -75,6 +75,7 @@ import { GoogleLogoIcon } from '@phosphor-icons/react/dist/icons/GoogleLogo';
 import { HammerIcon } from '@phosphor-icons/react/dist/icons/Hammer';
 import { HandCoinsIcon } from '@phosphor-icons/react/dist/icons/HandCoins';
 import { HandIcon } from '@phosphor-icons/react/dist/icons/Hand';
+import { HashIcon } from '@phosphor-icons/react/dist/icons/Hash';
 import { HourglassMediumIcon } from '@phosphor-icons/react/dist/icons/HourglassMedium';
 import { HouseIcon } from '@phosphor-icons/react/dist/icons/House';
 import { Icon as IconComponent } from '@phosphor-icons/react';
@@ -139,6 +140,7 @@ import { SunIcon } from '@phosphor-icons/react/dist/icons/Sun';
 import { TableIcon } from '@phosphor-icons/react/dist/icons/Table';
 import { TagIcon } from '@phosphor-icons/react/dist/icons/Tag';
 import { TerminalIcon } from '@phosphor-icons/react/dist/icons/Terminal';
+import { TextTIcon } from '@phosphor-icons/react/dist/icons/TextT';
 import { TicketIcon } from '@phosphor-icons/react/dist/icons/Ticket';
 import { ToggleRightIcon } from '@phosphor-icons/react/dist/icons/ToggleRight';
 import { TrashIcon } from '@phosphor-icons/react/dist/icons/Trash';
@@ -298,6 +300,8 @@ export { HandCoinsIcon }
 
 export { HandIcon }
 
+export { HashIcon }
+
 export { HourglassMediumIcon }
 
 export { HouseIcon }
@@ -425,6 +429,8 @@ export { TableIcon }
 export { TagIcon }
 
 export { TerminalIcon }
+
+export { TextTIcon }
 
 export { TicketIcon }
 
