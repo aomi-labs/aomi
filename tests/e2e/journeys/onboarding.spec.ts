@@ -44,10 +44,16 @@ function button(page: Page, name: string) {
   return page.getByRole("button", { name, exact: true });
 }
 
+// Only pace proof captures. All assertions use the same readiness checks in CI.
+async function hold(page: Page, ms = 1300) {
+  if (process.env.ONBOARDING_CAPTURE === "1") await page.waitForTimeout(ms);
+}
+
 async function at(page: Page, index: number, total = index + 1) {
   const viewport = page.locator("[data-page][data-pages]");
   await expect(viewport).toHaveAttribute("data-page", String(index));
   await expect(viewport).toHaveAttribute("data-pages", String(total));
+  await hold(page);
 }
 
 test("refreshing ideas keeps the same guest, selecting one and following up advance once", async ({
@@ -69,6 +75,7 @@ test("refreshing ideas keeps the same guest, selecting one and following up adva
   await expect.poll(visible).not.toEqual(initial);
   await expect.poll(visible).toHaveLength(3);
   expect(agent.starts()).toHaveLength(0);
+  await hold(page);
   const label = (await visible())[0]!;
   const prompt = suggestions.find((s) => s.label === label)!.prompt;
   agent.replies.set(
@@ -100,7 +107,7 @@ test("interactive price chart, allocation and route use the chat renderers", asy
 }) => {
   agent.replies.set(
     "Show ETH prices",
-    `~~~chart line usd asset:eth
+    `~~~chart line usd asset:ETH
 2026-12-01 | 2810
 2026-12-02 | 2910
 2026-12-03 | 2870
@@ -112,6 +119,7 @@ Example prices.`,
   await widget.submit("Show ETH prices");
   const slider = widget.replies.getByRole("slider");
   await expect(slider).toBeVisible();
+  await hold(page);
   await slider.press("Home");
   await expect(slider).toHaveAttribute("aria-valuetext", /2,810/);
   await at(page, 1);
@@ -119,8 +127,8 @@ Example prices.`,
   agent.replies.set(
     "Break down my holdings",
     `~~~chart pie usd
-asset:eth | 7500
-asset:usdc | 2500
+asset:ETH | 7500
+asset:USDC | 2500
 ~~~
 
 Example allocation.`,
@@ -130,9 +138,14 @@ Example allocation.`,
     .getByRole("listitem")
     .filter({ hasText: "USDC" });
   await expect(slice).toContainText("25%");
+  await hold(page);
   await widget.activate(slice);
   await expect(slice).toHaveAttribute("data-active", "true");
   await at(page, 2);
+  if (await page.evaluate(() => matchMedia("(hover:hover)").matches)) {
+    await slice.getByText(/^USDC$/i).hover();
+    await hold(page, 1800);
+  }
   await page.keyboard.press("Escape");
 
   agent.replies.set(
@@ -217,6 +230,7 @@ test("a tool update and a two-field question advance only when the answer is sub
     { type: "turn_state_changed", state: "awaiting_action" },
   ]);
   await button(page, "Base").click();
+  await hold(page);
   await button(page, "Next").click();
   await button(page, "Anytime").click();
   await at(page, 1);
@@ -284,11 +298,13 @@ test("guests can close sign-in, decline and keep exploring", async ({
 }) => {
   agent.replies.set("Connect my wallet", invitation);
   await widget.submit("Connect my wallet");
+  await at(page, 1);
   await widget.replies
     .getByRole("button", { name: "Sign in", exact: true })
     .click();
   const picker = page.getByRole("dialog", { name: "Sign in to Aomi" });
   await expect(picker).toBeVisible();
+  await hold(page);
   await page.keyboard.press("Escape");
   await expect(picker).toBeHidden();
   await button(page, "Keep exploring").click();
@@ -315,6 +331,7 @@ test("wallet login returns the same thread to vertical chat without replaying th
   await at(page, 0);
   agent.replies.set("Connect my wallet", invitation);
   await widget.submit("Connect my wallet");
+  await at(page, 1);
   await widget.replies
     .getByRole("button", { name: "Sign in", exact: true })
     .click();
@@ -323,6 +340,7 @@ test("wallet login returns the same thread to vertical chat without replaying th
       new URL(r.url()).pathname === "/api/auth/siwe/verify" &&
       r.request().method() === "POST",
   );
+  await hold(page);
   await page
     .getByRole("dialog", { name: "Sign in to Aomi" })
     .getByRole("button", { name: /^MetaMask\b/ })
@@ -332,7 +350,9 @@ test("wallet login returns the same thread to vertical chat without replaying th
   await expect(page.locator("[data-page][data-pages]")).toHaveCount(0);
   await expect(widget.userMessages).toHaveText("Connect my wallet");
   await expect(widget.replies).not.toContainText("{{offer_sign_in}}");
+  await hold(page);
   await widget.sendAndSettle("What changed?");
+  await hold(page);
   expect(agent.sessions()).toHaveLength(1);
   expect(agent.starts()).toHaveLength(2);
   expect(agent.starts()[1]?.userState?.ext?.onboarding).not.toBe(true);
@@ -381,10 +401,68 @@ test("a guest allowance refusal offers authentication without retrying the rejec
     .getByRole("status")
     .filter({ hasText: "Sign in to check your credits" });
   await expect(notice).toBeVisible();
+  await hold(page);
   await notice.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(
     page.getByRole("dialog", { name: "Sign in to Aomi" }),
   ).toBeVisible();
+  await hold(page);
   expect(agent.starts()).toHaveLength(0);
   expect(attempts).toBe(1);
+});
+
+test("long replies scroll inside the exchange and preserve the composer", async ({
+  widget,
+  agent,
+  page,
+}) => {
+  const prompt = "List my recent transfers";
+  agent.replies.set(
+    prompt,
+    Array.from(
+      { length: 60 },
+      (_, i) => `- Sample transfer ${i + 1} on Base`,
+    ).join("\n"),
+  );
+  await widget.submit(prompt);
+  await expect(widget.replies).toContainText("Sample transfer 60");
+  await at(page, 1);
+  const viewport = widget.messageList;
+  await expect
+    .poll(() =>
+      viewport.evaluate((node) => node.scrollHeight - node.clientHeight),
+    )
+    .toBeGreaterThan(150);
+  await widget.input.fill("Unsent follow-up");
+  await viewport.evaluate((node) => {
+    node.scrollTop = 150;
+  });
+  await expect
+    .poll(() => viewport.evaluate((node) => node.scrollTop))
+    .toBe(150);
+  await expect(widget.input).toBeInViewport();
+  if (await page.evaluate(() => navigator.maxTouchPoints > 0)) {
+    const session = await page.context().newCDPSession(page);
+    const swipe = async (from: number, to: number) => {
+      await session.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [{ x: from, y: 300 }],
+      });
+      await session.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x: to, y: 301 }],
+      });
+      await session.send("Input.dispatchTouchEvent", {
+        type: "touchEnd",
+        touchPoints: [],
+      });
+    };
+    await swipe(75, 285);
+    await at(page, 0, 2);
+    await swipe(285, 75);
+    await at(page, 1);
+    await session.detach();
+  }
+  await expect(widget.input).toHaveText("Unsent follow-up");
+  expect(agent.starts()).toHaveLength(1);
 });

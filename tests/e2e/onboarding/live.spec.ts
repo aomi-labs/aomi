@@ -107,7 +107,7 @@ if (evalFile) {
     const slice = widget.replies.getByRole("listitem").first();
     await slice.hover();
     await expect(slice).toHaveAttribute("data-active", "true");
-    await slice.locator("[data-ref]").first().hover();
+    await slice.getByRole("button").first().hover();
     await expect(
       page.getByRole("button", { name: "30d", exact: true }),
     ).toBeVisible();

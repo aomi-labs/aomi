@@ -65,6 +65,8 @@ environment above, run from the frontend checkout:
 aomi-dev exec --repo frontend -- pnpm exec playwright test -c tests/e2e/onboarding/local.config.ts
 ```
 
+Set `ONBOARDING_CAPTURE=1` for reading pauses between interactions during local capture.
+
 For hosted evidence, set `AOMI_HOSTED_E2E_PORTAL_URL` to the staging or RC
 Portal origin and `ONBOARDING_FRONTEND_SHA` and `ONBOARDING_BACKEND_SHA` to the
 deployed revisions. The public portfolio story uses `ONBOARDING_PUBLIC_ADDRESS`
