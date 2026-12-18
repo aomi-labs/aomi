@@ -10,16 +10,16 @@ describe("privyLoginMethodsToOptions", () => {
     expect(privyLoginMethodsToOptions(["email", "google", "wallet"])).toEqual([
       expect.objectContaining({
         id: "privy",
-        label: "Email, wallet, or social",
+        label: "Continue with Privy",
         kind: "social",
         status: "available",
       }),
     ]);
   });
 
-  it("keeps the existing Google-only label", () => {
+  it("only advertises the configured method", () => {
     expect(privyLoginMethodsToOptions(["google"])[0]?.label).toBe(
-      "Email or Google",
+      "Continue with Google",
     );
   });
 });

@@ -58,6 +58,90 @@ describe("tenant-scoped identity resolution", () => {
     }));
   });
 
+  it("requires a complete lookup before creating a native identity, but an existing subject can recover", async () => {
+    const input = {
+      identity: identity("project-a"),
+      policy: globalPolicy,
+      nativeWalletLookup: "incomplete" as const,
+    };
+    await expect(resolveVerifiedProviderIdentity(input)).rejects.toThrow(
+      "provider_wallet_lookup_unavailable",
+    );
+    expect(queryMocks.createAomiUser).not.toHaveBeenCalled();
+    queryMocks.findSignalOwner.mockResolvedValue("existing");
+    await expect(resolveVerifiedProviderIdentity(input)).resolves.toMatchObject(
+      { user: { id: "existing" } },
+    );
+  });
+
+  it("rejects shared email as the only evidence for a new native provider subject", async () => {
+    queryMocks.findSignalOwner.mockImplementation(async (signal) =>
+      signal.type === "email" ||
+      signal.type === "wallet" ||
+      signal.provider === "better_auth"
+        ? "existing"
+        : null,
+    );
+    await expect(
+      resolveVerifiedProviderIdentity({
+        identity: identity("project-b"),
+        policy: globalPolicy,
+        nativeWalletLookup: "complete",
+        recoverySignals: [
+          { type: "email", email: "shared@example.com" },
+          {
+            type: "wallet",
+            family: "evm",
+            chainScope: null,
+            normalizedAddress: "0x0000000000000000000000000000000000000001",
+          },
+          {
+            type: "identity",
+            provider: "better_auth",
+            issuerEnvironment: "aomi",
+            tenantId: "portal",
+            subject: "by-email",
+          },
+        ],
+      }),
+    ).rejects.toMatchObject({ signalType: "email" });
+    expect(queryMocks.upsertAuthIdentity).not.toHaveBeenCalled();
+  });
+
+  it("recovers an existing owner through the provider’s own attested wallet", async () => {
+    const address = "0x0000000000000000000000000000000000000001";
+    queryMocks.findSignalOwner.mockImplementation(async (signal) =>
+      signal.type === "wallet" ? "existing" : null,
+    );
+    await expect(
+      resolveVerifiedProviderIdentity({
+        identity: {
+          ...identity("project-b"),
+          walletAttestations: [
+            {
+              provider: "para",
+              providerWalletId: "wallet",
+              family: "evm",
+              chainScope: null,
+              address,
+            },
+          ],
+        },
+        policy: globalPolicy,
+        nativeWalletLookup: "complete",
+        recoverySignals: [
+          {
+            type: "wallet",
+            family: "evm",
+            chainScope: null,
+            normalizedAddress: address,
+          },
+        ],
+      }),
+    ).resolves.toMatchObject({ user: { id: "existing" } });
+    expect(queryMocks.createAomiUser).not.toHaveBeenCalled();
+  });
+
   it("reuses an exact tenant identity", async () => {
     queryMocks.findSignalOwner.mockResolvedValue("user-a");
     const result = await resolveVerifiedProviderIdentity({

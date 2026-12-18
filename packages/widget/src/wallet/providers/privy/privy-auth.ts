@@ -12,6 +12,7 @@ import type { useSolanaWallets } from "@privy-io/react-auth/solana";
 import type { useSmartWallets } from "@privy-io/react-auth/smart-wallets";
 import { privySdk } from "./privy-sdk";
 import type { Chain } from "viem";
+import { formatAuthMethod } from "@/wallet/identity";
 import type { AomiLoginMethod, AomiWalletOption } from "@/wallet/types";
 import type { AuthMethodId } from "@/wallet/config/types";
 
@@ -283,9 +284,9 @@ export function privyLoginMethodsToOptions(
     {
       id: "privy",
       label:
-        enabledMethods.length === 1 && enabledMethods[0] === "google"
-          ? "Email or Google"
-          : "Email, wallet, or social",
+        enabledMethods.length === 1
+          ? `Continue with ${formatAuthMethod(enabledMethods[0])}`
+          : "Continue with Privy",
       family: "multichain",
       kind: "social",
       status: "available",

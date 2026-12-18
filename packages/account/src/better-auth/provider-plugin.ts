@@ -40,6 +40,7 @@ const bodySchema = z.object({
   provider: z.string().trim().min(1),
   tokenKind: z.string().trim().min(1).optional(),
   providerToken: z.string().min(1),
+  expectedSubject: z.string().min(1).optional(),
   keyId: z.string().trim().min(1).optional(),
 });
 
@@ -88,6 +89,15 @@ export function aomiProviderAuthPlugin(): BetterAuthPlugin {
               cause: error,
             });
           }
+          // A different tab can refresh the SDK token while login is finishing.
+          // Only the verified token establishes identity. The UI can veto a mismatch.
+          if (
+            ctx.body.expectedSubject &&
+            ctx.body.expectedSubject !== verified.token.subject
+          )
+            throw new APIError("CONFLICT", {
+              message: "provider_session_changed",
+            });
           const seed = providerSessionUserSeed(verified);
           const existing = seed.email
             ? await ctx.context.internalAdapter.findUserByEmail(seed.email, {

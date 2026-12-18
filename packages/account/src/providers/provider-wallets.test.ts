@@ -36,6 +36,19 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 describe("listPrivyWalletsForUser", () => {
+  it("distinguishes a missing wallet list from an attested empty list", async () => {
+    mockFetch([jsonResponse({}), jsonResponse({ data: [] })]);
+    const input = {
+      appId: "app",
+      appSecret: "secret",
+      userId: "did:privy:alice",
+    };
+    await expect(listPrivyWalletsForUser(input)).rejects.toThrow(
+      "missing wallet list",
+    );
+    await expect(listPrivyWalletsForUser(input)).resolves.toEqual([]);
+  });
+
   it("returns EVM and Solana wallets owned by the verified user", async () => {
     mockFetch([
       jsonResponse({

@@ -215,17 +215,18 @@ export async function listPrivyWalletsForUser(input: {
       data?: PrivyWalletRow[];
       next_cursor?: string | null;
     };
-    const rows = Array.isArray(body.data) ? body.data : [];
+    if (!Array.isArray(body.data))
+      throw new Error("privy wallets: missing wallet list");
 
-    for (const row of rows) {
+    for (const row of body.data) {
       const attested = normalizePrivyWalletRow(row);
       if (attested) out.push(attested);
     }
 
     cursor = body.next_cursor ?? undefined;
-    if (!cursor) break;
+    if (!cursor) return out;
   }
-  return out;
+  throw new Error("privy wallets: incomplete wallet list");
 }
 
 /**

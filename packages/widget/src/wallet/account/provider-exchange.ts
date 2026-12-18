@@ -64,7 +64,6 @@ export function useProviderCredentialExchange(input: {
   account: AomiBackendAccountResponse | null;
   accountClient: Pick<AomiAccount, "getAccount" | "exchangeProviderCredential">;
   onAccount: (account: AomiBackendAccountResponse) => void;
-  refresh: () => Promise<void>;
   onFailure: () => void;
 }) {
   const { enabled, auth, status, account, accountClient } = input;
@@ -72,7 +71,7 @@ export function useProviderCredentialExchange(input: {
   const [conflict, setConflict] = useState<AccountConflict>();
   const signedOutCredential = useRef<string | null>(null);
   const inFlight = useRef<string | null>(null);
-  const creatingAccount = useRef<string | null>(null);
+  const [sessionBusy, setSessionBusy] = useState(false);
   const exchanged = useRef<string | null>(null);
   const failed = useRef<{ attempt: string; at: number } | null>(null);
   const pendingLink = useRef<LinkIntent | null | undefined>(undefined);
@@ -83,6 +82,13 @@ export function useProviderCredentialExchange(input: {
   }, []);
   const latest = useRef(input);
   latest.current = input;
+
+  useEffect(
+    () => () => {
+      inFlight.current = null;
+    },
+    [],
+  );
 
   const loginProvider = useCallback(
     async (reason: string, step?: string) => {
@@ -135,7 +141,8 @@ export function useProviderCredentialExchange(input: {
     // out and the exchange would replace its session.
     if (!enabled || status !== "ready" || auth.status !== "authenticated")
       return;
-    if (!auth.getCredential) return;
+    if (!auth.getCredential || sessionBusy) return;
+    if (auth.provider === "privy" && !auth.subject) return;
     let cancelled = false;
     void (async () => {
       const credential = await auth.getCredential?.().catch(() => null);
@@ -151,7 +158,7 @@ export function useProviderCredentialExchange(input: {
       // token and then an identity token for the same login, and a second
       // exchange would mint a second merge offer for the same account.
       const attempt = `${hasAccount ? "link" : "session"}:${account?.user?.id ?? "new"}:${signedInAs(auth)}`;
-      if (!hasAccount && creatingAccount.current) return;
+
       if (
         inFlight.current === attempt ||
         exchanged.current === attempt ||
@@ -186,7 +193,17 @@ export function useProviderCredentialExchange(input: {
       }
       setPendingLink(null);
       inFlight.current = attempt;
-      if (!hasAccount) creatingAccount.current = attempt;
+      if (!hasAccount) setSessionBusy(true);
+      // Token refreshes can change the auth object during a request. Only
+      // the same subject and the same original account can finish it.
+      const current = () =>
+        inFlight.current === attempt &&
+        latest.current.enabled &&
+        latest.current.accountClient === accountClient &&
+        latest.current.auth.status === "authenticated" &&
+        signedInAs(latest.current.auth) === signedInAs(auth) &&
+        latest.current.account?.user?.id === account?.user?.id &&
+        latest.current.account?.guest === account?.guest;
       try {
         setError(undefined);
         setConflict(undefined);
@@ -194,11 +211,21 @@ export function useProviderCredentialExchange(input: {
           credential,
           { newSession: !hasAccount },
         );
+        if (!current()) return;
+        if (result.status !== "linked" || !result.account?.user)
+          throw new Error("Provider exchange did not resolve an account");
+        const verified = await accountClient.getAccount();
+        if (!current()) return;
+        if (
+          verified.guest ||
+          verified.user?.id !== result.account.user.id ||
+          (hasAccount && verified.user.id !== account?.user?.id)
+        )
+          throw new Error("Provider session could not be verified");
         exchanged.current = attempt;
-        if (result.status === "linked" && result.account)
-          latest.current.onAccount(result.account);
-        await latest.current.refresh();
+        latest.current.onAccount(verified);
       } catch (cause) {
+        if (!current()) return;
         const mergeOffer = mergeOfferFrom(cause);
         if (mergeOffer) {
           // The merge sheet answers this; don't offer it again on every refresh.
@@ -244,7 +271,7 @@ export function useProviderCredentialExchange(input: {
         latest.current.onFailure();
       } finally {
         if (inFlight.current === attempt) inFlight.current = null;
-        if (creatingAccount.current === attempt) creatingAccount.current = null;
+        if (!hasAccount) setSessionBusy(false);
       }
     })();
     return () => {
@@ -257,6 +284,7 @@ export function useProviderCredentialExchange(input: {
     accountClient,
     auth,
     enabled,
+    sessionBusy,
     status,
   ]);
 

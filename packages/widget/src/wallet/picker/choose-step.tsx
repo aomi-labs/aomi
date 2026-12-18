@@ -11,13 +11,7 @@ import type { SheetMode } from "./sheet-machine";
 import type { SheetFlow } from "./use-sheet-flow";
 import type { SheetPurpose } from "./wallet-picker-context";
 import { AomiMark } from "@/ui/aomi-mark";
-import {
-  BrandMark,
-  ChoiceRow,
-  SheetAlert,
-  SheetFootnote,
-  SheetHeader,
-} from "./sheet-parts";
+import { BrandMark, ChoiceRow, SheetAlert, SheetHeader } from "./sheet-parts";
 
 /** Social sign-in, then the wallets in this browser, then other ways to connect. */
 export function ChooseStep({
@@ -43,7 +37,10 @@ export function ChooseStep({
   // Without host choices, the active provider's own methods (Google, email…).
   const social = hostOptions.length
     ? hostOptions
-        .filter((option) => !linkedProviders.has(option.id.toLowerCase()))
+        .filter(
+          (option) =>
+            mode !== "add" || !linkedProviders.has(option.id.toLowerCase()),
+        )
         .map((option) => ({
           id: option.id,
           label: option.label,
@@ -52,14 +49,22 @@ export function ChooseStep({
           connect: option.connect,
           preload: option.preload,
         }))
-    : (kit.socialLoginOptions ?? []).map((option) => ({
-        id: option.id,
-        label: option.label,
-        description: option.description,
-        brand: kit.identity.sessionProvider,
-        connect: () => kit.connectSocial?.(option.id) ?? Promise.resolve(),
-        preload: undefined,
-      }));
+    : (kit.socialLoginOptions ?? [])
+        .filter(
+          (option) =>
+            mode !== "add" ||
+            !linkedProviders.has(
+              (kit.identity.sessionProvider ?? option.id).toLowerCase(),
+            ),
+        )
+        .map((option) => ({
+          id: option.id,
+          label: option.label,
+          description: option.description,
+          brand: kit.identity.sessionProvider,
+          connect: () => kit.connectSocial?.(option.id) ?? Promise.resolve(),
+          preload: undefined,
+        }));
   // Adding to a signed-in account can also create a wallet Aomi hosts, from
   // the portal only: an embed on a partner site can't create one.
   const agent = mode === "add" && !kit.accountGuest && approvalAuthority;
@@ -78,10 +83,16 @@ export function ChooseStep({
   return (
     <>
       <SheetHeader
-        title={mode === "sign-in" ? "Sign in to Aomi" : "Add a wallet"}
+        title={
+          mode === "sign-in"
+            ? (purpose?.title ?? "Sign in to Aomi")
+            : "Add a wallet"
+        }
         description={
           mode === "sign-in"
-            ? "Your chats follow your account on any device."
+            ? purpose?.title
+              ? purpose.text
+              : "Your chats follow your account on any device."
             : agent
               ? "Create one Aomi hosts, or connect one you own"
               : "Connect another wallet to this account."
@@ -89,7 +100,7 @@ export function ChooseStep({
         onClose={flow.close}
       />
       <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-5 pb-5">
-        {purpose ? (
+        {purpose && !purpose.title ? (
           <p
             data-sheet-purpose
             className="rounded-control bg-aomi-surface-2 type-meta text-aomi-muted flex items-center gap-2 px-2.5 py-1.5 [&_svg]:size-4 [&_svg]:shrink-0"
@@ -124,8 +135,11 @@ export function ChooseStep({
         {social.length ? (
           <section className="flex flex-col gap-2">
             <SectionHeader
-              title="Social sign-in"
-              detail="Email or social account"
+              title={
+                social.some((option) => option.id === "wallet")
+                  ? "Sign-in methods"
+                  : "Social sign-in"
+              }
             />
             <ListGroup>
               {social.map((option) => (
@@ -156,10 +170,6 @@ export function ChooseStep({
             <ListGroup>{more.map(walletRow)}</ListGroup>
           </section>
         ) : null}
-        <SheetFootnote>
-          You’ll sign a message to prove the wallet is yours. No transaction is
-          sent.
-        </SheetFootnote>
       </div>
     </>
   );

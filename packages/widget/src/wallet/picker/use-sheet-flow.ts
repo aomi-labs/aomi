@@ -331,6 +331,7 @@ export function useSheetFlow(
         // A merge offer for this login may already own the sheet.
         if (live()) close();
       } catch (cause) {
+        if (!live()) return;
         setBusy(false);
         if (!isExpectedWalletCancellation(cause))
           setError(errorText(cause, "Sign-in didn't open."));

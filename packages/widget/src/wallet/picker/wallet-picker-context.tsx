@@ -20,7 +20,7 @@ import { useWalletAppSwitch } from "./use-wallet-app-switch";
 export { WalletSignInOptionsContext } from "@/wallet/picker/picker-context";
 
 /** Why a page asks to sign in, shown in one muted row under the header. */
-export type SheetPurpose = { icon?: ReactNode; text: string };
+export type SheetPurpose = { icon?: ReactNode; title?: string; text: string };
 
 export type WalletPickerContextValue = {
   open: boolean;

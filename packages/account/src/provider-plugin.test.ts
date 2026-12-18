@@ -44,6 +44,26 @@ import { setAccountDiagnosticObserver } from "./observability";
 describe("provider auth plugin", () => {
   afterEach(() => setAccountDiagnosticObserver(undefined));
 
+  it("stops a stale SDK credential before creating a user or session", async () => {
+    const endpoint = aomiProviderAuthPlugin().endpoints
+      ?.exchangeProviderToken as unknown as (ctx: unknown) => Promise<unknown>;
+    const findUserByEmail = vi.fn();
+    await expect(
+      endpoint({
+        request: new Request(
+          "https://aomi.chat/api/auth/aomi/provider/exchange",
+        ),
+        body: {
+          provider: "para",
+          providerToken: "token",
+          expectedSubject: "different-subject",
+        },
+        context: { internalAdapter: { findUserByEmail } },
+      }),
+    ).rejects.toMatchObject({ body: { message: "provider_session_changed" } });
+    expect(findUserByEmail).not.toHaveBeenCalled();
+  });
+
   it("does not create a session when verified signals conflict", async () => {
     const createSession = vi.fn();
     const diagnostic = vi.fn();

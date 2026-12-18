@@ -944,6 +944,60 @@ describe("useAomiBackendAccountRuntime", () => {
     );
   });
 
+  it("ignores an old Privy failure and exchanges the new subject once after it arrives", async () => {
+    let subject: string | undefined;
+    let reject!: (error: Error) => void;
+    const client = mockState.accountClient!;
+    const owner = {
+      user: { id: "owner" },
+      wallets: [],
+      linkedAccounts: [{ provider: "privy", subject: "new" }],
+    };
+    client.exchangeProviderCredential
+      .mockImplementationOnce(
+        () =>
+          new Promise((_resolve, fail) => {
+            reject = fail;
+          }),
+      )
+      .mockImplementationOnce(async () => {
+        client.getAccount.mockResolvedValue(owner);
+        return { status: "linked", account: owner };
+      });
+    const { result, rerender } = renderHook(() =>
+      useAomiBackendAccountRuntime({
+        enabled: true,
+        auth: {
+          provider: "privy",
+          status: "authenticated",
+          subject,
+          getCredential: async () => ({
+            provider: "privy",
+            providerToken: subject,
+          }),
+        } as never,
+        evm: { accounts: () => [] } as never,
+      }),
+    );
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(client.exchangeProviderCredential).not.toHaveBeenCalled();
+    subject = "old";
+    rerender();
+    await waitFor(() =>
+      expect(client.exchangeProviderCredential).toHaveBeenCalledOnce(),
+    );
+    subject = "new";
+    rerender();
+    await act(async () => reject(new Error("superseded")));
+    await waitFor(() => expect(result.current.user?.id).toBe("owner"));
+    expect(result.current.error).toBeUndefined();
+    expect(client.exchangeProviderCredential).toHaveBeenCalledTimes(2);
+    expect(client.exchangeProviderCredential).toHaveBeenLastCalledWith(
+      { provider: "privy", providerToken: "new" },
+      { newSession: true },
+    );
+  });
+
   it("shows a failed provider handoff without claiming an Aomi account exists", async () => {
     mockState.accountClient!.exchangeProviderCredential.mockRejectedValue(
       new Error("credential verification failed"),

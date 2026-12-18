@@ -102,6 +102,7 @@ export async function signInWithVerifiedProviderCredential(input: {
     policy: nativeProviderResolutionPolicy(prepared.identity.provider),
     additionalRecoverySignals: [betterAuthIdentity, ...betterAuthSignals],
     wallets: prepared.wallets,
+    nativeWalletLookup: prepared.nativeWalletLookup,
     displayName: input.name,
     onResolved: async (user, db) => {
       const betterAuthResolution = await linkProviderIdentity({
@@ -130,6 +131,7 @@ export async function signInWithVerifiedProviderIdentity(input: {
   identity: VerifiedProviderIdentity;
   policy: Pick<WidgetProviderPolicy, "subjectIsEnvironmentGlobal">;
   wallets?: readonly AttestedWallet[];
+  nativeWalletLookup?: "complete" | "incomplete";
   additionalRecoverySignals?: readonly SignalRef[];
   displayName?: string | null;
   onResolved?: (user: DbAomiUser, db: import("pg").PoolClient) => Promise<void>;
@@ -140,6 +142,7 @@ export async function signInWithVerifiedProviderIdentity(input: {
     const resolution = await resolveVerifiedProviderIdentity({
       identity: input.identity,
       policy: input.policy,
+      nativeWalletLookup: input.nativeWalletLookup,
       recoverySignals: [
         ...(input.additionalRecoverySignals ?? []),
         ...providerRecoverySignals(input.identity, wallets),
@@ -158,6 +161,7 @@ export async function signInWithVerifiedProviderIdentity(input: {
           userId: result.user.id,
           identity: input.identity,
           wallets,
+          reconcile: input.nativeWalletLookup === "complete",
           db,
         });
       },
@@ -177,6 +181,7 @@ export async function linkVerifiedProviderIdentityForUser(input: {
   identity: VerifiedProviderIdentity;
   policy: Pick<WidgetProviderPolicy, "subjectIsEnvironmentGlobal">;
   wallets?: readonly AttestedWallet[];
+  nativeWalletLookup?: "complete" | "incomplete";
 }): Promise<ProviderLinkResult> {
   await ensureAccountSchema();
   const wallets = [...(input.wallets ?? input.identity.walletAttestations)];
@@ -198,6 +203,7 @@ export async function linkVerifiedProviderIdentityForUser(input: {
           userId: input.userId,
           identity: input.identity,
           wallets,
+          reconcile: input.nativeWalletLookup === "complete",
           db,
         });
       },
@@ -222,6 +228,7 @@ export async function linkVerifiedProviderCredentialForUser(input: {
     identity: prepared.identity,
     policy: nativeProviderResolutionPolicy(prepared.identity.provider),
     wallets: prepared.wallets,
+    nativeWalletLookup: prepared.nativeWalletLookup,
   });
 }
 
@@ -268,6 +275,7 @@ async function prepareVerifiedCredential(
 ): Promise<{
   identity: VerifiedProviderIdentity;
   wallets: AttestedWallet[];
+  nativeWalletLookup: "complete" | "incomplete";
 }> {
   const fetched = await fetchAttestedProviderWallets({
     provider: verified.walletAttestationProvider,
@@ -279,6 +287,7 @@ async function prepareVerifiedCredential(
     verified.token.walletAttestations ?? [],
   );
   return {
+    nativeWalletLookup: fetched === null ? "incomplete" : "complete",
     identity: {
       ...toVerifiedProviderIdentity(verified),
       walletAttestations: wallets,
@@ -308,6 +317,7 @@ async function persistProviderWallets(input: {
   userId: AomiUserId;
   identity: VerifiedProviderIdentity;
   wallets: readonly AttestedWallet[];
+  reconcile: boolean;
   db: import("pg").PoolClient;
 }): Promise<void> {
   if (!input.wallets.length) return;
@@ -319,6 +329,7 @@ async function persistProviderWallets(input: {
     tenantId: input.identity.tenantId,
     subject: input.identity.subject,
     attested: [...input.wallets],
+    reconcile: input.reconcile,
     db: input.db,
   });
   if (resolution.status === "conflict") {
