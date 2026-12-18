@@ -6,7 +6,20 @@ import type { Reporter, Suite } from "@playwright/test/reporter";
 // A self-contained, shareable set of recordings. Leave network traces with
 // the private runner, since they can contain auth cookies and challenges.
 export default class Proof implements Reporter {
-  constructor(private readonly options: { hosted?: boolean }) {}
+  private readonly frontend: string | undefined;
+  constructor(private readonly options: { hosted?: boolean }) {
+    // Capture the checkout before the build. Parallel commits may land while the suite runs.
+    this.frontend = options.hosted
+      ? process.env.ONBOARDING_FRONTEND_SHA
+      : execFileSync("git", ["rev-parse", "HEAD"], {
+          encoding: "utf8",
+        }).trim() +
+        (execFileSync("git", ["status", "--porcelain"], {
+          encoding: "utf8",
+        }).trim()
+          ? " (working tree modified)"
+          : "");
+  }
 
   private suite!: Suite;
   onBegin(_config: unknown, suite: Suite) {
@@ -29,16 +42,7 @@ export default class Proof implements Reporter {
       now.replaceAll(":", "-"),
     );
     await mkdir(directory, { recursive: true });
-    const frontend = hosted
-      ? process.env.ONBOARDING_FRONTEND_SHA
-      : execFileSync("git", ["rev-parse", "HEAD"], {
-          encoding: "utf8",
-        }).trim() +
-        (execFileSync("git", ["status", "--porcelain"], {
-          encoding: "utf8",
-        }).trim()
-          ? " (working tree modified)"
-          : "");
+    const frontend = this.frontend;
     const backend = hosted
       ? process.env.ONBOARDING_BACKEND_SHA
       : "Fixture replies";
