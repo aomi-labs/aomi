@@ -61,3 +61,33 @@ describe("public openings", () => {
     expect(run).not.toHaveBeenCalled();
   });
 });
+
+it("shares the cached batch across visitors without forwarding cookies or query parameters", async () => {
+  const { ctx, req, run } = fixture();
+  const stored = new Map<string, Response>();
+  vi.stubGlobal("caches", {
+    default: {
+      match: async (key: Request) => stored.get(key.url)?.clone(),
+      put: async (key: Request, value: Response) => {
+        stored.set(key.url, value);
+      },
+    },
+  });
+  try {
+    const first = await opening(req, ctx);
+    const second = await opening(
+      new Request("https://portal.example/api/onboarding?refresh=1", {
+        headers: { cookie: "other" },
+      }),
+      ctx,
+    );
+    expect(second.status).toBe(200);
+    expect(await second.json()).toEqual(await first.json());
+    expect(run).toHaveBeenCalledTimes(1);
+    expect([...stored.keys()]).toEqual([
+      "https://portal.example/api/onboarding",
+    ]);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
