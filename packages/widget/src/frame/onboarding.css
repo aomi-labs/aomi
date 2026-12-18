@@ -1,0 +1,117 @@
+.aui-ideas {
+  width: min(100%, 70rem);
+  margin: auto;
+  padding-block: 1.5rem;
+  text-align: center;
+  flex: none;
+  container-type: inline-size;
+}
+.aui-ideas-kicker,
+.aui-idea-info {
+  font: 500 0.78rem/1.4 var(--font-geist-mono, ui-monospace, monospace);
+  color: var(--aomi-muted);
+}
+.aui-ideas-kicker {
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  margin-bottom: 0.65rem;
+}
+.aui-ideas h1,
+.aui-idea-title {
+  font-family: var(--font-pt-serif, "PT Serif", Georgia, serif);
+  font-weight: 400;
+  line-height: 1.14;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.aui-ideas h1 {
+  font-size: clamp(2rem, 5cqi, 3.65rem);
+  letter-spacing: -0.035em;
+}
+.aui-ideas-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 1rem;
+  margin-block: 2rem;
+}
+.aui-idea {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  padding: clamp(1rem, 2cqi, 1.5rem);
+  min-height: clamp(13rem, 23cqi, 17rem);
+  gap: 1rem;
+  background: color-mix(in srgb, var(--aomi-bg) 94%, transparent);
+  border: 1px solid var(--aomi-border);
+  border-radius: 1.5rem;
+  cursor: pointer;
+}
+.aui-idea:enabled:is(:hover, :focus-visible) {
+  border-color: var(--aomi-muted);
+  background: var(--aomi-bg);
+}
+.aui-idea:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+.aui-idea-title {
+  font-size: clamp(1.3rem, 2.45cqi, 1.85rem);
+  letter-spacing: -0.018em;
+}
+.aui-idea-info {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.aui-idea-info:last-child {
+  margin-top: auto;
+}
+.aui-idea-info svg {
+  color: var(--aomi-fg);
+}
+.aui-idea-topic {
+  color: var(--aomi-accent-strong);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  padding: 0.2rem 0.55rem;
+  border-radius: 0.5rem;
+  text-transform: uppercase;
+  letter-spacing: 0.035em;
+}
+.aui-idea:nth-child(2) .aui-idea-topic {
+  color: var(--aomi-fg);
+}
+.aui-idea:nth-child(3) .aui-idea-topic {
+  color: var(--aomi-success);
+}
+@container (max-width: 47rem) {
+  .aui-ideas-cards {
+    grid-template-columns: 1fr;
+    gap: 0.6rem;
+    margin-block: 1rem;
+  }
+  .aui-idea {
+    min-height: 0;
+    gap: 0.45rem;
+    border-radius: 1rem;
+    padding: 0.85rem 1rem;
+  }
+  .aui-idea-info {
+    font-size: 0.68rem;
+  }
+  .aui-idea-title {
+    font-size: 1.2rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .aui-idea {
+    transition:
+      transform 0.24s ease,
+      border-color 0.24s ease;
+  }
+  .aui-idea:enabled:hover {
+    transform: translateY(-4px);
+  }
+}

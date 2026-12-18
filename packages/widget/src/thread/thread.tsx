@@ -412,6 +412,17 @@ const ThreadWelcome: FC = () => {
   if (runtime?.threadLoadError)
     return <ThreadLoadError onRetry={runtime.retryThreadLoad} />;
 
+  if (onboarding)
+    return (
+      <section className="aui-ideas" aria-labelledby="aui-ideas-title">
+        {onboarding.suggestions.length > 0 && (
+          <p className="aui-ideas-kicker">Ideas from today’s markets</p>
+        )}
+        <h1 id="aui-ideas-title">{onboarding.headline ?? welcomeTitle}</h1>
+        <ThreadSuggestions />
+      </section>
+    );
+
   return (
     <div className="aui-thread-welcome-root mx-auto my-auto flex w-full max-w-[var(--thread-max-width)] flex-col items-center justify-center gap-6 px-4">
       <m.div
@@ -425,17 +436,15 @@ const ThreadWelcome: FC = () => {
           {welcomeTitle}
         </h1>
       </m.div>
-      {!onboarding && (
-        <m.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: 10 }}
-          transition={{ delay: 0.05 }}
-          className="w-full"
-        >
-          <ComposerBox placeholder="Ask Aomi to swap, bridge, send, or deploy…" />
-        </m.div>
-      )}
+      <m.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: 10 }}
+        transition={{ delay: 0.05 }}
+        className="w-full"
+      >
+        <ComposerBox placeholder="Ask Aomi to swap, bridge, send, or deploy…" />
+      </m.div>
       <ThreadSuggestions />
     </div>
   );
@@ -480,41 +489,52 @@ const ThreadSuggestions: FC = () => {
   );
   if (onboarding)
     return (
-      <div className="flex w-full max-w-lg flex-col items-center gap-2 pb-4">
-        {onboarding.suggestions.map(({ label, prompt }) => (
-          <AomiButton
-            key={prompt}
-            className="h-auto min-h-11 w-full justify-between whitespace-normal py-3 text-left"
-            aria-label={label}
-            disabled={
-              busy || sendDisabled || safety?.busy || Boolean(hostError)
-            }
-            onClick={async () => {
-              if (safety?.hasHeld() && !(await safety.commitHeld())) return;
-              onboarding.onSuggestion?.();
-              thread.append({
-                role: "user",
-                content: [{ type: "text", text: prompt }],
-              });
-            }}
-          >
-            <span className="min-w-0 [overflow-wrap:anywhere]">
-              {label}
-              {prompt !== label && (
-                <span className="text-aomi-muted type-meta block font-normal">
-                  {prompt}
+      <div className="aui-ideas-deck">
+        <div className="aui-ideas-cards">
+          {onboarding.suggestions.map(
+            ({ label, prompt, topic, context, source }) => (
+              <button
+                type="button"
+                key={prompt}
+                className="aui-idea"
+                aria-label={label}
+                disabled={
+                  busy || sendDisabled || safety?.busy || Boolean(hostError)
+                }
+                onClick={async () => {
+                  if (safety?.hasHeld() && !(await safety.commitHeld())) return;
+                  onboarding.onSuggestion?.();
+                  thread.append({
+                    role: "user",
+                    content: [{ type: "text", text: prompt }],
+                  });
+                }}
+              >
+                {(topic || context) && (
+                  <span className="aui-idea-info">
+                    {topic && <span className="aui-idea-topic">{topic}</span>}
+                    <span>{context}</span>
+                  </span>
+                )}
+                <span className="aui-idea-title">{label}</span>
+                {prompt !== label && (
+                  <span className="type-meta text-aomi-muted">{prompt}</span>
+                )}
+                <span className="aui-idea-info">
+                  <span>{source}</span>
+                  <ArrowRightIcon className="size-5" />
                 </span>
-              )}
-            </span>
-            <ArrowRightIcon />
-          </AomiButton>
-        ))}
+              </button>
+            ),
+          )}
+        </div>
         <AomiButton
+          className="bg-aomi-bg border-aomi-border h-10 px-4"
           variant="ghost"
           onClick={onboarding.refresh}
           disabled={busy}
         >
-          <ArrowsClockwiseIcon /> Refresh suggestions
+          <ArrowsClockwiseIcon /> New ideas
         </AomiButton>
       </div>
     );

@@ -236,7 +236,11 @@ Portal requests public questions from `GET /api/onboarding` without credentials.
 The Edge sends only recent CoinGecko market symbols and changes to Workers AI
 and caches validated questions for 15 minutes under one key per origin at the
 serving location. Local Wrangler has no inference binding. The browser journeys
-supply a controlled opening. Each question sends its displayed text.
+supply a controlled opening. Workers AI writes the opening headline, topic labels
+and questions. Edge matches each symbol to the feed and formats the 24-hour
+change and observation time. The frame shows three cards at a time. New ideas
+rotates the cached questions without starting a turn. Each question sends its
+displayed text.
 
 The frame sets `userState.ext.onboarding` for guest turns. A completed answer
 may end with a separate `{{offer_sign_in}}` paragraph to offer the wallet
