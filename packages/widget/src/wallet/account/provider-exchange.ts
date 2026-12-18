@@ -6,18 +6,9 @@ import { AccountGraphApiError, type AomiAccount } from "@aomi-labs/client";
 import {
   mergeOfferFrom,
   type AccountConflict,
-  type AccountConflictSignal,
   type AccountRuntime,
   type AomiBackendAccountResponse,
 } from "./types";
-
-// Links that hit another account return a merge offer instead; these remain
-// for sign-ins that match two accounts at once.
-const CONFLICT_MESSAGES: Record<AccountConflictSignal, string> = {
-  wallet: "This wallet already signs in to another Aomi account.",
-  identity: "This sign-in method already opens another Aomi account.",
-  email: "This email already belongs to another Aomi account.",
-};
 
 const FAILED_EXCHANGE_RETRY_MS = 30_000;
 const LINK_INTENT_MS = 5 * 60_000;
@@ -64,7 +55,6 @@ export function useProviderCredentialExchange(input: {
   account: AomiBackendAccountResponse | null;
   accountClient: Pick<AomiAccount, "getAccount" | "exchangeProviderCredential">;
   onAccount: (account: AomiBackendAccountResponse) => void;
-  refresh: () => Promise<void>;
   onFailure: () => void;
 }) {
   const { enabled, auth, status, account, accountClient } = input;
@@ -72,9 +62,13 @@ export function useProviderCredentialExchange(input: {
   const [conflict, setConflict] = useState<AccountConflict>();
   const signedOutCredential = useRef<string | null>(null);
   const inFlight = useRef<string | null>(null);
-  const creatingAccount = useRef<string | null>(null);
+  const [sessionBusy, setSessionBusy] = useState(false);
   const exchanged = useRef<string | null>(null);
-  const failed = useRef<{ attempt: string; at: number } | null>(null);
+  const failed = useRef<{
+    attempt: string;
+    at: number;
+    staleTokenTail?: string;
+  } | null>(null);
   const pendingLink = useRef<LinkIntent | null | undefined>(undefined);
   if (pendingLink.current === undefined) pendingLink.current = readLinkIntent();
   const setPendingLink = useCallback((intent: LinkIntent | null) => {
@@ -83,6 +77,13 @@ export function useProviderCredentialExchange(input: {
   }, []);
   const latest = useRef(input);
   latest.current = input;
+
+  useEffect(
+    () => () => {
+      inFlight.current = null;
+    },
+    [],
+  );
 
   const loginProvider = useCallback(
     async (reason: string, step?: string) => {
@@ -135,7 +136,8 @@ export function useProviderCredentialExchange(input: {
     // out and the exchange would replace its session.
     if (!enabled || status !== "ready" || auth.status !== "authenticated")
       return;
-    if (!auth.getCredential) return;
+    if (!auth.getCredential || sessionBusy) return;
+    if (auth.provider === "privy" && !auth.subject) return;
     let cancelled = false;
     void (async () => {
       const credential = await auth.getCredential?.().catch(() => null);
@@ -151,12 +153,15 @@ export function useProviderCredentialExchange(input: {
       // token and then an identity token for the same login, and a second
       // exchange would mint a second merge offer for the same account.
       const attempt = `${hasAccount ? "link" : "session"}:${account?.user?.id ?? "new"}:${signedInAs(auth)}`;
-      if (!hasAccount && creatingAccount.current) return;
+
       if (
         inFlight.current === attempt ||
         exchanged.current === attempt ||
         (failed.current?.attempt === attempt &&
-          Date.now() - failed.current.at < FAILED_EXCHANGE_RETRY_MS)
+          Date.now() - failed.current.at < FAILED_EXCHANGE_RETRY_MS &&
+          (failed.current.staleTokenTail === undefined ||
+            failed.current.staleTokenTail ===
+              credential.providerToken.slice(-32)))
       )
         return;
       const intent = pendingLink.current;
@@ -167,13 +172,14 @@ export function useProviderCredentialExchange(input: {
         intent.expiresAt > Date.now(),
       );
       if (!explicitLink) setPendingLink(null);
-      if (hasAccount) {
-        const matches = account?.linkedAccounts.some(
-          (linked) =>
-            linked.provider.toLowerCase() === auth.provider.toLowerCase() &&
-            linked.subject === auth.subject,
+      const linked = (value: AomiBackendAccountResponse) =>
+        value.linkedAccounts.some(
+          (link) =>
+            link.provider.toLowerCase() === auth.provider.toLowerCase() &&
+            link.subject === auth.subject,
         );
-        if (matches) {
+      if (hasAccount && account) {
+        if (linked(account)) {
           exchanged.current = attempt;
           return;
         }
@@ -186,19 +192,42 @@ export function useProviderCredentialExchange(input: {
       }
       setPendingLink(null);
       inFlight.current = attempt;
-      if (!hasAccount) creatingAccount.current = attempt;
+      if (!hasAccount) setSessionBusy(true);
+      // Token refreshes can change the auth object during a request. Only
+      // the same subject and the same original account can finish it.
+      const current = () =>
+        inFlight.current === attempt &&
+        latest.current.enabled &&
+        latest.current.accountClient === accountClient &&
+        latest.current.auth.status === "authenticated" &&
+        signedInAs(latest.current.auth) === signedInAs(auth) &&
+        latest.current.account?.user?.id === account?.user?.id &&
+        latest.current.account?.guest === account?.guest;
       try {
         setError(undefined);
         setConflict(undefined);
         const result = await accountClient.exchangeProviderCredential(
-          credential,
+          !hasAccount && auth.provider === "privy"
+            ? { ...credential, expectedSubject: auth.subject }
+            : credential,
           { newSession: !hasAccount },
         );
+        if (!current()) return;
+        if (result.status !== "linked" || !result.account?.user)
+          throw new Error("Invalid provider session");
+        const verified = await accountClient.getAccount();
+        if (!current()) return;
+        if (
+          verified.guest ||
+          (auth.provider === "privy" && !linked(verified)) ||
+          verified.user?.id !== result.account.user.id ||
+          (hasAccount && verified.user.id !== account?.user?.id)
+        )
+          throw new Error("Invalid provider session");
         exchanged.current = attempt;
-        if (result.status === "linked" && result.account)
-          latest.current.onAccount(result.account);
-        await latest.current.refresh();
+        latest.current.onAccount(verified);
       } catch (cause) {
+        if (!current()) return;
         const mergeOffer = mergeOfferFrom(cause);
         if (mergeOffer) {
           // The merge sheet answers this; don't offer it again on every refresh.
@@ -214,7 +243,19 @@ export function useProviderCredentialExchange(input: {
           });
           return;
         }
-        failed.current = { attempt, at: Date.now() };
+        // The SDK may publish the new subject before its token. Only back
+        // off that stale credential, keeping the subject check on every retry.
+        const stale =
+          cause instanceof AccountGraphApiError &&
+          cause.status === 409 &&
+          cause.message === "provider_session_changed";
+        failed.current = {
+          attempt,
+          at: Date.now(),
+          staleTokenTail: stale
+            ? credential.providerToken.slice(-32)
+            : undefined,
+        };
         if (
           cause instanceof AccountGraphApiError &&
           cause.status === 409 &&
@@ -226,10 +267,11 @@ export function useProviderCredentialExchange(input: {
             signal === "wallet" || signal === "identity" || signal === "email"
               ? signal
               : null;
-          setError(
-            (signalType && CONFLICT_MESSAGES[signalType]) ??
-              "This wallet or sign-in method already opens another Aomi account.",
-          );
+          const method =
+            signalType === "identity"
+              ? "sign-in method"
+              : (signalType ?? "login");
+          setError(`This ${method} already signs in to another Aomi account.`);
           setConflict({
             code: "already_linked_to_another_account",
             signalType,
@@ -237,14 +279,12 @@ export function useProviderCredentialExchange(input: {
           });
         } else {
           setConflict(undefined);
-          setError(
-            "Your wallet is connected, but Aomi sign-in failed. Try signing in again.",
-          );
+          setError("Aomi sign-in failed. Try again.");
         }
         latest.current.onFailure();
       } finally {
         if (inFlight.current === attempt) inFlight.current = null;
-        if (creatingAccount.current === attempt) creatingAccount.current = null;
+        if (!hasAccount) setSessionBusy(false);
       }
     })();
     return () => {
@@ -257,6 +297,7 @@ export function useProviderCredentialExchange(input: {
     accountClient,
     auth,
     enabled,
+    sessionBusy,
     status,
   ]);
 
@@ -271,19 +312,11 @@ export function useProviderCredentialExchange(input: {
     reset();
   }, [auth, reset]);
 
-  /** After a merge, try the same login again: it may need linking still. */
-  const resumeAfterMerge = useCallback(() => {
-    exchanged.current = null;
-    failed.current = null;
-    setError(undefined);
-    setConflict(undefined);
-  }, []);
-
   return {
     error,
     conflict,
     forgetCredential,
-    resumeAfterMerge,
+    resumeAfterMerge: reset,
     loginProvider: auth.login ? loginProvider : undefined,
   };
 }

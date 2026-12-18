@@ -39,6 +39,12 @@ audience. The Edge forwards an accepted request to api-server's `/v1/mcp` or
 sees no difference. Sign-in, consent and token
 refresh stay on the portal host.
 
+For onboarding, pair `mcp_connected` with the first subsequent
+`mcp_read_forwarded` for the same account and hashed client ID. The latter
+uses a stable event UUID per access token and records an upstream HTTP 2xx
+for a signed-in user's read tool. JSON-RPC errors can still occur within a
+2xx response. Edge analytics never reads the tool result.
+
 On the one Aomi MCP (`apps/edge/src/portal/mcp.ts`), a request without a
 token is forwarded when it is `initialize`, `ping`, `tools/list`,
 `server/discover` or a notification, a public tool (`aomi_search`,
@@ -51,14 +57,35 @@ the tool's one rung from `MCP_TOOL_SCOPES`, generated from the contract's
 lower one, and the Edge forwards the grant's scopes with the lower rungs added.
 The Edge reads only the JSON-RPC method and tool name, never tool arguments.
 A missing or invalid token gets 401 `error="invalid_token"`; a token without
-the tool's rung gets 403 `error="insufficient_scope"` naming the ladder,
-before api-server is called. An authorized body that is not one JSON-RPC
+the tool's rung gets 403 `error="insufficient_scope"` naming only that rung
+and retaining `offline_access` if the token already carries it. Discovery
+continues to advertise the full ladder and `offline_access`. An authorized body that is not one JSON-RPC
 object (a batch, a scalar, invalid JSON) gets 400 with JSON-RPC error `-32600`.
 Agent-locked MCPs keep their
 agent scopes and require a token even for discovery. `/api/mcp` and `/api/mcp/direct` are removed, without aliases. REST
 accepts either the exact resource OAuth grant or a first-party Better Auth
 session; anonymous/Bearer sessions are bounded to the guest ceiling and are
 never tokenless requests.
+
+Settings → Connections offers ChatGPT and Claude the environment’s root MCP
+URL. The client starts OAuth and exchanges the returned code. Portal enables
+Allow only after Better Auth verifies the signed request and returns matching
+client metadata. Deny stays available during lookup and retry. A general
+authorization leaves wallet settings alone. The signing service defaults new
+OAuth clients to Ask on Aomi and keeps existing modes, including Instant.
+For execution access, expanding Review wallet approvals reads current agent
+wallet modes without saving changes or blocking the decision.
+Agent-specific and Ask-only requests wait for wallet settings to load and save
+before Portal submits consent. Edge checks the signed request and the account’s
+stored client restrictions before issuing a code. A failed write leaves consent
+unsubmitted. A saved policy stays in effect if the later handoff fails. A lost consent response requires a new request from the
+client. To check a connection without trading, call `aomi_wallet` with `{}`.
+An empty wallet list is valid.
+
+Portal records local User Timing marks for the OAuth request, review,
+decision and callback attempt. Edge endpoint logs include duration and
+classify token requests as exchange, refresh or other. Only a successful
+MCP code exchange emits `mcp_connected`.
 
 An MCP access token holding `aomi:act` or more carries the grant's budget in
 `https://aomi.dev/grant_budget` (`mcpGrantBudget`: $20 per UTC day). On

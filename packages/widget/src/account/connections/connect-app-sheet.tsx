@@ -20,10 +20,22 @@ type Agent = {
   name: string;
   kind: AomiConnectionKind;
   description?: string;
+  instructions?: string;
 };
 
 const AI_CLIENTS: Agent[] = [
-  { name: "Claude", kind: "ai" },
+  {
+    name: "ChatGPT",
+    kind: "ai",
+    instructions:
+      "In ChatGPT settings, add a custom MCP server. Paste the URL and select OAuth. For a managed app, ask an admin to approve Aomi or refresh outdated tools.",
+  },
+  {
+    name: "Claude",
+    kind: "ai",
+    instructions:
+      "In Customize → Connectors, choose Add → Custom → Web. Name it Aomi and paste the server URL.",
+  },
   { name: "Codex", kind: "ai" },
   { name: "Cursor", kind: "ai" },
   {
@@ -122,10 +134,19 @@ export function ConnectAppSheet({ onClose }: { onClose: () => void }) {
     app.kind === "ai"
       ? {
           title: other ? "Connect an MCP client" : `Connect ${app.name}`,
-          description: `Add Aomi's MCP server in ${other ? "your client" : app.name}.`,
+          description:
+            app.instructions ??
+            `Add Aomi’s MCP server in ${other ? "your client" : app.name}.`,
           body: (
             <>
-              <CopyRow value={MCP_ORIGINS[window.location.origin] ?? new URL("/v1/mcp", window.location.origin).href} />
+              <CopyRow
+                value={
+                  new URL(
+                    MCP_ORIGINS[window.location.origin] ?? "/v1/mcp",
+                    window.location.origin,
+                  ).href
+                }
+              />
               <GuideLink href={MCP_GUIDE}>Open the setup guide</GuideLink>
             </>
           ),

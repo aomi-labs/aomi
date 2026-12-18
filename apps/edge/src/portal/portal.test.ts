@@ -12,6 +12,7 @@ import {
 } from "jose";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { POSTHOG_HOST } from "../kernel/posthog";
 import type { EdgeEnv } from "../env";
 import { handleRequest } from "../handler";
 import { resetEdgeServices } from "../identity";
@@ -225,6 +226,7 @@ const world: FetchLike = async (request) => {
     request.method === "GET" || request.method === "HEAD"
       ? ""
       : await request.text();
+  if (url.origin === POSTHOG_HOST) return echo(request, body, "analytics");
   if (url.origin === UPSTREAM) {
     return echo(request, body, "vercel");
   }
@@ -1020,6 +1022,24 @@ describe("portal surface: per-tool scopes on the one Aomi MCP", () => {
     });
   const token = (scope: string) => oauthToken({ sub: "user", scope, aud: `${PORTAL}/v1/mcp`, budget: { microusd: 20_000_000, period: "day" } });
 
+  it("counts authenticated read handoffs without tool inputs or write calls", async () => {
+    const bearer = await token("aomi:act");
+    env.POSTHOG_PROJECT_TOKEN = "test";
+    try {
+      await call(bearer, "aomi_wallet", { label: "private" });
+      await call(bearer, "aomi_wallet_set");
+      await call(null, "aomi_wallet");
+    } finally {
+      delete env.POSTHOG_PROJECT_TOKEN;
+    }
+    const batches = seen.filter(({ url }) => url.startsWith(POSTHOG_HOST));
+    expect(batches).toHaveLength(1);
+    expect(JSON.parse(batches[0].body).batch).toMatchObject([
+      { event: "mcp_read_forwarded", distinct_id: "acct-user", properties: { client_id_hash: expect.any(String) } },
+    ]);
+    expect(batches[0].body).not.toMatch(/private|client-1|grant-1/);
+  });
+
   it.each([
     ["a batch", '[{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"aomi_commit"}}]'],
     ["a string", '"tools/call"'],
@@ -1067,17 +1087,17 @@ describe("portal surface: per-tool scopes on the one Aomi MCP", () => {
   });
 
   it.each([
-    ["offline_access", "aomi_read"],
-    ["offline_access", "aomi_wallet"],
-    ["aomi:read", "aomi_chat"],
-    ["aomi:read", "aomi_wallet_set"],
-    ["aomi:read", "aomi_retrieve"],
-    ["aomi:act", "aomi_commit"],
-  ])("steps a %s grant up before %s reaches api-server", async (scope, name) => {
+    ["offline_access", "aomi_read", "aomi:read offline_access"],
+    ["offline_access", "aomi_wallet", "aomi:read offline_access"],
+    ["aomi:read offline_access", "aomi_chat", "aomi:act offline_access"],
+    ["aomi:read", "aomi_wallet_set", "aomi:act"],
+    ["aomi:read", "aomi_retrieve", "aomi:act"],
+    ["aomi:act", "aomi_commit", "aomi:execute"],
+  ])("steps a %s grant up before %s reaches api-server", async (scope, name, challenge) => {
     const response = await call(await token(scope), name);
     expect(response.status).toBe(403);
     expect(response.headers.get("www-authenticate")).toBe(
-      `Bearer error="insufficient_scope", scope="aomi:read aomi:act aomi:execute offline_access", resource_metadata="${PORTAL}/.well-known/oauth-protected-resource/v1/mcp"`,
+      `Bearer error="insufficient_scope", scope="${challenge}", resource_metadata="${PORTAL}/.well-known/oauth-protected-resource/v1/mcp"`,
     );
     expect(await response.json()).toMatchObject({ jsonrpc: "2.0", error: { code: -32000, message: "insufficient_scope" } });
     expect(seen).toHaveLength(0);
@@ -2469,7 +2489,7 @@ describe("dedicated agent MCP host", () => {
     const denied = await post("aomi_chat");
     expect(denied.status).toBe(403);
     expect(denied.headers.get("www-authenticate")).toContain(
-      `error="insufficient_scope", scope="aomi:read aomi:act aomi:execute offline_access", resource_metadata="${origin}/.well-known/oauth-protected-resource"`,
+      `error="insufficient_scope", scope="aomi:act", resource_metadata="${origin}/.well-known/oauth-protected-resource"`,
     );
     expect(seen).toHaveLength(0);
     expect((await post("aomi_read")).status).toBe(200);
@@ -2501,6 +2521,9 @@ describe("dedicated agent MCP host", () => {
       body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "aomi_chat", arguments: {} } }),
     });
     expect(denied.status).toBe(403);
+    expect(denied.headers.get("www-authenticate")).toBe(
+      `Bearer error="insufficient_scope", scope="aomi:act", resource_metadata="${metadataUrl}"`,
+    );
     expect((await call(`${PORTAL}/v1/mcp/aomi/hoodit`, { method: "POST", body: "{}" })).status).toBe(404);
   });
 

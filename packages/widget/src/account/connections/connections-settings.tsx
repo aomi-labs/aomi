@@ -59,7 +59,7 @@ const BANDS: {
   },
   {
     title: "AI assistants",
-    detail: "Claude, Cursor, pi and other MCP clients",
+    detail: "ChatGPT, Claude and other MCP clients",
     kinds: ["ai"],
   },
   {

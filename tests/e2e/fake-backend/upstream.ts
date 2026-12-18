@@ -592,6 +592,22 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
     if (!principal)
       return json(response, 401, { error: { code: "invalid_token" } });
 
+    if (url.pathname === "/v1/mcp" && method === "POST") {
+      const call = JSON.parse(await readBody(request));
+      if (
+        principal.auth_source !== "oauth" ||
+        !principal.scope?.split(" ").includes("aomi:read")
+      )
+        return json(response, 403, { error: "insufficient_scope" });
+      if (call.method !== "tools/call" || call.params?.name !== "aomi_wallet")
+        return json(response, 400, { error: "unexpected_tool" });
+      return json(response, 200, {
+        jsonrpc: "2.0",
+        id: call.id,
+        result: { content: [{ type: "text", text: "Wallets loaded" }] },
+      });
+    }
+
     if (url.pathname === "/v1/agent/error-fixture") {
       response.setHeader("retry-after", "7");
       response.setHeader("x-request-id", "fixture-error-request");
@@ -1214,6 +1230,7 @@ function verifyBearer(
     scope: claims.scope,
     resource: claims.resource,
     auth_source: claims.auth_source,
+    client_id: claims.client_id,
     principal_class: claims.principal_class,
     sid: claims.sid,
     kid: protectedHeader.kid,

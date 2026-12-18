@@ -444,50 +444,47 @@ describe("useAomiBackendAccountRuntime", () => {
     expect(signMessageAsync).not.toHaveBeenCalled();
   });
 
-  it("keeps the guest session through provider sign-in", async () => {
+  it.each([false, true])("Privy guest login, stale: %s", async (stale) => {
     const credential: AomiAccountCredential = {
       provider: "privy",
       tokenKind: "access_token",
       providerToken: "provider-session",
     };
-    mockState
-      .accountClient!.getAccount.mockResolvedValueOnce({
-        guest: true,
-        user: { id: "temporary-guest" },
-        linkedAccounts: [],
-        wallets: [],
-        session: null,
-      })
-      .mockResolvedValue({
-        user: { id: "real-user" },
-        linkedAccounts: [
-          {
-            id: "privy-identity",
-            provider: "privy",
-            subject: "privy-user",
-          },
-        ],
-        wallets: [],
-        session: null,
-      });
-    mockState.accountClient!.signOut.mockResolvedValue(undefined);
-    mockState.accountClient!.exchangeProviderCredential.mockResolvedValue({
-      status: "linked",
-      account: {
-        user: { id: "real-user" },
-        linkedAccounts: [
-          {
-            id: "privy-identity",
-            provider: "privy",
-            subject: "privy-user",
-          },
-        ],
-        wallets: [],
-        session: null,
-      },
+    const client = mockState.accountClient!;
+    const owner = {
+      user: { id: "real-user" },
+      linkedAccounts: [
+        { id: "privy-identity", provider: "privy", subject: "privy-user" },
+      ],
+      wallets: [],
+      session: null,
+    };
+    client.getAccount.mockResolvedValue({
+      guest: true,
+      user: { id: "temporary-guest" },
+      linkedAccounts: [],
+      wallets: [],
+      session: null,
+    });
+    client.exchangeProviderCredential.mockImplementation(async () => {
+      client.getAccount.mockResolvedValue(owner);
+      return { status: "linked", account: owner };
     });
     let authenticated = false;
     const getCredential = vi.fn().mockResolvedValue(credential);
+    if (stale) {
+      getCredential.mockResolvedValueOnce({
+        ...credential,
+        providerToken: "previous",
+      });
+      client.exchangeProviderCredential.mockRejectedValueOnce(
+        new AccountGraphApiError(
+          409,
+          { message: "provider_session_changed" },
+          "",
+        ),
+      );
+    }
     const { result, rerender } = renderHook(() =>
       useAomiBackendAccountRuntime({
         enabled: true,
@@ -509,7 +506,10 @@ describe("useAomiBackendAccountRuntime", () => {
     await waitFor(() =>
       expect(
         mockState.accountClient?.exchangeProviderCredential,
-      ).toHaveBeenCalledWith(credential, { newSession: true }),
+      ).toHaveBeenCalledWith(
+        { ...credential, expectedSubject: "privy-user" },
+        { newSession: true },
+      ),
     );
     expect(mockState.accountClient?.signOut).not.toHaveBeenCalled();
     await waitFor(() => expect(result.current.user?.id).toBe("real-user"));
@@ -940,7 +940,59 @@ describe("useAomiBackendAccountRuntime", () => {
     await waitFor(() =>
       expect(
         mockState.accountClient?.exchangeProviderCredential,
-      ).toHaveBeenCalledWith(credential, { newSession: true }),
+      ).toHaveBeenCalledWith(
+        { ...credential, expectedSubject: "provider-subject" },
+        { newSession: true },
+      ),
+    );
+  });
+
+  it("ignores an old Privy failure and exchanges the new subject once after it arrives", async () => {
+    let subject: string | undefined;
+    const { promise, reject } = Promise.withResolvers<never>();
+    const client = mockState.accountClient!;
+    const owner = {
+      user: { id: "owner" },
+      wallets: [],
+      linkedAccounts: [{ provider: "privy", subject: "new" }],
+    };
+    client.exchangeProviderCredential
+      .mockReturnValueOnce(promise)
+      .mockImplementationOnce(async () => {
+        client.getAccount.mockResolvedValue(owner);
+        return { status: "linked", account: owner };
+      });
+    const { result, rerender } = renderHook(() =>
+      useAomiBackendAccountRuntime({
+        enabled: true,
+        auth: {
+          provider: "privy",
+          status: "authenticated",
+          subject,
+          getCredential: async () => ({
+            provider: "privy",
+            providerToken: subject,
+          }),
+        } as never,
+        evm: { accounts: () => [] } as never,
+      }),
+    );
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(client.exchangeProviderCredential).not.toHaveBeenCalled();
+    subject = "old";
+    rerender();
+    await waitFor(() =>
+      expect(client.exchangeProviderCredential).toHaveBeenCalledOnce(),
+    );
+    subject = "new";
+    rerender();
+    await act(async () => reject(new Error("superseded")));
+    await waitFor(() => expect(result.current.user?.id).toBe("owner"));
+    expect(result.current.error).toBeUndefined();
+    expect(client.exchangeProviderCredential).toHaveBeenCalledTimes(2);
+    expect(client.exchangeProviderCredential).toHaveBeenLastCalledWith(
+      { provider: "privy", providerToken: "new", expectedSubject: "new" },
+      { newSession: true },
     );
   });
 
@@ -965,9 +1017,7 @@ describe("useAomiBackendAccountRuntime", () => {
       }),
     );
     await waitFor(() =>
-      expect(result.current.error).toBe(
-        "Your wallet is connected, but Aomi sign-in failed. Try signing in again.",
-      ),
+      expect(result.current.error).toBe("Aomi sign-in failed. Try again."),
     );
     expect(result.current.user).toBeUndefined();
   });
