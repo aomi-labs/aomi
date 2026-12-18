@@ -54,6 +54,7 @@ export type TurnInput = {
   turnState: string | undefined;
   events: readonly Event[];
   taskRuns: Readonly<Record<string, TaskRunState>>;
+  activeTurnId?: string;
 };
 
 type TracePart = TextMessagePart | DisplayToolPart;
@@ -75,7 +76,13 @@ function turnDelegations(
         : [],
     ),
   );
-  const delegations = Object.values(taskRuns);
+  const hasCall = (id: string) =>
+    represented.has(id) || represented.has(id.replace(/:\d+$/, ""));
+  const belongs = (id: string) =>
+    id === turnId || continuationTurnIds.includes(id);
+  const delegations = Object.values(taskRuns).filter((run) =>
+    run.turnId ? belongs(run.turnId) : hasCall(run.callId),
+  );
   // The live selector keeps only the newest invocation of a child. Recover
   // earlier attempts from their own call's events, including batch members.
   if (represented.size) {
@@ -89,19 +96,9 @@ function turnDelegations(
         event.type !== "task_phase"
       )
         continue;
-      if (
-        turnId &&
-        event.turn_id &&
-        event.turn_id !== turnId &&
-        !continuationTurnIds.includes(event.turn_id)
-      )
-        continue;
+      if (turnId && event.turn_id && !belongs(event.turn_id)) continue;
       const id = event.call_id;
-      if (
-        known.has(id) ||
-        !(represented.has(id) || represented.has(id.replace(/:\d+$/, "")))
-      )
-        continue;
+      if (known.has(id) || !hasCall(id)) continue;
       const group = calls.get(id) ?? [];
       group.push(event);
       calls.set(id, group);
@@ -164,6 +161,7 @@ export function turnParts({
   turnState,
   events,
   taskRuns,
+  activeTurnId,
 }: TurnInput) {
   // A follow-up splits a turn: the work above it is a closed segment.
   const closed = metadata?.aomiTraceClosedAt !== undefined;
@@ -305,11 +303,12 @@ export function turnParts({
     }
     return showToolStep(part.toolName, part.display, part.result) ? [part] : [];
   });
+  // A placeholder has no transcript ID. Never borrow the last ledger turn.
   const delegations = turnDelegations(
     traceParts,
     isLast ? taskRuns : {},
     events,
-    turnId,
+    turnId ?? (isLast && turnState === "processing" ? activeTurnId : undefined),
     continuationTurnIds,
   );
   const traceItems = traceWithRetries(traceParts, delegations);
@@ -365,6 +364,9 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
     running,
     isLast,
     turnState: runtime?.turnState,
+    activeTurnId: runtime?.isSubmitting
+      ? undefined
+      : (runtime?.turnId ?? undefined),
     events,
     taskRuns,
   });

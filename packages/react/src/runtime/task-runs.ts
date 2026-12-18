@@ -33,6 +33,7 @@ export type TaskRunStatus =
   | "cancelled";
 
 export type TaskRunState = {
+  turnId?: string;
   agentId: string;
   callId: string;
   /** Parent tool, available before its result for new runs. */
@@ -70,6 +71,7 @@ const isTaskEvent = (event: Event): event is TaskEvent =>
   event.type === "task_completed";
 
 const emptyRun = (event: TaskEvent): TaskRunState => ({
+  ...(event.turn_id && { turnId: event.turn_id }),
   agentId: event.agent_id,
   callId: event.call_id,
   label: "",

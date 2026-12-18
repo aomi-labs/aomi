@@ -254,6 +254,33 @@ describe("reading a shortened output", () => {
   };
   const reads = [read(1, 0, 15), read(2, 15, 15), read(3, 30, 15)];
 
+  it("attaches successful pages to the named producer across intervening calls", () => {
+    const producer = {
+      type: "tool-call",
+      toolName: "evm_commit_txs",
+      toolCallId: "origin",
+      result: {},
+    } as const;
+    const pages = reads.map((part) => ({
+      ...part,
+      result: { ...part.result, source_call_id: "origin" },
+    }));
+    const failed = {
+      ...pages[0],
+      toolCallId: "failed",
+      result: { source_call_id: "origin", error: "expired" },
+    };
+    const items = buildTraceItems<TraceToolPart>(
+      [producer, { ...producer, toolCallId: "next" }, ...pages, failed],
+      [],
+    );
+    expect(items).toMatchObject([
+      { kind: "tool", key: "origin", reads: pages },
+      { kind: "tool", key: "next" },
+      { kind: "read", parts: [failed] },
+    ]);
+  });
+
   it("open to the stitched output instead of the paging envelopes", () => {
     expect(readOutputDetail(reads)).toBe(
       JSON.stringify(JSON.parse(output), null, 2),

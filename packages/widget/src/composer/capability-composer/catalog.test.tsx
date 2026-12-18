@@ -270,6 +270,22 @@ describe("walletPickerItems", () => {
     expect(hasIcon(icon({ brand: "Mystery" }), WalletIcon)).toBe(true);
   });
 
+  it("names a wallet by its saved app, not the extension connected now", () => {
+    const [item] = walletPickerItems([
+      row({ linkedWalletId: "3", walletApp: "Rainbow", brand: "Phantom" }),
+    ]);
+    expect(item!.label).toBe("Rainbow");
+    const [embedded] = walletPickerItems([
+      row({
+        linkedWalletId: "4",
+        kind: "embedded",
+        walletApp: "x",
+        brand: "Privy",
+      }),
+    ]);
+    expect(embedded!.label).toBe("Privy");
+  });
+
   it("skips addresses that are not in the account", () => {
     expect(
       walletPickerItems([

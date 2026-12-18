@@ -33,6 +33,17 @@ export const walletName = (row: WalletRow) => {
 };
 
 /**
+ * The row as chat and Portfolio name it: by the app saved with the wallet,
+ * not the extension connected now. One address can sit in several apps, and
+ * a reply must read the same on every device and match its trace. Signing
+ * surfaces keep the live brand.
+ */
+export const savedBrand = (row: WalletRow): WalletRow =>
+  row.kind === "external" && row.walletApp
+    ? { ...row, brand: row.walletApp }
+    : row;
+
+/**
  * The row title: the user's own name for the address (with the wallet name
  * muted beside it), else the wallet app ("Rabby", "Privy"). An agent
  * address carries its agent wallet's name alone.

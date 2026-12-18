@@ -1,5 +1,5 @@
 import type { Display } from "../agent/types";
-import { isFailedResult } from "./items";
+import { isFailedStep } from "./items";
 
 /** `unknown`: a step with no display that reported no error. */
 export type StepOutcome = "success" | "waiting" | "failed" | "unknown";
@@ -11,14 +11,9 @@ export function stepOutcome(
   display: Display | undefined,
   result?: unknown,
 ): StepOutcome {
-  if (isFailedResult(result)) return "failed";
+  if (isFailedStep(display, result)) return "failed";
   if (!display) return "unknown";
   const status = display.chips.find((chip) => chip.kind === "status");
-  if (
-    display.result?.kind === "problem" ||
-    (status?.kind === "status" && status.status === "failed")
-  )
-    return "failed";
   return status?.kind === "status" && WAITING.has(status.status)
     ? "waiting"
     : "success";

@@ -102,6 +102,7 @@ export type AomiRuntimeApi = {
         chainId?: number;
     }) => Promise<AomiSimulateResponse["result"]>;
     events: readonly Event_2[];
+    turnId?: string | null;
     turnState?: TurnState;
 };
 
@@ -287,6 +288,7 @@ export const SUPPORTED_CHAINS: ChainInfo[];
 
 // @public (undocumented)
 export type TaskRunState = {
+    turnId?: string;
     agentId: string;
     callId: string;
     toolName?: string;

@@ -88,7 +88,9 @@ const MarkdownDisplay = memo(function MarkdownDisplay({
     <MarkdownTextPrimitive
       smooth={smooth}
       remarkPlugins={remarkPlugins}
-      className="aui-md"
+      // A chart, table or diagram that opens or closes a reply sits as close
+      // to its neighbours as a paragraph does.
+      className="aui-md [&>:first-child]:mt-0 [&>:last-child]:mb-0"
       components={defaultComponents}
     />
   );

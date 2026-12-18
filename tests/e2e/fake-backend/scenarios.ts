@@ -4,6 +4,7 @@
 import type { EventBody } from "./protocol";
 
 export const markers = {
+  wallets: "[wallets]",
   tool: "[tool]",
   tx: "[tx]",
   pay: "[pay]",
@@ -62,6 +63,20 @@ export const balanceRunningDisplay = {
   chips: balanceDisplay.chips.slice(0, 1),
 };
 
+export const holdingsRead = {
+  id: "portfolio",
+  call_id: "portfolio",
+  tool_name: "portfolio_read",
+  display: {
+    ...balanceRunningDisplay,
+    title: {
+      running: "Checking holdings",
+      done: "Checked holdings",
+      source: "host" as const,
+    },
+  },
+};
+
 /** How the host shows the `[tx]` turn's staged transfer. */
 export const sendDisplay = {
   icon: "glyph:send" as const,
@@ -103,6 +118,18 @@ export function turnBody(
     state: "processing",
   };
   switch (scenario) {
+    case "wallets":
+      return {
+        events: [
+          processing,
+          {
+            ...holdingsRead,
+            type: "tool_update",
+            result: { elapsed_seconds: 0 },
+          },
+        ],
+        terminal: null,
+      };
     case "tool":
       return {
         events: [

@@ -669,6 +669,7 @@ export function AomiRuntimeCore({
       simulateBatchTransactions,
 
       events,
+      turnId: snapshot.turnId,
       turnState: snapshot.turnState,
     }),
     [
@@ -707,6 +708,7 @@ export function AomiRuntimeCore({
       events,
       commits,
       retainedEvents,
+      snapshot.turnId,
       snapshot.turnState,
     ],
   );

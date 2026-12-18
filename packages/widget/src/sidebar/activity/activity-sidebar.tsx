@@ -830,14 +830,13 @@ function RunGroup({
         noun={title.toLowerCase()}
         limit={2}
         items={runs
-          .map((agent, index) => ({ agent, index }))
           .sort(
             (a, b) =>
-              Number(b.agent.status === "running") -
-              Number(a.agent.status === "running"),
+              Number(b.status === "running") -
+              Number(a.status === "running"),
           )
-          .map(({ agent, index }) => (
-            <SubagentRow key={agent.agentId} agent={agent} index={index} />
+          .map((agent) => (
+            <SubagentRow key={agent.agentId} agent={agent} />
           ))}
       />
     </Group>

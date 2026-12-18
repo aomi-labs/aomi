@@ -105,8 +105,10 @@ type DetailProps = {
 };
 
 /** A row has something to open: decoded details or raw args/result. */
-const hasDetailOf = ({ details, argsText, detailText }: DetailProps) =>
-  !!details?.length || argsText !== undefined || detailText !== undefined;
+const hasDetailOf = (view: StepView, argsText?: string, detailText?: string) =>
+  detailText !== undefined ||
+  (!view.portfolio &&
+    (!!view.display?.details?.length || argsText !== undefined));
 
 /** What the host decoded: the function, each typed result field by name (an
  * address as the chip that names it), the staged call (an argument a line),
@@ -194,8 +196,7 @@ export const ToolStepRow: FC<{
   );
   const details = view.display?.details;
   const hasDetail =
-    members !== undefined ||
-    (!view.portfolio && hasDetailOf({ details, argsText, detailText }));
+    members !== undefined || hasDetailOf(view, argsText, detailText);
   const toggle = () => hasDetail && setOpen((o) => !o);
   const { packages } = useTraceAttribution();
   const Icon = traceIcon(view.icon, packages);
@@ -336,8 +337,7 @@ const GroupMemberRow: FC<{ member: GroupMember; group: StepView }> = ({
   const Who =
     (subject && chipGlyph(subject, packages)) ?? traceIcon(view.icon, packages);
   const details = view.display?.details;
-  const hasDetail =
-    !view.portfolio && hasDetailOf({ details, argsText, detailText });
+  const hasDetail = hasDetailOf(view, argsText, detailText);
   return (
     <div>
       <button
