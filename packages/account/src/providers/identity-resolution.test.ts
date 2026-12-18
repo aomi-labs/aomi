@@ -58,21 +58,24 @@ describe("tenant-scoped identity resolution", () => {
     }));
   });
 
-  it("requires a complete lookup before creating a native identity, but an existing subject can recover", async () => {
-    const input = {
-      identity: identity("project-a"),
-      policy: globalPolicy,
-      nativeWalletLookup: "incomplete" as const,
-    };
-    await expect(resolveVerifiedProviderIdentity(input)).rejects.toThrow(
-      "provider_wallet_lookup_unavailable",
-    );
-    expect(queryMocks.createAomiUser).not.toHaveBeenCalled();
-    queryMocks.findSignalOwner.mockResolvedValue("existing");
-    await expect(resolveVerifiedProviderIdentity(input)).resolves.toMatchObject(
-      { user: { id: "existing" } },
-    );
-  });
+  it.each(["unconfigured", "unavailable"] as const)(
+    "blocks new identities but allows subject recovery when lookup is %s",
+    async (status) => {
+      const input = {
+        identity: identity("project-a"),
+        policy: globalPolicy,
+        nativeWalletLookup: status,
+      };
+      await expect(resolveVerifiedProviderIdentity(input)).rejects.toThrow(
+        `provider_wallet_lookup_${status}`,
+      );
+      expect(queryMocks.createAomiUser).not.toHaveBeenCalled();
+      queryMocks.findSignalOwner.mockResolvedValue("existing");
+      await expect(
+        resolveVerifiedProviderIdentity(input),
+      ).resolves.toMatchObject({ user: { id: "existing" } });
+    },
+  );
 
   it("rejects shared email as the only evidence for a new native provider subject", async () => {
     queryMocks.findSignalOwner.mockImplementation(async (signal) =>
@@ -86,7 +89,7 @@ describe("tenant-scoped identity resolution", () => {
       resolveVerifiedProviderIdentity({
         identity: identity("project-b"),
         policy: globalPolicy,
-        nativeWalletLookup: "complete",
+        nativeWalletLookup: "attested",
         recoverySignals: [
           { type: "email", email: "shared@example.com" },
           {
@@ -128,7 +131,7 @@ describe("tenant-scoped identity resolution", () => {
           ],
         },
         policy: globalPolicy,
-        nativeWalletLookup: "complete",
+        nativeWalletLookup: "attested",
         recoverySignals: [
           {
             type: "wallet",

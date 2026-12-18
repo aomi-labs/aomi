@@ -33,7 +33,8 @@ import type {
 import {
   betterAuthWalletSignals,
   ensureAccountSchema,
-  fetchAttestedProviderWallets,
+  resolveAttestedProviderWallets,
+  type AttestedProviderWallets,
   isIdentityAlreadyLinkedError,
   linkProviderIdentity,
   mergeProviderWalletAttestations,
@@ -131,7 +132,7 @@ export async function signInWithVerifiedProviderIdentity(input: {
   identity: VerifiedProviderIdentity;
   policy: Pick<WidgetProviderPolicy, "subjectIsEnvironmentGlobal">;
   wallets?: readonly AttestedWallet[];
-  nativeWalletLookup?: "complete" | "incomplete";
+  nativeWalletLookup?: AttestedProviderWallets["status"];
   additionalRecoverySignals?: readonly SignalRef[];
   displayName?: string | null;
   onResolved?: (user: DbAomiUser, db: import("pg").PoolClient) => Promise<void>;
@@ -161,7 +162,7 @@ export async function signInWithVerifiedProviderIdentity(input: {
           userId: result.user.id,
           identity: input.identity,
           wallets,
-          reconcile: input.nativeWalletLookup === "complete",
+          reconcile: input.nativeWalletLookup === "attested",
           db,
         });
       },
@@ -181,7 +182,7 @@ export async function linkVerifiedProviderIdentityForUser(input: {
   identity: VerifiedProviderIdentity;
   policy: Pick<WidgetProviderPolicy, "subjectIsEnvironmentGlobal">;
   wallets?: readonly AttestedWallet[];
-  nativeWalletLookup?: "complete" | "incomplete";
+  nativeWalletLookup?: AttestedProviderWallets["status"];
 }): Promise<ProviderLinkResult> {
   await ensureAccountSchema();
   const wallets = [...(input.wallets ?? input.identity.walletAttestations)];
@@ -203,7 +204,7 @@ export async function linkVerifiedProviderIdentityForUser(input: {
           userId: input.userId,
           identity: input.identity,
           wallets,
-          reconcile: input.nativeWalletLookup === "complete",
+          reconcile: input.nativeWalletLookup === "attested",
           db,
         });
       },
@@ -275,19 +276,19 @@ async function prepareVerifiedCredential(
 ): Promise<{
   identity: VerifiedProviderIdentity;
   wallets: AttestedWallet[];
-  nativeWalletLookup: "complete" | "incomplete";
+  nativeWalletLookup: AttestedProviderWallets["status"];
 }> {
-  const fetched = await fetchAttestedProviderWallets({
+  const fetched = await resolveAttestedProviderWallets({
     provider: verified.walletAttestationProvider,
     subject: verified.token.subject,
     email: verified.token.email,
   });
   const wallets = mergeProviderWalletAttestations(
-    fetched ?? [],
+    fetched.status === "attested" ? fetched.wallets : [],
     verified.token.walletAttestations ?? [],
   );
   return {
-    nativeWalletLookup: fetched === null ? "incomplete" : "complete",
+    nativeWalletLookup: fetched.status,
     identity: {
       ...toVerifiedProviderIdentity(verified),
       walletAttestations: wallets,
