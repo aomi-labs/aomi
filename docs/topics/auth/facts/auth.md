@@ -74,8 +74,10 @@ before continuing. Cancelling the attempt aborts outstanding exchange requests.
 For native provider sign-in, a shared email or an email-derived Better Auth
 record alone cannot recover an account. A verified subject or attested wallet
 can recover its owner. Missing REST configuration and a failed lookup have
-distinct errors. Neither proves a new subject has no existing wallets. A verified Privy identity token listing only Google or email logins can create a
-wallet-free account if all recovery signals are unclaimed. Other unknown
+distinct errors. Neither proves a new subject has no existing wallets. Privy wallet pages
+share one five-second deadline. A verified Privy identity token listing only
+Google or email logins can create a wallet-free account if all recovery
+signals are unclaimed. Other unknown
 identities require a successful lookup. Partial claims never revoke wallets.
 
 ### OAuth and backend bearer handoff
