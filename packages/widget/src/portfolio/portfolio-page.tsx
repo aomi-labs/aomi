@@ -1,4 +1,6 @@
 "use client";
+import { ledgerTable } from "@/ui/aomi/ledger-table";
+import { SectionTabs } from "@/ui/aomi/section-tabs";
 
 import { MarkStack } from "@/icons/mark-stack";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -33,6 +35,7 @@ import { aomiButton, AomiButton } from "@/ui/aomi/button";
 import { EmptyState } from "@/ui/aomi/empty-state";
 import { LoadingLine } from "@/ui/aomi/loading-pane";
 import { ListGroup } from "@/ui/aomi/list-group";
+import { EntityOptions } from "@/ui/aomi/entity-picker";
 import { PillDropdown, PillMenu } from "@/ui/aomi/pill-dropdown";
 import { SectionHeader } from "@/ui/aomi/section-header";
 
@@ -45,7 +48,6 @@ import {
   holdingOptions,
   type Filters,
 } from "./holdings-filter";
-import { PortfolioTabs } from "./detail-sheet";
 import { usePortfolio } from "./portfolio-context";
 import {
   ago,
@@ -196,14 +198,18 @@ function PortfolioContents() {
     setFilter(next);
     setSection("All");
   };
-  const narrowed = filter.token !== "all" || filter.protocol !== "all";
+  const narrowed =
+    filter.position !== "all" ||
+    filter.token !== "all" ||
+    filter.protocol !== "all";
   const matchingTokens =
-    filter.protocol !== "all"
+    filter.position !== "all" || filter.protocol !== "all"
       ? []
       : (view?.tokens ?? []).filter(
           (group) => filter.token === "all" || group.group === filter.token,
         );
-  const matchingMarkets = markets.filter(({ wallets, legs }) => {
+  const matchingMarkets = markets.filter(({ wallets, legs, group }) => {
+    if (filter.position !== "all" && filter.position !== group) return false;
     const p = wallets[0].position;
     return (
       (filter.protocol === "all" || p.package === filter.protocol) &&
@@ -649,6 +655,7 @@ function PageHeader({
         {chains.length > 1 || picked ? (
           <PillDropdown
             label="Filter by chain"
+            searchLabel="chains"
             align="end"
             value={filter.chain}
             onChange={(chain) => onFilter({ ...filter, chain })}
@@ -941,8 +948,6 @@ function WalletSwitcher({
   const [error, setError] = useState<string | null>(null);
   const current = wallets.find((wallet) => wallet.id === value);
   const all = [...totals.values()].reduce((sum, total) => sum + total, 0);
-  const row =
-    "aomi-menu-row text-aomi-fg flex min-h-11 w-full items-center gap-2.5 px-2 py-1.5 text-left";
   return (
     <PillMenu
       label="Choose wallet"
@@ -986,92 +991,57 @@ function WalletSwitcher({
     >
       {(select) => (
         <>
-          <button
-            type="button"
-            aria-pressed={value === "all"}
-            className={row}
-            onClick={() => select("all")}
-          >
-            <span className="text-aomi-muted flex size-[26px] shrink-0 items-center justify-center">
-              <StackIcon size={16} />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="type-meta block font-medium">All wallets</span>
-              <span className="text-aomi-muted type-label block font-normal">
-                {plural(wallets.length, "wallet")}
-              </span>
-            </span>
-            <span className="type-meta tabular-nums">
-              {totals.size ? formatUsd(all, true) : "–"}
-            </span>
-            <CheckIcon
-              size={14}
-              className={cn("shrink-0", value !== "all" && "invisible")}
-            />
-          </button>
-          {wallets.map((wallet) => (
-            <div key={wallet.id} className="flex min-w-0 items-center">
-              <button
-                type="button"
-                aria-pressed={value === wallet.id}
-                className={cn(row, "min-w-0 flex-1")}
-                onClick={() => select(wallet.id)}
-              >
-                <BrandMark
-                  brand={wallet.brand ?? "Wallet"}
-                  size={15}
-                  box={26}
-                />
-                {wallet.name ? (
-                  <span className="min-w-0 flex-1">
-                    <span className="type-meta block truncate font-medium">
-                      {wallet.name}
-                    </span>
-                    <span className="text-aomi-muted type-address block truncate">
-                      {wallet.agent ? (
-                        <span className="font-sans">Agent wallet · </span>
-                      ) : null}
-                      {wallet.addresses
-                        .map((address) => shortAddress(address))
-                        .join(" · ")}
-                    </span>
+          <EntityOptions
+            label="wallets"
+            value={value}
+            onChange={select}
+            options={[
+              {
+                id: "all",
+                label: "All wallets",
+                detail: plural(wallets.length, "wallet"),
+                leading: <StackIcon size={16} />,
+                trailing: totals.size ? formatUsd(all, true) : "–",
+              },
+              ...wallets.map((wallet) => ({
+                id: wallet.id,
+                label: walletTitle(wallet),
+                leading: (
+                  <BrandMark
+                    brand={wallet.brand ?? "Wallet"}
+                    size={15}
+                    box={24}
+                  />
+                ),
+                detail: wallet.name
+                  ? (wallet.agent ? "Agent wallet · " : "") +
+                    wallet.addresses.map((a) => shortAddress(a)).join(" · ")
+                  : "Watch only",
+                keywords: wallet.addresses.join(" "),
+                trailing: (
+                  <span className="type-meta tabular-nums">
+                    {totals.has(wallet.id)
+                      ? formatUsd(totals.get(wallet.id)!, true)
+                      : "–"}
                   </span>
-                ) : (
-                  <span className="min-w-0 flex-1">
-                    <span className="type-address block truncate">
-                      {walletTitle(wallet)}
-                    </span>
-                    <span className="text-aomi-muted type-label block font-normal">
-                      Watch only
-                    </span>
-                  </span>
-                )}
-                <span className="type-meta tabular-nums">
-                  {totals.has(wallet.id)
-                    ? formatUsd(totals.get(wallet.id)!, true)
-                    : "–"}
-                </span>
-                <CheckIcon
-                  size={14}
-                  className={cn("shrink-0", value !== wallet.id && "invisible")}
-                />
-              </button>
-              {wallet.id.startsWith("watch:") && (
-                <AomiButton
-                  variant="ghost"
-                  size="icon-sm"
-                  title="Stop watching"
-                  aria-label={`Stop watching ${walletTitle(wallet)}`}
-                  onClick={() => {
-                    if (value === wallet.id) onChange("all");
-                    portfolio.unwatch(wallet.addresses[0]);
-                  }}
-                >
-                  <EyeSlashIcon aria-hidden className="size-4" />
-                </AomiButton>
-              )}
-            </div>
-          ))}
+                ),
+                action: wallet.id.startsWith("watch:") && (
+                  <AomiButton
+                    variant="ghost"
+                    size="icon-sm"
+                    title="Stop watching"
+                    aria-label={`Stop watching ${walletTitle(wallet)}`}
+                    onClick={() => {
+                      if (value === wallet.id) onChange("all");
+                      portfolio.unwatch(wallet.addresses[0]);
+                    }}
+                  >
+                    <EyeSlashIcon aria-hidden className="size-4" />
+                  </AomiButton>
+                ),
+              })),
+            ]}
+          />
           <div className="border-aomi-border-soft mt-[5px] border-t pt-[5px]">
             {watching ? (
               <form
@@ -1111,7 +1081,7 @@ function WalletSwitcher({
             ) : (
               <button
                 type="button"
-                className={row}
+                className="aomi-menu-row text-aomi-fg flex min-h-11 w-full items-center gap-2.5 px-2 py-1.5 text-left"
                 onClick={() => setWatching(true)}
               >
                 <span className="text-aomi-muted flex size-[26px] shrink-0 items-center justify-center">
@@ -1163,7 +1133,7 @@ function ViewBar({
     "aomi-menu-row type-row flex w-full items-center gap-2.5 px-3 py-2 font-normal";
   return (
     <div className="border-aomi-border flex items-center justify-between gap-1 border-b">
-      <PortfolioTabs
+      <SectionTabs
         label="Holdings"
         items={["All", "Tokens", "Positions"]}
         value={section}
@@ -1272,17 +1242,12 @@ function Ledger({
     return ascending ? x - y : y - x;
   });
   const columns = cn(
-    "grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 @[36rem]:grid-cols-[1.4fr_1fr_0.85fr_0.9fr]",
+    ledgerTable.columns,
     manyWallets && "@[47rem]:grid-cols-[1.4fr_1fr_1fr_0.85fr_0.9fr]",
   );
   return (
     <section data-testid="portfolio-ledger" className="-mt-2">
-      <div
-        className={cn(
-          columns,
-          "text-aomi-muted type-meta @[36rem]:grid hidden pb-2",
-        )}
-      >
+      <div className={cn(columns, ledgerTable.head)}>
         <span>Asset</span>
         <span>Chain</span>
         {manyWallets && <span className="@[47rem]:block hidden">Wallet</span>}
@@ -1341,10 +1306,7 @@ function Ledger({
                 key={(isPosition ? "position:" : "token:") + item.group}
                 aria-label={"Open " + title}
                 onClick={() => (isPosition ? onPosition(item) : onToken(item))}
-                className={cn(
-                  columns,
-                  "border-aomi-border-soft type-meta text-aomi-muted before:rounded-control before:bg-aomi-fg relative isolate border-b py-3.5 text-left before:absolute before:-inset-x-2 before:inset-y-0.5 before:-z-10 before:opacity-0 before:transition-opacity hover:before:opacity-[0.035] motion-reduce:before:transition-none",
-                )}
+                className={cn(columns, ledgerTable.row)}
               >
                 <span className="flex min-w-0 items-center gap-3">
                   <span className="size-7 shrink-0">

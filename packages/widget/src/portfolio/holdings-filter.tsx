@@ -4,15 +4,18 @@ import { BrandMark } from "@/account/account-management/controls";
 import {
   BankIcon,
   CaretDownIcon,
-  CheckIcon,
+  PulseIcon,
   CoinsIcon,
   FunnelSimpleIcon,
   StackIcon,
   WalletIcon,
 } from "@/icons/ui-icons";
+import { EntityOptions } from "@/ui/aomi/entity-picker";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
 import {
   activeLeg,
+  positionTitle,
+  positionGroups,
   deploymentKey,
   legSymbol,
   shortKey,
@@ -28,6 +31,7 @@ import { chainMark, PositionMarkIcon, TokenMark } from "./parts";
 
 export const allHoldings = {
   token: "all",
+  position: "all",
   protocol: "all",
   wallet: "all",
   chain: "all",
@@ -95,11 +99,29 @@ export function holdingOptions(
           a[1].label.localeCompare(b[1].label),
       ),
     );
-  return { token: byName(token), protocol: byName(protocol), tokenId };
+  const position = new Map<string, Option>();
+  for (const { group, wallets } of positionGroups(view?.positions ?? [])) {
+    const row = wallets[0];
+    position.set(group, {
+      label: positionTitle(row.position, names),
+      detail:
+        packageName(row.position.package, names) +
+        " · " +
+        tokenChainLabel(row.position.chain),
+      mark: <PositionMarkIcon row={row} className="size-4" />,
+    });
+  }
+  return {
+    position: byName(position),
+    token: byName(token),
+    protocol: byName(protocol),
+    tokenId,
+  };
 }
 
 const fields = [
   ["token", "Token", CoinsIcon],
+  ["position", "Position", PulseIcon],
   ["protocol", "Protocol", BankIcon],
   ["wallet", "Wallet", WalletIcon],
   ["chain", "Chain", StackIcon],
@@ -122,6 +144,7 @@ export function HoldingsFilter({
   const count = fields.filter(([key]) => value[key] !== "all").length;
   const choices: Record<keyof Filters, Map<string, Option>> = {
     token: options.token,
+    position: options.position,
     protocol: options.protocol,
     wallet: new Map(
       wallets.map((w) => [
@@ -205,31 +228,22 @@ export function HoldingsFilter({
                 <div
                   role="group"
                   aria-label={label}
-                  className="border-aomi-border ml-5 max-h-56 overflow-y-auto overscroll-contain border-l pl-1"
+                  className="border-aomi-border ml-3 border-l pl-1"
                 >
-                  {entries(key).map(([id, item]) => (
-                    <button
-                      type="button"
-                      key={id}
-                      aria-pressed={value[key] === id}
-                      className={row}
-                      onClick={() => {
-                        onChange({ ...value, [key]: id });
-                        setExpanded(null);
-                      }}
-                    >
-                      {item.mark}
-                      <span className="truncate">{item.label}</span>
-                      {item.detail && (
-                        <span className="type-label text-aomi-muted min-w-0 flex-1 truncate text-left">
-                          {item.detail}
-                        </span>
-                      )}
-                      {value[key] === id && (
-                        <CheckIcon className="ml-auto size-4 shrink-0" />
-                      )}
-                    </button>
-                  ))}
+                  <EntityOptions
+                    label={key + "s"}
+                    value={value[key]}
+                    options={entries(key).map(([id, item]) => ({
+                      id,
+                      label: item.label,
+                      leading: item.mark,
+                      detail: item.detail,
+                    }))}
+                    onChange={(id) => {
+                      onChange({ ...value, [key]: id });
+                      setExpanded(null);
+                    }}
+                  />
                 </div>
               )}
             </div>

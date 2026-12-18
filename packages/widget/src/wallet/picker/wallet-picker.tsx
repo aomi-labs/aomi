@@ -1,7 +1,7 @@
 "use client";
 
 import { lazy, Suspense, useContext, useEffect } from "react";
-import { AomiSheet } from "@/ui/aomi/aomi-sheet";
+import { SheetStack } from "@/ui/aomi/sheet-stack";
 import { useWalletPicker } from "./wallet-picker-context";
 import { WalletSignInOptionsContext } from "@/wallet/picker/picker-context";
 import { ChooseStep } from "./choose-step";
@@ -28,7 +28,11 @@ export function WalletPicker({ backdrop }: { backdrop?: boolean } = {}) {
   if (sheet.step === "closed") return null;
 
   return (
-    <AomiSheet onClose={flow.close} backdrop={backdrop}>
+    <SheetStack
+      depth={sheet.step === "choose" ? 0 : sheet.step === "chain" ? 1 : 2}
+      onClose={flow.close}
+      backdrop={backdrop}
+    >
       {sheet.step === "choose" ? (
         <ChooseStep
           mode={sheet.mode}
@@ -47,6 +51,6 @@ export function WalletPicker({ backdrop }: { backdrop?: boolean } = {}) {
       ) : (
         <WalletStep sheet={sheet} flow={flow} />
       )}
-    </AomiSheet>
+    </SheetStack>
   );
 }

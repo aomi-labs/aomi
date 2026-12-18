@@ -535,6 +535,22 @@ describe("holdings filters", () => {
       screen.getByRole("button", { name: "Choose wallet" }),
     ).toHaveTextContent("MetaMask");
   });
+  it("finds positions by name and keeps the selected market in the Ledger", () => {
+    data = response;
+    render(<PortfolioPage />);
+    click("Filter holdings");
+    click("Position All");
+    const input = screen.getByLabelText("Search positions");
+    fireEvent.change(input, { target: { value: "1419047" } });
+    const list = within(screen.getByRole("group", { name: "Position" }));
+    expect(list.getAllByRole("button")).toHaveLength(1);
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(opens("portfolio-positions")).toHaveLength(1);
+    expect(screen.queryByTestId("portfolio-tokens")).toBeNull();
+    click("Filter holdings");
+    ledger();
+    expect(opens("portfolio-ledger")).toHaveLength(1);
+  });
   it("includes pool-only assets and combines filters across both layouts", () => {
     data = response;
     render(<PortfolioPage />);

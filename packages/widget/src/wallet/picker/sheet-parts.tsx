@@ -15,11 +15,13 @@ export function SheetHeader({
   title,
   description,
   leading,
+  actions,
   onClose,
 }: {
   title: ReactNode;
   description?: ReactNode;
   leading?: ReactNode;
+  actions?: ReactNode;
   onClose: () => void;
 }) {
   return (
@@ -33,6 +35,7 @@ export function SheetHeader({
           </Dialog.Description>
         ) : null}
       </div>
+      {actions}
       <ModalCloseButton label="Close" onClick={onClose} className="-mr-1" />
     </header>
   );
