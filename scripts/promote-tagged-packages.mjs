@@ -73,7 +73,7 @@ for (const { name, version } of moves) {
 // Only a version this workflow built from a packages-v* tag may become
 // latest. An unchanged package keeps the version an earlier tag published.
 async function requireProvenance(name, version) {
-  const { attestations = [] } = await registryJson(
+  const { attestations = [] } = await registryJsonOnceAvailable(
     `/-/npm/v1/attestations/${encode(name)}@${version}`,
   );
   const built = attestations.some(({ predicateType, bundle }) => {
@@ -103,6 +103,21 @@ async function registryJson(path) {
   });
   if (!response.ok) throw new Error(`GET ${path} answered ${response.status}`);
   return response.json();
+}
+
+// npm answers 404 for a version it is still processing, which can take
+// minutes after publish for a large package.
+async function registryJsonOnceAvailable(path) {
+  for (let attempt = 1; ; attempt++) {
+    const response = await fetch(`${REGISTRY}${path}`, {
+      headers: { "cache-control": "no-cache" },
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (response.ok) return response.json();
+    if (response.status !== 404 || attempt === 20)
+      throw new Error(`GET ${path} answered ${response.status}`);
+    await new Promise((done) => setTimeout(done, 30_000));
+  }
 }
 
 function encode(name) {
