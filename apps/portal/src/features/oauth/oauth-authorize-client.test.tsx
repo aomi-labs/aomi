@@ -26,7 +26,7 @@ import { SignInOptions } from "@/components/providers/sign-in-options";
 import { StandalonePage } from "@/components/shell/standalone-page";
 import { WalletProviders } from "@/components/providers/wallet-providers";
 import { OAuthAuthorizeClient } from "./oauth-authorize-client";
-import { beginGoogle, takeGoogle } from "./login-attempt";
+import { beginGoogle, takeGoogle } from "./oauth-account";
 
 const mocks = vi.hoisted(() => {
   vi.stubEnv("NEXT_PUBLIC_PRIVY_APP_ID", "test-app");
