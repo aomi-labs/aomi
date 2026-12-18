@@ -499,7 +499,7 @@ export async function listIdentitiesForUser(
   db: Db = getPool(),
 ): Promise<DbAomiAuthIdentity[]> {
   const result = await db.query(
-    // Agent wallets' Para identities are internal to signing, never logins.
+    // Agent wallets' identities are internal to signing, never logins.
     `select * from auth_providers
       where user_id = $1 and method <> 'agent'
       order by is_primary desc, created_at asc`,
@@ -1374,8 +1374,9 @@ async function resolveWalletAuthProvider(
     return { id: Number(identity.id), provider };
   }
   const result = await db.query(
+    // An agent wallet's identity can share a login's provider name.
     `select id, provider from auth_providers
-      where user_id = $1 and provider = $2
+      where user_id = $1 and provider = $2 and method <> 'agent'
       order by is_primary desc, created_at desc
       limit 1`,
     [input.userId, provider],
