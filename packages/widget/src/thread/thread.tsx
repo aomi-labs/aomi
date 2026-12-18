@@ -113,18 +113,21 @@ export const Thread: FC = () => {
     <ThreadBody
       key={onboarding ? "paged" : "vertical"}
       hasRuntime={Boolean(runtime)}
+      canWelcome={Boolean(onboarding && !runtime?.threadLoadError)}
       isReviewingAction={Boolean(runtime?.pendingActions.length)}
     />
   );
 };
 
 // Runtime events still reach native messages and activity directly. The static
-// transcript providers need only these two runtime conditions from the parent.
+// transcript providers need only these runtime conditions from the parent.
 const ThreadBody = memo(function ThreadBody({
   hasRuntime,
+  canWelcome,
   isReviewingAction,
 }: {
   hasRuntime: boolean;
+  canWelcome: boolean;
   isReviewingAction: boolean;
 }) {
   const loading = useThread((thread) => thread.isLoading);
@@ -172,7 +175,11 @@ const ThreadBody = memo(function ThreadBody({
                       </ThreadPrimitive.Viewport>
                     )}
                     <ThreadGate />
-                    <DockedComposer />
+                    <DockedComposer
+                      includeWelcome={
+                        canWelcome && !loading && !composerControl.opening
+                      }
+                    />
                   </div>
                   {hasRuntime && <ThreadActivity />}
                 </div>
@@ -364,13 +371,12 @@ const Transcript = memo(function Transcript() {
 });
 
 // Keep the composer mounted between pages. The vertical welcome has its own.
-const DockedComposer = memo(function DockedComposer() {
-  const onboarding = useOnboarding();
-  const runtime = useOptionalAomiRuntime();
-  const loading = useThread((state) => state.isLoading);
-  const { opening } = useComposerControl();
-  if (onboarding && !runtime?.threadLoadError && !opening && !loading)
-    return <Composer />;
+const DockedComposer = memo(function DockedComposer({
+  includeWelcome,
+}: {
+  includeWelcome: boolean;
+}) {
+  if (includeWelcome) return <Composer />;
   return (
     <ThreadPrimitive.If empty={false}>
       <Composer />
