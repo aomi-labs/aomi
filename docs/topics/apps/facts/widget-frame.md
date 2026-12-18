@@ -247,3 +247,10 @@ may end with a separate `{{offer_sign_in}}` paragraph to offer the wallet
 picker. Only the latest actionable reply can show the invitation. Dismissal is
 scoped to the current thread. Neither the hint nor the marker authorizes an
 action. The service owns the guest allowance. There is no page-count gate.
+
+Guest mode hides the sidebar and regular toolbar. The logo, sign-in button and
+composer stay in place as the foreground moves. History arrows appear after
+the first exchange. There are no stage labels, page totals or final scene.
+A persistent background displays the opening quotes and responds to rendered
+charts, allocation pies and routes. Other exchanges alternate a soft wash and
+the grid. Reduced motion disables the ambient loops and slide transitions.

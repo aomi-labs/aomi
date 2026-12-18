@@ -1,0 +1,128 @@
+.aomi-ambient {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  color: var(--aomi-muted);
+  background: radial-gradient(
+      circle,
+      color-mix(in srgb, currentColor 24%, transparent) 1px,
+      transparent 1.25px
+    )
+    0 0 / 24px 24px var(--aomi-g0);
+  transition: background-position 1.1s ease-out;
+}
+
+.aomi-market,
+.aomi-horizon > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 1s ease;
+}
+
+.aomi-ambient[data-environment="market"] .aomi-market {
+  opacity: 0.48;
+}
+
+.aomi-tape {
+  position: absolute;
+  top: 13%;
+  width: max-content;
+  white-space: pre;
+  font: 500 12px/1 var(--font-geist-mono, monospace);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  animation: aomiMarketDrift 112s linear infinite paused;
+}
+
+.aomi-tape + .aomi-tape {
+  top: 84%;
+  animation-direction: reverse;
+  animation-delay: -43s;
+}
+
+.aomi-ambient[data-environment="market"] .aomi-tape {
+  animation-play-state: running;
+}
+
+@keyframes aomiMarketDrift {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.aomi-horizon {
+  position: absolute;
+  inset: -5% -14%;
+  color: var(--aomi-accent-strong);
+  mask-image: radial-gradient(ellipse, transparent 26%, black 70%);
+  transition: transform 1.6s ease;
+}
+
+.aomi-orbits {
+  background: repeating-radial-gradient(
+    circle at 23% 65%,
+    transparent 0 64px,
+    currentColor 65px,
+    transparent 66px 88px
+  );
+}
+
+.aomi-wash {
+  background:
+    radial-gradient(ellipse at 12% 25%, var(--aomi-accent), transparent 45%),
+    radial-gradient(ellipse at 88% 74%, var(--aomi-pink), transparent 43%);
+}
+
+.aui-chat-column:has(figure[data-reply-chart]:not([data-reply-chart="pie"]))
+  .aomi-curves,
+.aui-chat-column:has(.aui-reply-flow) .aomi-links {
+  opacity: 0.22;
+}
+
+.aui-chat-column:has(figure[data-reply-chart="pie"]) .aomi-orbits,
+.aui-chat-column:not(:has(figure[data-reply-chart], .aui-reply-flow))
+  .aomi-ambient[data-environment="liquid"]
+  .aomi-wash {
+  opacity: 0.13;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .aomi-ambient:not([data-environment="market"]) .aomi-horizon {
+    animation: aomiAmbientDrift 24s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes aomiAmbientDrift {
+  to {
+    translate: 1% 3%;
+  }
+}
+
+@media (max-width: 640px), (max-height: 640px) {
+  .aomi-tape {
+    top: 10%;
+    font-size: 10px;
+  }
+
+  .aomi-tape + .aomi-tape {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aomi-ambient,
+  .aomi-horizon,
+  .aomi-horizon > *,
+  .aomi-market {
+    transition: none;
+  }
+
+  .aomi-tape {
+    animation: none;
+  }
+}

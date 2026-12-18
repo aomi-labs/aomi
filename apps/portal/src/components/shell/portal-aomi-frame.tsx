@@ -614,7 +614,7 @@ export function PortalAomiFrame() {
           // The host restores saved chats from the URL through ThreadUrlBootstrap.
           // A bare URL opens New chat. Portfolio has its own page URL.
           persistThread={false}
-          showSidebar
+          showSidebar={!onboarding}
           walletPosition="footer"
           walletFamilies={["evm", "solana"]}
           walletConnectLabel="Sign in"
@@ -629,12 +629,14 @@ export function PortalAomiFrame() {
             openSettings={openSettings}
             onWalletAccountMenuChange={setWalletAccountMenu}
           />
-          <AomiFrame.Header>
-            <PortalHeaderControls
-              onOpenSettings={() => openSettings("general")}
-              onOpenPackages={() => setOverlay("packages")}
-            />
-          </AomiFrame.Header>
+          {!onboarding && (
+            <AomiFrame.Header>
+              <PortalHeaderControls
+                onOpenSettings={() => openSettings("general")}
+                onOpenPackages={() => setOverlay("packages")}
+              />
+            </AomiFrame.Header>
+          )}
           <PortalComposer
             lockedAgent={lockedAgent}
             agentTag={agentTag}
