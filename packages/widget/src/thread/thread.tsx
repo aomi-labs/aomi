@@ -3,6 +3,8 @@
 import { cn } from "@/lib/cn";
 import {
   ArrowDownIcon,
+  ArrowLeftIcon,
+  ArrowRightIcon,
   ArrowsClockwiseIcon,
   ArrowsLeftRightIcon,
   ArrowUpIcon,
@@ -99,11 +101,17 @@ import { CapabilityMentionInput } from "@/composer/capability-composer/input";
 import { TraceAttributionProvider } from "./trace-attribution";
 import { testIds } from "@/test-ids";
 import { useChatScroll } from "./use-chat-scroll";
+import { useOnboarding } from "@/frame/onboarding";
+import { conversationPages } from "./conversation-pages";
+import { move, useIsomorphicLayoutEffect } from "./trace-motion";
+import { questionReceipt } from "@aomi-labs/client/viem";
 
 export const Thread: FC = () => {
+  const onboarding = useOnboarding();
   const runtime = useOptionalAomiRuntime();
   return (
     <ThreadBody
+      key={onboarding ? "paged" : "vertical"}
       hasRuntime={Boolean(runtime)}
       isReviewingAction={Boolean(runtime?.pendingActions.length)}
     />
@@ -120,9 +128,11 @@ const ThreadBody = memo(function ThreadBody({
   isReviewingAction: boolean;
 }) {
   const loading = useThread((thread) => thread.isLoading);
+  const onboarding = useOnboarding();
   const { restoring, viewportProps } = useChatScroll(
     loading,
     isReviewingAction,
+    Boolean(onboarding),
   );
   const composerControl = useComposerControl();
   const controlBarProps = composerControl.controlBarProps ?? {};
@@ -147,13 +157,20 @@ const ThreadBody = memo(function ThreadBody({
               >
                 <div className="@[900px]:flex-row relative flex min-h-0 flex-1 flex-col overflow-hidden">
                   <div className="aui-chat-column @[900px]:ml-auto @[900px]:max-w-[var(--activity-chat-max-width,100%)] flex min-h-0 min-w-0 max-w-full flex-1 flex-col">
-                    <ThreadPrimitive.Viewport
-                      {...viewportProps}
-                      data-testid={testIds.messageList}
-                      className="aui-thread-viewport relative flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden px-4 pt-2 md:px-6"
-                    >
-                      <Transcript />
-                    </ThreadPrimitive.Viewport>
+                    {onboarding ? (
+                      <PagedTranscript
+                        viewportProps={viewportProps}
+                        onAdvance={onboarding.onAdvance}
+                      />
+                    ) : (
+                      <ThreadPrimitive.Viewport
+                        {...viewportProps}
+                        data-testid={testIds.messageList}
+                        className="aui-thread-viewport relative flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden px-4 pt-2 md:px-6"
+                      >
+                        <Transcript />
+                      </ThreadPrimitive.Viewport>
+                    )}
                     <ThreadGate />
                     <DockedComposer />
                   </div>
@@ -187,6 +204,147 @@ function FollowUpGate({ children }: { children: React.ReactNode }) {
   );
 }
 
+// Only the visible exchange mounts. MessageByIndex supplies the same native
+// message context used by the vertical transcript (including edits and retries).
+function PagedTranscript({
+  viewportProps,
+  onAdvance,
+}: {
+  viewportProps: ReturnType<typeof useChatScroll>["viewportProps"];
+  onAdvance: () => void;
+}) {
+  const runtime = useOptionalAomiRuntime();
+  const messages = useThread((state) => state.messages);
+  const loading = useThread((state) => state.isLoading);
+  const pages = useMemo(
+    () => conversationPages(messages, runtime?.events ?? []),
+    [messages, runtime?.events],
+  );
+  const latest = pages.length - 1;
+  const [history, navigate] = useState<{ index: number; latest: number }>();
+  const index = history?.latest === latest ? history.index : latest;
+  const page = pages[index]!;
+  const previous = useRef({ index, latest, loading });
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const select = (i: number) =>
+    navigate({ index: Math.max(0, Math.min(i, latest)), latest });
+  const viewport = viewportProps.ref;
+  const scroll = useRef(new Map<number, number>());
+
+  useIsomorphicLayoutEffect(() => {
+    const before = previous.current;
+    previous.current = { index, latest, loading };
+    if (before.index === index || loading || before.loading) return;
+    if (latest > before.latest) onAdvance();
+    const node = viewport.current;
+    if (!node) return;
+    node.scrollTop = scroll.current.get(index) ?? 0;
+    const animation = move(
+      node,
+      {
+        translate: [index > before.index ? "100% 0" : "-100% 0", "0 0"],
+      },
+      420,
+    );
+    return () => animation?.cancel();
+  }, [index, latest, loading, viewport, onAdvance]);
+
+  const answer = page.answer && questionReceipt(page.answer);
+  const request = page.question?.request;
+  return (
+    <>
+      {latest > 0 && (
+        <nav
+          aria-label="Conversation pages"
+          className="text-aomi-muted type-meta flex shrink-0 items-center justify-center gap-2 py-1"
+        >
+          <TooltipIconButton
+            tooltip="Previous page"
+            disabled={index === 0}
+            onClick={() => select(index - 1)}
+            className="size-9"
+          >
+            <ArrowLeftIcon />
+          </TooltipIconButton>
+          <span aria-live="polite" className="tabular-nums">
+            {index + 1} / {latest + 1}
+          </span>
+          <TooltipIconButton
+            tooltip="Next page"
+            disabled={index === latest}
+            onClick={() => select(index + 1)}
+            className="size-9"
+          >
+            <ArrowRightIcon />
+          </TooltipIconButton>
+        </nav>
+      )}
+      <ThreadPrimitive.Viewport
+        {...viewportProps}
+        data-testid={testIds.messageList}
+        data-page={index}
+        data-pages={pages.length}
+        onScroll={(e) => scroll.current.set(index, e.currentTarget.scrollTop)}
+        scrollToBottomOnInitialize={false}
+        scrollToBottomOnThreadSwitch={false}
+        className="aui-thread-viewport relative flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden px-4 pt-2 md:px-6"
+        onTouchStart={(e) => {
+          const touch = e.touches[0];
+          const target = e.target as Element;
+          start.current =
+            touch &&
+            e.touches.length === 1 &&
+            !target.closest(
+              "button, a, input, textarea, svg, canvas, pre, table, [role=slider], [contenteditable]",
+            )
+              ? { x: touch.clientX, y: touch.clientY }
+              : null;
+        }}
+        onTouchEnd={(e) => {
+          const from = start.current;
+          start.current = null;
+          const touch = e.changedTouches[0];
+          if (!touch || !from) return;
+          const dx = touch.clientX - from.x;
+          if (Math.abs(dx) > Math.max(64, 2 * Math.abs(touch.clientY - from.y)))
+            select(index + (dx > 0 ? -1 : 1));
+        }}
+      >
+        {index === 0 && <ThreadWelcome />}
+        {answer && (
+          <div className="mx-auto flex w-full max-w-[var(--thread-max-width)] justify-end py-4">
+            <div className="aui-user-message-content bg-aomi-surface text-aomi-fg rounded-shell type-body px-[15px] py-[11px] [overflow-wrap:anywhere]">
+              {answer.details?.length
+                ? answer.details.map(({ label, value }) => (
+                    <div key={label}>
+                      {label} {value}
+                    </div>
+                  ))
+                : answer.title.done}
+            </div>
+          </div>
+        )}
+        <FollowUpGate>
+          {page.messages.map((i) => (
+            <ThreadPrimitive.MessageByIndex
+              key={messages[i]!.id}
+              index={i}
+              components={MESSAGE_COMPONENTS}
+            />
+          ))}
+        </FollowUpGate>
+        {request && (
+          <div className="mx-auto w-full max-w-[var(--thread-max-width)] py-4">
+            <AssistantMessageRow showMark>
+              {request.kind === "form" ? request.title : request.prompt}
+            </AssistantMessageRow>
+          </div>
+        )}
+      </ThreadPrimitive.Viewport>
+    </>
+  );
+}
+
 const Transcript = memo(function Transcript() {
   return (
     <>
@@ -205,9 +363,14 @@ const Transcript = memo(function Transcript() {
   );
 });
 
-// The empty state carries its own hero composer (mock layout); the docked
-// composer appears once a conversation exists.
+// Keep the composer mounted between pages. The vertical welcome has its own.
 const DockedComposer = memo(function DockedComposer() {
+  const onboarding = useOnboarding();
+  const runtime = useOptionalAomiRuntime();
+  const loading = useThread((state) => state.isLoading);
+  const { opening } = useComposerControl();
+  if (onboarding && !runtime?.threadLoadError && !opening && !loading)
+    return <Composer />;
   return (
     <ThreadPrimitive.If empty={false}>
       <Composer />
@@ -231,6 +394,7 @@ const ThreadScrollToBottom: FC = () => {
 };
 
 const ThreadWelcome: FC = () => {
+  const onboarding = useOnboarding();
   const isLoading = useThread((t) => t.isLoading);
   const runtime = useOptionalAomiRuntime();
   const { welcomeTitle = "What should happen on-chain?", opening } =
@@ -255,15 +419,17 @@ const ThreadWelcome: FC = () => {
           {welcomeTitle}
         </h1>
       </m.div>
-      <m.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: 10 }}
-        transition={{ delay: 0.05 }}
-        className="w-full"
-      >
-        <ComposerBox placeholder="Ask Aomi to swap, bridge, send, or deploy…" />
-      </m.div>
+      {!onboarding && (
+        <m.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: 10 }}
+          transition={{ delay: 0.05 }}
+          className="w-full"
+        >
+          <ComposerBox placeholder="Ask Aomi to swap, bridge, send, or deploy…" />
+        </m.div>
+      )}
       <ThreadSuggestions />
     </div>
   );
@@ -298,8 +464,54 @@ const ThreadLoadError: FC<{ onRetry?: () => void }> = ({ onRetry }) => (
 
 const ThreadSuggestions: FC = () => {
   const composerRuntime = useComposerRuntime();
+  const thread = useThreadRuntime();
+  const { hostError } = useCapabilityComposer();
   const { sendDisabled } = useComposerControl();
   const safety = useThreadSafety();
+  const onboarding = useOnboarding();
+  const busy = useThread(
+    (thread) => thread.isDisabled || thread.isLoading || thread.isRunning,
+  );
+  if (onboarding)
+    return (
+      <div className="flex w-full max-w-lg flex-col items-center gap-2 pb-4">
+        {onboarding.suggestions.map(({ label, prompt }) => (
+          <AomiButton
+            key={prompt}
+            className="h-auto min-h-11 w-full justify-between whitespace-normal py-3 text-left"
+            aria-label={label}
+            disabled={
+              busy || sendDisabled || safety?.busy || Boolean(hostError)
+            }
+            onClick={async () => {
+              if (safety?.hasHeld() && !(await safety.commitHeld())) return;
+              onboarding.onSuggestion?.();
+              thread.append({
+                role: "user",
+                content: [{ type: "text", text: prompt }],
+              });
+            }}
+          >
+            <span className="min-w-0 [overflow-wrap:anywhere]">
+              {label}
+              {prompt !== label && (
+                <span className="text-aomi-muted type-meta block font-normal">
+                  {prompt}
+                </span>
+              )}
+            </span>
+            <ArrowRightIcon />
+          </AomiButton>
+        ))}
+        <AomiButton
+          variant="ghost"
+          onClick={onboarding.refresh}
+          disabled={busy}
+        >
+          <ArrowsClockwiseIcon /> Refresh suggestions
+        </AomiButton>
+      </div>
+    );
   const suggestionRows = [
     {
       id: "primary",
@@ -378,7 +590,7 @@ const ThreadSuggestions: FC = () => {
             <div
               key={duplicate ? "duplicate" : "primary"}
               className={cn(
-                "aui-thread-welcome-suggestions-group mx-auto flex w-full max-w-[620px] flex-wrap justify-center gap-x-3 gap-y-1.5 @max-md:gap-1",
+                "aui-thread-welcome-suggestions-group @max-md:gap-1 mx-auto flex w-full max-w-[620px] flex-wrap justify-center gap-x-3 gap-y-1.5",
                 duplicate && "aui-thread-welcome-suggestions-duplicate hidden",
               )}
               aria-hidden={duplicate || undefined}
@@ -411,7 +623,7 @@ const ThreadSuggestions: FC = () => {
                     <button
                       type="button"
                       tabIndex={duplicate ? -1 : undefined}
-                      className="aui-thread-welcome-suggestion text-aomi-muted hover:bg-aomi-accent-subtle hover:text-aomi-accent-strong type-control flex h-[34px] items-center gap-2 whitespace-nowrap rounded-full px-[11px] transition-colors @max-md:type-meta @max-md:gap-1 @max-md:px-2"
+                      className="aui-thread-welcome-suggestion text-aomi-muted hover:bg-aomi-accent-subtle hover:text-aomi-accent-strong type-control @max-md:type-meta @max-md:gap-1 @max-md:px-2 flex h-[34px] items-center gap-2 whitespace-nowrap rounded-full px-[11px] transition-colors"
                       aria-label={suggestedAction.action}
                     >
                       <suggestedAction.icon className="size-4 shrink-0" />
