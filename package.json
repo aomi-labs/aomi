@@ -61,6 +61,7 @@
     "check:contracts": "tsx scripts/generate-contracts.ts --check",
     "check:agent-api": "node scripts/check-agent-api-contract.mjs",
     "test:openapi:live": "node scripts/test-live-backend-openapi.mjs",
+    "test:served-routes": "vitest run --config vitest.served-routes.config.ts",
     "update:backend-openapi": "node scripts/update-backend-openapi.mjs",
     "check": "pnpm run lint && pnpm run check:design-tokens && pnpm run typecheck && pnpm exec vitest run && pnpm run test:widget",
     "check:apps": "pnpm run lint:apps && pnpm run typecheck:apps && pnpm run test:portal && pnpm run build:apps",
