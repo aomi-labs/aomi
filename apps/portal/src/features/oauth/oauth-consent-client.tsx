@@ -297,7 +297,10 @@ export function ConsentSheet({
   const lines = scopeLines(scopes);
   const spending = lines.includes(BUDGET);
   return (
-    <AomiSheet backdrop={false}>
+    <AomiSheet
+      backdrop={false}
+      className="max-sm:mt-8 max-sm:max-h-[calc(100%-2rem)]"
+    >
       <SheetHeader
         title={`Allow ${name}?`}
         description={
@@ -307,27 +310,33 @@ export function ConsentSheet({
         }
         onClose={() => void decide(false)}
       />
-      <div className="flex min-h-0 flex-col items-center gap-3 overflow-y-auto px-5 pb-4">
-        {/* Registration names are caller-controlled. Only brand recognized return origins. */}
-        {destination && (
-          <ConnectionMark
-            kind="ai"
-            size={36}
-            name={
-              ["https://chatgpt.com", "https://claude.ai"].includes(destination)
-                ? destination
-                : ""
-            }
-          />
-        )}
-        {destination && (
-          <SheetFootnote>
-            Return to <bdi>{destination}</bdi>
-          </SheetFootnote>
-        )}
-        <span className="rounded-control bg-aomi-surface-2 type-meta max-w-full truncate px-2.5 py-1">
-          Signed in as <bdi>{accountDisplayName(kit.accountUser)}</bdi>
-        </span>
+      <div className="flex min-h-0 flex-col items-center gap-2 overflow-y-auto px-5 pb-3">
+        <div className="flex w-full shrink-0 items-center justify-center gap-2">
+          {/* Registration names are caller-controlled. Only brand recognized return origins. */}
+          {destination && (
+            <ConnectionMark
+              kind="ai"
+              size={36}
+              name={
+                ["https://chatgpt.com", "https://claude.ai"].includes(
+                  destination,
+                )
+                  ? destination
+                  : ""
+              }
+            />
+          )}
+          <div className="flex min-w-0 flex-col items-start gap-1">
+            <span className="rounded-control bg-aomi-surface-2 type-meta max-w-full break-all px-2.5 py-1">
+              Signed in as <bdi>{accountDisplayName(kit.accountUser)}</bdi>
+            </span>
+            {destination && (
+              <span className="type-meta text-aomi-muted break-all">
+                Return to <bdi>{destination}</bdi>
+              </span>
+            )}
+          </div>
+        </div>
         {[
           {
             title: "Account access",
@@ -340,7 +349,10 @@ export function ConsentSheet({
         ].map(
           ({ title, items }) =>
             items.length > 0 && (
-              <section key={title} className="flex w-full flex-col gap-2">
+              <section
+                key={title}
+                className="flex w-full shrink-0 flex-col gap-1"
+              >
                 {spending && <SectionHeader title={title} />}
                 <ul className="type-control flex w-full flex-col gap-1.5">
                   {items.map((line) => (
@@ -379,7 +391,7 @@ export function ConsentSheet({
             />
           </>
         ) : kit.accountWallets?.length === 0 && lines.includes(READ) ? (
-          <section className="flex w-full flex-col gap-2">
+          <section className="flex w-full shrink-0 flex-col gap-1">
             <SectionHeader title="Your wallets" />
             <ListGroup>
               <ListRow

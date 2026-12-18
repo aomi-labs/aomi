@@ -574,6 +574,21 @@ test("MCP consent reuses the Aomi session through PKCE and the first wallet read
     page.getByRole("heading", { name: "Allow MCP browser fixture?" }),
   ).toBeVisible();
   await expect(page.getByText("Continue with Google")).toHaveCount(0);
+  for (const viewport of [
+    { width: 440, height: 757 },
+    { width: 372, height: 701 },
+  ]) {
+    await page.setViewportSize(viewport);
+    const identity = page.getByText(/Signed in as/);
+    await expect(identity).toBeInViewport();
+    expect((await identity.boundingBox())?.height).toBeGreaterThan(18);
+    await expect(
+      page.getByRole("button", { name: "Allow", exact: true }),
+    ).toBeInViewport();
+    await expect(
+      page.getByRole("button", { name: "Deny", exact: true }),
+    ).toBeInViewport();
+  }
   await page.getByRole("button", { name: "Allow", exact: true }).click();
   await page.waitForURL(redirect + "?**");
   const callback = new URL(page.url()).searchParams;
