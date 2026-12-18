@@ -1,3 +1,4 @@
+import type { AttestedProviderWallets } from "./account-service";
 import type { PoolClient } from "pg";
 import { normalizeWalletAddress } from "./wallet-normalization";
 import {
@@ -25,7 +26,7 @@ export type ResolveIdentityInput = {
   policy: IdentityResolutionPolicy;
   recoverySignals?: readonly SignalRef[];
   /** A native session can share an email-derived Better Auth user with another login. */
-  nativeWalletLookup?: "complete" | "incomplete";
+  nativeWalletLookup?: AttestedProviderWallets["status"];
   displayName?: string | null;
   avatarUrl?: string | null;
   /** Runs inside the same advisory-locked transaction as the resolution, after
@@ -231,8 +232,8 @@ async function resolveLocked(
   // record found by that email are a collision check, never independent proof.
   if (input.nativeWalletLookup && !provedOwner) {
     if (owners.size) throw new IdentityConflictError([...owners], "email");
-    if (input.nativeWalletLookup === "incomplete")
-      throw new Error("provider_wallet_lookup_unavailable");
+    if (input.nativeWalletLookup !== "attested")
+      throw new Error(`provider_wallet_lookup_${input.nativeWalletLookup}`);
   }
   const ownerId = owners.values().next().value as string | undefined;
   const created = !ownerId;

@@ -30,6 +30,7 @@ type Login = {
   method: "google" | "email" | "return";
   id?: string;
   startedAt: number;
+  controller: AbortController;
 };
 
 function guestSession(account?: AccountGraphResponse | null) {
@@ -97,7 +98,11 @@ export function OAuthAccount({
             window.location.replace(`${path}?${saved.query}#login-cancelled`);
             return;
           }
-          active.current = { method: "return", startedAt: performance.now() };
+          active.current = {
+            method: "return",
+            startedAt: performance.now(),
+            controller: new AbortController(),
+          };
           setLogin(active.current);
         } else if (appId && (!result.user || result.guest)) {
           const config: Methods | null = await fetch(
@@ -122,11 +127,13 @@ export function OAuthAccount({
     return () => {
       window.clearTimeout(timer);
       live = false;
+      active.current?.controller.abort();
       active.current = undefined;
     };
   }, [appId, client, path, query, returning, revision]);
 
   function finish(attempt: Login, outcome: "verified" | "failed") {
+    attempt.controller.abort();
     performance.measure?.(`oauth.login.${outcome}`, {
       start: attempt.startedAt,
     });
@@ -178,7 +185,12 @@ export function OAuthAccount({
       }
     }
     setError(undefined);
-    active.current = { method, id, startedAt: performance.now() };
+    active.current = {
+      method,
+      id,
+      startedAt: performance.now(),
+      controller: new AbortController(),
+    };
     setLogin(active.current);
   }
 
@@ -190,8 +202,10 @@ export function OAuthAccount({
   ) {
     if (active.current !== attempt) return;
     try {
+      const { signal } = attempt.controller;
+      const session = createPortalAomi(signal).account;
       const verify = async () => {
-        const before = await client.getAccount();
+        const before = await session.getAccount();
         if (active.current !== attempt) return;
         if (
           (before.user && !before.guest) ||
@@ -202,7 +216,7 @@ export function OAuthAccount({
           setRestart(true);
           return;
         }
-        const result = await client.exchangeProviderCredential(
+        const result = await session.exchangeProviderCredential(
           {
             provider: "privy",
             providerToken,
@@ -213,7 +227,7 @@ export function OAuthAccount({
         );
         if (result.status !== "linked" || !result.account?.user)
           throw new Error();
-        const verified = await client.getAccount();
+        const verified = await session.getAccount();
         if (active.current !== attempt) return;
         if (verified.guest || !verified.user)
           return stop(
@@ -238,11 +252,11 @@ export function OAuthAccount({
         }
         setAccount(verified);
       };
-      await withBrowserSessionTransition(() =>
-        navigator.locks
-          ? navigator.locks.request("aomi.oauth.login", verify)
-          : verify(),
-      );
+      await withBrowserSessionTransition(async () => {
+        if (navigator.locks)
+          await navigator.locks.request("aomi.oauth.login", { signal }, verify);
+        else await verify();
+      });
     } catch (cause) {
       stop(
         attempt,

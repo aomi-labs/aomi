@@ -32,6 +32,7 @@ const mocks = vi.hoisted(() => {
   vi.stubEnv("NEXT_PUBLIC_PRIVY_APP_ID", "test-app");
   return {
     getAccount: vi.fn(),
+    sessionSignal: vi.fn(),
     exchangeProviderCredential: vi.fn(),
     initOAuth: vi.fn(),
     login: vi.fn(),
@@ -52,7 +53,10 @@ vi.mock("@tanstack/react-router", async (original) => ({
   Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
 }));
 vi.mock("@/lib/portal-client", () => ({
-  createPortalAomi: () => ({ account: mocks }),
+  createPortalAomi: (signal?: AbortSignal) => {
+    if (signal) mocks.sessionSignal(signal);
+    return { account: mocks };
+  },
 }));
 vi.mock("@privy-io/react-auth", () => ({
   PrivyProvider: ({
@@ -326,8 +330,11 @@ describe("OAuth account gate and wallet sheet", () => {
     await waitFor(() =>
       expect(mocks.exchangeProviderCredential).toHaveBeenCalled(),
     );
+    const signal = mocks.sessionSignal.mock.lastCall![0];
+    expect(signal.aborted).toBe(false);
     mocks.query = "client_id=new&state=different";
     view.rerender(page());
+    expect(signal.aborted).toBe(true);
     await screen.findByText("Continue with email");
     await act(async () => {
       finish({ status: "linked", account });

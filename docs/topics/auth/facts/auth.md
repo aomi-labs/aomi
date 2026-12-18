@@ -69,12 +69,13 @@ Ethereum and Solana wallet creation. External wallets and Para recovery use the
 wallet picker on demand. A Google return carries a one-use nonce for a
 tab-local, expiring signed request. Privy validates its own OAuth state and the
 Portal checks the resulting cookie against the exchanged account and subject
-before continuing.
+before continuing. Cancelling the attempt aborts outstanding exchange requests.
 
 For native provider sign-in, a shared email or an email-derived Better Auth
 record alone cannot recover an account. A verified subject or attested wallet
-can recover its owner. An incomplete provider lookup blocks creation of an
-unknown identity, and partial token claims cannot revoke existing wallets.
+can recover its owner. Missing REST configuration and a failed lookup have
+distinct errors. Neither proves a new subject has no existing wallets. Both
+block unverified creation, and partial claims cannot revoke existing wallets.
 
 ### OAuth and backend bearer handoff
 
