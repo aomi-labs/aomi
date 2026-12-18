@@ -49,6 +49,7 @@ async function capturePostHog(input: RequestInfo | URL): Promise<Response> {
 }
 
 import type { EdgeEnv } from "../env";
+import { getOrCreateAomiUserForBetterAuthSession } from "@aomi-labs/account/account";
 import { handleRequest } from "../handler";
 
 const baseDatabaseUrl = process.env.AOMI_AUTH_TEST_DATABASE_URL?.trim();
@@ -126,6 +127,9 @@ describePostgres("MCP grants keep a refresh token", () => {
     pool = account.getPool();
     await pool.query(`create schema "${schemaName}"`);
     await createAuthSchema(pool);
+    await pool.query(`create table account_connections (
+      user_id text, key text, agent_id bigint, ask_only boolean default false
+    )`);
     // An active agent, whose MCP resource the edge registers at first authorize.
     await pool.query(
       `create table agents (
@@ -266,21 +270,21 @@ describePostgres("MCP grants keep a refresh token", () => {
         );
       }
 
-      const authorized = await getRequest(
-        `/oauth2/authorize?${new URLSearchParams({
-          client_id: clientId,
-          redirect_uri: redirectUri,
-          response_type: "code",
-          scope,
-          resource,
-          state: "mcp-refresh-state",
-          code_challenge: base64Url(
-            createHash("sha256").update(verifier).digest(),
-          ),
-          code_challenge_method: "S256",
-        })}`,
-        sessionCookie,
-      );
+      const askOnly = strategy === "dcr" && path === "/";
+      const authorizeUrl = `/oauth2/authorize?${new URLSearchParams({
+        client_id: clientId,
+        redirect_uri: redirectUri,
+        response_type: "code",
+        scope,
+        resource,
+        state: "mcp-refresh-state",
+        ...(askOnly ? { mode: "ask" } : {}),
+        code_challenge: base64Url(
+          createHash("sha256").update(verifier).digest(),
+        ),
+        code_challenge_method: "S256",
+      })}`;
+      const authorized = await getRequest(authorizeUrl, sessionCookie);
       expect(
         authorized.response.status,
         JSON.stringify({
@@ -296,9 +300,19 @@ describePostgres("MCP grants keep a refresh token", () => {
       );
       expect(consentQuery.pathname).toBe("/oauth/consent");
 
+      const metadata = await jsonRequest(
+        "/oauth2/public-client-prelogin",
+        {
+          client_id: clientId,
+          oauth_query: consentQuery.searchParams.toString(),
+        },
+        sessionCookie,
+      );
+      expect(metadata.response.status).toBe(200);
+      expect(metadata.body).toMatchObject({ client_id: clientId });
+
       // Allow clicked after the signed request expired is refused as
-      // `invalid_signature`; the consent page's Start again sends the same
-      // query back to authorize, which signs a fresh one.
+      // `invalid_signature`. The client can initiate another authorization.
       vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 11 * 60_000 });
       try {
         const late = await jsonRequest(
@@ -308,10 +322,7 @@ describePostgres("MCP grants keep a refresh token", () => {
         );
         expect(late.response.status).toBe(400);
         expect(late.body).toMatchObject({ error: "invalid_signature" });
-        const restarted = await getRequest(
-          `/oauth2/authorize${consentQuery.search}`,
-          sessionCookie,
-        );
+        const restarted = await getRequest(authorizeUrl, sessionCookie);
         expect(restarted.response.status).toBe(302);
         consentQuery = new URL(
           restarted.response.headers.get("location") ?? "",
@@ -322,6 +333,22 @@ describePostgres("MCP grants keep a refresh token", () => {
       }
       expect(consentQuery.pathname).toBe("/oauth/consent");
 
+      if (askOnly) expect(consentQuery.searchParams.get("mode")).toBe("ask");
+      if (path === "/aomi/world" || askOnly) {
+        const blocked = await jsonRequest("/oauth2/consent", {
+          accept: true, oauth_query: consentQuery.search.slice(1), scope,
+        }, sessionCookie);
+        expect(blocked.response.status).toBe(409);
+        expect(blocked.body).toEqual({ error: "wallet_policy_required" });
+        const session = await getRequest("/get-session", sessionCookie);
+        const owner = await getOrCreateAomiUserForBetterAuthSession({
+          betterAuthUserId: requiredString(recordValue(session.body).user, "id"),
+        });
+        await pool.query(
+          "insert into account_connections (user_id, key, agent_id, ask_only) values ($1, $2, $3, $4)",
+          [owner.id, `oauth:${clientId}`, askOnly ? null : 90, askOnly],
+        );
+      }
       const consented = await jsonRequest(
         "/oauth2/consent",
         {

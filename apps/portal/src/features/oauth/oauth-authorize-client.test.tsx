@@ -151,7 +151,7 @@ beforeEach(() => {
       Response.json(
         url.includes("privy.io")
           ? { google_oauth: true, email_auth: true }
-          : { client_name: "Host" },
+          : { client_id: "host", client_name: "Host" },
       ),
     ),
   );
@@ -203,7 +203,7 @@ describe("OAuth account gate and wallet sheet", () => {
     fetcher.mockImplementation(async (input) =>
       String(input).includes("privy.io")
         ? Response.json({}, { status: 503 })
-        : Response.json({ client_name: "ChatGPT" }),
+        : Response.json({ client_id: "host", client_name: "ChatGPT" }),
     );
     mount();
     expect(

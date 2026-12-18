@@ -1,6 +1,6 @@
 {
   "name": "@aomi-labs/account",
-  "version": "0.8.4",
+  "version": "0.8.5",
   "description": "Server-only account graph and Better Auth: resolve-or-create the canonical user for the edge. Never bundle into a browser.",
   "repository": {
     "type": "git",
