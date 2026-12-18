@@ -294,7 +294,14 @@ describe("OAuth account gate and wallet sheet", () => {
 
   it("lets a cancelled Google login retry by email and ignores its late completion", async () => {
     mount();
-    fireEvent.click(await screen.findByText("Continue with Google"));
+    const google = await screen.findByRole("button", {
+      name: "Continue with Google",
+    });
+    expect(
+      screen.getByText("You don’t need a wallet to connect."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("We send you a one-time code")).toBeInTheDocument();
+    fireEvent.click(google);
     await waitFor(() =>
       expect(mocks.initOAuth).toHaveBeenCalledWith({ provider: "google" }),
     );

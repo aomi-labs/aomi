@@ -1,6 +1,12 @@
 import type { ReactNode } from "react";
 import { WalletSignInOptionsContext } from "@aomi-labs/widget/host-composition";
 
+const descriptions: Record<string, string> = {
+  email: "We send you a one-time code",
+  wallet: "Optional",
+  para: "Recover your Para account",
+};
+
 const labels = {
   google: "Continue with Google",
   email: "Continue with email",
@@ -24,7 +30,7 @@ export function SignInOptions({
       {
         id,
         label: labels[id],
-        description: id === "para" ? "Recover your Para account" : undefined,
+        description: descriptions[id],
         connect: async () => connect(),
         family: "multichain" as const,
         kind: "social" as const,

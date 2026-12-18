@@ -1,6 +1,8 @@
 "use client";
 
 import { useContext, useMemo } from "react";
+import { GoogleLogoIcon } from "@/icons/ui-icons";
+import { AomiButton } from "@/ui/aomi/button";
 import { ListGroup } from "@/ui/aomi/list-group";
 import { SectionHeader } from "@/ui/aomi/section-header";
 import { useAomiWalletKit } from "@/wallet/context";
@@ -11,7 +13,13 @@ import type { SheetMode } from "./sheet-machine";
 import type { SheetFlow } from "./use-sheet-flow";
 import type { SheetPurpose } from "./wallet-picker-context";
 import { AomiMark } from "@/ui/aomi-mark";
-import { BrandMark, ChoiceRow, SheetAlert, SheetHeader } from "./sheet-parts";
+import {
+  BrandMark,
+  ChoiceRow,
+  SheetAlert,
+  SheetFootnote,
+  SheetHeader,
+} from "./sheet-parts";
 
 /** Social sign-in, then the wallets in this browser, then other ways to connect. */
 export function ChooseStep({
@@ -49,6 +57,16 @@ export function ChooseStep({
       mode !== "add" ||
       !linkedProviders.has((option.brand ?? option.id).toLowerCase()),
   );
+  const connector =
+    mode === "sign-in" &&
+    purpose?.title &&
+    social.some((option) => option.id === "wallet");
+  const google = connector
+    ? social.find((option) => option.id === "google")
+    : undefined;
+  const alternatives = google
+    ? social.filter((option) => option !== google)
+    : social;
   // Adding to a signed-in account can also create a wallet Aomi hosts, from
   // the portal only: an embed on a partner site can't create one.
   const agent = mode === "add" && !kit.accountGuest && approvalAuthority;
@@ -116,17 +134,26 @@ export function ChooseStep({
             </ListGroup>
           </section>
         ) : null}
-        {social.length ? (
+        {google && (
+          <AomiButton
+            variant="primary"
+            className="h-10 w-full"
+            disabled={flow.busy}
+            onClick={() => void flow.pickSocial(google.connect)}
+          >
+            <GoogleLogoIcon className="size-4" aria-hidden />
+            {google.label}
+          </AomiButton>
+        )}
+        {alternatives.length ? (
           <section className="flex flex-col gap-2">
-            <SectionHeader
-              title={
-                social.some((option) => option.id === "wallet")
-                  ? "Sign-in methods"
-                  : "Social sign-in"
-              }
-            />
+            {google ? (
+              <SectionHeader title="Other ways to sign in" />
+            ) : (
+              !connector && <SectionHeader title="Social sign-in" />
+            )}
             <ListGroup>
-              {social.map((option) => (
+              {alternatives.map((option) => (
                 <ChoiceRow
                   key={option.id}
                   leading={<BrandMark brand={option.brand ?? option.id} />}
@@ -140,6 +167,9 @@ export function ChooseStep({
             </ListGroup>
           </section>
         ) : null}
+        {connector && (
+          <SheetFootnote>You don’t need a wallet to connect.</SheetFootnote>
+        )}
         {detected.length ? (
           <section className="flex flex-col gap-2">
             <SectionHeader title="Wallets" detail="Detected in this browser" />
