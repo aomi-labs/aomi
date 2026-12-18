@@ -393,7 +393,7 @@ export function Hub({
   scheduleDetail: React.ReactNode;
   runThread: (id: string) => React.ReactNode;
 }) {
-  const { open, close, refresh, count, unread } = useContext(ScheduledContext)!;
+  const { open, refresh, count, unread } = useContext(ScheduledContext)!;
   const [pending, setPending] = useState<string>();
   const { data, isError, refetch } = useWorkflows(page.owner, {
     active: true,
@@ -591,9 +591,6 @@ export function Hub({
           empty="Your workflow runs and scheduled reports will appear here."
         />
       )}
-      <AomiButton variant="ghost" className="self-start" onClick={close}>
-        Back to chat
-      </AomiButton>
       {sheet && (
         <SheetStack
           onClose={

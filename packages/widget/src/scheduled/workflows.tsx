@@ -446,7 +446,7 @@ export function Saved({
           </button>
         ))}
         {!visible.length && (
-          <p className="type-row text-aomi-muted py-5">
+          <p className="type-row text-aomi-muted font-normal">
             {workflows.length
               ? "No matching workflows."
               : "Create your first workflow or choose a template to get started."}
