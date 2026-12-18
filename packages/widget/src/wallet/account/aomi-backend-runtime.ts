@@ -373,8 +373,11 @@ export function useAomiBackendAccountRuntime(input: {
       if (linked) setAccount(linked);
       await refresh();
     },
-    updateWallet: async ({ walletId, label }) => {
-      await accountClient.updateWallet(walletId, { label: label ?? null });
+    updateWallet: async ({ walletId, label, walletApp }) => {
+      await accountClient.updateWallet(
+        walletId,
+        walletApp ? { walletApp } : { label: label ?? null },
+      );
       await refresh();
     },
     updateAuthIdentity: async ({ identityId, displayLabel }) => {
