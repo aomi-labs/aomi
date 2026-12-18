@@ -5,7 +5,14 @@ import { AomiButton } from "@/ui/aomi/button";
 import { ReplyPromptsEnabled, ReplySendBlocked } from "@/thread/reply-prompts";
 
 export type Onboarding = {
-  suggestions: readonly { label: string; prompt: string }[];
+  headline?: string;
+  suggestions: readonly {
+    label: string;
+    prompt: string;
+    topic?: string;
+    context?: string;
+    source?: string;
+  }[];
   refresh: () => void;
   onAdvance: () => void;
   onSuggestion?: () => void;
