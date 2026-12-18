@@ -21,8 +21,8 @@ import { ExtUserProvider } from "@aomi-labs/react";
 import {
   AomiWalletKitContextProvider,
   useAomiWalletKit,
-  WalletSignInOptionsContext,
 } from "@aomi-labs/widget/host-composition";
+import { SignInOptions } from "@/components/providers/sign-in-options";
 import { StandalonePage } from "@/components/shell/standalone-page";
 import { WalletProviders } from "@/components/providers/wallet-providers";
 import { OAuthAuthorizeClient } from "./oauth-authorize-client";
@@ -104,12 +104,29 @@ const path = "/oauth/authorize";
 const query = mocks.query;
 const replace = vi.fn();
 
-function mount() {
-  return render(
-    <WalletProviders>
-      <OAuthAuthorizeClient />
-    </WalletProviders>,
+const page = () => (
+  <WalletProviders>
+    <OAuthAuthorizeClient />
+  </WalletProviders>
+);
+const mount = () => render(page());
+async function emailLogin() {
+  const view = mount();
+  fireEvent.click(await screen.findByText("Continue with email"));
+  await waitFor(() =>
+    expect(mocks.login).toHaveBeenCalledWith({ loginMethods: ["email"] }),
   );
+  return view;
+}
+const complete = () =>
+  act(async () => {
+    await mocks.onComplete(completion);
+  });
+function googleReturn() {
+  const id = beginGoogle(path, query);
+  mocks.query = `aomi_login=${id}&privy_oauth_provider=google&privy_oauth_state=state&privy_oauth_code=code`;
+  mount();
+  return id;
 }
 beforeEach(() => {
   vi.clearAllMocks();
@@ -161,31 +178,20 @@ describe("OAuth account gate and wallet sheet", () => {
               })),
             }}
           >
-            <WalletSignInOptionsContext.Provider
-              value={[
-                {
-                  id: "privy",
-                  label: "Email",
-                  kind: "social",
-                  status: "available",
-                  family: "multichain",
-                  connect: vi.fn(),
-                },
-              ]}
-            >
+            <SignInOptions privy={vi.fn()}>
               <StandalonePage purpose={{ text: "Connect Host" }}>
                 Review Host
               </StandalonePage>
-            </WalletSignInOptionsContext.Provider>
+            </SignInOptions>
           </AomiWalletKitContextProvider>
         </ExtUserProvider>
       );
     }
     const view = render(<LateAccount signedIn={false} />);
-    await screen.findByText("Email");
+    await screen.findByText("Privy");
     view.rerender(<LateAccount signedIn />);
     await screen.findByText("Review Host");
-    expect(screen.queryByText("Email")).toBeNull();
+    expect(screen.queryByText("Privy")).toBeNull();
   });
 
   it("keeps the host visible and lets users recover when provider discovery fails", async () => {
@@ -245,11 +251,7 @@ describe("OAuth account gate and wallet sheet", () => {
   });
 
   it("resumes a single late email exchange with both providers linked and zero wallets", async () => {
-    mount();
-    fireEvent.click(await screen.findByText("Continue with email"));
-    await waitFor(() =>
-      expect(mocks.login).toHaveBeenCalledWith({ loginMethods: ["email"] }),
-    );
+    await emailLogin();
     mocks.getAccount
       .mockResolvedValueOnce(signedOut)
       .mockResolvedValue(account);
@@ -274,15 +276,11 @@ describe("OAuth account gate and wallet sheet", () => {
   it.each([signedOut, { ...account, user: { id: "other" } }])(
     "blocks a rejected or changed session after exchange",
     async (cookie) => {
-      mount();
-      fireEvent.click(await screen.findByText("Continue with email"));
-      await waitFor(() => expect(mocks.login).toHaveBeenCalled());
+      await emailLogin();
       mocks.getAccount
         .mockResolvedValueOnce(signedOut)
         .mockResolvedValue(cookie);
-      await act(async () => {
-        await mocks.onComplete(completion);
-      });
+      await complete();
       await screen.findByText(
         cookie.user ? /account changed/i : /check your cookies/i,
       );
@@ -314,39 +312,22 @@ describe("OAuth account gate and wallet sheet", () => {
         "",
       ),
     );
-    mount();
-    fireEvent.click(await screen.findByText("Continue with email"));
-    await waitFor(() => expect(mocks.login).toHaveBeenCalled());
-    await act(async () => {
-      await mocks.onComplete(completion);
-    });
+    await emailLogin();
+    await complete();
     await screen.findByText(/original sign-in method/i);
     expect(replace).not.toHaveBeenCalled();
   });
 
   it("ignores an exchange that completes after the requesting app changes", async () => {
-    let finish!: (value: unknown) => void;
-    mocks.exchangeProviderCredential.mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          finish = resolve;
-        }),
-    );
-    const view = mount();
-    fireEvent.click(await screen.findByText("Continue with email"));
-    await waitFor(() => expect(mocks.login).toHaveBeenCalled());
-    await act(async () => {
-      await mocks.onComplete(completion);
-    });
+    const { promise, resolve: finish } = Promise.withResolvers<unknown>();
+    mocks.exchangeProviderCredential.mockReturnValueOnce(promise);
+    const view = await emailLogin();
+    await complete();
     await waitFor(() =>
       expect(mocks.exchangeProviderCredential).toHaveBeenCalled(),
     );
     mocks.query = "client_id=new&state=different";
-    view.rerender(
-      <WalletProviders>
-        <OAuthAuthorizeClient />
-      </WalletProviders>,
-    );
+    view.rerender(page());
     await screen.findByText("Continue with email");
     await act(async () => {
       finish({ status: "linked", account });
@@ -365,19 +346,15 @@ describe("OAuth account gate and wallet sheet", () => {
   });
 
   it("only resumes a Google return after Privy completes and the cookie matches", async () => {
-    const id = beginGoogle(path, query);
-    mocks.query = `aomi_login=${id}&privy_oauth_provider=google&privy_oauth_state=state&privy_oauth_code=code`;
     const previous = mocks.onComplete;
-    mount();
+    const id = googleReturn();
     await waitFor(() => expect(mocks.onComplete).not.toBe(previous));
     expect(mocks.initOAuth).not.toHaveBeenCalled();
     expect(replace).not.toHaveBeenCalled();
     mocks.getAccount
       .mockResolvedValueOnce(signedOut)
       .mockResolvedValue(account);
-    await act(async () => {
-      await mocks.onComplete(completion);
-    });
+    await complete();
     await waitFor(() =>
       expect(replace).toHaveBeenCalledWith(
         "/api/auth/oauth2/authorize?" + query,
@@ -387,10 +364,8 @@ describe("OAuth account gate and wallet sheet", () => {
   });
 
   it("does not replace another tab’s new account with a pending Google login", async () => {
-    const id = beginGoogle(path, query);
-    mocks.query = `aomi_login=${id}&privy_oauth_provider=google&privy_oauth_state=state&privy_oauth_code=code`;
     mocks.getAccount.mockResolvedValue(account);
-    mount();
+    googleReturn();
     await screen.findByText(/account changed/i);
     expect(mocks.exchangeProviderCredential).not.toHaveBeenCalled();
     expect(replace).not.toHaveBeenCalled();

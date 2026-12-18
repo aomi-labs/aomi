@@ -174,13 +174,14 @@ export function useProviderCredentialExchange(input: {
         intent.expiresAt > Date.now(),
       );
       if (!explicitLink) setPendingLink(null);
-      if (hasAccount) {
-        const matches = account?.linkedAccounts.some(
-          (linked) =>
-            linked.provider.toLowerCase() === auth.provider.toLowerCase() &&
-            linked.subject === auth.subject,
+      const linked = (value: AomiBackendAccountResponse) =>
+        value.linkedAccounts.some(
+          (link) =>
+            link.provider.toLowerCase() === auth.provider.toLowerCase() &&
+            link.subject === auth.subject,
         );
-        if (matches) {
+      if (hasAccount && account) {
+        if (linked(account)) {
           exchanged.current = attempt;
           return;
         }
@@ -208,7 +209,9 @@ export function useProviderCredentialExchange(input: {
         setError(undefined);
         setConflict(undefined);
         const result = await accountClient.exchangeProviderCredential(
-          credential,
+          !hasAccount && auth.provider === "privy"
+            ? { ...credential, expectedSubject: auth.subject }
+            : credential,
           { newSession: !hasAccount },
         );
         if (!current()) return;
@@ -218,6 +221,7 @@ export function useProviderCredentialExchange(input: {
         if (!current()) return;
         if (
           verified.guest ||
+          (auth.provider === "privy" && !linked(verified)) ||
           verified.user?.id !== result.account.user.id ||
           (hasAccount && verified.user.id !== account?.user?.id)
         )

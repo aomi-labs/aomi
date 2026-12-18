@@ -78,33 +78,19 @@ function Gate({
   }, [signedIn, choosing, closePicker]);
 
   if (open && !choosing) return <WalletPicker backdrop={false} />;
-  if (failed)
-    return (
-      <AomiSheet backdrop={false}>
-        <SheetHeader
-          title="Couldn’t load your account"
-          description={purpose.text}
-          onClose={() => window.location.assign("/")}
-        />
-        <div className="px-5 pb-5">
-          <AomiButton
-            variant="primary"
-            className="h-10 w-full"
-            onClick={() => void kit.refreshAccount?.()}
-          >
-            Retry
-          </AomiButton>
-        </div>
-      </AomiSheet>
-    );
   if (restoring)
     return <LoadingPane label="Loading" className="absolute inset-0" />;
   if (signedIn) return <>{children}</>;
-  if (open) return <WalletPicker backdrop={false} purpose={purpose} />;
+  if (!failed && open)
+    return <WalletPicker backdrop={false} purpose={purpose} />;
   return (
     <AomiSheet backdrop={false}>
       <SheetHeader
-        title={purpose.title ?? "Sign in to Aomi"}
+        title={
+          failed
+            ? "Couldn’t load your account"
+            : (purpose.title ?? "Sign in to Aomi")
+        }
         description={purpose.text}
         onClose={() => window.location.assign("/")}
       />
@@ -112,11 +98,13 @@ function Gate({
         <AomiButton
           variant="primary"
           className="h-10 w-full"
-          onClick={() => openPicker({ purpose })}
+          onClick={() =>
+            failed ? void kit.refreshAccount?.() : openPicker({ purpose })
+          }
         >
-          Sign in
+          {failed ? "Retry" : "Sign in"}
         </AomiButton>
-        {footnote ? <SheetFootnote>{footnote}</SheetFootnote> : null}
+        {!failed && footnote ? <SheetFootnote>{footnote}</SheetFootnote> : null}
       </div>
     </AomiSheet>
   );
