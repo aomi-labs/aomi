@@ -237,7 +237,6 @@ export function useAomiBackendAccountRuntime(input: {
     account,
     accountClient,
     onAccount: setAccount,
-    refresh,
     onFailure: () => {
       setStatus("ready");
       setErrorVersion((version) => version + 1);

@@ -16,6 +16,9 @@ import {
   type Route,
 } from "@aomi-labs/account/policy";
 
+import { recordAccountAnalytics } from "@aomi-labs/account/analytics";
+import { hashOAuthClientId } from "@aomi-labs/account/better-auth";
+
 import { edgeService } from "../identity";
 import { config } from "../kernel/config";
 import { openWidget, preflight, publicRead, withCors, withFrameAncestors } from "../kernel/cors";
@@ -361,6 +364,18 @@ async function serve(
     // so api-server enforces the same operation table.
     const minted = row.to === "mcp" ? scopesOn(principal, resource!, ctx) : scopes;
     response = await toScopedApi(request, principal, minted, resource!, row.to === "payment" ? "payment" : "agent", ctx, call);
+    // HTTP acceptance only. Never inspect a user's streamed tool result.
+    if (isMcp && response.ok && principal.kind === "oauth" && !principal.guest &&
+        principal.clientId && principal.grantId && callScopes(call)[0] === "aomi:read") {
+      const clientHash = hashOAuthClientId(principal.clientId);
+      recordAccountAnalytics({
+        event: "mcp_read_forwarded",
+        distinctId: principal.accountId,
+        dedupKey: `mcp_read_forwarded:${clientHash}:${principal.grantId}`,
+        timestamp: new Date(),
+        properties: { client_id_hash: clientHash },
+      });
+    }
   }
   response = new Response(response.body, response);
   response.headers.append(

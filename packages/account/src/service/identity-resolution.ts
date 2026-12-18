@@ -1,4 +1,6 @@
+import type { AttestedProviderWallets } from "./account-service";
 import type { PoolClient } from "pg";
+import { normalizeWalletAddress } from "./wallet-normalization";
 import {
   createAomiUser,
   findAomiUserById,
@@ -23,6 +25,8 @@ export type ResolveIdentityInput = {
   identity: VerifiedProviderIdentity;
   policy: IdentityResolutionPolicy;
   recoverySignals?: readonly SignalRef[];
+  /** A native session can share an email-derived Better Auth user with another login. */
+  nativeWalletLookup?: AttestedProviderWallets["status"];
   displayName?: string | null;
   avatarUrl?: string | null;
   /** Runs inside the same advisory-locked transaction as the resolution, after
@@ -197,10 +201,25 @@ async function resolveLocked(
 ): Promise<IdentityResolutionResult> {
   const owners = await collectIdentityOwners(input.identity, input.policy, db);
   let conflictType: SignalRef["type"] = "identity";
+  let provedOwner = owners.size > 0;
 
   for (const signal of dedupeSignals(input.recoverySignals ?? [])) {
     const owner = await findSignalOwner(signal, db);
     if (!owner) continue;
+    // Wallets found through the email-derived session are conflict signals
+    // too. Only the provider’s own attestation proves this login owns one.
+    if (
+      input.nativeWalletLookup &&
+      signal.type === "wallet" &&
+      input.identity.walletAttestations.some(
+        (wallet) =>
+          wallet.family === signal.family &&
+          wallet.chainScope === signal.chainScope &&
+          normalizeWalletAddress(wallet.family, wallet.address) ===
+            signal.normalizedAddress,
+      )
+    )
+      provedOwner = true;
     if (owners.size > 0 && !owners.has(owner)) conflictType = signal.type;
     owners.add(owner);
   }
@@ -209,6 +228,26 @@ async function resolveLocked(
     throw new IdentityConflictError([...owners].sort(), conflictType);
   }
 
+  // Check under the same locks as creation. An email and the Better Auth
+  // record found by that email are a collision check, never independent proof.
+  if (input.nativeWalletLookup && !provedOwner) {
+    if (owners.size) throw new IdentityConflictError([...owners], "email");
+    // A verified Privy social login can create an account without claiming
+    // any wallet. Missing or partial wallet evidence never proves ownership.
+    const { provider, email, metadata, walletAttestations } = input.identity;
+    const linked = metadata.linkedAccounts;
+    const socialOnly =
+      provider === "privy" &&
+      email?.verified &&
+      !walletAttestations.length &&
+      Array.isArray(linked) &&
+      linked.length > 0 &&
+      linked.every(
+        (item) => item?.type === "google_oauth" || item?.type === "email",
+      );
+    if (input.nativeWalletLookup !== "attested" && !socialOnly)
+      throw new Error(`provider_wallet_lookup_${input.nativeWalletLookup}`);
+  }
   const ownerId = owners.values().next().value as string | undefined;
   const created = !ownerId;
   let user = ownerId

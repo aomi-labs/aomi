@@ -4,7 +4,7 @@ import { PrincipalError, protectedResourceMetadataUrl } from "./principal";
 /** How an OAuth protected resource (agent, pipeline, account APIs, MCP) answers. */
 export type ResourceShape = {
   resource: string;
-  /** Scopes the challenge names instead of the ones the route required. */
+  /** Discovery scopes for missing or invalid credentials. */
   challengeScopes?: readonly string[];
   /** Answer in JSON-RPC error shape (MCP transports). */
   jsonRpc?: boolean;
@@ -15,7 +15,9 @@ function challenge(error: PrincipalError, shape: ResourceShape): Response {
   const headers = new Headers(error.headers);
   if (!headers.has("www-authenticate")) {
     const metadata = `resource_metadata="${protectedResourceMetadataUrl(shape.resource)}"`;
-    const scopes = shape.challengeScopes ?? error.requiredScopes;
+    const scopes = error.code === "insufficient_scope"
+      ? error.requiredScopes
+      : shape.challengeScopes ?? error.requiredScopes;
     const scope = scopes.length ? `, scope="${[...new Set(scopes)].join(" ")}"` : "";
     headers.set(
       "www-authenticate",

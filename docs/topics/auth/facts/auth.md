@@ -22,7 +22,7 @@ provider-token sign-in/linking, anonymous users, OAuth Provider 1.7, and
 canonical Aomi account resolution.
 
 One Better Auth issuer serves Agent REST, Pipeline REST, Account REST, the one
-Aomi MCP (`/v1/mcp`, scopes `mcp`, `aomi:read`, `aomi:act`, `aomi:execute`)
+Aomi MCP (`/v1/mcp`, scopes `aomi:read`, `aomi:act`, `aomi:execute`, `offline_access`)
 and agent-locked MCPs. The `aomi:` scopes are a ladder: a grant holding a
 higher rung holds every lower one (`withScopeLadder`). It uses the official OAuth Provider, MCP, CIMD, JWT/JWKS, Anonymous,
 Bearer, and device-authorization components. The exact resources and scope
@@ -61,6 +61,24 @@ stored list omits it.
 ### Account Sign-In
 
 Better Auth owns browser/device sessions. SIWE sign-in verifies an ERC-4361 message through the Better Auth SIWE package. Privy/Para token sign-in goes through the Aomi provider package, which verifies the provider token server-side, creates or finds a Better Auth user, links the provider identity in the `aomi_*` graph, syncs attested provider wallets, and sets the Better Auth session cookie.
+
+Portal’s OAuth login and consent routes resolve the cookie through `GET /v1/account`
+before starting any wallet SDK. The sign-in sheet offers methods enabled by
+the Privy app, leads with Google when enabled, and loads Privy only on selection. This login disables automatic
+Ethereum and Solana wallet creation. External wallets and Para recovery use the
+wallet picker on demand. A Google return carries a one-use nonce for a
+tab-local, expiring signed request. Privy validates its own OAuth state and the
+Portal checks the resulting cookie against the exchanged account and subject
+before continuing. Cancelling the attempt aborts outstanding exchange requests.
+
+For native provider sign-in, a shared email or an email-derived Better Auth
+record alone cannot recover an account. A verified subject or attested wallet
+can recover its owner. Missing REST configuration and a failed lookup have
+distinct errors. Neither proves a new subject has no existing wallets. Privy wallet pages
+share one five-second deadline. A verified Privy identity token listing only
+Google or email logins can create a wallet-free account if all recovery
+signals are unclaimed. Other unknown
+identities require a successful lookup. Partial claims never revoke wallets.
 
 ### OAuth and backend bearer handoff
 

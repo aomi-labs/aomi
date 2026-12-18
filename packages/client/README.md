@@ -165,9 +165,9 @@ resource (`/v1`) for chat, code mode and account access. The Edge checks the
 scopes for each route. Narrower grants are restricted to their own routes.
 Store refresh tokens in secret storage. MCP uses a separate audience.
 
-The public MCP resource is `https://mcp.aomi.dev/` (scopes `mcp`,
-`aomi:read`, `aomi:act`, `aomi:execute`, where a higher rung holds the lower
-ones); an agent-locked MCP is
+The public MCP resource is `https://mcp.aomi.dev/`. Each of `aomi:read`,
+`aomi:act` and `aomi:execute` includes the preceding scopes. Request
+`offline_access` for refresh. An agent-locked MCP is
 `https://mcp.aomi.dev/<publisher>/<name>` with the same scopes. A deployment
 without an MCP host serves them at `https://<portal>/v1/mcp` and
 `https://<portal>/v1/mcp/<publisher>/<name>`.
