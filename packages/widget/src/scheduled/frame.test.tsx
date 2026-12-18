@@ -79,6 +79,7 @@ function Nav() {
       <button onClick={() => scheduled.open()}>
         Tasks {scheduled.count} {scheduled.unread ? "unread" : ""}
       </button>
+      <button onClick={scheduled.close}>New chat</button>
       {scheduled.page && <ScheduledView {...scheduled.page} />}
     </>
   );
@@ -125,7 +126,8 @@ it("keeps Scheduled available before sign-in and clears private data on sign-out
   rerender(frame());
   expect(screen.queryByText("Track price")).toBeNull();
   expect(screen.getByText("Tasks")).toBeTruthy();
-  fireEvent.click(screen.getByText("Back to chat"));
+  expect(screen.queryByText("Back to chat")).toBeNull();
+  fireEvent.click(screen.getByText("New chat"));
   expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
 });
 
@@ -179,7 +181,8 @@ it("refreshes idle chats, marks reports seen per viewer and deletes only on conf
   fireEvent.click(screen.getByText("Track price"));
   expect(await screen.findByText("Price rose")).toBeTruthy();
   fireEvent.click(screen.getAllByRole("button", { name: "Close" }).at(-1)!);
-  fireEvent.click(screen.getByText("Back to chat"));
+  expect(screen.queryByText("Back to chat")).toBeNull();
+  fireEvent.click(screen.getByText("New chat"));
   expect(screen.queryByText(/unread/)).toBeNull();
   rerender(frame("bob"));
   fireEvent.click(await screen.findByText("Tasks 2 unread"));

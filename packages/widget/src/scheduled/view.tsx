@@ -76,7 +76,7 @@ export function ScheduledView({
   owner,
   workflow,
 }: ScheduledViewProps) {
-  const { open, close, refresh } = useContext(ScheduledContext)!;
+  const { open, refresh } = useContext(ScheduledContext)!;
   const task = tasks?.find((t) => t.id === id);
   return (
     <div className="text-aomi-fg @container min-h-0 flex-1 overflow-y-auto">
@@ -85,9 +85,6 @@ export function ScheduledView({
           <>
             <h2 className="type-title-page">Workflows</h2>
             <SignInPrompt />
-            <AomiButton className="self-start" variant="ghost" onClick={close}>
-              Back to chat
-            </AomiButton>
           </>
         ) : (
           <Hub

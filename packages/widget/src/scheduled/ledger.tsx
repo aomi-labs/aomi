@@ -78,22 +78,24 @@ export function WorkflowLedger({
         />
         <ListSearch query={query} search={search} label={"Search " + kind} />
       </div>
-      <div>
-        <div className={cn(ledgerTable.columns, ledgerTable.head)}>
-          <span>{schedules ? "Workflow" : "Workflow and time"}</span>
-          <span>{schedules ? "Trigger" : "Source"}</span>
-          <span>{schedules ? "Next check" : "Duration"}</span>
-          <button
-            type="button"
-            aria-label="Sort by status"
-            aria-pressed={sort}
-            className="hover:text-aomi-fg flex items-center justify-end gap-1"
-            onClick={() => toggle(!sort)}
-          >
-            Status
-            <Sort size={13} />
-          </button>
-        </div>
+      <div className={cn(!visible.length && "-mt-2")}>
+        {visible.length > 0 && (
+          <div className={cn(ledgerTable.columns, ledgerTable.head)}>
+            <span>{schedules ? "Workflow" : "Workflow and time"}</span>
+            <span>{schedules ? "Trigger" : "Source"}</span>
+            <span>{schedules ? "Next check" : "Duration"}</span>
+            <button
+              type="button"
+              aria-label="Sort by status"
+              aria-pressed={sort}
+              className="hover:text-aomi-fg flex items-center justify-end gap-1"
+              onClick={() => toggle(!sort)}
+            >
+              Status
+              <Sort size={13} />
+            </button>
+          </div>
+        )}
         {visible.map((r) => (
           <button
             type="button"
@@ -125,7 +127,7 @@ export function WorkflowLedger({
           </button>
         ))}
         {!visible.length && (
-          <p className="text-aomi-muted type-row py-4">
+          <p className="type-row text-aomi-muted font-normal">
             {!rows.length ? empty : "No " + kind + " match this filter."}
           </p>
         )}
