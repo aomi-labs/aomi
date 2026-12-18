@@ -64,16 +64,72 @@ function useSidebarNavigation() {
 
 export { sidebarRowClass };
 
+// New chat, Scheduled and Portfolio stay put; only the threads scroll, with
+// the same edge fades as the To sign well.
 export const ThreadList: FC = () => {
+  const scroller = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ top: false, bottom: false });
+  const measure = () => {
+    const el = scroller.current;
+    if (!el) return;
+    const top = el.scrollTop > 2;
+    const bottom = el.scrollHeight - el.clientHeight - el.scrollTop > 2;
+    setEdges((now) =>
+      now.top === top && now.bottom === bottom ? now : { top, bottom },
+    );
+  };
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    // Threads arrive, get archived and the sidebar resizes.
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    if (el.firstElementChild) observer.observe(el.firstElementChild);
+    return () => observer.disconnect();
+  }, []);
+  const fade =
+    "from-aomi-well duration-base pointer-events-none absolute inset-x-0 z-10 to-transparent transition-opacity motion-reduce:transition-none";
   return (
     <ThreadListPrimitive.Root
       data-testid={testIds.threadList}
-      className="aui-root aui-thread-list-root flex w-full flex-1 list-none flex-col items-stretch gap-1 px-2"
+      className="aui-root aui-thread-list-root flex min-h-0 w-full flex-1 list-none flex-col items-stretch"
     >
-      <ThreadListNew />
-      <ScheduledRow />
-      <PortfolioRow />
-      <ThreadListItems />
+      <div className="flex flex-col gap-1 px-2">
+        <ThreadListNew />
+        <ScheduledRow />
+        <PortfolioRow />
+      </div>
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <div
+          ref={scroller}
+          onScroll={measure}
+          className="aui-thread-list-scroll aomi-scroll-hidden min-h-0 flex-1 overflow-y-auto overscroll-contain"
+        >
+          <div className="flex flex-col gap-1 px-2 pb-2">
+            <ThreadListItems />
+          </div>
+        </div>
+        <div
+          aria-hidden="true"
+          data-scroll-fade="top"
+          className={cn(
+            fade,
+            "top-0 h-6 bg-gradient-to-b",
+            edges.top ? "opacity-100" : "opacity-0",
+          )}
+        />
+        <div
+          aria-hidden="true"
+          data-scroll-fade="bottom"
+          className={cn(
+            fade,
+            "bottom-0 h-10 bg-gradient-to-t",
+            edges.bottom ? "opacity-100" : "opacity-0",
+          )}
+        />
+      </div>
     </ThreadListPrimitive.Root>
   );
 };

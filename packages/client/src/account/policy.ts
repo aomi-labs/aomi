@@ -732,9 +732,11 @@ export class AccountPolicyTransport {
   async change(
     agentWalletId: string,
     request: AomiPolicyChangeRequest,
+    options: { signal?: AbortSignal } = {},
   ): Promise<AomiPolicyChangeResult> {
     const record = asRecord(
       await this.request("POST", policyPaths.wallet(agentWalletId), {
+        ...options,
         body: {
           ...request,
           ...(request.rules ? { rules: wireRules(request.rules) } : {}),

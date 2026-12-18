@@ -11,6 +11,7 @@ export type AccountAnalyticsEventName =
   | "signed_up"
   | "signed_in"
   | "mcp_connected"
+  | "mcp_read_forwarded"
   | "cli_connected"
   | "$create_alias";
 

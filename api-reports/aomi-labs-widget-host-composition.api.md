@@ -744,6 +744,7 @@ export function SheetHeader(input: {
 // @public
 export type SheetPurpose = {
     icon?: ReactNode;
+    title?: string;
     text: string;
 };
 
@@ -922,7 +923,7 @@ export function useConsentAskModes(client: {
 }): {
     onChange: (next: ConsentWalletsState) => void;
     ready: boolean;
-    save: (key: string) => Promise<{
+    save: (key: string, signal?: AbortSignal) => Promise<{
         saved: boolean;
         note?: string;
     }>;
@@ -1006,6 +1007,7 @@ export type WalletAccountMenuOptions = {
 // @public
 export function WalletPicker(input?: {
     backdrop?: boolean;
+    purpose?: SheetPurpose;
 }): JSX.Element | null;
 
 // @public

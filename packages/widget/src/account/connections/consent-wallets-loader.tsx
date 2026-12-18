@@ -34,8 +34,8 @@ export function ConsentWallets(props: ConsentWalletsProps) {
 
 /**
  * A sign-in page's ask modes: hand `onChange` to `ConsentWallets`, keep its
- * button off until `ready`, and `save` the connection's ask modes once access is
- * granted. Nothing is written when nothing changed; a failed write leaves
+ * button off until `ready`, and `save` the connection's ask modes before granting
+ * access. Nothing is written when nothing changed; a failed write leaves
  * the connection on its default ask modes. `note` is a line to show with the
  * result: the refusal's code, or the Instant left for an admin wallet to sign.
  *
@@ -51,43 +51,53 @@ export function useConsentAskModes(client: { account: AccountTransport }) {
     setReady(next.ready);
   }, []);
   const save = useCallback(
-    async (key: string): Promise<{ saved: boolean; note?: string }> => {
+    async (
+      key: string,
+      signal?: AbortSignal,
+    ): Promise<{ saved: boolean; note?: string }> => {
       const { update, instant = [] } = state.current;
       if (!update) return { saved: true };
       const { connections, policy } = client.account;
       const write = (held: string[] = []) =>
         connections
-          .setConnectionWallets(key, {
-            ...update,
-            wallets: update.wallets.map((entry) =>
-              held.includes(entry.id)
-                ? { ...entry, ask_mode: "ask_aomi" }
-                : entry,
-            ),
-          })
+          .setConnectionWallets(
+            key,
+            {
+              ...update,
+              wallets: update.wallets.map((entry) =>
+                held.includes(entry.id)
+                  ? { ...entry, ask_mode: "ask_aomi" }
+                  : entry,
+              ),
+            },
+            { signal },
+          )
           .then(
             () => null,
             (error: unknown) =>
               error instanceof AomiApiError ? error.code : "unknown",
           );
       const refused = await write();
+      if (signal?.aborted) return { saved: false };
       if (refused !== POLICY_ERROR_CODES.signatureRequired)
         return refused ? { saved: false, note: refused } : { saved: true };
       // A wallet whose rules can't be read is held too, so the write lands.
       const held = (
         await Promise.all(
           instant.map((id) =>
-            policy.get(id).then(
+            policy.get(id, { signal }).then(
               (rules) => ({ id, rules }),
               () => ({ id, rules: null }),
             ),
           ),
         )
       ).filter(({ rules }) => rules?.admin.kind !== "aomi_managed");
+      if (signal?.aborted) return { saved: false };
       const again = await write(held.map(({ id }) => id));
+      if (signal?.aborted) return { saved: false };
       if (again) return { saved: false, note: again };
       const filed = await Promise.all(
-        held.map(({ id }) => policy.change(id, { instant: [key] })),
+        held.map(({ id }) => policy.change(id, { instant: [key] }, { signal })),
       ).then(
         () => true,
         () => false,

@@ -8,6 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AccountOverviewFixture } from "@/test/account-overview-fixture";
+import { ConnectAppSheet } from "./connect-app-sheet";
 import { ConnectionsSettings, usedLabel } from "./connections-settings";
 
 const NOW = Date.parse("2026-10-16T12:00:00Z");
@@ -165,6 +166,33 @@ const menuOf = (name: string) => {
 const writes = () => calls.filter((call) => call.method !== "GET");
 
 describe("Connections tab", () => {
+  it.each([
+    [
+      "ChatGPT",
+      "https://staging.aomi.chat",
+      "https://mcp-staging.aomi.dev/",
+      /refresh outdated tools/,
+    ],
+    [
+      "Claude",
+      "https://aomi.chat",
+      "https://mcp.aomi.dev/",
+      /Customize → Connectors/,
+    ],
+    [
+      "Claude",
+      "http://localhost:3000",
+      "http://localhost:3000/v1/mcp",
+      /Customize → Connectors/,
+    ],
+  ] as const)("shows %s setup for %s", (host, origin, url, instructions) => {
+    vi.stubGlobal("location", { ...window.location, origin });
+    render(<ConnectAppSheet onClose={vi.fn()} />);
+    fireEvent.click(screen.getByText(host));
+    expect(screen.getByText(url)).toBeInTheDocument();
+    expect(screen.getByText(instructions)).toBeInTheDocument();
+  });
+
   it("lists each connection quietly: mark, name, Instant ask modes and last use", async () => {
     await renderTab();
     expect(rowOf("portal")).toHaveTextContent(
@@ -184,9 +212,7 @@ describe("Connections tab", () => {
     expect(
       bands.map((band) => band.getAttribute("data-connection-band")),
     ).toEqual(["Websites", "Chat bots", "AI assistants"]);
-    expect(bands[2]).toHaveTextContent(
-      "Claude, Cursor, pi and other MCP clients",
-    );
+    expect(bands[2]).toHaveTextContent("ChatGPT, Claude and other MCP clients");
     expect(within(bands[2] as HTMLElement).getByText("Claude")).toBeTruthy();
     // Only the card's first band drops its top line (the card border is it).
     expect(bands.map((band) => band.className.includes("border-t-0"))).toEqual([

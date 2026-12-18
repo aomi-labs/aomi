@@ -79,7 +79,7 @@ export function WalletStep({
       case "connecting":
         return {
           title: `Check ${brand}`,
-          description: `Approve the connection in ${brand}.`,
+          description: `Approve the connection in ${brand}. You’ll sign a message to prove the wallet is yours. No transaction is sent.`,
           action: <WaitingButton>Waiting for {brand}…</WaitingButton>,
           footnote: useAnother,
         };
