@@ -266,21 +266,19 @@ describePostgres("MCP grants keep a refresh token", () => {
         );
       }
 
-      const authorized = await getRequest(
-        `/oauth2/authorize?${new URLSearchParams({
-          client_id: clientId,
-          redirect_uri: redirectUri,
-          response_type: "code",
-          scope,
-          resource,
-          state: "mcp-refresh-state",
-          code_challenge: base64Url(
-            createHash("sha256").update(verifier).digest(),
-          ),
-          code_challenge_method: "S256",
-        })}`,
-        sessionCookie,
-      );
+      const authorizeUrl = `/oauth2/authorize?${new URLSearchParams({
+        client_id: clientId,
+        redirect_uri: redirectUri,
+        response_type: "code",
+        scope,
+        resource,
+        state: "mcp-refresh-state",
+        code_challenge: base64Url(
+          createHash("sha256").update(verifier).digest(),
+        ),
+        code_challenge_method: "S256",
+      })}`;
+      const authorized = await getRequest(authorizeUrl, sessionCookie);
       expect(
         authorized.response.status,
         JSON.stringify({
@@ -297,8 +295,7 @@ describePostgres("MCP grants keep a refresh token", () => {
       expect(consentQuery.pathname).toBe("/oauth/consent");
 
       // Allow clicked after the signed request expired is refused as
-      // `invalid_signature`; the consent page's Start again sends the same
-      // query back to authorize, which signs a fresh one.
+      // `invalid_signature`. The client can initiate another authorization.
       vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 11 * 60_000 });
       try {
         const late = await jsonRequest(
@@ -308,10 +305,7 @@ describePostgres("MCP grants keep a refresh token", () => {
         );
         expect(late.response.status).toBe(400);
         expect(late.body).toMatchObject({ error: "invalid_signature" });
-        const restarted = await getRequest(
-          `/oauth2/authorize${consentQuery.search}`,
-          sessionCookie,
-        );
+        const restarted = await getRequest(authorizeUrl, sessionCookie);
         expect(restarted.response.status).toBe(302);
         consentQuery = new URL(
           restarted.response.headers.get("location") ?? "",

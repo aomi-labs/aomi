@@ -40,6 +40,7 @@ const isGrantEndpoint = (path: string) =>
  */
 export async function handleBetterAuth(request: Request, ctx: PortalContext): Promise<Response> {
   if (request.method === "OPTIONS") return authPreflight(request, ctx);
+  const started = Date.now();
   const auth = ctx.auth();
   const path = new URL(request.url).pathname;
   const isBrowserGrantEndpoint = isGrantEndpoint(path);
@@ -173,6 +174,11 @@ export async function handleBetterAuth(request: Request, ctx: PortalContext): Pr
   if (grant) await recordTokenGrant(grant, response, ctx.resources);
   if (isObservedOAuthPath(path)) {
     console.info("better_auth_oauth_endpoint", {
+      durationMs: Date.now() - started,
+      ...(grant && {
+        grant: grant.grantType === "refresh_token" ? "refresh"
+          : grant.grantType === "authorization_code" ? "exchange" : "other",
+      }),
       endpoint: path.slice(path.lastIndexOf("/api/auth") + "/api/auth".length),
       method: request.method,
       resultClass:

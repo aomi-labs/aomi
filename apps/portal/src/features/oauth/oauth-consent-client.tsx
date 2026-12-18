@@ -1,11 +1,10 @@
-import { useMemo, useState } from "react";
-import { CheckCircleIcon, CheckIcon } from "@aomi-labs/widget/icons";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { AomiAgentWallets } from "@aomi-labs/client";
+import { CheckIcon } from "@aomi-labs/widget/icons";
 import { useSearchParams } from "@/lib/navigation";
-import { authClient } from "@aomi-labs/widget/browser-auth";
 import {
   AomiButton,
   AomiSheet,
-  ConnectionMark,
   ConsentWallets,
   FootnoteLink,
   SheetAlert,
@@ -17,7 +16,7 @@ import {
   useConsentAskModes,
 } from "@aomi-labs/widget/host-composition";
 import { StandalonePage } from "@/components/shell/standalone-page";
-import { useOAuthClientName } from "./oauth-client-name";
+import { useOAuthClient } from "./oauth-client-name";
 import { createPortalAomi } from "@/lib/portal-client";
 
 export function oauthConsentRedirect(body: unknown): string | null {
@@ -32,7 +31,8 @@ export function oauthConsentRedirect(body: unknown): string | null {
 
 const READ = "Read your chats, Builds, wallets and rules";
 /** The budget a spending MCP grant carries; the server's copy is `mcpGrantBudget` (`@aomi-labs/account/policy`). */
-export const BUDGET = "Spend up to $20/day of your credits";
+export const BUDGET =
+  "Spend up to $20 of your credits per UTC day across this app’s API and MCP requests";
 const ACT = [
   READ,
   "Chat with Aomi and change wallet settings or ask for rule changes",
@@ -44,7 +44,10 @@ const ACT = [
 const SCOPE_LINES: Record<string, string[]> = {
   "aomi:read": [READ],
   "aomi:act": ACT,
-  "aomi:execute": [...ACT, "Let Aomi sign and send Builds within your wallet rules"],
+  "aomi:execute": [
+    ...ACT,
+    "Let Aomi sign and send Builds within your wallet rules",
+  ],
   "payments:submit": ["Pay for its own requests"],
   "account:packages:read": ["See your packages and their state"],
   "account:packages:write": ["Turn packages on or off and add private ones"],
@@ -57,10 +60,10 @@ const SCOPE_LINES: Record<string, string[]> = {
   "account:usage:read": ["See your usage"],
   "account:transaction-safety:read": ["See your trade safety settings"],
   "account:transaction-safety:write": ["Change your trade safety settings"],
-  offline_access: [],
-  openid: [],
-  profile: [],
-  email: [],
+  offline_access: ["Renew access without asking you to sign in again"],
+  openid: ["Identify your account"],
+  profile: ["Read your profile"],
+  email: ["Read your email address"],
 };
 
 const LADDER = ["aomi:read", "aomi:act", "aomi:execute"];
@@ -68,12 +71,11 @@ const LADDER = ["aomi:read", "aomi:act", "aomi:execute"];
 /** The plain lines for a scope list, once each: one rung, the highest asked for. */
 export function scopeLines(scopes: readonly string[]): string[] {
   const top = Math.max(...scopes.map((scope) => LADDER.indexOf(scope)));
-  const shown = scopes.filter((scope) => !LADDER.includes(scope) || LADDER.indexOf(scope) === top);
+  const shown = scopes.filter(
+    (scope) => !LADDER.includes(scope) || LADDER.indexOf(scope) === top,
+  );
   return [...new Set(shown.flatMap((scope) => SCOPE_LINES[scope] ?? [scope]))];
 }
-
-/** Scopes a guest account may grant. */
-const GUEST_SCOPES = new Set([...LADDER, "offline_access"]);
 
 const AGENT_SLUG = /^[a-z0-9][a-z0-9_-]{0,62}\/[a-z0-9][a-z0-9_-]{0,62}$/;
 
@@ -93,249 +95,319 @@ export function consentAgent(resource: string | null): string | undefined {
   }
 }
 
-/** Better Auth's consent page: Allow <Client>? in the wallet popup's sheet. */
 export function OAuthConsentClient() {
-  const name = useOAuthClientName(useSearchParams());
+  const params = useSearchParams();
+  const { name, destination } = useOAuthClient(params);
   return (
     <StandalonePage
-      guest
       purpose={{
-        icon: <ConnectionMark kind="app" name={name} size={16} />,
-        text: `To connect ${name} to your account`,
+        title: name === "Your app" ? "Connect Aomi" : `Connect Aomi to ${name}`,
+        text: "Sign in to access your Aomi account.",
       }}
     >
-      <ConsentSheet name={name} />
+      <ConsentSheet
+        key={params.toString()}
+        name={name}
+        destination={destination}
+      />
     </StandalonePage>
   );
 }
 
-export function ConsentSheet({ name }: { name: string }) {
+/** Optional inspection only. A normal grant never rewrites wallet rules. */
+function WalletApprovals({
+  client,
+  connectionKey,
+  name,
+}: {
+  client: ReturnType<typeof createPortalAomi>;
+  connectionKey: string;
+  name: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [data, setData] = useState<AomiAgentWallets>();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    setFailed(false);
+    setData(undefined);
+    void client.account.wallets
+      .agentWallets({ signal: controller.signal })
+      .then(
+        (result) => {
+          if (!controller.signal.aborted) setData(result);
+        },
+        () => {
+          if (!controller.signal.aborted) setFailed(true);
+        },
+      );
+    return () => controller.abort();
+  }, [open, client]);
+  const wallets = data?.wallets.filter((wallet) => wallet.archived_at === null);
+  return (
+    <details
+      className="type-meta w-full"
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
+      <summary className="cursor-pointer">Review wallet approvals</summary>
+      {failed ? (
+        <p role="alert">Couldn’t load approvals. Reopen to retry.</p>
+      ) : !wallets ? (
+        <p>Loading approvals…</p>
+      ) : !wallets.length ? (
+        <p>No active agent wallets.</p>
+      ) : (
+        <ul>
+          {wallets.map((wallet) => {
+            const mode = wallet.connections.find(
+              (entry) => entry.key === connectionKey,
+            )?.ask_mode;
+            const label =
+              mode === "instant"
+                ? "Instant"
+                : mode === "ask_client"
+                  ? `Ask in ${name}`
+                  : "Ask on Aomi";
+            return (
+              <li key={wallet.id}>
+                <bdi>{wallet.name}</bdi> · {label}
+                {(data?.pause_all || wallet.paused) && " (paused)"}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </details>
+  );
+}
+
+type Outcome =
+  | { kind: "restart"; expired: boolean }
+  | { kind: "unsaved"; redirect: string }
+  | { kind: "return"; redirect: string; note?: string };
+
+export function ConsentSheet({
+  name,
+  destination,
+}: {
+  name: string;
+  destination?: string;
+}) {
   const params = useSearchParams();
   const kit = useAomiWalletKit();
-  const { data: session } = authClient.useSession();
-  // Better Auth redirects here with the complete signed OAuth request in its
-  // query string; the consent endpoint validates it before reading anything.
   const oauthQuery = params.toString();
-  const guest = session?.user.isAnonymous === true;
-  const scopes = useMemo(() => {
-    const requested = (params.get("scope") ?? "").split(/\s+/).filter(Boolean);
-    return guest
-      ? requested.filter((scope) => GUEST_SCOPES.has(scope))
-      : requested;
-  }, [params, guest]);
-  const lines = scopeLines(scopes);
-  const [pending, setPending] = useState(false);
-  // Where to hand back once connected.
-  const [connected, setConnected] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  // The signed request outlived its `exp`; only a fresh authorize can sign another.
-  const [expired, setExpired] = useState(false);
-  // The grant went through but the wallet settings did not: where to go next.
-  const [unsaved, setUnsaved] = useState<string | null>(null);
-  const [note, setNote] = useState<string>();
-  const client = useMemo(() => createPortalAomi(), []);
-  const resource = params.get("resource");
-  const agent = consentAgent(resource);
-  const agentName = agent?.split("/").at(-1);
+  const scope = params.get("scope") ?? "";
+  const scopes = scope.split(/\s+/).filter(Boolean);
+  const agent = consentAgent(params.get("resource"));
   const askOnly = params.get("mode") === "ask";
+  const constrained = Boolean(agent || askOnly);
   const clientId = params.get("client_id");
-  // The ask modes to write once the grant is made; Allow waits until they load.
+  const connectionKey = `oauth:${clientId}`;
+  const client = useMemo(() => createPortalAomi(), []);
   const askModes = useConsentAskModes(client);
-  const connectionKey = clientId ? `oauth:${clientId}` : undefined;
+  const [outcome, setOutcome] = useState<Outcome>();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string>();
+  const locked = useRef(false);
+  const active = useRef(true);
+  useEffect(() => {
+    active.current = true;
+    performance.mark?.("aomi:oauth-review");
+    return () => {
+      active.current = false;
+    };
+  }, []);
+
+  const handBack = (redirect: string, note?: string) => {
+    if (!active.current) return;
+    setOutcome({ kind: "return", redirect, note });
+    performance.mark?.("aomi:oauth-callback");
+    try {
+      window.location.assign(redirect);
+    } catch {
+      // The manual return stays available if the browser blocks navigation.
+    }
+  };
+
+  const saveWallets = async (redirect: string) => {
+    const { saved, note } = await askModes.save(connectionKey);
+    if (saved) return handBack(redirect, note);
+    setOutcome({ kind: "unsaved", redirect });
+    setPending(false);
+  };
 
   const decide = async (accept: boolean) => {
-    if (!oauthQuery) return setError("This request is incomplete.");
+    if (locked.current || !clientId) return;
+    locked.current = true;
     setPending(true);
-    setError(null);
+    performance.mark?.(accept ? "aomi:oauth-allow" : "aomi:oauth-deny");
     const response = await fetch("/api/auth/oauth2/consent", {
       method: "POST",
       headers: { "content-type": "application/json" },
       credentials: "include",
-      body: JSON.stringify({
-        accept,
-        oauth_query: oauthQuery,
-        // The signed request already passed the server policy; the route
-        // validates this scope again before minting.
-        scope: scopes.join(" "),
-      }),
+      signal: AbortSignal.timeout(30000),
+      body: JSON.stringify({ accept, oauth_query: oauthQuery, scope }),
     }).catch(() => null);
-    const body: unknown = await response?.json().catch(() => null);
+    const body = await response?.json().catch(() => null);
+    if (!active.current) return;
     const redirect = oauthConsentRedirect(body);
     if (!response?.ok || !redirect) {
-      if ((body as { error?: unknown } | null)?.error === "invalid_signature")
-        setExpired(true);
-      else setError("That didn’t go through. Try again.");
-      setPending(false);
+      setOutcome({
+        kind: "restart",
+        expired: body?.error === "invalid_signature",
+      });
       return;
     }
-    if (!accept) return window.location.assign(redirect);
+    if (!accept || !constrained) return handBack(redirect);
+    const callback = URL.parse(redirect)?.searchParams;
+    if (callback?.has("error") && !callback.has("code"))
+      return handBack(redirect);
     await saveWallets(redirect);
   };
 
-  /**
-   * Write the wallet settings for the new grant, then hand back. A failure is
-   * never shown as success; the backend keeps the connection on Ask meanwhile.
-   */
-  const saveWallets = async (redirect: string) => {
-    setPending(true);
-    const { saved, note } =
-      guest || !connectionKey
-        ? { saved: true }
-        : await askModes.save(connectionKey);
-    setPending(false);
-    setNote(note);
-    if (!saved) return setUnsaved(redirect);
-    setUnsaved(null);
-    // Show "connected" for a moment before handing back to the client; a
-    // note waits to be read.
-    setConnected(redirect);
-    if (!note) setTimeout(() => window.location.assign(redirect), 1200);
-  };
-
-  if (expired)
+  if (outcome) {
     return (
       <AomiSheet backdrop={false}>
         <SheetHeader
-          title="This link expired"
-          description={`Start again to connect ${name}.`}
+          title={
+            outcome.kind === "restart"
+              ? outcome.expired
+                ? "This link expired"
+                : "Couldn’t confirm your decision"
+              : outcome.kind === "unsaved"
+                ? "Wallet settings didn’t save"
+                : `Returning to ${name}`
+          }
           onClose={() => window.close()}
         />
         <div className="flex flex-col gap-4 px-5 pb-5">
-          {/* The same request back to authorize, which signs a fresh one. */}
-          <AomiButton
-            variant="primary"
-            className="h-10 w-full"
-            onClick={() =>
-              window.location.assign(`/api/auth/oauth2/authorize?${oauthQuery}`)
-            }
-          >
-            Start again
-          </AomiButton>
-          <SheetFootnote>
-            If {name} stopped waiting, connect from {name} again.
-          </SheetFootnote>
+          {outcome.kind === "restart" ? (
+            <SheetFootnote>
+              Start a new connection from {name} to review the request again.
+            </SheetFootnote>
+          ) : outcome.kind === "unsaved" ? (
+            <>
+              <SheetAlert>
+                Save the required settings before returning to {name}.
+              </SheetAlert>
+              <AomiButton
+                disabled={pending}
+                onClick={() => {
+                  setPending(true);
+                  void saveWallets(outcome.redirect);
+                }}
+              >
+                Try again
+              </AomiButton>
+            </>
+          ) : (
+            <>
+              {outcome.note ? <SheetAlert>{outcome.note}</SheetAlert> : null}
+              <AomiButton
+                onClick={() => window.location.assign(outcome.redirect)}
+              >
+                Return to {name}
+              </AomiButton>
+            </>
+          )}
         </div>
       </AomiSheet>
     );
-
-  if (unsaved)
-    return (
-      <AomiSheet backdrop={false}>
-        <SheetHeader
-          title={`${name} is connected`}
-          description="Its wallet settings didn’t save."
-          onClose={() => window.close()}
-        />
-        <div className="flex flex-col gap-4 px-5 pb-5">
-          <SheetAlert>
-            {name} is connected, but its wallet settings didn’t save. Set them
-            in Settings → Connections.{note ? ` (${note})` : null}
-          </SheetAlert>
-          <AomiButton
-            variant="primary"
-            className="h-10 w-full"
-            disabled={pending}
-            onClick={() => void saveWallets(unsaved)}
-          >
-            Try again
-          </AomiButton>
-          <SheetFootnote>
-            Until then it asks before every trade.{" "}
-            <FootnoteLink onClick={() => window.location.assign(unsaved)}>
-              Go back to {name}
-            </FootnoteLink>
-          </SheetFootnote>
-        </div>
-      </AomiSheet>
-    );
-
-  if (connected)
-    return (
-      <AomiSheet backdrop={false}>
-        <SheetHeader
-          title={`${name} is connected`}
-          description={`Go back to ${name}. You can close this tab.`}
-          onClose={() => window.close()}
-        />
-        <div className="flex flex-col items-center gap-4 px-5 pb-5">
-          <CheckCircleIcon
-            className="text-aomi-success size-12"
-          />
-          {note ? <SheetAlert>{note}</SheetAlert> : null}
-          <SheetFootnote>
-            Change which wallets it may use in Settings → Connections.
-            {note ? (
-              <>
-                {" "}
-                <FootnoteLink onClick={() => window.location.assign(connected)}>
-                  Go back to {name}
-                </FootnoteLink>
-              </>
-            ) : null}
-          </SheetFootnote>
-        </div>
-      </AomiSheet>
-    );
+  }
 
   return (
     <AomiSheet backdrop={false}>
       <SheetHeader
         title={`Allow ${name}?`}
         description={
-          agentName
-            ? `${name} will use ${agentName.charAt(0).toUpperCase()}${agentName.slice(1)} with your Aomi account.`
+          agent
+            ? `${name} will use ${agent} with your Aomi account.`
             : `${name} will use your Aomi account.`
         }
         onClose={() => void decide(false)}
       />
       <div className="flex min-h-0 flex-col items-center gap-4 overflow-y-auto px-5 pb-4">
-        <ConnectionMark kind="app" name={name} size={36} />
+        {destination && (
+          <SheetFootnote>
+            Return to <bdi>{destination}</bdi>
+          </SheetFootnote>
+        )}
         <span className="rounded-control bg-aomi-surface-2 type-meta max-w-full truncate px-2.5 py-1">
-          {guest ? "Guest account" : accountDisplayName(kit.accountUser)}
+          {accountDisplayName(kit.accountUser)}
         </span>
         <ul className="type-control flex w-full flex-col gap-1.5">
-          {lines.map((line) => (
+          {scopeLines(scopes).map((line) => (
             <li key={line} className="flex items-start gap-2">
               <CheckIcon className="text-aomi-success mt-0.5 size-4 shrink-0" />
               {line}
             </li>
           ))}
         </ul>
-        {guest ? null : (
-          <ConsentWallets
-            client={client}
-            connectionKey={connectionKey}
-            name={name}
-            agent={agent}
-            askOnly={askOnly}
-            onChange={askModes.onChange}
-          />
+        {constrained ? (
+          !pending && (
+            <ConsentWallets
+              client={client}
+              connectionKey={connectionKey}
+              name={name}
+              agent={agent}
+              askOnly={askOnly}
+              onChange={askModes.onChange}
+            />
+          )
+        ) : scopes.includes("aomi:execute") ? (
+          <>
+            <SheetFootnote>
+              No wallet needed to connect. New connections ask you on Aomi
+              before each trade. Existing wallet settings stay in effect,
+              including Instant trades without another prompt. Review them in
+              Settings → Connections.
+            </SheetFootnote>
+            <WalletApprovals
+              client={client}
+              connectionKey={connectionKey}
+              name={name}
+            />
+          </>
+        ) : (
+          <SheetFootnote>No wallet needed to connect.</SheetFootnote>
         )}
         <SheetFootnote>
-          Not you?{" "}
           <FootnoteLink
-            onClick={() =>
-              void signOutAndDisconnect(kit).catch(() => undefined)
-            }
+            onClick={() => {
+              if (
+                locked.current ||
+                !window.confirm(
+                  "Switching accounts signs you out. Other MCP connections authorized in this session will lose refresh access. Continue?",
+                )
+              )
+                return;
+              locked.current = true;
+              setPending(true);
+              void signOutAndDisconnect(kit).catch(() => {
+                locked.current = false;
+                setPending(false);
+                setError("Couldn’t sign out. Try again.");
+              });
+            }}
           >
             Use another account
           </FootnoteLink>
         </SheetFootnote>
       </div>
-      {/* Outside the scroll area, so the choice is always reachable. */}
       <div className="flex shrink-0 flex-col gap-2 px-5 pb-5 pt-1">
         {error ? <SheetAlert>{error}</SheetAlert> : null}
         <AomiButton
           variant="primary"
           className="h-10 w-full"
-          disabled={pending || (!guest && !askModes.ready)}
+          disabled={pending || !clientId || (constrained && !askModes.ready)}
           onClick={() => void decide(true)}
         >
           Allow
         </AomiButton>
         <AomiButton
           className="h-10 w-full"
-          disabled={pending}
+          disabled={pending || !clientId}
           onClick={() => void decide(false)}
         >
           Deny

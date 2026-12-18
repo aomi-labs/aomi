@@ -11,6 +11,7 @@ import {
   AOMI_GRANT_BUDGET_CLAIM,
   AOMI_PRINCIPAL_CLASS_CLAIM,
   guestScopesFor,
+  OFFLINE_ACCESS_SCOPE,
   OPERATION_SCOPE,
   type GrantBudget,
   OWNER_SESSION,
@@ -214,8 +215,13 @@ async function oauthRequestPrincipal(
     throw new PrincipalError(401, "invalid_token", requiredScopes);
   }
   const granted = grantedScopes(claims, resource, ctx);
-  if (requiredScopes.some((scope) => !granted.includes(scope)))
-    throw new PrincipalError(403, "insufficient_scope", requiredScopes);
+  if (requiredScopes.some((scope) => !granted.includes(scope))) {
+    // A replacement MCP grant keeps refresh only if the caller already had it.
+    const renew = (policy.kind === "mcp" || policy.kind === "agentMcp") &&
+      granted.includes(OFFLINE_ACCESS_SCOPE);
+    throw new PrincipalError(403, "insufficient_scope",
+      renew ? [...requiredScopes, OFFLINE_ACCESS_SCOPE] : requiredScopes);
+  }
   const cnf = claims.cnf as { jkt?: unknown } | undefined;
   if (scheme?.toLowerCase() === "dpop" || typeof cnf?.jkt === "string") {
     const proof = request.headers.get("dpop");

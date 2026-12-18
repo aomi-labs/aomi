@@ -74,17 +74,17 @@ export const SESSIONS: readonly Session[] = [
       },
       {
         kind: "call",
-        text: 'aomi_chat { "chain_context": { "family": "evm", "chain_id": 8453 } }',
+        text: 'aomi_chat { "message": "Check my Base USDC balance and propose a yield deposit." }',
         delay: 700,
       },
-      { kind: "ret", text: "cursor c_7f2… · status processing", delay: 700 },
-      { kind: "call", text: "aomi_check", delay: 600 },
+      { kind: "ret", text: "session ses_7f2… · status processing", delay: 700 },
+      { kind: "call", text: 'aomi_read { "id": "ses_7f2…", "wait_ms": 5000 }', delay: 600 },
       {
         kind: "ret",
         text: "balance 2,000 USDC · selected Morpho Blue 4.62% net",
         delay: 900,
       },
-      { kind: "call", text: "aomi_check", delay: 600 },
+      { kind: "call", text: 'aomi_read { "id": "ses_7f2…", "wait_ms": 5000 }', delay: 600 },
       {
         kind: "ret",
         text: "status awaiting_action · act_91a supply 2,000 USDC → Morpho Blue · simulated",
