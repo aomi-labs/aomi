@@ -62,6 +62,7 @@ export function PillDropdown(input: {
     prefix?: string;
     align?: "start" | "end";
     optionIcon?: ReactNode;
+    searchLabel?: string;
     value: string;
     options: PillDropdownOption[];
     onChange: (id: string) => void;
