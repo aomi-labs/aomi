@@ -1,3 +1,4 @@
+import { Aomi } from "@aomi-labs/client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { trackOnboarding } from "@aomi-labs/app-kit/analytics";
 
@@ -30,13 +31,10 @@ export function usePortalOnboarding(guest: boolean, signedIn: boolean) {
     const controller = new AbortController();
     let expiry: number | undefined;
     const timeout = window.setTimeout(() => controller.abort(), 15000);
-    void fetch("/api/onboarding", {
-      credentials: "omit",
-      signal: controller.signal,
-    })
-      .then(async (response) => {
-        if (!response.ok) throw new Error();
-        const data: Opening = await response.json();
+    const client = new Aomi({ baseUrl: location.origin, guest: false });
+    void client.raw
+      .getPublicCatalog<Opening>("onboarding", { signal: controller.signal })
+      .then((data) => {
         const ttl = Date.parse(data.expiresAt) - Date.now();
         if (
           !(ttl > 0) ||

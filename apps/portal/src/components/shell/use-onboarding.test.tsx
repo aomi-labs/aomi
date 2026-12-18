@@ -32,7 +32,7 @@ it("only requests public ideas for opted-in guests and clears them after login",
     expect(hook.result.current?.suggestions).toEqual(suggestions.slice(0, 3)),
   );
   expect(fetch).toHaveBeenCalledWith(
-    "/api/onboarding",
+    location.origin + "/api/onboarding",
     expect.objectContaining({ credentials: "omit" }),
   );
   act(() => hook.result.current?.refresh());

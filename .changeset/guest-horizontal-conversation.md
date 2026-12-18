@@ -1,4 +1,5 @@
 ---
+"@aomi-labs/client": patch
 "@aomi-labs/widget": patch
 "@aomi-labs/react": patch
 ---
