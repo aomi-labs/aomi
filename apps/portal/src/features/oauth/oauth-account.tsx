@@ -59,7 +59,6 @@ export function OAuthAccount({
   const [methods, setMethods] = useState<Methods | null>();
   const [login, setLogin] = useState<Login>();
   const active = useRef<Login | undefined>(undefined);
-  const exchanging = useRef(false);
   const pending = useRef<ReturnType<typeof takeGoogle> | undefined>(undefined);
   const params = new URLSearchParams(query);
   const returning = params.get("aomi_login");
@@ -77,7 +76,7 @@ export function OAuthAccount({
       pending.current = takeGoogle(path, returning);
     void client
       .getAccount()
-      .then((result) => {
+      .then(async (result) => {
         window.clearTimeout(timer);
         if (!live) return;
         if (returning) {
@@ -100,6 +99,19 @@ export function OAuthAccount({
           }
           active.current = { method: "return", startedAt: performance.now() };
           setLogin(active.current);
+        } else if (appId && (!result.user || result.guest)) {
+          const config: Methods | null = await fetch(
+            `https://auth.privy.io/api/v1/apps/${encodeURIComponent(appId)}`,
+            {
+              headers: { "privy-app-id": appId },
+              referrerPolicy: "no-referrer",
+              signal: AbortSignal.timeout(10_000),
+            },
+          )
+            .then((response) => (response.ok ? response.json() : null))
+            .catch(() => null);
+          if (!live) return;
+          setMethods(config);
         }
         setAccount(result);
       })
@@ -114,34 +126,11 @@ export function OAuthAccount({
     };
   }, [appId, client, path, query, returning, revision]);
 
-  useEffect(() => {
-    if (!account || (account.user && !account.guest) || !appId || returning)
-      return;
-    let live = true;
-    void fetch(
-      `https://auth.privy.io/api/v1/apps/${encodeURIComponent(appId)}`,
-      {
-        headers: { "privy-app-id": appId },
-        referrerPolicy: "no-referrer",
-        signal: AbortSignal.timeout(10_000),
-      },
-    )
-      .then((response) => (response.ok ? response.json() : null))
-      .catch(() => null)
-      .then((config) => {
-        if (live) setMethods(config);
-      });
-    return () => {
-      live = false;
-    };
-  }, [appId, account, returning]);
-
   function finish(attempt: Login, outcome: "verified" | "failed") {
     performance.measure?.(`oauth.login.${outcome}`, {
       start: attempt.startedAt,
     });
     active.current = undefined;
-    exchanging.current = false;
     if (attempt.id) {
       takeGoogle(path, attempt.id);
       History.prototype.replaceState.call(
@@ -199,8 +188,7 @@ export function OAuthAccount({
     providerToken: string,
     tokenKind: string,
   ) {
-    if (active.current !== attempt || exchanging.current) return;
-    exchanging.current = true;
+    if (active.current !== attempt) return;
     try {
       const verify = async () => {
         const before = await client.getAccount();
@@ -303,15 +291,7 @@ export function OAuthAccount({
       </CatchBoundary>
     );
   }
-  if (
-    returning ||
-    account === undefined ||
-    (account &&
-      (!account.user || account.guest) &&
-      appId &&
-      methods === undefined)
-  )
-    return loading;
+  if (returning || account === undefined) return loading;
 
   return (
     <AomiWalletKitContextProvider
