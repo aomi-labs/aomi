@@ -923,7 +923,7 @@ export function useConsentAskModes(client: {
 }): {
     onChange: (next: ConsentWalletsState) => void;
     ready: boolean;
-    save: (key: string) => Promise<{
+    save: (key: string, signal?: AbortSignal) => Promise<{
         saved: boolean;
         note?: string;
     }>;
