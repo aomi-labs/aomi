@@ -64,7 +64,7 @@ Better Auth owns browser/device sessions. SIWE sign-in verifies an ERC-4361 mess
 
 Portal’s OAuth login and consent routes resolve the cookie through `GET /v1/account`
 before starting any wallet SDK. The sign-in sheet offers methods enabled by
-the Privy app and loads Privy only on selection. This login disables automatic
+the Privy app, leads with Google when enabled, and loads Privy only on selection. This login disables automatic
 Ethereum and Solana wallet creation. External wallets and Para recovery use the
 wallet picker on demand. A Google return carries a one-use nonce for a
 tab-local, expiring signed request. Privy validates its own OAuth state and the
