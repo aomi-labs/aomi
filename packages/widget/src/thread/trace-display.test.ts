@@ -31,6 +31,15 @@ import {
   wallet,
 } from "@/test/trace-fixtures";
 
+it("uses the code glyph for pending and previously recorded inline programs", () => {
+  expect(stepView("run_program", undefined, false).icon).toBe("glyph:code");
+  const display = { ...step("Checked", "balance"), icon: "glyph:agent" };
+  expect(stepView("run_program", display, true)).toMatchObject({
+    icon: "glyph:code",
+    title: display.title.done,
+  });
+});
+
 const steps = (displays: Display[], done = true) =>
   displays.map((display, index) => ({
     view: stepView(`tool_${index}`, display, done),

@@ -916,7 +916,7 @@ describe("WorkingAgent", () => {
   });
 });
 
-it("restores program steps from public results without echoing private arguments", () => {
+it("restores script workflow steps from public results without echoing private arguments", () => {
   const result = {
     status: "failed",
     agent_id: "program:call-1",
@@ -928,14 +928,14 @@ it("restores program steps from public results without echoing private arguments
   };
   const restored = transcriptAgent(result.agent_id, {
     type: "tool-call",
-    toolName: "run_program",
+    toolName: "run_workflow",
     toolCallId: "call-1",
     args: { program: "private program" },
     argsText: "{}",
     result,
   });
   expect(restored).toMatchObject({
-    label: "Run program",
+    label: "Run workflow",
     status: "failed",
     stagedCount: 1,
     steps: [

@@ -113,11 +113,14 @@ export const buildTraceItems = <
         });
         return;
       }
-      if (
-        part.toolName === "task" ||
-        part.toolName === "run_program" ||
-        part.toolName === "run_workflow"
-      ) {
+      if (part.toolName === "run_program") {
+        // Older chats emitted task events for inline programs. Keep the tool
+        // in place and suppress only the matching synthetic row.
+        for (const run of liveDelegations) {
+          if (run.callId === part.toolCallId) consumedRuns.add(run);
+        }
+      }
+      if (part.toolName === "task" || part.toolName === "run_workflow") {
         const resultAgentIds = taskResultAgentIds(part.result);
         const callId = part.toolCallId ?? `task-${i}`;
         // Batch children use <tool call>:<one-based index> on the wire.

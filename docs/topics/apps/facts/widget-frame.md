@@ -70,7 +70,8 @@ React chat widget and for first-party host composition.
   require a separate signing wallet with Instant access for Portal.
 - Chat runs show the workflow icon from the first progress event. Activity
   groups them under Workflows, with a separate Subagents group for ordinary
-  tasks. Both groups keep their own count and running status.
+  tasks. Both groups keep their own count and running status. Inline programs
+  appear as ordinary code steps in the working trace only.
 - The Portal passes `portfolio="api"` to `AomiFrame.Root`. Omitting the prop
   removes the Portfolio row. Opening Portfolio leaves
   the chat mounted, and choosing a chat brings it back. The Portal owns
