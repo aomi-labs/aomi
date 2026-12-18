@@ -250,6 +250,39 @@ describe.skipIf(!enabled)("canonical wallet login", () => {
       account.wallets.find((entry) => entry.address === agentAddress),
     ).toMatchObject({ id: agentId, kind: "agent", label: "Trading" });
 
+    // Once Aomi can't sign with it, no wallet list offers the address and its
+    // connection pairs are marked like an archived wallet's.
+    const heldBy = (provider: string) =>
+      pool.query(`update auth_providers set provider = $1 where id = $2`, [
+        provider,
+        identity.rows[0].id,
+      ]);
+    await pool.query(
+      `insert into account_connections (user_id, key, created_at, updated_at)
+       values ($1, 'oauth:c1', $2, $2)`,
+      [owner.userId, now],
+    );
+    await pool.query(
+      `insert into wallet_access
+         (user_id, connection_key, agent_wallet_id, lane, created_at, updated_at)
+       values ($1, 'oauth:c1', $2, 'instant', $3, $3)`,
+      [owner.userId, agentWalletId, now],
+    );
+    const { listConnectionSettings, listWalletsForUser } =
+      await import("./queries");
+    const pairs = async () =>
+      (await listConnectionSettings(owner.userId, pool))[0]?.wallets;
+    expect(await pairs()).toMatchObject([{ name: "Trading", archived: false }]);
+    await heldBy("para");
+    expect(
+      (await listWalletsForUser(owner.userId, pool)).map((row) => row.address),
+    ).not.toContain(agentAddress);
+    expect(await pairs()).toMatchObject([{ name: "Trading", archived: true }]);
+    await heldBy("privy");
+    await pool.query(`delete from account_connections where user_id = $1`, [
+      owner.userId,
+    ]);
+
     // The agent wallet's identity is no login: the SIWE wallet is the last factor.
     const siwe = await pool.query(
       `select id from public_keys where address = $1`,

@@ -326,7 +326,7 @@ describe("Agent wallets band", () => {
             family: "svm",
             address: SVM,
             wallet_id: "w_24",
-            operating_address: "Swig1111111111111111111111111111111111111111",
+            operating_address: "So11111111111111111111111111111111111111112",
           },
         ],
       }),
