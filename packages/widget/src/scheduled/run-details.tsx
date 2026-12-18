@@ -32,7 +32,7 @@ export function Disclosure({
           size={14}
         />
       </summary>
-      <div className="mt-3 grid gap-2.5">{children}</div>
+      <div className="mt-3 grid grid-cols-1 gap-2.5">{children}</div>
     </details>
   );
 }

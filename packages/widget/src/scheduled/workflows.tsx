@@ -132,7 +132,7 @@ export function Dialog({
         {children}
       </div>
       {actions && (
-        <footer className="border-aomi-border flex shrink-0 flex-wrap items-center justify-between gap-2 border-t px-4 py-3">
+        <footer className="border-aomi-border mt-auto flex shrink-0 flex-wrap items-center justify-between gap-2 border-t px-4 py-3">
           {actions}
         </footer>
       )}

@@ -972,7 +972,8 @@ it("only binds registry deployments on the chosen network and clears the token w
   fireEvent.click(await screen.findByText("USDC"));
   fireEvent.click(screen.getByText("Review"));
   const key = "eip155:1/0x" + "da".repeat(20);
-  expect(screen.getByText("USDC · " + key)).toBeTruthy();
+  expect(screen.getByText("USDC · Ethereum")).toBeTruthy();
+  expect(screen.getByText(key)).toBeTruthy();
   expect(screen.getByRole("dialog")).toBe(dialog);
   fireEvent.click(screen.getByText("Run now"));
   await waitFor(() =>
@@ -1009,7 +1010,8 @@ it("groups token deployments, binds only the selected network and preserves it w
   fireEvent.click(token);
   fireEvent.click(await screen.findByText("Base"));
   fireEvent.click(screen.getByText("Review"));
-  expect(screen.getByText("USDC · eip155:8453/" + address)).toBeTruthy();
+  expect(screen.getByText("USDC · Base")).toBeTruthy();
+  expect(screen.getByText("eip155:8453/" + address)).toBeTruthy();
   fireEvent.click(screen.getByText("Edit"));
   expect(screen.getByRole("button", { name: "asset" })).toHaveTextContent(
     "USDC on Base",
