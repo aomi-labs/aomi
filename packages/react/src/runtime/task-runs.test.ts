@@ -45,7 +45,11 @@ describe("selectTaskRuns", () => {
         result_preview: "ok",
         display: {
           icon: "glyph:search",
-          title: { running: "Getting a quote", done: "Got a quote", source: "host" },
+          title: {
+            running: "Getting a quote",
+            done: "Got a quote",
+            source: "host",
+          },
           phrase: { verb: "Got", noun: "a quote" },
           tier: 3,
           chips: [{ kind: "text", icon: "glyph:globe", label: "off-chain" }],
@@ -83,12 +87,58 @@ describe("selectTaskRuns", () => {
     });
   });
 
+  it("keeps the parent tool through child phases and recovers older workflows by call ID", () => {
+    const start = {
+      ...meta(1, "task_started"),
+      type: "task_started",
+      call_id: "call-1",
+      agent_id: "child",
+      label: "Brief",
+      agent: "aomi/main",
+      resumed: false,
+    } as const;
+    const runs = selectTaskRuns([
+      { ...start, tool_name: "run_workflow" },
+      {
+        ...meta(2, "task_phase"),
+        type: "task_phase",
+        call_id: start.call_id,
+        agent_id: start.agent_id,
+        agent: start.agent,
+        phase: "first_activity",
+        elapsed_ms: 10,
+        observed_at_ms: 20,
+      },
+    ]);
+    expect(runs.child).toMatchObject({
+      agent: "aomi/main",
+      toolName: "run_workflow",
+      status: "running",
+    });
+    const replay = selectTaskRuns([
+      start,
+      {
+        ...start,
+        ...meta(2, "task_started"),
+        type: "task_started",
+        agent_id: "other",
+        call_id: "call-2",
+      },
+      {
+        ...meta(3, "message"),
+        type: "message",
+        sender: "agent",
+        content: "",
+        tool_name: "run_workflow",
+        tool_call_id: "call-1",
+      },
+    ]);
+    expect(replay.child?.toolName).toBe("run_workflow");
+    expect(replay.other?.toolName).toBeUndefined();
+  });
+
   it("reads replayed production events that name the agent app", () => {
-    const started = (
-      sequence: number,
-      agent_id: string,
-      app: string,
-    ): Event =>
+    const started = (sequence: number, agent_id: string, app: string): Event =>
       ({
         ...meta(sequence, "task_started"),
         type: "task_started",

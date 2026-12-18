@@ -291,6 +291,7 @@ export type TaskRunState = {
     turnId?: string;
     agentId: string;
     callId: string;
+    toolName?: string;
     label: string;
     agent: string;
     status: TaskRunStatus;

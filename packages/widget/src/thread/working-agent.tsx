@@ -472,14 +472,16 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
   const status = run?.status ?? fallback.status;
   const live = status === "running";
   const workflow =
-    tool?.toolName === "run_workflow" || run?.agent === "workflow";
+    tool?.toolName === "run_workflow" ||
+    run?.toolName === "run_workflow" ||
+    run?.agent === "workflow";
   // Only program and workflow runs render their notes as replies.
   const program = workflow || fallback.agent !== "" || run?.agent === "program";
   const label =
     asText(asRecord(tool?.result)?.workflow_name) ||
     asText(run?.label) ||
     fallback.label ||
-    "Subagent";
+    (workflow ? "Run workflow" : "Subagent");
 
   const stagedCount = run?.stagedCount ?? fallback.stagedCount ?? 0;
   // Resolve each simulation in isolation. Its movements stay with the

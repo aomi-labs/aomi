@@ -36,6 +36,8 @@ export type TaskRunState = {
   turnId?: string;
   agentId: string;
   callId: string;
+  /** Parent tool, available before its result for new runs. */
+  toolName?: string;
   label: string;
   /** The agent's `publisher/name`; empty until its first task event. */
   agent: string;
@@ -123,6 +125,13 @@ export function selectTaskRuns(
       .slice(Math.max(0, start))
       .filter((event) => !turnId || event.turn_id === turnId);
   }
+  // Older task_started events only identify the child. Recover the parent
+  // tool by call ID when its result is present in the transcript.
+  const tools = new Map<string, string>();
+  for (const event of scopedEvents) {
+    if (event.type === "message" && event.tool_call_id && event.tool_name)
+      tools.set(event.tool_call_id, event.tool_name);
+  }
   const seenInvocations = new Set<string>();
   return scopedEvents
     .filter(isTaskEvent)
@@ -145,6 +154,7 @@ export function selectTaskRuns(
           runs[event.agent_id] = {
             ...current,
             callId: event.call_id,
+            toolName: event.tool_name ?? tools.get(event.call_id),
             label: event.label ?? "",
             agent: taskAgent(event),
             startedAt: parseTimestamp(event.occurred_at),

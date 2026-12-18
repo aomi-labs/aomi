@@ -2,6 +2,7 @@ import { act, fireEvent, render } from "@testing-library/react";
 import type { ToolCallMessagePart } from "@assistant-ui/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { FlowArrowIcon } from "@/icons/ui-icons";
 import { ChatViewContext } from "../../../react/src/state/use-chat-view";
 import { createChatViewStore } from "../../../react/src/state/chat-view-store";
 import type { TaskRunState } from "@aomi-labs/react";
@@ -124,6 +125,28 @@ describe("WorkingAgent", () => {
     expect(header).toHaveTextContent("Done");
     expect(header).not.toHaveTextContent("Failed");
   });
+
+  it.each(["aomi/main", "program"])(
+    "shows the workflow glyph before %s returns a result",
+    (agent) => {
+      const run = makeRun({ agent, label: "Brief", toolName: "run_workflow" });
+      const { container } = render(
+        <WorkingAgent
+          viewKey={run.callId}
+          agentId={run.agentId}
+          run={run}
+          active
+          animate={false}
+        />,
+      );
+      const arrow = render(<FlowArrowIcon />).container.querySelector("svg")!;
+      const row = rowOf(container);
+      expect(row).toHaveTextContent("Brief");
+      expect(row.querySelector(".aui-working-agent-bot")?.innerHTML).toBe(
+        arrow.innerHTML,
+      );
+    },
+  );
 
   it("starts collapsed while the run is live", () => {
     const { container } = render(

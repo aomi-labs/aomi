@@ -7,6 +7,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FlowArrowIcon, RobotIcon } from "@/icons/ui-icons";
 import { testIds } from "@/test-ids";
 import type { CommitView, Event } from "@aomi-labs/client";
 import { action, runtime, simulation } from "./test-fixtures";
@@ -666,6 +667,55 @@ describe("active transaction presentation", () => {
       expect(screen.getByText("$2,502.20 USD").tagName).toBe("STRONG");
     }
     expect(screen.queryByText(/\*\*\$2,502/)).not.toBeInTheDocument();
+  });
+
+  it("groups live workflows separately from subagents even when they share an agent", () => {
+    runtime.pendingActions = [];
+    const start = {
+      agent: "aomi/main",
+      type: "task_started",
+      event_id: "start",
+      sequence: 1,
+      turn_id: "turn-1",
+      occurred_at: 1,
+      call_id: "call-1",
+      agent_id: "child",
+      label: "Brief",
+      tool_name: "run_workflow",
+      resumed: false,
+    } as const;
+    runtime.events = [start];
+    const { rerender } = render(<ActivitySidebar />);
+    expect(screen.queryByRole("button", { name: "Subagents" })).toBeNull();
+    const workflows = within(screen.getByRole("region", { name: "Workflows" }));
+    const arrow = render(<FlowArrowIcon />).container.querySelector("svg")!;
+    expect(
+      workflows.getByRole("button", { name: /Brief/ }).querySelector("svg")
+        ?.innerHTML,
+    ).toBe(arrow.innerHTML);
+    runtime.events = [
+      start,
+      {
+        ...start,
+        tool_name: "task",
+        call_id: "call-2",
+        event_id: "start-2",
+        sequence: 2,
+        agent_id: "other",
+        label: "Research",
+      },
+    ];
+    rerender(<ActivitySidebar />);
+    const agents = within(screen.getByRole("region", { name: "Subagents" }));
+    expect(agents.queryByText("Brief")).toBeNull();
+    const robot = render(<RobotIcon />).container.querySelector("svg")!;
+    expect(
+      agents.getByRole("button", { name: /Research/ }).querySelector("svg")
+        ?.innerHTML,
+    ).toBe(robot.innerHTML);
+    fireEvent.click(screen.getByRole("button", { name: "Workflows" }));
+    expect(workflows.getByText("1 working")).toBeInTheDocument();
+    expect(agents.getByRole("status", { name: "Working" })).toBeInTheDocument();
   });
 
   it("shows a spinner instead of Working text for an active subagent", () => {

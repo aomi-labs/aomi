@@ -23,7 +23,7 @@ import {
   type RefObject,
 } from "react";
 import { CaretDownIcon, CircleNotchIcon, XIcon } from "@/icons/ui-icons";
-import { useAomiRuntime } from "@aomi-labs/react";
+import { useAomiRuntime, type TaskRunState } from "@aomi-labs/react";
 import {
   projectCommitLifecycle,
   reviewEligibility,
@@ -252,6 +252,7 @@ function ActivitySidebarContent() {
   );
   const hasActivity = Boolean(
     activity.agents.length ||
+    activity.workflows.length ||
     activity.packages.length ||
     activity.transactions.length ||
     activity.history.length ||
@@ -327,9 +328,6 @@ function ActivitySidebarContent() {
       ) : null}
     </>
   );
-  const runningAgents = activity.agents.filter(
-    (agent) => agent.status === "running",
-  ).length;
   const failedHistory = history.filter((tx) => {
     const state = transactionProgress(tx);
     return !state.rejected && state.failed;
@@ -345,37 +343,8 @@ function ActivitySidebarContent() {
           <ActivePackages ids={activity.packages} />
         </Group>
       )}
-      {activity.agents.length > 0 && (
-        <Group
-          title="Subagents"
-          count={activity.agents.length}
-          summary={
-            runningAgents > 0 ? (
-              <span className="inline-flex items-center gap-1.5">
-                <CircleNotchIcon
-                  className="size-3.5 animate-spin motion-reduce:animate-none"
-                  aria-hidden="true"
-                />
-                {runningAgents} working
-              </span>
-            ) : undefined
-          }
-        >
-          <ShowSome
-            noun="subagents"
-            limit={2}
-            items={[...activity.agents]
-              .sort(
-                (a, b) =>
-                  Number(b.status === "running") -
-                  Number(a.status === "running"),
-              )
-              .map((agent) => (
-                <SubagentRow key={agent.agentId} agent={agent} />
-              ))}
-          />
-        </Group>
-      )}
+      <RunGroup title="Workflows" runs={activity.workflows} />
+      <RunGroup title="Subagents" runs={activity.agents} />
       {policy.changes.length > 0 && (
         <Group title="Review policy change" count={policy.changes.length}>
           <div className="flex flex-col gap-3">
@@ -830,6 +799,49 @@ function usePanelFit(
     return () => observer.disconnect();
   }, [railRef, enabled, toSign]);
   return enabled ? fit : FULL;
+}
+
+function RunGroup({
+  title,
+  runs,
+}: {
+  title: "Workflows" | "Subagents";
+  runs: TaskRunState[];
+}) {
+  if (!runs.length) return null;
+  const running = runs.filter((run) => run.status === "running").length;
+  return (
+    <Group
+      title={title}
+      count={runs.length}
+      summary={
+        running > 0 ? (
+          <span className="inline-flex items-center gap-1.5">
+            <CircleNotchIcon
+              className="size-3.5 animate-spin motion-reduce:animate-none"
+              aria-hidden="true"
+            />
+            {running} working
+          </span>
+        ) : undefined
+      }
+    >
+      <ShowSome
+        noun={title.toLowerCase()}
+        limit={2}
+        items={runs
+          .map((agent, index) => ({ agent, index }))
+          .sort(
+            (a, b) =>
+              Number(b.agent.status === "running") -
+              Number(a.agent.status === "running"),
+          )
+          .map(({ agent, index }) => (
+            <SubagentRow key={agent.agentId} agent={agent} index={index} />
+          ))}
+      />
+    </Group>
+  );
 }
 
 function Group({
