@@ -271,7 +271,7 @@ function PagedTranscript({
         )}
       />
       <header className="relative grid shrink-0 grid-cols-[1fr_auto_1fr] items-center px-5 py-3 md:px-9 md:py-5">
-        <AomiLogo className="text-xl md:text-2xl" />
+        <AomiLogo className="type-title md:type-title-page" />
         {latest > 0 && (
           <nav
             aria-label="Conversation history"
