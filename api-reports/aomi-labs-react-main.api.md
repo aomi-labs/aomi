@@ -289,6 +289,7 @@ export const SUPPORTED_CHAINS: ChainInfo[];
 export type TaskRunState = {
     agentId: string;
     callId: string;
+    toolName?: string;
     label: string;
     agent: string;
     status: TaskRunStatus;

@@ -5,6 +5,7 @@ import { useState } from "react";
 import {
   CheckIcon,
   CircleNotchIcon,
+  FlowArrowIcon,
   RobotIcon,
   WarningCircleIcon,
 } from "@/icons/ui-icons";
@@ -28,7 +29,10 @@ export function SubagentRow({
       ? "This task stopped when the request reached its allowance."
       : agent.message;
   const hasMessage = Boolean(message?.trim());
-  const label = agent.label || agent.agent || "Subagent";
+  const workflow = agent.toolName === "run_workflow";
+  const Icon = workflow ? FlowArrowIcon : RobotIcon;
+  const label =
+    agent.label || (workflow ? "Run workflow" : agent.agent || "Subagent");
   const status =
     agent.status === "completed"
       ? "Completed"
@@ -53,11 +57,11 @@ export function SubagentRow({
           hasMessage ? "cursor-pointer" : "cursor-default",
         )}
       >
-        <RobotIcon
+        <Icon
           aria-hidden="true"
           className={cn(
             "size-4 shrink-0",
-            index % 2 ? "text-pink-500" : "text-aomi-accent",
+            !workflow && index % 2 ? "text-pink-500" : "text-aomi-accent",
           )}
         />
         <span className="type-meta min-w-0 flex-1 truncate" title={label}>
