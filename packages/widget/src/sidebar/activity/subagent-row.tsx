@@ -3,7 +3,6 @@
 import { cn } from "@/lib/cn";
 import { useState } from "react";
 import {
-  CheckIcon,
   CircleNotchIcon,
   RobotIcon,
   WarningCircleIcon,
@@ -94,16 +93,11 @@ function SubagentStatus({
       title={label}
       className={cn(
         "grid size-5 shrink-0 place-items-center",
-        status === "completed"
-          ? "text-aomi-success"
-          : status === "failed"
-            ? "text-aomi-danger"
-            : "text-aomi-muted",
+        status === "failed" ? "text-aomi-danger" : "text-aomi-muted",
       )}
     >
-      {status === "completed" ? (
-        <CheckIcon aria-hidden="true" className="size-4" />
-      ) : status === "running" ? (
+      {/* A finished agent needs no mark, as in the working trace. */}
+      {status === "completed" ? null : status === "running" ? (
         <CircleNotchIcon
           aria-hidden="true"
           className="size-4 animate-spin motion-reduce:animate-none"
