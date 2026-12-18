@@ -829,11 +829,10 @@ function RunGroup({
       <ShowSome
         noun={title.toLowerCase()}
         limit={2}
-        items={runs
+        items={[...runs]
           .sort(
             (a, b) =>
-              Number(b.status === "running") -
-              Number(a.status === "running"),
+              Number(b.status === "running") - Number(a.status === "running"),
           )
           .map((agent) => (
             <SubagentRow key={agent.agentId} agent={agent} />

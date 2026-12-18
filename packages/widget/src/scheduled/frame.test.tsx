@@ -713,7 +713,17 @@ it.each(["Time", "Condition"])(
   "binds the selected agent wallet after checking Portal Instant access for %s",
   async (trigger) => {
     const address = "0x" + "ab".repeat(20);
+    const destination = "0x" + "cd".repeat(20);
     runtime.walletRows = [
+      {
+        address: destination,
+        kind: "embedded",
+        linked: true,
+        linkedWalletId: 6,
+        label: "Savings",
+        capability: "read",
+        family: "evm",
+      },
       {
         address,
         kind: "agent",
@@ -749,13 +759,18 @@ it.each(["Time", "Condition"])(
       fireEvent.click(await screen.findByText("Use condition"));
       fireEvent.click(screen.getByRole("radio", { name: "Once" }));
     }
-    expect(screen.getByRole("radio", { name: "Automatic" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "wallet" }));
-    fireEvent.click(await screen.findByText("Trading wallet"));
+    fireEvent.click(await screen.findByText("Savings"));
     await waitFor(() =>
       expect(screen.getByRole("radio", { name: "Automatic" })).toBeEnabled(),
     );
     fireEvent.click(screen.getByRole("radio", { name: "Automatic" }));
+    fireEvent.click(screen.getByText("Review"));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Choose an agent wallet",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Signing wallet" }));
+    fireEvent.click(await screen.findByText("Trading wallet"));
     fireEvent.click(screen.getByText("Review"));
     expect(runtime.account.scheduleWorkflow).not.toHaveBeenCalled();
     fireEvent.click(await screen.findByText("Enable and save"));
@@ -764,7 +779,7 @@ it.each(["Time", "Condition"])(
         workflow.id,
         expect.objectContaining({
           version: 2,
-          inputs: { wallet: address },
+          inputs: { wallet: destination },
           wallet: address,
           permission: "automatic",
           ...(trigger === "Condition"
@@ -814,27 +829,12 @@ it("confirms removal of the inspected version and explains what happens to sched
   );
 });
 
-it("requires an explicit write wallet for approval and hides automatic signing on instructions", async () => {
-  const address = "0x" + "cd".repeat(20);
-  runtime.walletRows = [
-    {
-      address,
-      kind: "embedded",
-      linked: true,
-      linkedWalletId: 5,
-      label: "Trading wallet",
-      capability: "write",
-      family: "evm",
-    },
-  ];
+it("allows approval without a wallet input on instruction workflows", async () => {
   runtime.account.scheduleWorkflow.mockResolvedValue({ id: "job" });
-  openWorkflows({ ...workflow, inputs: [{ name: "wallet", type: "wallet" }] });
+  openWorkflows({ ...workflow, inputs: [] });
   fireEvent.click(await screen.findByText(workflow.name));
   fireEvent.click(await screen.findByText("Schedule"));
   expect(screen.queryByRole("radio", { name: "Automatic" })).toBeNull();
-  expect(screen.getByRole("radio", { name: "Ask first" })).toBeDisabled();
-  fireEvent.click(screen.getByRole("button", { name: "wallet" }));
-  fireEvent.click(await screen.findByText("Trading wallet"));
   fireEvent.click(screen.getByRole("radio", { name: "Ask first" }));
   fireEvent.click(screen.getByText("Review"));
   expect(runtime.account.wallets.agentWallets).not.toHaveBeenCalled();
@@ -842,12 +842,52 @@ it("requires an explicit write wallet for approval and hides automatic signing o
   await waitFor(() =>
     expect(runtime.account.scheduleWorkflow).toHaveBeenCalledWith(
       workflow.id,
-      expect.objectContaining({
-        wallet: address,
-        inputs: { wallet: address },
-        permission: "ask",
-      }),
+      expect.objectContaining({ inputs: {}, permission: "ask" }),
     ),
+  );
+  expect(runtime.account.scheduleWorkflow.mock.calls[0][1]).not.toHaveProperty(
+    "wallet",
+  );
+});
+
+it("keeps source and destination independent when running from the button", async () => {
+  const source = "0x" + "cd".repeat(20);
+  const destination = "0x" + "de".repeat(20);
+  runtime.walletRows = [source, destination].map((address, i) => ({
+    address,
+    kind: "embedded",
+    linked: true,
+    linkedWalletId: i + 5,
+    label: i ? "Savings" : "Trading",
+    capability: i ? "read" : "write",
+    family: "evm",
+  }));
+  runtime.account.runWorkflow.mockResolvedValue({ id: "run" });
+  openWorkflows({
+    ...workflow,
+    inputs: [
+      { name: "source", type: "wallet" },
+      { name: "destination", type: "wallet" },
+    ],
+  });
+  fireEvent.click(await screen.findByText(workflow.name));
+  fireEvent.click(await screen.findByText("Run now"));
+  for (const [name, label] of [
+    ["source", "Trading"],
+    ["destination", "Savings"],
+  ]) {
+    fireEvent.click(screen.getByRole("button", { name }));
+    fireEvent.click(await screen.findByText(label));
+  }
+  fireEvent.click(screen.getByRole("radio", { name: "Ask first" }));
+  fireEvent.click(screen.getByText("Review"));
+  fireEvent.click(await screen.findByText("Run now"));
+  await waitFor(() =>
+    expect(runtime.account.runWorkflow).toHaveBeenCalledWith(workflow.id, {
+      version: 2,
+      inputs: { source, destination },
+      permission: "ask",
+    }),
   );
 });
 
