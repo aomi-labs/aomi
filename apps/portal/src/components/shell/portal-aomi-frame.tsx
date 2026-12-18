@@ -425,8 +425,9 @@ export function PortalAomiFrame() {
     clearThreadUrl: false,
   }));
   const requestedAgent = useRequestedAgentConfig();
+  const guided = Boolean(requestedAgent.guided);
   const onboarding = usePortalOnboarding(
-    account !== undefined && account?.kind !== "user" && !requestedAgent.agent,
+    guided && account !== undefined && account?.kind !== "user",
     account?.kind === "user",
   );
   const lockedAgent = requestedAgent.locked ? requestedAgent.agent : null;
@@ -647,10 +648,11 @@ export function PortalAomiFrame() {
             // Until the URL is read, or while its chat is confirmed, a reload
             // shows nothing instead of flashing the new-chat screen.
             opening={
-              urlNavigation.navigating &&
-              (!urlNavigation.target ||
-                urlNavigation.target.page === "portfolio" ||
-                !!urlNavigation.target.thread)
+              (guided && account === undefined) ||
+              (urlNavigation.navigating &&
+                (!urlNavigation.target ||
+                  urlNavigation.target.page === "portfolio" ||
+                  !!urlNavigation.target.thread))
             }
           />
           <SvmWalletBindingGate />

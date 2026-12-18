@@ -8,12 +8,7 @@ const empty: Suggestion[] = [];
 const onAdvance = () => trackOnboarding("advance");
 const onSuggestion = () => trackOnboarding("suggestion");
 
-export function usePortalOnboarding(guest: boolean, signedIn: boolean) {
-  const [optIn, setOptIn] = useState(false);
-  useEffect(() => {
-    setOptIn(new URLSearchParams(location.search).get("onboarding") === "1");
-  }, []);
-  const enabled = guest && optIn;
+export function usePortalOnboarding(enabled: boolean, signedIn: boolean) {
   const viewed = useRef(false);
   const [opening, setOpening] = useState<Opening>();
   const [revision, reload] = useState(0);
