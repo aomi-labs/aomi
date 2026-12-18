@@ -1,7 +1,9 @@
+import { getPool } from "@aomi-labs/account";
 import {
   BETTER_AUTH_OAUTH_PROVIDER_VERSION,
   handleWalletAuthRequest,
   aomiOAuthResources,
+  agentMcpName,
   guestScopesForAomiResource,
   hashOAuthClientId,
   listManagedWidgetOrigins,
@@ -70,15 +72,45 @@ export async function handleBetterAuth(request: Request, ctx: PortalContext): Pr
   request = policy.request;
   if (request.method === "POST" && path.endsWith("/oauth2/consent")) {
     const session = await auth.api.getSession({ headers: request.headers });
+    const body = await request.clone().json().catch(() => null) as Record<string, unknown> | null;
+    const oauthQuery = typeof body?.oauth_query === "string" ? new URLSearchParams(body.oauth_query) : null;
+    if (!oauthQuery || typeof body?.accept !== "boolean")
+      return Response.json({ error: "invalid_request" }, { status: 400 });
+    const consentResources = oauthQuery.getAll("resource");
+    // Only the persisted restrictions for this account and client count.
+    // Better Auth still verifies the signed request before issuing a code.
+    if (session && body.accept) {
+      const agent = consentResources.map((resource) => agentMcpName(resource)).find(Boolean);
+      const ask = oauthQuery.getAll("mode").includes("ask");
+      if (agent || ask) {
+        const clientId = oauthQuery.get("client_id");
+        const check = await auth.handler(new Request(new URL("/api/auth/oauth2/public-client-prelogin", request.url), {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ client_id: clientId, oauth_query: body.oauth_query }),
+        }));
+        if (!check.ok) return check;
+        if (oauthQuery.getAll("client_id").length !== 1 || consentResources.length > 1)
+          return Response.json({ error: "invalid_request" }, { status: 400 });
+        const { rows } = await getPool().query(
+          `select 1 from account_connections c
+             join auth_providers p on p.user_id = c.user_id
+             left join agents a on a.id = c.agent_id
+            where p.provider = 'betterauth' and p.issuer_environment = 'aomi'
+              and p.tenant_id = 'portal' and p.subject = $1 and c.key = $2
+              and ($3::text is null or a.publisher || '/' || a.name = $3)
+              and (not $4::boolean or c.ask_only)`,
+          [session.user.id, `oauth:${clientId}`, agent ?? null, ask],
+        );
+        if (!rows.length)
+          return Response.json({ error: "wallet_policy_required" }, { status: 409 });
+      }
+    }
     if (session?.user.isAnonymous === true) {
-      const body = (await request
-        .clone()
-        .json()
-        .catch(() => null)) as Record<string, unknown> | null;
-      const requested = String(body?.scope ?? "")
+      const requested = String(body.scope ?? "")
         .split(/\s+/)
         .filter(Boolean);
-      if (!body || requested.length === 0) {
+      if (requested.length === 0) {
         return Response.json(
           {
             error: "invalid_request",
@@ -88,11 +120,6 @@ export async function handleBetterAuth(request: Request, ctx: PortalContext): Pr
           { status: 400 },
         );
       }
-      const oauthQuery =
-        typeof body.oauth_query === "string"
-          ? new URLSearchParams(body.oauth_query)
-          : null;
-      const consentResources = oauthQuery?.getAll("resource") ?? [];
       const oidcOnly =
         consentResources.length === 0 &&
         requested.includes("openid") &&

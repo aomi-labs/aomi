@@ -19,6 +19,7 @@ vi.mock("@/lib/navigation", () => ({
 vi.mock("@aomi-labs/widget/host-composition", async (original) => ({
   ...(await original<typeof import("@aomi-labs/widget/host-composition")>()),
   useAomiWalletKit: () => ({
+    accountWallets: [],
     accountUser: { id: "1", email: "me@example.com" },
     signOutAccount: mocks.signOut,
   }),
@@ -71,7 +72,7 @@ function walletServer(wallets: unknown[] = [], firstFailure?: Response) {
       const url = String(input);
       if (url.includes("/oauth2/consent")) return consent();
       if (init?.method === "PUT") {
-        expect(consent).toHaveBeenCalledOnce();
+        expect(consent).not.toHaveBeenCalled();
         expect(url).toContain(
           "/v1/account/connections/oauth%3Acodex-mcp/wallets",
         );
@@ -113,6 +114,17 @@ describe("OAuthConsentClient", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.useRealTimers();
+  });
+
+  it("explains zero-wallet access without provisioning or promising signing", () => {
+    mocks.search = SEARCH.replace("+aomi%3Aexecute", "");
+    render(<ConsentSheet {...verified} name="Claude" />);
+    expect(screen.getByText("No wallet needed")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Claude can read and plan now/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Let Aomi sign/)).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it("names the client and words its scopes plainly", () => {
@@ -332,7 +344,7 @@ describe("OAuthConsentClient", () => {
     expect(consentAgent(null)).toBeUndefined();
   });
 
-  it("locks an agent's client to its wallet on an Ask-only link, then writes the pairs after the grant", async () => {
+  it("locks an agent's client to its wallet on an Ask-only link, and saves the pairs before the grant", async () => {
     mocks.search = agentQuery + "&mode=ask";
     const { writes } = walletServer();
     render(<ConsentSheet {...verified} name="Codex" />);
@@ -384,11 +396,12 @@ describe("OAuthConsentClient", () => {
     await screen.findByText("Your wallets");
     fireEvent.click(await allowButton());
     expect(
-      await screen.findByText("Wallet settings didn’t save"),
+      await screen.findByText(/Wallet settings didn’t save/),
     ).toBeInTheDocument();
     expect(screen.queryByText(/is connected|Return to Codex/)).toBeNull();
     expect(assign).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(consent).not.toHaveBeenCalled();
+    fireEvent.click(await allowButton());
     await waitFor(() =>
       expect(assign).toHaveBeenCalledWith("https://codex.test"),
     );

@@ -76,8 +76,9 @@ OAuth clients to Ask on Aomi and keeps existing modes, including Instant.
 For execution access, expanding Review wallet approvals reads current agent
 wallet modes without saving changes or blocking the decision.
 Agent-specific and Ask-only requests wait for wallet settings to load and save
-before Portal returns the callback. A failed write can be retried without
-resubmitting consent. A lost consent response requires a new request from the
+before Portal submits consent. Edge checks the signed request and the account’s
+stored client restrictions before issuing a code. A failed write leaves consent
+unsubmitted. A saved policy stays in effect if the later handoff fails. A lost consent response requires a new request from the
 client. To check a connection without trading, call `aomi_wallet` with `{}`.
 An empty wallet list is valid.
 

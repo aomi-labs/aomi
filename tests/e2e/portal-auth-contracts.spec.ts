@@ -1,3 +1,4 @@
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Locator } from "@playwright/test";
 import {
@@ -520,3 +521,101 @@ function screenshot() {
     stylePath: fileURLToPath(new URL("./visual-stable.css", import.meta.url)),
   };
 }
+
+// A loopback public client follows the browser callback. Its token and MCP
+// calls use an isolated request context, never the Portal's signed-in cookies.
+test("MCP consent reuses the Aomi session through PKCE and the first wallet read", async ({
+  page,
+  request,
+}) => {
+  const { wallet } = await signInThroughUi(page, {
+    family: "evm",
+    pageOrigin: portalOrigin,
+    challengeOrigin: portalOrigin,
+    privateKeys: [keys.evm[0]!],
+  });
+  const account = await portalAccount(page);
+  const auth = portalOrigin + "/api/auth/oauth2";
+  const resource = portalOrigin + "/v1/mcp";
+  const redirect = "http://127.0.0.1:43199/callback";
+  const scope = "aomi:read offline_access";
+  const registration = await request.post(auth + "/register", {
+    data: {
+      client_name: "MCP browser fixture",
+      application_type: "native",
+      token_endpoint_auth_method: "none",
+      grant_types: ["authorization_code", "refresh_token"],
+      response_types: ["code"],
+      redirect_uris: [redirect],
+      scope,
+    },
+  });
+  expect(registration.status()).toBe(201);
+  const { client_id } = await registration.json();
+  const verifier = randomBytes(48).toString("base64url");
+  const state = randomUUID();
+  const query = new URLSearchParams({
+    client_id,
+    resource,
+    scope,
+    state,
+    redirect_uri: redirect,
+    response_type: "code",
+    code_challenge_method: "S256",
+    code_challenge: createHash("sha256").update(verifier).digest("base64url"),
+  });
+  await page.route(redirect + "?**", (route) =>
+    route.fulfill({ body: "Callback received" }),
+  );
+  await page.goto(auth + "/authorize?" + query, {
+    waitUntil: "domcontentloaded",
+  });
+  await expect(
+    page.getByRole("heading", { name: "Allow MCP browser fixture?" }),
+  ).toBeVisible();
+  await expect(page.getByText("Continue with Google")).toHaveCount(0);
+  await page.getByRole("button", { name: "Allow", exact: true }).click();
+  await page.waitForURL(redirect + "?**");
+  const callback = new URL(page.url()).searchParams;
+  expect(callback.get("state")).toBe(state);
+  expect(wallet.signatureCount).toBe(1);
+  const exchange = await request.post(auth + "/token", {
+    form: {
+      grant_type: "authorization_code",
+      client_id,
+      resource,
+      redirect_uri: redirect,
+      code: callback.get("code")!,
+      code_verifier: verifier,
+    },
+  });
+  expect(exchange.status()).toBe(200);
+  const token = await exchange.json();
+  expect(typeof token.refresh_token).toBe("string");
+  const read = await request.post(resource, {
+    headers: {
+      authorization: `Bearer ${token.access_token}`,
+      accept: "application/json, text/event-stream",
+    },
+    data: {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: { name: "aomi_wallet", arguments: {} },
+    },
+  });
+  expect(read.status()).toBe(200);
+  expect(await read.json()).toMatchObject({
+    id: 1,
+    result: { content: [{ text: "Wallets loaded" }] },
+  });
+  const calls = (await upstreamRecords()).filter(
+    ({ path }) => path === "/v1/mcp",
+  );
+  expect(calls).toHaveLength(1);
+  expect(calls[0]?.principal).toMatchObject({
+    sub: account.user!.id,
+    client_id,
+    auth_source: "oauth",
+  });
+});

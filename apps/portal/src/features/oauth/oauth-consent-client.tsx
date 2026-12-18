@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useDisplayQuery } from "@aomi-labs/react";
-import { CheckIcon } from "@aomi-labs/widget/icons";
+import { CheckIcon, UserCheckIcon, WalletIcon } from "@aomi-labs/widget/icons";
 import { useSearchParams } from "@/lib/navigation";
 import {
   AomiButton,
@@ -8,6 +8,9 @@ import {
   ConsentWallets,
   ConnectionMark,
   FootnoteLink,
+  ListGroup,
+  ListRow,
+  SectionHeader,
   SheetAlert,
   SheetFootnote,
   SheetHeader,
@@ -34,6 +37,7 @@ const READ = "Read your chats, Builds, wallets and rules";
 /** The budget a spending MCP grant carries; the server's copy is `mcpGrantBudget` (`@aomi-labs/account/policy`). */
 const BUDGET =
   "Spend up to $20 of your credits per UTC day across this app’s API and MCP requests";
+const SIGN = "Let Aomi sign and send Builds within your wallet rules";
 const ACT = [
   READ,
   "Chat with Aomi and change wallet settings or ask for rule changes",
@@ -45,10 +49,7 @@ const ACT = [
 const SCOPE_LINES: Record<string, string[]> = {
   "aomi:read": [READ],
   "aomi:act": ACT,
-  "aomi:execute": [
-    ...ACT,
-    "Let Aomi sign and send Builds within your wallet rules",
-  ],
+  "aomi:execute": [...ACT, SIGN],
   "payments:submit": ["Pay for its own requests"],
   "account:packages:read": ["See your packages and their state"],
   "account:packages:write": ["Turn packages on or off and add private ones"],
@@ -164,7 +165,6 @@ function WalletApprovals({
 
 type Outcome =
   | { kind: "restart"; title: string }
-  | { kind: "unsaved"; redirect: string }
   | { kind: "return"; redirect: string; note?: string };
 
 export function ConsentSheet({
@@ -208,13 +208,6 @@ export function ConsentSheet({
     }
   };
 
-  const saveWallets = async (redirect: string) => {
-    const { saved, note } = await askModes.save(connectionKey);
-    if (saved) return handBack(redirect, note);
-    setOutcome({ kind: "unsaved", redirect });
-    setPending(false);
-  };
-
   const verified = verification === "verified";
   const decide = async (accept: boolean) => {
     const signal = controller.current?.signal;
@@ -227,6 +220,25 @@ export function ConsentSheet({
     locked.current = true;
     setPending(true);
     performance.mark?.(accept ? "aomi:oauth-allow" : "aomi:oauth-deny");
+    let note: string | undefined;
+    if (accept && constrained) {
+      const expires = Number(params.get("exp"));
+      if (expires && expires * 1000 <= Date.now()) {
+        setOutcome({ kind: "restart", title: "This link expired" });
+        return;
+      }
+      const result = await askModes.save(connectionKey);
+      if (signal.aborted) return;
+      if (!result.saved) {
+        locked.current = false;
+        setPending(false);
+        setError(
+          "Wallet settings didn’t save. Check your connection and try again.",
+        );
+        return;
+      }
+      note = result.note;
+    }
     const response = await fetch("/api/auth/oauth2/consent", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -248,21 +260,12 @@ export function ConsentSheet({
       });
       return;
     }
-    if (!accept || !constrained) return handBack(redirect);
-    const callback = URL.parse(redirect)?.searchParams;
-    if (callback?.has("error") && !callback.has("code"))
-      return handBack(redirect);
-    await saveWallets(redirect);
+    handBack(redirect, note);
   };
 
   if (outcome) {
-    const retry = outcome.kind === "unsaved";
     const title =
-      outcome.kind === "restart"
-        ? outcome.title
-        : retry
-          ? "Wallet settings didn’t save"
-          : `Returning to ${name}`;
+      outcome.kind === "restart" ? outcome.title : `Returning to ${name}`;
     return (
       <AomiSheet backdrop={false}>
         <SheetHeader title={title} onClose={() => window.close()} />
@@ -278,22 +281,11 @@ export function ConsentSheet({
             </>
           ) : (
             <>
-              {retry ? (
-                <SheetAlert>
-                  Save the required settings before returning to {name}.
-                </SheetAlert>
-              ) : (
-                outcome.note && <SheetAlert>{outcome.note}</SheetAlert>
-              )}
+              {outcome.note && <SheetAlert>{outcome.note}</SheetAlert>}
               <AomiButton
-                disabled={retry && pending}
-                onClick={() => {
-                  if (!retry) return window.location.assign(outcome.redirect);
-                  setPending(true);
-                  void saveWallets(outcome.redirect);
-                }}
+                onClick={() => window.location.assign(outcome.redirect)}
               >
-                {retry ? "Try again" : `Return to ${name}`}
+                Return to {name}
               </AomiButton>
             </>
           )}
@@ -302,6 +294,8 @@ export function ConsentSheet({
     );
   }
 
+  const lines = scopeLines(scopes);
+  const spending = lines.includes(BUDGET);
   return (
     <AomiSheet backdrop={false}>
       <SheetHeader
@@ -313,7 +307,7 @@ export function ConsentSheet({
         }
         onClose={() => void decide(false)}
       />
-      <div className="flex min-h-0 flex-col items-center gap-4 overflow-y-auto px-5 pb-4">
+      <div className="flex min-h-0 flex-col items-center gap-3 overflow-y-auto px-5 pb-4">
         {/* Registration names are caller-controlled. Only brand recognized return origins. */}
         {destination && (
           <ConnectionMark
@@ -334,14 +328,31 @@ export function ConsentSheet({
         <span className="rounded-control bg-aomi-surface-2 type-meta max-w-full truncate px-2.5 py-1">
           Signed in as <bdi>{accountDisplayName(kit.accountUser)}</bdi>
         </span>
-        <ul className="type-control flex w-full flex-col gap-1.5">
-          {scopeLines(scopes).map((line) => (
-            <li key={line} className="flex items-start gap-2">
-              <CheckIcon className="text-aomi-success mt-0.5 size-4 shrink-0" />
-              {line === BUDGET ? <strong>{line}</strong> : line}
-            </li>
-          ))}
-        </ul>
+        {[
+          {
+            title: "Account access",
+            items: lines.filter((line) => line !== BUDGET && line !== SIGN),
+          },
+          {
+            title: lines.includes(SIGN) ? "Spending and signing" : "Spending",
+            items: lines.filter((line) => line === BUDGET || line === SIGN),
+          },
+        ].map(
+          ({ title, items }) =>
+            items.length > 0 && (
+              <section key={title} className="flex w-full flex-col gap-2">
+                {spending && <SectionHeader title={title} />}
+                <ul className="type-control flex w-full flex-col gap-1.5">
+                  {items.map((line) => (
+                    <li key={line} className="flex items-start gap-2">
+                      <CheckIcon className="text-aomi-success mt-0.5 size-4 shrink-0" />
+                      {line === BUDGET ? <strong>{line}</strong> : line}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ),
+        )}
         {constrained ? (
           <div className="w-full" inert={pending}>
             <ConsentWallets
@@ -367,10 +378,29 @@ export function ConsentSheet({
               name={name}
             />
           </>
+        ) : kit.accountWallets?.length === 0 && lines.includes(READ) ? (
+          <section className="flex w-full flex-col gap-2">
+            <SectionHeader title="Your wallets" />
+            <ListGroup>
+              <ListRow
+                leading={<WalletIcon aria-hidden size={20} />}
+                title="No wallet needed"
+                description={`${name} can ${scopes.includes("aomi:act") ? "read and plan" : "read your account"} now. Add a wallet later in Settings → Wallets.`}
+              />
+              {scopes.includes("aomi:act") && (
+                <ListRow
+                  leading={<UserCheckIcon aria-hidden size={20} />}
+                  title="Ask on Aomi"
+                  description="This connection can’t sign trades. Execution requires separate permission."
+                />
+              )}
+            </ListGroup>
+          </section>
         ) : (
           <SheetFootnote>No wallet needed to connect.</SheetFootnote>
         )}
         <SheetFootnote>
+          Not you?{" "}
           <FootnoteLink
             onClick={() => {
               if (

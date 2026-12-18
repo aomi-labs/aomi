@@ -49,6 +49,7 @@ async function capturePostHog(input: RequestInfo | URL): Promise<Response> {
 }
 
 import type { EdgeEnv } from "../env";
+import { getOrCreateAomiUserForBetterAuthSession } from "@aomi-labs/account/account";
 import { handleRequest } from "../handler";
 
 const baseDatabaseUrl = process.env.AOMI_AUTH_TEST_DATABASE_URL?.trim();
@@ -126,6 +127,9 @@ describePostgres("MCP grants keep a refresh token", () => {
     pool = account.getPool();
     await pool.query(`create schema "${schemaName}"`);
     await createAuthSchema(pool);
+    await pool.query(`create table account_connections (
+      user_id text, key text, agent_id bigint, ask_only boolean default false
+    )`);
     // An active agent, whose MCP resource the edge registers at first authorize.
     await pool.query(
       `create table agents (
@@ -266,6 +270,7 @@ describePostgres("MCP grants keep a refresh token", () => {
         );
       }
 
+      const askOnly = strategy === "dcr" && path === "/";
       const authorizeUrl = `/oauth2/authorize?${new URLSearchParams({
         client_id: clientId,
         redirect_uri: redirectUri,
@@ -273,6 +278,7 @@ describePostgres("MCP grants keep a refresh token", () => {
         scope,
         resource,
         state: "mcp-refresh-state",
+        ...(askOnly ? { mode: "ask" } : {}),
         code_challenge: base64Url(
           createHash("sha256").update(verifier).digest(),
         ),
@@ -327,6 +333,22 @@ describePostgres("MCP grants keep a refresh token", () => {
       }
       expect(consentQuery.pathname).toBe("/oauth/consent");
 
+      if (askOnly) expect(consentQuery.searchParams.get("mode")).toBe("ask");
+      if (path === "/aomi/world" || askOnly) {
+        const blocked = await jsonRequest("/oauth2/consent", {
+          accept: true, oauth_query: consentQuery.search.slice(1), scope,
+        }, sessionCookie);
+        expect(blocked.response.status).toBe(409);
+        expect(blocked.body).toEqual({ error: "wallet_policy_required" });
+        const session = await getRequest("/get-session", sessionCookie);
+        const owner = await getOrCreateAomiUserForBetterAuthSession({
+          betterAuthUserId: requiredString(recordValue(session.body).user, "id"),
+        });
+        await pool.query(
+          "insert into account_connections (user_id, key, agent_id, ask_only) values ($1, $2, $3, $4)",
+          [owner.id, `oauth:${clientId}`, askOnly ? null : 90, askOnly],
+        );
+      }
       const consented = await jsonRequest(
         "/oauth2/consent",
         {
