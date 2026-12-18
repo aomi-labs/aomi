@@ -2,7 +2,7 @@
 
 import { lazy, Suspense, useContext, useEffect } from "react";
 import { SheetStack } from "@/ui/aomi/sheet-stack";
-import { useWalletPicker } from "./wallet-picker-context";
+import { useWalletPicker, type SheetPurpose } from "./wallet-picker-context";
 import { WalletSignInOptionsContext } from "@/wallet/picker/picker-context";
 import { ChooseStep } from "./choose-step";
 import { ChainStep, WalletStep } from "./wallet-step";
@@ -16,7 +16,10 @@ const NewAgentWalletStep = lazy(() =>
 );
 
 /** The wallet sheet: sign in, add a wallet, verify, switch, merge. */
-export function WalletPicker({ backdrop }: { backdrop?: boolean } = {}) {
+export function WalletPicker({
+  backdrop,
+  purpose: currentPurpose,
+}: { backdrop?: boolean; purpose?: SheetPurpose } = {}) {
   const { sheet, flow, open, purpose } = useWalletPicker();
   const hostOptions = useContext(WalletSignInOptionsContext);
 
@@ -38,7 +41,9 @@ export function WalletPicker({ backdrop }: { backdrop?: boolean } = {}) {
           mode={sheet.mode}
           error={sheet.error}
           flow={flow}
-          purpose={sheet.mode === "sign-in" ? purpose : undefined}
+          purpose={
+            sheet.mode === "sign-in" ? (currentPurpose ?? purpose) : undefined
+          }
         />
       ) : sheet.step === "chain" ? (
         <ChainStep brand={sheet.brand} flow={flow} />

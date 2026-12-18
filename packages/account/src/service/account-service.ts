@@ -650,6 +650,8 @@ export async function syncProviderWallets(input: {
   tenantId: string;
   subject?: string | null;
   attested: AttestedWallet[];
+  /** Partial token claims can add verified wallets, never remove missing rows. */
+  reconcile?: boolean;
   db?: import("pg").Pool | import("pg").PoolClient;
 }): Promise<SignalResolution> {
   if (!input.db) {
@@ -756,6 +758,9 @@ export async function syncProviderWallets(input: {
       throw error;
     }
   }
+
+  if (input.reconcile === false)
+    return input.attested.length ? { status: "linked" } : { status: "noop" };
 
   // 2. Reconcile: soft-revoke embedded wallets from this provider that the
   //    provider no longer attests.
@@ -894,6 +899,7 @@ export async function syncProviderAttestedWallets(input: {
     tenantId: input.tenantId,
     subject: input.subject,
     attested: wallets,
+    reconcile: fetched !== null,
     db: input.db,
   });
 }

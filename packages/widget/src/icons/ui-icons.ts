@@ -67,6 +67,7 @@ export { GearSixIcon } from "@phosphor-icons/react/dist/icons/GearSix";
 export { GithubLogoIcon } from "@phosphor-icons/react/dist/icons/GithubLogo";
 export { GlobeHemisphereWestIcon } from "@phosphor-icons/react/dist/icons/GlobeHemisphereWest";
 export { GlobeIcon } from "@phosphor-icons/react/dist/icons/Globe";
+export { GoogleLogoIcon } from "@phosphor-icons/react/dist/icons/GoogleLogo";
 export { HammerIcon } from "@phosphor-icons/react/dist/icons/Hammer";
 export { HandCoinsIcon } from "@phosphor-icons/react/dist/icons/HandCoins";
 export { HandIcon } from "@phosphor-icons/react/dist/icons/Hand";

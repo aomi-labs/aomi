@@ -71,6 +71,7 @@ import { GearSixIcon } from '@phosphor-icons/react/dist/icons/GearSix';
 import { GithubLogoIcon } from '@phosphor-icons/react/dist/icons/GithubLogo';
 import { GlobeHemisphereWestIcon } from '@phosphor-icons/react/dist/icons/GlobeHemisphereWest';
 import { GlobeIcon } from '@phosphor-icons/react/dist/icons/Globe';
+import { GoogleLogoIcon } from '@phosphor-icons/react/dist/icons/GoogleLogo';
 import { HammerIcon } from '@phosphor-icons/react/dist/icons/Hammer';
 import { HandCoinsIcon } from '@phosphor-icons/react/dist/icons/HandCoins';
 import { HandIcon } from '@phosphor-icons/react/dist/icons/Hand';
@@ -288,6 +289,8 @@ export { GithubLogoIcon }
 export { GlobeHemisphereWestIcon }
 
 export { GlobeIcon }
+
+export { GoogleLogoIcon }
 
 export { HammerIcon }
 

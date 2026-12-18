@@ -317,7 +317,9 @@ export class AccountPolicyTransport {
     catalog(options?: {
         signal?: AbortSignal;
     }): Promise<AomiPolicyCatalog>;
-    change(agentWalletId: string, request: AomiPolicyChangeRequest): Promise<AomiPolicyChangeResult>;
+    change(agentWalletId: string, request: AomiPolicyChangeRequest, options?: {
+        signal?: AbortSignal;
+    }): Promise<AomiPolicyChangeResult>;
     confirmEnforcement(agentWalletId: string, provider: string, request: AomiPolicyConfirmRequest): Promise<AomiWalletPolicies>;
     declineChange(changeId: string): Promise<AomiWalletPolicies>;
     enforce(agentWalletId: string, entry: AomiPolicyEnforcement, signer: AomiPolicySigner, options: AomiPolicyEnforceOptions): Promise<{
