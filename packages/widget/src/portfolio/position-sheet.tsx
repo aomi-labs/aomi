@@ -1,4 +1,5 @@
 "use client";
+import { SectionTabs } from "@/ui/aomi/section-tabs";
 
 import { useState } from "react";
 import {
@@ -18,8 +19,7 @@ import {
 import { ChainDistribution, WalletDistribution, WalletFact } from "./holdings";
 import { AomiButton } from "@/ui/aomi/button";
 import { CopyButton } from "@/account/account-management/controls";
-import { DetailSheet, DetailBody, Fact, PortfolioTabs } from "./detail-sheet";
-import { PerpOverview, PoolRange, Shares } from "./position-facts";
+import { DetailSheet, DetailBody, Fact } from "./detail-sheet";
 import {
   ago,
   detailAmount,
@@ -285,7 +285,7 @@ export function MarketSheet({
           summary={<PositionSummary rows={wallets} />}
         >
           <div className="border-aomi-border border-b">
-            <PortfolioTabs
+            <SectionTabs
               label="Position"
               items={["Holdings", "Assets"]}
               value={tab}
@@ -413,7 +413,7 @@ function PositionBody({
         </p>
       )}
       <div className="border-aomi-border border-b">
-        <PortfolioTabs
+        <SectionTabs
           label="Position"
           items={
             overview

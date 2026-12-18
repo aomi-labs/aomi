@@ -4,21 +4,20 @@ import { useState } from "react";
 import {
   normalizeSolanaCluster,
   parseAomiReference,
+  shortAddress,
   tokenChainLabel,
 } from "@aomi-labs/client";
 import { useChatNetworks } from "@/composer/capability-composer/catalog";
-import { TokenRowBody } from "@/composer/capability-composer/picker";
+import { MarkStack } from "@/icons/mark-stack";
+import { EntityPicker, type EntityOption } from "@/ui/aomi/entity-picker";
 import {
   deploymentKey,
-  tokenPickerItem,
+  tokenMark,
   useTokenSearch,
 } from "@/composer/capability-composer/tokens";
 import { SolanaIcon } from "@/icons/chain-icons";
 import { getChainIcon } from "@/icons/chain-map";
-import { CaretDownIcon, GlobeHemisphereWestIcon } from "@/icons/ui-icons";
-import { cn } from "@/lib/cn";
-import { Popover, PopoverTrigger, PopoverContent } from "@/ui/popover";
-import { fieldClass } from "./workflows";
+import { CoinIcon, GlobeHemisphereWestIcon } from "@/icons/ui-icons";
 
 // The chat composer's networks. Persist canonical ids, never display names.
 export function useWorkflowNetworks() {
@@ -63,90 +62,100 @@ export function validDeployment(
   );
 }
 
+export type ChosenToken = { symbol: string; icon: string | null };
+
 export function TokenField({
   name,
   value,
-  symbol,
+  selected,
   chain,
   networks,
   onChange,
 }: {
   name: string;
   value: string;
-  symbol?: string;
+  selected?: ChosenToken;
   chain?: string;
   networks: Networks;
-  onChange: (value: string, symbol: string) => void;
+  onChange: (value: string, token: ChosenToken) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const [search, query] = useState("");
-  const results = useTokenSearch(open ? search : null, chain);
-  // An unscoped symbol can have several deployments. Let the user choose the exact one.
-  const options = results.items.flatMap(({ token }) =>
-    token
-      ? token.deployments.flatMap((deployment) => {
-          const id = deploymentKey(deployment);
-          if (!validDeployment(id, networks, chain)) return [];
-          const item = tokenPickerItem(
-            { ...token, deployments: [deployment] },
-            true,
-          );
-          return [{ id, item }];
-        })
-      : [],
-  );
+  const [query, setQuery] = useState<string | null>(null);
+  const results = useTokenSearch(query, chain);
+  const tokens = new Map<string, ChosenToken>();
+  const options: EntityOption[] = [];
+  // A catalog row identifies an asset. Only a deployment can bind an input.
+  for (const { token, Icon } of results.items) {
+    if (!token) continue;
+    const branches: EntityOption[] = [];
+    for (const deployment of token.deployments) {
+      const id = deploymentKey(deployment);
+      if (!validDeployment(id, networks, chain) || tokens.has(id)) continue;
+      const network = networks.find((n) => n.id === id.split("/")[0])!;
+      tokens.set(id, token);
+      branches.push({
+        id,
+        label: network.label,
+        leading: network.leading,
+        keywords: id,
+        detail:
+          deployment.address === "native"
+            ? "Native"
+            : shortAddress(deployment.address),
+      });
+    }
+    const first = branches[0];
+    if (!first) continue;
+    const multiple = branches.length > 1;
+    options.push({
+      id: first.id,
+      label: token.symbol,
+      leading: <Icon className="size-4" />,
+      detail: multiple ? token.name : [first.label, first.detail].join(" · "),
+      branches: multiple ? branches : undefined,
+      keywords: multiple ? undefined : first.id,
+      trailing: multiple ? (
+        <MarkStack marks={branches.map((b) => b.leading)} />
+      ) : (
+        first.leading
+      ),
+    });
+  }
+  const Mark = selected && tokenMark(selected.icon, selected.symbol);
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger
-        className={cn(fieldClass, "flex items-center justify-between gap-2")}
-        aria-label={name}
-        title={value || undefined}
-        disabled={chain === ""}
-      >
-        <span className="truncate">
-          {value && symbol
-            ? symbol + " · " + tokenChainLabel(value.split("/")[0]!)
-            : chain === ""
-              ? "Choose a network first"
-              : "Select token"}
-        </span>
-        <CaretDownIcon size={14} />
-      </PopoverTrigger>
-      <PopoverContent
-        align="start"
-        className="max-h-80 w-[min(360px,80vw)] overflow-auto p-1.5"
-      >
-        <input
-          className={fieldClass}
-          value={search}
-          aria-label="Search tokens"
-          onChange={(e) => query(e.target.value)}
-          placeholder="Search tokens"
-        />
-        {results.status === "loading" ? (
-          <p className="type-meta p-2">Finding tokens…</p>
-        ) : options.length ? (
-          options.map(({ id, item }) => (
-            <button
-              type="button"
-              className="aomi-menu-row flex w-full items-center gap-1 p-2"
-              key={id}
-              onClick={() => {
-                onChange(id, item.label);
-                setOpen(false);
-              }}
-            >
-              <TokenRowBody item={item} token={item.token!} />
-            </button>
-          ))
-        ) : (
-          <p className="type-meta text-aomi-muted p-2">
-            {results.status === "failed"
-              ? "Couldn’t load tokens."
-              : "No matching tokens."}
-          </p>
-        )}
-      </PopoverContent>
-    </Popover>
+    <EntityPicker
+      name={name}
+      label="tokens"
+      icon={<CoinIcon size={16} />}
+      value={value}
+      disabled={chain === ""}
+      placeholder={chain === "" ? "Choose a network first" : "Select token"}
+      selected={
+        selected && Mark && value ? (
+          <span title={value} className="flex min-w-0 items-center gap-2">
+            <Mark className="size-4 shrink-0" />
+            <span className="truncate">
+              {selected.symbol}{" "}
+              <span className="text-aomi-muted">
+                on {tokenChainLabel(value.split("/")[0]!)}
+              </span>
+            </span>
+          </span>
+        ) : undefined
+      }
+      options={options}
+      onOpenChange={(open) => setQuery(open ? "" : null)}
+      onQuery={setQuery}
+      message={
+        results.status === "loading"
+          ? "Finding tokens…"
+          : results.status === "failed"
+            ? "Couldn’t load tokens."
+            : undefined
+      }
+      onChange={(id) => {
+        const token = tokens.get(id);
+        if (token) onChange(id, token);
+      }}
+    />
   );
 }

@@ -9,9 +9,7 @@ import {
   useIsPresent,
   useReducedMotion,
 } from "motion/react";
-import { cn } from "@/lib/cn";
 import { CaretLeftIcon, ChatCircleIcon } from "@/icons/ui-icons";
-import { NavigationTab } from "@/ui/aomi/navigation-tab";
 import { AomiSheet } from "@/ui/aomi/aomi-sheet";
 import { AomiButton } from "@/ui/aomi/button";
 import { SheetHeader } from "@/wallet/picker/sheet-parts";
@@ -38,49 +36,6 @@ export function BackToHoldings({
       />
       {children}
     </button>
-  );
-}
-
-export function PortfolioTabs<T extends string>({
-  label,
-  items,
-  value,
-  onChange,
-  counts,
-}: {
-  label: string;
-  items: readonly T[];
-  value: T;
-  onChange: (item: T) => void;
-  counts?: Record<T, number>;
-}) {
-  return (
-    <div
-      role="group"
-      aria-label={label}
-      className={cn("flex items-center gap-5", counts && "max-sm:gap-3")}
-    >
-      {items.map((item) => (
-        <NavigationTab
-          key={item}
-          active={value === item}
-          onClick={() => onChange(item)}
-          className={cn(
-            "text-aomi-muted relative gap-1.5 bg-transparent! px-0 py-3",
-            "after:bg-aomi-accent-strong after:duration-fast after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:scale-x-0 after:transition-transform aria-pressed:after:scale-x-100 motion-reduce:after:transition-none",
-            value === item && "text-aomi-accent-strong",
-          )}
-        >
-          {item}
-          {counts && (
-            <span className="text-aomi-muted type-meta tabular-nums">
-              {" "}
-              {counts[item]}
-            </span>
-          )}
-        </NavigationTab>
-      ))}
-    </div>
   );
 }
 
@@ -229,7 +184,7 @@ export function DetailSheet({
       {onAsk && (
         <div
           data-testid="portfolio-sheet-actions"
-          className="border-aomi-border max-sm:[&>button]:type-meta flex shrink-0 flex-wrap items-center gap-1.5 border-t px-5 py-4 max-[350px]:gap-1 max-[350px]:px-3 max-sm:px-4 [&>button]:h-[35px] max-[350px]:[&>button]:px-2 max-sm:[&>button]:px-2.5"
+          className="border-aomi-border max-sm:[&>button]:type-meta flex shrink-0 flex-wrap items-center gap-1.5 border-t px-5 py-4 max-sm:px-4 max-[350px]:gap-1 max-[350px]:px-3 [&>button]:h-[35px] max-sm:[&>button]:px-2.5 max-[350px]:[&>button]:px-2"
         >
           <AomiButton
             variant="primary"

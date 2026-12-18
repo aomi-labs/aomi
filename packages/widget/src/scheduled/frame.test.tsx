@@ -11,6 +11,7 @@ import { projectAssistantMessages } from "@aomi-labs/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ScheduledContext, ScheduledProvider } from "./frame";
 import { onCapabilityMentionRequest } from "@/composer/capability-composer/model";
+import { PencilSimpleIcon } from "@/icons/ui-icons";
 import { RemoveWorkflow } from "./workflows";
 import { WorkflowLink } from "./workflow-link";
 import { nextTrigger } from "./launch";
@@ -164,15 +165,17 @@ it("refreshes idle chats, marks reports seen per viewer and deletes only on conf
   fireEvent.click(await screen.findByText("Tasks 2 unread"));
   fireEvent.click(await screen.findByText("Scheduled"));
   expect(runtime.refreshThread).toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("radio", { name: "Condition" }));
+  fireEvent.click(screen.getByLabelText("Filter schedules"));
+  fireEvent.click(await screen.findByRole("button", { name: "Condition" }));
   expect(screen.queryByText("Expired watch")).toBeNull();
   expect(screen.getByText("SOL.price <= 150")).toBeTruthy();
   fireEvent.click(screen.getByText("Alert on SOL"));
   expect(screen.getByText("Condition: SOL.price <= 150")).toBeTruthy();
   expect(screen.getByText("Review your SOL position.")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Edit with Aomi" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Ask Aomi" })).toBeTruthy();
   fireEvent.click(screen.getAllByRole("button", { name: "Close" }).at(-1)!);
-  fireEvent.click(screen.getByText("All"));
+  fireEvent.click(screen.getByLabelText("Filter schedules"));
+  fireEvent.click(await screen.findByText("All schedules"));
   fireEvent.click(screen.getByText("Track price"));
   expect(await screen.findByText("Price rose")).toBeTruthy();
   fireEvent.click(screen.getAllByRole("button", { name: "Close" }).at(-1)!);
@@ -466,7 +469,8 @@ it("counts an in-flight final attempt as active, keeps polling, and does not tre
   expect(screen.getByText("Running")).toBeTruthy();
   expect(screen.queryByText("Last run failed")).toBeNull();
 
-  fireEvent.click(screen.getByText("Finished"));
+  fireEvent.click(screen.getByLabelText("Filter schedules"));
+  fireEvent.click(await screen.findByText("Finished"));
   expect(screen.queryByText("Run final attempt")).toBeNull();
 });
 
@@ -568,7 +572,7 @@ it("asks Aomi in a tagged chat for a live condition on the exact workflow versio
     fireEvent.click(await screen.findByText("Schedule"));
     fireEvent.click(screen.getByRole("radio", { name: "Condition" }));
     expect(screen.queryByRole("textbox")).toBeNull();
-    fireEvent.click(screen.getByText("Compose with Aomi"));
+    fireEvent.click(screen.getByText("Ask Aomi"));
     await waitFor(() =>
       expect(receive).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -661,7 +665,7 @@ it("opens a new chat with Workflow tagged for agent composition", async () => {
     fireEvent.click(
       await screen.findByRole("button", { name: "New workflow" }),
     );
-    fireEvent.click(await screen.findByText("With Aomi"));
+    fireEvent.click(await screen.findByText("Ask Aomi"));
     await waitFor(() =>
       expect(receive).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -690,7 +694,7 @@ it("resolves a chat job id to the right receipt without switching threads", asyn
         source: "chat",
         name: "Job from chat",
         summary: "Checked {{wallet:w_100}}",
-        inputs: {},
+        inputs: { wallet: "w_100" },
         permission: "read",
         steps: [{ status: "ok", label: "Read health factor" }],
       },
@@ -703,7 +707,12 @@ it("resolves a chat job id to the right receipt without switching threads", asyn
     </ScheduledProvider>,
   );
   fireEvent.click(await screen.findByText("Job from chat"));
-  expect(await screen.findByText("Read health factor")).toBeTruthy();
+  fireEvent.click(await screen.findByText("Activity"));
+  expect(await screen.findByText("Read health factor")).toBeVisible();
+  fireEvent.click(screen.getByText("Run details"));
+  expect(screen.getByText("Wallet")).toBeVisible();
+  expect(screen.getByText("Unavailable wallet")).toBeVisible();
+  expect(screen.queryByText("w_100")).toBeNull();
   expect(screen.getByText("Reference unavailable")).toBeTruthy();
   expect(runtime.createThread).not.toHaveBeenCalled();
   expect(poll).not.toHaveBeenCalled();
@@ -813,14 +822,30 @@ it("confirms removal of the inspected version and explains what happens to sched
   const onRemoved = vi.fn();
   const item = { ...workflow, kind: "instructions" as const };
   runtime.account.removeWorkflow.mockResolvedValue({ removed: true });
-  render(<RemoveWorkflow workflow={item} onRemoved={onRemoved} />);
-  fireEvent.click(screen.getByRole("button", { name: "Remove workflow" }));
+  render(
+    <RemoveWorkflow
+      edit={{
+        label: "Edit workflow",
+        icon: PencilSimpleIcon,
+        onSelect: vi.fn(),
+      }}
+      workflow={item}
+      onRemoved={onRemoved}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Workflow actions" }));
+  fireEvent.click(
+    await screen.findByRole("menuitem", { name: "Remove workflow" }),
+  );
   expect(screen.getByRole("alertdialog")).toHaveTextContent(
     /cancels its schedules.*Past runs stay/,
   );
   fireEvent.click(screen.getByText("Cancel"));
   expect(runtime.account.removeWorkflow).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "Remove workflow" }));
+  fireEvent.click(screen.getByRole("button", { name: "Workflow actions" }));
+  fireEvent.click(
+    await screen.findByRole("menuitem", { name: "Remove workflow" }),
+  );
   fireEvent.click(screen.getByText("Remove"));
   await waitFor(() => expect(onRemoved).toHaveBeenCalledOnce());
   expect(runtime.account.removeWorkflow).toHaveBeenCalledWith(
@@ -916,7 +941,9 @@ it("only binds registry deployments on the chosen network and clears the token w
     ],
   });
   fireEvent.click(await screen.findByText(workflow.name));
+  const dialog = screen.getByRole("dialog");
   fireEvent.click(await screen.findByText("Run now"));
+  expect(screen.getByRole("dialog")).toBe(dialog);
   expect(screen.getByRole("button", { name: "asset" })).toBeDisabled();
   fireEvent.click(screen.getByRole("button", { name: "network" }));
   fireEvent.click(await screen.findByText("Base"));
@@ -946,6 +973,7 @@ it("only binds registry deployments on the chosen network and clears the token w
   fireEvent.click(screen.getByText("Review"));
   const key = "eip155:1/0x" + "da".repeat(20);
   expect(screen.getByText("USDC · " + key)).toBeTruthy();
+  expect(screen.getByRole("dialog")).toBe(dialog);
   fireEvent.click(screen.getByText("Run now"));
   await waitFor(() =>
     expect(runtime.account.runWorkflow).toHaveBeenCalledWith(workflow.id, {
@@ -954,4 +982,38 @@ it("only binds registry deployments on the chosen network and clears the token w
       permission: "read",
     }),
   );
+});
+
+it("groups token deployments, binds only the selected network and preserves it when editing a review", async () => {
+  const address = "0x" + "da".repeat(20);
+  searchTokens.mockResolvedValue({
+    results: [
+      {
+        name: "USD Coin",
+        symbol: "USDC",
+        icon: null,
+        deployments: [
+          { chain: "eip155:1", address },
+          { chain: "eip155:8453", address },
+        ],
+      },
+    ],
+  });
+  openWorkflows({ ...workflow, inputs: [{ name: "asset", type: "token" }] });
+  fireEvent.click(await screen.findByText(workflow.name));
+  fireEvent.click(await screen.findByText("Run now"));
+  const dialog = screen.getByRole("dialog");
+  fireEvent.click(screen.getByRole("button", { name: "asset" }));
+  const token = await screen.findByRole("button", { name: /^USDC/ });
+  expect(token).toHaveAttribute("aria-expanded", "false");
+  fireEvent.click(token);
+  fireEvent.click(await screen.findByText("Base"));
+  fireEvent.click(screen.getByText("Review"));
+  expect(screen.getByText("USDC · eip155:8453/" + address)).toBeTruthy();
+  fireEvent.click(screen.getByText("Edit"));
+  expect(screen.getByRole("button", { name: "asset" })).toHaveTextContent(
+    "USDC on Base",
+  );
+  expect(screen.getByRole("dialog")).toBe(dialog);
+  expect(runtime.account.runWorkflow).not.toHaveBeenCalled();
 });

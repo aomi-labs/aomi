@@ -7,9 +7,16 @@ import type {
 } from "@aomi-labs/client";
 import { AomiButton } from "@/ui/aomi/button";
 import { AomiMark } from "@/ui/aomi-mark";
-import { StatusPill } from "@/ui/aomi/status-pill";
+import { SheetStack } from "@/ui/aomi/sheet-stack";
+import { SectionTabs } from "@/ui/aomi/section-tabs";
+import { WorkflowLedger, State, type StateLabel } from "./ledger";
+import { RunDetails, Disclosure } from "./run-details";
+import { InputTag, Instructions } from "./inputs";
 import {
   CaretRightIcon,
+  CalendarBlankIcon,
+  ChatCircleIcon,
+  PlayIcon,
   CheckCircleIcon,
   ClockIcon,
   PencilSimpleIcon,
@@ -24,6 +31,7 @@ import { cn } from "@/lib/cn";
 import { ScheduledContext, type ScheduledViewProps } from "./frame";
 import {
   Dialog,
+  ConditionProgram,
   Mark,
   NewWorkflow,
   Saved,
@@ -43,39 +51,33 @@ type Tab = "Saved" | "Scheduled" | "Runs";
 type Panel =
   | { step: "write"; item?: Workflow }
   | { step: "detail" | "launch" | "schedule"; item: Workflow };
-const sources = { manual: "Run now", chat: "Chat", schedule: "Schedule" };
-function outcome(r: WorkflowRun) {
-  const tone =
-    r.status === "complete"
-      ? "success"
-      : r.status === "processing"
-        ? "accent"
-        : r.status === "pending"
-          ? "warning"
-          : "danger";
-  return (
-    <StatusPill tone={tone}>
-      {r.awaiting_approval?.length
-        ? "Needs approval"
-        : r.status === "complete"
-          ? "Completed"
-          : r.status === "processing"
-            ? "Running"
-            : r.status === "failed"
-              ? "Failed"
-              : r.status === "interrupted"
-                ? "Interrupted"
-                : "Pending"}
-    </StatusPill>
-  );
+const sources = { manual: "Run now", chat: "In chat", schedule: "Schedule" };
+const sourceIcons = {
+  manual: PlayIcon,
+  chat: ChatCircleIcon,
+  schedule: CalendarBlankIcon,
+};
+function outcome(r: WorkflowRun): StateLabel {
+  if (r.awaiting_approval?.length)
+    return { label: "Needs approval", tone: "warning" };
+  switch (r.status) {
+    case "complete":
+      return { label: "Completed", tone: "success" };
+    case "processing":
+      return { label: "Running", tone: "accent" };
+    case "pending":
+      return { label: "Pending", tone: "warning" };
+    case "failed":
+      return { label: "Failed", tone: "danger" };
+    case "interrupted":
+      return { label: "Interrupted", tone: "danger" };
+  }
 }
-/** A run summary as one plain line: no code blocks, reply tokens or bold marks. */
-const plainSummary = (text?: string | null) =>
-  text
-    ?.replace(/(?:~~~|```)[\s\S]*?(?:~~~|```)/g, "")
-    .replace(/\{\{[^}]+\}\}/g, "")
-    .replace(/\*\*/g, "")
-    .trim();
+function duration(run: WorkflowRun) {
+  return run.status === "processing" || run.status === "pending"
+    ? "—"
+    : Math.max(0, run.last_active_at - run.started_at) + "s";
+}
 function Receipt({
   run,
   task,
@@ -90,31 +92,31 @@ function Receipt({
   history: React.ReactNode;
 }) {
   const [show, setShow] = useState(false);
-  const secs = Math.max(0, run.last_active_at - run.started_at);
+
   return (
     <Dialog
+      depth={2}
       title={run.name}
-      description={sources[run.source] + " · " + localTime(run.started_at)}
+      description={
+        localTime(run.started_at) +
+        (duration(run) === "—" ? "" : " · " + duration(run))
+      }
       leading={<Mark name={run.name} />}
       close={close}
       actions={
         <>
           <AomiButton
-            variant="ghost"
+            variant="primary"
             onClick={() => ask("Explain workflow run " + run.thread_id)}
           >
-            <AomiMark size={16} />
-            Discuss with Aomi
+            <ChatCircleIcon size={16} /> Ask Aomi
           </AomiButton>
           <AomiButton onClick={close}>Done</AomiButton>
         </>
       }
     >
-      <div className="flex items-center justify-between">
-        {outcome(run)}
-        <span className="type-meta text-aomi-muted">
-          {run.status !== "processing" && secs + "s"}
-        </span>
+      <div>
+        <State {...outcome(run)} />
       </div>
       {run.status === "processing" && (
         <div
@@ -156,8 +158,19 @@ function Receipt({
         </Suspense>
       )}
       {run.steps?.length > 0 && (
-        <div className="flex flex-col gap-3">
-          <h4 className="type-meta text-aomi-muted">Activity</h4>
+        <Disclosure
+          expanded={
+            run.status !== "complete" || !!run.awaiting_approval?.length
+          }
+          title={
+            <>
+              Activity{" "}
+              <span className="type-meta text-aomi-muted font-normal">
+                {run.steps.length} {run.steps.length === 1 ? "step" : "steps"}
+              </span>
+            </>
+          }
+        >
           {run.steps.map((s, i) => {
             if (s.display && s.tool)
               return (
@@ -226,29 +239,18 @@ function Receipt({
               </div>
             );
           })}
-        </div>
+        </Disclosure>
       )}
-      <div className="border-aomi-border grid gap-2 border-t pt-3">
-        <Pair
-          name="Started by"
-          value={
-            run.source === "schedule" && task
-              ? task.condition_summary ||
-                cadence(task.recurrence_seconds) ||
-                "Schedule"
-              : sources[run.source]
-          }
-        />
-        {run.workflow_version && (
-          <Pair name="Version" value={"v" + run.workflow_version} />
-        )}
-        {run.permission && (
-          <Pair name="Permission" value={permissionLabel(run.permission)} />
-        )}
-        {Object.entries(run.inputs ?? {}).map(([k, v]) => (
-          <Pair key={k} name={k} value={v} />
-        ))}
-      </div>
+      <RunDetails
+        data={run}
+        source={
+          run.source === "schedule" && task
+            ? task.condition_summary ||
+              cadence(task.recurrence_seconds) ||
+              "Schedule"
+            : sources[run.source]
+        }
+      />
       {!run.parent_thread_id && (
         <AomiButton onClick={() => setShow(!show)}>
           {show ? "Hide messages" : "View messages"}
@@ -287,12 +289,14 @@ function Detail({
       }
       leading={<Mark name={item.name} />}
       close={close}
-      actions={
-        <>
-          <RemoveWorkflow workflow={item} onRemoved={onRemoved} />
-          <AomiButton
-            variant="ghost"
-            onClick={() =>
+      menu={
+        <RemoveWorkflow
+          workflow={item}
+          onRemoved={onRemoved}
+          edit={{
+            label: script ? "Ask Aomi" : "Edit workflow",
+            icon: script ? ChatCircleIcon : PencilSimpleIcon,
+            onSelect: () =>
               script
                 ? ask(
                     "Edit the script for " +
@@ -303,55 +307,40 @@ function Detail({
                       item.version +
                       "). ",
                   )
-                : change({ step: "write", item })
-            }
-          >
-            {script ? (
-              <>
-                <AomiMark size={15} />
-                Edit with Aomi
-              </>
-            ) : (
-              <>
-                <PencilSimpleIcon />
-                Edit
-              </>
-            )}
+                : change({ step: "write", item }),
+          }}
+        />
+      }
+      actions={
+        <span className="ml-auto flex gap-2">
+          <AomiButton onClick={() => change({ step: "schedule", item })}>
+            <CalendarBlankIcon />
+            Schedule
           </AomiButton>
-          <span className="flex gap-2">
-            <AomiButton onClick={() => change({ step: "schedule", item })}>
-              Schedule
-            </AomiButton>
-            <AomiButton
-              variant="primary"
-              onClick={() => change({ step: "launch", item })}
-            >
-              Run now
-            </AomiButton>
-          </span>
-        </>
+          <AomiButton
+            variant="primary"
+            onClick={() => change({ step: "launch", item })}
+          >
+            <PlayIcon />
+            Run now
+          </AomiButton>
+        </span>
       }
     >
-      {script && item.description && <p>{item.description}</p>}
-      <div
-        className={cn(
-          "bg-aomi-surface-2 rounded-card whitespace-pre-wrap break-words p-3.5",
-          script && "type-meta font-mono",
-        )}
-      >
-        {item.body}
-      </div>
+      {script ? (
+        <>
+          {item.description && <p>{item.description}</p>}
+          <ConditionProgram program={item.body} />
+        </>
+      ) : (
+        <Instructions body={item.body} inputs={item.inputs} />
+      )}
       {item.inputs.length > 0 && (
-        <div>
+        <div className="border-aomi-border-soft border-t pt-3">
           <h4 className="type-meta text-aomi-muted mb-2">Inputs</h4>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-2">
             {item.inputs.map((i) => (
-              <span
-                key={i.name}
-                className="rounded-control bg-aomi-surface-2 type-meta px-2 py-1"
-              >
-                {i.name}
-              </span>
+              <InputTag input={i} key={i.name} />
             ))}
           </div>
         </div>
@@ -396,10 +385,12 @@ function Detail({
 export function Hub({
   page,
   schedules,
+  scheduleDetail,
   runThread,
 }: {
   page: ScheduledViewProps;
   schedules: React.ReactNode;
+  scheduleDetail: React.ReactNode;
   runThread: (id: string) => React.ReactNode;
 }) {
   const { open, close, refresh, count, unread } = useContext(ScheduledContext)!;
@@ -465,39 +456,87 @@ export function Hub({
       : !panel && linkedWorkflow && linkedWorkflow.version === Number(version)
         ? linkedWorkflow
         : undefined;
+  const sheet = receipt ? (
+    <TraceAttributionProvider>
+      <Receipt
+        run={receipt}
+        task={active.find((t) => t.id === receipt.job_id)}
+        ask={ask}
+        close={() => route("Runs")}
+        history={runThread(receipt.thread_id)}
+      />
+    </TraceAttributionProvider>
+  ) : tab === "Scheduled" && scheduleDetail ? (
+    scheduleDetail
+  ) : panel?.step === "write" ? (
+    <Write
+      initial={panel.item}
+      back={() => (panel.item ? view(panel.item) : dismiss())}
+      close={dismiss}
+      done={(item) => {
+        void refetch();
+        view(item);
+      }}
+    />
+  ) : panel && (panel.step === "schedule" || panel.step === "launch") ? (
+    <Launch
+      workflow={panel.item}
+      schedules={active}
+      scheduled={panel.step === "schedule"}
+      close={dismiss}
+      back={() => view(panel.item!)}
+      done={done}
+      ask={ask}
+    />
+  ) : detail ? (
+    <Detail
+      item={detail}
+      tasks={active.filter((t) => !t.retired && t.workflow_id === detail.id)}
+      close={dismiss}
+      ask={ask}
+      change={setPanel}
+      onRemoved={() => {
+        dismiss();
+        refresh();
+        void refetch();
+      }}
+    />
+  ) : linked && data ? (
+    <Dialog
+      title="Version unavailable"
+      description="Workflow"
+      close={dismiss}
+      actions={
+        linkedWorkflow && (
+          <AomiButton onClick={() => view(linkedWorkflow)}>
+            View latest version
+          </AomiButton>
+        )
+      }
+    >
+      This reference points to an earlier version or a workflow that is no
+      longer available.
+    </Dialog>
+  ) : null;
   return (
     <>
       <div className="flex items-center justify-between gap-3">
         <h2 className="type-title-page">Workflows</h2>
         <NewWorkflow write={() => setPanel({ step: "write" })} ask={ask} />
       </div>
-      <div className="border-aomi-border type-row flex gap-6 border-b">
-        {(["Saved", "Scheduled", "Runs"] as const).map((t) => (
-          <button
-            type="button"
-            className={cn(
-              "-mb-px flex items-center gap-1.5 border-b-2 pb-3",
-              t === tab
-                ? "border-aomi-accent-strong text-aomi-accent-strong"
-                : "text-aomi-muted hover:text-aomi-fg border-transparent",
-            )}
-            aria-pressed={t === tab}
-            key={t}
-            onClick={() => route(t)}
-          >
-            {t}
-            {t === "Scheduled" && !!count && (
-              <span className="type-meta">{count}</span>
-            )}
-            {t === "Runs" &&
-              (unread || runs.some((r) => r.awaiting_approval?.length)) && (
-                <span
-                  className="bg-aomi-accent-strong size-1.5 rounded-full"
-                  aria-label="Needs attention"
-                />
-              )}
-          </button>
-        ))}
+      <div className="border-aomi-border -mt-2 border-b">
+        <SectionTabs
+          label="Workflows"
+          items={["Saved", "Scheduled", "Runs"] as const}
+          value={tab}
+          onChange={route}
+          counts={count ? { Scheduled: count } : undefined}
+          unread={
+            unread || runs.some((r) => r.awaiting_approval?.length)
+              ? "Runs"
+              : undefined
+          }
+        />
       </div>
       {failure && <p role="alert">Couldn’t open a chat. Please try again.</p>}
       {notice && (
@@ -524,103 +563,50 @@ export function Hub({
           view={view}
         />
       ) : (
-        <div className="divide-aomi-border divide-y">
-          {runs.map((r) => (
-            <button
-              type="button"
-              className="hover:bg-aomi-fill-hover type-row flex w-full items-center gap-3 px-1 py-4 text-left"
-              key={r.thread_id}
-              onClick={() => open(r.job_id, r.thread_id)}
-            >
-              <Mark name={r.name} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">{r.name}</span>
-                <span className="type-meta text-aomi-muted block truncate">
-                  {plainSummary(r.summary) || sources[r.source]}
-                </span>
-                <span className="type-meta text-aomi-muted @2xl:hidden">
-                  {localTime(r.started_at)}
-                </span>
-              </span>
-              <span className="type-meta text-aomi-muted @2xl:block hidden">
-                {sources[r.source]} · {localTime(r.started_at)}
-              </span>
-              {outcome(r)}
-              <CaretRightIcon size={14} />
-            </button>
-          ))}
-          {!runs.length && (
-            <p className="type-row text-aomi-muted">
-              Your workflow runs and scheduled reports will appear here.
-            </p>
-          )}
-        </div>
+        <WorkflowLedger
+          kind="runs"
+          filters={[
+            "Running",
+            "Needs approval",
+            "Completed",
+            "Failed",
+            "Interrupted",
+            "Pending",
+          ]}
+          rows={runs.map((r) => {
+            const Icon = sourceIcons[r.source];
+            const status = outcome(r);
+            return {
+              id: r.thread_id,
+              name: r.name,
+              description: localTime(r.started_at),
+              source: sources[r.source],
+              icon: <Icon size={16} />,
+              time: duration(r),
+              status,
+              filters: [status.label],
+              open: () => open(r.job_id, r.thread_id),
+            };
+          })}
+          empty="Your workflow runs and scheduled reports will appear here."
+        />
       )}
       <AomiButton variant="ghost" className="self-start" onClick={close}>
         Back to chat
       </AomiButton>
-      {receipt && (
-        <TraceAttributionProvider>
-          <Receipt
-            run={receipt}
-            task={active.find((t) => t.id === receipt.job_id)}
-            ask={ask}
-            close={() => route("Runs")}
-            history={runThread(receipt.thread_id)}
-          />
-        </TraceAttributionProvider>
-      )}
-      {panel?.step === "write" ? (
-        <Write
-          initial={panel.item}
-          close={dismiss}
-          done={(item) => {
-            void refetch();
-            view(item);
-          }}
-        />
-      ) : panel && (panel.step === "schedule" || panel.step === "launch") ? (
-        <Launch
-          workflow={panel.item}
-          schedules={active}
-          scheduled={panel.step === "schedule"}
-          close={dismiss}
-          back={() => view(panel.item!)}
-          done={done}
-          ask={ask}
-        />
-      ) : detail ? (
-        <Detail
-          item={detail}
-          tasks={active.filter(
-            (t) => !t.retired && t.workflow_id === detail.id,
-          )}
-          close={dismiss}
-          ask={ask}
-          change={setPanel}
-          onRemoved={() => {
-            dismiss();
-            refresh();
-            void refetch();
-          }}
-        />
-      ) : linked && data ? (
-        <Dialog
-          title="Version unavailable"
-          description="Workflow"
-          close={dismiss}
-          actions={
-            linkedWorkflow && (
-              <AomiButton onClick={() => view(linkedWorkflow)}>
-                View latest version
-              </AomiButton>
-            )
+      {sheet && (
+        <SheetStack
+          onClose={
+            receipt ? () => route("Runs") : page.id ? () => open() : dismiss
           }
+          className={cn(
+            "ease-aomi max-h-[min(820px,94dvh)] transition-[max-width] duration-[240ms] motion-reduce:transition-none",
+            (receipt || (!detail && !scheduleDetail)) && "max-w-[480px]",
+          )}
         >
-          This reference points to an earlier version or a workflow that is no
-          longer available.
-        </Dialog>
-      ) : null}
+          {sheet}
+        </SheetStack>
+      )}
     </>
   );
 }

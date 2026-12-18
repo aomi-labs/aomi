@@ -57,6 +57,14 @@ React chat widget and for first-party host composition.
   Both keep the chat mounted so a draft survives navigation. Workflows
   stays visible while the account loads and when signed out. Only signed-in
   users fetch tasks, run history, and reports. Guests can sign in from the page.
+- Saved workflows, schedules and runs use Portfolio’s tab and Ledger row
+  styles. Workflow details, editing, launch and review keep one backdrop.
+  Wallet connection and app connection steps use the same transitions.
+- Portfolio filters can search individual positions, protocols, wallets,
+  tokens and chains. Workflow token inputs group catalog results by asset
+  and require a specific deployment. Changing the network clears the token.
+- Run receipts keep approval requests visible and group the activity and
+  run details separately. Known wallet references display their wallet names.
 - Each workflow wallet input has its own picker. Read-only and Ask first
   runs can also work without wallet inputs. Automatic script schedules
   require a separate signing wallet with Instant access for Portal.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useContext, useState, type ReactNode } from "react";
+import { useContext, useState, useRef, type ReactNode } from "react";
 import {
   AomiApiError,
   type Workflow,
@@ -14,6 +14,7 @@ import {
   ArrowUpRightIcon,
   BinocularsIcon,
   CaretRightIcon,
+  ChatCircleIcon,
   CodeIcon,
   FileTextIcon,
   FlowArrowIcon,
@@ -31,12 +32,18 @@ import {
 import { cn } from "@/lib/cn";
 import { ConfirmDialog } from "@/ui/aomi/confirm-dialog";
 import { AomiButton } from "@/ui/aomi/button";
-import { AomiSheet } from "@/ui/aomi/aomi-sheet";
+import { SheetPage } from "@/ui/aomi/sheet-stack";
+import { FormField as Field, fieldClass } from "@/ui/aomi/form-field";
+import { ledgerTable } from "@/ui/aomi/ledger-table";
+import {
+  ActionsMenu,
+  type MenuItem,
+} from "@/account/account-management/controls";
+import { InputIcon, inputLabel } from "./inputs";
 import { PillMenu } from "@/ui/aomi/pill-dropdown";
-import { AomiMark } from "@/ui/aomi-mark";
+
 import { SheetHeader } from "@/wallet/picker/sheet-parts";
 import { ScheduledContext } from "./frame";
-
 
 export function ConditionProgram({ program }: { program: string }) {
   return (
@@ -97,6 +104,8 @@ export function Dialog({
   title,
   description,
   leading,
+  menu,
+  depth = 0,
   children,
   actions,
   close,
@@ -104,46 +113,30 @@ export function Dialog({
   title: string;
   description: string;
   leading?: ReactNode;
+  menu?: ReactNode;
+  depth?: number;
   children: ReactNode;
   actions?: ReactNode;
   close: () => void;
 }) {
   return (
-    <AomiSheet
-      className="max-h-[min(820px,94dvh)] max-w-[480px]"
-      onClose={close}
-    >
+    <SheetPage depth={depth}>
       <SheetHeader
         title={title}
         description={description}
         leading={leading}
+        actions={menu}
         onClose={close}
       />
-      <div className="type-row flex min-h-0 flex-col gap-4 overflow-y-auto px-5 pb-5 pt-1">
+      <div className="type-row flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain px-5 pb-5 pt-1">
         {children}
       </div>
       {actions && (
-        <footer className="border-aomi-border flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3">
+        <footer className="border-aomi-border flex shrink-0 flex-wrap items-center justify-between gap-2 border-t px-4 py-3">
           {actions}
         </footer>
       )}
-    </AomiSheet>
-  );
-}
-export const fieldClass =
-  "bg-aomi-surface-2 type-row rounded-control text-aomi-fg focus-visible:ring-aomi-ring w-full min-w-0 px-3 py-2.5 outline-none focus-visible:ring-2";
-export function Field({
-  label,
-  children,
-}: {
-  label: string;
-  children: ReactNode;
-}) {
-  return (
-    <label className="type-meta text-aomi-muted flex min-w-0 flex-col gap-1.5">
-      {label}
-      {children}
-    </label>
+    </SheetPage>
   );
 }
 export function workflowError(e: unknown) {
@@ -189,9 +182,11 @@ export function Mark({
 
 export function RemoveWorkflow({
   workflow,
+  edit,
   onRemoved,
 }: {
   workflow: Workflow;
+  edit: MenuItem;
   onRemoved: () => void;
 }) {
   const { account } = useAomiRuntime();
@@ -222,18 +217,21 @@ export function RemoveWorkflow({
   };
   return (
     <>
-      <AomiButton
-        variant="ghost"
-        size="icon"
-        aria-label="Remove workflow"
-        title="Remove workflow"
-        onClick={() => {
-          setError("");
-          setOpen(true);
-        }}
-      >
-        <TrashIcon size={16} />
-      </AomiButton>
+      <ActionsMenu
+        label="Workflow actions"
+        items={[
+          edit,
+          {
+            label: "Remove workflow",
+            icon: TrashIcon,
+            danger: true,
+            onSelect: () => {
+              setError("");
+              setOpen(true);
+            },
+          },
+        ]}
+      />
       <ConfirmDialog
         title="Remove workflow?"
         description={
@@ -281,8 +279,8 @@ export function NewWorkflow({ ask, write }: { ask: Ask; write: () => void }) {
           {[
             {
               id: "agent",
-              icon: <AomiMark size={18} />,
-              name: "With Aomi",
+              icon: <ChatCircleIcon size={18} />,
+              name: "Ask Aomi",
               hint: "Describe it in chat.",
             },
             {
@@ -399,31 +397,17 @@ export function Saved({
           Your workflows{" "}
           <span className="text-aomi-muted ml-1">{workflows.length}</span>
         </h3>
-        <div className="flex min-w-0 items-center gap-1">
-          {query !== null && (
-            <input
-              className={cn(fieldClass, "h-8 max-w-48")}
-              aria-label="Search workflows"
-              placeholder="Search workflows"
-              value={query}
-              onChange={(e) => search(e.target.value)}
-            />
-          )}
-          <AomiButton
-            size="icon"
-            aria-label={query === null ? "Search workflows" : "Clear search"}
-            onClick={() => search(query === null ? "" : null)}
-          >
-            {query === null ? <MagnifyingGlassIcon /> : <XIcon />}
-          </AomiButton>
-        </div>
+        <ListSearch label="Search workflows" query={query} search={search} />
       </div>
-      <div className="divide-aomi-border -mt-2 divide-y">
+      <div className="-mt-2">
         {visible.map((w) => (
           <button
             type="button"
             key={w.id}
-            className="hover:bg-aomi-fill-hover type-row flex w-full items-center gap-3 px-1 py-4 text-left"
+            className={cn(
+              ledgerTable.row,
+              "text-aomi-fg type-row flex w-full items-center gap-3 px-1",
+            )}
             onClick={() => view(w)}
           >
             <Mark name={w.name} />
@@ -483,14 +467,18 @@ const inputTypes: WorkflowInput["type"][] = [
 ];
 export function Write({
   initial,
+  back,
   close,
   done,
 }: {
   initial?: Workflow;
+  back: () => void;
   close: () => void;
   done: (workflow: Workflow) => void;
 }) {
   const [name, setName] = useState(initial?.name ?? "");
+  const editor = useRef<HTMLTextAreaElement>(null);
+  const [insertAt, setInsertAt] = useState<number>();
   const [body, setBody] = useState(initial?.body ?? "");
   const [inputs, setInputs] = useState(initial?.inputs ?? []);
   const [busy, setBusy] = useState(false),
@@ -536,13 +524,14 @@ export function Write({
   };
   return (
     <Dialog
+      depth={initial ? 1 : 0}
       title={initial ? "Edit workflow" : "New workflow"}
       description="Instructions · Private"
       leading={<Mark name={name} />}
       close={close}
       actions={
         <>
-          <AomiButton onClick={close}>Cancel</AomiButton>
+          <AomiButton onClick={back}>Cancel</AomiButton>
           <AomiButton
             variant="primary"
             disabled={!name.trim() || !body.trim() || busy}
@@ -565,14 +554,65 @@ export function Write({
       <Field label="Instructions">
         <textarea
           className={cn(fieldClass, "min-h-32 resize-y")}
+          ref={editor}
           value={body}
           maxLength={8000}
-          onChange={(e) => setBody(e.target.value)}
+          onChange={(e) => {
+            const { value, selectionStart } = e.target;
+            setBody(value);
+            setInsertAt(
+              inputs.length && value[selectionStart - 1] === "$"
+                ? selectionStart
+                : undefined,
+            );
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && insertAt !== undefined) {
+              e.preventDefault();
+              e.stopPropagation();
+              setInsertAt(undefined);
+            }
+          }}
           placeholder="Summarize my holdings and flag changes in debt."
         />
       </Field>
+      {insertAt !== undefined && (
+        <div
+          className="aomi-menu-panel -mt-3 max-h-36 overflow-y-auto p-1"
+          role="group"
+          aria-label="Insert input"
+        >
+          {inputs.map(({ name, type }, i) => (
+            <button
+              type="button"
+              className="aomi-menu-row flex w-full items-center gap-2 p-2"
+              key={i}
+              onClick={() => {
+                const text = name.trim();
+                setBody(body.slice(0, insertAt) + text + body.slice(insertAt));
+                setInsertAt(undefined);
+                requestAnimationFrame(() => {
+                  editor.current?.focus();
+                  editor.current?.setSelectionRange(
+                    insertAt + text.length,
+                    insertAt + text.length,
+                  );
+                });
+              }}
+            >
+              <InputIcon type={type} />
+              {inputLabel(name)}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="flex items-center justify-between">
-        <span className="type-meta text-aomi-muted">Inputs · Optional</span>
+        <h3>
+          Inputs{" "}
+          <span className="type-meta text-aomi-muted">
+            {inputs.length || "· Optional"}
+          </span>
+        </h3>
         <PillMenu
           align="end"
           trigger={
@@ -583,9 +623,10 @@ export function Write({
           contentClassName="w-40 p-1"
           className="h-7"
           onChange={(type) => {
-            const names = new Set(inputs.map((i) => i.name));
-            let name = type;
-            for (let i = 2; names.has(name); i++) name = type + "_" + i;
+            const names = new Set(inputs.map((i) => i.name.toLowerCase()));
+            let name = inputLabel(type);
+            for (let i = 2; names.has(name.toLowerCase()); i++)
+              name = inputLabel(type) + " " + i;
             setInputs([
               ...inputs,
               { name, type: type as WorkflowInput["type"] },
@@ -598,49 +639,67 @@ export function Write({
                 <button
                   type="button"
                   key={t}
-                  className="aomi-menu-row type-row w-full px-3 py-2 text-left capitalize"
+                  className="aomi-menu-row type-row flex w-full items-center gap-2.5 px-3 py-2 text-left"
                   onClick={() => select(t)}
                 >
-                  {t}
+                  <InputIcon type={t} />
+                  {inputLabel(t)}
                 </button>
               ))}
             </>
           )}
         </PillMenu>
       </div>
-      <div className="flex flex-wrap gap-2">
-        {inputs.map((input, i) => (
-          <span
-            key={i}
-            className="bg-aomi-surface-2 rounded-control type-meta inline-flex max-w-full items-center gap-1 px-2 py-1.5"
-          >
-            <span className="text-aomi-muted">{input.type}</span>
-            <input
-              aria-label={"Input " + (i + 1) + " name"}
-              className="rounded-chip min-w-0 max-w-32 bg-transparent px-1 font-medium"
-              size={Math.max(4, input.name.length)}
-              maxLength={64}
-              value={input.name}
-              onChange={(e) =>
-                setInputs(
-                  inputs.map((x, j) =>
-                    j === i ? { ...x, name: e.target.value } : x,
-                  ),
-                )
-              }
-            />
-            <button
-              type="button"
-              aria-label={"Remove " + input.name}
-              onClick={() => setInputs(inputs.filter((_, idx) => idx !== i))}
+      {inputs.length > 0 && (
+        <div className="flex flex-col gap-2">
+          {inputs.map((input, i) => (
+            <div
+              key={i}
+              className="border-aomi-border rounded-control flex items-center gap-2.5 border p-2"
             >
-              <XIcon size={13} />
-            </button>
-          </span>
-        ))}
-      </div>
+              <span
+                className="bg-aomi-surface-2 rounded-chip grid size-7 shrink-0 place-items-center"
+                title={inputLabel(input.type)}
+              >
+                <InputIcon type={input.type} />
+              </span>
+              <input
+                aria-label={"Input " + (i + 1) + " name"}
+                placeholder="Name this input"
+                className="rounded-chip min-w-0 flex-1 bg-transparent px-1 py-1"
+                maxLength={64}
+                value={input.name}
+                onChange={(e) =>
+                  setInputs(
+                    inputs.map((x, j) =>
+                      i === j ? { ...x, name: e.target.value } : x,
+                    ),
+                  )
+                }
+              />
+              {input.name.trim().toLowerCase() !== input.type && (
+                <span className="type-meta text-aomi-muted">
+                  {inputLabel(input.type)}
+                </span>
+              )}
+              <AomiButton
+                size="icon"
+                variant="ghost"
+                aria-label={"Remove " + input.name}
+                onClick={() => {
+                  setInputs(inputs.filter((_, idx) => idx !== i));
+                  setInsertAt(undefined);
+                }}
+              >
+                <XIcon size={14} />
+              </AomiButton>
+            </div>
+          ))}
+        </div>
+      )}
       <p className="type-meta text-aomi-muted">
-        Choose input values at run time or when you schedule.{" "}
+        {inputs.length > 0 && "Type $ in instructions to insert an input. "}
+        Choose values when you run or schedule.{" "}
         {initial && "Existing schedules stay pinned to their current version."}
       </p>
       {error && (
@@ -649,5 +708,37 @@ export function Write({
         </p>
       )}
     </Dialog>
+  );
+}
+
+export function ListSearch({
+  label,
+  query,
+  search,
+}: {
+  label: string;
+  query: string | null;
+  search: (q: string | null) => void;
+}) {
+  return (
+    <div className="flex min-w-0 items-center gap-1">
+      {query !== null && (
+        <input
+          className={cn(fieldClass, "h-8 max-w-48")}
+          aria-label={label}
+          autoFocus
+          placeholder={label}
+          value={query}
+          onChange={(e) => search(e.target.value)}
+        />
+      )}
+      <AomiButton
+        size="icon"
+        aria-label={query === null ? label : "Clear search"}
+        onClick={() => search(query === null ? "" : null)}
+      >
+        {query === null ? <MagnifyingGlassIcon /> : <XIcon />}
+      </AomiButton>
+    </div>
   );
 }

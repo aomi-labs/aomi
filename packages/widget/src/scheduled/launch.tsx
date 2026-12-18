@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useAomiRuntime, useDisplayQuery } from "@aomi-labs/react";
 import {
   shortAddress,
+  tokenChainLabel,
   type Workflow,
   type WorkflowBinding,
   type ScheduledThreadView,
@@ -11,8 +12,17 @@ import {
 } from "@aomi-labs/client";
 import { agentWalletsQuery } from "@/account/account-queries";
 import { walletPickerItems } from "@/composer/capability-composer/catalog";
-import { TokenField, useWorkflowNetworks, validDeployment } from "./assets";
 import {
+  TokenField,
+  type ChosenToken,
+  useWorkflowNetworks,
+  validDeployment,
+} from "./assets";
+import {
+  ChatCircleIcon,
+  StackIcon,
+  WalletIcon,
+  EyeIcon,
   FlowArrowIcon,
   ClockIcon,
   LightningIcon,
@@ -22,20 +32,24 @@ import { cn } from "@/lib/cn";
 import { AomiButton } from "@/ui/aomi/button";
 import { PillDropdown } from "@/ui/aomi/pill-dropdown";
 import { Segmented } from "@/ui/aomi/segmented";
-import { AomiMark } from "@/ui/aomi-mark";
+import { FormField as Field, fieldClass } from "@/ui/aomi/form-field";
+import { EntityPicker } from "@/ui/aomi/entity-picker";
+import { BrandMark } from "@/account/account-management/controls";
+import {
+  savedBrand,
+  walletName,
+} from "@/account/account-management/wallet-model";
+import { inputLabel } from "./inputs";
 import { useAomiWalletKit } from "@/wallet/context";
 import {
   ConditionProgram,
   Dialog,
-  Field,
   Mark,
-  fieldClass,
   workflowError,
   type Ask,
 } from "./workflows";
 import { localTime, permissionLabel } from "./model";
 
-const selectClass = "rounded-control type-row h-10 w-full justify-between px-3";
 type Frequency = "Once" | "Daily" | "Weekly";
 const days = [
   "Sunday",
@@ -115,8 +129,15 @@ function useLaunchWallets(scriptsCanSign: boolean) {
           {
             id: row.address,
             label: item.label,
-            leading: <item.Icon className="size-4" />,
-            count: shortAddress(row.address),
+            leading: (
+              <BrandMark
+                brand={walletName(savedBrand(row))}
+                size={16}
+                box={16}
+              />
+            ),
+            detail: shortAddress(row.address),
+            keywords: row.address,
             row,
           },
         ]
@@ -173,7 +194,7 @@ export function Launch({
 }) {
   const { account } = useAomiRuntime();
   const networks = useWorkflowNetworks();
-  const [symbols, setSymbols] = useState<Record<string, string>>({});
+  const [tokens, setTokens] = useState<Record<string, ChosenToken>>({});
   const [values, setValues] = useState<Record<string, string>>({});
   const form = useScheduleForm();
   const { trigger, frequency, date, time, day, reuse, repeat } = form;
@@ -211,7 +232,7 @@ export function Launch({
     if (name === chainKey && value !== chain) {
       for (const field of workflow.inputs)
         if (field.type === "token") delete next[field.name];
-      setSymbols({});
+      setTokens({});
     }
     setValues(next);
     setError("");
@@ -223,7 +244,7 @@ export function Launch({
         return "Choose an available network.";
       if (
         input.type === "token" &&
-        (!symbols[input.name] || !validDeployment(value, networks, chain))
+        (!tokens[input.name] || !validDeployment(value, networks, chain))
       )
         return "Choose a token on an available network.";
       if (input.type === "wallet" && !wallets.some((w) => w.id === value))
@@ -319,7 +340,7 @@ export function Launch({
     "Submitting…"
   ) : compose && !review ? (
     <>
-      <AomiMark size={16} /> Compose with Aomi
+      <ChatCircleIcon size={16} /> Ask Aomi
     </>
   ) : !review ? (
     "Review"
@@ -334,7 +355,8 @@ export function Launch({
   return (
     <Dialog
       title={title}
-      description={workflow.name + " · v" + workflow.version}
+      depth={review ? 2 : 1}
+      description={workflow.name}
       leading={<Mark name={workflow.name} />}
       close={close}
       actions={
@@ -362,55 +384,76 @@ export function Launch({
       {review ? (
         <ReviewSummary
           review={review}
+          wallets={wallets}
           workflow={workflow}
           frequency={frequency}
-          symbols={symbols}
+          tokens={tokens}
         />
       ) : (
         <>
           {scheduled && (
-            <ScheduleFields
-              form={form}
-              previous={previous}
-              resetPermission={resetPermission}
-              clearError={() => setError("")}
-            />
+            <section className="flex flex-col gap-3">
+              <h3>When to run</h3>
+              <ScheduleFields
+                form={form}
+                previous={previous}
+                resetPermission={resetPermission}
+                clearError={() => setError("")}
+              />
+            </section>
           )}
           {!compose && (
             <>
               {workflow.inputs.length > 0 && (
-                <InputFields
-                  workflow={workflow}
-                  values={values}
-                  wallets={wallets}
-                  networks={networks}
-                  chain={chain}
-                  symbols={symbols}
-                  onInput={setInputValue}
-                  onToken={(name, value, symbol) => {
-                    setSymbols({ ...symbols, [name]: symbol });
-                    setInputValue(name, value);
-                  }}
-                />
+                <section
+                  className={cn(
+                    "flex flex-col gap-3",
+                    scheduled && "border-aomi-border border-t pt-4",
+                  )}
+                >
+                  <h3>Inputs</h3>
+                  <InputFields
+                    workflow={workflow}
+                    values={values}
+                    wallets={wallets}
+                    networks={networks}
+                    chain={chain}
+                    tokens={tokens}
+                    onInput={setInputValue}
+                    onToken={(name, value, symbol) => {
+                      setTokens({ ...tokens, [name]: symbol });
+                      setInputValue(name, value);
+                    }}
+                  />
+                </section>
               )}
-              <PermissionField
-                mode={mode}
-                setMode={setMode}
-                automatic={signers.length > 0}
-                scriptsCanSign={scriptsCanSign}
-                checking={checking}
-              />
-              {mode === "automatic" && (
-                <WalletField
-                  label="Signing wallet"
-                  wallets={signers}
-                  value={signer}
-                  onChange={(value) => {
-                    setSigner(value);
-                    setError("");
-                  }}
+              <section
+                className={cn(
+                  "flex flex-col gap-3",
+                  (scheduled || workflow.inputs.length > 0) &&
+                    "border-aomi-border border-t pt-4",
+                )}
+              >
+                <h3>Transactions</h3>
+                <PermissionField
+                  mode={mode}
+                  setMode={setMode}
+                  automatic={signers.length > 0}
+                  scriptsCanSign={scriptsCanSign}
+                  checking={checking}
                 />
-              )}
+                {mode === "automatic" && (
+                  <WalletField
+                    label="Signing wallet"
+                    wallets={signers}
+                    value={signer}
+                    onChange={(value) => {
+                      setSigner(value);
+                      setError("");
+                    }}
+                  />
+                )}
+              </section>
             </>
           )}
         </>
@@ -424,20 +467,32 @@ export function Launch({
   );
 }
 
+function walletSummary(value: string, wallets: Wallets) {
+  const wallet = wallets.find((w) => w.id === value);
+  return (
+    <span title={value} className="inline-flex items-center gap-1.5">
+      {wallet?.leading}
+      {wallet?.label} {shortAddress(value)}
+    </span>
+  );
+}
+
 function ReviewSummary({
   review,
+  wallets,
   workflow,
   frequency,
-  symbols,
+  tokens,
 }: {
   review: WorkflowBinding | WorkflowSchedule;
+  wallets: Wallets;
   workflow: Workflow;
   frequency: Frequency;
-  symbols: Record<string, string>;
+  tokens: Record<string, ChosenToken>;
 }) {
   return (
     <>
-      <div className="bg-aomi-surface-2 rounded-card grid gap-2 p-4">
+      <div className="border-aomi-border rounded-card divide-aomi-border grid divide-y border px-3.5 [&>div]:py-3">
         {"trigger_at" in review && review.trigger_at != null && (
           <>
             <Pair name="Trigger" value="Time" />
@@ -454,19 +509,33 @@ function ReviewSummary({
             />
           </>
         )}
-        {workflow.inputs.map((i) => (
-          <Pair
-            key={i.name}
-            name={i.name}
-            value={
-              i.type === "token"
-                ? symbols[i.name] + " · " + review.inputs[i.name]
-                : review.inputs[i.name]
-            }
-          />
-        ))}
+        {workflow.inputs.map((i) => {
+          const value = review.inputs[i.name];
+          return (
+            <Pair
+              key={i.name}
+              name={inputLabel(i.name)}
+              value={
+                i.type === "token" ? (
+                  <>
+                    {tokens[i.name]?.symbol} · {value}
+                  </>
+                ) : i.type === "wallet" ? (
+                  walletSummary(value, wallets)
+                ) : i.type === "chain" ? (
+                  tokenChainLabel(value)
+                ) : (
+                  value
+                )
+              }
+            />
+          );
+        })}
         {review.permission === "automatic" && review.wallet && (
-          <Pair name="Signing wallet" value={review.wallet} />
+          <Pair
+            name="Signing wallet"
+            value={walletSummary(review.wallet, wallets)}
+          />
         )}
         <Pair name="Permission" value={permissionLabel(review.permission)} />
       </div>
@@ -633,17 +702,27 @@ function TimeFields({ form }: { form: ScheduleForm }) {
   const { frequency } = form;
   return (
     <>
-      <Segmented
-        fullWidth
-        label="Repeat"
-        value={frequency}
-        onChange={form.setFrequency}
-        options={["Once", "Daily", "Weekly"].map((f) => ({
-          value: f as Frequency,
-          label: f,
-        }))}
-      />
-      <div className="flex gap-3">
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Repeat">
+          <PillDropdown
+            label="Repeat"
+            className="rounded-control h-10 w-full justify-between px-3"
+            value={frequency}
+            options={["Once", "Daily", "Weekly"].map((id) => ({
+              id,
+              label: id,
+            }))}
+            onChange={(id) => form.setFrequency(id as Frequency)}
+          />
+        </Field>
+        <Field label="Local time">
+          <input
+            className={fieldClass}
+            type="time"
+            value={form.time}
+            onChange={(e) => form.setTime(e.target.value)}
+          />
+        </Field>
         {frequency === "Once" && (
           <Field label="Date">
             <input
@@ -655,25 +734,16 @@ function TimeFields({ form }: { form: ScheduleForm }) {
           </Field>
         )}
         {frequency === "Weekly" && (
-          <PillDropdown
-            label="Day of week"
-            className="rounded-control mt-6 h-10"
-            value={String(form.day)}
-            options={days.map((label, i) => ({
-              label,
-              id: String(i),
-            }))}
-            onChange={(id) => form.setDay(Number(id))}
-          />
+          <Field label="Day of week">
+            <PillDropdown
+              label="Day of week"
+              className="rounded-control h-10 w-full justify-between px-3"
+              value={String(form.day)}
+              options={days.map((label, i) => ({ label, id: String(i) }))}
+              onChange={(id) => form.setDay(Number(id))}
+            />
+          </Field>
         )}
-        <Field label="Local time">
-          <input
-            className={fieldClass}
-            type="time"
-            value={form.time}
-            onChange={(e) => form.setTime(e.target.value)}
-          />
-        </Field>
       </div>
       {frequency !== "Once" && (
         <p className="type-meta text-aomi-muted">
@@ -691,7 +761,7 @@ function InputFields({
   wallets,
   networks,
   chain,
-  symbols,
+  tokens,
   onInput,
   onToken,
 }: {
@@ -700,17 +770,14 @@ function InputFields({
   wallets: Wallets;
   networks: Networks;
   chain?: string;
-  symbols: Record<string, string>;
+  tokens: Record<string, ChosenToken>;
   onInput: (name: string, value: string) => void;
-  onToken: (name: string, value: string, symbol: string) => void;
+  onToken: (name: string, value: string, symbol: ChosenToken) => void;
 }) {
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className="grid gap-3">
       {workflow.inputs.map((i) => (
-        <div
-          key={i.name}
-          className={cn("min-w-0", i.type === "wallet" && "sm:col-span-2")}
-        >
+        <div key={i.name} className="min-w-0">
           {i.type === "wallet" && !wallets.length ? (
             <p className="type-meta">Link a wallet to use {i.name}.</p>
           ) : i.type === "wallet" ? (
@@ -722,32 +789,39 @@ function InputFields({
             />
           ) : i.type === "token" ? (
             <>
-              <div className="type-meta text-aomi-muted mb-1.5">{i.name}</div>
+              <div className="type-meta text-aomi-muted mb-1.5">
+                {inputLabel(i.name)}
+              </div>
               <TokenField
                 name={i.name}
                 chain={chain}
                 networks={networks}
-                symbol={symbols[i.name]}
+                selected={tokens[i.name]}
                 value={values[i.name] ?? ""}
                 onChange={(v, symbol) => onToken(i.name, v, symbol)}
               />
             </>
           ) : i.type === "chain" ? (
             <>
-              <div className="type-meta text-aomi-muted mb-1.5">{i.name}</div>
-              <PillDropdown
-                label={i.name}
-                className={selectClass}
+              <div className="type-meta text-aomi-muted mb-1.5">
+                {inputLabel(i.name)}
+              </div>
+              <EntityPicker
+                name={i.name}
+                label="chains"
+                icon={<StackIcon size={16} />}
+                placeholder="Choose network"
                 options={networks}
-                value={values[i.name] ?? "Choose network"}
+                value={values[i.name] ?? ""}
                 onChange={(v) => onInput(i.name, v)}
               />
             </>
           ) : (
-            <Field label={i.name}>
+            <Field label={inputLabel(i.name)}>
               <input
                 className={fieldClass}
                 value={values[i.name] ?? ""}
+                aria-label={i.name}
                 inputMode={i.type === "text" ? "text" : "decimal"}
                 onChange={(e) => onInput(i.name, e.target.value)}
               />
@@ -771,28 +845,18 @@ function WalletField({
   onChange: (value: string) => void;
 }) {
   return (
-    <div>
-      <div className="type-meta text-aomi-muted mb-1.5">{label}</div>
-      <PillDropdown
-        label={label}
-        className={selectClass}
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <div className="type-meta text-aomi-muted">{inputLabel(label)}</div>
+      <EntityPicker
+        name={label}
+        label="wallets"
         options={wallets}
+        icon={<WalletIcon size={16} />}
+        placeholder="Choose wallet"
         value={value}
-        trigger={<WalletChoice wallet={wallets.find((w) => w.id === value)} />}
         onChange={onChange}
       />
     </div>
-  );
-}
-
-function WalletChoice({ wallet }: { wallet?: Wallets[number] }) {
-  if (!wallet) return <>Choose wallet</>;
-  return (
-    <span className="flex min-w-0 items-center gap-2">
-      {wallet.leading}
-      <span className="truncate">{wallet.label}</span>
-      <span className="type-meta text-aomi-muted">{wallet.count}</span>
-    </span>
   );
 }
 
@@ -826,13 +890,34 @@ function PermissionField({
         onChange={setMode}
         fullWidth
         options={[
-          { value: "read", label: "Read only" },
-          { value: "ask", label: "Ask first" },
+          {
+            value: "read",
+            label: (
+              <>
+                <EyeIcon className="mr-1.5 size-4 max-sm:hidden" />
+                Read only
+              </>
+            ),
+          },
+          {
+            value: "ask",
+            label: (
+              <>
+                <ShieldCheckIcon className="mr-1.5 size-4 max-sm:hidden" />
+                Ask first
+              </>
+            ),
+          },
           ...(scriptsCanSign
             ? [
                 {
                   value: "automatic" as const,
-                  label: "Automatic",
+                  label: (
+                    <>
+                      <LightningIcon className="mr-1.5 size-4 max-sm:hidden" />
+                      Automatic
+                    </>
+                  ),
                   disabled: !automatic,
                 },
               ]
@@ -847,10 +932,10 @@ function PermissionField({
   );
 }
 
-export function Pair({ name, value }: { name: string; value: string }) {
+export function Pair({ name, value }: { name: string; value: ReactNode }) {
   return (
     <div className="type-row flex items-start justify-between gap-3">
-      <span className="text-aomi-muted shrink-0">{name}</span>
+      <span className="text-aomi-muted max-w-[48%] break-words">{name}</span>
       <span className="min-w-0 break-words text-right font-medium">
         {value}
       </span>
