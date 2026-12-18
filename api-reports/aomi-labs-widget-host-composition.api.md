@@ -744,6 +744,7 @@ export function SheetHeader(input: {
 // @public
 export type SheetPurpose = {
     icon?: ReactNode;
+    title?: string;
     text: string;
 };
 
@@ -1006,6 +1007,7 @@ export type WalletAccountMenuOptions = {
 // @public
 export function WalletPicker(input?: {
     backdrop?: boolean;
+    purpose?: SheetPurpose;
 }): JSX.Element | null;
 
 // @public

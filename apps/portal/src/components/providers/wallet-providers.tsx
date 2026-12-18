@@ -1,3 +1,4 @@
+import { SignInOptions } from "@/components/providers/sign-in-options";
 import {
   type ReactNode,
   useEffect,
@@ -14,7 +15,6 @@ import {
   AomiWalletKitProvider,
   parseRpcOverrides,
   useFullTestnet,
-  WalletSignInOptionsContext,
 } from "@aomi-labs/widget/host-composition";
 import {
   E2EWalletProvider,
@@ -193,37 +193,6 @@ function SigningProviders({
     },
     [preferenceStorage],
   );
-  const signInOptions = useMemo(() => {
-    const providers: SignInProvider[] = [];
-    if (privyAppId && !onBack) providers.push("privy");
-    if (paraApiKey) providers.push("para");
-    const options = providers.map((provider) => ({
-      id: provider,
-      label: provider === "privy" ? "Privy" : "Para",
-      description:
-        provider === "privy"
-          ? "Choose a sign-in method"
-          : "Recover your Para account",
-      family: "multichain" as const,
-      kind: "social" as const,
-      status: "available" as const,
-      // Only records the choice: the wallet kit opens the provider's login.
-      connect: () => chooseProvider(provider),
-    }));
-    return onBack
-      ? [
-          ...options,
-          {
-            id: "back",
-            label: "Other sign-in methods",
-            family: "multichain" as const,
-            kind: "social" as const,
-            status: "available" as const,
-            connect: async () => onBack(),
-          },
-        ]
-      : options;
-  }, [chooseProvider, onBack]);
   const [browserAuthOrigin, setBrowserAuthOrigin] =
     useState<BrowserAuthOrigin | null>(() => getBrowserAuthOrigin());
   useEffect(() => {
@@ -302,8 +271,18 @@ function SigningProviders({
   }
 
   const providerTree = (
-    <WalletSignInOptionsContext.Provider
-      value={!providerRestored ? [] : signInOptions}
+    <SignInOptions
+      privy={
+        providerRestored && privyAppId && !onBack
+          ? () => chooseProvider("privy")
+          : undefined
+      }
+      para={
+        providerRestored && paraApiKey
+          ? () => chooseProvider("para")
+          : undefined
+      }
+      back={providerRestored ? onBack : undefined}
     >
       <AomiWalletKitProvider
         fullTestnet={fullTestnet}
@@ -315,7 +294,7 @@ function SigningProviders({
       >
         {children}
       </AomiWalletKitProvider>
-    </WalletSignInOptionsContext.Provider>
+    </SignInOptions>
   );
   return <ExtUserProvider>{providerTree}</ExtUserProvider>;
 }

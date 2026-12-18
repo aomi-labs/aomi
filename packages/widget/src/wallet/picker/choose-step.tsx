@@ -35,36 +35,20 @@ export function ChooseStep({
     ),
   );
   // Without host choices, the active provider's own methods (Google, email…).
-  const social = hostOptions.length
-    ? hostOptions
-        .filter(
-          (option) =>
-            mode !== "add" || !linkedProviders.has(option.id.toLowerCase()),
-        )
-        .map((option) => ({
-          id: option.id,
-          label: option.label,
-          description: option.description,
-          brand: option.id,
-          connect: option.connect,
-          preload: option.preload,
-        }))
-    : (kit.socialLoginOptions ?? [])
-        .filter(
-          (option) =>
-            mode !== "add" ||
-            !linkedProviders.has(
-              (kit.identity.sessionProvider ?? option.id).toLowerCase(),
-            ),
-        )
-        .map((option) => ({
-          id: option.id,
-          label: option.label,
-          description: option.description,
+  const social = (
+    hostOptions.length
+      ? hostOptions.map((option) => ({ ...option, brand: option.id }))
+      : (kit.socialLoginOptions ?? []).map((option) => ({
+          ...option,
           brand: kit.identity.sessionProvider,
           connect: () => kit.connectSocial?.(option.id) ?? Promise.resolve(),
           preload: undefined,
-        }));
+        }))
+  ).filter(
+    (option) =>
+      mode !== "add" ||
+      !linkedProviders.has((option.brand ?? option.id).toLowerCase()),
+  );
   // Adding to a signed-in account can also create a wallet Aomi hosts, from
   // the portal only: an embed on a partner site can't create one.
   const agent = mode === "add" && !kit.accountGuest && approvalAuthority;

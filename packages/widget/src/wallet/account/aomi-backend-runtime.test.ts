@@ -450,41 +450,27 @@ describe("useAomiBackendAccountRuntime", () => {
       tokenKind: "access_token",
       providerToken: "provider-session",
     };
-    mockState
-      .accountClient!.getAccount.mockResolvedValueOnce({
+    const client = mockState.accountClient!;
+    const owner = {
+      user: { id: "real-user" },
+      linkedAccounts: [
+        { id: "privy-identity", provider: "privy", subject: "privy-user" },
+      ],
+      wallets: [],
+      session: null,
+    };
+    client.getAccount
+      .mockResolvedValueOnce({
         guest: true,
         user: { id: "temporary-guest" },
         linkedAccounts: [],
         wallets: [],
         session: null,
       })
-      .mockResolvedValue({
-        user: { id: "real-user" },
-        linkedAccounts: [
-          {
-            id: "privy-identity",
-            provider: "privy",
-            subject: "privy-user",
-          },
-        ],
-        wallets: [],
-        session: null,
-      });
-    mockState.accountClient!.signOut.mockResolvedValue(undefined);
-    mockState.accountClient!.exchangeProviderCredential.mockResolvedValue({
+      .mockResolvedValue(owner);
+    client.exchangeProviderCredential.mockResolvedValue({
       status: "linked",
-      account: {
-        user: { id: "real-user" },
-        linkedAccounts: [
-          {
-            id: "privy-identity",
-            provider: "privy",
-            subject: "privy-user",
-          },
-        ],
-        wallets: [],
-        session: null,
-      },
+      account: owner,
     });
     let authenticated = false;
     const getCredential = vi.fn().mockResolvedValue(credential);
@@ -509,7 +495,10 @@ describe("useAomiBackendAccountRuntime", () => {
     await waitFor(() =>
       expect(
         mockState.accountClient?.exchangeProviderCredential,
-      ).toHaveBeenCalledWith(credential, { newSession: true }),
+      ).toHaveBeenCalledWith(
+        { ...credential, expectedSubject: "privy-user" },
+        { newSession: true },
+      ),
     );
     expect(mockState.accountClient?.signOut).not.toHaveBeenCalled();
     await waitFor(() => expect(result.current.user?.id).toBe("real-user"));
@@ -940,13 +929,16 @@ describe("useAomiBackendAccountRuntime", () => {
     await waitFor(() =>
       expect(
         mockState.accountClient?.exchangeProviderCredential,
-      ).toHaveBeenCalledWith(credential, { newSession: true }),
+      ).toHaveBeenCalledWith(
+        { ...credential, expectedSubject: "provider-subject" },
+        { newSession: true },
+      ),
     );
   });
 
   it("ignores an old Privy failure and exchanges the new subject once after it arrives", async () => {
     let subject: string | undefined;
-    let reject!: (error: Error) => void;
+    const { promise, reject } = Promise.withResolvers<never>();
     const client = mockState.accountClient!;
     const owner = {
       user: { id: "owner" },
@@ -954,12 +946,7 @@ describe("useAomiBackendAccountRuntime", () => {
       linkedAccounts: [{ provider: "privy", subject: "new" }],
     };
     client.exchangeProviderCredential
-      .mockImplementationOnce(
-        () =>
-          new Promise((_resolve, fail) => {
-            reject = fail;
-          }),
-      )
+      .mockReturnValueOnce(promise)
       .mockImplementationOnce(async () => {
         client.getAccount.mockResolvedValue(owner);
         return { status: "linked", account: owner };
@@ -993,7 +980,7 @@ describe("useAomiBackendAccountRuntime", () => {
     expect(result.current.error).toBeUndefined();
     expect(client.exchangeProviderCredential).toHaveBeenCalledTimes(2);
     expect(client.exchangeProviderCredential).toHaveBeenLastCalledWith(
-      { provider: "privy", providerToken: "new" },
+      { provider: "privy", providerToken: "new", expectedSubject: "new" },
       { newSession: true },
     );
   });

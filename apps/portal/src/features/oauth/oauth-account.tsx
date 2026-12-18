@@ -1,5 +1,5 @@
+import { SignInOptions } from "@/components/providers/sign-in-options";
 import {
-  Component,
   lazy,
   Suspense,
   useEffect,
@@ -18,11 +18,12 @@ import {
   AomiWalletKitContextProvider,
   LoadingPane,
   useAomiWalletKit,
-  WalletSignInOptionsContext,
 } from "@aomi-labs/widget/host-composition";
+import { CatchBoundary } from "@tanstack/react-router";
 import { createPortalAomi } from "@/lib/portal-client";
 import { beginGoogle, takeGoogle } from "./login-attempt";
 
+const cancelled = "Sign-in didn’t finish. Try again or choose another method.";
 const PrivyLogin = lazy(() => import("./privy-login"));
 type Methods = { google_oauth?: boolean; email_auth?: boolean };
 type Login = {
@@ -31,26 +32,10 @@ type Login = {
   startedAt: number;
 };
 
-function guestSession(account?: AccountGraphResponse) {
+function guestSession(account?: AccountGraphResponse | null) {
   return account?.guest && account.session?.carrier === "better_auth"
     ? account.session.betterAuthUserId
     : undefined;
-}
-
-class LoginBoundary extends Component<{
-  children: ReactNode;
-  onError: () => void;
-}> {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  componentDidCatch() {
-    this.props.onError();
-  }
-  render() {
-    return this.state.failed ? null : this.props.children;
-  }
 }
 
 /** Only a cookie read can open review. A provider login never enters Add mode. */
@@ -69,8 +54,7 @@ export function OAuthAccount({
 }) {
   const empty = useAomiWalletKit();
   const [client] = useState(() => createPortalAomi().account);
-  const [account, setAccount] = useState<AccountGraphResponse>();
-  const [failed, setFailed] = useState(false);
+  const [account, setAccount] = useState<AccountGraphResponse | null>();
   const [error, setError] = useState<string>();
   const [methods, setMethods] = useState<Methods | null>();
   const [login, setLogin] = useState<Login>();
@@ -85,16 +69,16 @@ export function OAuthAccount({
 
   useEffect(() => {
     let live = true;
-    const timeout = window.setTimeout(() => {
+    const timer = window.setTimeout(() => {
       live = false;
-      setFailed(true);
+      setAccount(null);
     }, 20_000);
     if (returning && pending.current === undefined)
       pending.current = takeGoogle(path, returning);
     void client
       .getAccount()
       .then((result) => {
-        window.clearTimeout(timeout);
+        window.clearTimeout(timer);
         if (!live) return;
         if (returning) {
           const saved = pending.current;
@@ -120,46 +104,37 @@ export function OAuthAccount({
         setAccount(result);
       })
       .catch(() => {
-        window.clearTimeout(timeout);
-        if (live) setFailed(true);
+        window.clearTimeout(timer);
+        if (live) setAccount(null);
       });
     return () => {
-      window.clearTimeout(timeout);
+      window.clearTimeout(timer);
       live = false;
       active.current = undefined;
     };
   }, [appId, client, path, query, returning, revision]);
 
-  const signedOut = account && (!account.user || account.guest);
   useEffect(() => {
-    if (!signedOut || !appId || returning) return;
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => {
-      controller.abort();
-      setMethods(null);
-    }, 10_000);
+    if (!account || (account.user && !account.guest) || !appId || returning)
+      return;
+    let live = true;
     void fetch(
       `https://auth.privy.io/api/v1/apps/${encodeURIComponent(appId)}`,
       {
         headers: { "privy-app-id": appId },
         referrerPolicy: "no-referrer",
-        signal: controller.signal,
+        signal: AbortSignal.timeout(10_000),
       },
     )
-      .then(async (response) => {
-        if (!response.ok) throw new Error();
-        const config: Methods = await response.json();
-        if (!controller.signal.aborted) setMethods(config);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setMethods(null);
-      })
-      .finally(() => window.clearTimeout(timer));
+      .then((response) => (response.ok ? response.json() : null))
+      .catch(() => null)
+      .then((config) => {
+        if (live) setMethods(config);
+      });
     return () => {
-      window.clearTimeout(timer);
-      controller.abort();
+      live = false;
     };
-  }, [appId, signedOut, returning]);
+  }, [appId, account, returning]);
 
   function finish(attempt: Login, outcome: "verified" | "failed") {
     performance.measure?.(`oauth.login.${outcome}`, {
@@ -179,10 +154,7 @@ export function OAuthAccount({
     setLogin(undefined);
   }
 
-  function stop(
-    attempt: Login,
-    message = "Sign-in didn’t finish. Try again or choose another method.",
-  ) {
+  function stop(attempt: Login, message = cancelled) {
     if (active.current !== attempt) return;
     finish(attempt, "failed");
     if (pending.current) {
@@ -255,23 +227,19 @@ export function OAuthAccount({
           throw new Error();
         const verified = await client.getAccount();
         if (active.current !== attempt) return;
+        if (verified.guest || !verified.user)
+          return stop(
+            attempt,
+            "Couldn’t verify this account. Check your cookies and try again.",
+          );
         if (
-          verified.guest ||
-          verified.user?.id !== result.account.user.id ||
+          verified.user.id !== result.account.user.id ||
           !verified.linkedAccounts.some(
             (link) => link.provider === "privy" && link.subject === subject,
           )
         ) {
-          if (verified.user && !verified.guest) {
-            finish(attempt, "failed");
-            setRestart(true);
-            return;
-          }
-          stop(
-            attempt,
-            "Couldn’t verify this account. Check your cookies and try again.",
-          );
-          return;
+          finish(attempt, "failed");
+          return setRestart(true);
         }
         finish(attempt, "verified");
         if (pending.current) {
@@ -304,97 +272,80 @@ export function OAuthAccount({
       </p>
     );
   async function refreshAccount() {
-    setFailed(false);
     setMethods(undefined);
     setAccount(undefined);
     retry((n) => n + 1);
   }
-  if (returning && failed)
+  if (returning && account === null)
     return <AomiButton onClick={refreshAccount}>Retry</AomiButton>;
+  const loading = (
+    <LoadingPane label="Signing in" className="absolute inset-0" />
+  );
+  if (login) {
+    const cancel = () => stop(login);
+    return (
+      <CatchBoundary
+        getResetKey={() => login}
+        onCatch={cancel}
+        errorComponent={() => null}
+      >
+        {loading}
+        <Suspense fallback={null}>
+          <PrivyLogin
+            appId={appId}
+            method={login.method}
+            onError={cancel}
+            onCredential={(subject, token, kind) =>
+              void exchange(login, subject, token, kind)
+            }
+          />
+        </Suspense>
+      </CatchBoundary>
+    );
+  }
+  if (
+    returning ||
+    account === undefined ||
+    (account &&
+      (!account.user || account.guest) &&
+      appId &&
+      methods === undefined)
+  )
+    return loading;
 
-  const options = [];
-  if (methods === null)
-    options.push({
-      id: "retry",
-      label: "Retry loading sign-in methods",
-      connect: refreshAccount,
-    });
-  if (methods?.google_oauth === true)
-    options.push({
-      id: "google",
-      label: "Continue with Google",
-      connect: async () => start("google"),
-    });
-  if (methods?.email_auth === true)
-    options.push({
-      id: "email",
-      label: "Continue with email",
-      connect: async () => start("email"),
-    });
-  options.push({
-    id: "wallet",
-    label: "Use a wallet",
-    connect: async () => openWallets(),
-  });
   return (
-    <>
-      {login && appId && (
-        <LoginBoundary onError={() => stop(login)}>
-          <Suspense fallback={null}>
-            <PrivyLogin
-              appId={appId}
-              method={login.method}
-              onError={() => stop(login)}
-              onCredential={(subject, token, kind) =>
-                void exchange(login, subject, token, kind)
-              }
-            />
-          </Suspense>
-        </LoginBoundary>
-      )}
-      {returning || login ? (
-        <LoadingPane label="Signing in" className="absolute inset-0" />
-      ) : (
-        <AomiWalletKitContextProvider
-          value={{
-            ...empty,
-            accountStatus: failed
-              ? "error"
-              : !account || (signedOut && appId && methods === undefined)
-                ? "loading"
-                : "ready",
-            accountUser: account?.guest
-              ? undefined
-              : (account?.user ?? undefined),
-            accountGuest: account?.guest,
-            accountGuestUserId: guestId,
-            accountLinkedAccounts: account?.linkedAccounts,
-            accountWallets: account?.wallets,
-            accountError:
-              error ??
-              (typeof window !== "undefined" &&
-              window.location.hash === "#login-cancelled"
-                ? "Sign-in didn’t finish. Try again or choose another method."
-                : undefined),
-            refreshAccount,
-            signOutAccount: async () => {
-              await client.signOut();
-              await refreshAccount();
-            },
-          }}
-        >
-          <WalletSignInOptionsContext.Provider
-            value={options.map((option) => ({
-              ...option,
-              family: "multichain",
-              kind: "social",
-              status: "available",
-            }))}
-          >
-            {children}
-          </WalletSignInOptionsContext.Provider>
-        </AomiWalletKitContextProvider>
-      )}
-    </>
+    <AomiWalletKitContextProvider
+      value={{
+        ...empty,
+        accountStatus: account ? "ready" : "error",
+        accountUser: account?.guest ? undefined : (account?.user ?? undefined),
+        accountGuest: account?.guest,
+        accountGuestUserId: guestId,
+        accountLinkedAccounts: account?.linkedAccounts,
+        accountWallets: account?.wallets,
+        accountError:
+          error ??
+          (typeof window !== "undefined" &&
+          window.location.hash === "#login-cancelled"
+            ? cancelled
+            : undefined),
+        refreshAccount,
+        signOutAccount: async () => {
+          await client.signOut();
+          await refreshAccount();
+        },
+      }}
+    >
+      <SignInOptions
+        google={
+          methods?.google_oauth === true ? () => start("google") : undefined
+        }
+        email={methods?.email_auth === true ? () => start("email") : undefined}
+        retry={methods === null ? refreshAccount : undefined}
+        wallet={openWallets}
+      >
+        {children}
+      </SignInOptions>
+    </AomiWalletKitContextProvider>
   );
 }
