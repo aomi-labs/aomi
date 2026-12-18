@@ -160,7 +160,8 @@ function ActivitySidebarContent() {
     0,
   );
   const walletPendingActions = useMemo(
-    () => pendingActions.filter((action) => action.request.type !== "user_input"),
+    () =>
+      pendingActions.filter((action) => action.request.type !== "user_input"),
     [pendingActions],
   );
   const pending = walletPendingActions[0];
@@ -366,7 +367,8 @@ function ActivitySidebarContent() {
             items={[...activity.agents]
               .sort(
                 (a, b) =>
-                  Number(b.status === "running") - Number(a.status === "running"),
+                  Number(b.status === "running") -
+                  Number(a.status === "running"),
               )
               .map((agent) => (
                 <SubagentRow key={agent.agentId} agent={agent} />

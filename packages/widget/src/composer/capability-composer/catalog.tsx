@@ -45,6 +45,15 @@ const chainWords = new Map(
   [...PACKAGE_EVM_CHAINS].map(([word, id]) => [id, word]),
 );
 
+// Chat names a wallet by the app saved with it, not the extension connected
+// right now: one address can sit in several apps, and a reply must read the
+// same on every device and match its trace. Signing surfaces keep the live
+// brand.
+const savedBrand = (row: WalletRow): WalletRow =>
+  row.kind === "external" && row.walletApp
+    ? { ...row, brand: row.walletApp }
+    : row;
+
 /**
  * The account's wallets as picker rows, from the wallet kit's list (the same
  * list as the backend's `[[WALLETS]]`, which leaves archived wallets out),
@@ -54,7 +63,7 @@ const chainWords = new Map(
  */
 export function walletPickerItems(rows: readonly WalletRow[]): PickerItem[] {
   const groups = walletGroups(
-    rows.filter((row) => row.linked && row.linkedWalletId),
+    rows.filter((row) => row.linked && row.linkedWalletId).map(savedBrand),
   );
   return groups.map(({ title, rows: own }) => {
     const walletIds = own.map((row) => `w_${row.linkedWalletId}`);
