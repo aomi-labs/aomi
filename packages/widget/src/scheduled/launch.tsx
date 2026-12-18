@@ -492,7 +492,7 @@ function ReviewSummary({
 }) {
   return (
     <>
-      <div className="border-aomi-border rounded-card divide-aomi-border grid divide-y border px-3.5 [&>div]:py-3">
+      <div className="border-aomi-border rounded-card divide-aomi-border grid grid-cols-1 divide-y border px-3.5 [&>div]:py-3">
         {"trigger_at" in review && review.trigger_at != null && (
           <>
             <Pair name="Trigger" value="Time" />
@@ -518,7 +518,11 @@ function ReviewSummary({
               value={
                 i.type === "token" ? (
                   <>
-                    {tokens[i.name]?.symbol} · {value}
+                    {tokens[i.name]?.symbol} ·{" "}
+                    {tokenChainLabel(value.split("/")[0])}
+                    <span className="type-address text-aomi-muted block font-normal">
+                      {value}
+                    </span>
                   </>
                 ) : i.type === "wallet" ? (
                   walletSummary(value, wallets)
@@ -934,11 +938,9 @@ function PermissionField({
 
 export function Pair({ name, value }: { name: string; value: ReactNode }) {
   return (
-    <div className="type-row flex items-start justify-between gap-3">
-      <span className="text-aomi-muted max-w-[48%] break-words">{name}</span>
-      <span className="min-w-0 break-words text-right font-medium">
-        {value}
-      </span>
+    <div className="type-row flex min-w-0 items-start justify-between gap-3 [overflow-wrap:anywhere]">
+      <span className="text-aomi-muted max-w-[48%] shrink-0">{name}</span>
+      <span className="min-w-0 text-right font-medium">{value}</span>
     </div>
   );
 }

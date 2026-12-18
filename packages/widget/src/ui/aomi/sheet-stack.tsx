@@ -69,10 +69,11 @@ export function SheetPage({
           easing: "cubic-bezier(.2,.8,.2,1)",
         };
         const offset = depth > before.depth ? 24 : -24;
+        // The previous page has unmounted. Keep text visible on the first frame.
         animations.push(
           page.animate(
             [
-              { transform: `translateX(${offset}px)`, opacity: 0 },
+              { transform: `translateX(${offset}px)`, opacity: 0.8 },
               { transform: "translateX(0)", opacity: 1 },
             ],
             transition,
