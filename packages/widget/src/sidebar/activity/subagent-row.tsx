@@ -3,7 +3,6 @@
 import { cn } from "@/lib/cn";
 import { useState } from "react";
 import {
-  CheckIcon,
   CircleNotchIcon,
   RobotIcon,
   WarningCircleIcon,
@@ -14,13 +13,7 @@ import { MarkdownText } from "@/thread/markdown-text";
 import { allowanceExhausted } from "@/thread/notice-codes";
 import { focusRing } from "./presentation";
 
-export function SubagentRow({
-  agent,
-  index,
-}: {
-  agent: TaskRunState;
-  index: number;
-}) {
+export function SubagentRow({ agent }: { agent: TaskRunState }) {
   const [open, setOpen] = useState(false);
   // Child failures carry the stop code inside the message.
   const message =
@@ -55,10 +48,7 @@ export function SubagentRow({
       >
         <RobotIcon
           aria-hidden="true"
-          className={cn(
-            "size-4 shrink-0",
-            index % 2 ? "text-pink-500" : "text-aomi-accent",
-          )}
+          className="text-aomi-muted size-4 shrink-0"
         />
         <span className="type-meta min-w-0 flex-1 truncate" title={label}>
           {label}
@@ -103,18 +93,11 @@ function SubagentStatus({
       title={label}
       className={cn(
         "grid size-5 shrink-0 place-items-center",
-        status === "completed"
-          ? "text-aomi-success"
-          : status === "failed"
-            ? "text-aomi-danger"
-            : status === "running"
-              ? "text-aomi-accent"
-              : "text-aomi-muted",
+        status === "failed" ? "text-aomi-danger" : "text-aomi-muted",
       )}
     >
-      {status === "completed" ? (
-        <CheckIcon aria-hidden="true" className="size-4" />
-      ) : status === "running" ? (
+      {/* A finished agent needs no mark, as in the working trace. */}
+      {status === "completed" ? null : status === "running" ? (
         <CircleNotchIcon
           aria-hidden="true"
           className="size-4 animate-spin motion-reduce:animate-none"

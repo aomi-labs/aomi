@@ -11,7 +11,7 @@ export function replyPrompts(lines: readonly string[]) {
       continue;
     const parts = payload.split("|").map((s) => s.trim());
     if (parts.every(Boolean)) prompts.add(parts.join("|"));
-    if (prompts.size === 2) break;
+    if (prompts.size === 3) break;
   }
   return [...prompts];
 }
