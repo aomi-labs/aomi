@@ -1,0 +1,390 @@
+import type { UserInputActionRequest } from "../../../packages/client/src/agent/types";
+import type { Page } from "@playwright/test";
+import { test as base, expect } from "../journey-fixture";
+import { WidgetPage } from "../pom/widget";
+import { fixtureKeys } from "../fixture-wallets";
+import { installBrowserWallet } from "../hosted-wallet-fixture";
+import { holdingsRead } from "../fake-backend/scenarios";
+
+const suggestions = [
+  "Explore ETH prices",
+  "Compare stablecoin yields",
+  "Follow a wallet",
+  "Inspect a swap",
+  "Discover staking",
+  "Check exposure",
+].map((label) => ({ label, prompt: label + " for me" }));
+
+const test = base.extend({
+  widget: async ({ page, agent: _agent }, use) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.addInitScript(() =>
+      localStorage.setItem("aomi-cookie-consent", "declined"),
+    );
+    await page.route("**/api/onboarding*", async (route) => {
+      await route.fulfill({
+        json: {
+          suggestions,
+          generatedAt: new Date().toISOString(),
+          expiresAt: new Date(Date.now() + 900_000).toISOString(),
+        },
+      });
+    });
+    await page.goto("/?onboarding=1");
+    const widget = new WidgetPage(page);
+    await widget.ready();
+    await at(page, 0);
+    await use(widget);
+    expect(errors).toEqual([]);
+  },
+});
+
+function button(page: Page, name: string) {
+  return page.getByRole("button", { name, exact: true });
+}
+
+async function at(page: Page, index: number, total = index + 1) {
+  const viewport = page.locator("[data-page][data-pages]");
+  await expect(viewport).toHaveAttribute("data-page", String(index));
+  await expect(viewport).toHaveAttribute("data-pages", String(total));
+}
+
+test("refreshing ideas keeps the same guest, selecting one and following up advance once", async ({
+  widget,
+  agent,
+  page,
+}) => {
+  const visible = async () =>
+    (
+      await Promise.all(
+        suggestions.map(async (s) =>
+          (await button(page, s.label).isVisible()) ? s.label : null,
+        ),
+      )
+    ).filter(Boolean);
+  await expect.poll(visible).toHaveLength(3);
+  const initial = await visible();
+  await button(page, "Refresh suggestions").click();
+  await expect.poll(visible).not.toEqual(initial);
+  await expect.poll(visible).toHaveLength(3);
+  expect(agent.starts()).toHaveLength(0);
+  const label = (await visible())[0]!;
+  const prompt = suggestions.find((s) => s.label === label)!.prompt;
+  agent.replies.set(
+    prompt,
+    "Here is an example.\n\n{{prompt:Compare options}}",
+  );
+  await button(page, label).click();
+  await at(page, 1);
+  await button(page, "Compare options").click();
+  await expect(
+    widget.replies.filter({ hasText: "Fake reply: Compare options" }),
+  ).toBeVisible();
+  await at(page, 2);
+  expect(agent.starts().map((s) => s.message)).toEqual([
+    prompt,
+    "Compare options",
+  ]);
+  expect(agent.starts().map((s) => s.userState?.ext?.onboarding)).toEqual([
+    true,
+    true,
+  ]);
+  expect(agent.sessions()).toHaveLength(1);
+});
+
+test("interactive price chart, allocation and route use the chat renderers", async ({
+  widget,
+  agent,
+  page,
+}) => {
+  agent.replies.set(
+    "Show ETH prices",
+    `~~~chart line usd asset:eth
+2026-12-01 | 2810
+2026-12-02 | 2910
+2026-12-03 | 2870
+2026-12-04 | 2940
+~~~
+
+Example prices.`,
+  );
+  await widget.submit("Show ETH prices");
+  const slider = widget.replies.getByRole("slider");
+  await expect(slider).toBeVisible();
+  await slider.press("Home");
+  await expect(slider).toHaveAttribute("aria-valuetext", /2,810/);
+  await at(page, 1);
+
+  agent.replies.set(
+    "Break down my holdings",
+    `~~~chart pie usd
+asset:eth | 7500
+asset:usdc | 2500
+~~~
+
+Example allocation.`,
+  );
+  await widget.submit("Break down my holdings");
+  const slice = widget.replies
+    .getByRole("listitem")
+    .filter({ hasText: "USDC" });
+  await expect(slice).toContainText("25%");
+  await widget.activate(slice);
+  await expect(slice).toHaveAttribute("data-active", "true");
+  await at(page, 2);
+  await page.keyboard.press("Escape");
+
+  agent.replies.set(
+    "Explain the swap",
+    `~~~mermaid
+flowchart LR
+A["{{asset:USDC}}"] -->|Swap| B["{{asset:USDT}}"]
+~~~
+
+Illustrative swap only.`,
+  );
+  await widget.submit("Explain the swap");
+  await expect(
+    widget.replies.getByLabel("Illustrative flow").locator("[data-flow-node]"),
+  ).toHaveCount(2);
+  await at(page, 3);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+});
+
+test("a tool update and a two-field question advance only when the answer is submitted", async ({
+  widget,
+  agent,
+  page,
+}) => {
+  await widget.submit("[wallets] Compare lending options");
+  await expect(widget.stop).toBeVisible();
+  await at(page, 1);
+  const id = agent.sessions()[0]!.id;
+  const request: UserInputActionRequest = {
+    type: "user_input",
+    kind: "form",
+    call_id: "preferences",
+    title: "Preferences",
+    fields: [
+      {
+        name: "chain",
+        label: "Which network?",
+        field_type: "select",
+        required: true,
+        options: [
+          { id: "base", label: "Base" },
+          { id: "arbitrum", label: "Arbitrum" },
+        ],
+      },
+      {
+        name: "term",
+        label: "When will you withdraw?",
+        field_type: "select",
+        required: true,
+        options: [
+          { id: "flexible", label: "Anytime" },
+          { id: "later", label: "Next year" },
+        ],
+      },
+    ],
+  };
+  agent.appendTurnEvents(id, [
+    { ...holdingsRead, type: "tool_complete", result: {} },
+    {
+      type: "message",
+      sender: "agent",
+      content: "",
+      tool_call_id: request.call_id,
+      tool_name: "ask_user",
+      tool_arguments: {},
+      tool_result: ["ask_user", JSON.stringify(request)],
+    },
+    {
+      type: "action",
+      id: "ask-preferences",
+      revision: 1,
+      state: "pending",
+      request,
+      result: null,
+      created_at: Math.floor(Date.now() / 1000),
+      expires_at: null,
+    },
+    { type: "turn_state_changed", state: "awaiting_action" },
+  ]);
+  await button(page, "Base").click();
+  await button(page, "Next").click();
+  await button(page, "Anytime").click();
+  await at(page, 1);
+  expect(agent.requestsSince(0, "chat.action")).toHaveLength(0);
+  await button(page, "Continue").click();
+  await expect(
+    widget.replies.filter({ hasText: "Thanks, I have your preferences." }),
+  ).toBeVisible();
+  await at(page, 2);
+  expect(agent.requestsSince(0, "chat.action")).toHaveLength(1);
+  expect(agent.starts()).toHaveLength(1);
+  expect(agent.events(id)).toContainEqual(
+    expect.objectContaining({
+      type: "action",
+      result: {
+        status: "user_input",
+        value: { chain: "base", term: "flexible" },
+      },
+    }),
+  );
+});
+
+test("guests can go past five turns, revisit history and restore the active thread", async ({
+  widget,
+  agent,
+  page,
+  guestOwner,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const [i, prompt] of [
+    "Show ETH",
+    "Compare SOL",
+    "What about BTC?",
+    "Compare fees",
+    "Change to Base",
+    "Explain bridging",
+  ].entries()) {
+    await widget.sendAndSettle(prompt);
+    await at(page, i + 1);
+  }
+  await button(page, "Previous page").click();
+  await at(page, 5, 7);
+  await expect(
+    widget.replies.filter({ hasText: "Fake reply: Change to Base" }),
+  ).toBeInViewport();
+  await button(page, "Next page").click();
+  await at(page, 6);
+  await page.reload();
+  await widget.ready();
+  await guestOwner.assertOwnerAfterReload();
+  await at(page, 6);
+  await expect(
+    widget.replies.filter({ hasText: "Fake reply: Explain bridging" }),
+  ).toBeInViewport();
+  expect(agent.sessions()).toHaveLength(1);
+  expect(agent.starts()).toHaveLength(6);
+});
+
+const invitation = "Sign in to connect a wallet.\n\n{{offer_sign_in}}";
+
+test("guests can close sign-in, decline and keep exploring", async ({
+  widget,
+  agent,
+  page,
+}) => {
+  agent.replies.set("Connect my wallet", invitation);
+  await widget.submit("Connect my wallet");
+  await widget.replies
+    .getByRole("button", { name: "Sign in", exact: true })
+    .click();
+  const picker = page.getByRole("dialog", { name: "Sign in to Aomi" });
+  await expect(picker).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(picker).toBeHidden();
+  await button(page, "Keep exploring").click();
+  await expect(button(page, "Keep exploring")).toBeHidden();
+  await at(page, 1);
+  await widget.sendAndSettle("Tell me about Solana");
+  await at(page, 2);
+  expect(agent.sessions()).toHaveLength(1);
+});
+
+test("wallet login returns the same thread to vertical chat without replaying the guest turn", async ({
+  page,
+  portal,
+  widget,
+  agent,
+}) => {
+  const wallet = await installBrowserWallet(page, {
+    family: "evm",
+    pageOrigin: portal,
+    evmPrivateKeys: [fixtureKeys.evm[0]!],
+  });
+  await page.reload();
+  await widget.ready();
+  await at(page, 0);
+  agent.replies.set("Connect my wallet", invitation);
+  await widget.submit("Connect my wallet");
+  await widget.replies
+    .getByRole("button", { name: "Sign in", exact: true })
+    .click();
+  const verify = page.waitForResponse(
+    (r) =>
+      new URL(r.url()).pathname === "/api/auth/siwe/verify" &&
+      r.request().method() === "POST",
+  );
+  await page
+    .getByRole("dialog", { name: "Sign in to Aomi" })
+    .getByRole("button", { name: /^MetaMask\b/ })
+    .click();
+  expect((await verify).status()).toBe(200);
+  expect(wallet.signatureCount).toBe(1);
+  await expect(page.locator("[data-page][data-pages]")).toHaveCount(0);
+  await expect(widget.userMessages).toHaveText("Connect my wallet");
+  await expect(widget.replies).not.toContainText("{{offer_sign_in}}");
+  await widget.sendAndSettle("What changed?");
+  expect(agent.sessions()).toHaveLength(1);
+  expect(agent.starts()).toHaveLength(2);
+  expect(agent.starts()[1]?.userState?.ext?.onboarding).not.toBe(true);
+});
+
+test("a failed opening request falls back to the composer and opting out restores normal chat", async ({
+  page,
+  widget,
+  agent,
+}) => {
+  await page.route("**/api/onboarding*", (route) =>
+    route.fulfill({ status: 503 }),
+  );
+  await page.reload();
+  await widget.ready();
+  await at(page, 0);
+  await widget.sendAndSettle("Use free text");
+  await at(page, 1);
+  await page.goto("/?onboarding=0");
+  await widget.ready();
+  await expect(page.locator("[data-page][data-pages]")).toHaveCount(0);
+  await widget.sendAndSettle("Plain chat");
+  expect(agent.starts().at(-1)?.userState?.ext?.onboarding).not.toBe(true);
+});
+
+test("a guest allowance refusal offers authentication without retrying the rejected turn", async ({
+  page,
+  widget,
+  agent,
+}) => {
+  let attempts = 0;
+  await page.route("**/v1/agent/chat", async (route) => {
+    attempts++;
+    await route.fulfill({
+      status: 429,
+      json: {
+        error: {
+          code: "guest_allowance_exhausted",
+          message: "Guest allowance exhausted",
+        },
+      },
+    });
+  });
+  await widget.submit("Show another asset");
+  const notice = page
+    .getByRole("status")
+    .filter({ hasText: "Sign in to check your credits" });
+  await expect(notice).toBeVisible();
+  await notice.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Sign in to Aomi" }),
+  ).toBeVisible();
+  expect(agent.starts()).toHaveLength(0);
+  expect(attempts).toBe(1);
+});

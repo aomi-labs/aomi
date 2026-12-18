@@ -53,3 +53,36 @@ ANTHROPIC_API_KEY=... pnpm ai-qa --flows sidebar   # --list shows the flows
 `AOMI_AI_QA_MAX_STEPS` (30 turns per flow) and `AOMI_AI_QA_MAX_INPUT_TOKENS`
 (6M for the run) bound the spend. product-mono's `ChatRC AI QA` workflow runs
 it with the rc environment's key.
+
+## Onboarding recordings
+
+The `onboarding.spec.ts` journeys use the Portal and mobile projects with
+controlled opening suggestions and agent replies. They use real Portal guest
+sessions and a disposable wallet for SIWE. In the disposable database
+environment above, run from the frontend checkout:
+
+```bash
+aomi-dev exec --repo frontend -- pnpm exec playwright test -c tests/e2e/onboarding/local.config.ts
+```
+
+For hosted evidence, set `AOMI_HOSTED_E2E_PORTAL_URL` to the staging or RC
+Portal origin and `ONBOARDING_FRONTEND_SHA` and `ONBOARDING_BACKEND_SHA` to the
+deployed revisions. The public portfolio story uses `ONBOARDING_PUBLIC_ADDRESS`
+(a public Ethereum demo address with several assets). The mobile SIWE story
+uses `AOMI_HOSTED_E2E_EVM_PRIVATE_KEY` (an empty, disposable test wallet). Each
+of those stories skips if its input is missing. Hosted runs consume inference.
+
+```bash
+aomi-dev exec --repo frontend -- pnpm exec playwright test -c tests/e2e/onboarding/live.config.ts
+```
+
+Set `ONBOARDING_EVAL_FILE` to the absolute path of
+`aomi/bin/backend/fixtures/onboarding.json` in product-mono to record the
+prompt evaluation set instead of the six walkthroughs. Each recording includes
+a manual rubric in the index. Use Playwright's `--repeat-each` to sample
+variation. Browser checks only assess interaction and transport.
+
+Each run writes a dated directory under `output/playwright/onboarding-local`
+or `output/playwright/onboarding-live`. Open `index.html` beside its WebM files
+and `manifest.json`. Inspect the recordings before sharing. Raw local traces
+stay in the test results and can include session credentials.
