@@ -786,6 +786,40 @@ describe("projectAssistantMessages", () => {
     expect(projected[3]).toMatchObject({ id: "turn:turn-2" });
   });
 
+  it("folds five unsigned expiries into one response on their original turn", () => {
+    const ids = ["a", "b", "c", "d", "e"];
+    const events: Event[] = [
+      {
+        ...meta(1, "message", "turn-1"),
+        type: "message",
+        sender: "agent",
+        content: "",
+        message_key: "requests",
+        tool_name: "evm_commit_txs",
+        tool_result: [
+          "Commit",
+          JSON.stringify({ commits: ids.map((commit_id) => ({ commit_id })) }),
+        ],
+      },
+    ];
+    for (const [index, id] of ids.entries()) {
+      const turn = `broadcast-terminal:${id}`;
+      events.push({
+        ...meta(index + 2, "message", turn),
+        type: "message",
+        sender: "agent",
+        message_key: `${turn}:response`,
+        content: "Wallet request expired before signing.",
+      });
+    }
+    const projected = projectAssistantMessages(events);
+    expect(projected).toHaveLength(1);
+    expect(projected[0]?.content).toMatchObject([
+      { type: "tool-call" },
+      { type: "text", text: "5 wallet requests expired before signing." },
+    ]);
+  });
+
   it("keeps nested durable callbacks in the original turn with only the final response outside the trace", () => {
     const events: Event[] = [
       {

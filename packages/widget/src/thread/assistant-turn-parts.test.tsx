@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { selectTaskRuns } from "@aomi-labs/react";
 import type { ToolCallMessagePart } from "@assistant-ui/react";
 
 const state = vi.hoisted(() => ({
@@ -810,6 +811,25 @@ it("keeps earlier work under one child when it resumes, without folding across a
     events,
     taskRuns: {},
   };
+  const placeholder = {
+    ...input,
+    messageId: "placeholder",
+    content: [],
+    running: true,
+    isLast: true,
+    turnState: "processing",
+    taskRuns: selectTaskRuns(events),
+  };
+  expect(turnParts(placeholder).traceItems).toEqual([]);
+  expect(
+    turnParts({ ...placeholder, activeTurnId: "next" }).traceItems,
+  ).toEqual([]);
+  expect(
+    turnParts({ ...placeholder, messageId: "turn:next" }).traceItems,
+  ).toEqual([]);
+  expect(
+    turnParts({ ...placeholder, activeTurnId: "t" }).traceItems,
+  ).toHaveLength(1);
   expect(turnParts(input).traceItems).toMatchObject([
     {
       kind: "agent",

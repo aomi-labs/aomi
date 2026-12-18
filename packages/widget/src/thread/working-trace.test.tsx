@@ -129,7 +129,7 @@ describe("WorkingTrace", () => {
     ["evm_commit_txs", "glyph:sign", "Asked to sign"],
     ["evm_simulate", "glyph:simulate", "Simulated"],
   ] as const)(
-    "names both networks in collapsed %s steps",
+    "keeps both networks accessible in a single %s burst",
     (method, icon, action) => {
       const request = (id: string, network: typeof BASE) => ({
         ...tool(id, method),
@@ -151,16 +151,18 @@ describe("WorkingTrace", () => {
         ],
         [],
       );
-      const { getAllByTestId } = render(
+      const { getByTestId, getByText } = render(
         <WorkingTrace running={false} items={items} />,
       );
-      expect(
-        getAllByTestId("trace-burst-title").map((el) => el.textContent),
-      ).toEqual(
+      const title = getByTestId("trace-burst-title");
+      expect(title.textContent).toBe(
         method === "evm_simulate"
-          ? ["Simulations · Base + Arbitrum"]
-          : [`${action} on Base`, `${action} on Arbitrum`],
+          ? "Simulations · Base + Arbitrum"
+          : "Wallet requests",
       );
+      fireEvent.click(title);
+      expect(getByText(`${action} on Base`)).toBeInTheDocument();
+      expect(getByText(`${action} on Arbitrum`)).toBeInTheDocument();
     },
   );
 
