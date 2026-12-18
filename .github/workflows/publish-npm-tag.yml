@@ -123,8 +123,11 @@ jobs:
         run: |
           git merge-base --is-ancestor "refs/tags/$PACKAGES_TAG^{commit}" origin/main
           git worktree add --detach tagged "refs/tags/$PACKAGES_TAG^{commit}"
-          cp tagged/packages/client/src/test-fixtures/routes.ts \
-            packages/client/src/test-fixtures/routes.ts
+          # routes.ts re-exports the endpoint list from backend-routes.ts.
+          for file in routes.ts backend-routes.ts; do
+            cp "tagged/packages/client/src/test-fixtures/$file" \
+              "packages/client/src/test-fixtures/$file"
+          done
       - run: corepack enable
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
