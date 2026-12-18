@@ -211,7 +211,7 @@ function FollowUpGate({ children }: { children: React.ReactNode }) {
   );
 }
 
-// Only the visible exchange mounts. MessageByIndex supplies the same native
+// Only the visible exchange mounts. MessageById supplies the same native
 // message context used by the vertical transcript (including edits and retries).
 function PagedTranscript({
   viewportProps,
@@ -333,9 +333,9 @@ function PagedTranscript({
         )}
         <FollowUpGate>
           {page.messages.map((i) => (
-            <ThreadPrimitive.MessageByIndex
+            <ThreadPrimitive.Unstable_MessageById
               key={messages[i]!.id}
-              index={i}
+              messageId={messages[i]!.id}
               components={MESSAGE_COMPONENTS}
             />
           ))}
