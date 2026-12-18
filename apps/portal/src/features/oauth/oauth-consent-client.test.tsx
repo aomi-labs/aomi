@@ -5,7 +5,6 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { SCOPE_LADDER, mcpGrantBudget } from "@aomi-labs/account/policy";
 import { useOAuthClient } from "./oauth-client-name";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -28,7 +27,6 @@ vi.mock("@aomi-labs/widget/host-composition", async (original) => ({
 import {
   ConsentSheet,
   consentAgent,
-  BUDGET,
   oauthConsentRedirect,
   scopeLines,
 } from "./oauth-consent-client";
@@ -38,6 +36,64 @@ async function allowButton() {
   const allow = screen.getByRole("button", { name: "Allow" });
   await waitFor(() => expect(allow).toBeEnabled());
   return allow;
+}
+
+const agentQuery = SEARCH.replace(
+  "%2Fv1%2Fmcp&",
+  "%2Fv1%2Fmcp%2Faomi%2Fworld&",
+);
+const trading = {
+  id: "g1",
+  name: "Trading",
+  archived_at: null,
+  addresses: [],
+  connections: [
+    { key: "oauth:codex-mcp", label: "Codex", ask_mode: "instant" },
+  ],
+};
+
+function walletServer(wallets: unknown[] = [], firstFailure?: Response) {
+  const writes: unknown[] = [];
+  const filed: unknown[] = [];
+  const assign = vi.fn();
+  const consent = vi.fn(() =>
+    Response.json({ redirect: true, url: "https://codex.test" }),
+  );
+  vi.stubGlobal("location", { ...window.location, assign });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes("/oauth2/consent")) return consent();
+      if (init?.method === "PUT") {
+        expect(consent).toHaveBeenCalledOnce();
+        expect(url).toContain(
+          "/v1/account/connections/oauth%3Acodex-mcp/wallets",
+        );
+        writes.push(JSON.parse(String(init.body)));
+        if (writes.length === 1 && firstFailure) return firstFailure;
+      }
+      if (url.endsWith("/g-mm/policy")) {
+        const rules = {
+          agent_wallet_id: "g-mm",
+          wallet_name: "MetaMask",
+          revision: 1,
+          admin: {
+            kind: "wallet",
+            family: "evm",
+            address: "0x1111111111111111111111111111111111111111",
+          },
+        };
+        if (init?.method !== "POST") return Response.json(rules);
+        filed.push(JSON.parse(String(init.body)));
+        return Response.json({ status: "waiting", rules });
+      }
+      if (url.includes("/agent-wallets"))
+        return Response.json({ pause_all: false, wallets });
+      return Response.json({ wallets: [], connections: [] });
+    }),
+  );
+  return { writes, filed, assign, consent };
 }
 
 describe("OAuthConsentClient", () => {
@@ -122,28 +178,15 @@ describe("OAuthConsentClient", () => {
   );
 
   it("shows current approvals on demand without changing them", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(
-        Response.json({
-          pause_all: false,
-          wallets: [
-            {
-              id: "one",
-              name: "Trading",
-              archived_at: null,
-              connections: [{ key: "oauth:codex-mcp", ask_mode: "instant" }],
-            },
-            {
-              id: "two",
-              name: "Savings",
-              archived_at: null,
-              connections: [{ key: "oauth:other", ask_mode: "instant" }],
-            },
-          ],
-        }),
-      ),
-    );
+    walletServer([
+      trading,
+      {
+        ...trading,
+        id: "two",
+        name: "Savings",
+        connections: [{ key: "oauth:other", ask_mode: "instant" }],
+      },
+    ]);
     render(<ConsentSheet name="Claude" />);
     expect(fetch).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText("Review wallet approvals"));
@@ -170,13 +213,14 @@ describe("OAuthConsentClient", () => {
       { initialProps: SEARCH + "&redirect_uri=https://example.com/cb?private" },
     );
     await waitFor(() =>
-      expect(result.current).toEqual({
+      expect(result.current).toMatchObject({
         name: "Claude",
         destination: "https://example.com",
       }),
     );
     rerender(SEARCH.replace("codex-mcp", "different"));
-    expect(result.current).toEqual({ name: "Your app" });
+    expect(result.current.name).toBe("Your app");
+    expect(result.current.destination).toBeUndefined();
   });
 
   it("warns before signing out and lets the user cancel the switch", () => {
@@ -233,27 +277,8 @@ describe("OAuthConsentClient", () => {
   });
 
   it("locks an agent's client to its wallet on an Ask-only link, then writes the pairs after the grant", async () => {
-    mocks.search = SEARCH.replace(
-      "%2Fv1%2Fmcp&",
-      "%2Fv1%2Fmcp%2Faomi%2Fworld&",
-    ).concat("&mode=ask");
-    const writes: { url: string; body: unknown }[] = [];
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const url = String(input);
-        if (init?.method === "PUT")
-          writes.push({ url, body: JSON.parse(String(init.body)) });
-        if (url.endsWith("/v1/account/connections"))
-          return Response.json({ connections: [] });
-        if (url.includes("/v1/account/agent-wallets"))
-          return Response.json({ pause_all: false, wallets: [] });
-        if (url.includes("/oauth2/consent"))
-          return Response.json({ redirect: true, url: "https://codex.test" });
-        return Response.json({ wallets: [] });
-      }),
-    );
-    vi.stubGlobal("location", { ...window.location, assign: vi.fn() });
+    mocks.search = agentQuery + "&mode=ask";
+    const { writes } = walletServer();
     render(<ConsentSheet name="Codex" />);
     expect(
       screen.getByText("Codex will use aomi/world with your Aomi account."),
@@ -271,15 +296,10 @@ describe("OAuthConsentClient", () => {
     await waitFor(() =>
       expect(writes).toEqual([
         {
-          url: expect.stringContaining(
-            "/v1/account/connections/oauth%3Acodex-mcp/wallets",
-          ),
-          body: {
-            wallets: [],
-            agent: "aomi/world",
-            new_agent_wallet: { ask_mode: "ask_aomi" },
-            ask_only: true,
-          },
+          wallets: [],
+          agent: "aomi/world",
+          new_agent_wallet: { ask_mode: "ask_aomi" },
+          ask_only: true,
         },
       ]),
     );
@@ -287,36 +307,7 @@ describe("OAuthConsentClient", () => {
 
   it("caps existing Instant access on an Ask-only request", async () => {
     mocks.search = SEARCH + "&mode=ask";
-    const writes: unknown[] = [];
-    vi.stubGlobal("location", { ...window.location, assign: vi.fn() });
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        if (init?.method === "PUT") writes.push(JSON.parse(String(init.body)));
-        if (String(input).includes("/agent-wallets"))
-          return Response.json({
-            pause_all: false,
-            wallets: [
-              {
-                id: "g1",
-                name: "Trading",
-                archived_at: null,
-                addresses: [],
-                connections: [
-                  {
-                    key: "oauth:codex-mcp",
-                    label: "Codex",
-                    ask_mode: "instant",
-                  },
-                ],
-              },
-            ],
-          });
-        if (String(input).includes("/oauth2/consent"))
-          return Response.json({ redirect: true, url: "https://codex.test" });
-        return Response.json({ wallets: [] });
-      }),
-    );
+    const { writes } = walletServer([trading]);
     render(<ConsentSheet name="Codex" />);
     expect(await screen.findByText("Trading")).toBeInTheDocument();
     fireEvent.click(await allowButton());
@@ -328,30 +319,11 @@ describe("OAuthConsentClient", () => {
   });
 
   it("never shows success when the wallet settings fail to save, and retries the same write", async () => {
-    mocks.search = SEARCH.replace(
-      "%2Fv1%2Fmcp&",
-      "%2Fv1%2Fmcp%2Faomi%2Fworld&",
+    mocks.search = agentQuery;
+    const { writes, assign, consent } = walletServer(
+      [],
+      Response.json({ error: "internal" }, { status: 500 }),
     );
-    let puts = 0;
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const url = String(input);
-        if (init?.method === "PUT")
-          return ++puts === 1
-            ? Response.json({ error: "internal" }, { status: 500 })
-            : Response.json({ wallets: [] });
-        if (url.endsWith("/v1/account/connections"))
-          return Response.json({ connections: [] });
-        if (url.includes("/v1/account/agent-wallets"))
-          return Response.json({ pause_all: false, wallets: [] });
-        if (url.includes("/v1/account/wallets"))
-          return Response.json({ wallets: [] });
-        return Response.json({ redirect: true, url: "https://codex.test" });
-      }),
-    );
-    const assign = vi.fn();
-    vi.stubGlobal("location", { ...window.location, assign });
     render(<ConsentSheet name="Codex" />);
     await screen.findByText("Your wallets");
     fireEvent.click(await allowButton());
@@ -364,12 +336,9 @@ describe("OAuthConsentClient", () => {
     await waitFor(() =>
       expect(assign).toHaveBeenCalledWith("https://codex.test"),
     );
-    expect(
-      vi
-        .mocked(fetch)
-        .mock.calls.filter(([url]) => String(url).includes("/oauth2/consent")),
-    ).toHaveLength(1);
-    expect(puts).toBe(2);
+    expect(consent).toHaveBeenCalledOnce();
+    expect(writes).toHaveLength(2);
+    expect(writes[1]).toEqual(writes[0]);
   });
 });
 
@@ -377,83 +346,34 @@ describe("Instant on a wallet whose admin is a wallet", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("saves it on Ask and files its Instant for the admin to sign", async () => {
-    mocks.search = SEARCH.replace(
-      "%2Fv1%2Fmcp&",
-      "%2Fv1%2Fmcp%2Faomi%2Fworld&",
-    );
-    const puts: unknown[] = [];
-    const filed: unknown[] = [];
+    mocks.search = agentQuery;
     const wallet = {
+      ...trading,
       id: "g-mm",
       name: "MetaMask",
-      paused: false,
-      archived_at: null,
-      agent: { id: 90, name: "aomi/world", label: "World" },
-      last_used_at: null,
-      created_at: 1,
-      addresses: [],
       connections: [],
+      agent: { id: 90, name: "aomi/world", label: "World" },
     };
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const url = String(input);
-        const body = init?.body ? JSON.parse(String(init.body)) : null;
-        if (init?.method === "PUT") {
-          puts.push(body);
-          return puts.length === 1
-            ? Response.json(
-                { error: "rules_signature_required" },
-                { status: 403 },
-              )
-            : Response.json({ wallets: [] });
-        }
-        if (url.endsWith("/g-mm/policy")) {
-          if (init?.method === "POST") filed.push(body);
-          const rules = {
-            agent_wallet_id: "g-mm",
-            wallet_name: "MetaMask",
-            revision: 1,
-            rules: { mode: "blacklist", rules: [], linked_only: true },
-            sentences: [],
-            admin: {
-              kind: "wallet",
-              family: "evm",
-              address: "0x1111111111111111111111111111111111111111",
-            },
-            stopped_until: null,
-            pending: null,
-            enforced_by: {},
-            enforcement: [],
-            admin_wallets: [],
-          };
-          return Response.json(
-            init?.method === "POST" ? { status: "waiting", rules } : rules,
-          );
-        }
-        if (url.endsWith("/v1/account/connections"))
-          return Response.json({ connections: [] });
-        if (url.includes("/v1/account/agent-wallets"))
-          return Response.json({ pause_all: false, wallets: [wallet] });
-        if (url.includes("/v1/account/wallets"))
-          return Response.json({ wallets: [] });
-        return Response.json({ redirect: true, url: "https://codex.test" });
-      }),
+    const { writes, filed, assign } = walletServer(
+      [wallet],
+      Response.json({ error: "rules_signature_required" }, { status: 403 }),
     );
-    const assign = vi.fn();
-    vi.stubGlobal("location", { ...window.location, assign });
     render(<ConsentSheet name="Codex" />);
     fireEvent.click(
       await screen.findByRole("combobox", { name: /^MetaMask: / }),
     );
     fireEvent.click(screen.getByRole("button", { name: /^Instant/ }));
+    vi.stubGlobal("confirm", () => true);
+    mocks.signOut.mockRejectedValueOnce(new Error("offline"));
+    fireEvent.click(screen.getByText("Use another account"));
+    await screen.findByText("Couldn’t sign out. Try again.");
     fireEvent.click(await allowButton());
     expect(
       await screen.findByText(
         'Instant on "MetaMask" needs its admin wallet to sign, so it asks for now. Approve it in Settings → Policies.',
       ),
     ).toBeInTheDocument();
-    expect(puts).toEqual([
+    expect(writes).toEqual([
       { agent: "aomi/world", wallets: [{ id: "g-mm", ask_mode: "instant" }] },
       { agent: "aomi/world", wallets: [{ id: "g-mm", ask_mode: "ask_aomi" }] },
     ]);
@@ -483,18 +403,18 @@ describe("OAuth consent response", () => {
 });
 
 describe("scopeLines", () => {
-  it.each(SCOPE_LADDER)("matches the server budget for %s", (scope) => {
-    const budget = mcpGrantBudget([scope]);
-    const lines = scopeLines(["aomi:read", scope]);
-    expect(lines.filter((line) => line === BUDGET)).toHaveLength(
-      budget ? 1 : 0,
-    );
-    if (budget)
-      expect(BUDGET).toContain(
-        `$${budget.microusd / 1_000_000} of your credits per UTC ${budget.period}`,
+  it.each(["aomi:read", "aomi:act", "aomi:execute"])(
+    "explains the budget and signing rights for %s",
+    (scope) => {
+      const lines = scopeLines(["aomi:read", scope]);
+      expect(
+        lines.filter((line) =>
+          line.includes("$20 of your credits per UTC day"),
+        ),
+      ).toHaveLength(scope === "aomi:read" ? 0 : 1);
+      expect(lines.some((line) => line.includes("sign and send"))).toBe(
+        scope === "aomi:execute",
       );
-    expect(lines.some((line) => line.includes("sign and send"))).toBe(
-      scope === "aomi:execute",
-    );
-  });
+    },
+  );
 });

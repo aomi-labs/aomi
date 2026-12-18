@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { AomiAgentWallets } from "@aomi-labs/client";
+import { useDisplayQuery } from "@aomi-labs/react";
 import { CheckIcon } from "@aomi-labs/widget/icons";
 import { useSearchParams } from "@/lib/navigation";
 import {
@@ -31,7 +31,7 @@ export function oauthConsentRedirect(body: unknown): string | null {
 
 const READ = "Read your chats, Builds, wallets and rules";
 /** The budget a spending MCP grant carries; the server's copy is `mcpGrantBudget` (`@aomi-labs/account/policy`). */
-export const BUDGET =
+const BUDGET =
   "Spend up to $20 of your credits per UTC day across this app’s API and MCP requests";
 const ACT = [
   READ,
@@ -97,14 +97,9 @@ export function consentAgent(resource: string | null): string | undefined {
 
 export function OAuthConsentClient() {
   const params = useSearchParams();
-  const { name, destination } = useOAuthClient(params);
+  const { name, destination, purpose } = useOAuthClient(params);
   return (
-    <StandalonePage
-      purpose={{
-        title: name === "Your app" ? "Connect Aomi" : `Connect Aomi to ${name}`,
-        text: "Sign in to access your Aomi account.",
-      }}
-    >
+    <StandalonePage purpose={purpose}>
       <ConsentSheet
         key={params.toString()}
         name={name}
@@ -125,25 +120,13 @@ function WalletApprovals({
   name: string;
 }) {
   const [open, setOpen] = useState(false);
-  const [data, setData] = useState<AomiAgentWallets>();
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    if (!open) return;
-    const controller = new AbortController();
-    setFailed(false);
-    setData(undefined);
-    void client.account.wallets
-      .agentWallets({ signal: controller.signal })
-      .then(
-        (result) => {
-          if (!controller.signal.aborted) setData(result);
-        },
-        () => {
-          if (!controller.signal.aborted) setFailed(true);
-        },
-      );
-    return () => controller.abort();
-  }, [open, client]);
+  const { data, isError } = useDisplayQuery({
+    resource: "account-wallets",
+    parameters: ["agent"],
+    enabled: open,
+    staleTime: 0,
+    fetcher: (signal) => client.account.wallets.agentWallets({ signal }),
+  });
   const wallets = data?.wallets.filter((wallet) => wallet.archived_at === null);
   return (
     <details
@@ -151,7 +134,7 @@ function WalletApprovals({
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
       <summary className="cursor-pointer">Review wallet approvals</summary>
-      {failed ? (
+      {isError ? (
         <p role="alert">Couldn’t load approvals. Reopen to retry.</p>
       ) : !wallets ? (
         <p>Loading approvals…</p>
@@ -183,7 +166,7 @@ function WalletApprovals({
 }
 
 type Outcome =
-  | { kind: "restart"; expired: boolean }
+  | { kind: "restart"; title: string }
   | { kind: "unsaved"; redirect: string }
   | { kind: "return"; redirect: string; note?: string };
 
@@ -255,7 +238,10 @@ export function ConsentSheet({
     if (!response?.ok || !redirect) {
       setOutcome({
         kind: "restart",
-        expired: body?.error === "invalid_signature",
+        title:
+          body?.error === "invalid_signature"
+            ? "This link expired"
+            : "Couldn’t confirm your decision",
       });
       return;
     }
@@ -267,47 +253,39 @@ export function ConsentSheet({
   };
 
   if (outcome) {
+    const retry = outcome.kind === "unsaved";
+    const title =
+      outcome.kind === "restart"
+        ? outcome.title
+        : retry
+          ? "Wallet settings didn’t save"
+          : `Returning to ${name}`;
     return (
       <AomiSheet backdrop={false}>
-        <SheetHeader
-          title={
-            outcome.kind === "restart"
-              ? outcome.expired
-                ? "This link expired"
-                : "Couldn’t confirm your decision"
-              : outcome.kind === "unsaved"
-                ? "Wallet settings didn’t save"
-                : `Returning to ${name}`
-          }
-          onClose={() => window.close()}
-        />
+        <SheetHeader title={title} onClose={() => window.close()} />
         <div className="flex flex-col gap-4 px-5 pb-5">
           {outcome.kind === "restart" ? (
             <SheetFootnote>
               Start a new connection from {name} to review the request again.
             </SheetFootnote>
-          ) : outcome.kind === "unsaved" ? (
+          ) : (
             <>
-              <SheetAlert>
-                Save the required settings before returning to {name}.
-              </SheetAlert>
+              {retry ? (
+                <SheetAlert>
+                  Save the required settings before returning to {name}.
+                </SheetAlert>
+              ) : (
+                outcome.note && <SheetAlert>{outcome.note}</SheetAlert>
+              )}
               <AomiButton
-                disabled={pending}
+                disabled={retry && pending}
                 onClick={() => {
+                  if (!retry) return window.location.assign(outcome.redirect);
                   setPending(true);
                   void saveWallets(outcome.redirect);
                 }}
               >
-                Try again
-              </AomiButton>
-            </>
-          ) : (
-            <>
-              {outcome.note ? <SheetAlert>{outcome.note}</SheetAlert> : null}
-              <AomiButton
-                onClick={() => window.location.assign(outcome.redirect)}
-              >
-                Return to {name}
+                {retry ? "Try again" : `Return to ${name}`}
               </AomiButton>
             </>
           )}
@@ -345,7 +323,7 @@ export function ConsentSheet({
           ))}
         </ul>
         {constrained ? (
-          !pending && (
+          <div className="w-full" inert={pending}>
             <ConsentWallets
               client={client}
               connectionKey={connectionKey}
@@ -354,7 +332,7 @@ export function ConsentSheet({
               askOnly={askOnly}
               onChange={askModes.onChange}
             />
-          )
+          </div>
         ) : scopes.includes("aomi:execute") ? (
           <>
             <SheetFootnote>

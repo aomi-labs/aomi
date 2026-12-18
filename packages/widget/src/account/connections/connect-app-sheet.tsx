@@ -28,7 +28,7 @@ const AI_CLIENTS: Agent[] = [
     name: "ChatGPT",
     kind: "ai",
     instructions:
-      "In Plugins, choose + → Add custom MCP server. Paste the URL and select OAuth. For a managed app, ask an admin to approve Aomi or refresh outdated tools.",
+      "In ChatGPT settings, add a custom MCP server. Paste the URL and select OAuth. For a managed app, ask an admin to approve Aomi or refresh outdated tools.",
   },
   {
     name: "Claude",

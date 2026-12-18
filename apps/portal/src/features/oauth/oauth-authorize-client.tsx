@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { useSearchParams } from "@/lib/navigation";
 import { LoadingPane } from "@aomi-labs/widget/host-composition";
 import { StandalonePage } from "@/components/shell/standalone-page";
-import { useOAuthClientName } from "./oauth-client-name";
+import { useOAuthClient } from "./oauth-client-name";
 
 /**
  * Better Auth's login page for an OAuth client (MCP or SDK): the wallet picker
@@ -10,15 +10,10 @@ import { useOAuthClientName } from "./oauth-client-name";
  */
 export function OAuthAuthorizeClient() {
   const params = useSearchParams();
-  const name = useOAuthClientName(params);
+  const { purpose } = useOAuthClient(params);
   const query = params.toString();
   return (
-    <StandalonePage
-      purpose={{
-        title: name === "Your app" ? "Connect Aomi" : `Connect Aomi to ${name}`,
-        text: "Sign in to access your Aomi account.",
-      }}
-    >
+    <StandalonePage purpose={purpose}>
       <Resume query={query} />
     </StandalonePage>
   );

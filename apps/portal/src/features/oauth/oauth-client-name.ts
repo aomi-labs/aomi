@@ -31,15 +31,16 @@ export function useOAuthClient(query: URLSearchParams) {
       .catch(() => undefined);
     return () => controller.abort();
   }, [clientId, oauthQuery]);
-  if (client?.query !== oauthQuery) return { name: "Your app" };
-  const redirect = URL.parse(query.get("redirect_uri") ?? "");
+  const current = client?.query === oauthQuery ? client : undefined;
+  const name = current?.name ?? "Your app";
+  const redirect = current && URL.parse(query.get("redirect_uri") ?? "");
   return {
-    name: client.name,
+    name,
+    purpose: {
+      title: name === "Your app" ? "Connect Aomi" : `Connect Aomi to ${name}`,
+      text: "Sign in to access your Aomi account.",
+    },
     destination:
       redirect?.origin === "null" ? redirect.protocol : redirect?.origin,
   };
-}
-
-export function useOAuthClientName(query: URLSearchParams): string {
-  return useOAuthClient(query).name;
 }
