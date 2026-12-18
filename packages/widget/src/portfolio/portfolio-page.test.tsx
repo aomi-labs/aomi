@@ -543,7 +543,7 @@ describe("holdings filters", () => {
     const input = screen.getByLabelText("Search positions");
     fireEvent.change(input, { target: { value: "1419047" } });
     const list = within(screen.getByRole("group", { name: "Position" }));
-    expect(list.getAllByRole("button")).toHaveLength(1);
+    expect(list.getAllByRole("button", { pressed: false })).toHaveLength(1);
     fireEvent.keyDown(input, { key: "Enter" });
     expect(opens("portfolio-positions")).toHaveLength(1);
     expect(screen.queryByTestId("portfolio-tokens")).toBeNull();
