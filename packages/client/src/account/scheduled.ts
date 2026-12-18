@@ -57,6 +57,7 @@ export type WorkflowDraft = Omit<Workflow, "id" | "version" | "updated_at"> &
 export type WorkflowBinding = {
   version: number;
   inputs: Record<string, string>;
+  /** Explicit signer for automatic schedules only. Wallet inputs go in inputs. */
   wallet?: string;
   permission: "ask" | "automatic" | "read";
 };

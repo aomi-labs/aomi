@@ -103,12 +103,8 @@ function useScheduleForm() {
 }
 type ScheduleForm = ReturnType<typeof useScheduleForm>;
 
-/** Linked wallets a run can bind, and what the chosen one may sign. */
-function useLaunchWallet(
-  workflow: Workflow,
-  values: Record<string, string>,
-  scriptsCanSign: boolean,
-) {
+/** Input choices and signing authorization are independent. */
+function useLaunchWallets(scriptsCanSign: boolean) {
   const { account } = useAomiRuntime();
   const kit = useAomiWalletKit();
   const rows = kit.wallets.filter((w) => w.linked && w.linkedWalletId);
@@ -126,50 +122,37 @@ function useLaunchWallet(
         ]
       : [];
   });
-  const walletKey = workflow.inputs.find((i) => i.type === "wallet")?.name;
-  const selected = walletKey
-    ? wallets.find((w) => w.id === values[walletKey])
-    : undefined;
-  // Browser capability only reflects signing on this device. A linked agent
-  // wallet signs on the server and requires an active entry there.
-  const agent = selected?.row.kind === "agent" ? selected.row : undefined;
+  const checkAccess =
+    scriptsCanSign && rows.some((row) => row.kind === "agent");
   const access = useDisplayQuery({
     ...agentWalletsQuery({ account }),
-    enabled: !!agent,
+    enabled: checkAccess,
     staleTime: 0,
   });
-  const activeAgent =
-    agent && !access.isError && !access.isFetching && !access.data?.pause_all
-      ? access.data?.wallets.find(
-          (w) =>
-            !w.paused &&
-            !w.archived_at &&
-            w.addresses.some(
-              (a) =>
-                a.family === agent.family &&
-                (agent.family === "evm"
-                  ? a.address.toLowerCase() === agent.address.toLowerCase()
-                  : a.address === agent.address),
+  const signers =
+    !checkAccess ||
+    access.isError ||
+    access.isFetching ||
+    access.data?.pause_all
+      ? []
+      : wallets.filter(
+          ({ row }) =>
+            row.kind === "agent" &&
+            access.data?.wallets.some(
+              (w) =>
+                !w.paused &&
+                !w.archived_at &&
+                w.connections.some(
+                  (c) => c.key === "portal" && c.ask_mode === "instant",
+                ) &&
+                w.addresses.some(
+                  (a) => a.wallet_id === "w_" + row.linkedWalletId,
+                ),
             ),
-        )
-      : undefined;
-  const writable = agent ? !!activeAgent : selected?.row.capability === "write";
-  const automatic =
-    scriptsCanSign &&
-    activeAgent?.connections.some(
-      (c) => c.key === "portal" && c.ask_mode === "instant",
-    );
-  return {
-    wallets,
-    walletKey,
-    selected,
-    agent: !!agent,
-    checking: !!agent && access.isFetching,
-    writable,
-    automatic,
-  };
+        );
+  return { wallets, signers, checking: checkAccess && access.isFetching };
 }
-type Wallets = ReturnType<typeof useLaunchWallet>["wallets"];
+type Wallets = ReturnType<typeof useLaunchWallets>["wallets"];
 
 export function Launch({
   workflow,
@@ -211,8 +194,8 @@ export function Launch({
       t.kind === "condition" &&
       !!t.condition_program,
   );
-  const { wallets, walletKey, selected, agent, checking, writable, automatic } =
-    useLaunchWallet(workflow, values, scriptsCanSign);
+  const { wallets, signers, checking } = useLaunchWallets(scriptsCanSign);
+  const [signer, setSigner] = useState("");
   function composeCondition() {
     ask(
       "Compose a read-only condition program using live reads for workflow " +
@@ -231,7 +214,6 @@ export function Launch({
       setSymbols({});
     }
     setValues(next);
-    if (name === walletKey) setMode("read");
     setError("");
   };
   function bindingError(permission: Permission) {
@@ -244,12 +226,10 @@ export function Launch({
         (!symbols[input.name] || !validDeployment(value, networks, chain))
       )
         return "Choose a token on an available network.";
-      if (input.type === "wallet" && (!selected || value !== selected.id))
-        return "Choose the same linked wallet for every wallet input.";
+      if (input.type === "wallet" && !wallets.some((w) => w.id === value))
+        return "Choose an available wallet for " + input.name + ".";
     }
-    if (permission !== "read" && !writable)
-      return "Choose a linked wallet with write access.";
-    if (permission === "automatic" && !automatic)
+    if (permission === "automatic" && !signers.some((w) => w.id === signer))
       return "Choose an agent wallet with Instant enabled.";
   }
   function prepare() {
@@ -279,7 +259,7 @@ export function Launch({
     const binding: WorkflowBinding = {
       version: workflow.version,
       inputs: values,
-      wallet: selected?.id,
+      ...(mode === "automatic" && { wallet: signer }),
       permission: mode,
     };
     if (!scheduled) return setReview(binding);
@@ -314,8 +294,6 @@ export function Launch({
     if (!review || busy) return;
     const issue = bindingError(review.permission);
     if (issue) return setError(issue);
-    if (review.wallet !== selected?.id)
-      return setError("Review the selected wallet again.");
     setBusy(true);
     setError("");
     try {
@@ -415,33 +393,23 @@ export function Launch({
                   }}
                 />
               )}
-              {walletKey ? (
-                <PermissionField
-                  mode={mode}
-                  setMode={setMode}
-                  writable={writable}
-                  automatic={!!automatic}
-                  scriptsCanSign={scriptsCanSign}
-                  hint={
-                    checking
-                      ? "Checking agent wallet access…"
-                      : selected && !writable
-                        ? agent
-                          ? "This agent wallet is unavailable for signing."
-                          : "Connect this wallet to prepare transactions."
-                        : mode === "automatic"
-                          ? "Only within live wallet Rules."
-                          : mode === "ask"
-                            ? "You review any action before it is sent."
-                            : scriptsCanSign && !automatic
-                              ? "Automatic requires an active agent wallet with Instant enabled for Aomi."
-                              : "No transactions will be signed."
-                  }
+              <PermissionField
+                mode={mode}
+                setMode={setMode}
+                automatic={signers.length > 0}
+                scriptsCanSign={scriptsCanSign}
+                checking={checking}
+              />
+              {mode === "automatic" && (
+                <WalletField
+                  label="Signing wallet"
+                  wallets={signers}
+                  value={signer}
+                  onChange={(value) => {
+                    setSigner(value);
+                    setError("");
+                  }}
                 />
-              ) : (
-                <p className="type-meta text-aomi-muted">
-                  Read only. Add a wallet input to prepare transactions.
-                </p>
               )}
             </>
           )}
@@ -497,6 +465,9 @@ function ReviewSummary({
             }
           />
         ))}
+        {review.permission === "automatic" && review.wallet && (
+          <Pair name="Signing wallet" value={review.wallet} />
+        )}
         <Pair name="Permission" value={permissionLabel(review.permission)} />
       </div>
       {review.permission === "automatic" && (
@@ -740,26 +711,15 @@ function InputFields({
           key={i.name}
           className={cn("min-w-0", i.type === "wallet" && "sm:col-span-2")}
         >
-          {i.type === "wallet" ? (
-            <>
-              <div className="type-meta text-aomi-muted mb-1.5">{i.name}</div>
-              {wallets.length ? (
-                <PillDropdown
-                  label={i.name}
-                  className={selectClass}
-                  options={wallets}
-                  value={values[i.name] ?? ""}
-                  trigger={
-                    <WalletChoice
-                      wallet={wallets.find((w) => w.id === values[i.name])}
-                    />
-                  }
-                  onChange={(v) => onInput(i.name, v)}
-                />
-              ) : (
-                <p className="type-meta">Link a wallet to use this workflow.</p>
-              )}
-            </>
+          {i.type === "wallet" && !wallets.length ? (
+            <p className="type-meta">Link a wallet to use {i.name}.</p>
+          ) : i.type === "wallet" ? (
+            <WalletField
+              label={i.name}
+              wallets={wallets}
+              value={values[i.name] ?? ""}
+              onChange={(v) => onInput(i.name, v)}
+            />
           ) : i.type === "token" ? (
             <>
               <div className="type-meta text-aomi-muted mb-1.5">{i.name}</div>
@@ -799,6 +759,32 @@ function InputFields({
   );
 }
 
+function WalletField({
+  label,
+  wallets,
+  value,
+  onChange,
+}: {
+  label: string;
+  wallets: Wallets;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div>
+      <div className="type-meta text-aomi-muted mb-1.5">{label}</div>
+      <PillDropdown
+        label={label}
+        className={selectClass}
+        options={wallets}
+        value={value}
+        trigger={<WalletChoice wallet={wallets.find((w) => w.id === value)} />}
+        onChange={onChange}
+      />
+    </div>
+  );
+}
+
 function WalletChoice({ wallet }: { wallet?: Wallets[number] }) {
   if (!wallet) return <>Choose wallet</>;
   return (
@@ -813,18 +799,25 @@ function WalletChoice({ wallet }: { wallet?: Wallets[number] }) {
 function PermissionField({
   mode,
   setMode,
-  writable,
   automatic,
   scriptsCanSign,
-  hint,
+  checking,
 }: {
   mode: Permission;
   setMode: (mode: Permission) => void;
-  writable: boolean;
   automatic: boolean;
   scriptsCanSign: boolean;
-  hint: string;
+  checking: boolean;
 }) {
+  function hint() {
+    if (mode === "ask") return "You review any action before it is sent.";
+    if (checking) return "Checking agent wallet access…";
+    if (scriptsCanSign && !automatic)
+      return "Automatic requires an agent wallet with Instant enabled for Aomi.";
+    if (mode === "automatic")
+      return "Only this wallet can sign. Its Rules still apply.";
+    return "No transactions will be signed.";
+  }
   return (
     <>
       <Segmented
@@ -834,7 +827,7 @@ function PermissionField({
         fullWidth
         options={[
           { value: "read", label: "Read only" },
-          { value: "ask", label: "Ask first", disabled: !writable },
+          { value: "ask", label: "Ask first" },
           ...(scriptsCanSign
             ? [
                 {
@@ -848,7 +841,7 @@ function PermissionField({
       />
       <p className="type-meta text-aomi-muted flex items-center gap-2">
         <ShieldCheckIcon size={15} />
-        {hint}
+        {hint()}
       </p>
     </>
   );

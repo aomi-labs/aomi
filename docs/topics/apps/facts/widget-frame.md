@@ -57,6 +57,9 @@ React chat widget and for first-party host composition.
   Both keep the chat mounted so a draft survives navigation. Workflows
   stays visible while the account loads and when signed out. Only signed-in
   users fetch tasks, run history, and reports. Guests can sign in from the page.
+- Each workflow wallet input has its own picker. Read-only and Ask first
+  runs can also work without wallet inputs. Automatic script schedules
+  require a separate signing wallet with Instant access for Portal.
 - Chat runs show the workflow icon from the first progress event. Activity
   groups them under Workflows, with a separate Subagents group for ordinary
   tasks. Both groups keep their own count and running status.

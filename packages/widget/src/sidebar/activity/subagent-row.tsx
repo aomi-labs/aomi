@@ -50,13 +50,7 @@ export function SubagentRow({ agent }: { agent: TaskRunState }) {
           hasMessage ? "cursor-pointer" : "cursor-default",
         )}
       >
-        <Icon
-          aria-hidden="true"
-          className={cn(
-            "size-4 shrink-0",
-            !workflow && index % 2 ? "text-pink-500" : "text-aomi-accent",
-          )}
-        />
+        <Icon aria-hidden="true" className="text-aomi-muted size-4 shrink-0" />
         <span className="type-meta min-w-0 flex-1 truncate" title={label}>
           {label}
         </span>
