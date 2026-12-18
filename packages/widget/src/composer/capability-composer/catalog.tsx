@@ -24,6 +24,7 @@ import { useAomi, useShellAomi } from "@/account/transport";
 import {
   walletName,
   familyTag,
+  savedBrand,
   walletGroups,
 } from "@/account/account-management/wallet-model";
 import { resolveAgentIdentity } from "@aomi-labs/client";
@@ -44,15 +45,6 @@ import { resolveAutoModel } from "@/controls/model-metadata";
 const chainWords = new Map(
   [...PACKAGE_EVM_CHAINS].map(([word, id]) => [id, word]),
 );
-
-// Chat names a wallet by the app saved with it, not the extension connected
-// right now: one address can sit in several apps, and a reply must read the
-// same on every device and match its trace. Signing surfaces keep the live
-// brand.
-const savedBrand = (row: WalletRow): WalletRow =>
-  row.kind === "external" && row.walletApp
-    ? { ...row, brand: row.walletApp }
-    : row;
 
 /**
  * The account's wallets as picker rows, from the wallet kit's list (the same
