@@ -198,6 +198,9 @@ export async function listPrivyWalletsForUser(input: {
     "privy-app-id": input.appId,
   };
 
+  // Share one deadline across pages so an outage reaches the account-only
+  // fallback before the browser abandons the login.
+  const signal = AbortSignal.timeout(5_000);
   const out: AttestedWallet[] = [];
   let cursor: string | undefined;
   for (let page = 0; page < 50; page++) {
@@ -205,7 +208,7 @@ export async function listPrivyWalletsForUser(input: {
     url.searchParams.set("user_id", input.userId);
     if (cursor) url.searchParams.set("cursor", cursor);
 
-    const res = await fetch(url, { headers });
+    const res = await fetch(url, { headers, signal });
     if (!res.ok) {
       throw new Error(
         `privy wallets: list failed (${res.status} ${res.statusText})`,
