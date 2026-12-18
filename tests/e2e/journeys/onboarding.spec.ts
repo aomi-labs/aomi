@@ -444,13 +444,18 @@ test("long replies scroll inside the exchange and preserve the composer", async 
   if (await page.evaluate(() => navigator.maxTouchPoints > 0)) {
     const session = await page.context().newCDPSession(page);
     const swipe = async (from: number, to: number) => {
+      // Wait until the viewport is back under the finger after navigation.
+      const y = await viewport.evaluate(async (node) => {
+        await Promise.allSettled(node.getAnimations().map((a) => a.finished));
+        return node.getBoundingClientRect().top + 36;
+      });
       await session.send("Input.dispatchTouchEvent", {
         type: "touchStart",
-        touchPoints: [{ x: from, y: 300 }],
+        touchPoints: [{ x: from, y }],
       });
       await session.send("Input.dispatchTouchEvent", {
         type: "touchMove",
-        touchPoints: [{ x: to, y: 301 }],
+        touchPoints: [{ x: to, y: y + 1 }],
       });
       await session.send("Input.dispatchTouchEvent", {
         type: "touchEnd",

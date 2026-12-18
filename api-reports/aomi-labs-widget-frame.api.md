@@ -44,6 +44,7 @@ export type AomiFrameHeaderProps = {
 
 // @public (undocumented)
 export type AomiFrameRootProps = {
+    onboarding?: Onboarding;
     displayPersistence?: DisplayPersistence;
     children?: ReactNode;
     width?: CSSProperties["width"];

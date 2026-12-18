@@ -10,6 +10,8 @@ function fixture() {
       "What moved ETH?",
       "How do I compare yields?",
       "What moved ETH?",
+      "What is gas?",
+      "How do I read a portfolio?",
       "Send my wallet funds?",
       "https://example.com?",
     ]),
@@ -45,7 +47,12 @@ describe("public openings", () => {
     expect(JSON.stringify(run.mock.calls)).not.toContain("wallet=private");
     const { suggestions } = await res.json();
     expect(suggestions).toEqual(
-      ["What moved ETH?", "How do I compare yields?"].map((prompt) => ({
+      [
+        "What moved ETH?",
+        "How do I compare yields?",
+        "What is gas?",
+        "How do I read a portfolio?",
+      ].map((prompt) => ({
         label: prompt,
         prompt,
       })),

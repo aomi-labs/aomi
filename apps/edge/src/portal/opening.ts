@@ -67,7 +67,8 @@ export async function generateOpening(ctx: PortalContext) {
   ]
     .slice(0, 6)
     .map((prompt) => ({ label: prompt, prompt }));
-  if (suggestions.length < 2) throw new Error("Too few valid questions");
+  // Three are visible. Rotation must reveal at least one new question.
+  if (suggestions.length < 4) throw new Error("Too few valid questions");
   return {
     suggestions,
     generatedAt: new Date(now).toISOString(),
