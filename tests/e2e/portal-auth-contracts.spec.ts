@@ -567,29 +567,40 @@ test("MCP consent reuses the Aomi session through PKCE and the first wallet read
   await page.route(redirect + "?**", (route) =>
     route.fulfill({ body: "Callback received" }),
   );
-  await page.goto(auth + "/authorize?" + query, {
-    waitUntil: "domcontentloaded",
-  });
-  await expect(
-    page.getByRole("heading", { name: "Allow MCP browser fixture?" }),
-  ).toBeVisible();
-  await expect(page.getByText("Continue with Google")).toHaveCount(0);
-  for (const viewport of [
-    { width: 440, height: 757 },
-    { width: 372, height: 701 },
-  ]) {
-    await page.setViewportSize(viewport);
+  const allow = page.getByRole("button", { name: "Allow", exact: true });
+  const deny = page.getByRole("button", { name: "Deny", exact: true });
+  const review = async (width: number, height: number, nonce: string) => {
+    await page.setViewportSize({ width, height });
+    query.set("state", nonce);
+    await page.goto(auth + "/authorize?" + query, {
+      waitUntil: "domcontentloaded",
+    });
+    await expect(
+      page.getByRole("heading", { name: "Allow MCP browser fixture?" }),
+    ).toBeVisible();
+    await expect(page.getByText("Continue with Google")).toHaveCount(0);
     const identity = page.getByText(/Signed in as/);
     await expect(identity).toBeInViewport();
     expect((await identity.boundingBox())?.height).toBeGreaterThan(18);
-    await expect(
-      page.getByRole("button", { name: "Allow", exact: true }),
-    ).toBeInViewport();
-    await expect(
-      page.getByRole("button", { name: "Deny", exact: true }),
-    ).toBeInViewport();
-  }
-  await page.getByRole("button", { name: "Allow", exact: true }).click();
+    await expect(allow).toBeInViewport();
+    await expect(deny).toBeInViewport();
+  };
+
+  const deniedState = randomUUID();
+  await review(440, 757, deniedState);
+  await deny.click();
+  await page.waitForURL(redirect + "?**");
+  const denied = new URL(page.url()).searchParams;
+  expect(denied.get("state")).toBe(deniedState);
+  expect(denied.get("error")).toBe("access_denied");
+  expect(denied.has("code")).toBe(false);
+
+  await review(372, 701, state);
+  await page.context().setOffline(true);
+  await allow.click();
+  await expect(page.getByText(/You’re offline/)).toBeVisible();
+  await page.context().setOffline(false);
+  await allow.click();
   await page.waitForURL(redirect + "?**");
   const callback = new URL(page.url()).searchParams;
   expect(callback.get("state")).toBe(state);
