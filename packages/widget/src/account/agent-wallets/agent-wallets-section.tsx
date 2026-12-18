@@ -1,9 +1,7 @@
 "use client";
 
-import { cn } from "@/lib/cn";
 import { lazy, Suspense, useState } from "react";
-import { CaretDownIcon } from "@/icons/ui-icons";
-import type { AomiAgentWallet } from "@aomi-labs/client";
+import { isLiveAgentWallet, type AomiAgentWallet } from "@aomi-labs/client";
 import { useDisplayQuery } from "@aomi-labs/react";
 import { AomiButton } from "@/ui/aomi/button";
 import { ConfirmDialog } from "@/ui/aomi/confirm-dialog";
@@ -19,6 +17,7 @@ import {
   shownWallets,
   walletRows,
 } from "./agent-wallet-model";
+import { HistoryToggle, RetiredWallets } from "./retired-wallets";
 import { useRefreshWallets } from "./use-refresh-wallets";
 
 // Opened on demand, so they (and the QR encoder) load only then.
@@ -46,8 +45,8 @@ const ERRORS: Record<string, string> = {
 /**
  * Settings › Account › Agent wallets: the band at the bottom of Wallets &
  * access. The three most recently used wallets (the active one always in),
- * "Show all N" under them to list the rest in place, and archived ones
- * collapsed.
+ * "Show all N" under them to list the rest in place, then archived and retired
+ * ones collapsed.
  */
 export function AgentWalletsSection({
   rows,
@@ -132,8 +131,11 @@ export function AgentWalletsSection({
       </div>
     );
 
-  const live = data.wallets.filter((wallet) => wallet.archived_at === null);
-  const archived = data.wallets.filter((wallet) => wallet.archived_at !== null);
+  const live = data.wallets.filter(isLiveAgentWallet);
+  const retired = data.wallets.filter((wallet) => wallet.retired);
+  const archived = data.wallets.filter(
+    (wallet) => wallet.archived_at !== null && !wallet.retired,
+  );
   const shown = allOpen
     ? live
     : shownWallets(live, (wallet) =>
@@ -201,27 +203,16 @@ export function AgentWalletsSection({
       ) : null}
       {archived.length ? (
         <>
-          <button
-            type="button"
-            aria-expanded={archivedOpen}
-            onClick={() => setArchivedOpen((open) => !open)}
-            className="border-aomi-border bg-aomi-surface hover:bg-aomi-hover flex w-full items-baseline gap-2 border-t px-3.5 py-1.5 text-left outline-none"
-          >
-            <span className="type-meta text-aomi-fg font-medium">Archived</span>
-            <span className="type-meta text-aomi-muted truncate">
-              {plural(archived.length, "wallet")} · hidden from chats and
-              connections
-            </span>
-            <CaretDownIcon
-              className={cn(
-                "text-aomi-muted ml-auto size-3.5 self-center transition-transform",
-                archivedOpen && "rotate-180",
-              )}
-            />
-          </button>
+          <HistoryToggle
+            title="Archived"
+            detail={`${plural(archived.length, "wallet")} · hidden from chats and connections`}
+            open={archivedOpen}
+            onToggle={() => setArchivedOpen((open) => !open)}
+          />
           {archivedOpen ? archived.map(row) : null}
         </>
       ) : null}
+      {retired.length ? <RetiredWallets wallets={retired} /> : null}
 
       <Suspense fallback={null}>
         {sheet?.kind === "manage" && current ? (

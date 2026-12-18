@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { isLiveAgentWallet } from "@aomi-labs/client";
 import { useDisplayQuery } from "@aomi-labs/react";
 import { CheckIcon, UserCheckIcon, WalletIcon } from "@aomi-labs/widget/icons";
 import { useSearchParams } from "@/lib/navigation";
@@ -126,7 +127,7 @@ function WalletApprovals({
     staleTime: 0,
     fetcher: (signal) => client.account.wallets.agentWallets({ signal }),
   });
-  const wallets = data?.wallets.filter((wallet) => wallet.archived_at === null);
+  const wallets = data?.wallets.filter(isLiveAgentWallet);
   return (
     <details
       className="type-meta w-full"

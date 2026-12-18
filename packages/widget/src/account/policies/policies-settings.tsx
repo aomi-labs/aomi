@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   enforcementKey,
+  isLiveAgentWallet,
   policyKey,
   upsertPolicy,
   type AomiPolicyCatalog,
@@ -283,10 +284,7 @@ export function PoliciesSettings({
   const kit = useAomiWalletKit();
   const agents = useDisplayQuery(agentWalletsQuery(aomi));
   const wallets = useMemo(
-    () =>
-      (agents.data?.wallets ?? []).filter(
-        (wallet) => wallet.archived_at === null,
-      ),
+    () => (agents.data?.wallets ?? []).filter(isLiveAgentWallet),
     [agents.data],
   );
   const held = useWalletPolicies(

@@ -17,6 +17,7 @@ import {
   whitelistOnlyProvider,
   withoutPolicy,
   type Aomi,
+  isLiveAgentWallet,
   type AomiPolicy,
   type AomiPolicyAction,
   type AomiPolicyAdmin,
@@ -266,9 +267,7 @@ function printNext(lines: string[]): void {
 }
 
 const active = async (aomi: Aomi) =>
-  (await aomi.account.wallets.agentWallets()).wallets.filter(
-    (wallet) => wallet.archived_at === null,
-  );
+  (await aomi.account.wallets.agentWallets()).wallets.filter(isLiveAgentWallet);
 
 /** `--wallet`, else the account's one agent wallet. */
 export async function walletOf(aomi: Aomi, flags: Flags): Promise<string> {

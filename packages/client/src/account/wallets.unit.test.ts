@@ -215,6 +215,7 @@ describe("agent wallets", () => {
     name: "Trading",
     paused: false,
     archived_at: null,
+    retired: false,
     agent: null,
     last_used_at: 1_760_000_100,
     created_at: 1_760_000_000,

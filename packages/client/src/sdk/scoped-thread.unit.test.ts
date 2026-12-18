@@ -173,6 +173,7 @@ describe("one client for chat and code mode", () => {
     const invalid = [
       () => aomi.withWallet({ ...agentWallet, paused: true }),
       () => aomi.withWallet({ ...agentWallet, archived_at: 1 }),
+      () => aomi.withWallet({ ...agentWallet, retired: true }),
       () => trader.chat("x", { sender: signer }),
       () => trader.chat("x", { userState: { wallet_pick: { evm: "w_1" } } }),
       () => trader.thread().send("x", { agentWalletId: "other" }),

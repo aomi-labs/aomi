@@ -471,6 +471,7 @@ export type {
   AomiThreadWallet,
   AomiWalletErrorCode,
 } from "./account/wallets";
+export { isLiveAgentWallet } from "./account/agent-wallets";
 export type {
   AomiAgentWallet,
   AomiAgentWalletAddress,
