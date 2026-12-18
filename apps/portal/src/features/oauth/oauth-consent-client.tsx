@@ -188,17 +188,16 @@ export function ConsentSheet({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
   const locked = useRef(false);
-  const active = useRef(true);
+  const controller = useRef<AbortController | null>(null);
   useEffect(() => {
-    active.current = true;
+    const next = new AbortController();
+    controller.current = next;
     performance.mark?.("aomi:oauth-review");
-    return () => {
-      active.current = false;
-    };
+    return () => next.abort();
   }, []);
 
   const handBack = (redirect: string, note?: string) => {
-    if (!active.current) return;
+    if (controller.current?.signal.aborted) return;
     setOutcome({ kind: "return", redirect, note });
     performance.mark?.("aomi:oauth-callback");
     try {
@@ -217,7 +216,8 @@ export function ConsentSheet({
 
   const verified = verification === "verified";
   const decide = async (accept: boolean) => {
-    if (locked.current || !clientId || (accept && !verified)) return;
+    const signal = controller.current?.signal;
+    if (locked.current || !clientId || !signal || (accept && !verified)) return;
     locked.current = true;
     setPending(true);
     performance.mark?.(accept ? "aomi:oauth-allow" : "aomi:oauth-deny");
@@ -225,11 +225,11 @@ export function ConsentSheet({
       method: "POST",
       headers: { "content-type": "application/json" },
       credentials: "include",
-      signal: AbortSignal.timeout(30000),
+      signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
       body: JSON.stringify({ accept, oauth_query: oauthQuery, scope }),
     }).catch(() => null);
     const body = await response?.json().catch(() => null);
-    if (!active.current) return;
+    if (signal.aborted) return;
     const redirect = oauthConsentRedirect(body);
     if (!response?.ok || !redirect) {
       setOutcome({
