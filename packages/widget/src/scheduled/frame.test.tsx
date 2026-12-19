@@ -548,6 +548,10 @@ it("reviews a pinned isolated run before submission and opens a receipt", async 
           name: workflow.name,
           inputs: {},
           permission: "read",
+          summary: JSON.stringify({
+            balance_raw: "9007199254740993",
+            paused: false,
+          }),
           steps: [{ status: "completed", label: "Checked portfolio" }],
         },
       ],
@@ -567,6 +571,10 @@ it("reviews a pinned isolated run before submission and opens a receipt", async 
     }),
   );
   expect(await screen.findByText("Checked portfolio")).toBeTruthy();
+  expect(screen.getByText("Balance raw")).toBeVisible();
+  expect(screen.getByText("9007199254740993")).toBeVisible();
+  expect(screen.getByText("Paused")).toBeVisible();
+  expect(screen.getByText("No")).toBeVisible();
   expect(poll).not.toHaveBeenCalled();
 });
 

@@ -37,21 +37,13 @@ export function Disclosure({
     </details>
   );
 }
-type Snapshot = {
-  inputs?: Record<string, string>;
-  permission?: string | null;
-  workflow_version?: number | null;
-  test_result?: WorkflowRun["test_result"];
-};
-export function RunDetails({
-  data,
-  source,
-}: {
-  data: Snapshot;
-  source?: string;
-}) {
+
+function RunFields({ fields }: { fields: Record<string, unknown> }) {
   const wallets = walletPickerItems(useAomiWalletKit().wallets);
-  function display(value: string) {
+  function display(value: unknown): ReactNode {
+    if (value == null) return "—";
+    if (typeof value === "boolean") return value ? "Yes" : "No";
+    if (typeof value !== "string") return String(value);
     const wallet = wallets.find(
       (w) =>
         w.walletIds?.includes(value) ||
@@ -83,6 +75,57 @@ export function RunDetails({
     if (/^(eip155:\d+|solana:\w+)$/.test(value)) return tokenChainLabel(value);
     return value;
   }
+  return Object.entries(fields).map(([key, value]) => (
+    <Pair key={key} name={inputLabel(key)} value={display(value)} />
+  ));
+}
+
+export function RunSummary({
+  text,
+  children,
+}: {
+  text: string;
+  children: ReactNode;
+}) {
+  // A script can return a record. Leave prose and reply references to Markdown.
+  if (!text.startsWith("{")) return children;
+  let fields: Record<string, unknown>;
+  try {
+    fields = JSON.parse(text);
+  } catch {
+    return children;
+  }
+  const values = Object.values(fields);
+  if (
+    !values.length ||
+    values.some((v) => v != null && typeof v === "object")
+  ) {
+    return (
+      <pre className="type-meta max-h-56 overflow-auto [overflow-wrap:anywhere] whitespace-pre-wrap">
+        {JSON.stringify(fields, null, 2)}
+      </pre>
+    );
+  }
+  return (
+    <div className="grid min-w-0 gap-2">
+      <RunFields fields={fields} />
+    </div>
+  );
+}
+
+type Snapshot = {
+  inputs?: Record<string, string>;
+  permission?: string | null;
+  workflow_version?: number | null;
+  test_result?: WorkflowRun["test_result"];
+};
+export function RunDetails({
+  data,
+  source,
+}: {
+  data: Snapshot;
+  source?: string;
+}) {
   return (
     <Disclosure title={source ? "Run details" : "Schedule details"}>
       {source && <Pair name="Source" value={source} />}
@@ -107,9 +150,7 @@ export function RunDetails({
       {data.permission && (
         <Pair name="Permission" value={permissionLabel(data.permission)} />
       )}
-      {Object.entries(data.inputs ?? {}).map(([k, v]) => (
-        <Pair key={k} name={inputLabel(k)} value={display(v)} />
-      ))}
+      {data.inputs && <RunFields fields={data.inputs} />}
     </Disclosure>
   );
 }

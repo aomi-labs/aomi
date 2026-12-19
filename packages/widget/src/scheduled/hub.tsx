@@ -10,7 +10,7 @@ import { AomiMark } from "@/ui/aomi-mark";
 import { SheetStack } from "@/ui/aomi/sheet-stack";
 import { SectionTabs } from "@/ui/aomi/section-tabs";
 import { WorkflowLedger, State, type StateLabel } from "./ledger";
-import { RunDetails, Disclosure } from "./run-details";
+import { RunDetails, RunSummary, Disclosure } from "./run-details";
 import { InputTag, Instructions } from "./inputs";
 import {
   CaretRightIcon,
@@ -137,17 +137,19 @@ function Receipt({
       )}
       {run.summary && (
         <div className="type-row min-w-0 break-words">
-          <TextMessagePartProvider text={run.summary}>
-            <MarkdownText
-              reply
-              replyTools={run.steps.map((step, i) => ({
-                type: "tool-call",
-                toolName: step.tool ?? step.label,
-                toolCallId: String(i),
-                display: step.display ?? undefined,
-              }))}
-            />
-          </TextMessagePartProvider>
+          <RunSummary text={run.summary}>
+            <TextMessagePartProvider text={run.summary}>
+              <MarkdownText
+                reply
+                replyTools={run.steps.map((step, i) => ({
+                  type: "tool-call",
+                  toolName: step.tool ?? step.label,
+                  toolCallId: String(i),
+                  display: step.display ?? undefined,
+                }))}
+              />
+            </TextMessagePartProvider>
+          </RunSummary>
         </div>
       )}
       {!!run.staged_count && (
