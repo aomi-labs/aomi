@@ -228,6 +228,7 @@ export class AccountGraphTransport {
     // (undocumented)
     updateWallet(walletId: string, body: {
         label?: string | null;
+        walletApp?: string;
     }): Promise<AccountGraphResponse>;
     verifySiwe(body: {
         message: string;

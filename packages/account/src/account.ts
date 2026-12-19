@@ -16,6 +16,7 @@ export {
   mergeProviderWalletAttestations,
   renameAuthIdentity,
   renameWallet,
+  setWalletApp,
   resolveAttestedProviderWallets,
   resolveSignal,
   syncProviderAttestedWallets,

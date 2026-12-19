@@ -2,9 +2,8 @@ name: CI / Daytona Runners
 
 # Boots one ephemeral Daytona sandbox per queued job labelled
 # daytona-16vcpu-ubuntu-2404 and registers a one-job GitHub runner in it.
-# .github/daytona/provision.py is a copy of aomi-labs/product-mono's
-# ci/daytona/provision.py (its README.md describes the design); update both
-# together. aomi has no seed: its jobs boot the base image.
+# Backend CI pins this repository's .github/daytona at a reviewed commit.
+# Frontend jobs have no seed and boot their own base image.
 #
 # Fork isolation: runners join the organization runner group
 # DAYTONA_RUNNER_GROUP, which admits only aomi's ci-heavy.yml and
@@ -33,6 +32,10 @@ on:
     types: [requested]
 
 permissions: {}
+
+env:
+  RUN_ID: ${{ github.event.workflow_run.id }}
+  ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
 
 concurrency:
   group: daytona-runners-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}
@@ -82,11 +85,27 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           DAYTONA_API_KEY: ${{ steps.op.outputs.AOMI_DAYTONA_API_KEY }}
-          RUN_ID: ${{ github.event.workflow_run.id }}
-          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
           RUNNER_GROUP: ${{ vars.DAYTONA_RUNNER_GROUP }}
         run: |
           python3 -m pip install --quiet --disable-pip-version-check --break-system-packages \
             --requirement .github/daytona/requirements.txt
-          python3 .github/daytona/provision.py --run-id "$RUN_ID" --attempt "$ATTEMPT" \
+          python3 .github/daytona/provision.py --image aomi-ci-ubuntu2404-rust1980-v7 --run-id "$RUN_ID" --attempt "$ATTEMPT" \
             ${RUNNER_GROUP:+--runner-group "$RUNNER_GROUP"}
+
+  recover:
+    needs: provision
+    if: failure() && needs.provision.result == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/daytona
+      - name: Cancel only the stranded run attempt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/daytona/recover.py

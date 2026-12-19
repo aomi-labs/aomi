@@ -111,7 +111,9 @@ describe("Wallets & access", () => {
       avatar.outerHTML,
     );
     expect(rowFor(main).querySelector("[data-account-avatar]")).toBeNull();
-    expect(within(rowFor(main)).getByText("Rabby")).toBeInTheDocument();
+    expect(
+      rowFor(main).querySelector('[data-wallet-brand="rabby"]'),
+    ).not.toBeNull();
   });
 
   it("takes Active and the bar off a chosen address that cannot sign here", () => {
@@ -172,10 +174,13 @@ describe("Wallets & access", () => {
     );
   });
 
-  it("titles a row with its name and puts the agent beside it", () => {
+  it("titles a row with its name and leaves the app to its logo", () => {
     renderSettings([main, metamask]);
     expect(within(rowFor(main)).getByText("Main")).toBeInTheDocument();
-    expect(within(rowFor(main)).getByText("Rabby")).toBeInTheDocument();
+    expect(within(rowFor(main)).queryByText("Rabby")).not.toBeInTheDocument();
+    expect(
+      rowFor(main).querySelector('[data-wallet-brand="rabby"]'),
+    ).not.toBeNull();
     expect(within(rowFor(metamask)).getByText("MetaMask")).toBeInTheDocument();
   });
 

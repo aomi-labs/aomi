@@ -18,7 +18,7 @@ vi.mock("@aomi-labs/account/better-auth", () => ({
 }));
 vi.mock("./oauth/request-policy", () => ({
   oauthClientId: async () => undefined,
-  oauthGrant: async () => ({}),
+  oauthGrant: async (request: Request) => ({ grantType: new URLSearchParams(await request.clone().text()).get("grant_type") }),
   DEVICE_CODE_GRANT: "urn:ietf:params:oauth:grant-type:device_code",
   // The policy hands the (possibly scope-narrowed) request back to the route,
   // so the mock has to return one rather than a bare pass signal. A plain
@@ -156,6 +156,22 @@ describe("OAuth redirect rejection diagnostics", () => {
     );
   });
 });
+
+it.each([["invalid_grant", "invalid_grant"], ["private-value", "other"]])(
+  "classifies refresh error %s as %s without logging credentials", async (error, oauthError) => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    const body = { error, error_description: "private-value" };
+    mocks.handler.mockResolvedValueOnce(Response.json(body, { status: 400 }));
+    const response = await POST(new Request("https://portal.example/api/auth/oauth2/token", {
+      method: "POST",
+      body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: "private-value" }),
+    }));
+    expect(await response.json()).toEqual(body);
+    expect(info).toHaveBeenCalledWith("better_auth_oauth_endpoint",
+      expect.objectContaining({ grant: "refresh", status: 400, oauthError }));
+    expect(JSON.stringify(info.mock.calls)).not.toContain("private-value");
+  },
+);
 
 describe("public DPoP endpoint", () => {
   it("uses the configured public URL, never the transport host", async () => {
