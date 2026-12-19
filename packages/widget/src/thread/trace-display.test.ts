@@ -33,7 +33,10 @@ import {
 
 it("uses the code glyph for pending code and the host title for a completed calculation", () => {
   expect(stepView("run_code", undefined, false).icon).toBe("glyph:code");
-  const display = { ...step("Checked", "balance"), icon: "glyph:code" };
+  const display: Display = {
+    ...step("Checked", "balance"),
+    icon: "glyph:code",
+  };
   expect(stepView("run_code", display, true)).toMatchObject({
     icon: "glyph:code",
     title: display.title.done,
