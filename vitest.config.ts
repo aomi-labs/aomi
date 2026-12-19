@@ -57,15 +57,15 @@ export default defineConfig({
       "@aomi-labs/smither": resolve(currentDir, "packages/smither/src"),
       "server-only": resolve(
         currentDir,
-        "apps/portal/__mocks__/server-only.ts",
+        "packages/app-kit/src/test/mocks/server-only.ts",
       ),
       "@tanstack/react-start/server-only": resolve(
         currentDir,
-        "apps/portal/__mocks__/server-only.ts",
+        "packages/app-kit/src/test/mocks/server-only.ts",
       ),
       "client-only": resolve(
         currentDir,
-        "apps/portal/__mocks__/client-only.ts",
+        "packages/app-kit/src/test/mocks/client-only.ts",
       ),
     },
   },
@@ -79,9 +79,7 @@ export default defineConfig({
       "apps/landing/src/**/*.{test,spec}.{ts,tsx}",
       "apps/build/src/**/*.{test,spec}.{ts,tsx}",
       "apps/edge/src/**/*.{test,spec}.ts",
-      "apps/edge/scripts/**/*.test.mjs",
       "apps/edge/scripts/**/*.{test,spec}.mjs",
-
     ],
     exclude: [
       ".claude/**",
