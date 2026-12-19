@@ -1,11 +1,12 @@
 "use client";
 
 import { useMemo } from "react";
-import type {
-  AomiAccountWallet,
-  AomiAgentWallet,
-  AccountTransport,
-  AomiAskMode,
+import {
+  isLiveAgentWallet,
+  type AomiAccountWallet,
+  type AomiAgentWallet,
+  type AccountTransport,
+  type AomiAskMode,
 } from "@aomi-labs/client";
 import { useDisplayQuery } from "@aomi-labs/react";
 import {
@@ -26,7 +27,7 @@ function walletViewRows(
   entries: readonly AomiAccountWallet[],
 ): WalletViewRow[] {
   const rows: WalletViewRow[] = agents
-    .filter((wallet) => wallet.archived_at === null)
+    .filter(isLiveAgentWallet)
     .map((wallet) => ({
       id: wallet.id,
       name: wallet.name,

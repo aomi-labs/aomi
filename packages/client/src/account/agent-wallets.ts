@@ -59,6 +59,12 @@ export type AomiAgentWallet = {
   paused: boolean;
   /** Unix seconds; archived wallets are hidden from chats and connections. */
   archived_at: number | null;
+  /**
+   * Aomi can no longer sign with its keys. It stays for its history and any
+   * funds left on it; never use it or send funds to it. Its agent gets a new
+   * wallet on its next use.
+   */
+  retired: boolean;
   /** The agent that made it ("made in"); information only. */
   agent: AomiAgentWalletAgent | null;
   /** Unix seconds. */
@@ -113,7 +119,16 @@ export type AomiAgentWalletNetwork = {
   assets: AomiAgentWalletAsset[];
   /** This network could not be read; the rest still are. */
   error: boolean;
+  /** Only part of this network could be read. */
+  partial?: true;
+  /** It holds tokens `assets` leaves out (dust, unpriced or unverified). */
+  unlisted?: true;
 };
+
+/** An agent wallet that can be used: neither archived nor retired. */
+export const isLiveAgentWallet = (
+  wallet: Pick<AomiAgentWallet, "archived_at" | "retired">,
+): boolean => wallet.archived_at == null && !wallet.retired;
 
 /** Networks with funds first, then the empty ones. */
 export type AomiAgentWalletBalances = { networks: AomiAgentWalletNetwork[] };
@@ -163,6 +178,7 @@ export function parseAgentWallet(value: unknown): AomiAgentWallet {
     name: text(record.name, "wallet.name"),
     paused: record.paused === true,
     archived_at: numberOrNull(record.archived_at),
+    retired: record.retired === true,
     agent:
       agent && typeof agent.id === "number"
         ? {
@@ -222,6 +238,8 @@ export function parseAgentWalletBalances(
           };
         }),
         error: network.error === true,
+        ...(network.partial === true ? { partial: true as const } : {}),
+        ...(network.unlisted === true ? { unlisted: true as const } : {}),
       };
     }),
   };

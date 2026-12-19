@@ -864,6 +864,7 @@ export type AomiAgentWallet = {
     name: string;
     paused: boolean;
     archived_at: number | null;
+    retired: boolean;
     agent: AomiAgentWalletAgent | null;
     last_used_at: number | null;
     created_at: number;
@@ -921,6 +922,8 @@ export type AomiAgentWalletNetwork = {
     usd_total: string | null;
     assets: AomiAgentWalletAsset[];
     error: boolean;
+    partial?: true;
+    unlisted?: true;
 };
 
 // @public
@@ -3313,6 +3316,9 @@ export function isAomiError(error: unknown, code?: string): error is AomiError;
 
 // @public
 export function isLinkCode(value: unknown): value is string;
+
+// @public
+export const isLiveAgentWallet: (wallet: Pick<AomiAgentWallet, "archived_at" | "retired">) => boolean;
 
 // @public
 export function isMessageCommit(view: CommitView): boolean;

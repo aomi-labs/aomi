@@ -499,7 +499,7 @@ export async function listIdentitiesForUser(
   db: Db = getPool(),
 ): Promise<DbAomiAuthIdentity[]> {
   const result = await db.query(
-    // Agent wallets' Para identities are internal to signing, never logins.
+    // Agent wallets' identities are internal to signing, never logins.
     `select * from auth_providers
       where user_id = $1 and method <> 'agent'
       order by is_primary desc, created_at asc`,
@@ -507,6 +507,12 @@ export async function listIdentitiesForUser(
   );
   return result.rows.map(mapIdentity);
 }
+
+/**
+ * Agent wallets whose keys this provider holds are retired: Aomi no longer
+ * signs with them. The backend's `RETIRED_PROVIDER`.
+ */
+const RETIRED_AGENT_PROVIDER = "para";
 
 export async function listWalletsForUser(
   userId: AomiUserId,
@@ -521,8 +527,9 @@ export async function listWalletsForUser(
        from public_keys pk
        left join auth_providers ap on ap.id = pk.auth_provider_id
        ${AGENT_WALLET_JOIN}
-      -- Archived agent wallets are hidden from every wallet list.
+      -- Archived and retired agent wallets are hidden from every wallet list.
       where pk.user_id = $1 and aw.archived_at is null
+        and not (aw.id is not null and ap.provider is not distinct from '${RETIRED_AGENT_PROVIDER}')
       order by pk.is_primary desc, pk.created_at asc`,
     [userId],
   );
@@ -1106,7 +1113,8 @@ export async function listOAuthConnections(
 /**
  * The account's own connection settings: label, last use, the agent it is
  * locked to, whether it may only Ask, and the agent wallets it may use. Pairs of archived
- * wallets come back marked, so a full replacement keeps them for a restore.
+ * wallets come back marked, so a full replacement keeps them for a restore;
+ * pairs of retired wallets are marked the same way.
  */
 export async function listConnectionSettings(
   userId: AomiUserId,
@@ -1132,7 +1140,13 @@ export async function listConnectionSettings(
             coalesce((
               select json_agg(json_build_object(
                        'id', aw.id::text, 'name', aw.name, 'ask_mode', wa.lane,
-                       'archived', aw.archived_at is not null)
+                       'archived', aw.archived_at is not null or exists (
+                         select 1
+                           from agent_wallet_keys awk
+                           join public_keys pk on pk.id = awk.public_key_id
+                           join auth_providers ap on ap.id = pk.auth_provider_id
+                          where awk.agent_wallet_id = aw.id
+                            and ap.provider = '${RETIRED_AGENT_PROVIDER}'))
                      order by aw.created_at, aw.id)
                 from wallet_access wa
                 join agent_wallets aw on aw.id = wa.agent_wallet_id
@@ -1374,8 +1388,9 @@ async function resolveWalletAuthProvider(
     return { id: Number(identity.id), provider };
   }
   const result = await db.query(
+    // An agent wallet's identity can share a login's provider name.
     `select id, provider from auth_providers
-      where user_id = $1 and provider = $2
+      where user_id = $1 and provider = $2 and method <> 'agent'
       order by is_primary desc, created_at desc
       limit 1`,
     [input.userId, provider],

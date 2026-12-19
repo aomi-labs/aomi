@@ -2,10 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { CheckIcon, LockIcon } from "@/icons/ui-icons";
-import type {
-  AccountTransport,
-  AomiConnectionWalletsUpdate,
-  AomiAskMode,
+import {
+  isLiveAgentWallet,
+  type AccountTransport,
+  type AomiConnectionWalletsUpdate,
+  type AomiAskMode,
 } from "@aomi-labs/client";
 import { titleCase } from "@/account/account-management/controls";
 import { AGENT_WALLET } from "@/account/account-management/wallet-model";
@@ -72,7 +73,7 @@ export function ConsentWallets({
   );
   const agentWallet = agent
     ? agents?.find(
-        (wallet) => wallet.agent?.name === agent && wallet.archived_at === null,
+        (wallet) => wallet.agent?.name === agent && isLiveAgentWallet(wallet),
       )
     : undefined;
   const pending = agent && agents && !agentWallet ? `agent:${agent}` : null;

@@ -13,7 +13,10 @@ import { walletCapabilities } from "../wallet/capabilities";
 import type { Wallets } from "../wallet/types";
 import { walletUserState } from "../wallet/user-state";
 import { AomiAgent, type AgentRunOptions } from "./agent";
-import type { AomiAgentWallet } from "../account/agent-wallets";
+import {
+  isLiveAgentWallet,
+  type AomiAgentWallet,
+} from "../account/agent-wallets";
 import { AomiError } from "../api-error";
 import { pinWallet } from "./thread";
 import {
@@ -126,7 +129,7 @@ export class Aomi {
   readonly tx;
 
   withWallet(wallet: AomiAgentWallet) {
-    if (!wallet?.id || wallet.paused || wallet.archived_at != null)
+    if (!wallet?.id || wallet.paused || !isLiveAgentWallet(wallet))
       throw new AomiError("wallet_mismatch", "Choose an active agent wallet");
     return operations(this.agent, this.#code, wallet.id);
   }

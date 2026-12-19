@@ -56,3 +56,17 @@ export const holdsFunds = (balances: readonly AomiAgentWalletBalances[]) =>
       network.assets.some((asset) => Number(asset.amount) > 0),
     ),
   );
+
+/**
+ * Whether an address still holds anything. A network that could not be fully
+ * read never counts as empty.
+ */
+export const fundsLeft = (
+  balance: AomiAgentWalletBalances,
+): "left" | "none" | "unknown" =>
+  holdsFunds([balance]) || balance.networks.some((network) => network.unlisted)
+    ? "left"
+    : !balance.networks.length ||
+        balance.networks.some((network) => network.error || network.partial)
+      ? "unknown"
+      : "none";

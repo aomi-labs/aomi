@@ -309,6 +309,85 @@ describe("Agent wallets band", () => {
       expect(screen.queryByText(gone)).toBeNull();
   });
 
+  it("keeps retired wallets as history and flags funds left on them", async () => {
+    const retired = (id: string, name: string, key: string, extra = {}) =>
+      wallet(id, name, {
+        retired: true,
+        addresses: [{ family: "evm", address: EVM, wallet_id: key }],
+        ...extra,
+      });
+    list.wallets = [
+      retired("r-funded", "Funded", "w_21"),
+      retired("r-empty", "Empty", "w_22"),
+      retired("r-unread", "Unread", "w_23", { archived_at: 1_760_000_100 }),
+      retired("r-swig", "Limits", "w_24", {
+        addresses: [
+          {
+            family: "svm",
+            address: SVM,
+            wallet_id: "w_24",
+            operating_address: "So11111111111111111111111111111111111111112",
+          },
+        ],
+      }),
+      retired("r-down", "Down", "w_25"),
+      trading,
+    ];
+    const network = (extra: object) => ({
+      networks: [
+        { chain_id: 8453, name: "Base", usd_total: null, assets: [], ...extra },
+      ],
+    });
+    respond = (_, path) => {
+      if (path.endsWith("/r-funded/balances"))
+        return Response.json(
+          network({
+            assets: [
+              {
+                token: "native",
+                symbol: "ETH",
+                decimals: 18,
+                amount: "0.5",
+                usd: "900.00",
+              },
+            ],
+          }),
+        );
+      if (path.endsWith("/r-unread/balances"))
+        return Response.json(network({ error: true }));
+      if (path.endsWith("/r-down/balances"))
+        return Response.json({ error: "balance_unavailable" }, { status: 503 });
+      if (path.includes("/r-") && path.endsWith("/balances"))
+        return Response.json(network({}));
+      return undefined;
+    };
+    await renderSection();
+    expect(
+      Array.from(document.querySelectorAll("[data-agent-wallet]")).map((node) =>
+        node.getAttribute("data-agent-wallet"),
+      ),
+    ).toEqual(["g-trading"]);
+    expect(screen.queryByRole("button", { name: /Archived/ })).toBeNull();
+    // Nothing is read until the group opens.
+    expect(calls.some((call) => call.path.includes("/r-"))).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: /^Retired/ }));
+    const retiredRow = (key: string) =>
+      document.querySelector(`[data-retired-wallet="${key}"]`) as HTMLElement;
+    await within(retiredRow("w_21")).findByText("Needs recovery");
+    expect(retiredRow("w_21")).toHaveTextContent("0.5 ETH on Base");
+    await within(retiredRow("w_22")).findByText("No funds");
+    // Unread is never shown as empty: a failed network, a failed read, and
+    // funds that sit at an address the read does not cover.
+    for (const key of ["w_23", "w_24", "w_25"])
+      await within(retiredRow(key)).findByText("Couldn’t check funds");
+    // No way to pick it, fund it or change it.
+    const group = document.querySelector(
+      "[data-retired-wallets]",
+    ) as HTMLElement;
+    expect(within(group).getAllByRole("button")).toHaveLength(1);
+    expect(within(group).getAllByRole("link")).toHaveLength(5);
+  });
+
   it("offers Manage, Rename, Pause and Archive; Restore when archived", async () => {
     await renderSection();
     const worldMenu = menuOf("World");
