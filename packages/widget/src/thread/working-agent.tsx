@@ -14,11 +14,7 @@ import {
   type TaskRunStep,
 } from "@aomi-labs/react";
 import { useTraceAttribution } from "./trace-attribution";
-import {
-  showToolStep,
-  placeMoves,
-  type StepView,
-} from "@aomi-labs/client/trace";
+import { showToolStep, type StepView } from "@aomi-labs/client/trace";
 import { activityViews, stepView, traceArgs } from "./trace-display";
 import { ToolStepRow, WorkingNote, toDetailString } from "./working-trace-rows";
 
@@ -396,12 +392,7 @@ function agentHeader(
     open || endedEarly || !latest?.display
       ? label
       : (prepared?.title ?? latest.title);
-  // The collapsed summary still shows the simulation's total effect.
-  const summary =
-    !open && latest && moves?.length
-      ? placeMoves([{ view: latest }])[0]!.view
-      : latest;
-  let chips: readonly DisplayChip[] = open ? [] : (summary?.chips ?? []);
+  let chips: readonly DisplayChip[] = open ? [] : (latest?.chips ?? []);
   if (
     endedEarly ||
     (failed &&
