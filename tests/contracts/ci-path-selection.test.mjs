@@ -149,12 +149,20 @@ test("required widget guard workflow changes exercise their actual consumer gate
   for (const path of [
     ".github/workflows/ci.yml",
     ".github/workflows/widget-package-contracts.yml",
+    ".github/actions/setup-workspace/action.yml",
     ".github/workflows/publish-npm-tag.yml",
   ]) {
     const selected = classifyPaths([path]);
     assert.equal(selected.workflow_policy, true);
     assert.equal(selected.consumer_compat, true, path);
   }
+});
+
+test("script contract changes still run workspace Vitest", () => {
+  const selected = classifyPaths([
+    "tests/contracts/scripts/publish-policy.test.mjs",
+  ]);
+  assert.equal(selected.full, true);
 });
 
 test("release metadata and API reports select the widget guard", () => {

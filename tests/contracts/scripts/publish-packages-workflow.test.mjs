@@ -36,7 +36,7 @@ beforeEach(() => {
 afterEach(() => rmSync(directory, { recursive: true, force: true }));
 
 const run = (script, env) =>
-  spawnSync("bash", ["-e", "-c", script], {
+  spawnSync("bash", ["--norc", "-e", "-c", script], {
     cwd: directory,
     encoding: "utf8",
     env: { PATH: process.env.PATH, ...env },

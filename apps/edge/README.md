@@ -82,7 +82,7 @@ link}`), thread-less commits (`/v1/commits/:ref/**`), the agent, pipeline
   the release API (`/api/build/{packages,agents}/:name/*`);
   everything else passes through to `BUILD_UPSTREAM_ORIGIN` (the Vercel Build
   app) unchanged: the build sandbox, integrations and local-only helpers.
-  - `session.ts`: the `aomi_github`, `aomi_github_visibility` and
+  - `@aomi-labs/account/build-session`: the `aomi_github`, `aomi_github_visibility` and
     `aomi_github_oauth_request` cookies and the CLI bearer, signed with
     `BUILD_SESSION_SECRET` (HS256, and a JWE for the PKCE exchange code
     derived from it). The Build server's remaining routes still read the
