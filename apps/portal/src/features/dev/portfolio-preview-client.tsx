@@ -1,3 +1,4 @@
+import { positionPanels } from "./position-panels";
 import { useEffect, useMemo, useState } from "react";
 import {
   PortfolioPage,
@@ -73,6 +74,7 @@ export function PortfolioPreviewClient() {
   const contextValue = useMemo<PortfolioContextValue>(
     () => ({
       open: true,
+      positionPanels,
       openPage: () => {},
       closePage: () => {},
       wallets,

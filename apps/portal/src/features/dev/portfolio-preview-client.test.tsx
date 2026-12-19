@@ -1,3 +1,4 @@
+import { positionPanels } from "./position-panels";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   cleanup,
@@ -27,7 +28,7 @@ describe("PortfolioPreviewClient", () => {
     expect(screen.getByTestId("portfolio-page")).toBeVisible();
     expect(screen.getByText("Known net worth")).toBeVisible();
     expect(screen.getByTestId("portfolio-total")).toHaveTextContent(
-      "$1,423.06",
+      "$2,655.61",
     );
 
     const header = screen.getByTestId("portfolio-total").closest("header")!;
@@ -35,9 +36,13 @@ describe("PortfolioPreviewClient", () => {
     expect(within(header).getByText("$238.71")).toBeVisible();
 
     expect(screen.getByRole("button", { name: "Tokens 13" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Positions 3" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Positions 4" })).toBeVisible();
 
+    fireEvent.click(screen.getByRole("button", { name: "Positions 4" }));
     const positions = screen.getByTestId("portfolio-positions");
+    fireEvent.click(
+      within(positions).getByRole("button", { name: /Show 1 more/ }),
+    );
     expect(within(positions).getByText("Aave V3")).toBeVisible();
     expect(within(positions).getByText("$10.73")).toBeVisible();
     expect(within(positions).getByText("Fluid")).toBeVisible();
@@ -65,7 +70,7 @@ describe("PortfolioPreviewClient", () => {
       (sum, w) => sum + w.total_usd,
       0,
     );
-    expect(Math.round(totalFromWallets * 100) / 100).toBe(1423.06);
+    expect(Math.round(totalFromWallets * 100) / 100).toBe(2655.61);
 
     render(<PortfolioPreviewClient />);
     fireEvent.click(screen.getByRole("button", { name: "Choose wallet" }));
@@ -133,4 +138,60 @@ describe("PortfolioPreviewClient", () => {
       within(screen.getByTestId("portfolio-positions")).getByText("Fluid"),
     ).toBeVisible();
   });
+});
+
+function openPanel(name: string, tab: string) {
+  render(<PortfolioPreviewClient />);
+  fireEvent.click(screen.getByRole("button", { name: "Positions 4" }));
+  fireEvent.click(screen.getByRole("button", { name: "Open " + name }));
+  const dialog = within(screen.getByRole("dialog"));
+  fireEvent.click(dialog.getByText(tab));
+  return dialog;
+}
+
+it("shows risk scenarios without changing the Jupiter account", () => {
+  const d = openPanel("Jupiter Lend", "Health");
+  expect(d.getByText("64.1%")).toBeVisible();
+  const select = d.getByLabelText("Fixture state");
+  fireEvent.change(select, { target: { value: "near" } });
+  expect(d.getByText("Near threshold")).toBeVisible();
+  fireEvent.change(select, { target: { value: "default" } });
+  fireEvent.click(d.getByText("Scenarios"));
+  fireEvent.change(d.getByLabelText("JLP price shock"), {
+    target: { value: "-80" },
+  });
+  expect(d.getByText("At or above limit")).toBeVisible();
+  fireEvent.change(d.getByLabelText("Repay debt"), {
+    target: { value: "100" },
+  });
+  expect(d.getAllByText("No debt")).toHaveLength(2);
+  fireEvent.click(d.getByText("Reset scenario"));
+  expect(d.getByText("Below limit")).toBeVisible();
+  fireEvent.change(d.getByLabelText("Fixture state"), {
+    target: { value: "stale" },
+  });
+  expect(d.getByText(/last observation/)).toBeVisible();
+  fireEvent.click(d.getByText("Holdings"));
+  expect(d.getByText("JLP")).toBeVisible();
+});
+
+it("reprices Orca fees and preserves the simulation across tabs", () => {
+  const d = openPanel("Orca Whirlpool", "Range");
+  expect(d.getByText("In range")).toBeVisible();
+  fireEvent.change(d.getByRole("slider"), { target: { value: "72" } });
+  expect(d.getByText("Above range")).toBeVisible();
+  fireEvent.click(d.getByText("Fees"));
+  expect(d.getByText("$13.44")).toBeVisible();
+  expect(d.getByText("$14.10")).toBeVisible();
+  fireEvent.change(d.getByLabelText("Fixture state"), {
+    target: { value: "unavailable" },
+  });
+  expect(d.getByText(/Analytics unavailable/)).toBeVisible();
+});
+
+it("renders a third package without a venue-specific component", () => {
+  expect(positionPanels("unknown")).toBeUndefined();
+  render(<>{positionPanels("preview:pendle:maturity")?.get("Maturity")}</>);
+  expect(screen.getByText("16.89%")).toBeVisible();
+  expect(screen.getByText("90")).toBeVisible();
 });

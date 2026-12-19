@@ -58,6 +58,8 @@ import { usePortfolioReads, type PortfolioStatus } from "./use-portfolio-reads";
 export type PortfolioContextValue = {
   /** Whether the frame's main area shows the Portfolio page. */
   open: boolean;
+  /** Optional read-only panels supplied by the host for a specific position. */
+  positionPanels?: (key: string) => ReadonlyMap<string, ReactNode> | undefined;
   openPage: () => void;
   closePage: () => void;
   /** The account's wallets, then watched

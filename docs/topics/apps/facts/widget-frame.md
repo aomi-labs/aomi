@@ -218,3 +218,20 @@ The sign page links broadcast transaction hashes to supported explorers while co
 When a wallet rule refuses an approval, the parked-commit card shows the rule's message. If the refusal carries `rule.allow`, the card offers **Allow this**, which files that change on the owner's rules route (`aomi.account.policy.change`) and opens Settings, where the owner approves it; otherwise it offers **Open wallet settings**.
 
 The Portal's `/sign/:ref` page reads the commit and loads the review sheet's code, Approve step included (`preloadCommitSignPanel`), while the session restores, so the review renders when the commit arrives.
+
+### Position view preview
+
+The development route `/dev/portfolio-preview` supplies optional position
+panels through the static portfolio context. The host keeps the position
+header, Holdings, Details and account totals. A custom panel can display
+metrics, rows, gauges, range distributions, fee bars and sliders. The preview
+only imports local, generated version 1 JSON under
+`apps/portal/src/features/dev/views`. It matches an opaque position key and
+looks up the selected scenario in a bounded precomputed grid. The grid
+preserves slider values between adjacent package tabs. Stale and unavailable
+states suppress estimates. The fixture never sends transactions or runs
+package code in the browser.
+
+The packages repository's `scripts/position-preview.py` generates the JSON.
+Jupiter and Orca are synthetic holdings. Pendle exercises generic rendering
+in tests without adding another holding to account totals.

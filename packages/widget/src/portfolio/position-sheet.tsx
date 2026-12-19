@@ -1,6 +1,7 @@
 "use client";
 
 import { AddressHint } from "./parts";
+import { useOptionalPortfolio } from "./portfolio-context";
 import { useState } from "react";
 import {
   shortAddress,
@@ -307,13 +308,19 @@ function PositionBody({
   names: ReadonlyMap<string, string>;
 }) {
   const { position } = row;
-  const [tab, setTab] = useState<"Holdings" | "Health" | "Details">("Holdings");
+  const [tab, setTab] = useState("Holdings");
+  const panels = useOptionalPortfolio()?.positionPanels?.(position.key);
   const { kind, health } = position;
   const hasHealth =
     kind === "lending" &&
     health?.debt &&
     (health.factor != null || health.debt_to_supply != null);
-  const active = tab === "Health" && !hasHealth ? "Holdings" : tab;
+  const items = [
+    "Holdings",
+    ...(panels?.size ? panels.keys() : hasHealth ? ["Health"] : []),
+    "Details",
+  ];
+  const active = items.includes(tab) ? tab : "Holdings";
   const state = positionState(position);
   const held = heldAs(position);
   const quote = oldest(position.legs.map((leg) => leg.price?.observed_at));
@@ -330,7 +337,7 @@ function PositionBody({
       value={positionAmount(position)}
       side={
         state &&
-        (hasHealth && position.usd !== null ? (
+        (hasHealth && items.includes("Health") && position.usd !== null ? (
           <button
             type="button"
             onClick={() => setTab("Health")}
@@ -370,11 +377,7 @@ function PositionBody({
       <div className="border-aomi-border border-b">
         <PortfolioTabs
           label="Position"
-          items={
-            hasHealth
-              ? ["Holdings", "Health", "Details"]
-              : ["Holdings", "Details"]
-          }
+          items={items}
           value={active}
           onChange={setTab}
         />
@@ -394,7 +397,8 @@ function PositionBody({
       {active === "Health" && onBack && (
         <WalletFact holder={row} onBack={onBack} />
       )}
-      {active === "Health" && health && <Health health={health} />}
+      {panels?.get(active) ??
+        (active === "Health" && health && <Health health={health} />)}
       {active === "Details" && (
         <div className="divide-aomi-border-soft divide-y pt-1">
           <WalletFact holder={row} onBack={onBack} />

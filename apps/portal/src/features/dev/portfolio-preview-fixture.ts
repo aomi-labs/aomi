@@ -45,6 +45,7 @@ const WATCH_SOL_3 = "4Nd1mBQtrMJVYVfKf2PJy9NZUZdTAsp7D4xWLs4gDB4T";
 export const PREVIEW_PACKAGE_NAMES: ReadonlyMap<string, string> = new Map([
   ["aave", "Aave V3"],
   ["fluid", "Fluid"],
+  ["orca", "Orca Whirlpool"],
   ["jupiter-lend", "Jupiter Lend"],
 ]);
 
@@ -303,6 +304,57 @@ const JUPITER_POSITION: PortfolioPosition = {
     ),
   ],
 };
+const ORCA_POSITION: PortfolioPosition = {
+  ...JUPITER_POSITION,
+  key: "preview:orca:sol-usdc",
+  name: "Orca Whirlpool",
+  package: "orca",
+  reader: "whirlpool",
+  contract: "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWB",
+  id: "fixture-pool",
+  kind: "concentrated",
+  health: null,
+  usd: 1232.55,
+  known_usd: 1232.55,
+  legs: [
+    makeLeg(
+      "underlying",
+      "SOL",
+      "So11111111111111111111111111111111111111112",
+      9,
+      "10185000000",
+      621.29,
+      61,
+    ),
+    makeLeg(
+      "underlying",
+      "USDC",
+      "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      6,
+      "599147000",
+      599.14,
+      1,
+    ),
+    makeLeg(
+      "fees",
+      "SOL",
+      "So11111111111111111111111111111111111111112",
+      9,
+      "120000000",
+      7.32,
+      61,
+    ),
+    makeLeg(
+      "fees",
+      "USDC",
+      "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      6,
+      "4800000",
+      4.8,
+      1,
+    ),
+  ],
+};
 function cash(
   chain: string,
   symbol: string,
@@ -444,6 +496,7 @@ export const PREVIEW_PORTFOLIO_RESPONSE: PortfolioResponse = {
     }),
     makeWallet({
       wallet: PHANTOM_SOL,
+      positions: [ORCA_POSITION],
       chains: [makeChain(SOLANA)],
       valued: [
         makeToken({

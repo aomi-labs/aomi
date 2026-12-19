@@ -656,6 +656,7 @@ export function PopoverTrigger(input: React_2.ComponentProps<typeof PopoverPrimi
 // @public (undocumented)
 export type PortfolioContextValue = {
     open: boolean;
+    positionPanels?: (key: string) => ReadonlyMap<string, ReactNode> | undefined;
     openPage: () => void;
     closePage: () => void;
     wallets: PortfolioWalletInfo[];
