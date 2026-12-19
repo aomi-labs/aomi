@@ -40,6 +40,7 @@ afterEach(() => {
 let data = response;
 let busy = { refreshing: false, updating: false };
 vi.mock("./portfolio-context", () => ({
+  useOptionalPortfolio: () => null,
   usePortfolio: (): Partial<PortfolioContextValue> => ({
     data,
     status: "ready",
