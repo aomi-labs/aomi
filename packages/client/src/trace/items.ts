@@ -101,8 +101,10 @@ export const buildTraceItems = <
   let agentOrder = 0;
   const inline = new Map<string, T[]>();
   const programs = new Map<string, T>();
+  let lastCodeCall: string | undefined;
   for (const part of content) {
     if (part.type !== "tool-call") continue;
+    lastCodeCall = part.codeCallId;
     if (part.toolName === "run_code") programs.set(part.toolCallId, part);
     if (!part.codeCallId) continue;
     const steps = inline.get(part.codeCallId) ?? [];
@@ -110,17 +112,25 @@ export const buildTraceItems = <
     inline.set(part.codeCallId, steps);
   }
 
-  // Code activity streams before the transcript persists the prose introducing
-  // it. Show steps immediately, then anchor them to the call on replay.
-  const ordered =
-    inline.size && programs.size
-      ? content.flatMap<(typeof content)[number]>((part) => {
-          if (part.type !== "tool-call") return [part];
-          if (part.codeCallId && programs.has(part.codeCallId)) return [];
-          const steps = inline.get(part.toolCallId);
-          return steps ? [...steps, part] : [part];
-        })
-      : content;
+  // The introductory text is finalized after live code steps but before
+  // their parent result. Until that result arrives, its slot is at the end.
+  // Leave older, unrelated activity where it was.
+  const pending =
+    lastCodeCall && !programs.has(lastCodeCall) ? lastCodeCall : undefined;
+  const ordered: (TraceTextPart | T)[] = [];
+  for (const part of content) {
+    if (part.type === "tool-call") {
+      if (
+        part.codeCallId &&
+        (programs.has(part.codeCallId) || part.codeCallId === pending)
+      )
+        continue;
+      const steps = inline.get(part.toolCallId);
+      if (steps) ordered.push(...steps);
+    }
+    ordered.push(part);
+  }
+  if (pending) ordered.push(...(inline.get(pending) ?? []));
 
   ordered.forEach((part, i) => {
     if (part.type === "tool-call") {

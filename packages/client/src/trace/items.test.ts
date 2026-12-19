@@ -533,26 +533,29 @@ describe("code tool calls", () => {
       occurred_at: 101,
     }) as Event;
 
-  it("anchors early code activity after its introductory prose on replay", () => {
-    const rows = traceFromEvents([
-      { ...phase(0, true), call_id: "previous" } as Event,
-      phase(0, true),
-      {
-        type: "message",
-        sender: "agent",
-        content: "I'll check the reserve.",
-        event_id: "intro",
-        sequence: 4,
-        turn_id: "turn",
-        occurred_at: 101,
-      } as Event,
-      result(),
-    ]);
-    expect(traceSegments(rows)).toMatchObject([
-      { items: [{ tool: { codeCallId: "previous" } }] },
-      { kind: "text", text: "I'll check the reserve." },
-      { items: [{ tool: { codeCallId: "read" } }] },
-    ]);
+  it("keeps the previous group stable as live prose is persisted before its code result", () => {
+    const previous = { ...phase(0, true), call_id: "previous" } as Event;
+    const intro = {
+      type: "message",
+      sender: "agent",
+      content: "I'll check the reserve.",
+      event_id: "intro",
+      sequence: 4,
+      turn_id: "turn",
+      occurred_at: 101,
+    } as Event;
+    const calls = [phase(0, true), phase(1, false)];
+    for (const events of [
+      [previous, intro, ...calls],
+      [previous, ...calls, intro],
+      [previous, ...calls, intro, result(true)],
+    ]) {
+      expect(traceSegments(traceFromEvents(events))).toMatchObject([
+        { items: [{ tool: { codeCallId: "previous" } }] },
+        { kind: "text", text: "I'll check the reserve." },
+        { items: [{ key: "code:read:0" }, { key: "code:read:1" }] },
+      ]);
+    }
   });
 
   it("groups direct and coded calls across invocations until the assistant speaks", () => {
