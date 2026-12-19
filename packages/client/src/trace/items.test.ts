@@ -533,7 +533,29 @@ describe("code tool calls", () => {
       occurred_at: 101,
     }) as Event;
 
-  it("groups only the calls belonging to the same code action", () => {
+  it("anchors early code activity after its introductory prose on replay", () => {
+    const rows = traceFromEvents([
+      { ...phase(0, true), call_id: "previous" } as Event,
+      phase(0, true),
+      {
+        type: "message",
+        sender: "agent",
+        content: "I'll check the reserve.",
+        event_id: "intro",
+        sequence: 4,
+        turn_id: "turn",
+        occurred_at: 101,
+      } as Event,
+      result(),
+    ]);
+    expect(traceSegments(rows)).toMatchObject([
+      { items: [{ tool: { codeCallId: "previous" } }] },
+      { kind: "text", text: "I'll check the reserve." },
+      { items: [{ tool: { codeCallId: "read" } }] },
+    ]);
+  });
+
+  it("groups direct and coded calls across invocations until the assistant speaks", () => {
     const rows = traceFromEvents([phase(0, true), phase(1, true), result()]);
     const segments = traceSegments([
       {
@@ -547,15 +569,19 @@ describe("code tool calls", () => {
       },
       ...rows,
       ...traceFromEvents([{ ...phase(0, true), call_id: "next" } as Event]),
+      { kind: "note", key: "message", text: "I'll prepare the deposit." },
+      ...traceFromEvents([{ ...phase(1, true), call_id: "next" } as Event]),
     ]);
     expect(segments).toMatchObject([
-      { items: [{ key: "first" }] },
       {
         items: [
+          { key: "first" },
           { tool: { codeTopic: "Checked balances" } },
           { tool: { codeCallId: "read" } },
+          { tool: { codeCallId: "next" } },
         ],
       },
+      { kind: "text", key: "message" },
       { items: [{ tool: { codeCallId: "next" } }] },
     ]);
   });

@@ -19,7 +19,7 @@ import {
   placeMoves,
   type StepView,
 } from "@aomi-labs/client/trace";
-import { stepView, traceArgs } from "./trace-display";
+import { activityViews, stepView, traceArgs } from "./trace-display";
 import { ToolStepRow, WorkingNote, toDetailString } from "./working-trace-rows";
 
 /**
@@ -396,7 +396,12 @@ function agentHeader(
     open || endedEarly || !latest?.display
       ? label
       : (prepared?.title ?? latest.title);
-  let chips: readonly DisplayChip[] = open ? [] : (latest?.chips ?? []);
+  // The collapsed summary still shows the simulation's total effect.
+  const summary =
+    !open && latest && moves?.length
+      ? placeMoves([{ view: latest }])[0]!.view
+      : latest;
+  let chips: readonly DisplayChip[] = open ? [] : (summary?.chips ?? []);
   if (
     endedEarly ||
     (failed &&
@@ -475,29 +480,27 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
     (workflow ? "Run workflow" : "Subagent");
 
   const stagedCount = run?.stagedCount ?? fallback.stagedCount ?? 0;
-  // Resolve each simulation in isolation. Its movements stay with the
-  // simulation that produced them, even on a retry with new transaction IDs.
+  // Draft IDs belong to one attempt. A retry may use the same IDs.
   const { rows, current } = useMemo(() => {
-    const renderSteps = (attempt: TaskRunState) =>
-      visibleAgentSteps(attempt).map((step) => {
-        const key = `${attempt.callId}:${step.kind}:${step.childSeq}`;
-        if (step.kind === "note") return { step, key, view: undefined };
-        const view = stepView(
-          step.toolName,
-          step.display,
-          !step.running,
-          step.failed ? { is_error: true } : step.resultPreview,
-          wallets,
-        );
-        return {
-          step,
-          key,
-          view:
-            view.icon === "glyph:simulate"
-              ? placeMoves([{ view }])[0]!.view
-              : view,
-        };
-      });
+    const renderSteps = (attempt: TaskRunState) => {
+      const steps = visibleAgentSteps(attempt);
+      const views = activityViews(steps, (step) =>
+        step.kind === "note"
+          ? undefined
+          : stepView(
+              step.toolName,
+              step.display,
+              !step.running,
+              step.failed ? { is_error: true } : step.resultPreview,
+              wallets,
+            ),
+      );
+      return steps.map((step, index) => ({
+        step,
+        key: `${attempt.callId}:${step.kind}:${step.childSeq}`,
+        view: views[index],
+      }));
+    };
     const current = renderSteps(
       run && (run.steps.length || !fallback.steps.length) ? run : fallback,
     );

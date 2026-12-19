@@ -13,7 +13,7 @@ import {
   sumChips,
   withoutRepeats,
 } from "@aomi-labs/client/trace";
-import { chipIcon, chipMark, stepView } from "./trace-display";
+import { activityViews, chipIcon, chipMark, stepView } from "./trace-display";
 import {
   allowance,
   amount,
@@ -102,6 +102,25 @@ describe("a simulation's moves", () => {
     placeMoves(steps(displays)).map((s) =>
       s.view.chips.map((chip) => chip.label),
     );
+
+  it("places workflow movements like chat without moving notes or guessing missing stages", () => {
+    const simulation = simulated({
+      moves: [{ into: ["call:2"], chips: [usdcOut, aTokenIn] }],
+    });
+    const trace = [approval, supply, simulation];
+    const views = activityViews(
+      [approval, undefined, supply, simulation],
+      (d) => d && stepView("evm_call", d, true),
+    );
+    expect(views[1]).toBeUndefined();
+    expect(
+      views.flatMap((v) => (v ? [v.chips.map((c) => c.label)] : [])),
+    ).toEqual(labels(trace));
+    const retry = activityViews([simulation], (d) =>
+      stepView("evm_simulate", d, true),
+    );
+    expect(retry[0]?.chips).toContainEqual(aTokenIn);
+  });
 
   it("go on the step that staged each transaction; the approval keeps its limit, the simulation its row", () => {
     expect(

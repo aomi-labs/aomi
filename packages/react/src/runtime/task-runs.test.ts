@@ -347,3 +347,30 @@ it("keeps ad hoc code out of the sidecar and updates each workflow step in place
     ],
   });
 });
+
+it("keeps script status out of the workflow transcript", () => {
+  const ids = { call_id: "run", agent_id: "workflow" };
+  const result = selectTaskRuns([
+    {
+      ...meta(1, "task_started"),
+      ...ids,
+      type: "task_started",
+      agent: "program",
+      label: "Deposit",
+      tool_name: "run_workflow",
+      resumed: false,
+    },
+    {
+      ...meta(2, "task_completed"),
+      ...ids,
+      type: "task_completed",
+      status: "completed",
+      message: "Program complete",
+      staged_count: 0,
+      steps: 3,
+      duration_ms: 36,
+    },
+  ]);
+  expect(result.workflow.status).toBe("completed");
+  expect(result.workflow.message).toBeUndefined();
+});
