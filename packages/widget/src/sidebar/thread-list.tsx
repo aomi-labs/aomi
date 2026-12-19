@@ -44,6 +44,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
 import { useOptionalSidebar } from "@/ui/sidebar";
 import { testIds } from "@/test-ids";
 import { useOptionalPortfolio } from "@/portfolio/portfolio-context";
+import { useAomiWalletKit } from "@/wallet/context";
 import {
   sidebarNewClass,
   sidebarGroupLabelClass,
@@ -65,8 +66,10 @@ function useSidebarNavigation() {
 export { sidebarRowClass };
 
 // New chat, Scheduled and Portfolio stay put; only the threads scroll, with
-// the same edge fades as the To sign well.
+// the same edge fades as the To sign well. A guest sees only New chat.
 export const ThreadList: FC = () => {
+  const walletKit = useAomiWalletKit();
+  const signedIn = Boolean(walletKit.accountUser) && !walletKit.accountGuest;
   const scroller = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ top: false, bottom: false });
   const measure = () => {
@@ -98,8 +101,8 @@ export const ThreadList: FC = () => {
     >
       <div className="flex flex-col gap-1 px-2">
         <ThreadListNew />
-        <ScheduledRow />
-        <PortfolioRow />
+        {signedIn && <ScheduledRow />}
+        {signedIn && <PortfolioRow />}
       </div>
       <div className="relative flex min-h-0 flex-1 flex-col">
         <div

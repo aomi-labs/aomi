@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { verifyTestReport } from "./check-test-results.mjs";
+import { verifyTestReport } from "../../../scripts/check-test-results.mjs";
 const unit = (
   status,
   title = "critical auth flow",

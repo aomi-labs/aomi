@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { checkFrontendBoundaries } from "./check-frontend-boundaries.mjs";
+import { checkFrontendBoundaries } from "../../../scripts/check-frontend-boundaries.mjs";
 
 const fixtures = [];
 

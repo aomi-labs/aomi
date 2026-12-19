@@ -46,6 +46,8 @@ export type LinkWalletInput = {
 export type UpdateWalletInput = {
   walletId: string;
   label?: string | null;
+  /** The app the wallet signs with now, e.g. "Phantom". */
+  walletApp?: string;
 };
 
 export type UpdateLinkedAccountInput = {

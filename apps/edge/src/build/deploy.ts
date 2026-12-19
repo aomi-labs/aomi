@@ -3,7 +3,7 @@ import { z } from "zod";
 import { EdgeError } from "../kernel/errors";
 import { id } from "../kernel/route";
 import { endpoint, platformSlug, type BuildRoute } from "./endpoint";
-import { buildError } from "./failures";
+import { buildError } from "./errors";
 
 const deployments = (name: string) => `/api/build/deployments/${name}`;
 
