@@ -550,6 +550,8 @@ it("reviews a pinned isolated run before submission and opens a receipt", async 
           permission: "read",
           summary: JSON.stringify({
             balance_raw: "9007199254740993",
+            rawUnits: "125000",
+            valueUSD: "0.125",
             paused: false,
           }),
           steps: [{ status: "completed", label: "Checked portfolio" }],
@@ -572,6 +574,8 @@ it("reviews a pinned isolated run before submission and opens a receipt", async 
   );
   expect(await screen.findByText("Checked portfolio")).toBeTruthy();
   expect(screen.getByText("Balance raw")).toBeVisible();
+  expect(screen.getByText("Raw units")).toBeVisible();
+  expect(screen.getByText("Value USD")).toBeVisible();
   expect(screen.getByText("9007199254740993")).toBeVisible();
   expect(screen.getByText("Paused")).toBeVisible();
   expect(screen.getByText("No")).toBeVisible();
