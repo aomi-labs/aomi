@@ -129,7 +129,7 @@ describe("OAuthConsentClient", () => {
     expect(
       screen.getByText(/Claude can read and plan now/),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/Let Aomi sign/)).toBeNull();
+    expect(screen.queryByText(/sign and send/)).toBeNull();
     expect(fetch).not.toHaveBeenCalled();
   });
 
@@ -137,15 +137,20 @@ describe("OAuthConsentClient", () => {
     render(<ConsentSheet {...verified} name="Codex" />);
     expect(screen.getByRole("heading", { name: "Allow Codex?" })).toBeTruthy();
     expect(
-      screen.getByText("Codex will use your Aomi account."),
+      screen.getByText("Review access to your Aomi account."),
     ).toBeInTheDocument();
+    expect(screen.getByText(/limit covers Aomi fees/)).toBeVisible();
+    expect(screen.getByText(/midnight UTC/)).toBeVisible();
+    expect(screen.queryByText(/Build|MCP|API/)).toBeNull();
     // One rung, the highest asked for: execute's lines include act's and read's, once each.
     expect(
-      screen.getAllByText("Read your chats, Builds, wallets and rules"),
+      screen.getAllByText(
+        "Read your chats, transaction plans, wallets and rules.",
+      ),
     ).toHaveLength(1);
     expect(
       screen.getByText(
-        "Let Aomi sign and send Builds within your wallet rules",
+        "Ask Aomi to sign and send transactions under your wallet rules.",
       ),
     ).toBeInTheDocument();
   });
@@ -180,7 +185,7 @@ describe("OAuthConsentClient", () => {
       expect(screen.getByText(/Existing wallet settings/)).toHaveTextContent(
         "Instant",
       );
-      expect(screen.getByText(/Renew access/)).toBeInTheDocument();
+      expect(screen.getByText(/Stay connected/)).toBeInTheDocument();
       expect(fetch).not.toHaveBeenCalled();
       const button = screen.getByRole("button", { name: action });
       fireEvent.click(button);
@@ -305,10 +310,10 @@ describe("OAuthConsentClient", () => {
       .mockReturnValueOnce(true);
     vi.stubGlobal("confirm", confirm);
     render(<ConsentSheet {...verified} name="Claude" />);
-    const button = screen.getByText("Use another account");
+    const button = screen.getByText("Switch account");
     fireEvent.click(button);
     expect(confirm).toHaveBeenCalledWith(
-      expect.stringContaining("lose refresh access"),
+      expect.stringContaining("need to reconnect"),
     );
     expect(mocks.signOut).not.toHaveBeenCalled();
     fireEvent.click(button);
@@ -486,7 +491,7 @@ describe("Instant on a wallet whose admin is a wallet", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Instant/ }));
     vi.stubGlobal("confirm", () => true);
     mocks.signOut.mockRejectedValueOnce(new Error("offline"));
-    fireEvent.click(screen.getByText("Use another account"));
+    fireEvent.click(screen.getByText("Switch account"));
     await screen.findByText("Couldn’t sign out. Try again.");
     fireEvent.click(await allowButton());
     expect(
@@ -531,9 +536,7 @@ describe("scopeLines", () => {
     (scope) => {
       const lines = scopeLines(["aomi:read", scope]);
       expect(
-        lines.filter((line) =>
-          line.includes("$20 of your credits per UTC day"),
-        ),
+        lines.filter((line) => line.includes("$20 in Aomi credits per day")),
       ).toHaveLength(scope === "aomi:read" ? 0 : 1);
       expect(lines.some((line) => line.includes("sign and send"))).toBe(
         scope === "aomi:execute",
