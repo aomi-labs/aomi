@@ -33,7 +33,7 @@ import { PUBLIC_ICON, publicIcon } from "../kernel/public-icon";
 import type { PortalContext } from "./context";
 import { projects } from "./projects";
 import { portalError } from "./errors";
-import { callScopes, isRunCall, mcpBadRequest, passesWithoutToken, readMcpCall, spends, type McpCall } from "./mcp";
+import { callScopes, describeToolAuth, isRunCall, mcpBadRequest, passesWithoutToken, readMcpCall, spends, type McpCall } from "./mcp";
 import { admitRun, runRateLimited } from "../kernel/run-limit";
 import {
   AGENT_API_HEADERS,
@@ -310,9 +310,10 @@ async function serve(
   if (row.operation === "aomi.mcp" && !request.headers.has("authorization") && passesWithoutToken(call)) {
     const refusal = isRunCall(call) && (await admitRun(ctx.env, request));
     if (refusal) return runRateLimited(refusal, { rpc: call!, signIn: resource && protectedResourceMetadataUrl(resource) });
-    return proxy(request, target(serviceOrigin(ctx, "agent"), "/v1/mcp", ""), {
+    const response = await proxy(request, target(serviceOrigin(ctx, "agent"), "/v1/mcp", ""), {
       fetchImpl: ctx.fetchImpl, headers: AGENT_API_HEADERS,
     });
+    return call?.method === "tools/list" ? describeToolAuth(response) : response;
   }
   if (isMcp && "resource" in need) need = { ...need, scopes: callScopes(call) };
   const started = Date.now();
@@ -364,6 +365,8 @@ async function serve(
     // so api-server enforces the same operation table.
     const minted = row.to === "mcp" ? scopesOn(principal, resource!, ctx) : scopes;
     response = await toScopedApi(request, principal, minted, resource!, row.to === "payment" ? "payment" : "agent", ctx, call);
+    if (row.operation === "aomi.mcp" && call?.method === "tools/list")
+      response = await describeToolAuth(response);
     // HTTP acceptance only. Never inspect a user's streamed tool result.
     if (isMcp && response.ok && principal.kind === "oauth" && !principal.guest &&
         principal.clientId && principal.grantId && callScopes(call)[0] === "aomi:read") {

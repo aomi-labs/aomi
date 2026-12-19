@@ -888,6 +888,44 @@ describe("portal surface: OAuth tokens", () => {
 });
 
 describe("portal surface: MCP", () => {
+  it.each([false, true])("advertises only the tool's own OAuth scope (authenticated=%s)", async (authenticated) => {
+    mcpReply = ({ id }) => ({
+      jsonrpc: "2.0", id,
+      result: {
+        nextCursor: "next",
+        tools: ["aomi_run", "aomi_read", "aomi_retrieve", "aomi_wallet", "aomi_chat", "aomi_commit", "unknown"]
+          .map(name => ({ name, _meta: { label: name } })),
+      },
+    });
+    const response = await portal("/v1/mcp", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        ...(authenticated ? { authorization: `Bearer ${await oauthToken({ sub: "user", scope: "aomi:read", aud: `${PORTAL}/v1/mcp` })}` } : {}),
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+    });
+    const noauth = { type: "noauth" };
+    const oauth = (scope: string) => ({ type: "oauth2", scopes: [scope] });
+    const descriptor = (name: string, ...securitySchemes: unknown[]) =>
+      ({ name, securitySchemes, _meta: { label: name, securitySchemes } });
+    expect(await response.json()).toEqual({
+      jsonrpc: "2.0", id: 1,
+      result: {
+        nextCursor: "next",
+        tools: [
+          descriptor("aomi_run", noauth),
+          descriptor("aomi_read", noauth, oauth("aomi:read")),
+          descriptor("aomi_retrieve", noauth, oauth("aomi:act")),
+          descriptor("aomi_wallet", oauth("aomi:read")),
+          descriptor("aomi_chat", oauth("aomi:act")),
+          descriptor("aomi_commit", oauth("aomi:execute")),
+          { name: "unknown", _meta: { label: "unknown" } },
+        ],
+      },
+    });
+  });
+
   it.each([
     ["server/discover", undefined],
     ["tools/list", undefined],

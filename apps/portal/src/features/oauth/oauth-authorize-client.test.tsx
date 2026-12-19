@@ -349,6 +349,15 @@ describe("OAuth account gate and wallet sheet", () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
+  it("stops an expired request before offering sign-in", () => {
+    mocks.query = query + "&exp=1";
+    mount();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Start again from your app",
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it("rejects a Google callback once the signed request expires", () => {
     const id = beginGoogle(
       path,

@@ -22,7 +22,7 @@ import type { BuildContext } from "./context";
 import { BUILDER_CREDITS_PREFIX, credits } from "./credits";
 import { DEPLOY_ROUTES } from "./deploy";
 import { type BuildRoute, type Handler } from "./endpoint";
-import { failureResponse } from "./failures";
+import { failureResponse } from "./errors";
 import { apiOrigin } from "./manager-client";
 import { OPERATE_ROUTES } from "./operate";
 import { RELEASE_ROUTES } from "./releases";

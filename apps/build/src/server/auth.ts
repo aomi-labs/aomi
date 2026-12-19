@@ -1,5 +1,6 @@
 import "@tanstack/react-start/server-only";
 
+import { GITHUB_VISIBILITY_GRANT_COOKIE } from "@aomi-labs/account/build-session";
 import { cookieWriteAllowed } from "@aomi-labs/account/csrf";
 import { anonymousBuildAllowed } from "@/server/env";
 import {
@@ -17,12 +18,13 @@ type AnonymousAuthResult =
   | { response: Response };
 
 function visibilityGrantFromRequest(req: Request): string | null {
+  const prefix = `${GITHUB_VISIBILITY_GRANT_COOKIE}=`;
   const cookie = req.headers.get("cookie") ?? "";
   const value = cookie
     .split(";")
     .map((part) => part.trim())
-    .find((part) => part.startsWith("aomi_github_visibility="))
-    ?.slice("aomi_github_visibility=".length)
+    .find((part) => part.startsWith(prefix))
+    ?.slice(prefix.length)
     ?.trim();
   return value || null;
 }

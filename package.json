@@ -14,6 +14,7 @@
     "dev:auth-stack:status": "./scripts/dev-auth-stack.sh status",
     "dev:auth-stack:stop": "./scripts/dev-auth-stack.sh stop",
     "smoke:auth-stack": "node ./scripts/smoke-auth-stack.mjs",
+    "smoke:mcp": "node ./scripts/smoke-mcp.mjs",
     "example:agent:guest": "pnpm --filter @aomi-labs/example-headless-client agent:guest",
     "example:pipeline:guest": "pnpm --filter @aomi-labs/example-headless-client pipeline:guest",
     "example:oauth": "pnpm --filter @aomi-labs/example-headless-client oauth",
@@ -38,7 +39,7 @@
     "clean:landing": "rm -rf apps/landing/.output",
     "clean:apps": "rm -rf apps/landing/.output apps/build/.output apps/build/.vercel apps/portal/.output apps/portal/.vercel examples/embed-next/.next",
     "clean:packages": "pnpm --filter @aomi-labs/client clean:dist && pnpm --filter @aomi-labs/react clean:dist && pnpm --filter @aomi-labs/deploy clean:dist && pnpm --filter @aomi-labs/widget clean:dist && rm -rf packages/cli/dist",
-    "clean:all": "rm -rf .next apps/landing/.output apps/build/.output apps/build/.vercel apps/portal/.output apps/portal/.vercel examples/embed-next/.next dist .turbo node_modules/.cache .eslintcache",
+    "clean:all": "pnpm run clean",
     "clean": "rm -rf .next apps/landing/.output apps/build/.output apps/build/.vercel apps/portal/.output apps/portal/.vercel examples/embed-next/.next dist .turbo node_modules/.cache .eslintcache",
     "vercel-build": "node scripts/vercel-build.mjs",
     "lint": "eslint .",
@@ -71,6 +72,7 @@
     "repowiki": "./scripts/repowiki",
     "repowiki:refresh": "./scripts/repowiki refresh",
     "repowiki:doctor": "./scripts/repowiki doctor",
+    "test:contracts:node": "node --test tests/contracts/*.test.mjs",
     "test:contracts": "node scripts/check-consumer-compatibility.mjs",
     "check:published-cli": "node scripts/check-published-cli.mjs",
     "check:frontend-boundaries": "node scripts/check-frontend-boundaries.mjs",
@@ -93,7 +95,6 @@
     "plugins": [
       "prettier-plugin-tailwindcss"
     ],
-    "tailwindStylesheet": "app/globals.css",
     "overrides": [
       {
         "files": "api-reports/*.api.md",

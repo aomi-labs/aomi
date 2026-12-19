@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 // D18: people never read toolset, plugin, namespace or orchestrator-core. A
 // person installs packages; "skill" names a package's instructions file, so
 // only Build, where authors edit those files, may say it.
-const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const RETIRED = /\b(?:toolsets?|plugins?|namespaces?|orchestrator-core)\b/i;
 const PERSON =
   /\b(?:toolsets?|plugins?|namespaces?|orchestrator-core|skills?)\b/i;
